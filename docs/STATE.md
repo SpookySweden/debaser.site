@@ -54,8 +54,7 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
 ## Half-done
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
-  extension into a new folder) and the copy key for the extensions page. Next, for a fresh session: the Firefox trial and the
-  bookmarks-bar key (hand-over `browser-build-handover.md`), then the IMPROVE rounds. Also live: sign-in
+  extension into a new folder) and the copy key for the extensions page. Also live: sign-in
   groups, IMPORT, the store pack (90d3d69), OWN WEB (8827218), lenses on pages OWN EYE shows inside BROWSER (7b85214), the address box
   following them (95a39db), EXPLAIN words on every BROWSER key and the first agent review's fixes (e71c71c, extension 0.7.1), every key
   named OWN EYE showing the page inside BROWSER (fa1c1b7), and the site's half of the morning's gaps (84517f1): one switch with both
@@ -71,9 +70,13 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   (`[ KEEP OWN EYE'S PAGES ]`, `[ YES, KEEP THEM ]`), off from either side; visible words only, never a box, password or hidden field;
   no database change (proved live with TEST ACCOUNT A and B). MEDIA, SEARCH THIS, WATCHERS and ERASE work on a page OWN EYE shows
   (decision 65). The bookmarks-bar key (DEBASER LENSES, no install) is in the EXTENSION window for a browser without the extension:
-  tried in Edge only so far. Next: openfront.io playing inside BROWSER (Luke, 2026-11-28: "find a way at all costs and persist in
-  making openfront.io work and be user friednly within debaser.site browser"), then the theme as the default lens, more sites and
-  daily use (plan first), and the Firefox/Chrome trial in a lighter session (`browser-firefox-trial-brief.md`).
+  the Firefox trial (2026-11-28, SPEC decision 76) found it works in Firefox, Chrome and Edge on every page that allows scripts, and
+  that Firefox can run the extension once its header rule names the page's host (into 0.9.0; the Firefox port after it, signing on
+  Luke's own Mozilla account, asked then). New pages open in YOUR THEME (e980005, decisions 68-69; openfront.io and built-in pages
+  STANDARD; a lens you pick for a site still wins), with a `[ NEW PAGES: YOUR THEME / STANDARD ]` switch beside the lenses. Next, in
+  order: Part 3 (a big OPEN IN A TAB key where a site won't show inside), 4a (the lenses behind one key, a bigger page), 4b (the ways
+  of seeing as one; the real signed-in page with BROWSER's bar, extension 0.9.0; decisions 72-75). openfront.io (Luke: "find a way
+  at all costs and persist in making openfront.io work and be user friednly within debaser.site browser") waits on his look.
 - The shelf: BROWSER and REMOTE are marked WIP (f648c04).
 - REMOTE through the site, the third way: HIDDEN, half built (2026-11-28). Its GATE came first (b52c814): a
   measurement with made-up frames (`scripts/host/screens-site-gateway.cjs --gate`, started and stopped by

@@ -224,6 +224,16 @@ Each can be changed later by saying so.
 75. **The installed app, untried** (Luke, 2026-11-28, to "BROWSER in your installed debaser.site app: what of the DEBASER extension is
     missing there for you today?": "I haven't tried"): what the extension can do in the installed app's window is tested on SERVER's
     test Edge (browser-replace-research.md, tests T1-T5) before anything is built on it.
+76. **What the Firefox trial found** (2026-11-28; Luke's go for the trial: "Yes, run it (Recommended)"; tables in
+    `browser-trial-handover.md`, the coordinator's notes folder; scripts `trial-own-eye-cookies.cjs`, `drive-bookmark-key.cjs`).
+    Firefox 161, Chrome 158 and Edge 158, pretend shop. In the extension's own page, Firefox sends a framed site every cookie (Lax too),
+    as Edge does, but only when the rule that lifts the no-framing header names the page's host (rule B) or nobody (rule C): Firefox
+    refuses the extension's own id (rule A, what `extension/worker.js` has today). Inside an ordinary https page Firefox sends NO
+    cookies at all (Chrome and Edge: SameSite=None only), so in Firefox INSIDE DEBASER is always signed out. The bookmarks-bar key
+    works in all three on pages with strict rules and Trusted Types (and on BBC, Wikipedia, GitHub, MDN in Firefox); only a page that
+    allows no scripts stops it. Not cleared: that the key asks the network for nothing in Firefox (one short run of the request order
+    settles it first). Agreed with the coordinator: rule B goes into extension 0.9.0 (works in all three), and the final 0.9.x is
+    ported to Firefox once, after it (a signed install from debaser.site needs Luke's own Mozilla account; asked when the port is next).
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the
