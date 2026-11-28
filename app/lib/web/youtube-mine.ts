@@ -76,11 +76,14 @@ export type YouTubeChannel = { id: string; name: string };
  * `uploads`: new videos, the channels that stand first. `liked`: the person's likes, newest like first, with `likedAt`
  * saying when (by video id). `evidence`: each channel's likes and playlist adds by day, the subscriptions first in
  * YouTube's order. `items` is both lists, newest first, as before.
+ * `playlistVideos`: the videos of their first playlists, for a stream's queue search (SPEC-up-next.md step 1, 2026-11-28).
+ * Title, channel and date only, no description: up to 500 are kept in the browser.
  */
 export type YouTubeMine = {
   items: WebItem[];
   uploads: WebItem[];
   liked: WebItem[];
+  playlistVideos: WebItem[];
   likedAt: Record<string, string>;
   channels: YouTubeChannel[];
   topics: string[];
@@ -150,12 +153,12 @@ export async function readYouTubeMine(token: string, fetchImpl: FetchLike = fetc
     if (channels.length === MAX_CHANNELS) break;
   }
 
-  // The person's playlists: their names, and (for the first few) which channels their videos are from and when added.
+  // The person's playlists: their names, and (for the first few) their videos: which channels, when added, and the list itself.
   const playlists = await read(api('playlists', { part: 'snippet', mine: 'true', maxResults: String(MAX_PLAYLISTS) })).catch((): Page => ({}));
   const playlistNames = [...new Set((playlists.items ?? []).map((entry) => plain(entry.snippet?.title, 80)).filter((name) => name !== ''))].slice(0, MAX_PLAYLISTS);
   const playlistIds = (playlists.items ?? []).map((entry) => entry.id).filter((id): id is string => typeof id === 'string' && PLAYLIST_ID.test(id)).slice(0, SAVED_PLAYLISTS);
   const saved = await Promise.all(
-    playlistIds.map((playlistId) => read(api('playlistItems', { part: 'snippet', playlistId, maxResults: '50' })).catch((): Page => ({}))),
+    playlistIds.map((playlistId) => read(api('playlistItems', { part: 'snippet,contentDetails', playlistId, maxResults: '50' })).catch((): Page => ({}))),
   );
 
   // What each channel has to show: the subscriptions first, in YouTube's order, then the channels behind likes and playlists.
@@ -250,5 +253,14 @@ export async function readYouTubeMine(token: string, fetchImpl: FetchLike = fetc
     ),
   );
   const items = once([...uploadItems, ...likedItems]).sort(newest);
-  return { items, uploads: uploadItems, liked: likedItems, likedAt, channels, topics, playlists: playlistNames, evidence: evidenceList };
+  // A deleted or private video has no owner's channel any more: it is left out. The date is the video's, not the day added.
+  const playlistVideos = once(
+    saved.flatMap((page) =>
+      (page.items ?? []).map(({ snippet, contentDetails }) => {
+        if (!snippet?.videoOwnerChannelTitle || taggedShort(snippet.title, snippet.description)) return null;
+        return video(snippet.resourceId?.videoId, { title: snippet.title, videoOwnerChannelTitle: snippet.videoOwnerChannelTitle }, isoDay(contentDetails?.videoPublishedAt));
+      }),
+    ),
+  );
+  return { items, uploads: uploadItems, liked: likedItems, playlistVideos, likedAt, channels, topics, playlists: playlistNames, evidence: evidenceList };
 }

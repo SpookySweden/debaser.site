@@ -1,6 +1,6 @@
 # SPEC: UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28)
 
-Status: agreed with Luke, nothing built. Each build step below is its own push.
+Status: agreed with Luke. Step 1 built (2026-11-28); steps 2-9 not built. Each build step below is its own push.
 
 ## What Luke asked for (2026-11-28, typed to the coordinator, word for word)
 "add your youtube to queue search and start a new research project to first alter the algorithms efficiency, by drawing from more

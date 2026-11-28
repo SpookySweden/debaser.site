@@ -31,9 +31,11 @@ const press = blank.withQueueFilter;
 /* ---------------------------------------------------------------- the keys on offer */
 // 2026-11-11 (Luke: "audiobooks and other audio" in the queue): PODCAST, from the saved stream, and AUDIOBOOKS.
 // TWITCH joined on purpose (SPEC-live-streams.md, 2026-11-17): a room plays a Twitch channel live.
-same(blank.QUEUE_SOURCES.map((option) => option.label), ['ALL', 'INTERNET ARCHIVE', 'PEERTUBE', 'PODCAST', 'YOUTUBE', 'AUDIOBOOKS', 'TWITCH'], 'SOURCE: only what a room can play from');
+// (2026-11-28) YOUR YOUTUBE joined on purpose (Luke: "add your youtube to queue search"; SPEC-up-next.md step 1): the
+// person's own lists, not one of the archive page's sources (Temp/check-up-next-youtube.cjs holds it).
+same(blank.QUEUE_SOURCES.map((option) => option.label), ['ALL', 'INTERNET ARCHIVE', 'PEERTUBE', 'PODCAST', 'YOUTUBE', 'YOUR YOUTUBE', 'AUDIOBOOKS', 'TWITCH'], 'SOURCE: only what a room can play from');
 same(blank.QUEUE_TYPES.map((option) => option.label), ['ALL', 'BOOKS', 'VIDEO', 'MUSIC'], "TYPE: the blank screen's keys in Luke's order, behind ALL");
-ok(blank.QUEUE_SOURCES.every((option) => web.SOURCE_OPTIONS.some((known) => known.value === option.value)), 'every SOURCE key is one the archive page knows');
+ok(blank.QUEUE_SOURCES.every((option) => option.value === blank.QUEUE_MINE_SOURCE || web.SOURCE_OPTIONS.some((known) => known.value === option.value)), 'every other SOURCE key is one the archive page knows');
 
 /* ---------------------------------------------------------------- reading the bar */
 same([plan('alien').source, plan('alien').vibe, plan('alien').sort], ['all', false, { sort: 'best', dir: 'desc' }], 'plain words: ALL, VIBE off, BEST MATCH');

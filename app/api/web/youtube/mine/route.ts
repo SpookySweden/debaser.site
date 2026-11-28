@@ -34,11 +34,14 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     // The videos, and the channels, topics and playlist names that teach the page's order (youtube-mine.ts).
-    // No Shorts among them (search/shorts-check.ts; Luke, 2026-11-14): the uploads list already has none, a liked Short goes here.
+    // No Shorts among them (search/shorts-check.ts; Luke, 2026-11-14): the uploads list already has none, a liked Short goes
+    // here, and so does one saved to a playlist (queue search's YOUR YOUTUBE lists those).
     const mine = await readYouTubeMine(request.headers.get('x-google-token') ?? '', fetch, new Date(), preferredChannels(hint?.prefer));
+    const savedAsk = dropShorts(mine.playlistVideos).catch(() => mine.playlistVideos);
     const liked = await dropShorts(mine.liked).catch(() => mine.liked);
+    const playlistVideos = await savedAsk;
     const stays = new Set([...mine.uploads, ...liked].map((item) => item.id));
-    return json({ ...mine, liked, items: mine.items.filter((item) => stays.has(item.id)) }, 200);
+    return json({ ...mine, playlistVideos, liked, items: mine.items.filter((item) => stays.has(item.id)) }, 200);
   } catch (failure) {
     if (failure instanceof YouTubeTokenError) return json({ error: 'YOUTUBE NEEDS LINKING AGAIN.' }, 403);
     return json({ error: 'YOUTUBE COULD NOT BE READ.' }, 502);

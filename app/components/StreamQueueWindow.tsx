@@ -14,7 +14,9 @@ import { fetchEmbedTitle, isEmbedKind } from '../lib/watch/embeds';
 import { LINK_REFUSALS, LINK_TITLE_MAX, linkTitle, recognizeLink } from '../lib/watch/links';
 import { noteAddedHere } from '../lib/watch/outside-pictures';
 import { PICTURE_REFUSALS, isTrustedPicture, mayTakeOutPicture, recognizePicture } from '../lib/watch/pictures';
-import { keepsKind, QUEUE_LOOKUP_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable, screenIsBlank } from '../lib/watch/blank-screen';
+import { keepsKind, mineRows, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable, screenIsBlank } from '../lib/watch/blank-screen';
+import { askToLinkYouTube } from '../lib/web/use-your-youtube';
+import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
 import { getWebRepository } from '../lib/web/repository';
 import { repositoryFor } from '../lib/watch/repository';
 import { OWN_QUEUE_FULL, OWN_QUEUE_MAX } from '../lib/watch/own-room';
@@ -118,7 +120,12 @@ type Search =
   | { kind: 'none' }
   | { kind: 'searching'; words: string }
   | { kind: 'found'; words: string; ours: MediaItem[]; songs: AudioTrack[]; web: WebItem[]; problems: ProviderLine[]; next: string | null; loadingMore: boolean }
-  | { kind: 'failed'; words: string; reason: string };
+  | { kind: 'failed'; words: string; reason: string }
+  /** YOUR YOUTUBE: whose it is, their lists (null while they are read), and how many rows are showing. */
+  | { kind: 'mine'; owner: string | null; words: string; read: MyYouTubeLists | null; shown: number };
+
+/** YOUR YOUTUBE's rows come this many at a time. */
+const MINE_PAGE = 30;
 
 /** What an add says: QUEUED when a crown put it straight into the queue, ADDED when it went onto the adder's list. */
 type AddedWords = 'QUEUED' | 'ADDED';
@@ -568,11 +575,20 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     const trimmed = words.trim();
     const run = cursor === null ? ++searchRun.current : searchRun.current;
     setProblem(null);
-    if (cursor === null) setSearch({ kind: 'searching', words: trimmed });
-    else setSearch((current) => (current.kind === 'found' ? { ...current, loadingMore: true } : current));
     // The filter words (a blank screen's keys, the filter rows, or typed: `type:video`, `in:youtube`, `from:`, `vibe:on`,
     // `sort:popular`) decide which of the site's files are listed and what the archive is asked (lib/watch/blank-screen.ts).
     const plan = queueSearchPlan(trimmed);
+    if (plan.source === QUEUE_MINE_SOURCE) {
+      // Their own lists, narrowed where they are drawn: nothing is searched. Lists already on screen stay while read again.
+      setSearch((current) => ({ kind: 'mine', owner: userId, words: trimmed, read: current.kind === 'mine' && current.owner === userId ? current.read : null, shown: MINE_PAGE }));
+      const read = await readMyLists().catch(() => null);
+      if (run !== searchRun.current) return;
+      if (read === null) setSearch({ kind: 'failed', words: trimmed, reason: 'YOUR YOUTUBE COULD NOT BE READ.' });
+      else setSearch((current) => (current.kind === 'mine' ? { ...current, read } : current));
+      return;
+    }
+    if (cursor === null) setSearch({ kind: 'searching', words: trimmed });
+    else setSearch((current) => (current.kind === 'found' ? { ...current, loadingMore: true } : current));
     const authors = authorList(plan.authors);
     const ours = plan.site.videos ? ourMatches(videos, plan.words, plan.vibe, authors) : [];
     const songs = plan.site.songs ? songMatches(shelf, plan.words, undefined, { listAll: plan.preset === 'music', anyWord: plan.vibe, authors }) : [];
@@ -651,6 +667,18 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
       searchBar.current?.focus();
     }
   }
+
+  /** LINK YOUTUBE and REFRESH: Google's page takes this tab, and comes back to MEDIA. */
+  async function linkYouTube() {
+    setProblem(null);
+    setProblem(await askToLinkYouTube());
+  }
+
+  // YOUR YOUTUBE narrows as the bar is typed; a bar that no longer asks for it leaves the list as it was last asked.
+  // Only its owner's: if somebody else is signed in by now, the additions show instead.
+  const mineSearch = search.kind === 'mine' && search.owner === userId ? search : null;
+  const typedPlan = mineSearch === null ? null : queueSearchPlan(text);
+  const minePlan = mineSearch === null ? null : typedPlan?.source === QUEUE_MINE_SOURCE ? typedPlan : queueSearchPlan(mineSearch.words);
 
   // A blank screen's key opened the window with its search filled in: it runs once, as if it had been typed.
   const ranPrefill = useRef(false);
@@ -1148,7 +1176,22 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
           {/* The additions (or a search's answer in their place); a narrow window puts a search's answer first. */}
           {rights.sees === 'nothing' ? null : (
             <section aria-label={rights.sees === 'people' ? 'Additions' : 'Your additions'} className={`min-w-0 md:flex-1 ${searching ? 'max-md:order-first' : ''}`}>
-              {searching ? (
+              {mineSearch !== null && minePlan !== null ? (
+                <MineResults
+                  words={minePlan.words}
+                  read={mineSearch.read}
+                  rows={mineSearch.read === null ? [] : mineRows(mineSearch.read, minePlan)}
+                  shown={mineSearch.shown}
+                  justAdded={justAdded}
+                  crowned={rights.arrange}
+                  onAddWeb={(item, straight) => void addWeb(item, straight)}
+                  onAddSeries={(item, links, straight) => void addSeriesResult(item, links, straight)}
+                  onLink={() => void linkYouTube()}
+                  onLogIn={onClose}
+                  onMore={() => setSearch((current) => (current.kind === 'mine' ? { ...current, shown: current.shown + MINE_PAGE } : current))}
+                  onBack={backToAdditions}
+                />
+              ) : search.kind !== 'none' && search.kind !== 'mine' ? (
                 <Results
                   search={search}
                   justAdded={justAdded}
@@ -1621,7 +1664,7 @@ function Results({
   onFindToPlay,
   onBack,
 }: {
-  search: Exclude<Search, { kind: 'none' }>;
+  search: Exclude<Search, { kind: 'none' } | { kind: 'mine' }>;
   justAdded: { key: string; words: AddedWords } | null;
   crowned: boolean;
   onAddFile: (mediaItemId: string, straight: boolean) => void;
@@ -1723,6 +1766,98 @@ function Results({
           {search.loadingMore ? '[ LOADING... ]' : '[ MORE ]'}
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * YOUR YOUTUBE's answer in the additions' place (SPEC-up-next.md step 1): the person's own videos, each with its ADD,
+ * or what to press to have them. Only this person sees the list; what they add, the room sees, like any add.
+ */
+function MineResults({
+  words,
+  read,
+  rows,
+  shown,
+  justAdded,
+  crowned,
+  onAddWeb,
+  onAddSeries,
+  onLink,
+  onLogIn,
+  onMore,
+  onBack,
+}: {
+  words: string;
+  /** Null while it is being read. */
+  read: MyYouTubeLists | null;
+  /** Their videos as the bar narrows them. */
+  rows: WebItem[];
+  shown: number;
+  justAdded: { key: string; words: AddedWords } | null;
+  crowned: boolean;
+  onAddWeb: (item: WebItem, straight: boolean) => void;
+  onAddSeries: (item: WebItem, links: WatchLink[] | null, straight: boolean) => void;
+  onLink: () => void;
+  onLogIn: () => void;
+  onMore: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1" data-watch-results="mine" data-mine-state={read?.state ?? 'reading'}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-bold">{words.length === 0 ? 'YOUR YOUTUBE' : `YOUR YOUTUBE :: ${words.toUpperCase()}`}</span>
+        <button type="button" className={PLATE} onClick={onBack} {...explain('Goes back from your YouTube to the additions.', 'What people added, waiting for the queue.')}>
+          [ ◀ ADDITIONS ]
+        </button>
+      </div>
+      {read === null ? (
+        <p className="font-bold">READING YOUR YOUTUBE...</p>
+      ) : read.state === 'signed-out' ? (
+        <p className="font-bold">
+          <Link href="/account" className="key px-1 py-1 text-label" onClick={onLogIn} {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Your YouTube is linked to an account.')}>
+            [ LOG IN ]
+          </Link>{' '}
+          TO SEE YOUR YOUTUBE
+        </p>
+      ) : read.state !== 'ready' ? (
+        <>
+          <p className="font-bold">{read.state === 'wrong-account' ? 'THAT GOOGLE ACCOUNT BELONGS TO ANOTHER ACCOUNT HERE, AND YOU ARE NOW SIGNED IN AS IT.' : "YOUR YOUTUBE ISN'T LINKED IN THIS BROWSER."}</p>
+          <button type="button" className={`${PLATE} w-fit`} onClick={onLink} data-mine-link {...explain('Asks Google to let this site read your YouTube: your likes, channels and playlists.', 'Read only. It is the same link as on the MEDIA page.')}>
+            [ LINK YOUTUBE ]
+          </button>
+          <p>GOOGLE OPENS IN THIS TAB AND BRINGS YOU BACK TO MEDIA, SO YOU LEAVE THIS PAGE. THEN OPEN YOUR ROOM AND PRESS YOUR YOUTUBE AGAIN.</p>
+        </>
+      ) : (
+        <>
+          {read.fresh ? null : (
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1">THE COPY KEPT IN THIS BROWSER. REFRESH LEAVES THIS PAGE FOR GOOGLE AND COMES BACK TO MEDIA.</span>
+              <button type="button" className={PLATE} onClick={onLink} data-mine-refresh {...explain('Asks Google for your YouTube again, as it is now.', 'The same link as on the MEDIA page.')}>
+                [ REFRESH ]
+              </button>
+            </p>
+          )}
+          <ul className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Results">
+            {rows.length === 0 ? <li className="font-bold">NOTHING FOUND.</li> : null}
+            {rows.slice(0, shown).map((item) => (
+              <WebResult
+                key={item.id}
+                item={item}
+                crowned={crowned}
+                added={justAdded !== null && justAdded.key === `web:${item.id}` ? justAdded.words : null}
+                onAdd={(straight) => onAddWeb(item, straight)}
+                onAddSeries={(links, straight) => onAddSeries(item, links, straight)}
+              />
+            ))}
+          </ul>
+          {rows.length > shown ? (
+            <button type="button" className={`${PLATE} w-fit`} onClick={onMore} {...explain('Shows more of your videos.', 'They come a page at a time.')}>
+              [ MORE ]
+            </button>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

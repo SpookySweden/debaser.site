@@ -39,6 +39,13 @@ export type YourYouTube = {
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 
+/** LINK YOUTUBE and REFRESH, wherever the key is: Google's own page, in this tab. The line to show if it could not start. */
+export async function askToLinkYouTube(): Promise<string | null> {
+  await rememberLinker();
+  const result = await getAuthRepository().linkYouTube?.();
+  return result !== undefined && !result.ok ? result.error : null;
+}
+
 export function useYourYouTube(): YourYouTube {
   const [found, setFound] = useState<YouTubeFound | null>(null);
   /** The read the page's lists are taught by: the first one of the visit, held still. */
@@ -77,9 +84,7 @@ export function useYourYouTube(): YourYouTube {
 
   const link = useCallback(async () => {
     setProblem(null);
-    await rememberLinker();
-    const result = await getAuthRepository().linkYouTube?.();
-    if (result !== undefined && !result.ok) setProblem(result.error);
+    setProblem(await askToLinkYouTube());
   }, []);
 
   const unlink = useCallback(() => {

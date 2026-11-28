@@ -32,23 +32,42 @@ export type YouTubeFound = Found<WebItem>;
 
 const NOTHING_FOUND: YouTubeFound = weigh<WebItem>(NOTHING_READ, [], 0);
 
-/** What this browser kept for this account. `user` null (the mock site, which has no accounts of its own): whoever's it is. */
-function kept(user: string | null): YouTubeRead<WebItem> {
+/** The copy this browser keeps for this account, still in date, or null. `user` null (the mock site, which has no accounts of its own): whoever's it is. A copy past its week is deleted by whoever looks. */
+function keptCopy(user: string | null): Record<string, unknown> | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as ({ user?: string; at?: number } & Record<string, unknown>) | null;
-    if (!saved || (user !== null && saved.user !== user) || typeof saved.at !== 'number' || Date.now() - saved.at > KEEP_MS) return NOTHING_READ;
-    if (!Array.isArray(saved.uploads) && !Array.isArray(saved.items)) return NOTHING_READ;
-    return asRead<WebItem>(saved);
+    if (saved && typeof saved.at === 'number' && Date.now() - saved.at > KEEP_MS) {
+      window.localStorage.removeItem(KEY);
+      return null;
+    }
+    if (!saved || (user !== null && saved.user !== user) || typeof saved.at !== 'number') return null;
+    if (!Array.isArray(saved.uploads) && !Array.isArray(saved.items)) return null;
+    return saved;
   } catch {
-    return NOTHING_READ;
+    return null;
   }
 }
 
-function keep(user: string, what: YouTubeRead<WebItem>): void {
+function kept(user: string | null): YouTubeRead<WebItem> {
+  const saved = keptCopy(user);
+  return saved === null ? NOTHING_READ : asRead<WebItem>(saved);
+}
+
+/** Playlist videos as they are kept or answered: only whole rows. */
+const videoRows = (value: unknown): WebItem[] =>
+  Array.isArray(value) ? (value as WebItem[]).filter((item) => typeof item?.id === 'string' && typeof item?.title === 'string' && typeof item?.publishedAt === 'string') : [];
+
+function keep(user: string, what: YouTubeRead<WebItem>, playlistVideos: WebItem[]): void {
+  const copy = { user, at: Date.now(), ...what };
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ user, at: Date.now(), ...what }));
+    window.localStorage.setItem(KEY, JSON.stringify({ ...copy, playlistVideos }));
   } catch {
-    // Kept for this visit only.
+    try {
+      // No room for the playlists' videos: the rest is still kept.
+      window.localStorage.setItem(KEY, JSON.stringify(copy));
+    } catch {
+      // Kept for this visit only.
+    }
   }
 }
 
@@ -108,6 +127,42 @@ export function readMineOnce(): Promise<YouTubeMine> {
   return readOnce;
 }
 
+/** The person's own videos for a stream's queue search (SPEC-up-next.md step 1). */
+export type MyYouTubeLists = {
+  liked: WebItem[];
+  uploads: WebItem[];
+  playlistVideos: WebItem[];
+  state: 'ready' | 'unlinked' | 'signed-out' | 'wrong-account';
+  /** Just read from Google; otherwise the copy this browser kept, up to a week old. */
+  fresh: boolean;
+};
+
+/** What was just read, or the copy this browser kept. Never someone else's: the copy is read by account. */
+export async function readMyLists(): Promise<MyYouTubeLists> {
+  const none = { liked: [], uploads: [], playlistVideos: [], fresh: false };
+  let found = await readMineOnce();
+  const db = getSupabaseBrowserClient();
+  let user: string | null = null;
+  let google = false;
+  if (db !== null) {
+    const { data } = await db.auth.getSession();
+    if (!data.session || data.session.user.is_anonymous) return { ...none, state: 'signed-out' };
+    user = data.session.user.id;
+    google = Boolean(data.session.provider_token);
+  }
+  let saved = keptCopy(user);
+  // Nothing kept, yet Google still answers (signed in since the page's first read): asked again.
+  if (saved === null && google && !found.wrongAccount) {
+    readOnce = readMine();
+    found = await readOnce;
+    saved = keptCopy(user);
+  }
+  // "Another account" is only said to somebody with nothing of their own here: signing back in clears it.
+  if (saved === null) return { ...none, state: found.wrongAccount ? 'wrong-account' : 'unlinked' };
+  const read = asRead<WebItem>(saved);
+  return { liked: read.liked, uploads: read.uploads, playlistVideos: videoRows(saved.playlistVideos), state: 'ready', fresh: found.fresh && google };
+}
+
 /**
  * `needsLink`: nothing to show, or the link has run out. `fresh`: just read from Google, while its permission lasts
  * (about an hour after linking or REFRESH); otherwise it is what this browser kept, up to a week old.
@@ -162,8 +217,9 @@ export async function readMine(): Promise<YouTubeMine> {
       body: JSON.stringify({ prefer: watchedHere(saved, rows) }),
     });
     if (!answer.ok) return { ...nothing, ...(await mine(saved)), needsLink: answer.status === 403 };
-    const read = asRead<WebItem>((await answer.json()) as Record<string, unknown>);
-    keep(session.user.id, read);
+    const body = (await answer.json()) as Record<string, unknown>;
+    const read = asRead<WebItem>(body);
+    keep(session.user.id, read, videoRows(body.playlistVideos));
     // The account keeps the channels that stand by YouTube's own evidence, never what was played on this site.
     void saveAccountTaste(session.user.id, { evidence: read.evidence, standings: weigh(read, [], Date.now()).standings, topics: read.topics });
     return { ...nothing, ...(await mine(read)), fresh: true };

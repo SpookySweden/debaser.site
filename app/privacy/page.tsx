@@ -50,9 +50,9 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   {
     heading: 'YOUR YOUTUBE (ONLY IF YOU LINK IT)',
     lines: [
-      'If you press LINK YOUTUBE and agree on Google’s screen, the site reads, read-only: the channels you subscribe to, your liked videos and the day you liked each, your playlist names and which channels the videos in your playlists are from and when you added them, the newest videos of the channels that shows you still watch, and the topics YouTube files those channels under.',
-      'It is used only to suggest things to you on this site. It never posts, changes or deletes anything on YouTube, and it never reads or stores counts.',
-      'Google’s permission is never stored. Up to 50 channels that matter to you (subscribed or not, each with whether you subscribe and the day of your latest like or playlist add) and your topic words are kept on your account for at most 30 days, then deleted. Video lists and the days of your likes stay in your own browser for a week. UNLINK deletes it at once.',
+      'If you press LINK YOUTUBE and agree on Google’s screen, the site reads, read-only: the channels you subscribe to, your latest 50 liked videos and the day you liked each, your playlist names and the videos in your first 10 playlists, up to 50 of each (each one’s title, channel, date and when you added it), the newest videos of the channels that shows you still watch, and the topics YouTube files those channels under.',
+      'It is used only to suggest things to you on this site, and to list your own videos for you in a stream’s queue search (YOUR YOUTUBE: your liked videos, those new videos and your playlists’ videos). Only you see that list; a video you add to a room is seen there like anything else you add. It never posts, changes or deletes anything on YouTube, and it never reads or stores counts.',
+      'Google’s permission is never stored. Up to 50 channels that matter to you (subscribed or not, each with whether you subscribe and the day of your latest like or playlist add) and your topic words are kept on your account for at most 30 days, then deleted. Video lists (your playlists’ videos among them) and the days of your likes stay in your own browser: they are used for a week, and deleted the next time the site looks at them after that. UNLINK deletes it at once.',
       'The site’s use of information received from Google APIs keeps to the Google API Services User Data Policy, including its Limited Use requirements.',
       'To suggest videos from channels you do not subscribe to, the site asks YouTube what it shows next to a few videos you liked or played here. Only the video is asked about, from the site’s server: nothing about you or your account goes with it.',
       'IMPORT YOUTUBE HISTORY (only if you choose to): you can bring your own watch history file from Google Takeout. The file is read in your browser and never uploaded. Only a summary is kept on your account: up to 200 channel names, each with how much you watch it (1 to 5) and the month you last did, and up to 60 topic words. No videos, titles or times. Only you can see it. It deletes itself 12 months after the import, and REMOVE IMPORT or ERASE MY HISTORY deletes it at once.',
@@ -109,7 +109,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   },
   {
     heading: 'CHANGES',
-    lines: ['If what the site keeps changes, this page changes with it. Last changed 27 November 2026.'],
+    lines: ['If what the site keeps changes, this page changes with it. Last changed 28 November 2026.'],
   },
 ];
 

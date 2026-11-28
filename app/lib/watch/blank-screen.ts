@@ -1,6 +1,7 @@
 import { isQueueableWebLink, WATCH_KIND_BY_PLATFORM, watchLinkForItem } from '../web/bridges';
 import type { WebItem, WebPlatform } from '../web/types';
 import { isBarAudioPlatform, playsInBar } from '../web/web-audio';
+import { authorList, matchesAuthor } from '../web/search';
 import { authorsOf, formatWebSearch, LIVE_SOURCE_KINDS, parseWebSearch, SOURCE_OPTIONS, sortOf, withFilter, type FilterKey, type SourceValue } from '../web/web-filters';
 import type { SortChoice } from '../web/web-sort';
 import { nextToPlay } from './rules';
@@ -47,7 +48,7 @@ export type QueueSearchPlan = {
   /** The archive search to run, or null: nothing to look for, so only the site's own files (BOOKS always asks). */
   ask: QueueAsk | null;
   /** `in:`, one of `QUEUE_SOURCES` or `QUEUE_LOOKUP_SOURCE`; any other source a room cannot play from reads as ALL. */
-  source: SourceValue;
+  source: QueueSource;
   /** `from:` creators as typed (the live search asks about the first, as the archive page's does). */
   authors: readonly string[];
   /** `vibe:on`: mood and tag words. */
@@ -75,10 +76,26 @@ function roomPlays(platform: WebPlatform): boolean {
   return (WATCH_KIND_BY_PLATFORM[platform] !== null && kinds.includes('video')) || (isBarAudioPlatform(platform) && kinds.includes('audio'));
 }
 
+/**
+ * YOUR YOUTUBE (SPEC-up-next.md step 1; Luke, 2026-11-28: "add your youtube to queue search"): the person's likes, the
+ * new videos of channels they follow and their playlists' videos, read by the YouTube link the site already has. Not one
+ * of the archive's sources: nothing is searched, their own lists are narrowed (`mineRows`). Typed `in:your-youtube`.
+ */
+export const QUEUE_MINE_SOURCE = 'your_youtube';
+export type QueueSource = SourceValue | typeof QUEUE_MINE_SOURCE;
+
+const MINE_WORD = /(^|\s)in:your[-_]youtube(?=\s|$)/gi;
+
+/** Whether the bar's last `in:` is YOUR YOUTUBE (the last wins, as on the archive page). */
+function saysMine(bar: string): boolean {
+  const said = bar.match(/(^|\s)in:\S+/gi);
+  return said !== null && /in:your[-_]youtube$/i.test(said[said.length - 1]);
+}
+
 /** The queue search's SOURCE keys (Luke, 2026-11-04: "similar search filters" to the archive's), from the registries. */
-export const QUEUE_SOURCES: readonly { value: SourceValue; label: string }[] = SOURCE_OPTIONS.filter(
+export const QUEUE_SOURCES: readonly { value: QueueSource; label: string }[] = SOURCE_OPTIONS.filter(
   (option) => option.value === 'all' || ((option.value in LIVE_SOURCE_KINDS || option.value === QUEUE_STREAM_SOURCE) && roomPlays(option.value)),
-);
+).flatMap((option): { value: QueueSource; label: string }[] => (option.value === 'youtube' ? [option, { value: QUEUE_MINE_SOURCE, label: 'YOUR YOUTUBE' }] : [option]));
 
 /** The TYPE keys: the blank screen's three, in Luke's order, behind ALL. A room cannot play a picture or a text. */
 export const QUEUE_TYPES: readonly { value: BlankKey | 'all'; label: string }[] = [
@@ -122,16 +139,19 @@ function takePreset(bar: string): { preset: BlankKey | null; rest: string } {
  *   so text rows are never listed.
  * - `in:`, `from:`, `vibe:` and `sort:` read as on the archive page (web-filters.ts). As there, the site's own files
  *   are for a search with SOURCE ALL; one source is about that source.
+ * - `in:your-youtube`: only the person's own YouTube lists, narrowed by the rest of the bar (`mineRows`). Nothing is asked.
  */
 export function queueSearchPlan(bar: string): QueueSearchPlan {
   const { preset, rest } = takePreset(bar);
   const typed = parseWebSearch(rest);
   const words = typed.text;
   const authors = authorsOf(typed);
-  const lookup = typed.source === QUEUE_LOOKUP_SOURCE;
-  const source = isQueueSource(typed.source) || lookup ? typed.source : 'all';
+  const mine = saysMine(rest);
+  const lookup = !mine && typed.source === QUEUE_LOOKUP_SOURCE;
+  const source: QueueSource = mine ? QUEUE_MINE_SOURCE : isQueueSource(typed.source) || lookup ? typed.source : 'all';
   const anywhere = source === 'all';
   const filters = { source, authors, vibe: typed.vibe === true, sort: sortOf(typed) };
+  if (mine) return { words, preset, site: { videos: false, songs: false }, ask: null, ...filters };
   // Films and shows, whatever TYPE was typed: nothing of the site's, and words are the only thing TMDB can look for.
   if (lookup) return { words, preset: null, site: { videos: false, songs: false }, ask: words.length === 0 ? null : { words, type: 'video', keep: 'video' }, ...filters };
   // A creator is something to look for, with no words at all.
@@ -152,6 +172,18 @@ export function queueSearchPlan(bar: string): QueueSearchPlan {
  * the TYPE, and pressing a TYPE leaves the lookup for a search of what a room can play.
  */
 export function withQueueFilter(bar: string, key: FilterKey, value: string): string {
+  // YOUR YOUTUBE's word is kept aside while the others are read, and goes last, where typing goes on from.
+  const unmined = bar.replace(MINE_WORD, '$1').replace(/\s+/g, ' ').trim();
+  const pressedMine = key === 'in' && value === QUEUE_MINE_SOURCE;
+  if (pressedMine || (key !== 'in' && saysMine(bar))) {
+    const others = pressedMine ? siteFilter(unmined, 'in', 'all') : siteFilter(withFilter(unmined, 'in', 'all'), key, value);
+    return [others, 'in:your-youtube'].filter((part) => part.length > 0).join(' ');
+  }
+  return siteFilter(unmined, key, value);
+}
+
+/** `withQueueFilter` for every other source. */
+function siteFilter(bar: string, key: FilterKey, value: string): string {
   const { preset, rest } = takePreset(bar);
   const typed = parseWebSearch(key === 'type' ? rest : withFilter(rest, key, value));
   const lookup = typed.source === QUEUE_LOOKUP_SOURCE && key !== 'type';
@@ -184,6 +216,37 @@ export function roomListable(
   if (item.media !== undefined && item.media.copies.length > 0) return true;
   const link = watchLinkForItem(item);
   return link !== null && isQueueableWebLink(link);
+}
+
+/** A person's own videos, as the YouTube link read them. */
+export type MineLists = { liked: readonly WebItem[]; uploads: readonly WebItem[]; playlistVideos: readonly WebItem[] };
+
+/**
+ * YOUR YOUTUBE's rows: likes (newest like first), new uploads (newest first) and playlist videos take turns, each video
+ * once. The words narrow them as they are typed, part words too, against the title and the channel (`vibe:on` takes any
+ * word, else every word); `from:` keeps a channel; BOOKS keeps what says audiobook; DATE orders by the video's own day.
+ * There are no counts here, so POPULAR is the plain order.
+ */
+export function mineRows(lists: MineLists, plan: Pick<QueueSearchPlan, 'words' | 'preset' | 'authors' | 'vibe' | 'sort'>): WebItem[] {
+  const newestFirst = (a: WebItem, b: WebItem) => b.publishedAt.localeCompare(a.publishedAt);
+  const turns = [lists.liked, [...lists.uploads].sort(newestFirst), lists.playlistVideos];
+  const once = new Map<string, WebItem>();
+  for (let at = 0; at < Math.max(...turns.map((list) => list.length)); at += 1) {
+    for (const list of turns) if (at < list.length && !once.has(list[at].id)) once.set(list[at].id, list[at]);
+  }
+  const lower = (text: string) => text.normalize('NFKC').toLowerCase();
+  const wanted = lower(plan.words).split(/\s+/).filter((word) => word.length > 0);
+  const authors = authorList(plan.authors);
+  const rows = [...once.values()].filter((item) => {
+    if (!roomListable(item, 'video', false)) return false;
+    if (authors !== null && !matchesAuthor(item, authors)) return false;
+    if (plan.preset === 'books' && !lower(item.title).includes(AUDIOBOOK_WORD)) return false;
+    const have = lower(`${item.title} ${item.creator ?? ''}`);
+    if (wanted.length === 0) return true;
+    return plan.vibe ? wanted.some((word) => have.includes(word)) : wanted.every((word) => have.includes(word));
+  });
+  if (plan.sort.sort !== 'date') return rows;
+  return rows.sort(plan.sort.dir === 'asc' ? (a, b) => -newestFirst(a, b) : newestFirst);
 }
 
 /** Black: nothing on screen - no current play, or one the queue no longer holds. */
