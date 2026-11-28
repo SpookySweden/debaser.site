@@ -1359,6 +1359,29 @@ async function ownEyeFirst(browser) {
     ok(!net.asked.some((each) => each.path === '/a'), 'and the server asks nothing for it');
     ok(/OWN EYE: YOUR OWN BROWSER/.test(await page.locator('[data-seeing-status]').innerText()), 'which the status line says');
     ok((await page.locator('[data-seeing-add-site]').getAttribute('data-seeing-add-site')) === 'on' && /ON THE LIST: seeing-fixture\.org/.test(await page.locator('[data-seeing-add-site]').innerText()), 'ADD THIS SITE says the site in front is on the list');
+    // Part 3 (known-tab.ts): a page that belongs in a tab opens as one big key and the reason, never a broken page, and nothing is pressed for him.
+    const tabKey = page.locator('[data-seeing-own="tab"]');
+    const tabsBefore = (await opened()).length;
+    await go(page, 'https://discord.com/channels/@me');
+    await tabKey.waitFor({ timeout: 8000 });
+    ok((await tabKey.getAttribute('data-seeing-own-why')) === 'known' && (await page.locator('[data-seeing-own-frame]').count()) === 0 && /DISCORD SHOWS ONLY ITS SIGN-IN INSIDE ANOTHER SITE/.test(await tabKey.innerText()) && (await opened()).length === tabsBefore, "Discord (round 1) opens as the IN A TAB key with the reason: no frame, and no tab opened by itself");
+    ok((await tabKey.locator('[data-seeing-own-tab]').innerText()).trim() === 'OPEN discord.com IN A TAB ↗' && (await tabKey.getByRole('button', { name: '[ FROM THE HOUSE ]' }).count()) === 1, 'the key names the site, and the house is offered beside it');
+    await tabKey.locator('[data-seeing-own-tab]').click();
+    await page.waitForTimeout(300);
+    ok((await opened()).at(-1) === 'https://discord.com/channels/@me' && (await opened()).length === tabsBefore + 1, 'pressed, it opens that page in a tab of his browser, once');
+    await go(page, 'https://accounts.google.com/signin');
+    await page.waitForFunction(() => document.querySelector('[data-seeing-own="tab"]')?.getAttribute('data-seeing-own-why') === 'sign-in', null, { timeout: 8000 });
+    ok(/A SIGN-IN, BANK OR PAYMENT PAGE IS NEVER SHOWN INSIDE ANYTHING/.test(await tabKey.innerText()) && (await tabKey.getByRole('button', { name: '[ FROM THE HOUSE ]' }).count()) === 0 && (await page.locator('[data-seeing-own-frame]').count()) === 0, 'a sign-in page: the tab key alone, never framed, never the house');
+    // A page that stops at a site's are-you-a-person check: the extension says its title, and the frame turns into the same key.
+    const stoppedPage = `${SITE}/b`;
+    await go(page, stoppedPage);
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, stoppedPage);
+    await page.evaluate((href) => window.hearAt({ see: 'at', href, title: 'Prove your humanity' }), stoppedPage);
+    await page.waitForFunction(() => document.querySelector('[data-seeing-own="tab"]')?.getAttribute('data-seeing-own-why') === 'check', null, { timeout: 5000 });
+    ok(/BROWSER NEVER ANSWERS THOSE/.test(await tabKey.innerText()) && (await page.locator('[data-seeing-own-frame]').count()) === 0 && (await opened()).length === tabsBefore + 1, "a robot check in the frame (Reddit's words) turns into the tab key and says BROWSER never answers it; nothing is opened by itself");
+    await go(page, `${SITE}/a`);
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE}/a`, { timeout: 8000 }).catch(() => undefined);
+    ok((await page.locator('[data-seeing-own-frame]').getAttribute('src').catch(() => null)) === `${SITE}/a` && (await tabKey.count()) === 0, 'and the next address in that tab is shown here again: the check is held for the page it stopped, not the tab');
     await page.getByRole('button', { name: '[ FROM THE HOUSE ]' }).click();
     await say(page, 'SERVER EYE');
     ok(net.asked.some((each) => each.path === '/a'), 'FROM THE HOUSE is the server, once');

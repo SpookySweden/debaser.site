@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { explain, NOTE } from '../../lib/ui/explain';
 import { PLATE, PLATE_MAIN, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { youtubeId } from '../../lib/watch/links';
+import { checkTab, knownTab } from '../../lib/seeing/known-tab';
 
 /** What the frame may do: run, keep its own site's sign-in, send forms, open windows of its own; never move this page. */
 export const OWN_FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
@@ -151,6 +152,33 @@ export default function SeeingOwnFrame({ address, onList, named, site, at, onTab
       </button>
     </>
   );
+  // A page known to belong in a tab (a sign-in, bank or payment page, or a site round 1 found stops itself in here), or one whose title says
+  // the site stopped to ask whether a person is there: one big key to a tab of the browser and the reason, never a broken page. BROWSER
+  // never presses it for the reader, and never answers such a check (D1).
+  // A check is held for the address it stopped (the frame is gone, so nothing new is said): another address in this tab is framed afresh.
+  const [stoppedAt, setStoppedAt] = useState<{ at: { href: string; title: string }; address: string } | null>(null);
+  if (at !== null && stoppedAt?.at !== at && checkTab(at.title) !== null) setStoppedAt({ at, address });
+  const stopped = stoppedAt !== null && stoppedAt.address === address ? checkTab(stoppedAt.at.title) : null;
+  const toTab = embedded ? null : (knownTab(address) ?? stopped);
+  if (toTab !== null) {
+    return (
+      <div className="seeing-acquiring flex min-w-0 flex-1 items-center justify-center p-4" data-seeing-own="tab" data-seeing-own-why={toTab.kind}>
+        <div className="frame max-w-prose min-w-0 bg-paper p-3 text-label text-ink">
+          <p className="mt-1" data-seeing-own-why-line>{toTab.line}</p>
+          <p className="mt-2 flex flex-wrap gap-1">
+            <button type="button" onClick={onTab} title="In an ordinary tab of your browser, where every site works as usual" className={PLATE_MAIN} data-seeing-own-tab {...explain(`Opens ${site} in an ordinary tab of your own browser, beside this one.`, 'Signed in as you, exactly as in your browser. BROWSER stays here with your tabs as you left them.', NOTE.leaves)}>
+              OPEN {site} IN A TAB ↗
+            </button>
+            {toTab.kind === 'sign-in' ? null : (
+              <button type="button" onClick={onHouse} title="Looked at from the house: never signed in, rebuilt through the lenses" className={PLATE} {...explain('Shows this page here as the server sees it: from the house, never signed in, rebuilt through the lenses.', 'A site that stops the house too says so.', 'THE SITE NAME AND THE TIME ARE WRITTEN DOWN.')}>
+                [ FROM THE HOUSE ]
+              </button>
+            )}
+          </p>
+        </div>
+      </div>
+    );
+  }
   if (onList === false && !embedded) {
     return (
       <div className="seeing-acquiring flex min-w-0 flex-1 items-center justify-center p-4" data-seeing-own="add">

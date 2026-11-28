@@ -234,6 +234,15 @@ Each can be changed later by saying so.
     allows no scripts stops it. Not cleared: that the key asks the network for nothing in Firefox (one short run of the request order
     settles it first). Agreed with the coordinator: rule B goes into extension 0.9.0 (works in all three), and the final 0.9.x is
     ported to Firefox once, after it (a signed install from debaser.site needs Luke's own Mozilla account; asked when the port is next).
+77. **IN A TAB as smooth as it can be** (2026-11-28, the coordinator's GO for part 3 of the daily plan, on round 1's table, decision 70):
+    OWN EYE shows a page that belongs in a tab as one big `OPEN <site> IN A TAB ↗` key and a line saying why, instead of a broken or
+    stopped page. Three kinds, in ONE list, `app/lib/seeing/known-tab.ts`: a sign-in, bank or payment page (the house's own list, the one
+    the server's eye refuses; the key alone, never the house), a site round 1 found stops itself inside another site (Discord: only its
+    sign-in; Amazon: its own robot check fails inside), and a page whose title, as the extension reads it, is a site's are-you-a-person
+    check (Reddit's and Amazon's wordings added to `bot-check.ts`). BROWSER never presses the key for him and never answers such a check;
+    a check is held for the page it stopped, so the next address in that tab is shown again. A site joins the list there, with what was
+    seen and when. With extension 0.9.0's REAL PAGE (decision 73) most of these open as real pages instead; the list then means "never
+    INSIDE DEBASER".
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

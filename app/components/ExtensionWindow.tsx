@@ -69,10 +69,11 @@ function ExtensionPanel() {
 const TRUST = "IT LETS THIS SITE CHANGE THE EXTENSION'S CODE: WHOEVER RUNS THIS SITE COULD.";
 /**
  * Where the bookmarks-bar key does nothing: the pages are from the drive's table (`scripts/drive-bookmark-key.cjs`, Edge), and a browser's
- * own pages never run a bookmark's code. Chrome and Firefox are tried next (the Firefox trial); the line names what was tried.
+ * own pages never run a bookmark's code. The Firefox trial (2026-11-28, SPEC decision 76) ran the same table in Firefox 161 and Chrome 158:
+ * the same pages work, and only a page that allows no scripts stops it. The line names what was tried.
  */
 const BOOKMARK_WONT =
-  'WHERE IT WON\'T WORK: ON A PAGE THAT ALLOWS NO SCRIPTS AT ALL (A RAW FILE ON GITHUB, FOR ONE), ON YOUR BROWSER\'S OWN PAGES (SETTINGS, A NEW TAB, ITS ADD-ONS STORE) AND IN A PDF. IT SIGNS YOU IN TO NOTHING AND SHOWS NOTHING INSIDE DEBASER: IT IS THE LENSES AND MEDIA ONLY. TRIED IN EDGE SO FAR; CHROME AND FIREFOX COME NEXT.';
+  'WHERE IT WON\'T WORK: ON A PAGE THAT ALLOWS NO SCRIPTS AT ALL (A RAW FILE ON GITHUB, FOR ONE), ON YOUR BROWSER\'S OWN PAGES (SETTINGS, A NEW TAB, ITS ADD-ONS STORE) AND IN A PDF. IT SIGNS YOU IN TO NOTHING AND SHOWS NOTHING INSIDE DEBASER: IT IS THE LENSES AND MEDIA ONLY. TRIED IN EDGE, CHROME AND FIREFOX, EVEN ON PAGES WITH STRICT SCRIPT RULES.';
 const STORE_NAME: Record<Browser, string> ={ chrome: 'THE CHROME WEB STORE', edge: 'THE EDGE ADD-ONS STORE' };
 
 /** The store this browser gets it from, once that store has it: Edge's own, or Chrome's (Edge can take Chrome's too, once allowed). */

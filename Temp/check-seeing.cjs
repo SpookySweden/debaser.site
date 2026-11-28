@@ -1,7 +1,7 @@
 /*
  * BROWSER, the DEBASER SEEING MACHINE, Phase 1 (SPEC-seeing-machine.md, Luke 2026-11-23): the pure parts of the shell.
  * (scripts/drive-see.cjs drives the page itself in a browser, on every theme.)
- *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-seeing.cjs
  *
  * - an address: http and https only, no user names or passwords, no control characters, bare names get https, words are refused
@@ -534,6 +534,43 @@ for (const file of [...files('app/lib/seeing'), ...files('app/components/seeing'
   assert.equal(isBotCheck({ title: 'Just a moment in history', html: '', status: 200 }), false, 'a title that only starts so is a page');
   assert.equal(isBotCheck({ title: 'A page about Cloudflare challenges', html: 'challenges.cloudflare.com', status: 200 }), false, 'an article about them is not one');
   assert.equal(isBotCheck({ title: 'Not found', html: '', status: 404 }), false);
+  // Round 1's wordings (Reddit twice, Amazon), by their titles alone.
+  for (const title of ['Prove your humanity', "You've been blocked by network security", 'You’ve been blocked by network security.', 'Max challenge attempts exceeded']) {
+    assert.equal(isBotCheck({ title, html: '', status: null }), true, `round 1's check: ${title}`);
+  }
+  assert.equal(isBotCheck({ title: 'How to prove your humanity online: a guide', html: '', status: 200 }), false, 'an article that starts so is a page');
+
+  // Part 3: pages that belong in a tab (known-tab.ts): sign-ins, banks and payments from the house's list, round 1's two sites, a check's title.
+  const { knownTab, checkTab, KNOWN_TAB, SIGN_IN_LISTS } = require(`${OUT}known-tab.js`);
+  // Page code holds its own copy of the house's sign-in list (it never reaches the server's files): held equal to server/sign-ins.ts.
+  {
+    const ts = require('typescript');
+    const source = fs.readFileSync(path.join(ROOT, 'app/lib/seeing/server/sign-ins.ts'), 'utf8');
+    const server = {};
+    new Function('exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(server);
+    for (const name of ['SIGN_IN_HOSTS', 'SIGN_IN_NAMES', 'BANKS']) assert.deepEqual([...SIGN_IN_LISTS[name]], [...server[name]], `known-tab.ts's ${name} is the server's`);
+    const { refusesSignIn } = server;
+    for (const address of ['https://discord.com/login', 'https://github.com/login/oauth', 'https://github.com/loginx', 'https://id.twitch.tv/', 'https://x.okta.com/', 'https://wise.com/', 'https://example.org/login']) {
+      assert.equal(knownTab(address)?.kind === 'sign-in', refusesSignIn(new URL(address)) !== null, `the same answer as the server's for ${address}`);
+    }
+  }
+  assert.equal(knownTab('https://discord.com/channels/@me')?.kind, 'known', 'Discord opens as the tab key');
+  assert.equal(knownTab('https://discord.com/login')?.kind, 'sign-in', "Discord's sign-in page is a sign-in first");
+  assert.equal(knownTab('https://www.amazon.co.uk/dp/B000')?.kind, 'known', 'Amazon (UK), any page of it');
+  assert.equal(knownTab('https://smile.amazon.com/')?.kind, 'known', 'a place inside amazon.com');
+  assert.equal(knownTab('https://accounts.google.com/signin')?.kind, 'sign-in', 'a sign-in page');
+  assert.equal(knownTab('https://www.paypal.com/checkout')?.kind, 'sign-in', 'a payment page');
+  assert.equal(knownTab('https://online.monzo.com/')?.kind, 'sign-in', 'a bank');
+  for (const address of ['https://en.wikipedia.org/wiki/Comics', 'https://notdiscord.com/', 'https://amazon.com.example.org/', 'https://github.com/', 'see:test', 'not an address', 'javascript:discord.com']) {
+    assert.equal(knownTab(address), null, `shown as usual: ${address}`);
+  }
+  assert.ok(knownTab('https://discord.com/').line.length > 20 && /TAB/.test(knownTab('https://accounts.google.com/').line), 'each says why');
+  assert.ok(KNOWN_TAB.every((each) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(each.site) && each.why === each.why.toUpperCase()), 'the list: plain site names, the why in capitals');
+  assert.equal(checkTab('Prove your humanity')?.kind, 'check', 'a check by its title turns into the tab key');
+  assert.equal(checkTab('Just a moment...')?.kind, 'check');
+  assert.equal(checkTab('Wikipedia, the free encyclopedia'), null);
+  assert.equal(checkTab(''), null);
+  assert.equal(checkTab(null), null);
   console.log(`BROWSER: addresses, tabs, the frame, ${pairs} pairs over ${THEMES.length} themes, the module`);
 })().catch((error) => {
   console.error(error);
