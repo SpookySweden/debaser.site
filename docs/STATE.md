@@ -85,9 +85,16 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   coordinator gave the go. SERVER's half is on `main`: the owner's pass (`/api/screens/site-way`), the gateway
   carrying real frames, sound and control between a browser and the PC's engine without ever queueing, and the
   20 GB month counted in `G:\DEBASER-HOST\screens-site-usage.json` (no database; a lost file restarts that month's
-  count), proved against a pretend engine. The PC's half is built and tested on the gaming PC (50 of 50 tests,
-  2026-11-28; file SHA256 9E7E38A5...1D96) but NOT installed: the PC still runs B2CE8AF3...; NOT there yet: the
-  browser's side is not written, the gateway is not kept running and no page asks for it. No real picture has gone through the site.
+  count), proved against a pretend engine. The PC's half (50 of 50 tests, 2026-11-28) RUNS ON THE GAMING PC since
+  2026-11-28 19:07Z (file SHA256 9E7E38A5...1D96, swapped in on Luke's word "swap, and add the gateway now"; the
+  engine before it kept as `debaser-engine.before-site-way-2026-11-28.exe`; its router port opened again), and the
+  gateway is on SERVER's kept-running list since 19:07Z (`site-way-gateway` in services.json, a copy in
+  `G:\DEBASER-HOST\site-way-gateway`, listening on 127.0.0.1:8481 only). One look through it from SERVER, no browser
+  (19:08Z): the PC's own picture came through, 168 pictures in 3 s at 1720x720, about 3.3 Mbit/s, the engine saying
+  `THROUGH THE SITE` while it was watched and letting go after. The page's side is built and live but HIDDEN
+  (2026-11-28): only a browser carrying a drive's mark takes that way; proved locally by
+  `scripts/drive-screens-site.cjs` (7 of 7: picture, a lost frame recovered, sound on and off, pointer and keys,
+  letting go, hidden without the mark). NOT there yet: the reveal (no real visitor is sent that way yet).
 - REMOTE from any Wi-Fi (REMOTE-ANYWHERE; plan `remote-anywhere-plan.md` in the 69ad notes folder): three ways, tried in
   order: the direct line as today; a port on his router opened by the PC's engine itself (his "Yes, automatically"; the
   Virgin Hub 5 answers and has a public address, seen 2026-11-28); and through the site as the slow fallback (Luke,
@@ -132,8 +139,8 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   "Wait until sound works too"). Briefs and research: `remote-*.md` in the 69ad notes folder.
 - REMOTE from any Wi-Fi (2026-11-28): the engine that asks the router for a port is on the gaming PC and the port is
   open (above). Owed: his own try from his phone's hotspot, the only proof that it works away from home (the clicks
-  went to the coordinator with the swap's result). Later, each on his own word through the coordinator: the engine
-  with the way through the site (a second swap) and the site's gateway on SERVER's kept-running list.
+  went to the coordinator with the swap's result). Both of the later steps are done (2026-11-28 19:07Z, on his "swap,
+  and add the gateway now"): the engine with the way through the site, and its gateway kept running on SERVER.
 - SCREENS relay: activate Cloudflare Realtime/TURN on his account (he ticks the terms and pays himself), then paste the
   key into the RELAY KEY form.
 - Off-site backup (Proton Drive, task `DebaserOffsite`) is built but off until he runs

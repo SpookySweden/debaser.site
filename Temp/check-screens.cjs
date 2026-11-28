@@ -1,7 +1,7 @@
 /*
  * SCREENS in the site (SPEC-screens.md, phase 3, first slice): the owner's PC screen in his own room. Offline: the
  * only server it talks to is a pretend engine it starts itself on 127.0.0.1.
- *   npx tsc app/api/screens/host/route.ts app/api/screens/offer/route.ts app/api/screens/settings/route.ts app/api/screens/devices/route.ts app/api/screens/mail/route.ts app/api/screens/rdp/route.ts app/lib/screens/rdp-server.ts app/api/screens/site-way/route.ts app/lib/screens/site-way-server.ts app/lib/screens/keysyms.ts app/lib/screens/net-route.ts app/lib/screens/frame-times.ts app/lib/screens/relay-server.ts app/api/screens/ice/route.ts app/api/screens/relay/route.ts app/lib/screens/device-mail.ts app/components/RoomDeviceScreen.tsx app/components/DeviceShareGate.tsx app/lib/screens/wishes.ts app/lib/screens/wire.ts app/lib/screens/key-gate.ts app/components/ScreenKeyGate.tsx app/lib/watch/canvas.ts node_modules/next/types/global.d.ts --outDir Temp/out-screens --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --jsx react-jsx
+ *   npx tsc app/api/screens/host/route.ts app/api/screens/offer/route.ts app/api/screens/settings/route.ts app/api/screens/devices/route.ts app/api/screens/mail/route.ts app/api/screens/rdp/route.ts app/lib/screens/rdp-server.ts app/api/screens/site-way/route.ts app/lib/screens/site-way-server.ts app/lib/screens/keysyms.ts app/lib/screens/net-route.ts app/lib/screens/site-way-wire.ts app/lib/screens/frame-times.ts app/lib/screens/relay-server.ts app/api/screens/ice/route.ts app/api/screens/relay/route.ts app/lib/screens/device-mail.ts app/components/RoomDeviceScreen.tsx app/components/DeviceShareGate.tsx app/lib/screens/wishes.ts app/lib/screens/wire.ts app/lib/screens/key-gate.ts app/components/ScreenKeyGate.tsx app/lib/watch/canvas.ts node_modules/next/types/global.d.ts --outDir Temp/out-screens --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --jsx react-jsx
  *   node Temp/check-screens.cjs
  *
  * - WHERE THE ENGINE IS: `SCREENS_ENGINE_URL` is taken only when it is a plain http address on this PC itself; anything
@@ -834,6 +834,7 @@ async function main() {
     );
     ok(/ROUTER PORT OPENED BY THE ENGINE/.test(route.ROUTE_WORDS['internet-port'].label) && /gives it back/.test(route.ROUTE_WORDS['internet-port'].tip), 'that route says the engine opened the port and gives it back');
     ok(!/no port (is )?opened on the router/i.test(route.DIRECT_WORDS.tip + route.ROUTE_WORDS.lan.tip), 'and nothing still says no port is ever opened on the router');
+    ok(/THROUGH THE SITE/.test(route.ROUTE_WORDS.site.label) && /720 lines/.test(route.ROUTE_WORDS.site.tip) && /20 GB/.test(route.ROUTE_WORDS.site.tip), 'the way through the site says so, and its tip names the 720-line hold and the month\'s 20 GB');
     same(wishes.routerPortSays(wishes.hostSettingsFrom(ENGINE_SAYS)), null, 'an engine never told to ask the router says nothing about a port');
     ok(/^ROUTER PORT: OPEN \(57295\)\n/.test(wishes.routerPortSays(opened)) && /gives it back when it stops/.test(wishes.routerPortSays(opened)), 'an open port is named, with how long it is held');
     ok(/^ROUTER PORT: NOT GIVEN\n/.test(wishes.routerPortSays(refused)) && wishes.routerPortSays(refused).includes('error 606: Action not authorized') && /Nothing is open on the router/.test(wishes.routerPortSays(refused)), 'a refusal is said with the router\'s own answer, and that nothing is open');
@@ -883,7 +884,37 @@ async function main() {
     // file anywhere in the site names the route.
     same(files.filter(({ text }) => /site-socket/.test(text)).map(({ file }) => file), ['app/lib/screens/site-way-server.ts'], 'HIDDEN: only the server\'s own file names the socket of the way through the site');
     same(files.filter(({ text }) => /site-way-server/.test(text)).map(({ file }) => file), ['app/api/screens/site-way/route.ts'], 'HIDDEN: only its one route uses that file');
-    same(files.filter(({ file, text }) => /screens\/site-way(?!-server)/.test(text) && !['app/api/screens/site-way/route.ts', 'app/lib/screens/site-way-server.ts'].includes(file)).map(({ file }) => file), [], 'HIDDEN: no page, component or browser file asks that route');
+    same(files.filter(({ file, text }) => /screens\/site-way(?!-server)/.test(text) && !['app/api/screens/site-way/route.ts', 'app/lib/screens/site-way-server.ts', 'app/lib/screens/site-way-client.ts'].includes(file)).map(({ file }) => file), [], 'HIDDEN: no page or component asks that route, only the way\'s own browser side');
+    // Push 5 wrote that browser side (site-way-client.ts); it stays hidden behind the local drive's mark alone.
+    same(files.filter(({ text }) => /['"]\.\/site-way-client['"]/.test(text)).map(({ file }) => file), ['app/lib/screens/session.ts'], 'HIDDEN: the browser side is used by REMOTE\'s session alone');
+    const sessionText = files.find(({ file }) => file === 'app/lib/screens/session.ts').text;
+    same((sessionText.match(/new SiteWayConnection\(/g) || []).length, 1, 'HIDDEN: and made in one place');
+    ok(/this\.engine === 'pc' && driveWantsSiteWay\(\) \? new SiteWayConnection\(hooks\) : new ScreenConnection\(hooks\)/.test(sessionText), 'HIDDEN: only for THE PC, and only when the drive\'s mark asks for it');
+    const hostClientText = files.find(({ file }) => file === 'app/lib/screens/host-client.ts').text;
+    ok(/export function driveWantsSiteWay\(\): boolean \{\s*if \(!hosts\.pc\.drive\) return false;/.test(hostClientText), 'HIDDEN: that mark counts only when the site\'s server says it was opened for a drive, which a production server cannot say');
+    const siteWire = require(path.join(OUT, 'lib/screens/site-way-wire.js'));
+    {
+      const message = new ArrayBuffer(13 + 10);
+      const view = new DataView(message);
+      view.setUint8(0, 2);
+      view.setUint32(1, 4_000_000_000);
+      view.setFloat64(5, 1234.5);
+      view.setUint32(13, 1);
+      view.setUint32(17, 5);
+      new Uint8Array(message).set([0xaa, 0xbb], 21);
+      const read = siteWire.readSiteMessage(message);
+      same([read.kind, read.number, read.leftAt, read.contents.length, read.contents[8], read.contents[9]], [2, 4_000_000_000, 1234.5, 10, 0xaa, 0xbb], 'the browser reads the gateway\'s 13-byte header (what, number, when it left) and the contents after it');
+      same(siteWire.placeInTime(read.contents), 2 ** 32 + 5, 'and the place in time as 8 bytes, big-endian, past 32 bits');
+      same([siteWire.readSiteMessage(new ArrayBuffer(12)), siteWire.placeInTime(new Uint8Array(7))], [null, null], 'too short to be a message, or a place in time: nothing');
+    }
+    same([...siteWire.siteControlMessage(16, new Uint8Array([1, 2, 3]))], [16, 1, 2, 3], 'keys go as 16 then the bytes');
+    same([...siteWire.siteControlMessage(18)], [18], '"send a full picture" is the one byte 18');
+    same(siteWire.avcCodecOf(new Uint8Array([0, 0, 0, 1, 0x67, 0x42, 0xc0, 0x1f, 0x99, 0, 0, 1, 0x68, 0xce])), 'avc1.42c01f', 'the decoder\'s name is read from the sequence settings in a full picture (4-byte start)');
+    same(siteWire.avcCodecOf(new Uint8Array([0, 0, 1, 0x09, 0xf0, 0, 0, 1, 0x27, 0x64, 0x00, 0x33, 0x01])), 'avc1.640033', 'after another unit, with a 3-byte start');
+    same(siteWire.avcCodecOf(new Uint8Array([0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00])), null, 'and a picture without them names nothing');
+    same([siteWire.siteSocketUrl('/api/x', 'https://debaser.site/room/a'), siteWire.siteSocketUrl('/api/x', 'http://127.0.0.1:3391/r'), siteWire.siteSocketUrl('ws://127.0.0.1:8499/api/x', 'http://127.0.0.1:3391/r')], ['wss://debaser.site/api/x', 'ws://127.0.0.1:3391/api/x', 'ws://127.0.0.1:8499/api/x'], 'the socket is opened at wss:// on the site, ws:// on a local drive, or the drive\'s own address');
+    same([siteWire.pictureRule(true, 9, 3, true, 9), siteWire.pictureRule(false, 4, 3, false, 0), siteWire.pictureRule(false, 5, 3, false, 0), siteWire.pictureRule(false, 4, 3, true, 0), siteWire.pictureRule(false, 4, 3, false, siteWire.SITE_MOST_DECODING)], ['decode', 'decode', 'drop', 'drop', 'drop'], 'NEVER QUEUEING in the browser: a full picture always decodes; the next frame decodes; one after a gap, while a full picture is awaited, or with the decoder full is dropped');
+    same([siteWire.soundStart(0, 10), siteWire.soundStart(10.1, 10), siteWire.soundStart(10.2, 10)], [10 + siteWire.SOUND_LEAD_S, 10.1, null], 'sound that fell behind starts a little ahead; sound a little ahead plays on; sound too far ahead is dropped');
     ok(!/['"]use client['"]/.test(files.find(({ file }) => file === 'app/lib/screens/site-way-server.ts').text), 'and the file is not a browser file');
   }
 
@@ -1194,16 +1225,22 @@ async function main() {
       engine.mode = 'ok';
 
       // The count: every byte to and from a browser, kept in the file.
+      // Read around the count, not once beside it: frames still arriving and the gateway's words every ten seconds keep it
+      // growing, and on a busy SERVER a single reading next to it fell outside a fixed margin (2026-11-28).
+      const receivedNow = () => owner.bytes.reduce((sum, message) => sum + message.length, 0);
+      const receivedBefore = receivedNow();
       const counted = (await healthNow()).month.usedBytes;
-      const received = owner.bytes.reduce((sum, message) => sum + message.length, 0);
-      ok(counted > received && counted < received + 4000, `what was sent is counted (${counted} bytes for ${received} of picture and sound, plus the words and the browser's own)`);
-      ok(await until(() => { try { return JSON.parse(fs.readFileSync(usageFile, 'utf8')).bytes === counted; } catch { return false; } }), 'and the file holds the same figure');
+      const receivedAfter = receivedNow();
+      const words = owner.texts.reduce((sum, text) => sum + JSON.stringify(text).length + 2, 0);
+      ok(counted > receivedBefore && counted < receivedAfter + words + 4000, `what was sent is counted (${counted} bytes for ${receivedBefore}-${receivedAfter} of picture and sound, ${words} of words, plus the browser's own)`);
+      ok(await until(() => { try { const kept = JSON.parse(fs.readFileSync(usageFile, 'utf8')).bytes; return kept >= counted && kept < counted + 4000; } catch { return false; } }), 'and the file holds the same figure (or the few bytes said since)');
       same(JSON.parse(fs.readFileSync(usageFile, 'utf8')).month, siteWay.monthOf(), 'under this month');
       await gateway.stop();
+      const kept = JSON.parse(fs.readFileSync(usageFile, 'utf8')).bytes;
 
       // Started again with the file: it carries on. With a limit a little above that: it stops in the middle and says so.
-      gateway = await startGateway({ DEBASER_SITE_WAY_LIMIT_BYTES: String(counted + 5000) });
-      same((await healthNow()).month, { name: siteWay.monthOf(), usedBytes: counted, limitBytes: counted + 5000 }, 'a gateway started again reads the count back');
+      gateway = await startGateway({ DEBASER_SITE_WAY_LIMIT_BYTES: String(kept + 5000) });
+      same((await healthNow()).month, { name: siteWay.monthOf(), usedBytes: kept, limitBytes: kept + 5000 }, 'a gateway started again reads the count back');
       engine.mode = 'flood';
       engine.requests.length = 0;
       const flooded = browser(gateway.port, goodPass());
@@ -1211,7 +1248,7 @@ async function main() {
       const through = flooded.bytes.reduce((sum, message) => sum + message.length, 0);
       ok(through >= 3000 && through <= 6100, `the gateway itself stopped at the limit (${through} bytes of picture got through, of 40,520 sent by the engine)`);
       same(flooded.texts.at(-1).ended, siteWay.USED_UP, 'and said why');
-      ok((await healthNow()).month.usedBytes >= counted + 5000, 'the month is used up');
+      ok((await healthNow()).month.usedBytes >= kept + 5000, 'the month is used up');
       const late = browser(gateway.port, goodPass());
       ok(await until(() => late.closed), 'after that, even a good pass: closed');
       same([late.bytes.length, late.texts.at(-1).ended, engine.requests.length], [0, siteWay.USED_UP, 1], 'no picture, the same words, and the engine not asked again');

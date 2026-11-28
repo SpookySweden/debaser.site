@@ -1,10 +1,11 @@
 import { fullscreenBox } from '../ui/whole-site-fullscreen';
-import { ScreenConnection, type StreamStats } from './connection';
+import { ScreenConnection, type ConnectionHooks, type StreamStats } from './connection';
 import { routeThroughRouterPort, type NetRoute } from './net-route';
 import { ScreenControl, canLockKeyboard } from './control';
 import { ScreenDrawing } from './drawing';
-import { pretendNotThisPc, screenHostNow, talkToSettings, type EngineId, type SettingsAnswer } from './host-client';
+import { driveWantsSiteWay, pretendNotThisPc, screenHostNow, talkToSettings, type EngineId, type SettingsAnswer } from './host-client';
 import { ScreenPointerShape } from './pointer-shape';
+import { SiteWayConnection } from './site-way-client';
 import { soundMessage } from './wire';
 import {
   DEFAULT_WISHES,
@@ -167,7 +168,7 @@ export class ScreenSession {
   private numbers = FIRST_STATE.numbers;
   private readout = FIRST_STATE.readout;
 
-  private connection: ScreenConnection | null = null;
+  private connection: ScreenConnection | SiteWayConnection | null = null;
   private drawing: ScreenDrawing | null = null;
   private control: ScreenControl | null = null;
   private pointerShape: ScreenPointerShape | null = null;
@@ -356,7 +357,7 @@ export class ScreenSession {
     if (parts === null) return;
     const life = this.life;
     this.problem = '';
-    const connection = new ScreenConnection({
+    const hooks: ConnectionHooks = {
       engine: this.engine,
       onTrack: (track, stream) => {
         if (!this.alive(life)) return;
@@ -399,7 +400,10 @@ export class ScreenSession {
       },
       onPcSays: (bytes) => this.control?.heard(bytes),
       onKeysClosed: () => this.control?.channelClosed(),
-    });
+    };
+    // THROUGH THE SITE is hidden until picture, control and sound all work (Luke, 2026-11-28: "Wait until sound works
+    // too"): only a local drive's browser takes it, and only to THE PC.
+    const connection = this.engine === 'pc' && driveWantsSiteWay() ? new SiteWayConnection(hooks) : new ScreenConnection(hooks);
     this.connection = connection;
     connection.start().catch((error: unknown) => {
       if (!this.alive(life) || this.connection !== connection) return;

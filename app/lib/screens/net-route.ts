@@ -14,8 +14,9 @@ import { isLoopbackAddress } from './wire';
 
 /** this-pc: the browser is on the PC itself. lan: straight across the home network. internet: straight, but over the
  * internet. internet-port: the same, arriving at the port the engine had the router open for it. relay: through a
- * relay server. tunnel: through the Cloudflare tunnel to the PC. */
-export type NetRoute = 'this-pc' | 'lan' | 'internet' | 'internet-port' | 'relay' | 'tunnel';
+ * relay server. tunnel: through the Cloudflare tunnel to the PC. site: through debaser.site itself (its websocket, the
+ * gateway on the server, then the home network to the PC: site-way-client.ts). */
+export type NetRoute = 'this-pc' | 'lan' | 'internet' | 'internet-port' | 'relay' | 'tunnel' | 'site';
 
 /** Before connecting, for our engine and other devices: which way it will go is only known once connected. */
 export const DIRECT_WORDS = {
@@ -47,6 +48,10 @@ export const ROUTE_WORDS: Record<NetRoute, { label: string; tip: string }> = {
   tunnel: {
     label: 'OVER THE INTERNET (CLOUDFLARE TUNNEL)',
     tip: "Out to Cloudflare and back through the tunnel the PC dials out to (no port opened on the router), then across your home network from the PC to the server. It goes over the internet even when you are at home.",
+  },
+  site: {
+    label: 'OVER THE INTERNET (THROUGH THE SITE)',
+    tip: "Through debaser.site itself: to Cloudflare, down the tunnel to the server, then across the home network to the PC. Used because this network would not let a direct line through. Slower, held to 720 lines, and it counts against the month's 20 GB allowance.",
   },
 };
 

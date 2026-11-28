@@ -13,7 +13,8 @@
  *   takes control back
  *
  * HIDDEN (Luke, 2026-11-28: "Wait until sound works too"): no page asks for this address until picture, control and
- * sound all work. It is not on SERVER's kept-running list either: it runs only inside a check or a measurement.
+ * sound all work. Since 2026-11-28 19:07Z it is on SERVER's kept-running list (services.json, "site-way-gateway", a copy
+ * in G:\DEBASER-HOST\site-way-gateway; Luke: "add the gateway now"), waiting, with no page sending anyone to it yet.
  *
  * WHO GETS ANYTHING. Only a browser that says, as its first message and within three seconds, a pass the site's own
  * server made for the owner (POST /api/screens/site-way): signed with the secret the site already keeps on SERVER

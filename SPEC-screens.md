@@ -311,15 +311,24 @@ at an address the laptop is not really using, and the home router throws away th
    thousand bytes of it and the next good pass is refused without the engine being asked. Broken on purpose (a pass
    allowed twice; the allowance never stopping the picture) the check fails each time.
 
-   **The PC's half: built and tested, NOT installed.** The engine's side (`engine/src/site.rs`, its joins in
+   **The PC's half: built, tested and running on the gaming PC (since 2026-11-28 19:07Z).** The engine's side (`engine/src/site.rs`, its joins in
    `serve.rs`, and the cap: while a viewer is connected through the site the whole stream is held to 720 lines, 60
    frames a second and 3,500 kbit/s for everyone watching, said in the settings as `THROUGH THE SITE`) compiled on
    the gaming PC on 2026-11-28 with no warnings; 50 of 50 tests pass, and broken copies fail them (`engine/BENCH.md`).
-   The release file (SHA256 9E7E38A5…1D96) is not installed: until it is swapped in on Luke's own word, the engine
-   the PC runs answers the gateway with "nothing here", which the gateway says as `THE PC'S ENGINE IS TOO OLD FOR
-   THE WAY THROUGH THE SITE`. So no real picture has gone through the site yet.
-   Still to come after that: the page's side (decoding, drawing, sound and control in the browser), then the
-   reveal with the allowance line and the route's words.
+   The release file (SHA256 9E7E38A5…1D96) was swapped in on Luke's word ("swap, and add the gateway now"), and the
+   gateway went on SERVER's kept-running list the same minute (`site-way-gateway`, 127.0.0.1:8481 only). One look
+   through it from SERVER with no browser: the PC's own picture, 168 pictures in 3 s at 1720x720 and about 3.3
+   Mbit/s, the cap said as `THROUGH THE SITE` while watched and gone after.
+   **The page's side: built and proved locally, still hidden (2026-11-28).** `app/lib/screens/site-way-client.ts`
+   (one websocket; the engine's H.264 decoded by the browser's own decoder into the room's video; its Opus sound
+   decoded and played in its own element; keys and the pointer sent as the engine's own control messages) and
+   `site-way-wire.ts` (the small rules, asked by Temp/check-screens.cjs). Only a browser carrying the drive's mark
+   (`debaser.screens.drive.site-way`) takes it; every other browser takes the direct way as before. Proved by
+   `scripts/drive-screens-site.cjs` against a copy of the PC's own engine (dry run, a test tone) and the real gateway
+   on SERVER's 127.0.0.1: 7 of 7 (picture at 1280x720 through the site, a lost frame answered by a full picture,
+   sound on and off, the pointer and the letter A reaching the engine, both letting go, and hidden without the mark);
+   with the full-picture ask broken on purpose it fails. Still to come: the reveal (the automatic step down to this
+   way, the allowance line and the route's words) on Luke's word.
 
 **What is and is not proved.** The engine's tests play the router with the Virgin Hub 5's own recorded answers, and
 the Hub itself was asked read-only questions from SERVER (it offers the service and has a public address). Built and

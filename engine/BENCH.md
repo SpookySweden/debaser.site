@@ -542,7 +542,8 @@ Broken on purpose, one copy of each file with the breaks in it, the tests fail: 
 | D: sound to those who did not ask | `sound_goes_only_to_those_who_asked_and_never_piles_up` |
 | E: a viewer gone quiet is still sent the picture | `a_viewer_gone_quiet_is_sent_nothing_and_starts_again_when_it_is_back` |
 | F: the cap lets 1080 lines through | `limits_and_the_match_cap_win` and the serve test (1080 where 720 was wanted) |
-| G: "send a full picture" ignored; H: a sound asker told nothing | NOT SHOWN ALONE: they sat in the same copy of `serve.rs` as the cap's break F, which stopped the serve test before it reached them. A round with each alone was tried at 16:53Z and refused itself: League of Legends was running on the PC. |
+| G: "send a full picture" ignored | the serve test, alone at 18:58Z (`assertion failed: engine.want_keyframe.load(...)` at serve.rs:2785): 49 passed, 1 failed |
+| H: a sound asker told nothing | the serve test, alone at 18:58Z (its read of the engine's answer timed out at serve.rs:2729): 49 passed, 1 failed |
 
 Release file: **5,108,224 bytes, SHA256 9E7E38A536C0A6CCFC9A32F225BE3BAD605CF90653464BC8F4C6C61B1A0F1D96**, built in
 9 s (the first compile had done the rest), its usage line unchanged from the running engine's. It is NOT installed:
@@ -552,5 +553,5 @@ found (only its own untracked `bench/results/encode.json`, at f92dc478).
 One idle gateway on SERVER (no viewer, twenty seconds, a spare port): 54 MB held, 23 MB of it its own, 0.16 s of
 processor in total.
 
-Not proved: a real picture through the site (no browser side yet, and the new engine is not running anywhere); G and
-H alone (above); how it behaves on the real PC's encoder with a site line connected.
+Not proved: a real picture through the site (no browser side yet, and the new engine is not running anywhere);
+how it behaves on the real PC's encoder with a site line connected.

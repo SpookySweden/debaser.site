@@ -65,6 +65,23 @@ export function pretendNotThisPc(): boolean {
     return false;
   }
 }
+
+/** Where the local drive marks its browser to take the way THROUGH THE SITE (`scripts/drive-screens-site.cjs`). */
+const DRIVE_SITE_WAY = 'debaser.screens.drive.site-way';
+
+/**
+ * TEST ONLY, while the way through the site is hidden (Luke, 2026-11-28: "Wait until sound works too"): the drive's
+ * browser takes that way to THE PC instead of the direct one. Honoured only when the site's server says it was opened
+ * for the drive (`drive: true`), which a production server cannot say.
+ */
+export function driveWantsSiteWay(): boolean {
+  if (!hosts.pc.drive) return false;
+  try {
+    return window.localStorage.getItem(DRIVE_SITE_WAY) === '1';
+  } catch {
+    return false;
+  }
+}
 /** A room opening asks again, but never more often than this. */
 const ASK_AGAIN_AFTER_MS = 10_000;
 
