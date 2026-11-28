@@ -784,6 +784,23 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         listing={listing}
         onList={() => setListing(!listing)}
         onAll={searchAll}
+        end={
+          <SeeingLenses
+            lens={tab.lens}
+            settings={settings}
+            onSettings={setSettings}
+            newPages={newPages}
+            onNewPages={chooseNewPages}
+            onLens={(id) => {
+              // Remembered for the site in front: on a page OWN EYE shows, the one the frame got to.
+              const site = ownPage ?? address;
+              if (site !== null) rememberLens(site, id);
+              lensByDefault.current = null;
+              uncover();
+              change((all) => withLens(all, tab.id, id));
+            }}
+          />
+        }
       />
       {asked !== null ? (
         // A results page: the same words of another, one press.
@@ -800,24 +817,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             ))}
         </p>
       ) : null}
-      {/* The lenses and the tools share their lines, wrapping where they must (decision 38). */}
+      {/* The tools on their line, wrapping where they must (decision 38); the lenses are one key at the end of the address row (decision 78). */}
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pt-1" data-seeing-keyrow>
-      <SeeingLenses
-        lens={tab.lens}
-        settings={settings}
-        onSettings={setSettings}
-        newPages={newPages}
-        onNewPages={chooseNewPages}
-        onLens={(id) => {
-          // Remembered for the site in front: on a page OWN EYE shows, the one the frame got to.
-          const site = ownPage ?? address;
-          if (site !== null) rememberLens(site, id);
-          lensByDefault.current = null;
-          uncover();
-          change((all) => withLens(all, tab.id, id));
-        }}
-      />
-      <span aria-hidden="true" className="mx-1 hidden self-stretch border-l-line border-ink md:block" />
       <SeeingTools
         address={address}
         ready={seen !== null}

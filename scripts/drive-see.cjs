@@ -90,6 +90,18 @@ const go = async (page, text) => {
   await box(page).fill(text);
   await box(page).press('Enter');
 };
+// The lenses are one key with a list over the page (decision 78): the list is opened first when it is shut.
+const lensList = async (page) => {
+  const list = page.locator('[data-seeing-lens-list]');
+  if ((await list.count()) === 0) await page.locator('[data-seeing-lens-key]').click();
+  await list.waitFor({ timeout: 5000 });
+  return list;
+};
+// A lens picked shuts the list; a setting or NEW PAGES leaves it open, so it is shut here (Escape) unless `keep`, never left over the page.
+const pressLens = async (page, options, keep = false) => {
+  await (await lensList(page)).getByRole('button', options).first().click();
+  if (!keep && (await page.locator('[data-seeing-lens-list]').count()) > 0) await page.keyboard.press('Escape');
+};
 const machine = async (page) => {
   await page.goto(`${BASE}/browser`, { timeout: 90000, waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-seeing-tabs]', { timeout: 60000 });
@@ -115,6 +127,41 @@ async function shell(browser) {
   await inside(page).getByRole('heading', { name: 'The test page' }).waitFor();
   ok(/LENS: STANDARD · IN \d+(\.\d)? M?S$/.test((await status(page)).trim()), `the status line says how long it took (${await status(page)})`);
   ok((await tabs(page).first().innerText()).toUpperCase().includes('THE TEST PAGE'), "a tab wears its page's title");
+  // The lenses are one key at the end of the address row (decision 78): its list opens over the page and moves nothing; a pick, Escape or a
+  // press outside shuts it. The page in front is measured at 1440x900 (the height the row of lenses gave back).
+  {
+    const lensKey = page.locator('[data-seeing-lens-key]');
+    const list = page.locator('[data-seeing-lens-list]');
+    ok(/LENS: STANDARD/.test(await lensKey.innerText()) && (await list.count()) === 0, `the lens key says the lens in front, its list shut (${(await lensKey.innerText()).trim()})`);
+    const where = () => page.evaluate(() => ['[data-seeing-address]', '[data-seeing-frame]', '[data-seeing-lens-key]', '[data-seeing-tabs]'].map((one) => { const at = document.querySelector(one).getBoundingClientRect(); return [at.x, at.y, at.width, at.height].map(Math.round).join(','); }).join(' '));
+    const still = await where();
+    const stage = await page.evaluate(() => { const at = document.querySelector('[data-seeing-frame]').getBoundingClientRect(); return { top: Math.round(at.top), height: Math.round(at.height) }; });
+    ok(stage.height > 0, `the page in front starts ${stage.top} px down and is ${stage.height} px high at 1440x900`);
+    const keyRow = await page.evaluate(() => document.querySelector('[data-seeing-address]').closest('form').parentElement.contains(document.querySelector('[data-seeing-lens-key]')));
+    ok(keyRow, 'the lens key sits on the address row');
+    await lensKey.click();
+    await list.waitFor();
+    ok((await lensKey.getAttribute('aria-expanded')) === 'true', 'pressed, it opens its list');
+    const lensGroup = list.getByRole('group', { name: 'Lens' });
+    const names = (await lensGroup.getByRole('button').allInnerTexts()).map((text) => text.replace(/[[\]]/g, '').trim());
+    ok(names.join('|') === 'STANDARD|READER|WATCHERS|X-RAY|LOW-FI|DYE|GLASS|CUSTOM|NEW PAGES: STANDARD', `the list holds the eight lenses and NEW PAGES (${names.join('|')})`);
+    ok((await where()) === still, `opening it moves nothing on the page (${still})`);
+    await lensGroup.getByRole('button', { name: '[ X-RAY ]' }).click();
+    await list.waitFor({ state: 'detached', timeout: 3000 });
+    ok(/LENS: X-RAY/.test(await lensKey.innerText()), 'a lens picked puts it on and shuts the list');
+    await lensKey.click();
+    await list.waitFor();
+    await page.keyboard.press('Escape');
+    await list.waitFor({ state: 'detached', timeout: 3000 });
+    ok(true, 'Escape shuts the list');
+    await lensKey.click();
+    await list.waitFor();
+    await page.locator('[data-seeing-tabs]').click({ position: { x: 2, y: 2 } });
+    await list.waitFor({ state: 'detached', timeout: 3000 });
+    ok(true, 'a press outside it shuts the list');
+    await pressLens(page, { name: '[ STANDARD ]' });
+    ok(/LENS: STANDARD/.test(await lensKey.innerText()) && (await list.count()) === 0, 'STANDARD again, the list shut');
+  }
   const arrive = () => page.evaluate(() => { const one = document.querySelector('[data-seeing-arrive]'); return one === null ? 'none' : `${getComputedStyle(one).display} ${getComputedStyle(one).visibility}`; });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-seeing-arrive]')).visibility === 'hidden', null, { timeout: 3000 });
   ok((await arrive()) === 'block hidden', 'the page tunes in, and the dither over it is gone once it has');
@@ -170,10 +217,10 @@ async function shell(browser) {
   await key(page, 'Back').click();
   await say(page, 'DOCUMENT RECONSTRUCTED');
 
-  await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ WATCHERS ]' }).click();
+  await pressLens(page, { name: '[ WATCHERS ]' });
   ok((await page.locator('[data-seeing-watchers] li').count()) === 3, 'WATCHERS lists who was on the page');
   await page.screenshot({ path: join(OUT, 'watchers.png') });
-  await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
+  await pressLens(page, { name: '[ READER ]' });
   await say(page, 'LENS: READER');
   ok((await inside(page).locator('header').count()) === 0, 'READER shows the main text alone');
   await page.waitForTimeout(300);
@@ -290,10 +337,10 @@ async function shell(browser) {
   ok((await tabs(back.page).first().getAttribute('aria-selected')) === 'true', 'Alt+1 brings the first to the front');
   await back.page.keyboard.press('Alt+KeyW');
   ok((await tabs(back.page).count()) === 2, 'Alt+W closes the one in front');
-  const lensNow = () => back.page.locator('[data-seeing-lenses] [aria-pressed="true"]').first().innerText();
+  const lensNow = () => back.page.locator('[data-seeing-lens-key]').first().innerText();
   const lensBefore = await lensNow();
   await back.page.keyboard.press('Alt+KeyL');
-  await back.page.waitForFunction((was) => document.querySelector('[data-seeing-lenses] [aria-pressed="true"]')?.textContent.trim() !== was, lensBefore);
+  await back.page.waitForFunction((was) => document.querySelector('[data-seeing-lens-key]')?.textContent.trim() !== was, lensBefore);
   ok(/READER/.test(await lensNow()) && /STANDARD/.test(lensBefore), `Alt+L turns to the next lens (${lensBefore} to ${await lensNow()})`);
   await back.page.keyboard.press('Alt+KeyH');
   await back.page.locator('[data-seeing-history]').waitFor();
@@ -343,13 +390,13 @@ async function themes(browser) {
   const held = { exports: {} };
   new Function('module', 'exports', 'require', outputText)(held, held.exports, require);
   const list = held.exports.THEMES;
-  // PREFERENCES open beside the machine, as a saved layout opens it.
-  const layout = { standard: { screen: { w: 1440, h: 900 }, windows: { 'preferences-tall': { rect: { x: 980, y: 60, w: 384, h: 700 }, group: null, open: true, restore: null } }, order: ['preferences-tall'] } };
+  // PREFERENCES open over the machine, as a saved layout opens it: low on the left, clear of the lens key and its list (decision 78).
+  const layout = { standard: { screen: { w: 1440, h: 900 }, windows: { 'preferences-tall': { rect: { x: 20, y: 400, w: 384, h: 480 }, group: null, open: true, restore: null } }, order: ['preferences-tall'] } };
   const { context, page } = await open(browser, { as: ANN, theme: list[0].id, storage: { 'debaser.windows.mock.v1': JSON.stringify({ [ANN.id]: layout }) } });
   await machine(page);
   await go(page, 'see:test');
   await say(page, 'DOCUMENT RECONSTRUCTED');
-  const lens = (name) => page.locator('[data-seeing-lenses]').getByRole('button', { name: `[ ${name} ]` }).click();
+  const lens = (name) => pressLens(page, { name: `[ ${name} ]` });
   await lens('READER');
   await page.waitForTimeout(400);
   let drawn = await frameOf(page);
@@ -845,15 +892,15 @@ async function eye(browser) {
     await page.locator('[data-seeing-kept]').getByRole('button', { name: '[ SEE THE PAGE ]' }).click();
     await say(page, 'SERVER EYE');
 
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ WATCHERS ]' }).click();
+    await pressLens(page, { name: '[ WATCHERS ]' });
     const watchers = await page.locator('[data-seeing-watchers]').innerText();
     ok(/Google/.test(watchers) && /REFUSED/.test(watchers), 'WATCHERS says who was on it and what was refused');
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
+    await pressLens(page, { name: '[ READER ]' });
     await inside(page).getByText('The story goes on').first().waitFor();
     ok((await (await frameOf(page)).evaluate(() => document.querySelectorAll('form, #out, script[src]').length)) === 0, 'READER is the story alone');
     await page.waitForTimeout(300);
     await page.screenshot({ path: join(OUT, 'eye-reader.png') });
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ STANDARD ]' }).click();
+    await pressLens(page, { name: '[ STANDARD ]' });
 
     await inside(page).locator('#next').click();
     await inside(page).getByRole('heading', { name: 'Next' }).waitFor();
@@ -990,13 +1037,14 @@ async function lenses(browser) {
   const { outputText } = ts.transpileModule(require('node:fs').readFileSync('app/lib/ui/themes.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } });
   const held = { exports: {} };
   new Function('module', 'exports', 'require', outputText)(held, held.exports, require);
-  const layout = { standard: { screen: { w: 1900, h: 1000 }, windows: { 'preferences-tall': { rect: { x: 1480, y: 200, w: 384, h: 640 }, group: null, open: true, restore: null } }, order: ['preferences-tall'] } };
+  const layout = { standard: { screen: { w: 1900, h: 1000 }, windows: { 'preferences-tall': { rect: { x: 20, y: 600, w: 384, h: 380 }, group: null, open: true, restore: null } }, order: ['preferences-tall'] } };
+  // The PREFERENCES window the themes are picked from stands low on the left, clear of the lens key's list (decision 78) and X-RAY's rows on the right, so it covers nothing pressed.
   const { context, page } = await open(browser, { as: ANN, width: 1900, height: 1000, storage: { 'debaser.windows.mock.v1': JSON.stringify({ [ANN.id]: layout }) } });
   await machine(page);
   await go(page, 'see:test');
   await say(page, 'DOCUMENT RECONSTRUCTED');
   const lens = async (name) => {
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: `[ ${name} ]`, exact: true }).first().click();
+    await pressLens(page, { name: `[ ${name} ]`, exact: true });
     await page.waitForTimeout(450);
   };
   const tool = (name) => page.locator('[data-seeing-tools]').getByRole('button', { name, exact: true });
@@ -1077,7 +1125,7 @@ async function lenses(browser) {
 
   await lens('CUSTOM');
   ok((await (await frameOf(page)).evaluate(() => getComputedStyle(document.body).backgroundColor)) !== before.colour, 'CUSTOM wears its recipe');
-  await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ PASTE RECIPE ]' }).click();
+  await pressLens(page, { name: '[ PASTE RECIPE ]' }, true);
   await page.getByLabel('Recipe', { exact: true }).last().fill('SEE:links');
   // (The PREFERENCES window the drive picks themes from may be over the key.)
   await page.getByLabel('Recipe', { exact: true }).last().press('Enter');
@@ -1106,7 +1154,7 @@ async function lenses(browser) {
   await tool('[ LOUPE ]').click();
   await page.waitForSelector('[data-seeing-second="loupe"] iframe', { state: 'attached' });
   await page.waitForTimeout(800);
-  await page.locator('[data-seeing-frame]').first().hover({ position: { x: 300, y: 250 } });
+  await page.locator('[data-seeing-frame]').first().hover({ position: { x: 700, y: 250 } });
   await page.mouse.move(400, 400);
   await page.mouse.move(420, 420);
   await page.waitForFunction(() => document.querySelector('[data-seeing-second="loupe"]')?.style.transform === 'scale(2)');
@@ -1304,32 +1352,32 @@ async function ownEyeFirst(browser) {
     ok((await page.evaluate(() => window.heldOpen)) >= 1, 'with BROWSER held open to the extension, which lets the site be framed here');
     // New pages in your theme reach OWN EYE too (Luke, 2026-11-28: "Every new page (Recommended)"): the extension is asked for YOUR THEME
     // by itself, nothing is announced, and a game still opens STANDARD.
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ NEW PAGES: STANDARD ]', exact: true }).click();
+    await pressLens(page, { name: '[ NEW PAGES: STANDARD ]', exact: true });
     const dyed = `https://d${Date.now()}.seeing-fixture.org/a`;
     await go(page, dyed);
     await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, dyed);
     await page.waitForFunction(() => (window.lensesAsked ?? []).at(-1) === 'yours', null, { timeout: 5000 });
     await page.waitForTimeout(300);
-    ok(!/THIS LENS|DID NOT ANSWER|A LENS NEEDS/.test(await status(page)) && (await page.locator('[data-seeing-lenses] [aria-pressed="true"]').first().innerText()).includes('DYE'), 'a new page in OWN EYE opens in your theme, asked of the extension by itself, with nothing announced');
+    ok(!/THIS LENS|DID NOT ANSWER|A LENS NEEDS/.test(await status(page)) && (await page.locator('[data-seeing-lens-key]').first().innerText()).includes('DYE'), 'a new page in OWN EYE opens in your theme, asked of the extension by itself, with nothing announced');
     await go(page, 'https://openfront.io/');
     await page.waitForFunction(() => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === 'https://openfront.io/' || document.querySelector('[data-seeing-own]') !== null);
     await page.waitForTimeout(300);
-    ok((await page.locator('[data-seeing-lenses] [aria-pressed="true"]').first().innerText()).includes('STANDARD'), 'and openfront.io, a game, opens STANDARD');
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ NEW PAGES: YOUR THEME ]', exact: true }).click();
+    ok((await page.locator('[data-seeing-lens-key]').first().innerText()).includes('STANDARD'), 'and openfront.io, a game, opens STANDARD');
+    await pressLens(page, { name: '[ NEW PAGES: YOUR THEME ]', exact: true });
     await go(page, `${SITE}/a`);
     await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE}/a`);
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
+    await pressLens(page, { name: '[ READER ]' });
     await page.waitForTimeout(300);
     ok((await page.evaluate(() => window.lensesAsked ?? [])).includes('reader'), "a lens pressed is asked of the extension, to wear on the page framed here: it stays the site's own, signed in");
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ GLASS ]' }).click();
+    await pressLens(page, { name: '[ GLASS ]' });
     await page.waitForTimeout(300);
     ok(/THE HOUSE'S ONLY/.test(await page.locator('[data-seeing-status]').innerText()), 'and one only the house has says so');
     ok((await page.evaluate(() => window.lensesAsked ?? [])).at(-1) === 'standard', 'and the framed page goes back to plain, not left in the lens before (the review, 2026-11-27)');
     // WATCHERS is the extension's on a page OWN EYE shows (0.8.2): until the extension says the page is there, the panel says it is waiting.
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ WATCHERS ]' }).click();
+    await pressLens(page, { name: '[ WATCHERS ]' });
     await page.waitForTimeout(300);
     ok(/WAITING FOR THE EXTENSION TO SAY THIS PAGE IS THERE/.test(await page.locator('[data-seeing-own-watchers]').innerText()) && (await page.evaluate(() => (window.toolsAsked ?? []).length)) === 0, 'WATCHERS on a page the extension has said nothing of waits, says why, and asks nothing');
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
+    await pressLens(page, { name: '[ READER ]' });
     await page.waitForTimeout(300);
     // The extension's worker restarts: BROWSER holds itself open again, and asks again for the lens that was on.
     const heldBefore = await page.evaluate(() => window.heldOpen);
@@ -1339,7 +1387,7 @@ async function ownEyeFirst(browser) {
     await page.evaluate(() => window.hearAt({ see: 'ready' }));
     await page.waitForTimeout(300);
     ok(await page.evaluate((before) => (window.lensesAsked ?? []).length === before + 1 && window.lensesAsked.at(-1) === 'reader', askedBefore),'when the extension drops the hold, BROWSER holds again and asks for the lens again (the review, 2026-11-27)');
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ STANDARD ]' }).click();
+    await pressLens(page, { name: '[ STANDARD ]' });
     // A link followed inside the framed page: the extension says where it got to, and the address box follows, without reloading the frame.
     await page.evaluate((site) => window.hearAt({ see: 'at', href: `${site}/b`, title: 'B' }), SITE);
     await page.waitForTimeout(300);
@@ -1413,10 +1461,10 @@ async function ownEyeFirst(browser) {
     await page.locator('[data-seeing-own-frame]').waitFor();
     ok(/\[ ADD youtube\.com \]/.test(await page.locator('[data-seeing-add-site]').innerText()), 'ADD youtube.com, in words');
     // A lens on YouTube's player while its site is not added: the extension can't put it on, and BROWSER says so (never a silent nothing).
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
+    await pressLens(page, { name: '[ READER ]' });
     await page.waitForTimeout(300);
     ok(/A LENS NEEDS YOUTUBE\.COM ADDED FIRST/.test(await page.locator('[data-seeing-status]').innerText()), "a lens pressed on a page whose site is not added says why it can't be put on, and what to press");
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ STANDARD ]' }).click();
+    await pressLens(page, { name: '[ STANDARD ]' });
     await page.locator('[data-seeing-add-site]').click();
     await page.waitForTimeout(300);
     ok((await opened('machine')).at(-1) === YT, "which opens the machine's own page, where a site is added");
@@ -1603,10 +1651,10 @@ async function ownEyeFirst(browser) {
     await page.waitForFunction(() => [...document.querySelectorAll('button')].some((each) => each.textContent.trim() === '[ MEDIA 1 ]'), null, { timeout: 5000 }).catch(() => undefined);
     ok((await mediaKey.innerText()) === '[ MEDIA 1 ]' && /a film/.test(await page.locator('[data-seeing-tray]').innerText()) && (await toolsAsked()).some(([tool]) => tool === 'media'), "MEDIA on a page OWN EYE shows: the tray lists what the extension found on it, asked when the tray is opened");
     await mediaKey.click();
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ WATCHERS ]' }).click();
+    await pressLens(page, { name: '[ WATCHERS ]' });
     await page.locator('[data-seeing-own-watchers="1"]').waitFor({ timeout: 5000 });
     ok(/tracker\.example/.test(await page.locator('[data-seeing-own-watchers]').innerText()) && !/THE HOUSE'S ONLY/.test(await page.locator('[data-seeing-status]').innerText()), "WATCHERS lists beside the page the outside hosts it spoke to, as the extension counted them");
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ STANDARD ]' }).click();
+    await pressLens(page, { name: '[ STANDARD ]' });
     const eraseKey = page.locator('[data-seeing-tools]').getByRole('button', { name: '[ ERASE ]', exact: true });
     ok(!(await eraseKey.isDisabled()), 'ERASE is not greyed on a page OWN EYE shows');
     await eraseKey.click();
@@ -1878,7 +1926,12 @@ async function newpages(browser) {
   try {
     const { context, page } = await open(browser, { as: ANN, newPages: null });
     await machine(page);
-    const toggle = (words) => page.locator('[data-seeing-lenses]').getByRole('button', { name: `[ NEW PAGES: ${words} ]`, exact: true });
+    // NEW PAGES sits in the lens list (decision 78): opened first, so the key can be counted and pressed.
+    const toggle = (words) => ({
+      count: async () => (await lensList(page)).getByRole('button', { name: `[ NEW PAGES: ${words} ]`, exact: true }).count(),
+      click: async () => pressLens(page, { name: `[ NEW PAGES: ${words} ]`, exact: true }),
+      waitFor: async () => (await lensList(page)).getByRole('button', { name: `[ NEW PAGES: ${words} ]`, exact: true }).waitFor(),
+    });
     const lensSaid = async (name) => {
       await page.waitForFunction((text) => new RegExp(`DOCUMENT RECONSTRUCTED.* · LENS: ${text}( · |$)`).test(document.querySelector('[data-seeing-status]')?.textContent ?? ''), name, { timeout: 15000 });
       return true;
@@ -1888,7 +1941,7 @@ async function newpages(browser) {
     ok((await toggle('YOUR THEME').count()) === 1, 'a first visit: [ NEW PAGES: YOUR THEME ]');
     await go(page, `${first}/next`);
     ok(await lensSaid('DYE'), 'a new page opens dyed in your theme');
-    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ STANDARD ]', exact: true }).click();
+    await pressLens(page, { name: '[ STANDARD ]', exact: true });
     ok(await lensSaid('STANDARD'), 'STANDARD is one press away');
     await go(page, `${site('o')}/next`);
     ok(await lensSaid('DYE'), 'another site still opens in your theme');

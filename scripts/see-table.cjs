@@ -16,6 +16,12 @@ const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const BASE = opt('--base', 'http://localhost:3341');
 const OUT = opt('--out', join('Temp', 'browse', 'see-table'));
 const ONLY = opt('--only', '');
+// The lenses are one key with a list over the page (SPEC-seeing-machine decision 78): the list is opened first when it is shut.
+const pressLens = async (page, options) => {
+  const list = page.locator('[data-seeing-lens-list]');
+  if ((await list.count()) === 0) await page.locator('[data-seeing-lens-key]').click();
+  await list.getByRole('button', options).first().click();
+};
 mkdirSync(OUT, { recursive: true });
 
 const SITES = [
@@ -89,7 +95,7 @@ const ANN = { id: '11111111-1111-4111-8111-111111111111', displayName: 'SEE ANN'
         const inner = page.frameLocator('[data-seeing-frame]').frameLocator('iframe');
         words = (await inner.locator('body').innerText({ timeout: 5000 }).catch(() => '')).split(/\s+/).filter(Boolean).length;
         await page.screenshot({ path: join(OUT, `${name}.png`) });
-        await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
+        await pressLens(page, { name: '[ READER ]' });
         await page.waitForTimeout(1200);
         reader = (await page.getByText('NO MAIN TEXT FOUND.').count()) ? 'none' : `${(await inner.locator('body').innerText({ timeout: 5000 }).catch(() => '')).split(/\s+/).filter(Boolean).length} words`;
         await page.screenshot({ path: join(OUT, `${name}-reader.png`) });

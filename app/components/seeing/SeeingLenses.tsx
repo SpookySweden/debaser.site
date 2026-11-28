@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import Image from 'next/image';
+import { useEffect, useRef, useState } from 'react';
+import { artOnDisk } from '../../lib/ui/art/on-disk';
 import { BLOCKS, PALETTES, PAPERS, recipeFrom, recipeText, TEXT_SIZES, type BlockId, type LensSettings, type Palette, type TextSize } from '../../lib/seeing/lenses/lens';
 import { LENS_NAMES, type LensId } from '../../lib/seeing/lenses/names';
 import { lensById } from '../../lib/seeing/lenses/registry';
@@ -15,6 +17,8 @@ type Props = {
   onLens: (lens: LensId) => void;
   newPages: NewPages;
   onNewPages: (next: NewPages) => void;
+  /** The list drawn open at first: only for Temp/check-seeing-render.cjs, which reads the settings in a server render. */
+  opened?: boolean;
 };
 
 /** What each lens key says while EXPLAIN is on. */
@@ -50,21 +54,71 @@ const PALETTE_WORDS: Record<Palette, string> = {
 
 const on = (pressed: boolean): string => (pressed ? `${PLATE_PRESSED} cursor-pointer` : PLATE);
 
-/** The lens keys, and the settings of the one in front. */
-export default function SeeingLenses({ lens, settings, onSettings, onLens, newPages, onNewPages }: Props) {
+/** The lens key's magnifying glass (`mark-lens` in app/lib/ui/art/slots.ts), Luke's drawing, shown at 16px; until it lands, words alone. */
+const LENS_MARK_SRC = '/assets/icons/lens.png';
+const LENS_MARK_DRAWN = artOnDisk(LENS_MARK_SRC);
+
+/**
+ * The lenses behind one key (Luke, 2026-11-28: "collapse lenses into an expandable pop up menu with a magnifying glass icon"): the key names
+ * the lens in front; pressed, a list opens over the page (never pushing anything) with the eight lenses, NEW PAGES and the settings of the
+ * lens in front. Picking a lens closes it, as do Escape, a press outside it and a press into the page OWN EYE frames. Alt+L still turns to
+ * the next lens without opening it.
+ */
+export default function SeeingLenses({ lens, settings, onSettings, onLens, newPages, onNewPages, opened = false }: Props) {
   const { reader, palette, recipe } = settings;
   const [pasting, setPasting] = useState<string | null>(null);
+  const [open, setOpen] = useState(opened);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!(event.target instanceof Node && box.current?.contains(event.target))) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    // A press into a framed page never reaches this document: the window losing focus to it says so.
+    const left = () => setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('blur', left);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('blur', left);
+    };
+  }, [open]);
   const sizeBy = (by: -1 | 1) => TEXT_SIZES.find((size) => size === reader.size + by);
   const toSize = (size: TextSize | undefined) => {
     if (size !== undefined) onSettings({ ...settings, reader: { ...reader, size } });
   };
+  const inFront = LENS_NAMES.find((each) => each.id === lens)?.label ?? lens.toUpperCase();
   return (
-    <div className="contents" data-seeing-lenses>
+    <span ref={box} className="relative inline-flex shrink-0" data-seeing-lenses>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+        className={open ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
+        data-seeing-lens-key={lens}
+        {...explain('Opens the list of lenses over the page: pick one to see the page through it. The key names the lens in front.', 'The list also holds NEW PAGES and the settings of the lens in front. Alt+L turns to the next lens without opening it.', 'A LENS CHANGES HOW THE PAGE LOOKS HERE, NEVER THE PAGE ITSELF.')}
+      >
+        [ {LENS_MARK_DRAWN ? (
+          // The file as drawn (32x32, k=2): the optimiser would resample it and blur it.
+          <Image src={LENS_MARK_SRC} alt="" width={16} height={16} unoptimized loading="eager" className="inline-block size-4 rounded-none align-middle" />
+        ) : null} LENS: {inFront} ▾ ]
+      </button>
+      {open ? (
+      <div className="frame absolute right-0 top-full z-40 mt-1 flex w-96 max-w-screen flex-col gap-2 bg-paper p-2 text-label text-ink" data-seeing-lens-list>
       <span className="flex flex-wrap items-center gap-1" role="group" aria-label="Lens">
         {LENS_NAMES.map(({ id, label }) => {
           const built = lensById(id) !== null;
           return (
-            <button key={id} type="button" aria-pressed={lens === id} disabled={!built} title={built ? undefined : 'Not built yet'} onClick={() => onLens(id)} className={on(lens === id)} {...explain(LENS_WORDS[id].what, LENS_WORDS[id].why, 'A LENS CHANGES HOW THE PAGE LOOKS HERE, NEVER THE PAGE ITSELF.')}>
+            <button key={id} type="button" aria-pressed={lens === id} disabled={!built} title={built ? undefined : 'Not built yet'} onClick={() => {
+                setOpen(false);
+                onLens(id);
+              }} className={on(lens === id)} {...explain(LENS_WORDS[id].what, LENS_WORDS[id].why, 'A LENS CHANGES HOW THE PAGE LOOKS HERE, NEVER THE PAGE ITSELF.')}>
               [ {label} ]
             </button>
           );
@@ -141,6 +195,8 @@ export default function SeeingLenses({ lens, settings, onSettings, onLens, newPa
           ) : null}
         </span>
       ) : null}
-    </div>
+      </div>
+      ) : null}
+    </span>
   );
 }

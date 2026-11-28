@@ -494,6 +494,17 @@ export const ART_SLOTS = [
     brief: 'The Google mark: its own key beside `[ LOG IN ]`. A glyph, not a logo lock-up, at 20px.',
   },
   {
+    id: 'mark-lens',
+    label: 'BROWSER: LENSES',
+    kind: 'mark',
+    path: 'assets/icons/lens.png',
+    shown: [[16, 16]],
+    k: 2,
+    fit: 'contain',
+    fallback: 'the key reads `[ LENS: DYE ▾ ]` in words alone, no file asked for until the build finds it (`SeeingLenses`, `artOnDisk`)',
+    brief: "BROWSER's lens key: a magnifying glass. Sits before the words LENS: <name> on the key that opens the lens list (Luke, 2026-11-28: \"an expandable pop up menu with a magnifying glass icon\").",
+  },
+  {
     id: 'mark-tv',
     label: 'STREAM: TV BOX',
     kind: 'mark',

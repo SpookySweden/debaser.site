@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ADDRESS_MOST } from '../../lib/seeing/address';
 import { FIELD_TIGHT, PLATE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
@@ -28,10 +28,12 @@ type Props = {
   listing: boolean;
   onList: () => void;
   onAll: (text: string) => void;
+  /** Drawn at the end of the address row, outside the form. */
+  end?: ReactNode;
 };
 
 /** Back, forward, reload, stop and the address box. The tab's own back and forward: the site's arrows do not record pages read. */
-export default function SeeingToolbar({ place, address, canBack, canForward, busy, empty, onBack, onForward, onReload, onStop, onGo, say, searches, engine, listing, onList, onAll }: Props) {
+export default function SeeingToolbar({ place, address, canBack, canForward, busy, empty, onBack, onForward, onReload, onStop, onGo, say, searches, engine, listing, onList, onAll, end }: Props) {
   const [text, setText] = useState(address);
   const [at, setAt] = useState(place);
   if (at !== place) {
@@ -42,8 +44,10 @@ export default function SeeingToolbar({ place, address, canBack, canForward, bus
   const words = text === address ? '' : say(text);
   return (
     <>
+    {/* The address row ends with what the machine hands it (the lens key, decision 78): beside the form, never inside it. */}
+    <div className="flex flex-wrap items-center gap-1 pt-1">
     <form
-      className="flex flex-wrap items-center gap-1 pt-1"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
         onGo(text);
@@ -89,6 +93,8 @@ export default function SeeingToolbar({ place, address, canBack, canForward, bus
         [ {engine} ▾ ]
       </button>
     </form>
+    {end}
+    </div>
     {/* Its line is always there, so nothing moves when it speaks. */}
     <p className="min-h-5 max-w-full truncate text-label text-ink-quiet" data-seeing-says>
       {words}

@@ -243,6 +243,15 @@ Each can be changed later by saying so.
     a check is held for the page it stopped, so the next address in that tab is shown again. A site joins the list there, with what was
     seen and when. With extension 0.9.0's REAL PAGE (decision 73) most of these open as real pages instead; the list then means "never
     INSIDE DEBASER".
+78. **The lenses as one key, the page bigger** (Luke, 2026-11-28 ~19:00Z, to the coordinator: "collapse lenses into an expandable pop
+    up menu with a magnifying glass icon" and "increase the area of the screen the browser viewport itself consists of"; part 4a of the
+    plan, the coordinator's GO): the row of lens keys is gone. One key, `[ LENS: <name> ▾ ]`, sits at the end of the address row; pressed,
+    its list opens over the page (it moves nothing): the eight lenses, the NEW PAGES switch and the open lens's settings. A lens picked,
+    Escape, a press outside it or the window losing focus shuts it; Alt+L still turns the lens with it shut. The magnifying glass is
+    Luke's drawing: the slot `mark-lens` (`assets/icons/lens.png`, drawn 32x32, shown at 16); until the file exists the key is words
+    only, and code draws no glass. The plan's `[ MORE ▾ ]` for the tools was not built: with the lenses gone the tools fit their one line,
+    and the status line already sat under the page. Folding the three ways of seeing into this key as the main lens is 4b (decisions
+    72-75).
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the
