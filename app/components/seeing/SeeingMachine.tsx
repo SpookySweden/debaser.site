@@ -16,7 +16,7 @@ import { readerRef } from '../../lib/seeing/read-ref';
 import type { FoundMedia, SeenDocument, SeeStep } from '../../lib/seeing/engine';
 import { LENS_NAMES, type LensId } from '../../lib/seeing/lenses/names';
 import { noteSeen, openHistoryOf } from '../../lib/seeing/history-store';
-import { bringBack, erase, erasedOn, lensRemembered, markGood, rememberLens, siteMemory, siteMemoryOnServer, subscribeToMemory } from '../../lib/seeing/memory';
+import { bringBack, erase, erasedOn, lensRemembered, siteIn, markGood, rememberLens, siteMemory, siteMemoryOnServer, subscribeToMemory } from '../../lib/seeing/memory';
 import { askedOf, cleanWords, engineChosen, enginesOn, readBox, sayBox, searchAddress, type Engine } from '../../lib/seeing/search';
 import { searchChoices, searchChoicesOnServer, subscribeToSearch } from '../../lib/seeing/search-store';
 import { openSearch } from '../../lib/search/site-search';
@@ -40,6 +40,7 @@ import { partOf, type FrameScroll } from '../../lib/seeing/frame';
 import { engineFor } from '../../lib/seeing/engines';
 import { extensionState, extensionStateOnServer, lookForExtension, subscribeToExtension } from '../../lib/seeing/extension-store';
 import { holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold } from '../../lib/seeing/own-eye';
+import { chooseNewPages, lensForPage, newPagesChoice, newPagesOnServer, subscribeToNewPages } from '../../lib/seeing/new-pages';
 import { chooseEye, dontAskAgain, eyeChoice, eyeChoiceOnServer, notAskedAgain, notAskedAgainOnServer, offerFor, subscribeToEyeChoice } from '../../lib/seeing/eye-choice';
 import { openExtensionWindow } from '../../lib/ui/extension-window';
 import { scriptsOff, setScriptsOff, siteSettings, siteSettingsOnServer, subscribeToSiteSettings } from '../../lib/seeing/site-settings';
@@ -191,6 +192,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
 
   // OWN EYE first (Luke, 2026-11-23), when the extension answers: the page in your own browser, and here the way to see it through the server.
   const eye = useSyncExternalStore(subscribeToEyeChoice, eyeChoice, eyeChoiceOnServer);
+  const newPages = useSyncExternalStore(subscribeToNewPages, newPagesChoice, newPagesOnServer);
   // And a page OWN EYE was asked for by name (the key named OWN EYE, an engine the house can't show), whichever eye is the choice
   // (Luke, 2026-11-27: "it seems own eye still opens a new tab in edge when i click it"): shown here, never in a tab of the browser.
   const [there, setThere] = useState<readonly string[]>([]);
@@ -241,9 +243,9 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           const endKey = end.ok ? `${tab.id}:${tab.at}:${end.address}:${turn}` : key;
           landed.current = endKey;
           setShown({ key: endKey, state: 'shown', document: answer.document, ms: Math.round(performance.now() - began) });
-          // SITE MEMORY: a site opens in the lens it was last looked at through.
-          const remembered = lensRemembered(answer.document.address);
-          if (remembered !== null) changeTabs((all) => withLens(all, tab.id, remembered));
+          // SITE MEMORY: a site opens in the lens it was last looked at through; any other in your theme, unless switched off (new-pages.ts).
+          const opened = lensForPage(answer.document.address, newPagesChoice());
+          changeTabs((all) => withLens(all, tab.id, opened));
           changeTabs((all) => withTitle(all, tab.id, address, answer.document.title));
           // Yours alone: the page, and the one it was come to from.
           noteSeen({ address: answer.document.address, title: answer.document.title, at: Date.now(), from: cameFrom });
@@ -593,6 +595,19 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const ownSeen = now.state === 'elsewhere' && framedAt !== null && framedAt.key === key ? framedAt : null;
   const stopBefore = tab.at > 0 ? (tab.stops[tab.at - 1]?.address ?? null) : null;
   const ownCameFrom = stopBefore !== null && /^https?:/.test(stopBefore) ? stopBefore : null;
+  // On a page OWN EYE shows, the lens follows the site the frame is on, as a page from the house does on landing (new-pages.ts): the one
+  // chosen for that site before, else your theme. A lens set this way says nothing when it can't be worn; one the reader picks still does.
+  const ownPage = now.state === 'elsewhere' ? (ownSeen?.href ?? address) : null;
+  const ownPageSite = siteIn(ownPage);
+  const lensByDefault = useRef<string | null>(null);
+  useEffect(() => {
+    if (ownPage === null) return;
+    const opened = lensForPage(ownPage, newPagesChoice());
+    lensByDefault.current = lensRemembered(ownPage) === null ? `${key}:${opened}` : null;
+    changeTabs((all) => withLens(all, tab.id, opened));
+    // Once for each site the frame is on, not on every place inside it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownPageSite, key]);
   useEffect(() => {
     if (ownPlayer !== null) noteSeen({ address: ownPlayer, title: ownPlayer, at: Date.now(), from: ownCameFrom, own: true, told: true });
   }, [ownPlayer, key, ownCameFrom]);
@@ -692,11 +707,15 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     const worn = holdRef.current?.lens(ownLens) ?? 'unheard';
     // (WATCHERS is listed beside the page by the extension, the page left plain.)
     if (worn === 'house' && ownLens === 'watchers') return;
+    // Your theme put on by itself (new-pages.ts) is not a press of yours: where it can't be worn, the page shows as it is, unannounced.
+    if (lensByDefault.current === `${key}:${ownLens}`) return;
     if (worn === 'house') setNotice('THIS LENS IS THE HOUSE\'S ONLY: FROM THE HOUSE SHOWS IT');
     else if (worn === 'unheard' && ownLens !== 'standard') setNotice('THE EXTENSION DID NOT ANSWER: PICK THE LENS AGAIN, OR RELOAD THE PAGE');
     // Never a silent nothing (the morning's gap G5): the extension may put a lens only on a site that was added (YouTube's player
     // shows here without that).
     else if (ownLens !== 'standard' && lensNeeds !== null) queueMicrotask(() => setNotice(`A LENS NEEDS ${lensNeeds.toUpperCase()} ADDED FIRST: PRESS [ ADD ${lensNeeds} ], THEN PICK THE LENS AGAIN`));
+    // (`key` is read through lensByDefault, set in the same turn as the lens.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownLens, framedAt, lensNeeds]);
   // The sign-in offered on entering a page (YouTube, for now), until it is on the list or the reader says not to.
   const offer = offerFor(address);
@@ -787,8 +806,13 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         lens={tab.lens}
         settings={settings}
         onSettings={setSettings}
+        newPages={newPages}
+        onNewPages={chooseNewPages}
         onLens={(id) => {
-          if (address !== null) rememberLens(address, id);
+          // Remembered for the site in front: on a page OWN EYE shows, the one the frame got to.
+          const site = ownPage ?? address;
+          if (site !== null) rememberLens(site, id);
+          lensByDefault.current = null;
           uncover();
           change((all) => withLens(all, tab.id, id));
         }}

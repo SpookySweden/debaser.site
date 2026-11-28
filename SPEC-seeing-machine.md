@@ -188,6 +188,25 @@ Each can be changed later by saying so.
     The default he had read: "C. Only for sites you added by name: EVERY SITE shows the unaffected sites with nothing lost; an affected
     site shows only if you also ADD it by name, and the ADD key says what that costs. Same as today for sites you add; nothing wider."
     The three kinds of page and the reading of 20 sites: docs/seeing-machine.md, "What the frame rule does to a page's headers".
+68. **New pages open in your theme** (Luke, 2026-11-28, typed to the coordinator: "make it so that the sites theme is default dye when
+    searching the web in the browser"; then in the box, to "BROWSER: when should pages open dyed in your theme's colours?": "Every new
+    page (Recommended)", the option saying "Every page you open in BROWSER, through either eye, wears your theme unless you chose another
+    lens for that site before. STANDARD is one press away and is remembered for that site."). A page from the web opens in DYE (OWN EYE:
+    the extension's YOUR THEME) unless a lens was pressed for its site before; BROWSER's own pages and games stay STANDARD
+    (`app/lib/seeing/new-pages.ts`, `PLAYS_HERE`: openfront.io first). Built 2026-11-28.
+69. **For everybody, with a switch** (Luke, 2026-11-28, to "BROWSER: should the theme dye be the default for everybody who uses BROWSER,
+    or only where someone switches it on?": "Everybody, with a switch (Recommended)", the option saying "New visitors get dyed pages
+    too; a setting in BROWSER (NEW PAGES OPEN IN: YOUR THEME / STANDARD) turns it off. Kept in each person's browser, so no database
+    change."). The key `[ NEW PAGES: YOUR THEME / STANDARD ]` beside the lens keys; kept in this browser only
+    (`debaser-seeing-new-pages-v1`).
+70. **Round 1 of "as many websites as possible"** (Luke, 2026-11-28, to which kinds of site the first trial run should cover: "YouTube,
+    Reddit, Wikipedia, GitHub (Recommended),Twitch, Discord, X,BBC, The Guardian, Hacker News,Amazon, eBay"). Run once each, signed in to
+    nothing, by `scripts/trial-real-site.cjs` (2026-11-28): six work inside BROWSER as in a tab, Discord and Amazon belong in a tab, BBC
+    waits on a naming gap, Reddit, X and eBay refused the test browser everywhere (the table went to the coordinator).
+71. **BROWSER is for what needs no account** (Luke, 2026-11-28, told that many sites show signed out inside BROWSER because their sign-in
+    works only in a tab of their own: "Reading, search, video, games (Recommended)", the option saying "BROWSER for everything that
+    doesn't need your account; the IN A TAB key for what does, with that hand-over made as smooth as it can be. Opened as the installed
+    app it is a window of its own with none of Edge's bars."). The smoother IN A TAB hand-over is proposed after the round 1 table.
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

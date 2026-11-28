@@ -42,7 +42,8 @@ const person = (id, name) => ({ id, displayName: name, email: `${id}@example.com
 const ANN = person('11111111-1111-4111-8111-111111111111', 'SEE ANN');
 const BOB = person('22222222-2222-4222-8222-222222222222', 'SEE BOB');
 
-async function open(browser, { as = null, width = 1440, height = 900, theme = null, storage = {} } = {}) {
+// `newPages`: the steps written before new pages opened in your theme (2026-11-28) switch it to STANDARD; `newpages` in eye() drives the real default (null).
+async function open(browser, { as = null, width = 1440, height = 900, theme = null, storage = {}, newPages = 'standard' } = {}) {
   const context = await browser.newContext({ viewport: { width, height } });
   const asked = [];
   await context.route(/supabase\.(co|in)\/|api\.debaser\.site/, (route) => route.abort());
@@ -67,7 +68,7 @@ async function open(browser, { as = null, width = 1440, height = 900, theme = nu
       if (themeId !== null) localStorage.setItem('debaser.site.theme.v2', themeId);
       for (const [key, value] of Object.entries(more)) localStorage.setItem(key, value);
     },
-    { users: [ANN, BOB], session: as === null ? null : as.id, themeId: theme, more: storage },
+    { users: [ANN, BOB], session: as === null ? null : as.id, themeId: theme, more: newPages === null ? storage : { 'debaser-seeing-new-pages-v1': newPages, ...storage } },
   );
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  ..  page error: ${error.message.slice(0, 160)}`));
@@ -1301,6 +1302,22 @@ async function ownEyeFirst(browser) {
     await page.locator('[data-seeing-own-frame]').waitFor();
     ok((await page.locator('[data-seeing-own-frame]').getAttribute('src')) === `${SITE}/a` && (await opened()).length === 0, "with the extension, a page opens in OWN EYE inside BROWSER's own tab, and no tab of the browser is opened");
     ok((await page.evaluate(() => window.heldOpen)) >= 1, 'with BROWSER held open to the extension, which lets the site be framed here');
+    // New pages in your theme reach OWN EYE too (Luke, 2026-11-28: "Every new page (Recommended)"): the extension is asked for YOUR THEME
+    // by itself, nothing is announced, and a game still opens STANDARD.
+    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ NEW PAGES: STANDARD ]', exact: true }).click();
+    const dyed = `https://d${Date.now()}.seeing-fixture.org/a`;
+    await go(page, dyed);
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, dyed);
+    await page.waitForFunction(() => (window.lensesAsked ?? []).at(-1) === 'yours', null, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    ok(!/THIS LENS|DID NOT ANSWER|A LENS NEEDS/.test(await status(page)) && (await page.locator('[data-seeing-lenses] [aria-pressed="true"]').first().innerText()).includes('DYE'), 'a new page in OWN EYE opens in your theme, asked of the extension by itself, with nothing announced');
+    await go(page, 'https://openfront.io/');
+    await page.waitForFunction(() => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === 'https://openfront.io/' || document.querySelector('[data-seeing-own]') !== null);
+    await page.waitForTimeout(300);
+    ok((await page.locator('[data-seeing-lenses] [aria-pressed="true"]').first().innerText()).includes('STANDARD'), 'and openfront.io, a game, opens STANDARD');
+    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ NEW PAGES: YOUR THEME ]', exact: true }).click();
+    await go(page, `${SITE}/a`);
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE}/a`);
     await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ READER ]' }).click();
     await page.waitForTimeout(300);
     ok((await page.evaluate(() => window.lensesAsked ?? [])).includes('reader'), "a lens pressed is asked of the extension, to wear on the page framed here: it stays the site's own, signed in");
@@ -1832,11 +1849,46 @@ async function search(browser) {
   }
 }
 
+// New pages open in your theme (Luke, 2026-11-28: "Every new page (Recommended)", "Everybody, with a switch (Recommended)").
+async function newpages(browser) {
+  const net = await fixture();
+  try {
+    const { context, page } = await open(browser, { as: ANN, newPages: null });
+    await machine(page);
+    const toggle = (words) => page.locator('[data-seeing-lenses]').getByRole('button', { name: `[ NEW PAGES: ${words} ]`, exact: true });
+    const lensSaid = async (name) => {
+      await page.waitForFunction((text) => new RegExp(`DOCUMENT RECONSTRUCTED.* · LENS: ${text}( · |$)`).test(document.querySelector('[data-seeing-status]')?.textContent ?? ''), name, { timeout: 15000 });
+      return true;
+    };
+    const site = (letter) => `https://${letter}${Date.now()}.seeing-fixture.org`;
+    const first = site('n');
+    ok((await toggle('YOUR THEME').count()) === 1, 'a first visit: [ NEW PAGES: YOUR THEME ]');
+    await go(page, `${first}/next`);
+    ok(await lensSaid('DYE'), 'a new page opens dyed in your theme');
+    await page.locator('[data-seeing-lenses]').getByRole('button', { name: '[ STANDARD ]', exact: true }).click();
+    ok(await lensSaid('STANDARD'), 'STANDARD is one press away');
+    await go(page, `${site('o')}/next`);
+    ok(await lensSaid('DYE'), 'another site still opens in your theme');
+    await go(page, `${first}/b`);
+    ok(await lensSaid('STANDARD'), 'and the site STANDARD was pressed on is remembered in it');
+    await toggle('YOUR THEME').click();
+    await toggle('STANDARD').waitFor();
+    ok((await page.evaluate(() => localStorage.getItem('debaser-seeing-new-pages-v1'))) === 'standard', 'the switch is kept in this browser');
+    await go(page, `${site('p')}/next`);
+    ok(await lensSaid('STANDARD'), 'switched off, a new page opens as its makers made it');
+    await machine(page);
+    ok((await toggle('STANDARD').count()) === 1, 'and stays switched off when BROWSER is opened again');
+    await context.close();
+  } finally {
+    net.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && ONLY !== name) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);

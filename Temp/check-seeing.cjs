@@ -1,7 +1,7 @@
 /*
  * BROWSER, the DEBASER SEEING MACHINE, Phase 1 (SPEC-seeing-machine.md, Luke 2026-11-23): the pure parts of the shell.
  * (scripts/drive-see.cjs drives the page itself in a browser, on every theme.)
- *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/memory.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-seeing.cjs
  *
  * - an address: http and https only, no user names or passwords, no control characters, bare names get https, words are refused
@@ -252,6 +252,17 @@ assert.deepEqual(kept3, { lenses: { 'example.com': 'reader' }, erased: { 'exampl
 assert.deepEqual(memoryFrom(null, 'x', { a: 1 }), { lenses: {}, erased: {}, good: [] });
 assert.equal(siteIn('https://web.archive.org/web/19990701000000if_/http://foo.example.com/a'), 'foo.example.com', 'an old copy is its own site');
 assert.equal(siteIn('javascript:x'), null);
+// New pages open in your theme (Luke, 2026-11-28: "Every new page (Recommended)", "Everybody, with a switch (Recommended)"); games, BROWSER's own pages and the switch say STANDARD.
+{
+  const { lensForPage, playsHere } = require(`${OUT}new-pages.js`);
+  assert.equal(lensForPage('https://example.com/a', 'theme'), 'dye', 'a page from the web opens in your theme');
+  assert.equal(lensForPage('https://example.com/a', 'standard'), 'standard', 'unless switched off');
+  assert.equal(lensForPage('https://openfront.io/', 'theme'), 'standard', 'a game opens as its makers made it');
+  assert.equal(lensForPage('https://www.openfront.io/game/x', 'theme'), 'standard', 'every name under it too');
+  assert.equal(lensForPage('https://notopenfront.io/', 'theme'), 'dye', 'but not a name that only ends the same');
+  assert.equal(lensForPage('see:test', 'theme'), 'standard', "BROWSER's own pages wear your theme already");
+  assert.ok(playsHere('https://openfront.io/') && !playsHere(null) && !playsHere('javascript:openfront.io'));
+}
 // The lens tools run in the page's window: what they hold of the browser's own is called without asking it.
 assert.ok(!/plain\w+\.(?:set|get)\.(?:call|apply)/.test(HOOK), 'nothing captured is called by way of something the page could put in its place');
 

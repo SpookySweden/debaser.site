@@ -4,10 +4,18 @@ import { useState } from 'react';
 import { BLOCKS, PALETTES, PAPERS, recipeFrom, recipeText, TEXT_SIZES, type BlockId, type LensSettings, type Palette, type TextSize } from '../../lib/seeing/lenses/lens';
 import { LENS_NAMES, type LensId } from '../../lib/seeing/lenses/names';
 import { lensById } from '../../lib/seeing/lenses/registry';
+import type { NewPages } from '../../lib/seeing/new-pages';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
-type Props = { lens: LensId; settings: LensSettings; onSettings: (settings: LensSettings) => void; onLens: (lens: LensId) => void };
+type Props = {
+  lens: LensId;
+  settings: LensSettings;
+  onSettings: (settings: LensSettings) => void;
+  onLens: (lens: LensId) => void;
+  newPages: NewPages;
+  onNewPages: (next: NewPages) => void;
+};
 
 /** What each lens key says while EXPLAIN is on. */
 const LENS_WORDS: Record<LensId, { what: string; why: string }> = {
@@ -43,7 +51,7 @@ const PALETTE_WORDS: Record<Palette, string> = {
 const on = (pressed: boolean): string => (pressed ? `${PLATE_PRESSED} cursor-pointer` : PLATE);
 
 /** The lens keys, and the settings of the one in front. */
-export default function SeeingLenses({ lens, settings, onSettings, onLens }: Props) {
+export default function SeeingLenses({ lens, settings, onSettings, onLens, newPages, onNewPages }: Props) {
   const { reader, palette, recipe } = settings;
   const [pasting, setPasting] = useState<string | null>(null);
   const sizeBy = (by: -1 | 1) => TEXT_SIZES.find((size) => size === reader.size + by);
@@ -61,6 +69,21 @@ export default function SeeingLenses({ lens, settings, onSettings, onLens }: Pro
             </button>
           );
         })}
+        {/* Which lens a page opens in when none was chosen for its site (Luke, 2026-11-28: "Everybody, with a switch (Recommended)"). */}
+        <button
+          type="button"
+          onClick={() => onNewPages(newPages === 'theme' ? 'standard' : 'theme')}
+          className={PLATE}
+          data-seeing-new-pages={newPages}
+          {...explain(
+            newPages === 'theme'
+              ? 'New pages open dyed in your theme\'s colours. Press to have them open as their makers made them (STANDARD) instead.'
+              : 'New pages open as their makers made them (STANDARD). Press to have them open dyed in your theme\'s colours instead.',
+            'A lens you pick for a site is remembered for that site and wins over this. Games open in STANDARD either way. Kept in this browser.',
+          )}
+        >
+          [ NEW PAGES: {newPages === 'theme' ? 'YOUR THEME' : 'STANDARD'} ]
+        </button>
       </span>
       {lens === 'reader' ? (
         <span className="flex flex-wrap items-center gap-1" role="group" aria-label="Reader">
