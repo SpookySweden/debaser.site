@@ -207,6 +207,23 @@ Each can be changed later by saying so.
     works only in a tab of their own: "Reading, search, video, games (Recommended)", the option saying "BROWSER for everything that
     doesn't need your account; the IN A TAB key for what does, with that hand-over made as smooth as it can be. Opened as the installed
     app it is a window of its own with none of Edge's bars."). The smoother IN A TAB hand-over is proposed after the round 1 table.
+72. **The ways of seeing as one** (Luke, 2026-11-28, typed: "hook all three states into one as the main lense"; then to "Which three do
+    you mean?": "The three ways of seeing (Recommended)": SERVER'S EYE, OWN EYE and IN A TAB as one main view, "always automatically using
+    the best option with it still being selectable in every case"). Planned (Part 4b), not built.
+73. **Signed in = the real page with BROWSER's bar** (Luke, 2026-11-28, to "BROWSER sign-in: a site shown inside debaser.site only gets
+    the sign-ins it marked for that, so many sites show you signed out. Where should a page open when you want to be signed in? (Changes
+    SPEC-seeing-machine decision 55, your 'inside debasers browser module'.)": "Real page, BROWSER bar (Recommended)", the option saying the
+    same window shows the real site with BROWSER's bar drawn across the top by the extension: every sign-in including Google, Edge's saved
+    passwords fill, the biggest page, nothing loosened; debaser's player, room and presence stop until he goes back). This changes
+    decision 55 for signed-in pages. The order BROWSER picks in, always selectable by hand: 1 REAL PAGE with BROWSER's bar (the
+    extension), 2 INSIDE DEBASER (today's frame), 3 A PLAIN TAB, 4 FROM THE HOUSE (Luke only, decision 62). A new extension version.
+    Planned, not built.
+74. **Real signed-in pages: history yes, words no** (Luke, 2026-11-28, to "BROWSER on real signed-in pages (only if you chose a real
+    page above): should it keep them in HISTORY and keep their words in OWN WEB ...?": "History yes, words no (Recommended)"): a real
+    page's address goes into HISTORY; nothing of its words goes into OWN WEB.
+75. **The installed app, untried** (Luke, 2026-11-28, to "BROWSER in your installed debaser.site app: what of the DEBASER extension is
+    missing there for you today?": "I haven't tried"): what the extension can do in the installed app's window is tested on SERVER's
+    test Edge (browser-replace-research.md, tests T1-T5) before anything is built on it.
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the
