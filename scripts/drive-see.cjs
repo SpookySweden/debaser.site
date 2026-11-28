@@ -760,7 +760,7 @@ async function eye(browser) {
     await key(page, /^\[ OWN WEB \d+ \]$/).waitFor({ timeout: 40000 });
     await key(page, /^\[ OWN WEB \d+ \]$/).click();
     const web = page.locator('[data-seeing-own-web]');
-    ok(/An ordinary page/.test(await web.innerText()) && /NEVER WHAT YOUR OWN BROWSER SHOWS/.test(await web.innerText()), 'OWN WEB keeps the page opened from the house, and says what it never keeps');
+    ok(/An ordinary page/.test(await web.innerText()) && /NEVER A SIGN-IN OR A FORM/.test(await web.innerText()) && /A PAGE IN A TAB OF YOUR BROWSER IS NEVER KEPT/.test(await web.innerText()), 'OWN WEB keeps the page opened from the house, and says what it never keeps');
     ok(!/OWN WEB/.test(await key(page, /^\[ KEPT \d+ \]$/).innerText()) && (await key(page, /^\[ KEPT \d+ \]$/).innerText()) === '[ KEPT 0 ]', "and it is not in KEEP PAGE's list");
     await web.getByRole('button', { name: 'Close own web', exact: true }).click();
 
