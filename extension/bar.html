@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BROWSER</title>
+<style>
+:root{--paper:#1a1525;--ink:#fff;--accent:#fff000;--quiet:#e1ff00;--fault:#e6004c;--faultInk:#fff;--sun:#fff000}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:13px/1 'IBM Plex Mono','Courier New',monospace;border-bottom:2px solid var(--accent)}
+form{display:flex;align-items:center;gap:4px;height:100%;padding:0 6px;white-space:nowrap}
+button,select{background:none;border:0;padding:3px 4px;font:inherit;color:var(--accent);cursor:pointer;flex:none}
+button:hover{background:var(--accent);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px dotted var(--fault);outline-offset:1px}
+input{font:inherit;background:var(--paper);color:var(--ink);border:2px solid var(--ink);padding:2px 4px;min-width:6em;flex:1}
+select{background:var(--paper);border:2px solid var(--accent)}
+label{display:flex;align-items:center;gap:4px;color:var(--quiet);flex:none}
+#unfold{display:block;width:100%;height:100%;padding:0;border-bottom:2px dotted var(--accent)}
+[hidden]{display:none!important}
+</style>
+<script type="module" src="bar.js"></script>
+</head>
+<body>
+<form id="bar" hidden>
+<button type="button" id="back" title="Back to BROWSER on debaser.site, with your tabs as you left them. This page and the ones you went to here are noted in BROWSER's HISTORY, by address and title only, never their words.">[ ◄ BROWSER ]</button>
+<input id="address" aria-label="Address" autocomplete="off" spellcheck="false">
+<button type="submit" id="go" title="Goes to the address in the box, in this tab, as the real page: signed in as in any tab, with this bar along its top.">[ GO ]</button>
+<label>LENS <select id="lens" title="Puts one of the machine's lenses on this page, here in your own browser. It stays on for the pages you go to from it, until STANDARD takes it off."></select></label>
+<button type="button" id="inside" title="Back to BROWSER, showing the page you are on INSIDE DEBASER: from your own browser, inside BROWSER's tab, where BROWSER's own tools reach it.">[ INSIDE DEBASER ]</button>
+<button type="button" id="house" hidden title="Back to BROWSER, showing the page you are on FROM THE HOUSE: fetched by the server's eye, never signed in, rebuilt through the lenses.">[ FROM THE HOUSE ]</button>
+<button type="button" id="fold" title="Folds this bar to a thin dotted strip along the top of the page; a press on the strip brings it back.">[ ▴ ]</button>
+</form>
+<button id="unfold" hidden title="Brings BROWSER's bar back across the top of this page." aria-label="Show BROWSER's bar"></button>
+</body>
+</html>

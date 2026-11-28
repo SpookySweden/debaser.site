@@ -84,11 +84,14 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   one key, `[ LENS: <name> ▾ ]`, at the end of the address row, with a list over the page (db433ff, decision 78; the page 32 px
   taller at 1440x900); its magnifying glass waits on Luke's drawing (slot `mark-lens`, `assets/icons/lens.png`). The ways of
   seeing are one choice at the top of LENS ▾ (5516c1d, decision 79): AUTOMATIC / REAL PAGE / INSIDE DEBASER / PLAIN TAB / FROM THE
-  HOUSE, with a NOW: line saying which and why; the eye switch is gone; REAL PAGE waits on extension 0.9.0. The page gets the room
+  HOUSE, with a NOW: line saying which and why; the eye switch is gone. The page gets the room
   (decision 80): the title in the tabs row, the tools on the address row with `[ MORE ▾ ]`, the GO notice over the page, and
   `[ FULL PAGE ]` (everything but the address row put away; Escape, the dotted strip or the key brings it back): at 1440x900 the page
-  is 662 px tall (587 before), 749 with FULL PAGE. Next: 4b-ii (the real signed-in page with BROWSER's bar, extension 0.9.0;
-  decisions 72-75). openfront.io (Luke: "find a way
+  is 662 px tall (587 before), 749 with FULL PAGE. REAL PAGE (extension 0.9.0, decision 81): AUTOMATIC's first choice once the
+  extension is 0.9.0; the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
+  pages, never in another tab), and back on BROWSER its pages are in HISTORY (addresses and titles only). Luke updates his Edge copy
+  to 0.9.0 from the EXTENSION window. Next: the Firefox port of 0.9.x (the Mozilla signing question first, via the coordinator).
+  openfront.io (Luke: "find a way
   at all costs and persist in making openfront.io work and be user friednly within debaser.site browser") waits on his look.
 - The shelf: BROWSER and REMOTE are marked WIP (f648c04).
 - REMOTE through the site, the third way: HIDDEN, half built (2026-11-28). Its GATE came first (b52c814): a

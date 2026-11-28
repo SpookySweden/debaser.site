@@ -2,7 +2,8 @@
  * The extension's worker. It lifts the no-framing header for the sites the reader has added, in the tabs the machine's own page is
  * open in and nowhere else; opens the machine when the site or the panel asks; and keeps the theme the site sends. It reads no cookie and nothing typed
  * in a box. Of a page it reads only the one frame BROWSER made for OWN EYE: its drawn words while the reader's own OWN WEB switch is on
- * (off until two presses on the SITES page), and what a tool the reader pressed there asks for (0.8.2).
+ * (off until two presses on the SITES page), and what a tool the reader pressed there asks for (0.8.2). REAL PAGE (0.9.0): sends BROWSER's
+ * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
 import { findMedia, findWatchers, putLens } from './act.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
@@ -378,6 +379,181 @@ async function toolFor(sender, message) {
   return typeof made?.result === 'string' ? made.result : null;
 }
 
+/*
+ * REAL PAGE (0.9.0; Luke, 2026-11-28: "Real page, BROWSER bar (Recommended)" and "History yes, words no (Recommended)"; SPEC-seeing-machine
+ * decisions 72-75): BROWSER's page asks for a page as the site itself, and the one tab that page is in goes there, signed in as any tab is,
+ * because it is one. That tab is marked BROWSER's (in the session's storage: the worker sleeps) until it comes back to debaser.site or closes;
+ * no other tab is ever marked. In a marked tab only, on a page of a site the reader gave the extension leave for, and never on a sign-in, bank
+ * or payment page, BROWSER's bar is put across the top of the page: a frame of the extension's own, which the page can't read or type into.
+ * Where the tab went is kept as the browser's own address and title of each page, and handed to BROWSER's page in that tab when it comes back,
+ * for HISTORY. Nothing of a page's words is read, and nothing of the trip is kept once it has been handed back.
+ */
+const realKey = (tab) => 'real:' + tab;
+const REAL_PAGES_MOST = 50;
+const BAR_TALL = 34;
+const BAR_FOLDED = 8;
+const realOf = async (tab) => (await chrome.storage.session.get(realKey(tab)))[realKey(tab)] ?? null;
+// One change at a time: two at once would both read the old mark, and the second write would lose the first's page.
+let realTurn = Promise.resolve();
+/** The tab's mark changed by `change` (which gets the mark or null, and gives the new one or null to take it away); the new mark. */
+function changeReal(tab, change) {
+  const turn = realTurn.then(async () => {
+    const next = change(await realOf(tab)) ?? null;
+    await (next === null ? chrome.storage.session.remove(realKey(tab)) : chrome.storage.session.set({ [realKey(tab)]: next }));
+    return next;
+  });
+  realTurn = turn.catch(() => undefined);
+  return turn;
+}
+/** BROWSER's own page on debaser.site: where a trip starts, and where it is handed back. */
+function isBrowserPage(href) {
+  try {
+    const url = new URL(href);
+    return url.origin === SITE && url.pathname === '/browser';
+  } catch {
+    return false;
+  }
+}
+/** A page the tab got to, after the ones before: its address and the title the browser gives it, nothing else; a title that comes later is kept. */
+function noted(pages, href, title) {
+  const last = pages[pages.length - 1];
+  if (last?.href === href) return [...pages.slice(0, -1), { ...last, title: title || last.title }];
+  return [...pages, { href, title, at: Date.now() }].slice(-REAL_PAGES_MOST);
+}
+
+/** Run in the real page's top frame: BROWSER's bar across its top, the page moved down under it. Only on the page the worker checked. */
+function placeBar(href, tall) {
+  if (window !== window.top || location.href !== href) return false;
+  let held = globalThis.debaserBar;
+  if (held === undefined || !held.host.isConnected) {
+    const host = document.createElement('debaser-browser-bar');
+    const frame = document.createElement('iframe');
+    // Asked here, on the page's side: the address the browser lets this page's frame load (it changes each time the browser starts).
+    frame.src = chrome.runtime.getURL('bar.html');
+    frame.title = 'BROWSER';
+    frame.style.cssText = 'all:initial;display:block;width:100%;height:100%;border:0';
+    // Closed: the page's own scripts can't reach in and find the frame.
+    host.attachShadow({ mode: 'closed' }).append(frame);
+    document.documentElement.append(host);
+    const style = document.documentElement.style;
+    held = globalThis.debaserBar = { host, margin: style.getPropertyValue('margin-top'), priority: style.getPropertyPriority('margin-top') };
+  }
+  held.host.style.cssText = 'all:initial;display:block;position:fixed;top:0;left:0;right:0;z-index:2147483647;height:' + tall + 'px';
+  document.documentElement.style.setProperty('margin-top', tall + 'px', 'important');
+  return true;
+}
+/** Run in the page's top frame: the bar taken off, the page as it was. */
+function removeBar() {
+  const held = globalThis.debaserBar;
+  if (held === undefined) return;
+  held.host.remove();
+  const style = document.documentElement.style;
+  if (held.margin === '') style.removeProperty('margin-top');
+  else style.setProperty('margin-top', held.margin, held.priority);
+  delete globalThis.debaserBar;
+}
+
+/** BROWSER's page asks for the page as the site itself, in its own tab. */
+async function openReal(sender, message) {
+  const tab = sender.tab?.id;
+  if (tab === undefined || sender.frameId !== 0 || !isBrowserPage(sender.url ?? '')) return { why: 'not-browser' };
+  const read = readAddress(message.address);
+  if (read === null) return { why: 'address' };
+  // A site the reader gave the extension leave for: without it the browser tells the extension nothing of the tab, and no bar can be put.
+  if (!(await isAllowed(read))) return { why: 'not-allowed' };
+  await changeReal(tab, () => ({ back: sender.url, house: message.house === true, lens: LENS_IDS.includes(message.lens) ? message.lens : 'standard', pages: [], at: null, then: null, folded: false, ended: false }));
+  await chrome.tabs.update(tab, { url: read });
+  return { ok: true };
+}
+
+/** BROWSER's page is back in its tab: where the tab went (addresses and titles), and the way asked for on the bar; the mark goes. */
+async function cameBack(sender) {
+  const tab = sender.tab?.id;
+  if (tab === undefined || sender.frameId !== 0 || !isBrowserPage(sender.url ?? '')) return null;
+  let trip = null;
+  await changeReal(tab, (mark) => {
+    trip = mark;
+    return null;
+  });
+  if (trip === null) return null;
+  return { pages: trip.pages.map(({ href, title, at }) => ({ href, title, at })), then: trip.then === 'inside' || trip.then === 'house' ? trip.then : null };
+}
+
+/** A marked tab moved on, or drew its page: noted, and the bar put on (or taken off, on a sign-in, bank or payment page). */
+async function onRealTab(tab, change, about) {
+  const mark = await realOf(tab);
+  if (mark === null || mark.ended) return;
+  // The browser says where a tab is only on a site the reader gave the extension leave for: elsewhere, nothing is noted and no bar is put.
+  // Until the tab has left (no page noted yet), it is still on BROWSER's page, and nothing it does there ends the trip.
+  const left = mark.pages.length > 0;
+  const href = about.url;
+  if (typeof href !== 'string') {
+    // A page the extension can't see may be anywhere, debaser.site too: the trip ends there, so the bar never follows a tab it lost sight
+    // of into a page BROWSER isn't driving. Its pages are still handed back to BROWSER's page.
+    if (left && change.status === 'complete') await changeReal(tab, (held) => held && { ...held, ended: true });
+    return;
+  }
+  if (!/^https?:\/\//.test(href)) return;
+  if (new URL(href).origin === SITE) {
+    // Back on debaser.site: the trip is over (BROWSER's page asks for it when it is there).
+    if (left) await changeReal(tab, (held) => held && { ...held, ended: true });
+    return;
+  }
+  const target = { tabId: tab, frameIds: [0] };
+  if (neverFramed(href)) {
+    await chrome.scripting.executeScript({ target, func: removeBar }).catch(() => undefined);
+    return;
+  }
+  const title = typeof about.title === 'string' ? about.title.slice(0, 160) : '';
+  const now = await changeReal(tab, (held) => held && { ...held, at: { href, title }, pages: noted(held.pages, href, title) });
+  if (about.status !== 'complete') return;
+  await chrome.scripting.executeScript({ target, func: placeBar, args: [href, now?.folded === true ? BAR_FOLDED : BAR_TALL] }).catch(() => undefined);
+  const lens = now?.lens ?? 'standard';
+  if (change.status === 'complete' && lens !== 'standard') await putLens(target, lens).catch(() => undefined);
+}
+chrome.tabs.onUpdated.addListener((tab, change, about) => {
+  if (change.status !== 'complete' && change.url === undefined && change.title === undefined) return;
+  void onRealTab(tab, change, about).catch(() => undefined);
+});
+chrome.tabs.onRemoved.addListener((tab) => void changeReal(tab, () => null).catch(() => undefined));
+
+/** The bar's own frame, in a marked tab: the extension's page bar.html, never a page's own script. */
+function fromBar(sender) {
+  try {
+    const url = new URL(sender.url);
+    return sender.tab?.id !== undefined && sender.frameId !== 0 && /^(?:chrome|moz)-extension:$/.test(url.protocol) && url.pathname === '/bar.html';
+  } catch {
+    return false;
+  }
+}
+const BAR_SAYS = ['bar', 'bar-go', 'bar-back', 'bar-lens', 'bar-fold'];
+/** What the bar asks: what to show, a new address, back to BROWSER (with a way), a lens, folded or not. Only for a marked tab's live trip. */
+async function barSaid(tab, message) {
+  const mark = await realOf(tab);
+  if (mark === null || mark.ended) return { gone: true };
+  const here = (await chrome.tabs.get(tab).catch(() => null))?.url;
+  // On a page the bar must never be on (it moved there since the bar was put), the bar shows nothing and does nothing.
+  if (typeof here !== 'string' || !/^https?:\/\//.test(here) || neverFramed(here)) return { gone: true };
+  const target = { tabId: tab, frameIds: [0] };
+  if (message.see === 'bar-go') {
+    const read = readAddress(message.address);
+    if (read === null) return { why: 'address' };
+    await chrome.tabs.update(tab, { url: read });
+  } else if (message.see === 'bar-back') {
+    const then = message.then === 'inside' || (message.then === 'house' && mark.house) ? message.then : null;
+    await changeReal(tab, (held) => held && { ...held, then });
+    await chrome.tabs.update(tab, { url: mark.back });
+  } else if (message.see === 'bar-lens' && LENS_IDS.includes(message.lens)) {
+    await changeReal(tab, (held) => held && { ...held, lens: message.lens });
+    await putLens(target, message.lens).catch(() => undefined);
+  } else if (message.see === 'bar-fold' && typeof message.folded === 'boolean') {
+    await changeReal(tab, (held) => held && { ...held, folded: message.folded });
+    await chrome.scripting.executeScript({ target, func: placeBar, args: [here, message.folded ? BAR_FOLDED : BAR_TALL] }).catch(() => undefined);
+  }
+  const now = await realOf(tab);
+  return now === null ? { gone: true } : { href: here, lens: now.lens, house: now.house, folded: now.folded };
+}
+
 // Only debaser.site can speak to it (`externally_connectable`), and only to say these things. It answers with its version and its two settings,
 // never with a site the reader has added; a page's address goes only to BROWSER's own page in the tab showing it, and a page's words only
 // there too, and only while the reader has switched OWN WEB on here.
@@ -434,6 +610,18 @@ chrome.runtime.onMessageExternal.addListener((message, sender, answer) => {
     // Its own files were written again by the site, in the folder the reader picked: read from there, as the ↻ key in the browser's list does.
     answer({ ok: true });
     setTimeout(() => chrome.runtime.reload(), 150);
+  } else if (message.see === 'real' && typeof message.address === 'string') {
+    // REAL PAGE: BROWSER's own page sends its own tab to the page (0.9.0).
+    void openReal(sender, message)
+      .catch(() => ({ why: 'failed' }))
+      .then((said) => answer({ see: 'real', ...said }));
+    return true;
+  } else if (message.see === 'back') {
+    // BROWSER's own page, back in the tab it sent: that tab's own trip, addresses and titles only, and then it is forgotten.
+    void cameBack(sender)
+      .catch(() => null)
+      .then((trip) => answer({ see: 'back', trip }));
+    return true;
   }
 });
 
@@ -460,6 +648,7 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
     return;
   } else if (message.see === 'tab' && typeof message.address === 'string') void openTab(message.address).then(() => answer({ ok: true }));
   else if (message.see === 'rules') void again().then(() => answer({ ok: true }));
+  else if (BAR_SAYS.includes(message.see) && fromBar(sender)) void barSaid(sender.tab.id, message).catch(() => ({ gone: true })).then(answer);
   else return;
   return true;
 });

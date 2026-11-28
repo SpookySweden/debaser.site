@@ -276,6 +276,26 @@ Each can be changed later by saying so.
     the title and tabs, the tools, the notice and the status line, kept as they are (a mark on `<html>`, `data-seeing-full`, and the
     stylesheet). Escape (after the lens list or MORE, if open, has shut), the dotted strip along the top or `[ LEAVE FULL PAGE ]` brings them back. Never
     remembered: BROWSER opens with everything shown.
+81. **REAL PAGE, built** (decisions 73-74; part 4b-ii, the coordinator's GO and conditions: never on a sign-in, bank or payment page,
+    never in a tab BROWSER didn't send, no new extension permission, HISTORY gets addresses and titles only). Extension 0.9.0. GO on a
+    page whose way is REAL PAGE (AUTOMATIC's first choice once the extension is 0.9.0) sends that one tab to the page itself: the site
+    as in Edge, signed in, every sign-in and saved password as usual. The extension marks the tab (in the browser's session store, gone
+    when the browser closes) and, on every page that tab loads, puts BROWSER's bar along the top: 34 px, folds to an 8 px strip;
+    `[ ◄ BROWSER ]`, the address box and GO, the lens list, `[ INSIDE DEBASER ]`, `[ FROM THE HOUSE ]` (only where the house may show
+    it). The bar is the extension's own page in a closed box on the page, so the page can't read or press it; it never asks for a name
+    or a password. On a never-list page (sign-in, bank, payment) the bar is taken away and the page is the site alone; a tab BROWSER
+    didn't send never gets one. The trip ends when the tab reaches debaser.site, or a page of a site the extension has no leave for
+    (the browser doesn't say where such a tab is, so it might be debaser.site): no bar after that, and its pages so far are still
+    handed back (the code-reviewer's finding before the push). Back on debaser.site (the bar's keys, or the browser's own back) BROWSER asks the extension once for the
+    trip: each page's address and title and when, as the browser itself had them, never a word of the page; they go into HISTORY as
+    OWN EYE's and the tab is at the last page, shown the way the bar asked for. The extension forgets the trip as it hands it over. A
+    page that was only open when BROWSER loaded waits with `[ OPEN THE REAL PAGE ]`: nothing leaves by itself. Debaser's player, room
+    and presence stop while the tab is away (the tab IS away). A page can draw a fake bar of its own: the browser's own address strip is
+    the honest address. Found while building: a site's SameSite=Strict cookies come too (the tab was sent by the extension, not by a
+    link from debaser.site); worker.js's frame rule already names nobody (the trial's rule C, which Firefox accepted), so rule B was
+    not needed; the two 0.8.3 items wait (the hand-on can't name where a page is sent; reading the robot-check title would read a page
+    while OWN WEB is off). Proved by `scripts/drive-see-real.cjs` (the extension, in a real Edge-class browser) and the drive's `real`
+    section (the site).
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

@@ -49,4 +49,12 @@ debaser.site page they ask that page one fixed question (is this the frame BROWS
 BROWSER answers its own OWN EYE frame alone, so no other frame on the site (the floating player, a video in a post) is followed, told to BROWSER or
 given a lens (0.8.1; before it, any frame directly inside any debaser.site page was).
 
+REAL PAGE (0.9.0): when BROWSER shows a page as the site itself, BROWSER's own tab goes to that page, signed in as any tab is, because it is
+one. Only that tab, sent by BROWSER's page, and only on a site you gave the extension leave for, gets BROWSER's bar across its top: a frame of
+the extension's own (`bar.html`, the one file a page may load, at an address that changes each time the browser starts) that the page can't read
+or type into, with [ ◄ BROWSER ], the address, the lens, INSIDE DEBASER and a fold. Never on a sign-in, bank or payment page, and never in any other
+tab. Where that tab went is the browser's own address and title of each page, handed to BROWSER's page in that tab when you come back, for
+HISTORY, and then forgotten; nothing of a page's words. A page can draw a fake bar of its own: your browser's own address strip is the honest one,
+and BROWSER's bar never asks for a name or a password.
+
 Its id is `apbecjpegfcbbjjhjbcjojpfajjpokgn` (from the `key` in the manifest: a public key whose private half was thrown away).

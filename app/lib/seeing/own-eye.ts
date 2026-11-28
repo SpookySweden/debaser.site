@@ -259,6 +259,40 @@ export function holdOwnEye(onAt: (href: string, title: string) => void, onErased
   };
 }
 
+/**
+ * REAL PAGE (extension 0.9.0; Luke, 2026-11-28: "Real page, BROWSER bar (Recommended)"): this tab goes to the page as the site itself, with
+ * BROWSER's bar along its top. `ok` when it is going; otherwise why not (`not-allowed`: the extension has no leave for that site), or `silent`.
+ */
+export async function ownEyeReal(address: string, house: boolean, lens: string): Promise<{ ok: true } | { ok: false; why: string }> {
+  const answer = await say({ see: 'real', address, house, lens: OWN_EYE_LENS[lens] ?? 'standard' }, talkingTo, 4000);
+  if (field(answer, 'see') !== 'real') return { ok: false, why: 'silent' };
+  if (field(answer, 'ok') === true) return { ok: true };
+  const why = field(answer, 'why');
+  return { ok: false, why: typeof why === 'string' && /^[a-z-]{1,20}$/.test(why) ? why : 'failed' };
+}
+
+export type RealTrip = { pages: { href: string; title: string; at: number }[]; then: 'inside' | 'house' | null };
+const TRIP_MOST = 50;
+/**
+ * Back from a REAL PAGE trip in this tab: the pages it went to (the browser's own address and title of each, for HISTORY; never their words),
+ * and the way the bar asked for on the way back. Null when this tab made no trip. Asked once: the extension forgets it as it answers.
+ */
+export async function ownEyeBack(): Promise<RealTrip | null> {
+  const trip = field(await say({ see: 'back' }, talkingTo, 2500), 'trip');
+  const pages = field(trip, 'pages');
+  if (!Array.isArray(pages)) return null;
+  const then = field(trip, 'then');
+  return {
+    pages: pages.slice(-TRIP_MOST).flatMap((each) => {
+      const href = field(each, 'href');
+      const title = field(each, 'title');
+      const at = field(each, 'at');
+      return typeof href === 'string' && /^https?:\/\//.test(href) && href.length <= 4000 ? [{ href, title: typeof title === 'string' ? title.slice(0, 160) : '', at: typeof at === 'number' && Number.isFinite(at) ? at : Date.now() }] : [];
+    }),
+    then: then === 'inside' || then === 'house' ? then : null,
+  };
+}
+
 /** In an ordinary tab, signed in, the lenses beside it (the default); or in the machine's own page, its frame. */
 export async function openInOwnEye(address: string, where: 'tab' | 'machine' = 'tab'): Promise<void> {
   await say({ see: 'open', address, in: where });

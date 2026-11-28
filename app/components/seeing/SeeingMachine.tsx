@@ -39,12 +39,13 @@ import { keptPage, keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKep
 import { partOf, type FrameScroll } from '../../lib/seeing/frame';
 import { engineFor } from '../../lib/seeing/engines';
 import { extensionState, extensionStateOnServer, lookForExtension, subscribeToExtension } from '../../lib/seeing/extension-store';
-import { holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold } from '../../lib/seeing/own-eye';
+import { holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeBack, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeReal, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold, type RealTrip } from '../../lib/seeing/own-eye';
 import { chooseNewPages, lensForPage, newPagesChoice, newPagesOnServer, subscribeToNewPages } from '../../lib/seeing/new-pages';
 import { dontAskAgain, notAskedAgain, notAskedAgainOnServer, offerFor, subscribeToEyeChoice } from '../../lib/seeing/eye-choice';
-import { houseIsShut, pickWay, subscribeToWays, wayFor, wayMemory, wayMemoryOnServer, wayPicked, type WayPick } from '../../lib/seeing/way';
+import { houseIsShut, pickWay, REAL_FROM, subscribeToWays, versionAtLeast, wayFor, wayMemory, wayMemoryOnServer, wayPicked, type WayPick } from '../../lib/seeing/way';
 import { knownTab } from '../../lib/seeing/known-tab';
 import SeeingTabPanel from './SeeingTabPanel';
+import SeeingRealPanel from './SeeingRealPanel';
 import SeeingToolStrip from './SeeingToolStrip';
 import { openExtensionWindow } from '../../lib/ui/extension-window';
 import { scriptsOff, setScriptsOff, siteSettings, siteSettingsOnServer, subscribeToSiteSettings } from '../../lib/seeing/site-settings';
@@ -87,7 +88,11 @@ type Shown =
   | { key: string; state: 'refused'; reason: string; eye: string; ms: number }
   | { key: string; state: 'elsewhere' }
   | { key: string; state: 'shell' }
-  | { key: string; state: 'tab' };
+  | { key: string; state: 'tab' }
+  | { key: string; state: 'real' };
+
+/** What the extension said when this tab was sent to a REAL PAGE. */
+type RealSaid = 'going' | 'not-allowed' | 'silent' | 'failed';
 
 const NO_MEDIA: readonly FoundMedia[] = [];
 const NO_NOTES: readonly SharedNote[] = [];
@@ -233,25 +238,28 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
       : wayFor(address, { extension, version: extensionHas.version, has: onList?.on ?? null, signIn: belongs?.kind === 'sign-in', known: belongs?.kind === 'known', houseShut: ways.houseShut, picked });
   // FROM THE HOUSE pressed for this one opening (in OWN EYE's frame, on the PLAIN TAB panel, on a shell): the house shows it, whatever the way.
   const [here, setHere] = useState<readonly string[]>([]);
-  // OWN EYE shows the page here: INSIDE DEBASER (REAL PAGE too until 4b-ii), and a page that belongs in a tab or a site not added yet, which
-  // OWN EYE's frame says itself with its tab key and ADD.
-  const ownAsked = extension === 'current' && way !== null && (way.way === 'inside' || way.way === 'real' || (way.way === 'tab' && (way.why === 'add' || way.why === 'sign-in' || way.why === 'known')));
-  // A page opened by a press here goes to OWN EYE; one that was only open when the page loaded waits for a press.
+  // OWN EYE shows the page here: INSIDE DEBASER, and a page that belongs in a tab or a site not added yet, which OWN EYE's frame says itself
+  // with its tab key and ADD.
+  const ownAsked = extension === 'current' && way !== null && (way.way === 'inside' || (way.way === 'tab' && (way.why === 'add' || way.why === 'sign-in' || way.why === 'known')));
+  // A page opened by a press here goes to OWN EYE (or, as a REAL PAGE, takes this tab there); one that was only open when the page loaded
+  // waits for a press.
   const pressed = useRef<string | null>(null);
   const elsewhere = ownAsked && !here.includes(key);
+  // REAL PAGE (extension 0.9.0, decision 81): this tab goes to the page itself, with BROWSER's bar; nothing asked of the server.
+  const realed = !elsewhere && way?.way === 'real' && !here.includes(key);
   // PLAIN TAB: one big key to a tab of the reader's own browser, and nothing asked of the server.
-  const tabbed = !elsewhere && way?.way === 'tab' && !here.includes(key);
+  const tabbed = !elsewhere && !realed && way?.way === 'tab' && !here.includes(key);
   // A site the server's eye can't show: said, and nothing asked of the server, unless it is asked for anyway.
-  const shell = !elsewhere && !tabbed && extension !== 'asking' && !here.includes(key) ? shellOf(address) : null;
+  const shell = !elsewhere && !realed && !tabbed && extension !== 'asking' && !here.includes(key) ? shellOf(address) : null;
   // A page from the web waits for the extension to answer: which way shows it depends on what it says.
   const eyeGate = outside && extension === 'asking' && !here.includes(key) ? 'asking' : 'answered';
-  const now: Shown = elsewhere ? { key, state: 'elsewhere' } : tabbed ? { key, state: 'tab' } : shell !== null ? { key, state: 'shell' } : held_;
+  const now: Shown = elsewhere ? { key, state: 'elsewhere' } : realed ? { key, state: 'real' } : tabbed ? { key, state: 'tab' } : shell !== null ? { key, state: 'shell' } : held_;
 
   useEffect(() => {
     if (address === null) return;
     if (landed.current === key) return;
     if (eyeGate === 'asking') return;
-    if (shell !== null || tabbed) return;
+    if (shell !== null || tabbed || realed) return;
     if (elsewhere) {
       // Shown in this tab by the browser itself (SeeingOwnFrame): nothing is asked of the server, and no tab is opened.
       pressed.current = null;
@@ -305,7 +313,64 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     return () => going.abort();
     // (The stop before is read as it was when this one was opened; it does not open the page again.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address, key, tab.id, tab.at, turn, eyeGate, elsewhere, shell, tabbed]);
+  }, [address, key, tab.id, tab.at, turn, eyeGate, elsewhere, shell, tabbed, realed]);
+
+  // REAL PAGE: a page pressed for here takes this tab there at once; the extension says if it can't (no leave for the site, no answer).
+  const [realSaid, setRealSaid] = useState<{ key: string; said: RealSaid } | null>(null);
+  const sendReal = () => {
+    if (address === null) return;
+    const sent = key;
+    setRealSaid({ key: sent, said: 'going' });
+    void ownEyeReal(dialOf(address).address, !ways.houseShut && belongs?.kind !== 'sign-in', tab.lens).then((answer) => {
+      if (answer.ok) return;
+      const said: RealSaid = answer.why === 'not-allowed' || answer.why === 'silent' ? answer.why : 'failed';
+      setRealSaid((was) => (was?.key === sent ? { key: sent, said } : was));
+    });
+  };
+  const sendRealRef = useRef(sendReal);
+  useEffect(() => {
+    sendRealRef.current = sendReal;
+  });
+  useEffect(() => {
+    if (!realed || address === null || pressed.current !== address) return;
+    pressed.current = null;
+    sendRealRef.current();
+  }, [realed, address, key]);
+  // Back from a REAL PAGE trip in this tab (loaded again, or brought back from the browser's memory by its back key): the pages it went to go
+  // into HISTORY (addresses and titles only), the tab is at the last of them, and the way the bar asked for on the way back shows it.
+  const realReady = extension === 'current' && versionAtLeast(extensionHas.version, REAL_FROM);
+  const cameBackRef = useRef<(trip: RealTrip) => void>(() => undefined);
+  useEffect(() => {
+    cameBackRef.current = (trip) => {
+      const front = frontTab(seeingTabs().state);
+      const from = stopOf(front)?.address ?? null;
+      const before = front.at > 0 ? (front.stops[front.at - 1]?.address ?? null) : null;
+      let came = before !== null && /^https?:/.test(before) ? before : null;
+      for (const page of trip.pages) {
+        noteSeen({ address: page.href, title: page.title || page.href, at: page.at, from: came, own: true, told: true });
+        came = page.href;
+      }
+      const last = trip.pages[trip.pages.length - 1];
+      const read = last === undefined ? null : readAddress(last.href);
+      if (from === null || read === null || !read.ok) return;
+      if (read.address !== from) changeTabs((all) => withAddress(all, front.id, from, read.address));
+      if (trip.then === 'inside') setThere((all) => (all.includes(read.address) ? all : [...all, read.address]));
+      else if (trip.then === 'house') setHere((all) => [...all, `${front.id}:${front.at}:${read.address}:${turn}`]);
+    };
+  });
+  useEffect(() => {
+    if (!realReady) return;
+    const askIt = () =>
+      void ownEyeBack().then((trip) => {
+        if (trip !== null) cameBackRef.current(trip);
+      });
+    askIt();
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) askIt();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, [realReady]);
 
   // A link that brought an address (`/browser#see=...`): put in the box of a new tab, waiting for GO. Any page anywhere can carry such a
   // link, so it never opens by itself, unless it is the page already in front, as it is after a reload.
@@ -417,7 +482,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     !outside || way === null
       ? null
       : {
-          showing: now.state === 'elsewhere' ? (way.way === 'tab' ? ('tab' as const) : ('inside' as const)) : now.state === 'tab' ? ('tab' as const) : ('house' as const),
+          showing: now.state === 'elsewhere' ? (way.way === 'tab' ? ('tab' as const) : ('inside' as const)) : now.state === 'real' ? ('real' as const) : now.state === 'tab' ? ('tab' as const) : ('house' as const),
           picked,
           why: here.includes(key) ? ('picked' as const) : way.why,
           house: !ways.houseShut,
@@ -585,6 +650,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           ? 'NOT ASKED OF THE SERVER: IT NEEDS YOUR OWN BROWSER'
         : now.state === 'tab'
           ? 'PLAIN TAB: IT OPENS IN A TAB OF YOUR OWN BROWSER'
+        : now.state === 'real'
+          ? 'REAL PAGE: THE SITE ITSELF IN THIS TAB, SIGNED IN AS YOU'
         : now.state === 'shown'
           ? shownLine(now.document, LENS_NAMES.find((each) => each.id === tab.lens)?.label ?? tab.lens, restricted.key === key ? restricted.count : 0, now.ms)
           : address === null
@@ -598,7 +665,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const tray = useMemo(() => trayOf([...sent, ...(seen?.media ?? NO_MEDIA), ...lateMedia]), [seen, lateMedia, sent]);
   // A refused page keeps only the keys that may help: lenses, SCAN, TIME, READ IT, OPEN SOURCE, OWN EYE (decision 46).
   // (Nor on a page shown in OWN EYE or a PLAIN TAB: there is nothing here for them to work on.)
-  const working = outside && now.state !== 'refused' && now.state !== 'elsewhere' && now.state !== 'shell' && now.state !== 'tab';
+  const working = outside && now.state !== 'refused' && now.state !== 'elsewhere' && now.state !== 'shell' && now.state !== 'tab' && now.state !== 'real';
   // Shown because EVERY SITE is on, this site not being on the list by name.
   const everySite = onList !== null && onList.on && onList.named === false;
   // While OWN EYE shows pages here: held open to the extension, which says where a framed page got to.
@@ -1159,6 +1226,15 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           />
           {ownWatching ? <SeeingOwnWatchers said={ownHref !== null} hosts={ownHref !== null && ownWatchers !== null && ownWatchers.at === ownHref ? ownWatchers.hosts : undefined} /> : null}
           </>
+        ) : now.state === 'real' ? (
+          <SeeingRealPanel
+            key={key}
+            site={shortName(address)}
+            said={realSaid !== null && realSaid.key === key ? realSaid.said : null}
+            onReal={sendReal}
+            onInside={showOwn}
+            onHouse={ways.houseShut || belongs?.kind === 'sign-in' ? null : () => setHere([...here, key])}
+          />
         ) : now.state === 'tab' && way !== null ? (
           <SeeingTabPanel
             key={key}

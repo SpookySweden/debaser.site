@@ -5,7 +5,10 @@
  *   node Temp/check-see-extension.cjs
  *
  * - it asks for no site when it is put in, and for none of the browser's private things (cookies, history, webRequest, debugger, tabs)
- * - only https://debaser.site may speak to it, and only to say eight things, none answered with a site or a page; a theme is colours and nothing else
+ * - only https://debaser.site may speak to it, and only to say a few things, none answered with a site or a page but `back`: the addresses
+ *   and titles BROWSER's own tab went to as a real page (0.9.0), to BROWSER's page in that tab; a theme is colours and nothing else
+ * - REAL PAGE's bar (0.9.0): its one page is the only file a page may load, it is put only in a tab BROWSER sent and never on a sign-in, and
+ *   it reads no page's words (in a real browser: scripts/drive-see-real.cjs with its mutants)
  * - a change to it comes with a new version (extension-versions.json), and what the site serves of it is these files and no others
  * - the site's updater (2026-11-23): nothing is written unless every file is proved, only in its own folder, and a failure leaves the old one
  * - the header rule is for frames made by its own page, of added sites, never a sign-in, and goes with the session
@@ -104,7 +107,30 @@ for (const file of files) {
   for (const src of text.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(!/^https?:|^\/\//.test(src[1]), file);
 }
 const worker = read('worker.js');
-assert.deepEqual([...worker.matchAll(/message\.see === '(\w+)'/g)].map((each) => each[1]).slice(0, 11), ['ping', 'theme', 'open', 'has', 'settings', 'sites', 'keep', 'words', 'tool', 'newest', 'reload']);
+{
+  const asks = worker.slice(worker.indexOf('chrome.runtime.onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
+  assert.deepEqual([...asks.matchAll(/message\.see === '(\w+)'/g)].map((each) => each[1]), ['ping', 'theme', 'open', 'has', 'settings', 'sites', 'keep', 'words', 'tool', 'newest', 'reload', 'real', 'back']);
+}
+// (2026-11-28, extension 0.9.0; Luke: "Real page, BROWSER bar (Recommended)", "History yes, words no (Recommended)") REAL PAGE: BROWSER's
+// own page, its top frame, sends its own tab and asks for that tab's trip back; no other tab is ever marked, and the trip handed back is the
+// browser's own address and title of each page, nothing read from a page.
+{
+  const real = worker.slice(worker.indexOf('const realKey'), worker.indexOf('// Only debaser.site can speak to it'));
+  assert.equal((real.match(/if \(tab === undefined \|\| sender\.frameId !== 0 \|\| !isBrowserPage\(sender\.url \?\? ''\)\) return/g) ?? []).length, 2, 'only BROWSER\'s own page, its top frame, sends a tab or hears where it went');
+  assert.ok(real.includes("return url.origin === SITE && url.pathname === '/browser';"), "BROWSER's page is /browser on the site");
+  assert.ok(real.includes('return { pages: trip.pages.map(({ href, title, at }) => ({ href, title, at })), then:'), 'the trip handed back is addresses, titles and times');
+  assert.ok(real.includes('if (mark === null || mark.ended) return;') && real.includes('if (neverFramed(href)) {\n    await chrome.scripting.executeScript({ target, func: removeBar })'), 'a tab nobody marked is left alone; on a sign-in, bank or payment page the bar comes off');
+  assert.ok(real.includes("if (typeof here !== 'string' || !/^https?:\\/\\//.test(here) || neverFramed(here)) return { gone: true };"), 'the bar does nothing on a page it must never be on');
+  assert.ok(!/innerText|textContent|\.value\b|querySelector|getSelection|visibleWords/.test(real), 'nothing in it reads a page');
+  assert.ok(real.includes("host.attachShadow({ mode: 'closed' }).append(frame);"), "the bar's frame is out of the page's reach");
+  assert.ok(worker.includes('else if (BAR_SAYS.includes(message.see) && fromBar(sender)) void barSaid(sender.tab.id, message)'), 'the bar is heard only from its own frame');
+  assert.deepEqual(manifest.web_accessible_resources, [{ resources: ['bar.html'], matches: ['https://*/*', 'http://*/*'], use_dynamic_url: true }], "the bar's page is the one file a page may load, at an address that changes");
+  const bar = read('bar.js');
+  assert.ok(!/postMessage|window\.parent|window\.top|document\.cookie/.test(bar), 'the bar says nothing to the page under it');
+  const keys = read('bar.html').match(/<button\b[^>]*>/g) ?? [];
+  assert.deepEqual(keys.filter((each) => !/ title="[^"]{30,}"/.test(each)), [], 'bar.html: every key has hover words');
+  assert.equal((read('bar.html').match(/<input\b/g) ?? []).length, 1, 'one box on the bar, the address; never a name or a password');
+}
 // (2026-11-28, extension 0.8.2; Luke: "Keep every page") OWN WEB's switch is the extension's: the site reads it or switches it OFF, and the only
 // place the worker ever writes it is `false`; a page's words are refused while it is off. (What is read, and from where: the real extension
 // on pretend pages, scripts/drive-see-own-frame.cjs with its mutants keepoff, boxes and nevertool.)
@@ -121,7 +147,7 @@ assert.deepEqual(
 assert.ok(worker.includes('void Promise.all([mayAsk(site), everySite()]).then(async ([may, every]) => answer(may ? { on: await isAllowed(read), site, named: await isNamed(read) } : every ? { on: true, site, named: null, every: true } : { on: null }));'), 'whether the one page may be shown and is on the list, and nothing else');
 assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker) && /chrome\.storage\.session\.set\(\{ asked \}\)/.test(worker), 'a few sites an hour, counted while the browser is open, not while the worker is awake');
 const external = worker.slice(worker.indexOf('onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
-assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page');
+assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page (but its own tab\'s trip, by `back`, pinned above)');
 // Its whole contents, whatever the machine does with line ends.
 const whole = crypto.createHash('sha256');
 for (const file of [...files].sort()) whole.update(file + '\n').update(read(file)).update('\n');

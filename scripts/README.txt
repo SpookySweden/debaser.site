@@ -463,6 +463,15 @@ drive-see-extension.cjs
 -----------------------
 BROWSER's extension (extension/) in a real browser with a throwaway profile, on pretend sites the script serves on port 80. Signs in to nothing.
 
+drive-see-real.cjs
+------------------
+    node scripts/drive-see-real.cjs [--mutant neverbar|anytab|words|lostsight]
+
+BROWSER's REAL PAGE (extension 0.9.0) in a real browser with a throwaway profile: a pretend BROWSER page sends its tab to pretend https
+sites (a shop with Strict, Lax and plain cookies, a page with a strict script rule, pages that listen for keys or have their own fixed
+header, a pretend sign-in page) and checks the bar is on every page of that tab and on no other tab, never on a sign-in page, that its
+keys work, and that the trip handed back holds addresses, titles and times only. Each mutant must fail. Signs in to nothing.
+
 drive-bookmark-key.cjs
 ----------------------
 BROWSER's bookmarks-bar key (the lenses as a bookmark, no install) pressed in a real browser on pretend pages the script serves, each with a

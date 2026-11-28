@@ -28,6 +28,11 @@ paths:
   not drawn, cookies, storage or headers; only the one frame directly inside BROWSER's tab, never an ordinary tab, a frame inside a
   frame or a never-list page; private to that account; the page says it is being kept. A change to any of this re-runs
   `scripts/drive-see-own-frame.cjs` and its mutants `keepoff`, `boxes`, `nevertool` (each must fail), and changes /privacy in the same push.
+- REAL PAGE (extension 0.9.0, SPEC decision 81): BROWSER's bar goes only on a tab BROWSER itself sent, never on a never-list page (it
+  is taken away there), and it never asks for a name or a password. HISTORY gets each page's address, title and time as the browser
+  had them, never a word of the page; the extension forgets the trip once handed back. A change to it re-runs
+  `scripts/drive-see-real.cjs` and its mutants `neverbar`, `anytab`, `words`, `lostsight` (each must fail). No new extension permission without
+  stopping to ask.
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

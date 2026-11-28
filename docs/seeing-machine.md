@@ -202,6 +202,19 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   its address, and `here` ([ FROM THE HOUSE ] in a frame or panel) for one opening. A page from the web waits for the extension to answer
   before anything is asked. The refusal `THE MACHINE HAS NO EYE YET` / `IS OFF` calls `houseIsShut()` (held for the page's life, never
   stored). The drive's `ways` section proves the no-extension rows, the shut house (a routed refusal) and that it is asked nothing again.
+- **REAL PAGE** (decision 81, extension 0.9.0): the site sends `{see:'real', address, house, lens}` from /browser's top frame
+  (`ownEyeReal` in own-eye.ts; `SeeingRealPanel`, state `real`, sent at once only when the address was pressed for: `pressed`). The
+  worker (`extension/worker.js`, the REAL PAGE block) marks the tab in `chrome.storage.session` (`real:<tab>`), sends it with
+  `tabs.update`, and on each load of that tab (`tabs.onUpdated`, status complete) injects `placeBar`: a `<debaser-browser-bar>` with a
+  closed shadow holding an iframe of `bar.html` (web-accessible, `use_dynamic_url`; it still loads at the static id address, and a
+  page's own fetch of it is refused), and `html { margin-top }`. A never-list page gets `removeBar`. Once the tab has left (a page noted),
+  the debaser.site origin, or a page that loads with no `url` (no leave for its site, so it could be debaser.site), ends the trip
+  (`ended`); before that, BROWSER's own page's events end nothing (a status event landing between the mark and `tabs.update`). The bar talks only to the worker (`bar-*` messages, heard only from the bar's own frame, `fromBar`). Notes per page: the tab's
+  own `url` and `title` (cut to 160) and the time, only on sites the extension has leave for, at most 50. BROWSER asks `{see:'back'}`
+  on load and on a page shown again from the back-forward cache (`ownEyeBack`), and the worker hands the trip over once and forgets
+  it. No permission was added: tabs, scripting and storage were all there in 0.8.2. The drive's `real` section proves the site's side
+  (pretend extension); `scripts/drive-see-real.cjs` the extension's (mutants `neverbar`, `anytab`, `words`, `lostsight`, each must fail). The drive's
+  `owneye` section is held at 0.8.2 (the served list is routed) so it keeps proving INSIDE DEBASER.
 - **The page's room** (decision 80): the tools are `SeeingToolStrip` in `SeeingToolbar`'s `end` (with FULL PAGE and the lens key);
   `data-seeing-keyrow` is the strip itself (one line, `overflow-x: auto`, no scrollbar, `.seeing-strip` in globals.css; MORE sets
   `data-open` and lays it out absolutely, its place in the row kept). A drive can click any tool as before: Playwright scrolls the strip

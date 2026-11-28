@@ -1328,7 +1328,13 @@ async function ownEyeFirst(browser) {
     const pretend = (it) => page.evaluate((what) => sessionStorage.setItem('pretend', JSON.stringify(what)), it);
     const told = () => page.evaluate(() => window.toldIt ?? []);
     const opened = async (where = 'tab') => (await told()).filter(([see, , into]) => see === 'open' && into === where).map(([, address]) => address);
-    const version = JSON.parse(readFileSync(join(__dirname, '..', 'extension', 'manifest.json'), 'utf8')).version;
+    // These steps are OWN EYE's (INSIDE DEBASER), as with extension 0.8.2: the site is told 0.8.2 is the newest, so AUTOMATIC is not REAL PAGE
+    // (0.9.0, the section `real`) and REAL PAGE says it needs an update.
+    const version = '0.8.2';
+    await context.route('**/api/extension/list', async (route) => {
+      const real = await route.fetch();
+      await route.fulfill({ response: real, json: { ...(await real.json()), version } });
+    });
     const YT = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
     const offer = page.locator('[data-seeing-sign-in]');
     const fresh = async () => {
@@ -2048,6 +2054,103 @@ async function ways(browser) {
   }
 }
 
+// REAL PAGE (extension 0.9.0, decision 81), the site's side: AUTOMATIC takes it when the extension has it; a page pressed for is sent at once
+// and one only open when BROWSER loads waits for a press; the extension's no is said; and back from a trip, its pages are in HISTORY (own,
+// on the account), the tab is at the last of them and the way the bar asked for shows it. The extension's side: scripts/drive-see-real.cjs.
+async function real(browser) {
+  const net = await fixture();
+  try {
+    const { context, page } = await open(browser, { as: ANN });
+    const version = JSON.parse(readFileSync(join(__dirname, '..', 'extension', 'manifest.json'), 'utf8')).version;
+    await context.addInitScript(() => {
+      if (window.top !== window) return;
+      const kept = () => JSON.parse(sessionStorage.getItem('pretend') ?? '{"version":null,"sites":[]}');
+      window.chrome = window.chrome ?? {};
+      window.chrome.runtime = {
+        connect: () => ({ onMessage: { addListener: () => undefined }, onDisconnect: { addListener: () => undefined }, postMessage: () => undefined, disconnect: () => undefined }),
+        sendMessage: (id, message, answer) => {
+          const it = kept();
+          window.toldIt = [...(window.toldIt ?? []), message];
+          if (it.version === null) return setTimeout(() => answer(undefined), 5);
+          if (message.see === 'ping') return setTimeout(() => answer({ see: 'pong', version: it.version }), 5);
+          if (message.see === 'has') {
+            const site = new URL(message.address).hostname.replace(/^www\./, '').split('.').slice(-2).join('.');
+            return setTimeout(() => answer({ on: it.sites.includes(site), site, named: it.sites.includes(site) }), 5);
+          }
+          if (message.see === 'settings') return setTimeout(() => answer({ see: 'settings', settings: { lens: 'standard', wear: true } }), 5);
+          if (message.see === 'real') return setTimeout(() => answer(it.real === 'ok' ? { see: 'real', ok: true } : { see: 'real', ok: false, why: it.real }), 5);
+          if (message.see === 'back') {
+            // Handed back once, then forgotten, as the extension does.
+            sessionStorage.setItem('pretend', JSON.stringify({ ...it, trip: null }));
+            return setTimeout(() => answer({ see: 'back', trip: it.trip ?? null }), 5);
+          }
+          return setTimeout(() => answer({ ok: true }), 5);
+        },
+      };
+    });
+    const pretend = (it) => page.evaluate((what) => sessionStorage.setItem('pretend', JSON.stringify(what)), it);
+    const sent = async () => (await page.evaluate(() => window.toldIt ?? [])).filter((each) => each.see === 'real');
+    const asked = async (see) => (await page.evaluate(() => window.toldIt ?? [])).filter((each) => each.see === see).length;
+    const panel = page.locator('[data-seeing-way-real]');
+    const SITE_R = `https://r${Date.now()}.seeing-fixture.org`;
+    const fresh = async () => {
+      await page.goto(`${BASE}/browser`, { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-seeing-tabs]').waitFor({ timeout: 60000 });
+      await page.waitForTimeout(1200);
+    };
+    await machine(page);
+    await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok' });
+    await fresh();
+    await go(page, `${SITE_R}/a`);
+    await page.locator('[data-seeing-way-real="going"]').waitFor({ timeout: 10000 });
+    let way = await wayOf(page);
+    let told = await sent();
+    ok(way.picked === 'auto' && way.showing === 'real' && told.length === 1 && told[0].address === `${SITE_R}/a` && told[0].house === true && told[0].lens === 'standard', `with extension ${version}, AUTOMATIC is REAL PAGE: GO sends this tab to the page itself, with its address, the house allowed and the lens (${JSON.stringify({ way, told })})`);
+    ok((await page.locator('[data-seeing-own-frame]').count()) === 0 && /REAL PAGE: THE SITE ITSELF IN THIS TAB/.test(await status(page)), 'nothing is framed meanwhile, and the status line says REAL PAGE');
+
+    // Open when BROWSER loads (a reload, or back): it waits for a press, nothing leaves by itself.
+    await fresh();
+    await page.locator('[data-seeing-way-real="waiting"]').waitFor({ timeout: 10000 });
+    ok((await sent()).length === 0 && /OPEN THE REAL PAGE/.test(await panel.innerText()) && (await page.locator('[data-seeing-way-real-house]').count()) === 1, 'a page only open when BROWSER loads waits with [ OPEN THE REAL PAGE ], INSIDE DEBASER and FROM THE HOUSE; nothing is sent');
+    await pretend({ version, sites: ['seeing-fixture.org'], real: 'not-allowed' });
+    await page.locator('[data-seeing-way-real-open]').click();
+    await page.locator('[data-seeing-way-real="not-allowed"]').waitFor({ timeout: 8000 });
+    ok((await sent()).length === 1 && /HAS NO LEAVE FOR/.test(await panel.innerText()), "pressed, it is sent; the extension's no (no leave for the site) is said plainly");
+    await page.locator('[data-seeing-way-real-inside]').click();
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/a`, { timeout: 10000 });
+    ok(true, '[ INSIDE DEBASER ] shows the page inside BROWSER from the reader\'s own browser instead');
+
+    // A sign-in page on a site the extension has leave for: REAL PAGE still (the bar is never put on it), and never the house.
+    await pretend({ version, sites: ['seeing-fixture.org', 'google.com'], real: 'ok' });
+    await go(page, 'https://accounts.google.com/signin');
+    await page.waitForFunction(() => document.querySelector('[data-seeing-way-real]') !== null, null, { timeout: 10000 });
+    told = await sent();
+    ok(told.at(-1)?.address === 'https://accounts.google.com/signin' && told.at(-1)?.house === false && (await page.locator('[data-seeing-way-real-house]').count()) === 0, `a sign-in page: sent with the house not allowed, and no FROM THE HOUSE key (${JSON.stringify(told.at(-1))})`);
+
+    // Back from a trip, the bar having asked for INSIDE DEBASER: HISTORY has each page (own, on the account), the tab is at the last.
+    const at = Date.now();
+    await go(page, `${SITE_R}/a`);
+    await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok', trip: { pages: [{ href: `${SITE_R}/next`, title: 'Trip page one', at }, { href: `${SITE_R}/a?two`, title: 'Trip page two', at: at + 1000 }], then: 'inside' } });
+    await fresh();
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/a?two`, { timeout: 15000 });
+    const rows = () => page.evaluate((host) => Object.keys(localStorage).filter((each) => each.startsWith('debaser-seeing-history-v1:')).flatMap((each) => JSON.parse(localStorage.getItem(each) ?? '[]')).filter((row) => row.address.startsWith(host)).map((row) => `${row.address}|${row.title}|${row.own === true && row.told === true}`), SITE_R);
+    const trip = await rows();
+    ok(trip.includes(`${SITE_R}/next|Trip page one|true`) && trip.includes(`${SITE_R}/a?two|Trip page two|true`) && (await box(page).inputValue()) === `${SITE_R}/a?two`, `back with then INSIDE DEBASER: both pages in HISTORY as OWN EYE's (address and title), the box and the frame at the last (${JSON.stringify(trip)})`);
+    ok((await asked('back')) === 1 && (await sent()).length === 0, 'the trip is asked for once on load, and the page is not sent off again');
+    await fresh();
+    ok((await rows()).length === trip.length, 'a reload adds nothing: the extension forgot the trip as it handed it back');
+
+    // The bar asking for FROM THE HOUSE on the way back.
+    await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok', trip: { pages: [{ href: `${SITE_R}/next`, title: 'Trip page three', at: at + 2000 }], then: 'house' } });
+    await fresh();
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    ok((await page.locator('[data-seeing-own-frame]').count()) === 0 && (await box(page).inputValue()) === `${SITE_R}/next`, 'back with then FROM THE HOUSE: the last page from the house, in the same tab');
+    await context.close();
+  } finally {
+    net.close();
+  }
+}
+
 // The page's room (decision 80): the title in the tabs row, the tools on the address row with MORE, the notice laid over the page, and FULL
 // PAGE, which puts away everything but the address row until Escape, the dotted strip or the key brings it back.
 async function fullpage(browser) {
@@ -2143,7 +2246,7 @@ async function fullpage(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['fullpage', fullpage], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && ONLY !== name) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);
