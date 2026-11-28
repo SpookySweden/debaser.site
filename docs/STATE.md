@@ -75,10 +75,11 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   the Firefox trial (2026-11-28, SPEC decision 76) found it works in Firefox, Chrome and Edge on every page that allows scripts, and
   that Firefox can run the extension once its header rule names the page's host (into 0.9.0; the Firefox port after it, signing on
   Luke's own Mozilla account, asked then). New pages open in YOUR THEME (e980005, decisions 68-69; openfront.io and built-in pages
-  STANDARD; a lens you pick for a site still wins), with a `[ NEW PAGES: YOUR THEME / STANDARD ]` switch beside the lenses. A page that
+  STANDARD; a lens you pick for a site still wins), with a `[ NEW PAGES: YOUR THEME / STANDARD ]` switch in the lens list. A page that
   belongs in a tab (sign-in, bank and payment pages, Discord, Amazon, a site's are-you-a-person check) opens in OWN EYE as one big
-  `OPEN <site> IN A TAB ↗` key with the reason (adf761e, decision 77; the list is `app/lib/seeing/known-tab.ts`). Next, in
-  order: 4a (the lenses behind one key, a bigger page), 4b (the ways
+  `OPEN <site> IN A TAB ↗` key with the reason (adf761e, decision 77; the list is `app/lib/seeing/known-tab.ts`). The lenses are
+  one key, `[ LENS: <name> ▾ ]`, at the end of the address row, with a list over the page (db433ff, decision 78; the page 32 px
+  taller at 1440x900); its magnifying glass waits on Luke's drawing (slot `mark-lens`, `assets/icons/lens.png`). Next: 4b (the ways
   of seeing as one; the real signed-in page with BROWSER's bar, extension 0.9.0; decisions 72-75). openfront.io (Luke: "find a way
   at all costs and persist in making openfront.io work and be user friednly within debaser.site browser") waits on his look.
 - The shelf: BROWSER and REMOTE are marked WIP (f648c04).
