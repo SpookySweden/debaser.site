@@ -1258,7 +1258,10 @@ async function main() {
       const receivedAfter = receivedNow();
       const words = owner.texts.reduce((sum, text) => sum + JSON.stringify(text).length + 2, 0);
       ok(counted > receivedBefore && counted < receivedAfter + words + 4000, `what was sent is counted (${counted} bytes for ${receivedBefore}-${receivedAfter} of picture and sound, ${words} of words, plus the browser's own)`);
-      ok(await until(() => { try { const kept = JSON.parse(fs.readFileSync(usageFile, 'utf8')).bytes; return kept >= counted && kept < counted + 4000; } catch { return false; } }), 'and the file holds the same figure (or the few bytes said since)');
+      // The gateway saves when a viewer goes and every ten seconds. The browser's closing reply (6 bytes) is counted just
+      // after the last viewer's save, so the file can be that far behind until the next ten-second save: wait for one
+      // (2026-11-28: the file read 1804 against 1810 counted; a 6-second wait failed whenever that save came later).
+      ok(await until(() => { try { const kept = JSON.parse(fs.readFileSync(usageFile, 'utf8')).bytes; return kept >= counted && kept < counted + 4000; } catch { return false; } }, 11_000), 'and the file holds the same figure (or the few bytes said since), by the next of its ten-second saves');
       same(JSON.parse(fs.readFileSync(usageFile, 'utf8')).month, siteWay.monthOf(), 'under this month');
       await gateway.stop();
       const kept = JSON.parse(fs.readFileSync(usageFile, 'utf8')).bytes;
