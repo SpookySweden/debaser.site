@@ -119,7 +119,6 @@ async function openFirefox(dir) {
   // (an empty video) are wholly loaded.
   const { client, version, close } = await launchFirefox({ exe: arg('exe'), dir, capabilities: { pageLoadStrategy: 'eager' } });
   let bookmarked = null;
-  const first = (await client.send('WebDriver:GetWindowHandle')).value;
   return {
     version: `firefox ${version}`,
     go: (address) => client.send('WebDriver:Navigate', { url: address }).then(() => sleep(REAL ? 2500 : 300)),
@@ -157,16 +156,26 @@ async function openFirefox(dir) {
       await sleep(300);
       return pressed;
     },
+    // What the press opened, read and closed from the browser's own window: asking the driver to switch to a tab a page opened is never
+    // answered by this headless Firefox (seen on 161).
     opened: async () => {
       await sleep(1200);
-      const urls = [];
-      for (const handle of (await client.send('WebDriver:GetWindowHandles')).filter?.((each) => each !== first) ?? []) {
-        await client.send('WebDriver:SwitchToWindow', { handle });
-        urls.push((await client.send('WebDriver:GetCurrentURL')).value);
-        await client.send('WebDriver:CloseWindow');
-      }
-      await client.send('WebDriver:SwitchToWindow', { handle: first });
-      return urls;
+      return client.script(
+        `const [done] = arguments;
+         const first = gBrowser.tabs[0];
+         const urls = [];
+         for (const win of [...Services.wm.getEnumerator('navigator:browser')]) {
+           const all = [...win.gBrowser.tabs];
+           const others = all.filter((each) => each !== first);
+           urls.push(...others.map((each) => each.linkedBrowser.currentURI.spec));
+           if (others.length === all.length) win.close();
+           else for (const each of others) win.gBrowser.removeTab(each);
+         }
+         gBrowser.selectedTab = first;
+         done(urls);`,
+        [],
+        true,
+      );
     },
     close,
   };
