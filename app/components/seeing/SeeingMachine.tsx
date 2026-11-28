@@ -41,7 +41,10 @@ import { engineFor } from '../../lib/seeing/engines';
 import { extensionState, extensionStateOnServer, lookForExtension, subscribeToExtension } from '../../lib/seeing/extension-store';
 import { holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold } from '../../lib/seeing/own-eye';
 import { chooseNewPages, lensForPage, newPagesChoice, newPagesOnServer, subscribeToNewPages } from '../../lib/seeing/new-pages';
-import { chooseEye, dontAskAgain, eyeChoice, eyeChoiceOnServer, notAskedAgain, notAskedAgainOnServer, offerFor, subscribeToEyeChoice } from '../../lib/seeing/eye-choice';
+import { dontAskAgain, notAskedAgain, notAskedAgainOnServer, offerFor, subscribeToEyeChoice } from '../../lib/seeing/eye-choice';
+import { houseIsShut, pickWay, subscribeToWays, wayFor, wayMemory, wayMemoryOnServer, wayPicked, type WayPick } from '../../lib/seeing/way';
+import { knownTab } from '../../lib/seeing/known-tab';
+import SeeingTabPanel from './SeeingTabPanel';
 import { openExtensionWindow } from '../../lib/ui/extension-window';
 import { scriptsOff, setScriptsOff, siteSettings, siteSettingsOnServer, subscribeToSiteSettings } from '../../lib/seeing/site-settings';
 import { explain, NOTE } from '../../lib/ui/explain';
@@ -82,7 +85,8 @@ type Shown =
   | { key: string; state: 'shown'; document: SeenDocument; ms?: number }
   | { key: string; state: 'refused'; reason: string; eye: string; ms: number }
   | { key: string; state: 'elsewhere' }
-  | { key: string; state: 'shell' };
+  | { key: string; state: 'shell' }
+  | { key: string; state: 'tab' };
 
 const NO_MEDIA: readonly FoundMedia[] = [];
 const NO_NOTES: readonly SharedNote[] = [];
@@ -165,7 +169,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const keptOnly = useMemo(() => kept.filter((page) => !isOwnWeb(page)), [kept]);
   const ownWebCount = kept.length - keptOnly.length;
   const [sent, setSent] = useState<readonly FoundMedia[]>(NO_MEDIA);
-  const extension = useSyncExternalStore(subscribeToExtension, extensionState, extensionStateOnServer).kind;
+  const extensionHas = useSyncExternalStore(subscribeToExtension, extensionState, extensionStateOnServer);
+  const extension = extensionHas.kind;
   const ownEye = extension === 'current' || extension === 'old';
   const themeId = useSyncExternalStore(subscribeToTheme, themeState, themeState).id;
   useEffect(() => {
@@ -190,29 +195,61 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const onRestricted = useCallback((count: number) => setRestricted({ key, count }), [key]);
   useSyncExternalStore(subscribeToSiteSettings, siteSettings, siteSettingsOnServer);
 
-  // OWN EYE first (Luke, 2026-11-23), when the extension answers: the page in your own browser, and here the way to see it through the server.
-  const eye = useSyncExternalStore(subscribeToEyeChoice, eyeChoice, eyeChoiceOnServer);
   const newPages = useSyncExternalStore(subscribeToNewPages, newPagesChoice, newPagesOnServer);
-  // And a page OWN EYE was asked for by name (the key named OWN EYE, an engine the house can't show), whichever eye is the choice
+  const outside = address !== null && /^https?:/.test(address);
+  // Whether the site in front is on the extension's list (ADD THIS SITE), as it says for this one page.
+  // `on`: the extension may show it (added by name, or EVERY SITE is on); `named`: on the list itself (null from a copy that doesn't say).
+  const [listed, setListed] = useState<{ address: string; on: boolean; site: string; named: boolean | null } | null>(null);
+  useEffect(() => {
+    if (!outside || extension !== 'current') return;
+    let gone = false;
+    const askIt = () =>
+      void ownEyeHas(address).then((answer) => {
+        if (!gone && answer !== null) setListed({ address, ...answer });
+      });
+    askIt();
+    // Added in OWN EYE's own tab: asked again on coming back.
+    window.addEventListener('focus', askIt);
+    return () => {
+      gone = true;
+      window.removeEventListener('focus', askIt);
+    };
+  }, [outside, extension, address]);
+  const onList = listed !== null && listed.address === address ? listed : null;
+
+  // WAY (way.ts, decision 79; Luke, 2026-11-28: "always automatically using the best option with it still being selectable in every case"):
+  // which of the ways of seeing shows the page in front, AUTOMATIC unless one was picked for its site under LENS ▾.
+  const ways = useSyncExternalStore(subscribeToWays, wayMemory, wayMemoryOnServer);
+  // A page OWN EYE was asked for by name (the key named OWN EYE, an engine the house can't show), whatever the way picked for its site
   // (Luke, 2026-11-27: "it seems own eye still opens a new tab in edge when i click it"): shown here, never in a tab of the browser.
   const [there, setThere] = useState<readonly string[]>([]);
-  const ownAsked = eye === 'own' || (address !== null && there.includes(address));
-  const ownFirst = ownAsked && address !== null && /^https?:/.test(address);
+  const belongs = address !== null ? knownTab(address) : null;
+  const picked: WayPick = address !== null && there.includes(address) ? 'inside' : wayPicked(address);
+  const way =
+    address === null
+      ? null
+      : wayFor(address, { extension, version: extensionHas.version, has: onList?.on ?? null, signIn: belongs?.kind === 'sign-in', known: belongs?.kind === 'known', houseShut: ways.houseShut, picked });
+  // FROM THE HOUSE pressed for this one opening (in OWN EYE's frame, on the PLAIN TAB panel, on a shell): the house shows it, whatever the way.
   const [here, setHere] = useState<readonly string[]>([]);
+  // OWN EYE shows the page here: INSIDE DEBASER (REAL PAGE too until 4b-ii), and a page that belongs in a tab or a site not added yet, which
+  // OWN EYE's frame says itself with its tab key and ADD.
+  const ownAsked = extension === 'current' && way !== null && (way.way === 'inside' || way.way === 'real' || (way.way === 'tab' && (way.why === 'add' || way.why === 'sign-in' || way.why === 'known')));
   // A page opened by a press here goes to OWN EYE; one that was only open when the page loaded waits for a press.
   const pressed = useRef<string | null>(null);
-  const elsewhere = ownFirst && extension === 'current' && !here.includes(key);
+  const elsewhere = ownAsked && !here.includes(key);
+  // PLAIN TAB: one big key to a tab of the reader's own browser, and nothing asked of the server.
+  const tabbed = !elsewhere && way?.way === 'tab' && !here.includes(key);
   // A site the server's eye can't show: said, and nothing asked of the server, unless it is asked for anyway.
-  const shell = !elsewhere && extension !== 'asking' && !here.includes(key) ? shellOf(address) : null;
-  // What the extension says matters only while OWN EYE is the choice: with the server's eye, its answer coming late asks for nothing again.
-  const eyeGate = ownFirst ? extension : 'server';
-  const now: Shown = elsewhere ? { key, state: 'elsewhere' } : shell !== null ? { key, state: 'shell' } : held_;
+  const shell = !elsewhere && !tabbed && extension !== 'asking' && !here.includes(key) ? shellOf(address) : null;
+  // A page from the web waits for the extension to answer: which way shows it depends on what it says.
+  const eyeGate = outside && extension === 'asking' && !here.includes(key) ? 'asking' : 'answered';
+  const now: Shown = elsewhere ? { key, state: 'elsewhere' } : tabbed ? { key, state: 'tab' } : shell !== null ? { key, state: 'shell' } : held_;
 
   useEffect(() => {
     if (address === null) return;
     if (landed.current === key) return;
     if (eyeGate === 'asking') return;
-    if (shell !== null) return;
+    if (shell !== null || tabbed) return;
     if (elsewhere) {
       // Shown in this tab by the browser itself (SeeingOwnFrame): nothing is asked of the server, and no tab is opened.
       pressed.current = null;
@@ -255,6 +292,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           if (answer.document.address !== address) changeTabs((all) => withAddress(all, tab.id, address, answer.document.address));
         } else {
           setShown({ key, state: 'refused', reason: answer.reason, eye: engine.name, ms: Math.round(performance.now() - began) });
+          // The house's eye shut to this account: said once, and AUTOMATIC asks it of nothing again while the page is open (way.ts).
+          if (/^THE MACHINE (IS OFF|HAS NO EYE YET)$/.test(answer.reason)) houseIsShut();
           // Their keys are put away on a refused page (decision 46), so nothing is left on that can't be switched off.
           setSeam(null);
           setLoupe(null);
@@ -264,7 +303,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     return () => going.abort();
     // (The stop before is read as it was when this one was opened; it does not open the page again.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address, key, tab.id, tab.at, turn, eyeGate, elsewhere, shell]);
+  }, [address, key, tab.id, tab.at, turn, eyeGate, elsewhere, shell, tabbed]);
 
   // A link that brought an address (`/browser#see=...`): put in the box of a new tab, waiting for GO. Any page anywhere can carry such a
   // link, so it never opens by itself, unless it is the page already in front, as it is after a reload.
@@ -335,7 +374,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
       }
       setNotice(null);
       setSent(NO_MEDIA);
-      // `own`: with OWN EYE, here, whichever eye is the choice.
+      // `own`: with OWN EYE, here, whatever way is picked for its site.
       if (own) setThere((all) => (all.includes(read.address) ? all : [...all, read.address]));
       pressed.current = read.address;
       changeTabs((all) => {
@@ -371,17 +410,23 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     setHere(here.filter((each) => each !== key));
     if (!there.includes(address)) setThere([...there, address]);
   };
-  // The eye switch: which eye shows the page in front (a site the house can't show is still the server's eye in front, saying so), and a
-  // press on either eye, which shows this page through it and is the choice for the pages opened next.
-  const showing: 'own' | 'server' = now.state === 'elsewhere' ? 'own' : 'server';
-  const throughOwn = () => {
-    if (extension === 'current') chooseEye('own');
-    showOwn();
-  };
-  const throughServer = () => {
-    chooseEye('server');
+  // What the WAY part of LENS ▾ says: the way showing the page in front (FROM THE HOUSE pressed for this one opening included), the pick.
+  const wayShown =
+    !outside || way === null
+      ? null
+      : {
+          showing: now.state === 'elsewhere' ? (way.way === 'tab' ? ('tab' as const) : ('inside' as const)) : now.state === 'tab' ? ('tab' as const) : ('house' as const),
+          picked,
+          why: here.includes(key) ? ('picked' as const) : way.why,
+          house: !ways.houseShut,
+        };
+  // A way picked under LENS ▾ (or AUTOMATIC again): remembered for the page's site, and this page shown that way now.
+  const pickThisWay = (pick: WayPick) => {
+    if (address === null) return;
     setNotice(null);
-    if (address !== null) setThere(there.filter((each) => each !== address));
+    setHere(here.filter((each) => each !== key));
+    setThere(there.filter((each) => each !== address));
+    pickWay(address, pick);
   };
 
   /** What was typed: an address, or words for an engine. */
@@ -536,6 +581,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           ? 'OWN EYE: YOUR OWN BROWSER, SIGNED IN AS YOU'
         : now.state === 'shell'
           ? 'NOT ASKED OF THE SERVER: IT NEEDS YOUR OWN BROWSER'
+        : now.state === 'tab'
+          ? 'PLAIN TAB: IT OPENS IN A TAB OF YOUR OWN BROWSER'
         : now.state === 'shown'
           ? shownLine(now.document, LENS_NAMES.find((each) => each.id === tab.lens)?.label ?? tab.lens, restricted.key === key ? restricted.count : 0, now.ms)
           : address === null
@@ -547,29 +594,9 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const onMedia = useCallback((media: readonly FoundMedia[]) => setLate({ key, media }), [key]);
   const lateMedia = late.key === key ? late.media : NO_MEDIA;
   const tray = useMemo(() => trayOf([...sent, ...(seen?.media ?? NO_MEDIA), ...lateMedia]), [seen, lateMedia, sent]);
-  const outside = address !== null && /^https?:/.test(address);
   // A refused page keeps only the keys that may help: lenses, SCAN, TIME, READ IT, OPEN SOURCE, OWN EYE (decision 46).
-  // (Nor on a page shown in OWN EYE: there is nothing here for them to work on.)
-  const working = outside && now.state !== 'refused' && now.state !== 'elsewhere' && now.state !== 'shell';
-  // Whether the site in front is on the extension's list (ADD THIS SITE), as it says for this one page.
-  // `on`: the extension may show it (added by name, or EVERY SITE is on); `named`: on the list itself (null from a copy that doesn't say).
-  const [listed, setListed] = useState<{ address: string; on: boolean; site: string; named: boolean | null } | null>(null);
-  useEffect(() => {
-    if (!outside || extension !== 'current') return;
-    let gone = false;
-    const askIt = () =>
-      void ownEyeHas(address).then((answer) => {
-        if (!gone && answer !== null) setListed({ address, ...answer });
-      });
-    askIt();
-    // Added in OWN EYE's own tab: asked again on coming back.
-    window.addEventListener('focus', askIt);
-    return () => {
-      gone = true;
-      window.removeEventListener('focus', askIt);
-    };
-  }, [outside, extension, address]);
-  const onList = listed !== null && listed.address === address ? listed : null;
+  // (Nor on a page shown in OWN EYE or a PLAIN TAB: there is nothing here for them to work on.)
+  const working = outside && now.state !== 'refused' && now.state !== 'elsewhere' && now.state !== 'shell' && now.state !== 'tab';
   // Shown because EVERY SITE is on, this site not being on the list by name.
   const everySite = onList !== null && onList.on && onList.named === false;
   // While OWN EYE shows pages here: held open to the extension, which says where a framed page got to.
@@ -722,7 +749,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const never = useSyncExternalStore(subscribeToEyeChoice, () => notAskedAgain(owner.id), notAskedAgainOnServer);
   const [notNow, setNotNow] = useState('');
   // With OWN EYE first a page opens signed in already; the line is for the server's eye, and for a browser without the extension.
-  const offering = offer !== null && outside && !never.includes(offer) && notNow !== key && (extension === 'missing' || extension === 'old' || (extension === 'current' && eye === 'server' && now.state !== 'elsewhere' && onList?.on === false));
+  const offering = offer !== null && outside && !never.includes(offer) && notNow !== key && (extension === 'missing' || extension === 'old' || (extension === 'current' && way?.way === 'house' && now.state !== 'elsewhere' && onList?.on === false));
   const onSelect = useCallback((text: string) => setSelected({ key, text }), [key, setSelected]);
   // A kept copy in front: whose page it is, and where it came from, said above it.
   const asked = useMemo(() => (address === null ? null : askedOf(address, choices)), [address, choices]);
@@ -791,6 +818,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             onSettings={setSettings}
             newPages={newPages}
             onNewPages={chooseNewPages}
+            way={wayShown}
+            onWay={pickThisWay}
             onLens={(id) => {
               // Remembered for the site in front: on a page OWN EYE shows, the one the frame got to.
               const site = ownPage ?? address;
@@ -946,49 +975,6 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             [ OPEN SOURCE ↗ ]
           </a>
         ) : null}
-        {outside && extension !== 'asking' && extension !== 'unable' ? (
-          // The two eyes side by side, each named by what it is (Luke, 2026-11-27: "make it clearer between own and eye server eye, these
-          // need to really state their purpose better"). The eye showing the page in front is the one drawn pressed; a press on the other
-          // shows this page through it, here, and is remembered for the pages opened next. Without the extension, OWN EYE's key gets it.
-          <span role="group" aria-label="Which eye shows this page" className="inline-flex flex-wrap items-center gap-1 text-label text-ink" data-seeing-eye={eye} data-seeing-eye-showing={showing}>
-            THIS PAGE THROUGH:
-            <button
-              type="button"
-              aria-pressed={showing === 'own'}
-              title="OWN EYE: your own browser shows the page here, signed in as you, as the site makes it"
-              onClick={throughOwn}
-              className={showing === 'own' ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
-              data-seeing-eye-key="own"
-              {...explain(
-                extension !== 'current'
-                  ? 'Opens the EXTENSION window, to get or update the DEBASER extension that OWN EYE needs.'
-                  : showing === 'own'
-                    ? 'OWN EYE is showing this page now: your own browser, signed in as you, the page as the site makes it.'
-                    : 'Shows this page here through OWN EYE: your own browser, signed in as you, the page as the site makes it. No tab of your browser is opened.',
-                'For sites you are signed in to, and sites that turn the house away. Remembered: the pages you open next come through OWN EYE too.',
-              )}
-            >
-              {extension === 'current' ? '[ OWN EYE: YOUR BROWSER, SIGNED IN ]' : '[ GET OWN EYE: YOUR BROWSER, SIGNED IN ]'}
-            </button>
-            <button
-              type="button"
-              aria-pressed={showing === 'server'}
-              title="SERVER EYE: the house fetches the page, never signed in, and rebuilds it through the lenses"
-              onClick={throughServer}
-              className={showing === 'server' ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
-              data-seeing-eye-key="server"
-              {...explain(
-                showing === 'server'
-                  ? 'SERVER EYE is showing this page now: fetched by the house, never signed in, rebuilt through the lenses.'
-                  : 'Shows this page through SERVER EYE: fetched by the house, never signed in, rebuilt through the lenses.',
-                'For reading a page without it seeing you, and for every lens and tool. Remembered: the pages you open next come through SERVER EYE too.',
-                'THE SITE NAME AND THE TIME ARE WRITTEN DOWN.',
-              )}
-            >
-              [ SERVER EYE: THE HOUSE, SIGNED OUT ]
-            </button>
-          </span>
-        ) : null}
         {outside && (extension === 'missing' || extension === 'old' || onList !== null) ? (
           // ADD THIS SITE, in words: on the list, shown because every site is, or a press away (in OWN EYE, which asks the browser). Taking one
           // off is in the EXTENSION window. With EVERY SITE on there is nothing to add here: a page that needs its site added by name says so
@@ -1120,6 +1106,18 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           />
           {ownWatching ? <SeeingOwnWatchers said={ownHref !== null} hosts={ownHref !== null && ownWatchers !== null && ownWatchers.at === ownHref ? ownWatchers.hosts : undefined} /> : null}
           </>
+        ) : now.state === 'tab' && way !== null ? (
+          <SeeingTabPanel
+            key={key}
+            address={dialOf(address).address}
+            site={shortName(address)}
+            why={way.why}
+            line={belongs?.line ?? null}
+            extension={extension === 'current'}
+            onTab={() => void openInOwnEye(dialOf(address).address)}
+            onGet={openExtensionWindow}
+            onHouse={ways.houseShut || belongs?.kind === 'sign-in' ? null : () => setHere([...here, key])}
+          />
         ) : now.state === 'shell' && shell !== null ? (
           <SeeingShell site={shell} extension={extension} onOwn={showOwn} onTab={() => void openInOwnEye(dialOf(address).address)} onGet={openExtensionWindow} onAnyway={() => setHere([...here, key])} />
         ) : now.state === 'refused' ? (

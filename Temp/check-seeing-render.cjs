@@ -63,6 +63,16 @@ const L = require(path.join(OUT, 'lib/seeing/lenses/lens.js'));
 const shut = html(el(at('SeeingLenses'), { lens: 'dye', settings: L.SETTINGS_AT_FIRST, onSettings: none, onLens: none, newPages: 'theme', onNewPages: none }));
 assert.ok(/LENS: DYE ▾/.test(shut) && !shut.includes('data-seeing-lens-list') && !shut.includes('[ READER ]'), 'shut, the lens key alone names the lens in front');
 const lenses = (lens, settings = L.SETTINGS_AT_FIRST) => html(el(at('SeeingLenses'), { lens, settings, onSettings: none, onLens: none, newPages: 'theme', onNewPages: none, opened: true }));
+// WAY in the same list (decision 79): AUTOMATIC and the four ways, the one picked pressed, and the way showing the page and why said.
+{
+  const drawn = (way) => html(el(at('SeeingLenses'), { lens: 'dye', settings: L.SETTINGS_AT_FIRST, onSettings: none, onLens: none, newPages: 'theme', onNewPages: none, way, onWay: none, opened: true }));
+  const auto = drawn({ showing: 'inside', picked: 'auto', why: 'best', house: true });
+  for (const words of ['WAY:', '[ AUTOMATIC ]', '[ REAL PAGE ]', '[ INSIDE DEBASER ]', '[ PLAIN TAB ]', '[ FROM THE HOUSE ]', 'NOW: INSIDE DEBASER (AUTOMATIC: THE BEST WAY THIS BROWSER HAS)']) assert.ok(auto.includes(words), `the WAY part says ${words}`);
+  assert.ok(/aria-pressed="true"[^>]*data-seeing-way-key="auto"/.test(auto), 'AUTOMATIC drawn pressed when nothing is picked');
+  const shut = drawn({ showing: 'tab', picked: 'auto', why: 'house-shut', house: false });
+  assert.ok(!shut.includes('[ FROM THE HOUSE ]') && shut.includes("THE HOUSE&#x27;S EYE IS SHUT TO YOUR ACCOUNT"), 'a house shut to the account: FROM THE HOUSE leaves the list, and why is said');
+  assert.ok(!lenses('dye').includes('WAY:'), "BROWSER's own pages (no way given): no WAY part");
+}
 // (Phase 3, 2026-11-23: every lens is built, so no key says it isn't.)
 assert.equal((lenses('standard').match(/title="Not built yet"/g) ?? []).length, 0);
 assert.ok(!lenses('standard').includes('SEPIA') && lenses('reader').includes('SEPIA'));

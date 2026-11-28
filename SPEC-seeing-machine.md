@@ -252,6 +252,20 @@ Each can be changed later by saying so.
     only, and code draws no glass. The plan's `[ MORE ▾ ]` for the tools was not built: with the lenses gone the tools fit their one line,
     and the status line already sat under the page. Folding the three ways of seeing into this key as the main lens is 4b (decisions
     72-75).
+79. **The ways of seeing are one choice, in the lens key** (Luke, 2026-11-28 ~19:00Z: "hook all three states into one as the main
+    lense", and to "Which three do you mean?": "The three ways of seeing (Recommended)", "always automatically using the best option with
+    it still being selectable in every case"; part 4b-i, the coordinator's GO). The eye switch (`THIS PAGE THROUGH:`) is gone. LENS ▾
+    opens with a WAY part: `AUTOMATIC` (the first time, always) and four ways, best first: `REAL PAGE` (the site itself in this tab,
+    signed in, with BROWSER's bar: extension 0.9.0, part 4b-ii), `INSIDE DEBASER` (OWN EYE), `PLAIN TAB` (one big key to an ordinary
+    tab, and why) and `FROM THE HOUSE` (the server's eye). Under them, `NOW: <the way showing the page> (<why>)`. AUTOMATIC takes REAL
+    PAGE where it can, else INSIDE DEBASER (a site not added keeps its ADD panel; a sign-in, bank or payment page and a site that stops
+    itself inside another keep OWN EYE's tab key), and with no working extension FROM THE HOUSE, else PLAIN TAB. A pick is the site's, kept
+    in this browser (`debaser-seeing-way-v1`), and AUTOMATIC forgets it; where the picked way can't show the page, AUTOMATIC's answer
+    shows it and the list says why (REAL PAGE picked today says it needs 0.9.0). A sign-in page is only ever REAL PAGE or PLAIN TAB.
+    Who may use the house is known only to the server (decision 62), so AUTOMATIC asks it when there is no extension; the house's
+    `THE MACHINE HAS NO EYE YET` (or `IS OFF`) turns that page into the PLAIN TAB key, FROM THE HOUSE leaves the list and the house is
+    asked nothing more until BROWSER is opened again. SERVER EYE chosen on the old switch reads once as FROM THE HOUSE for every site.
+    `app/lib/seeing/way.ts` holds the rules (`wayFor`, checked in `Temp/check-seeing.cjs`).
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

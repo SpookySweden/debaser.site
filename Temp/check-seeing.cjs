@@ -1,7 +1,7 @@
 /*
  * BROWSER, the DEBASER SEEING MACHINE, Phase 1 (SPEC-seeing-machine.md, Luke 2026-11-23): the pure parts of the shell.
  * (scripts/drive-see.cjs drives the page itself in a browser, on every theme.)
- *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-seeing.cjs
  *
  * - an address: http and https only, no user names or passwords, no control characters, bare names get https, words are refused
@@ -262,6 +262,71 @@ assert.equal(siteIn('javascript:x'), null);
   assert.equal(lensForPage('https://notopenfront.io/', 'theme'), 'dye', 'but not a name that only ends the same');
   assert.equal(lensForPage('see:test', 'theme'), 'standard', "BROWSER's own pages wear your theme already");
   assert.ok(playsHere('https://openfront.io/') && !playsHere(null) && !playsHere('javascript:openfront.io'));
+}
+// The ways of seeing are one choice (Luke, 2026-11-28: "always automatically using the best option with it still being selectable in every
+// case"; SPEC decision 79): AUTOMATIC takes the best rung that can show the page, a hand pick wins where it can, and why is always said.
+{
+  const W = require(`${OUT}way.js`);
+  const page = 'https://example.com/a';
+  const ask = (more = {}) => ({ extension: 'current', version: '0.8.2', has: true, signIn: false, known: false, houseShut: false, picked: null, ...more });
+  const is = (got, way, why, what) => assert.deepEqual(got, { way, why }, what);
+  assert.ok(W.versionAtLeast('0.9.0', '0.9.0') && W.versionAtLeast('0.10.0', '0.9.0') && W.versionAtLeast('1.0', '0.9.0'));
+  assert.ok(!W.versionAtLeast('0.8.2', '0.9.0') && !W.versionAtLeast(null, '0.9.0') && !W.versionAtLeast('0.9.0-beta', '0.9.0'));
+  // AUTOMATIC, every row
+  is(W.wayFor(page, ask({ version: '0.9.0' })), 'real', 'best', 'the newest extension shows the real page');
+  is(W.wayFor(page, ask()), 'inside', 'best', 'an extension too old for the real page shows it inside DEBASER');
+  is(W.wayFor(page, ask({ has: null })), 'inside', 'best', 'not said yet: inside, where the frame asks');
+  is(W.wayFor(page, ask({ has: false })), 'tab', 'add', 'a site not added yet: the tab key and ADD');
+  is(W.wayFor(page, ask({ version: '0.9.0', has: false })), 'tab', 'add', 'the same with the newest extension');
+  for (const extension of ['asking', 'unable', 'missing', 'old']) {
+    is(W.wayFor(page, ask({ extension })), 'house', 'no-extension', `no working extension (${extension}): the house, where it can be had`);
+    is(W.wayFor(page, ask({ extension, houseShut: true })), 'tab', 'no-extension', `no working extension (${extension}) and the house shut: a tab`);
+  }
+  is(W.wayFor(page, ask({ known: true })), 'tab', 'known', 'a site that stops itself inside another: a tab');
+  is(W.wayFor(page, ask({ known: true, extension: 'missing' })), 'house', 'no-extension', 'the house shows it without the extension');
+  is(W.wayFor(page, ask({ signIn: true })), 'tab', 'sign-in', 'a sign-in page: a tab');
+  is(W.wayFor(page, ask({ signIn: true, extension: 'missing' })), 'tab', 'sign-in', 'a sign-in page without the extension: a tab, never the house');
+  is(W.wayFor('see:test', ask()), 'house', 'own-page', "BROWSER's own pages are the house's");
+  is(W.wayFor('see:test', ask({ picked: 'tab' })), 'house', 'own-page', 'whatever was picked');
+  // the never-list (sign-in, bank, payment) is only ever REAL PAGE or PLAIN TAB, picked or not
+  for (const picked of [null, 'auto', 'real', 'inside', 'tab', 'house']) {
+    for (const version of ['0.8.2', '0.9.0']) {
+      const got = W.wayFor(page, ask({ signIn: true, picked, version }));
+      assert.ok(got.way === 'real' || got.way === 'tab', `a sign-in page never inside or from the house (${picked}, ${version})`);
+    }
+  }
+  // the house is taken by itself only where no extension can show the page, and never for an account it is shut to
+  const extensions = ['asking', 'unable', 'missing', 'old', 'current'];
+  for (const extension of extensions) for (const has of [true, false, null]) for (const known of [true, false]) for (const version of [null, '0.8.2', '0.9.0']) {
+    if (extension === 'current') assert.notEqual(W.wayFor(page, ask({ extension, has, known, version })).way, 'house', `automatic not the house with the extension in (${has} ${known} ${version})`);
+    for (const picked of [null, 'real', 'inside', 'tab', 'house']) assert.notEqual(W.wayFor(page, ask({ extension, has, known, version, houseShut: true, picked })).way, 'house', `never a shut house (${extension} ${picked})`);
+  }
+  // a hand pick wins wherever its rung can show the page
+  is(W.wayFor(page, ask({ picked: 'house' })), 'house', 'picked', 'FROM THE HOUSE by hand');
+  is(W.wayFor(page, ask({ picked: 'tab' })), 'tab', 'picked', 'PLAIN TAB by hand');
+  is(W.wayFor(page, ask({ picked: 'inside', version: '0.9.0' })), 'inside', 'picked', 'INSIDE DEBASER by hand over the real page');
+  is(W.wayFor(page, ask({ picked: 'house', extension: 'missing' })), 'house', 'picked', 'the house needs no extension');
+  is(W.wayFor(page, ask({ picked: 'auto', version: '0.9.0' })), 'real', 'best', 'AUTOMATIC is no pick');
+  // where it can't, what AUTOMATIC takes, and why the pick couldn't be had
+  is(W.wayFor(page, ask({ picked: 'real' })), 'inside', 'needs-update', 'REAL PAGE picked with 0.8.2: inside, and why');
+  is(W.wayFor(page, ask({ picked: 'real', extension: 'missing' })), 'house', 'no-extension', 'REAL PAGE picked with none: the house, and why');
+  is(W.wayFor(page, ask({ picked: 'real', extension: 'missing', houseShut: true })), 'tab', 'no-extension', 'and with the house shut: a tab');
+  is(W.wayFor(page, ask({ picked: 'inside', known: true })), 'tab', 'known', 'INSIDE picked for a site that stops it: a tab');
+  is(W.wayFor(page, ask({ picked: 'house', houseShut: true })), 'inside', 'house-shut', 'a shut house: the best that can, and why');
+  is(W.wayFor(page, ask({ picked: 'house', houseShut: true, extension: 'missing' })), 'tab', 'house-shut', 'a shut house and no extension: a tab, and why');
+  is(W.wayFor(page, ask({ picked: 'house', signIn: true })), 'tab', 'sign-in', 'FROM THE HOUSE picked on a sign-in page: a tab');
+  // each rung tried once, in order: every answer is a rung that can show the page, or PLAIN TAB
+  for (const picked of [null, 'real', 'inside', 'tab', 'house']) for (const extension of extensions) for (const signIn of [true, false]) {
+    const one = ask({ picked, extension, signIn, version: '0.9.0' });
+    const got = W.wayFor(page, one);
+    assert.ok(got.way === 'tab' || W.wayCan(got.way, one) === null, `never a rung that can't show the page (${picked} ${extension} ${signIn})`);
+  }
+  // what is kept: a pick per site, junk dropped, the old eye switch read once
+  assert.deepEqual(W.wayMemoryFrom({ every: 'house', sites: { 'example.com': 'tab', 'bad site': 'tab', 'x.org': 'evil' } }, null), { every: 'house', sites: { 'example.com': 'tab' }, houseShut: false });
+  assert.deepEqual(W.wayMemoryFrom(null, 'server'), { every: 'house', sites: {}, houseShut: false }, 'SERVER EYE chosen before is FROM THE HOUSE');
+  assert.deepEqual(W.wayMemoryFrom(null, 'own'), { every: null, sites: {}, houseShut: false }, 'OWN EYE chosen before is AUTOMATIC');
+  assert.deepEqual(W.wayMemoryFrom({ sites: [] }, 'server'), { every: null, sites: {}, houseShut: false }, 'once the way is kept, the old switch is not read again');
+  assert.deepEqual(W.wayMemoryFrom('x', null), { every: null, sites: {}, houseShut: false });
 }
 // The lens tools run in the page's window: what they hold of the browser's own is called without asking it.
 assert.ok(!/plain\w+\.(?:set|get)\.(?:call|apply)/.test(HOOK), 'nothing captured is called by way of something the page could put in its place');

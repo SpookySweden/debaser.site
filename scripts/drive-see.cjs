@@ -102,6 +102,24 @@ const pressLens = async (page, options, keep = false) => {
   await (await lensList(page)).getByRole('button', options).first().click();
   if (!keep && (await page.locator('[data-seeing-lens-list]').count()) > 0) await page.keyboard.press('Escape');
 };
+// WAY, the ways of seeing in the same list (decision 79): a pick (which shuts the list), and what the list says of the page in front.
+const pickWay = async (page, id) => {
+  await (await lensList(page)).locator(`[data-seeing-way-key="${id}"]`).click();
+};
+const wayOf = async (page) => {
+  const list = await lensList(page);
+  const part = list.locator('[data-seeing-way]');
+  const read = {
+    picked: await part.getAttribute('data-seeing-way'),
+    showing: await part.getAttribute('data-seeing-way-showing'),
+    why: await list.locator('[data-seeing-way-why]').getAttribute('data-seeing-way-why'),
+    keys: (await list.locator('[data-seeing-way-key]').evaluateAll((all) => all.map((each) => each.getAttribute('data-seeing-way-key')))).join(' '),
+    pressed: (await list.locator('[data-seeing-way-key][aria-pressed="true"]').evaluateAll((all) => all.map((each) => each.getAttribute('data-seeing-way-key')))).join(' '),
+    line: await list.locator('[data-seeing-way-why]').innerText(),
+  };
+  await page.keyboard.press('Escape');
+  return read;
+};
 const machine = async (page) => {
   await page.goto(`${BASE}/browser`, { timeout: 90000, waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-seeing-tabs]', { timeout: 60000 });
@@ -1468,9 +1486,9 @@ async function ownEyeFirst(browser) {
     await page.locator('[data-seeing-add-site]').click();
     await page.waitForTimeout(300);
     ok((await opened('machine')).at(-1) === YT, "which opens the machine's own page, where a site is added");
-    await page.locator('[data-seeing-eye-key="server"]').click();
+    await pickWay(page, 'house');
     await offer.waitFor();
-    ok((await offer.getAttribute('data-seeing-sign-in')) === 'add', "through the server's eye, YouTube not on the list: LOG IN TO YOUTUBE");
+    ok((await offer.getAttribute('data-seeing-sign-in')) === 'add', "FROM THE HOUSE picked for YouTube, not on the list: LOG IN TO YOUTUBE");
     const before = (await opened()).length;
     await offer.getByRole('button', { name: 'LOG IN TO YOUTUBE IN A TAB ↗', exact: true }).click();
     await page.waitForTimeout(300);
@@ -1481,7 +1499,7 @@ async function ownEyeFirst(browser) {
     await page.locator('[data-seeing-tabs]').waitFor({ timeout: 60000 });
     await page.waitForTimeout(1500);
     ok((await offer.count()) === 0, 'and not after a reload either');
-    await page.locator('[data-seeing-eye-key="own"]').click();
+    await pickWay(page, 'auto');
     await page.evaluate(() => localStorage.removeItem(Object.keys(localStorage).find((each) => each.startsWith('debaser-seeing-not-again-v1:'))));
     await pretend({ version, sites: ['seeing-fixture.org', 'youtube.com'] });
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -1490,15 +1508,16 @@ async function ownEyeFirst(browser) {
     ok((await offer.count()) === 0 && /ON THE LIST: youtube\.com/.test(await page.locator('[data-seeing-add-site]').innerText()), 'on the list: nothing is offered');
     await page.screenshot({ path: join(OUT, 'own-eye-first.png') });
 
-    // The default switched, and remembered.
+    // A way picked for a site, and remembered.
     // (The server asks for the page and is told there is no such site: the pretend internet has no YouTube. Either way it is asked here.)
     const here = () => page.waitForFunction(() => /REFUSED|RECONSTRUCTED|NOT ASKED OF THE SERVER/.test(document.querySelector('[data-seeing-status]')?.textContent ?? '') && document.querySelector('[data-seeing-own]') === null, null, { timeout: 30000 });
-    await page.locator('[data-seeing-eye-key="server"]').click();
+    await pickWay(page, 'house');
     await here();
-    ok(true, 'OPENS IN: SERVER EYE asks for it here');
+    ok(true, 'FROM THE HOUSE picked for YouTube asks for it here');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await here();
-    ok((await page.locator('[data-seeing-eye]').getAttribute('data-seeing-eye')) === 'server', 'and is remembered');
+    const kept = await wayOf(page);
+    ok(kept.picked === 'house' && kept.showing === 'house' && kept.why === 'picked' && kept.pressed === 'house', `and is remembered for the site across a reload (${JSON.stringify(kept)})`);
     ok((await told()).every(([see, address]) => see !== 'has' || address === null || /^https:\/\/(www\.youtube\.com|[a-z0-9]+\.seeing-fixture\.org)\//.test(address)), 'the extension is asked about the page in front, and nothing else');
 
     // Every key named OWN EYE, with the server's eye the choice (Luke, 2026-11-27: "it seems own eye still opens a new tab in edge when i
@@ -1506,30 +1525,44 @@ async function ownEyeFirst(browser) {
     const frame = page.locator('[data-seeing-own-frame]');
     const framed = async () => ((await frame.waitFor({ timeout: 5000 }).then(() => true, () => false)) ? frame.getAttribute('src') : null);
     const tabs = async () => (await opened()).length;
-    const ownKey = page.locator('[data-seeing-eye-key="own"]');
-    const serverKey = page.locator('[data-seeing-eye-key="server"]');
-    const chosen = () => page.locator('[data-seeing-eye]').getAttribute('data-seeing-eye');
-    const pressedKey = async () => `${await ownKey.getAttribute('aria-pressed')} ${await serverKey.getAttribute('aria-pressed')}`;
     // (Engines and sites of the real internet are never asked by this drive: the frame's address is what is read.)
     await context.route(/^https:\/\/(www\.)?(google|x|instagram)\.com\//, (route) => route.abort());
+    // WAY (Luke, 2026-11-28: "hook all three states into one as the main lense", "always automatically using the best option with it still
+    // being selectable in every case"; decision 79): the eye switch is gone, its choice is the WAY part of LENS ▾, AUTOMATIC unless picked.
+    ok((await page.locator('[data-seeing-eye]').count()) === 0 && (await page.getByText('THIS PAGE THROUGH:').count()) === 0, 'the old eye switch is gone from the tool row');
     await go(page, `${SITE}/a`);
-    await say(page, 'SERVER EYE');
-    // The eye switch (Luke, 2026-11-27: "make it clearer between own and eye server eye, these need to really state their purpose better"):
-    // both eyes side by side, each named by what it is, the one showing the page drawn pressed.
-    ok(/THIS PAGE THROUGH:/.test(await page.locator('[data-seeing-eye]').innerText()) && (await ownKey.innerText()) === '[ OWN EYE: YOUR BROWSER, SIGNED IN ]' && (await serverKey.innerText()) === '[ SERVER EYE: THE HOUSE, SIGNED OUT ]' && (await pressedKey()) === 'false true', "the eye switch names both eyes by what they are, and the server's eye, showing the page, is the one drawn pressed");
     let before2 = await tabs();
-    await ownKey.click();
-    ok((await framed()) === `${SITE}/a` && (await tabs()) === before2, "the key named OWN EYE, in the server's eye: the page is shown here, inside BROWSER, and no tab of the browser is opened");
-    ok((await pressedKey()) === 'true false' && (await chosen()) === 'own' && /OWN EYE: YOUR OWN BROWSER/.test(await page.locator('[data-seeing-status]').innerText()), 'the status line says OWN EYE, its key is now the pressed one, and the choice is remembered for the pages opened next');
+    ok((await framed()) === `${SITE}/a` && (await tabs()) === before2, 'AUTOMATIC, with the extension in: the page from your own browser, here, and no tab opened');
+    let way = await wayOf(page);
+    ok(way.keys === 'auto real inside tab house' && way.picked === 'auto' && way.pressed === 'auto' && way.showing === 'inside' && way.why === 'best' && /NOW: INSIDE DEBASER \(AUTOMATIC: THE BEST WAY THIS BROWSER HAS\)/.test(way.line), `the WAY part of LENS ▾ names AUTOMATIC and the four ways, and says the page is INSIDE DEBASER, the best this browser has (${JSON.stringify(way)})`);
+    await pickWay(page, 'real');
+    way = await wayOf(page);
+    ok(way.picked === 'real' && way.showing === 'inside' && way.why === 'needs-update' && /NEEDS THE DEBASER EXTENSION 0\.9\.0/.test(way.line) && (await framed()) === `${SITE}/a`, `REAL PAGE picked with an older extension: shown inside DEBASER, and the list says it needs 0.9.0 (${JSON.stringify(way)})`);
+    await pickWay(page, 'house');
+    await say(page, 'SERVER EYE');
+    way = await wayOf(page);
+    ok((await page.locator('[data-seeing-own]').count()) === 0 && way.picked === 'house' && way.showing === 'house' && way.why === 'picked', `FROM THE HOUSE picked: the server shows it, and the list says so (${JSON.stringify(way)})`);
+    await pickWay(page, 'tab');
+    await page.locator('[data-seeing-way-tab]').waitFor({ timeout: 5000 });
+    ok((await page.locator('[data-seeing-way-tab]').getAttribute('data-seeing-way-tab')) === 'picked' && /YOU PICKED PLAIN TAB FOR/.test(await page.locator('[data-seeing-way-tab-line]').innerText()) && (await tabs()) === before2 && /PLAIN TAB/.test(await page.locator('[data-seeing-status]').innerText()), 'PLAIN TAB picked: one big key and why, said on the status line too, and no tab opened by itself');
+    await page.locator('[data-seeing-way-tab-open]').click();
+    await page.waitForTimeout(300);
+    ok((await tabs()) === before2 + 1 && (await opened()).at(-1) === `${SITE}/a`, 'its key, named for a tab, opens the tab');
+    await page.locator('[data-seeing-way-tab-house]').click();
+    await say(page, 'SERVER EYE');
+    ok((await page.locator('[data-seeing-way-tab]').count()) === 0, "the panel's FROM THE HOUSE shows this page from the house");
+    await pickWay(page, 'inside');
+    ok((await framed()) === `${SITE}/a` && /OWN EYE: YOUR OWN BROWSER/.test(await page.locator('[data-seeing-status]').innerText()), 'INSIDE DEBASER picked: your own browser, here');
     ok(/THE LENSES, MEDIA, WATCHERS, SEARCH THIS AND ERASE REACH IT THROUGH THE EXTENSION/.test(await page.locator('[data-seeing-own-tools]').innerText()) &&/\[ FROM THE HOUSE \] SHOWS THIS PAGE THAT WAY/.test(await page.locator('[data-seeing-own-tools]').innerText()), "a page OWN EYE shows says which tools need the house's copy, and the key that shows it that way");
     await page.getByRole('button', { name: '[ FROM THE HOUSE ]' }).click();
     await say(page, 'SERVER EYE');
-    ok((await page.locator('[data-seeing-own]').count()) === 0 && (await page.locator('[data-seeing-own-tools]').count()) === 0 && (await pressedKey()) === 'false true' && (await chosen()) === 'own', 'FROM THE HOUSE is the server for this page: SERVER EYE is the pressed one, and the choice for other pages is as it was');
-    await ownKey.click();
-    ok((await framed()) === `${SITE}/a` && (await pressedKey()) === 'true false', 'a press on OWN EYE brings the page back to your own browser');
-    await serverKey.click();
+    way = await wayOf(page);
+    ok((await page.locator('[data-seeing-own]').count()) === 0 && (await page.locator('[data-seeing-own-tools]').count()) === 0 && way.picked === 'inside' && way.showing === 'house', `FROM THE HOUSE in the frame is the server for this page only: the pick for the site is as it was (${JSON.stringify(way)})`);
+    await pickWay(page, 'auto');
+    ok((await framed()) === `${SITE}/a` && (await wayOf(page)).picked === 'auto', 'AUTOMATIC again forgets the pick: the page is back in your own browser');
+    await pickWay(page, 'house');
     await say(page, 'SERVER EYE');
-    ok((await page.locator('[data-seeing-own]').count()) === 0 && (await pressedKey()) === 'false true' && (await chosen()) === 'server', 'a press on SERVER EYE shows the page from the house, and is remembered');
+    ok((await page.locator('[data-seeing-own]').count()) === 0, 'FROM THE HOUSE for this site again, for the steps below');
     // A page the house refuses (an unusual port): its own OWN EYE key.
     await go(page, `${SITE}:8444/a`);
     await page.locator('[data-seeing-refused]').waitFor();
@@ -1544,12 +1577,18 @@ async function ownEyeFirst(browser) {
     ok((await tabs()) === before2 + 1 && (await opened()).at(-1) === `${SITE}:8444/a`, 'and its key, named for a tab, opens the tab');
     // A site the house can't show (X): OWN EYE here; a tab under its own name.
     await go(page, 'https://x.com/');
+    // (With the extension in, AUTOMATIC shows X inside DEBASER; the house's own answer for it is had by picking FROM THE HOUSE.)
+    await page.locator('[data-seeing-own="add"]').waitFor({ timeout: 8000 });
+    ok(true, 'X, AUTOMATIC: inside DEBASER, offering to add it');
+    await pickWay(page, 'house');
     await page.locator('[data-seeing-shell="x.com"]').waitFor();
     before2 = await tabs();
     await page.locator('[data-seeing-shell]').getByRole('button', { name: /OWN EYE/ }).click();
     await page.locator('[data-seeing-own="add"]').waitFor({ timeout: 5000 }).catch(() => undefined);
     ok((await page.locator('[data-seeing-own="add"]').count()) === 1 && (await tabs()) === before2 && /SHOW X\.COM HERE/.test(await page.locator('[data-seeing-own]').innerText()), "a site the house can't show: its OWN EYE key shows it here (not on the list: BROWSER offers to add it), and opens no tab");
     await go(page, 'https://www.instagram.com/');
+    await page.locator('[data-seeing-own="add"]').waitFor({ timeout: 8000 });
+    await pickWay(page, 'house');
     await page.locator('[data-seeing-shell="instagram.com"]').waitFor();
     await page.locator('[data-seeing-shell]').getByRole('button', { name: '[ IN A TAB ↗ ]', exact: true }).click();
     await page.waitForTimeout(300);
@@ -1609,7 +1648,7 @@ async function ownEyeFirst(browser) {
     await fresh();
     await go(page, SEEN);
     await page.waitForTimeout(1500);
-    if ((await frame.count()) === 0) await ownKey.click();
+    if ((await frame.count()) === 0) await pickWay(page, 'auto');
     await frame.waitFor({ timeout: 20000 });
     const sayAt = () => page.evaluate((at) => window.hearAt({ see: 'at', href: at, title: 'A page' }), SEEN);
     const toldOf = async (what) => (await told()).filter(([see]) => see === what);
@@ -1781,9 +1820,12 @@ async function extension(browser) {
   await page.getByRole('button', { name: 'Close EXTENSION' }).click().catch(() => page.locator('[data-dock-window="extension"]').getByRole('button', { name: /close/i }).first().click());
   await go(page, 'https://example.com/');
   await page.waitForTimeout(800);
-  await page.getByRole('button', { name: '[ GET OWN EYE: YOUR BROWSER, SIGNED IN ]', exact: true }).click();
+  // (The eye switch's GET OWN EYE key went with decision 79: PLAIN TAB's panel has the key now.)
+  await pickWay(page, 'tab');
+  await page.locator('[data-seeing-way-tab-get]').click();
   await kind('missing');
-  ok(true, 'a key that needs it opens the window that gets it');
+  ok(true, "PLAIN TAB's GET THE EXTENSION opens the window that gets it");
+  await pickWay(page, 'auto');
 
   // An old one, by its own folder.
   await put('picked', { 'manifest.json': oldManifest, 'worker.js': 'old', 'mine.txt': 'mine' });
@@ -1960,11 +2002,56 @@ async function newpages(browser) {
   }
 }
 
+/** WAY without the extension (decision 79): AUTOMATIC asks the house, a sign-in page is a tab, and a house shut to the account is a tab too. */
+async function ways(browser) {
+  const net = await fixture();
+  try {
+    const { context, page } = await open(browser, { as: ANN });
+    await machine(page);
+    const site = (letter) => `https://${letter}${Date.now()}.seeing-fixture.org`;
+    const asked = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/see/open')) asked.push(request.url());
+    });
+    await go(page, `${site('w')}/next`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    let way = await wayOf(page);
+    ok(way.picked === 'auto' && way.showing === 'house' && way.why === 'no-extension' && /NOW: FROM THE HOUSE \(AUTOMATIC: THERE IS NO DEBASER EXTENSION IN THIS BROWSER\)/.test(way.line), `no extension: AUTOMATIC asks the house, and says why (${JSON.stringify(way)})`);
+    await pickWay(page, 'inside');
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    way = await wayOf(page);
+    ok(way.picked === 'inside' && way.showing === 'house' && way.why === 'no-extension', `INSIDE DEBASER picked with no extension: still the house, and the list says why (${JSON.stringify(way)})`);
+    await pickWay(page, 'auto');
+    const before = asked.length;
+    await go(page, 'https://accounts.google.com/signin');
+    await page.locator('[data-seeing-way-tab]').waitFor({ timeout: 8000 });
+    const panel = page.locator('[data-seeing-way-tab]');
+    ok((await panel.getAttribute('data-seeing-way-tab')) === 'sign-in' && /A SIGN-IN, BANK OR PAYMENT PAGE IS NEVER SHOWN INSIDE ANYTHING/.test(await panel.innerText()) && (await page.locator('[data-seeing-way-tab-house]').count()) === 0 && (await page.locator('[data-seeing-way-tab-open]').getAttribute('href')) === 'https://accounts.google.com/signin' && (await page.locator('[data-seeing-way-tab-get]').count()) === 1, 'a sign-in page with no extension: the tab key (a plain link) and GET THE EXTENSION, never the house');
+    ok(asked.length === before, 'and nothing is asked of the server for it');
+    // The house shut to this account (THE MACHINE HAS NO EYE YET, as every account but the owner's is told): said once, then PLAIN TAB.
+    await page.route('**/api/see/open', (route) => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ ok: false, reason: 'THE MACHINE HAS NO EYE YET' }) }));
+    await go(page, `${site('x')}/next`);
+    await page.locator('[data-seeing-way-tab="no-extension"]').waitFor({ timeout: 15000 });
+    ok(/ONCE THE DEBASER EXTENSION IS IN IT/.test(await panel.innerText()) && (await page.locator('[data-seeing-way-tab-house]').count()) === 0 && /PLAIN TAB/.test(await page.locator('[data-seeing-status]').innerText()), 'the house shut to the account: the page becomes the PLAIN TAB key with GET THE EXTENSION, not a refusal');
+    way = await wayOf(page);
+    ok(way.keys === 'auto real inside tab' && way.showing === 'tab', `and FROM THE HOUSE leaves the list (${JSON.stringify(way)})`);
+    const shut = asked.length;
+    await go(page, `${site('y')}/next`);
+    await page.locator('[data-seeing-way-tab="no-extension"]').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(800);
+    ok(asked.length === shut, 'the next page asks the shut house nothing: straight to the tab key');
+    await page.unroute('**/api/see/open');
+    await context.close();
+  } finally {
+    net.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && ONLY !== name) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);

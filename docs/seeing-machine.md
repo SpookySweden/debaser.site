@@ -193,12 +193,15 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   YOUR BROWSER, SIGNED IN on the "needs your own browser" page, and words to an engine marked ↗ (with the extension in; without it, a tab of
   the browser's as before). `SeeingMachine`'s `there` holds the addresses asked for that way, for this visit; `[ FROM THE HOUSE ]` is the way
   back for one page.
-- **The eye switch is one control with both eyes** (Luke, 2026-11-27: "make it clearer between own and eye server eye, these need to really
-  state their purpose better"): `THIS PAGE THROUGH: [ OWN EYE: YOUR BROWSER, SIGNED IN ] [ SERVER EYE: THE HOUSE, SIGNED OUT ]`. The eye
-  showing the page in front is the one drawn pressed (`showing`; a site the house can't show is still the server's eye in front, saying so).
-  A press on the other shows this page through it, here, and is the choice for the pages opened next (`throughOwn`, `throughServer`).
-  Without the extension the first key reads `[ GET OWN EYE: YOUR BROWSER, SIGNED IN ]` and opens the EXTENSION window. It replaced a single
-  key that named the eye that was on while a press switched away from it, beside a second key named `[ OWN EYE ]`.
+- **WAY, in the lens key** (decision 79; it replaced the eye switch `THIS PAGE THROUGH:` of 2026-11-27): `app/lib/seeing/way.ts` holds the
+  ladder and `wayFor(address, ask)`, pure and checked in `Temp/check-seeing.cjs` (every row; a sign-in page only REAL PAGE or PLAIN TAB; the
+  house never with the extension in by itself, never once shut; a pick wins where it can). `SeeingMachine` asks it with what the extension
+  said (`kind`, `version`, `ownEyeHas`), `known-tab.ts`'s reason and the store's `houseShut`, then routes: INSIDE / REAL (until 0.9.0) and
+  OWN EYE's own tab and ADD panels go to `SeeingOwnFrame` (`elsewhere`); PLAIN TAB otherwise is `SeeingTabPanel` (`data-seeing-way-tab`,
+  the `tab` state, nothing asked of the server); FROM THE HOUSE is the server's path as before. `there` (a key named OWN EYE) still wins for
+  its address, and `here` ([ FROM THE HOUSE ] in a frame or panel) for one opening. A page from the web waits for the extension to answer
+  before anything is asked. The refusal `THE MACHINE HAS NO EYE YET` / `IS OFF` calls `houseIsShut()` (held for the page's life, never
+  stored). The drive's `ways` section proves the no-extension rows, the shut house (a routed refusal) and that it is asked nothing again.
 - **What works on a page OWN EYE shows, said on the page** (the same morning: "so that the lesnes work while people are still able to be signed
   in"): one line under the tool row (`data-seeing-own-tools`) says the lenses, MEDIA, WATCHERS, SEARCH THIS and ERASE reach it through
   the extension, on a site it may show, and that the other tools on the row (NOTES, GRAFFITI, SCRIPTS OFF, SHOW MY ROOM, SEAM, LOUPE,

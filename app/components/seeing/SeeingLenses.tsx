@@ -7,6 +7,7 @@ import { BLOCKS, PALETTES, PAPERS, recipeFrom, recipeText, TEXT_SIZES, type Bloc
 import { LENS_NAMES, type LensId } from '../../lib/seeing/lenses/names';
 import { lensById } from '../../lib/seeing/lenses/registry';
 import type { NewPages } from '../../lib/seeing/new-pages';
+import { WAYS, type Way, type WayPick, type WayWhy } from '../../lib/seeing/way';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
@@ -17,8 +18,34 @@ type Props = {
   onLens: (lens: LensId) => void;
   newPages: NewPages;
   onNewPages: (next: NewPages) => void;
+  /**
+   * WAY (way.ts, decision 79): the way of seeing showing the page in front, the one picked for its site ('auto': AUTOMATIC), why, and whether
+   * the house can be asked. Null on BROWSER's own pages, which are always the house's.
+   */
+  way?: { showing: Way; picked: WayPick; why: WayWhy; house: boolean } | null;
+  onWay?: (pick: WayPick) => void;
   /** The list drawn open at first: only for Temp/check-seeing-render.cjs, which reads the settings in a server render. */
   opened?: boolean;
+};
+
+/** What each way key says while EXPLAIN is on, and why the page in front is shown the way it is. */
+const WAY_WORDS: Record<WayPick, { what: string; why: string }> = {
+  auto: { what: 'Shows each page of this site the best way this browser has, by itself.', why: 'The real page where the extension can, inside DEBASER where it is older, a tab for sign-in pages and sites that stop themselves inside another.' },
+  real: { what: 'Shows this site as itself in this tab, signed in as you, with BROWSER\'s bar over it.', why: 'Needs the DEBASER extension 0.9.0 or newer; until then the page shows the next best way, and says so.' },
+  inside: { what: 'Shows this site inside DEBASER\'s own tab, from your own browser (OWN EYE), signed in as you.', why: 'Needs the DEBASER extension. Every lens reaches it through the extension.' },
+  tab: { what: 'Opens this site in an ordinary tab of your own browser, with one big key.', why: 'Signed in as you, exactly as in your browser; BROWSER stays as you left it.' },
+  house: { what: 'Shows this site as the server sees it: fetched by the house, never signed in, rebuilt through every lens.', why: 'To read a page without it seeing you. The house\'s eye is the owner\'s account only.' },
+};
+const WHY_WORDS: Record<WayWhy, string> = {
+  picked: 'PICKED FOR THIS SITE',
+  best: 'AUTOMATIC: THE BEST WAY THIS BROWSER HAS',
+  'own-page': "BROWSER'S OWN PAGE",
+  'needs-update': 'REAL PAGE NEEDS THE DEBASER EXTENSION 0.9.0 OR NEWER',
+  'no-extension': 'AUTOMATIC: THERE IS NO DEBASER EXTENSION IN THIS BROWSER',
+  add: 'THIS SITE IS NOT ADDED TO THE EXTENSION YET',
+  'sign-in': 'A SIGN-IN, BANK OR PAYMENT PAGE OPENS ONLY IN A TAB',
+  known: 'THIS SITE STOPS ITSELF INSIDE ANOTHER',
+  'house-shut': "THE HOUSE'S EYE IS SHUT TO YOUR ACCOUNT",
 };
 
 /** What each lens key says while EXPLAIN is on. */
@@ -64,7 +91,7 @@ const LENS_MARK_DRAWN = artOnDisk(LENS_MARK_SRC);
  * lens in front. Picking a lens closes it, as do Escape, a press outside it and a press into the page OWN EYE frames. Alt+L still turns to
  * the next lens without opening it.
  */
-export default function SeeingLenses({ lens, settings, onSettings, onLens, newPages, onNewPages, opened = false }: Props) {
+export default function SeeingLenses({ lens, settings, onSettings, onLens, newPages, onNewPages, way = null, onWay, opened = false }: Props) {
   const { reader, palette, recipe } = settings;
   const [pasting, setPasting] = useState<string | null>(null);
   const [open, setOpen] = useState(opened);
@@ -110,7 +137,29 @@ export default function SeeingLenses({ lens, settings, onSettings, onLens, newPa
         ) : null} LENS: {inFront} ▾ ]
       </button>
       {open ? (
-      <div className="frame absolute right-0 top-full z-40 mt-1 flex w-96 max-w-screen flex-col gap-2 bg-paper p-2 text-label text-ink" data-seeing-lens-list>
+      <div className="frame absolute right-0 top-full z-40 mt-1 flex w-96 max-w-screen flex-col max-sm:w-80 gap-2 bg-paper p-2 text-label text-ink" data-seeing-lens-list>
+      {way !== null && onWay !== undefined ? (
+        // The ways of seeing, folded into the lens (Luke, 2026-11-28: "hook all three states into one as the main lense", "always
+        // automatically using the best option with it still being selectable in every case"). A pick is this site's, in this browser.
+        <span className="flex flex-col gap-1" data-seeing-way={way.picked} data-seeing-way-showing={way.showing}>
+          <span className="flex flex-wrap items-center gap-1" role="group" aria-label="Way">
+            WAY:
+            {[{ id: 'auto' as const, label: 'AUTOMATIC' }, ...WAYS]
+              .filter((each) => each.id !== 'house' || way.house || way.picked === 'house')
+              .map(({ id, label }) => (
+                <button key={id} type="button" aria-pressed={way.picked === id} onClick={() => {
+                    setOpen(false);
+                    onWay(id);
+                  }} className={on(way.picked === id)} data-seeing-way-key={id} {...explain(WAY_WORDS[id].what, WAY_WORDS[id].why, id === 'auto' ? undefined : 'REMEMBERED FOR THIS SITE, IN THIS BROWSER. AUTOMATIC FORGETS IT.')}>
+                  [ {label} ]
+                </button>
+              ))}
+          </span>
+          <span className="text-ink-quiet" data-seeing-way-why={way.why}>
+            NOW: {WAYS.find((each) => each.id === way.showing)?.label} ({WHY_WORDS[way.why]})
+          </span>
+        </span>
+      ) : null}
       <span className="flex flex-wrap items-center gap-1" role="group" aria-label="Lens">
         {LENS_NAMES.map(({ id, label }) => {
           const built = lensById(id) !== null;
