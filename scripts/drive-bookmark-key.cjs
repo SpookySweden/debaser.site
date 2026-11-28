@@ -115,7 +115,9 @@ async function openChromium(dir) {
 
 async function openFirefox(dir) {
   const { launchFirefox } = require('./marionette.cjs');
-  const { client, version, close } = await launchFirefox({ exe: arg('exe'), dir });
+  // A page is gone to when it can be read, as the other browsers' path waits ('domcontentloaded'): Firefox never says the pretend pages
+  // (an empty video) are wholly loaded.
+  const { client, version, close } = await launchFirefox({ exe: arg('exe'), dir, capabilities: { pageLoadStrategy: 'eager' } });
   let bookmarked = null;
   const first = (await client.send('WebDriver:GetWindowHandle')).value;
   return {
@@ -148,7 +150,8 @@ async function openFirefox(dir) {
       if (!how.pressed) console.log('  ..  the bookmark was not pressed:', how.error ?? 'its key was not on the toolbar');
       await sleep(600);
     },
-    read: (script) => client.read(`return ${script};`),
+    // The watcher is two statements: with a `return` in front only the first would run, and nothing would be told of.
+    read: (script) => client.read(script === PROBE.watch ? script : `return ${script};`),
     click: async (which) => {
       const pressed = await client.press(`return ${PROBE.key(which)};`).catch((error) => (console.log('  ..  ' + error.message.split('\n')[0]), false));
       await sleep(300);

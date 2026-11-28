@@ -18,6 +18,13 @@ class Marionette {
     this.waiting = new Map();
     this.next = 1;
     this.hello = new Promise((done) => (this.gotHello = done));
+    // A browser that goes away answers nothing more: what was still waiting is told so, and a late socket error does not end the run.
+    const gone = () => {
+      for (const [, fail] of this.waiting.values()) fail(new Error('Firefox closed the connection'));
+      this.waiting.clear();
+    };
+    socket.on('error', gone);
+    socket.on('close', gone);
     socket.on('data', (chunk) => {
       this.buffer = Buffer.concat([this.buffer, chunk]);
       for (;;) {
@@ -89,7 +96,7 @@ class Marionette {
  * A Firefox of the caller's, on a profile of its own in `dir`, headless. `prefs` are added to the few that keep a first run quiet; none of
  * them is about cookies. Its automation's own "recommended" settings are off, so the browser is as it ships.
  */
-async function launchFirefox({ exe, dir, prefs = {} }) {
+async function launchFirefox({ exe, dir, prefs = {}, capabilities = {} }) {
   if (typeof exe !== 'string' || !fs.existsSync(exe)) throw new Error('--exe <firefox.exe> is needed: this script fetches no browser');
   const profile = path.join(dir, 'firefox-profile');
   fs.mkdirSync(profile, { recursive: true });
@@ -107,14 +114,19 @@ async function launchFirefox({ exe, dir, prefs = {} }) {
     'datareporting.healthreport.uploadEnabled': false,
     'toolkit.telemetry.reportingpolicy.firstRun': false,
     'app.update.disabledForTesting': true,
+    'app.update.background.scheduling.enabled': false,
+    'default-browser-agent.enabled': false,
     'browser.tabs.warnOnClose': false,
     'browser.sessionstore.resume_from_crash': false,
     ...prefs,
   };
   fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(all).map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});`).join('\n'));
-  const child = spawn(exe, ['-marionette', '-headless', '-no-remote', '-new-instance', '-profile', profile, '-wait-for-browser'], { stdio: 'ignore' });
+  // The system access is Firefox's own gate (since 138) on the driver reading its internals and opening an extension's page; it changes
+  // nothing a page sees.
+  const child = spawn(exe, ['-marionette', '-remote-allow-system-access', '-headless', '-no-remote', '-new-instance', '-profile', profile, '-wait-for-browser'], { stdio: 'ignore', env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' } });
   const client = await Marionette.connect(port);
-  await client.send('WebDriver:NewSession', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } });
+  // Marionette takes the capabilities themselves, not WebDriver's alwaysMatch wrapper: the pretend shop's own certificate needs this one.
+  await client.send('WebDriver:NewSession', { acceptInsecureCerts: true, ...capabilities });
   const version = await client.script("arguments[0](Services.appinfo.version)", [], true);
   return {
     client,

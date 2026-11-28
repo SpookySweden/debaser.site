@@ -55,7 +55,10 @@ const note = (words) => { document.getElementById('out').textContent += words + 
   if (shape === 'B') condition.initiatorDomains = [host, 'machinesite.test', 'shoptrial.test'];
   try {
     const old = (await api.declarativeNetRequest.getSessionRules()).map((rule) => rule.id);
-    await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: shape === 'off' ? [] : [{ id: 1, priority: 1, condition, action: { type: 'modifyHeaders', responseHeaders: [{ header: 'x-frame-options', operation: 'remove' }, { header: 'content-security-policy', operation: 'remove' }] } }] });
+    // Taken away first, in a call of its own: a browser that refuses the new rule refuses the whole call, and the run before's rule would
+    // stay and be measured as this one's (Firefox refuses rule A).
+    await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: old });
+    await api.declarativeNetRequest.updateSessionRules({ addRules: shape === 'off' ? [] : [{ id: 1, priority: 1, condition, action: { type: 'modifyHeaders', responseHeaders: [{ header: 'x-frame-options', operation: 'remove' }, { header: 'content-security-policy', operation: 'remove' }] } }] });
     note('rule ' + shape + ': set');
   } catch (error) {
     note('rule ' + shape + ': REFUSED ' + error.message);
