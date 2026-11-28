@@ -137,7 +137,7 @@ export default function SeeingLenses({ lens, settings, onSettings, onLens, newPa
         ) : null} LENS: {inFront} ▾ ]
       </button>
       {open ? (
-      <div className="frame absolute right-0 top-full z-40 mt-1 flex w-96 max-w-screen flex-col max-sm:w-80 gap-2 bg-paper p-2 text-label text-ink" data-seeing-lens-list>
+      <div className="frame absolute right-0 top-full z-40 mt-1 flex w-96 max-w-screen flex-col max-sm:w-72 gap-2 bg-paper p-2 text-label text-ink" data-seeing-lens-list>
       {way !== null && onWay !== undefined ? (
         // The ways of seeing, folded into the lens (Luke, 2026-11-28: "hook all three states into one as the main lense", "always
         // automatically using the best option with it still being selectable in every case"). A pick is this site's, in this browser.

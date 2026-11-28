@@ -44,10 +44,11 @@ export default function SeeingToolbar({ place, address, canBack, canForward, bus
   const words = text === address ? '' : say(text);
   return (
     <>
-    {/* The address row ends with what the machine hands it (the lens key, decision 78): beside the form, never inside it. */}
-    <div className="flex flex-wrap items-center gap-1 pt-1">
+    {/* The address row ends with what the machine hands it (the tools, FULL PAGE and the lens key, decisions 78 and 80): beside the form,
+        never inside it. The form takes two shares of the room left over, the tools one; a narrow screen wraps them under it. */}
+    <div className="relative flex flex-wrap items-center gap-1 pt-1">
     <form
-      className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+      className="flex min-w-0 grow-2 basis-80 flex-wrap items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
         onGo(text);
@@ -94,11 +95,12 @@ export default function SeeingToolbar({ place, address, canBack, canForward, bus
       </button>
     </form>
     {end}
-    </div>
-    {/* Its line is always there, so nothing moves when it speaks. */}
-    <p className="min-h-5 max-w-full truncate text-label text-ink-quiet" data-seeing-says>
+    {/* What GO will do, laid over the top edge of the page while there is something to say (decision 80): no line of its own, so
+        nothing moves when it speaks. */}
+    <p className={`pointer-events-none absolute top-full left-0 z-10 max-w-full truncate text-label text-ink-quiet ${words === '' ? '' : 'bg-paper px-1'}`} data-seeing-says>
       {words}
     </p>
+    </div>
     </>
   );
 }

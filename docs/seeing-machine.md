@@ -202,6 +202,13 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   its address, and `here` ([ FROM THE HOUSE ] in a frame or panel) for one opening. A page from the web waits for the extension to answer
   before anything is asked. The refusal `THE MACHINE HAS NO EYE YET` / `IS OFF` calls `houseIsShut()` (held for the page's life, never
   stored). The drive's `ways` section proves the no-extension rows, the shut house (a routed refusal) and that it is asked nothing again.
+- **The page's room** (decision 80): the tools are `SeeingToolStrip` in `SeeingToolbar`'s `end` (with FULL PAGE and the lens key);
+  `data-seeing-keyrow` is the strip itself (one line, `overflow-x: auto`, no scrollbar, `.seeing-strip` in globals.css; MORE sets
+  `data-open` and lays it out absolutely, its place in the row kept). A drive can click any tool as before: Playwright scrolls the strip
+  to it. The notice (`data-seeing-says`) is absolute, under the address row. FULL PAGE is `full` in `SeeingMachine`, on only while a page
+  is open; it writes `data-seeing-full` on `<html>` and globals.css hides the site's `nav[aria-label='Modules']` and BROWSER's tabs,
+  strip, MORE, notice, status, ASK and own-tools lines (display none, so nothing is unmounted). Its Escape listener steps aside while the
+  lens list or MORE is open. The drive's `fullpage` section measures it.
 - **What works on a page OWN EYE shows, said on the page** (the same morning: "so that the lesnes work while people are still able to be signed
   in"): one line under the tool row (`data-seeing-own-tools`) says the lenses, MEDIA, WATCHERS, SEARCH THIS and ERASE reach it through
   the extension, on a site it may show, and that the other tools on the row (NOTES, GRAFFITI, SCRIPTS OFF, SHOW MY ROOM, SEAM, LOUPE,

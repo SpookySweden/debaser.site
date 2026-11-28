@@ -367,6 +367,20 @@ html[data-see-glass] [data-scroll-pane='page'] + * {
   background: var(--color-paper);
 }
 
+/* BROWSER's tools on the address row (SeeingToolStrip.tsx, decision 80): one line that runs on out of sight, with no bar of its own
+   (a press or Tab still reaches each; MORE lays them all out). */
+.seeing-strip {
+  scrollbar-width: none;
+}
+
+/* FULL PAGE (SeeingMachine.tsx, decision 80): while it is on, only BROWSER's address row and the page are drawn. The site's top bar,
+   BROWSER's title and tabs, its tools, notice and status line are put away, kept as they are; Escape, the dotted strip or the key brings
+   them back. */
+html[data-seeing-full] nav[aria-label='Modules'],
+html[data-seeing-full] .seeing :is([data-seeing-tabs], [data-seeing-tools-strip], [data-seeing-more], [data-seeing-says], [data-seeing-status], [data-seeing-ask], [data-seeing-own-tools]) {
+  display: none;
+}
+
 /* BROWSER while a page is asked for (SeeingAcquiring.tsx): a 2px dither of ink through paper, the field `SpriteSlot` leaves, and while
    busy a band of paper steps down it in twelve jumps, the way an old scanner reads. Still under reduced motion, and once stopped. */
 .seeing-acquiring {

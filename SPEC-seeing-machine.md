@@ -266,6 +266,16 @@ Each can be changed later by saying so.
     `THE MACHINE HAS NO EYE YET` (or `IS OFF`) turns that page into the PLAIN TAB key, FROM THE HOUSE leaves the list and the house is
     asked nothing more until BROWSER is opened again. SERVER EYE chosen on the old switch reads once as FROM THE HOUSE for every site.
     `app/lib/seeing/way.ts` holds the rules (`wayFor`, checked in `Temp/check-seeing.cjs`).
+80. **The page gets the room** (Luke, 2026-11-28 ~19:00Z: "increase the area of the screen the browser viewport itself consists of";
+    the coordinator, after 4a's 32 px: "too little", and its pick of the four cuts measured at 1440x900, part 4b-i-2). The title
+    `THE SEEING MACHINE` is at the start of the tabs row. The tools are on the address row, after the engine key: the form takes two
+    shares of the room left, the tools one; the ones that don't fit run on along the row out of sight (a press or Tab still reaches
+    each), and `[ MORE ▾ ]`, there while some don't fit, lays every tool out over the top of the page (shut by a tool pressed, Escape, a
+    press outside or the key). The line saying what GO will do is laid over the page's top edge, only while it says something.
+    `[ FULL PAGE ]` (words, no glyph), on the address row while a page is open, puts away everything but that row: the site's top bar,
+    the title and tabs, the tools, the notice and the status line, kept as they are (a mark on `<html>`, `data-seeing-full`, and the
+    stylesheet). Escape (after the lens list or MORE, if open, has shut), the dotted strip along the top or `[ LEAVE FULL PAGE ]` brings them back. Never
+    remembered: BROWSER opens with everything shown.
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

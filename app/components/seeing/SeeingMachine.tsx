@@ -45,6 +45,7 @@ import { dontAskAgain, notAskedAgain, notAskedAgainOnServer, offerFor, subscribe
 import { houseIsShut, pickWay, subscribeToWays, wayFor, wayMemory, wayMemoryOnServer, wayPicked, type WayPick } from '../../lib/seeing/way';
 import { knownTab } from '../../lib/seeing/known-tab';
 import SeeingTabPanel from './SeeingTabPanel';
+import SeeingToolStrip from './SeeingToolStrip';
 import { openExtensionWindow } from '../../lib/ui/extension-window';
 import { scriptsOff, setScriptsOff, siteSettings, siteSettingsOnServer, subscribeToSiteSettings } from '../../lib/seeing/site-settings';
 import { explain, NOTE } from '../../lib/ui/explain';
@@ -118,7 +119,8 @@ export default function SeeingMachine() {
 
   return (
     <div className="seeing flex h-full min-h-[24rem] flex-col px-2 pt-1 max-sm:overflow-y-auto" data-seeing>
-      <h1 className={TITLE_BAR}>THE SEEING MACHINE</h1>
+      {/* With the machine open its title is at the start of the tabs row (decision 80); before that, its own line. */}
+      {owner !== null && held.owner === owner ? null : <h1 className={TITLE_BAR}>THE SEEING MACHINE</h1>}
       {owner !== null && held.owner === owner ? (
         <Machine key={owner} state={held.state} owner={{ id: owner, label: user?.displayName ?? '' }} />
       ) : status === 'loading' || owner !== null ? null : (
@@ -760,9 +762,42 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   // A book on the page in front: the site's own reader opens it (decision 39).
   const reading = outside && address !== null ? readerRef(dialOf(address).address, seen?.html ?? null) : null;
 
+  // FULL PAGE (decision 80): while a page is open, everything but the address row is put away (the site's top bar too), through a mark on
+  // `<html>` and the stylesheet, so nothing is unmounted. Escape, the strip along the top or the key brings it back; never remembered.
+  const [full, setFull] = useState(false);
+  const fullOn = full && address !== null;
+  useEffect(() => {
+    if (!fullOn) return;
+    const root = document.documentElement;
+    root.setAttribute('data-seeing-full', '');
+    const onKey = (event: KeyboardEvent) => {
+      // Escape shuts an open list first (the lens list, the engines, MORE); the next one brings the bars back.
+      if (event.key !== 'Escape' || document.querySelector('[data-seeing-lens-list], [data-seeing-keyrow][data-open]') !== null) return;
+      setFull(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      root.removeAttribute('data-seeing-full');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [fullOn]);
+
   return (
     <>
+      {fullOn ? (
+        // FULL PAGE's way back along the top edge: a dotted strip, as Escape and the key are.
+        <button
+          type="button"
+          aria-label="Bring back the tabs, the tools and the site's top bar"
+          title="Bring back the tabs, the tools and the site's top bar (Esc)"
+          onClick={() => setFull(false)}
+          className="h-2 w-full shrink-0 cursor-pointer border-b-line border-dotted border-ink hover:bg-bubble hover:text-ink-plate"
+          data-seeing-full-edge
+          {...explain('Brings back everything FULL PAGE put away: the site\'s top bar, BROWSER\'s title and tabs, the tools and the status line.', 'Escape, or the FULL PAGE key in the address row, does the same.')}
+        />
+      ) : null}
       <SeeingTabs
+        lead={<h1 className={`${TITLE_BAR} mr-1 shrink-0`}>THE SEEING MACHINE</h1>}
         state={state}
         onShow={(id) => change((all) => showTab(all, id))}
         onClose={(id) => change((all) => closeTab(all, id, freshId()))}
@@ -812,6 +847,177 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         onList={() => setListing(!listing)}
         onAll={searchAll}
         end={
+          <>
+            {/* The tools on the address row (decision 80); what does not fit is along it, and under MORE. */}
+            <SeeingToolStrip>
+            <SeeingTools
+              address={address}
+              ready={seen !== null}
+              eraseReady={seen !== null || ownHref !== null}
+              refused={now.state === 'refused'}
+              seam={seam}
+              loupe={loupe}
+              erasing={erasing}
+              erased={(now.state === 'elsewhere' ? ownErased : erased).length}
+              good={address !== null && memory.good.some((each) => each.address === address)}
+              onSeam={(next) => {
+                setSeam(next);
+                setLoupe(null);
+                uncover();
+              }}
+              onLoupe={(next) => {
+                setLoupe(next);
+                setSeam(null);
+                uncover();
+              }}
+              onErasing={(next) => {
+                setErasing(next);
+                uncover();
+              }}
+              onBringBack={() => {
+                // On a page OWN EYE shows, the list is the one of the site that page is on now.
+                const at = now.state === 'elsewhere' ? ownHref : address;
+                if (at !== null) bringBack(at);
+              }}
+              onScan={() => go(SCAN_ADDRESS)}
+              onGood={(good) => {
+                if (address !== null) markGood(address, stop?.title ?? address, good);
+              }}
+              onGo={go}
+            >
+              {working ? (
+                <>
+                  <button type="button" aria-expanded={keeping} disabled={seen === null} onClick={() => setKeeping(!keeping)} className={PLATE} {...explain('Opens KEEP PAGE beside the page: tags, a note and quotes, then KEEP; press again to close it.', 'To keep this page, with a copy of it, so you can find it again under KEPT.')}>
+                    [ KEEP PAGE ]
+                  </button>
+                  <button type="button" aria-expanded={noting} disabled={seen === null} onClick={() => setNoting(!noting)} className={PLATE} {...explain('Opens NOTES beside the page: notes on passages of it; press again to close it.', 'Select words on the page and write a note on them. The number is how many notes this page has.')}>
+                    [ NOTES {notes.length} ]
+                  </button>
+                  <button type="button" aria-pressed={drawing} disabled={seen === null} onClick={() => setDrawing(!drawing)} className={drawing ? `${PLATE_PRESSED} cursor-pointer` : PLATE} {...explain('While it is on, you draw over the page with the pointer, in the ink you pick. Press again to stop drawing.', 'The lines stay where you drew them as the page scrolls, and come back next time, in this browser.')}>
+                    [ GRAFFITI ]
+                  </button>
+                </>
+              ) : null}
+              {(address !== null && now.state !== 'refused') || sent.length > 0 ? (
+                <button type="button" aria-expanded={trayOpen} disabled={seen === null && sent.length === 0 && ownHref === null} onClick={() => setTrayOpen(!trayOpen)} className={PLATE} {...explain('Opens the MEDIA tray beside the page: the videos and sounds this page plays, each with keys to play it in your room; press again to close it.', 'Video and sound never come through the house: the tray hands them to the Room. The number is how many there are.')}>
+                [ MEDIA {ownTray.length} ]
+              </button>
+              ) : null}
+              {outside && seen !== null && (seen.feeds ?? []).length > 0 ? (
+                // The page's own news feed, drawn as its list (decision 44).
+                <button type="button" title={`The news feed this page says it has, as a list: ${(seen.feeds ?? [])[0]}`} onClick={() => go((seen.feeds ?? [])[0])} className={PLATE} data-seeing-feed {...explain('Opens the news feed this page says it has, drawn as a list of its latest posts.', 'A quick way to see what is new on a site without its clutter.')}>
+                  [ FEED ]
+                </button>
+              ) : null}
+              {working ? (
+                <button type="button" disabled={pickedWords === ''} title="Words selected on the page, to the engine in front, in a new tab" onClick={() => ask(engineChosen(choices), pickedWords, true)} {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first; this page stays where it is.')} className={PLATE}>
+                  [ SEARCH THIS ]
+                </button>
+              ) : null}
+              {now.state === 'elsewhere' ? (
+                // On a page OWN EYE shows, the extension says which words are selected, when the key is pressed (never ones inside a box).
+                <button
+                  type="button"
+                  disabled={ownHref === null}
+                  title="Words selected on the page, to the engine in front, in a new tab"
+                  onClick={() =>
+                    void ownEyeSelection().then((text) => {
+                      const words = cleanWords(text ?? '');
+                      if (words !== '') ask(engineChosen(choices), words, true);
+                      else setNotice(text === null ? 'THE EXTENSION DID NOT ANSWER: PRESS SEARCH THIS AGAIN, OR RELOAD THE PAGE' : 'SELECT WORDS ON THE PAGE FIRST, THEN PRESS SEARCH THIS');
+                    })
+                  }
+                  className={PLATE}
+                  data-seeing-own-search
+                  {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first, then press this; the page stays where it is. The extension reads the selection from your own browser when you press, never words inside a box you type in.')}
+                >
+                  [ SEARCH THIS ]
+                </button>
+              ) : null}
+              {address !== null && now.state !== 'refused' ? (
+              <button type="button" disabled={seen === null} title="The page's structure as a BEATBOX loop: headings the beat, links the notes" onClick={sonify} className={PLATE} {...explain('Turns the shape of this page into a loop and opens it in BEATBOX: its headings are the beat, its links the notes.', 'For fun: every page sounds different.', 'LEAVES BROWSER FOR BEATBOX.')}>
+                [ SONIFY ]
+              </button>
+              ) : null}
+              {working ? (
+                <button
+                  type="button"
+                  aria-pressed={scriptsOff(address)}
+                  onClick={() => {
+                    setScriptsOff(address, !scriptsOff(address));
+                    setTurn((each) => each + 1);
+                  }}
+                  className={scriptsOff(address) ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
+                  {...explain(scriptsOff(address) ? 'Lets this site\'s scripts run again and shows the page afresh.' : 'Stops this site\'s scripts running and shows the page afresh without them.', 'For a site that is slow, jumpy or full of pop-ups. Remembered for the whole site, in this browser.')}
+                >
+                  [ SCRIPTS OFF ]
+                </button>
+              ) : null}
+              {outside ? <span aria-hidden="true" className="mx-1 hidden self-stretch border-l-line border-ink md:block" /> : null}
+              {working && roomId !== null ? (
+                <button
+                  type="button"
+                  aria-pressed={leading}
+                  disabled={seen === null}
+                  title="Your room sees which page this is, and how far down it you are; each looks through their own lens"
+                  onClick={() => (leading ? stopLeading() : address !== null ? lead({ address: address.split('#')[0], y: 0, whole: 1 }) : undefined)}
+                  className={leading ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
+                  {...explain(leading ? 'Stops showing this page to your room.' : 'Shows your room which page you are on and how far down it you are, as you read.', 'Others in the room can follow along, each through their own lens.', NOTE.others)}
+                >
+                  [ SHOW MY ROOM ]
+                </button>
+              ) : null}
+              {reading !== null ? (
+                <Link href={`/read/${reading}`} title="In the site's own reader" className={`${PLATE} inline-flex items-center`} data-seeing-read {...explain('Opens this book in the site\'s own reader.', 'The reader shows books better than a page from outside does.')}>
+                  [ READ IT ]
+                </Link>
+              ) : null}
+              {outside ? (
+                <a href={address} target="_blank" rel="noopener noreferrer" className={`${PLATE} inline-flex items-center`} {...explain('Opens this page on its own site, outside BROWSER.', 'The site as it is, with nothing of the house\'s in between.', NOTE.leaves)}>
+                  [ OPEN SOURCE ↗ ]
+                </a>
+              ) : null}
+              {outside && (extension === 'missing' || extension === 'old' || onList !== null) ? (
+                // ADD THIS SITE, in words: on the list, shown because every site is, or a press away (in OWN EYE, which asks the browser). Taking one
+                // off is in the EXTENSION window. With EVERY SITE on there is nothing to add here: a page that needs its site added by name says so
+                // where it stayed blank, with the key beside it.
+                <button
+                  type="button"
+                  disabled={onList?.on === true}
+                  title={everySite ? 'Every site is allowed: the extension may show this one and put a lens on it. Take that back under SITES in the EXTENSION window' : onList?.on === true ? 'The extension may act on it. Take it off in the EXTENSION window' : 'The extension may act on it once you add it: a press in OWN EYE, and your browser asks too'}
+                  onClick={() => (extension === 'current' ? void openInOwnEye(dialOf(address).address, 'machine') : openExtensionWindow())}
+                  className={PLATE}
+                  data-seeing-add-site={everySite ? 'every' : onList?.on === true ? 'on' : 'off'}
+                  {...explain(
+                    everySite
+                      ? 'You allowed every site: OWN EYE may show this one here, signed in, with no ADD step. Take that back under SITES in the EXTENSION window.'
+                      : onList?.on === true
+                        ? 'This site is on the extension\'s list already: OWN EYE may show it here. Take it off in the EXTENSION window.'
+                        : 'Adds this site to the extension\'s list, so OWN EYE may show it here, signed in.',
+                    everySite ? 'A site that stays blank here says why, and offers a tab or adding it by name.' : 'Your browser asks you too before the extension may act on a site.',
+                  )}
+                >
+                  {everySite ? '[ ✓ EVERY SITE IS ALLOWED ]' : onList?.on === true ? `[ ✓ ON THE LIST: ${onList.site} ]` : `[ ADD ${onList?.site ?? shortName(address)} ]`}
+                </button>
+              ) : null}
+            </SeeingTools>
+            </SeeingToolStrip>
+            {address !== null ? (
+              <button
+                type="button"
+                aria-pressed={fullOn}
+                title={fullOn ? "Bring back the tabs, the tools and the site's top bar (Esc)" : "Only this row and the page, as big as the window lets it be"}
+                onClick={() => setFull(!fullOn)}
+                className={`${fullOn ? `${PLATE_PRESSED} cursor-pointer` : PLATE} shrink-0`}
+                data-seeing-full-key
+                {...explain(
+                  fullOn ? 'Brings back the site\'s top bar, BROWSER\'s title and tabs, the tools and the status line.' : 'Puts away everything but this row while a page is open, so the page gets the most room: the site\'s top bar, BROWSER\'s title and tabs, the tools and the status line.',
+                  fullOn ? 'Escape, or the dotted strip along the top, does the same.' : 'Escape, the dotted strip along the top or this key again brings it all back. Nothing is remembered: BROWSER opens with everything shown.',
+                )}
+              >
+                {fullOn ? '[ LEAVE FULL PAGE ]' : '[ FULL PAGE ]'}
+              </button>
+            ) : null}
           <SeeingLenses
             lens={tab.lens}
             settings={settings}
@@ -829,6 +1035,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
               change((all) => withLens(all, tab.id, id));
             }}
           />
+          </>
         }
       />
       {asked !== null ? (
@@ -846,160 +1053,6 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             ))}
         </p>
       ) : null}
-      {/* The tools on their line, wrapping where they must (decision 38); the lenses are one key at the end of the address row (decision 78). */}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pt-1" data-seeing-keyrow>
-      <SeeingTools
-        address={address}
-        ready={seen !== null}
-        eraseReady={seen !== null || ownHref !== null}
-        refused={now.state === 'refused'}
-        seam={seam}
-        loupe={loupe}
-        erasing={erasing}
-        erased={(now.state === 'elsewhere' ? ownErased : erased).length}
-        good={address !== null && memory.good.some((each) => each.address === address)}
-        onSeam={(next) => {
-          setSeam(next);
-          setLoupe(null);
-          uncover();
-        }}
-        onLoupe={(next) => {
-          setLoupe(next);
-          setSeam(null);
-          uncover();
-        }}
-        onErasing={(next) => {
-          setErasing(next);
-          uncover();
-        }}
-        onBringBack={() => {
-          // On a page OWN EYE shows, the list is the one of the site that page is on now.
-          const at = now.state === 'elsewhere' ? ownHref : address;
-          if (at !== null) bringBack(at);
-        }}
-        onScan={() => go(SCAN_ADDRESS)}
-        onGood={(good) => {
-          if (address !== null) markGood(address, stop?.title ?? address, good);
-        }}
-        onGo={go}
-      >
-        {working ? (
-          <>
-            <button type="button" aria-expanded={keeping} disabled={seen === null} onClick={() => setKeeping(!keeping)} className={PLATE} {...explain('Opens KEEP PAGE beside the page: tags, a note and quotes, then KEEP; press again to close it.', 'To keep this page, with a copy of it, so you can find it again under KEPT.')}>
-              [ KEEP PAGE ]
-            </button>
-            <button type="button" aria-expanded={noting} disabled={seen === null} onClick={() => setNoting(!noting)} className={PLATE} {...explain('Opens NOTES beside the page: notes on passages of it; press again to close it.', 'Select words on the page and write a note on them. The number is how many notes this page has.')}>
-              [ NOTES {notes.length} ]
-            </button>
-            <button type="button" aria-pressed={drawing} disabled={seen === null} onClick={() => setDrawing(!drawing)} className={drawing ? `${PLATE_PRESSED} cursor-pointer` : PLATE} {...explain('While it is on, you draw over the page with the pointer, in the ink you pick. Press again to stop drawing.', 'The lines stay where you drew them as the page scrolls, and come back next time, in this browser.')}>
-              [ GRAFFITI ]
-            </button>
-          </>
-        ) : null}
-        {(address !== null && now.state !== 'refused') || sent.length > 0 ? (
-          <button type="button" aria-expanded={trayOpen} disabled={seen === null && sent.length === 0 && ownHref === null} onClick={() => setTrayOpen(!trayOpen)} className={PLATE} {...explain('Opens the MEDIA tray beside the page: the videos and sounds this page plays, each with keys to play it in your room; press again to close it.', 'Video and sound never come through the house: the tray hands them to the Room. The number is how many there are.')}>
-          [ MEDIA {ownTray.length} ]
-        </button>
-        ) : null}
-        {outside && seen !== null && (seen.feeds ?? []).length > 0 ? (
-          // The page's own news feed, drawn as its list (decision 44).
-          <button type="button" title={`The news feed this page says it has, as a list: ${(seen.feeds ?? [])[0]}`} onClick={() => go((seen.feeds ?? [])[0])} className={PLATE} data-seeing-feed {...explain('Opens the news feed this page says it has, drawn as a list of its latest posts.', 'A quick way to see what is new on a site without its clutter.')}>
-            [ FEED ]
-          </button>
-        ) : null}
-        {working ? (
-          <button type="button" disabled={pickedWords === ''} title="Words selected on the page, to the engine in front, in a new tab" onClick={() => ask(engineChosen(choices), pickedWords, true)} {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first; this page stays where it is.')} className={PLATE}>
-            [ SEARCH THIS ]
-          </button>
-        ) : null}
-        {now.state === 'elsewhere' ? (
-          // On a page OWN EYE shows, the extension says which words are selected, when the key is pressed (never ones inside a box).
-          <button
-            type="button"
-            disabled={ownHref === null}
-            title="Words selected on the page, to the engine in front, in a new tab"
-            onClick={() =>
-              void ownEyeSelection().then((text) => {
-                const words = cleanWords(text ?? '');
-                if (words !== '') ask(engineChosen(choices), words, true);
-                else setNotice(text === null ? 'THE EXTENSION DID NOT ANSWER: PRESS SEARCH THIS AGAIN, OR RELOAD THE PAGE' : 'SELECT WORDS ON THE PAGE FIRST, THEN PRESS SEARCH THIS');
-              })
-            }
-            className={PLATE}
-            data-seeing-own-search
-            {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first, then press this; the page stays where it is. The extension reads the selection from your own browser when you press, never words inside a box you type in.')}
-          >
-            [ SEARCH THIS ]
-          </button>
-        ) : null}
-        {address !== null && now.state !== 'refused' ? (
-        <button type="button" disabled={seen === null} title="The page's structure as a BEATBOX loop: headings the beat, links the notes" onClick={sonify} className={PLATE} {...explain('Turns the shape of this page into a loop and opens it in BEATBOX: its headings are the beat, its links the notes.', 'For fun: every page sounds different.', 'LEAVES BROWSER FOR BEATBOX.')}>
-          [ SONIFY ]
-        </button>
-        ) : null}
-        {working ? (
-          <button
-            type="button"
-            aria-pressed={scriptsOff(address)}
-            onClick={() => {
-              setScriptsOff(address, !scriptsOff(address));
-              setTurn((each) => each + 1);
-            }}
-            className={scriptsOff(address) ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
-            {...explain(scriptsOff(address) ? 'Lets this site\'s scripts run again and shows the page afresh.' : 'Stops this site\'s scripts running and shows the page afresh without them.', 'For a site that is slow, jumpy or full of pop-ups. Remembered for the whole site, in this browser.')}
-          >
-            [ SCRIPTS OFF ]
-          </button>
-        ) : null}
-        {outside ? <span aria-hidden="true" className="mx-1 hidden self-stretch border-l-line border-ink md:block" /> : null}
-        {working && roomId !== null ? (
-          <button
-            type="button"
-            aria-pressed={leading}
-            disabled={seen === null}
-            title="Your room sees which page this is, and how far down it you are; each looks through their own lens"
-            onClick={() => (leading ? stopLeading() : address !== null ? lead({ address: address.split('#')[0], y: 0, whole: 1 }) : undefined)}
-            className={leading ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
-            {...explain(leading ? 'Stops showing this page to your room.' : 'Shows your room which page you are on and how far down it you are, as you read.', 'Others in the room can follow along, each through their own lens.', NOTE.others)}
-          >
-            [ SHOW MY ROOM ]
-          </button>
-        ) : null}
-        {reading !== null ? (
-          <Link href={`/read/${reading}`} title="In the site's own reader" className={`${PLATE} inline-flex items-center`} data-seeing-read {...explain('Opens this book in the site\'s own reader.', 'The reader shows books better than a page from outside does.')}>
-            [ READ IT ]
-          </Link>
-        ) : null}
-        {outside ? (
-          <a href={address} target="_blank" rel="noopener noreferrer" className={`${PLATE} inline-flex items-center`} {...explain('Opens this page on its own site, outside BROWSER.', 'The site as it is, with nothing of the house\'s in between.', NOTE.leaves)}>
-            [ OPEN SOURCE ↗ ]
-          </a>
-        ) : null}
-        {outside && (extension === 'missing' || extension === 'old' || onList !== null) ? (
-          // ADD THIS SITE, in words: on the list, shown because every site is, or a press away (in OWN EYE, which asks the browser). Taking one
-          // off is in the EXTENSION window. With EVERY SITE on there is nothing to add here: a page that needs its site added by name says so
-          // where it stayed blank, with the key beside it.
-          <button
-            type="button"
-            disabled={onList?.on === true}
-            title={everySite ? 'Every site is allowed: the extension may show this one and put a lens on it. Take that back under SITES in the EXTENSION window' : onList?.on === true ? 'The extension may act on it. Take it off in the EXTENSION window' : 'The extension may act on it once you add it: a press in OWN EYE, and your browser asks too'}
-            onClick={() => (extension === 'current' ? void openInOwnEye(dialOf(address).address, 'machine') : openExtensionWindow())}
-            className={PLATE}
-            data-seeing-add-site={everySite ? 'every' : onList?.on === true ? 'on' : 'off'}
-            {...explain(
-              everySite
-                ? 'You allowed every site: OWN EYE may show this one here, signed in, with no ADD step. Take that back under SITES in the EXTENSION window.'
-                : onList?.on === true
-                  ? 'This site is on the extension\'s list already: OWN EYE may show it here. Take it off in the EXTENSION window.'
-                  : 'Adds this site to the extension\'s list, so OWN EYE may show it here, signed in.',
-              everySite ? 'A site that stays blank here says why, and offers a tab or adding it by name.' : 'Your browser asks you too before the extension may act on a site.',
-            )}
-          >
-            {everySite ? '[ ✓ EVERY SITE IS ALLOWED ]' : onList?.on === true ? `[ ✓ ON THE LIST: ${onList.site} ]` : `[ ADD ${onList?.site ?? shortName(address)} ]`}
-          </button>
-        ) : null}
-      </SeeingTools>
-      </div>
 
       {now.state === 'elsewhere' ? (
         // Why most of the tools are put away or greyed on a page OWN EYE shows (the morning's gap G5): said, not left to be guessed.

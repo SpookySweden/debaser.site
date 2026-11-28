@@ -1129,7 +1129,8 @@ async function lenses(browser) {
       }
       if (['dark', 'default'].includes(theme.id)) await page.screenshot({ path: join(OUT, `lens-${name.toLowerCase()}-${theme.id}.png`) });
       if (name === 'GLASS') {
-        const clear = await page.evaluate(() => [getComputedStyle(document.querySelector('[data-site-window="frame"]')).backgroundColor, getComputedStyle(document.querySelector('[data-seeing-keyrow]')).backgroundColor]);
+        // The keys' ground is the row they sit in (the address row since decision 80), one of the machine's own lines.
+        const clear = await page.evaluate(() => [getComputedStyle(document.querySelector('[data-site-window="frame"]')).backgroundColor, getComputedStyle(document.querySelector('[data-seeing-keyrow]').closest('.seeing > *')).backgroundColor]);
         ok(await page.evaluate(() => document.documentElement.hasAttribute('data-see-glass') && document.querySelector('[data-page-fill]') !== null), `${theme.id}: and the background is told it can be seen`);
         ok(clear[0] === 'rgba(0, 0, 0, 0)' && clear[1] !== 'rgba(0, 0, 0, 0)', `${theme.id}: GLASS clears the window, and leaves the keys their ground`);
       }
@@ -2047,11 +2048,102 @@ async function ways(browser) {
   }
 }
 
+// The page's room (decision 80): the title in the tabs row, the tools on the address row with MORE, the notice laid over the page, and FULL
+// PAGE, which puts away everything but the address row until Escape, the dotted strip or the key brings it back.
+async function fullpage(browser) {
+  const net = await fixture();
+  try {
+    const { context, page } = await open(browser, { as: ANN });
+    await machine(page);
+    await go(page, `https://f${Date.now()}.seeing-fixture.org/next`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    await page.waitForTimeout(600);
+    const tall = () => page.evaluate(() => Math.round(document.querySelector('[data-seeing-view]').getBoundingClientRect().height));
+    const shown = (selector) => page.evaluate((s) => { const el = document.querySelector(s); return el !== null && el.getClientRects().length > 0; }, selector);
+    const h0 = await tall();
+    const rows = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const address = box('[data-seeing-address]');
+      const keys = box('[data-seeing-keyrow]');
+      return { titleInTabs: document.querySelector('[data-seeing-tabs] h1')?.innerText ?? '', h1s: document.querySelectorAll('h1').length, sameRow: Math.abs(keys.top + keys.height / 2 - (address.top + address.height / 2)) < 12, says: getComputedStyle(document.querySelector('[data-seeing-says]')).position };
+    });
+    ok(rows.titleInTabs === 'THE SEEING MACHINE' && rows.h1s === 1, `the title is at the start of the tabs row, the page's one heading (${JSON.stringify(rows)})`);
+    ok(rows.sameRow, 'the tools are on the address row');
+    ok(rows.says === 'absolute', 'the notice line is laid over the page, taking no line of its own');
+    // The page's own height here depends on the notices a fresh test browser is shown (no extension); the scratchpad measure gives Luke's.
+    const line = await page.evaluate(() => Math.round(document.querySelector('[data-seeing-address]').closest('form').parentElement.getBoundingClientRect().height));
+    ok(line <= 42, `the address row, tools and all, is one line at 1440 wide (${line} px; the page in front ${h0} px with this test browser's notices)`);
+    // MORE: every tool laid out over the page, nothing moved, shut by Escape and by a tool pressed.
+    ok(await shown('[data-seeing-more]'), 'MORE is there while some tools are out of sight along the row');
+    await page.locator('[data-seeing-more]').click();
+    const laid = await page.evaluate(() => {
+      const row = document.querySelector('[data-seeing-keyrow]');
+      const box = row.getBoundingClientRect();
+      const keys = [...row.querySelectorAll('button, a')].filter((el) => el.getClientRects().length > 0);
+      return { open: row.hasAttribute('data-open'), every: keys.every((el) => { const b = el.getBoundingClientRect(); return b.left >= box.left - 1 && b.right <= box.right + 1 && b.bottom <= box.bottom + 1; }), count: keys.length };
+    });
+    ok(laid.open && laid.every && laid.count >= 6, `MORE lays every tool out whole (${JSON.stringify(laid)})`);
+    ok((await tall()) === h0, 'and the page did not move');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    ok(!(await page.locator('[data-seeing-keyrow]').evaluate((el) => el.hasAttribute('data-open'))), 'Escape puts MORE away');
+    await page.locator('[data-seeing-more]').click();
+    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SEAM ]', exact: true }).click();
+    await page.waitForTimeout(200);
+    ok(!(await page.locator('[data-seeing-keyrow]').evaluate((el) => el.hasAttribute('data-open'))), 'a tool pressed from MORE puts it away');
+    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SEAM ]', exact: true }).click();
+    // A tool out of sight along the row is still reached by a press (the row runs on to it).
+    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SONIFY ]', exact: true }).scrollIntoViewIfNeeded();
+    ok(await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SONIFY ]', exact: true }).isVisible(), 'a tool along the row is reached');
+    // FULL PAGE.
+    await page.locator('[data-seeing-full-key]').click();
+    await page.waitForTimeout(300);
+    const h1 = await tall();
+    const gone = { nav: await shown('nav[aria-label="Modules"]'), tabs: await shown('[data-seeing-tabs]'), tools: await shown('[data-seeing-tools-strip]'), status: await shown('[data-seeing-status]'), address: await shown('[data-seeing-address]'), lens: await shown('[data-seeing-lens-key]'), edge: await shown('[data-seeing-full-edge]') };
+    ok(!gone.nav && !gone.tabs && !gone.tools && !gone.status && gone.address && gone.lens && gone.edge, `FULL PAGE leaves the address row, the lens key and the strip along the top (${JSON.stringify(gone)})`);
+    ok(h1 - h0 >= 60, `FULL PAGE: the page in front is ${h1} px tall (${h1 - h0} more)`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    ok((await shown('[data-seeing-tabs]')) && (await shown('nav[aria-label="Modules"]')) && (await tall()) === h0, 'Escape brings it all back');
+    await page.locator('[data-seeing-full-key]').click();
+    await page.locator('[data-seeing-full-edge]').click();
+    await page.waitForTimeout(300);
+    ok((await shown('[data-seeing-tabs]')) && (await tall()) === h0, 'the dotted strip along the top brings it all back');
+    await page.locator('[data-seeing-full-key]').click();
+    await page.locator('[data-seeing-lens-key]').click();
+    await page.locator('[data-seeing-lens-list]').waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    ok((await page.locator('[data-seeing-lens-list]').count()) === 0 && !(await shown('[data-seeing-tabs]')), 'Escape shuts the lens list first, and FULL PAGE stays');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    ok(await shown('[data-seeing-tabs]'), 'the next Escape brings the bars back');
+    await page.locator('[data-seeing-full-key]').click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-seeing-tabs]', { timeout: 60000 });
+    await page.waitForTimeout(800);
+    ok((await shown('[data-seeing-tabs]')) && (await page.evaluate(() => !document.documentElement.hasAttribute('data-seeing-full'))), 'FULL PAGE is not remembered: a reload shows everything');
+    await page.getByRole('button', { name: 'New tab', exact: true }).click();
+    await page.waitForTimeout(300);
+    ok((await page.locator('[data-seeing-full-key]').count()) === 0, 'and a tab with no page has no FULL PAGE key');
+    await context.close();
+    const narrow = await open(browser, { as: ANN, width: 390, height: 844 });
+    await machine(narrow.page);
+    await go(narrow.page, `https://n${Date.now()}.seeing-fixture.org/next`);
+    await say(narrow.page, 'DOCUMENT RECONSTRUCTED');
+    const wide = await narrow.page.evaluate(() => document.documentElement.scrollWidth);
+    ok(wide <= 390, `at 390 wide nothing scrolls sideways (${wide})`);
+    await narrow.context.close();
+  } finally {
+    net.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['fullpage', fullpage], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && ONLY !== name) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);

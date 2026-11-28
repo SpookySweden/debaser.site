@@ -129,7 +129,8 @@ export default function SeeingTools({ address, ready, eraseReady, refused, seam,
           <span className="w-10 tabular-nums">{year > thisYear ? 'NOW' : year}</span>
         </label>
       ) : null}
-      <span className="ml-auto flex flex-wrap items-center">{children}</span>
+      {/* The machine's own keys join the row one by one (decision 80): a group of their own would wrap inside the one-line strip. */}
+      <span className="contents">{children}</span>
     </div>
   );
 }

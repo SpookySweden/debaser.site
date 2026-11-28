@@ -6,10 +6,11 @@ import { PLATE, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
 /** BROWSER's tabs: up to eight, each closed by its own key. The arrow keys move between them. */
-/** `end`: what is yours whatever the page (HISTORY, KEPT), at the line's far end, where the tabs leave room. */
-export default function SeeingTabs({ state, onShow, onClose, onNew, end = null }: { state: Tabs; onShow: (id: string) => void; onClose: (id: string) => void; onNew: () => void; end?: ReactNode }) {
+/** `end`: what is yours whatever the page (HISTORY, KEPT), at the line's far end, where the tabs leave room. `lead`: the machine's title, at the line's start (decision 80). */
+export default function SeeingTabs({ state, onShow, onClose, onNew, end = null, lead = null }: { state: Tabs; onShow: (id: string) => void; onClose: (id: string) => void; onNew: () => void; end?: ReactNode; lead?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1" data-seeing-tabs>
+      {lead}
       <div
         role="tablist"
         aria-label="Pages"
