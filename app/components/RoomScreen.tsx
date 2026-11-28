@@ -36,6 +36,7 @@ import { chooseRemoteSource, useRemoteSource } from '../lib/screens/devices';
 import RoomDeviceScreen from './RoomDeviceScreen';
 import RoomRdpScreen from './RoomRdpScreen';
 import { ROUTE_WORDS } from '../lib/screens/net-route';
+import { WAYS, WAY_WORDS } from '../lib/screens/ways';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
 import { chooseScreen } from '../lib/watch/canvas-view';
 import { explain } from '../lib/ui/explain';
@@ -189,6 +190,18 @@ function EngineScreen({ roomId, audio, engine }: { roomId: string; audio: boolea
         {view.route ? (
           <span className="w-fit bg-ink-plate px-1 font-mono text-label text-ink-bar" title={ROUTE_WORDS[view.route].tip} data-screen-route={view.route}>
             {`${ENGINE_NAMES[engine]} :: OUR ENGINE :: ${ROUTE_WORDS[view.route].label}`}
+          </span>
+        ) : null}
+        {/* Which WAY was chosen and why this one is in use, always in sight (Luke, 2026-11-28: "always automatically using
+            the best option with it still being selectable in every case"); the choice itself is in SETTINGS, ROUTE. */}
+        {view.waySays ? (
+          <span className="w-fit max-w-full bg-ink-plate px-1 font-mono text-label text-ink-bar" data-screen-way-says={view.way}>
+            {view.waySays}
+          </span>
+        ) : null}
+        {view.allowance ? (
+          <span className="w-fit max-w-full bg-ink-plate px-1 font-mono text-label text-ink-bar" data-screen-allowance>
+            {view.allowance}
           </span>
         ) : null}
         {/* The server's two ways in, as a switch both ways (Luke: "make it a clear toggle"): our engine, or
@@ -362,14 +375,31 @@ function EngineScreen({ roomId, audio, engine }: { roomId: string; audio: boolea
             <Why topic="NUMBERS">NUMBERS keeps the small readout in the corner of the picture.</Why>
           </Part>
 
-          {/* Only where the PC's engine was told to ask the router for a port: whether it has one, in its own words. */}
-          {routerPort === null ? null : (
+          {/* THE PC's WAY, chosen here and remembered on this device; and, where the PC's engine was told to ask the
+              router for a port, whether it has one, in its own words. */}
+          {engine === 'pc' || routerPort !== null ? (
             <Part title="ROUTE">
-              <p className="whitespace-pre-wrap" data-screen-router-port={view.host?.routerPort?.state ?? ''}>
-                {routerPort}
-              </p>
+              {engine === 'pc' ? (
+                <>
+                  <Sub>WAY</Sub>
+                  <div className="flex flex-wrap items-start gap-1" role="group" aria-label="Way to the PC">
+                    {WAYS.map((way) => (
+                      <button key={way} type="button" className={key(view.way === way)} aria-pressed={view.way === way} {...explain(WAY_WORDS[way].tip, 'Remembered on this device. Choosing one connects again that way.')} onClick={() => session.setWay(way)} data-screen-way-choice={way}>
+                        {`[ ${WAY_WORDS[way].label} ]`}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="whitespace-pre-wrap">{view.waySays}</p>
+                  {view.allowance ? <p>{view.allowance}</p> : null}
+                </>
+              ) : null}
+              {routerPort === null ? null : (
+                <p className="whitespace-pre-wrap" data-screen-router-port={view.host?.routerPort?.state ?? ''}>
+                  {routerPort}
+                </p>
+              )}
             </Part>
-          )}
+          ) : null}
 
           <Part title="WINDOW">
             <div>

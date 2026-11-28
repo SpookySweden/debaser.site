@@ -96,10 +96,13 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   gateway is on SERVER's kept-running list since 19:07Z (`site-way-gateway` in services.json, a copy in
   `G:\DEBASER-HOST\site-way-gateway`, listening on 127.0.0.1:8481 only). One look through it from SERVER, no browser
   (19:08Z): the PC's own picture came through, 168 pictures in 3 s at 1720x720, about 3.3 Mbit/s, the engine saying
-  `THROUGH THE SITE` while it was watched and letting go after. The page's side is built and live but HIDDEN
-  (2026-11-28): only a browser carrying a drive's mark takes that way; proved locally by
-  `scripts/drive-screens-site.cjs` (7 of 7: picture, a lost frame recovered, sound on and off, pointer and keys,
-  letting go, hidden without the mark). NOT there yet: the reveal (no real visitor is sent that way yet).
+  `THROUGH THE SITE` while it was watched and letting go after. The page's side is LIVE for THE PC's owner since
+  push 6 (2026-11-28, Luke: "always automatically using the best option with it still being selectable in every
+  case"): SETTINGS, ROUTE has a WAY choice, AUTOMATIC (the default: straight to the PC, and through the site by itself
+  when no straight line connects in 10 s) / DIRECT / ROUTER PORT / THROUGH THE SITE, remembered in that browser; a
+  line under the route says which way and why, and through the site the month's use of 20 GB. Proved locally by
+  `scripts/drive-screens-site.cjs` (13 of 13). NOT proved: Luke's own try away from home (the hotspot steps went to
+  the coordinator), hard NAT, hotel or campus networks.
 - REMOTE from any Wi-Fi (REMOTE-ANYWHERE; plan `remote-anywhere-plan.md` in the 69ad notes folder): three ways, tried in
   order: the direct line as today; a port on his router opened by the PC's engine itself (his "Yes, automatically"; the
   Virgin Hub 5 answers and has a public address, seen 2026-11-28); and through the site as the slow fallback (Luke,

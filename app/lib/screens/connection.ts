@@ -1,5 +1,6 @@
 import { gathered } from './devices';
-import { iceServersNow } from './relay-client';
+import { iceServersNow, STUN_ONLY } from './relay-client';
+import { candidateCount, keepCandidates } from './ways';
 import { sendOffer, type EngineId } from './host-client';
 import { routeFromStats, type NetRoute } from './net-route';
 import { frameTimes, type VideoTotals } from './frame-times';
@@ -29,6 +30,12 @@ export type ConnectionHooks = {
   onPcSays: (bytes: Uint8Array) => void;
   /** CONTROL's channel closed. */
   onKeysClosed: () => void;
+  /**
+   * A way chosen by hand (ways.ts): only the engine's own addresses (`own`), or only the port its router opened
+   * (`router`, at `openPort`); and then no relay. Everything the engine offers when not said.
+   */
+  keep?: 'own' | 'router';
+  openPort?: number | null;
 };
 
 /** The receiver's own numbers, for the readouts. */
@@ -91,7 +98,9 @@ export class ScreenConnection {
     // Cloudflare's public STUN server tells this browser its outside address, so an engine outside this network can
     // reach it too, and once the relay key is set Cloudflare's TURN relay carries the picture where no direct way
     // exists (a phone on mobile data). On the home network the engine's own addresses still win.
-    const connection = new RTCPeerConnection({ iceServers: await iceServersNow() });
+    // A way chosen by hand never goes by the relay: it is that way or nothing.
+    const keep = this.hooks.keep;
+    const connection = new RTCPeerConnection({ iceServers: keep === undefined ? await iceServersNow() : STUN_ONLY });
     this.connection = connection;
     const transceiver = connection.addTransceiver('video', { direction: 'recvonly' });
     // SOUND has a line of its own in the same hello. Nothing travels on it until this device asks.
@@ -168,7 +177,14 @@ export class ScreenConnection {
     if (this.stopped) return;
     // The PC numbers its viewers; saying ours back lets it tell this device whether control is "yours".
     this.viewer = answer.viewer;
-    await connection.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
+    let sdp = answer.sdp;
+    if (keep !== undefined) {
+      sdp = keepCandidates(sdp, keep, this.hooks.openPort ?? null);
+      if (candidateCount(sdp) === 0) {
+        throw new Error(keep === 'own' ? "the PC's engine offered no address of its own" : "the PC's engine offered no address at its router port");
+      }
+    }
+    await connection.setRemoteDescription({ type: 'answer', sdp });
   }
 
   /**

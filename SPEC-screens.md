@@ -327,8 +327,17 @@ at an address the laptop is not really using, and the home router throws away th
    `scripts/drive-screens-site.cjs` against a copy of the PC's own engine (dry run, a test tone) and the real gateway
    on SERVER's 127.0.0.1: 7 of 7 (picture at 1280x720 through the site, a lost frame answered by a full picture,
    sound on and off, the pointer and the letter A reaching the engine, both letting go, and hidden without the mark);
-   with the full-picture ask broken on purpose it fails. Still to come: the reveal (the automatic step down to this
-   way, the allowance line and the route's words) on Luke's word.
+   with the full-picture ask broken on purpose it fails.
+   **The reveal, with the WAY choice (push 6, 2026-11-28; Luke: "always automatically using the best option with it
+   still being selectable in every case").** `app/lib/screens/ways.ts`: SETTINGS, ROUTE offers AUTOMATIC (the default),
+   DIRECT, ROUTER PORT and THROUGH THE SITE, remembered in that browser (`debaser.screens.way`). DIRECT keeps only the
+   engine's own addresses from its answer, ROUTER PORT only its outside address at the port the router opened (and
+   neither uses the relay); AUTOMATIC keeps them all and, when none has connected in 10 s or the line fails, lets it go
+   and takes the site's way by itself. A line under the route always says which way was chosen and why this one is in
+   use; through the site a second line gives the month's use of the 20 GB from the gateway's own count. The drive's
+   mark still forces the site's way for drives. Proved by the same drive, 13 of 13 (each way by hand, remembered after
+   a reload, ROUTER PORT refused in plain words with no port open, and AUTOMATIC stepping down on a network that lets
+   no straight line through).
 
 **What is and is not proved.** The engine's tests play the router with the Virgin Hub 5's own recorded answers, and
 the Hub itself was asked read-only questions from SERVER (it offers the service and has a public address). Built and

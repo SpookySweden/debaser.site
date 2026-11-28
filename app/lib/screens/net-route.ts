@@ -51,7 +51,7 @@ export const ROUTE_WORDS: Record<NetRoute, { label: string; tip: string }> = {
   },
   site: {
     label: 'OVER THE INTERNET (THROUGH THE SITE)',
-    tip: "Through debaser.site itself: to Cloudflare, down the tunnel to the server, then across the home network to the PC. Used because this network would not let a direct line through. Slower, held to 720 lines, and it counts against the month's 20 GB allowance.",
+    tip: "Through debaser.site itself: to Cloudflare, down the tunnel to the server, then across the home network to the PC. Used when it is chosen in SETTINGS, or by AUTOMATIC when no straight line connected. Slower, held to 720 lines, and it counts against the month's 20 GB allowance.",
   },
 };
 

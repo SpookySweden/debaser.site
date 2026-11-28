@@ -1,7 +1,7 @@
 /*
  * SCREENS in the site (SPEC-screens.md, phase 3, first slice): the owner's PC screen in his own room. Offline: the
  * only server it talks to is a pretend engine it starts itself on 127.0.0.1.
- *   npx tsc app/api/screens/host/route.ts app/api/screens/offer/route.ts app/api/screens/settings/route.ts app/api/screens/devices/route.ts app/api/screens/mail/route.ts app/api/screens/rdp/route.ts app/lib/screens/rdp-server.ts app/api/screens/site-way/route.ts app/lib/screens/site-way-server.ts app/lib/screens/keysyms.ts app/lib/screens/net-route.ts app/lib/screens/site-way-wire.ts app/lib/screens/frame-times.ts app/lib/screens/relay-server.ts app/api/screens/ice/route.ts app/api/screens/relay/route.ts app/lib/screens/device-mail.ts app/components/RoomDeviceScreen.tsx app/components/DeviceShareGate.tsx app/lib/screens/wishes.ts app/lib/screens/wire.ts app/lib/screens/key-gate.ts app/components/ScreenKeyGate.tsx app/lib/watch/canvas.ts node_modules/next/types/global.d.ts --outDir Temp/out-screens --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --jsx react-jsx
+ *   npx tsc app/api/screens/host/route.ts app/api/screens/offer/route.ts app/api/screens/settings/route.ts app/api/screens/devices/route.ts app/api/screens/mail/route.ts app/api/screens/rdp/route.ts app/lib/screens/rdp-server.ts app/api/screens/site-way/route.ts app/lib/screens/site-way-server.ts app/lib/screens/keysyms.ts app/lib/screens/net-route.ts app/lib/screens/site-way-wire.ts app/lib/screens/ways.ts app/lib/screens/frame-times.ts app/lib/screens/relay-server.ts app/api/screens/ice/route.ts app/api/screens/relay/route.ts app/lib/screens/device-mail.ts app/components/RoomDeviceScreen.tsx app/components/DeviceShareGate.tsx app/lib/screens/wishes.ts app/lib/screens/wire.ts app/lib/screens/key-gate.ts app/components/ScreenKeyGate.tsx app/lib/watch/canvas.ts node_modules/next/types/global.d.ts --outDir Temp/out-screens --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --jsx react-jsx
  *   node Temp/check-screens.cjs
  *
  * - WHERE THE ENGINE IS: `SCREENS_ENGINE_URL` is taken only when it is a plain http address on this PC itself; anything
@@ -879,19 +879,44 @@ async function main() {
     const config = fs.readFileSync(path.join(ROOT, 'next.config.ts'), 'utf8');
     ok(config.includes(`{ source: '${siteWay.PATH}', destination: 'http://127.0.0.1:${siteWay.PORT}${siteWay.PATH}' }`), 'the site passes the socket\'s one address to the gateway\'s own port on this PC, and nothing else');
     same((config.match(/destination: 'http:\/\/127\.0\.0\.1/g) || []).length, 1, 'that is the only address the site passes along to this PC');
-    // Luke, 2026-11-28: "Wait until sound works too". Until picture, control and sound all work, no page may ask for it:
-    // the socket's address is named by the server's own file alone, that file is used by its one route alone, and no
-    // file anywhere in the site names the route.
+    // Luke, 2026-11-28: "Wait until sound works too". The way is reached through one door only: the socket's address is
+    // named by the server's own file alone, that file is used by its one route alone, and only the way's own browser
+    // side asks that route.
     same(files.filter(({ text }) => /site-socket/.test(text)).map(({ file }) => file), ['app/lib/screens/site-way-server.ts'], 'HIDDEN: only the server\'s own file names the socket of the way through the site');
     same(files.filter(({ text }) => /site-way-server/.test(text)).map(({ file }) => file), ['app/api/screens/site-way/route.ts'], 'HIDDEN: only its one route uses that file');
     same(files.filter(({ file, text }) => /screens\/site-way(?!-server)/.test(text) && !['app/api/screens/site-way/route.ts', 'app/lib/screens/site-way-server.ts', 'app/lib/screens/site-way-client.ts'].includes(file)).map(({ file }) => file), [], 'HIDDEN: no page or component asks that route, only the way\'s own browser side');
-    // Push 5 wrote that browser side (site-way-client.ts); it stays hidden behind the local drive's mark alone.
-    same(files.filter(({ text }) => /['"]\.\/site-way-client['"]/.test(text)).map(({ file }) => file), ['app/lib/screens/session.ts'], 'HIDDEN: the browser side is used by REMOTE\'s session alone');
+    // Push 5 wrote that browser side (site-way-client.ts); push 6 (2026-11-28, Luke: "always automatically using the best
+    // option with it still being selectable in every case") opened it to THE PC's owner: chosen in SETTINGS, ROUTE, or
+    // stepped down to by AUTOMATIC. The local drive's mark still sends a drive's browser that way.
+    same(files.filter(({ text }) => /['"]\.\/site-way-client['"]/.test(text)).map(({ file }) => file), ['app/lib/screens/session.ts'], 'the browser side is used by REMOTE\'s session alone');
     const sessionText = files.find(({ file }) => file === 'app/lib/screens/session.ts').text;
-    same((sessionText.match(/new SiteWayConnection\(/g) || []).length, 1, 'HIDDEN: and made in one place');
-    ok(/this\.engine === 'pc' && driveWantsSiteWay\(\) \? new SiteWayConnection\(hooks\) : new ScreenConnection\(hooks\)/.test(sessionText), 'HIDDEN: only for THE PC, and only when the drive\'s mark asks for it');
+    same((sessionText.match(/new SiteWayConnection\(/g) || []).length, 2, 'and made in two places: the way chosen (or the drive\'s mark), and AUTOMATIC\'s step down');
+    ok(/if \(this\.engine === 'pc' && \(driveWantsSiteWay\(\) \|\| this\.way === 'site'\)\) \{\s*this\.open\(new SiteWayConnection\(hooks\), life\);/.test(sessionText), 'chosen: only for THE PC, when THROUGH THE SITE was chosen or the drive\'s mark asks');
+    ok(/if \(!this\.alive\(life\) \|\| this\.engine !== 'pc' \|\| this\.way !== 'auto' \|\| this\.steppedDown !== null\) return false;\s*if \(connection === null \|\| connection instanceof SiteWayConnection \|\| connection\.connected\) return false;/.test(sessionText), 'stepped down to: only for THE PC on AUTOMATIC, once, and never from a line that connected');
+    ok(/this\.stepTimer = window\.setTimeout\(\(\) => this\.stepDown\(life, [^)]*\), AUTO_STEP_DOWN_MS\)/.test(sessionText) && /why === 'the connection failed' && this\.stepDown\(life,/.test(sessionText), 'AUTOMATIC steps down when the straight line fails, and when it has not connected in time');
     const hostClientText = files.find(({ file }) => file === 'app/lib/screens/host-client.ts').text;
-    ok(/export function driveWantsSiteWay\(\): boolean \{\s*if \(!hosts\.pc\.drive\) return false;/.test(hostClientText), 'HIDDEN: that mark counts only when the site\'s server says it was opened for a drive, which a production server cannot say');
+    ok(/export function driveWantsSiteWay\(\): boolean \{\s*if \(!hosts\.pc\.drive\) return false;/.test(hostClientText), 'the drive\'s mark counts only when the site\'s server says it was opened for a drive, which a production server cannot say');
+    const ways = require(path.join(OUT, 'lib/screens/ways.js'));
+    same(ways.WAYS, ['auto', 'direct', 'router', 'site'], 'the four WAYS, AUTOMATIC first');
+    same([ways.wayFrom('site'), ways.wayFrom('router'), ways.wayFrom('nonsense'), ways.wayFrom(null)], ['site', 'router', 'auto', 'auto'], 'a remembered way that is not one is AUTOMATIC');
+    same(ways.AUTO_STEP_DOWN_MS, 10000, 'AUTOMATIC waits 10 seconds for a straight line');
+    const answer = [
+      'v=0',
+      'a=candidate:1 1 udp 2130706431 192.168.0.30 50000 typ host',
+      'a=candidate:2 1 udp 2130706431 fe80::1 50000 typ host',
+      'a=candidate:3 1 udp 1694498815 92.234.54.212 58423 typ srflx raddr 192.168.0.30 rport 50000',
+      'a=candidate:4 1 udp 1694498815 92.234.54.212 60001 typ srflx raddr 192.168.0.30 rport 50000',
+      'a=end-of-candidates',
+      '',
+    ].join('\r\n');
+    const own = ways.keepCandidates(answer, 'own', 58423);
+    const router = ways.keepCandidates(answer, 'router', 58423);
+    same([ways.candidateCount(answer), ways.candidateCount(own), ways.candidateCount(router), ways.candidateCount(ways.keepCandidates(answer, 'router', null))], [4, 2, 1, 0], 'DIRECT keeps the engine\'s own addresses; ROUTER PORT only the one at the open port; none without an open port');
+    ok(own.includes('192.168.0.30 50000 typ host') && !own.includes('srflx') && router.includes('92.234.54.212 58423 typ srflx') && !router.includes('typ host') && !router.includes('60001'), 'and they are the right ones');
+    ok(own.startsWith('v=0\r\n') && own.endsWith('a=end-of-candidates\r\n') && router.endsWith('a=end-of-candidates\r\n'), 'every other line of the answer is kept, line endings and all');
+    ok(/HAND/.test(ways.waySays('site', null, true)) && /AUTOMATIC, THROUGH THE SITE: NO STRAIGHT LINE/.test(ways.waySays('auto', 'no straight line connected within 10 seconds', true)) && /STRAIGHT TO THE PC/.test(ways.waySays('auto', null, false)), 'the line under the route says which way and why');
+    same([ways.allowanceSays({ name: '2026-11', usedBytes: 1_244_017, limitBytes: 20e9 }), ways.allowanceSays({ name: '2026-11', usedBytes: 12.34e9, limitBytes: 20e9 }), ways.allowanceSays(null)], ['THROUGH THE SITE THIS MONTH (2026-11): 0.00 GB OF 20 GB USED', 'THROUGH THE SITE THIS MONTH (2026-11): 12 GB OF 20 GB USED', null], 'the allowance line, from the gateway\'s own count');
+    ok(Object.values(ways.WAY_WORDS).every((words) => words.label && words.tip.length > 40) && /20 GB/.test(ways.WAY_WORDS.site.tip), 'each way says what it is');
     const siteWire = require(path.join(OUT, 'lib/screens/site-way-wire.js'));
     {
       const message = new ArrayBuffer(13 + 10);

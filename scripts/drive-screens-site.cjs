@@ -179,7 +179,7 @@ async function startSite() {
  * Run before the site's own scripts: the made-up account, the drive's mark (or not), and an eye on every websocket to
  * the gateway: what arrives by kind, what the page sends, and a way to throw one frame away before the page sees it.
  */
-const seed = (siteWay) => `(() => {
+const seed = (siteWay, breakStraight = false) => `(() => {
   try {
     const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
     if (!kept.sessionUserId) {
@@ -191,7 +191,16 @@ const seed = (siteWay) => `(() => {
   } catch {}
   window.__connections = [];
   const RealPeer = window.RTCPeerConnection;
-  const WatchedPeer = function (...a) { const made = new RealPeer(...a); window.__connections.push(made); return made; };
+  const WatchedPeer = function (...a) {
+    const made = new RealPeer(...a);
+    window.__connections.push(made);
+    // A network that lets no straight line through: the engine's answer arrives with none of its addresses.
+    if (${breakStraight ? 'true' : 'false'}) {
+      const real = made.setRemoteDescription.bind(made);
+      made.setRemoteDescription = (d) => real(d && d.sdp ? { type: d.type, sdp: d.sdp.split('\\r\\n').filter((line) => !line.startsWith('a=candidate:')).join('\\r\\n') } : d);
+    }
+    return made;
+  };
   WatchedPeer.prototype = RealPeer.prototype;
   Object.setPrototypeOf(WatchedPeer, RealPeer);
   window.RTCPeerConnection = WatchedPeer;
@@ -316,9 +325,9 @@ async function openRoom(page) {
   await page.waitForSelector('[data-dock-window="stream"] [data-screen-toggle]', { timeout: 30000 });
 }
 
-async function newPage(browser, siteWay, blocked, errors) {
+async function newPage(browser, siteWay, blocked, errors, breakStraight = false) {
   const context = await browser.newContext({ viewport: VIEW, screen: VIEW, deviceScaleFactor: 1 });
-  await context.addInitScript(seed(siteWay));
+  await context.addInitScript(seed(siteWay, breakStraight));
   await context.route(/supabase\.(co|in)|api\.debaser\.site|debaser-site\.vercel\.app/, (route) => {
     blocked.push(route.request().url());
     return route.abort();
@@ -331,6 +340,9 @@ async function newPage(browser, siteWay, blocked, errors) {
 
 async function remoteOn(page) {
   const toggle = page.locator('[data-dock-window="stream"] [data-screen-toggle]');
+  // After a reload the room may bring REMOTE back by itself: then it is already on.
+  await sleep(500);
+  if (await page.locator('[data-dock-window="stream"] [data-room-picture] [data-room-screen]').count()) return toggle;
   await toggle.click();
   await page.waitForSelector('[data-remote-choice="engine"]', { timeout: 5000 });
   await page.locator('[data-remote-choice="engine"]').click();
@@ -492,7 +504,7 @@ async function throughTheSite(browser, engine, gateway) {
 }
 
 async function hiddenWithoutTheMark(browser) {
-  console.log('\nWITHOUT THE MARK (what every real browser is)');
+  console.log('\nWITHOUT THE MARK, NOTHING CHOSEN (AUTOMATIC)');
   const blocked = [];
   const errors = [];
   const { context, page } = await newPage(browser, false, blocked, errors);
@@ -507,11 +519,117 @@ async function hiddenWithoutTheMark(browser) {
     assert.equal(seen.sockets, 0, 'no websocket to the gateway is opened');
     assert.ok(peers >= 1, 'a WebRTC connection is');
     assert.ok(route && route.route !== 'site', `and the route is not the site's: ${JSON.stringify(route)}`);
-    pass('HIDDEN: without the drive\'s mark the same room takes the direct way and never opens the site\'s websocket', `websockets to the gateway ${seen.sockets}; WebRTC connections ${peers}; route "${route.words}" (${route.route}); frames handed ${flowing.frames}`);
+    const says = await waySaid(page);
+    assert.ok(says && says.way === 'auto' && /AUTOMATIC, STRAIGHT TO THE PC/.test(says.words), `the line under the route says AUTOMATIC, straight: ${JSON.stringify(says)}`);
+    pass('AUTOMATIC (no mark, nothing chosen): the same room takes the straight line, says so, and never opens the site\'s websocket', `websockets to the gateway ${seen.sockets}; WebRTC connections ${peers}; route "${route.words}" (${route.route}); "${says.words}"; frames handed ${flowing.frames}`);
     assert.deepEqual(errors, [], `no errors on the page: ${errors.join(' | ')}`);
   } finally {
     await context.close().catch(() => undefined);
   }
+}
+
+const waySaid = (page) => waitFor(async () => ((await page.locator('[data-screen-way-says]').count()) ? page.locator('[data-screen-way-says]').evaluate((el) => ({ way: el.getAttribute('data-screen-way-says'), words: el.textContent })) : null), 10000);
+const routeNow = (page) => page.evaluate(() => { const el = document.querySelector('[data-screen-route]'); return el ? { route: el.getAttribute('data-screen-route'), words: el.textContent } : null; });
+const pictures = (s) => (s.inBy[1] || 0) + (s.inBy[2] || 0);
+
+/** SETTINGS, ROUTE, one of the WAY keys. */
+async function chooseWay(page, way) {
+  if (!(await page.locator('[data-screen-panel]').count())) await page.locator('[data-screen-settings-key]').click();
+  await page.locator(`[data-screen-way-choice="${way}"]`).click();
+  await waitFor(async () => (await page.locator(`[data-screen-way-choice="${way}"][aria-pressed="true"]`).count()) > 0, 5000);
+}
+
+async function waysByHand(browser, gateway) {
+  console.log('\nTHE WAY, CHOSEN BY HAND (no mark: what the owner has)');
+  const blocked = [];
+  const errors = [];
+  const { context, page } = await newPage(browser, false, blocked, errors);
+  try {
+    await openRoom(page);
+    await remoteOn(page);
+    const straight = await waitFor(async () => { const r = await routeNow(page); return r && r.route !== 'site' ? r : null; }, 20000);
+    assert.ok(straight, `AUTOMATIC first takes the straight line: ${JSON.stringify(await routeNow(page))}`);
+    const keys = await page.locator('[data-screen-settings-key]').click().then(() => page.locator('[data-screen-way-choice]').evaluateAll((all) => all.map((el) => `${el.textContent}${el.getAttribute('aria-pressed') === 'true' ? '*' : ''}`)));
+    assert.deepEqual(keys, ['[ AUTOMATIC ]*', '[ DIRECT ]', '[ ROUTER PORT ]', '[ THROUGH THE SITE ]'], 'SETTINGS, ROUTE offers the four ways, AUTOMATIC pressed');
+
+    // THROUGH THE SITE.
+    await chooseWay(page, 'site');
+    const site = await waitFor(async () => { const r = await routeNow(page); const s = await siteSeen(page); return r && r.route === 'site' && pictures(s) > 3 ? { r, s } : null; }, 20000);
+    assert.ok(site, `THROUGH THE SITE by hand: the route and pictures: ${JSON.stringify(await routeNow(page))} / ${JSON.stringify(await siteSeen(page))}`);
+    const siteSays = await waySaid(page);
+    assert.ok(/THROUGH THE SITE \(CHOSEN BY HAND/.test(siteSays.words), `the line says chosen by hand: ${JSON.stringify(siteSays)}`);
+    const allowance = await waitFor(async () => ((await page.locator('[data-screen-allowance]').count()) ? page.locator('[data-screen-allowance]').textContent() : null), 5000);
+    assert.ok(allowance && /THROUGH THE SITE THIS MONTH \(\d{4}-\d{2}\): [\d.]+ GB OF 20 GB USED/.test(allowance), `the allowance line, from the gateway's count: ${allowance}`);
+    assert.equal(await page.evaluate(() => localStorage.getItem('debaser.screens.way')), 'site', 'the choice is remembered on this device');
+    pass('THROUGH THE SITE chosen by hand (no mark): the site\'s way, said as chosen by hand, with the month\'s allowance from the gateway', `route "${site.r.words}"; pictures arrived ${pictures(site.s)}; "${siteSays.words}"; "${allowance}"`);
+
+    // Remembered: a new visit goes the same way.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openRoom(page);
+    await remoteOn(page);
+    const again = await waitFor(async () => { const r = await routeNow(page); return r && r.route === 'site' ? r : null; }, 20000);
+    assert.ok(again, `a new visit takes the remembered way: ${JSON.stringify(await routeNow(page))}`);
+    pass('REMEMBERED: after a reload the room goes through the site again', `route "${again.words}"`);
+
+    // DIRECT.
+    const peersBefore = await page.evaluate(() => window.__connections.length);
+    await chooseWay(page, 'direct');
+    const direct = await waitFor(async () => { const r = await routeNow(page); const p = await picture(page); return r && (r.route === 'this-pc' || r.route === 'lan') && p.width > 0 ? r : null; }, 20000);
+    assert.ok(direct, `DIRECT by hand: the engine's own address: ${JSON.stringify(await routeNow(page))}`);
+    const directSays = await waySaid(page);
+    assert.ok(/DIRECT \(CHOSEN BY HAND/.test(directSays.words) && (await page.evaluate(() => window.__connections.length)) > peersBefore, `the line says DIRECT, and a WebRTC line was made: ${JSON.stringify(directSays)}`);
+    assert.equal(await page.locator('[data-screen-allowance]').count(), 0, 'no allowance line off the site\'s way');
+    pass('DIRECT chosen by hand: the engine\'s own address only (WebRTC), said as chosen by hand', `route "${direct.words}"; "${directSays.words}"`);
+
+    // ROUTER PORT: this engine (as on any PC without --router-port) has none open, and says so.
+    await chooseWay(page, 'router');
+    const refused = await waitFor(async () => ((await page.locator('[data-room-screen="problem"]').count()) ? page.locator('[data-screen-readout]').textContent() : null), 15000);
+    assert.ok(refused && /no router port open/.test(refused), `ROUTER PORT with no port open says why: ${refused}`);
+    assert.ok((await page.locator('[data-screen-try-again]').count()) > 0, 'and offers TRY AGAIN');
+    pass('ROUTER PORT chosen by hand with no port open: no picture, the reason said in plain words', `"${refused.trim()}"`);
+
+    // Back to AUTOMATIC.
+    await chooseWay(page, 'auto');
+    const back = await waitFor(async () => { const r = await routeNow(page); return r && r.route !== 'site' ? r : null; }, 20000);
+    assert.ok(back && (await page.evaluate(() => localStorage.getItem('debaser.screens.way'))) === null, `AUTOMATIC again: straight, and nothing remembered: ${JSON.stringify(back)}`);
+    pass('AUTOMATIC chosen again: the straight line, and the choice forgotten', `route "${back.words}"`);
+    assert.deepEqual(blocked, [], 'nothing tried to reach the live database');
+    assert.deepEqual(errors, [], `no errors on the page: ${errors.join(' | ')}`);
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+  const free = await waitFor(async () => ((await gateway.health()).viewers === 0 ? true : null), 8000);
+  assert.ok(free, 'the gateway let that viewer go');
+}
+
+async function automaticStepsDown(browser, gateway) {
+  console.log('\nAUTOMATIC STEPS DOWN (a network that lets no straight line through)');
+  const blocked = [];
+  const errors = [];
+  const { context, page } = await newPage(browser, false, blocked, errors, true);
+  try {
+    await openRoom(page);
+    const began = Date.now();
+    await remoteOn(page);
+    const site = await waitFor(async () => { const r = await routeNow(page); const s = await siteSeen(page); return r && r.route === 'site' && pictures(s) > 3 ? { r, s } : null; }, 40000);
+    const took = (Date.now() - began) / 1000;
+    assert.ok(site, `AUTOMATIC stepped down to the site's way: ${JSON.stringify(await routeNow(page))} / ${JSON.stringify(await siteSeen(page))}`);
+    const says = await waySaid(page);
+    assert.ok(says.way === 'auto' && /AUTOMATIC, THROUGH THE SITE: (NO STRAIGHT LINE CONNECTED WITHIN 10 SECONDS|THE STRAIGHT LINE FAILED)/.test(says.words), `the line says why: ${JSON.stringify(says)}`);
+    const peers = await page.evaluate(() => window.__connections.map((c) => c.connectionState));
+    // The room keeps one WebRTC connection of its own (it never connects anywhere here): the straight line is the closed one.
+    assert.ok(peers.includes('closed') && !peers.includes('connected'), `the straight line was tried, and let go of: ${JSON.stringify(peers)}`);
+    assert.equal(site.s.sockets, 1, 'one websocket to the gateway');
+    assert.equal((await gateway.health()).viewers, 1, 'the gateway has the viewer');
+    assert.equal(await page.evaluate(() => localStorage.getItem('debaser.screens.way')), null, 'nothing remembered: AUTOMATIC stays AUTOMATIC');
+    pass('AUTOMATIC STEPS DOWN: no straight line connects, so the site\'s way is taken by itself, with the reason said', `after ${took.toFixed(1)} s; the straight line ${JSON.stringify(peers)}; route "${site.r.words}"; "${says.words}"; pictures arrived ${pictures(site.s)}`);
+    assert.deepEqual(blocked, [], 'nothing tried to reach the live database');
+    assert.deepEqual(errors, [], `no errors on the page: ${errors.join(' | ')}`);
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+  const free = await waitFor(async () => ((await gateway.health()).viewers === 0 ? true : null), 8000);
+  assert.ok(free, 'the gateway let that viewer go');
 }
 
 async function main() {
@@ -546,6 +664,8 @@ async function main() {
     browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--no-first-run', '--mute-audio'] });
     await throughTheSite(browser, engine, gateway);
     await hiddenWithoutTheMark(browser);
+    await waysByHand(browser, gateway);
+    await automaticStepsDown(browser, gateway);
     const usage = fs.existsSync(USAGE_FILE) ? fs.readFileSync(USAGE_FILE, 'utf8').slice(0, 200) : '(none written)';
     console.log(`\n  the scratch count file: ${usage}`);
   } catch (error) {

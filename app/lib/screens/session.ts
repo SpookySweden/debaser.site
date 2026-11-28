@@ -7,6 +7,7 @@ import { driveWantsSiteWay, pretendNotThisPc, screenHostNow, talkToSettings, typ
 import { ScreenPointerShape } from './pointer-shape';
 import { SiteWayConnection } from './site-way-client';
 import { soundMessage } from './wire';
+import { allowanceSays, AUTO_STEP_DOWN_MS, readWay, rememberWay, waySays, type Way } from './ways';
 import {
   DEFAULT_WISHES,
   RATE_GAPS,
@@ -88,6 +89,11 @@ export type ScreenState = {
   pad: PadSeen;
   /** Why the plain arrow is shown while controlling, when the PC's own pointer shape cannot be; '' otherwise. */
   pointerWhy: string;
+  /** REMOTE's WAY to THE PC as chosen on this device, the line saying which is in use and why ('' for THE SERVER), and
+   * the month's allowance through the site while that way is in use. */
+  way: Way;
+  waySays: string;
+  allowance: string | null;
 };
 
 /** How long a closing connection is kept for "I am letting go" of control to reach the PC. */
@@ -113,6 +119,9 @@ const FIRST_STATE: ScreenState = {
   sound: { on: false, note: '' },
   pad: { supported: false, name: '', odd: false, pcSays: null },
   pointerWhy: '',
+  way: 'auto',
+  waySays: '',
+  allowance: null,
 };
 
 function thisScreen(): ThisScreen {
@@ -184,6 +193,10 @@ export class ScreenSession {
   private resizeWatch: ResizeObserver | null = null;
   private readoutTimer = 0;
   private hostTimer = 0;
+  /** The WAY chosen on this device (THE PC only), and why AUTOMATIC stepped down to the site's way, once it has. */
+  private way: Way = 'auto';
+  private steppedDown: string | null = null;
+  private stepTimer = 0;
 
   /* --- for the component ------------------------------------------------------------------------ */
 
@@ -224,6 +237,9 @@ export class ScreenSession {
       sound: { on: this.soundOn, note: this.soundNote },
       pad: control?.padSeen() ?? FIRST_STATE.pad,
       pointerWhy: this.pointerShape?.use === 'arrow' ? this.pointerShape.why : '',
+      way: this.way,
+      waySays: this.engine === 'pc' ? waySays(this.way, this.steppedDown, this.connection instanceof SiteWayConnection) : '',
+      allowance: this.connection instanceof SiteWayConnection ? allowanceSays(this.connection.month) : null,
     };
     for (const listener of this.listeners) listener();
   };
@@ -254,6 +270,8 @@ export class ScreenSession {
     this.keysOpen = false;
     this.thisPc = null;
     this.route = null;
+    this.way = this.engine === 'pc' ? readWay() : 'auto';
+    this.steppedDown = null;
 
     // The PC's pointer is drawn at the picture's scale, so it is set again whenever the picture moves or changes size.
     this.drawing = new ScreenDrawing(
@@ -323,6 +341,7 @@ export class ScreenSession {
     this.life += 1;
     window.clearInterval(this.readoutTimer);
     window.clearInterval(this.hostTimer);
+    window.clearTimeout(this.stepTimer);
     parts.video.removeEventListener('resize', this.redraw);
     window.removeEventListener('resize', this.redraw);
     this.resizeWatch?.disconnect();
@@ -352,12 +371,88 @@ export class ScreenSession {
     this.emit();
   }
 
+  /**
+   * Connects the way chosen on this device (ways.ts). THE SERVER's engine has one way, its tunnel. THE PC's: AUTOMATIC
+   * (straight first, then through the site by itself), DIRECT, ROUTER PORT or THROUGH THE SITE. A local drive's mark
+   * still sends its browser through the site, whatever was chosen.
+   */
   private connect(): void {
-    const parts = this.parts;
-    if (parts === null) return;
+    if (this.parts === null) return;
     const life = this.life;
     this.problem = '';
-    const hooks: ConnectionHooks = {
+    const hooks = this.hooksFor(life);
+    if (this.engine === 'pc' && (driveWantsSiteWay() || this.way === 'site')) {
+      this.open(new SiteWayConnection(hooks), life);
+      return;
+    }
+    if (this.engine === 'pc' && this.way === 'router') {
+      void this.connectAtRouterPort(life);
+      return;
+    }
+    if (this.engine === 'pc' && this.way === 'direct') {
+      this.open(new ScreenConnection({ ...hooks, keep: 'own' }), life);
+      return;
+    }
+    this.open(new ScreenConnection(hooks), life);
+    // AUTOMATIC: a straight line that has not connected in time is let go of, and the site's way taken instead.
+    if (this.engine === 'pc') this.stepTimer = window.setTimeout(() => this.stepDown(life, 'no straight line connected within 10 seconds'), AUTO_STEP_DOWN_MS);
+  }
+
+  /** ROUTER PORT: only when the PC's engine says its router has a port open for it (asked afresh when not yet known). */
+  private async connectAtRouterPort(life: number): Promise<void> {
+    if (openRouterPort(this.host) === null) await this.readHost();
+    if (!this.alive(life)) return;
+    const openPort = openRouterPort(this.host);
+    if (openPort === null) {
+      // No connection is made, so the readout (which reads one) is told here.
+      this.problem = "the PC's engine has no router port open (ROUTE in settings says why); choose another way";
+      this.numbers = this.problem;
+      this.readout = this.problem;
+      this.emit();
+      return;
+    }
+    this.open(new ScreenConnection({ ...this.hooksFor(life), keep: 'router', openPort }), life);
+  }
+
+  private open(connection: ScreenConnection | SiteWayConnection, life: number): void {
+    this.connection = connection;
+    this.emit();
+    connection.start().catch((error: unknown) => {
+      if (!this.alive(life) || this.connection !== connection) return;
+      const why = error instanceof Error && error.message ? error.message : String(error);
+      if (this.stepDown(life, `the straight line could not start (${why})`)) return;
+      this.problem = this.steppedDown === null ? `could not connect: ${why}` : `could not connect through the site: ${why} (before that, ${this.steppedDown})`;
+      void this.showReadout();
+    });
+  }
+
+  /**
+   * AUTOMATIC's step down: the straight line that has not connected is let go of and the site's way taken, once, with
+   * the reason kept for the line under the route. False when it does not apply (another way chosen, already through
+   * the site, or the straight line connected).
+   */
+  private stepDown(life: number, why: string): boolean {
+    const connection = this.connection;
+    if (!this.alive(life) || this.engine !== 'pc' || this.way !== 'auto' || this.steppedDown !== null) return false;
+    if (connection === null || connection instanceof SiteWayConnection || connection.connected) return false;
+    window.clearTimeout(this.stepTimer);
+    this.steppedDown = why;
+    connection.stop();
+    this.problem = '';
+    this.open(new SiteWayConnection(this.hooksFor(life)), life);
+    return true;
+  }
+
+  /** `[ AUTOMATIC ]`, `[ DIRECT ]`, `[ ROUTER PORT ]`, `[ THROUGH THE SITE ]`: remembered on this device, and connected afresh. */
+  setWay(way: Way): void {
+    if (this.engine !== 'pc' || this.parts === null) return;
+    rememberWay(way);
+    this.tryAgain();
+  }
+
+  private hooksFor(life: number): ConnectionHooks {
+    const parts = this.parts as ScreenParts;
+    return {
       engine: this.engine,
       onTrack: (track, stream) => {
         if (!this.alive(life)) return;
@@ -379,6 +474,7 @@ export class ScreenSession {
         this.resumeSound();
       },
       onConnected: () => {
+        window.clearTimeout(this.stepTimer);
         // Now that the picture is on its way, tell the PC what this device wants of it. AUTO needs this screen's
         // own rate, so a measuring of it that is still going is waited for first.
         void (this.measuringHz ?? Promise.resolve()).then(() => {
@@ -395,21 +491,14 @@ export class ScreenSession {
       },
       onProblem: (why) => {
         if (!this.alive(life)) return;
+        // AUTOMATIC: a straight line that failed before it ever connected steps down to the site's way.
+        if (why === 'the connection failed' && this.stepDown(life, 'the straight line failed')) return;
         this.problem = why;
         void this.showReadout();
       },
       onPcSays: (bytes) => this.control?.heard(bytes),
       onKeysClosed: () => this.control?.channelClosed(),
     };
-    // THROUGH THE SITE is hidden until picture, control and sound all work (Luke, 2026-11-28: "Wait until sound works
-    // too"): only a local drive's browser takes it, and only to THE PC.
-    const connection = this.engine === 'pc' && driveWantsSiteWay() ? new SiteWayConnection(hooks) : new ScreenConnection(hooks);
-    this.connection = connection;
-    connection.start().catch((error: unknown) => {
-      if (!this.alive(life) || this.connection !== connection) return;
-      this.problem = `could not connect: ${error instanceof Error && error.message ? error.message : String(error)}`;
-      void this.showReadout();
-    });
   }
 
   /** `[ TRY AGAIN ]`, after the connection failed: everything is let go of and begun afresh. */
