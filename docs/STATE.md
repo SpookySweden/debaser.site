@@ -52,6 +52,8 @@ ROOM-DEVICE-SYNC also pulls one account's devices to about a tenth of a second a
 and shows a short LINING UP line (the one kept player needed no change in a front tab; a background tab not tested).
 
 ## Half-done
+- UP NEXT and YOUR YOUTUBE: `SPEC-up-next.md` (d152f610; Luke's 8 answers of 2026-11-28 in it). Nothing built. 9 steps, one push each;
+  step 1 (YOUR YOUTUBE in queue search) needs no database; thumbs, a switch column and an ordinary-tabs table each wait for Luke's typed OK.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in
