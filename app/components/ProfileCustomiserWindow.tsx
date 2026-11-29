@@ -18,6 +18,7 @@ import {
   type UnsavedChange,
 } from '../lib/profile/unsaved-changes';
 import { useBenchFigure, useCharacterStore, useKeptFigure } from '../lib/character/store';
+import { validateDisplayName } from '../lib/auth/validation';
 import { useAuth } from './AuthProvider';
 import NameColourWindow from './NameColourWindow';
 import PopoutWindow from './PopoutWindow';
@@ -228,13 +229,16 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
   const bioProblem = validateBio(bio);
   const countryProblem = validateCountry(country);
   const statusProblem = validateStatus(status);
+  // The account refuses some names. Asked before anything is written, or the profile takes a name the account won't.
+  const accountNameProblem = name.trim().length > 0 && name !== auth.user?.displayName ? validateDisplayName(name) : undefined;
 
   /**
    * Every save goes through here: on success the foot says `SAVED` for a moment, and on failure the
    * problem stays on screen until the next try. There is no standing status line any more
    * (SPEC-efficiency.md, 2026-10-23) - a save that worked has nothing more to say than that.
+   * Answers whether it worked.
    */
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError(null);
 
@@ -245,8 +249,10 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
       // song table is not on the feed, and the feed's own echo of the profile row can miss.
       await refresh();
       setSavedTick((tick) => tick + 1);
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'UNKNOWN ERROR');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -339,21 +345,23 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
    *
    * **Only the identity and privacy drafts, and only when they are valid.** The picture and track are *uploaded*
    * rather than saved - the file is already somewhere and filing it is a separate press on a separate tab - so
-   * "save what can be saved" cannot silently file them. A bio that fails validation is reported and the prompt
-   * stays up, because saving half of it and closing would lose the other half without saying so.
+   * "save what can be saved" cannot silently file them. A save that does not happen, refused or failed, leaves the
+   * window open with the edits in it: the prompt goes, so the reason can be read, and nothing is carried out.
    */
   async function saveThenFinish() {
     const intent = pendingIntent;
     if (intent === null) return;
 
-    if (bioProblem !== undefined || countryProblem !== undefined || statusProblem !== undefined) {
-      setError(bioProblem ?? countryProblem ?? statusProblem ?? 'SOMETHING IN THE PROFILE IS NOT VALID.');
+    const invalid = bioProblem ?? countryProblem ?? statusProblem ?? accountNameProblem;
+    if (invalid !== undefined) {
+      setPendingIntent(null);
+      setError(`NOT SAVED. ${invalid}`);
       return;
     }
 
     const profileChanges = unsaved.filter((change) => change.tab === 'profile');
 
-    await run(async () => {
+    const saved = await run(async () => {
       if (profileChanges.length > 0) {
         await repository.saveProfile(userId, { displayName: name, bio, country, status, nameColour });
 
@@ -369,6 +377,12 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
         setNameColourDraft(null);
       }
     });
+
+    if (!saved) {
+      setPendingIntent(null);
+      setError((why) => `NOT SAVED. ${why ?? ''}`);
+      return;
+    }
 
     finish(intent);
   }
@@ -553,6 +567,11 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
       return;
     }
 
+    if (accountNameProblem !== undefined) {
+      setError(accountNameProblem);
+      return;
+    }
+
     await run(async () => {
       await repository.saveProfile(userId, { displayName: name, bio, country, status, nameColour });
 
@@ -636,7 +655,9 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
             onNoteChange={setNote}
             onUpload={(file) => void handleUpload(file)}
             onFileVersion={() => void handleFileVersion()}
-            onCropChange={(patch) => run(() => repository.saveProfile(userId, { avatarCrop: patch }))}
+            onCropChange={async (patch) => {
+              await run(() => repository.saveProfile(userId, { avatarCrop: patch }));
+            }}
             onRestore={(versionId) => void run(() => repository.restoreAvatarVersion(userId, versionId))}
             busy={busy}
             uploadMessage={uploadMessage}
