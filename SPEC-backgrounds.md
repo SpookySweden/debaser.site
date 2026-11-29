@@ -218,6 +218,17 @@ As built, step 1 (the universe):
   else); `Temp/check-starfieldplus.cjs` (the maths, the engine, the cost), `scripts/drive-starfieldplus.cjs` (a real browser:
   draws, moves, frame cost, warp jump, the window, reduced motion, 390 wide).
 
+As built, step 2 (rush through a cosmos):
+- **MODE** in FLIGHT: DRIFT (the slow loop above) or RUSH. In RUSH the camera flies on along its heading through an endless
+  cosmos: the systems repeat in every direction (the cloud tiled, so it never runs out), come out of the dark, swell, open their
+  orbits and pass with parallax. Speed builds up and eases off, never jumps (RUSH SPEED); WARP is how long the streaks are when
+  you go fast (0: none); REVERSE flies backwards, everything falling away; STEER turns the flight toward the pointer; LOOK
+  AROUND turns the heading slowly; the flight wanders a little on its own, and the lens widens with speed.
+- **SKY** gains DUST (specks close by that fly past and streak at speed) and NEBULAE (great faint dithered clouds of colour
+  among the systems, drawn every other cell so a screenful costs a quarter of one). A look RUSH. A warp jump in RUSH is a burst
+  of five times the speed.
+- Measured in Node at 1920 x 1080: a full rush (dust, nebulae and streaks all up) about 4 ms a step and picture on average.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

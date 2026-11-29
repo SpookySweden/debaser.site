@@ -40,8 +40,8 @@ STARFIELD-PLAY: pressing a star in the STARFIELD background does something to it
 LASER, THROW, PULL, BURST, TIE or OFF; with a mode on, hyperspace takes two presses on empty sky; how it looks not yet
 judged by him); STARFIELDPLUS, a new background beside STARFIELD (which stays as it was): a universe of star systems with
 planets on real orbits, Luke, 2026-11-29: "make it a universe with planets and systems that orbit", "make sure the new one is a
-separate starfield called starfieldplus"; five steps (SPEC-backgrounds.md "STARFIELDPLUS"); step 1, the universe, is live;
-rush, locate and orbit, sandbox powers and a polish pass follow; EXPLAIN-REST-1
+separate starfield called starfieldplus"; five steps (SPEC-backgrounds.md "STARFIELDPLUS"); steps 1 (the universe) and 2 (RUSH
+through an endless cosmos) are live; locate and orbit, sandbox powers and a polish pass follow; EXPLAIN-REST-1
 (hover words in letters, docs and lore), and ROOM-DEVICE-SYNC (one account's devices in a room staying linked: pause, play, mute,
 and a device that wakes by itself where a browser allows it; Luke, 2026-11-28: "i need this sorted so they are all smoothly
 linked"; first push live: an untouched device starts muted and in step (video) or says SOUND IS WAITING (the music bar

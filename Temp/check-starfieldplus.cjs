@@ -250,6 +250,77 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   picture(tiny, vals());
 }
 
+/* ------------------------------------------------------------------ 4b. RUSH */
+{
+  const R = (changes = {}) => vals({ mode: 'rush', ...changes });
+  const values = R({ speed: 100 });
+  const state = fresh(vals(), 30);
+  const start = { x: state.camera.x, y: state.camera.y, z: state.camera.z };
+  engine.step(state, values, envOf());
+  assert.equal(state.rushing, true, 'RUSH takes the camera from where the drift left it');
+  assert.ok(Math.hypot(state.camera.x - start.x, state.camera.z - start.z) < 2, 'with no jump');
+  const early = state.velocity;
+  for (let n = 0; n < 240; n += 1) engine.step(state, values, envOf());
+  assert.ok(early < ST.TOP_SPEED * 0.3, `the speed builds up (${early.toFixed(1)} at first)`);
+  assert.ok(state.velocity > ST.TOP_SPEED * 0.9, `to what RUSH SPEED asks (${state.velocity.toFixed(1)} after four seconds)`);
+  // It flies along the way it looks.
+  const before = { x: state.camera.x, y: state.camera.y, z: state.camera.z };
+  engine.step(state, values, envOf());
+  const way = [state.camera.x - before.x, state.camera.y - before.y, state.camera.z - before.z];
+  const along = (way[0] * state.camera.fx + way[1] * state.camera.fy + way[2] * state.camera.fz) / Math.hypot(...way);
+  assert.ok(along > 0.99, 'forward, the way it looks');
+  // Slowing down eases too.
+  const slow = R({ speed: 10 });
+  engine.step(state, slow, envOf());
+  assert.ok(state.velocity > ST.TOP_SPEED * 0.8, 'a lower speed is eased into, not jumped to');
+  for (let n = 0; n < 300; n += 1) engine.step(state, slow, envOf());
+  close(state.velocity, ST.TOP_SPEED * 0.1, 1, 'and reached');
+  // An endless cosmos: a minute at full speed, far past the universe's edge, still full of systems.
+  for (let n = 0; n < 3600; n += 1) engine.step(state, values, envOf());
+  const travelled = Math.hypot(state.camera.x, state.camera.z);
+  const pixels = picture(state, values);
+  assert.ok(state.systemsInView >= 3 && lit(pixels) > 300, `a minute on, far out (${travelled.toFixed(0)} from the middle), still systems in view (${state.systemsInView})`);
+  // REVERSE flies backwards.
+  const back = fresh(R({ reverse: true, speed: 60 }), 200);
+  const b0 = { x: back.camera.x, y: back.camera.y, z: back.camera.z };
+  engine.step(back, R({ reverse: true, speed: 60 }), envOf());
+  const bw = [back.camera.x - b0.x, back.camera.y - b0.y, back.camera.z - b0.z];
+  assert.ok((bw[0] * back.camera.fx + bw[1] * back.camera.fy + bw[2] * back.camera.fz) / Math.hypot(...bw) < -0.99, 'REVERSE: backwards');
+  // STEER: the pointer on the right turns the flight right.
+  const steer = R({ steer: true, spin: 0 });
+  const plain = fresh(steer, 10);
+  const yaw = plain.camera.yaw;
+  const env = envOf();
+  env.pointer = { x: W - 5, y: H / 2, down: false };
+  for (let n = 0; n < 30; n += 1) engine.step(plain, steer, env);
+  assert.ok(plain.camera.yaw - yaw > 0.2, `STEER turns toward the pointer (${(plain.camera.yaw - yaw).toFixed(2)})`);
+  // DUST and WARP: specks that streak in a rush.
+  const rushing = (changes) => {
+    const v = R({ speed: 100, stars: 0, nebulae: 0, orbits: 0, ...changes });
+    const st = fresh(v, 200);
+    // Streaks run back to where a speck was in the picture before.
+    picture(st, v);
+    engine.step(st, v, envOf());
+    return lit(picture(st, v));
+  };
+  const none = rushing({ dust: 0 });
+  const dusty = rushing({ dust: 100, warp: 0 });
+  const streaky = rushing({ dust: 100, warp: 100 });
+  assert.ok(dusty > none + 100, `DUST: specks fly past (${none} cells without, ${dusty} with)`);
+  assert.ok(streaky > dusty * 1.5, `WARP: they streak (${streaky} with long streaks)`);
+  // NEBULAE.
+  const cloudy = (n) => {
+    const v = vals({ stars: 0, orbits: 0, dust: 0, nebulae: n });
+    return lit(picture(fresh(v, 5), v));
+  };
+  assert.ok(cloudy(100) > cloudy(0) + 200, `NEBULAE: faint clouds (${cloudy(0)} cells without, ${cloudy(100)} with)`);
+  // Back to drifting: on the loop again, nothing broken.
+  engine.step(state, vals(), envOf());
+  assert.equal(state.rushing, false, 'back to DRIFT');
+  assert.ok(Math.hypot(state.camera.x, state.camera.z) < 400, 'on its loop again');
+  assert.ok(lit(picture(state, vals())) > 300, 'and drawing');
+}
+
 /* ------------------------------------------------------------------ 5. knobs, looks, parties */
 {
   const seeded = (seed) => () => {
@@ -257,7 +328,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     return seed / 4294967296;
   };
   assert.ok(K.sameValues(STARFIELD_PLUS_DEF, STARFIELD_PLUS_DEF.looks[0].values, SD), 'the first look is STARFIELDPLUS as it comes');
-  assert.deepEqual(STARFIELD_PLUS_DEF.looks.map((look) => look.label), ['UNIVERSE', 'CROWDED', 'QUIET'], 'its looks');
+  assert.deepEqual(STARFIELD_PLUS_DEF.looks.map((look) => look.label), ['UNIVERSE', 'CROWDED', 'RUSH', 'QUIET'], 'its looks');
   assert.equal(engine.cell(SD), 3, 'a dot is three screen pixels as it comes');
   for (const values of [...STARFIELD_PLUS_DEF.looks.map((look) => look.values), ...Array.from({ length: 8 }, (_, n) => K.partyValues(STARFIELD_PLUS_DEF, seeded(n + 1)))]) {
     assert.deepEqual(K.parseValues(STARFIELD_PLUS_DEF, values), values, 'a look or a party reads back as itself');
@@ -269,7 +340,9 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.equal(old.stars, 600, 'an old STARS count is kept as the far stars');
   assert.equal(old.colours, 'rainbow', 'an old COLOURS kept');
   assert.equal(old.drift, SD.drift, 'the rest as the universe comes');
-  assert.equal(old.speed, undefined, 'the rushing knobs gone');
+  assert.equal(old.speed, 80, 'an old SPEED is the rush speed');
+  assert.equal(old.mode, 'drift', 'and it drifts until RUSH is chosen');
+  assert.equal(old.originX, undefined, 'the rushing stars` other knobs gone');
 }
 
 /* ------------------------------------------------------------------ 6. what it costs */
@@ -296,10 +369,20 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const mean = Number(process.hrtime.bigint() - start) / 1e6 / frames;
   console.log(`  cost at 1920x1080 (640x360 dots): ${mean.toFixed(2)} ms a frame on average, worst ${worst.toFixed(2)} ms (budget 8)`);
   assert.ok(mean < 8, `a step and a picture under 8 ms on average (${mean.toFixed(2)})`);
+  const rushValues = vals({ mode: 'rush', speed: 100, dust: 100, nebulae: 100, warp: 100 });
+  const t0 = process.hrtime.bigint();
+  for (let n = 0; n < frames; n += 1) {
+    engine.step(state, rushValues, env);
+    engine.render(state, rushValues, pixels, palette, env);
+  }
+  const rushMean = Number(process.hrtime.bigint() - t0) / 1e6 / frames;
+  console.log(`  cost of a full rush (dust, nebulae, streaks all up): ${rushMean.toFixed(2)} ms a frame on average`);
+  assert.ok(rushMean < 8, `a full rush under 8 ms a frame (${rushMean.toFixed(2)})`);
 }
 
 console.log('starfieldplus: ok');
 console.log('  orbits    : Kepler solved, circles stay circles, nearest/farthest, a year, equal areas, third law');
 console.log('  universe  : the same from its seed, systems apart, planets outward, moons clear');
 console.log('  camera    : ahead is the middle, right, up, behind not drawn');
+console.log('  rush      : picks up from the drift, builds and eases speed, endless, REVERSE, STEER, DUST, WARP, NEBULAE');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

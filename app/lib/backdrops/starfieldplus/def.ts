@@ -7,7 +7,12 @@ import { parseValues, type BackdropDef, type Values } from '../knobs';
  */
 
 const DEFAULTS: Values = {
+  mode: 'drift',
   drift: 25,
+  speed: 55,
+  warp: 40,
+  reverse: false,
+  steer: false,
   spin: 0,
   time: 1,
   systems: 220,
@@ -17,6 +22,8 @@ const DEFAULTS: Values = {
   stars: 400,
   twinkle: 20,
   glow: 50,
+  dust: 50,
+  nebulae: 35,
   size: 2,
   cell: 3,
   colours: 'sky',
@@ -32,8 +39,24 @@ const BASE: BackdropDef = {
     { id: 'look', label: 'LOOK' },
   ],
   knobs: [
+    {
+      kind: 'choice',
+      key: 'mode',
+      tab: 'flight',
+      label: 'MODE',
+      tip: 'DRIFT SLOWLY ROUND THE UNIVERSE, OR RUSH ON THROUGH AN ENDLESS COSMOS',
+      party: true,
+      options: [
+        { value: 'drift', label: 'DRIFT', tip: 'A SLOW LOOP THROUGH THE SYSTEMS, THEIR ORBITS OPENING UP AS YOU PASS' },
+        { value: 'rush', label: 'RUSH', tip: 'FLY ON AND ON: SYSTEMS COME OUT OF THE DARK, SWELL AND PASS; SPEED BUILDS AND EASES' },
+      ],
+    },
     { kind: 'range', key: 'drift', tab: 'flight', label: 'DRIFT', tip: 'HOW FAST YOU DRIFT THROUGH THE UNIVERSE. PRESS THE EMPTY SKY FOR A WARP JUMP', min: 0, max: 100, step: 1, unit: '%', party: [5, 70] },
     { kind: 'range', key: 'spin', tab: 'flight', label: 'LOOK AROUND', tip: 'YOUR GAZE TURNS SLOWLY, ONE WAY OR THE OTHER, AS YOU DRIFT', min: -100, max: 100, step: 5, unit: '', signed: true, party: [-60, 60] },
+    { kind: 'range', key: 'speed', tab: 'flight', label: 'RUSH SPEED', tip: 'HOW FAST YOU RUSH (RUSH ONLY). IT BUILDS UP AND EASES OFF, NEVER JUMPS', min: 0, max: 100, step: 1, unit: '%', party: [20, 100] },
+    { kind: 'range', key: 'warp', tab: 'flight', label: 'WARP', tip: 'HOW LONG THE STREAKS ARE WHEN YOU GO FAST', min: 0, max: 100, step: 5, unit: '%', party: [0, 90] },
+    { kind: 'switch', key: 'reverse', tab: 'flight', label: 'REVERSE', tip: 'RUSH BACKWARDS: EVERYTHING FALLS AWAY INTO THE DISTANCE', party: 0.15 },
+    { kind: 'switch', key: 'steer', tab: 'flight', label: 'STEER', tip: 'IN A RUSH, YOUR FLIGHT TURNS TOWARD YOUR POINTER', party: 0.2 },
     { kind: 'range', key: 'time', tab: 'flight', label: 'TIME', tip: 'EVERYTHING SLOWER OR FASTER: THE PLANETS ROUND THEIR SUNS, AND YOUR DRIFT', min: 0.25, max: 3, step: 0.25, unit: 'x', party: [0.5, 2.5] },
     { kind: 'range', key: 'systems', tab: 'universe', label: 'SYSTEMS', tip: 'HOW MANY STAR SYSTEMS THE UNIVERSE HAS. THE SAME UNIVERSE EVERY VISIT', min: 20, max: 320, step: 10, unit: '', party: [100, 320] },
     { kind: 'range', key: 'planets', tab: 'universe', label: 'PLANETS', tip: 'THE MOST PLANETS A SUN KEEPS', min: 1, max: 7, step: 1, unit: '', party: [3, 7] },
@@ -42,6 +65,8 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'stars', tab: 'sky', label: 'FAR STARS', tip: 'HOW MANY FAINT STARS FILL THE SKY BEHIND', min: 0, max: 1200, step: 20, unit: '', party: [100, 1000] },
     { kind: 'range', key: 'twinkle', tab: 'sky', label: 'TWINKLE', tip: 'HOW MUCH EACH FAR STAR FLICKERS', min: 0, max: 100, step: 5, unit: '%' },
     { kind: 'range', key: 'glow', tab: 'sky', label: 'GLOW', tip: 'HOW FAR EACH SUN’S LIGHT SPREADS ROUND IT', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
+    { kind: 'range', key: 'dust', tab: 'sky', label: 'DUST', tip: 'SPECKS CLOSE BY THAT FLY PAST AS YOU MOVE: HOW MANY', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
+    { kind: 'range', key: 'nebulae', tab: 'sky', label: 'NEBULAE', tip: 'GREAT FAINT CLOUDS OF COLOUR AMONG THE SYSTEMS: HOW THICK', min: 0, max: 100, step: 5, unit: '%', party: [0, 80] },
     { kind: 'range', key: 'size', tab: 'look', label: 'SIZE', tip: 'HOW BIG SUNS, PLANETS AND MOONS ARE DRAWN', min: 1, max: 5, step: 1, unit: '', party: [1, 4] },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG ONE DOT IS ON THE SCREEN. CHANGING IT STARTS THE SKY AGAIN', min: 2, max: 8, step: 1, unit: 'px', party: [2, 5] },
     {
@@ -64,7 +89,10 @@ const BASE: BackdropDef = {
   actions: [],
   defaults: DEFAULTS,
   looks: [],
-  partyRests: [{ key: 'spin', chance: 0.6 }],
+  partyRests: [
+    { key: 'spin', chance: 0.6 },
+    { key: 'reverse', chance: 0.8 },
+  ],
 };
 
 const look = (changes: Values): Values => parseValues(BASE, { ...DEFAULTS, ...changes });
@@ -74,6 +102,7 @@ export const STARFIELD_PLUS_DEF: BackdropDef = {
   looks: [
     { id: 'universe', label: 'UNIVERSE', tip: 'THE UNIVERSE AS IT COMES', values: DEFAULTS },
     { id: 'crowded', label: 'CROWDED', tip: 'EVERY SYSTEM, BRIGHT ORBITS, A FASTER DRIFT', values: look({ systems: 320, orbits: 75, drift: 45, stars: 900, glow: 70 }) },
+    { id: 'rush', label: 'RUSH', tip: 'FLYING ON THROUGH AN ENDLESS COSMOS, STREAKING', values: look({ mode: 'rush', speed: 70, warp: 55, dust: 70, nebulae: 45 }) },
     { id: 'quiet', label: 'QUIET', tip: 'A FEW WHITE SUNS, FAINT PATHS, SLOW TIME', values: look({ systems: 70, orbits: 15, drift: 10, time: 0.5, colours: 'white', glow: 25, twinkle: 40 }) },
   ],
 };

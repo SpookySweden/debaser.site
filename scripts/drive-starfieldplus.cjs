@@ -12,6 +12,7 @@
  *      background running) on the same page;
  *   3. a press on the bare desk is a warp jump (the picture changes far more in a moment than drifting does);
  *   4. the settings window has its sections and knobs, and fits at 1366 x 768 with no scrolling;
+ *   4b. RUSH: it flies far faster than drifting, still fills the view after a long flight, what it costs, and calms back to DRIFT;
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -200,6 +201,27 @@ async function main() {
     const withOrbits = (await census(page, 'i')).lit;
     assert.ok(withOrbits > without, `ORBITS 100 dots in more than ORBITS 0 (${withOrbits} against ${without})`);
     pass(`ORBITS: ${without} cells lit at 0, ${withOrbits} at 100`);
+
+    console.log('RUSH');
+    await page.locator(`${WINDOW} [data-backdrop-knob="mode-rush"]`).click();
+    await sleep(3500);
+    await keepPair(page, 'j', 'k');
+    const rushing = await shifted(page, 'j', 'k');
+    await shot(page, 'rush');
+    assert.ok(rushing > drifting * 1.5, `RUSH flies: ${rushing} cells come or go in two frames, against ${drifting} drifting`);
+    pass(`RUSH flies: ${rushing} cells come or go in two frames, against ${drifting} drifting`);
+    const rushCost = await cost(page);
+    console.log(`      RUSH: ${rushCost.fps.toFixed(1)} frames a second (95% of frames within ${rushCost.p95.toFixed(1)} ms); main thread busy ${rushCost.busy.toFixed(0)} ms a second, scripts ${rushCost.script.toFixed(0)} ms`);
+    await keep(page, 'l');
+    const far = await census(page, 'l');
+    assert.ok(far.lit > 1500, `after a long rush the cosmos still fills the view (${far.lit} cells lit)`);
+    pass(`endless: after some 9 seconds of rushing, ${far.lit} cells still lit`);
+    await page.locator(`${WINDOW} [data-backdrop-knob="mode-drift"]`).click();
+    await sleep(2500);
+    await keepPair(page, 'm', 'n');
+    const calm = await shifted(page, 'm', 'n');
+    assert.ok(calm < rushing, `back to DRIFT it calms (${calm} against ${rushing})`);
+    pass(`back to DRIFT: ${calm} cells come or go in two frames`);
     assert.deepEqual(errors, [], 'no page errors');
     await context.close();
 

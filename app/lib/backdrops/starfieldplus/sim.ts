@@ -67,7 +67,30 @@ export type StarState = {
   /** What is in view, for the window's strips. */
   systemsInView: number;
   bodiesInView: number;
+  /**
+   * RUSH (step 2): flying, not drifting. The camera's own place and heading while rushing, and how fast it goes now (units a
+   * second, eased toward what SPEED asks: the build-up and the slow-down). `rushing` is whether the last step was RUSH, so the
+   * flight picks up from wherever the drift left the camera.
+   */
+  rushing: boolean;
+  velocity: number;
+  /** The near dust: places in a box round the camera (wrapped as it flies), and where each was on the screen last step. */
+  dust: Float32Array;
+  dustX: Float32Array;
+  dustY: Float32Array;
+  /** Where the camera was last step, to tell a speck that wrapped round the box (no streak) from one that flew past. */
+  lastCamera: Vec;
 };
+
+/** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
+export const MOST_DUST = 3000;
+/** The box of dust round the camera: this wide each way. */
+const DUST_BOX = 46;
+/** In RUSH the cosmos has no end: the universe repeats every this far across, and every `REPEAT_UP` up and down. */
+export const REPEAT = 900;
+const REPEAT_UP = 300;
+/** The fastest RUSH, in units a second (a system every second or so). */
+export const TOP_SPEED = 140;
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
 let universe: StarSystem[] | null = null;
@@ -101,9 +124,52 @@ export function newStars(w: number, h: number): StarState {
     lastY: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     systemsInView: 0,
     bodiesInView: 0,
+    rushing: false,
+    velocity: 0,
+    dust: new Float32Array(MOST_DUST * 3).map(() => (random() - 0.5) * DUST_BOX),
+    dustX: new Float32Array(MOST_DUST).fill(Number.NaN),
+    dustY: new Float32Array(MOST_DUST).fill(Number.NaN),
+    lastCamera: { x: 0, y: 0, z: 0 },
   };
   placeCamera(state);
   return state;
+}
+
+/** Whether the camera flies (RUSH) rather than drifts. */
+export const rushMode = (values: Values): boolean => values.mode === 'rush';
+
+/** A number brought within half a span either side of nothing (where a repeating thing is nearest). */
+const wrap = (value: number, span: number): number => value - span * Math.round(value / span);
+
+/**
+ * RUSH: the camera flies on along its heading at the eased speed. SPEED asks how fast, REVERSE flies backwards, STEER turns
+ * toward the pointer, LOOK AROUND turns the heading slowly, and the flight wanders a little on its own so the same systems are
+ * not met in the same order.
+ */
+function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void {
+  const { camera } = state;
+  if (!state.rushing) {
+    // Picked up from wherever the drift left the camera, at the drift's own speed.
+    state.rushing = true;
+    state.velocity = (num(values, 'drift') / 100) * 30;
+  }
+  const wanted = (num(values, 'speed') / 100) * TOP_SPEED * (1 + 4 * warpOf(state.hyper)) * (values.reverse === true ? -1 : 1);
+  // The build-up and the slow-down: about a second and a half to reach what is asked.
+  state.velocity += (wanted - state.velocity) * Math.min(1, dt * 1.4);
+  let turn = (num(values, 'spin') / 100) * 0.3 + Math.sin(state.t * 0.05) * 0.04;
+  let lift = Math.sin(state.t * 0.037 + 1) * 0.02 - camera.pitch * 0.15;
+  if (values.steer === true && env.pointer !== null) {
+    turn += ((env.pointer.x - state.w / 2) / (state.w / 2)) * 0.7;
+    lift -= ((env.pointer.y - state.h / 2) / (state.h / 2)) * 0.5;
+  }
+  camera.yaw += turn * dt;
+  camera.pitch = Math.max(-1.2, Math.min(1.2, camera.pitch + lift * dt));
+  aimCamera(camera);
+  camera.x += camera.fx * state.velocity * dt;
+  camera.y += camera.fy * state.velocity * dt;
+  camera.z += camera.fz * state.velocity * dt;
+  // The lens widens as the speed builds: the feel of pulling away.
+  camera.focal = Math.max(state.w, state.h) * 0.55 * (1 - 0.3 * Math.min(1, Math.abs(state.velocity) / TOP_SPEED));
 }
 
 /** The loop the camera drifts round: a wandering ring through the cloud, rising and dipping. */
@@ -140,8 +206,22 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const dt = (1 / 60) * num(values, 'time');
   state.t += dt;
   state.hyper = Math.max(0, state.hyper - 1 / 60);
+  state.lastCamera.x = state.camera.x;
+  state.lastCamera.y = state.camera.y;
+  state.lastCamera.z = state.camera.z;
+  if (rushMode(values)) {
+    fly(state, values, env, dt);
+    return;
+  }
+  if (state.rushing) {
+    // Back to drifting: the drift's loop takes up from where it was, its streaks not drawn across the jump.
+    state.rushing = false;
+    state.lastX.fill(Number.NaN);
+    state.dustX.fill(Number.NaN);
+  }
   // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
   const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper));
+  state.velocity = speed;
   state.along += (speed * dt) / LOOP;
   state.gaze += (num(values, 'spin') / 100) * 0.25 * dt;
   placeCamera(state);
@@ -281,6 +361,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const twinkle = num(values, 'twinkle') / 100;
   const warp = warpOf(state.hyper);
   const focal = camera.focal;
+  const rush = state.rushing;
+  // In RUSH the cosmos repeats, so nothing farther than half a repeat is drawn (it fades in before that).
+  const far = rush ? REPEAT / 2 : FAR;
+  // How strongly things streak: a warp jump, or the speed of a rush; and how long the streaks are (WARP).
+  const streak = Math.max(warp, rush ? Math.min(1, Math.abs(state.velocity) / TOP_SPEED) * 0.9 : 0);
+  // WARP 0: no streaks, but a warp jump always streaks a little.
+  const trail = Math.max((num(values, 'warp') / 100) * 8, warp * 3);
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
@@ -297,6 +384,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, (0.15 + 0.4 * ((tone * 13) % 1)) * flicker);
   }
 
+  drawNebulae(state, values, pixels, palette, rush);
+
   // The systems: what is near enough and in front is worked out, its orbits dotted in, its bodies listed to be drawn in depth order.
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   const most = Math.round(num(values, 'planets'));
@@ -307,11 +396,15 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const s = scratch;
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
-    project(camera, system.x, system.y, system.z, w, h, where);
+    // Where it is: in RUSH the nearest of its repeats, so the cosmos never ends.
+    const bx = rush ? camera.x + wrap(system.x - camera.x, REPEAT) : system.x;
+    const by = rush ? camera.y + wrap(system.y - camera.y, REPEAT_UP) : system.y;
+    const bz = rush ? camera.z + wrap(system.z - camera.z, REPEAT) : system.z;
+    project(camera, bx, by, bz, w, h, where);
     const depth = where.depth;
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach || depth > FAR) {
+    if (depth < -system.reach || depth > far) {
       state.lastX[k] = Number.NaN;
       continue;
     }
@@ -323,7 +416,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (sunInFront && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) systemsInView += 1;
     const sunCol = sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart.
-    const fade = Math.min(1, Math.max(0.25, 1 - (depth - FAR * 0.5) / (FAR * 0.5)));
+    const fade = Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5)));
     if (sunInFront && drawn < MOST_DRAWN) {
       s.kind[drawn] = 0;
       s.sx[drawn] = where.sx;
@@ -335,8 +428,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.ring[drawn] = -1;
       s.system[drawn] = k;
       drawn += 1;
-      // A warp jump: the sun streaks back to where it was a step ago.
-      if (warp > 0.05 && !Number.isNaN(state.lastX[k])) line(pixels, w, h, where.sx, where.sy, state.lastX[k], state.lastY[k], 1, mix(black, sunCol, 0.35 + warp * 0.4));
+      // A warp jump, or a rush: the sun streaks back along the way it came, longer with WARP.
+      if (streak > 0.05 && trail > 0.2 && !Number.isNaN(state.lastX[k])) {
+        const [ex, ey] = [where.sx + (state.lastX[k] - where.sx) * trail, where.sy + (state.lastY[k] - where.sy) * trail];
+        if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 3) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, sunCol, 0.25 + streak * 0.45));
+      }
       state.lastX[k] = where.sx;
       state.lastY[k] = where.sy;
     } else state.lastX[k] = Number.NaN;
@@ -352,16 +448,16 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const orbitCol = mix(black, sunCol, 0.12 + orbitsShown * 0.32);
         for (let d = 0; d < dots; d += 1) {
           pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
-          project(camera, system.x + at.x, system.y + at.y, system.z + at.z, w, h, where);
-          if (where.depth < NEAR_PLANE || where.depth > FAR) continue;
+          project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
+          if (where.depth < NEAR_PLANE || where.depth > far) continue;
           const [ox, oy] = [Math.floor(where.sx), Math.floor(where.sy)];
           if (ox >= 0 && ox < w && oy >= 0 && oy < h && pixels[oy * w + ox] === 0) pixels[oy * w + ox] = orbitCol;
         }
       }
       placeOnOrbit(planet, state.t, at);
-      const [px, py, pz] = [system.x + at.x, system.y + at.y, system.z + at.z];
+      const [px, py, pz] = [bx + at.x, by + at.y, bz + at.z];
       project(camera, px, py, pz, w, h, where);
-      if (where.depth < NEAR_PLANE || where.depth > FAR || drawn >= MOST_DRAWN) continue;
+      if (where.depth < NEAR_PLANE || where.depth > far || drawn >= MOST_DRAWN) continue;
       const rad = (planet.radius * size * focal) / where.depth;
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
       if (where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
@@ -428,6 +524,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
     if (ring >= 0) drawRing(pixels, state, n, ring, size, false);
   }
+  drawDust(state, values, pixels, palette, trail);
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
 }
@@ -447,6 +544,110 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
     if (where.depth < NEAR_PLANE || (where.depth > s.depth[n]) !== behind) continue;
     const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
     if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+  }
+}
+
+/**
+ * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
+ * fills the screen costs a quarter of the screen), thickest in the middle. NEBULAE sets how thick.
+ */
+const NEBULA_DYES: readonly DyeName[] = ['orchid', 'light-blue', 'brilliant-pink', 'mint', 'salmon', 'royal-blue'];
+type Nebula = { x: number; y: number; z: number; r: number; dye: DyeName; tone: number };
+const NEBULAE: readonly Nebula[] = (() => {
+  const random = seeded(4242);
+  return Array.from({ length: 9 }, () => {
+    const turn = random() * Math.PI * 2;
+    const out = 120 + random() * 320;
+    return { x: out * Math.cos(turn), y: (random() - 0.5) * 120, z: out * Math.sin(turn), r: 90 + random() * 110, dye: NEBULA_DYES[Math.floor(random() * NEBULA_DYES.length)], tone: random() };
+  });
+})();
+
+function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, rush: boolean): void {
+  const thick = num(values, 'nebulae') / 100;
+  if (thick <= 0) return;
+  const { w, h, camera } = state;
+  const black = pixel(0, 0, 0);
+  const chosen = values.colours as string;
+  for (const cloud of NEBULAE) {
+    const cx = rush ? camera.x + wrap(cloud.x - camera.x, REPEAT) : cloud.x;
+    const cy = rush ? camera.y + wrap(cloud.y - camera.y, REPEAT_UP) : cloud.y;
+    const cz = rush ? camera.z + wrap(cloud.z - camera.z, REPEAT) : cloud.z;
+    project(camera, cx, cy, cz, w, h, where);
+    // Close enough to be inside it: it is drawn as if a little way in front, filling the view thinly.
+    const depth = Math.max(where.depth, cloud.r * 0.6);
+    if (where.depth < -cloud.r) continue;
+    const sx = where.depth < NEAR_PLANE ? w / 2 : where.sx;
+    const sy = where.depth < NEAR_PLANE ? h / 2 : where.sy;
+    const r = (cloud.r * camera.focal) / depth;
+    if (r < 4 || sx < -r || sx > w + r || sy < -r || sy > h + r) continue;
+    const base = chosen === 'sky' || chosen === 'dyes' ? dye(palette, cloud.dye) : chosen === 'rainbow' ? wheel(cloud.tone) : dye(palette, chosen === 'warm' ? 'tangerine' : 'white');
+    // Fainter far off and up close, so it neither pops in nor smothers.
+    const near = Math.min(1, Math.max(0, 1 - (where.depth - 500) / 600)) * Math.min(1, where.depth / cloud.r + 0.4);
+    const strength = thick * near;
+    if (strength <= 0.02) continue;
+    const x0 = Math.max(0, Math.floor(sx - r)) & ~1;
+    const x1 = Math.min(w - 1, Math.ceil(sx + r));
+    const y0 = Math.max(0, Math.floor(sy - r)) & ~1;
+    const y1 = Math.min(h - 1, Math.ceil(sy + r));
+    const rr = r * r;
+    for (let y = y0; y <= y1; y += 2) {
+      const dy = y - sy;
+      for (let x = x0 + ((y >> 1) & 1); x <= x1; x += 2) {
+        const dx = x - sx;
+        const d2 = (dx * dx + dy * dy) / rr;
+        if (d2 >= 1) continue;
+        const k = (1 - d2) * (1 - d2) * strength;
+        const i = y * w + x;
+        if (pixels[i] === 0 && k > BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)]) pixels[i] = mix(black, base, 0.1 + k * 0.22);
+      }
+    }
+  }
+}
+
+/**
+ * The near dust: specks in a box round the camera that fly past as it moves, streaking back along their way the faster it
+ * goes (as long as WARP says). Only in RUSH and while drifting fast enough to show; DUST sets how many.
+ */
+function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, trail: number): void {
+  const { w, h, camera } = state;
+  const count = Math.round((num(values, 'dust') / 100) * MOST_DUST);
+  const moving = Math.abs(state.velocity);
+  if (count === 0 || moving < 1) {
+    state.dustX.fill(Number.NaN);
+    return;
+  }
+  const black = pixel(0, 0, 0);
+  const white = dye(palette, 'white');
+  const half = DUST_BOX / 2;
+  // Specks show as the speed builds: barely while drifting, bright in a rush.
+  const shown = Math.min(1, moving / 40);
+  const jumped = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) > half;
+  for (let n = 0; n < count; n += 1) {
+    const rx = wrap(state.dust[n * 3] - camera.x, DUST_BOX);
+    const ry = wrap(state.dust[n * 3 + 1] - camera.y, DUST_BOX);
+    const rz = wrap(state.dust[n * 3 + 2] - camera.z, DUST_BOX);
+    // Where it was relative to the camera a step ago: if that wrapped to the other side of the box, it has just come round.
+    const ox = wrap(state.dust[n * 3] - state.lastCamera.x, DUST_BOX);
+    const oy = wrap(state.dust[n * 3 + 1] - state.lastCamera.y, DUST_BOX);
+    const oz = wrap(state.dust[n * 3 + 2] - state.lastCamera.z, DUST_BOX);
+    const cameBack = jumped || Math.abs(rx - ox) > half || Math.abs(ry - oy) > half || Math.abs(rz - oz) > half;
+    project(camera, camera.x + rx, camera.y + ry, camera.z + rz, w, h, where);
+    const [lastX, lastY] = [state.dustX[n], state.dustY[n]];
+    if (where.depth < NEAR_PLANE * 2 || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) {
+      state.dustX[n] = Number.NaN;
+      continue;
+    }
+    state.dustX[n] = where.sx;
+    state.dustY[n] = where.sy;
+    // Brighter near, gone at the box's edge so none pops in.
+    const light = Math.max(0, 1 - where.depth / half) * shown;
+    if (light <= 0.03) continue;
+    const colour = mix(black, white, 0.15 + light * 0.75);
+    if (trail > 0.2 && !cameBack && !Number.isNaN(lastX)) {
+      const [ex, ey] = [where.sx + (lastX - where.sx) * trail, where.sy + (lastY - where.sy) * trail];
+      if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, colour, 0.55));
+    }
+    dot(pixels, w, h, where.sx, where.sy, where.depth < half * 0.25 ? 2 : 1, colour);
   }
 }
 
