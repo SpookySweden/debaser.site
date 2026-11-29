@@ -13,7 +13,7 @@
  * api.debaser.site answered 502 for three hours because nothing here looked. Now, once a minute, it asks the API
  * gateway (127.0.0.1:8000) for anything at all - a 401 without a key is an answer. After 3 misses in a row it acts:
  *   - the Docker engine answers  -> `docker compose up -d` in G:\DEBASER-HOST\supabase (starts what is stopped, no more)
- *   - the engine does not answer -> stop Docker Desktop, `wsl --shutdown`, wait 20 s, start Docker Desktop again.
+ *   - the engine does not answer -> stop Docker Desktop, `wsl --shutdown`, wait 40 s, start Docker Desktop again.
  * That second recipe is the one that worked by hand that night: started on its own, Docker failed to attach its
  * disk with ERROR_NO_SYSTEM_RESOURCES until WSL had been shut down and given time to let go of it.
  * It waits 10 minutes after it starts (Docker is still coming up after sign-in), 5 after each attempt (doubling to 30 minutes while attempts keep failing), and
@@ -127,21 +127,31 @@ async function gatewayAnswers() {
   }
 }
 
+/**
+ * Does `docker info --format {{.ServerVersion}}` say the engine is up? Only a version number counts. On 2026-11-29
+ * Docker Desktop failed to start and the command exited 0 printing "Error response from daemon: Docker Desktop is
+ * unable to start"; the watch took that for a working engine and only ran `compose up` (which failed) until the
+ * coordinator restarted Docker Desktop by hand.
+ */
+function engineAnswers({ code, out }) {
+  return code === 0 && /^\d+\.\d+/.test(String(out).trim()) && !/error|unable/i.test(String(out));
+}
+
 async function recoverDocker() {
   const engine = await exec(DOCKER.cli, ['info', '--format', '{{.ServerVersion}}'], { timeoutMs: 30 * 1000 });
-  if (engine.code === 0) {
+  if (engineAnswers(engine)) {
     log('keep-running', `${stamp()} docker: engine ${engine.out} answers; starting the stopped containers\n`);
     const up = await exec(DOCKER.cli, ['compose', 'up', '-d'], { cwd: DOCKER.compose, timeoutMs: 5 * 60 * 1000 });
     return log('keep-running', `${stamp()} docker: compose up -d exited ${up.code}\n`);
   }
-  log('keep-running', `${stamp()} docker: engine not answering; restarting Docker Desktop (WSL shut down first)\n`);
-  for (const image of ['Docker Desktop.exe', 'com.docker.backend.exe', 'com.docker.build.exe']) {
+  log('keep-running', `${stamp()} docker: engine not answering (${engine.out || 'no output'}); restarting Docker Desktop (WSL shut down first)\n`);
+  for (const image of ['Docker Desktop.exe', 'com.docker.backend.exe', 'com.docker.build.exe', 'docker-agent.exe']) {
     await exec('taskkill', ['/IM', image, '/T', '/F'], { timeoutMs: 30 * 1000 });
   }
   await sleep(3000);
   const wsl = await exec('wsl.exe', ['--shutdown'], { timeoutMs: 2 * 60 * 1000 });
   log('keep-running', `${stamp()} docker: wsl --shutdown exited ${wsl.code}\n`);
-  await sleep(20 * 1000);
+  await sleep(40 * 1000); // 20 s was not enough on 2026-11-29 (Docker Desktop then "unable to start"); 40 s worked
   try {
     spawn(DOCKER.desktop, [], { detached: true, stdio: 'ignore' }).unref();
     log('keep-running', `${stamp()} docker: Docker Desktop started; checking again in ${DOCKER.graceMs / 60000} min or more\n`);
@@ -182,7 +192,7 @@ function watchDocker() {
   setTimeout(tick, DOCKER.everyMs);
 }
 
-module.exports = { decideDocker, DOCKER };
+module.exports = { decideDocker, engineAnswers, DOCKER };
 
 // Only when run as the program (start-hidden.vbs), never when a check loads decideDocker.
 if (require.main === module) {

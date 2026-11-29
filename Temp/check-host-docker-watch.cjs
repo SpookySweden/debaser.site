@@ -48,4 +48,15 @@ assert.deepEqual(state, { misses: 0, attempts: 0, quietUntil: 0 });
 assert.deepEqual(story([false, false, true, false, false], start), [], 'a blip that comes back is not an outage');
 assert.deepEqual(story([false], start + 5 * MIN), [5], 'the third miss in a row since the answer acts');
 
-console.log('host docker watch checks passed (start-up grace, three misses, back-off 5/10/20/30, reset on answer)');
+// Only a version number means the engine is up (2026-11-29: `docker info` exited 0 printing an error, and the watch
+// took it for a working engine, so it never restarted Docker Desktop).
+const mod = require('../scripts/host/keep-running.cjs');
+assert.equal(typeof mod.engineAnswers, 'function', 'keep-running exports engineAnswers');
+const { engineAnswers } = mod;
+assert.equal(engineAnswers({ code: 0, out: '29.9.3' }), true, 'a version number is an engine that answers');
+assert.equal(engineAnswers({ code: 0, out: 'Error response from daemon: Docker Desktop is unable to start' }), false,
+  'an error printed with exit code 0 is not an engine');
+assert.equal(engineAnswers({ code: 0, out: '' }), false, 'nothing printed is not an engine');
+assert.equal(engineAnswers({ code: 1, out: '29.9.3' }), false, 'a failing exit is not an engine');
+
+console.log('host docker watch checks passed (start-up grace, three misses, back-off 5/10/20/30, reset on answer, only a version is an engine)');
