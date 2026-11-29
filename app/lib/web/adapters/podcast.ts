@@ -22,7 +22,7 @@ import { PLATFORM_HOSTS, PODCAST_FEEDS, type PodcastFeed } from '../hosts';
 import { safeFetchText } from '../safe-fetch';
 import { isAllowedUrl } from '../urls';
 import { MAX_TEXT_LENGTH, plausibleIsoDate, sanitiseText } from '../sanitise';
-import type { WebItem, WebItemKind, WebSource } from '../types';
+import type { PodcastType, WebItem, WebItemKind, WebSource } from '../types';
 import type { WebAdapter, WebAdapterDeps } from './types';
 import { child, childText, children, parseXml, type XmlElement } from './xml';
 
@@ -84,8 +84,14 @@ export function episodeExternalId(item: XmlElement, feed: PodcastFeed): string |
   return `${feed.key}-${createHash('sha256').update(basis).digest('hex').slice(0, 32)}`;
 }
 
+/** The show's `itunes:type`, when it says one of Apple's two words (`serial`: heard in order). */
+export function itunesType(channel: XmlElement | undefined): PodcastType | undefined {
+  const text = channel ? childText(channel, 'itunes:type')?.trim().toLowerCase() : undefined;
+  return text === 'serial' || text === 'episodic' ? text : undefined;
+}
+
 /** One `<item>` as a WebItem, or null when it is explicit, blocked, not audio/video, unidentifiable or undated. */
-export function toWebItem(item: XmlElement, feed: PodcastFeed, fetchedAt: string): WebItem | null {
+export function toWebItem(item: XmlElement, feed: PodcastFeed, fetchedAt: string, showType?: PodcastType): WebItem | null {
   if (item.name !== 'item') return null;
   if (isYes(childText(item, 'itunes:explicit')) || isYes(childText(item, 'itunes:block'))) return null;
   const kind = kindOf(item);
@@ -117,6 +123,7 @@ export function toWebItem(item: XmlElement, feed: PodcastFeed, fetchedAt: string
     ...(feed.artworkUrl ? { thumbnailUrl: feed.artworkUrl } : {}),
     ...(feed.licenseUrl ? { licenseUrl: feed.licenseUrl } : {}),
     ...(durationSeconds ? { durationSeconds } : {}),
+    ...(showType ? { itunesType: showType } : {}),
     publishedAt,
     fetchedAt,
   };
@@ -129,8 +136,9 @@ export function parseFeed(xml: string, feed: PodcastFeed, fetchedAt: string): We
   if (!channel) throw new Error('not an RSS feed');
   const seen = new Set<string>();
   const items: WebItem[] = [];
+  const showType = itunesType(channel);
   for (const entry of children(channel, 'item').slice(0, POD_MAX_ITEMS)) {
-    const item = toWebItem(entry, feed, fetchedAt);
+    const item = toWebItem(entry, feed, fetchedAt, showType);
     if (!item || seen.has(item.id)) continue;
     seen.add(item.id);
     items.push(item);

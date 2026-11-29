@@ -62,6 +62,9 @@ const DETAILS: Record<string, MediaDetails> = {
     overview: 'Mock overview of a show. Pick a season and an episode; only the servers holding it can play it.',
     runtimeMinutes: 24,
     genres: ['Mock'],
+    showType: 'Scripted',
+    keywords: ['mock'],
+    lastEpisodeMinutes: 24,
     seasons: [
       { season: 1, episodes: 6 },
       { season: 2, episodes: 6 },

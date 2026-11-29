@@ -1,5 +1,5 @@
 import { isMediaServerId, MEDIA_SERVERS } from './media-servers';
-import { titleToItem, type MediaCopy, type MediaDetails, type MediaTitle, type MediaType } from './media-titles';
+import { KEYWORD_MAX_LENGTH, KEYWORDS_MAX, SHOW_TYPE_MAX, titleToItem, type MediaCopy, type MediaDetails, type MediaTitle, type MediaType } from './media-titles';
 import { canonicalIso } from './rows';
 import { normaliseLanguage } from './language';
 import type { WebItem } from './types';
@@ -68,6 +68,13 @@ export function readDetails(value: unknown): MediaDetails | undefined {
   const language = normaliseLanguage(d.language);
   if (language) details.language = language;
   if (isWhole(d.runtimeMinutes, 1, 6000)) details.runtimeMinutes = d.runtimeMinutes;
+  const showType = text(d.showType, SHOW_TYPE_MAX);
+  if (showType) details.showType = showType;
+  if (Array.isArray(d.keywords)) {
+    const keywords = d.keywords.flatMap((keyword) => text(keyword, KEYWORD_MAX_LENGTH) ?? []).slice(0, KEYWORDS_MAX);
+    if (keywords.length > 0) details.keywords = keywords;
+  }
+  if (isWhole(d.lastEpisodeMinutes, 1, 6000)) details.lastEpisodeMinutes = d.lastEpisodeMinutes;
   const c = typeof d.collection === 'object' && d.collection !== null ? (d.collection as Record<string, unknown>) : null;
   const cName = c ? text(c.name, 300) : undefined;
   if (c && isWhole(c.id, 1, 999_999_999) && cName) {

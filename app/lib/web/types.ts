@@ -45,6 +45,20 @@ export type ReadingPlatform = 'paper' | 'news' | 'longread' | 'tech';
 
 export type WebItemKind = 'audio' | 'video' | 'image' | 'text' | 'other';
 
+export type PodcastType = 'serial' | 'episodic';
+
+/** The Internet Archive collections that tell an audiobook from music (SPEC-up-next.md "Which format"). */
+export const ARCHIVE_AUDIOBOOK_COLLECTIONS: readonly string[] = ['librivoxaudio', 'audio_bookspoetry'];
+export const ARCHIVE_MUSIC_COLLECTIONS: readonly string[] = ['etree', 'netlabels'];
+
+/** Of an item's collections (the Archive gives a string or a list), the ones above; undefined when none. */
+export function archiveFormatCollections(value: unknown): string[] | undefined {
+  const wanted = [...ARCHIVE_AUDIOBOOK_COLLECTIONS, ...ARCHIVE_MUSIC_COLLECTIONS];
+  const named = (Array.isArray(value) ? value : [value]).filter((name): name is string => typeof name === 'string').map((name) => name.toLowerCase());
+  const kept = wanted.filter((name) => named.includes(name));
+  return kept.length > 0 ? kept : undefined;
+}
+
 export type WebItem = {
   /** Ours: `${platform}:${externalId}`, unique across the stream. */
   id: string;
@@ -89,6 +103,16 @@ export type WebItem = {
    * ARXIV, HACKER NEWS). Absent on every other item.
    */
   outlet?: string;
+  /**
+   * A podcast episode only, when its feed says (`itunes:type`): `serial` = a story heard in order, `episodic` = any episode
+   * (UP NEXT, `../watch/up-next-series.ts`). Not saved with stored rows.
+   */
+  itunesType?: PodcastType;
+  /**
+   * An Internet Archive item only: those of its collections that say what sort of sound it is
+   * (`ARCHIVE_FORMAT_COLLECTIONS`), never the others (people's favourite lists among them). Not saved with stored rows.
+   */
+  collections?: string[];
   /**
    * On now (SPEC-live-streams.md): a Twitch channel that is broadcasting or a YouTube live broadcast. The row shows `● LIVE`
    * where a length goes; a live is read live, never saved into the stream. Absent on everything else.

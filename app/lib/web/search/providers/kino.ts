@@ -2,7 +2,7 @@ import { kinoItem } from '../../kino';
 import type { MediaDetails } from '../../media-titles';
 import { splitYear, vibePlan, yearOfDate } from '../../search-intent';
 import type { FetchLike } from '../../safe-fetch';
-import { detailsUrl, discoverUrl, keywordSearchUrl, searchUrl, TMDB_API_HOST, TMDB_MAX_PAGE, tmdbJson, toDetails, toKeywords, toRatedHits, totalPages, withTmdbToken, type RatedHit, type TmdbDiscover, type TmdbHit } from '../../tmdb';
+import { detailsWithKeywordsUrl, discoverUrl, keywordSearchUrl, searchUrl, TMDB_API_HOST, TMDB_MAX_PAGE, tmdbJson, toDetails, toKeywords, toRatedHits, totalPages, withTmdbToken, type RatedHit, type TmdbDiscover, type TmdbHit } from '../../tmdb';
 import type { WebItem } from '../../types';
 import { SearchProblemError, type ProviderPage, type SearchDeps, type SearchKind, type SearchOrder, type SearchPage, type SearchProvider } from '../types';
 
@@ -94,7 +94,7 @@ async function vibeSearch(words: string, page: number, fetchImpl: FetchLike, now
 
 /** Each hit's details, read at once; a failure leaves that one without. */
 async function withDetails(hits: readonly TmdbHit[], fetchImpl: FetchLike): Promise<(MediaDetails | undefined)[]> {
-  return Promise.all(hits.map((hit) => tmdbJson(detailsUrl(hit.type, hit.tmdbId), fetchImpl).then((body) => toDetails(body, hit.type) ?? undefined, () => undefined)));
+  return Promise.all(hits.map((hit) => tmdbJson(detailsWithKeywordsUrl(hit.type, hit.tmdbId), fetchImpl).then((body) => toDetails(body, hit.type) ?? undefined, () => undefined)));
 }
 
 /** Each title once (a year search asks twice), in the order found. */

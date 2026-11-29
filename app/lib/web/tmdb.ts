@@ -1,5 +1,5 @@
 import type { WatchOffer } from './kino';
-import type { MediaDetails } from './media-titles';
+import { DECIDING_KEYWORD, KEYWORD_MAX_LENGTH, KEYWORDS_MAX, SHOW_TYPE_MAX, type MediaDetails } from './media-titles';
 import { buildUrl, SafeFetchError, safeFetchJson, type FetchLike } from './safe-fetch';
 import { sanitiseText } from './sanitise';
 import { normaliseLanguage } from './language';
@@ -13,7 +13,8 @@ import { normaliseLanguage } from './language';
  * as a Bearer header by a wrapper around fetch; it is never put in an address, a log, an answer or an error.
  * Without it, nothing is asked and titles show their list's own words.
  *
- * Kept: title, date, overview, poster file, runtime, genres, and a show's seasons with their episode counts.
+ * Kept: title, date, overview, poster file, runtime, genres, and a show's seasons with their episode counts, its TMDB
+ * type, its keywords and its last episode's length (UP NEXT's story-or-any rule, SPEC-up-next.md).
  * Never kept or shown: vote_average, vote_count, popularity, or anything else that rates a title. The one use of a
  * rating (Luke, 2026-11-02, SPEC-web-sort.md): KINO's POPULAR order reads `vote_average` and `vote_count` from a
  * search answer (`toRatedHits`) to order titles on the server; they never leave search/providers/kino.ts.
@@ -82,6 +83,21 @@ export function toDetails(doc: unknown, type: 'movie' | 'tv'): MediaDetails | nu
       })
       .slice(0, SEASONS_MAX);
   }
+  if (type === 'tv') {
+    const showType = sanitiseText(d.type, SHOW_TYPE_MAX);
+    if (showType) details.showType = showType;
+    // Present when asked for with `detailsWithKeywordsUrl`: a show's are under `results`.
+    const listed = (d.keywords as { results?: unknown } | null | undefined)?.results;
+    const keywords = (Array.isArray(listed) ? listed : [])
+      .map((keyword) => sanitiseText((keyword as Record<string, unknown> | null)?.name, KEYWORD_MAX_LENGTH))
+      .filter((name) => name.length > 0)
+      .sort((a, b) => Number(DECIDING_KEYWORD.test(b)) - Number(DECIDING_KEYWORD.test(a)))
+      .slice(0, KEYWORDS_MAX);
+    if (keywords.length > 0) details.keywords = keywords;
+    // Only its length: the episode's own votes sit beside it and are never read.
+    const lastMinutes = whole((d.last_episode_to_air as { runtime?: unknown } | null | undefined)?.runtime, 1, 6000);
+    if (lastMinutes !== undefined) details.lastEpisodeMinutes = lastMinutes;
+  }
   return details;
 }
 
@@ -89,6 +105,13 @@ export function toDetails(doc: unknown, type: 'movie' | 'tv'): MediaDetails | nu
 export function detailsUrl(type: 'movie' | 'tv', tmdbId: number): string {
   if (!Number.isInteger(tmdbId) || tmdbId < 1 || tmdbId > 999_999_999) throw new TmdbError('bad number');
   return buildUrl(TMDB_API_HOST, ['3', type, String(tmdbId)], [['language', 'en-US']]);
+}
+
+/** One title's details as `toDetails` keeps them: a show's keywords come in the same answer. */
+export function detailsWithKeywordsUrl(type: 'movie' | 'tv', tmdbId: number): string {
+  const url = new URL(detailsUrl(type, tmdbId));
+  if (type === 'tv') url.searchParams.set('append_to_response', 'keywords');
+  return url.toString();
 }
 
 /** One title's details and, in the same answer, where it can be watched in every country (`toWatchOffer`). */
@@ -257,7 +280,7 @@ export async function searchTitles(words: string, fetchImpl: FetchLike): Promise
 /** TMDB's details, or null when TMDB does not know the number (404). Throws TmdbError on any other failure. */
 export async function fetchDetails(type: 'movie' | 'tv', tmdbId: number, fetchImpl: FetchLike): Promise<MediaDetails | null> {
   try {
-    const body = await safeFetchJson(detailsUrl(type, tmdbId), { allowedHosts: [TMDB_API_HOST], fetchImpl, timeoutMs: 8_000, maxBytes: 512 * 1024 });
+    const body = await safeFetchJson(detailsWithKeywordsUrl(type, tmdbId), { allowedHosts: [TMDB_API_HOST], fetchImpl, timeoutMs: 8_000, maxBytes: 512 * 1024 });
     return toDetails(body, type);
   } catch (error) {
     if (error instanceof SafeFetchError && error.status === 404) return null;

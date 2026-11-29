@@ -17,16 +17,17 @@
 import { PODCAST_FEEDS } from './hosts';
 import { IA_ALLOWED_HOSTS } from './adapters/internet-archive';
 import { OV_ALLOWED_HOSTS, OV_FETCH_TIMEOUT_MS } from './adapters/openverse';
-import { creatorName, episodeExternalId } from './adapters/podcast';
+import { creatorName, episodeExternalId, itunesType } from './adapters/podcast';
 import { child, childText, children, parseXml } from './adapters/xml';
 import { safeFetchJson, safeFetchText, type FetchLike } from './safe-fetch';
 import { sanitiseText } from './sanitise';
+import { archiveFormatCollections, type PodcastType } from './types';
 import { buildUrl, isSafeIdentifier } from './urls';
 import { MAX_WEB_FILES, type BarAudioPlatform, type WebAudioAnswer } from './web-audio';
 
 /** One playable file: what the bar shows, and where the browser is sent for it. */
 export type WebAudioFile = { title: string; seconds: number | null; url: string };
-export type WebAudioItem = { title: string; creator: string; files: WebAudioFile[] };
+export type WebAudioItem = { title: string; creator: string; files: WebAudioFile[]; itunesType?: PodcastType; collections?: string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_SECONDS = 7 * 24 * 60 * 60;
@@ -116,10 +117,12 @@ export function parseArchiveMetadata(id: string, body: unknown): WebAudioItem | 
   }
   if (out.length === 0) return null;
 
+  const collections = archiveFormatCollections(metadata.collection);
   return {
     title: sanitiseText(str(metadata.title), 300) || id,
     creator: sanitiseText(str(metadata.creator), 200),
     files: out,
+    ...(collections ? { collections } : {}),
   };
 }
 
@@ -134,10 +137,12 @@ export function parsePodcastEpisode(xml: string, externalId: string): WebAudioIt
     if (!(enclosure?.attrs.type ?? '').trim().toLowerCase().startsWith('audio/')) return null;
     const url = playableUrl(enclosure?.attrs.url);
     if (!url) return null;
+    const showType = itunesType(channel);
     return {
       title: sanitiseText(childText(item, 'title'), 300) || 'Untitled episode',
       creator: creatorName(childText(item, 'itunes:author') ?? childText(item, 'author')) ?? '',
       files: [{ title: '', seconds: secondsOf(childText(item, 'itunes:duration')), url }],
+      ...(showType ? { itunesType: showType } : {}),
     };
   }
   return null;
@@ -232,5 +237,11 @@ export async function resolveWebAudio(platform: BarAudioPlatform, externalId: st
 
 /** What the page is told: the words and running times, never the platform's file addresses. */
 export function answerFor(item: WebAudioItem): WebAudioAnswer {
-  return { title: item.title, creator: item.creator, files: item.files.map(({ title, seconds }) => ({ title, seconds })) };
+  return {
+    title: item.title,
+    creator: item.creator,
+    files: item.files.map(({ title, seconds }) => ({ title, seconds })),
+    ...(item.itunesType ? { itunesType: item.itunesType } : {}),
+    ...(item.collections ? { collections: item.collections } : {}),
+  };
 }

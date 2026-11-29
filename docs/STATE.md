@@ -55,8 +55,10 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
 - UP NEXT and YOUR YOUTUBE: `SPEC-up-next.md` (d152f610; Luke's 8 answers of 2026-11-28 in it). 9 steps, one push each. Step 1
   is live (2026-11-28): a `[ YOUR YOUTUBE ]` source in a room's queue search lists likes, followed channels' new videos and
   playlists' videos from the YouTube link; typing narrows; no database. Proved on a local mock server only: not yet tried with
-  Luke's own link (his press). Steps 2-9 not built; thumbs, a switch column and an ordinary-tabs table each wait for Luke's
-  typed OK.
+  Luke's own link (his press). Step 2 is live (2026-11-29), nothing visible: the rules underneath
+  (`app/lib/watch/up-next-format.ts`, `up-next-series.ts`; nothing on the site calls them yet) and the podcast type, Archive
+  collections and TMDB show type and keywords they read. Steps 3-9 not built; thumbs, a switch column and an ordinary-tabs
+  table each wait for Luke's typed OK.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in

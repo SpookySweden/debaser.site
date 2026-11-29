@@ -43,7 +43,23 @@ export type MediaDetails = {
   collection?: MediaCollection;
   /** TMDB's `original_language` (`normaliseLanguage`), for the row's language flag. */
   language?: string;
+  /** Shows only, for UP NEXT's story-or-any rule: TMDB's own `type` (`Scripted`, `Miniseries`, `Reality`...). */
+  showType?: string;
+  /** Shows only, for the same rule: TMDB's keyword names (`anthology`, `sitcom`...). */
+  keywords?: string[];
+  /**
+   * Shows only, for the same rule: the length of the last episode aired (`last_episode_to_air.runtime`), for the many
+   * shows TMDB gives no `episode_run_time` (The Amazing World of Gumball among them). Never shown.
+   */
+  lastEpisodeMinutes?: number;
 };
+
+export const SHOW_TYPE_MAX = 40;
+/** Kept small: the saved details have a size limit in the database. */
+export const KEYWORDS_MAX = 30;
+/** The keywords UP NEXT's rule reads: kept first, so the cut above never loses one. */
+export const DECIDING_KEYWORD = /^(sitcom|anthology( series)?|game[ -]?show)$/i;
+export const KEYWORD_MAX_LENGTH = 50;
 
 /** A TMDB collection: a film series such as all the Star Wars films. */
 export type MediaCollection = { id: number; name: string; posterPath?: string };

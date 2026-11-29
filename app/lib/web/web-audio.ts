@@ -1,5 +1,5 @@
 import type { AudioTrack } from '../audio/tracks';
-import { PLATFORM_LABELS, type WebItem, type WebPlatform } from './types';
+import { archiveFormatCollections, PLATFORM_LABELS, type PodcastType, type WebItem, type WebPlatform } from './types';
 import { isSafeIdentifier } from './urls';
 
 /**
@@ -79,6 +79,9 @@ export type WebAudioAnswer = {
   title: string;
   creator: string;
   files: { title: string; seconds: number | null }[];
+  /** For UP NEXT: a podcast's `itunes:type`, and an Archive item's collections that tell its format (`WebItem`). */
+  itunesType?: PodcastType;
+  collections?: string[];
 };
 
 /** A running time as the player's lists write it (`m:ss`, or `h:mm:ss`), or `--:--` when unknown. */
@@ -118,5 +121,8 @@ export function readWebAudioAnswer(body: unknown): WebAudioAnswer | null {
       title: typeof file.title === 'string' ? file.title : '',
       seconds: typeof file.seconds === 'number' && Number.isFinite(file.seconds) ? file.seconds : null,
     }));
-  return files.length > 0 ? { title: record.title, creator: record.creator, files } : null;
+  if (files.length === 0) return null;
+  const itunesType = record.itunesType === 'serial' || record.itunesType === 'episodic' ? record.itunesType : null;
+  const collections = archiveFormatCollections(record.collections);
+  return { title: record.title, creator: record.creator, files, ...(itunesType ? { itunesType } : {}), ...(collections ? { collections } : {}) };
 }

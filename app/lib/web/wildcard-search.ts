@@ -1,7 +1,7 @@
 import { isWildcardServer, MEDIA_SERVERS, serverHost, type MediaServer, type MediaServerId } from './media-servers';
 import { titleToItem, type MediaCopy, type MediaDetails } from './media-titles';
 import { SafeFetchError, safeFetchText, type FetchLike } from './safe-fetch';
-import { detailsUrl, searchTitles, tmdbJson, toDetails, withTmdbToken, type TmdbHit } from './tmdb';
+import { detailsWithKeywordsUrl, searchTitles, tmdbJson, toDetails, withTmdbToken, type TmdbHit } from './tmdb';
 import type { WebItem } from './types';
 
 /**
@@ -85,7 +85,7 @@ export async function wildcardSearch(
     const rows = await Promise.all(hits.map(async (hit) => {
       const held = (await Promise.all(servers.map(async (server) => ((await serverHolds(server, hit, deps.askServer, askedAt)) ? server : null)))).filter((server) => server !== null);
       if (held.length === 0) return null;
-      const read = await tmdbJson(detailsUrl(hit.type, hit.tmdbId), asking).then((body) => toDetails(body, hit.type) ?? undefined).catch(() => undefined);
+      const read = await tmdbJson(detailsWithKeywordsUrl(hit.type, hit.tmdbId), asking).then((body) => toDetails(body, hit.type) ?? undefined).catch(() => undefined);
       return hitToItem(hit, held, fetchedAt, read);
     }));
     return rows.filter((row) => row !== null);

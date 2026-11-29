@@ -14,7 +14,7 @@ import { PLATFORM_HOSTS } from '../hosts';
 import { safeFetchJson } from '../safe-fetch';
 import { buildUrl, isAllowedUrl, isSafeIdentifier } from '../urls';
 import { MAX_TEXT_LENGTH, plausibleIsoDate, sanitiseText } from '../sanitise';
-import type { WebItem, WebItemKind, WebSource } from '../types';
+import { archiveFormatCollections, type WebItem, type WebItemKind, type WebSource } from '../types';
 import type { WebAdapter, WebAdapterDeps } from './types';
 import { normaliseLanguage } from '../language';
 
@@ -36,6 +36,7 @@ export const IA_FIELDS = [
   'licenseurl',
   'access-restricted-item',
   'language',
+  'collection',
 ] as const;
 
 const MEDIATYPE_KINDS: Record<string, WebItemKind> = {
@@ -119,6 +120,7 @@ export function toWebItem(doc: unknown, fetchedAt: string): WebItem | null {
   const description = sanitiseText(joined(record.description, ' '), MAX_TEXT_LENGTH) || undefined;
   const licence = licenceUrl(record.licenseurl);
   const language = normaliseLanguage(first(record.language));
+  const collections = archiveFormatCollections(record.collection);
 
   return {
     id: `internet_archive:${id}`,
@@ -135,6 +137,7 @@ export function toWebItem(doc: unknown, fetchedAt: string): WebItem | null {
     ...(kind === 'audio' || kind === 'video' || kind === 'text' ? { embedUrl: buildUrl(HOST, ['embed', id]) } : {}),
     ...(licence ? { licenseUrl: licence } : {}),
     ...(language ? { language } : {}),
+    ...(collections ? { collections } : {}),
     publishedAt,
     fetchedAt,
   };
