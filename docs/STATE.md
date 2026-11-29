@@ -16,7 +16,8 @@ working sessions' status notes.
   2026-11-29 09:18-09:31Z the database was down: Docker Desktop "unable to start" after the watch's own restart, and the
   watch took that error for a working engine. Fixed (05abacc5, installed, keep-running restarted 09:38Z): only a version
   number counts as "up"; the restart waits 40 s after `wsl --shutdown`. A game on SERVER (Hearthstone, 2026-11-29) pins
-  all 6 cores: REMOTE's engines then miss the 2 s availability ask and vanish from the list (fix building).
+  all 6 cores: REMOTE's engines then missed the 2 s availability ask and vanished from the list. Fixed (59dadbbe, live
+  2026-11-29): the ask waits 5 s, opening REMOTE's list asks again, and the owner sees THE PC's NOT ANSWERING line.
 - Also on SERVER: SSH (key only), Tailscale (`debaser-server`, nothing public), LibGen through a Proton WireGuard split
   tunnel plus the shadow proxy behind `/shadow`, SUNSHINE's screen engine (`G:\DEBASER-HOST\engine`).
 - The gaming PC (192.168.0.30, SSH alias `gaming-pc` from SERVER) is a SCREENS device and, since 2026-11-27, the heavy
@@ -139,6 +140,11 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   line under the route says which way and why, and through the site the month's use of 20 GB. Proved locally by
   `scripts/drive-screens-site.cjs` (13 of 13). NOT proved: Luke's own try away from home (the hotspot steps went to
   the coordinator), hard NAT, hotel or campus networks.
+- REMOTE's list (59dadbbe, 2026-11-29, Luke: "Yes, fix it (Recommended)"): opening it asks both machines again at once
+  (a room opening is still held to one ask in 10 s); the site waits 5 s for an engine's "is it there?" (hellos and
+  settings keep 2 s); for the owner, a silent PC shows `[ THE PC :: NOT ANSWERING RIGHT NOW: TRY AGAIN ]` in its place,
+  which asks again (`ASKING IT AGAIN`) and gives way to THE PC when it answers; strangers still see nothing. Proved by
+  `Temp/check-screens-host-list.cjs` and `scripts/drive-remote-list.cjs` (pretend engines, local mock server, 4 of 4).
 - REMOTE from any Wi-Fi (REMOTE-ANYWHERE; plan `remote-anywhere-plan.md` in the 69ad notes folder): three ways, tried in
   order: the direct line as today; a port on his router opened by the PC's engine itself (his "Yes, automatically"; the
   Virgin Hub 5 answers and has a public address, seen 2026-11-28); and through the site as the slow fallback (Luke,
