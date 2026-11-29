@@ -14,6 +14,8 @@ import { LOCAL_TRACKS, buildQueue } from '../lib/audio/tracks';
 import { useAuth } from './AuthProvider';
 import { prepareForAnalysis, reloadingPlainly, willReloadPlainly } from '../lib/watch/audio-tap';
 import { noteHistory } from '../lib/recommender/history';
+import { radioState } from '../lib/audio/radio';
+import { barEnd, noteBarRanOut } from '../lib/watch/up-next-bar';
 import { everPressed, soundJustCame, soundRefused, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
 
 /**
@@ -51,8 +53,8 @@ export type MusicPlayerValue = {
   duration: number;
   volume: number;
   /**
-   * True when the track on the display repeats itself; false when the queue walks on at the end of
-   * it.
+   * True when the track on the display repeats itself; false when it ends (the next thing queued, or the
+   * bar stops and shows UP NEXT).
    *
    * **The effective answer, not the switch's.** Two things can say "repeat this one": the shelf's
    * own switch, and a file that carries its own repeat because it is short enough to behave like a
@@ -143,7 +145,7 @@ export type MusicPlayerValue = {
   /** Reads the shelf again, after an upload or a track dropped into the bucket. */
   refresh: () => void;
   /**
-   * What plays before the shelf walks on: songs put there by a song panel's ADD TO QUEUE or PLAY NEXT.
+   * What plays next, after what is on: songs put there by a song panel's ADD TO QUEUE or PLAY NEXT.
    * NEXT and the end of a track take the first of these, if there is one, before the shelf's next file.
    */
   upNext: AudioTrack[];
@@ -201,7 +203,7 @@ export type OwnRoomBinding = {
    */
   takeNext: () => { track: AudioTrack } | 'other' | null;
   /**
-   * Asked at a song's end, before walking on: true on a device of yours that follows another (Luke, 2026-11-27, 2A; the keeper's
+   * Asked at a song's end, before moving on: true on a device of yours that follows another (Luke, 2026-11-27, 2A; the keeper's
    * device-lead.ts), whose bar waits for the device that leads to move the room on rather than moving it on twice.
    */
   waitAtEnd?: () => boolean;
@@ -311,7 +313,7 @@ function persistSettings(settings: StoredSettings): void {
 }
 
 /**
- * What happens when a track ends: repeat it, or walk on.
+ * What happens when a track ends: repeat it, or move on.
  *
  * A pure function rather than a line inside the effect, and it is written out for one reason: this is
  * the rule two *different* loop switches feed, and a rule that lives in a `useEffect` cannot be tested
@@ -444,6 +446,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   /** Your own room (`bindOwnRoom`): its queue is up-next whenever you are not hosting a live room. */
   const [ownBinding, setOwnBinding] = useState<OwnRoomBinding | null>(null);
   const ownRef = useRef<OwnRoomBinding | null>(null);
+  /** The files of the list last pressed as one (`playList`), in its order; empty for one thing. */
+  const pressedList = useRef<string[]>([]);
   /** The file that was last handed over (`assign`): `handedOver` outlives its song when the shelf walks on from it. */
   const handedSrc = useRef<string | null>(null);
   const [allowedSrc, setAllowedSrc] = useState<string | null>(null);
@@ -827,6 +831,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   }, [index, queue]);
 
   const enqueue = useCallback((wanted: AudioTrack, where: 'end' | 'next') => {
+    noteBarRanOut(null);
     // While you host a room your up-next is its queue.
     const bound = roomRef.current;
     if (bound !== null && bound.hosting) {
@@ -850,9 +855,9 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     setUpNext(tracks);
   }, []);
 
-  // Ending: repeat this one, or walk on to the next. Looping is done here rather than
-  // with the element's own `loop` attribute, because the switch means "repeat this
-  // one" - with it off, the queue keeps going, which is what a shelf of demos wants.
+  // Ending: repeat this one, take the next thing queued, or, with nothing queued, stop and show UP NEXT
+  // (SPEC-up-next.md step 4; the bar used to walk on down the shelf). Looping is done here rather than with the
+  // element's own `loop` attribute, because the switch means "repeat this one".
   //
   // Which switch decides is `repeatOnEnd` (above), which is pure so that the separation between the
   // handed-over track's repeat and the shelf's can be tested. The two are deliberately independent: a
@@ -864,7 +869,12 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
     const onEnded = () => {
       // In a room the room moves on (WatchRoom listens to this element's `ended` itself).
-      if (roomRef.current !== null) return;
+      if (roomRef.current !== null) {
+        // Your own room's screen is drawn even folded away, where nobody sees its UP NEXT: the end is noted, so the bar
+        // can show the cards instead (BarUpNext.tsx).
+        if (roomRef.current.roomId === ownRef.current?.roomId && queue[index] !== undefined) noteBarRanOut(queue[index].src);
+        return;
+      }
 
       if (repeatOnEnd(ownLoop, loop) === 'repeat') {
         audio.currentTime = 0;
@@ -886,8 +896,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
         return;
       }
 
-      // A song queued by hand goes first; otherwise the shelf walks on. Whatever the browser did with
-      // `paused` on the way here, the next track plays.
+      // A song queued by hand goes first. Whatever the browser did with `paused` on the way here, the next track
+      // plays.
       setAllowedSrc(null);
       const took = playUpNext();
       // A video's turn in your room: it plays on the room's screen, and the bar waits.
@@ -896,20 +906,30 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
         return;
       }
       if (took === 'none') {
-        // Nothing to walk on to (a lone WEB track, which never repeats itself, on a shelf that did not
-        // load): stop, rather than show PAUSE over a track that has ended.
-        if (queue.length <= 1) {
+        // Nothing queued: the rest of a list pressed as one, or PLAY FOR YOU's shelf, carries on; otherwise the
+        // queue has ended, and the bar stops (rather than show PAUSE over a track that has ended) and says so.
+        const end = barEnd({ shelf: queue.map((one) => one.src), at: index, list: pressedList.current, radio: radioState().on });
+        if (end.do === 'stop') {
           setPlaying(false);
+          if (queue[index] !== undefined) noteBarRanOut(queue[index].src);
           return;
         }
-        setIndex((current) => nextIndex(current, queue.length));
+        setIndex(end.to);
       }
       setPlaying(true);
     };
 
     audio.addEventListener('ended', onEnded);
     return () => audio.removeEventListener('ended', onEnded);
-  }, [loop, ownLoop, playUpNext, queue.length]);
+  }, [index, loop, ownLoop, playUpNext, queue]);
+
+  // Anything playing, or another file on the bar, and it has not run out any more: the UP NEXT cards go.
+  useEffect(() => {
+    if (playing) noteBarRanOut(null);
+  }, [playing]);
+  useEffect(() => {
+    noteBarRanOut(null);
+  }, [track?.src]);
 
   useEffect(() => {
     if (audioRef.current !== null) audioRef.current.volume = volume;
@@ -1122,6 +1142,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
         if (picked !== undefined) roomRef.current?.onPlay([picked]);
         return;
       }
+      pressedList.current = [];
       setIndex(Math.min(Math.max(target, 0), Math.max(queue.length - 1, 0)));
       setPlaying(true);
     },
@@ -1136,11 +1157,12 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * plays that song rather than the shelf's next track.
    *
    * `rest` (`playList`) are queued straight after it, in order, when the shelf does not hold them: a WEB
-   * audiobook's later chapters, so the shelf walks on through the book.
+   * audiobook's later chapters. Pressed as one list, it plays through to its own end (`pressedList`, `barEnd`).
    */
   const startTracks = useCallback(
     (wanted: AudioTrack, rest: AudioTrack[], origin?: PlayOrigin, start?: PlayStart) => {
       if (start?.follow !== true) stopFollowing('');
+      pressedList.current = rest.length === 0 ? [] : [wanted, ...rest].map((one) => one.src);
 
       // A song pressed again is asked about again, if it is barred: the allowance was for one play.
       setAllowedSrc(null);
@@ -1293,6 +1315,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       // A hand-over is automatic - a profile's song arriving because a page was opened - so it does not
       // get to break a follow (or a room) the reader chose. Nobody pressed anything.
       if (isFollowing() || roomRef.current !== null) return;
+      pressedList.current = [];
 
       setAllowedSrc(null);
       setError(null);

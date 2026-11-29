@@ -18,19 +18,24 @@ export type UpNextKey = 'play' | 'add' | 'login' | null;
 const MARK: Record<string, MediaMarkKind> = { video: 'video', book: 'text', music: 'audio', podcast: 'audio', audiobook: 'audio', audio: 'audio' };
 
 /**
- * UP NEXT (SPEC-up-next.md step 3): up to three cards on a room's black screen once its queue has ended, over the
- * three keys. Nothing plays until a key is pressed. Each card: the source's own picture (else the kind's mark), title,
+ * UP NEXT (SPEC-up-next.md steps 3 and 4): up to three cards on a room's black screen once its queue has ended, over the
+ * three keys, or above the player bar once its queue has (BarUpNext.tsx). Nothing plays until a key is pressed. Each card: the source's own picture (else the kind's mark), title,
  * maker, one line saying why, which of the three it is, and one key. The thumbs of a later step are not drawn.
  */
+/** What the keys say under [ EXPLAIN ], where the room's words don't fit (the player bar): what it does, and when. */
+export type UpNextWords = { key: readonly [string, string]; close: readonly [string, string] };
+
 export default function UpNextCards({
   state,
   keyKind,
   onPress,
+  words,
 }: {
   state: UpNextState;
   keyKind: UpNextKey;
   /** Adds the card's thing to the room; the words are what its key then reads. Throws with words fit to show. */
   onPress: (card: Candidate) => Promise<string | null>;
+  words?: UpNextWords;
 }) {
   // Nothing to say (not looked yet, closed, or nothing fitted): the screen still keeps this place.
   if (!state.looking && state.cards.length === 0) return null;
@@ -43,7 +48,7 @@ export default function UpNextCards({
           className={PLATE_ON_BLACK}
           onClick={state.close}
           title="Close"
-          {...explain('Closes the UP NEXT picks, leaving the three keys.', 'They come back the next time the queue runs out.')}
+          {...explain(words?.close[0] ?? 'Closes the UP NEXT picks, leaving the three keys.', words?.close[1] ?? 'They come back the next time the queue runs out.')}
           data-up-next-close
         >
           [ ✕ ]
@@ -54,7 +59,7 @@ export default function UpNextCards({
       ) : (
         <ul className="flex w-full flex-wrap items-start justify-center gap-3">
           {state.cards.map((card) => (
-            <Card key={`${card.job}:${card.ref}`} card={card} keyKind={keyKind} onPress={onPress} />
+            <Card key={`${card.job}:${card.ref}`} card={card} keyKind={keyKind} onPress={onPress} help={words?.key} />
           ))}
         </ul>
       )}
@@ -62,7 +67,7 @@ export default function UpNextCards({
   );
 }
 
-function Card({ card, keyKind, onPress }: { card: Candidate; keyKind: UpNextKey; onPress: (card: Candidate) => Promise<string | null> }) {
+function Card({ card, keyKind, onPress, help }: { card: Candidate; keyKind: UpNextKey; onPress: (card: Candidate) => Promise<string | null>; help?: readonly [string, string] }) {
   const [broken, setBroken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [words, setWords] = useState<string | null>(null);
@@ -104,8 +109,8 @@ function Card({ card, keyKind, onPress }: { card: Candidate; keyKind: UpNextKey;
           disabled={busy || words !== null}
           onClick={() => void press()}
           {...explain(
-            keyKind === 'play' ? 'Queues this on the room’s screen, so it starts.' : 'Adds this to your list in the room.',
-            keyKind === 'play' ? 'The same as adding it in the queue search with a crown.' : 'Somebody with a crown puts it into the queue.',
+            help?.[0] ?? (keyKind === 'play' ? 'Queues this on the room’s screen, so it starts.' : 'Adds this to your list in the room.'),
+            help?.[1] ?? (keyKind === 'play' ? 'The same as adding it in the queue search with a crown.' : 'Somebody with a crown puts it into the queue.'),
           )}
           data-up-next-key={keyKind}
         >

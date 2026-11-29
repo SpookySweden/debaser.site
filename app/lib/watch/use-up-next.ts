@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { gatherUpNext, type GatherInput } from './up-next-gather';
 import { endedEntry, type Candidate } from './up-next-pick';
-import type { WatchRoomRead } from './types';
+import type { WatchQueueEntry, WatchRoomRead } from './types';
 
 /**
  * UP NEXT's cards for this browser (SPEC-up-next.md step 3). They are worked out when the queue ends, once, and kept
@@ -39,10 +39,11 @@ export type UpNextState = { looking: boolean; cards: Candidate[]; close: () => v
  * after a close, or when nothing fitted: the screen keeps the cards' place, so its keys do not move under a pointer.
  *
  * `allowed`: no PLAY FOR YOU, loop or following (`cardsAllowed`). `ready`: the site's own files have been read.
+ * `ran`: the ending the player bar names (`barEnded`), in place of the room's own; the same ending has the same cards.
  */
-export function useUpNext(input: Omit<GatherInput, 'ended' | 'read'> & { read: WatchRoomRead; allowed: boolean; ready: boolean }): UpNextState | null {
-  const { read, userId, allowed, ready } = input;
-  const ended = allowed ? endedEntry(read) : null;
+export function useUpNext(input: Omit<GatherInput, 'ended' | 'read'> & { read: WatchRoomRead; allowed: boolean; ready: boolean; ran?: WatchQueueEntry | null }): UpNextState | null {
+  const { read, userId, allowed, ready, ran } = input;
+  const ended = !allowed ? null : ran === undefined ? endedEntry(read) : ran;
   const key = ended === null ? null : `${read.room.id}:${ended.id}:${ended.playIndex ?? ''}:${userId ?? ''}`;
   const found = useSyncExternalStore(
     subscribe,

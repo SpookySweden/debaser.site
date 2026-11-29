@@ -1,12 +1,14 @@
 /*
- * Drives UP NEXT (SPEC-up-next.md step 3) in a real browser, on a local dev server with mock data only:
+ * Drives UP NEXT (SPEC-up-next.md steps 3 and 4) in a real browser, on a local dev server with mock data only:
  *
  *   1. A video ends in your room: the black screen shows UP NEXT, at most three cards, all videos, with the three keys
  *      still there. Nothing plays by itself, and the same three stay when the window is folded away and brought back.
  *   2. The QUEUE window's first tab reads QUEUE.
  *   3. [ ▶ PLAY ] on a card puts it on, and the cards go.
- *   4. A song ends in your own room: the bar walks on to the next site song, so no cards (step 4 changes this and must
- *      flip it). A song ends in a live room: the cards are all music.
+ *   4. A song ends on the player bar with nothing queued: it STOPS (it used to walk on down the shelf) and shows the three
+ *      cards above the bar, off its keys; nothing plays until pressed; a press plays; the close key puts them away. With
+ *      your room's window open, its screen has them instead; folded away, the bar does. A song ends in a live room: the
+ *      cards are all music.
  *   5. A live room, two accounts: each sees its own cards, closing one's leaves the other's; the one without a crown
  *      presses [ + ADD ] (it waits on their list, nothing plays); the host plays a card and both screens' cards go.
  *      The queue search's own ADD keys still add as they did (their list, and straight into the queue).
@@ -117,9 +119,22 @@ const AS_OTHER = `(() => {
 /* --- driving -------------------------------------------------------------------------------------- */
 
 const pageErrors = [];
-async function newContext(browser, { shortSongs = false } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+/** Every audio or video element that was told to play, and what it was told: the bar's own audio is not in the page. */
+const PLAYS = `(() => {
+  const play = HTMLMediaElement.prototype.play;
+  window.__played = new Set();
+  window.__starts = [];
+  HTMLMediaElement.prototype.play = function () {
+    window.__played.add(this);
+    // The address just set first: currentSrc still names the file before until the browser gets to the new one.
+    window.__starts.push(String(this.getAttribute('src') || this.currentSrc));
+    return play.call(this);
+  };
+})()`;
+async function newContext(browser, { shortSongs = false, viewport = { width: 1440, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport });
   await context.addInitScript(SEED);
+  await context.addInitScript(PLAYS);
   await context.route(
     (url) => !['localhost', '127.0.0.1'].includes(url.hostname),
     (route) => {
@@ -318,7 +333,6 @@ async function goLive(context, title) {
   return host;
 }
 
-// A live room: in your own room the player bar walks on to the next of the site's songs, so a queue of songs never runs out there.
 async function songs(browser) {
   console.log('A SONG ENDS IN A LIVE ROOM');
   const context = await newContext(browser);
@@ -341,43 +355,241 @@ async function songs(browser) {
   await context.close();
 }
 
-/*
- * Own room after music: no cards until step 4. When a song ends there the player bar walks on to the next of the site's
- * songs, so the queue never runs out. Step 4 stops that walk ("the bar stops instead of walking the shelf",
- * SPEC-up-next.md): it must flip these asserts to expect cards.
- */
-async function ownSongs(browser) {
-  console.log('A SONG ENDS IN YOUR OWN ROOM: THE BAR WALKS ON, SO NO CARDS (until step 4)');
-  const context = await newContext(browser, { shortSongs: true });
-  const page = await newPage(context, 'own song');
-  await visit(page, '/files?kind=audio');
-  const onNow = () =>
-    page.evaluate(() => {
-      const kept = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[],"queue":[]}');
-      const room = kept.rooms.find((one) => one.origin === 'music' && one.endedAt === null);
-      return kept.queue.find((row) => row.id === room?.currentEntryId)?.link?.url ?? null;
-    });
-  // The middle key walks paused, looping, playing: stop on playing, with repeat off.
-  const key = page.getByRole('button', { name: /^(Playing|Looping|Paused)$/ }).first();
+/* --- the player bar ------------------------------------------------------------------------------- */
+
+const BAR = '[data-bar-up-next]';
+const starts = (page) => page.evaluate(() => [...window.__starts]);
+const sounding = (page) => page.evaluate(() => [...window.__played].some((one) => !one.paused && !one.ended));
+const middleKey = (page) => page.getByRole('button', { name: /^(Playing|Looping|Paused)$/ }).first();
+/** The middle key walks paused, looping, playing: stop on playing, with repeat off. */
+async function playOnce(page) {
+  const key = middleKey(page);
   for (let press = 0; press < 4 && (await key.getAttribute('title')) !== 'Playing'; press += 1) {
     await key.click();
     await sleep(700);
   }
-  const seen = new Set();
-  const until = Date.now() + 20000;
-  while (Date.now() < until && seen.size < 3) {
-    const url = await onNow();
-    if (url !== null) seen.add(url);
-    assert.equal(await page.locator('[data-up-next]').count(), 0, 'no cards while the bar walks on');
+  assert.equal(await key.getAttribute('title'), 'Playing', 'the bar is playing, repeat off');
+}
+const barCards = (page) =>
+  page.evaluate((where) => [...document.querySelectorAll(`${where} [data-up-next-card]`)].map((card) => ({
+    job: card.getAttribute('data-up-next-card'),
+    ref: card.getAttribute('data-up-next-ref'),
+    format: card.getAttribute('data-up-next-format'),
+    why: card.querySelector('[data-up-next-why]')?.textContent ?? '',
+    key: card.querySelector('button, a')?.textContent.trim() ?? null,
+  })), BAR);
+async function waitBarCards(page, who) {
+  await page.waitForSelector(`${BAR} [data-up-next="shown"]`, { timeout: 60000 }).catch(() => {
+    throw new Error(`${who}: no UP NEXT cards above the bar (${page.url()})`);
+  });
+  return barCards(page);
+}
+const noBarCards = (page, who) =>
+  page.waitForFunction((where) => document.querySelector(where) === null, BAR, { timeout: 20000 }).catch(() => {
+    throw new Error(`${who}: the cards above the bar did not go`);
+  });
+/** Nothing sounds and nothing is told to play for a while: no autoplay, and no walking on down the shelf. */
+async function barStaysStopped(page, who, ms = 7000) {
+  const before = (await starts(page)).length;
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    assert.equal(await sounding(page), false, `${who}: nothing sounds`);
     await sleep(300);
   }
-  assert.ok(seen.size >= 2, `the bar walked on to the next song (${seen.size} songs heard)`);
+  assert.equal((await starts(page)).length, before, `${who}: nothing was told to play`);
+}
+/** Where the cards' box stands against the bar: the bar's keys are reachable and none of them is under it. */
+const boxAndBar = (page) =>
+  page.evaluate((where) => {
+    const box = document.querySelector(`${where} > div`).getBoundingClientRect();
+    const top = window.innerHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--music-top'));
+    const name = (key) => (key.getAttribute('aria-label') ?? key.textContent).trim().replace(/\s+/g, ' ').slice(0, 40);
+    const keys = [...document.querySelectorAll('button, a[href], input')].filter((key) => key.closest(where) === null && key.getClientRects().length > 0);
+    const middle = (key) => {
+      const rect = key.getBoundingClientRect();
+      return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    };
+    // The bar's own keys: below its top and really on top there (page buttons scrolled behind the bar are not).
+    const barKeys = keys.filter((key) => middle(key)[1] >= top && middle(key)[1] < window.innerHeight && key.contains(document.elementFromPoint(...middle(key))));
+    // And anything below that line that the box itself is over.
+    const hidden = keys.filter((key) => middle(key)[1] >= top && document.elementFromPoint(...middle(key))?.closest(where) != null);
+    const covered = keys.filter((key) => {
+      const [x, y] = middle(key);
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    });
+    const close = document.querySelector(`${where} [data-up-next-close]`);
+    return {
+      box: [box.left, box.top, box.width, box.height].map(Math.round),
+      barTop: Math.round(top),
+      screen: [window.innerWidth, window.innerHeight],
+      aboveBar: box.bottom <= top + 1,
+      barKeys: barKeys.length,
+      hiddenBarKeys: hidden.map(name),
+      covered: covered.map(name),
+      closeReachable: close.contains(document.elementFromPoint(...middle(close))),
+      wide: document.documentElement.scrollWidth,
+    };
+  }, BAR);
+
+async function ownSongs(browser) {
+  console.log('A SONG ENDS ON THE PLAYER BAR: IT STOPS, AND SHOWS UP NEXT');
+  const context = await newContext(browser, { shortSongs: true, viewport: { width: 1366, height: 768 } });
+  const page = await newPage(context, 'bar');
+  await visit(page, '/files?kind=audio');
+  assert.equal(await page.locator(BAR).count(), 0, 'no cards before anything has played');
+  await playOnce(page);
+  assert.ok((await page.locator('[data-sound-graph]').count()) > 0, 'the sound graph is there');
+  assert.equal(await page.locator(BAR).count(), 0, 'no cards while the song plays');
+  const list = await waitBarCards(page, 'bar');
+  threeAtMost(list, 'music');
+  assert.equal(await middleKey(page).getAttribute('title'), 'Paused', 'the bar reads paused: it stopped');
+  const heard = [...new Set((await starts(page)).filter((src) => src.includes(SONG_HOST)))];
+  assert.equal(heard.length, 1, `only the one song was ever played: no walking on (${heard.join(', ')})`);
+  assert.ok(!list.some((card) => card.ref === heard[0]), 'what just ended is not offered');
+  assert.deepEqual([...new Set(list.map((card) => card.key))], ['[ ▶ PLAY ]']);
+  pass(`the song ended and the bar stopped: ${names(list)}`);
+
+  await barStaysStopped(page, 'bar');
+  assert.deepEqual((await barCards(page)).map((card) => card.ref), list.map((card) => card.ref), 'the same cards, not reshuffled');
+  pass('nothing played by itself in 7 seconds, and the cards stayed as they were');
+
+  const at = await boxAndBar(page);
+  note(`at ${at.screen.join('x')} the box is x ${at.box[0]}, y ${at.box[1]}, ${at.box[2]} wide, ${at.box[3]} tall; the bar starts at y ${at.barTop}; keys under the box: ${at.covered.join(' | ') || 'none'}`);
+  assert.equal(at.aboveBar, true, 'the box stands above the bar');
+  assert.ok(at.barKeys >= 4, `the bar's keys were found (${at.barKeys})`);
+  assert.deepEqual(at.hiddenBarKeys, [], "none of the bar's keys is covered");
+  assert.equal(at.closeReachable, true, 'the close key can be pressed');
+  await page.screenshot({ path: join(SHOTS, '4-bar.png') });
+  pass(`the box is above the bar and covers none of its ${at.barKeys} keys`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(1200);
+  // A narrow screen folds the player to its tile unless it was chosen open; folded, no box. Open it.
+  // (On a local dev server Next's own badge lies over the tile, so the tile itself is told to be clicked.)
+  if ((await page.locator(BAR).count()) === 0) await page.getByRole('button', { name: /\[ ♪ PLAY(ER|ING) \]/ }).evaluate((tile) => tile.click());
+  await waitBarCards(page, 'narrow');
+  const narrow = await boxAndBar(page);
+  await page.screenshot({ path: join(SHOTS, '4b-bar-narrow.png') });
+  const without = await page.evaluate((where) => {
+    const box = document.querySelector(where);
+    box.style.display = 'none';
+    const wide = document.documentElement.scrollWidth;
+    box.style.display = '';
+    return wide;
+  }, BAR);
+  assert.ok(narrow.box[0] >= 0 && narrow.box[0] + narrow.box[2] <= 390, `inside a 390 wide screen (${narrow.box.join(',')})`);
+  assert.equal(narrow.wide, without, 'the box adds no sideways scroll');
+  note(`at 390: box ${narrow.box.join(',')}, page width ${narrow.wide} with it and ${without} without`);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await sleep(800);
+
+  const pick = list.find((card) => card.ref.includes(SONG_HOST));
+  assert.ok(pick !== undefined, `one of the site's songs is offered: ${names(list)}`);
+  const before = (await starts(page)).length;
+  await page.locator(`${BAR} [data-up-next-ref="${pick.ref}"] [data-up-next-key]`).click();
+  await noBarCards(page, 'bar, pressed');
+  await page.waitForFunction(([count, ref]) => window.__starts.slice(count).includes(ref) && [...window.__played].some((one) => !one.paused && one.currentTime > 0.3), [before, pick.ref], { timeout: 20000 });
+  pass(`[ ▶ PLAY ] played ${pick.ref} in the bar, and the cards went`);
+
+  const again = await waitBarCards(page, 'bar, the second ending');
+  assert.ok(!again.some((card) => card.ref === pick.ref), 'the song just heard is not offered again');
+  await page.locator(`${BAR} [data-up-next-close]`).click();
+  await noBarCards(page, 'bar, closed');
+  await barStaysStopped(page, 'bar, closed', 3000);
+  assert.equal(await page.locator(BAR).count(), 0, 'closed cards stay closed');
+  pass('the next song ended: new cards; the close key put them away and nothing played');
+  await context.close();
+}
+
+async function ownWindow(browser) {
+  console.log("YOUR ROOM'S WINDOW: ITS SCREEN HAS THE CARDS; FOLDED AWAY, THE BAR DOES");
+  const context = await newContext(browser, { shortSongs: true, viewport: { width: 1366, height: 768 } });
+  const page = await newPage(context, 'own window');
+  await visit(page, '/files?kind=audio');
+  // Your own room is made the first time something plays.
+  await playOnce(page);
+  await page.waitForFunction(() => (JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[]}').rooms ?? []).some((room) => room.origin === 'music'), null, { timeout: 30000 });
   const room = await openRoomOf(page);
   await visit(page, `/forum?watch=${room.id}`);
   await page.waitForSelector(ROOM, { timeout: 30000 });
-  await sleep(2000);
-  assert.equal(await page.locator('[data-up-next]').count(), 0, 'and none in the room window');
-  pass(`own room after music: the bar walked on through ${seen.size} songs, and no cards came (step 4 changes this)`);
+  // With your room's window open the bar is the room's: its own PLAY key (unless the song is already going).
+  await sleep(1500);
+  const play = page.locator('[data-stream-bar] button[aria-label="Play"]');
+  if (await play.count()) await play.click({ force: true });
+  const onScreen = await waitCards(page, 'own window');
+  threeAtMost(onScreen, 'music');
+  await sleep(1500);
+  assert.equal(await page.locator(BAR).count(), 0, 'one set only: none above the bar while the screen is in sight');
+  await barStaysStopped(page, 'own window', 4000);
+  pass(`your room's screen has the cards, the bar none: ${names(onScreen)}`);
+
+  await page.locator(`${ROOM} button[aria-label^="Close"]`).first().click();
+  const above = await waitBarCards(page, 'own window, folded');
+  assert.deepEqual(above.map((card) => card.ref), onScreen.map((card) => card.ref), 'the same cards');
+  await page.screenshot({ path: join(SHOTS, '5-folded.png') });
+  const at = await boxAndBar(page);
+  note(`over the room's bar the box is ${at.box.join(',')}; the bar starts at y ${at.barTop}; keys under the box: ${at.covered.join(' | ') || 'none'}`);
+  assert.equal(at.aboveBar, true, "the box stands above the room's bar");
+  assert.deepEqual(at.hiddenBarKeys, [], "none of the room bar's keys is covered");
+  await page.locator('[data-room-shelf-key] button').click();
+  await noBarCards(page, 'own window, back');
+  assert.deepEqual((await waitCards(page, 'own window, back')).map((card) => card.ref), onScreen.map((card) => card.ref));
+  pass('folded away, the same cards stand above the bar; brought back, only the screen has them');
+
+  // A press on the screen's card, right after the song before ended: the room keeps it on and it plays on, once.
+  const wanted = (await waitCards(page, 'own window, before the press'))[0].ref;
+  await page.locator(`${ROOM} [data-up-next-card] [data-up-next-key]`).first().click();
+  await noCards(page, 'own window, pressed');
+  await page.waitForFunction(() => [...window.__played].some((one) => !one.paused && one.currentTime > 0.3), null, { timeout: 20000 });
+  const told = (await starts(page)).length;
+  for (let n = 0; n < 5; n += 1) {
+    assert.equal(await sounding(page), true, 'own window, pressed: the song goes on sounding');
+    await sleep(250);
+  }
+  assert.equal((await starts(page)).length, told, 'own window, pressed: it is not started over and over');
+  const on = await page.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const own = kept.rooms.find((one) => one.origin === 'music');
+    return kept.queue.find((row) => row.id === own.currentEntryId)?.link?.url ?? null;
+  });
+  assert.equal(on, wanted, "own window, pressed: the room has the pressed song on");
+  pass(`a card pressed on your room's screen plays, and stays on: ${wanted.split('/').pop()}`);
+
+  // And an ending that happens while the window is folded.
+  await page.locator(`${ROOM} button[aria-label^="Close"]`).first().click();
+  const folded = await waitBarCards(page, 'own window, ended while folded');
+  threeAtMost(folded, 'music');
+  await barStaysStopped(page, 'own window, ended while folded', 4000);
+  pass(`a song that ended while the window was folded: cards above the bar: ${names(folded)}`);
+  await context.close();
+}
+
+async function ownDoor(browser) {
+  console.log('YOUR ROOM OPENED AFTER THE BAR STOPPED: THE ENDED SONG STAYS ENDED');
+  const context = await newContext(browser, { shortSongs: true, viewport: { width: 1366, height: 768 } });
+  const page = await newPage(context, 'own door');
+  await visit(page, '/files?kind=audio');
+  await playOnce(page);
+  const above = await waitBarCards(page, 'own door');
+  const before = (await starts(page)).length;
+  // [ ▲ ROOM ]: your room's window, never opened since the page loaded.
+  await page.locator('[data-own-room-door] button').click();
+  await page.waitForSelector(ROOM, { timeout: 30000 });
+  await barStaysStopped(page, 'own door, opened', 6000);
+  assert.equal((await starts(page)).length, before, 'own door: opening the room plays nothing');
+  const onScreen = await waitCards(page, 'own door, opened');
+  assert.deepEqual(onScreen.map((card) => card.ref), above.map((card) => card.ref), 'own door: the same cards on the screen');
+  assert.equal(await page.locator(BAR).count(), 0, 'own door: and none above the bar');
+  pass(`opening your room after the bar stopped plays nothing; its screen has the same cards: ${names(onScreen)}`);
+
+  // The canvas over the screen hides the screen's cards: the bar has them meanwhile.
+  await page.locator(`${ROOM} [data-canvas-toggle]`).first().click({ force: true });
+  const meanwhile = await waitBarCards(page, 'own door, canvas');
+  assert.deepEqual(meanwhile.map((card) => card.ref), above.map((card) => card.ref), 'own door, canvas: the same cards above the bar');
+  assert.equal(await page.locator(`${ROOM} [data-up-next-card]:visible`).count(), 0, 'own door, canvas: one set only');
+  await page.locator(`${ROOM} [data-canvas-toggle]`).first().click({ force: true });
+  await noBarCards(page, 'own door, picture again');
+  pass('with the canvas over your room screen the cards stand above the bar; back on the picture, only the screen has them');
   await context.close();
 }
 
@@ -496,7 +708,7 @@ async function neverEnds(browser) {
   const host = await fileHost();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
   const only = opt('--only', null);
-  const steps = { own: ownRoom, ownsong: ownSongs, songs, live: liveRoom, never: neverEnds };
+  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds };
   let failed = 0;
   for (const [name, step] of Object.entries(steps)) {
     if (only !== null && !only.split(',').includes(name)) continue;

@@ -161,7 +161,7 @@ order, each kept whole as a link (never a copy).
 |---|---|
 | ADD TO QUEUE / PLAY NEXT on a song | Same keys, into your room's queue. Hosting live, the crown rule, as now. |
 | Up-next lost on reload | Kept on your account (in the browser for a visitor). |
-| The bar carries on down the shelf when up-next is empty | Unchanged. |
+| The bar carries on down the shelf when up-next is empty | ~~Unchanged.~~ Replaced 2026-11-29 (SPEC-up-next.md step 4): the bar stops and shows UP NEXT's cards above it. PLAY FOR YOU, and a list pressed as one, still carry on. |
 | PLAY FOR YOU's top-ups | Unchanged; they go onto your room's queue. |
 | PLAY, PIP, BACK, FULL, POP OUT, resume a video | Unchanged. |
 | `[ WATCH IN ROOM ]` on a MEDIA row | `+ QUEUE` from phase 1. The floating player keeps its own WATCH IN ROOM key until phase 3 replaces it with GO LIVE on the bar, so there is never a gap. |

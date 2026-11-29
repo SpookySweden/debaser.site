@@ -113,6 +113,7 @@ import {
 } from '../lib/watch/rules';
 import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
+import { barEnded, barRanOut } from '../lib/watch/up-next-bar';
 import { useUpNext } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { previousPlay, registerRoomReplay } from '../lib/watch/room-transport';
@@ -774,23 +775,27 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       return;
     }
     const after = afterFile(read.queue);
-    const video = videoRef.current;
 
     // The queue ran out: back to the black screen with its three keys (SPEC-cytube.md), not a loop of the last file.
     if (after.kind === 'black') {
       // A skip with nothing behind does nothing, except off what never says it has ended (a picture, another site's own
       // player, a live stream): NEXT is the only way those ever leave, and it is what brings UP NEXT after them.
       if (skip && !pictureOn && !officialOn && !stageLive) return;
-      hostEntry.current = null;
-      goingBlack.current = true;
-      video?.pause();
-      void repository
-        .writePlayback(roomId, { currentEntryId: null, positionSeconds: 0, isPlaying: false })
-        .then(() => applyLocalChange(roomId, { kind: 'refresh' }))
-        .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
+      goBlack();
       return;
     }
     startRow(after.entry);
+  }
+
+  /** The host puts the room back to black: nothing on. */
+  function goBlack() {
+    hostEntry.current = null;
+    goingBlack.current = true;
+    videoRef.current?.pause();
+    void repository
+      .writePlayback(roomId, { currentEntryId: null, positionSeconds: 0, isPlaying: false })
+      .then(() => applyLocalChange(roomId, { kind: 'refresh' }))
+      .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
   }
 
   /** The host starts a row: the next one, or (ROOMSYNC) one that played before, which keeps its place in the list. */
@@ -913,6 +918,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   }, [music, accountHosts, roomId]);
   /** Whether the room says the host is playing, read by the effects without depending on every write. */
   const roomPlaying = useEffectEvent(() => room.isPlaying);
+  /**
+   * A song has just been put on and the bar's element still holds the one before: the player swaps its file only after
+   * this room's effects have run. That file's ending, and its place, are not this play's.
+   */
+  const barNotThereYet = useEffectEvent((video: Playable) => songTrack !== null && video instanceof HTMLMediaElement && video.getAttribute('src') !== songTrack.src);
   useCompanionScene('watch', room.isPlaying);
   const roomNow = useEffectEvent(() => room);
 
@@ -971,6 +981,23 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (at !== null && at > 0 && videoElement.currentTime < 0.5) videoElement.currentTime = at;
   }, [amHost, live, videoElement, entryId]);
 
+  /**
+   * The song the bar had run out on when this room was opened (UP NEXT on the bar, up-next-bar.ts): your room still has it
+   * "on", paused, because its window was not there to move on. It has ended: it is not put on the bar again, and the room
+   * goes black, where its UP NEXT is. Spent once the room is seen black; anything playing since clears the note itself.
+   */
+  const ranOutBefore = useRef<string | null>(barRanOut());
+  const endedWhileShut = useEffectEvent(
+    () => songTrack !== null && songTrack.src === ranOutBefore.current && barRanOut() === songTrack.src && barEnded(read, songTrack.src)?.id === entryId,
+  );
+  const blackenEnded = useEffectEvent(() => {
+    if (endedWhileShut()) goBlack();
+  });
+  // Before the hosting effect: once the room is going black, nothing there says the ended song again.
+  useEffect(() => {
+    if (amHost && live) blackenEnded();
+  }, [amHost, live, entryId, songTrack?.src]);
+
   useEffect(() => {
     if (!amHost || !live) return;
     // Taken by a press here (device-lead.ts): what this player shows now is what the room is told, not the other way round.
@@ -1003,17 +1030,22 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     // waits at the end of a file for the host to move on, so a hand-over at that moment finds this player
     // already ended - its `ended` came before it was host and will not come again: move on now.
     let starting = false;
+    // The next song, not on the bar yet: nothing here to move on from, start or report; its own `play` will say it.
+    // After a reload the room waits paused as it did (`cameBack`), whatever the bar holds.
+    const notThere = !cameBack && barNotThereYet(video);
     if (pressed) {
       // Nothing to put back: the press is the news.
     } else if (cameBack) {
       video.pause();
+    } else if (notThere) {
+      // The bar loads and starts it.
     } else if (roomPlaying() && video.ended) fileEnded();
     else if (roomPlaying() && video.paused) {
       starting = true;
       void video.play().catch(refusedPlay);
     }
     // A start still being asked for is said by its own `play`: a browser that refuses it must not pause the room first.
-    if (!starting) say();
+    if (!starting && !notThere) say();
 
     return () => {
       video.removeEventListener('play', played);
@@ -1288,7 +1320,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     cue(track, inPlace ? {} : { at }, songPlays());
   });
   useEffect(() => {
-    if (songSrc === null || !live) return;
+    if (songSrc === null || !live || endedWhileShut()) return;
     const track = songToCue();
     if (track !== null) cueSong(track);
   }, [songSrc, entryId, live]);
@@ -1595,7 +1627,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
   });
   useEffect(() => {
-    if (blank) goingBlack.current = false;
+    if (blank) {
+      goingBlack.current = false;
+      ranOutBefore.current = null;
+    }
     if (!blank || !amHost || !live) return;
     blankBeat();
     if (!announced) return;

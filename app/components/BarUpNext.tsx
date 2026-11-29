@@ -1,0 +1,115 @@
+'use client';
+
+import { useSyncExternalStore } from 'react';
+import { followState, subscribeToFollow } from '../lib/audio/follow';
+import { radioState, subscribeToRadio } from '../lib/audio/radio';
+import { useCatalogue } from '../lib/media/catalogue';
+import { isQueueableWebLink, watchLinkForItem } from '../lib/web/bridges';
+import { isBarAudioPlatform, playsInBar } from '../lib/web/web-audio';
+import { loadWebItem, webTrackNow } from '../lib/web/web-track-lookup';
+import { useScreenView } from '../lib/watch/canvas-view';
+import { playInMainRoom, type MainRoomSource } from '../lib/watch/main-room-play';
+import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
+import { isSongLink, trackForSong } from '../lib/watch/songs';
+import type { WatchRoomRead } from '../lib/watch/types';
+import { barEnded, barRanOut, subscribeToBarRanOut } from '../lib/watch/up-next-bar';
+import { cardsAllowed, endedEntry, type Candidate } from '../lib/watch/up-next-pick';
+import { useUpNext } from '../lib/watch/use-up-next';
+import { useWatchRoom } from '../lib/watch/use-watch-room';
+import { subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../lib/watch/watch-window';
+import { useAuth } from './AuthProvider';
+import { useMusicPlayer } from './MusicPlayerProvider';
+import UpNextCards, { type UpNextWords } from './UpNextCards';
+
+/**
+ * UP NEXT above the player bar (SPEC-up-next.md step 4): the bar's queue has run out, so it has stopped, and the same
+ * three cards a stream room shows stand just above it. Nothing plays until a key is pressed: a song or any sound plays
+ * in the bar, a video opens your room with it on screen.
+ *
+ * Your room's screen and the bar never show two sets: with your room's window open and black (it draws them itself,
+ * WatchRoom.tsx), the bar draws none; folded away or closed, the bar does. Never with PLAY FOR YOU, repeat or
+ * following, and never over somebody else's room.
+ */
+
+const WHERE = { origin: 'shelf', where: 'UP NEXT' } as const;
+
+const WORDS: UpNextWords = {
+  key: ['Plays this now.', 'A song or any sound plays in this bar; a video opens in your room.'],
+  close: ['Closes the UP NEXT picks above the bar.', 'They come back the next time the bar runs out.'],
+};
+
+export default function BarUpNext() {
+  const ran = useSyncExternalStore(subscribeToBarRanOut, barRanOut, () => null);
+  const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
+  // Read only while there is an ending to say something about.
+  const { read } = useWatchRoom(ran === null ? null : own.roomId, { follow: false });
+  if (ran === null || read === undefined || read === null || read.room.id !== own.roomId) return null;
+  return <Above read={read} ran={ran} />;
+}
+
+function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
+  const player = useMusicPlayer();
+  const { user } = useAuth();
+  const catalogue = useCatalogue();
+  const radio = useSyncExternalStore(subscribeToRadio, radioState, radioState);
+  const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
+  const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
+
+  const itemsById = new Map(catalogue.items.map((item) => [item.id, item]));
+  const shelf = player.queue.slice(0, player.shelfSize);
+  // While your room's window is drawn the room itself moves on: it has run out only once its screen is black (a looping
+  // song, or another of your devices leading, leaves it on). Somebody else's room: never.
+  const elsewhere = player.room !== null && (player.room.roomId !== read.room.id || endedEntry(read) === null);
+  const state = useUpNext({
+    read,
+    userId: user?.id ?? null,
+    itemsById,
+    shelf,
+    ran: player.playing || elsewhere ? null : barEnded(read, ran),
+    // The repeat switch is not asked: a song that repeats never runs out, and a web song never repeats whatever it says.
+    allowed: cardsAllowed({ radio: radio.on, loop: false, following: follow.hostId !== null }),
+    ready: !catalogue.loading,
+  });
+
+  // Your room's own screen has them while its window is open, black, and showing that black screen: with the canvas or
+  // your PC screen chosen in its place, they are not seen there.
+  const screen = useScreenView(read.room.id, false);
+  const onScreen = screen === 'picture' && watch.open && !watch.collapsed && watch.focus?.kind === 'room' && watch.focus.roomId === read.room.id && endedEntry(read) !== null;
+  if (state === null || onScreen || (!state.looking && state.cards.length === 0)) return null;
+
+  /** A video: your room opens with it, as PLAY on a MEDIA video does. */
+  function playScreen(source: MainRoomSource, title: string): string | null {
+    const went = playInMainRoom(source, title);
+    if (went === 'none') throw new Error('YOUR ROOM IS NOT READ YET: TRY AGAIN.');
+    return went === 'room' ? 'PLAYING' : null;
+  }
+
+  async function press(card: Candidate): Promise<string | null> {
+    const add = card.add;
+    if (add.kind === 'file') return playScreen({ mediaItemId: add.mediaItemId }, card.title);
+    if (add.kind === 'link') {
+      if (!isSongLink(add.link)) return playScreen({ link: add.link }, card.title);
+      player.play(trackForSong(add.link, player.queue, webTrackNow(add.link.url)), WHERE);
+      return 'PLAYING';
+    }
+    const { item } = add;
+    if (playsInBar(item) && isBarAudioPlatform(item.platform)) {
+      const tracks = await loadWebItem(item.platform, item.externalId);
+      if (tracks === null || tracks.length === 0) throw new Error('IT COULD NOT BE PLAYED.');
+      player.playList(tracks, WHERE);
+      return 'PLAYING';
+    }
+    const link = watchLinkForItem(item);
+    if (link === null || !isQueueableWebLink(link)) throw new Error('IT COULD NOT BE PLAYED.');
+    return playScreen({ link }, item.title);
+  }
+
+  return (
+    // Just above the player in whichever shape it is (`--music-top`), over open windows; it never reaches the bar's keys.
+    <div className="pointer-events-none fixed inset-x-0 bottom-(--music-top) z-popout flex justify-center p-2" data-bar-up-next>
+      <div className="pointer-events-auto max-h-[calc(100dvh-var(--music-top,0px)-1rem)] w-[min(36rem,100%)] overflow-y-auto frame bg-hardware p-3" data-companion-avoid>
+        <UpNextCards state={state} keyKind="play" onPress={press} words={WORDS} />
+      </div>
+    </div>
+  );
+}

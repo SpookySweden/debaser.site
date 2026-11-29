@@ -35,6 +35,7 @@ import ArtMark from './ArtMark';
 import GoLiveKey from './GoLiveKey';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import AboveAnchor from './AboveAnchor';
+import BarUpNext from './BarUpNext';
 import MarqueeText from './MarqueeText';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { SongMenuKey, SongMenuPanel } from './SongMenu';
@@ -274,6 +275,9 @@ export default function MusicPlayer() {
       ) : (
         <DockedBar roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
       )}
+
+      {/* The queue ran out: UP NEXT's cards above the bar. Not over the folded tile; they are there when it is opened. */}
+      <BarUpNext />
 
       {shelfOpen ? <ShelfWindow onClose={() => setShelfOpen(false)} /> : null}
       {settingsOpen ? <MusicOptionsPrompt onClose={() => setSettingsOpen(false)} /> : null}
@@ -672,7 +676,7 @@ function DockedBar({ roomId, onHide, onSettings }: BarControls) {
    * of two switches (`playing` and `loop`) and the *pairing* of them is a presentation choice - the
    * provider should not learn about the cell. What each state means:
    *
-   *   playing  audio on,  repeat off - the shelf walks on when the track ends
+   *   playing  audio on,  repeat off - at the end, what is queued, else the bar stops (UP NEXT)
    *   paused   audio off, repeat off - silence, and the position is kept
    *   looping  audio on,  repeat on  - this track repeats
    *
@@ -967,7 +971,7 @@ function ShelfWindow({ onClose }: { onClose: () => void }) {
                   onClick={() => player.playAt(position)}
                   disabled={playingThis && player.playing}
                   className={PLATE}
-                  {...explain('Plays this track now.', 'It starts in the music bar and the shelf plays on from here.')}
+                  {...explain('Plays this track now.', 'It starts in the music bar. NEXT goes on down the shelf from here.')}
                 >
                   {playingThis && player.playing ? '[ PLAYING ]' : '[ ▶ PLAY ]'}
                 </button>
