@@ -48,7 +48,7 @@ const DEFS = registry.BACKDROP_DEFS;
 const IDS = themes.THEMES.map((theme) => theme.id);
 
 /* ------------------------------------------------------------------ 1. the switch */
-assert.equal(DEFS.length, 5, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY have settings');
+assert.equal(DEFS.length, 6, 'AQUARIUM, SAND, FLUID, STARFIELD, STARFIELDPLUS and MYSTIFY have settings');
 for (const def of DEFS) {
   const knob = def.knobs.find((each) => each.key === 'theme');
   assert.ok(knob !== undefined && knob.kind === 'switch', `${def.label} has the THEME switch`);

@@ -1,0 +1,248 @@
+/*
+ * STARFIELDPLUS, a universe, in a real browser (SPEC-backgrounds.md, "STARFIELDPLUS"; Luke, 2026-11-29: "make it a universe with planets and systems
+ * that orbit, make it run extremely well"). The orbit maths and the engine are held by `Temp/check-starfieldplus.cjs`;
+ * this is what only a browser shows. Not in `npm run checks`: it needs a running site.
+ *
+ *   node scripts/drive-starfieldplus.cjs --base http://localhost:3217 [--shots]
+ *
+ * For a local dev server on mock data only. It signs nobody in and nothing may reach the live database. Held here:
+ *   1. the universe draws behind the site window (suns, planets, dotted orbits, far stars) and moves: planets along their
+ *      orbits, the camera drifting;
+ *   2. what it costs: frames a second, and how much of each second the page's main thread is busy, against TILE (no
+ *      background running) on the same page;
+ *   3. a press on the bare desk is a warp jump (the picture changes far more in a moment than drifting does);
+ *   4. the settings window has its sections and knobs, and fits at 1366 x 768 with no scrolling;
+ *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { join } = require('node:path');
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3217';
+const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const WINDOW = '[data-dock-window="aquarium"]';
+let passed = 0;
+const pass = (what) => {
+  passed += 1;
+  console.log(`  ok  ${what}`);
+};
+
+async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
+  await context.addInitScript((kept) => {
+    try {
+      if (!sessionStorage.getItem('seeded')) {
+        for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
+        sessionStorage.setItem('seeded', '1');
+      }
+    } catch (error) {
+      // No storage: the run fails on what it expects next.
+    }
+  }, { 'debaser.site.backdrop.v2': backdrop });
+  // Nothing may reach the live database from here.
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+  if (backdrop !== 'tile') await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+  await sleep(2500);
+  return { context, page, errors };
+}
+
+const shot = async (page, name) => {
+  if (SHOTS === null) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+};
+
+/** The canvas's cells now, kept in the page under a name. */
+const keep = (page, name) =>
+  page.evaluate((as) => {
+    const canvas = document.querySelector('.backdrop-canvas');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    window.__kept = window.__kept ?? {};
+    window.__kept[as] = { w: canvas.width, h: canvas.height, cells: new Uint32Array(data.buffer.slice(0)) };
+  }, name);
+/** Two pictures a couple of frames apart (a quarter second apart, a dense sky changes almost everywhere either way). */
+const keepPair = (page, a, b) =>
+  page.evaluate(async ([first, second]) => {
+    const grab = (as) => {
+      const canvas = document.querySelector('.backdrop-canvas');
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      window.__kept = window.__kept ?? {};
+      window.__kept[as] = { w: canvas.width, h: canvas.height, cells: new Uint32Array(data.buffer.slice(0)) };
+    };
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    await frame();
+    grab(first);
+    await frame();
+    await frame();
+    grab(second);
+  }, [a, b]);
+const differ = (page, a, b) =>
+  page.evaluate(([first, second]) => {
+    const [one, two] = [window.__kept[first], window.__kept[second]];
+    let all = 0;
+    for (let i = 0; i < one.cells.length; i += 1) if (one.cells[i] !== two.cells[i]) all += 1;
+    return all;
+  }, [a, b]);
+/** Cells that came or went (lit in one picture, bare in the other): twinkle recolours stars every frame, motion moves them. */
+const shifted = (page, a, b) =>
+  page.evaluate(([first, second]) => {
+    const [one, two] = [window.__kept[first].cells, window.__kept[second].cells];
+    const counts = new Map();
+    for (const c of one) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    let all = 0;
+    for (let i = 0; i < one.length; i += 1) if ((one[i] === ground) !== (two[i] === ground)) all += 1;
+    return all;
+  }, [a, b]);
+/** How many cells are lit, and how many different colours there are among them. */
+const census = (page, name) =>
+  page.evaluate((as) => {
+    const { cells } = window.__kept[as];
+    const counts = new Map();
+    for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    return { lit: cells.length - counts.get(ground), colours: counts.size - 1 };
+  }, name);
+
+/** Frames a second and the main thread's busy share over a few seconds (Chrome's own counters). */
+async function cost(page, seconds = 5) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const metric = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+  const before = await metric();
+  const frames = await page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const gaps = [];
+        let last = performance.now();
+        const end = last + ms;
+        const tick = (now) => {
+          gaps.push(now - last);
+          last = now;
+          if (now < end) requestAnimationFrame(tick);
+          else resolve(gaps);
+        };
+        requestAnimationFrame(tick);
+      }),
+    seconds * 1000,
+  );
+  const after = await metric();
+  const busy = ((after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp)) * 1000;
+  const script = ((after.ScriptDuration - before.ScriptDuration) / (after.Timestamp - before.Timestamp)) * 1000;
+  frames.sort((a, b) => a - b);
+  const mean = frames.reduce((s, g) => s + g, 0) / frames.length;
+  await cdp.detach();
+  return { fps: 1000 / mean, p95: frames[Math.floor(frames.length * 0.95)], busy, script };
+}
+
+async function main() {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  try {
+    console.log('THE UNIVERSE');
+    let { context, page, errors } = await open(browser);
+    await keep(page, 'a');
+    await shot(page, 'universe-1');
+    const first = await census(page, 'a');
+    assert.ok(first.lit > 3000, `the universe draws (${first.lit} cells lit)`);
+    assert.ok(first.colours > 20, `in many colours (${first.colours})`);
+    pass(`the universe draws: ${first.lit} cells lit in ${first.colours} colours`);
+    await sleep(1000);
+    await keep(page, 'b');
+    const moved = await differ(page, 'a', 'b');
+    assert.ok(moved > 200, `a second on it has moved (${moved} cells changed)`);
+    pass(`it moves: ${moved} cells changed in a second`);
+    await sleep(3000);
+    await shot(page, 'universe-2');
+
+    console.log('WHAT IT COSTS');
+    const universe = await cost(page);
+    console.log(`      STARFIELDPLUS: ${universe.fps.toFixed(1)} frames a second (95% of frames within ${universe.p95.toFixed(1)} ms); main thread busy ${universe.busy.toFixed(0)} ms a second, scripts ${universe.script.toFixed(0)} ms`);
+
+    console.log('A WARP JUMP');
+    const frame = await page.locator('[data-site-window="frame"]').boundingBox();
+    await keepPair(page, 'c', 'd');
+    const drifting = await shifted(page, 'c', 'd');
+    await page.mouse.click(Math.max(20, frame.x / 2), 540);
+    await sleep(700);
+    await keepPair(page, 'e', 'f');
+    await shot(page, 'warp');
+    const warping = await shifted(page, 'e', 'f');
+    assert.ok(warping > drifting * 1.5, `a press on the desk is a warp jump (${warping} cells came or went in two frames, against ${drifting} drifting)`);
+    pass(`warp jump: ${warping} cells come or go in two frames, against ${drifting} drifting`);
+    await sleep(2500);
+
+    console.log('THE SETTINGS WINDOW');
+    await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+    await sleep(500);
+    const text = await page.locator(WINDOW).innerText();
+    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS']) assert.ok(text.includes(word), `the window shows ${word}`);
+    for (const key of ['drift', 'systems', 'orbits', 'stars', 'glow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
+    await shot(page, 'settings');
+    pass('the settings window has FLIGHT, UNIVERSE, SKY, LOOK and the knobs');
+    // ORBITS up: more of the paths show.
+    await keep(page, 'g');
+    await page.locator(`${WINDOW} input[data-backdrop-knob="orbits"]`).fill('0');
+    await sleep(600);
+    await keep(page, 'h');
+    const without = (await census(page, 'h')).lit;
+    await page.locator(`${WINDOW} input[data-backdrop-knob="orbits"]`).fill('100');
+    await sleep(600);
+    await keep(page, 'i');
+    const withOrbits = (await census(page, 'i')).lit;
+    assert.ok(withOrbits > without, `ORBITS 100 dots in more than ORBITS 0 (${withOrbits} against ${without})`);
+    pass(`ORBITS: ${without} cells lit at 0, ${withOrbits} at 100`);
+    assert.deepEqual(errors, [], 'no page errors');
+    await context.close();
+
+    console.log('TILE, FOR COMPARISON');
+    ({ context, page, errors } = await open(browser, { backdrop: 'tile' }));
+    const tile = await cost(page);
+    console.log(`      TILE: ${tile.fps.toFixed(1)} frames a second; main thread busy ${tile.busy.toFixed(0)} ms a second, scripts ${tile.script.toFixed(0)} ms`);
+    console.log(`      the universe's own cost: about ${(universe.busy - tile.busy).toFixed(0)} ms of main thread a second (${((universe.busy - tile.busy) / Math.max(1, universe.fps)).toFixed(2)} ms a frame)`);
+    await context.close();
+
+    console.log('REDUCED MOTION, 1366 AND 390');
+    ({ context, page, errors } = await open(browser, { motion: 'reduce' }));
+    assert.equal(await page.locator('[data-backdrop-running="still"]').count(), 1, 'reduced motion: a still frame');
+    await keep(page, 'r1');
+    await page.mouse.click(40, 540);
+    await sleep(800);
+    await keep(page, 'r2');
+    assert.equal(await differ(page, 'r1', 'r2'), 0, 'reduced motion: nothing moves, a press neither');
+    assert.ok((await census(page, 'r1')).lit > 1000, 'and the still frame is the universe');
+    pass('reduced motion: one still universe, unmoved by a press');
+    await context.close();
+    ({ context, page, errors } = await open(browser, { width: 1366, height: 768 }));
+    await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+    await sleep(500);
+    const room = await page.evaluate((selector) => {
+      const win = document.querySelector(selector);
+      return [...win.querySelectorAll('*')].filter((el) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)).length;
+    }, WINDOW);
+    assert.equal(room, 0, '1366x768: the settings sheet needs no scrolling');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(1500);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '390 wide: no sideways scroll');
+    pass('1366: the sheet fits; 390: no sideways scroll');
+    assert.deepEqual(errors, [], 'no page errors');
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+  console.log(`\nstarfieldplus drive: ${passed} passed`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

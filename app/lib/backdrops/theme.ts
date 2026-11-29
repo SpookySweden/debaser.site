@@ -109,7 +109,9 @@ export function themeNudges(theme: string, id: string): Record<string, number> {
         ? { speckle: -30 * c, rain: 8 * e, fireSpread: 15 * e }
         : id === 'starfield'
           ? { speed: 15 * e, warp: e > 0 ? 10 * e : 0, twinkle: -15 * c }
-          : id === 'mystify'
+          : id === 'starfieldplus'
+            ? { drift: 12 * e, glow: 10 * e, twinkle: -15 * c }
+            : id === 'mystify'
             ? { speed: 15 * e, trails: -4 * e, cycle: 15 * e }
             : id === 'aquarium'
               ? { speed: 0.5 * e, flap: 4 * e, bubbles: 2 * e }
@@ -179,7 +181,21 @@ export function themePalette(theme: string, id: string, base: Palette, on: boole
           }
         : id === 'starfield'
           ? { white: shade(dyePixel(tune.star), tune.glow), daffodil: shade(dyePixel(tune.star), tune.glow), 'light-blue': ink[0], 'brilliant-pink': ink[1], mint: ink[2] }
-          : id === 'mystify'
+          : id === 'starfieldplus'
+            ? {
+                white: shade(dyePixel(tune.star), tune.glow),
+                daffodil: shade(dyePixel(tune.star), tune.glow),
+                vellum: mix(shade(dyePixel(tune.star), tune.glow), ink[4], 0.3),
+                'light-blue': ink[0],
+                'brilliant-pink': ink[1],
+                mint: ink[2],
+                salmon: ink[1],
+                tangerine: mix(ink[4], ink[0], 0.3),
+                ash: mix(named('ash'), ground, 0.35),
+                orchid: ink[5],
+                coral: ink[3],
+              }
+            : id === 'mystify'
             ? { 'brilliant-pink': ink[0], daffodil: ink[1], 'light-blue': ink[2], emerald: ink[3], tangerine: ink[4], orchid: ink[5] }
             : {};
   return { ...base, ...paint };

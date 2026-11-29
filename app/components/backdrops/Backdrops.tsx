@@ -7,6 +7,7 @@ import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
 import { sandEngine } from '../../lib/backdrops/sand/sim';
 import { starfieldEngine } from '../../lib/backdrops/starfield/sim';
+import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
 
 /**
@@ -31,6 +32,7 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={sandEngine} stage />
       <CanvasBackdrop engine={fluidEngine} stage />
       <CanvasBackdrop engine={starfieldEngine} stage />
+      <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
     </>
   );
@@ -42,6 +44,7 @@ export default function Backdrops() {
       <CanvasBackdrop engine={sandEngine} />
       <CanvasBackdrop engine={fluidEngine} />
       <CanvasBackdrop engine={starfieldEngine} />
+      <CanvasBackdrop engine={starfieldplusEngine} />
       <CanvasBackdrop engine={mystifyEngine} />
     </>
   );

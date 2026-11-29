@@ -1,0 +1,79 @@
+import { parseValues, type BackdropDef, type Values } from '../knobs';
+
+/**
+ * STARFIELDPLUS's knobs (SPEC-backgrounds.md, "STARFIELDPLUS"): a universe of star systems whose planets go round on real
+ * orbits, the camera drifting slowly through it (Luke, 2026-11-29: "make it a universe with planets and systems that orbit").
+ * A background of its own beside STARFIELD, which stays as it was (Luke, 2026-11-29: "make sure the new one is a separate starfield called starfieldplus").
+ */
+
+const DEFAULTS: Values = {
+  drift: 25,
+  spin: 0,
+  time: 1,
+  systems: 220,
+  planets: 7,
+  moons: true,
+  orbits: 45,
+  stars: 400,
+  twinkle: 20,
+  glow: 50,
+  size: 2,
+  cell: 3,
+  colours: 'sky',
+};
+
+const BASE: BackdropDef = {
+  id: 'starfieldplus',
+  label: 'STARFIELDPLUS',
+  tabs: [
+    { id: 'flight', label: 'FLIGHT' },
+    { id: 'universe', label: 'UNIVERSE' },
+    { id: 'sky', label: 'SKY' },
+    { id: 'look', label: 'LOOK' },
+  ],
+  knobs: [
+    { kind: 'range', key: 'drift', tab: 'flight', label: 'DRIFT', tip: 'HOW FAST YOU DRIFT THROUGH THE UNIVERSE. PRESS THE EMPTY SKY FOR A WARP JUMP', min: 0, max: 100, step: 1, unit: '%', party: [5, 70] },
+    { kind: 'range', key: 'spin', tab: 'flight', label: 'LOOK AROUND', tip: 'YOUR GAZE TURNS SLOWLY, ONE WAY OR THE OTHER, AS YOU DRIFT', min: -100, max: 100, step: 5, unit: '', signed: true, party: [-60, 60] },
+    { kind: 'range', key: 'time', tab: 'flight', label: 'TIME', tip: 'EVERYTHING SLOWER OR FASTER: THE PLANETS ROUND THEIR SUNS, AND YOUR DRIFT', min: 0.25, max: 3, step: 0.25, unit: 'x', party: [0.5, 2.5] },
+    { kind: 'range', key: 'systems', tab: 'universe', label: 'SYSTEMS', tip: 'HOW MANY STAR SYSTEMS THE UNIVERSE HAS. THE SAME UNIVERSE EVERY VISIT', min: 20, max: 320, step: 10, unit: '', party: [100, 320] },
+    { kind: 'range', key: 'planets', tab: 'universe', label: 'PLANETS', tip: 'THE MOST PLANETS A SUN KEEPS', min: 1, max: 7, step: 1, unit: '', party: [3, 7] },
+    { kind: 'switch', key: 'moons', tab: 'universe', label: 'MOONS', tip: 'MOONS ROUND THE BIGGER PLANETS', party: 0.85 },
+    { kind: 'range', key: 'orbits', tab: 'universe', label: 'ORBITS', tip: 'HOW CLEARLY EACH PLANET’S PATH IS DOTTED IN. 0 HIDES THEM', min: 0, max: 100, step: 5, unit: '%', party: [0, 90] },
+    { kind: 'range', key: 'stars', tab: 'sky', label: 'FAR STARS', tip: 'HOW MANY FAINT STARS FILL THE SKY BEHIND', min: 0, max: 1200, step: 20, unit: '', party: [100, 1000] },
+    { kind: 'range', key: 'twinkle', tab: 'sky', label: 'TWINKLE', tip: 'HOW MUCH EACH FAR STAR FLICKERS', min: 0, max: 100, step: 5, unit: '%' },
+    { kind: 'range', key: 'glow', tab: 'sky', label: 'GLOW', tip: 'HOW FAR EACH SUN’S LIGHT SPREADS ROUND IT', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
+    { kind: 'range', key: 'size', tab: 'look', label: 'SIZE', tip: 'HOW BIG SUNS, PLANETS AND MOONS ARE DRAWN', min: 1, max: 5, step: 1, unit: '', party: [1, 4] },
+    { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG ONE DOT IS ON THE SCREEN. CHANGING IT STARTS THE SKY AGAIN', min: 2, max: 8, step: 1, unit: 'px', party: [2, 5] },
+    {
+      kind: 'choice',
+      key: 'colours',
+      tab: 'look',
+      label: 'COLOURS',
+      tip: 'WHAT COLOUR THE SUNS AND PLANETS ARE',
+      party: true,
+      options: [
+        { value: 'sky', label: 'SKY', tip: 'SUNS BY HOW HOT THEY BURN, RED TO BLUE; PLANETS EACH THEIR OWN' },
+        { value: 'white', label: 'WHITE', tip: 'ALL WHITE, AS THE OLD SCREENSAVER HAD THEM' },
+        { value: 'dyes', label: 'DYES', tip: "THE SITE'S OWN" },
+        { value: 'warm', label: 'WARM', tip: 'YELLOWS AND ORANGES' },
+        { value: 'rainbow', label: 'RAINBOW', tip: 'EVERY COLOUR' },
+      ],
+    },
+  ],
+  widgets: [],
+  actions: [],
+  defaults: DEFAULTS,
+  looks: [],
+  partyRests: [{ key: 'spin', chance: 0.6 }],
+};
+
+const look = (changes: Values): Values => parseValues(BASE, { ...DEFAULTS, ...changes });
+
+export const STARFIELD_PLUS_DEF: BackdropDef = {
+  ...BASE,
+  looks: [
+    { id: 'universe', label: 'UNIVERSE', tip: 'THE UNIVERSE AS IT COMES', values: DEFAULTS },
+    { id: 'crowded', label: 'CROWDED', tip: 'EVERY SYSTEM, BRIGHT ORBITS, A FASTER DRIFT', values: look({ systems: 320, orbits: 75, drift: 45, stars: 900, glow: 70 }) },
+    { id: 'quiet', label: 'QUIET', tip: 'A FEW WHITE SUNS, FAINT PATHS, SLOW TIME', values: look({ systems: 70, orbits: 15, drift: 10, time: 0.5, colours: 'white', glow: 25, twinkle: 40 }) },
+  ],
+};

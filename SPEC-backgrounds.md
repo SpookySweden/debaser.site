@@ -181,6 +181,43 @@ As built:
 - **Reduced motion:** a still frame, as before.
 - Where it is: `app/lib/backdrops/starfield/touch.ts`; `Temp/check-starfield-play.cjs`, `scripts/drive-starfield-play.cjs`.
 
+## STARFIELDPLUS, a universe (2026-11-29)
+Luke (to the coordinator): "i need an overhaul of the interactions created in the starfield backround take direct inspiration
+from universe sim 2, do this in five steps and have the prototype ready in an hour, keep the same style and vibe but instead of
+things rushing past make it a universe with planets and systems that orbit, make it run extremely well and research similar
+designs and techniques, there will still be a rush mode that now feels more dynamic like rushing through a cosmos. the other
+interactions need to be massively reworked to be more fun powerful and meaningfully interactive, allow also the ability to orbit
+systems and locate them everything you can reasonably consider."
+Then, the same day: "make sure the new one is a separate starfield called starfieldplus". So the universe is a background of
+its own, STARFIELDPLUS, listed under PREFERENCES > BACKGROUND straight after STARFIELD, with its own settings window and knobs.
+STARFIELD stays exactly as it was (its rushing stars, its knobs, "A star, pressed" above, its checks).
+("universe sim 2" read as Universe Sandbox 2: its ideas only, real orbits, gravity you can disturb, flying to and orbiting
+bodies, time speed, collisions. Nothing of its look, names, interface, sounds or assets.) No interview, by his wish for speed.
+Five steps, one push each: 1 the universe, 2 rush through a cosmos, 3 locate and orbit systems, 4 sandbox powers (STARFIELDPLUS's
+own answer to pressing a star), 5 a measured speed and polish pass.
+
+As built, step 1 (the universe):
+- **What you see:** some 220 star systems (SYSTEMS, 20 to 320) packed through a thick cloud, never so close that two systems'
+  orbits cross (where room is tight, a system keeps fewer planets). Each is a sun (a disc with a dithered glow, coloured by how
+  hot it burns, red to blue) with one to seven planets on real orbits, moons round the bigger ones, rings on a few, and dotted
+  orbit paths once a system is near enough. Planets are lit on the side facing their sun. The camera drifts slowly round a
+  wandering loop through the cloud, so systems come near, open up and pass; faint far stars twinkle behind everything. The same
+  universe on every visit (one seed); SYSTEMS shows the first so many of the same list. Still the site's pixel style: one dot
+  is a cell of GRID, colours are the dyes (and the theme's inks with THEME on).
+- **Knobs:** FLIGHT: DRIFT, LOOK AROUND (the gaze turns slowly as you drift), TIME (orbits and drift). UNIVERSE: SYSTEMS,
+  PLANETS (the most a sun keeps), MOONS, ORBITS (how clearly paths are dotted; 0 hides them). SKY: FAR STARS, TWINKLE, GLOW.
+  LOOK: SIZE, GRID, COLOURS (SKY as it comes, WHITE, DYES, WARM, RAINBOW). Looks: UNIVERSE, CROWDED, QUIET.
+- **A press** on the bare desk is a warp jump: two seconds rushing along the way, the suns streaking.
+- **How:** orbits on rails (Kepler's equation solved each step from the time: nothing drifts however long the page is open;
+  years grow with orbit size to the power 1.5 and shrink with the sun's mass; planets hurry near their suns). A 3D camera with
+  perspective; each body is a disc sized by its real radius at its distance, drawn far to near; orbits dotted only when a few
+  cells across (level of detail). Measured in Node at 1920 x 1080: about 1.1 ms a step and picture on average on a quiet
+  machine. In a real browser (dev build, SERVER): 60 frames a second in most runs, about 3.3 ms of the page's main thread a
+  frame above TILE.
+- Where it is: `app/lib/backdrops/starfieldplus/{universe,sim,def}.ts` (it borrows STARFIELD's line drawing by import, nothing
+  else); `Temp/check-starfieldplus.cjs` (the maths, the engine, the cost), `scripts/drive-starfieldplus.cjs` (a real browser:
+  draws, moves, frame cost, warp jump, the window, reduced motion, 390 wide).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

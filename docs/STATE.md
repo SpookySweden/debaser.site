@@ -38,7 +38,10 @@ FULL-RUN-DUE, done and live as 46d286c: the quick checks stop demanding the whol
 STARFIELD-PLAY: pressing a star in the STARFIELD background does something to it, the way chosen in settings, Luke, 2026-11-28:
 "physics inspired some options including laser beams, nudges, drag/throw"; done and live, b0f7e43: NUDGE (as it comes),
 LASER, THROW, PULL, BURST, TIE or OFF; with a mode on, hyperspace takes two presses on empty sky; how it looks not yet
-judged by him) EXPLAIN-REST-1
+judged by him); STARFIELDPLUS, a new background beside STARFIELD (which stays as it was): a universe of star systems with
+planets on real orbits, Luke, 2026-11-29: "make it a universe with planets and systems that orbit", "make sure the new one is a
+separate starfield called starfieldplus"; five steps (SPEC-backgrounds.md "STARFIELDPLUS"); step 1, the universe, is live;
+rush, locate and orbit, sandbox powers and a polish pass follow; EXPLAIN-REST-1
 (hover words in letters, docs and lore), and ROOM-DEVICE-SYNC (one account's devices in a room staying linked: pause, play, mute,
 and a device that wakes by itself where a browser allows it; Luke, 2026-11-28: "i need this sorted so they are all smoothly
 linked"; first push live: an untouched device starts muted and in step (video) or says SOUND IS WAITING (the music bar
