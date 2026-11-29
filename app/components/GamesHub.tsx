@@ -107,7 +107,7 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
           setSolo(null);
           setMatch({ ...invite, status });
         } else {
-          setNotice(`${opponentOf(invite, userId ?? me.id)} DECLINED.`);
+          setNotice(`YOU DECLINED ${opponentOf(invite, userId ?? me.id)}.`);
         }
       } catch (caught: unknown) {
         setError(caught instanceof Error ? caught.message : 'THE ARCADE STORE DID NOT ANSWER.');
@@ -124,11 +124,12 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
   /**
    * The read, the subscription, and the two ways a match opens by itself.
    *
-   * Everything that writes state here does it in a callback rather than in the effect body: the
-   * invitation the window was opened on (the bell's link, or a `?invite=<id>` address) opens on the
-   * first read, and one that is answered while the window is open opens when the answer arrives over
-   * realtime - which is the half that makes an invitation a game rather than a message. A signed-out
-   * reader is left with nothing to read instead of an empty list written into state.
+   * Everything that writes state here does it in a callback rather than in the effect body: an
+   * already accepted invitation the window was opened on (the bell's link, or a `?invite=<id>`
+   * address) opens on the first read, and one that is answered while the window is open opens when
+   * the answer arrives over realtime. One still waiting is only shown, with ACCEPT and DECLINE
+   * (`asked`, below): opening never answers for anybody (Luke, 2026-11-29). A signed-out reader is
+   * left with nothing to read instead of an empty list written into state.
    */
   useEffect(() => {
     if (userId === null) return;
@@ -151,7 +152,6 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
         answered.current = true;
 
         if (found.status === 'accepted') setMatch(found);
-        else if (found.status === 'pending' && found.toUserId === userId) void answer(found, 'accepted');
       })
       .catch((caught: unknown) => {
         if (cancelled) return;
@@ -178,7 +178,7 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
       cancelled = true;
       stop();
     };
-  }, [answer, repository, userId, wantedInviteId]);
+  }, [repository, userId, wantedInviteId]);
 
   /** A signed-out reader has no invitations to read, whatever the last store answer said. */
   const visible = useMemo(() => (userId === null ? [] : invites), [invites, userId]);
@@ -250,6 +250,9 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
   }
 
   const split = useMemo(() => splitInvites(visible, userId ?? ''), [userId, visible]);
+
+  /** The invitation the window was opened on, while it still waits for this account's answer. */
+  const asked = split.incoming.find((invite) => invite.id === wantedInviteId);
 
   /** Who is around: the same directory the site draws everywhere, narrowed to the lamps that are lit (green or away). */
   const around = useMemo(
@@ -330,6 +333,25 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
               )}
             </p>
           </div>
+        </section>
+      )}
+
+      {/* Opened on a waiting invitation (COMMS, the bell): it leads the screen and is answered here. */}
+      {asked === undefined ? null : (
+        <section className={PANEL} data-asked-invite>
+          <div className={TITLE_BAR}>
+            <span className="truncate">INVITATION // {opponentOf(asked, userId ?? '').toUpperCase()}</span>
+            <span className="truncate">{gameById(asked.game).title}</span>
+          </div>
+
+          <p className="flex flex-wrap items-center gap-2 p-2 text-label font-bold text-ink">
+            <button type="button" className={PLATE_LARGE} disabled={busy !== null} onClick={() => void answer(asked, 'accepted')} {...explain('Accepts the invitation and opens the game at once.', 'The other person is told you said yes.', NOTE.others)}>
+              [ ACCEPT ]
+            </button>
+            <button type="button" className={PLATE_LARGE} disabled={busy !== null} onClick={() => void answer(asked, 'declined')} {...explain('Turns the invitation down.', 'The other person is told you said no.', NOTE.others)}>
+              [ DECLINE ]
+            </button>
+          </p>
         </section>
       )}
 

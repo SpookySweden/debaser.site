@@ -186,7 +186,7 @@ export default function CommsThreadPanel({
                       onClick={() => openArcade({ kind: 'invite', inviteId: message.event!.inviteId })}
                       title="Open in the arcade"
                       className={PLATE}
-                      {...explain('Opens this game invitation in the arcade.', 'One still waiting for your answer is accepted by this.')}
+                      {...explain('Opens this game invitation in the arcade.', 'To accept or decline it there. Opening it answers nothing.')}
                     >
                       [ OPEN ]
                     </button>

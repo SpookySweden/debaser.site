@@ -22,6 +22,7 @@ import { useAuth } from './AuthProvider';
 import Link from 'next/link';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import LibraryRow from './LibraryRow';
+import ConfirmKey from './ConfirmKey';
 import ListRow from './ListRow';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { explain } from '../lib/ui/explain';
@@ -381,9 +382,17 @@ export default function PersonalLibrary() {
                 <button type="button" className={PLATE} aria-label={`Add ${otherTitle(item)} to your queue`} onClick={() => void queueOther(item)} {...explain('Adds this video or file to your queue.', 'It then plays in its turn.')}>
                   [ + QUEUE ]
                 </button>
-                <button type="button" className={PLATE} aria-label={`Take ${otherTitle(item)} out of ${current.name}`} onClick={() => void library.togglePlaylistTrack(current.id, item.trackId).catch(() => setNotice('THE LIBRARY DID NOT ANSWER.'))} {...explain('Takes this out of the playlist at once.', 'The file or video itself stays where it is.')}>
-                  [ × ]
-                </button>
+                <ConfirmKey
+                  label="[ × ]"
+                  question="[ TAKE OUT? ]"
+                  onConfirm={() => void library.togglePlaylistTrack(current.id, item.trackId).catch(() => setNotice('THE LIBRARY DID NOT ANSWER.'))}
+                  className={PLATE}
+                  name={`Take ${otherTitle(item)} out of ${current.name}`}
+                  askingName={`Press again to take ${otherTitle(item)} out of ${current.name}`}
+                  what="Asks first, then takes this out of the playlist."
+                  askingWhat="Press again to take this out of the playlist."
+                  why="The file or video itself stays where it is. Leaving the key keeps it in the list."
+                />
               </li>
             ))}
           </ul>

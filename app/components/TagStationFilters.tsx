@@ -8,7 +8,8 @@ import { FIELD_TIGHT } from '../lib/ui/controls';
 import { PLATFORM_LABELS, type WebItemKind, type WebPlatform } from '../lib/web/types';
 import { KeyGroup, presentChoices, STATION_KEY, STATION_KEY_ON, STATION_RING } from './TagStationParts';
 import TagStationPresets from './TagStationPresets';
-import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
+import { explain, explainFrom, NOTE, type Explanation } from '../lib/ui/explain';
+import ConfirmKey from './ConfirmKey';
 
 type WordList = 'must' | 'any' | 'not';
 /** What each recipe list's key does with a word (EXPLAIN). */
@@ -110,9 +111,16 @@ export default function TagStationFilters({ index, mapIndex, recipe, looking, on
           {open ? 'FILTERS' : '[ FILTERS ]'}
         </button>
         {hasFilters(recipe) ? (
-          <button type="button" onClick={() => onChange(clearedFilters(recipe))} className={STATION_KEY} {...explain('Empties the recipe and puts every filter back to how it started.', 'The word or item you picked stays picked.', 'NO QUESTION IS ASKED.')}>
-            [ CLEAR ]
-          </button>
+          <ConfirmKey
+            label="[ CLEAR ]"
+            question="[ CLEAR IT? ]"
+            onConfirm={() => onChange(clearedFilters(recipe))}
+            className={STATION_KEY}
+            what="Asks first, then empties the recipe and puts every filter back to how it started."
+            askingWhat="Press again to empty the recipe and every filter."
+            why="The word or item you picked stays picked. Leaving the key keeps the recipe."
+            note={NOTE.undo}
+          />
         ) : null}
         <ul aria-label="Words in the recipe" className="flex flex-wrap items-center gap-x-2 text-label text-ink">
           {LISTS.flatMap(({ list, title }) => recipe[list].map((word) => <li key={`${list}:${word}`}>{`${title}: ${word}`}</li>))}

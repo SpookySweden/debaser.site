@@ -65,10 +65,10 @@ export default function AnimateStudio() {
     <section
       aria-label="Animation studio"
       // A control pressed with the pen or mouse gives the keyboard back at once, so the next key is a shortcut, not that control again.
-      // Tabbing to a control with the keyboard keeps it, as it should.
+      // Tabbing to a control with the keyboard keeps it, as it should. A key that asks first keeps it too: leaving it is how its question is cancelled.
       onPointerUpCapture={() => {
         const focused = document.activeElement;
-        if (focused instanceof HTMLButtonElement || (focused instanceof HTMLInputElement && focused.type === 'range')) focused.blur();
+        if ((focused instanceof HTMLButtonElement && focused.dataset.askFirst === undefined) || (focused instanceof HTMLInputElement && focused.type === 'range')) focused.blur();
       }}
       // The right button is the tools here, so the browser's own menu stays away, on the pop-up it just opened as well as on the sheet. A text field keeps its own, for pasting.
       onContextMenu={(event) => {

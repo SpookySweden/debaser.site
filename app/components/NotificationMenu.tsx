@@ -147,7 +147,7 @@ function NotificationRow({
         </span>
         {isInvite ? (
           <span className="ml-auto shrink-0 key px-0.5 py-0.5 text-label font-bold">
-            [ ACCEPT &amp; PLAY ]
+            [ SEE INVITE ]
           </span>
         ) : null}
       </span>
@@ -162,7 +162,7 @@ function NotificationRow({
 
   // EXPLAIN (Luke, 2026-11-27): what pressing a notification does.
   const explainWords = isInvite
-    ? explain('Opens the ARCADE on this game invitation, to accept it and play.', 'It opens over the page you are on. The notification then counts as read.')
+    ? explain('Opens the ARCADE on this game invitation, to accept or decline it there.', 'Nothing is answered by opening it. The notification then counts as read.')
     : explain(
         target === null ? 'Marks this notification read.' : 'Goes to what this notification is about, and marks it read.',
         'Who did it, what kind it is, when, and the words they wrote. A filled square means you have not opened it yet.',

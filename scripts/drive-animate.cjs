@@ -625,6 +625,7 @@ phases.phase2 = async (page, shot) => {
   await page.waitForTimeout(80);
   check('taking a key from another action says so', (await page.getByText(/WAS PENCIL, WHICH NOW HAS NO KEY/).count()) === 1);
   await page.getByRole('button', { name: '[ ALL BACK TO START ]' }).click();
+  await page.getByRole('button', { name: '[ ALL BACK TO START? ]' }).click(); // asks first (Luke, 2026-11-29)
   await page.getByRole('button', { name: '[ 300% ]' }).click();
   await page.waitForTimeout(150);
   await shot('phase2-ui300');

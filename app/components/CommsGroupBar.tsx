@@ -5,6 +5,7 @@ import type { AccountUser } from '../lib/auth/types';
 import { isGroupOwner } from '../lib/comms/threads';
 import { MAX_GROUP_MEMBERS, MAX_GROUP_NAME_LENGTH, type CommsThread } from '../lib/comms/types';
 import { FIELD, PLATE } from '../lib/ui/controls';
+import ConfirmKey from './ConfirmKey';
 import ProfileName from './ProfileName';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -175,21 +176,22 @@ export default function CommsGroupBar({
           <li className="text-ink">HAND TO:</li>
           {others.map((id) => (
             <li key={id}>
-              <button
-                type="button"
+              <ConfirmKey
+                label={`${nameFor(id)}${id === thread.ownerId ? ' [ ALREADY THE OWNER ]' : ''}`}
+                question={`[ HAND THE GROUP TO ${nameFor(id)}? ]`}
                 disabled={busy}
-                onClick={() =>
+                onConfirm={() =>
                   void attempt(async () => {
                     await onHandOver(id);
                     setHandingOver(false);
                   })
                 }
                 className={`${PLATE} w-full max-w-md text-left`}
-                {...explain('Makes this person the group\'s owner.', 'They get the rename, hand over and remove keys, and you lose them.', 'NO QUESTION IS ASKED. ONLY THE NEW OWNER CAN HAND IT BACK.')}
-              >
-                {nameFor(id)}
-                {id === thread.ownerId ? ' [ ALREADY THE OWNER ]' : ''}
-              </button>
+                what="Asks first, then makes this person the group's owner."
+                askingWhat={`Press again to make ${nameFor(id)} the group's owner.`}
+                why="They get the rename, hand over and remove keys, and you lose them. Leaving the key keeps the group yours."
+                note="ONLY THE NEW OWNER CAN HAND IT BACK."
+              />
             </li>
           ))}
         </ul>

@@ -24,6 +24,7 @@ import { hideFromProfile, loadedCharacter, noteLoadedCharacter, showOnProfile } 
 import { useShownCharacter } from '../lib/character/use-shown-character';
 import { PLATE, PLATE_LARGE, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
+import ConfirmKey from './ConfirmKey';
 import InfoFold from './InfoFold';
 import PopoutWindow from './PopoutWindow';
 import { explain, NOTE } from '../lib/ui/explain';
@@ -223,18 +224,20 @@ export default function CharacterBrowserWindow() {
                     </span>
                   </span>
 
-                  <button
-                    type="button"
+                  <ConfirmKey
+                    label="[ LOAD ]"
+                    question="[ LOAD OVER THE BENCH? ]"
                     className={PLATE}
-                    {...explain('Puts this figure on the bench in place of the one there, and closes this window.', 'It does not ask first, and UNDO does not bring the old figure back, so save that one before if you want it.', NOTE.undo)}
-                    onClick={() => {
+                    what="Asks first, then puts this figure on the bench in place of the one there, and closes this window."
+                    askingWhat="Press again to replace the figure on the bench with this one."
+                    why="UNDO does not bring the old figure back, so save that one first if you want it."
+                    note={NOTE.undo}
+                    onConfirm={() => {
                       loadFigure(character.figure, isRigPresetId(character.presetId) ? character.presetId : 'base');
                       noteLoadedCharacter(character.id);
                       closeCharacterBrowser();
                     }}
-                  >
-                    [ LOAD ]
-                  </button>
+                  />
 
                   {/*
                    * **REMOVE is two presses, and the confirmation is in the row.** A shelf that forgets a figure on

@@ -8,6 +8,7 @@ import { MAX_GROUP_MEMBERS, MAX_GROUP_NAME_LENGTH } from '../lib/comms/types';
 import { PLATE, PLATE_LINK } from '../lib/ui/controls';
 import { useCompactViewport } from '../lib/ui/use-compact-viewport';
 import CommsGroupBar from './CommsGroupBar';
+import ConfirmKey from './ConfirmKey';
 import CommsThreadPanel from './CommsThreadPanel';
 import { useComms } from './CommsProvider';
 import ProfileName from './ProfileName';
@@ -346,9 +347,16 @@ export default function CommsConsole() {
             <button type="button" onClick={() => void simulateIncoming()} className={PLATE} {...explain('Makes a pretend message arrive from another account.', 'A test of how an incoming message looks, in local mode only.', 'NOTHING IS SENT TO ANYBODY.')}>
               [ SIMULATE INCOMING ]
             </button>
-            <button type="button" onClick={() => void purgeLocal()} className={PLATE} {...explain('Deletes every test conversation kept in this browser, at once.', 'To start testing from empty. Local mode only.', 'NO QUESTION IS ASKED.')}>
-              [ PURGE LOCAL COMMS ]
-            </button>
+            <ConfirmKey
+              label="[ PURGE LOCAL COMMS ]"
+              question="[ PURGE LOCAL COMMS? ]"
+              onConfirm={() => void purgeLocal()}
+              className={PLATE}
+              what="Asks first, then deletes every test conversation kept in this browser."
+              askingWhat="Press again to delete every test conversation kept in this browser."
+              why="To start testing from empty. Local mode only. Leaving the key keeps them."
+              note={NOTE.undo}
+            />
             {testNote === null ? null : <span className="bg-bubble-pale px-1 text-ink-bar">{testNote}</span>}
           </div>
         ) : null}

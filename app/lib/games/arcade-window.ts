@@ -14,7 +14,7 @@ import { GAME_IDS, isGameId, type GameId } from './types';
  *
  *   /forum?arcade=1                             the floor - the side panel's own key, and the
  *                                               Start menu row
- *   /forum?invite=<inviteId>                    one invitation, answered on arrival (the bell)
+ *   /forum?invite=<inviteId>                    one invitation, to accept or decline there (the bell)
  *   /forum?challenge=<userId>&game=<gameId>     one account, asked for a game (a post's plate)
  *
  * `?game` is read through `isGameId`, so a hand-written link cannot ask for a game the arcade does

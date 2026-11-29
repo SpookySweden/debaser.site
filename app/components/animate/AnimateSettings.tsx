@@ -9,7 +9,8 @@ import { UI_SCALES, updateSettings, useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
 import { AnimatePanelFrame } from './AnimatePanels';
 import AnimateSlider from './AnimateSlider';
-import { explain } from '../../lib/ui/explain';
+import { explain, NOTE } from '../../lib/ui/explain';
+import ConfirmKey from '../ConfirmKey';
 
 const CURVE_SIZE = 160;
 const SOFT_CURVE: PressureCurve = [0.1, 0.5, 0.45, 0.9];
@@ -191,9 +192,16 @@ function ShortcutList() {
         <button type="button" className={PLATE_MEDIUM} onClick={() => importFile.current?.click()} {...explain('Loads a key set file in place of your key choices.', 'The file is one made with SAVE KEY SET.')}>
           [ LOAD KEY SET ]
         </button>
-        <button type="button" className={PLATE_MEDIUM} onClick={() => updateSettings({ shortcuts: {} })} {...explain('Puts every key back to what it started as, at once and without asking.', 'Save your key set first if you may want it again.')}>
-          [ ALL BACK TO START ]
-        </button>
+        <ConfirmKey
+          label="[ ALL BACK TO START ]"
+          question="[ ALL BACK TO START? ]"
+          onConfirm={() => updateSettings({ shortcuts: {} })}
+          className={PLATE_MEDIUM}
+          what="Asks first, then puts every key back to what it started as."
+          askingWhat="Press again to put every key back to what it started as."
+          why="Save your key set first if you may want it again. Leaving the key keeps your choices."
+          note={NOTE.undo}
+        />
         <input
           ref={importFile}
           type="file"

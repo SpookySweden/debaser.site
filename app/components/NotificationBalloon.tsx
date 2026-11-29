@@ -75,7 +75,7 @@ function Balloon() {
               setHeld(false);
               router.push(href);
             }}
-            {...explain('Goes to what this is about and marks it read.', item.kind === 'invite' ? 'A game invitation still waiting is accepted by this.' : 'To deal with it now.')}
+            {...explain('Goes to what this is about and marks it read.', item.kind === 'invite' ? 'A game invitation opens in the arcade, to accept or decline there.' : 'To deal with it now.')}
           >
             [ OPEN ]
           </button>

@@ -671,7 +671,7 @@ async function boxContrast(page) {
     await arrive('/comms', key('[ + NEW MESSAGE ]').first());
     await hoverSays('NEW MESSAGE explains itself', key('[ + NEW MESSAGE ]'), 'accounts you can message');
     await hoverSays('NEW GROUP explains itself', key('[ + NEW GROUP ]'), 'name a group');
-    await hoverSays('PURGE LOCAL COMMS explains itself, with its caution', key('[ PURGE LOCAL COMMS ]'), 'test conversation', 'NO QUESTION IS ASKED');
+    await hoverSays('PURGE LOCAL COMMS explains itself, with its caution', key('[ PURGE LOCAL COMMS ]'), 'test conversation', 'BE UNDONE');
     await page.screenshot({ path: join(OUT, 'dark-comms.png') });
   });
 

@@ -9,7 +9,14 @@
  *   comic     the comic studio keeps unsaved boxes across its tabs, and a moved box keeps its own id on SAVE.
  *   spread    a page marked SPREAD is wider than a single page in the reader (Luke, 2026-11-29: "spreads go wider").
  *
- *   node scripts/drive-bugs.cjs --base http://localhost:<port> [--only rematch,clear,save,comic,spread]
+ * Ask first (Luke, 2026-11-29: "Deletes (playlist, file x), Wipes (CLEAR, PURGE, LOAD), Comms HAND OVER, Game invites"):
+ * one press changes nothing, leaving the key keeps everything, the second press does it.
+ *   delete    the x on a playlist and the x taking a file out of one.
+ *   wipes     tag station CLEAR, PURGE LOCAL COMMS, the character shelf's LOAD, animate's ALL BACK TO START.
+ *   handover  a comms group's HAND OVER, naming who.
+ *   invite    a waiting game invitation opened from its address, from COMMS or from the bell is only shown.
+ *
+ *   node scripts/drive-bugs.cjs --base http://localhost:<port> [--only rematch,clear,save,comic,spread,delete,wipes,handover,invite]
  *   SPREAD_SHOT=<file> keeps the picture of the reader somewhere else than Temp/bugs-spread.png.
  */
 const { chromium } = require('playwright-core');
@@ -18,7 +25,7 @@ const { findChrome } = require('./browser.cjs');
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3341');
-const ONLY = opt('--only', 'rematch,clear,save,comic,spread').split(',');
+const ONLY = opt('--only', 'rematch,clear,save,comic,spread,delete,wipes,handover,invite').split(',');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
 let failed = 0;
@@ -37,7 +44,7 @@ function invite(id, game, status, from, to) {
 }
 
 /** Both accounts, signed in as A, who is also a moderator (the comic studio's door). Written once per browser context. */
-function seed({ users, invites }) {
+function seed({ users, invites, extra }) {
   if (window.localStorage.getItem('bugs-seeded') !== null) return;
   window.localStorage.setItem('bugs-seeded', '1');
   const at = new Date(Date.now() - 3600000).toISOString();
@@ -51,16 +58,17 @@ function seed({ users, invites }) {
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles }));
   window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ moderators: [{ id: users[0].id, owner: true, addedAt: at }] }));
   window.localStorage.setItem('debaser.games.mock.v1', JSON.stringify({ version: 1, invites }));
+  for (const [name, value] of Object.entries(extra)) window.localStorage.setItem(name, JSON.stringify(value));
 }
 
 let live = 0;
-async function open(browser, invites) {
+async function open(browser, invites, extra = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.route(/supabase\.(co|in)\/|debaser-site\.vercel\.app|api\.debaser\.site|debaser\.site\//, (route) => {
     live += 1;
     return route.abort();
   });
-  await context.addInitScript(seed, { users: [A, B], invites });
+  await context.addInitScript(seed, { users: [A, B], invites, extra });
   return context;
 }
 
@@ -297,9 +305,175 @@ async function spread(browser) {
   await context.close();
 }
 
+/** Focus leaves whatever key has it, as a press elsewhere or Tab would. */
+const leave = async (page) => {
+  await page.evaluate(() => document.activeElement?.blur());
+  await sleep(300);
+};
+
+/**
+ * One ask-first key: a press only asks, leaving it forgets, a double-click is one press, the second press does it.
+ * `untouched` is true while nothing has happened. A key that is gone counts as having acted.
+ */
+async function asksFirst(page, name, key, question, untouched) {
+  const text = async () => ((await key.count()) === 0 ? 'gone' : (await key.innerText({ timeout: 5000 })).trim());
+  const before = await text();
+  await key.click();
+  await sleep(700);
+  check(await untouched(), `${name}: one press changes nothing`);
+  const asked = await text();
+  check(asked.toUpperCase() === question.toUpperCase(), `${name}: and the key now asks`, asked);
+  if (!(await untouched())) return;
+  await leave(page);
+  check((await untouched()) && (await text()) === before, `${name}: leaving the key forgets it and keeps everything`, await text());
+  await key.dblclick();
+  await sleep(700);
+  check(await untouched(), `${name}: a double-click does not confirm`);
+  if (!(await untouched())) return;
+  await leave(page);
+  await key.click();
+  await key.click();
+  await sleep(900);
+  check(!(await untouched()), `${name}: the second press does it`);
+}
+
+const at = () => new Date(Date.now() - 600000).toISOString();
+
+async function remove(browser) {
+  console.log('DELETES ASK FIRST');
+  const playlist = { id: `${A.id}:KEEPME`, ownerId: A.id, name: 'KEEPME', createdAt: at(), items: [{ trackId: 'file:bugs-1', addedAt: at() }] };
+  const context = await open(browser, [], { 'debaser.audio.library.v1': { [A.id]: { likes: [], playlists: [playlist] } } });
+  const page = await context.newPage();
+  await visit(page, '/forum?music=1');
+  const row = page.locator('button', { hasText: 'KEEPME' }).first();
+  await row.waitFor({ timeout: 240000 });
+  await sleep(1500);
+  await row.click();
+  const others = page.locator('[data-library-others] li');
+  await others.first().waitFor({ timeout: 60000 });
+  const lists = async () => JSON.parse(await stored(page, 'debaser.audio.library.v1'))[A.id].playlists;
+  await asksFirst(page, 'x on a file in a playlist', others.first().locator('button').last(), '[ TAKE OUT? ]', async () => (await lists())[0].items.length === 1);
+  await asksFirst(page, 'x on a playlist', row.locator('xpath=following-sibling::button[1]'), '[ DELETE? ]', async () => (await lists()).length === 1);
+  await context.close();
+}
+
+async function wipes(browser) {
+  console.log('WIPES ASK FIRST');
+  const group = { id: 'grp:bugs', participants: [A.id, B.id], kind: 'group', name: 'BUGSGROUP', ownerId: A.id, createdAt: at(), updatedAt: at(), messages: [], readAt: {} };
+  const context = await open(browser, [], { 'debaser.comms.mock.v2': { version: 2, threads: [group] } });
+  const page = await context.newPage();
+
+  await visit(page, '/discover?strict=any');
+  const clearKey = page.locator('section[aria-label="Recipe"] button', { hasText: /^\[ CLEAR( IT\?)? \]$/ }).first();
+  await clearKey.waitFor({ timeout: 240000 });
+  await sleep(1500);
+  await asksFirst(page, 'tag station CLEAR', clearKey, '[ CLEAR IT? ]', async () => page.url().includes('strict=any'));
+
+  await visit(page, '/comms');
+  const purge = page.locator('button', { hasText: /^\[ PURGE LOCAL COMMS\??/ }).first();
+  await purge.waitFor({ timeout: 240000 });
+  await sleep(1500);
+  await asksFirst(page, 'PURGE LOCAL COMMS', purge, '[ PURGE LOCAL COMMS? ]', async () => (await stored(page, 'debaser.comms.mock.v2')).includes('BUGSGROUP'));
+
+  await visit(page, '/account');
+  await key(page, '[ EDIT PROFILE ]').click({ timeout: 240000 });
+  await page.locator('button', { hasText: '[ CHAR' }).first().click();
+  const shelfKey = page.locator('button', { hasText: '[ SAVED CHARACTERS ]' }).first();
+  await shelfKey.waitFor({ timeout: 240000 });
+  await page.locator('canvas').first().waitFor({ timeout: 120000 });
+  await sleep(3000);
+  await shelfKey.click();
+  await page.locator('#character-save-name').fill('BUGSFIG');
+  await page.locator('button', { hasText: '[ SAVE ]' }).last().click();
+  await sleep(1000);
+  const load = page.locator('li', { hasText: 'BUGSFIG' }).locator('button', { hasText: /LOAD/ }).first();
+  await load.waitFor({ timeout: 15000 });
+  const shelfOpen = async () => (await page.locator('#character-save-name').count()) > 0;
+  await asksFirst(page, 'character shelf LOAD', load, '[ LOAD OVER THE BENCH? ]', shelfOpen);
+
+  await visit(page, '/animate');
+  await page.waitForFunction(() => window.__animate?.project && document.querySelector('[data-animate-stage]'), null, { timeout: 240000 });
+  await sleep(1500);
+  await page.keyboard.press('Control+,');
+  await page.getByRole('button', { name: 'Change the key for PENCIL' }).click({ timeout: 60000 });
+  await page.keyboard.press('j');
+  await sleep(500);
+  const remapped = async () => JSON.parse(await stored(page, 'debaser.animate.settings')).shortcuts['tool.pencil'] === 'j';
+  check(await remapped(), 'animate: a key is remapped first');
+  const reset = page.locator('button', { hasText: /^\[ ALL BACK TO START\??/ }).first();
+  await asksFirst(page, 'animate ALL BACK TO START', reset, '[ ALL BACK TO START? ]', remapped);
+  await context.close();
+}
+
+async function handover(browser) {
+  console.log('COMMS HAND OVER ASKS FIRST');
+  const group = { id: 'grp:bugs', participants: [A.id, B.id], kind: 'group', name: 'BUGSGROUP', ownerId: A.id, createdAt: at(), updatedAt: at(), messages: [], readAt: {} };
+  const context = await open(browser, [], { 'debaser.comms.mock.v2': { version: 2, threads: [group] } });
+  const page = await context.newPage();
+  await visit(page, '/comms');
+  await page.locator('button', { hasText: 'BUGSGROUP' }).first().click({ timeout: 240000 });
+  await key(page, '[ HAND OVER ]').click({ timeout: 60000 });
+  const owner = async () => JSON.parse(await stored(page, 'debaser.comms.mock.v2')).threads[0].ownerId;
+  const name = page.locator('li', { hasText: 'HAND TO:' }).locator('xpath=following-sibling::li[1]').locator('button');
+  await asksFirst(page, 'HAND OVER', name, `[ HAND THE GROUP TO ${B.name}? ]`, async () => (await owner()) === A.id);
+  check((await owner()) === B.id, 'HAND OVER: the group is now theirs', await owner());
+  await context.close();
+}
+
+async function waitingInvite(browser) {
+  console.log('A WAITING INVITATION IS SHOWN, NOT ACCEPTED');
+  const row = invite('inv-ask', 'tic-tac-toe', 'pending', B, A);
+  const message = { id: 'm-ask', threadId: `dm:${A.id}|${B.id}`, authorId: B.id, body: 'A GAME?', createdAt: at(), event: { kind: 'invite', gameId: 'tic-tac-toe', inviteId: row.id } };
+  const dm = { id: message.threadId, participants: [A.id, B.id], kind: 'dm', name: '', ownerId: null, createdAt: at(), updatedAt: at(), messages: [message], readAt: {} };
+  const note = { id: 'note-ask', userId: A.id, kind: 'invite', actorId: B.id, actorName: B.name, threadId: null, threadTitle: 'TIC-TAC-TOE', body: 'A GAME?', gameId: 'tic-tac-toe', inviteId: row.id, recommendationId: null, createdAt: at(), readAt: null };
+  const extra = { 'debaser.comms.mock.v2': { version: 2, threads: [dm] }, 'debaser.notifications.mock.v1': { version: 1, items: [note] } };
+
+  const doors = {
+    'its address': async (page) => {
+      await visit(page, `/forum?invite=${row.id}`);
+    },
+    '[ OPEN ] in COMMS': async (page) => {
+      await visit(page, '/comms');
+      await page.locator('button', { hasText: B.name }).first().click({ timeout: 240000 });
+      await key(page, '[ OPEN ]').click({ timeout: 60000 });
+    },
+    'the bell': async (page) => {
+      await visit(page, '/forum');
+      await sleep(2000);
+      await page.locator('button[aria-label^="Notifications:"]').first().click({ timeout: 240000 });
+      await page.getByText(/\[ (SEE INVITE|ACCEPT & PLAY) \]/).first().click({ timeout: 60000 });
+    },
+  };
+
+  for (const [door, go] of Object.entries(doors)) {
+    const context = await open(browser, [row], extra);
+    const page = await context.newPage();
+    await go(page);
+    await page.getByText(/INVITATION|MATCH ::|ARCADE/).first().waitFor({ timeout: 240000 });
+    await sleep(2500);
+    const status = async () => JSON.parse(await stored(page, 'debaser.games.mock.v1')).invites.find((found) => found.id === row.id)?.status;
+    check((await status()) === 'pending', `from ${door}: opening answers nothing`, await status());
+    const panel = page.locator('[data-asked-invite]');
+    const shown = (await panel.count()) === 1 && (await panel.locator('button', { hasText: '[ ACCEPT ]' }).count()) === 1 && (await panel.locator('button', { hasText: '[ DECLINE ]' }).count()) === 1;
+    check(shown, `from ${door}: it is shown with ACCEPT and DECLINE`);
+    if (shown && door === 'its address') {
+      await panel.locator('button', { hasText: '[ DECLINE ]' }).click();
+      await sleep(1200);
+      check((await status()) === 'declined', 'DECLINE declines', await status());
+      check((await page.getByText(`YOU DECLINED ${B.name}.`).count()) > 0, 'and says it was you who declined');
+    }
+    if (shown && door === '[ OPEN ] in COMMS') {
+      await panel.locator('button', { hasText: '[ ACCEPT ]' }).click();
+      await page.getByText(`MATCH :: ${B.name}`).waitFor({ timeout: 60000 });
+      check((await status()) === 'accepted', 'ACCEPT accepts and opens the game', await status());
+    }
+    await context.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader'] });
-  const parts = { rematch, clear, save, comic, spread };
+  const parts = { rematch, clear, save, comic, spread, delete: remove, wipes, handover, invite: waitingInvite };
   for (const name of ONLY) {
     try {
       await parts[name](browser);

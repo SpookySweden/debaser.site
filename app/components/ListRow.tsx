@@ -1,16 +1,14 @@
 'use client';
 
-import { explain } from '../lib/ui/explain';
+import { explain, NOTE } from '../lib/ui/explain';
+import ConfirmKey from './ConfirmKey';
 
 /**
  * One list in the LISTS panel: a plate that opens it, and - for a list of the reader's own - a plate
  * that takes it away.
  *
- * A delete is *not* behind a confirmation, and the reason is the one this whole feature rests on: a
- * list holds pointers, not files, so taking one away cannot lose any music. What it loses is an
- * ordering, which is annoying and not destructive - and a dialog for it would cost every reader a press
- * to protect one of them from a mistake they can remake in a minute. That is the same trade the site
- * makes for folding a folder, for the same reason.
+ * A delete asks first, on the key itself (Luke, 2026-11-29: "Deletes (playlist, file x)"): a list holds pointers, not
+ * files, but its order is somebody's work and there is no bringing it back.
  */
 export default function ListRow({
   label,
@@ -48,18 +46,21 @@ export default function ListRow({
       </button>
 
       {onDrop === undefined ? null : (
-        <button
-          type="button"
-          onClick={onDrop}
+        <ConfirmKey
+          label="[ × ]"
+          question="[ DELETE? ]"
+          onConfirm={onDrop}
           title={`Delete the playlist ${label}`}
-          aria-label={`Delete the playlist ${label}`}
+          name={`Delete the playlist ${label}`}
+          askingName={`Press again to delete the playlist ${label}`}
           className={`shrink-0 cursor-pointer key px-1 text-label max-sm:min-h-tap max-sm:min-w-tap max-sm:text-sm ${
             selected ? '[--key-ink:var(--color-ink-bar)] [--key-hover-ink:var(--color-ink-plate)]' : ''
           }`}
-          {...explain('Deletes this playlist at once.', 'The songs themselves stay on the site.', 'NO QUESTION IS ASKED.')}
-        >
-          [ × ]
-        </button>
+          what="Asks first, then deletes this playlist."
+          askingWhat="Press again to delete this playlist."
+          why="The songs themselves stay on the site. Leaving the key keeps the playlist."
+          note={NOTE.undo}
+        />
       )}
     </div>
   );
