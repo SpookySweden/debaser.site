@@ -276,6 +276,62 @@ async function main() {
     await sleep(800);
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'ESC goes back out to the open sky');
     pass('ESC: FREE FLIGHT again');
+
+    console.log('POWERS');
+    const addedNow = async () => {
+      const found = (await meterText()).replace(/\s+/g, ' ').match(/ADDED (\d+)/);
+      return found === null ? Number.NaN : Number(found[1]);
+    };
+    // The strip is written twice a second, so wait (up to 3 s) for it to say what is expected.
+    const addedSoon = async (fits) => {
+      for (let waited = 0; waited < 3000; waited += 100) {
+        if (fits(await addedNow())) break;
+        await sleep(100);
+      }
+      return addedNow();
+    };
+    for (const word of ['POWERS', 'PRESS', 'FLING', 'GRAVITY', 'BACKWARDS']) assert.ok((await page.locator(WINDOW).innerText()).includes(word), `the window shows ${word}`);
+    assert.equal(await addedNow(), 0, 'nothing added yet (the strip says ADDED 0)');
+    // SUN: a press on the bare desk makes one; a drag throws one.
+    await page.locator(`${WINDOW} [data-backdrop-knob="press-sun"]`).click();
+    await page.mouse.click(edge, 500);
+    assert.equal(await addedSoon((n) => n === 1), 1, 'SUN: a press makes a sun');
+    await page.mouse.move(edge, 300);
+    await page.mouse.down();
+    for (let n = 1; n <= 8; n += 1) {
+      await page.mouse.move(edge + n * 10, 300 - n * 6);
+      await sleep(30);
+    }
+    await page.mouse.up();
+    assert.equal(await addedSoon((n) => n === 2), 2, 'and a drag throws another');
+    // SHOWER, then what a busy universe costs.
+    await page.locator(`${WINDOW} [data-backdrop-knob="shower"]`).click();
+    assert.equal(await addedSoon((n) => n === 14), 14, 'SHOWER throws in a dozen planets');
+    await page.locator(`${WINDOW} [data-backdrop-knob="hole"]`).click();
+    assert.equal(await addedSoon((n) => n === 15), 15, 'BLACK HOLE adds one');
+    await sleep(1500);
+    await shot(page, 'powers-shower');
+    const busyCost = await cost(page, 3);
+    console.log(`      POWERS, BUSY: ${busyCost.fps.toFixed(1)} frames a second (95% of frames within ${busyCost.p95.toFixed(1)} ms); main thread busy ${busyCost.busy.toFixed(0)} ms a second, scripts ${busyCost.script.toFixed(0)} ms`);
+    // Against the same browser's quiet universe, so a loaded machine doesn't fail it.
+    assert.ok(busyCost.fps > Math.min(50, universe.fps * 0.75), `a busy universe runs nearly as smoothly as a quiet one (${busyCost.fps.toFixed(1)} frames a second, against ${universe.fps.toFixed(1)})`);
+    // NOVA: the sun you are at blows apart: a burst of sparks, its planets added as loose bodies. A BIG ONE first, so the sun
+    // has planets to set loose (the nearest out in the open may have none).
+    await page.locator(`${WINDOW} [data-backdrop-knob="big"]`).click();
+    await sleep(5000);
+    assert.ok(/AT [A-Z]/.test(await meterText()), 'A BIG ONE flies to a system before NOVA');
+    await keep(page, 'w');
+    await page.locator(`${WINDOW} [data-backdrop-knob="nova"]`).click();
+    await sleep(120);
+    await keep(page, 'x');
+    const blown = await shifted(page, 'w', 'x');
+    await shot(page, 'powers-nova');
+    assert.ok((await addedSoon((n) => n > 15)) > 15, `NOVA sets the sun's planets loose (ADDED ${await addedNow()})`);
+    pass(`POWERS: SUN by press and by drag, SHOWER, BLACK HOLE, NOVA (${blown} cells came or went); busy at ${busyCost.fps.toFixed(1)} frames a second`);
+    await page.locator(`${WINDOW} [data-backdrop-knob="clear"]`).click();
+    assert.equal(await addedSoon((n) => n === 0), 0, 'CLEAR puts the universe back');
+    await page.locator(`${WINDOW} [data-backdrop-knob="press-fling"]`).click();
+    pass('CLEAR: ADDED 0 again');
     assert.deepEqual(errors, [], 'no page errors');
     await context.close();
 

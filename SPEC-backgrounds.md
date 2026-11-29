@@ -251,6 +251,33 @@ As built, step 3 (locate and orbit; Luke: "allow also the ability to orbit syste
   COLOURS RAINBOW, and no DUST or NEBULAE (his were set before those came). Named POP, not VIVID: a five-letter name left it
   alone on a third line of LOOKS.
 
+As built, step 4 (sandbox powers; Luke: "the other interactions need to be massively reworked to be more fun powerful and
+meaningfully interactive"; `app/lib/backdrops/starfieldplus/powers.ts`):
+- The seeded systems stay on their rails until something disturbs them; then the whole system (its sun, its planets still
+  going round it) moves under gravity. What you add, and what is set loose, are free bodies moved by real gravity of the same
+  strength the rails are made with (two small steps a frame). An untouched universe runs none of it.
+- **POWERS**, a sixth section, has PRESS (what a press on the bare desk does), GRAVITY (how hard black holes and the well pull)
+  and four keys. BACKWARDS, in FLIGHT beside TIME, runs time back: planets go back round, what you threw flies back; your own
+  flight still goes forward.
+- PRESS: FLING (the first setting): take hold of a sun, its planets and all, or of anything added, and throw it (let go, it
+  keeps the hand's speed); a press without a drag on a sun flies to it, and a press on nothing does what LOOK does. SUN and
+  PLANET make one where you press, in your hand to throw; a planet let go still goes into a round orbit about what pulls it
+  hardest, in the plane facing you. HOLE makes a black hole (a disc of true black with a bright edge and a flat dotted ring of
+  hot matter turning round it). WELL pulls everything toward the pointer while held (rings drawn in toward it). NOVA blows up
+  the sun pressed. LOOK is step 3's press.
+- Keys: NOVA (the sun you are at, or the nearest ahead), BLACK HOLE (beside the system you are at, or ahead), SHOWER (a dozen
+  planets thrown in across the view), CLEAR (the universe as it was).
+- Collisions: a planet that hits a sun is swallowed (the sun grows, with a flash); a sun thrown hard into a sun blows both; two
+  free bodies merge when slow (mass and momentum kept) and the smaller shatters into sparks when fast; a black hole swallows
+  whole systems and anything else that comes near, and grows. Systems that meet merge (the bigger takes the smaller's planets,
+  set loose round it) or, fast, the smaller blows apart. A nova leaves a small white dead sun, its planets thrown out, a
+  shell of sparks and a flash.
+- A fourth strip, ADDED, counts the bodies added and set loose (160 at most; the oldest goes first).
+- Measured in Node at 1920 x 1080: five showers, a black hole and a nova at once about 5.6 ms a step and picture. In a real
+  browser (dev build, SERVER, 2026-11-29) the drive passed all its POWERS steps (a sun by press and by drag, SHOWER, BLACK
+  HOLE, NOVA at A BIG ONE, CLEAR), but only at about 20 frames a second, a busy universe included: SERVER was running a game
+  at the time (TILE alone 60), and the page's own work was about 6 ms a frame against step 3's 5. Measured again in step 5.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

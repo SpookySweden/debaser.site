@@ -41,7 +41,8 @@ LASER, THROW, PULL, BURST, TIE or OFF; with a mode on, hyperspace takes two pres
 judged by him); STARFIELDPLUS, a new background beside STARFIELD (which stays as it was): a universe of star systems with
 planets on real orbits, Luke, 2026-11-29: "make it a universe with planets and systems that orbit", "make sure the new one is a
 separate starfield called starfieldplus"; five steps (SPEC-backgrounds.md "STARFIELDPLUS"); steps 1 (the universe), 2 (RUSH
-through an endless cosmos) and 3 (FIND: fly to a system, orbit it, follow a planet) are live; sandbox powers and a polish pass follow; EXPLAIN-REST-1
+through an endless cosmos), 3 (FIND: fly to a system, orbit it, follow a planet) and 4 (POWERS: fling a system, make suns,
+planets and black holes, a gravity well, novas, collisions, time backwards) are live; a polish pass follows; EXPLAIN-REST-1
 (hover words in letters, docs and lore), and ROOM-DEVICE-SYNC (one account's devices in a room staying linked: pause, play, mute,
 and a device that wakes by itself where a browser allows it; Luke, 2026-11-28: "i need this sorted so they are all smoothly
 linked"; first push live: an untouched device starts muted and in step (video) or says SOUND IS WAITING (the music bar

@@ -16,6 +16,29 @@ import {
   type StarSystem,
   type Vec,
 } from './universe';
+import {
+  addFree,
+  clearSandbox,
+  massOf,
+  newSandbox,
+  nova,
+  novaFree,
+  roundSpeed,
+  stepSandbox,
+  sunRadiusOf,
+  underScreen,
+  DWARF,
+  GONE,
+  HOLE,
+  MOST_FREE,
+  MOST_SPARKS,
+  PLANET,
+  SUN,
+  WHOLE,
+  type Free,
+  type Grab,
+  type Sandbox,
+} from './powers';
 
 /**
  * STARFIELDPLUS (SPEC-backgrounds.md, "STARFIELDPLUS"): a universe (Luke, 2026-11-29: "instead of things rushing past make it
@@ -43,8 +66,8 @@ export const MOST_STARS = 1200 * ALL_ROUND;
 export const HYPER_SECONDS = 2;
 /** Farther than this nothing of the universe is drawn (the far stars are drawn at any distance: they have none). */
 const FAR = 1100;
-/** Most things one step can draw: every sun, planet and moon there is. */
-const MOST_DRAWN = 3200;
+/** Most things one step can draw: every sun, planet and moon there is, and everything added. */
+const MOST_DRAWN = 3200 + MOST_FREE;
 /** The most planets a visit can pick from (PLANETS goes to 7). */
 const MOST_PICKED = 12;
 
@@ -98,6 +121,9 @@ export type StarState = {
   sunR: number;
   /** Where on the screen a visit is shown and how much room it has, gliding after the bare patch of desk as windows move. */
   aim: { x: number; y: number; r: number };
+  /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
+  sb: Sandbox;
+  clock: number;
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -159,6 +185,8 @@ export function newStars(w: number, h: number): StarState {
     pickR: new Float32Array(MOST_PICKED),
     sunR: 0,
     aim: { x: Number.NaN, y: 0, r: 0 },
+    sb: newSandbox(),
+    clock: 0,
   };
   placeCamera(state);
   return state;
@@ -228,38 +256,46 @@ export function warpOf(hyper: number): number {
   return Math.min(1, gone / 0.35) * Math.min(1, hyper / 0.9);
 }
 
-/** One step: a sixtieth of a second of the universe's own time, stretched by TIME. */
+/**
+ * One step: a sixtieth of a second of the universe's own time, stretched by TIME (and run backwards with BACKWARDS: the planets
+ * go back round, what was thrown flies back; your own flight still goes forward).
+ */
 export function stepStars(state: StarState, values: Values, env: EngineEnv): void {
   state.w = env.w;
   state.h = env.h;
-  const dt = (1 / 60) * num(values, 'time');
+  const real = (1 / 60) * num(values, 'time');
+  const dt = values.backwards === true ? -real : real;
   state.t += dt;
+  state.clock += 1 / 60;
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   state.lastCamera.x = state.camera.x;
   state.lastCamera.y = state.camera.y;
   state.lastCamera.z = state.camera.z;
-  if (state.visit !== null) {
-    visitStep(state, values, env, dt);
-    return;
-  }
-  if (rushMode(values)) {
+  const sb = state.sb;
+  if (state.visit !== null && sb.how[state.visit.system] === GONE) leaveVisit(state);
+  if (state.visit !== null && sb.how[state.visit.system] === DWARF) state.visit.planet = -1;
+  if (state.visit !== null) visitStep(state, values, env);
+  else if (rushMode(values)) {
     state.back = 0;
-    fly(state, values, env, dt);
-    return;
+    fly(state, values, env, real);
+  } else {
+    if (state.rushing) {
+      // Back to drifting: the drift's loop takes up from where it was, its streaks not drawn across the jump.
+      state.rushing = false;
+      state.lastX.fill(Number.NaN);
+      state.dustX.fill(Number.NaN);
+    }
+    // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
+    const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper));
+    state.velocity = speed;
+    state.along += (speed * real) / LOOP;
+    state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
+    placeCamera(state);
+    flyBack(state);
   }
-  if (state.rushing) {
-    // Back to drifting: the drift's loop takes up from where it was, its streaks not drawn across the jump.
-    state.rushing = false;
-    state.lastX.fill(Number.NaN);
-    state.dustX.fill(Number.NaN);
-  }
-  // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
-  const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper));
-  state.velocity = speed;
-  state.along += (speed * dt) / LOOP;
-  state.gaze += (num(values, 'spin') / 100) * 0.25 * dt;
-  placeCamera(state);
-  flyBack(state);
+  holdStep(state, values, env);
+  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  stepSandbox(sb, state.systems, count, Math.round(num(values, 'planets')), state.t, dt, num(values, 'pull'), env.random);
 }
 
 /** A warp jump. */
@@ -303,13 +339,14 @@ const clampPitch = (pitch: number): number => Math.max(-1.35, Math.min(1.35, pit
 /** How long the flight back to the drift's loop takes after WIDE, in seconds. */
 const BACK_SECONDS = 2.2;
 
-/** A system's middle as the camera sees it: in RUSH the repeat nearest the camera. */
+/** A system's middle as the camera sees it (where POWERS pushed it): in RUSH the repeat nearest the camera. */
 function middleOf(state: StarState, k: number, rush: boolean, out: Vec): Vec {
   const system = state.systems[k];
-  const { camera } = state;
-  out.x = rush ? camera.x + wrap(system.x - camera.x, REPEAT) : system.x;
-  out.y = rush ? camera.y + wrap(system.y - camera.y, REPEAT_UP) : system.y;
-  out.z = rush ? camera.z + wrap(system.z - camera.z, REPEAT) : system.z;
+  const { camera, sb } = state;
+  const [x, y, z] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+  out.x = rush ? camera.x + wrap(x - camera.x, REPEAT) : x;
+  out.y = rush ? camera.y + wrap(y - camera.y, REPEAT_UP) : y;
+  out.z = rush ? camera.z + wrap(z - camera.z, REPEAT) : z;
   return out;
 }
 
@@ -319,9 +356,10 @@ const orbitAt: Vec = { x: 0, y: 0, z: 0 };
 /** What the camera looks at in a visit: the sun, or the planet it follows, where it is now. */
 function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   const system = state.systems[visit.system];
-  out.x = system.x + visit.ox;
-  out.y = system.y + visit.oy;
-  out.z = system.z + visit.oz;
+  const off = state.sb.off;
+  out.x = system.x + off[visit.system * 3] + visit.ox;
+  out.y = system.y + off[visit.system * 3 + 1] + visit.oy;
+  out.z = system.z + off[visit.system * 3 + 2] + visit.oz;
   if (visit.planet >= 0) {
     placeOnOrbit(system.planets[visit.planet], state.t, orbitAt);
     out.x += orbitAt.x;
@@ -407,9 +445,10 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
     pitch,
     // The wheel's nearness is kept only while it stays on the same body: a new one starts where it fits the view.
     zoom: same && was.planet === planet ? was.zoom : 1,
-    ox: visitAt.x - system.x,
-    oy: visitAt.y - system.y,
-    oz: visitAt.z - system.z,
+    // Which repeat: where it is seen, less where it is (POWERS may have pushed it).
+    ox: visitAt.x - system.x - state.sb.off[k * 3],
+    oy: visitAt.y - system.y - state.sb.off[k * 3 + 1],
+    oz: visitAt.z - system.z - state.sb.off[k * 3 + 2],
     arrive: 0,
     seconds: same ? 1.3 : 1.6 + Math.min(2.2, distance / 260),
     from: poseOf(camera),
@@ -438,7 +477,7 @@ function nearestTo(state: StarState, values: Values, x: number, y: number, z: nu
   let best = -1;
   let bestScore = Infinity;
   for (let k = 0; k < count; k += 1) {
-    if (skip.includes(k) || !test(k)) continue;
+    if (skip.includes(k) || state.sb.how[k] === GONE || !test(k)) continue;
     middleOf(state, k, rush, visitAt);
     const [dx, dy, dz] = [visitAt.x - x, visitAt.y - y, visitAt.z - z];
     const d = Math.hypot(dx, dy, dz);
@@ -450,13 +489,55 @@ function nearestTo(state: StarState, values: Values, x: number, y: number, z: nu
   return best;
 }
 
-/** The FIND keys, the wheel and the keyboard (`../../components/backdrops/CanvasBackdrop.tsx` hands the last two in). */
-export function actOn(state: StarState, action: string, values: Values): void {
+/**
+ * The FIND and POWERS keys, the wheel and the keyboard (`../../components/backdrops/CanvasBackdrop.tsx` hands the last two
+ * in).
+ */
+export function actOn(state: StarState, action: string, values: Values, env?: EngineEnv): void {
   const visit = state.visit;
-  const { camera } = state;
+  const { camera, sb } = state;
   const most = Math.round(num(values, 'planets'));
+  const random = env?.random ?? Math.random;
   const here = visit === null ? null : visitTarget(state, visit, { x: 0, y: 0, z: 0 });
   switch (action) {
+    case 'nova': {
+      // The sun you are at, or the nearest one ahead, blows apart.
+      const k = visit !== null && sb.how[visit.system] === WHOLE ? visit.system : nearestTo(state, values, camera.x, camera.y, camera.z, [], (n) => sb.how[n] === WHOLE);
+      if (k >= 0) nova(sb, state.systems[k], k, most, state.t, random);
+      return;
+    }
+    case 'hole': {
+      // A black hole: beside the system you are at (off to the right, as far out again as its planets go), or ahead of you.
+      const at = { x: 0, y: 0, z: 0 };
+      if (visit !== null && here !== null) {
+        const out = state.systems[visit.system].reach * 1.6 + 6;
+        [at.x, at.y, at.z] = [here.x + camera.rx * out, here.y + camera.ry * out, here.z + camera.rz * out];
+      } else [at.x, at.y, at.z] = [camera.x + camera.fx * 70, camera.y + camera.fy * 70, camera.z + camera.fz * 70];
+      toUniverse(state, at);
+      addFree(sb, HOLE, at, { x: 0, y: 0, z: 0 }, 25, 1.2, 0, 0);
+      return;
+    }
+    case 'shower': {
+      // A dozen planets thrown in from the sides, across what you look at.
+      const depth = holdDepth(state, values, state.w / 2, state.h / 2);
+      const from = { x: 0, y: 0, z: 0 };
+      const to = { x: 0, y: 0, z: 0 };
+      for (let n = 0; n < 12; n += 1) {
+        const left = n % 2 === 0;
+        underScreen(camera, state.w, state.h, left ? -state.w * 0.1 : state.w * 1.1, state.h * (0.15 + random() * 0.7), depth * (0.8 + random() * 0.4), from);
+        underScreen(camera, state.w, state.h, state.w * (0.3 + random() * 0.4), state.h * (0.3 + random() * 0.4), depth, to);
+        const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+        const length = Math.hypot(dx, dy, dz) || 1;
+        // Fast enough to cross the view in about four seconds.
+        const speed = (length / 4) * (0.8 + random() * 0.5);
+        toUniverse(state, from);
+        addFree(sb, PLANET, from, { x: (dx / length) * speed, y: (dy / length) * speed, z: (dz / length) * speed }, 0.06, 0.2 + random() * 0.35, random(), 0);
+      }
+      return;
+    }
+    case 'clear':
+      clearSandbox(sb);
+      return;
     case 'nearest': {
       const k = nearestTo(state, values, camera.x, camera.y, camera.z, visit === null ? [] : [visit.system]);
       if (k >= 0) goTo(state, k, values);
@@ -476,7 +557,7 @@ export function actOn(state: StarState, action: string, values: Values): void {
     case 'big': {
       // The nearest of the fullest systems: as many planets as PLANETS lets a sun keep (six at most asked).
       const want = Math.min(6, most);
-      const k = nearestTo(state, values, camera.x, camera.y, camera.z, visit === null ? [] : [visit.system], (n) => state.systems[n].planets.length >= want);
+      const k = nearestTo(state, values, camera.x, camera.y, camera.z, visit === null ? [] : [visit.system], (n) => state.sb.how[n] === WHOLE && state.systems[n].planets.length >= want);
       if (k >= 0) goTo(state, k, values);
       return;
     }
@@ -486,7 +567,7 @@ export function actOn(state: StarState, action: string, values: Values): void {
         actOn(state, 'nearest', values);
         return;
       }
-      const planets = Math.min(most, state.systems[visit.system].planets.length);
+      const planets = state.sb.how[visit.system] === WHOLE ? Math.min(most, state.systems[visit.system].planets.length) : 0;
       const next = visit.planet + 1 < planets ? visit.planet + 1 : -1;
       goTo(state, visit.system, values, next);
       return;
@@ -518,11 +599,15 @@ export function actOn(state: StarState, action: string, values: Values): void {
 }
 
 /** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag or by itself. */
-function visitStep(state: StarState, values: Values, env: EngineEnv, dt: number): void {
+function visitStep(state: StarState, values: Values, env: EngineEnv): void {
   const visit = state.visit as Visit;
   const { camera } = state;
   const pointer = env.pointer;
-  if (pointer !== null && pointer.down) {
+  if (state.sb.grab !== null) {
+    // Something in the hand (POWERS): the drag moves it, not the view.
+    state.dragX = null;
+    state.dragY = null;
+  } else if (pointer !== null && pointer.down) {
     if (state.dragX !== null && state.dragY !== null) {
       visit.yaw += ((pointer.x - state.dragX) / Math.max(1, state.w)) * 5;
       visit.pitch = clampPitch(visit.pitch - ((pointer.y - state.dragY) / Math.max(1, state.h)) * 3.5);
@@ -592,11 +677,251 @@ function flyBack(state: StarState): void {
   aimCamera(camera);
 }
 
+/* ================================================================== POWERS: what a press does to the universe (step 4) */
+
+/** In RUSH the cosmos repeats, and the sandbox has one copy of it: a place in the repeat the camera is in, brought to that copy. */
+function toUniverse(state: StarState, at: Vec): Vec {
+  if (!state.rushing) return at;
+  at.x = wrap(at.x, REPEAT);
+  at.y = wrap(at.y, REPEAT_UP);
+  at.z = wrap(at.z, REPEAT);
+  return at;
+}
+
+/** Where something added is seen: in RUSH the repeat of it nearest the camera. */
+function seenAt(state: StarState, x: number, y: number, z: number, out: Vec): Vec {
+  const { camera } = state;
+  out.x = state.rushing ? camera.x + wrap(x - camera.x, REPEAT) : x;
+  out.y = state.rushing ? camera.y + wrap(y - camera.y, REPEAT_UP) : y;
+  out.z = state.rushing ? camera.z + wrap(z - camera.z, REPEAT) : z;
+  return out;
+}
+
+const holdAt: Vec = { x: 0, y: 0, z: 0 };
+const handAt: Vec = { x: 0, y: 0, z: 0 };
+const handWas: Vec = { x: 0, y: 0, z: 0 };
+const depthOf = (camera: Camera, at: Vec): number => (at.x - camera.x) * camera.fx + (at.y - camera.y) * camera.fy + (at.z - camera.z) * camera.fz;
+
+/** How far in front something made by a press goes: as far as what a visit looks at, a sun pressed near, or a middling way out. */
+function holdDepth(state: StarState, values: Values, x: number, y: number): number {
+  const { camera, visit } = state;
+  if (visit !== null) return Math.max(4, depthOf(camera, visitTarget(state, visit, holdAt)));
+  const k = sunUnder(state, values, x, y, 10);
+  if (k >= 0) {
+    const depth = depthOf(camera, middleOf(state, k, state.rushing, holdAt));
+    if (depth > NEAR_PLANE * 10) return depth;
+  }
+  return 60;
+}
+
+/** The sun drawn nearest a spot on the screen, within `reach` dots (-1: none). */
+function sunUnder(state: StarState, values: Values, x: number, y: number, reach: number): number {
+  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  let best = -1;
+  let bestGap = reach;
+  for (let k = 0; k < count; k += 1) {
+    if (Number.isNaN(state.lastX[k])) continue;
+    const gap = Math.hypot(state.lastX[k] - x, state.lastY[k] - y);
+    if (gap < bestGap) [best, bestGap] = [k, gap];
+  }
+  return best;
+}
+
+/** What was added that is drawn nearest a spot on the screen (null: nothing near). */
+function freeUnder(sb: Sandbox, x: number, y: number): Free | null {
+  let best: Free | null = null;
+  let bestGap = Infinity;
+  for (const b of sb.free) {
+    if (Number.isNaN(b.sx)) continue;
+    const gap = Math.hypot(b.sx - x, b.sy - y);
+    if (gap < Math.max(4, b.sr + 2) && gap < bestGap) [best, bestGap] = [b, gap];
+  }
+  return best;
+}
+
+/** Takes hold of something: from now on it follows the hand at `depth` until let go. `seen` is where it is seen now. */
+function take(state: StarState, what: Grab['what'], index: number, body: Free | null, depth: number, x: number, y: number, seen: Vec, real: Vec, orbit = false): void {
+  const sb = state.sb;
+  sb.grab = {
+    what,
+    index,
+    body,
+    depth,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    handX: x,
+    handY: y,
+    moved: 0,
+    shiftX: real.x - seen.x,
+    shiftY: real.y - seen.y,
+    shiftZ: real.z - seen.z,
+    startX: what === 'system' ? sb.off[index * 3] : 0,
+    startY: what === 'system' ? sb.off[index * 3 + 1] : 0,
+    startZ: what === 'system' ? sb.off[index * 3 + 2] : 0,
+    orbit,
+  };
+  sb.touched = true;
+}
+
 /**
- * A press on the bare background. In a visit: a planet pressed is followed, the sun pressed is looked at again; anywhere else
- * nothing (a drag turns the view). Out in the open: a sun pressed is flown to; the empty sky is a warp jump.
+ * A press with a POWER (Luke: "the other interactions need to be massively reworked to be more fun powerful and meaningfully
+ * interactive"). FLING takes hold of a sun (a whole system) or of anything added, to throw it; a press on one without a drag
+ * flies to it, and a press on nothing is as LOOK. SUN, PLANET and BLACK HOLE make one where you press, in your hand to throw
+ * (a planet let go still goes into orbit round what pulls it hardest). WELL pulls everything toward the hand while held. NOVA
+ * blows up the sun pressed. Returns whether the press was used.
  */
-export function pressSky(state: StarState, x: number, y: number, values: Values): void {
+function pressPower(state: StarState, x: number, y: number, values: Values, power: string, random: () => number): boolean {
+  const { camera, sb, w, h } = state;
+  const seen = { x: 0, y: 0, z: 0 };
+  const real = { x: 0, y: 0, z: 0 };
+  if (power === 'fling' || power === 'nova') {
+    const body = freeUnder(sb, x, y);
+    if (body !== null) {
+      if (power === 'nova') {
+        if (body.kind === SUN) novaFree(sb, body, random);
+        return true;
+      }
+      seenAt(state, body.x, body.y, body.z, seen);
+      take(state, 'free', -1, body, Math.max(1, depthOf(camera, seen)), x, y, seen, body);
+      return true;
+    }
+    const k = sunUnder(state, values, x, y, Math.max(6, state.visit !== null ? state.sunR + 2 : 0));
+    if (k < 0) return power === 'nova';
+    if (power === 'nova') {
+      nova(sb, state.systems[k], k, Math.round(num(values, 'planets')), state.t, random);
+      return true;
+    }
+    // The system you are at stays where it is: the view is held to it (a press on its sun looks at it again).
+    if (state.visit !== null && state.visit.system === k) return false;
+    middleOf(state, k, state.rushing, seen);
+    const system = state.systems[k];
+    [real.x, real.y, real.z] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+    take(state, 'system', k, null, Math.max(1, depthOf(camera, seen)), x, y, seen, real);
+    return true;
+  }
+  const depth = holdDepth(state, values, x, y);
+  underScreen(camera, w, h, x, y, depth, seen);
+  [real.x, real.y, real.z] = [seen.x, seen.y, seen.z];
+  toUniverse(state, real);
+  const still = { x: 0, y: 0, z: 0 };
+  switch (power) {
+    case 'sun':
+      take(state, 'free', -1, addFree(sb, SUN, real, still, 1.6, 0.8, random(), 0.3 + random() * 0.7), depth, x, y, seen, real);
+      return true;
+    case 'planet':
+      take(state, 'free', -1, addFree(sb, PLANET, real, still, 0.06, 0.25 + random() * 0.3, random(), 0), depth, x, y, seen, real, true);
+      return true;
+    case 'hole':
+      take(state, 'free', -1, addFree(sb, HOLE, real, still, 25, 1.2, 0, 0), depth, x, y, seen, real);
+      return true;
+    case 'well':
+      sb.well = { x: real.x, y: real.y, z: real.z };
+      take(state, 'well', -1, null, depth, x, y, seen, real);
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** What is in the hand follows it; let go, it flies on as the hand was moving. */
+function holdStep(state: StarState, values: Values, env: EngineEnv): void {
+  const sb = state.sb;
+  const grab = sb.grab;
+  if (grab === null) return;
+  const pointer = env.pointer;
+  if (pointer === null || !pointer.down) {
+    letGo(state, values);
+    return;
+  }
+  const { camera, w, h } = state;
+  // How the hand moves, the camera's own motion left out (that is no throw): eased over a few steps.
+  underScreen(camera, w, h, pointer.x, pointer.y, grab.depth, handAt);
+  underScreen(camera, w, h, grab.handX, grab.handY, grab.depth, handWas);
+  grab.vx += ((handAt.x - handWas.x) * 60 - grab.vx) * 0.35;
+  grab.vy += ((handAt.y - handWas.y) * 60 - grab.vy) * 0.35;
+  grab.vz += ((handAt.z - handWas.z) * 60 - grab.vz) * 0.35;
+  grab.moved += Math.hypot(pointer.x - grab.handX, pointer.y - grab.handY);
+  [grab.handX, grab.handY] = [pointer.x, pointer.y];
+  const [x, y, z] = [handAt.x + grab.shiftX, handAt.y + grab.shiftY, handAt.z + grab.shiftZ];
+  if (grab.body !== null) {
+    [grab.body.x, grab.body.y, grab.body.z] = [x, y, z];
+    [grab.body.vx, grab.body.vy, grab.body.vz] = [grab.vx, grab.vy, grab.vz];
+  } else if (grab.what === 'system') {
+    const k = grab.index;
+    const system = state.systems[k];
+    [sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2]] = [x - system.x, y - system.y, z - system.z];
+    [sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2]] = [grab.vx, grab.vy, grab.vz];
+    if (!sb.moving.includes(k)) sb.moving.push(k);
+  } else sb.well = { x, y, z };
+}
+
+/** A throw is the hand's speed, a little more. */
+const THROW = 1.4;
+
+function letGo(state: StarState, values: Values): void {
+  const sb = state.sb;
+  const grab = sb.grab as Grab;
+  sb.grab = null;
+  const [vx, vy, vz] = [grab.vx * THROW, grab.vy * THROW, grab.vz * THROW];
+  if (grab.what === 'well') {
+    sb.well = null;
+    return;
+  }
+  if (grab.what === 'system') {
+    const k = grab.index;
+    if (grab.moved < 3) {
+      // A press, not a throw: it goes back where it was, and you fly to it.
+      [sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2]] = [grab.startX, grab.startY, grab.startZ];
+      [sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2]] = [0, 0, 0];
+      goTo(state, k, values);
+      return;
+    }
+    [sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2]] = [vx, vy, vz];
+    return;
+  }
+  const body = grab.body as Free;
+  if (body.kind === PLANET && grab.orbit && Math.hypot(vx, vy, vz) < 3) setOnOrbit(state, values, body);
+  else [body.vx, body.vy, body.vz] = [vx, vy, vz];
+}
+
+/** A planet let go still: set going round what pulls it hardest, in the plane that faces you, at the speed of a round orbit. */
+export function setOnOrbit(state: StarState, values: Values, body: Free): void {
+  const { sb, camera } = state;
+  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  let [best, cx, cy, cz, cvx, cvy, cvz, cm] = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < count; k += 1) {
+    if (sb.how[k] === GONE) continue;
+    const system = state.systems[k];
+    const [x, y, z] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+    const m = massOf(sb, system, k);
+    const pull = m / ((x - body.x) ** 2 + (y - body.y) ** 2 + (z - body.z) ** 2 + 0.01);
+    if (pull > best) [best, cx, cy, cz, cvx, cvy, cvz, cm] = [pull, x, y, z, sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2], m];
+  }
+  for (const other of sb.free) {
+    if (other === body || !other.alive || other.kind === PLANET) continue;
+    const pull = other.m / ((other.x - body.x) ** 2 + (other.y - body.y) ** 2 + (other.z - body.z) ** 2 + 0.01);
+    if (pull > best) [best, cx, cy, cz, cvx, cvy, cvz, cm] = [pull, other.x, other.y, other.z, other.vx, other.vy, other.vz, other.m];
+  }
+  if (best === 0) return;
+  const [dx, dy, dz] = [body.x - cx, body.y - cy, body.z - cz];
+  const r = Math.hypot(dx, dy, dz) || 1;
+  // Across the line to it and across the way you look: round in the plane facing you.
+  let [tx, ty, tz] = [dy * camera.fz - dz * camera.fy, dz * camera.fx - dx * camera.fz, dx * camera.fy - dy * camera.fx];
+  let length = Math.hypot(tx, ty, tz);
+  if (length < 1e-6) [tx, ty, tz, length] = [camera.rx, camera.ry, camera.rz, 1];
+  const speed = roundSpeed(cm, r);
+  [body.vx, body.vy, body.vz] = [cvx + (tx / length) * speed, cvy + (ty / length) * speed, cvz + (tz / length) * speed];
+}
+
+/**
+ * A press on the bare background: first its POWER (FLING to start with); then, with LOOK or where the power had nothing to take,
+ * as before. In a visit: a planet pressed is followed, the sun pressed is looked at again; anywhere else nothing (a drag turns
+ * the view). Out in the open: a sun pressed is flown to; the empty sky is a warp jump.
+ */
+export function pressSky(state: StarState, x: number, y: number, values: Values, env?: EngineEnv): void {
+  const power = typeof values.press === 'string' ? values.press : 'look';
+  if (power !== 'look' && pressPower(state, x, y, values, power, env?.random ?? Math.random)) return;
   const visit = state.visit;
   if (visit !== null) {
     let best = -2;
@@ -786,12 +1111,19 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const visiting = state.visit === null ? -1 : state.visit.system;
   state.pickX.fill(Number.NaN);
   state.sunR = 0;
+  const sb = state.sb;
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
-    // Where it is: in RUSH the nearest of its repeats, so the cosmos never ends.
-    const bx = rush ? camera.x + wrap(system.x - camera.x, REPEAT) : system.x;
-    const by = rush ? camera.y + wrap(system.y - camera.y, REPEAT_UP) : system.y;
-    const bz = rush ? camera.z + wrap(system.z - camera.z, REPEAT) : system.z;
+    const how = sb.how[k];
+    if (how === GONE) {
+      state.lastX[k] = Number.NaN;
+      continue;
+    }
+    // Where it is (pushed about by POWERS): in RUSH the nearest of its repeats, so the cosmos never ends.
+    const [ux, uy, uz] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+    const bx = rush ? camera.x + wrap(ux - camera.x, REPEAT) : ux;
+    const by = rush ? camera.y + wrap(uy - camera.y, REPEAT_UP) : uy;
+    const bz = rush ? camera.z + wrap(uz - camera.z, REPEAT) : uz;
     project(camera, bx, by, bz, w, h, where);
     const depth = where.depth;
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
@@ -806,7 +1138,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
     const sunInFront = depth > NEAR_PLANE;
     if (sunInFront && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) systemsInView += 1;
-    const sunCol = sunColour(system.heat, (system.heat * 7.3) % 1);
+    // A sun that went nova is a small white dead one, with nothing left going round it.
+    const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart.
     const fade = Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5)));
     if (sunInFront && drawn < MOST_DRAWN) {
@@ -814,7 +1147,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
       s.depth[drawn] = depth;
-      s.rad[drawn] = (system.radius * size * focal) / depth;
+      s.rad[drawn] = (sunRadiusOf(sb, system, k) * size * focal) / depth;
       s.colour[drawn] = fade < 1 ? mix(black, sunCol, fade) : sunCol;
       s.night[drawn] = mix(sunCol, white, 0.6);
       s.ring[drawn] = -1;
@@ -829,7 +1162,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastY[k] = where.sy;
       if (k === visiting) state.sunR = s.rad[drawn - 1];
     } else state.lastX[k] = Number.NaN;
-    if (reachOnScreen < 2.5) continue;
+    if (reachOnScreen < 2.5 || how === DWARF) continue;
 
     const planets = Math.min(most, system.planets.length);
     for (let p = 0; p < planets; p += 1) {
@@ -901,6 +1234,42 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
   }
 
+  // What was added (POWERS): suns, planets and black holes, in among the rest.
+  const holeColour = chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
+  for (const b of sb.free) {
+    b.sx = Number.NaN;
+    if (drawn >= MOST_DRAWN) continue;
+    seenAt(state, b.x, b.y, b.z, at);
+    project(camera, at.x, at.y, at.z, w, h, where);
+    if (where.depth < NEAR_PLANE || where.depth > far) continue;
+    const rad = (b.r * size * focal) / where.depth;
+    if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
+    [b.sx, b.sy, b.sr] = [where.sx, where.sy, rad];
+    s.sx[drawn] = where.sx;
+    s.sy[drawn] = where.sy;
+    s.depth[drawn] = where.depth;
+    s.rad[drawn] = rad;
+    s.ring[drawn] = -1;
+    s.system[drawn] = -1;
+    if (b.kind === SUN) {
+      s.kind[drawn] = 0;
+      s.colour[drawn] = sunColour(b.heat, b.tone);
+      s.night[drawn] = mix(s.colour[drawn], white, 0.6);
+    } else if (b.kind === PLANET) {
+      const col = planetColour(b.tone);
+      s.kind[drawn] = 1;
+      s.colour[drawn] = col;
+      s.night[drawn] = mix(black, col, 0.22);
+      s.lx[drawn] = b.lx * camera.rx + b.ly * camera.ry + b.lz * camera.rz;
+      s.ly[drawn] = -(b.lx * camera.ux + b.ly * camera.uy + b.lz * camera.uz);
+      s.lz[drawn] = b.lx * camera.fx + b.ly * camera.fy + b.lz * camera.fz;
+    } else {
+      s.kind[drawn] = 3;
+      s.colour[drawn] = holeColour;
+    }
+    drawn += 1;
+  }
+
   // Farthest first, so nearer bodies cover farther ones.
   const order = s.order;
   order.length = drawn;
@@ -913,10 +1282,18 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
       continue;
     }
+    if (s.kind[n] === 3) {
+      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+      continue;
+    }
     const ring = s.ring[n];
     if (ring >= 0) drawRing(pixels, state, n, ring, size, true);
     litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
     if (ring >= 0) drawRing(pixels, state, n, ring, size, false);
+  }
+  if (sb.touched) {
+    drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
+    drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
   }
   drawDust(state, values, pixels, palette, trail);
   state.systemsInView = systemsInView;
@@ -938,6 +1315,103 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
     if (where.depth < NEAR_PLANE || (where.depth > s.depth[n]) !== behind) continue;
     const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
     if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+  }
+}
+
+/**
+ * A black hole: a disc of true black with a thin bright edge, and round it a flat dotted ring of hot matter turning, brighter on
+ * the side coming toward you; the far half of the ring behind the disc, the near half in front.
+ */
+function holeDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, turn: number, colour: number): void {
+  const black = pixel(0, 0, 0);
+  if (r < 1.2) {
+    dot(pixels, w, h, cx - 0.5, cy - 0.5, 1, colour);
+    return;
+  }
+  const [rx, ry] = [r * 2.6, r * 0.7];
+  const dots = Math.max(16, Math.min(220, Math.round(rx * 4)));
+  const ringDots = (far: boolean) => {
+    for (let d = 0; d < dots; d += 1) {
+      const a = (d / dots) * Math.PI * 2 + turn;
+      if (Math.sin(a) < 0 !== far) continue;
+      const [x, y] = [Math.floor(cx + Math.cos(a) * rx), Math.floor(cy + Math.sin(a) * ry)];
+      if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(black, colour, 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(a)));
+    }
+  };
+  ringDots(true);
+  const edge = (r + 1) * (r + 1);
+  const x0 = Math.max(0, Math.floor(cx - r - 1));
+  const x1 = Math.min(w - 1, Math.ceil(cx + r + 1));
+  const y0 = Math.max(0, Math.floor(cy - r - 1));
+  const y1 = Math.min(h - 1, Math.ceil(cy + r + 1));
+  for (let y = y0; y <= y1; y += 1) {
+    const dy = y + 0.5 - cy;
+    for (let x = x0; x <= x1; x += 1) {
+      const dx = x + 0.5 - cx;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= r * r) pixels[y * w + x] = black;
+      else if (d2 <= edge) pixels[y * w + x] = colour;
+    }
+  }
+  ringDots(false);
+}
+
+/** The sparks of what blew apart or was swallowed: dots flying out, fading as they go. */
+function drawSparks(state: StarState, pixels: Uint32Array, colourOf: (tone: number) => number): void {
+  const { w, h, camera } = state;
+  const black = pixel(0, 0, 0);
+  const s = state.sb.sparks;
+  for (let n = 0; n < MOST_SPARKS; n += 1) {
+    const i = n * 8;
+    const life = s[i + 6];
+    if (life <= 0) continue;
+    seenAt(state, s[i], s[i + 1], s[i + 2], at);
+    project(camera, at.x, at.y, at.z, w, h, where);
+    if (where.depth < NEAR_PLANE || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) continue;
+    pixels[Math.floor(where.sy) * w + Math.floor(where.sx)] = mix(black, colourOf(s[i + 7]), Math.min(1, life / 1.5) * 0.95);
+  }
+}
+
+/** A dotted ring round a place on the screen. */
+function dottedRing(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number): void {
+  const dots = Math.max(12, Math.min(400, Math.round(r * 3.1)));
+  for (let d = 0; d < dots; d += 1) {
+    const a = (d / dots) * Math.PI * 2;
+    const [x, y] = [Math.floor(cx + Math.cos(a) * r), Math.floor(cy + Math.sin(a) * r)];
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+  }
+}
+
+/** Flashes (a ring growing and fading, white at its heart for a moment) and the gravity well (rings drawn in toward the hand). */
+function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (heat: number) => number, white: number): void {
+  const { w, h, camera, sb } = state;
+  const black = pixel(0, 0, 0);
+  for (const f of sb.flashes) {
+    seenAt(state, f.x, f.y, f.z, at);
+    project(camera, at.x, at.y, at.z, w, h, where);
+    if (where.depth < NEAR_PLANE) continue;
+    const k = f.age / 1.6;
+    const r = (f.size * (0.1 + 0.9 * Math.sqrt(k)) * camera.focal) / where.depth;
+    if (r > w + h) continue;
+    if (f.age < 0.15) {
+      const core = Math.min(120, r * 0.6);
+      const glow = mix(black, white, 1 - f.age / 0.15);
+      for (let y = Math.max(0, Math.floor(where.sy - core)); y <= Math.min(h - 1, Math.ceil(where.sy + core)); y += 1) {
+        for (let x = Math.max(0, Math.floor(where.sx - core)); x <= Math.min(w - 1, Math.ceil(where.sx + core)); x += 1) {
+          if ((x - where.sx) ** 2 + (y - where.sy) ** 2 <= core * core) pixels[y * w + x] = glow;
+        }
+      }
+    }
+    dottedRing(pixels, w, h, where.sx, where.sy, r, mix(black, colourOf(f.heat), (1 - k) * 0.9));
+  }
+  if (sb.well !== null) {
+    seenAt(state, sb.well.x, sb.well.y, sb.well.z, at);
+    project(camera, at.x, at.y, at.z, w, h, where);
+    if (where.depth < NEAR_PLANE) return;
+    for (let ring = 0; ring < 3; ring += 1) {
+      const phase = (state.clock * 0.7 + ring / 3) % 1;
+      dottedRing(pixels, w, h, where.sx, where.sy, (9 * (1 - phase) * camera.focal) / where.depth, mix(black, white, 0.15 + 0.5 * phase));
+    }
   }
 }
 
@@ -1063,6 +1537,7 @@ export const starfieldplusEngine: Engine<StarState> = {
       value: state.visit === null ? 0 : state.systems[state.visit.system].planets.length,
       most: 8,
     },
+    { id: 'added', label: 'ADDED', value: state.sb.free.length, most: MOST_FREE },
   ],
   stillSteps: 30,
 };

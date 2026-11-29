@@ -392,7 +392,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (now?.ghost === false) hand = now;
       // A star in the hand (STARFIELD's THROW) is held by the real hand only: the GHOST neither holds it nor takes it over when
       // the hand rests while still pressed.
-      const stars = engine.id === 'starfield' && values.touch !== 'off';
+      // STARFIELDPLUS's POWERS are the same: what the hand holds, only the hand holds.
+      const stars = (engine.id === 'starfield' && values.touch !== 'off') || universe;
       const spot = stars && held && now?.ghost === true ? hand : now;
       env.pointer = spot === null ? null : { x: spot.x / cell, y: spot.y / cell, down: held || (spot.ghost && !stars) };
       const trail = takePointerTrail();

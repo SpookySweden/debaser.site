@@ -11,7 +11,7 @@
  * jump; long runs stay finite); knobs, looks and parties in range; and what a step and a picture cost at 1920 x 1080.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -174,7 +174,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.ok(state.systemsInView >= 5, `systems in view (${state.systemsInView})`);
   assert.ok(state.bodiesInView >= 10, `planets in view (${state.bodiesInView})`);
   const meters = engine.meters(state, values, envOf());
-  assert.deepEqual(meters.map((m) => m.id), ['systems', 'bodies', 'visit'], 'its strips');
+  assert.deepEqual(meters.map((m) => m.id), ['systems', 'bodies', 'visit', 'added'], 'its strips');
 
   const noOrbits = picture(fresh(vals({ orbits: 0 })), vals({ orbits: 0 }));
   const bright = picture(fresh(vals({ orbits: 100 })), vals({ orbits: 100 }));
@@ -470,7 +470,13 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const sun = [...open.lastX].findIndex((x) => !Number.isNaN(x));
   assert.ok(sun >= 0, 'a sun is on the screen');
   engine.press(open, open.lastX[sun], open.lastY[sun], values, env);
+  // FLING (the first POWER) takes hold of it; let go without a drag, it flies to it.
+  engine.step(open, values, env);
   assert.ok(open.visit !== null && open.visit.system === sun, 'a press on a sun flies to it');
+  const looking = fresh(vals({ press: 'look' }), 30);
+  picture(looking, vals({ press: 'look' }));
+  engine.press(looking, looking.lastX[sun], looking.lastY[sun], vals({ press: 'look' }), env);
+  assert.ok(looking.visit !== null && looking.visit.system === sun, 'with LOOK at once');
   const sky = fresh(values, 30);
   picture(sky, values);
   let spot = null;
@@ -523,7 +529,198 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 
   // The FIND tab and its keys.
   assert.ok(STARFIELD_PLUS_DEF.tabs.some((t) => t.id === 'find'), 'a FIND tab');
-  assert.deepEqual(STARFIELD_PLUS_DEF.actions.map((a) => a.id), ['nearest', 'next', 'big', 'follow', 'wide'], 'its keys');
+  assert.deepEqual(STARFIELD_PLUS_DEF.actions.filter((a) => a.tab === 'find').map((a) => a.id), ['nearest', 'next', 'big', 'follow', 'wide'], 'its keys');
+}
+
+/* ------------------------------------------------------------------ 5c. POWERS (step 4) */
+{
+  const P = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const values = vals();
+  const env = envOf();
+  const at = (pointer) => ({ ...env, pointer });
+  const run = (state, steps, v = values, e = env) => {
+    for (let n = 0; n < steps; n += 1) engine.step(state, v, e);
+  };
+  const added = (state) => engine.meters(state).find((m) => m.id === 'added').value;
+  const sunOf = (state, k) => ({ x: state.systems[k].x + state.sb.off[k * 3], y: state.systems[k].y + state.sb.off[k * 3 + 1], z: state.systems[k].z + state.sb.off[k * 3 + 2] });
+
+  // A universe nobody has touched is on its rails: the sandbox does nothing.
+  const clean = fresh(values, 60);
+  assert.equal(clean.sb.touched, false, 'untouched until something is done');
+  assert.ok(clean.sb.off.every((v) => v === 0), 'every system where it was seeded');
+
+  // FLING: a sun held and dragged, then let go, flies on with its planets as the hand was moving.
+  const fling = fresh(values, 30);
+  picture(fling, values);
+  const k = [...fling.lastX].findIndex((x, n) => !Number.isNaN(x) && x > 40 && x < W - 80 && fling.lastY[n] > 30 && fling.lastY[n] < H - 30);
+  assert.ok(k >= 0, 'a sun to take hold of');
+  const [x0, y0] = [fling.lastX[k], fling.lastY[k]];
+  engine.press(fling, x0, y0, values, at({ x: x0, y: y0, down: true }));
+  for (let n = 1; n <= 10; n += 1) engine.step(fling, values, at({ x: x0 + n * 4, y: y0, down: true }));
+  assert.ok(fling.sb.grab !== null && fling.sb.grab.what === 'system', 'FLING holds the system');
+  picture(fling, values);
+  assert.ok(Math.abs(fling.lastX[k] - (x0 + 40)) < 4, `it follows the hand (${fling.lastX[k].toFixed(1)} against ${x0 + 40})`);
+  engine.step(fling, values, env);
+  assert.equal(fling.sb.grab, null, 'let go');
+  const v = Math.hypot(fling.sb.vel[k * 3], fling.sb.vel[k * 3 + 1], fling.sb.vel[k * 3 + 2]);
+  assert.ok(v > 5, `thrown (${v.toFixed(1)} units a second)`);
+  const before = sunOf(fling, k);
+  run(fling, 60);
+  const after = sunOf(fling, k);
+  assert.ok(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) > v * 0.5, 'and still flying a second later');
+
+  // SUN: one is made where you press, in your hand; dragged and let go, it is thrown.
+  const sv = vals({ press: 'sun' });
+  const made = fresh(sv, 30);
+  engine.press(made, 100, 90, sv, at({ x: 100, y: 90, down: true }));
+  assert.equal(added(made), 1, 'SUN makes one (the strip counts it)');
+  for (let n = 1; n <= 6; n += 1) engine.step(made, sv, at({ x: 100, y: 90 - n * 5, down: true }));
+  engine.step(made, sv, env);
+  const body = made.sb.free[0];
+  assert.ok(body.kind === P.SUN && Math.hypot(body.vx, body.vy, body.vz) > 3, 'thrown');
+  const drawn = picture(made, sv);
+  assert.ok(!Number.isNaN(body.sx) && drawn[Math.floor(body.sy) * W + Math.floor(body.sx)] !== 0, 'and drawn where it is');
+
+  // PLANET let go still beside a sun goes round it: its distance stays within bounds for seconds.
+  const pv = vals({ press: 'planet' });
+  const visit = fresh(pv, 30);
+  engine.action(visit, 'nearest', pv, env);
+  run(visit, 60 * 5, pv);
+  picture(visit, pv);
+  const vk = visit.visit.system;
+  const [px, py] = [visit.lastX[vk] + visit.aim.r * 0.35, visit.lastY[vk]];
+  engine.press(visit, px, py, pv, at({ x: px, y: py, down: true }));
+  engine.step(visit, pv, env);
+  const planet = visit.sb.free[0];
+  const gap = () => {
+    const c = sunOf(visit, vk);
+    return Math.hypot(planet.x - c.x, planet.y - c.y, planet.z - c.z);
+  };
+  const g0 = gap();
+  // Set going sideways at the speed of a round orbit there (not falling in, not flying off).
+  {
+    const c = sunOf(visit, vk);
+    const [rx, ry, rz] = [(planet.x - c.x) / g0, (planet.y - c.y) / g0, (planet.z - c.z) / g0];
+    const [vx, vy, vz] = [planet.vx - visit.sb.vel[vk * 3], planet.vy - visit.sb.vel[vk * 3 + 1], planet.vz - visit.sb.vel[vk * 3 + 2]];
+    const out = vx * rx + vy * ry + vz * rz;
+    const across = Math.hypot(vx - out * rx, vy - out * ry, vz - out * rz);
+    const round = P.roundSpeed(P.massOf(visit.sb, visit.systems[vk], vk), g0);
+    assert.ok(Math.abs(across / round - 1) < 0.25 && Math.abs(out) < round * 0.25, `let go still, it is set going round (${across.toFixed(2)} across, ${out.toFixed(2)} out, a round orbit is ${round.toFixed(2)})`);
+  }
+  let [least, most] = [g0, g0];
+  for (let n = 0; n < 60 * 4; n += 1) {
+    engine.step(visit, pv, env);
+    [least, most] = [Math.min(least, gap()), Math.max(most, gap())];
+  }
+  assert.ok(planet.alive && least > g0 * 0.7 && most < g0 * 1.4, `a planet let go still orbits (${least.toFixed(2)} to ${most.toFixed(2)}, from ${g0.toFixed(2)})`);
+  const speed = Math.hypot(planet.vx - visit.sb.vel[vk * 3], planet.vy - visit.sb.vel[vk * 3 + 1], planet.vz - visit.sb.vel[vk * 3 + 2]);
+  assert.ok(speed > 1, `and keeps going round (${speed.toFixed(2)})`);
+
+  // NOVA: the sun you are at blows apart: its planets thrown out, a dead white sun left, sparks and a flash.
+  const nv = vals({ time: 1 });
+  const boom = fresh(nv, 30);
+  engine.action(boom, 'big', nv, env);
+  run(boom, 60 * 5, nv);
+  const bk = boom.visit.system;
+  const count = Math.min(Math.round(nv.planets), boom.systems[bk].planets.length);
+  engine.action(boom, 'nova', nv, env);
+  assert.equal(boom.sb.how[bk], P.DWARF, 'NOVA leaves a dead sun');
+  assert.equal(boom.sb.free.length, count, `its ${count} planets set loose`);
+  assert.ok(boom.sb.flashes.length === 1 && boom.sb.sparks.some((s, n) => n % 8 === 6 && s > 0), 'with a flash and sparks');
+  const spread = () => {
+    const c = sunOf(boom, bk);
+    return boom.sb.free.reduce((sum, b) => sum + Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z), 0) / Math.max(1, boom.sb.free.length);
+  };
+  const s0 = spread();
+  run(boom, 60 * 2, nv);
+  assert.ok(spread() > s0 * 1.5, `thrown outward (${s0.toFixed(1)} to ${spread().toFixed(1)} on average)`);
+  assert.equal(boom.visit.planet, -1, 'nothing left to follow there');
+  assert.ok(lit(picture(boom, nv)) > 300, 'and still drawing');
+
+  // BLACK HOLE: beside the system you are at, it pulls the whole system in and swallows it; the visit leaves.
+  const hv = vals({ pull: 100, time: 3 });
+  const hole = fresh(hv, 30);
+  engine.action(hole, 'nearest', hv, env);
+  run(hole, 60 * 5, hv);
+  const hk = hole.visit.system;
+  engine.action(hole, 'hole', hv, env);
+  assert.equal(hole.sb.free[0].kind, P.HOLE, 'BLACK HOLE makes one');
+  const holeDrawn = picture(hole, hv);
+  assert.ok(holeDrawn.includes(E.pixel(0, 0, 0)), 'drawn as true black');
+  let steps = 0;
+  while (hole.sb.how[hk] !== P.GONE && steps < 60 * 20) {
+    engine.step(hole, hv, env);
+    steps += 1;
+  }
+  assert.equal(hole.sb.how[hk], P.GONE, `it swallows the system (${(steps / 60).toFixed(1)} s)`);
+  engine.step(hole, hv, env);
+  assert.equal(hole.visit, null, 'and the visit leaves');
+  assert.ok(hole.sb.free[0].m > 25, 'the hole grew');
+
+  // Collisions: slow, two suns merge (mass kept, momentum kept); fast, the smaller shatters.
+  const sb = P.newSandbox();
+  P.addFree(sb, P.SUN, { x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, 2, 0.8, 0, 0.5);
+  P.addFree(sb, P.SUN, { x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, 1, 0.8, 0, 0.5);
+  P.stepSandbox(sb, [], 0, 7, 0, 1 / 60, 50, Math.random);
+  assert.equal(sb.free.length, 1, 'slow suns merge');
+  close(sb.free[0].m, 3, 1e-9, 'their mass added');
+  close(sb.free[0].vx, 1 / 3, 0.05, 'momentum kept');
+  const fast = P.newSandbox();
+  P.addFree(fast, P.SUN, { x: 0, y: 0, z: 0 }, { x: 15, y: 0, z: 0 }, 2, 0.8, 0, 0.5);
+  P.addFree(fast, P.SUN, { x: 1.2, y: 0, z: 0 }, { x: -15, y: 0, z: 0 }, 1, 0.8, 0, 0.5);
+  P.stepSandbox(fast, [], 0, 7, 0, 1 / 60, 50, Math.random);
+  assert.ok(fast.free.length === 1 && fast.free[0].m === 2, 'fast, the smaller shatters');
+  assert.ok(fast.sparks.some((s, n) => n % 8 === 6 && s > 0), 'into sparks');
+
+  // BACKWARDS: time runs back; something thrown comes back where it was.
+  const back = P.newSandbox();
+  P.addFree(back, P.PLANET, { x: 0, y: 0, z: 0 }, { x: 5, y: 2, z: 0 }, 0.05, 0.3, 0, 0);
+  for (let n = 0; n < 60; n += 1) P.stepSandbox(back, [], 0, 7, 0, 1 / 60, 50, Math.random);
+  assert.ok(back.free[0].x > 4, 'flown on');
+  for (let n = 0; n < 60; n += 1) P.stepSandbox(back, [], 0, 7, 0, -1 / 60, 50, Math.random);
+  assert.ok(Math.hypot(back.free[0].x, back.free[0].y) < 1e-3, 'and back where it started');
+  const bw = fresh(vals({ backwards: true }), 1);
+  const t0 = bw.t;
+  run(bw, 60, vals({ backwards: true }));
+  assert.ok(bw.t < t0, 'BACKWARDS runs the universe back');
+  const flight = Math.hypot(bw.camera.x - bw.lastCamera.x, bw.camera.z - bw.lastCamera.z);
+  assert.ok(flight > 0, 'while your own drift goes on');
+
+  // WELL: held, it pulls the systems near the hand toward it; let go, it is gone.
+  const wv = vals({ press: 'well', pull: 100 });
+  const well = fresh(wv, 30);
+  engine.press(well, W / 2, H / 2, wv, at({ x: W / 2, y: H / 2, down: true }));
+  run(well, 60 * 3, wv, at({ x: W / 2, y: H / 2, down: true }));
+  assert.ok(well.sb.well !== null, 'WELL holds while pressed');
+  assert.ok(well.sb.moving.length > 3, `systems pulled toward it (${well.sb.moving.length})`);
+  engine.step(well, wv, env);
+  assert.equal(well.sb.well, null, 'and lets go');
+
+  // SHOWER and CLEAR.
+  const shower = fresh(values, 30);
+  engine.action(shower, 'shower', values, env);
+  assert.equal(added(shower), 12, 'SHOWER throws a dozen planets');
+  run(shower, 60, values);
+  assert.ok(lit(picture(shower, values)) > 300, 'drawn');
+  engine.action(shower, 'clear', values, env);
+  assert.ok(added(shower) === 0 && shower.sb.off.every((v) => v === 0) && shower.sb.how.every((h) => h === P.WHOLE), 'CLEAR puts the universe back');
+
+  // Long and loud: holes, novas and showers for a minute stay finite and drawing.
+  const loud = fresh(vals({ pull: 100, time: 3 }), 30);
+  for (let n = 0; n < 6; n += 1) {
+    engine.action(loud, 'shower', vals({ pull: 100, time: 3 }), env);
+    engine.action(loud, 'hole', vals({ pull: 100, time: 3 }), env);
+    engine.action(loud, 'nova', vals({ pull: 100, time: 3 }), env);
+    run(loud, 600, vals({ pull: 100, time: 3 }));
+  }
+  assert.ok(loud.sb.free.every((b) => Number.isFinite(b.x + b.y + b.z + b.vx)) && [...loud.sb.off].every(Number.isFinite), 'finite after a loud minute');
+  assert.ok(lit(picture(loud, vals({ pull: 100, time: 3 }))) > 200, 'and still drawing');
+
+  // The POWERS tab and its keys.
+  assert.ok(STARFIELD_PLUS_DEF.tabs.some((t) => t.id === 'powers'), 'a POWERS tab');
+  assert.deepEqual(STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'press').options.map((o) => o.value), ['fling', 'sun', 'planet', 'hole', 'well', 'nova', 'look'], 'its powers');
+  assert.equal(SD.press, 'fling', 'FLING to start with');
+  assert.deepEqual(STARFIELD_PLUS_DEF.actions.filter((a) => a.tab === 'powers').map((a) => a.id), ['nova', 'hole', 'shower', 'clear'], 'its keys');
 }
 
 /* ------------------------------------------------------------------ 6. what it costs */
@@ -559,6 +756,19 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const rushMean = Number(process.hrtime.bigint() - t0) / 1e6 / frames;
   console.log(`  cost of a full rush (dust, nebulae, streaks all up): ${rushMean.toFixed(2)} ms a frame on average`);
   assert.ok(rushMean < 8, `a full rush under 8 ms a frame (${rushMean.toFixed(2)})`);
+  // A busy sandbox: five showers and two black holes thrown in, drifting.
+  const busy = engine.init(env, values);
+  for (let n = 0; n < 5; n += 1) engine.action(busy, 'shower', values, env);
+  engine.action(busy, 'hole', values, env);
+  engine.action(busy, 'nova', values, env);
+  const t1 = process.hrtime.bigint();
+  for (let n = 0; n < frames; n += 1) {
+    engine.step(busy, values, env);
+    engine.render(busy, values, pixels, palette, env);
+  }
+  const busyMean = Number(process.hrtime.bigint() - t1) / 1e6 / frames;
+  console.log(`  cost of a busy sandbox (${busy.sb.free.length} bodies added, a nova's sparks): ${busyMean.toFixed(2)} ms a frame on average`);
+  assert.ok(busyMean < 8, `a busy sandbox under 8 ms a frame (${busyMean.toFixed(2)})`);
 }
 
 console.log('starfieldplus: ok');
@@ -567,4 +777,5 @@ console.log('  universe  : the same from its seed, systems apart, planets outwar
 console.log('  camera    : ahead is the middle, right, up, behind not drawn');
 console.log('  rush      : picks up from the drift, builds and eases speed, endless, REVERSE, STEER, DUST, WARP, NEBULAE');
 console.log('  find      : NEAREST arrives and faces the sun, turns by itself and by a drag, zoom held, FOLLOW keeps up, a press picks, NEXT tours, A BIG ONE, WIDE flies back, RUSH');
+console.log('  powers    : untouched costs nothing, FLING holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');
