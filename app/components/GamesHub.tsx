@@ -45,7 +45,7 @@ type GamesHubProps = {
  * the plate that opened it cannot file an invitation two different ways.
  */
 /** An answered or old invitation's CLEAR key (EXPLAIN). */
-const CLEAR_WORDS: Explanation = { what: 'Removes this invitation for both of you.', why: 'Your conversation with them gets a line, which they see, saying it was called off.', note: NOTE.undo };
+const CLEAR_WORDS: Explanation = { what: 'Removes this invitation for both of you.', why: 'Nothing is written in your conversation with them.', note: NOTE.undo };
 
 export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
   const { user } = useAuth();
@@ -216,12 +216,12 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
   }
 
   /**
-   * Off the board for both sides: the sender's cancel, and clearing an answered row.
+   * Off the board for both sides: the sender's cancel, and clearing an answered or old row.
    *
-   * `answered: false` tells `answerChallenge` this was called off rather than decided, which is a
-   * different line in the conversation - a challenge that never happened, not one that was turned
-   * down. The row goes first: a cancel that failed to remove the invitation but did file a line
-   * saying it was gone would be the worse of the two orders.
+   * Only a waiting invitation can be called off: `answered: false` tells `answerChallenge` it never happened, which is a
+   * different line in the conversation from one that was turned down. Clearing an old one writes nothing (until
+   * 2026-11-29 it said "called off" about a game that had been declined). The row goes first: a cancel that failed to
+   * remove the invitation but did file a line saying it was gone would be the worse of the two orders.
    */
   async function drop(invite: GameInvite) {
     setBusy(invite.id);
@@ -230,14 +230,16 @@ export default function GamesHub({ focus = { kind: 'floor' } }: GamesHubProps) {
     try {
       await repository.remove(invite.id);
 
-      await answerChallenge({
-        record: recordGameEvent,
-        from: userId === null ? null : { id: userId },
-        withUserId: opponentIdOf(invite, userId ?? me.id),
-        inviteId: invite.id,
-        game: invite.game,
-        answered: false,
-      });
+      if (invite.status === 'pending') {
+        await answerChallenge({
+          record: recordGameEvent,
+          from: userId === null ? null : { id: userId },
+          withUserId: opponentIdOf(invite, userId ?? me.id),
+          inviteId: invite.id,
+          game: invite.game,
+          answered: false,
+        });
+      }
 
       setMatch((current) => (current?.id === invite.id ? null : current));
     } catch (caught: unknown) {

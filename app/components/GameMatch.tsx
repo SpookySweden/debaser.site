@@ -108,6 +108,26 @@ export default function GameMatch({
     channel.current?.send(message);
   }, []);
 
+  /** A fresh board, or a fresh court: the host (or a solo player) deals, and tells the other side what it dealt. */
+  const deal = useCallback(() => {
+    setNote(null);
+
+    if (game === 'tic-tac-toe') {
+      const fresh = tttStart();
+      boardRef.current = fresh;
+      setBoard(fresh);
+      send({ kind: 'board', board: fresh });
+
+      return;
+    }
+
+    const fresh = duelStart();
+    duelRef.current = fresh;
+    theirPaddle.current = null;
+    setDuel(fresh);
+    send({ kind: 'state', state: fresh });
+  }, [game, send]);
+
   /**
    * The wire, opened once for the match.
    *
@@ -121,6 +141,9 @@ export default function GameMatch({
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         setNote('OFFLINE :: LOCAL ONLY');
       }
+
+      // The hello below goes out before the join is done, so its answer can arrive before it can be heard: say it again.
+      if (status === 'SUBSCRIBED') wire.send({ kind: 'hello', name: me.displayName });
     });
 
     channel.current = wire;
@@ -128,10 +151,19 @@ export default function GameMatch({
     const stop = wire.subscribe((message) => {
       if (message.kind === 'hello') {
         setOpponentHere(true);
+        // Nothing is replayed to a late arrival, so a hello is answered, once. Until 2026-11-29 it was not, and whoever
+        // opened the match second waited for the other for ever.
+        if (message.back !== true) wire.send({ kind: 'hello', name: me.displayName, back: true });
         if (host) {
           if (game === 'tic-tac-toe') wire.send({ kind: 'board', board: boardRef.current });
           else wire.send({ kind: 'state', state: duelRef.current });
         }
+
+        return;
+      }
+
+      if (message.kind === 'rematch') {
+        if (host) deal();
 
         return;
       }
@@ -168,7 +200,7 @@ export default function GameMatch({
       wire.close();
       channel.current = null;
     };
-  }, [game, host, invite, me.displayName, myMark]);
+  }, [deal, game, host, invite, me.displayName, myMark]);
 
   /**
    * A move on the board: played here, and told to the other side when there is one.
@@ -247,30 +279,16 @@ export default function GameMatch({
     return () => window.clearInterval(timer);
   }, [game, host, invite, me.displayName, mySide, opponentName, opponentHere, send]);
 
-  /** A fresh board, or a fresh court: the host deals, and tells the other side what it dealt. */
+  /** Either player's press: one new game for both. The invited player asks the host for it. */
   function rematch() {
-    setNote(null);
-
-    if (game === 'tic-tac-toe') {
-      const fresh = tttStart();
-      setBoard(fresh);
-
-      if (invite !== null) {
-        if (host) send({ kind: 'board', board: fresh });
-        else send({ kind: 'hello', name: me.displayName });
-      }
+    if (host) {
+      deal();
 
       return;
     }
 
-    const fresh = duelStart();
-    setDuel(fresh);
-    theirPaddle.current = null;
-
-    if (invite !== null) {
-      if (host) send({ kind: 'state', state: fresh });
-      else send({ kind: 'hello', name: me.displayName });
-    }
+    setNote(null);
+    send({ kind: 'rematch' });
   }
 
   const myTurn = tttTurn(board) === myMark;
@@ -321,7 +339,7 @@ export default function GameMatch({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={PLATE_MEDIUM} onClick={rematch} {...explain('Starts a new game of the same kind.', 'Against a person, only the press of whoever sent the invitation restarts it for both.')}>
+              <button type="button" className={PLATE_MEDIUM} onClick={rematch} {...explain('Starts a new game of the same kind.', 'Against a person, either of you can press it and it restarts for you both.')}>
                 [ REMATCH ]
               </button>
               <button type="button" className={PLATE_MEDIUM} onClick={onLeave} {...explain('Leaves this game and goes back to the arcade.', 'To pick another game or person.')}>

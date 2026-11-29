@@ -24,7 +24,10 @@ import type { DuelSide, DuelState } from './paddle-duel';
  */
 
 export type GameMessage =
-  | { kind: 'hello'; name: string }
+  /** "I'm here". Answered once (`back`), so whoever opens the match second learns the first is there too. */
+  | { kind: 'hello'; name: string; back?: boolean }
+  /** The invited player asks for a new game: the host deals it, so there is one for both. */
+  | { kind: 'rematch' }
   | { kind: 'move'; cell: number; mark: Mark }
   | { kind: 'board'; board: Board }
   | { kind: 'state'; state: DuelState }
