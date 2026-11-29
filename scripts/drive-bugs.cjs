@@ -11,7 +11,7 @@
  *
  * Ask first (Luke, 2026-11-29: "Deletes (playlist, file x), Wipes (CLEAR, PURGE, LOAD), Comms HAND OVER, Game invites"):
  * one press changes nothing, leaving the key keeps everything, the second press does it.
- *   delete    the x on a playlist and the x taking a file out of one.
+ *   delete    the x on a playlist and the x taking a file out of one, in MY MUSIC and in the queue window.
  *   wipes     tag station CLEAR, PURGE LOCAL COMMS, the character shelf's LOAD, animate's ALL BACK TO START.
  *   handover  a comms group's HAND OVER, naming who.
  *   invite    a waiting game invitation opened from its address, from COMMS or from the bell is only shown.
@@ -355,6 +355,17 @@ async function remove(browser) {
   await asksFirst(page, 'x on a file in a playlist', others.first().locator('button').last(), '[ TAKE OUT? ]', async () => (await lists())[0].items.length === 1);
   await asksFirst(page, 'x on a playlist', row.locator('xpath=following-sibling::button[1]'), '[ DELETE? ]', async () => (await lists()).length === 1);
   await context.close();
+
+  // The same x inside the queue window's PLAYLISTS tab.
+  const queueContext = await open(browser, [], { 'debaser.audio.library.v1': { [A.id]: { likes: [], playlists: [playlist] } } });
+  const queuePage = await queueContext.newPage();
+  await visit(queuePage, '/links?queues=playlists');
+  const list = queuePage.locator('li[data-playlist="KEEPME"]');
+  await list.locator('[data-playlist-open]').click({ timeout: 240000 });
+  const item = list.locator('[data-playlist-item] button').first();
+  await item.waitFor({ timeout: 60000 });
+  await asksFirst(queuePage, "x in the queue's playlists", item, '[ TAKE OUT? ]', async () => JSON.parse(await stored(queuePage, 'debaser.audio.library.v1'))[A.id].playlists[0].items.length === 1);
+  await queueContext.close();
 }
 
 async function wipes(browser) {

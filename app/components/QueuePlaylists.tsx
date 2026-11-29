@@ -14,6 +14,7 @@ import { isTrustedPicture } from '../lib/watch/pictures';
 import { upcoming } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { useAuth } from './AuthProvider';
+import ConfirmKey from './ConfirmKey';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { NOTE, explain } from '../lib/ui/explain';
@@ -25,7 +26,7 @@ import { NOTE, explain } from '../lib/ui/explain';
  * - `[ ▶ PLAY ]` makes the playlist your queue and starts its first thing (a second press when something is already
  *   waiting, because it replaces it). Not offered inside a live room, where the queue is not only yours.
  * - `[ + QUEUE ]` adds it to the end of the queue you are on: your own, or the live room's by the crown rule.
- * - A name opens the list: every item, each with `[ × ]` to take it out.
+ * - A name opens the list: every item, each with `[ × ]` to take it out. It asks first (Luke, 2026-11-29).
  *
  * Making one is SAVE AS PLAYLIST under any queue (the QUEUE tab), or the PLAYLIST key on a song or a MEDIA row. Naming,
  * and deleting a whole playlist, are in MY MUSIC.
@@ -186,9 +187,18 @@ export default function QueuePlaylists() {
                         <span className="min-w-0 flex-1 truncate" title={titleOf(item)}>
                           {titleOf(item)}
                         </span>
-                        <button type="button" className={PLATE} disabled={busy} aria-label={`Take ${titleOf(item)} out of ${list.name}`} {...explain('Takes this out of the playlist.', 'Only the playlist changes; anything already queued stays.')} onClick={() => void takeOut(list, item)}>
-                          [ × ]
-                        </button>
+                        <ConfirmKey
+                          label="[ × ]"
+                          question="[ TAKE OUT? ]"
+                          onConfirm={() => void takeOut(list, item)}
+                          className={PLATE}
+                          disabled={busy}
+                          name={`Take ${titleOf(item)} out of ${list.name}`}
+                          askingName={`Press again to take ${titleOf(item)} out of ${list.name}`}
+                          what="Asks first, then takes this out of the playlist."
+                          askingWhat="Press again to take this out of the playlist."
+                          why="Only the playlist changes; anything already queued stays. Leaving the key keeps it in the list."
+                        />
                       </li>
                     ))}
                   </ol>
