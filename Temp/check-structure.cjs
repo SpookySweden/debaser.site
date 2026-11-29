@@ -91,8 +91,14 @@ for (const file of AWAITING_LUKE) {
   if (!sources.has(file) || referenced.has(file) || toolReferenced.has(file)) fail(file, 'take it off AWAITING_LUKE');
 }
 
+// (2026-11-29, SPEC-up-next.md step 2) UP NEXT's story-or-any rule: step 3 imports it and takes it off here.
+const AWAITING_STEP_3 = new Set(['app/lib/watch/up-next-series.ts']);
+for (const file of AWAITING_STEP_3) {
+  if (!sources.has(file) || referenced.has(file) || toolReferenced.has(file)) fail(file, 'take it off AWAITING_STEP_3');
+}
+
 for (const file of files) {
-  if (AWAITING_LUKE.has(file)) continue;
+  if (AWAITING_LUKE.has(file) || AWAITING_STEP_3.has(file)) continue;
   if (!referenced.has(file) && !toolReferenced.has(file) && !ENTRY.test(file)) {
     fail(file, 'nothing imports this module and no tracked tool reads it');
   }
