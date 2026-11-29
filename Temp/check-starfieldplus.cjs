@@ -174,7 +174,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.ok(state.systemsInView >= 5, `systems in view (${state.systemsInView})`);
   assert.ok(state.bodiesInView >= 10, `planets in view (${state.bodiesInView})`);
   const meters = engine.meters(state, values, envOf());
-  assert.deepEqual(meters.map((m) => m.id), ['systems', 'bodies'], 'its strips');
+  assert.deepEqual(meters.map((m) => m.id), ['systems', 'bodies', 'visit'], 'its strips');
 
   const noOrbits = picture(fresh(vals({ orbits: 0 })), vals({ orbits: 0 }));
   const bright = picture(fresh(vals({ orbits: 100 })), vals({ orbits: 100 }));
@@ -328,7 +328,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     return seed / 4294967296;
   };
   assert.ok(K.sameValues(STARFIELD_PLUS_DEF, STARFIELD_PLUS_DEF.looks[0].values, SD), 'the first look is STARFIELDPLUS as it comes');
-  assert.deepEqual(STARFIELD_PLUS_DEF.looks.map((look) => look.label), ['UNIVERSE', 'CROWDED', 'RUSH', 'QUIET'], 'its looks');
+  assert.deepEqual(STARFIELD_PLUS_DEF.looks.map((look) => look.label), ['UNIVERSE', 'CROWDED', 'RUSH', 'QUIET', 'POP'], 'its looks');
   assert.equal(engine.cell(SD), 3, 'a dot is three screen pixels as it comes');
   for (const values of [...STARFIELD_PLUS_DEF.looks.map((look) => look.values), ...Array.from({ length: 8 }, (_, n) => K.partyValues(STARFIELD_PLUS_DEF, seeded(n + 1)))]) {
     assert.deepEqual(K.parseValues(STARFIELD_PLUS_DEF, values), values, 'a look or a party reads back as itself');
@@ -343,6 +343,187 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.equal(old.speed, 80, 'an old SPEED is the rush speed');
   assert.equal(old.mode, 'drift', 'and it drifts until RUSH is chosen');
   assert.equal(old.originX, undefined, 'the rushing stars` other knobs gone');
+}
+
+/* ------------------------------------------------------------------ 5b. FIND: fly to a system and go round it (step 3) */
+{
+  const values = vals();
+  const env = envOf();
+  const run = (state, steps, e = env) => {
+    for (let n = 0; n < steps; n += 1) engine.step(state, values, e);
+  };
+  const dist = (state, k) => {
+    const sy = state.systems[k];
+    const v = state.visit;
+    return Math.hypot(state.camera.x - (sy.x + v.ox), state.camera.y - (sy.y + v.oy), state.camera.z - (sy.z + v.oz));
+  };
+  const nameOf = (state) => engine.meters(state).find((m) => m.id === 'visit').label;
+
+  // NEAREST: sets off for a system, arrives within the flight's seconds, and sits at the orbit's distance looking at the sun.
+  const state = fresh(values, 30);
+  assert.equal(nameOf(state), 'FREE FLIGHT', 'out in the open the meter says so');
+  engine.action(state, 'nearest', values, env);
+  assert.ok(state.visit !== null, 'NEAREST starts a visit');
+  const k = state.visit.system;
+  run(state, 60 * 5);
+  assert.equal(state.visit.arrive, 1, 'the flight arrives within five seconds');
+  const sys = state.systems[k];
+  const there = dist(state, k);
+  assert.ok(there > sys.reach && there < sys.reach * 4 + 12, `at the orbit's distance (${there.toFixed(1)}, reach ${sys.reach.toFixed(1)})`);
+  const toSun = { x: sys.x + state.visit.ox - state.camera.x, y: sys.y + state.visit.oy - state.camera.y, z: sys.z + state.visit.oz - state.camera.z };
+  const facing = (toSun.x * state.camera.fx + toSun.y * state.camera.fy + toSun.z * state.camera.fz) / len(toSun);
+  assert.ok(facing > 0.999, `looking at the sun (${facing.toFixed(4)})`);
+  assert.ok(nameOf(state).startsWith(`AT ${sys.name}`), `the meter names it (${nameOf(state)})`);
+  const pixels = picture(state, values);
+  assert.ok(state.sunR > 0.9, `the sun is drawn as a disc there (${state.sunR})`);
+  assert.ok(lit(pixels) > 400, 'a picture there');
+
+  // It goes round by itself; a drag turns it faster; the camera keeps its distance.
+  const yaw0 = state.visit.yaw;
+  run(state, 60);
+  const self = state.visit.yaw - yaw0;
+  assert.ok(self > 0.02, `it turns round by itself (${self.toFixed(3)})`);
+  run(state, 1, { ...env, pointer: { x: 100, y: 90, down: true } });
+  const yaw1 = state.visit.yaw;
+  run(state, 1, { ...env, pointer: { x: 180, y: 90, down: true } });
+  assert.ok(state.visit.yaw - yaw1 > 0.5, `a drag turns the view (${(state.visit.yaw - yaw1).toFixed(2)})`);
+  const pitch1 = state.visit.pitch;
+  run(state, 1, { ...env, pointer: { x: 180, y: 40, down: true } });
+  assert.ok(state.visit.pitch !== pitch1, 'a drag up or down tips it');
+  run(state, 1);
+  close(dist(state, k), there, there * 0.02, 'the orbit keeps its distance');
+
+  // The wheel (zoom-in, zoom-out), held between limits.
+  engine.action(state, 'zoom-in', values, env);
+  run(state, 1);
+  assert.ok(dist(state, k) < there * 0.9, 'zoom-in comes nearer');
+  for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-out', values, env);
+  assert.equal(state.visit.zoom, 6, 'zoom out is held');
+  for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-in', values, env);
+  assert.equal(state.visit.zoom, 0.2, 'and zoom in');
+  assert.equal(state.visit.zoom, 0.2, 'still zoomed right in on the sun');
+
+  // FOLLOW: each planet in turn, the camera near it and keeping up as it goes round; then back to the sun.
+  engine.action(state, 'follow', values, env);
+  assert.equal(state.visit.planet, 0, 'FOLLOW takes the first planet');
+  assert.equal(state.visit.zoom, 1, 'a new body starts at its own distance, not the zoom kept from the last');
+  run(state, 60 * 3);
+  const gap = () => {
+    const at = { x: 0, y: 0, z: 0 };
+    U.placeOnOrbit(sys.planets[0], state.t, at);
+    return Math.hypot(sys.x + state.visit.ox + at.x - state.camera.x, sys.y + state.visit.oy + at.y - state.camera.y, sys.z + state.visit.oz + at.z - state.camera.z);
+  };
+  const g0 = gap();
+  assert.ok(g0 < 15, `near the planet (${g0.toFixed(2)})`);
+  run(state, 120);
+  close(gap(), g0, g0 * 0.05, 'and keeps up with it');
+  assert.ok(nameOf(state).endsWith('PLANET 1'), `the meter names the planet (${nameOf(state)})`);
+  const planets = Math.min(Math.round(values.planets), sys.planets.length);
+  for (let n = 1; n < planets; n += 1) engine.action(state, 'follow', values, env);
+  assert.equal(state.visit.planet, planets - 1, 'FOLLOW goes outward');
+  engine.action(state, 'follow', values, env);
+  assert.equal(state.visit.planet, -1, 'and back to the sun after the last');
+
+  // A press: on a planet follows it; on empty space (in a visit) does nothing, so a drag can start.
+  run(state, 60 * 3);
+  picture(state, values);
+  const p = [...state.pickX].findIndex((x) => !Number.isNaN(x));
+  assert.ok(p >= 0, 'the visited planets are noted where they are drawn');
+  engine.press(state, state.pickX[p], state.pickY[p], values, env);
+  assert.equal(state.visit.planet, p, 'a press on a planet follows it');
+  engine.press(state, 0, 0, values, env);
+  assert.equal(state.visit.planet, p, 'a press on nothing changes nothing');
+  assert.equal(state.hyper, 0, 'and is no warp jump in a visit');
+
+  // NEXT: a tour, never the same one twice running; A BIG ONE has a full family.
+  const seen = new Set([state.visit.system]);
+  for (let n = 0; n < 5; n += 1) {
+    engine.action(state, 'next', values, env);
+    assert.ok(!seen.has(state.visit.system), `NEXT is a new one each time (${state.visit.system})`);
+    seen.add(state.visit.system);
+  }
+  engine.action(state, 'big', values, env);
+  assert.ok(state.systems[state.visit.system].planets.length >= 6, 'A BIG ONE has six planets or more');
+
+  // WIDE: back to the drift's loop, flown back to over two seconds, with no jump on the way.
+  run(state, 60 * 4);
+  engine.action(state, 'wide', values, env);
+  assert.equal(state.visit, null, 'WIDE leaves');
+  let jump = 0;
+  for (let n = 0; n < 60 * 3; n += 1) {
+    const [x, y, z] = [state.camera.x, state.camera.y, state.camera.z];
+    run(state, 1);
+    jump = Math.max(jump, Math.hypot(state.camera.x - x, state.camera.y - y, state.camera.z - z));
+  }
+  assert.ok(jump < 12, `the way back has no jump (${jump.toFixed(2)} a step at most)`);
+  const loop = fresh(values, 1);
+  loop.along = state.along;
+  loop.gaze = state.gaze;
+  run(loop, 1);
+  run(state, 1);
+  close(state.camera.x, loop.camera.x, 0.5, 'back on the drift loop (x)');
+  close(state.camera.z, loop.camera.z, 0.5, 'back on the drift loop (z)');
+
+  // Out in the open a press on a sun flies to it; on the empty sky it is a warp jump.
+  const open = fresh(values, 30);
+  picture(open, values);
+  const sun = [...open.lastX].findIndex((x) => !Number.isNaN(x));
+  assert.ok(sun >= 0, 'a sun is on the screen');
+  engine.press(open, open.lastX[sun], open.lastY[sun], values, env);
+  assert.ok(open.visit !== null && open.visit.system === sun, 'a press on a sun flies to it');
+  const sky = fresh(values, 30);
+  picture(sky, values);
+  let spot = null;
+  for (let y = 2; y < H && spot === null; y += 7) {
+    for (let x = 2; x < W && spot === null; x += 7) {
+      if ([...sky.lastX].every((sx, n) => Number.isNaN(sx) || Math.hypot(sx - x, sky.lastY[n] - y) > 8)) spot = [x, y];
+    }
+  }
+  engine.press(sky, spot[0], spot[1], values, env);
+  assert.ok(sky.visit === null && sky.hyper > 0, 'a press on the empty sky is a warp jump');
+
+  // In RUSH: NEAREST stops the flight at the repeat it chose; WIDE flies on from there, building speed again.
+  const rv = vals({ mode: 'rush' });
+  const rush = fresh(rv, 120);
+  engine.action(rush, 'nearest', rv, env);
+  for (let n = 0; n < 60 * 5; n += 1) engine.step(rush, rv, env);
+  const rs = rush.systems[rush.visit.system];
+  const rd = Math.hypot(rush.camera.x - (rs.x + rush.visit.ox), rush.camera.y - (rs.y + rush.visit.oy), rush.camera.z - (rs.z + rush.visit.oz));
+  assert.ok(rd < rs.reach * 4 + 12, `in RUSH it arrives at the repeat it chose (${rd.toFixed(1)})`);
+  engine.action(rush, 'wide', rv, env);
+  engine.step(rush, rv, env);
+  const slow = Math.abs(rush.velocity);
+  for (let n = 0; n < 120; n += 1) engine.step(rush, rv, env);
+  assert.ok(Math.abs(rush.velocity) > slow + 20, `WIDE in RUSH flies on, building speed (${slow.toFixed(1)} to ${rush.velocity.toFixed(1)})`);
+
+  // Shown where the desk is bare: with a window over the right three quarters, the sun is drawn in the strip on the left,
+  // and the whole system fits that strip; the planet it follows too.
+  const covered = { ...env, solids: [{ x0: 80, y0: 0, x1: W, y1: H }] };
+  const side = fresh(values, 30, covered);
+  engine.action(side, 'nearest', values, covered);
+  for (let n = 0; n < 60 * 5; n += 1) engine.step(side, values, covered);
+  const ss = side.systems[side.visit.system];
+  const sunAt = {};
+  U.project(side.camera, ss.x + side.visit.ox, ss.y + side.visit.oy, ss.z + side.visit.oz, W, H, sunAt);
+  assert.ok(sunAt.sx > 25 && sunAt.sx < 55 && sunAt.sy > 60 && sunAt.sy < 120, `the sun sits in the bare strip (${sunAt.sx.toFixed(1)}, ${sunAt.sy.toFixed(1)})`);
+  let inStrip = 0;
+  for (const planet of ss.planets.slice(0, Math.round(values.planets))) {
+    const at = { x: 0, y: 0, z: 0 };
+    U.placeOnOrbit(planet, side.t, at);
+    U.project(side.camera, ss.x + side.visit.ox + at.x, ss.y + side.visit.oy + at.y, ss.z + side.visit.oz + at.z, W, H, sunAt);
+    if (sunAt.depth > 0 && sunAt.sx >= 0 && sunAt.sx < 80 && sunAt.sy >= 0 && sunAt.sy < H) inStrip += 1;
+  }
+  assert.equal(inStrip, Math.min(Math.round(values.planets), ss.planets.length), 'and its planets in it too');
+  engine.action(side, 'follow', values, covered);
+  for (let n = 0; n < 60 * 4; n += 1) engine.step(side, values, covered);
+  const pat = { x: 0, y: 0, z: 0 };
+  U.placeOnOrbit(ss.planets[0], side.t, pat);
+  U.project(side.camera, ss.x + side.visit.ox + pat.x, ss.y + side.visit.oy + pat.y, ss.z + side.visit.oz + pat.z, W, H, sunAt);
+  assert.ok(sunAt.sx > 25 && sunAt.sx < 55, `a followed planet sits in the strip too (${sunAt.sx.toFixed(1)})`);
+
+  // The FIND tab and its keys.
+  assert.ok(STARFIELD_PLUS_DEF.tabs.some((t) => t.id === 'find'), 'a FIND tab');
+  assert.deepEqual(STARFIELD_PLUS_DEF.actions.map((a) => a.id), ['nearest', 'next', 'big', 'follow', 'wide'], 'its keys');
 }
 
 /* ------------------------------------------------------------------ 6. what it costs */
@@ -385,4 +566,5 @@ console.log('  orbits    : Kepler solved, circles stay circles, nearest/farthest
 console.log('  universe  : the same from its seed, systems apart, planets outward, moons clear');
 console.log('  camera    : ahead is the middle, right, up, behind not drawn');
 console.log('  rush      : picks up from the drift, builds and eases speed, endless, REVERSE, STEER, DUST, WARP, NEBULAE');
+console.log('  find      : NEAREST arrives and faces the sun, turns by itself and by a drag, zoom held, FOLLOW keeps up, a press picks, NEXT tours, A BIG ONE, WIDE flies back, RUSH');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

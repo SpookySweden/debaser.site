@@ -229,6 +229,28 @@ As built, step 2 (rush through a cosmos):
   of five times the speed.
 - Measured in Node at 1920 x 1080: a full rush (dust, nebulae and streaks all up) about 4 ms a step and picture on average.
 
+As built, step 3 (locate and orbit; Luke: "allow also the ability to orbit systems and locate them"):
+- **FIND**, a fifth section of the settings window, has five keys: NEAREST (the nearest sun, ahead preferred over behind),
+  NEXT (a tour: the nearest sun not yet seen on it, then round again), A BIG ONE (the nearest sun with six planets or more),
+  FOLLOW (ride with each planet in turn, outward, then back to the sun) and WIDE (leave).
+- The camera flies there, slow at both ends (1.6 to 4 seconds by the distance, on the clock, not TIME), turning to face the sun
+  early in the flight, and stops a little above the system's plane, with the system in the biggest bare patch of desk (clear of
+  the site window, the windows open on the desk and the bars; the whole screen when the site window is put away), sized to fit
+  that patch; when a window moves, the view glides to the new bare patch. There it goes slowly round by
+  itself (LOOK AROUND turns it faster or the other way). A drag on the bare desk turns it round and tips it up or down; the
+  wheel over the desk comes nearer or goes farther (held between a fifth and six times the first distance); with nothing
+  focused, the arrow keys turn it, + and - zoom, ESC is WIDE. A press on one of its planets follows it, on its sun goes back to
+  the sun; a press on nothing does nothing there, so a drag can start.
+- Out in the open a press on a sun flies to it; on the empty sky it is still a warp jump.
+- WIDE in DRIFT flies back to the drift's loop over two seconds, no jump; in RUSH the flight goes on from where you were,
+  building speed again. In RUSH a visit goes to the repeat of the system in front of you.
+- A third strip in the window's head names where you are: FREE FLIGHT, or AT (the system's name), with ", PLANET n" when
+  following one.
+- A look POP (Luke, 2026-11-29, a screenshot of his own settings: "i like this preset so make it an option"): DRIFT 76, LOOK
+  AROUND -40, TIME 1x, SYSTEMS 320, PLANETS 7, MOONS on, ORBITS 35, FAR STARS 360, TWINKLE 100, GLOW 100, SIZE 5, GRID 2px,
+  COLOURS RAINBOW, and no DUST or NEBULAE (his were set before those came). Named POP, not VIVID: a five-letter name left it
+  alone on a third line of LOOKS.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

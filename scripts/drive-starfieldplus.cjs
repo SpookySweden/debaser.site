@@ -222,6 +222,60 @@ async function main() {
     const calm = await shifted(page, 'm', 'n');
     assert.ok(calm < rushing, `back to DRIFT it calms (${calm} against ${rushing})`);
     pass(`back to DRIFT: ${calm} cells come or go in two frames`);
+
+    console.log('FIND');
+    const meterText = () => page.locator(`${WINDOW} [data-backdrop-meters]`).innerText();
+    assert.ok((await meterText()).includes('FREE FLIGHT'), 'out in the open the window says FREE FLIGHT');
+    await page.locator(`${WINDOW} [data-backdrop-knob="nearest"]`).click();
+    await sleep(5000);
+    const at = await meterText();
+    assert.ok(/AT [A-Z]/.test(at), `NEAREST flies to a system the window names (${at.replace(/\s+/g, ' ')})`);
+    await shot(page, 'find-nearest');
+    pass(`NEAREST: ${at.match(/AT [A-Z0-9 -]+/)[0].trim()}`);
+    // A drag on the bare desk turns the view faster than it turns by itself.
+    const edge = Math.max(20, frame.x / 2);
+    await keep(page, 'p');
+    await sleep(400);
+    await keep(page, 'q');
+    const resting = await shifted(page, 'p', 'q');
+    await keep(page, 'r');
+    await page.mouse.move(edge - 40, 300);
+    await page.mouse.down();
+    for (let n = 1; n <= 8; n += 1) {
+      await page.mouse.move(edge - 40 + n * 12, 300 + n * 4);
+      await sleep(40);
+    }
+    await page.mouse.up();
+    await keep(page, 's');
+    const dragged = await shifted(page, 'r', 's');
+    assert.ok(dragged > resting * 1.3, `a drag turns the view (${dragged} cells came or went, against ${resting} resting)`);
+    pass(`drag: ${dragged} cells come or go in a drag, against ${resting} in the same time resting`);
+    // The wheel brings it nearer: the sun and its paths take up more of the picture.
+    await keep(page, 't');
+    const farOff = (await census(page, 't')).lit;
+    for (let n = 0; n < 5; n += 1) {
+      await page.mouse.move(edge, 600);
+      await page.mouse.wheel(0, -120);
+      await sleep(60);
+    }
+    await sleep(800);
+    await keep(page, 'u');
+    const nearer = (await census(page, 'u')).lit;
+    await shot(page, 'find-zoom');
+    assert.ok(nearer !== farOff, `the wheel changes how near it is (${farOff} cells lit, then ${nearer})`);
+    pass(`wheel: ${farOff} cells lit, then ${nearer} nearer in`);
+    await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
+    await sleep(3500);
+    const following = await meterText();
+    assert.ok(following.includes('PLANET 1'), `FOLLOW rides with the first planet (${following.replace(/\s+/g, ' ')})`);
+    await shot(page, 'find-follow');
+    pass('FOLLOW: the window says PLANET 1');
+    // ESC, with nothing focused, goes back out.
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press('Escape');
+    await sleep(800);
+    assert.ok((await meterText()).includes('FREE FLIGHT'), 'ESC goes back out to the open sky');
+    pass('ESC: FREE FLIGHT again');
     assert.deepEqual(errors, [], 'no page errors');
     await context.close();
 

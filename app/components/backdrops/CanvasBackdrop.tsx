@@ -253,7 +253,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       pressing = false;
       busyUntil = performance.now() + BUSY_AFTER_MS;
     };
-    const stopActions = onBackdropAction(engine.id, (action) => {
+    const act = (action: string) => {
       if (thread !== null) {
         tell({ type: 'action', name: action });
         return;
@@ -261,7 +261,22 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (state === null) return;
       engine.action?.(state, action, values, env);
       if (still) paint();
-    });
+    };
+    const stopActions = onBackdropAction(engine.id, act);
+    // STARFIELDPLUS's FIND: the wheel over the bare desk comes nearer or goes farther from the system the camera goes round,
+    // and with nothing focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`).
+    const universe = engine.id === 'starfieldplus';
+    const wheelOver = (event: WheelEvent) => {
+      if (onBare(event.target) && event.deltaY !== 0) act(event.deltaY < 0 ? 'zoom-in' : 'zoom-out');
+    };
+    const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide' };
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey) return;
+      const action = KEYS[event.key];
+      if (action === undefined) return;
+      if (action !== 'wide') event.preventDefault();
+      act(action);
+    };
 
     if (still) {
       // Motion off: the world is let settle out of sight, and one frame of it is shown.
@@ -302,6 +317,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     }
 
     const stopPointer = watchPointer();
+    if (universe) {
+      window.addEventListener('wheel', wheelOver, { passive: true });
+      window.addEventListener('keydown', keyDown);
+    }
     document.addEventListener('pointerdown', press);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
@@ -428,6 +447,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       stopPointer();
       stopActions();
+      window.removeEventListener('wheel', wheelOver);
+      window.removeEventListener('keydown', keyDown);
       document.removeEventListener('pointerdown', press);
       document.removeEventListener('selectstart', noSelect);
       window.removeEventListener('pointerup', release);

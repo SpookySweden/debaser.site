@@ -1,4 +1,4 @@
-import { dye, mix, pixel, wheel, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
+import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
 import {
@@ -45,6 +45,8 @@ export const HYPER_SECONDS = 2;
 const FAR = 1100;
 /** Most things one step can draw: every sun, planet and moon there is. */
 const MOST_DRAWN = 3200;
+/** The most planets a visit can pick from (PLANETS goes to 7). */
+const MOST_PICKED = 12;
 
 export type StarState = {
   w: number;
@@ -80,6 +82,22 @@ export type StarState = {
   dustY: Float32Array;
   /** Where the camera was last step, to tell a speck that wrapped round the box (no streak) from one that flew past. */
   lastCamera: Vec;
+  /** FIND (step 3): the system the camera has flown to and orbits (null: out in the open), and the ones a tour has seen. */
+  visit: Visit | null;
+  visited: number[];
+  /** Where a drag on the bare desk was last step (null: nobody holding it). */
+  dragX: number | null;
+  dragY: number | null;
+  /** After WIDE in DRIFT: seconds of the flight back to the drift's loop left, and where it set off from. */
+  back: number;
+  backFrom: Pose;
+  /** In a visit, where its planets and its sun were drawn and how big, so a press can pick one. */
+  pickX: Float32Array;
+  pickY: Float32Array;
+  pickR: Float32Array;
+  sunR: number;
+  /** Where on the screen a visit is shown and how much room it has, gliding after the bare patch of desk as windows move. */
+  aim: { x: number; y: number; r: number };
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -130,6 +148,17 @@ export function newStars(w: number, h: number): StarState {
     dustX: new Float32Array(MOST_DUST).fill(Number.NaN),
     dustY: new Float32Array(MOST_DUST).fill(Number.NaN),
     lastCamera: { x: 0, y: 0, z: 0 },
+    visit: null,
+    visited: [],
+    dragX: null,
+    dragY: null,
+    back: 0,
+    backFrom: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    pickX: new Float32Array(MOST_PICKED).fill(Number.NaN),
+    pickY: new Float32Array(MOST_PICKED).fill(Number.NaN),
+    pickR: new Float32Array(MOST_PICKED),
+    sunR: 0,
+    aim: { x: Number.NaN, y: 0, r: 0 },
   };
   placeCamera(state);
   return state;
@@ -209,7 +238,12 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.lastCamera.x = state.camera.x;
   state.lastCamera.y = state.camera.y;
   state.lastCamera.z = state.camera.z;
+  if (state.visit !== null) {
+    visitStep(state, values, env, dt);
+    return;
+  }
   if (rushMode(values)) {
+    state.back = 0;
     fly(state, values, env, dt);
     return;
   }
@@ -225,6 +259,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.along += (speed * dt) / LOOP;
   state.gaze += (num(values, 'spin') / 100) * 0.25 * dt;
   placeCamera(state);
+  flyBack(state);
 }
 
 /** A warp jump. */
@@ -232,9 +267,363 @@ export function starsPress(state: StarState): void {
   state.hyper = HYPER_SECONDS;
 }
 
-/** A press on the bare background: a warp jump. */
-export function pressSky(state: StarState): void {
-  starsPress(state);
+/* ================================================================== FIND: flying to a system and orbiting it (step 3) */
+
+/**
+ * A visit (Luke: "allow also the ability to orbit systems and locate them"): the system the camera has flown to, the planet
+ * it follows (-1: the sun), and the camera's own orbit round it, which a drag on the bare desk turns, the wheel brings nearer
+ * or farther, and which turns slowly by itself while nobody holds it.
+ */
+export type Visit = {
+  system: number;
+  planet: number;
+  /** Which way round, how high, and how far out (1: the whole system just in view). */
+  yaw: number;
+  pitch: number;
+  zoom: number;
+  /** Which repeat of the system it went to (in RUSH the cosmos repeats), so the camera never jumps to another. */
+  ox: number;
+  oy: number;
+  oz: number;
+  /** The flight there: 0 as it sets off, 1 on arrival; how long it takes, and where it set off from. */
+  arrive: number;
+  seconds: number;
+  from: Pose;
+};
+
+type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };
+
+const poseOf = (camera: Camera): Pose => ({ x: camera.x, y: camera.y, z: camera.z, yaw: camera.yaw, pitch: camera.pitch });
+/** Slow at both ends. */
+const ease = (k: number): number => k * k * (3 - 2 * k);
+/** An angle part of the way to another, the short way round. */
+const turnToward = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+const clampPitch = (pitch: number): number => Math.max(-1.35, Math.min(1.35, pitch));
+
+/** How long the flight back to the drift's loop takes after WIDE, in seconds. */
+const BACK_SECONDS = 2.2;
+
+/** A system's middle as the camera sees it: in RUSH the repeat nearest the camera. */
+function middleOf(state: StarState, k: number, rush: boolean, out: Vec): Vec {
+  const system = state.systems[k];
+  const { camera } = state;
+  out.x = rush ? camera.x + wrap(system.x - camera.x, REPEAT) : system.x;
+  out.y = rush ? camera.y + wrap(system.y - camera.y, REPEAT_UP) : system.y;
+  out.z = rush ? camera.z + wrap(system.z - camera.z, REPEAT) : system.z;
+  return out;
+}
+
+const visitAt: Vec = { x: 0, y: 0, z: 0 };
+const orbitAt: Vec = { x: 0, y: 0, z: 0 };
+
+/** What the camera looks at in a visit: the sun, or the planet it follows, where it is now. */
+function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
+  const system = state.systems[visit.system];
+  out.x = system.x + visit.ox;
+  out.y = system.y + visit.oy;
+  out.z = system.z + visit.oz;
+  if (visit.planet >= 0) {
+    placeOnOrbit(system.planets[visit.planet], state.t, orbitAt);
+    out.x += orbitAt.x;
+    out.y += orbitAt.y;
+    out.z += orbitAt.z;
+  }
+  return out;
+}
+
+/** How far out the camera sits: the whole system in view for a sun, the planet and its moons for a planet; times the zoom. */
+function visitDistance(state: StarState, visit: Visit, values: Values, room: number): number {
+  const system = state.systems[visit.system];
+  const size = 0.5 + 0.5 * num(values, 'size');
+  // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
+  let extent: number;
+  if (visit.planet < 0) extent = system.reach * 1.1 + system.radius * size * 2;
+  else {
+    const planet = system.planets[visit.planet];
+    const moons = values.moons === true && planet.moons.length > 0 ? planet.moons[planet.moons.length - 1].a * 1.15 : 0;
+    extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
+  }
+  // Far enough out that it fits the bare patch of desk it is shown in (`room`: that patch's half-width, in dots).
+  return ((extent * state.camera.focal) / Math.max(8, room)) * visit.zoom;
+}
+
+/**
+ * Where on the screen a visit is shown: the middle of the biggest bare square of desk, clear of the site window, the windows
+ * open on the desk and the bars (the whole screen when the site window is put away), and that square's half-width. Worked out
+ * again only when the windows move.
+ */
+const GRAIN = 4;
+let spotFor: readonly Box[] | null = null;
+let spotW = 0;
+let spotH = 0;
+const spot = { x: 0, y: 0, r: 0 };
+let spotGrid = new Uint16Array(0);
+function bareSpot(w: number, h: number, solids: readonly Box[]): typeof spot {
+  if (solids === spotFor && w === spotW && h === spotH) return spot;
+  [spotFor, spotW, spotH] = [solids, w, h];
+  const [gw, gh] = [Math.ceil(w / GRAIN), Math.ceil(h / GRAIN)];
+  if (spotGrid.length < gw * gh) spotGrid = new Uint16Array(gw * gh);
+  const grid = spotGrid;
+  let [best, bx, by] = [0, 0, 0];
+  const centred = (gx: number, gy: number, size: number) => Math.abs((gx + 1 - size / 2) * GRAIN - w / 2) + Math.abs((gy + 1 - size / 2) * GRAIN - h / 2);
+  for (let gy = 0; gy < gh; gy += 1) {
+    for (let gx = 0; gx < gw; gx += 1) {
+      const [x0, y0] = [gx * GRAIN, gy * GRAIN];
+      const covered = solids.some((box) => x0 < box.x1 && x0 + GRAIN > box.x0 && y0 < box.y1 && y0 + GRAIN > box.y0);
+      const n = gy * gw + gx;
+      // The biggest bare square with this grain at its bottom right corner.
+      grid[n] = covered ? 0 : gx === 0 || gy === 0 ? 1 : 1 + Math.min(grid[n - 1], grid[n - gw], grid[n - gw - 1]);
+      // Of the biggest, the one nearest the middle of the screen.
+      if (grid[n] > best || (grid[n] === best && centred(gx, gy, best) < centred(bx, by, best))) [best, bx, by] = [grid[n], gx, gy];
+    }
+  }
+  const side = best * GRAIN;
+  if (side < Math.min(w, h) * 0.12) {
+    // Hardly any desk showing: the middle of the screen, as if there were no windows.
+    [spot.x, spot.y, spot.r] = [w / 2, h / 2, Math.min(w, h) / 2];
+  } else [spot.x, spot.y, spot.r] = [(bx + 1) * GRAIN - side / 2, (by + 1) * GRAIN - side / 2, side / 2];
+  return spot;
+}
+
+const aimAt: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** Sets off for a system (and, from inside one, a planet of it or its sun), from wherever the camera is now. */
+export function goTo(state: StarState, k: number, values: Values, planet = -1): void {
+  const rush = rushMode(values) || state.rushing;
+  const system = state.systems[k];
+  middleOf(state, k, rush, visitAt);
+  const { camera } = state;
+  const was = state.visit;
+  const same = was !== null && was.system === k;
+  // Coming in from where the camera is: the orbit starts on the near side, a little above.
+  const [dx, dz] = [visitAt.x - camera.x, visitAt.z - camera.z];
+  const yaw = same ? was.yaw : Math.atan2(dx, dz);
+  const pitch = same ? was.pitch : -0.32;
+  const distance = Math.hypot(dx, visitAt.y - camera.y, dz);
+  state.visit = {
+    system: k,
+    planet,
+    yaw,
+    pitch,
+    // The wheel's nearness is kept only while it stays on the same body: a new one starts where it fits the view.
+    zoom: same && was.planet === planet ? was.zoom : 1,
+    ox: visitAt.x - system.x,
+    oy: visitAt.y - system.y,
+    oz: visitAt.z - system.z,
+    arrive: 0,
+    seconds: same ? 1.3 : 1.6 + Math.min(2.2, distance / 260),
+    from: poseOf(camera),
+  };
+  if (!state.visited.includes(k)) state.visited.push(k);
+  state.back = 0;
+  state.hyper = 0;
+}
+
+/** Back to the wide view: the drift's loop (flown back to) or, in RUSH, on along the way the camera faces. */
+export function leaveVisit(state: StarState): void {
+  if (state.visit === null) return;
+  state.visit = null;
+  state.backFrom = poseOf(state.camera);
+  state.back = BACK_SECONDS;
+  state.velocity = 0;
+  state.lastX.fill(Number.NaN);
+  state.dustX.fill(Number.NaN);
+}
+
+/** The systems in sight now (SYSTEMS), each with how far it is from a place. */
+function nearestTo(state: StarState, values: Values, x: number, y: number, z: number, skip: readonly number[], test: (k: number) => boolean = () => true): number {
+  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  const rush = rushMode(values) || state.rushing;
+  const { camera } = state;
+  let best = -1;
+  let bestScore = Infinity;
+  for (let k = 0; k < count; k += 1) {
+    if (skip.includes(k) || !test(k)) continue;
+    middleOf(state, k, rush, visitAt);
+    const [dx, dy, dz] = [visitAt.x - x, visitAt.y - y, visitAt.z - z];
+    const d = Math.hypot(dx, dy, dz);
+    // Ahead counts for more than behind: the nearest one you can see, rather than one just over your shoulder.
+    const ahead = (visitAt.x - camera.x) * camera.fx + (visitAt.y - camera.y) * camera.fy + (visitAt.z - camera.z) * camera.fz;
+    const score = d * (ahead > 0 ? 1 : 2.5);
+    if (score < bestScore) [best, bestScore] = [k, score];
+  }
+  return best;
+}
+
+/** The FIND keys, the wheel and the keyboard (`../../components/backdrops/CanvasBackdrop.tsx` hands the last two in). */
+export function actOn(state: StarState, action: string, values: Values): void {
+  const visit = state.visit;
+  const { camera } = state;
+  const most = Math.round(num(values, 'planets'));
+  const here = visit === null ? null : visitTarget(state, visit, { x: 0, y: 0, z: 0 });
+  switch (action) {
+    case 'nearest': {
+      const k = nearestTo(state, values, camera.x, camera.y, camera.z, visit === null ? [] : [visit.system]);
+      if (k >= 0) goTo(state, k, values);
+      return;
+    }
+    case 'next': {
+      // A tour: the nearest one not yet seen on it, from where you are; when every one has been seen, it starts again.
+      const from = here ?? camera;
+      let k = nearestTo(state, values, from.x, from.y, from.z, state.visited);
+      if (k < 0) {
+        state.visited = visit === null ? [] : [visit.system];
+        k = nearestTo(state, values, from.x, from.y, from.z, state.visited);
+      }
+      if (k >= 0) goTo(state, k, values);
+      return;
+    }
+    case 'big': {
+      // The nearest of the fullest systems: as many planets as PLANETS lets a sun keep (six at most asked).
+      const want = Math.min(6, most);
+      const k = nearestTo(state, values, camera.x, camera.y, camera.z, visit === null ? [] : [visit.system], (n) => state.systems[n].planets.length >= want);
+      if (k >= 0) goTo(state, k, values);
+      return;
+    }
+    case 'follow': {
+      // Each planet in turn, outward, then the sun again. Out in the open: the nearest system first.
+      if (visit === null) {
+        actOn(state, 'nearest', values);
+        return;
+      }
+      const planets = Math.min(most, state.systems[visit.system].planets.length);
+      const next = visit.planet + 1 < planets ? visit.planet + 1 : -1;
+      goTo(state, visit.system, values, next);
+      return;
+    }
+    case 'wide':
+      leaveVisit(state);
+      return;
+    case 'zoom-in':
+    case 'zoom-out':
+      if (visit !== null) visit.zoom = Math.max(0.2, Math.min(6, visit.zoom * (action === 'zoom-in' ? 0.82 : 1.22)));
+      return;
+    case 'left':
+    case 'right':
+    case 'up':
+    case 'down': {
+      const [sideways, upward] = action === 'left' ? [-0.18, 0] : action === 'right' ? [0.18, 0] : action === 'up' ? [0, 0.12] : [0, -0.12];
+      if (visit !== null) {
+        visit.yaw += sideways;
+        visit.pitch = clampPitch(visit.pitch - upward);
+      } else if (rushMode(values)) {
+        camera.yaw += sideways;
+        camera.pitch = Math.max(-1.2, Math.min(1.2, camera.pitch + upward));
+        aimCamera(camera);
+      } else state.gaze += sideways;
+      return;
+    }
+    default:
+  }
+}
+
+/** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag or by itself. */
+function visitStep(state: StarState, values: Values, env: EngineEnv, dt: number): void {
+  const visit = state.visit as Visit;
+  const { camera } = state;
+  const pointer = env.pointer;
+  if (pointer !== null && pointer.down) {
+    if (state.dragX !== null && state.dragY !== null) {
+      visit.yaw += ((pointer.x - state.dragX) / Math.max(1, state.w)) * 5;
+      visit.pitch = clampPitch(visit.pitch - ((pointer.y - state.dragY) / Math.max(1, state.h)) * 3.5);
+    }
+    state.dragX = pointer.x;
+    state.dragY = pointer.y;
+  } else {
+    state.dragX = null;
+    state.dragY = null;
+    // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
+    visit.yaw += (0.05 + (num(values, 'spin') / 100) * 0.3) / 60;
+  }
+  // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
+  visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
+  const target = visitTarget(state, visit, visitAt);
+  camera.focal = Math.max(state.w, state.h) * 0.55;
+  const spotNow = bareSpot(state.w, state.h, env.solids);
+  const bare = state.aim;
+  if (Number.isNaN(bare.x) || visit.arrive < 1) [bare.x, bare.y, bare.r] = [spotNow.x, spotNow.y, spotNow.r];
+  else {
+    bare.x += (spotNow.x - bare.x) * 0.06;
+    bare.y += (spotNow.y - bare.y) * 0.06;
+    bare.r += (spotNow.r - bare.r) * 0.06;
+  }
+  const distance = visitDistance(state, visit, values, bare.r);
+  // Where the orbit puts the camera: out from the target, against the way it looks.
+  const cos = Math.cos(visit.pitch);
+  const [fx, fy, fz] = [Math.sin(visit.yaw) * cos, Math.sin(visit.pitch), Math.cos(visit.yaw) * cos];
+  const k = ease(visit.arrive);
+  const from = visit.from;
+  camera.x = from.x + (target.x - fx * distance - from.x) * k;
+  camera.y = from.y + (target.y - fy * distance - from.y) * k;
+  camera.z = from.z + (target.z - fz * distance - from.z) * k;
+  // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
+  const [lx, ly, lz] = [target.x - camera.x, target.y - camera.y, target.z - camera.z];
+  const lookYaw = Math.atan2(lx, lz);
+  const lookPitch = Math.atan2(ly, Math.hypot(lx, lz));
+  const facing = ease(Math.min(1, visit.arrive / 0.3));
+  camera.yaw = turnToward(from.yaw, lookYaw, facing);
+  camera.pitch = from.pitch + (lookPitch - from.pitch) * facing;
+  aimCamera(camera);
+  // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
+  const [wantX, wantY] = [state.w / 2 + (bare.x - state.w / 2) * facing, state.h / 2 + (bare.y - state.h / 2) * facing];
+  for (let n = 0; n < 2 && facing > 0; n += 1) {
+    project(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
+    if (aimAt.depth <= NEAR_PLANE) break;
+    camera.yaw += Math.atan((aimAt.sx - wantX) / camera.focal);
+    camera.pitch = Math.max(-1.5, Math.min(1.5, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
+    aimCamera(camera);
+  }
+  // How fast the camera moves, for the dust and the streaks.
+  state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
+}
+
+/** After WIDE in DRIFT: the drift's loop is where the camera is going, flown to from where the visit left it. */
+function flyBack(state: StarState): void {
+  if (state.back <= 0) return;
+  state.back = Math.max(0, state.back - 1 / 60);
+  const k = ease(1 - state.back / BACK_SECONDS);
+  const { camera } = state;
+  const from = state.backFrom;
+  camera.x = from.x + (camera.x - from.x) * k;
+  camera.y = from.y + (camera.y - from.y) * k;
+  camera.z = from.z + (camera.z - from.z) * k;
+  camera.yaw = turnToward(from.yaw, camera.yaw, k);
+  camera.pitch = from.pitch + (camera.pitch - from.pitch) * k;
+  aimCamera(camera);
+}
+
+/**
+ * A press on the bare background. In a visit: a planet pressed is followed, the sun pressed is looked at again; anywhere else
+ * nothing (a drag turns the view). Out in the open: a sun pressed is flown to; the empty sky is a warp jump.
+ */
+export function pressSky(state: StarState, x: number, y: number, values: Values): void {
+  const visit = state.visit;
+  if (visit !== null) {
+    let best = -2;
+    let bestGap = Infinity;
+    const sunX = state.lastX[visit.system];
+    if (!Number.isNaN(sunX)) {
+      const gap = Math.hypot(sunX - x, state.lastY[visit.system] - y);
+      if (gap < Math.max(4, state.sunR) && gap < bestGap) [best, bestGap] = [-1, gap];
+    }
+    for (let p = 0; p < state.pickX.length; p += 1) {
+      if (Number.isNaN(state.pickX[p])) continue;
+      const gap = Math.hypot(state.pickX[p] - x, state.pickY[p] - y);
+      if (gap < Math.max(3.5, state.pickR[p] + 2) && gap < bestGap) [best, bestGap] = [p, gap];
+    }
+    if (best > -2 && best !== visit.planet) goTo(state, visit.system, values, best);
+    return;
+  }
+  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  let best = -1;
+  let bestGap = 5;
+  for (let k = 0; k < count; k += 1) {
+    if (Number.isNaN(state.lastX[k])) continue;
+    const gap = Math.hypot(state.lastX[k] - x, state.lastY[k] - y);
+    if (gap < bestGap) [best, bestGap] = [k, gap];
+  }
+  if (best >= 0) goTo(state, best, values);
+  else starsPress(state);
 }
 
 /* ================================================================== drawing */
@@ -394,6 +783,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let systemsInView = 0;
   let bodiesInView = 0;
   const s = scratch;
+  const visiting = state.visit === null ? -1 : state.visit.system;
+  state.pickX.fill(Number.NaN);
+  state.sunR = 0;
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
     // Where it is: in RUSH the nearest of its repeats, so the cosmos never ends.
@@ -435,6 +827,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       }
       state.lastX[k] = where.sx;
       state.lastY[k] = where.sy;
+      if (k === visiting) state.sunR = s.rad[drawn - 1];
     } else state.lastX[k] = Number.NaN;
     if (reachOnScreen < 2.5) continue;
 
@@ -461,6 +854,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const rad = (planet.radius * size * focal) / where.depth;
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
       if (where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
+      if (k === visiting && p < MOST_PICKED) [state.pickX[p], state.pickY[p], state.pickR[p]] = [where.sx, where.sy, rad];
       // Toward its sun, in the camera's frame.
       const [tx, ty, tz] = [-at.x, -at.y, -at.z];
       const length = Math.hypot(tx, ty, tz) || 1;
@@ -659,9 +1053,16 @@ export const starfieldplusEngine: Engine<StarState> = {
   step: stepStars,
   render: renderStars,
   press: pressSky,
+  action: actOn,
   meters: (state) => [
     { id: 'systems', label: 'SYSTEMS IN VIEW', value: state.systemsInView, most: MOST_SYSTEMS },
     { id: 'bodies', label: 'PLANETS IN VIEW', value: state.bodiesInView, most: 400 },
+    {
+      id: 'visit',
+      label: state.visit === null ? 'FREE FLIGHT' : `AT ${state.systems[state.visit.system].name}${state.visit.planet >= 0 ? `, PLANET ${state.visit.planet + 1}` : ''}`,
+      value: state.visit === null ? 0 : state.systems[state.visit.system].planets.length,
+      most: 8,
+    },
   ],
   stillSteps: 30,
 };

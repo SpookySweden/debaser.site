@@ -37,6 +37,7 @@ const BASE: BackdropDef = {
     { id: 'universe', label: 'UNIVERSE' },
     { id: 'sky', label: 'SKY' },
     { id: 'look', label: 'LOOK' },
+    { id: 'find', label: 'FIND' },
   ],
   knobs: [
     {
@@ -86,7 +87,16 @@ const BASE: BackdropDef = {
     },
   ],
   widgets: [],
-  actions: [],
+  // FIND (step 3; Luke: "allow also the ability to orbit systems and locate them"): fly to a system and go round it. There, a
+  // drag on the bare desk turns the view, the wheel (or + and -) comes nearer or goes farther, the arrow keys turn it, a press
+  // on a planet follows it, and ESC is WIDE. Out in the open a press on a sun flies to it.
+  actions: [
+    { id: 'nearest', tab: 'find', label: 'NEAREST', tip: 'FLY TO THE NEAREST SUN AND GO ROUND IT' },
+    { id: 'next', tab: 'find', label: 'NEXT', tip: 'A TOUR: ON TO THE NEAREST SUN NOT YET SEEN' },
+    { id: 'big', tab: 'find', label: 'A BIG ONE', tip: 'FLY TO THE NEAREST SUN WITH A FULL FAMILY OF PLANETS' },
+    { id: 'follow', tab: 'find', label: 'FOLLOW', tip: 'RIDE ALONG WITH EACH PLANET IN TURN, THEN BACK TO THE SUN' },
+    { id: 'wide', tab: 'find', label: 'WIDE', tip: 'LEAVE: BACK OUT TO THE OPEN SKY (ESC DOES IT TOO)' },
+  ],
   defaults: DEFAULTS,
   looks: [],
   partyRests: [
@@ -104,5 +114,12 @@ export const STARFIELD_PLUS_DEF: BackdropDef = {
     { id: 'crowded', label: 'CROWDED', tip: 'EVERY SYSTEM, BRIGHT ORBITS, A FASTER DRIFT', values: look({ systems: 320, orbits: 75, drift: 45, stars: 900, glow: 70 }) },
     { id: 'rush', label: 'RUSH', tip: 'FLYING ON THROUGH AN ENDLESS COSMOS, STREAKING', values: look({ mode: 'rush', speed: 70, warp: 55, dust: 70, nebulae: 45 }) },
     { id: 'quiet', label: 'QUIET', tip: 'A FEW WHITE SUNS, FAINT PATHS, SLOW TIME', values: look({ systems: 70, orbits: 15, drift: 10, time: 0.5, colours: 'white', glow: 25, twinkle: 40 }) },
+    // Luke's own settings (2026-11-29, from a screenshot of his: "i like this preset so make it an option").
+    {
+      id: 'pop',
+      label: 'POP',
+      tip: 'BIG RAINBOW SUNS AND PLANETS, FULL GLOW AND TWINKLE, A FINE GRID, A QUICKER DRIFT LOOKING ROUND',
+      values: look({ drift: 76, spin: -40, time: 1, systems: 320, planets: 7, moons: true, orbits: 35, stars: 360, twinkle: 100, glow: 100, size: 5, cell: 2, colours: 'rainbow', dust: 0, nebulae: 0 }),
+    },
   ],
 };
