@@ -105,7 +105,8 @@ SERVER hosts the live site, its database and the media apps in 16 GB, and four h
 15.5 GB. Heavy: `npm run build`/`verify`/`verify:clean`, `npx tsc --noEmit`, `npm run checks` in any form, `next dev`
 while used, and every browser drive, shot, capture or audit. Run each through the tool in the first coordinator's notes
 folder (`local_4199eda8-…`): `node "<that folder>\heavy-step.cjs" <GROUP> -- <command>`. A dev server plus drives: `--claim
-"<what>"`, do the lot, stop the server, `--release` (a claim is taken back after 30 minutes). Live steps: `--live`
+"<what>"`, do the lot, stop the server, `--release` (a claim is taken back after 30 minutes; a claim is not re-entrant: running a step under your own name while you
+hold `--claim` waits on yourself until the claim goes stale, so `--release` first). Live steps: `--live`
 (browser on the live site, 10 minutes apart) or `--live-check` (live database, no browser, 2 minutes). `--who` says who
 has the turn; never delete a lock by hand. A wait can be long: run it in the background and carry on. Cheap steps need
 no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-only `db`.
