@@ -13,6 +13,10 @@ working sessions' status notes.
 - Memory is tight (16 GB holds the site, its database and the media apps): WSL capped at 6 GB, Supabase Studio off
   (`C:\DEBASER-SETUP\dashboard-on.cmd` / `-off.cmd`), heavy steps one at a time (`docs/sessions.md`). Gotcha: force-closing
   Docker Desktop leaves `%LOCALAPPDATA%\docker-secrets-engine\engine.sock` stale; delete it and start Docker again.
+  2026-11-29 09:18-09:31Z the database was down: Docker Desktop "unable to start" after the watch's own restart, and the
+  watch took that error for a working engine. Fixed (05abacc5, installed, keep-running restarted 09:38Z): only a version
+  number counts as "up"; the restart waits 40 s after `wsl --shutdown`. A game on SERVER (Hearthstone, 2026-11-29) pins
+  all 6 cores: REMOTE's engines then miss the 2 s availability ask and vanish from the list (fix building).
 - Also on SERVER: SSH (key only), Tailscale (`debaser-server`, nothing public), LibGen through a Proton WireGuard split
   tunnel plus the shadow proxy behind `/shadow`, SUNSHINE's screen engine (`G:\DEBASER-HOST\engine`).
 - The gaming PC (192.168.0.30, SSH alias `gaming-pc` from SERVER) is a SCREENS device and, since 2026-11-27, the heavy
