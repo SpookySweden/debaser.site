@@ -264,3 +264,27 @@ export function pickSource(state: {
   if (!state.barPlaying && state.relayable && !state.relayFailed) return 'relay';
   return 'gentle';
 }
+
+/**
+ * Whether what is playing can be heard only through the tab (Luke, 2026-11-29: `[ HEAR ]` only "when what's playing can't be
+ * heard any other way"): a frame the page cannot listen to, a file whose host refused to be measured, or a YouTube video
+ * the relay failed on. Never while nothing plays. `deaf` means nothing can copy that player's sound, now or later: a file
+ * still loading is not deaf.
+ */
+export function needsTab(state: {
+  barPlaying: boolean;
+  /** The bar's song is loaded and its sound cannot be copied. */
+  barDeaf: boolean;
+  /** REMOTE's `[ SOUND ]` is on: the graph hears the PC. */
+  remote: boolean;
+  videoPlaying: boolean;
+  /** The video is a frame, or a loaded file whose sound cannot be copied. */
+  videoDeaf: boolean;
+  relayable: boolean;
+  relayFailed: boolean;
+}): boolean {
+  if (state.barPlaying) return state.barDeaf && !state.remote;
+  if (state.remote || !state.videoPlaying) return false;
+  if (state.relayable && !state.relayFailed) return false;
+  return state.videoDeaf;
+}

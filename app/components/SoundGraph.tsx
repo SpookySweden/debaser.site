@@ -17,6 +17,7 @@ import {
   graphPalette,
   heardSource,
   litSegments,
+  needsTab,
   pickSource,
   relayPath,
   settle,
@@ -25,7 +26,16 @@ import {
   type GraphColour,
   type GraphSource,
 } from '../lib/audio/sound-graph';
-import { askToHearTab, subscribeToTabListen, tabListenServerState, tabListenState, tabSound } from '../lib/audio/tab-listen';
+import {
+  askToHearTab,
+  subscribeToTabListen,
+  subscribeToTabNeeded,
+  tabListenServerState,
+  tabListenState,
+  tabNeeded,
+  tabSound,
+  tellTabNeeded,
+} from '../lib/audio/tab-listen';
 import { PLATE_ON_BLACK } from '../lib/ui/controls';
 import { floatingClock, floatingState, subscribeToFloating, subscribeToFloatingClock } from '../lib/ui/floating-player';
 import { soundTrack, tapSound } from '../lib/watch/audio-tap';
@@ -46,6 +56,9 @@ import { explain } from '../lib/ui/explain';
  * own player and never played aloud; otherwise a slow even swell while something plays, which is not the sound and does
  * not look like it (also while the browser has not yet woken the listening, before the first press). Nothing plays (and
  * the tab may not be heard), the tab is hidden, or the reader asked for less motion: nothing is drawn and the loop stops.
+ *
+ * It also says when what is playing can be heard no other way than through the tab (`needsTab`): a frame other than
+ * YouTube's, a file whose host refused, a video the relay failed on. `[ HEAR ]` is drawn only then (Luke, 2026-11-29).
  *
  * Nothing is recorded, kept or sent: each frame's sound is measured and forgotten.
  */
@@ -77,6 +90,11 @@ function usePageHidden(): boolean {
     () => document.hidden,
     () => true,
   );
+}
+
+/** Loaded, and nothing can copy its sound (its host refused to be measured): a file still loading is not deaf. */
+function deaf(element: HTMLMediaElement | null, tap: MediaStream | null): boolean {
+  return element !== null && element.currentSrc !== '' && tap === null;
 }
 
 /** The theme's colours as the page has them now, by job; in a room wearing a look, kept readable under its words. */
@@ -117,13 +135,15 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
         : null;
   /** The room's own `<video>`, whose sound may be copied where its host allows (an Internet Archive file). */
   const roomElement = from === 'room' && typeof HTMLMediaElement !== 'undefined' && screen !== null && screen.element instanceof HTMLMediaElement ? screen.element : null;
+  /** The video is another site's frame: nothing in the page can copy its sound (YouTube's is fetched by the relay instead). */
+  const videoFrame = from === 'float' ? entry !== null && entry.player.kind === 'frame' : from === 'room' && roomElement === null;
   const active = (barPlaying || videoPlaying || tab || remote !== null) && !reduced && !hidden;
 
   // What the loop reads each frame, without being restarted by every change.
-  const live = useRef({ barPlaying, videoPlaying, from, youtubeId, element: player.audioElement, roomElement, remote });
+  const live = useRef({ barPlaying, videoPlaying, from, youtubeId, element: player.audioElement, roomElement, videoFrame, remote });
   useEffect(() => {
-    live.current = { barPlaying, videoPlaying, from, youtubeId, element: player.audioElement, roomElement, remote };
-  }, [barPlaying, videoPlaying, from, youtubeId, player.audioElement, roomElement, remote]);
+    live.current = { barPlaying, videoPlaying, from, youtubeId, element: player.audioElement, roomElement, videoFrame, remote };
+  }, [barPlaying, videoPlaying, from, youtubeId, player.audioElement, roomElement, videoFrame, remote]);
 
   // The ears, made once on first need and kept for the visit: an audio context, an analyser, the relay's hidden player.
   const ears = useRef<{
@@ -183,6 +203,7 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
       draw2d.clearRect(0, 0, drawn.width, drawn.height);
       drawn.dataset.soundGraph = 'off';
       ears.current?.relay?.pause();
+      tellTabNeeded(drawn, false);
       return;
     }
 
@@ -284,12 +305,29 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
     /** Which sound to listen to now, connected; the source it settled on. */
     const choose = (): GraphSource => {
       const now = live.current;
-      const barTrack = soundTrack(tapSound(now.element()));
+      const song = now.element();
+      const songTap = tapSound(song);
+      const barTrack = soundTrack(songTap);
       // The video's own file: the floating player's <video> (found as the TV finds it), or your room's.
       const video = now.from === 'float' ? document.querySelector<HTMLVideoElement>('[data-floating-player] video') : now.roomElement;
-      const videoTrack = soundTrack(tapSound(video));
+      const videoTap = tapSound(video);
+      const videoTrack = soundTrack(videoTap);
       const remoteTrack = soundTrack(now.remote);
       const tabTrack = tabSound()?.getAudioTracks()[0] ?? null;
+      const relayable = now.youtubeId !== null;
+      const relayFailed = now.youtubeId !== null && ears.current?.relayFailed === now.youtubeId;
+      tellTabNeeded(
+        drawn,
+        needsTab({
+          barPlaying: now.barPlaying,
+          barDeaf: deaf(song, songTap),
+          remote: remoteTrack !== null,
+          videoPlaying: now.videoPlaying,
+          videoDeaf: now.videoFrame || deaf(video, videoTap),
+          relayable,
+          relayFailed,
+        }),
+      );
       const source = pickSource({
         tab: tabTrack !== null,
         barPlaying: now.barPlaying,
@@ -297,8 +335,8 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
         remote: remoteTrack !== null,
         videoPlaying: now.videoPlaying,
         videoHeard: videoTrack !== null,
-        relayable: now.youtubeId !== null,
-        relayFailed: now.youtubeId !== null && ears.current?.relayFailed === now.youtubeId,
+        relayable,
+        relayFailed,
       });
       if (source !== 'relay') stopRelay(ears.current);
       if (!heardSource(source)) {
@@ -393,6 +431,7 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
       watcher.disconnect();
       sizer.disconnect();
       draw2d.clearRect(0, 0, drawn.width, drawn.height);
+      tellTabNeeded(drawn, false);
     };
   }, [active, look]);
 
@@ -410,15 +449,18 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
 /**
  * `[ HEAR ]`: lets the graph hear this tab, through the browser's own share prompt. Small, at the right inside the black
  * display, and only while it is not yet allowed (Luke's words: "the button to allow it, if not initially allowed, is small
- * and to the right inside the black of the bar at the bottom"). Not drawn where the browser cannot share a tab's sound.
+ * and to the right inside the black of the bar at the bottom") and what is playing can be heard no other way (2026-11-29;
+ * the graph beside it says so through `tellTabNeeded`). Not drawn where the browser cannot share a tab's sound.
  */
 export function TabListenKey() {
   const status = useSyncExternalStore(subscribeToTabListen, tabListenState, tabListenServerState);
-  if (status === 'allowed' || status === 'unsupported') return null;
+  const needed = useSyncExternalStore(subscribeToTabNeeded, tabNeeded, () => false);
+  // While the browser is asking, the key stays where it was pressed.
+  if (status === 'allowed' || status === 'unsupported' || (!needed && status !== 'asking')) return null;
   const tip =
-    'Let the sound graph hear this tab, so it moves to YouTube and other players too. Your browser will ask to share this tab: ' +
-    'pick this tab, keep "Also share tab audio" on, and press Share. Only the sound is measured, here on this page; nothing is recorded or sent. ' +
-    "The browser's STOP SHARING ends it.";
+    "Let the sound graph hear this tab: it can't hear what is playing now by itself. Your browser will ask to share this tab: " +
+    'pick this tab, keep "Also share tab audio" on, and press Share. While it listens the browser shows its own "sharing this tab" ' +
+    'strip: its HIDE folds it away, its STOP ends it. Only the sound is measured, here on this page; nothing is recorded or sent.';
   return (
     <button
       type="button"
@@ -427,7 +469,10 @@ export function TabListenKey() {
       title={tip}
       aria-label={tip}
       className={`${PLATE_ON_BLACK} relative shrink-0 self-start`}
-      {...explain('Lets the sound graph hear this tab, so it moves to what is really playing.', 'The browser asks which tab to share: pick this one with its sound. Nothing is recorded or kept.')}
+      {...explain(
+        'Lets the sound graph hear this tab, when it can’t hear what is playing by itself.',
+        'The browser asks which tab to share: pick this one with its sound. While it listens the browser shows its own "sharing this tab" strip: HIDE folds it away, STOP ends it. Nothing is recorded or kept.',
+      )}
       data-tab-listen={status}
     >
       [ HEAR ]

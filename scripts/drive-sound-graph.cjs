@@ -2,7 +2,7 @@
  * Drives the music bar's sound graph and LOVE BUZZ on arrival in a real browser (PLAYERBAR, Luke's second list,
  * 2026-11-16), on a LOCAL mock dev server (core.md, "Test locally"): no sign-in, no database.
  *
- *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,asleep,rooms,float,stream,room,strip,tab,relay,youtube]
+ *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,hear,asleep,rooms,float,stream,room,strip,tab,relay,youtube]
  *
  * The anything-playing sections (BAR-GRAPH, Luke 2026-11-29: "anything playing through the site") answer two outside
  * hosts themselves, one that allows the page to hear its files and one that refuses (no Access-Control-Allow-Origin):
@@ -25,6 +25,10 @@
  *   graph   the graph hears the bar's song (its level follows playing and paused), every word stays 4.5:1 over the pixels
  *           it actually drew (dark and bright themes), the frame cost, nothing drawn under reduced motion or a hidden tab.
  *   tab     [ HEAR ] with Chrome's test switch that accepts "share this tab" by itself: the key goes, the graph hears the tab.
+ *   hear    (HEAR, Luke 2026-11-29: "Fewer HEARs + say HIDE"; with the outside hosts) [ HEAR ] is drawn only while what plays
+ *           can't be heard any other way: absent with nothing playing, a measured song and a measured room file; there for a
+ *           refusing host's file and a Vimeo video in your room (Vimeo's player script is a stand-in answered here); its tip
+ *           names the sharing strip's HIDE and STOP.
  *   relay   the site's relay of a YouTube video's sound, played into an analyser in the page: 206 slices, sound heard,
  *           and a seek past the first slice still plays (the second slice).
  *   youtube a YouTube video from MEDIA in the floating player with the bar quiet: the graph listens to the relay.
@@ -41,7 +45,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3317');
 const OUT = opt('--out', join('Temp', 'browse', 'playerbar'));
-const ONLY = opt('--only', 'buzz,graph,outside,asleep,rooms,float,stream,room,strip,tab,relay,youtube').split(',');
+const ONLY = opt('--only', 'buzz,graph,outside,hear,asleep,rooms,float,stream,room,strip,tab,relay,youtube').split(',');
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -374,8 +378,9 @@ const MEASURE_STRIP = () => {
     const r = el.getBoundingClientRect();
     return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) };
   };
+  // The video's seek line is part of the words: it narrows with them (Vimeo has one), so it is not one of the keys.
   const keys = [...bar.querySelectorAll('button, input')]
-    .filter((el) => el !== hear && el.getClientRects().length > 0)
+    .filter((el) => el !== hear && el.getClientRects().length > 0 && !(el.tagName === 'INPUT' && screen.contains(el)))
     .map((el) => ({ name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24), ...box(el) }));
   const status = screen.querySelector('span.truncate');
   return {
@@ -407,6 +412,13 @@ async function strip(browser) {
     await row.waitFor({ timeout: 90000 });
     await sleep(1500);
     await row.getByRole('button', { name: /^Play "/ }).click();
+    await page.waitForSelector('[data-stream-bar-screen]', { timeout: 30000 });
+    await sleep(2000);
+    await vimeoInRoom(context, page);
+    // After the reload the room may come back paused, and a paused video wants no [ HEAR ]: its own PLAY is pressed.
+    await sleep(3000);
+    const play = page.locator('[data-watch-bar="music"] button[aria-label="Play"]');
+    if (await play.count()) await play.click();
     await page.waitForSelector('[data-stream-bar-screen] [data-tab-listen]', { timeout: 30000 });
     await sleep(4000);
     const withKey = await page.evaluate(MEASURE_STRIP);
@@ -435,6 +447,7 @@ async function strip(browser) {
       const words = await until('the EXPLAIN box shows', () => page.evaluate(() => document.querySelector('[data-explain-box]')?.innerText ?? ''), (t) => t !== '', 8000);
       assert.match(words, /sound graph hear this tab/i);
       assert.match(words, /Nothing is recorded or kept/i);
+      assert.match(words, /HIDE folds it away/i);
       await page.screenshot({ path: join(OUT, 'strip-explain.png') });
       pass('with [ EXPLAIN ] on, pointing at it says what it does and what the browser will ask');
     }
@@ -444,11 +457,15 @@ async function strip(browser) {
 
 async function tab(browserPath) {
   console.log('[ HEAR ]: the tab');
+  const hosts = await startHosts();
   const browser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=user-gesture-required', '--auto-accept-this-tab-capture', '--no-first-run'] });
   try {
-    const { page } = await newPage(browser);
-    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelector('[data-tab-listen]') !== null, null, { timeout: 60000 });
+    const { page } = await songsPage(browser);
+    await playBar2(page);
+    await onSong(page, 'song-a.wav', 'the allowing host');
+    await page.getByRole('button', { name: 'Next track' }).first().click();
+    await onSong(page, 'song-b.wav', 'the refusing host');
+    await page.waitForFunction(() => document.querySelector('[data-tab-listen]') !== null, null, { timeout: 30000 });
     const key = page.locator('[data-tab-listen]');
     assert.equal(await key.innerText(), '[ HEAR ]');
     const tip = await key.getAttribute('title');
@@ -466,16 +483,18 @@ async function tab(browserPath) {
       return;
     }
     pass('allowed: the key is gone');
-    await until('the graph listens to the tab with nothing the bar knows of playing', () => graphState(page), (s) => s && s.source === 'tab', 10000);
-    pass('with nothing the bar knows of playing, the graph listens to the tab');
-    await playBar(page);
     await until('the graph listens to the tab', () => graphState(page), (s) => s && s.source === 'tab', 10000);
     pass('the graph listens to the tab');
+    await pauseBar2(page);
+    await until('the graph listens to the tab with nothing the bar knows of playing', () => graphState(page), (s) => s && s.source === 'tab', 10000);
+    pass('with nothing the bar knows of playing, the graph listens to the tab');
+    await playBar2(page);
     const loud = await until('the tab carries sound', () => graphState(page), (s) => s && s.source === 'tab' && s.level > 0.02, 8000).catch(() => null);
     if (loud) pass(`the tab's sound moves the graph (level ${loud.level})`);
     else note('the tab was shared but carried no sound in this headless browser: the level was not proved here');
   } finally {
     await browser.close();
+    stopHosts(hosts);
   }
 }
 
@@ -545,6 +564,9 @@ async function youtube(browserPath) {
     await playYoutubeRow(page);
     const state = await until('the graph listens to the relay', () => graphState(page), (s) => s && (s.source === 'relay' || s.source === 'gentle'), 30000);
     if (state.source === 'relay') {
+      await sleep(1500);
+      assert.equal(await page.locator('[data-tab-listen]').count(), 0, 'YouTube heard by the relay: no [ HEAR ]');
+      pass('YouTube heard by the relay: no [ HEAR ]');
       const heard = await until('the relay carries sound', () => graphState(page), (s) => s && s.source === 'relay' && s.level > 0.02, 30000).catch(() => null);
       if (heard) pass(`YouTube in the floating player: the graph listens to the relay (level ${heard.level})`);
       else note('the graph chose the relay but heard no sound within 30s (YouTube\'s own player may not have started headless)');
@@ -634,6 +656,12 @@ function fileHost(port, name, headers) {
   return new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', () => resolve(server)));
 }
 const startHosts = () => Promise.all([fileHost(ALLOW_PORT, 'allowing', { 'Access-Control-Allow-Origin': '*' }), fileHost(REFUSE_PORT, 'refusing', {})]);
+const stopHosts = (hosts) => {
+  for (const host of hosts) {
+    host.closeAllConnections();
+    host.close();
+  }
+};
 
 async function serveHere(context) {
   await context.route('**/drive-audio/own-long.wav', (route) => {
@@ -751,6 +779,143 @@ async function asleep(browser) {
   await page.mouse.click(720, 120);
   await graphOn(page, 'bar');
   pass('woken: the graph hears the song');
+  await context.close();
+}
+
+/** As pauseBar, for whatever song is on. */
+async function pauseBar2(page) {
+  for (let i = 0; i < 4; i += 1) {
+    const s = await barElement(page);
+    if (s && s.paused) return;
+    await middleKey(page).click();
+    await sleep(600);
+  }
+  throw new Error('the bar would not pause');
+}
+
+/** The board with the drive's three songs on the shelf (an allowing host's, a refusing host's, this site's own). */
+async function songsPage(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await serveHere(context);
+  await context.addInitScript(SONGS);
+  await context.addInitScript(KEEP_AUDIO);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => /ALLOWED SONG/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
+  await sleep(1000);
+  return { context, page };
+}
+
+/** Vimeo's player script, stood in for: it says it plays, and makes no sound the page could copy (as the real one can't). */
+const FAKE_VIMEO = `window.Vimeo = { Player: class {
+  constructor(mount, options) { this.heard = {}; if (options.autoplay) setTimeout(() => this.say('playing'), 300); }
+  on(name, fn) { (this.heard[name] = this.heard[name] || []).push(fn); }
+  say(name) { (this.heard[name] || []).forEach((fn) => fn({})); }
+  ready() { return Promise.resolve(); }
+  play() { setTimeout(() => this.say('playing'), 50); return Promise.resolve(); }
+  pause() { this.say('pause'); return Promise.resolve(); }
+  setCurrentTime(s) { return Promise.resolve(s); }
+  getDuration() { return Promise.resolve(600); }
+  setVolume(v) { return Promise.resolve(v); }
+  setMuted(m) { return Promise.resolve(m); }
+  setPlaybackRate(r) { return Promise.resolve(r); }
+  getQualities() { return Promise.resolve([]); }
+  getTextTracks() { return Promise.resolve([]); }
+  enableTextTrack() { return Promise.resolve(); }
+  disableTextTrack() { return Promise.resolve(); }
+  destroy() { return Promise.resolve(); }
+} };`;
+
+/** Puts a Vimeo video on in your open room (the room's own store, as the other tabs are told), then reloads. */
+async function vimeoInRoom(context, page) {
+  await context.route('https://player.vimeo.com/api/player.js', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE_VIMEO }));
+  await context.route(/^https:\/\/vimeo\.com\//, (route) => route.abort());
+  await page.evaluate(() => {
+    const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const room = tables.rooms.find((held) => held.origin === 'music' && held.endedAt === null);
+    const at = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const link = { url: 'https://vimeo.com/76979871', kind: 'vimeo', title: 'DRIVE VIMEO' };
+    tables.queue.push({ id, roomId: room.id, position: 99, inQueue: true, mediaItemId: null, link, series: null, addedBy: room.hostId, addedAt: at, playedAt: at, playIndex: 9 });
+    Object.assign(room, { currentEntryId: id, positionSeconds: 0, isPlaying: true, updatedAt: at });
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+    const wire = new BroadcastChannel('debaser-watch');
+    wire.postMessage({ type: 'changed', roomId: room.id });
+    wire.close();
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => /DRIVE VIMEO/.test(document.querySelector('[data-stream-bar-screen]')?.innerText ?? ''), null, { timeout: 60000 });
+}
+
+/** HEAR (Luke, 2026-11-29: "Fewer HEARs + say HIDE"): the key only while what plays can't be heard any other way. */
+async function hear(browser) {
+  console.log('[ HEAR ] only when it is needed');
+  const keys = (page) => page.locator('[data-tab-listen]').count();
+  const noKey = async (page, what) => {
+    await sleep(2500);
+    assert.equal(await keys(page), 0, `${what}: no [ HEAR ]`);
+    pass(`${what}: no [ HEAR ]`);
+  };
+  const theKey = async (page, what) => {
+    await until(`${what}: [ HEAR ] drawn`, () => keys(page), (n) => n === 1, 15000);
+    await sleep(1500);
+    assert.equal(await keys(page), 1, `${what}: [ HEAR ] stays`);
+    pass(`${what}: [ HEAR ] is there`);
+  };
+  const next = (page) => page.getByRole('button', { name: 'Next track' }).first().click();
+
+  const bar = await songsPage(browser);
+  await noKey(bar.page, 'nothing playing');
+  await playBar2(bar.page);
+  await onSong(bar.page, 'song-a.wav', 'the allowing host');
+  await graphOn(bar.page, 'bar');
+  await noKey(bar.page, 'a song the graph measures');
+  await next(bar.page);
+  await onSong(bar.page, 'song-b.wav', 'the refusing host');
+  await theKey(bar.page, 'a song whose host refused');
+  const key = bar.page.locator('[data-tab-listen]');
+  const tip = await key.getAttribute('title');
+  assert.match(tip, /Your browser will ask to share this tab/);
+  assert.match(tip, /"sharing this tab" strip/);
+  assert.match(tip, /HIDE folds it away/);
+  assert.match(tip, /STOP ends it/);
+  assert.match(tip, /nothing is recorded or sent/);
+  assert.match(await key.getAttribute('data-explain-why'), /HIDE folds it away, STOP ends it/);
+  pass(`its tip and [ EXPLAIN ] words name the sharing strip's HIDE and STOP ("${tip}")`);
+  await bar.page.locator('[data-bar-led]').screenshot({ path: join(OUT, 'hear-bar.png') });
+  await pauseBar2(bar.page);
+  await noKey(bar.page, 'that song paused');
+  await playBar2(bar.page);
+  await theKey(bar.page, 'playing again');
+  await next(bar.page);
+  await onSong(bar.page, 'own-long.wav', "this site's own song");
+  await graphOn(bar.page, 'bar');
+  await noKey(bar.page, "this site's own song after it");
+  await bar.context.close();
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await serveHere(context);
+  await context.addInitScript(ROOM_SEED);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await openRoomPage(page);
+  await pressRow(page, 'ALLOW CLIP');
+  await onClip(page, 'clip-a.wav', 'your room');
+  await graphOn(page, 'video', 20000);
+  await noKey(page, 'a room file the graph measures');
+  await vimeoInRoom(context, page);
+  await theKey(page, 'a Vimeo video in your room');
+  await graphOn(page, 'gentle', 20000).catch(() => undefined);
+  await page.locator('[data-stream-bar-screen]').screenshot({ path: join(OUT, 'hear-vimeo.png') });
+  await openRoomPage(page);
+  await pressRow(page, 'REFUSE CLIP');
+  await onClip(page, 'clip-b.wav', 'your room');
+  await theKey(page, 'a room file whose host refused');
+  await pressRow(page, 'ALLOW AGAIN');
+  await onClip(page, 'clip-c.wav', 'your room');
+  await graphOn(page, 'video', 20000);
+  await noKey(page, 'a measured room file after them');
   await context.close();
 }
 
@@ -1015,7 +1180,7 @@ async function stream(browser) {
       await roomBrowser.close();
     }
   }
-  const media = [['outside', outside], ['asleep', asleep], ['rooms', rooms], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
+  const media = [['outside', outside], ['hear', hear], ['asleep', asleep], ['rooms', rooms], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
   if (media.length > 0) {
     const hosts = await startHosts();
     const mediaBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output', '--no-first-run'] });
@@ -1023,10 +1188,7 @@ async function stream(browser) {
       for (const [, section] of media) await section(mediaBrowser);
     } finally {
       await mediaBrowser.close();
-      for (const host of hosts) {
-        host.closeAllConnections();
-        host.close();
-      }
+      stopHosts(hosts);
     }
   }
   if (ONLY.includes('tab')) await tab(browserPath);

@@ -103,6 +103,22 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   assert.equal(graph.videoFrom(false, true), 'room', 'a floating video left paused: the room is heard');
   assert.equal(graph.videoFrom(false, false), null);
 
+  // HEAR (Luke, 2026-11-29: "Fewer HEARs + say HIDE"): `[ HEAR ]` is drawn only while what plays can't be heard any other way.
+  const quiet = { barPlaying: false, barDeaf: false, remote: false, videoPlaying: false, videoDeaf: false, relayable: false, relayFailed: false };
+  const frame = { ...quiet, videoPlaying: true, videoDeaf: true };
+  assert.equal(graph.needsTab(frame), true, "another site's frame (Vimeo, Twitch, LUKE'S SERVER, PeerTube): only the tab hears it");
+  assert.equal(graph.needsTab({ ...quiet, barPlaying: true, barDeaf: true }), true, 'a song whose host refused to be measured');
+  assert.equal(graph.needsTab({ ...quiet, videoPlaying: true, videoDeaf: true }), true, 'a video file whose host refused');
+  assert.equal(graph.needsTab(quiet), false, 'nothing playing: no key');
+  assert.equal(graph.needsTab({ ...quiet, barPlaying: true }), false, "a site song, or any song the tap measures");
+  assert.equal(graph.needsTab({ ...quiet, videoPlaying: true }), false, 'a video file the tap measures (and an HLS stream)');
+  assert.equal(graph.needsTab({ ...frame, relayable: true }), false, 'YouTube: the relay hears it');
+  assert.equal(graph.needsTab({ ...frame, relayable: true, relayFailed: true }), true, "YouTube once the relay refuses that video: no other way left");
+  assert.equal(graph.needsTab({ ...frame, barPlaying: true }), false, 'the bar plays and is heard: its sound is what the graph draws');
+  assert.equal(graph.needsTab({ ...frame, barPlaying: true, barDeaf: true }), true);
+  assert.equal(graph.needsTab({ ...frame, remote: true }), false, "REMOTE's sound is on and drawn");
+  console.log("  ok    [ HEAR ] is wanted for a frame or a refused file only, never for what the graph already hears");
+
   /* 4a. A room's broadcaster look: its own words stay 4.5:1 too ------------------------------------------------- */
   const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
   const dye = (name) => tokens.match(new RegExp(`--dye-${name}:\\s*(#[0-9a-fA-F]{3,6})`))[1];
@@ -223,6 +239,23 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   answer = new Error('NotAllowedError');
   await tab.askToHearTab();
   assert.equal(tab.tabListenState(), 'refused', 'the reader said no');
+  // The signal `[ HEAR ]` reads: wanted while any of the page's sound graphs (the bar's, a room strip's) says so.
+  const one = {};
+  const two = {};
+  let toldNeed = 0;
+  const offNeed = tab.subscribeToTabNeeded(() => (toldNeed += 1));
+  assert.equal(tab.tabNeeded(), false, 'no graph has spoken: not wanted');
+  tab.tellTabNeeded(one, true);
+  tab.tellTabNeeded(one, true);
+  tab.tellTabNeeded(two, false);
+  assert.equal(tab.tabNeeded(), true);
+  tab.tellTabNeeded(two, true);
+  tab.tellTabNeeded(one, false);
+  assert.equal(tab.tabNeeded(), true, 'still wanted by the other');
+  tab.tellTabNeeded(two, false);
+  assert.equal(tab.tabNeeded(), false);
+  assert.equal(toldNeed, 2, 'the key is told once on, once off');
+  offNeed();
   // Firefox and Safari share no tab sound: no key.
   Object.defineProperty(global, 'navigator', { configurable: true, value: { mediaDevices: { getDisplayMedia: async () => answer } } });
   delete require.cache[tabPath];

@@ -65,7 +65,8 @@ paths:
 - The graph hears whatever plays through the site (Luke, 2026-11-29: "anything playing through the site"): any outside
   audio or video file is asked once to let the page measure it (`crossOrigin`, `app/lib/watch/audio-tap.ts`); a host that
   refuses has the same file loaded again plainly, plays on, and isn't asked again that visit. Frames (YouTube aside),
-  and Firefox and Safari, are heard only through `[ HEAR ]`; otherwise the slow swell. Chromium doesn't apply CORS to
+  and Firefox and Safari, are heard only through `[ HEAR ]`; otherwise the slow swell. `[ HEAR ]` is drawn only while
+  what is playing can be heard no other way (Luke, 2026-11-29; `needsTab`). Chromium doesn't apply CORS to
   answers Playwright fakes: prove refusals against a real local server (`scripts/drive-sound-graph.cjs`).
 - Subtitles (SPEC-subtitles.md, Luke's OK 2026-11-03): an Internet Archive item's `.vtt`/`.srt` subtitle text passes
   through our server (`/api/web/subtitles`) to a viewer's player when they switch it on (archive.org sends no CORS

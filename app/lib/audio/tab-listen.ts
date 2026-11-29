@@ -4,12 +4,13 @@
  * player: their sound never reaches the page's own code. The browser can share the tab's sound with the page if the reader
  * says so, through its own "share this tab" prompt (`getDisplayMedia`). That is all this does:
  *
- * - asked only on the reader's press of `[ HEAR ]`, never by itself; once a visit (a reload ends the browser's share, and
- *   the key is back);
+ * - asked only on the reader's press of `[ HEAR ]`, never by itself; once a visit (a reload ends the browser's share);
+ * - the key is drawn only while what is playing can be heard no other way (Luke, 2026-11-29; `needsTab`);
  * - the audio goes to the graph's analyser and nowhere else; the picture the browser insists on sharing with it is
  *   stopped at once and never looked at;
  * - nothing is recorded, kept or sent: the sound is measured in the page while the graph draws, and that is all;
- * - the browser's own "sharing this tab" strip stays up while it is allowed, and its STOP ends it (the key comes back).
+ * - the browser's own "sharing this tab" strip stays up while it is allowed (the page can't remove it): its HIDE folds it
+ *   away and its STOP ends the share.
  *
  * Chrome and Edge share a tab's sound; Firefox and Safari share no sound at all, so there the key is never shown.
  */
@@ -37,6 +38,27 @@ export function tabListenState(): TabListen {
 
 export function tabListenServerState(): TabListen {
   return 'unsupported';
+}
+
+// Which graphs say what is playing can be heard only through the tab: the key is drawn while any of them does.
+const needing = new Set<object>();
+const needListeners = new Set<() => void>();
+
+/** A graph says whether it needs the tab (`needsTab` in `sound-graph.ts`); `graph` is whatever stands for that one graph. */
+export function tellTabNeeded(graph: object, needed: boolean): void {
+  const was = needing.size > 0;
+  if (needed) needing.add(graph);
+  else needing.delete(graph);
+  if (was !== needing.size > 0) for (const listener of needListeners) listener();
+}
+
+export function subscribeToTabNeeded(listener: () => void): () => void {
+  needListeners.add(listener);
+  return () => void needListeners.delete(listener);
+}
+
+export function tabNeeded(): boolean {
+  return needing.size > 0;
 }
 
 /** The tab's sound while the reader allows it, or null. */
