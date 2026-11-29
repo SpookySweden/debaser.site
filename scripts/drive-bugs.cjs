@@ -21,7 +21,7 @@
  *   bookmark  DELETE on a book's bookmark (the book is a made-up PDF answered here).
  *   letter    TAKE OUT on a thing in a letter.
  *   desk      /forum?queues=playlists: the DESK's daily pop-up does not land on the queue, and still comes on the next
- *             plain visit.
+ *             plain visit. (BUGS-3) Nor over the QUEUE, MY MUSIC or ARCADE window left open from an earlier visit.
  *
  *   node scripts/drive-bugs.cjs --base http://localhost:<port> [--only rematch,clear,save,comic,spread,delete,wipes,handover,invite,docs,bookmark,letter,desk]
  *   SPREAD_SHOT=<file> keeps the picture of the reader somewhere else than Temp/bugs-spread.png.
@@ -620,6 +620,33 @@ async function desk(browser) {
   const came = await over.waitFor({ timeout: 60000 }).then(() => true, () => false);
   check(came, 'the next plain visit to the forum: the DESK still pops up that day');
   await context.close();
+
+  // BUGS-3: a window left open from an earlier visit comes back on a plain /forum, and the desk keeps off it too.
+  for (const [what, address, id] of [['the QUEUE window', '/forum?queues=playlists', 'queue'], ['MY MUSIC', '/forum?music=1', 'music'], ['the ARCADE', '/forum?arcade=1', 'arcade']]) {
+    const later = await open(browser, []);
+    const tab = await later.newPage();
+    const left = tab.locator(`[data-dock-window="${id}"]`);
+    const popped = tab.locator('[data-dock-window="desk"]');
+    const waitForDesk = () => popped.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    await visit(tab, address);
+    await left.waitFor({ timeout: 240000 });
+    await waitForDesk();
+    check((await popped.count()) === 0, `opened by its address, the DESK does not pop up over ${what}`);
+    // As a new day: the desk has not been today, and the window is still open from before.
+    await sleep(1500);
+    await tab.evaluate(() => window.localStorage.removeItem('debaser.desk.opened-day.v1'));
+    await visit(tab, '/forum');
+    await left.waitFor({ timeout: 240000 });
+    await waitForDesk();
+    await sleep(1500);
+    check((await popped.count()) === 0, `${what} left open from an earlier visit: a plain /forum, and the DESK does not pop up over it`);
+    await left.locator('[aria-label^="Close "]').first().click();
+    await sleep(1500);
+    await visit(tab, '/forum');
+    const back = await popped.waitFor({ timeout: 60000 }).then(() => true, () => false);
+    check(back, `${what} closed: the next plain visit has the DESK again`);
+    await later.close();
+  }
 }
 
 (async () => {

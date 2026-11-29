@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CloseRow } from '../lib/audio/for-you';
-import { queuesRequested } from '../lib/audio/queue-window';
+import { musicRequested, musicWindowState } from '../lib/audio/music-window';
+import { queuesRequested, queueWindowState } from '../lib/audio/queue-window';
 import { getMusicRepository } from '../lib/audio/repository';
 import { continueHref, progressText, shelves } from '../lib/books/reading-places';
 import { getBooksRepository } from '../lib/books/repository';
@@ -26,6 +27,7 @@ import {
   subscribeToDeskWindow,
 } from '../lib/desk/desk-window';
 import { commentDomId, threadDomId } from '../lib/forum/anchors';
+import { arcadeFocusFromSearch, arcadeWindowState } from '../lib/games/arcade-window';
 import { displayTitle } from '../lib/forum/site-author';
 import { notificationLine, snippet } from '../lib/notifications/feed';
 import { notificationHref } from '../lib/notifications/links';
@@ -71,6 +73,12 @@ const DESK_MIN = { w: 320, h: 140 };
 const DESK_FIT_KEY = 'debaser.desk.fit.v1';
 /** Room between the desk and the side panel, and above the music bar. */
 const GAP = 8;
+
+/** Whether a window the desk would land on is open, or asked for by the address and about to be. */
+function windowInTheWay(search: string): boolean {
+  if (queuesRequested(search) || musicRequested(search) || arcadeFocusFromSearch(search) !== null) return true;
+  return queueWindowState().open || musicWindowState().open || arcadeWindowState().open;
+}
 
 /** A row that is one press: lit in `pointed` under the pointer, as rows are. */
 const ROW = 'block min-w-0 px-1 py-1 text-ink hover:bg-pointed';
@@ -300,26 +308,42 @@ export default function DeskWindow() {
 
   // The first visit to the forum each day opens it by itself (D1A+) while AUTO POP-UP is on; closing it is enough for the
   // rest of the day. It waits for the account's settings to be read, so a switch turned off on the other computer holds here.
+  // On a desktop it also waits for the saved windows to be back: one left open from an earlier visit returns a moment later,
+  // and the desk would land on it (BUGS-3). It looks once; closing that window afterwards does not make the desk jump up.
   useEffect(() => {
     if (me === null || status === 'loading' || !settingsRead || !auto) return;
-    const frame = window.requestAnimationFrame(() => {
-      let lastDay: string | null = null;
-      try {
-        lastDay = window.localStorage.getItem(DESK_DAY_KEY);
-      } catch {
-        return;
-      }
-      const today = localDay(new Date());
-      const queueAsked = queuesRequested(window.location.search);
-      if (!opensByItself({ signedIn: true, onForum: pathname === '/forum', lastDay, today, auto: deskAutoOn(), queueAsked })) return;
-      try {
-        window.localStorage.setItem(DESK_DAY_KEY, today);
-      } catch {
-        return;
-      }
-      openDesk();
-    });
-    return () => window.cancelAnimationFrame(frame);
+    let frame = 0;
+    let looked = false;
+    const look = () => {
+      if (looked) return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        // A phone has no saved layout to wait for (`WindowLayoutHost`).
+        if (window.matchMedia('(min-width: 640px)').matches && !layoutReady()) return;
+        looked = true;
+        let lastDay: string | null = null;
+        try {
+          lastDay = window.localStorage.getItem(DESK_DAY_KEY);
+        } catch {
+          return;
+        }
+        const today = localDay(new Date());
+        const inTheWay = windowInTheWay(window.location.search);
+        if (!opensByItself({ signedIn: true, onForum: pathname === '/forum', lastDay, today, auto: deskAutoOn(), windowInTheWay: inTheWay })) return;
+        try {
+          window.localStorage.setItem(DESK_DAY_KEY, today);
+        } catch {
+          return;
+        }
+        openDesk();
+      });
+    };
+    const stop = subscribeToWindowLayout(look);
+    look();
+    return () => {
+      stop();
+      window.cancelAnimationFrame(frame);
+    };
   }, [me, status, pathname, settingsRead, auto]);
 
   // Closing spends `?desk=1` and nothing else: the board's own address (its tab and tags) stays.
