@@ -151,9 +151,18 @@ async function boxContrast(page) {
     return route.abort();
   });
   await context.addInitScript(seed, { me: ME });
-  const page = await context.newPage();
+  let crashes = 0;
+  const openTab = async () => {
+    const tab = await context.newPage();
+    tab.on('crash', () => {
+      crashes += 1;
+      console.log(`  note THE TEST BROWSER'S TAB CRASHED at ${tab.url()}`);
+    });
+    return tab;
+  };
+  let page = await openTab();
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 240000 });
-  const media = page.locator('nav[aria-label="Modules"] a', { hasText: 'MEDIA' }).first();
+  let media = page.locator('nav[aria-label="Modules"] a', { hasText: 'MEDIA' }).first();
   await media.waitFor({ timeout: 240000 });
   await sleep(3000);
 
@@ -167,7 +176,7 @@ async function boxContrast(page) {
   console.log('TURNED ON FROM PREFERENCES');
   await page.locator('[aria-label="Profile settings"]').click();
   await page.locator('button', { hasText: 'PREFERENCES' }).first().click();
-  const toggle = page.locator('[data-explain-switch]');
+  let toggle = page.locator('[data-explain-switch]');
   await toggle.waitFor({ timeout: 15000 });
   check((await toggle.getAttribute('aria-pressed')) === 'false', '[ EXPLAIN ] shows off');
   await toggle.click();
@@ -339,6 +348,8 @@ async function boxContrast(page) {
   await media.waitFor({ timeout: 120000 });
   const boardRow = page.locator('[role="group"][aria-label="Board view"]');
   await boardRow.waitFor({ timeout: 120000 });
+  // The row is in the served page before it is awake: a hover then opens no box.
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
   await sleep(1500);
   const sayOf = async (locator) => {
     // A page still waking up misses a hover: no box is tried again, twice, before it counts.
@@ -560,9 +571,20 @@ async function boxContrast(page) {
 
   // EXPLAIN-REST-2 (2026-11-28): the comic, the character workbench, animate and beatbox. One area failing to be reached is
   // counted as a failure and the next area still runs, so a run on old code lists every area.
+  // A fresh tab for each area (BUGS-3, 2026-11-29): after about fifteen full page loads the headless browser's one
+  // software-rendered tab crashed (once at ANIMATE, once at BEATBOX; neither page crashes by itself), and every later
+  // area failed with it. `/api/version` is only there so the new tab is on the site before anything writes its storage.
+  const freshTab = async () => {
+    await page.close().catch(() => {});
+    page = await openTab();
+    media = page.locator('nav[aria-label="Modules"] a', { hasText: 'MEDIA' }).first();
+    toggle = page.locator('[data-explain-switch]');
+    await page.goto(`${BASE}/api/version`, { timeout: 240000 });
+  };
   const area = async (name, run) => {
     console.log(name);
     try {
+      await freshTab();
       await run();
     } catch (error) {
       check(false, `${name}: the step did not finish`, String(error.message).split('\n')[0]);
@@ -713,6 +735,10 @@ async function boxContrast(page) {
     await page.screenshot({ path: join(OUT, 'dark-files-upload.png') });
   });
 
+  await freshTab();
+  // Windows the areas left open (the ARCADE among them) are saved, come back with the page and lie over the side panel's
+  // settings menu: forget them while no page of the site is up to save them again.
+  await page.evaluate(() => window.localStorage.removeItem('debaser.windows.mock.v1'));
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 240000 });
   await media.waitFor({ timeout: 120000 });
 
@@ -768,6 +794,7 @@ async function boxContrast(page) {
   check((await box(page).count()) === 0, 'switched off: no box');
 
   check(live === 0, 'nothing reached the live site', `${live} blocked`);
+  check(crashes === 0, 'no tab crashed on the way', `${crashes}`);
   await browser.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
