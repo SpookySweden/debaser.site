@@ -204,6 +204,7 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
 The list the runner reads is `scripts/known-red-checks.cjs` (with each one's date and reason; adding to it is Luke's
 call): a full run failing only these no longer makes `checks:changed` say FULL RUN DUE.
 - `check-hidden-accounts` (the house account, Luke's choice).
+- The whole suite, 2026-11-29 (a634c9c, run on the gaming PC): 280/281, only `check-hidden-accounts`.
 - The whole suite on SERVER, 2026-11-27 (475d48d): 268/269, only `check-hidden-accounts`. Earlier that day: 261/264, then the two that were the coordinator's own change fixed (check-backdrops,
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,
   Edge fallback, check-auth-at-once reads the site's own address).
