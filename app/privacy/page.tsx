@@ -22,7 +22,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   {
     heading: 'YOUR ACCOUNT',
     lines: [
-      'To make an account the site keeps your email address, a password (stored only as a one-way scrambled form by our sign-in provider), and the name you choose.',
+      'To make an account the site keeps your email address, a password (stored only in a one-way scrambled form), and the name you choose.',
       'If you sign in with Google, or link a Google account, the site receives your Google email address, name and picture from Google. It never sees your Google password.',
     ],
   },
@@ -98,7 +98,10 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   {
     heading: 'OTHER SERVICES THE SITE USES',
     lines: [
-      'Supabase stores the database, accounts and uploaded files. Vercel hosts the website. Google provides Google sign-in and YouTube reading.',
+      'The website runs on the author’s own computer, at home, and its database, accounts and uploaded files are kept there (the database and sign-in are Supabase’s software, run on that computer). A backup copy of the database is made each day and the last 30 are kept.',
+      'Visits reach that computer through Cloudflare, which provides the secure (https) connection and so can see what passes through it.',
+      'Until November 2026 Vercel hosted the website and Supabase’s cloud stored its data. Both are still kept, unused, as a way back, so what the site held at the time of the move is still there too.',
+      'Google provides Google sign-in and YouTube reading.',
       'Videos, music and pictures from other platforms (such as YouTube, the Internet Archive or Bandcamp) are shown with those platforms’ own players and pictures, so those platforms may see that your browser loaded them, under their own privacy policies.',
     ],
   },
@@ -111,7 +114,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   },
   {
     heading: 'CHANGES',
-    lines: ['If what the site keeps changes, this page changes with it. Last changed 28 November 2026.'],
+    lines: ['If what the site keeps changes, this page changes with it. Last changed 29 November 2026.'],
   },
 ];
 

@@ -19,13 +19,18 @@
  * are *confirmed* rather than assumed. `--review` stops after the list, which is what
  * `npm run db:sweep:review` does.
  *
- * The two statements are the reviewed pair in `supabase/cleanup/`; this script holds no SQL of its
+ * The SQL is the reviewed pair of files in `supabase/cleanup/`; this script holds no SQL of its
  * own. It runs them in order through `scripts/db.cjs`, which supplies the credential and refuses a
  * write that was not asked for - so `--write` appears here, once, next to the sweep it names. The
  * sweep is idempotent: a second run finds nothing and removes nothing.
+ *
+ * The review file holds two questions and the database on SERVER takes one at a time ("cannot insert
+ * multiple commands into a prepared statement", 2026-11-29), so each is asked on its own, with
+ * `--read-only`: the runner refuses anything that is not a read.
  */
 const { execFileSync } = require('node:child_process');
-const { existsSync } = require('node:fs');
+const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
 const REVIEW = join('supabase', 'cleanup', 'throwaway-accounts-review.sql');
@@ -34,10 +39,38 @@ const DB = join(__dirname, 'db.cjs');
 
 const REVIEW_ONLY = process.argv.includes('--review');
 
-/** One statement, through the same instrument every other `npm run db` command uses. */
-function sql(file, write) {
-  const args = [DB, ...(write ? ['--write'] : []), '--file', file];
-  execFileSync(process.execPath, args, { stdio: 'inherit' });
+/** One file, through the same instrument every other `npm run db` command uses. */
+function sql(file, flag) {
+  execFileSync(process.execPath, [DB, flag, '--file', file], { stdio: 'inherit' });
+}
+
+/** A file cut at the semicolons that end a statement - not the ones inside a string or a comment. Comments are left out. */
+function statements(text) {
+  const found = [];
+  let current = '';
+  for (const [token] of text.matchAll(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|;|[^;'/-]+|[\s\S]/g)) {
+    if (token.startsWith('--') || token.startsWith('/*')) continue;
+    if (token !== ';') current += token;
+    else {
+      found.push(current);
+      current = '';
+    }
+  }
+  return [...found, current].map((statement) => statement.trim()).filter((statement) => statement !== '');
+}
+
+/** The review: each of its questions on its own, and none of them able to change anything. */
+function review() {
+  const dir = mkdtempSync(join(tmpdir(), 'sweep-review-'));
+  try {
+    statements(readFileSync(REVIEW, 'utf8')).forEach((statement, index) => {
+      const file = join(dir, `review-${index + 1}.sql`);
+      writeFileSync(file, `${statement};\n`);
+      sql(file, '--read-only');
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const missing = [DB, REVIEW, SWEEP].filter((file) => !existsSync(file));
@@ -50,7 +83,7 @@ if (missing.length > 0) {
   try {
     console.log('REVIEW - what a sweep would remove, and what it would leave:');
     console.log('');
-    sql(REVIEW, false);
+    review();
 
     if (REVIEW_ONLY) {
       console.log('');
@@ -60,7 +93,7 @@ if (missing.length > 0) {
       console.log('');
       console.log('SWEEP - removing exactly the accounts the review listed:');
       console.log('');
-      sql(SWEEP, true);
+      sql(SWEEP, '--write');
       console.log('');
       console.log('Read it back with `npm run db:sweep:review`: it should now have nothing to remove, and');
       console.log('/users should list only the accounts somebody really made.');

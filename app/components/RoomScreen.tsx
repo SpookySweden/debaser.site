@@ -144,7 +144,8 @@ function EngineScreen({ roomId, audio, engine }: { roomId: string; audio: boolea
         <canvas ref={fastCanvas} hidden className="absolute left-0 top-0 h-full w-full bg-ink-plate object-contain" />
         <canvas ref={sharpCanvas} hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-ink-plate" />
       </div>
-      {/* The PC's sound has an element of its own: never the room's players, the music bar or the sound graph. Silent until [ SOUND ]. */}
+      {/* The PC's sound has an element of its own: never the room's players or the music bar. Silent until [ SOUND ]; while it
+          plays here the sound graph in the player bar listens to it too (app/lib/audio/room-screen-sound.ts). */}
       <audio ref={sound} data-screen-sound={view.sound.on ? 'on' : 'off'} />
 
       {wishes.numbers ? (
