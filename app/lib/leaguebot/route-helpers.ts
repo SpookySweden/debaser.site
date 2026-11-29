@@ -3,20 +3,15 @@
  * limit, and a JSON answer. Server-side only.
  */
 
+import { visitorAddress } from '../net/visitor-address';
 import { createKeeper } from './cache';
 
 /** One keeper per server instance, shared by every LEAGUEBOT route. */
 export const keeper = createKeeper();
 
-/**
- * The visitor's address, only ever used as a counter's key. `x-real-ip` first (Vercel sets it, and a visitor can't); then
- * the last `x-forwarded-for` entry, the one the nearest proxy added (a visitor can write the first ones themselves).
- */
+/** The visitor's address, only ever used as a counter's key. */
 export function visitorOf(request: Request): string {
-  const real = request.headers.get('x-real-ip')?.trim();
-  if (real) return real;
-  const forwarded = (request.headers.get('x-forwarded-for') ?? '').split(',').map((part) => part.trim()).filter(Boolean);
-  return forwarded[forwarded.length - 1] ?? 'unknown';
+  return visitorAddress(request.headers);
 }
 
 export function json(status: number, body: unknown): Response {

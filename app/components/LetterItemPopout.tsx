@@ -7,6 +7,7 @@ import { cardPicture, hrefOf, KIND_LABELS, verbOf, type LetterVerb } from '../li
 import type { LetterItem } from '../lib/letters/types';
 import { PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { useWebItem } from '../lib/web/use-web-item';
+import ConfirmKey from './ConfirmKey';
 import PopoutWindow from './PopoutWindow';
 import { WebRow } from './WebStream';
 import SeeKey from './SeeKey';
@@ -55,7 +56,19 @@ export default function LetterItemPopout({
       onClose={onClose}
       maxWidth="max-w-xl"
       centred
-      actions={owner ? <button type="button" onClick={() => void remove()} {...explain('Takes this thing off the letter.', 'The thing itself stays where it lives; add it again any time.', 'NO QUESTION IS ASKED.')} className={PLATE}>[ TAKE OUT ]</button> : undefined}
+      actions={
+        owner ? (
+          <ConfirmKey
+            label="[ TAKE OUT ]"
+            question="[ TAKE IT OUT? ]"
+            onConfirm={() => void remove()}
+            what="Asks first, then takes this thing off the letter."
+            askingWhat="Press again to take this thing off the letter."
+            why="The thing itself stays where it lives; add it again any time. Leaving the key keeps it on the letter."
+            className={PLATE}
+          />
+        ) : undefined
+      }
     >
       {item.kind === 'web' && webItem ? (
         <ul

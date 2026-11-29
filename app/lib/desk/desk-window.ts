@@ -48,10 +48,12 @@ export function localDay(at: Date): string {
 
 /**
  * Whether the desk should open by itself now: a signed-in reader on the forum, with AUTO POP-UP on, who has not had it
- * today. `auto` left out counts as on (the setting's default).
+ * today. `auto` left out counts as on (the setting's default). Never over a queue the address asked for (BUGS-2,
+ * 2026-11-29): the desk arrives a moment later than that window and would land on top of it. The day is not spent then,
+ * so it comes on the next plain visit to the forum.
  */
-export function opensByItself(input: { signedIn: boolean; onForum: boolean; lastDay: string | null; today: string; auto?: boolean }): boolean {
-  return input.auto !== false && input.signedIn && input.onForum && input.lastDay !== input.today;
+export function opensByItself(input: { signedIn: boolean; onForum: boolean; lastDay: string | null; today: string; auto?: boolean; queueAsked?: boolean }): boolean {
+  return input.auto !== false && input.queueAsked !== true && input.signedIn && input.onForum && input.lastDay !== input.today;
 }
 
 /*

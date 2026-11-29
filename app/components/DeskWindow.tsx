@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CloseRow } from '../lib/audio/for-you';
+import { queuesRequested } from '../lib/audio/queue-window';
 import { getMusicRepository } from '../lib/audio/repository';
 import { continueHref, progressText, shelves } from '../lib/books/reading-places';
 import { getBooksRepository } from '../lib/books/repository';
@@ -309,7 +310,8 @@ export default function DeskWindow() {
         return;
       }
       const today = localDay(new Date());
-      if (!opensByItself({ signedIn: true, onForum: pathname === '/forum', lastDay, today, auto: deskAutoOn() })) return;
+      const queueAsked = queuesRequested(window.location.search);
+      if (!opensByItself({ signedIn: true, onForum: pathname === '/forum', lastDay, today, auto: deskAutoOn(), queueAsked })) return;
       try {
         window.localStorage.setItem(DESK_DAY_KEY, today);
       } catch {

@@ -1,5 +1,4 @@
 import { safeFetchJson, type FetchLike } from './safe-fetch';
-import { clientAddress } from './search/rate-limit';
 
 /**
  * What YouTube calls a video: its category and its channel, for UP NEXT's same-format rule (SPEC-up-next.md "Which
@@ -29,15 +28,6 @@ export function aboutIds(raw: string | null): string[] | null {
   const ids = raw.split(',');
   if (ids.length > ABOUT_MOST_IDS || !ids.every((id) => VIDEO_ID.test(id))) return null;
   return [...new Set(ids)];
-}
-
-/**
- * Which visitor is asking. The site is reached through Cloudflare, which writes `cf-connecting-ip` itself; the other
- * address headers can be the caller's own words there, so they are only used where Cloudflare's is missing.
- */
-export function aboutAddress(headers: Headers): string {
-  const behind = headers.get('cf-connecting-ip');
-  return clientAddress(behind ? new Headers({ 'x-real-ip': behind }) : headers);
 }
 
 function readVideos(body: unknown): Map<string, AboutVideo> {

@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
 import { MEDIA_UPLOAD_DIRECTORY, mediaExtension, validateMediaFile } from '../../../lib/media/rules';
 import type { MediaKind } from '../../../lib/media/types';
+import { visitorAddress } from '../../../lib/net/visitor-address';
 
 /**
  * Receives a catalogue file and files it into the project assets folder - the mock store's half of
@@ -51,12 +52,7 @@ async function sessionUserId(request: Request): Promise<string | null> {
 }
 
 function rateLimitKey(request: Request, userId: string | null): string {
-  if (userId !== null) return `account:${userId}`;
-
-  const forwarded = request.headers.get('x-forwarded-for') ?? '';
-  const address = forwarded.split(',')[0]?.trim() ?? '';
-
-  return `address:${address.length === 0 ? 'unknown' : address}`;
+  return userId !== null ? `account:${userId}` : `address:${visitorAddress(request.headers)}`;
 }
 
 function tooManyUploads(key: string, now: number): boolean {

@@ -485,7 +485,7 @@ async function boxContrast(page) {
   const takeOut = page.locator('button', { hasText: 'TAKE OUT' });
   await takeOut.waitFor({ timeout: 30000 });
   const takeOutWords = await sayOf(takeOut);
-  check(said(takeOutWords, 'Takes this thing off the letter', 'NO QUESTION IS ASKED'), 'TAKE OUT explains itself, with its caution', takeOutWords ?? 'none');
+  check(said(takeOutWords, 'Asks first, then takes this thing off the letter', 'Leaving the key keeps it'), 'TAKE OUT explains itself, and that it asks', takeOutWords ?? 'none');
   await page.keyboard.press('Escape');
   await takeOut.waitFor({ state: 'detached', timeout: 15000 });
   await letter.locator('button[aria-label="Letter settings"]').click();

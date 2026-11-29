@@ -16,8 +16,16 @@
  *   handover  a comms group's HAND OVER, naming who.
  *   invite    a waiting game invitation opened from its address, from COMMS or from the bell is only shown.
  *
- *   node scripts/drive-bugs.cjs --base http://localhost:<port> [--only rematch,clear,save,comic,spread,delete,wipes,handover,invite]
+ * The leftovers (BUGS-2, the same day), asking first the same way, with the key still under the pointer once it asks:
+ *   docs      DELETE on a doc comment and on a reply, REMOVE on a saved version in HISTORY.
+ *   bookmark  DELETE on a book's bookmark (the book is a made-up PDF answered here).
+ *   letter    TAKE OUT on a thing in a letter.
+ *   desk      /forum?queues=playlists: the DESK's daily pop-up does not land on the queue, and still comes on the next
+ *             plain visit.
+ *
+ *   node scripts/drive-bugs.cjs --base http://localhost:<port> [--only rematch,clear,save,comic,spread,delete,wipes,handover,invite,docs,bookmark,letter,desk]
  *   SPREAD_SHOT=<file> keeps the picture of the reader somewhere else than Temp/bugs-spread.png.
+ *   BUGS_WIDTH=390 drives in a window that wide (the look at phone width; desktop is what is proved).
  */
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
@@ -25,7 +33,7 @@ const { findChrome } = require('./browser.cjs');
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3341');
-const ONLY = opt('--only', 'rematch,clear,save,comic,spread,delete,wipes,handover,invite').split(',');
+const ONLY = opt('--only', 'rematch,clear,save,comic,spread,delete,wipes,handover,invite,docs,bookmark,letter,desk').split(',');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
 let failed = 0;
@@ -63,7 +71,7 @@ function seed({ users, invites, extra }) {
 
 let live = 0;
 async function open(browser, invites, extra = {}) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: Number(process.env.BUGS_WIDTH) || 1440, height: 900 } });
   await context.route(/supabase\.(co|in)\/|debaser-site\.vercel\.app|api\.debaser\.site|debaser\.site\//, (route) => {
     live += 1;
     return route.abort();
@@ -315,12 +323,21 @@ const leave = async (page) => {
  * One ask-first key: a press only asks, leaving it forgets, a double-click is one press, the second press does it.
  * `untouched` is true while nothing has happened. A key that is gone counts as having acted.
  */
-async function asksFirst(page, name, key, question, untouched) {
+async function asksFirst(page, name, key, question, untouched, { inPlace = false } = {}) {
   const text = async () => ((await key.count()) === 0 ? 'gone' : (await key.innerText({ timeout: 5000 })).trim());
   const before = await text();
+  await key.scrollIntoViewIfNeeded();
+  const box = await key.boundingBox();
   await key.click();
   await sleep(700);
   check(await untouched(), `${name}: one press changes nothing`);
+  if (inPlace && (await key.count()) > 0) {
+    // The second press of a hand that has not moved: the same spot is still this key.
+    const under = await key.evaluate((element, spot) => element.contains(document.elementFromPoint(spot.x, spot.y)), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    check(under, `${name}: the key is still under the pointer`);
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(sideways <= 0, `${name}: while it asks nothing scrolls sideways`, `${sideways}`);
+  }
   const asked = await text();
   check(asked.toUpperCase() === question.toUpperCase(), `${name}: and the key now asks`, asked);
   if (!(await untouched())) return;
@@ -482,9 +499,132 @@ async function waitingInvite(browser) {
   }
 }
 
+async function docs(browser) {
+  console.log('DOCS: COMMENT, REPLY AND VERSION ASK FIRST');
+  const made = at();
+  const doc = { id: 'doc-bugs0001', slug: null, title: 'BUGSDOC', summary: '', access: 'private', folderId: null, ownerId: A.id, ownerLabel: A.name, createdAt: made, createdByLabel: A.name, updatedAt: made, updatedByLabel: A.name, state: '', bodyText: '', boardThreadId: null };
+  const note = (id, parentId, body) => ({ id, docId: doc.id, parentId, authorId: A.id, authorLabel: A.name, body, anchorFrom: null, anchorTo: null, quote: '', resolved: false, resolvedByLabel: null, createdAt: made });
+  const version = { id: 'version-bugs1', docId: doc.id, name: 'KEPTCOPY', snippet: '', createdByLabel: A.name, createdAt: made, state: '' };
+  const shelf = { version: 1, folders: [], docs: [doc], shares: [], comments: [note('comment-bugs1', null, 'A NOTE TO KEEP'), note('comment-bugs2', 'comment-bugs1', 'A REPLY TO KEEP')], versions: [version] };
+  const context = await open(browser, [], { 'debaser.docs.mock.v1': shelf });
+  const page = await context.newPage();
+  await visit(page, `/docs/${doc.id}`);
+  const card = page.locator('[data-comment-card="comment-bugs1"]');
+  await card.waitFor({ timeout: 240000 });
+  await sleep(2500);
+  const kept = () => stored(page, 'debaser.docs.mock.v1');
+  // The reply's DELETE comes first in the card, the comment's own after it.
+  const deletes = card.locator('button', { hasText: /^\[ DELETE/ });
+  await asksFirst(page, 'DELETE on a reply', deletes.first(), '[ DELETE IT? ]', async () => (await kept()).includes('comment-bugs2'), { inPlace: true });
+  await sleep(800);
+  await asksFirst(page, 'DELETE on a comment', deletes.last(), '[ DELETE IT? ]', async () => (await kept()).includes('comment-bugs1'), { inPlace: true });
+  await key(page, '[ HISTORY ]').click();
+  const removeKey = page.locator('li', { hasText: 'KEPTCOPY' }).locator('button', { hasText: /REMOVE/ });
+  await removeKey.waitFor({ timeout: 60000 });
+  await asksFirst(page, 'REMOVE on a saved version', removeKey, '[ REMOVE IT? ]', async () => (await kept()).includes('version-bugs1'), { inPlace: true });
+  await context.close();
+}
+
+/** A made-up PDF whose pages say so, never a real book's text. */
+function testPdf(pages = 4) {
+  const objects = [];
+  const add = (body) => objects.push(body) && objects.length;
+  const catalog = add('');
+  const tree = add('');
+  const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const kids = [];
+  for (let n = 1; n <= pages; n += 1) {
+    const words = `BT /F1 24 Tf 30 200 Td (DEBASER TEST PAGE ${n}) Tj ET`;
+    const content = add(`<< /Length ${words.length} >>\nstream\n${words}\nendstream`);
+    kids.push(add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 360 480] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`));
+  }
+  objects[catalog - 1] = `<< /Type /Catalog /Pages ${tree} 0 R >>`;
+  objects[tree - 1] = `<< /Type /Pages /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] /Count ${pages} >>`;
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  objects.forEach((body, index) => {
+    offsets.push(out.length);
+    out += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+async function bookmark(browser) {
+  console.log('A BOOKMARK ASKS FIRST');
+  const context = await open(browser, []);
+  await context.route('**/api/web/book/**', (route) =>
+    new URL(route.request().url()).pathname.endsWith('/epub') ? route.fulfill({ contentType: 'application/pdf', body: testPdf() }) : route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
+  );
+  const page = await context.newPage();
+  await visit(page, '/read/books:OL1W-pg1');
+  await page.locator('footer input[type="range"]:not([disabled])').waitFor({ timeout: 240000 });
+  await sleep(1500);
+  await page.locator('button', { hasText: /BOOKMARKS/ }).first().click();
+  await page.locator('button', { hasText: '+ BOOKMARK THIS PAGE' }).click({ timeout: 60000 });
+  const rows = page.locator('li', { has: page.locator('button', { hasText: '[ GO TO ]' }) });
+  await rows.first().waitFor({ timeout: 30000 });
+  await asksFirst(page, 'DELETE on a bookmark', rows.first().locator('button').last(), '[ DELETE IT? ]', async () => (await rows.count()) === 1, { inPlace: true });
+  await context.close();
+}
+
+async function letter(browser) {
+  console.log('TAKE OUT ON A LETTER ASKS FIRST');
+  const context = await open(browser, []);
+  const page = await context.newPage();
+  // Mock letters live in the page's memory: made and read without a page load.
+  await visit(page, `/profile/${A.id}`);
+  const make = page.locator('[data-new-letter-key]');
+  await make.waitFor({ timeout: 240000 });
+  await sleep(2500);
+  await make.click();
+  await page.locator('#new-letter-name').fill('BUGSLETTER');
+  await page.keyboard.press('Enter');
+  await page.locator('input[aria-label="Link address"]').fill('https://example.org/', { timeout: 60000 });
+  await page.locator('input[aria-label="Link title"]').fill('BUGSLINK');
+  await key(page, '[ + ADD LINK ]').click();
+  const thing = page.getByRole('button', { name: /BUGSLINK\. Open its details/ });
+  await thing.waitFor({ timeout: 30000 });
+  await sleep(800);
+  await thing.click();
+  const takeOut = page.locator('button', { hasText: /^\[ TAKE (IT )?OUT\??/ }).first();
+  await takeOut.waitFor({ timeout: 30000 });
+  await asksFirst(page, 'TAKE OUT on a letter', takeOut, '[ TAKE IT OUT? ]', async () => (await thing.count()) === 1, { inPlace: true });
+  await context.close();
+}
+
+async function desk(browser) {
+  console.log('THE DESK DOES NOT LAND ON THE QUEUE');
+  const context = await open(browser, []);
+  const page = await context.newPage();
+  await visit(page, '/forum?queues=playlists');
+  const queue = page.locator('[data-dock-window="queue"]');
+  const over = page.locator('[data-dock-window="desk"]');
+  await queue.waitFor({ timeout: 240000 });
+  await over.waitFor({ timeout: 15000 }).catch(() => undefined);
+  await sleep(1500);
+  // Nine points across the queue window: whatever is on top at each is the queue's own.
+  const covered = await queue.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    let hidden = 0;
+    for (const x of [0.15, 0.5, 0.85]) for (const y of [0.15, 0.5, 0.85]) if (!element.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y))) hidden += 1;
+    return hidden;
+  });
+  check(covered === 0, 'opened by its address, nothing sits on the queue window', `${covered} of 9 points covered`);
+  check((await over.count()) === 0, 'and the DESK has not popped up');
+  await queue.locator('[aria-label^="Close "]').first().click();
+  await sleep(1500);
+  await visit(page, '/forum');
+  const came = await over.waitFor({ timeout: 60000 }).then(() => true, () => false);
+  check(came, 'the next plain visit to the forum: the DESK still pops up that day');
+  await context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader'] });
-  const parts = { rematch, clear, save, comic, spread, delete: remove, wipes, handover, invite: waitingInvite };
+  const parts = { rematch, clear, save, comic, spread, delete: remove, wipes, handover, invite: waitingInvite, docs, bookmark, letter, desk };
   for (const name of ONLY) {
     try {
       await parts[name](browser);

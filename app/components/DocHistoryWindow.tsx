@@ -13,6 +13,7 @@ import { base64ToBytes, bytesToBase64 } from '../lib/docs/session';
 import { DOC_FIELD, type DocVersion, type DocViewer } from '../lib/docs/types';
 import { dateWords, DOC_FAULT, DOC_KEY, DOC_KEY_MAIN } from '../lib/docs/ui';
 import { FIELD, TITLE_BAR } from '../lib/ui/controls';
+import ConfirmKey from './ConfirmKey';
 import DocsScale from './DocsScale';
 import PopoutWindow from './PopoutWindow';
 import { explain, NOTE } from '../lib/ui/explain';
@@ -181,9 +182,16 @@ export default function DocHistoryWindow({ docId, doc, editor, viewer, editing, 
                       [ VIEW ]
                     </button>
                     {owner ? (
-                      <button type="button" {...explain('Removes this saved version from the history, at once.', 'The document itself is not changed. Only its owner sees this key. No question is asked.', NOTE.undo)} className={DOC_KEY} onClick={() => void remove(version)}>
-                        [ REMOVE ]
-                      </button>
+                      <ConfirmKey
+                        label="[ REMOVE ]"
+                        question="[ REMOVE IT? ]"
+                        onConfirm={() => void remove(version)}
+                        what="Asks first, then removes this saved version from the history."
+                        askingWhat="Press again to remove this saved version."
+                        why="The document itself is not changed. Only its owner sees this key. Leaving the key keeps the version."
+                        note={NOTE.undo}
+                        className={DOC_KEY}
+                      />
                     ) : null}
                   </li>
                 ))}

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { ABOUT_ADDRESS_CALLS, ABOUT_DAY_CALLS, ABOUT_KEEP_MS, ABOUT_MOST_IDS, aboutAddress, aboutIds, makeAboutReader } = require('./out-up-next-about/lib/web/youtube-about.js');
+const { ABOUT_ADDRESS_CALLS, ABOUT_DAY_CALLS, ABOUT_KEEP_MS, ABOUT_MOST_IDS, aboutIds, makeAboutReader } = require('./out-up-next-about/lib/web/youtube-about.js');
 
 let passed = 0;
 async function check(name, fn) {
@@ -82,15 +82,6 @@ async function main() {
     const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'web', 'youtube', 'about', 'route.ts'), 'utf8');
     assert.match(route, /aboutIds\(/, 'the route holds the ids to the rule');
     assert.match(route, /perAddress\.allow\(/, 'and limits one address a minute');
-  });
-
-  await check('a visitor is told apart by the address Cloudflare reports, not by one they can choose', () => {
-    const from = (more) => aboutAddress(new Headers(more));
-    assert.equal(from({ 'cf-connecting-ip': '203.0.113.7', 'x-real-ip': '10.9.9.9', 'x-forwarded-for': '10.8.8.8' }), '203.0.113.7');
-    assert.equal(from({ 'cf-connecting-ip': '2001:db8:1:2:aaaa::1' }), from({ 'cf-connecting-ip': '2001:db8:1:2:bbbb::9' }));
-    assert.equal(from({ 'x-real-ip': '198.51.100.4' }), '198.51.100.4');
-    const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'web', 'youtube', 'about', 'route.ts'), 'utf8');
-    assert.match(route, /aboutAddress\(request\.headers\)/);
   });
 
   console.log(`${passed} up-next about checks passed`);

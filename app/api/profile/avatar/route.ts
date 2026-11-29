@@ -2,6 +2,8 @@ import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
 import { AVATAR_UPLOAD_DIRECTORY, MAX_AVATAR_BYTES } from '../../../lib/profile/avatar-catalogue';
+import { visitorAddress } from '../../../lib/net/visitor-address';
+
 /**
  * Receives a hand-drawn profile picture and files it into the project assets
  * folder, so the drawing is a normal file the site serves like every other one -
@@ -92,12 +94,7 @@ async function sessionUserId(request: Request): Promise<string | null> {
 
 /** What the window is counted against: the account when there is one, the address otherwise. */
 function rateLimitKey(request: Request, userId: string | null): string {
-  if (userId !== null) return `account:${userId}`;
-
-  const forwarded = request.headers.get('x-forwarded-for') ?? '';
-  const address = forwarded.split(',')[0]?.trim() ?? '';
-
-  return `address:${address.length === 0 ? 'unknown' : address}`;
+  return userId !== null ? `account:${userId}` : `address:${visitorAddress(request.headers)}`;
 }
 
 /**

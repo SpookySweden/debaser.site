@@ -61,6 +61,9 @@ assert.equal(opensByItself({ signedIn: true, onForum: false, lastDay: null, toda
 // AUTO POP-UP (Luke, 2026-11-21: "in the top right include an auto pop up toggle"): off, it never opens by itself.
 assert.equal(opensByItself({ signedIn: true, onForum: true, lastDay: null, today: '2026-11-17', auto: false }), false, 'AUTO POP-UP off: never by itself');
 assert.equal(opensByItself({ signedIn: true, onForum: true, lastDay: null, today: '2026-11-17', auto: true }), true, 'AUTO POP-UP on: the first visit of the day');
+// BUGS-2 (2026-11-29): the address asked for the queue, so the desk does not land on top of it.
+assert.equal(opensByItself({ signedIn: true, onForum: true, lastDay: null, today: '2026-11-17', queueAsked: true }), false, 'not over a queue the address asked for');
+assert.equal(opensByItself({ signedIn: true, onForum: true, lastDay: null, today: '2026-11-17', queueAsked: false }), true);
 assert.equal(deskAutoFrom(null), true, 'never set: on');
 assert.equal(deskAutoFrom('0'), false, 'stored 0: off');
 assert.equal(deskAutoFrom('1'), true);

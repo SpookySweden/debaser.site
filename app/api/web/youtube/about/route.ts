@@ -1,5 +1,5 @@
-import { makeRateLimiter } from '../../../../lib/web/search/rate-limit';
-import { aboutAddress, aboutIds, makeAboutReader } from '../../../../lib/web/youtube-about';
+import { clientAddress, makeRateLimiter } from '../../../../lib/web/search/rate-limit';
+import { aboutIds, makeAboutReader } from '../../../../lib/web/youtube-about';
 
 /**
  *   GET /api/web/youtube/about?ids=<video id>,<video id>...  ->  { videos: { <id>: { category, channel } } }
@@ -18,7 +18,7 @@ function json(body: Record<string, unknown>, status: number): Response {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const address = aboutAddress(request.headers);
+  const address = clientAddress(request.headers);
   if (!perAddress.allow(address)) return json({ error: 'Too many requests. Wait a minute.' }, 429);
   const ids = aboutIds(new URL(request.url).searchParams.get('ids'));
   if (ids === null) return json({ error: 'Ask about 1 to 50 videos by their ids.' }, 400);

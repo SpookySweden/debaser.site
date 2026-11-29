@@ -9,6 +9,7 @@ import type { DocComment, DocRole, DocViewer } from '../lib/docs/types';
 import { DOC_FAULT, DOC_KEY, DOC_KEY_MAIN, dateWords } from '../lib/docs/ui';
 import { FIELD, TITLE_BAR } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
+import ConfirmKey from './ConfirmKey';
 
 /** Words picked for a new comment: where they are (relative places) and what they say. */
 export type CommentDraft = {
@@ -313,9 +314,16 @@ export default function DocMargin({ editor, docId, viewer, role, draft, beside, 
                   </p>
                   <p className="docs-meta whitespace-pre-wrap break-words text-ink">{answerRow.body}</p>
                   {viewer !== null && answerRow.authorId === viewer.id ? (
-                    <button type="button" {...explain('Deletes your reply at once.', 'No question is asked.', NOTE.undo)} className={DOC_KEY} onClick={() => void act(() => repository.deleteComment(answerRow.id))}>
-                      [ DELETE ]
-                    </button>
+                    <ConfirmKey
+                      label="[ DELETE ]"
+                      question="[ DELETE IT? ]"
+                      onConfirm={() => void act(() => repository.deleteComment(answerRow.id))}
+                      what="Asks first, then deletes your reply."
+                      askingWhat="Press again to delete your reply."
+                      why="Leaving the key keeps it."
+                      note={NOTE.undo}
+                      className={DOC_KEY}
+                    />
                   ) : null}
                 </div>
               ))}
@@ -352,9 +360,16 @@ export default function DocMargin({ editor, docId, viewer, role, draft, beside, 
                     {comment.resolved ? '[ OPEN AGAIN ]' : '[ DONE ]'}
                   </button>
                   {mine || role === 'owner' ? (
-                    <button type="button" {...explain('Deletes this comment and every reply under it, at once.', 'To keep it but put it away, press DONE instead. No question is asked.', NOTE.undo)} className={DOC_KEY} onClick={() => void act(() => repository.deleteComment(comment.id))}>
-                      [ DELETE ]
-                    </button>
+                    <ConfirmKey
+                      label="[ DELETE ]"
+                      question="[ DELETE IT? ]"
+                      onConfirm={() => void act(() => repository.deleteComment(comment.id))}
+                      what="Asks first, then deletes this comment and every reply under it."
+                      askingWhat="Press again to delete this comment and every reply under it."
+                      why="To keep it but put it away, press DONE instead. Leaving the key keeps it."
+                      note={NOTE.undo}
+                      className={DOC_KEY}
+                    />
                   ) : null}
                 </div>
               ) : null}

@@ -8,6 +8,7 @@ import { copyName, pageOfCfi } from '../../lib/books/copies';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import { explain, explainFrom, NOTE, type Explanation } from '../../lib/ui/explain';
 import AddToLetterKey from '../AddToLetterKey';
+import ConfirmKey from '../ConfirmKey';
 import { SWATCH } from './HighlightBar';
 
 export type PanelName = 'contents' | 'search' | 'bookmarks' | 'highlights' | 'look';
@@ -142,9 +143,16 @@ export function BookmarkList({
             <button type="button" onClick={() => onGo(bookmark.cfi)} className={PLATE} {...explain('Turns the book to the page this bookmark was made on.', 'Your reading place moves there too, as with any page turn.')}>
               [ GO TO ]
             </button>
-            <button type="button" onClick={() => onRemove(bookmark)} className={PLATE} {...explain('Deletes this bookmark from your account, at once.', 'Only the bookmark goes; the book and your place in it are untouched.', `NO QUESTION IS ASKED. ${NOTE.undo}`)}>
-              [ DELETE ]
-            </button>
+            <ConfirmKey
+              label="[ DELETE ]"
+              question="[ DELETE IT? ]"
+              onConfirm={() => onRemove(bookmark)}
+              className={PLATE}
+              what="Asks first, then deletes this bookmark from your account."
+              askingWhat="Press again to delete this bookmark."
+              why="Only the bookmark goes; the book and your place in it are untouched. Leaving the key keeps it."
+              note={NOTE.undo}
+            />
           </li>
         ))}
       </ul>
