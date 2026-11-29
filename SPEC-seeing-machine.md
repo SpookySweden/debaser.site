@@ -278,7 +278,7 @@ Each can be changed later by saying so.
     remembered: BROWSER opens with everything shown.
 81. **REAL PAGE, built** (decisions 73-74; part 4b-ii, the coordinator's GO and conditions: never on a sign-in, bank or payment page,
     never in a tab BROWSER didn't send, no new extension permission, HISTORY gets addresses and titles only). Extension 0.9.0. GO on a
-    page whose way is REAL PAGE (AUTOMATIC's first choice once the extension is 0.9.0) sends that one tab to the page itself: the site
+    page whose way is REAL PAGE (AUTOMATIC's first choice once the extension is 0.9.0; since decision 83, only where INSIDE DEBASER can't) sends that one tab to the page itself: the site
     as in Edge, signed in, every sign-in and saved password as usual. The extension marks the tab (in the browser's session store, gone
     when the browser closes) and, on every page that tab loads, puts BROWSER's bar along the top: 34 px, folds to an 8 px strip;
     `[ ◄ BROWSER ]`, the address box and GO, the lens list, `[ INSIDE DEBASER ]`, `[ FROM THE HOUSE ]` (only where the house may show
@@ -323,6 +323,16 @@ Each can be changed later by saying so.
     people may review it, which can take days, and every update waits. Until it is listed, Firefox readers have the bookmarks-bar key,
     INSIDE DEBASER signed out (decision 76), FROM THE HOUSE where it is open to them, and PLAIN TAB. addons-linter 10.16.0: no errors.
     Proved by `scripts/drive-see-firefox.cjs` (the real Firefox copy in Firefox 161, 12 steps; mutants `bridge` and `everysite` each fail).
+83. **INSIDE DEBASER first.** LUKE, 2026-11-29 ~18:10Z, typed to the coordinator: "the browser needs more work,  by defauly it needs to
+    open "inside debaser" however see what can be done regarding allowing log ins on sites like openfront and accessing the browser as a
+    real browser within our own site. i know its possible so persist in fixing the implementation to be more like what im asking for by
+    default". AUTOMATIC's first choice is INSIDE DEBASER (the page in BROWSER's own frame, from the reader's own browser through the
+    extension), with any extension version; REAL PAGE is taken by itself only where INSIDE DEBASER can't show the page (a sign-in, bank
+    or payment page, where the bar is never put; a site that stops itself inside another) and the extension is 0.9.0 or newer with leave
+    for the site. This replaces decision 79's order and decision 81's "AUTOMATIC's first choice once the extension is 0.9.0". REAL PAGE,
+    PLAIN TAB and FROM THE HOUSE stay as picks under LENS ▾, remembered per site. Signed in INSIDE DEBASER (openfront.io first): being
+    researched, a plan to Luke through the coordinator before anything is built. Proved by Temp/check-seeing.cjs (seen failing on the old
+    order) and drive-see section `real`.
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

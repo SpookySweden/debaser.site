@@ -2102,10 +2102,19 @@ async function real(browser) {
     await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok' });
     await fresh();
     await go(page, `${SITE_R}/a`);
-    await page.locator('[data-seeing-way-real="going"]').waitFor({ timeout: 10000 });
+    // (Luke, 2026-11-29: "by defauly it needs to open "inside debaser"", decision 83.)
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/a`, { timeout: 10000 });
     let way = await wayOf(page);
+    ok(way.picked === 'auto' && way.showing === 'inside' && way.why === 'best' && (await sent()).length === 0, `with extension ${version}, AUTOMATIC is INSIDE DEBASER: the page in BROWSER's own frame, nothing sent off (${JSON.stringify(way)})`);
+    await pickWay(page, 'real');
+    // Picked on a page already open, it waits for a press (nothing leaves by itself); GO again sends it.
+    await page.locator('[data-seeing-way-real="waiting"]').waitFor({ timeout: 10000 });
+    ok((await sent()).length === 0, 'REAL PAGE picked for the site: the page already open waits for a press, nothing sent');
+    await go(page, `${SITE_R}/a`);
+    await page.locator('[data-seeing-way-real="going"]').waitFor({ timeout: 10000 });
+    way = await wayOf(page);
     let told = await sent();
-    ok(way.picked === 'auto' && way.showing === 'real' && told.length === 1 && told[0].address === `${SITE_R}/a` && told[0].house === true && told[0].lens === 'standard', `with extension ${version}, AUTOMATIC is REAL PAGE: GO sends this tab to the page itself, with its address, the house allowed and the lens (${JSON.stringify({ way, told })})`);
+    ok(way.picked === 'real' && way.showing === 'real' && told.length === 1 && told[0].address === `${SITE_R}/a` && told[0].house === true && told[0].lens === 'standard', `REAL PAGE picked: this tab is sent to the page itself, with its address, the house allowed and the lens (${JSON.stringify({ way, told })})`);
     ok((await page.locator('[data-seeing-own-frame]').count()) === 0 && /REAL PAGE: THE SITE ITSELF IN THIS TAB/.test(await status(page)), 'nothing is framed meanwhile, and the status line says REAL PAGE');
 
     // Open when BROWSER loads (a reload, or back): it waits for a press, nothing leaves by itself.
@@ -2128,8 +2137,12 @@ async function real(browser) {
     ok(told.at(-1)?.address === 'https://accounts.google.com/signin' && told.at(-1)?.house === false && (await page.locator('[data-seeing-way-real-house]').count()) === 0, `a sign-in page: sent with the house not allowed, and no FROM THE HOUSE key (${JSON.stringify(told.at(-1))})`);
 
     // Back from a trip, the bar having asked for INSIDE DEBASER: HISTORY has each page (own, on the account), the tab is at the last.
+    // (REAL PAGE stays picked for the site, so the way the bar asked for is what shows it, not AUTOMATIC's INSIDE DEBASER.)
     const at = Date.now();
     await go(page, `${SITE_R}/a`);
+    // Away from BROWSER while the trip is put in, as it is when the reader is on the site: an open BROWSER that asks would take it first.
+    const away = () => page.goto(`${BASE}/api/extension/list`, { waitUntil: 'domcontentloaded' });
+    await away();
     await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok', trip: { pages: [{ href: `${SITE_R}/next`, title: 'Trip page one', at }, { href: `${SITE_R}/a?two`, title: 'Trip page two', at: at + 1000 }], then: 'inside' } });
     await fresh();
     await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/a?two`, { timeout: 15000 });
@@ -2141,9 +2154,12 @@ async function real(browser) {
     ok((await rows()).length === trip.length, 'a reload adds nothing: the extension forgot the trip as it handed it back');
 
     // The bar asking for FROM THE HOUSE on the way back.
+    await away();
     await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok', trip: { pages: [{ href: `${SITE_R}/next`, title: 'Trip page three', at: at + 2000 }], then: 'house' } });
     await fresh();
-    await say(page, 'DOCUMENT RECONSTRUCTED');
+    await say(page, 'DOCUMENT RECONSTRUCTED').catch(async () => {
+      throw new Error(`back with then FROM THE HOUSE: not shown from the house (status "${await status(page)}", box "${await box(page).inputValue()}", real panel ${await page.locator('[data-seeing-way-real]').getAttribute('data-seeing-way-real').catch(() => 'none')})`);
+    });
     ok((await page.locator('[data-seeing-own-frame]').count()) === 0 && (await box(page).inputValue()) === `${SITE_R}/next`, 'back with then FROM THE HOUSE: the last page from the house, in the same tab');
     await context.close();
   } finally {

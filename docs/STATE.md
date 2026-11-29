@@ -107,8 +107,9 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   HOUSE, with a NOW: line saying which and why; the eye switch is gone. The page gets the room
   (decision 80): the title in the tabs row, the tools on the address row with `[ MORE ▾ ]`, the GO notice over the page, and
   `[ FULL PAGE ]` (everything but the address row put away; Escape, the dotted strip or the key brings it back): at 1440x900 the page
-  is 662 px tall (587 before), 749 with FULL PAGE. REAL PAGE (extension 0.9.0, decision 81): AUTOMATIC's first choice once the
-  extension is 0.9.0; the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
+  is 662 px tall (587 before), 749 with FULL PAGE. AUTOMATIC opens pages INSIDE DEBASER first (decision 83, Luke: "by defauly it
+  needs to open "inside debaser""; signing in there, openfront.io first, is being researched). REAL PAGE (extension 0.9.0, decision 81):
+  a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
   pages, never in another tab), and back on BROWSER its pages are in HISTORY (addresses and titles only). Luke updates his Edge copy
   to 0.9.1 from the EXTENSION window. FIREFOX (extension 0.9.1, decision 82; Luke: "On Mozilla's store too"): built and proved in
   Firefox 161 (`scripts/drive-see-firefox.cjs`), the same files with a bridge on debaser.site so the two can talk; it goes on Mozilla's

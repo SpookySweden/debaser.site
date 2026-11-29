@@ -30,7 +30,7 @@ type Props = {
 
 /** What each way key says while EXPLAIN is on, and why the page in front is shown the way it is. */
 const WAY_WORDS: Record<WayPick, { what: string; why: string }> = {
-  auto: { what: 'Shows each page of this site the best way this browser has, by itself.', why: 'The real page where the extension can, inside DEBASER where it is older, a tab for sign-in pages and sites that stop themselves inside another.' },
+  auto: { what: 'Shows each page of this site the best way this browser has, by itself.', why: 'Inside DEBASER where the extension can; the real page (extension 0.9.0 or newer) or a tab for sign-in pages and sites that stop themselves inside another.' },
   real: { what: 'Shows this site as itself in this tab, signed in as you, with BROWSER\'s bar over it.', why: 'Needs the DEBASER extension 0.9.0 or newer; until then the page shows the next best way, and says so.' },
   inside: { what: 'Shows this site inside DEBASER\'s own tab, from your own browser (OWN EYE), signed in as you.', why: 'Needs the DEBASER extension. Every lens reaches it through the extension.' },
   tab: { what: 'Opens this site in an ordinary tab of your own browser, with one big key.', why: 'Signed in as you, exactly as in your browser; BROWSER stays as you left it.' },

@@ -1,11 +1,12 @@
 /**
  * The ways of seeing a page, as one choice (Luke, 2026-11-28, to the coordinator: "hook all three states into one as the main lense", and
  * to "Which three do you mean?": "The three ways of seeing (Recommended)": "always automatically using the best option with it still being
- * selectable in every case"; SPEC-seeing-machine decisions 72-75, 79). A ladder, best first; AUTOMATIC takes the first that can show the page,
+ * selectable in every case"; SPEC-seeing-machine decisions 72-75, 79, 83). AUTOMATIC takes the first that can show the page (its order below),
  * and any rung can be picked by hand for a site (remembered in this browser, beside its lens), AUTOMATIC forgetting it.
  *
- *   REAL PAGE       the site itself in this tab, signed in, with BROWSER's bar (extension 0.9.0 or newer, and leave for the site)
- *   INSIDE DEBASER  OWN EYE: the page from your own browser inside BROWSER's tab (by itself only while the extension is too old for REAL PAGE)
+ *   INSIDE DEBASER  OWN EYE: the page from your own browser inside BROWSER's tab (AUTOMATIC's first, decision 83)
+ *   REAL PAGE       the site itself in this tab, signed in, with BROWSER's bar (extension 0.9.0 or newer, and leave for the site): by itself
+ *                   only where INSIDE DEBASER can't show the page
  *   PLAIN TAB       one big key to an ordinary tab of your browser (a sign-in/bank/payment page, a site that stops itself inside another)
  *   FROM THE HOUSE  the server's eye, Luke's account only (decision 62): by itself only where no extension can show the page
  *
@@ -68,14 +69,15 @@ export function wayCan(way: Way, ask: WayAsk): WayWhy | null {
 }
 
 /**
- * AUTOMATIC: REAL PAGE, else INSIDE DEBASER while the extension is too old for it (a site not added yet shows its ADD panel there, which is
- * a tab key and ADD: PLAIN TAB with the way to see it here). With no working extension, FROM THE HOUSE where it can be had (the owner's
+ * AUTOMATIC (Luke, 2026-11-29: "by defauly it needs to open "inside debaser"", decision 83): INSIDE DEBASER (a site not added yet shows
+ * its ADD panel there, which is a tab key and ADD: PLAIN TAB with the way to see it here); where it can't (a sign-in page, a site that stops
+ * itself inside another), REAL PAGE when the extension has it. With no working extension, FROM THE HOUSE where it can be had (the owner's
  * account: the house says once when it is shut to another, and is not asked again), else PLAIN TAB. A sign-in page: REAL PAGE or PLAIN TAB.
  */
 function automatic(ask: WayAsk): { way: Way; why: WayWhy } {
-  if (wayCan('real', ask) === null) return { way: 'real', why: 'best' };
   const inside = wayCan('inside', ask);
   if (inside === null) return ask.has === false ? { way: 'tab', why: 'add' } : { way: 'inside', why: 'best' };
+  if (wayCan('real', ask) === null) return { way: 'real', why: 'best' };
   if (inside === 'no-extension' && wayCan('house', ask) === null) return { way: 'house', why: 'no-extension' };
   return { way: 'tab', why: ask.signIn ? 'sign-in' : inside };
 }

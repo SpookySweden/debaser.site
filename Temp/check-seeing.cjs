@@ -273,7 +273,10 @@ assert.equal(siteIn('javascript:x'), null);
   assert.ok(W.versionAtLeast('0.9.0', '0.9.0') && W.versionAtLeast('0.10.0', '0.9.0') && W.versionAtLeast('1.0', '0.9.0'));
   assert.ok(!W.versionAtLeast('0.8.2', '0.9.0') && !W.versionAtLeast(null, '0.9.0') && !W.versionAtLeast('0.9.0-beta', '0.9.0'));
   // AUTOMATIC, every row
-  is(W.wayFor(page, ask({ version: '0.9.0' })), 'real', 'best', 'the newest extension shows the real page');
+  // (Luke, 2026-11-29: "by defauly it needs to open "inside debaser"", decision 83: INSIDE DEBASER first, REAL PAGE where it can't.)
+  is(W.wayFor(page, ask({ version: '0.9.0' })), 'inside', 'best', 'the newest extension still shows the page inside DEBASER first');
+  is(W.wayFor(page, ask({ version: '0.9.1', known: true })), 'real', 'best', 'a site that stops itself inside another: the real page, where the extension has it');
+  is(W.wayFor(page, ask({ version: '0.9.1', signIn: true })), 'real', 'best', 'a sign-in page with the newest extension: the real page (no bar on it), never inside');
   is(W.wayFor(page, ask()), 'inside', 'best', 'an extension too old for the real page shows it inside DEBASER');
   is(W.wayFor(page, ask({ has: null })), 'inside', 'best', 'not said yet: inside, where the frame asks');
   is(W.wayFor(page, ask({ has: false })), 'tab', 'add', 'a site not added yet: the tab key and ADD');
@@ -306,7 +309,8 @@ assert.equal(siteIn('javascript:x'), null);
   is(W.wayFor(page, ask({ picked: 'tab' })), 'tab', 'picked', 'PLAIN TAB by hand');
   is(W.wayFor(page, ask({ picked: 'inside', version: '0.9.0' })), 'inside', 'picked', 'INSIDE DEBASER by hand over the real page');
   is(W.wayFor(page, ask({ picked: 'house', extension: 'missing' })), 'house', 'picked', 'the house needs no extension');
-  is(W.wayFor(page, ask({ picked: 'auto', version: '0.9.0' })), 'real', 'best', 'AUTOMATIC is no pick');
+  is(W.wayFor(page, ask({ picked: 'auto', version: '0.9.0' })), 'inside', 'best', 'AUTOMATIC is no pick');
+  is(W.wayFor(page, ask({ picked: 'real', version: '0.9.0' })), 'real', 'picked', 'REAL PAGE by hand with the newest extension');
   // where it can't, what AUTOMATIC takes, and why the pick couldn't be had
   is(W.wayFor(page, ask({ picked: 'real' })), 'inside', 'needs-update', 'REAL PAGE picked with 0.8.2: inside, and why');
   is(W.wayFor(page, ask({ picked: 'real', extension: 'missing' })), 'house', 'no-extension', 'REAL PAGE picked with none: the house, and why');
