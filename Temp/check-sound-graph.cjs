@@ -74,7 +74,9 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   /* 4. Which sound it listens to --------------------------------------------------------------------------- */
   const base0 = { tab: false, barPlaying: false, barHeard: false, videoPlaying: false, relayable: false, relayFailed: false };
   assert.equal(graph.pickSource(base0), 'off', 'nothing plays: nothing drawn');
-  assert.equal(graph.pickSource({ ...base0, tab: true }), 'off', 'the tab allowed but silent: nothing drawn');
+  // BAR-GRAPH (Luke, 2026-11-29: "anything playing through the site"): once the tab may be heard it is listened to even
+  // when the bar knows of nothing (a BROWSER page, a row's own player); a silent tab lights no bar.
+  assert.equal(graph.pickSource({ ...base0, tab: true }), 'tab', 'the tab allowed: heard even when the bar knows of nothing');
   assert.equal(graph.pickSource({ ...base0, tab: true, videoPlaying: true, relayable: true }), 'tab', 'the tab first');
   assert.equal(graph.pickSource({ ...base0, barPlaying: true, barHeard: true }), 'bar');
   assert.equal(graph.pickSource({ ...base0, barPlaying: true }), 'gentle', 'a song it cannot copy (a podcast host): gentle');
@@ -86,6 +88,38 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   assert.equal(graph.pickSource({ ...base0, videoPlaying: true, videoHeard: true, relayable: false }), 'video', "the room's own file: heard");
   assert.equal(graph.pickSource({ ...base0, barPlaying: true, barHeard: true, videoPlaying: true, videoHeard: true }), 'bar', 'the bar still first');
   assert.equal(graph.pickSource({ ...base0, tab: true, videoPlaying: true, videoHeard: true }), 'tab', 'the tab still first');
+  // REMOTE with [ SOUND ] on: the PC's sound is heard here, after the tab and the bar's own song.
+  assert.equal(graph.pickSource({ ...base0, remote: true }), 'remote', "REMOTE's sound alone");
+  assert.equal(graph.pickSource({ ...base0, remote: true, barPlaying: true, barHeard: true }), 'bar');
+  assert.equal(graph.pickSource({ ...base0, remote: true, barPlaying: true }), 'remote', 'real sound before the swell');
+  assert.equal(graph.pickSource({ ...base0, remote: true, videoPlaying: true, videoHeard: true }), 'remote');
+  assert.equal(graph.pickSource({ ...base0, remote: true, tab: true }), 'tab');
+  // Every source that is a real sound is drawn from the analyser (the room's own file was chosen and then never drawn).
+  for (const source of ['tab', 'bar', 'remote', 'video', 'relay']) assert.equal(graph.heardSource(source), true, `${source} is drawn from the sound`);
+  for (const source of ['gentle', 'off']) assert.equal(graph.heardSource(source), false, `${source} is not`);
+  // The one that is playing wins: a paused floating video does not hide a playing room.
+  assert.equal(graph.videoFrom(true, false), 'float');
+  assert.equal(graph.videoFrom(true, true), 'float');
+  assert.equal(graph.videoFrom(false, true), 'room', 'a floating video left paused: the room is heard');
+  assert.equal(graph.videoFrom(false, false), null);
+
+  /* 4a. A room's broadcaster look: its own words stay 4.5:1 too ------------------------------------------------- */
+  const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
+  const dye = (name) => tokens.match(new RegExp(`--dye-${name}:\\s*(#[0-9a-fA-F]{3,6})`))[1];
+  const looks = [...tokens.matchAll(/\.look-([a-z]+)\s*\{([^}]*)\}/g)].map(([, id, body]) => ({ id, readout: dye(body.match(/--room-readout:\s*var\(--dye-([a-z-]+)\)/)[1]) }));
+  assert.ok(looks.length >= 5, `the room looks were read (${looks.length})`);
+  assert.deepEqual([...graph.LOOK_INKS], ['ink-bar', 'room-readout'], "a look's words: white, and its own readout ink for the title");
+  for (const theme of THEMES) {
+    for (const look of looks) {
+      const read = (job) => (job === 'room-readout' ? look.readout : (theme.tokens[job] ?? ''));
+      const palette = graph.graphPalette(read, graph.LOOK_INKS);
+      assert.ok(palette.length >= 1, `${theme.id}, ${look.id}: the graph shows`);
+      const base = graph.parseColour(read(graph.LED_BASE));
+      const inks = graph.LOOK_INKS.map((job) => graph.parseColour(read(job)));
+      for (const colour of palette) assert.ok(graph.worstContrast(colour.rgb, base, inks, colour.alpha) >= 4.5, `${theme.id}, ${look.id}: ${colour.css} keeps the look's words 4.5:1`);
+    }
+  }
+  console.log(`  ok    in a room's look too, its words stay 4.5:1 (${looks.length} looks)`);
 
   /* 4b. Your room's screen tells the graph what it plays (it plays MEDIA's videos since list 3) -------------------- */
   const screen = require('./sound-graph-out/lib/audio/room-screen-sound.js');
@@ -128,7 +162,23 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   assert.match(room, /shareRoomScreen\(videoElement, link\)/, "the room's stage shares its player");
   // While your room is open the bottom bar is the room's strip, whose black display had no graph at all.
   const strip = room.slice(room.indexOf('data-stream-bar-screen'), room.indexOf('data-watch-bar="music"'));
-  assert.match(strip, /<SoundGraph \/>/, "the room strip's black display carries the graph too");
+  assert.match(strip, /<SoundGraph look=\{look\} \/>/, "the room strip's black display carries the graph too, in a look as well");
+  assert.match(strip, /<TabListenKey \/>/, 'and [ HEAR ], for a player the page cannot hear');
+  // REMOTE's sound is told to the graph only while it plays here, and taken back when it stops.
+  screen.shareRemoteSound(null);
+  let remoteTold = 0;
+  const offRemote = screen.subscribeToRemoteSound(() => (remoteTold += 1));
+  const stream = { id: 'pc' };
+  screen.shareRemoteSound(stream);
+  screen.shareRemoteSound(stream);
+  assert.equal(screen.remoteSound(), stream);
+  screen.shareRemoteSound(null);
+  assert.equal(screen.remoteSound(), null);
+  assert.equal(remoteTold, 2, 'told once on, once off');
+  offRemote();
+  const session = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'screens', 'session.ts'), 'utf8');
+  assert.ok((session.match(/shareRemoteSound\(null\)/g) ?? []).length >= 3, "the PC's sound is taken back when it is off, refused or let go");
+  assert.match(session, /shareRemoteSound\(/);
   assert.match(room, /dynamic\(\(\) => import\('\.\/SoundGraph'\), \{ ssr: false \}\)/, "loaded on its own, so the room's code keeps clear of the floating player's");
   const graphComponent = fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'SoundGraph.tsx'), 'utf8');
   assert.match(graphComponent, /useSyncExternalStore\(subscribeToRoomScreenSound, roomScreenSound/, 'and the graph listens to it');
@@ -247,6 +297,9 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   const component = fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'SoundGraph.tsx'), 'utf8');
   assert.ok(!/\.destination\b/.test(component), 'nothing in the graph is connected to the speakers');
   assert.match(component, /node\?\.connect\(kept\.analyser\)/, 'what it hears goes to the analyser');
+  assert.match(component, /heardSource\(source\)/, 'every real source is drawn from the analyser');
+  assert.match(component, /\[data-floating-player\] video/, "a floating file's own sound is listened to");
+  assert.match(component, /context\.state !== 'running'/, 'an analyser the browser has not woken is not drawn as silence');
   assert.match(component, /if \(!active\)/, 'it stops when nothing plays, the tab is hidden or motion is reduced');
   assert.match(component, /prefers-reduced-motion: reduce/);
   assert.match(component, /document\.hidden/);

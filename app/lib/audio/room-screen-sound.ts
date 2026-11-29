@@ -50,6 +50,30 @@ function youtubeIdOf(link: WatchLink | null): string | null {
   }
 }
 
+/**
+ * The PC's sound while REMOTE's `[ SOUND ]` is on and it plays here (Luke, 2026-11-29: "anything playing through the
+ * site"), or null. Only measured by the graph: it plays through REMOTE's own element, at REMOTE's own volume.
+ */
+let remote: MediaStream | null = null;
+const remoteListeners = new Set<() => void>();
+
+export function shareRemoteSound(stream: MediaStream | null): void {
+  if (stream === remote) return;
+  remote = stream;
+  for (const listener of remoteListeners) listener();
+}
+
+export function remoteSound(): MediaStream | null {
+  return remote;
+}
+
+export function subscribeToRemoteSound(listener: () => void): () => void {
+  remoteListeners.add(listener);
+  return () => {
+    remoteListeners.delete(listener);
+  };
+}
+
 const EVENTS = ['play', 'playing', 'pause', 'ended', 'emptied'] as const;
 
 /**

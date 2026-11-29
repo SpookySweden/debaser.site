@@ -35,7 +35,7 @@ import {
 } from '../lib/ui/floating-player';
 import { FLOAT_GRIPS, footFloor, screenNow, useFloatFrame } from '../lib/ui/use-float-frame';
 import { stageBkgOn, stageBkgOnServer, subscribeToStageBkg } from '../lib/ui/stage-bkg';
-import { analysableSrc } from '../lib/watch/audio-tap';
+import { loadPlainly, mayAskForAnalysis } from '../lib/watch/audio-tap';
 import { stillBars, watchVideoBars } from '../lib/watch/bar-watch';
 import { hasTrim, NO_TRIM, type Trim } from '../lib/watch/video-bars';
 import { pictureStyle, shapeFrom, stageStyle, videoShape, WIDE } from '../lib/watch/video-shape';
@@ -467,17 +467,15 @@ export default function FloatingPlayer() {
             // No fullscreen key of the browser's own, and no double press of its own (Chrome and Edge; others ignore this): both
             // show the bare video with black bars. `[ FULL ]` and a double press on the picture show the box, with the background.
             controlsList="nofullscreen"
-            // Asked so its picture may be read for black bars, only where the host allows that (`analysableSrc`); before `src`.
-            crossOrigin={typeof window !== 'undefined' && analysableSrc(player.src, window.location.origin) ? 'anonymous' : undefined}
+            // Asked so its sound may be heard by the sound graph and its picture read for black bars, until its host refuses
+            // (`lib/watch/audio-tap.ts`); before `src`.
+            crossOrigin={typeof window !== 'undefined' && mayAskForAnalysis(player.src, window.location.origin) ? 'anonymous' : undefined}
             onError={(event) => {
-              // A host that turned that way of asking down: load it again plainly (the bars then go unread, the video plays).
-              // Only a file that never started: one that fails part way through is not helped by asking again another way.
+              // A host that turned that way of asking down: load it again plainly, from where it was (the bars then go unread,
+              // the video plays). Once only: the plain load carries no `crossorigin`.
               const element = event.currentTarget;
-              if (element.getAttribute('crossorigin') === null || element.readyState !== 0) return;
-              const at = element.currentTime;
-              element.removeAttribute('crossorigin');
-              element.load();
-              if (at > 0) element.currentTime = at;
+              if (element.getAttribute('crossorigin') === null) return;
+              loadPlainly(element, player.src);
             }}
             autoPlay
             preload="metadata"

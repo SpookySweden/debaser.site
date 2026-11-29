@@ -157,12 +157,13 @@ import RoomCornerKeys from './RoomCornerKeys';
 import RoomVisualiser from './RoomVisualiser';
 import VisualiserToggle from './VisualiserToggle';
 import { useVisualiserOn } from '../lib/watch/visualiser';
-import { analysableSrc } from '../lib/watch/audio-tap';
+import { loadPlainly, mayAskForAnalysis, reloadingPlainly } from '../lib/watch/audio-tap';
 import { shareRoomScreen } from '../lib/audio/room-screen-sound';
 import dynamic from 'next/dynamic';
 
 /** Loaded on its own, in the browser only: the room's code keeps clear of the floating player's (a9b6af9). */
 const SoundGraph = dynamic(() => import('./SoundGraph'), { ssr: false });
+const TabListenKey = dynamic(() => import('./SoundGraph').then((module) => module.TabListenKey), { ssr: false });
 import RoomCanvas, { CanvasSaveAsk } from './RoomCanvas';
 /** The owner's PC screen (SPEC-screens.md): loaded only when its key is pressed, so nobody else's room carries its code. */
 const RoomScreen = dynamic(() => import('./RoomScreen'), { ssr: false });
@@ -337,6 +338,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const videoRef = useRef<Playable>(null);
   /** The element itself, as state: the host's listeners and the follower's clock re-attach to a new one. */
   const [videoElement, setVideoElement] = useState<Playable | null>(null);
+  /** The address being played without asking to hear it, after that way of asking failed. */
+  const [plainSrc, setPlainSrc] = useState<string | null>(null);
   const attachVideo = useCallback((element: Playable | null) => {
     videoRef.current = element;
     setVideoElement(element);
@@ -366,6 +369,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const refusedPlay = useCallback((error: unknown) => {
     if (!refusedByBrowser(error)) return;
     const video = videoRef.current;
+    // A host that turned down being asked so the sound could be heard: the file is loading again plainly (audio-tap.ts),
+    // and the start that failed with it is not a refusal of this player.
+    if (video instanceof HTMLMediaElement && reloadingPlainly(video) && (error as { name?: string }).name === 'NotSupportedError') return;
     if (video !== null && !everPressed()) {
       // The muted start of this player is already under way.
       if (mutedTry.current === video) return;
@@ -718,6 +724,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (!hostMayPublish(hostEntry.current, room.currentEntryId)) return;
     // Refused a start here (the browser would not even play it muted): that is not a pause, and the room plays on.
     if (needsPress && video.paused) return;
+    // Nor is the plain reload after a host refused being asked: the room plays on.
+    if (video instanceof HTMLMediaElement && reloadingPlainly(video)) return;
 
     void repository
       .writePlayback(roomId, {
@@ -1099,6 +1107,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     // A device of the host's account hears its own player's presses (its keys, the music bar's, the site's own player's) and leads.
     const heard = (kind: 'play' | 'pause' | 'seek') => () => {
       if (video === null || Date.now() - ordered[kind] < ORDER_LANDS_MS) return;
+      // The plain reload of a file whose host refused being asked: nobody pressed anything.
+      if (video instanceof HTMLMediaElement && reloadingPlainly(video)) return;
       pressedOnPlayer(kind, video);
     };
     const onPlay = heard('play');
@@ -2312,8 +2322,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             // gets its own, so a library tidying up after itself never touches the next play's element.
             key={playsDirectly(link) ? 'direct' : `stream-${entryId}`}
             ref={attachVideo}
-            // Asked so the visualiser may hear it, only where the host allows that (lib/watch/audio-tap.ts); before `src`.
-            crossOrigin={playsDirectly(link) && typeof window !== 'undefined' && analysableSrc(src, window.location.origin) ? 'anonymous' : undefined}
+            // Asked so the sound graph and the visualiser may hear it, until its host refuses (lib/watch/audio-tap.ts); before `src`.
+            crossOrigin={playsDirectly(link) && src !== plainSrc && typeof window !== 'undefined' && mayAskForAnalysis(src, window.location.origin) ? 'anonymous' : undefined}
             src={playsDirectly(link) ? src : undefined}
             preload="auto"
             playsInline
@@ -2330,13 +2340,15 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             // Playing again (the next file after one that would not start) clears the JOIN PLAYBACK key.
             onPlaying={() => setNeedsPress(false)}
             onError={(event) => {
-              // A host that turned down the visualiser's way of asking: load it again plainly before calling it dead.
+              // A host that turned down being asked so the sound could be heard: load it again plainly, and on, before
+              // calling it dead.
               const element = event.currentTarget;
               if (element.getAttribute('crossorigin') !== null) {
-                const at = element.currentTime;
-                element.removeAttribute('crossorigin');
-                element.load();
-                if (at > 0) element.currentTime = at;
+                loadPlainly(element, src ?? '');
+                // Said to React too: the files share one element, and it would not ask again for the next one otherwise.
+                setPlainSrc(src ?? null);
+                // A file that fails the plain way as well is a dead link, not this player being refused the right to start.
+                if (live && room.isPlaying) void element.play().catch((error: Error) => (error.name === 'NotSupportedError' ? undefined : refusedPlay(error)));
                 return;
               }
               if (link !== null) setDeadEntry(entryId);
@@ -2464,8 +2476,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           <>
             <span className={`relative flex min-w-0 flex-1 gap-2 frame bg-hardware px-2 py-1 text-label ${lookLines}`} data-stream-bar-screen data-bar-led>
               {/* The music bar's sound graph behind these words too (list 4: "not always appearing in the black in the bottom
-                  player bar"); its colours keep the site theme's words 4.5:1, so not under a room's own look. */}
-              {look === null ? <SoundGraph /> : null}
+                  player bar"); its colours keep these words 4.5:1, under a room's own look as well. */}
+              <SoundGraph look={look} />
+
               <span className="relative block min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-2 font-bold text-ink-bar">
                 <span className={`shrink-0 px-1 ${live ? 'bg-acid text-ink-plate' : 'bg-bubble-pale text-ink-bar'}`}>{music ? (!live ? 'CLOSED' : room.isPublic ? 'LIVE' : accountHosts ? 'PRIVATE' : 'BY LINK') : live ? 'LIVE' : 'ENDED'}</span>
@@ -2488,6 +2501,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               </span>
               {/* While a video plays: the little TV, at the right of the black (SPEC-player-tv.md). */}
               <PlayerTv />
+              {/* [ HEAR ], as on the music bar: the way to hear a player the page can't (Vimeo, Twitch, a server's). */}
+              <TabListenKey />
             </span>
             {/* `relative`: QUALITY and SUBS open their lists over their keys, above the bar. */}
             <span className={`relative flex shrink-0 flex-wrap items-center gap-1 frame bg-hardware px-1 py-0.5 text-label text-sun ${lookLines} ${lookKeys}`} data-watch-bar="music">

@@ -12,12 +12,15 @@ import {
   bandLevel,
   barCount,
   colourFor,
+  LOOK_INKS,
   gentleLevel,
   graphPalette,
+  heardSource,
   litSegments,
   pickSource,
   relayPath,
   settle,
+  videoFrom,
   youtubeIdFromPlayer,
   type GraphColour,
   type GraphSource,
@@ -26,7 +29,7 @@ import { askToHearTab, subscribeToTabListen, tabListenServerState, tabListenStat
 import { PLATE_ON_BLACK } from '../lib/ui/controls';
 import { floatingClock, floatingState, subscribeToFloating, subscribeToFloatingClock } from '../lib/ui/floating-player';
 import { soundTrack, tapSound } from '../lib/watch/audio-tap';
-import { roomScreenSound, subscribeToRoomScreenSound } from '../lib/audio/room-screen-sound';
+import { remoteSound, roomScreenSound, subscribeToRemoteSound, subscribeToRoomScreenSound } from '../lib/audio/room-screen-sound';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { explain } from '../lib/ui/explain';
 
@@ -35,18 +38,21 @@ import { explain } from '../lib/ui/explain';
  * draws by (colours, how see-through each may be so every word stays 4.5:1, the bars, which sound it listens to) are in
  * `app/lib/audio/sound-graph.ts`; this is the listening and the drawing.
  *
- * It hears, in order: the whole tab when the reader allowed it (`[ HEAR ]`, `app/lib/audio/tab-listen.ts`); the bar's own
- * song through the copy the visualiser already uses (`app/lib/watch/audio-tap.ts`); a video in your room's own player
- * (list 4: MEDIA's videos play there, `app/lib/audio/room-screen-sound.ts`), its file heard the same way where its host
- * allows; a YouTube video, floating or in your room, through the site's
- * relay of its sound (`app/lib/audio/youtube-relay.ts`), kept in step with YouTube's own player and never played aloud;
- * otherwise a slow even swell while something plays, which is not the sound and does not look like it. Nothing plays,
- * the tab is hidden, or the reader asked for less motion: nothing is drawn and the loop stops.
+ * It hears, in order: the whole tab when the reader allowed it (`[ HEAR ]`, `app/lib/audio/tab-listen.ts`), whatever the
+ * bar knows of; the bar's own song through the copy the visualiser already uses (`app/lib/watch/audio-tap.ts`); the PC's
+ * sound while REMOTE's `[ SOUND ]` is on; a video file, the floating player's or your room's own (list 4: MEDIA's
+ * videos play there, `app/lib/audio/room-screen-sound.ts`), whichever is playing, where its sound may be copied; a
+ * YouTube video through the site's relay of its sound (`app/lib/audio/youtube-relay.ts`), kept in step with YouTube's
+ * own player and never played aloud; otherwise a slow even swell while something plays, which is not the sound and does
+ * not look like it (also while the browser has not yet woken the listening, before the first press). Nothing plays (and
+ * the tab may not be heard), the tab is hidden, or the reader asked for less motion: nothing is drawn and the loop stops.
  *
  * Nothing is recorded, kept or sent: each frame's sound is measured and forgotten.
  */
 
 const FRAME_MS = 1000 / GRAPH_FPS;
+/** Listening with nothing known to play and nothing sounding: looked at five times a second is plenty. */
+const QUIET_MS = 200;
 /** The analyser's size: 128 bins, plenty for a strip a few dozen bars wide. */
 const FFT = 256;
 
@@ -73,13 +79,16 @@ function usePageHidden(): boolean {
   );
 }
 
-/** The theme's colours as the page has them now, by job. */
-function readPalette(): GraphColour[] {
+/** The theme's colours as the page has them now, by job; in a room wearing a look, kept readable under its words. */
+function readPalette(canvas: HTMLCanvasElement, look: string | null): GraphColour[] {
   const style = getComputedStyle(document.documentElement);
-  return graphPalette((job) => style.getPropertyValue(`--color-${job}`));
+  const theme = (job: string) => style.getPropertyValue(`--color-${job}`);
+  if (look === null) return graphPalette(theme);
+  const own = getComputedStyle(canvas);
+  return graphPalette((job) => (job === 'room-readout' ? own.getPropertyValue('--room-readout') : theme(job)), LOOK_INKS);
 }
 
-export default function SoundGraph() {
+export default function SoundGraph({ look = null }: { look?: string | null }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const player = useMusicPlayer();
   const entry = useSyncExternalStore(subscribeToFloating, floatingState, () => null)?.entry ?? null;
@@ -91,25 +100,30 @@ export default function SoundGraph() {
   // A video in your room's own player (list 4): MEDIA's PLAY puts it there, not in the floating player.
   const screen = useSyncExternalStore(subscribeToRoomScreenSound, roomScreenSound, () => null);
 
+  // The PC's sound over REMOTE, while its [ SOUND ] is on.
+  const remote = useSyncExternalStore(subscribeToRemoteSound, remoteSound, () => null);
+
   const barPlaying = player.playing && !player.barrMuted;
   const floatPlaying = entry !== null && entry.shape !== 'picture' && !(clock?.paused ?? false);
-  const roomPlaying = entry === null && screen !== null && screen.playing;
-  const videoPlaying = floatPlaying || roomPlaying;
+  const from = videoFrom(floatPlaying, screen !== null && screen.playing);
+  const videoPlaying = from !== null;
   const youtubeId =
-    entry !== null
+    from === 'float' && entry !== null
       ? entry.player.kind === 'frame' && entry.player.timeFrom === 'youtube'
         ? youtubeIdFromPlayer(entry.player.src)
         : null
-      : (screen?.youtubeId ?? null);
+      : from === 'room'
+        ? (screen?.youtubeId ?? null)
+        : null;
   /** The room's own `<video>`, whose sound may be copied where its host allows (an Internet Archive file). */
-  const roomElement = roomPlaying && typeof HTMLMediaElement !== 'undefined' && screen.element instanceof HTMLMediaElement ? screen.element : null;
-  const active = (barPlaying || videoPlaying) && !reduced && !hidden;
+  const roomElement = from === 'room' && typeof HTMLMediaElement !== 'undefined' && screen !== null && screen.element instanceof HTMLMediaElement ? screen.element : null;
+  const active = (barPlaying || videoPlaying || tab || remote !== null) && !reduced && !hidden;
 
   // What the loop reads each frame, without being restarted by every change.
-  const live = useRef({ barPlaying, videoPlaying, youtubeId, tab, element: player.audioElement, roomElement });
+  const live = useRef({ barPlaying, videoPlaying, from, youtubeId, element: player.audioElement, roomElement, remote });
   useEffect(() => {
-    live.current = { barPlaying, videoPlaying, youtubeId, tab, element: player.audioElement, roomElement };
-  }, [barPlaying, videoPlaying, youtubeId, tab, player.audioElement, roomElement]);
+    live.current = { barPlaying, videoPlaying, from, youtubeId, element: player.audioElement, roomElement, remote };
+  }, [barPlaying, videoPlaying, from, youtubeId, player.audioElement, roomElement, remote]);
 
   // The ears, made once on first need and kept for the visit: an audio context, an analyser, the relay's hidden player.
   const ears = useRef<{
@@ -147,7 +161,7 @@ export default function SoundGraph() {
   useEffect(() => {
     const kept = ears.current;
     const relay = kept?.relay ?? null;
-    if (relay === null || kept === null || kept.relayId !== youtubeId || clock === null) return;
+    if (relay === null || kept === null || kept.relayId !== youtubeId || from !== 'float' || clock === null) return;
     if (clock.paused) {
       relay.pause();
       return;
@@ -155,7 +169,7 @@ export default function SoundGraph() {
     // A media element's position, not React state: moving it is the point.
     // eslint-disable-next-line react-hooks/immutability
     if (Math.abs(relay.currentTime - clock.seconds) > RELAY_DRIFT_SECONDS) relay.currentTime = clock.seconds;
-  }, [clock, youtubeId]);
+  }, [clock, youtubeId, from]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -172,10 +186,10 @@ export default function SoundGraph() {
       return;
     }
 
-    let palette = readPalette();
+    let palette = readPalette(drawn, look);
     // The theme changed (the switcher writes on <html>): the colours and their limits are worked out again.
     const watcher = new MutationObserver(() => {
-      palette = readPalette();
+      palette = readPalette(drawn, look);
     });
     watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
 
@@ -212,8 +226,15 @@ export default function SoundGraph() {
       kept.node = node;
       kept.heard = heard;
       node?.connect(kept.analyser);
-      if (kept.context.state === 'suspended') void kept.context.resume().catch(() => undefined);
     };
+
+    // A browser lets an audio context run only after a press: asked again at each choosing, and on the next press.
+    const wake = () => {
+      const context = ears.current?.context;
+      if (context !== undefined && context.state !== 'running') void context.resume().catch(() => undefined);
+    };
+    window.addEventListener('pointerdown', wake, true);
+    window.addEventListener('keydown', wake, true);
 
     const relayFor = (kept: NonNullable<typeof ears.current>, id: string): HTMLAudioElement => {
       if (kept.relay === null) {
@@ -237,14 +258,14 @@ export default function SoundGraph() {
 
     /** Where the video is: the floating player's clock, or your room's player read directly (list 4). */
     const videoAt = (): { seconds: number; paused: boolean } | null => {
-      if (floatingState().entry !== null) return floatingClock();
+      if (live.current.from !== 'room') return floatingClock();
       const room = roomScreenSound();
       return room === null || room.element === null ? null : { seconds: room.element.currentTime, paused: !room.playing };
     };
 
     /** The relay kept in step with your room's YouTube player, asked twice a second (the floating one has its own effect). */
     const stepWithRoom = (relay: HTMLAudioElement) => {
-      if (floatingState().entry !== null) return;
+      if (live.current.from !== 'room') return;
       const at = videoAt();
       if (at === null) return;
       if (at.paused) relay.pause();
@@ -263,38 +284,43 @@ export default function SoundGraph() {
     /** Which sound to listen to now, connected; the source it settled on. */
     const choose = (): GraphSource => {
       const now = live.current;
-      const element = now.element();
-      const barTrack = soundTrack(tapSound(element));
-      const roomTrack = soundTrack(tapSound(now.roomElement));
-      const tabStream = tabSound();
+      const barTrack = soundTrack(tapSound(now.element()));
+      // The video's own file: the floating player's <video> (found as the TV finds it), or your room's.
+      const video = now.from === 'float' ? document.querySelector<HTMLVideoElement>('[data-floating-player] video') : now.roomElement;
+      const videoTrack = soundTrack(tapSound(video));
+      const remoteTrack = soundTrack(now.remote);
+      const tabTrack = tabSound()?.getAudioTracks()[0] ?? null;
       const source = pickSource({
-        tab: tabStream !== null,
+        tab: tabTrack !== null,
         barPlaying: now.barPlaying,
         barHeard: barTrack !== null,
+        remote: remoteTrack !== null,
         videoPlaying: now.videoPlaying,
-        videoHeard: roomTrack !== null,
+        videoHeard: videoTrack !== null,
         relayable: now.youtubeId !== null,
         relayFailed: now.youtubeId !== null && ears.current?.relayFailed === now.youtubeId,
       });
       if (source !== 'relay') stopRelay(ears.current);
-      if (source === 'gentle' || source === 'off') {
+      if (!heardSource(source)) {
         if (ears.current) listenTo(ears.current, null, null);
         return source;
       }
       const kept = makeEars();
-      if (source === 'tab' && tabStream !== null) {
-        const track = tabStream.getAudioTracks()[0];
-        if (kept.heard !== `tab:${track.id}`) listenTo(kept, kept.context.createMediaStreamSource(new MediaStream([track])), `tab:${track.id}`);
-      } else if (source === 'bar' && barTrack !== null) {
-        if (kept.heard !== `bar:${barTrack.id}`) listenTo(kept, kept.context.createMediaStreamSource(new MediaStream([barTrack])), `bar:${barTrack.id}`);
-      } else if (source === 'video' && roomTrack !== null) {
-        if (kept.heard !== `video:${roomTrack.id}`) listenTo(kept, kept.context.createMediaStreamSource(new MediaStream([roomTrack])), `video:${roomTrack.id}`);
+      const track = source === 'tab' ? tabTrack : source === 'bar' ? barTrack : source === 'remote' ? remoteTrack : source === 'video' ? videoTrack : null;
+      if (track !== null && kept.heard !== `${source}:${track.id}`) {
+        try {
+          listenTo(kept, kept.context.createMediaStreamSource(new MediaStream([track])), `${source}:${track.id}`);
+        } catch {
+          // A browser that can't take this stream: nothing is connected, and it is drawn as the swell.
+          listenTo(kept, null, null);
+        }
       } else if (source === 'relay' && now.youtubeId !== null) {
         const relay = relayFor(kept, now.youtubeId);
         if (relay.paused && !(videoAt()?.paused ?? false)) void relay.play().catch(() => undefined);
         stepWithRoom(relay);
         listenTo(kept, kept.relayNode, 'relay');
       }
+      wake();
       return source;
     };
 
@@ -307,10 +333,12 @@ export default function SoundGraph() {
     let frames = 0;
     let loud = 0;
     let reportedAt = performance.now();
+    let silent = false;
 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (now - last < FRAME_MS) return;
+      const playing = live.current.barPlaying || live.current.videoPlaying;
+      if (now - last < (silent && !playing ? QUIET_MS : FRAME_MS)) return;
       last = now;
       const began = performance.now();
       // Sources come and go (a song loads its copy, the reader allows the tab): asked again twice a second.
@@ -319,15 +347,20 @@ export default function SoundGraph() {
         chosenAt = began;
       }
       const kept = ears.current;
-      const hears = (source === 'tab' || source === 'bar' || source === 'relay') && kept !== null && kept.node !== null;
+      // An analyser not yet woken (or a relay not yet playing) measures nothing: the swell, never flat bars.
+      const hears =
+        heardSource(source) && kept !== null && kept.node !== null && kept.context.state === 'running' && !(source === 'relay' && (kept.relay?.paused ?? true));
+      const shown: GraphSource = hears ? source : playing ? 'gentle' : 'off';
       if (hears) kept.analyser.getByteFrequencyData(kept.bytes);
       const seconds = now / 1000;
       const { width, height } = drawn;
       draw2d.clearRect(0, 0, width, height);
       const per = SEGMENT + SEGMENT_GAP;
+      silent = true;
       for (let i = 0; i < bars; i += 1) {
-        const target = hears ? bandLevel(kept.bytes, edges[i][0], edges[i][1]) : source === 'gentle' ? gentleLevel(i, seconds) : 0;
+        const target = hears ? bandLevel(kept.bytes, edges[i][0], edges[i][1]) : shown === 'gentle' ? gentleLevel(i, seconds) : 0;
         levels[i] = settle(levels[i], target);
+        if (levels[i] > 0) silent = false;
         loud += levels[i];
         const colour = colourFor(i, bars, palette);
         const lit = litSegments(levels[i], height);
@@ -341,7 +374,7 @@ export default function SoundGraph() {
       spent += performance.now() - began;
       frames += 1;
       if (now - reportedAt > 1000) {
-        drawn.dataset.soundGraph = source;
+        drawn.dataset.soundGraph = shown;
         drawn.dataset.soundGraphMs = (spent / Math.max(1, frames)).toFixed(3);
         drawn.dataset.soundGraphLevel = (loud / Math.max(1, frames * bars)).toFixed(3);
         drawn.dataset.soundGraphFps = String(Math.round((frames * 1000) / (now - reportedAt)));
@@ -355,11 +388,13 @@ export default function SoundGraph() {
 
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener('pointerdown', wake, true);
+      window.removeEventListener('keydown', wake, true);
       watcher.disconnect();
       sizer.disconnect();
       draw2d.clearRect(0, 0, drawn.width, drawn.height);
     };
-  }, [active]);
+  }, [active, look]);
 
   return (
     <canvas

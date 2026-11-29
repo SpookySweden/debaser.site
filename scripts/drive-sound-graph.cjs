@@ -2,7 +2,17 @@
  * Drives the music bar's sound graph and LOVE BUZZ on arrival in a real browser (PLAYERBAR, Luke's second list,
  * 2026-11-16), on a LOCAL mock dev server (core.md, "Test locally"): no sign-in, no database.
  *
- *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,room,tab,relay,youtube]
+ *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,asleep,rooms,float,stream,room,strip,tab,relay,youtube]
+ *
+ * The anything-playing sections (BAR-GRAPH, Luke 2026-11-29: "anything playing through the site") answer two outside
+ * hosts themselves, one that allows the page to hear its files and one that refuses (no Access-Control-Allow-Origin):
+ *   outside  songs on the bar from both hosts: the allowing one is heard, the refusing one plays on (no CAN'T PLAY) and
+ *            the graph moves gently; this site's own song after them is heard again; the refusing host is asked once.
+ *   asleep   while the browser has not woken the listening, the graph moves gently, never flat; then it hears.
+ *   rooms    a video file in your room, on two tabs (two devices): heard from the allowing host; the refusing host's
+ *            file plays on and stays in step on both; heard again after it; a broadcaster's look keeps the graph.
+ *   float    a video file in the floating player: the graph hears it.
+ *   stream   an HLS stream in your room (a tone cut into fMP4 here), which the page feeds itself: heard.
  *
  * The mock shelf is the browser's own (`debaser.audio.mock.v1`): the drive puts one track there titled "LOVE BUZZ - UPLOAD
  * TEST", whose file is a two-second tone made here and served by the drive itself at a same-site address (so the page may
@@ -31,7 +41,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3317');
 const OUT = opt('--out', join('Temp', 'browse', 'playerbar'));
-const ONLY = opt('--only', 'buzz,graph,room,tab,relay,youtube').split(',');
+const ONLY = opt('--only', 'buzz,graph,outside,asleep,rooms,float,stream,room,strip,tab,relay,youtube').split(',');
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -353,6 +363,85 @@ async function room(browser) {
   await context.close();
 }
 
+/** What is where on the room's strip: its keys, its words, the TV and `[ HEAR ]`. */
+const MEASURE_STRIP = () => {
+  const bar = document.querySelector('[data-stream-bar]');
+  const screen = document.querySelector('[data-stream-bar-screen]');
+  const hear = screen.querySelector('[data-tab-listen]');
+  const tv = screen.querySelector('[data-player-tv]');
+  const box = (el) => {
+    if (el === null) return null;
+    const r = el.getBoundingClientRect();
+    return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) };
+  };
+  const keys = [...bar.querySelectorAll('button, input')]
+    .filter((el) => el !== hear && el.getClientRects().length > 0)
+    .map((el) => ({ name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24), ...box(el) }));
+  const status = screen.querySelector('span.truncate');
+  return {
+    keys,
+    screen: box(screen),
+    words: box(status.closest('.flex-1')),
+    cut: status.scrollWidth > status.clientWidth,
+    tv: box(tv),
+    hear: box(hear),
+    page: { client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth },
+  };
+};
+const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+
+async function strip(browser) {
+  for (const wide of [true, false]) {
+    console.log(wide ? "[ HEAR ] on your room's strip, 1440 wide" : "[ HEAR ] on your room's strip, a phone 390 wide");
+    const context = await browser.newContext(wide ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    // [ EXPLAIN ] switched on, as in PREFERENCES.
+    await context.addInitScript(`${SEED('dark')}\ntry { localStorage.setItem('debaser.site.explain.v1', '1'); } catch {}`);
+    const page = await context.newPage();
+    page.on('pageerror', (error) => note(`page error: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') note(`console error: ${message.text().slice(0, 200)}`);
+    });
+    await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
+    const row = page.locator('li').filter({ hasText: '▶ PLAY' }).filter({ hasText: 'VIDEO' }).first();
+    await row.waitFor({ timeout: 90000 });
+    await sleep(1500);
+    await row.getByRole('button', { name: /^Play "/ }).click();
+    await page.waitForSelector('[data-stream-bar-screen] [data-tab-listen]', { timeout: 30000 });
+    await sleep(4000);
+    const withKey = await page.evaluate(MEASURE_STRIP);
+    await page.locator('[data-stream-bar]').screenshot({ path: join(OUT, wide ? 'strip-1440.png' : 'strip-390.png') });
+    await page.evaluate(() => void (document.querySelector('[data-stream-bar-screen] [data-tab-listen]').style.display = 'none'));
+    await sleep(500);
+    const without = await page.evaluate(MEASURE_STRIP);
+    await page.evaluate(() => void (document.querySelector('[data-stream-bar-screen] [data-tab-listen]').style.display = ''));
+
+    note(`keys ${withKey.keys.length}; screen ${withKey.screen.width}px; words ${withKey.words.width}px with the key, ${without.words.width}px without; TV ${withKey.tv ? `${withKey.tv.left}-${withKey.tv.right}` : 'not shown'}; HEAR ${withKey.hear.left}-${withKey.hear.right}; page ${withKey.page.scroll}/${withKey.page.client}`);
+    assert.deepEqual(withKey.keys, without.keys, 'no other key moves, shrinks or goes');
+    assert.equal(withKey.screen.width, without.screen.width, 'the black screen is no wider or narrower');
+    for (const key of withKey.keys) assert.ok(key.left >= 0 && key.right <= withKey.page.client, `${key.name} is on the page (${key.left}-${key.right} of ${withKey.page.client})`);
+    assert.ok(withKey.hear.left >= withKey.screen.left && withKey.hear.right <= withKey.screen.right, '[ HEAR ] is inside the black screen');
+    assert.ok(apart(withKey.hear, withKey.words), '[ HEAR ] is clear of the words');
+    assert.ok(withKey.cut === without.cut, `the status line is cut no more than before (${withKey.cut} / ${without.cut})`);
+    assert.ok(withKey.tv !== null, 'the TV is showing');
+    assert.equal(withKey.tv.width, without.tv.width, 'the TV keeps its size');
+    assert.ok(apart(withKey.hear, withKey.tv), '[ HEAR ] is clear of the TV box');
+    assert.ok(withKey.tv.right <= withKey.screen.right, 'the TV is still inside the screen');
+    assert.ok(withKey.page.scroll <= withKey.page.client, `no sideways scroll (${withKey.page.scroll} / ${withKey.page.client})`);
+    pass(`[ HEAR ] pushes nothing off: the ${withKey.keys.length} other keys and the TV stay put, clear of both, the words ${withKey.words.width}px, no sideways scroll`);
+
+    if (wide) {
+      await page.locator('[data-stream-bar-screen] [data-tab-listen]').hover();
+      const words = await until('the EXPLAIN box shows', () => page.evaluate(() => document.querySelector('[data-explain-box]')?.innerText ?? ''), (t) => t !== '', 8000);
+      assert.match(words, /sound graph hear this tab/i);
+      assert.match(words, /Nothing is recorded or kept/i);
+      await page.screenshot({ path: join(OUT, 'strip-explain.png') });
+      pass('with [ EXPLAIN ] on, pointing at it says what it does and what the browser will ask');
+    }
+    await context.close();
+  }
+}
+
 async function tab(browserPath) {
   console.log('[ HEAR ]: the tab');
   const browser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=user-gesture-required', '--auto-accept-this-tab-capture', '--no-first-run'] });
@@ -377,6 +466,8 @@ async function tab(browserPath) {
       return;
     }
     pass('allowed: the key is gone');
+    await until('the graph listens to the tab with nothing the bar knows of playing', () => graphState(page), (s) => s && s.source === 'tab', 10000);
+    pass('with nothing the bar knows of playing, the graph listens to the tab');
     await playBar(page);
     await until('the graph listens to the tab', () => graphState(page), (s) => s && s.source === 'tab', 10000);
     pass('the graph listens to the tab');
@@ -511,6 +602,400 @@ async function limit(browserPath) {
   }
 }
 
+/* --- anything playing through the site (BAR-GRAPH, 2026-11-29) ------------------------------------------------------ */
+
+// Real servers of their own, not faked answers: Chromium does not apply CORS to a response Playwright fulfils (tried
+// 2026-11-29: a faked answer with no Access-Control-Allow-Origin was read all the same).
+const ALLOW_PORT = 4455;
+const REFUSE_PORT = 4456;
+const ALLOWING = `http://127.0.0.1:${ALLOW_PORT}`;
+const REFUSING = `http://127.0.0.1:${REFUSE_PORT}`;
+const LONG_TONE = toneWav(90);
+/** What was asked of the two hosts: which, the file, and whether it was asked the analysable way. */
+const asks = [];
+
+function rangeOf(header, size) {
+  const range = /bytes=(\d+)-(\d*)/.exec(header ?? '');
+  if (range === null) return null;
+  const from = Number(range[1]);
+  return { from, to: range[2] === '' ? size - 1 : Math.min(Number(range[2]), size - 1) };
+}
+
+function fileHost(port, name, headers) {
+  const server = require('node:http').createServer((request, response) => {
+    asks.push({ host: name, file: request.url.split('?')[0].slice(1), cors: request.headers.origin !== undefined });
+    // A dead link: the host allows the asking, and has no such file.
+    if (request.url.startsWith('/dead')) return void response.writeHead(404, headers).end();
+    const part = rangeOf(request.headers.range, LONG_TONE.length);
+    const base = { ...headers, 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+    if (part === null) response.writeHead(200, { ...base, 'Content-Length': LONG_TONE.length }).end(LONG_TONE);
+    else response.writeHead(206, { ...base, 'Content-Range': `bytes ${part.from}-${part.to}/${LONG_TONE.length}`, 'Content-Length': part.to - part.from + 1 }).end(LONG_TONE.subarray(part.from, part.to + 1));
+  });
+  return new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', () => resolve(server)));
+}
+const startHosts = () => Promise.all([fileHost(ALLOW_PORT, 'allowing', { 'Access-Control-Allow-Origin': '*' }), fileHost(REFUSE_PORT, 'refusing', {})]);
+
+async function serveHere(context) {
+  await context.route('**/drive-audio/own-long.wav', (route) => {
+    const part = rangeOf(route.request().headers().range, LONG_TONE.length);
+    const base = { 'Accept-Ranges': 'bytes' };
+    if (part === null) return route.fulfill({ status: 200, contentType: 'audio/wav', headers: base, body: LONG_TONE });
+    return route.fulfill({ status: 206, contentType: 'audio/wav', headers: { ...base, 'Content-Range': `bytes ${part.from}-${part.to}/${LONG_TONE.length}` }, body: LONG_TONE.subarray(part.from, part.to + 1) });
+  });
+  await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
+}
+
+const SONGS = `
+  try {
+    const song = (id, title, src) => ({ id, title, credit: 'THE DRIVE', kind: 'UPLOADED TO THE SHELF', src, length: '1:30', tags: [], folderPath: 'DRIVE', shelf: 'bucket' });
+    if (!localStorage.getItem('debaser.audio.mock.v1')) localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [
+      song('drive/allowed', 'ALLOWED SONG', '${ALLOWING}/song-a.wav'),
+      song('drive/refused', 'REFUSED SONG', '${REFUSING}/song-b.wav'),
+      song('drive/own', 'OWN SONG', location.origin + '/drive-audio/own-long.wav') ] }));
+    sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
+  } catch {}
+`;
+
+/** The bar's playing element, whichever song it carries. */
+const barElement = (page) =>
+  page.evaluate(() => {
+    const a = (window.__audios ?? []).filter((held) => held.getAttribute('src')).pop();
+    return a ? { file: a.currentSrc.split('/').pop(), host: new URL(a.currentSrc || location.href).hostname, paused: a.paused, time: a.currentTime, cross: a.getAttribute('crossorigin'), error: a.error?.code ?? null } : null;
+  });
+const barWords = (page) => page.locator('[data-bar-led]').first().innerText();
+/** The graph once it settles on `source`; for a heard one, with a level. */
+const graphOn = (page, source, timeout = 12000) =>
+  until(`the graph on ${source}`, () => graphState(page), (s) => s !== null && s.source === source && (source === 'off' || s.level > 0.02), timeout);
+
+async function onSong(page, file, what) {
+  const song = await until(`${what}: playing`, () => barElement(page), (s) => s && s.file === file && !s.paused && s.time > 1, 15000);
+  assert.doesNotMatch(await barWords(page), /CAN'T PLAY|PRESS PLAY/, `${what}: the bar says nothing went wrong`);
+  return song;
+}
+
+async function outside(browser) {
+  console.log('songs from outside hosts on the bar');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  asks.length = 0;
+  await serveHere(context);
+  await context.addInitScript(SONGS);
+  await context.addInitScript(KEEP_AUDIO);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => /ALLOWED SONG/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
+  await sleep(1000);
+  await playBar2(page);
+  let song = await onSong(page, 'song-a.wav', 'the allowing host');
+  assert.equal(song.cross, 'anonymous', 'asked the way the page may hear it');
+  let state = await graphOn(page, 'bar');
+  pass(`an outside host that allows it: the graph hears the song (level ${state.level})`);
+  const next = () => page.getByRole('button', { name: 'Next track' }).first().click();
+  await next();
+  song = await onSong(page, 'song-b.wav', 'the refusing host');
+  assert.equal(song.cross, null, 'loaded again plainly');
+  assert.deepEqual(asks.filter((a) => a.file === 'song-b.wav').map((a) => a.cors).slice(0, 1), [true], 'it was asked to share first');
+  assert.ok(asks.some((a) => a.file === 'song-b.wav' && !a.cors), 'and then plainly');
+  state = await graphOn(page, 'gentle');
+  pass(`a host that refuses: the song plays on (${song.time.toFixed(1)}s, no error), the graph moves gently`);
+  await next();
+  song = await onSong(page, 'own-long.wav', "this site's own song after it");
+  state = await graphOn(page, 'bar');
+  pass(`this site's own song after it: heard again (level ${state.level})`);
+  await next();
+  await onSong(page, 'song-a.wav', 'the allowing host again');
+  await graphOn(page, 'bar');
+  const before = asks.length;
+  await next();
+  song = await onSong(page, 'song-b.wav', 'the refusing host again');
+  assert.ok(asks.slice(before).filter((a) => a.file === 'song-b.wav').every((a) => !a.cors), 'a host that refused is not asked again');
+  await graphOn(page, 'gentle');
+  pass('the same host again: asked plainly at once, plays, gentle');
+  await next();
+  await onSong(page, 'own-long.wav', 'own song once more');
+  await graphOn(page, 'bar');
+  pass('captured song, refusing song, captured song: each plays and the graph follows');
+  await context.close();
+}
+
+/** As playBar, for whatever song is on. */
+async function playBar2(page) {
+  for (let i = 0; i < 4; i += 1) {
+    const s = await barElement(page);
+    if (s && !s.paused) return;
+    await middleKey(page).click();
+    await sleep(600);
+  }
+  throw new Error('the bar would not play');
+}
+
+async function asleep(browser) {
+  console.log('the listening not yet woken');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await serveHere(context);
+  await context.addInitScript(SONGS);
+  await context.addInitScript(KEEP_AUDIO);
+  // A browser that holds the audio context asleep until the drive lets it go.
+  await context.addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state');
+    Object.defineProperty(BaseAudioContext.prototype, 'state', { configurable: true, get() { return window.__awake ? real.get.call(this) : 'suspended'; } });
+  });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => /ALLOWED SONG/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
+  await sleep(1000);
+  await playBar2(page);
+  const state = await graphOn(page, 'gentle');
+  pass(`asleep: the graph moves gently, not flat (level ${state.level})`);
+  await page.evaluate(() => (window.__awake = true));
+  await page.mouse.click(720, 120);
+  await graphOn(page, 'bar');
+  pass('woken: the graph hears the song');
+  await context.close();
+}
+
+const roomItem = (id, title, src) => ({ id, kind: 'video', bucket: '', path: '', src, sha256: id, bytes: 1, mime: 'video/webm', length: '1:30', title, credit: 'THE DRIVE', tags: [], source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: new Date().toISOString() });
+const ROOM_ITEMS = [
+  roomItem('drive-allow', 'ALLOW CLIP', `${ALLOWING}/clip-a.wav`),
+  roomItem('drive-refuse', 'REFUSE CLIP', `${REFUSING}/clip-b.wav`),
+  roomItem('drive-again', 'ALLOW AGAIN', `${ALLOWING}/clip-c.wav`),
+  roomItem('drive-dead', 'DEAD CLIP', `${ALLOWING}/dead.wav`),
+  roomItem('drive-after', 'AFTER DEAD', `${ALLOWING}/clip-d.wav`),
+];
+const ROOM_SEED = `(() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
+    if (!kept.sessionUserId) {
+      const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
+      localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...kept, users: [...(kept.users ?? []).filter((held) => held.id !== user.id), user], sessionUserId: user.id }));
+    }
+    const items = JSON.parse(localStorage.getItem('debaser.media.items.v1') ?? '[]').filter((held) => !String(held.id).startsWith('drive-'));
+    localStorage.setItem('debaser.media.items.v1', JSON.stringify([...items, ...${JSON.stringify(ROOM_ITEMS)}]));
+    sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
+  } catch {}
+})()`;
+
+async function openRoomPage(page) {
+  await page.goto(`${BASE}/files?kind=video`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-bar-queue], [data-stream-bar]', { timeout: 120000 });
+  for (const words of ['NOT NOW', '[ KEEP THESE SETTINGS ]']) {
+    const key = page.getByText(words, { exact: false });
+    if (await key.count()) await key.first().click().catch(() => undefined);
+  }
+  await page.mouse.move(400, 300);
+  await sleep(1500);
+}
+/** PLAY on a row of FILES' video list, pressed in the page itself. */
+async function pressRow(page, title) {
+  await page.waitForFunction((wanted) => {
+    const play = document.querySelector(`button[aria-label='Play "${wanted}" here']`);
+    if (play !== null) return true;
+    const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
+    (shut.find((button) => button.textContent.includes(wanted)) ?? shut.find((button) => button.textContent.includes('[+] VIDEOS')))?.click();
+    return false;
+  }, title, { timeout: 60000, polling: 500 });
+  await page.evaluate((wanted) => document.querySelector(`button[aria-label='Play "${wanted}" here']`).click(), title);
+}
+const roomPlayer = (page) =>
+  page.evaluate(() => {
+    const v = document.querySelector('[data-dock-window="stream"] video[data-watch-video]');
+    if (v === null) return null;
+    const props = Object.keys(v).find((key) => key.startsWith('__reactProps'));
+    return { src: v.currentSrc, file: v.currentSrc.split('/').pop(), time: v.currentTime, paused: v.paused, muted: v.muted, cross: v.getAttribute('crossorigin'), drawnCross: props ? (v[props].crossOrigin ?? null) : 'n/a', role: v.getAttribute('data-watch-video'), error: v.error?.code ?? null };
+  });
+const onClip = (page, file, what, timeout = 20000) =>
+  until(`${what}: ${file} playing`, () => roomPlayer(page), (s) => s && s.file === file && !s.paused && s.time > 1, timeout);
+
+async function rooms(browser) {
+  console.log('video files in your room, two tabs');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  asks.length = 0;
+  await serveHere(context);
+  await context.addInitScript(ROOM_SEED);
+  const a = await context.newPage();
+  a.on('pageerror', (error) => note(`page error A: ${error.message}`));
+  await openRoomPage(a);
+  await pressRow(a, 'ALLOW CLIP');
+  let player = await onClip(a, 'clip-a.wav', 'A');
+  assert.equal(player.cross, 'anonymous');
+  let state = await graphOn(a, 'video', 20000);
+  pass(`a room's file from a host that allows it: the graph hears it (level ${state.level})`);
+  const b = await context.newPage();
+  b.on('pageerror', (error) => note(`page error B: ${error.message}`));
+  await openRoomPage(b);
+  await onClip(b, 'clip-a.wav', 'B');
+  await sleep(1500);
+
+  await pressRow(a, 'REFUSE CLIP');
+  await onClip(a, 'clip-b.wav', 'A');
+  await onClip(b, 'clip-b.wav', 'B');
+  await sleep(6000);
+  const [ra, rb] = [await roomPlayer(a), await roomPlayer(b)];
+  note(`A ${ra.time.toFixed(1)}s ${ra.role} cross=${ra.cross} drawn=${ra.drawnCross}; B ${rb.time.toFixed(1)}s ${rb.role} cross=${rb.cross} muted=${rb.muted}`);
+  assert.ok(!ra.paused && !rb.paused && ra.error === null && rb.error === null, 'the refusing file plays on both, no error');
+  assert.equal(ra.cross, null, 'A loaded it plainly');
+  assert.equal(rb.cross, null, 'B loaded it plainly');
+  assert.ok(Math.abs(ra.time - rb.time) < 1.5, `in step (${ra.time.toFixed(2)} and ${rb.time.toFixed(2)})`);
+  assert.deepEqual([ra.role, rb.role], ['host', 'viewer'], 'A still leads, B follows');
+  assert.ok(asks.some((x) => x.file === 'clip-b.wav' && x.cors) && asks.some((x) => x.file === 'clip-b.wav' && !x.cors), 'asked to share, refused, then plainly');
+  const kept = await a.evaluate(() => JSON.parse(localStorage.getItem('debaser.watch.v1')).rooms.find((room) => room.origin === 'music' && room.endedAt === null));
+  assert.equal(kept.isPlaying, true, "the reload did not pause the room");
+  await graphOn(a, 'gentle');
+  pass(`a refusing room file: plays on both tabs, in step (${Math.abs(ra.time - rb.time).toFixed(2)}s apart), the room not paused, the graph gentle`);
+
+  await pressRow(a, 'ALLOW AGAIN');
+  player = await onClip(a, 'clip-c.wav', 'A');
+  assert.equal(player.cross, 'anonymous', `asked again for a host that allows it (drawn=${player.drawnCross})`);
+  state = await graphOn(a, 'video', 20000);
+  await onClip(b, 'clip-c.wav', 'B');
+  pass(`the next file from an allowing host: heard again (level ${state.level})`);
+
+  // A dead link, then a good file in the same shared player: asked to be heard again, and the follower is not left behind.
+  await pressRow(a, 'DEAD CLIP');
+  // A catalogue file says nothing on the screen when it is dead: the player itself is read.
+  const failed = (page, who) => until(`${who}: the dead file fails the plain way too`, () => roomPlayer(page), (s) => s && s.file === 'dead.wav' && s.cross === null && s.error !== null, 30000);
+  await failed(a, 'A');
+  await failed(b, 'B');
+  await sleep(1500);
+  const seen = await b.evaluate(() => ({ pressed: navigator.userActivation.hasBeenActive, key: /JOIN PLAYBACK/.test(document.body.innerText) }));
+  note(`B after the dead link: ever pressed ${seen.pressed}, JOIN PLAYBACK shown ${seen.key}`);
+  assert.equal(seen.key, false, 'a dead link is not a refused play: no JOIN PLAYBACK key');
+  await pressRow(a, 'AFTER DEAD');
+  player = await onClip(a, 'clip-d.wav', 'A');
+  assert.equal(player.cross, 'anonymous', `asked again after a dead link (drawn=${player.drawnCross})`);
+  await onClip(b, 'clip-d.wav', 'B');
+  state = await graphOn(a, 'video', 20000);
+  pass(`after a dead link: the next file is heard (level ${state.level}) and the follower plays it, with no JOIN PLAYBACK key`);
+
+  await b.close();
+  const settings = a.locator('[data-dock-window="stream"] [data-room-settings-key]');
+  await settings.click();
+  const lookKey = a.locator('[data-room-look="ORCHID"]').first();
+  if (await lookKey.count()) {
+    const label = await lookKey.getAttribute('data-room-look');
+    await lookKey.click();
+    await sleep(1500);
+    state = await graphOn(a, 'video', 20000);
+    const worn = await a.evaluate(() => document.querySelector('[data-stream-bar-screen]')?.className ?? '');
+    assert.match(worn, /look-/, 'the strip wears the look');
+    const contrast = await a.evaluate(MEASURE_CONTRAST);
+    assert.ok(contrast.painted > 100 && contrast.worst >= 4.5, `words 4.5:1 over the graph in the look (worst ${contrast.worst?.toFixed(2)}, ${contrast.painted} pixels)`);
+    pass(`with the ${label} look: the graph still draws and hears (level ${state.level}), worst contrast ${contrast.worst.toFixed(2)}:1`);
+    await a.screenshot({ path: join(OUT, 'room-look.png') });
+  } else {
+    note('no look keys found in the room settings: the look was not driven');
+  }
+  const hear = await a.locator('[data-tab-listen]').count();
+  note(`[ HEAR ] keys on the room's strip: ${hear}`);
+  await context.close();
+}
+
+async function float(browser) {
+  console.log('a video file in the floating player');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await serveHere(context);
+  await context.addInitScript(ROOM_SEED);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await openRoomPage(page);
+  // PLAY on FILES goes to your own room; in somebody else's you are asked first, and the video plays on in the floating
+  // player until you answer. That is the way a file gets there here.
+  await pressRow(page, 'ALLOW CLIP');
+  await onClip(page, 'clip-a.wav', 'your room');
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const at = new Date().toISOString();
+    store.rooms.push({ id: 'drive-other-room', originalHostId: 'drive-other', originalHostLabel: 'SOMEBODY', hostId: 'drive-other', forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: at, updatedAt: at, endedAt: null, origin: 'stream', isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true });
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(store));
+    history.pushState(null, '', '/files?kind=video&watch=drive-other-room');
+  });
+  await page.waitForFunction(() => /STREAM ::/.test(document.querySelector('[data-dock-window="stream"]')?.getAttribute('aria-label') ?? ''), null, { timeout: 30000 });
+  await sleep(1000);
+  await pressRow(page, 'ALLOW AGAIN');
+  await until('the file plays in the floating player', () => page.evaluate(() => { const v = document.querySelector('[data-floating-player] video'); return v !== null && !v.paused && v.currentTime > 1; }), (x) => x, 20000);
+  const cross = await page.evaluate(() => document.querySelector('[data-floating-player] video').getAttribute('crossorigin'));
+  assert.equal(cross, 'anonymous', 'asked the way the page may hear it');
+  let state = await graphOn(page, 'video', 20000);
+  pass(`a file in the floating player: the graph hears it (level ${state.level})`);
+  await context.close();
+}
+
+/** A few seconds of tone as fragmented MP4, cut at its first fragment into an HLS init segment and one media segment. */
+async function toneAsHls(page) {
+  const base64 = await page.evaluate(async () => {
+    const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4;codecs=opus', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+    if (type === undefined) return null;
+    const context = new AudioContext();
+    await context.resume();
+    const out = context.createMediaStreamDestination();
+    const tone = context.createOscillator();
+    tone.frequency.value = 440;
+    tone.connect(out);
+    tone.start();
+    const parts = [];
+    const recorder = new MediaRecorder(out.stream, { mimeType: type });
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    recorder.start(1000);
+    await new Promise((resolve) => setTimeout(resolve, 12000));
+    await new Promise((resolve) => { recorder.onstop = resolve; recorder.stop(); });
+    await context.close();
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(text);
+  });
+  if (base64 === null) return null;
+  const bytes = Buffer.from(base64, 'base64');
+  let at = 0;
+  while (at + 8 <= bytes.length && bytes.toString('ascii', at + 4, at + 8) !== 'moof') at += bytes.readUInt32BE(at);
+  if (at + 8 > bytes.length) return null;
+  const list = ['#EXTM3U', '#EXT-X-VERSION:7', '#EXT-X-TARGETDURATION:12', '#EXT-X-PLAYLIST-TYPE:VOD', '#EXT-X-MAP:URI="init.mp4"', '#EXTINF:12.0,', 'seg0.m4s', '#EXT-X-ENDLIST', ''].join('\n');
+  return { 'tune.m3u8': Buffer.from(list), 'init.mp4': bytes.subarray(0, at), 'seg0.m4s': bytes.subarray(at) };
+}
+
+async function stream(browser) {
+  console.log('an HLS stream in your room');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await serveHere(context);
+  await context.addInitScript(ROOM_SEED);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await openRoomPage(page);
+  const files = await toneAsHls(page);
+  if (files === null) {
+    note('this browser cannot record fragmented MP4: the HLS tap was not driven');
+    await context.close();
+    return;
+  }
+  await context.route(/^https:\/\/stream\.drive\.example\.org\//, (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    const body = files[name];
+    return body === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ status: 200, contentType: name.endsWith('m3u8') ? 'application/vnd.apple.mpegurl' : 'audio/mp4', headers: { 'Access-Control-Allow-Origin': '*' }, body });
+  });
+  await pressRow(page, 'ALLOW CLIP');
+  await onClip(page, 'clip-a.wav', 'the room');
+  await page.evaluate(() => {
+    const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const room = tables.rooms.find((held) => held.origin === 'music' && held.endedAt === null);
+    const at = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const link = { url: 'https://stream.drive.example.org/tune.m3u8', kind: 'hls', title: 'DRIVE STREAM' };
+    tables.queue.push({ id, roomId: room.id, position: 99, inQueue: true, mediaItemId: null, link, series: null, addedBy: room.hostId, addedAt: at, playedAt: at, playIndex: 9 });
+    Object.assign(room, { currentEntryId: id, positionSeconds: 0, isPlaying: true, updatedAt: at });
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+    const wire = new BroadcastChannel('debaser-watch');
+    wire.postMessage({ type: 'changed', roomId: room.id });
+    wire.close();
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const held = await until('the stream is on', () => roomPlayer(page), (s) => s && s.src.startsWith('blob:'), 30000);
+  note(`stream player: ${held.paused ? 'paused' : 'playing'} ${held.time.toFixed(1)}s cross=${held.cross}`);
+  if (held.paused) await page.evaluate(() => void document.querySelector('[data-dock-window="stream"] video[data-watch-video]').play());
+  const state = await graphOn(page, 'video', 15000);
+  pass(`an HLS stream (fed by the page, no crossorigin): the graph hears it (level ${state.level})`);
+  await context.close();
+}
+
 (async () => {
   const browserPath = findChrome();
   const browser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=user-gesture-required', '--no-first-run'] });
@@ -520,13 +1005,28 @@ async function limit(browserPath) {
   } finally {
     await browser.close();
   }
-  if (ONLY.includes('room')) {
+  if (ONLY.includes('room') || ONLY.includes('strip')) {
     // The room's player starts by itself for its host; a fake sound output keeps a headless media clock running.
     const roomBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output', '--no-first-run'] });
     try {
-      await room(roomBrowser);
+      if (ONLY.includes('room')) await room(roomBrowser);
+      if (ONLY.includes('strip')) await strip(roomBrowser);
     } finally {
       await roomBrowser.close();
+    }
+  }
+  const media = [['outside', outside], ['asleep', asleep], ['rooms', rooms], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
+  if (media.length > 0) {
+    const hosts = await startHosts();
+    const mediaBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output', '--no-first-run'] });
+    try {
+      for (const [, section] of media) await section(mediaBrowser);
+    } finally {
+      await mediaBrowser.close();
+      for (const host of hosts) {
+        host.closeAllConnections();
+        host.close();
+      }
     }
   }
   if (ONLY.includes('tab')) await tab(browserPath);

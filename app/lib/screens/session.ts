@@ -1,3 +1,4 @@
+import { shareRemoteSound } from '../audio/room-screen-sound';
 import { fullscreenBox } from '../ui/whole-site-fullscreen';
 import { ScreenConnection, type ConnectionHooks, type StreamStats } from './connection';
 import { routeThroughRouterPort, type NetRoute } from './net-route';
@@ -353,6 +354,7 @@ export class ScreenSession {
     // The PC stops reading its own sound when the last listener says it no longer wants it.
     if (this.soundOn) this.connection?.sendKeys(soundMessage(false));
     this.soundOn = false;
+    shareRemoteSound(null);
     parts.audio.pause();
     parts.audio.srcObject = null;
     this.soundTrack = null;
@@ -466,6 +468,8 @@ export class ScreenSession {
         if (!this.alive(life)) return;
         this.soundTrack = track;
         parts.audio.srcObject = stream;
+        // A new connection while the sound is on: the graph follows to the new stream.
+        if (this.soundOn) shareRemoteSound(stream);
         this.resumeSound();
       },
       onKeysOpen: () => {
@@ -739,7 +743,9 @@ export class ScreenSession {
   //
   // Off until this device asks: the PC does not even read its own sound until a viewer wants it. The sound is
   // everything the PC plays (its Windows cannot leave one program out). It has an element and a volume of its own:
-  // it is never joined to the room's own players, the music bar or the sound graph, which carry on untouched.
+  // it is never joined to the room's own players or the music bar, which carry on untouched. While it plays here the
+  // sound graph behind the bar listens to it (Luke, 2026-11-29: "anything playing through the site"); it only measures,
+  // and changes neither the sound, its element nor its volume.
   // On the PC itself it is not offered, because the PC would hear this page and send that too, round and round.
 
   /**
@@ -782,6 +788,7 @@ export class ScreenSession {
     this.soundNote = '';
     if (!on) {
       this.soundOn = false;
+      shareRemoteSound(null);
       parts.audio.pause();
       this.tellPcSound(false);
       this.emit();
@@ -797,7 +804,14 @@ export class ScreenSession {
     this.soundOn = true;
     this.tellPcSound(true);
     this.emit();
-    parts.audio.play().catch(() => {
+    const playing = parts.audio.play();
+    void playing.then(
+      () => {
+        if (this.alive(life) && this.soundOn) shareRemoteSound(parts.audio.srcObject as MediaStream | null);
+      },
+      () => undefined,
+    );
+    playing.catch(() => {
       if (!this.alive(life) || !this.soundOn) return;
       // The browser will not play sound that nobody pressed a key for (sound left on at the last visit): the PC
       // is told to stop, and the key waits to be pressed.
@@ -812,6 +826,7 @@ export class ScreenSession {
   private pcSaysSound(what: number): void {
     if (what !== 2) return;
     this.soundOn = false;
+    shareRemoteSound(null);
     this.parts?.audio.pause();
     this.soundNote = SOUND_NOT_SENT;
     this.emit();

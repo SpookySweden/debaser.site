@@ -12,7 +12,7 @@ import { getMusicRepository } from '../lib/audio/repository';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { LOCAL_TRACKS, buildQueue } from '../lib/audio/tracks';
 import { useAuth } from './AuthProvider';
-import { prepareForAnalysis } from '../lib/watch/audio-tap';
+import { prepareForAnalysis, reloadingPlainly, willReloadPlainly } from '../lib/watch/audio-tap';
 import { noteHistory } from '../lib/recommender/history';
 import { everPressed, soundJustCame, soundRefused, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
 
@@ -495,6 +495,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     const onPause = () => {
       // The player holding a barred song paused it itself, and is still waiting on the reader.
       if (holding.current) return;
+      // Nor is the plain reload of a song whose host refused being asked (lib/watch/audio-tap.ts): it plays on.
+      if (reloadingPlainly(audio)) return;
 
       if (intendsToPlay.current && !audio.ended && Date.now() - swappedAt.current > 2000) {
         stopFollowing('PAUSED');
@@ -509,8 +511,11 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       setDuration(Number.NaN);
       setError(null);
     };
-    const onError = () =>
+    const onError = () => {
+      // About to be loaded again plainly: not yet a file that can't be played.
+      if (willReloadPlainly(audio)) return;
       setError("CAN'T PLAY THIS FILE.");
+    };
 
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('loadedmetadata', onDuration);
@@ -692,8 +697,17 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     if (track !== undefined && loadedSrc.current !== track.src) {
       swappedAt.current = Date.now();
       loadedSrc.current = track.src;
-      // Asked so the stream room's visualiser may hear it, only where the host allows that (lib/watch/audio-tap.ts).
-      prepareForAnalysis(audio, track.src);
+      // Asked so the sound graph and the room's visualiser may hear it (lib/watch/audio-tap.ts). A host that refuses gets
+      // the song asked for again plainly, and it plays on from here.
+      prepareForAnalysis(audio, track.src, () => {
+        if (!intendsToPlay.current) return;
+        void audio.play().catch((refusal: unknown) => {
+          if (refusal instanceof Error && refusal.name === 'AbortError') return;
+          intendsToPlay.current = false;
+          setPlaying(false);
+          setError('PRESS PLAY TO START.');
+        });
+      });
       audio.src = track.src;
       audio.load();
     } else if (track !== undefined && playing && audio.error !== null) {
@@ -711,6 +725,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     }
 
     const wouldNotPlay = () => {
+      // The start that failed because the host refused being asked: the plain reload starts it (above).
+      if (reloadingPlainly(audio)) return;
       intendsToPlay.current = false;
       // A follow cannot carry on through a browser that will not play: the follower would ask again
       // every second and the error would flash for ever.
@@ -737,7 +753,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
     // Held until a press: the bar reads as paused and says the sound is waiting; the room keeper starts it in step then.
     const heldForSound = (refusal?: unknown) => {
-      if (refusal instanceof Error && refusal.name === 'AbortError') return;
+      if ((refusal instanceof Error && refusal.name === 'AbortError') || reloadingPlainly(audio)) return;
       intendsToPlay.current = false;
       setPlaying(false);
       setSoundStartHeld(true);

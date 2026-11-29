@@ -19,6 +19,9 @@ export const GRAPH_ROLES = ['queue-next-ink', 'acid', 'sun', 'bubble', 'queue-pl
 /** The words on the black display (TrackDetails' `led` tone, the caption): white and the green title. */
 export const LED_INKS = ['ink-bar', 'acid'] as const;
 
+/** The words on a room's display under a broadcaster's look: white, and the title in the look's own readout ink. */
+export const LOOK_INKS = ['ink-bar', 'room-readout'] as const;
+
 /** The display's own black. */
 export const LED_BASE = 'hardware';
 
@@ -101,11 +104,11 @@ export type GraphColour = { rgb: Rgb; css: string; alpha: number };
 /**
  * The colours the bars wear, from the theme's values by job (`read` answers a job's colour, as the page has it now):
  * each with the most it may show. Colours too faint at their limit, or unreadable, are left out; an empty answer means
- * the graph draws nothing.
+ * the graph draws nothing. `words` names the inks on this display (`LOOK_INKS` in a room wearing a look).
  */
-export function graphPalette(read: (job: string) => string): GraphColour[] {
+export function graphPalette(read: (job: string) => string, words: readonly string[] = LED_INKS): GraphColour[] {
   const base = parseColour(read(LED_BASE));
-  const inks = LED_INKS.map((job) => parseColour(read(job)));
+  const inks = words.map((job) => parseColour(read(job)));
   if (base === null || inks.some((ink) => ink === null)) return [];
   const sure = inks as Rgb[];
   const seen = new Set<string>();
@@ -218,30 +221,46 @@ export function relayPath(videoId: string): string {
 export const RELAY_DRIFT_SECONDS = 1.5;
 
 /**
- * What the graph is listening to: the whole tab, the bar's song, your room's own video file (list 4), the relay, nothing it
- * can hear (gentle), or nothing at all.
+ * What the graph is listening to: the whole tab, the bar's song, the PC's sound over REMOTE, a video file (the floating
+ * player's or your room's), the relay, nothing it can hear (gentle), or nothing at all.
  */
-export type GraphSource = 'tab' | 'bar' | 'video' | 'relay' | 'gentle' | 'off';
+export type GraphSource = 'tab' | 'bar' | 'remote' | 'video' | 'relay' | 'gentle' | 'off';
+
+/** Whether a source is a real sound, drawn from the analyser. */
+export function heardSource(source: GraphSource): boolean {
+  return source !== 'gentle' && source !== 'off';
+}
+
+/** Which video is heard: the one that is playing, the floating player's first. A paused one never hides a playing one. */
+export function videoFrom(floatPlaying: boolean, roomPlaying: boolean): 'float' | 'room' | null {
+  if (floatPlaying) return 'float';
+  return roomPlaying ? 'room' : null;
+}
 
 /**
- * Which of those to use, in order: the tab (it hears everything) when the reader allowed it; the bar's own song when it is
- * playing and its sound can be copied; YouTube's sound through the relay while a YouTube video plays and the relay works;
- * otherwise the gentle motion while anything plays, and nothing when nothing does.
+ * Which of those to use, in order: the tab (it hears everything) when the reader allowed it, whether or not the bar knows
+ * of anything playing (a silent tab lights no bar); the bar's own song when it is playing and its sound can be copied;
+ * the PC's sound while REMOTE's `[ SOUND ]` is on; a video file's own sound; YouTube's sound through the relay while a
+ * YouTube video plays and the relay works; otherwise the gentle motion while anything plays, and nothing when nothing
+ * does.
  */
 export function pickSource(state: {
   tab: boolean;
   barPlaying: boolean;
   barHeard: boolean;
+  /** REMOTE's `[ SOUND ]` is on and the PC's sound plays here. */
+  remote?: boolean;
   videoPlaying: boolean;
-  /** The video is your room's own file and its sound can be copied (list 4). */
+  /** The video is a file (the floating player's or your room's) and its sound can be copied. */
   videoHeard?: boolean;
   relayable: boolean;
   relayFailed: boolean;
 }): GraphSource {
-  if (!state.barPlaying && !state.videoPlaying) return 'off';
   if (state.tab) return 'tab';
   if (state.barPlaying && state.barHeard) return 'bar';
-  if (!state.barPlaying && state.videoPlaying && state.videoHeard === true) return 'video';
-  if (!state.barPlaying && state.videoPlaying && state.relayable && !state.relayFailed) return 'relay';
+  if (state.remote === true) return 'remote';
+  if (!state.barPlaying && !state.videoPlaying) return 'off';
+  if (!state.barPlaying && state.videoHeard === true) return 'video';
+  if (!state.barPlaying && state.relayable && !state.relayFailed) return 'relay';
   return 'gentle';
 }

@@ -1,6 +1,6 @@
 /*
- * The stream room's visualiser (Luke, 2026-11-11): that it only ever asks to hear sound whose host allows it, so it can
- * never silence the music; that a refusal reloads the music plainly; and what the key and the visualiser draw first.
+ * The stream room's visualiser (Luke, 2026-11-11): that sound whose host allows it is heard, any other outside file is tried once and,
+ * refused, loaded plainly and played on, so it can never silence the music; and what the key and the visualiser draw first.
  * Run from the root:
  *   npx tsc app/lib/watch/audio-tap.ts app/lib/watch/visualiser.ts app/components/VisualiserToggle.tsx app/components/RoomVisualiser.tsx --rootDir app --outDir Temp/visualiser-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-visualiser.cjs
@@ -51,45 +51,142 @@ for (const src of yes) assert.equal(tap.analysableSrc(src, ORIGIN), true, `may h
 for (const src of no) assert.equal(tap.analysableSrc(src, ORIGIN), false, `never asks to hear ${src}`);
 console.log('  ok    which sound it may ask to hear');
 
-/* 2. The element: asked that way only where allowed, and a refusal reloads it plainly ---------------- */
+/* 1b. Which it may TRY to hear (BAR-GRAPH, 2026-11-29): any outside https file, until its host refuses -------- */
+const tries = [
+  ...yes,
+  '/api/web/audio/podcast/show-1/0',
+  '/api/web/audio/openverse/abc/0',
+  'https://some-podcast-host.example/ep1.mp3',
+  'https://evil.example/archive.org/x.mp3',
+];
+for (const src of tries) assert.equal(tap.mayAskForAnalysis(src, ORIGIN), true, `may try ${src}`);
+for (const src of ['http://some-host.example/a.mp3', 'file:///c:/a.mp3', '', null]) assert.equal(tap.mayAskForAnalysis(src, ORIGIN), false, `never tries ${src}`);
+assert.equal(tap.mayAskForAnalysis('http://127.0.0.1:5000/a.mp3', 'http://localhost:3000'), true, 'a plain-http page (a local server) may try plain http');
+console.log('  ok    which it may try to hear');
+
+/* 2. The element: asked that way, and a refusal reloads it plainly, plays on, and is remembered ----------------- */
 function fakeElement() {
   const attrs = new Map();
-  const listeners = {};
-  return {
+  let listeners = [];
+  const element = {
     attrs,
     loads: 0,
-    currentTime: 42,
+    currentTime: 0,
     currentSrc: 'x',
+    readyState: 0,
     error: null,
     getAttribute: (name) => (attrs.has(name) ? attrs.get(name) : null),
     removeAttribute: (name) => attrs.delete(name),
     set crossOrigin(value) {
       attrs.set('crossorigin', value);
     },
+    get crossOrigin() {
+      return attrs.get('crossorigin') ?? null;
+    },
     load() {
       this.loads += 1;
+      this.error = null;
+      this.readyState = 0;
     },
-    addEventListener: (type, fn) => (listeners[type] = fn),
+    addEventListener: (type, fn, options) => listeners.push({ type, fn, once: options?.once === true }),
+    removeEventListener: (type, fn) => (listeners = listeners.filter((l) => !(l.type === type && l.fn === fn))),
     fire(type) {
-      listeners[type]?.();
+      for (const l of listeners.filter((x) => x.type === type)) {
+        // As the browser does it: a listener taken off while the event is going round is not called.
+        if (!listeners.includes(l)) continue;
+        if (l.once) listeners = listeners.filter((x) => x !== l);
+        l.fn();
+      }
+    },
+    /** The host refuses: the load fails before anything is read. */
+    refuse() {
+      this.error = { code: 4 };
+      this.readyState = 0;
+      this.fire('error');
+    },
+    arrive() {
+      this.readyState = 1;
+      this.fire('loadedmetadata');
     },
   };
+  return element;
 }
 global.window = { location: { origin: ORIGIN } };
+
+// A host known to allow it, and a mid-song failure: loaded plainly from where it was, playing on, not held against it.
 const good = fakeElement();
-assert.equal(tap.prepareForAnalysis(good, 'https://archive.org/download/a/b.mp3'), true);
-assert.equal(good.getAttribute('crossorigin'), 'anonymous', 'an allowed host is asked the analysable way');
-good.error = { code: 4 };
+let replays = 0;
+assert.equal(tap.prepareForAnalysis(good, 'https://archive.org/download/a/b.mp3', () => (replays += 1)), true);
+assert.equal(good.getAttribute('crossorigin'), 'anonymous', 'asked the analysable way');
+good.readyState = 4;
+good.currentTime = 42;
+good.error = { code: 2 };
+assert.equal(tap.willReloadPlainly(good), true, 'the page can tell this error is about to be tried again');
 good.fire('error');
-assert.equal(good.getAttribute('crossorigin'), null, 'a refusal drops the analysable way');
+assert.equal(good.getAttribute('crossorigin'), null, 'a failure drops the analysable way');
 assert.equal(good.loads, 1, 'and loads the same song again plainly');
 assert.equal(good.currentTime, 42, 'from where it was');
-const plain = fakeElement();
-plain.attrs.set('crossorigin', 'anonymous');
-assert.equal(tap.prepareForAnalysis(plain, '/api/web/audio/podcast/show-1/0'), false);
-assert.equal(plain.getAttribute('crossorigin'), null, 'a podcast is never asked that way, even after an Archive song');
-assert.equal(tap.tapSound(plain), null, 'and the visualiser takes no copy of it');
-assert.equal(tap.tapSound(null), null, 'nor of a player that is not the room`s own');
+assert.equal(replays, 1, 'and plays it on');
+assert.equal(tap.reloadingPlainly(good), true, 'its pause and refused play while reloading are not the reader’s');
+good.arrive();
+assert.equal(tap.reloadingPlainly(good), false);
+assert.equal(tap.mayAskForAnalysis('https://archive.org/download/a/c.mp3', ORIGIN), true, 'a known host is never written off');
+
+// A podcast host that refuses: tried once, then plain, and not tried again this visit.
+const podcast = fakeElement();
+replays = 0;
+for (let i = 0; i < 2; i += 1) tap.prepareForAnalysis(podcast, 'https://refuses.example/ep1.mp3', () => (replays += 1));
+assert.equal(podcast.getAttribute('crossorigin'), 'anonymous', 'an outside host is tried');
+podcast.refuse();
+assert.equal(podcast.loads, 1, 'one reload, however often it was prepared');
+assert.equal(replays, 1);
+podcast.arrive();
+assert.equal(tap.mayAskForAnalysis('https://refuses.example/ep2.mp3', ORIGIN), false, 'that host is not tried again');
+assert.equal(tap.prepareForAnalysis(podcast, 'https://refuses.example/ep2.mp3'), false);
+assert.equal(podcast.getAttribute('crossorigin'), null);
+assert.equal(tap.tapSound(podcast), null, 'and the visualiser takes no copy of it');
+assert.equal(tap.mayAskForAnalysis('https://allows.example/ep1.mp3', ORIGIN), true, 'another host still is');
+
+// A dead link fails both ways: that is not a refusal, so its host is not written off.
+const dead = fakeElement();
+tap.prepareForAnalysis(dead, 'https://dead.example/gone.mp3');
+dead.refuse();
+dead.refuse();
+assert.equal(tap.reloadingPlainly(dead), false);
+assert.equal(tap.willReloadPlainly(dead), false, 'the second failure is the real one');
+assert.equal(dead.loads, 1);
+assert.equal(tap.mayAskForAnalysis('https://dead.example/other.mp3', ORIGIN), true);
+
+// Skipped while the plain reload is still on its way: the dropped file's listeners answer for nothing.
+const skipper = fakeElement();
+tap.prepareForAnalysis(skipper, 'https://slow.example/ep1.mp3');
+skipper.refuse();
+tap.prepareForAnalysis(skipper, 'https://slower.example/ep2.mp3');
+skipper.refuse();
+assert.equal(tap.reloadingPlainly(skipper), true, 'the next file’s own reload is still known as one');
+skipper.arrive();
+assert.equal(tap.reloadingPlainly(skipper), false);
+assert.equal(tap.mayAskForAnalysis('https://slower.example/ep3.mp3', ORIGIN), false, 'the host that refused is remembered');
+assert.equal(tap.mayAskForAnalysis('https://slow.example/ep3.mp3', ORIGIN), true, 'nothing was learned of the one skipped');
+
+// The site's own address for a podcast stands for the show's host, so a refusal is the show's, not the site's.
+const show = fakeElement();
+tap.prepareForAnalysis(show, '/api/web/audio/podcast/show-1/0');
+show.refuse();
+show.arrive();
+assert.equal(tap.mayAskForAnalysis('/api/web/audio/podcast/show-1/1', ORIGIN), false, 'the same show is not tried again');
+assert.equal(tap.mayAskForAnalysis('/api/web/audio/podcast/show-2/0', ORIGIN), true, 'another show is');
+assert.equal(tap.mayAskForAnalysis('/assets/audio/theme.mp3', ORIGIN), true, 'and the site’s own files always');
+
+// A stream the page feeds itself (HLS, DASH: a blob: source) can be listened to without asking any host.
+const stream = { id: 'tapped' };
+const fed = Object.assign(fakeElement(), { currentSrc: `blob:${ORIGIN}/1234`, captureStream: () => stream });
+assert.equal(tap.tapSound(fed), stream, 'the page holds a fed stream’s bytes: it can hear them');
+assert.equal(tap.whyDeaf(fed), null);
+const outside = Object.assign(fakeElement(), { currentSrc: 'https://refuses.example/a.mp3', captureStream: () => stream });
+assert.equal(tap.tapSound(outside), null, 'a plain outside file is still never copied');
+assert.equal(tap.whyDeaf(outside), 'host');
+assert.equal(tap.tapSound(null), null, 'nor a player that is not the room`s own');
 console.log('  ok    the element');
 
 /* 3. Looks -------------------------------------------------------------------------------------------- */
