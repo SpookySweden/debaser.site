@@ -323,4 +323,18 @@ check('a TMDB Miniseries is story, an anthology any; a film gets neither field',
   assert.equal('showType' in film || 'keywords' in film, false);
 });
 
+// What debaser.site's KINO answered on 2026-11-29 with these readings live (tmdb-tv-37606, 31132 and 1400): the site's
+// parsed copy of TMDB's answer, not TMDB's own bytes (there is no key here), words about the show left out.
+const gumballSaved = { title: 'The Amazing World of Gumball', date: '2011-05-03', language: 'en', genres: ['Animation', 'Family', 'Sci-Fi & Fantasy', 'Comedy'], showType: 'Scripted', keywords: ['cartoon cat', 'absurdist humor', 'ridiculous'], lastEpisodeMinutes: 11 };
+const regularSaved = { title: 'Regular Show', date: '2010-09-06', language: 'en', genres: ['Animation', 'Comedy', 'Action & Adventure', 'Sci-Fi & Fantasy'], runtimeMinutes: 11, showType: 'Scripted', keywords: ['time travel', 'racoon', 'slacker', 'anthropomorphism', 'park', 'high school friends'], lastEpisodeMinutes: 22 };
+const seinfeldSaved = { title: 'Seinfeld', date: '1989-07-05', language: 'en', genres: ['Comedy'], showType: 'Scripted', keywords: ['sitcom', 'new york city', 'observational comedy', 'manhattan, new york city', 'domineering', 'stand-up comedian', 'irreverent', 'sharp'], lastEpisodeMinutes: 28 };
+
+check('the real answers for Gumball, Regular Show and Seinfeld all read any', () => {
+  for (const details of [gumballSaved, regularSaved, seinfeldSaved]) {
+    assert.equal(showOrder(showCluesFromDetails(mediaRows.readDetails(details))), 'any', details.title);
+  }
+  // Seinfeld by the plain-sitcom rule: without the word it is story order.
+  assert.equal(showOrder(showCluesFromDetails({ ...seinfeldSaved, keywords: [] })), 'story');
+});
+
 console.log(`\n${passed} up-next rule checks passed`);
