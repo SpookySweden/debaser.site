@@ -128,13 +128,35 @@ async function readHost(engine: EngineId): Promise<ScreenHost> {
   }
 }
 
-/** Asks the site whether the PC's screen is there for this reader (a room opening does). The answer reaches `useScreenHost`. */
-export function askScreenHost(): void {
+/**
+ * Asks the site whether the PC's screen is there for this reader (a room opening does). The answer reaches
+ * `useScreenHost`; the promise ends once both machines' answers are in. A room opening is held to one ask in ten
+ * seconds; `pressed` (REMOTE's list opened, or TRY AGAIN) always asks, because one slow moment on the server used to
+ * leave THE PC out of the list until the page was loaded again (Luke, 2026-11-29: "it seems to be missing our engine").
+ */
+export function askScreenHost(pressed = false): Promise<void> {
   const now = Date.now();
-  if (askedAt !== 0 && now - askedAt < ASK_AGAIN_AFTER_MS) return;
+  if (!pressed && askedAt !== 0 && now - askedAt < ASK_AGAIN_AFTER_MS) return Promise.resolve();
   askedAt = now;
-  for (const engine of ENGINE_IDS) void readHost(engine).then((next) => setHost(next, engine));
+  return Promise.all(ENGINE_IDS.map((engine) => readHost(engine).then((next) => setHost(next, engine)))).then(() => undefined);
 }
+
+/**
+ * THE PC in REMOTE's list (Luke, 2026-11-29, "Yes, fix it"): listed while its engine answers; for the owner, while it
+ * does not, a line saying so with a way to ask again, instead of leaving it out without a word. Who the owner is the
+ * page knows from his other answers (his device mailbox, the server remote, THE SERVER's engine), because the site
+ * tells the owner with a silent engine and a stranger the very same "not available".
+ */
+export type PcLine = 'listed' | 'not answering' | 'asking' | 'none';
+export function pcLineFor(pcAvailable: boolean, ownerKnown: boolean, asking: boolean): PcLine {
+  if (pcAvailable) return 'listed';
+  if (!ownerKnown) return 'none';
+  return asking ? 'asking' : 'not answering';
+}
+export const PC_LINE_WORDS: Record<'not answering' | 'asking', string> = {
+  'not answering': 'THE PC :: NOT ANSWERING RIGHT NOW: TRY AGAIN',
+  asking: 'THE PC :: ASKING IT AGAIN',
+};
 
 /** Whether that machine's screen is there for this reader: only ever true for its owner, while its engine answers. */
 export function useScreenHost(engine: EngineId = 'pc'): ScreenHost {

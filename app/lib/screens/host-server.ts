@@ -46,6 +46,12 @@ export const DEFAULT_ENGINE_URL = 'http://127.0.0.1:8478';
 /** The engine is on this PC: it answers at once or it is not there. */
 export const ENGINE_TIMEOUT_MS = 2000;
 /**
+ * "Is it there?" (the REMOTE list's question) waits longer: a busy server once answered in just over two seconds and
+ * THE PC dropped out of the list (Luke, 2026-11-29: "it seems to be missing our engine"; his "Yes, fix it"). Only this
+ * question: a hello or a settings read still gives up after two.
+ */
+export const HOST_TIMEOUT_MS = 5000;
+/**
  * A change of settings is the one slow answer: the engine waits (up to five seconds) for its encoder to have made the
  * change, so that it can say what is really being sent. Normally a few milliseconds.
  */
@@ -312,7 +318,7 @@ function viewerOf(request: Request): string | null {
  */
 export async function hostAnswer(request: Request, deps: ScreensDeps = realDeps()): Promise<Response> {
   if (!(await ownerIsAsking(request, deps))) return notAvailable();
-  const answer = await askEngine(deps, '/settings', null, { method: 'GET' }, ENGINE_TIMEOUT_MS, engineOf(request));
+  const answer = await askEngine(deps, '/settings', null, { method: 'GET' }, HOST_TIMEOUT_MS, engineOf(request));
   if (answer === null || answer.status !== 200) return notAvailable();
   try {
     const settings: unknown = JSON.parse(answer.text);
