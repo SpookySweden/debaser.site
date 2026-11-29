@@ -278,6 +278,20 @@ meaningfully interactive"; `app/lib/backdrops/starfieldplus/powers.ts`):
   HOLE, NOVA at A BIG ONE, CLEAR), but only at about 20 frames a second, a busy universe included: SERVER was running a game
   at the time (TILE alone 60), and the page's own work was about 6 ms a frame against step 3's 5. Measured again in step 5.
 
+As built, step 5 (speed and polish; Luke: "make it run extremely well"):
+- **Measured.** Step 3's code and step 4's timed side by side in Node, the same seeded universe, twice: the same, about 3.0 ms
+  a frame drifting and 5.4 ms rushing, so POWERS adds nothing until it is used. The real-browser drive's 20 frames a second
+  was SERVER being busy (a game running); the old STARFIELD measured 45 in the same browser, TILE 60.
+- **Faster.** The picture no longer makes a small throwaway list for every star and body each frame (less memory for the
+  browser to clean up, 9% of the time down to 4%), and a nebula is filled only along each row's span inside its circle, its
+  shades worked out once instead of for every dot. RUSH about 18% cheaper (5.4 to 4.4 ms a frame), drifting 3.0 to 2.8.
+  The picture is the same: compared dot by dot with step 3's, nothing moves and no shade is more than 1 in 255 apart.
+- **Memory.** In a real browser, half a minute of showers and black holes (154 bodies), then CLEAR: 0.1 MB more while full,
+  1.1 MB left after (the drive's MEMORY step). The sparks live in one fixed block; the bodies are capped at 160.
+- **Already in place:** every key, option and slider has its [ EXPLAIN ] line from its tip; reduced motion is one still frame
+  that a press doesn't move; nothing scrolls sideways at 390 wide; the settings sheet fits 1366 x 768 whole; an untouched
+  sandbox runs nothing. The background stays on the page's own thread: at about 3 ms a frame a worker thread isn't needed.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

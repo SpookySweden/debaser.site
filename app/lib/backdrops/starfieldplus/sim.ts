@@ -1086,7 +1086,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // The far stars: directions only, so they turn with the camera and never come nearer.
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   for (let n = 0; n < starCount; n += 1) {
-    const [x, y, z] = [state.stars[n * 3], state.stars[n * 3 + 1], state.stars[n * 3 + 2]];
+    const x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
     const depth = x * camera.fx + y * camera.fy + z * camera.fz;
     if (depth < 0.05) continue;
     const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
@@ -1120,7 +1120,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       continue;
     }
     // Where it is (pushed about by POWERS): in RUSH the nearest of its repeats, so the cosmos never ends.
-    const [ux, uy, uz] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+    const ux = system.x + sb.off[k * 3], uy = system.y + sb.off[k * 3 + 1], uz = system.z + sb.off[k * 3 + 2];
     const bx = rush ? camera.x + wrap(ux - camera.x, REPEAT) : ux;
     const by = rush ? camera.y + wrap(uy - camera.y, REPEAT_UP) : uy;
     const bz = rush ? camera.z + wrap(uz - camera.z, REPEAT) : uz;
@@ -1155,7 +1155,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       drawn += 1;
       // A warp jump, or a rush: the sun streaks back along the way it came, longer with WARP.
       if (streak > 0.05 && trail > 0.2 && !Number.isNaN(state.lastX[k])) {
-        const [ex, ey] = [where.sx + (state.lastX[k] - where.sx) * trail, where.sy + (state.lastY[k] - where.sy) * trail];
+        const ex = where.sx + (state.lastX[k] - where.sx) * trail, ey = where.sy + (state.lastY[k] - where.sy) * trail;
         if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 3) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, sunCol, 0.25 + streak * 0.45));
       }
       state.lastX[k] = where.sx;
@@ -1176,20 +1176,24 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
           project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
           if (where.depth < NEAR_PLANE || where.depth > far) continue;
-          const [ox, oy] = [Math.floor(where.sx), Math.floor(where.sy)];
+          const ox = Math.floor(where.sx), oy = Math.floor(where.sy);
           if (ox >= 0 && ox < w && oy >= 0 && oy < h && pixels[oy * w + ox] === 0) pixels[oy * w + ox] = orbitCol;
         }
       }
       placeOnOrbit(planet, state.t, at);
-      const [px, py, pz] = [bx + at.x, by + at.y, bz + at.z];
+      const px = bx + at.x, py = by + at.y, pz = bz + at.z;
       project(camera, px, py, pz, w, h, where);
       if (where.depth < NEAR_PLANE || where.depth > far || drawn >= MOST_DRAWN) continue;
       const rad = (planet.radius * size * focal) / where.depth;
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
       if (where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
-      if (k === visiting && p < MOST_PICKED) [state.pickX[p], state.pickY[p], state.pickR[p]] = [where.sx, where.sy, rad];
+      if (k === visiting && p < MOST_PICKED) {
+        state.pickX[p] = where.sx;
+        state.pickY[p] = where.sy;
+        state.pickR[p] = rad;
+      }
       // Toward its sun, in the camera's frame.
-      const [tx, ty, tz] = [-at.x, -at.y, -at.z];
+      const tx = -at.x, ty = -at.y, tz = -at.z;
       const length = Math.hypot(tx, ty, tz) || 1;
       const col = planetColour(planet.tone);
       s.kind[drawn] = 1;
@@ -1215,7 +1219,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, where);
         if (where.depth < NEAR_PLANE) continue;
         const mcol = planetColour(moon.tone * 0.3 + 0.55);
-        const [mx, my, mz] = [-(at.x + moonAt.x), -(at.y + moonAt.y), -(at.z + moonAt.z)];
+        const mx = -(at.x + moonAt.x), my = -(at.y + moonAt.y), mz = -(at.z + moonAt.z);
         const ml = Math.hypot(mx, my, mz) || 1;
         s.kind[drawn] = 2;
         s.sx[drawn] = where.sx;
@@ -1430,6 +1434,9 @@ const NEBULAE: readonly Nebula[] = (() => {
   });
 })();
 
+const SHADES = 64;
+const shades = new Uint32Array(SHADES);
+
 function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, rush: boolean): void {
   const thick = num(values, 'nebulae') / 100;
   if (thick <= 0) return;
@@ -1453,20 +1460,26 @@ function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, pale
     const near = Math.min(1, Math.max(0, 1 - (where.depth - 500) / 600)) * Math.min(1, where.depth / cloud.r + 0.4);
     const strength = thick * near;
     if (strength <= 0.02) continue;
-    const x0 = Math.max(0, Math.floor(sx - r)) & ~1;
-    const x1 = Math.min(w - 1, Math.ceil(sx + r));
+    // Its shades worked out once (in 64 steps, finer than the eye sees through the dither), not mixed again for every dot.
+    for (let s = 0; s < SHADES; s += 1) shades[s] = mix(black, base, 0.1 + ((s + 0.5) / SHADES) * strength * 0.22);
     const y0 = Math.max(0, Math.floor(sy - r)) & ~1;
     const y1 = Math.min(h - 1, Math.ceil(sy + r));
     const rr = r * r;
     for (let y = y0; y <= y1; y += 2) {
       const dy = y - sy;
+      // Only the span of this row inside the circle, not the corners of the square round it.
+      const half = Math.sqrt(Math.max(0, rr - dy * dy));
+      const x0 = Math.max(0, Math.floor(sx - half)) & ~1;
+      const x1 = Math.min(w - 1, Math.ceil(sx + half));
+      const row = y * w;
+      const bayerRow = ((y >> 1) & 3) << 2;
       for (let x = x0 + ((y >> 1) & 1); x <= x1; x += 2) {
         const dx = x - sx;
         const d2 = (dx * dx + dy * dy) / rr;
         if (d2 >= 1) continue;
-        const k = (1 - d2) * (1 - d2) * strength;
-        const i = y * w + x;
-        if (pixels[i] === 0 && k > BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)]) pixels[i] = mix(black, base, 0.1 + k * 0.22);
+        const fall = (1 - d2) * (1 - d2);
+        const i = row + x;
+        if (pixels[i] === 0 && fall * strength > BAYER[((x >> 1) & 3) + bayerRow]) pixels[i] = shades[Math.min(SHADES - 1, Math.floor(fall * SHADES))];
       }
     }
   }

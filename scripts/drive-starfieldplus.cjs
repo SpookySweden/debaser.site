@@ -332,6 +332,34 @@ async function main() {
     assert.equal(await addedSoon((n) => n === 0), 0, 'CLEAR puts the universe back');
     await page.locator(`${WINDOW} [data-backdrop-knob="press-fling"]`).click();
     pass('CLEAR: ADDED 0 again');
+
+    console.log('MEMORY');
+    // Half a minute of showers and black holes (the bodies run to the 160 kept and the oldest go), then CLEAR: the page's
+    // memory, measured after a clean-up each time, must come back to where it was.
+    const heap = async () => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('HeapProfiler.collectGarbage');
+      await cdp.send('Performance.enable');
+      const used = (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'JSHeapUsedSize').value;
+      await cdp.detach();
+      return used / 1048576;
+    };
+    const quiet = await heap();
+    for (let n = 0; n < 18; n += 1) {
+      await page.locator(`${WINDOW} [data-backdrop-knob="${n % 6 === 5 ? 'hole' : 'shower'}"]`).click();
+      await sleep(2000);
+    }
+    const full = await addedNow();
+    const crowded = await heap();
+    await page.locator(`${WINDOW} [data-backdrop-knob="clear"]`).click();
+    await addedSoon((n) => n === 0);
+    await sleep(1000);
+    const after = await heap();
+    console.log(`      memory: ${quiet.toFixed(1)} MB calm, ${crowded.toFixed(1)} MB with ${full} bodies, ${after.toFixed(1)} MB after CLEAR`);
+    assert.ok(full >= 120, `half a minute of showers fills the sandbox (ADDED ${full})`);
+    assert.ok(crowded - quiet < 10, `a full sandbox costs under 10 MB (${(crowded - quiet).toFixed(1)} MB)`);
+    assert.ok(after - quiet < 3, `after CLEAR the memory comes back (${quiet.toFixed(1)} MB, then ${after.toFixed(1)} MB)`);
+    pass(`memory: ${(crowded - quiet).toFixed(1)} MB for a full sandbox, ${(after - quiet).toFixed(1)} MB left after CLEAR`);
     assert.deepEqual(errors, [], 'no page errors');
     await context.close();
 
@@ -340,6 +368,13 @@ async function main() {
     const tile = await cost(page);
     console.log(`      TILE: ${tile.fps.toFixed(1)} frames a second; main thread busy ${tile.busy.toFixed(0)} ms a second, scripts ${tile.script.toFixed(0)} ms`);
     console.log(`      the universe's own cost: about ${(universe.busy - tile.busy).toFixed(0)} ms of main thread a second (${((universe.busy - tile.busy) / Math.max(1, universe.fps)).toFixed(2)} ms a frame)`);
+    await context.close();
+    // The old STARFIELD also paints the whole screen every frame: if it is as slow as the universe in this browser, the
+    // machine is what limits the frames, not the universe's code.
+    ({ context, page, errors } = await open(browser, { backdrop: 'starfield' }));
+    await sleep(1500);
+    const old = await cost(page);
+    console.log(`      STARFIELD (the old one): ${old.fps.toFixed(1)} frames a second; main thread busy ${old.busy.toFixed(0)} ms a second, scripts ${old.script.toFixed(0)} ms`);
     await context.close();
 
     console.log('REDUCED MOTION, 1366 AND 390');
