@@ -6,8 +6,13 @@
  * asks that page one fixed question, whether this is the frame it made for OWN EYE, and BROWSER says yes to that frame alone: any other frame on
  * the site (the floating player, a video in a post) hears nothing back and stays silent. An address that changes inside one page, with no new
  * page loaded (a video clicked on YouTube), is said too: looked for twice a second.
+ * A browser that can't say who a frame's parent is (no `location.ancestorOrigins`; Firefox 161 has it, older Firefoxes may not): there the
+ * same question goes to both parents it may be, each aimed at that one address, so the browser hands it over only if the parent IS that page,
+ * and only that page's yes counts. Who said yes is kept here, out of the page's reach, for the worker's own checks. (0.9.1)
  */
-if (window !== window.top && window.parent === window.top && (location.ancestorOrigins[0] === 'chrome-extension://' + chrome.runtime.id || location.ancestorOrigins[0] === 'https://debaser.site')) {
+const OWN = chrome.runtime.getURL('').replace(/\/$/, '');
+const ABOVE = location.ancestorOrigins === undefined ? null : location.ancestorOrigins[0];
+if (window !== window.top && window.parent === window.top && (ABOVE === null || ABOVE === OWN || ABOVE === 'https://debaser.site')) {
   let told = '';
   let looking = 0;
   const tell = () => {
@@ -25,11 +30,15 @@ if (window !== window.top && window.parent === window.top && (location.ancestorO
     looking = setInterval(tell, 500);
     tell();
   };
-  if (location.ancestorOrigins[0] !== 'https://debaser.site') begin();
+  if (ABOVE === OWN) begin();
   else {
     addEventListener('message', (event) => {
-      if (event.source === window.parent && event.origin === 'https://debaser.site' && event.data?.see === 'own-eye') begin();
+      if (event.source !== window.parent || event.data?.see !== 'own-eye' || globalThis.debaserFramedBy !== undefined) return;
+      if (event.origin !== 'https://debaser.site' && (ABOVE !== null || event.origin !== OWN)) return;
+      globalThis.debaserFramedBy = event.origin;
+      begin();
     });
     window.parent.postMessage({ see: 'own-eye?' }, 'https://debaser.site');
+    if (ABOVE === null) window.parent.postMessage({ see: 'own-eye?' }, OWN);
   }
 }

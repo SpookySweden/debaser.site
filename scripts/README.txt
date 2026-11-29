@@ -472,6 +472,33 @@ sites (a shop with Strict, Lax and plain cookies, a page with a strict script ru
 header, a pretend sign-in page) and checks the bar is on every page of that tab and on no other tab, never on a sign-in page, that its
 keys work, and that the trip handed back holds addresses, titles and times only. Each mutant must fail. Signs in to nothing.
 
+build-firefox-extension.cjs
+---------------------------
+    node scripts/build-firefox-extension.cjs [--out <folder>]
+
+The Firefox copy of BROWSER's extension (0.9.1, SPEC-seeing-machine decision 82): extension/'s files with a manifest written for Firefox
+(the bridge on debaser.site, a sidebar, background scripts, the Firefox id, the data declaration), into a folder OUTSIDE the repository
+(default <temp>/debaser-firefox) and zipped there with manifest.json at the top, as addons.mozilla.org takes it.
+
+drive-see-firefox.cjs
+---------------------
+    node scripts/drive-see-firefox.cjs --exe <firefox.exe> [--mutant bridge|everysite] [--keep]
+
+The Firefox copy in a real Firefox (Marionette, a throwaway profile, the copy put in as a temporary add-on), on pretend https pages the
+script serves as debaser.site and www.fixturesite.test (the names pointed at this computer inside that Firefox only): put in with debaser.site
+alone, OWN WEB's two presses, the machine's frame, the site finding it over the bridge, has, hold, words without any box, a frame on the page
+that can't speak through the bridge, REAL PAGE's bar and trip, no bar in another tab, and with EVERY SITE allowed no frame rule without a site
+named. The real own-eye.ts runs on the pretend page. The mutants (bridge: the bridge passing on what any frame posts; everysite: the rule
+for every site with no site named, which broke a shown page's embeds) must each fail. Signs in to nothing.
+
+sign-firefox.cjs
+----------------
+    node scripts/sign-firefox.cjs [--submit]
+
+Sends the Firefox copy to addons.mozilla.org, LISTED. Luke's own key, read from .env.local only (AMO_JWT_ISSUER, AMO_JWT_SECRET; his steps
+in docs/extension-store/firefox.md); without it, it refuses before anything is built. Without --submit it builds and checks, and sends
+nothing. --submit only when the coordinator has relayed that the key is in place. Never prints the key.
+
 drive-bookmark-key.cjs
 ----------------------
 BROWSER's bookmarks-bar key (the lenses as a bookmark, no install) pressed in a real browser on pretend pages the script serves, each with a

@@ -6,6 +6,9 @@ store,Firefox, straight from our site,Bookmarks-bar key (no install)" (the Chrom
 from the extension as it is (`extension/`, version in its manifest); change this file when it changes. Store rules checked 2026-11-27 against
 Microsoft's and Google's own pages (Sources, below).
 
+Firefox (Luke, 2026-11-29: "On Mozilla's store too"): its own page, `firefox.md` in this folder (Luke's account and key steps, the listing
+in `firefox-listing.json`, and what each permission is for there).
+
 ## What is ready
 - **The zip for the store**: https://debaser.site/api/extension/store-zip (always the version the site runs). The extension as people load it
   by hand, but its manifest has no `key` line (a store gives the extension its own id). No `update_url`; "Chrome" is in neither its name nor
@@ -82,6 +85,9 @@ is built), LOW-FI (plain, in the site's colours) and YOUR THEME.
   (OWN WEB). Never what is typed in a box, never a password, never a page in an ordinary tab. STOP KEEPING turns it off at once.
 - IMPORT FROM THIS BROWSER offers the sites your browser has been to in the last 30 days; the browser asks first, and the permission is given
   back at once. Nothing of it leaves your browser.
+- REAL PAGE (since 0.9.0): BROWSER can send its own tab to the page itself, with BROWSER's bar along the top; the bar is never put on a
+  sign-in, bank or payment page, nor in a tab BROWSER didn't send. Back on BROWSER, the address and title of each page of that trip go into
+  your HISTORY there; never a word of the pages.
 
 ## Privacy tab
 **Single purpose**: shows websites the user chooses inside debaser.site's BROWSER, signed in as the user, and changes how a page looks (lenses)

@@ -8,7 +8,17 @@
 export const CHROME_STORE_ID = '';
 export const EDGE_STORE_ID = '';
 
-export type ExtensionFrom = 'zip' | 'chrome' | 'edge';
+/**
+ * Firefox's store, addons.mozilla.org (Luke, 2026-11-29: "On Mozilla's store too"): the listing's own name in its address, empty until Mozilla
+ * has checked it and Luke has it. Until then the EXTENSION window in Firefox says it is coming, in words, with no key to press.
+ */
+export const FIREFOX_LISTING = '';
+
+/** `firefox`: the Firefox copy, which only comes from Mozilla's store (Firefox puts in nothing Mozilla hasn't signed). */
+export type ExtensionFrom = 'zip' | 'chrome' | 'edge' | 'firefox';
+
+/** Firefox's store page for it, once it is listed; null until then. */
+export const firefoxStorePage = (): string | null => (/^[a-z0-9-]{1,60}$/.test(FIREFOX_LISTING) ? `https://addons.mozilla.org/firefox/addon/${FIREFOX_LISTING}/` : null);
 
 /** Each store's page for it, where it is put in with one press. */
 export const STORE_PAGE: Record<'chrome' | 'edge', (id: string) => string> = {

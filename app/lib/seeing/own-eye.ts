@@ -22,11 +22,79 @@ const COPIES: { id: string; from: ExtensionFrom }[] = [
 /** The copy that answered last: a store's before the zip's when both are in. */
 let talkingTo = EXTENSION_ID;
 
+/*
+ * Firefox (extension 0.9.1; Luke, 2026-11-29: "On Mozilla's store too"): a page there can't reach an extension directly. The Firefox copy
+ * puts a small script on this site's pages (extension/bridge.js) that passes on what this page posts to itself, and posts the answer back
+ * the same way; anything a frame inside the page posts has another source, and both sides drop it. Edge and Chrome never use it.
+ */
+export const isFirefox = (): boolean => typeof navigator !== 'undefined' && /\bFirefox\//.test(navigator.userAgent);
+const BRIDGE = 'firefox';
+let bridgeNumber = 0;
+type Bridged = { kind: string; n: number; value: unknown };
+/** Hears what the bridge posts to this page, for one number: from this page's own window only, at its own address. */
+function hearBridge(n: number, hear: (said: Bridged) => void): () => void {
+  const listen = (event: MessageEvent) => {
+    if (event.source !== window || event.origin !== window.location.origin || field(event.data, 'debaser') !== 'from-extension' || field(event.data, 'n') !== n) return;
+    const kind = field(event.data, 'kind');
+    hear({ kind: typeof kind === 'string' ? kind : '', n, value: field(event.data, kind === 'answer' ? 'answer' : 'message') });
+  };
+  window.addEventListener('message', listen);
+  return () => window.removeEventListener('message', listen);
+}
+const toBridge = (said: Record<string, unknown>): void => window.postMessage({ debaser: 'to-extension', ...said }, window.location.origin);
+
+function sayOverBridge(message: unknown, wait: number): Promise<unknown> {
+  return new Promise((done) => {
+    bridgeNumber += 1;
+    const n = bridgeNumber;
+    const finish = (value: unknown) => {
+      stop();
+      window.clearTimeout(timer);
+      done(value ?? null);
+    };
+    const stop = hearBridge(n, (said) => said.kind === 'answer' && finish(said.value));
+    const timer = window.setTimeout(() => finish(null), wait);
+    toBridge({ kind: 'say', n, message });
+  });
+}
+
+/** The hold over the bridge, shaped as a browser's own line to an extension. */
+function lineOverBridge(): HeldPort {
+  bridgeNumber += 1;
+  const n = bridgeNumber;
+  const heard: ((value: unknown) => void)[] = [];
+  const gone: (() => void)[] = [];
+  let open = true;
+  const stop = hearBridge(n, (said) => {
+    if (said.kind === 'line') for (const hear of heard) hear(said.value);
+    else if (said.kind === 'gone' && open) {
+      open = false;
+      stop();
+      for (const hear of gone) hear();
+    }
+  });
+  toBridge({ kind: 'connect', n });
+  return {
+    onMessage: { addListener: (hear) => void heard.push(hear) },
+    onDisconnect: { addListener: (hear) => void gone.push(hear) },
+    postMessage: (message) => {
+      if (!open) throw new Error('the line is gone');
+      toBridge({ kind: 'post', n, message });
+    },
+    disconnect: () => {
+      if (!open) return;
+      open = false;
+      stop();
+      toBridge({ kind: 'disconnect', n });
+    },
+  };
+}
+
 function say(message: unknown, to = talkingTo, wait = 1500): Promise<unknown> {
   return new Promise((done) => {
     const own = runtime();
     if (own?.sendMessage === undefined) {
-      done(null);
+      done(isFirefox() ? sayOverBridge(message, wait) : null);
       return;
     }
     const timer = window.setTimeout(() => done(null), wait);
@@ -55,7 +123,9 @@ export type ExtensionFound = { version: string; from: ExtensionFrom; copies: num
 
 /** Which copy is in (a store's first), its version, and how many copies answered; null when none is here: silence is an answer. */
 export async function extensionFound(): Promise<ExtensionFound> {
-  const answers = await Promise.all(COPIES.map(async (copy) => ({ ...copy, version: versionOf(await say({ see: 'ping' }, copy.id)) })));
+  // Firefox: the one copy there is, from Mozilla's store, through the bridge.
+  const copies = runtime()?.sendMessage === undefined && isFirefox() ? [{ id: BRIDGE, from: 'firefox' as const }] : COPIES;
+  const answers = await Promise.all(copies.map(async (copy) => ({ ...copy, version: versionOf(await say({ see: 'ping' }, copy.id)) })));
   const here = answers.filter((copy) => copy.version !== null);
   const chosen = here.find((copy) => copy.from !== 'zip') ?? here[0];
   if (chosen === undefined || chosen.version === null) return null;
@@ -201,8 +271,8 @@ const HELD_AGAIN_MOST = 5;
 /** BROWSER's page, held open to the extension while it is drawn: an added site may then be framed in its tabs. What a framed page says is a stranger's. */
 export function holdOwnEye(onAt: (href: string, title: string) => void, onErased: (href: string, selector: string) => void = () => undefined): OwnEyeHold {
   const own = (globalThis as typeof globalThis & { chrome?: { runtime?: { connect?: (id: string, info: { name: string }) => HeldPort } } }).chrome?.runtime;
-  if (own?.connect === undefined) return { lens: () => 'unheard', release: () => undefined };
-  const connect = own.connect;
+  if (own?.connect === undefined && !isFirefox()) return { lens: () => 'unheard', release: () => undefined };
+  const connect: (id: string, info: { name: string }) => HeldPort = own?.connect ?? (() => lineOverBridge());
   let port: HeldPort | null = null;
   let released = false;
   let tries = 0;

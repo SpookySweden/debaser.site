@@ -33,6 +33,11 @@ paths:
   had them, never a word of the page; the extension forgets the trip once handed back. A change to it re-runs
   `scripts/drive-see-real.cjs` and its mutants `neverbar`, `anytab`, `words`, `lostsight` (each must fail). No new extension permission without
   stopping to ask.
+- FIREFOX (0.9.1, SPEC decision 82): the Firefox copy is built from the same files (`scripts/build-firefox-extension.cjs`); its one extra is
+  `bridge.js` on debaser.site, top frame only, passing on only what the page posts to itself, and the worker hears it only in a copy with
+  no `externally_connectable`. A change to the extension's talking, the bridge or the Firefox manifest re-runs
+  `scripts/drive-see-firefox.cjs` and its mutants `bridge`, `everysite` (each must fail). Mozilla's key is Luke's, read from `.env.local` by
+  `scripts/sign-firefox.cjs` only; no submit without the coordinator relaying his word.
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

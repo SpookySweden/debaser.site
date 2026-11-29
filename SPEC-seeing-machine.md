@@ -296,6 +296,33 @@ Each can be changed later by saying so.
     not needed; the two 0.8.3 items wait (the hand-on can't name where a page is sent; reading the robot-check title would read a page
     while OWN WEB is off). Proved by `scripts/drive-see-real.cjs` (the extension, in a real Edge-class browser) and the drive's `real`
     section (the site).
+82. **Firefox, on Mozilla's store** (extension 0.9.1). LUKE, 2026-11-29, to "BROWSER in Firefox: Firefox only installs extensions
+    Mozilla has signed, and signing needs a free Mozilla developer account that is yours. How do you want to do it?": "On Mozilla's
+    store too". To "so the debaser.site page and the extension can talk at all in Firefox, the Firefox copy needs one extra
+    permission. At install Firefox shows it as "Access your data for debaser.site". The Edge copy is unchanged. Allow it?": "Allow it
+    (Recommended)". To "Firefox asks every add-on to declare, at install, what it sends ... How should it be declared?": "Both, up front
+    (Recommended)" (browsingActivity and websiteContent, required). To "may the builder download Mozilla's own checking tool
+    (addons-linter, a free package from npm) and run it once on SERVER against the Firefox copy ...?": "Yes, download and run it
+    (Recommended)" (one download into a throwaway folder outside the repo, one run, nothing added to package.json).
+    Built: the same files as the Edge copy; `scripts/build-firefox-extension.cjs` writes the Firefox manifest (no key, sidebar for the
+    side panel, background scripts, gecko id `seeing-machine@debaser.site`, Firefox 140 or newer, the data declaration) and adds
+    `extension/bridge.js` on debaser.site's pages, top frame only: Firefox has no `externally_connectable`, so debaser.site's page posts
+    to itself and the bridge passes that on, nothing from a frame inside the page, answering the page alone and reading nothing of it.
+    The worker hears the bridge only in a copy with no direct line, from its own script on a debaser.site page in a tab's top frame,
+    through the same door as the direct line. Found while building: Firefox 161 refuses a frame rule chosen by a page's headers
+    ("Unexpected property responseHeaders"), so in Firefox a site added by name has its framing headers replaced (script-safety rules off
+    with them, as adding by name says, decision 67), and under EVERY SITE alone nothing is lifted: a rule with no header condition
+    would also tell every video or widget inside a shown page that only debaser.site may hold it (the code-reviewer's finding before
+    the push), so a page that refuses frames says it didn't show and offers ADD, REAL PAGE and a tab (Edge and Chrome keep the four
+    rules by header). Firefox 161 has
+    `location.ancestorOrigins`; for a browser without it, frame.js asks each parent it may be, aimed at that one address. The site talks
+    over the bridge in Firefox only (`isFirefox`), and never tells the Firefox copy "an update is ready on debaser.site" (Mozilla's
+    store brings it). The EXTENSION window in Firefox: Mozilla's store page once listed (`FIREFOX_LISTING`), words and the bookmarks-bar
+    key until then. Signing: `scripts/sign-firefox.cjs`, the LISTED channel, Luke's own key read from `.env.local` only, refused without
+    it; nothing is sent until the coordinator relays that the key is in place. Mozilla's robot checks each version in minutes; its
+    people may review it, which can take days, and every update waits. Until it is listed, Firefox readers have the bookmarks-bar key,
+    INSIDE DEBASER signed out (decision 76), FROM THE HOUSE where it is open to them, and PLAIN TAB. addons-linter 10.16.0: no errors.
+    Proved by `scripts/drive-see-firefox.cjs` (the real Firefox copy in Firefox 161, 12 steps; mutants `bridge` and `everysite` each fail).
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

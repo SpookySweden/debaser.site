@@ -195,10 +195,11 @@ export const isNamed = async (address) => (await allowedSites()).includes(siteOf
 /**
  * What a page shown here is told in place of its own no-framing line: it may be framed by itself, by BROWSER's page and by the machine's, and by
  * the sites named beside them (the ones added by name, as before), each directly. A page it frames in turn is told the same, so a page shown
- * here can't put a third site inside itself with that site's protection gone.
+ * here can't put a third site inside itself with that site's protection gone. `id` is the extension's id, or (0.9.1, Firefox, where each
+ * browser gives it its own address) its whole address.
  */
 export const framedBy = (id, sites = []) =>
-  ["frame-ancestors 'self'", SITE, 'chrome-extension://' + id, ...sites.slice(0, 100).flatMap((site) => (/^[\d.]+$/.test(site) ? ['https://' + site] : ['https://' + site, 'https://*.' + site]))].join(' ');
+  ["frame-ancestors 'self'", SITE, id.includes('://') ? id : 'chrome-extension://' + id, ...sites.slice(0, 100).flatMap((site) => (/^[\d.]+$/.test(site) ? ['https://' + site] : ['https://' + site, 'https://*.' + site]))].join(' ');
 
 /**
  * What a page's own Content-Security-Policy says besides who may frame it: its script-safety rules. A page whose one policy holds both can't be

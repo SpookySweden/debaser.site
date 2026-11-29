@@ -38,6 +38,12 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   });
 });
 
+// Firefox (0.9.1): a page there can't see who its parent is, so frame.js asks; the yes goes to this page's own frame and to nothing else.
+addEventListener('message', (event) => {
+  if (event.source === null || event.source !== frame.contentWindow || frame.hidden || event.data?.see !== 'own-eye?' || !/^https?:\/\//.test(event.origin)) return;
+  event.source.postMessage({ see: 'own-eye' }, event.origin);
+});
+
 /** A press that adds sites by name (and everything under their names, in one box of the browser's), then shows the page again. */
 const adding = (read, sites) => async () => {
   if (await chrome.permissions.request({ origins: originsOfAll(sites) })) {

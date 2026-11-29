@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BOOKMARK_THEME_SLOT, bookmarkAddress } from '../lib/seeing/bookmark-key';
 import { changeExtensionSettings, extensionState, extensionStateOnServer, folderCanBePicked, forgetExtensionFolder, installIntoFolder, lookForExtension, pickExtensionFolder, subscribeToExtension, updateExtension, type ExtensionState } from '../lib/seeing/extension-store';
-import { STORE_PAGE, storeIdFor } from '../lib/seeing/extension-ids';
-import { OWN_EYE_LENSES, openOwnEyeSites, ownEyeTheme } from '../lib/seeing/own-eye';
+import { firefoxStorePage, STORE_PAGE, storeIdFor } from '../lib/seeing/extension-ids';
+import { isFirefox, OWN_EYE_LENSES, openOwnEyeSites, ownEyeTheme } from '../lib/seeing/own-eye';
 import { closeExtensionWindow, extensionWindowState, subscribeToExtensionWindow } from '../lib/ui/extension-window';
 import { PLATE, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { subscribeToTheme, themeState } from '../lib/ui/theme-slot';
@@ -15,17 +15,21 @@ import { explain, NOTE } from '../lib/ui/explain';
 /** How long after a page opens the keeper asks: after everything the page itself needs. */
 const ASK_AFTER_MS = 5000;
 
-/** Chrome or Edge: the extensions page has its own address in each, and each has its own store. Anything else built on Chrome is Chrome here. */
-export type Browser = 'chrome' | 'edge';
+/**
+ * Chrome, Edge or Firefox: the extensions page has its own address in each, and each has its own store. Anything else built on Chrome is
+ * Chrome here. Firefox (0.9.1) takes it only from Mozilla's store.
+ */
+export type Browser = 'chrome' | 'edge' | 'firefox';
 const browserIn = (): Browser => {
+  if (isFirefox()) return 'firefox';
   const brands = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } }).userAgentData?.brands ?? [];
   return brands.some((each) => each.brand === 'Microsoft Edge') || /\bEdg\//.test(navigator.userAgent) ? 'edge' : 'chrome';
 };
 const never = () => () => undefined;
 
-/** The stores' ids as the window uses them: the ones in extension-ids.ts, or a check's. */
-export type Stores = { chrome: string | null; edge: string | null };
-const STORES: Stores = { chrome: storeIdFor('chrome'), edge: storeIdFor('edge') };
+/** The stores' ids as the window uses them: the ones in extension-ids.ts, or a check's (`firefox`: its store page, once listed). */
+export type Stores = { chrome: string | null; edge: string | null; firefox?: string | null };
+const STORES: Stores = { chrome: storeIdFor('chrome'), edge: storeIdFor('edge'), firefox: firefoxStorePage() };
 
 /**
  * The extension kept up to date, and its window (Luke, 2026-11-23: "if you don't have it or it needs an update, it makes you get it first";
@@ -74,22 +78,26 @@ const TRUST = "IT LETS THIS SITE CHANGE THE EXTENSION'S CODE: WHOEVER RUNS THIS 
  */
 const BOOKMARK_WONT =
   'WHERE IT WON\'T WORK: ON A PAGE THAT ALLOWS NO SCRIPTS AT ALL (A RAW FILE ON GITHUB, FOR ONE), ON YOUR BROWSER\'S OWN PAGES (SETTINGS, A NEW TAB, ITS ADD-ONS STORE) AND IN A PDF. IT SIGNS YOU IN TO NOTHING AND SHOWS NOTHING INSIDE DEBASER: IT IS THE LENSES AND MEDIA ONLY. TRIED IN EDGE, CHROME AND FIREFOX, EVEN ON PAGES WITH STRICT SCRIPT RULES.';
-const STORE_NAME: Record<Browser, string> ={ chrome: 'THE CHROME WEB STORE', edge: 'THE EDGE ADD-ONS STORE' };
+const STORE_NAME: Record<Browser, string> ={ chrome: 'THE CHROME WEB STORE', edge: 'THE EDGE ADD-ONS STORE', firefox: 'FIREFOX ADD-ONS' };
+/** Its store's name for the copy that answered. */
+const storeNameOf = (from: ExtensionState['from']): string => STORE_NAME[from === 'edge' || from === 'firefox' ? from : 'chrome'];
+const isFromStore = (from: ExtensionState['from']): boolean => from === 'chrome' || from === 'edge' || from === 'firefox';
 
-/** The store this browser gets it from, once that store has it: Edge's own, or Chrome's (Edge can take Chrome's too, once allowed). */
+/** The store this browser gets it from, once that store has it: Edge's own, or Chrome's (Edge can take Chrome's too, once allowed); Firefox's own. */
 function storeFor(browser: Browser, stores: Stores): { page: string; name: string; note: string | null } | null {
+  if (browser === 'firefox') return stores.firefox ? { page: stores.firefox, name: STORE_NAME.firefox, note: null } : null;
   if (browser === 'edge' && stores.edge !== null) return { page: STORE_PAGE.edge(stores.edge), name: STORE_NAME.edge, note: null };
   if (stores.chrome === null) return null;
   return { page: STORE_PAGE.chrome(stores.chrome), name: STORE_NAME.chrome, note: browser === 'edge' ? 'EDGE ASKS YOU TO ALLOW EXTENSIONS FROM OTHER STORES FIRST: SAY YES.' : null };
 }
 
 export function ExtensionBody({ state, canPick, browser = 'chrome', stores = STORES }: { state: ExtensionState; canPick: boolean; browser?: Browser; stores?: Stores }) {
-  const fromStore = state.from === 'chrome' || state.from === 'edge';
+  const fromStore = isFromStore(state.from);
   return (
     <div className="space-y-2 p-2 text-label text-ink" data-extension={state.kind}>
       {state.kind === 'asking' ? <p>LOOKING...</p> : null}
-      {state.kind === 'unable' ? <p>IT WORKS IN CHROME AND EDGE, ON A COMPUTER.</p> : null}
-      {state.kind === 'missing' ? <Get state={state} canPick={canPick} browser={browser} stores={stores} /> : null}
+      {state.kind === 'unable' ? <p>IT WORKS IN CHROME, EDGE AND FIREFOX, ON A COMPUTER.</p> : null}
+      {state.kind === 'missing' ? browser === 'firefox' ? <GetFirefox stores={stores} /> : <Get state={state} canPick={canPick} browser={browser} stores={stores} /> : null}
       {state.kind === 'old' ? <Update state={state} canPick={canPick} browser={browser} /> : null}
       {state.kind === 'current' ? <Settings state={state} canPick={canPick} browser={browser} /> : null}
       {state.said !== null ? <p role="status">{state.said}</p> : null}
@@ -166,7 +174,7 @@ const Download = ({ words, version }: { words: string; version: string | null })
 
 /** The extensions page's address, copied: a site can't open that page, or link to it. */
 function CopyPage({ browser }: { browser: Browser }) {
-  const page = `${browser}://extensions`;
+  const page = browser === 'firefox' ? 'about:addons' : `${browser}://extensions`;
   const [copied, setCopied] = useState(false);
   const copy = () => {
     void navigator.clipboard
@@ -186,6 +194,30 @@ const ItsIn = () => (
     [ IT&apos;S IN ]
   </button>
 );
+
+/**
+ * Firefox (0.9.1; Luke, 2026-11-29: "On Mozilla's store too"): Firefox puts in only what Mozilla has signed, so there is no folder or zip to
+ * load by hand. From Mozilla's store once it is listed; until then, words, and the bookmarks-bar key below, which works in Firefox now.
+ */
+function GetFirefox({ stores }: { stores: Stores }) {
+  const store = storeFor('firefox', stores);
+  return (
+    <section className="space-y-2" data-firefox-get={store === null ? 'waiting' : 'listed'}>
+      <h3 className={TITLE_BAR_INACTIVE}>GET IT FIRST</h3>
+      {store === null ? (
+        <p>IN FIREFOX IT COMES FROM FIREFOX ADD-ONS, MOZILLA&apos;S OWN STORE, ONCE MOZILLA HAS CHECKED IT: NOT YET. FIREFOX PUTS IN NOTHING MOZILLA HASN&apos;T CHECKED, SO THERE IS NOTHING TO DOWNLOAD HERE. UNTIL THEN THE BOOKMARKS-BAR KEY BELOW WORKS IN FIREFOX, AND BROWSER SHOWS PAGES IN A TAB OF YOUR OWN, OR FROM THE HOUSE WHERE THE HOUSE IS OPEN TO YOU.</p>
+      ) : (
+        <>
+          <a href={store.page} target="_blank" rel="noopener noreferrer" className={PLATE_MAIN} data-store-page {...explain("Opens the DEBASER extension's page in Firefox Add-ons, Mozilla's own store, where one press puts it in.", 'From the store it updates itself, like any add-on, once Mozilla has checked each new version.', NOTE.leaves)}>
+            [ GET IT FROM {store.name} ↗ ]
+          </a>
+          <p>ONE PRESS THERE, AND IT KEEPS ITSELF UP TO DATE. FIREFOX SAYS WHAT IT MAY DO BEFORE IT GOES IN: READ DEBASER.SITE SO THE TWO CAN TALK, AND SEND PAGE ADDRESSES AND, ONLY IF YOU SWITCH ON OWN WEB, A PAGE&apos;S WORDS, TO DEBASER.SITE.</p>
+          <ItsIn />
+        </>
+      )}
+    </section>
+  );
+}
 
 function Get({ state, canPick, browser, stores }: { state: ExtensionState; canPick: boolean; browser: Browser; stores: Stores }) {
   const store = storeFor(browser, stores);
@@ -240,7 +272,7 @@ function Get({ state, canPick, browser, stores }: { state: ExtensionState; canPi
 }
 
 function Update({ state, canPick, browser }: { state: ExtensionState; canPick: boolean; browser: Browser }) {
-  if (state.from === 'chrome' || state.from === 'edge') {
+  if (isFromStore(state.from)) {
     // From a store, more than one version behind: the store updates it; the extensions page can hurry it.
     return (
       <section className="space-y-2">
@@ -248,9 +280,15 @@ function Update({ state, canPick, browser }: { state: ExtensionState; canPick: b
         <p>
           YOU HAVE {state.version}. THIS IS {state.newest}.
         </p>
-        <p>
-          THE STORE UPDATES IT BY ITSELF. TO HAVE IT NOW: <CopyPage browser={browser} /> PASTE IT INTO THE ADDRESS BAR, TURN ON &ldquo;Developer mode&rdquo; AND PRESS &ldquo;Update&rdquo;.
-        </p>
+        {state.from === 'firefox' ? (
+          <p>
+            FIREFOX ADD-ONS UPDATES IT BY ITSELF ONCE MOZILLA HAS CHECKED THE NEW ONE, WHICH CAN TAKE DAYS. TO ASK SOONER: <CopyPage browser="firefox" /> PASTE IT INTO THE ADDRESS BAR, PRESS THE COG AND &ldquo;Check for Updates&rdquo;.
+          </p>
+        ) : (
+          <p>
+            THE STORE UPDATES IT BY ITSELF. TO HAVE IT NOW: <CopyPage browser={browser} /> PASTE IT INTO THE ADDRESS BAR, TURN ON &ldquo;Developer mode&rdquo; AND PRESS &ldquo;Update&rdquo;.
+          </p>
+        )}
         <ItsIn />
       </section>
     );
@@ -282,7 +320,7 @@ function Update({ state, canPick, browser }: { state: ExtensionState; canPick: b
 
 function Settings({ state, canPick, browser }: { state: ExtensionState; canPick: boolean; browser: Browser }) {
   const { settings } = state;
-  const fromStore = state.from === 'chrome' || state.from === 'edge';
+  const fromStore = isFromStore(state.from);
   return (
     <>
       {(state.copies ?? 0) > 1 ? (
@@ -319,8 +357,8 @@ function Settings({ state, canPick, browser }: { state: ExtensionState; canPick:
           {fromStore ? (
             <p data-from-store>
               {state.checking
-                ? `VERSION ${state.version}, FROM ${STORE_NAME[state.from === 'edge' ? 'edge' : 'chrome']}. THE STORE IS STILL CHECKING THE NEW ONE (${state.newest}): IT UPDATES BY ITSELF.`
-                : `VERSION ${state.version}, THE NEWEST, FROM ${STORE_NAME[state.from === 'edge' ? 'edge' : 'chrome']}: IT UPDATES BY ITSELF.`}
+                ? `VERSION ${state.version}, FROM ${storeNameOf(state.from)}. THE STORE IS STILL CHECKING THE NEW ONE (${state.newest}): IT UPDATES BY ITSELF.`
+                : `VERSION ${state.version}, THE NEWEST, FROM ${storeNameOf(state.from)}: IT UPDATES BY ITSELF.`}
             </p>
           ) : (
             <p>VERSION {state.version}, THE NEWEST.</p>

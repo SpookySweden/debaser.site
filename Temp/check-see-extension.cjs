@@ -37,7 +37,9 @@ assert.ok(read('machine.js').includes("await chrome.permissions.remove({ permiss
 assert.equal(manifest.content_scripts, undefined, 'and on no page until it is asked');
 // (2026-11-27) and in one of BROWSER's tabs on debaser.site, where OWN EYE shows a page in a frame too.
 assert.equal(read('frame.js').replace(/^\/\*[\s\S]*?\*\/\n/, ''), [
-  "if (window !== window.top && window.parent === window.top && (location.ancestorOrigins[0] === 'chrome-extension://' + chrome.runtime.id || location.ancestorOrigins[0] === 'https://debaser.site')) {",
+  "const OWN = chrome.runtime.getURL('').replace(/\\/$/, '');",
+  "const ABOVE = location.ancestorOrigins === undefined ? null : location.ancestorOrigins[0];",
+  "if (window !== window.top && window.parent === window.top && (ABOVE === null || ABOVE === OWN || ABOVE === 'https://debaser.site')) {",
   "  let told = '';",
   '  let looking = 0;',
   '  const tell = () => {',
@@ -55,16 +57,20 @@ assert.equal(read('frame.js').replace(/^\/\*[\s\S]*?\*\/\n/, ''), [
   '    looking = setInterval(tell, 500);',
   '    tell();',
   '  };',
-  "  if (location.ancestorOrigins[0] !== 'https://debaser.site') begin();",
+  '  if (ABOVE === OWN) begin();',
   '  else {',
   "    addEventListener('message', (event) => {",
-  "      if (event.source === window.parent && event.origin === 'https://debaser.site' && event.data?.see === 'own-eye') begin();",
+  "      if (event.source !== window.parent || event.data?.see !== 'own-eye' || globalThis.debaserFramedBy !== undefined) return;",
+  "      if (event.origin !== 'https://debaser.site' && (ABOVE !== null || event.origin !== OWN)) return;",
+  '      globalThis.debaserFramedBy = event.origin;',
+  '      begin();',
   '    });',
   "    window.parent.postMessage({ see: 'own-eye?' }, 'https://debaser.site');",
+  '    if (ABOVE === null) window.parent.postMessage({ see: \'own-eye?\' }, OWN);',
   '  }',
   '}',
   '',
-].join('\n'), "what runs on an added site says where it is, in the machine's frame or the one frame BROWSER made for OWN EYE (asked of BROWSER's page, 2026-11-28: no other frame on the site is answered for), once for each address it is at (the morning's gap G1, 2026-11-27: a video clicked on YouTube changes the address with no new page), and nothing else");
+].join('\n'), "(0.9.1: its own address read the same way in Firefox, moz-extension://, and where a browser can't say who the parent is, the question aimed at each parent it may be, only that one's yes taken) what runs on an added site says where it is, in the machine's frame or the one frame BROWSER made for OWN EYE (asked of BROWSER's page, 2026-11-28: no other frame on the site is answered for), once for each address it is at (the morning's gap G1, 2026-11-27: a video clicked on YouTube changes the address with no new page), and nothing else");
 // The other half: BROWSER's page says yes to its own OWN EYE frame, and to no other window that asks.
 assert.ok(read('../app/components/seeing/SeeingOwnFrame.tsx').includes("if (from === null || from === undefined || event.source !== from || (event.data as { see?: unknown } | null)?.see !== 'own-eye?') return;"), "BROWSER answers the frame it made, and nobody else");
 // (2026-11-27, the morning's gaps) G2: the page BROWSER's ADD key opens for a site that stops itself in a frame has the ADD key on it. G3: every
@@ -97,6 +103,31 @@ const id = [...crypto.createHash('sha256').update(Buffer.from(manifest.key, 'bas
 const ownEye = require('./see-extension-out/lib/seeing/own-eye.js');
 assert.equal(ownEye.EXTENSION_ID, id, 'the site asks for the extension with this key');
 assert.ok(read('README.md').includes(id));
+// (0.9.1; Luke, 2026-11-29: "On Mozilla's store too", "Allow it (Recommended)", "Both, up front (Recommended)") The Firefox copy: the same files,
+// a manifest written by scripts/build-firefox-extension.cjs. The one thing it adds is bridge.js on debaser.site's pages, top frame only (Firefox
+// has no externally_connectable); no other permission, and it says up front what it sends. The bridge passes on only what the page posts to
+// itself (scripts/drive-see-firefox.cjs, mutant `bridge`, proves it in Firefox), and the worker hears it only in a copy with no direct line.
+{
+  const { firefoxManifest, GECKO_ID } = require('../scripts/build-firefox-extension.cjs');
+  const fox = firefoxManifest(manifest);
+  assert.deepEqual([...fox.permissions].sort(), ['activeTab', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage'], 'Firefox: the same permissions but the side panel it has no such thing as');
+  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [undefined, manifest.optional_permissions, manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later');
+  assert.deepEqual(fox.content_scripts, [{ matches: ['https://debaser.site/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }], 'the bridge on debaser.site, top frame only, and nothing else on any page at install');
+  assert.deepEqual(fox.browser_specific_settings, { gecko: { id: GECKO_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] } } }, 'what it sends, said at install');
+  assert.equal(GECKO_ID, 'seeing-machine@debaser.site');
+  assert.deepEqual(fox.background, { scripts: ['worker.js'], type: 'module' });
+  assert.equal(fox.sidebar_action.default_panel, 'panel.html');
+  const bridge = read('bridge.js');
+  assert.ok(bridge.includes("if (window === window.top) {") && bridge.includes('    if (event.source !== window || event.origin !== location.origin) return;\n'), 'the bridge: top frame only, and only what the page posts to itself');
+  assert.deepEqual([(bridge.match(/window\.postMessage\(/g) ?? []).length, (bridge.match(/postMessage\(/g) ?? []).length], [1, 2], 'one way back to the page (the other is the line to the worker)');
+  assert.ok(bridge.includes("window.postMessage({ debaser: 'from-extension', ...said }, location.origin)"), "and only to the page's own address");
+  assert.ok(!/document\.|innerText|textContent|querySelector|localStorage|sessionStorage|getSelection/.test(bridge), 'it reads nothing of the page');
+  assert.ok(bridge.includes("chrome.runtime.sendMessage({ see: 'site', message: copy(said.message) })") && bridge.includes("chrome.runtime.connect({ name: 'site:browser' })"), 'what it passes on is marked as from the site');
+  const w = read('worker.js');
+  assert.ok(w.includes('const BRIDGED = chrome.runtime.getManifest().externally_connectable === undefined;') && w.includes('if (!BRIDGED || sender?.id !== chrome.runtime.id || sender.tab?.id === undefined || sender.frameId !== 0 || typeof sender.url !== \'string\') return null;') && w.includes('return new URL(sender.url).origin === SITE ? { origin: SITE, tab: sender.tab, frameId: 0, url: sender.url } : null;'), 'the worker hears the bridge only in a copy with no direct line, from its own script on a debaser.site page in a tab\'s top frame');
+  assert.ok(w.includes("if (port.name === 'site:browser') return bridged(port.sender) === null ? port.disconnect() : holdBrowser(port, tab);") && w.includes("if (message.see === 'site') {\n    const page = bridged(sender);\n    return page === null ? undefined : fromSite(message.message, page, answer);"), 'and through the same door as the direct line');
+  assert.ok(w.includes("if (sender.origin !== 'https://debaser.site') return;\n  return fromSite(message, sender, answer);"), 'the direct line as before');
+}
 
 for (const file of files) {
   if (file.endsWith('.png')) continue;
@@ -166,12 +197,22 @@ assert.match(worker, /sender\.origin !== 'https:\/\/debaser\.site'\) return;/, '
 // only for a page that refuses to be framed: it is told who may frame it here in place of that, so a page shown here can't put a third site
 // inside itself with that site's protection gone.
 assert.ok(worker.includes("const scope = { tabIds, resourceTypes: ['sub_frame'] };"), "frames only, in the machine's own tabs and BROWSER's");
-assert.deepEqual([(worker.match(/\bcondition: \{/g) ?? []).length, (worker.match(/\.\.\.scope\b/g) ?? []).length], [6, 6], 'every rule there is, in those tabs only');
+// (0.9.1) and Firefox's take, 4001, in the same tabs.
+assert.deepEqual([(worker.match(/\bcondition: \{/g) ?? []).length, (worker.match(/\.\.\.scope\b/g) ?? []).length], [7, 7], 'every rule there is, in those tabs only');
 assert.ok(worker.includes("{ id: RULE, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never, responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', named) },"), 'an added site refused by X-Frame-Options alone keeps its own policy whole');
 assert.ok(worker.includes("{ id: RULE + 3001, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never, responseHeaders: [framing] }, action: lift('set', named) },"), 'an added site whose policy refuses framing has it replaced, as it always was for a site added by name');
 assert.ok(worker.includes("{ id: RULE + 3002, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', anyone) },"), 'under EVERY SITE the same, for any site but a sign-in');
 assert.ok(worker.includes("{ id: RULE + 3003, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [framing], excludedResponseHeaders: [{ header: 'content-security-policy', values: PROTECTS }] }, action: lift('set', anyone) },"), 'and under EVERY SITE alone a policy is replaced only when it holds no script-safety rule (decision 67)');
 assert.deepEqual([(worker.match(/lift\('set', anyone\)/g) ?? []).length, (worker.match(/lift\('append', anyone\)/g) ?? []).length, (worker.match(/operation: 'remove'/g) ?? []).length], [1, 1, 1], 'no other rule takes a header away');
+// (0.9.1) Firefox refuses a rule chosen by a page's headers. Only on that refusal: a site added by name has its policy replaced (as adding by
+// name says); under EVERY SITE alone nothing is lifted (a rule with no header condition would break the embeds inside a shown page: the
+// code-reviewer's finding before the push).
+assert.ok(worker.includes("if (rules.length === 0 || !String(error?.message).includes('responseHeaders')) throw error;"), 'the Firefox rules only when the browser refuses those');
+{
+  const fallback = worker.slice(worker.indexOf("if (rules.length === 0 || !String(error?.message)"), worker.indexOf('// One at a time: two at once'));
+  assert.ok(fallback.includes("...(sites.length === 0 ? [] : [{ id: RULE + 4001, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never }, action: lift('set', named) }]),") && fallback.includes("...rules.filter((rule) => rule.action.type === 'allow'),"), 'by name: replaced; the sign-ins under a site\'s name still let be');
+  assert.ok(!/anyone|every/.test(fallback.replace(/\/\*[\s\S]*?\*\//g, '')), 'and nothing for every site in Firefox');
+}
 assert.ok(worker.includes("const framing = { header: 'content-security-policy', values: ['*frame-ancestors*'] };") && worker.includes("const lift = (operation, policy) => ({ type: 'modifyHeaders', responseHeaders: [{ header: 'x-frame-options', operation: 'remove' }, { header: 'content-security-policy', operation, value: policy }] });"), 'what is lifted is the no-framing line, and what is put is who may frame it here');
 assert.ok(worker.includes('(sites.length === 0 && !every) || tabIds.length === 0 ? [] :') && worker.includes('const tabIds = [...new Set([...machines.values(), ...browsers.values()])];'), 'and no rule at all with no machine and no BROWSER open, or nothing allowed');
 // ALLOW EVERY SITE is asked for by a press on the machine's own page and nowhere else, for exactly what the manifest says may be asked.

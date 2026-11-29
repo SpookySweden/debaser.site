@@ -57,4 +57,12 @@ tab. Where that tab went is the browser's own address and title of each page, ha
 HISTORY, and then forgotten; nothing of a page's words. A page can draw a fake bar of its own: your browser's own address strip is the honest one,
 and BROWSER's bar never asks for a name or a password.
 
+FIREFOX (0.9.1; Luke, 2026-11-29: "On Mozilla's store too"): the same files, from Mozilla's store once Mozilla has checked it (Firefox puts in
+nothing Mozilla hasn't signed, so no folder or zip by hand). `scripts/build-firefox-extension.cjs` writes its manifest (a sidebar for the side
+panel, background scripts, its Firefox id `seeing-machine@debaser.site`, what it sends said at install) and adds `bridge.js` on debaser.site's
+pages, top frame only: Firefox has no `externally_connectable`, so debaser.site's page posts to itself and the bridge passes that on, nothing
+from a frame inside the page. The Edge and Chrome copy never runs `bridge.js`, and its worker never hears it. Firefox can't choose a frame
+rule by a page's headers, so there ALLOW EVERY SITE alone shows no page that refuses frames (a site added by name still shows). `scripts/sign-firefox.cjs` sends a
+version to Mozilla with Luke's own key (docs/extension-store/firefox.md).
+
 Its id is `apbecjpegfcbbjjhjbcjojpfajjpokgn` (from the `key` in the manifest: a public key whose private half was thrown away).

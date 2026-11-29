@@ -37,7 +37,7 @@ export function isNewer(one: string, other: string): boolean {
  * Whether the copy in this browser is missing, old or current, and whether the store is still checking the new version: only a store's copy
  * (talked to only once its id is set, extension-ids.ts), and only exactly one version behind. Anything older is old, and says UPDATE IT FIRST.
  */
-export function judgeVersion(found: { version: string; from: 'zip' | 'chrome' | 'edge' } | null, list: ExtensionList | null): { kind: 'missing' | 'old' | 'current'; checking: boolean } {
+export function judgeVersion(found: { version: string; from: 'zip' | 'chrome' | 'edge' | 'firefox' } | null, list: ExtensionList | null): { kind: 'missing' | 'old' | 'current'; checking: boolean } {
   if (found === null) return { kind: 'missing', checking: false };
   const behind = list !== null && isNewer(list.version, found.version);
   const checking = behind && found.from !== 'zip' && list?.previous === found.version;

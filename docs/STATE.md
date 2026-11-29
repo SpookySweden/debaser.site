@@ -90,7 +90,10 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   is 662 px tall (587 before), 749 with FULL PAGE. REAL PAGE (extension 0.9.0, decision 81): AUTOMATIC's first choice once the
   extension is 0.9.0; the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
   pages, never in another tab), and back on BROWSER its pages are in HISTORY (addresses and titles only). Luke updates his Edge copy
-  to 0.9.0 from the EXTENSION window. Next: the Firefox port of 0.9.x (the Mozilla signing question first, via the coordinator).
+  to 0.9.1 from the EXTENSION window. FIREFOX (extension 0.9.1, decision 82; Luke: "On Mozilla's store too"): built and proved in
+  Firefox 161 (`scripts/drive-see-firefox.cjs`), the same files with a bridge on debaser.site so the two can talk; it goes on Mozilla's
+  store, listed, once Luke makes his Mozilla account and key and pastes the key into `.env.local` himself
+  (`docs/extension-store/firefox.md`; `scripts/sign-firefox.cjs` refuses without it). Waits on him; then Mozilla's review (can be days).
   openfront.io (Luke: "find a way
   at all costs and persist in making openfront.io work and be user friednly within debaser.site browser") waits on his look.
 - The shelf: BROWSER and REMOTE are marked WIP (f648c04).

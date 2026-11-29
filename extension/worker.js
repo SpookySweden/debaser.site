@@ -26,6 +26,8 @@ async function frameScript(sites, every) {
 const machines = new Map();
 chrome.runtime.onConnect.addListener((port) => {
   const tab = port.sender?.tab?.id;
+  // Firefox: BROWSER's own page holding its tab, through the bridge (below), held as the direct line holds it.
+  if (port.name === 'site:browser') return bridged(port.sender) === null ? port.disconnect() : holdBrowser(port, tab);
   if (port.name !== 'machine' || port.sender?.id !== chrome.runtime.id || port.sender?.url?.startsWith(chrome.runtime.getURL('machine.html')) !== true || tab === undefined) return port.disconnect();
   machines.set(port, tab);
   port.onDisconnect.addListener(() => {
@@ -66,6 +68,27 @@ chrome.runtime.onConnectExternal.addListener((port) => {
   const tab = port.sender?.tab?.id;
   // BROWSER's own page only, the tab's top frame: debaser.site framed inside another site's tab must not unlock frames in that tab.
   if (port.name !== 'browser' || port.sender?.origin !== SITE || tab === undefined || port.sender?.frameId !== 0) return port.disconnect();
+  holdBrowser(port, tab);
+});
+
+/*
+ * Firefox (0.9.1; Luke, 2026-11-29: "Allow it (Recommended)"): it has no `externally_connectable`, so debaser.site's page can't reach the
+ * extension at all. There the Firefox copy's manifest puts bridge.js on debaser.site's pages, top frame only: it passes on what the page posts
+ * to itself, and nothing from any frame inside it. What comes over it is heard as the page itself, only from that script, only on a
+ * debaser.site page in a tab's top frame, and only in a copy with no `externally_connectable` (the Edge and Chrome copy never hears it).
+ */
+const BRIDGED = chrome.runtime.getManifest().externally_connectable === undefined;
+/** The page the bridge is on, as the direct line names it: who it is, its tab, which frame, its address. Null for anything else. */
+function bridged(sender) {
+  if (!BRIDGED || sender?.id !== chrome.runtime.id || sender.tab?.id === undefined || sender.frameId !== 0 || typeof sender.url !== 'string') return null;
+  try {
+    return new URL(sender.url).origin === SITE ? { origin: SITE, tab: sender.tab, frameId: 0, url: sender.url } : null;
+  } catch {
+    return null;
+  }
+}
+
+function holdBrowser(port, tab) {
   browsers.set(port, tab);
   // A lens BROWSER's page asks for, put on the page framed in its tab and worn again on each page it goes to: the reader stays signed in, since
   // the page is the site's own, in their own browser; the lens only changes how it looks.
@@ -85,7 +108,7 @@ chrome.runtime.onConnectExternal.addListener((port) => {
     void again();
   });
   void again().then(() => port.postMessage({ see: 'ready' })).catch(() => undefined);
-});
+}
 
 /**
  * The rules, for this session: frames in the machine's tabs and BROWSER's, never of a sign-in. A page that refuses to be framed is told, in place
@@ -106,12 +129,12 @@ async function frameRule() {
   const refused = { header: 'x-frame-options' };
   const framing = { header: 'content-security-policy', values: ['*frame-ancestors*'] };
   const lift = (operation, policy) => ({ type: 'modifyHeaders', responseHeaders: [{ header: 'x-frame-options', operation: 'remove' }, { header: 'content-security-policy', operation, value: policy }] });
-  const named = framedBy(chrome.runtime.id, sites);
-  const anyone = framedBy(chrome.runtime.id);
+  // Its own address: chrome-extension://<id> in Edge and Chrome, moz-extension://<this browser's own> in Firefox.
+  const own = chrome.runtime.getURL('').replace(/\/$/, '');
+  const named = framedBy(own, sites);
+  const anyone = framedBy(own);
   const old = (await chrome.declarativeNetRequest.getSessionRules()).map((rule) => rule.id);
-  await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: old,
-    addRules: (sites.length === 0 && !every) || tabIds.length === 0 ? [] : [
+  const rules = (sites.length === 0 && !every) || tabIds.length === 0 ? [] : [
       ...paths.map((each, index) => ({ id: RULE + 1 + index, priority: 10, condition: { urlFilter: '||' + each + '^', ...scope }, action: { type: 'allow' } })),
       ...paths.map((each, index) => ({ id: RULE + 1001 + index, priority: 10, condition: { urlFilter: '||' + each + '|', ...scope }, action: { type: 'allow' } })),
       ...(sites.length === 0 ? [] : [
@@ -122,8 +145,27 @@ async function frameRule() {
         { id: RULE + 3002, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', anyone) },
         { id: RULE + 3003, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [framing], excludedResponseHeaders: [{ header: 'content-security-policy', values: PROTECTS }] }, action: lift('set', anyone) },
       ]),
-    ],
-  });
+  ];
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: rules });
+  } catch (error) {
+    /*
+     * Firefox (0.9.1; Firefox 161: "Unexpected property responseHeaders") can't choose a rule by what a page's headers say, and refuses the
+     * rules above whole. There, in the same tabs, never a sign-in: a site added by name has its no-framing lines replaced by who may frame it
+     * here, its script-safety rules off with them (as adding by name says, decision 67), on every page of it in those tabs, framed or not.
+     * Under EVERY SITE alone nothing is lifted in Firefox: with no way to tell a page that refuses frames from one that doesn't, a rule there
+     * would also tell every video or widget a shown page holds that only debaser.site may hold it, and break them (the code-reviewer's
+     * finding). Such a page says it didn't show, and offers ADD by name, REAL PAGE and a tab.
+     */
+    if (rules.length === 0 || !String(error?.message).includes('responseHeaders')) throw error;
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: old,
+      addRules: [
+        ...rules.filter((rule) => rule.action.type === 'allow'),
+        ...(sites.length === 0 ? [] : [{ id: RULE + 4001, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never }, action: lift('set', named) }]),
+      ],
+    });
+  }
 }
 // One at a time: two at once would each undo the other's half.
 let last = Promise.resolve();
@@ -133,8 +175,9 @@ chrome.runtime.onStartup.addListener(() => void again());
 chrome.permissions.onAdded.addListener(() => void again());
 chrome.permissions.onRemoved.addListener(() => void again());
 
-// The key in the browser's own bar opens the panel beside the tab.
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
+// The key in the browser's own bar opens the panel beside the tab. Firefox has no side panel: its sidebar, the same page, opens from the key.
+if (chrome.sidePanel !== undefined) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
+else if (chrome.sidebarAction !== undefined) chrome.action.onClicked.addListener(() => void chrome.sidebarAction.toggle().catch(() => undefined));
 
 /** The lenses there are, and whether it wears the site's theme: nothing else is a setting. */
 export function settingsFrom(value) {
@@ -165,7 +208,8 @@ export async function openTab(address) {
   const read = readAddress(address);
   if (read === null) return;
   const tab = await chrome.tabs.create({ url: read });
-  await chrome.sidePanel.open({ tabId: tab.id }).catch(() => undefined);
+  // (Firefox opens its sidebar only on a press of the reader's own: there the key in the bar does it.)
+  if (chrome.sidePanel !== undefined) await chrome.sidePanel.open({ tabId: tab.id }).catch(() => undefined);
 }
 
 /** Colours and a face, as values: anything that isn't one is dropped, because the machine writes them into a stylesheet. */
@@ -215,7 +259,9 @@ const WORDS_MOST = 200_000;
  * frame inside it, a cookie, storage or the page's code. Null from any frame that isn't directly inside a page of `site`.
  */
 function visibleWords(site, most) {
-  if (window === window.top || window.parent !== window.top || location.ancestorOrigins[0] !== site) return null;
+  // Firefox can't say who the parent is: there it is who answered frame.js's question, kept in the extension's own world on this page.
+  const above = location.ancestorOrigins === undefined ? globalThis.debaserFramedBy : location.ancestorOrigins[0];
+  if (window === window.top || window.parent !== window.top || above !== site) return null;
   // `input` is every kind of input there is: typed, secret, hidden.
   const NEVER = 'script,style,noscript,template,head,input,[autocomplete~="one-time-code"],textarea,select,option,datalist,output,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"],[role="combobox"],[hidden],[aria-hidden="true"],iframe,frame,object,embed,svg,canvas,video,audio';
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,pre,section,article,dd,dt,figcaption,main,header,footer,aside,nav,form,tr,body';
@@ -557,8 +603,13 @@ async function barSaid(tab, message) {
 // Only debaser.site can speak to it (`externally_connectable`), and only to say these things. It answers with its version and its two settings,
 // never with a site the reader has added; a page's address goes only to BROWSER's own page in the tab showing it, and a page's words only
 // there too, and only while the reader has switched OWN WEB on here.
+// (Firefox: the same, through the bridge, below.)
 chrome.runtime.onMessageExternal.addListener((message, sender, answer) => {
   if (sender.origin !== 'https://debaser.site') return;
+  return fromSite(message, sender, answer);
+});
+
+function fromSite(message, sender, answer) {
   if (typeof message !== 'object' || message === null) return;
   if (message.see === 'ping') answer({ see: 'pong', version: chrome.runtime.getManifest().version });
   else if (message.see === 'theme') {
@@ -623,10 +674,15 @@ chrome.runtime.onMessageExternal.addListener((message, sender, answer) => {
       .then((trip) => answer({ see: 'back', trip }));
     return true;
   }
-});
+}
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
   if (sender.id !== chrome.runtime.id || typeof message !== 'object' || message === null) return;
+  // Firefox: what debaser.site's page said, passed on by the bridge on that page, heard exactly as the direct line hears it.
+  if (message.see === 'site') {
+    const page = bridged(sender);
+    return page === null ? undefined : fromSite(message.message, page, answer);
+  }
   if (message.see === 'machine') void openMachine(message.address).then(() => answer({ ok: true }));
   else if (message.see === 'frame' && sender.tab?.id !== undefined && sender.frameId !== 0 && typeof message.href === 'string') {
     // A page in one of BROWSER's tabs: where it got to, to that tab's BROWSER page alone.

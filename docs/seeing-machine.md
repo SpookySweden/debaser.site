@@ -215,6 +215,23 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   it. No permission was added: tabs, scripting and storage were all there in 0.8.2. The drive's `real` section proves the site's side
   (pretend extension); `scripts/drive-see-real.cjs` the extension's (mutants `neverbar`, `anytab`, `words`, `lostsight`, each must fail). The drive's
   `owneye` section is held at 0.8.2 (the served list is routed) so it keeps proving INSIDE DEBASER.
+- **Firefox** (decision 82, extension 0.9.1): one source, two manifests. `scripts/build-firefox-extension.cjs` writes the Firefox one
+  (`firefoxManifest`) into a folder outside the repo; the site serves only the Edge/Chrome copy. Talking: Firefox has no
+  `externally_connectable`, so `extension/bridge.js` (content script, `https://debaser.site/*`, top frame, document_start) relays
+  `window.postMessage({debaser:'to-extension', kind:'say'|'connect'|'post'|'disconnect', n, message}, location.origin)` as
+  `runtime.sendMessage({see:'site', message})` or a port named `site:browser`, and posts `{debaser:'from-extension', kind:'answer'|'line'|'gone', n}`
+  back; it drops anything whose `event.source` isn't the page itself. In the worker, `BRIDGED` (no `externally_connectable` in its own
+  manifest) and `bridged(sender)` (its own content script, a tab's top frame, origin debaser.site) turn such a sender into the shape the
+  direct line has, and hand it to `fromSite` / `holdBrowser`, the same handlers. Site side: own-eye.ts `isFirefox()` (user agent),
+  `sayOverBridge`, `lineOverBridge` (a `HeldPort`); `extensionFound` says `from: 'firefox'`; `newestToOwnEye` is never sent to it. Its
+  own address is `chrome.runtime.getURL('')` everywhere (moz-extension:// differs per install), so `framedBy` takes a full origin. The
+  frame rule: Firefox refuses `responseHeaders` conditions; on that error only, worker.js sets 4001 (named sites: `lift('set', named)`)
+  beside the never-list's allow rules, and nothing for EVERY SITE alone (a rule with no header condition rewrote every nested embed's
+  headers too and blocked them: code-reviewer, 0.9.1). Panel: `sidebar_action` + `action.onClicked`
+  -> `sidebarAction.toggle()`. `scripts/drive-see-firefox.cjs` proves it in Firefox 161 through Marionette (temporary add-on,
+  `network.dns.localDomains`, a self-signed https server on 443, leave given with `ExtensionPermissions.add`); its `bridge` and `everysite` mutants must
+  fail. Firefox 161 has `location.ancestorOrigins` (pref `dom.location.ancestorOrigins.enabled` true), so frame.js's fallback (asking
+  each possible parent) isn't exercised there. Signing: `scripts/sign-firefox.cjs` (docs/extension-store/firefox.md).
 - **The page's room** (decision 80): the tools are `SeeingToolStrip` in `SeeingToolbar`'s `end` (with FULL PAGE and the lens key);
   `data-seeing-keyrow` is the strip itself (one line, `overflow-x: auto`, no scrollbar, `.seeing-strip` in globals.css; MORE sets
   `data-open` and lays it out absolutely, its place in the row kept). A drive can click any tool as before: Playwright scrolls the strip

@@ -6,7 +6,7 @@
  */
 import { isItsFolder, judgeVersion, listFrom, writeUpdate, type ExtensionList, type Folder } from './extension';
 import type { ExtensionFrom } from './extension-ids';
-import { extensionFound, extensionVersion, newestToOwnEye, ownEyeSettings, reloadOwnEye, type OwnEyeSettings } from './own-eye';
+import { extensionFound, extensionVersion, isFirefox, newestToOwnEye, ownEyeSettings, reloadOwnEye, type OwnEyeSettings } from './own-eye';
 
 export type ExtensionState = {
   /** `unable`: a browser that can't have it. */
@@ -87,7 +87,7 @@ let looks = 0;
 export async function lookForExtension(): Promise<ExtensionState> {
   looks += 1;
   const look = looks;
-  if (typeof window === 'undefined' || !('chrome' in window)) {
+  if (typeof window === 'undefined' || (!('chrome' in window) && !isFirefox())) {
     set({ kind: 'unable' });
     return state;
   }
@@ -99,7 +99,8 @@ export async function lookForExtension(): Promise<ExtensionState> {
   // An earlier look that answers late is old news.
   if (look !== looks) return state;
   set({ kind, version, newest: list?.version ?? null, folder: folder === null ? 'none' : permission === 'granted' ? 'granted' : 'ask', settings, from: found?.from ?? null, copies: found?.copies ?? 0, checking });
-  if (version !== null && list !== null) void newestToOwnEye(list.version);
+  // (Not to Firefox's copy: Mozilla's store brings it each new version, after its own check, so "an update is ready on debaser.site" is untrue there.)
+  if (version !== null && list !== null && found?.from !== 'firefox') void newestToOwnEye(list.version);
   return state;
 }
 

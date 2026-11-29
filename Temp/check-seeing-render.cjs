@@ -145,7 +145,18 @@ assert.ok(!/CHOOSE ITS FOLDER/.test(body_({ kind: 'old', version: '0.1.0' }, fal
 assert.ok(/COULD/.test(body_({ kind: 'old', version: '0.1.0' })) && /COULD/.test(body_({ kind: 'current', version: '0.2.0' })), 'it says what choosing the folder gives');
 assert.ok(/>UPDATE</.test(body_({ kind: 'old', version: '0.1.0', folder: 'ask' })));
 assert.ok(/OPENS PAGES IN/.test(body_({ kind: 'current', version: '0.2.0', settings: { lens: 'reader', wear: true } })));
-assert.ok(/CHROME AND EDGE/.test(body_({ kind: 'unable' })));
+assert.ok(/CHROME, EDGE AND FIREFOX/.test(body_({ kind: 'unable' })));
+// (0.9.1; Luke, 2026-11-29: "On Mozilla's store too") In Firefox: nothing to load by hand (Firefox takes only what Mozilla signed). Until it is
+// listed, words and the bookmarks-bar key; once listed, Mozilla's page. Updating is Mozilla's store's, never the folder's.
+{
+  const fox = (state = {}, stores = { chrome: null, edge: null, firefox: null }) => html(el(ExtensionBody, { canPick: true, browser: 'firefox', stores, state: { kind: 'missing', version: null, newest: '0.9.1', folder: 'none', settings: null, said: null, busy: false, ...state } }));
+  const waiting = fox();
+  assert.ok(/data-firefox-get="waiting"/.test(waiting) && /NOT YET/.test(waiting) && !/CHOOSE AN EMPTY FOLDER|\/api\/extension\/zip|data-store-page/.test(waiting) && /A BOOKMARKS-BAR KEY/.test(waiting), 'Firefox, not listed yet: no folder, no zip, the key');
+  const listed = fox({}, { chrome: null, edge: null, firefox: 'https://addons.mozilla.org/firefox/addon/debaser-seeing-machine/' });
+  assert.ok(/data-firefox-get="listed"/.test(listed) && listed.includes('href="https://addons.mozilla.org/firefox/addon/debaser-seeing-machine/"') && /FIREFOX ADD-ONS/.test(listed), "Firefox, listed: Mozilla's page");
+  const foxOld = fox({ kind: 'old', version: '0.9.0', from: 'firefox' });
+  assert.ok(/about:addons/.test(foxOld) && /Check for Updates/.test(foxOld) && !/CHOOSE ITS FOLDER|\/api\/extension\/zip/.test(foxOld), 'Firefox, old: its own store, asked from about:addons');
+}
 for (const kind of ['missing', 'old', 'current', 'unable']) assert.match(body_({ kind, version: '0.1.0' }), /NEVER READS PASSWORDS OR COOKIES/);
 // (2026-11-27, "Bookmarks-bar key (no install)") In a browser without the extension, or with an old one: the key to drag, what it is and isn't,
 // and where it won't work. No address on it until the page is up (React refuses a javascript: one; it is written on by hand, with the theme's colours).
