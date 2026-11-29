@@ -51,7 +51,8 @@ type Selected = { panel: ComicPanel; page: ComicPage; pageNumber: number; panelN
 
 /**
  * A chapter of the comic (`/comic/<chapter>`, `/comic/<chapter>/<page>`; SPEC-comic.md, Q5): one column of pages, top to
- * bottom, as wide as the window allows. A spread fills the column's width. `[ COMMENTS ]` lights the panels that have
+ * bottom. A single page keeps to a narrow column (`max-w-160`, about 640px); a page marked SPREAD takes the window's whole
+ * width (Luke, 2026-11-29: "spreads go wider", then "Narrow the singles"). `[ COMMENTS ]` lights the panels that have
  * comments or lore links and makes every panel a press; pressing one opens its pane beside the column (WHO, and its board
  * thread). Where the reader is gets kept, for `[ CONTINUE ]` on the contents page.
  */
@@ -181,13 +182,14 @@ export default function ComicChapter({ chapterNumber, pageNumber }: { chapterNum
       </div>
 
       <div className="flex items-start gap-3">
-        <ol className="mx-auto flex w-full max-w-4xl flex-col">
+        {/* Each line keeps to the reading width on its own, so a spread can have the whole window. */}
+        <ol className="flex min-w-0 flex-1 flex-col">
           {pages.map((page, index) => {
             const num = index + 1;
             const label = `CHAPTER ${chapter.number}, PAGE ${num}`;
             const ofPage = panels.filter((panel) => panel.pageId === page.id);
             return (
-              <li key={page.id} id={pageAnchor(num)} data-page-number={num} className="scroll-mt-2">
+              <li key={page.id} id={pageAnchor(num)} data-page-number={num} className={`w-full scroll-mt-2 ${page.isSpread ? '' : 'mx-auto max-w-160'}`}>
                 <div className="relative">
                   <ComicPageImage page={page} label={label} />
                   {commentsOn
@@ -220,7 +222,7 @@ export default function ComicChapter({ chapterNumber, pageNumber }: { chapterNum
               </li>
             );
           })}
-          <li className="flex flex-wrap items-center gap-2 py-3">
+          <li className="mx-auto flex w-full max-w-160 flex-wrap items-center gap-2 py-3">
             {next ? (
               <Link href={chapterPath(next.number)} className={PLATE_LINK} {...explain('Goes to the next chapter, at its first page.', 'For carrying straight on from the end of this one.')}>
                 [ NEXT CHAPTER ]

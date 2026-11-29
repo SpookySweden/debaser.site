@@ -67,6 +67,9 @@ type Drag = { mode: 'move' | 'resize' | 'draw'; index: number; startX: number; s
 const MIN = 0.01;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+/** Boxes changed and not saved, by page. Kept outside the tab, so the studio's other tabs don't drop them (a reload does). */
+const drafts = new Map<string, Box[]>();
+
 /**
  * The studio's PANELS (SPEC-comic.md, Q10): the page's guessed boxes over it, to fix by hand. Drag a box to move it, its
  * corner to size it, an empty spot to draw a new one; the order is the reading order. A box Luke touched is no longer a guess,
@@ -84,6 +87,12 @@ export default function StudioPanels(props: Omit<PickerProps, 'locked'>) {
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const heldId = held?.page.id ?? null;
+  /** The page `boxes` belong to: they lag a page behind while the next one loads. */
+  const loadedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (dirty && heldId !== null && loadedFor.current === heldId) drafts.set(heldId, boxes);
+  }, [boxes, dirty, heldId]);
 
   useEffect(() => {
     if (heldId === null) return;
@@ -92,9 +101,11 @@ export default function StudioPanels(props: Omit<PickerProps, 'locked'>) {
       .panels([heldId])
       .then((found) => {
         if (!live) return;
-        setBoxes(found.map((panel) => ({ x: panel.x, y: panel.y, w: panel.w, h: panel.h, guessed: panel.guessed, key: panel.id })));
+        const waiting = drafts.get(heldId);
+        loadedFor.current = heldId;
+        setBoxes(waiting ?? found.map((panel) => ({ x: panel.x, y: panel.y, w: panel.w, h: panel.h, guessed: panel.guessed, key: panel.id })));
         setSelected(null);
-        setDirty(false);
+        setDirty(waiting !== undefined);
       });
     return () => {
       live = false;
@@ -170,8 +181,10 @@ export default function StudioPanels(props: Omit<PickerProps, 'locked'>) {
     try {
       await getComicRepository().savePanels(
         held.page.id,
-        boxes.map(({ x, y, w, h, guessed }) => ({ x: round(x), y: round(y), w: round(Math.min(w, 1 - x)), h: round(Math.min(h, 1 - y)), guessed })),
+        // The box's own id goes with it, so its tags and thread stay with it wherever it now stands in the order.
+        boxes.map(({ x, y, w, h, guessed, key }) => ({ id: key, x: round(x), y: round(y), w: round(Math.min(w, 1 - x)), h: round(Math.min(h, 1 - y)), guessed })),
       );
+      drafts.delete(held.page.id);
       setDirty(false);
       setSaved(true);
       setLoadCount((count) => count + 1);
@@ -180,30 +193,46 @@ export default function StudioPanels(props: Omit<PickerProps, 'locked'>) {
     }
   };
 
+  // Boxes left unsaved on another page: reached by changing the page on another tab, so they are named here.
+  const waitingElsewhere = chaptersInOrder(contents).flatMap((each) =>
+    chapterPages(contents, each.id).flatMap((page, index) => (page.id !== heldId && drafts.has(page.id) ? [`CHAPTER ${each.number} · P ${index + 1}`] : [])),
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <StudioPagePicker {...props} locked={dirty} />
       {dirty ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">UNSAVED: SAVE OR UNDO BEFORE CHANGING PAGE.</p> : null}
+      {waitingElsewhere.length > 0 ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">{`UNSAVED BOXES ALSO WAITING ON ${waitingElsewhere.join(', ')}.`}</p> : null}
       {problem ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">{problem}</p> : null}
       <h2 className={TITLE_BAR}>{`CHAPTER ${chapter?.number} · P ${held.number}: PANELS`}</h2>
       <div className="flex flex-wrap items-center gap-1">
-        <button type="button" className={PLATE_MAIN} disabled={!dirty} onClick={() => void save()} {...explain('Saves the boxes on this page, in their numbered order.', 'Greyed out until something has changed.', 'LORE TAGS AND COMMENTS STAY WITH THE NUMBER, NOT THE BOX.')}>
+        <button type="button" className={PLATE_MAIN} disabled={!dirty} onClick={() => void save()} {...explain('Saves the boxes on this page, in their numbered order.', 'Greyed out until something has changed.', 'EACH BOX KEEPS ITS OWN LORE TAGS AND COMMENTS.')}>
           [ SAVE ]
         </button>
-        <button type="button" className={PLATE} disabled={!dirty} onClick={() => setLoadCount((count) => count + 1)} {...explain('Throws away the changes since the last save and shows the saved boxes again.', 'Greyed out until something has changed.', 'UNSAVED CHANGES GO AT ONCE, WITH NO QUESTION.')}>
+        <button
+          type="button"
+          className={PLATE}
+          disabled={!dirty}
+          onClick={() => {
+            drafts.delete(held.page.id);
+            setDirty(false);
+            setLoadCount((count) => count + 1);
+          }}
+          {...explain('Throws away the changes since the last save and shows the saved boxes again.', 'Greyed out until something has changed.', 'UNSAVED CHANGES GO AT ONCE, WITH NO QUESTION.')}
+        >
           [ UNDO CHANGES ]
         </button>
-        <button type="button" className={PLATE} disabled={selected === null} onClick={() => selected !== null && reorder(selected, selected - 1)} {...explain('Moves the picked box one place earlier in the reading order.', 'Pick a box first. The numbers on the boxes are the order.', 'ON SAVE, TAGS AND COMMENTS STAY WITH THE NUMBER.')}>
+        <button type="button" className={PLATE} disabled={selected === null} onClick={() => selected !== null && reorder(selected, selected - 1)} {...explain('Moves the picked box one place earlier in the reading order.', 'Pick a box first. The numbers on the boxes are the order.', 'ITS TAGS AND COMMENTS MOVE WITH IT.')}>
           [ ▲ EARLIER ]
         </button>
-        <button type="button" className={PLATE} disabled={selected === null} onClick={() => selected !== null && reorder(selected, selected + 1)} {...explain('Moves the picked box one place later in the reading order.', 'Pick a box first. The numbers on the boxes are the order.', 'ON SAVE, TAGS AND COMMENTS STAY WITH THE NUMBER.')}>
+        <button type="button" className={PLATE} disabled={selected === null} onClick={() => selected !== null && reorder(selected, selected + 1)} {...explain('Moves the picked box one place later in the reading order.', 'Pick a box first. The numbers on the boxes are the order.', 'ITS TAGS AND COMMENTS MOVE WITH IT.')}>
           [ ▼ LATER ]
         </button>
         <button
           type="button"
           className={PLATE}
           disabled={selected === null}
-          {...explain('Removes the picked box. Nothing is saved until SAVE.', 'For a guessed box that is not a panel.', 'ON SAVE, LATER BOXES TAKE THE TAGS AND COMMENTS OF THE NUMBERS THEY MOVE INTO.')}
+          {...explain('Removes the picked box. Nothing is saved until SAVE.', 'For a guessed box that is not a panel.', 'ON SAVE ITS LORE TAGS GO WITH IT. THE OTHER BOXES KEEP THEIRS.')}
           onClick={() => {
             if (selected === null) return;
             setBoxes((now) => now.filter((_, at) => at !== selected));

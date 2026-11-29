@@ -32,6 +32,16 @@ export function byPosition(a: Pick<ComicPage, 'position' | 'id'>, b: Pick<ComicP
   return a.position - b.position || a.id.localeCompare(b.id);
 }
 
+/**
+ * Which row each saved box goes into: its own, if it is one of this page's boxes, so its lore tags and its comment thread
+ * stay with it wherever it moves in the order; otherwise a new one. Until 2026-11-29 the ids went by position, and
+ * reordering or deleting boxes handed them to whichever box took the number.
+ */
+export function panelIds(boxes: readonly { id?: string }[], old: readonly string[], fresh: () => string): string[] {
+  const unused = new Set(old);
+  return boxes.map((box) => (box.id !== undefined && unused.delete(box.id) ? box.id : fresh()));
+}
+
 /** A chapter's pages in reading order. */
 export function chapterPages(contents: Pick<ComicContents, 'pages'>, chapterId: string): ComicPage[] {
   return contents.pages.filter((page) => page.chapterId === chapterId).sort(byPosition);

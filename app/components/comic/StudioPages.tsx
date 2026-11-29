@@ -395,7 +395,7 @@ function PageTile(props: {
           onClick={() => act(() => repository.updatePage(page.id, { isSpread: !page.isSpread }), 'THE PAGE COULD NOT BE SAVED.')}
           {...explain(
             page.isSpread ? 'Takes the spread mark off, so this counts as a single page.' : 'Marks this page as a spread, a double page.',
-            'A page wider than it is tall gets the mark by itself. The reader shows every page at the column’s width either way.',
+            'A page wider than it is tall gets the mark by itself. The reader shows a spread across the whole window; single pages keep to the column.',
           )}
         >
           [ SPREAD ]

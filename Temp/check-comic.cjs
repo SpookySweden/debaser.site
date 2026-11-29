@@ -136,11 +136,33 @@ function stub(file, exports) {
 
   // Saving a page's boxes keeps the ids of the boxes that stay (their tags and threads with them).
   const before = await store.panels(['mock-p-2-3']);
-  await store.savePanels('mock-p-2-3', before.slice(0, 2).map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, guessed: false })));
+  await store.savePanels('mock-p-2-3', before.slice(0, 2).map((p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, guessed: false })));
   const after = await store.panels(['mock-p-2-3']);
   assert.deepEqual(after.map((p) => p.id), before.slice(0, 2).map((p) => p.id), 'boxes keep their ids');
   assert.ok(after.every((p) => !p.guessed));
   assert.equal((await store.tags(['mock-p-2-3-b']))['mock-p-2-3-b'].length, 1, 'a kept box keeps its tags');
+
+  // A box moved or deleted takes its own id with it, so its tags and thread don't go to whichever box takes its number
+  // (they did until 2026-11-29: ids were handed out by position).
+  const box = (p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, guessed: false });
+  const placed = (p) => [p.id, p.x, p.y, p.w, p.h];
+  const [first, second] = await store.panels(['mock-p-2-3']);
+  await store.savePanels('mock-p-2-3', [box(second), box(first)]);
+  assert.deepEqual((await store.panels(['mock-p-2-3'])).map(placed), [second, first].map(placed), 'a moved box keeps its own id');
+  assert.equal((await store.tags([second.id]))[second.id].length, 1, 'and its tags');
+  await store.savePanels('mock-p-2-3', [box(first)]);
+  assert.deepEqual((await store.panels(['mock-p-2-3'])).map(placed), [placed(first)], 'the box left after a delete is still itself');
+  assert.deepEqual((await store.tags([first.id]))[first.id] ?? [], [], 'the deleted box’s tags do not pass to it');
+  await store.savePanels('mock-p-2-3', [box(first), { ...box(first), id: 'made-up-in-the-browser' }, { ...box(first), id: 'mock-p-2-4-a' }, box(first)]);
+  const mixed = (await store.panels(['mock-p-2-3'])).map((p) => p.id);
+  assert.equal(mixed[0], first.id);
+  assert.equal(new Set(mixed).size, 4, 'no id is used twice');
+  assert.ok(!mixed.includes('made-up-in-the-browser') && !mixed.includes('mock-p-2-4-a'), 'only this page’s own ids are taken');
+
+  // The real store hands the ids out with the same rule, and its re-guess of a replaced page still goes by position.
+  const real = fs.readFileSync(path.join(ROOT, 'app/lib/comic/supabase-comic-repository.ts'), 'utf8');
+  assert.match(real, /const ids = panelIds\(boxes, old, newId\);/);
+  assert.match(real, /uploaded\.panels\.map\(\(box, index\) => \(\{ \.\.\.box, id: before\[index\]\?\.id, guessed: true \}\)\)/);
 
   // ---------- the forum anchor ----------
   const { comicPanelAnchor } = require(path.join(OUT, 'lib/comic/forum.js'));

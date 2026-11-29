@@ -1,5 +1,5 @@
 import { getDocsRepository } from '../docs/repository';
-import { chapterPages } from './rules';
+import { chapterPages, panelIds } from './rules';
 import type { Appearance, ComicChapter, ComicContents, ComicPage, ComicPanel, ComicRepository, ComicVolume, LoreLink } from './types';
 
 /**
@@ -287,14 +287,14 @@ export function createMockComicRepository(): ComicRepository {
     async savePanels(pageId, boxes) {
       mustBeAdmin();
       const store = load();
-      const old = store.panels.filter((panel) => panel.pageId === pageId).sort((a, b) => a.position - b.position);
-      // Boxes keep their ids (and so their tags and comment threads) where they stay in place in the order.
-      const next = boxes.map((box, index) => ({ ...box, id: old[index]?.id ?? uuid(), pageId, position: index }));
-      const panelIds = new Set([...store.panels.filter((panel) => panel.pageId !== pageId), ...next].map((panel) => panel.id));
+      const old = store.panels.filter((panel) => panel.pageId === pageId).map((panel) => panel.id);
+      const ids = panelIds(boxes, old, uuid);
+      const next = boxes.map((box, index) => ({ ...box, id: ids[index], pageId, position: index }));
+      const kept = new Set([...store.panels.filter((panel) => panel.pageId !== pageId), ...next].map((panel) => panel.id));
       save({
         ...store,
         panels: [...store.panels.filter((panel) => panel.pageId !== pageId), ...next],
-        tags: store.tags.filter((tag) => panelIds.has(tag.panelId)),
+        tags: store.tags.filter((tag) => kept.has(tag.panelId)),
       });
     },
     async setTags(panelId, docIds) {

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { chapterPages } from './rules';
+import { chapterPages, panelIds } from './rules';
 import type { Appearance, ComicChapter, ComicContents, ComicPage, ComicPanel, ComicRepository, ComicVolume, LoreLink } from './types';
 
 /**
@@ -191,21 +191,24 @@ export function createSupabaseComicRepository(client: SupabaseClient): ComicRepo
         reading_path: uploaded.readingPath,
         zoom_path: uploaded.zoomPath,
       };
+      let before: { id: string; guessed: boolean }[] = [];
       if (replacing) {
         const { error } = await client.from('comic_pages').update(files).eq('id', id);
         if (error) throw failure(error, 'THE PAGE COULD NOT BE SAVED.');
-        const { data } = await client.from('comic_panels').select('guessed').eq('page_id', id).limit(LIMIT);
+        const { data } = await client.from('comic_panels').select('id, guessed').eq('page_id', id).order('position').limit(LIMIT);
+        before = (data ?? []) as { id: string; guessed: boolean }[];
         // Boxes Luke has fixed stay; a page whose boxes were only guesses takes the new guess.
-        if (((data ?? []) as { guessed: boolean }[]).some((row) => !row.guessed)) return;
+        if (before.some((row) => !row.guessed)) return;
       } else {
         const { error } = await client
           .from('comic_pages')
           .insert({ id, chapter_id: chapterId, position, is_spread: uploaded.width > uploaded.height, ...files });
         if (error) throw failure(error, 'THE PAGE COULD NOT BE SAVED.');
       }
+      // A re-guess takes the old guesses' places in order, as it always has.
       await repository.savePanels(
         id,
-        uploaded.panels.map((box) => ({ ...box, guessed: true })),
+        uploaded.panels.map((box, index) => ({ ...box, id: before[index]?.id, guessed: true })),
       );
     },
     async updatePage(id, patch) {
@@ -229,12 +232,12 @@ export function createSupabaseComicRepository(client: SupabaseClient): ComicRepo
       if (error) throw failure(error, 'THE PAGE COULD NOT BE DELETED.');
     },
     async savePanels(pageId, boxes) {
-      const { data, error } = await client.from('comic_panels').select('id, position').eq('page_id', pageId).order('position').limit(LIMIT);
+      const { data, error } = await client.from('comic_panels').select('id').eq('page_id', pageId).limit(LIMIT);
       if (error) throw failure(error, 'THE PANELS COULD NOT BE SAVED.');
-      const old = (data ?? []) as { id: string; position: number }[];
-      // Boxes keep their ids (and so their tags and comment threads) where they stay in place in the order.
+      const old = ((data ?? []) as { id: string }[]).map((row) => row.id);
+      const ids = panelIds(boxes, old, newId);
       const rows = boxes.map((box, index) => ({
-        id: old[index]?.id ?? newId(),
+        id: ids[index],
         page_id: pageId,
         position: index,
         x: box.x,
@@ -243,7 +246,7 @@ export function createSupabaseComicRepository(client: SupabaseClient): ComicRepo
         h: box.h,
         guessed: box.guessed,
       }));
-      const gone = old.slice(rows.length).map((row) => row.id);
+      const gone = old.filter((id) => !ids.includes(id));
       if (gone.length > 0) {
         const removed = await client.from('comic_panels').delete().in('id', gone);
         if (removed.error) throw failure(removed.error, 'THE PANELS COULD NOT BE SAVED.');

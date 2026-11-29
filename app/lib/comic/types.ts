@@ -89,8 +89,8 @@ export interface ComicRepository {
   updatePage(id: string, patch: PagePatch): Promise<void>;
   reorderPages(chapterId: string, orderedIds: readonly string[]): Promise<void>;
   deletePage(id: string): Promise<void>;
-  /** Replaces a page's panels with these, in order. */
-  savePanels(pageId: string, panels: readonly (PanelBox & { guessed: boolean })[]): Promise<void>;
+  /** Replaces a page's panels with these, in order. A box that carries its saved id keeps it (its tags and thread with it). */
+  savePanels(pageId: string, panels: readonly (PanelBox & { guessed: boolean; id?: string })[]): Promise<void>;
   setTags(panelId: string, docIds: readonly string[]): Promise<void>;
   setCharacter(docId: string, on: boolean): Promise<void>;
   /** Releases these pages now, as one batch: returns how many went out. */

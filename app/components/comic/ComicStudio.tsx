@@ -19,12 +19,11 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
-const DROPS_BOXES = 'SWITCHING AWAY FROM PANELS DROPS BOXES NOT YET SAVED.';
 const TAB_WORDS: Record<Tab, Explanation> = {
-  pages: { what: 'Shows the PAGES tab: volumes, chapters and the pages in each.', why: 'Where pages are dropped in, put in order and given their words.', note: DROPS_BOXES },
-  panels: { what: 'Shows the PANELS tab, for putting the panel boxes on each page right.', why: 'The boxes are guessed when a page goes up.' },
-  lore: { what: 'Shows the LORE tab, for tagging panels with lore pages.', why: 'Tags show under WHO when a reader presses a panel.', note: DROPS_BOXES },
-  release: { what: 'Shows the RELEASE tab: the queued pages, ready to send out.', why: 'Readers see nothing new until it is released there.', note: DROPS_BOXES },
+  pages: { what: 'Shows the PAGES tab: volumes, chapters and the pages in each.', why: 'Where pages are dropped in, put in order and given their words.' },
+  panels: { what: 'Shows the PANELS tab, for putting the panel boxes on each page right.', why: 'The boxes are guessed when a page goes up. Boxes not yet saved wait here until the site is reloaded.' },
+  lore: { what: 'Shows the LORE tab, for tagging panels with lore pages.', why: 'Tags show under WHO when a reader presses a panel.' },
+  release: { what: 'Shows the RELEASE tab: the queued pages, ready to send out.', why: 'Readers see nothing new until it is released there.' },
 };
 
 /**
@@ -56,7 +55,7 @@ export default function ComicStudio() {
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={COMIC_HOME} className={PLATE_LINK} {...explain('Leaves the studio for the comic’s contents page.', 'For looking at the chapters as they stand.', DROPS_BOXES)}>
+        <Link href={COMIC_HOME} className={PLATE_LINK} {...explain('Leaves the studio for the comic’s contents page.', 'For looking at the chapters as they stand.')}>
           [ CONTENTS ]
         </Link>
         <div className="flex flex-wrap gap-1" role="group" aria-label="STUDIO" data-undo-picks="STUDIO">

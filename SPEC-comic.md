@@ -63,9 +63,15 @@ building session's chat, with a plain-English description, a dry run and `npm ru
   nothing back.
 
 ### Reading (Q4, Q5)
-- **Scroll only.** A chapter is one column of pages, top to bottom, as wide as the window allows, up to a reading
-  width. It is not paged, and has no two-page view. `[ FILL WINDOW ]` works as on any other page.
-- **Spreads** (Q4): a page marked SPREAD in the studio shows at the column's full width, so it reads wide.
+- **Scroll only.** A chapter is one column of pages, top to bottom, up to a reading width of about 640px. It is not
+  paged, and has no two-page view. `[ FILL WINDOW ]` works as on any other page.
+- **Spreads** (Q4): a page marked SPREAD in the studio breaks out of the column and uses the window's whole width; single
+  pages keep to the reading width. LUKE, 2026-11-29 (to "What should a spread (a double page) do in the reader?"): "for
+  the comci reader, spreads go wider." (Until then every page filled the column, so the mark changed nothing.)
+  The window is only about 916px inside at its normal size, so with singles at 896px that was 20px of difference.
+  LUKE, 2026-11-29 (to "Comic reader spreads: they now use the window's whole width, but at the normal window size that's
+  only 20 px more than a single page (916 vs 896), so you won't see it unless FILL WINDOW is on (then a spread is 1556
+  px). What should happen?"): "Narrow the singles (Recommended)": single pages about 640px wide.
 - Between pages: no gap, or a thin dotted rule (`rule-pixel`), picked when the look is built.
 - **End of a chapter**: `[ NEXT CHAPTER ]`. If there is no next chapter yet, the line `THAT'S ALL FOR NOW.` and the
   `[ FOLLOW ]` key.
