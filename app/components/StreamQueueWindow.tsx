@@ -14,12 +14,12 @@ import { fetchEmbedTitle, isEmbedKind } from '../lib/watch/embeds';
 import { LINK_REFUSALS, LINK_TITLE_MAX, linkTitle, recognizeLink } from '../lib/watch/links';
 import { noteAddedHere } from '../lib/watch/outside-pictures';
 import { PICTURE_REFUSALS, isTrustedPicture, mayTakeOutPicture, recognizePicture } from '../lib/watch/pictures';
-import { keepsKind, mineRows, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable, screenIsBlank } from '../lib/watch/blank-screen';
+import { keepsKind, mineRows, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable } from '../lib/watch/blank-screen';
 import { askToLinkYouTube } from '../lib/web/use-your-youtube';
 import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
 import { getWebRepository } from '../lib/web/repository';
 import { repositoryFor } from '../lib/watch/repository';
-import { OWN_QUEUE_FULL, OWN_QUEUE_MAX } from '../lib/watch/own-room';
+import { putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
 import { soloRefusal } from '../lib/watch/own-screen';
 import {
   additionUnits,
@@ -45,7 +45,7 @@ import { fetchSeries, useSeriesCount } from '../lib/watch/series-client';
 import { checkLink } from '../lib/watch/stream-player';
 import type { WatchLink, WatchMember, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { applyLocalChange } from '../lib/watch/use-watch-room';
-import { isQueueableWebLink, officialEmbedUrl, watchLinkForItem } from '../lib/web/bridges';
+import { isQueueableWebLink, officialEmbedUrl } from '../lib/web/bridges';
 import { searchEverywhere, type EverywherePage, type ProviderLine } from '../lib/web/everywhere-client';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { oneRowPerTitle } from '../lib/web/live-merge';
@@ -65,8 +65,8 @@ import { replayInRoom } from '../lib/watch/room-transport';
 import { NO_ROOM_YET } from '../lib/watch/my-queue';
 import { ownRoomState } from '../lib/watch/own-room-client';
 import { MAX_PLAYLIST_NAME, playlistId, type Playlist } from '../lib/audio/library';
-import { isBarAudioPlatform, playsInBar } from '../lib/web/web-audio';
-import { loadWebItem, webTrackNow } from '../lib/web/web-track-lookup';
+import { playsInBar } from '../lib/web/web-audio';
+import { webTrackNow } from '../lib/web/web-track-lookup';
 import { KinoRow } from './WebMediaRow';
 import ArtMark from './ArtMark';
 import { useMusicLibrary } from './MusicLibraryProvider';
@@ -127,9 +127,6 @@ type Search =
 /** YOUR YOUTUBE's rows come this many at a time. */
 const MINE_PAGE = 30;
 
-/** What an add says: QUEUED when a crown put it straight into the queue, ADDED when it went onto the adder's list. */
-type AddedWords = 'QUEUED' | 'ADDED';
-
 type LinkState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'added'; words: AddedWords } | { kind: 'refused'; reason: string };
 
 /** An addition (a row, or a series' block by its id) being dragged: where the pointer is, and the queue slot it would land in (null: not over the queue). */
@@ -182,17 +179,6 @@ function ourMatches(videos: MediaItem[], words: string, anyWord: boolean, author
     if (wanted.length > 0 && !(anyWord ? wanted.some(hit) : wanted.every(hit))) return false;
     return authors === null || matchesAuthor({ creator: video.credit }, authors) || matchesAuthor({ creator: video.uploadedByLabel }, authors);
   });
-}
-
-/**
- * Your own room is written to its store before something is added to it here: after END ROOM or a hand-on (and for a new
- * account) it is only in this browser until the next thing plays, and an add to a room the store does not hold is refused
- * (found by drive-own-room.cjs, list 3: "THE STREAM HAS ENDED." on [ + ADD ] after END ROOM). Any other room: nothing.
- */
-async function ownRoomWritten(roomId: string): Promise<void> {
-  const session = ownRoomState().session;
-  if (session === null || session.id() !== roomId || session.isMade()) return;
-  if (!(await session.ensureMade())) throw new Error('YOUR ROOM COULD NOT BE SAVED. TRY AGAIN.');
 }
 
 /**
@@ -262,22 +248,9 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     return () => window.clearTimeout(timer);
   }, [justAdded]);
 
-  /** One add: onto your own list, or (`straight`, a crown's key) into the queue. Drawn at once; null signed out. */
-  async function put(what: { mediaItemId: string } | { link: WatchLink }, straight: boolean): Promise<AddedWords | null> {
-    if (userId === null) return null;
-    if (ownRoom) {
-      if (upcoming(read.queue).length >= OWN_QUEUE_MAX) throw new Error(OWN_QUEUE_FULL);
-      const refusal = 'link' in what ? soloRefusal(what.link) : null;
-      if (refusal !== null) throw new Error(refusal);
-    }
-    // A blank screen (the three keys) takes what is added straight into the queue, so it starts at once (Luke, 2026-11-16:
-    // "it plays, no skip needed first"). Only for somebody who may arrange the queue: anybody else's still waits for a crown.
-    const inQueue = (straight || ownRoom || screenIsBlank(read.room, read.queue)) && rights.arrange;
-    await ownRoomWritten(roomId);
-    const entry = await repository.addToQueue({ roomId, addedBy: userId, position: nextQueuePosition(read.queue), inQueue, ...what });
-    applyLocalChange(roomId, { kind: 'entry', entry });
-    return inQueue ? 'QUEUED' : 'ADDED';
-  }
+  /** One add, and a series as one block: what each does is `lib/watch/room-add.ts`, which UP NEXT's cards use too. */
+  const put = (what: { mediaItemId: string } | { link: WatchLink }, straight: boolean) => putInRoom({ read, userId, live }, what, straight);
+  const putSeries = (title: string, links: WatchLink[], straight: boolean) => putSeriesInRoom({ read, userId, live }, title, links, straight);
 
   async function addFile(mediaItemId: string, straight: boolean) {
     setProblem(null);
@@ -287,21 +260,6 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     } catch (failure) {
       fail('THE FILE COULD NOT BE ADDED.')(failure);
     }
-  }
-
-  /** A series' ticked episodes as one block: onto your own list, or (`straight`) into the queue. Null signed out. */
-  async function putSeries(title: string, links: WatchLink[], straight: boolean): Promise<AddedWords | null> {
-    if (userId === null || links.length === 0) return null;
-    if (ownRoom) {
-      if (upcoming(read.queue).length + links.length > OWN_QUEUE_MAX) throw new Error(OWN_QUEUE_FULL);
-      const refusal = links.map(soloRefusal).find((reason) => reason !== null) ?? null;
-      if (refusal !== null) throw new Error(refusal);
-    }
-    const inQueue = (straight || ownRoom || screenIsBlank(read.room, read.queue)) && rights.arrange;
-    await ownRoomWritten(roomId);
-    const entries = await repository.addSeriesToQueue({ roomId, addedBy: userId, position: nextQueuePosition(read.queue), inQueue, seriesTitle: title, links });
-    for (const entry of entries) applyLocalChange(roomId, { kind: 'entry', entry });
-    return inQueue ? 'QUEUED' : 'ADDED';
   }
 
   /** A search result's series: the ticked episodes, or (never opened) every one. */
@@ -327,35 +285,11 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     }
   }
 
-  /** Archive audio the music bar streams from its platform: one song row, or an album's or a book's files as a block. */
-  async function addWebAudio(item: WebItem, straight: boolean) {
-    if (!isBarAudioPlatform(item.platform)) return;
-    try {
-      const tracks = await loadWebItem(item.platform, item.externalId);
-      if (tracks === null || tracks.length === 0) {
-        setProblem("THIS ONE CAN'T PLAY IN A ROOM.");
-        return;
-      }
-      const words = tracks.length === 1 ? await put({ link: songLink(tracks[0]) }, straight) : await putSeries(item.title, tracks.map(songLink), straight);
-      if (words !== null) setJustAdded({ key: `web:${item.id}`, words });
-    } catch (failure) {
-      fail('IT COULD NOT BE ADDED.')(failure);
-    }
-  }
-
+  /** A WEB result: sound for the music bar as a song or a block, anything else as the link that plays it. */
   async function addWeb(item: WebItem, straight: boolean) {
     setProblem(null);
-    if (playsInBar(item)) {
-      await addWebAudio(item, straight);
-      return;
-    }
-    const link = watchLinkForItem(item);
-    if (link === null || !isQueueableWebLink(link)) {
-      setProblem("THIS ONE CAN'T PLAY IN A ROOM.");
-      return;
-    }
     try {
-      const words = await put({ link }, straight);
+      const words = await putWebItem({ read, userId, live }, item, straight);
       if (words !== null) setJustAdded({ key: `web:${item.id}`, words });
     } catch (failure) {
       fail('IT COULD NOT BE ADDED.')(failure);

@@ -102,9 +102,12 @@ export function offerableEpisodes<Episode extends ShowEpisode>(order: ShowOrder,
   return next ? [next] : [];
 }
 
-/** The episode number a title names ("Episode 7", "Part 2", "Ep. 3", "S01E04"), or null. */
+/** Where a title names its episode number ("Episode 7", "Part 2", "Ep. 3", "S01E04"). */
+const episodeIn = (title: string) => title.match(/\bs\d{1,2}\s?e(\d{1,4})\b/i) ?? title.match(/(?:\b(?:episode|ep|part|chapter)(?![a-z])\.?\s*#?|#)(\d{1,4})\b/i);
+
+/** The episode number a title names, or null. */
 export function episodeNumberOf(title: string): number | null {
-  const match = title.match(/\bs\d{1,2}\s?e(\d{1,4})\b/i) ?? title.match(/(?:\b(?:episode|ep|part|chapter)(?![a-z])\.?\s*#?|#)(\d{1,4})\b/i);
+  const match = episodeIn(title);
   return match ? Number(match[1]) : null;
 }
 
@@ -112,6 +115,20 @@ export function episodeNumberOf(title: string): number | null {
 function seasonNumberOf(title: string): number | null {
   const match = title.match(/\bs(\d{1,2})\s?e\d{1,4}\b/i) ?? title.match(/\b(?:season|series)\s*(\d{1,2})\b/i);
   return match ? Number(match[1]) : null;
+}
+
+/**
+ * Is `title` the very next one after `after` in the same numbered series: the same words before the number, the same
+ * season, and the number one higher. For a series nothing gives a list of (one maker's numbered videos).
+ */
+export function followsOn(after: string, title: string): boolean {
+  const read = (text: string) => {
+    const match = episodeIn(text);
+    return match ? { before: text.slice(0, match.index).trim().toLowerCase(), season: seasonNumberOf(text), number: Number(match[1]) } : null;
+  };
+  const one = read(after);
+  const two = read(title);
+  return one !== null && two !== null && one.before === two.before && one.season === two.season && two.number === one.number + 1;
 }
 
 /**

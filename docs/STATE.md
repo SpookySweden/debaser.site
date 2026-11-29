@@ -60,8 +60,13 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   playlists' videos from the YouTube link; typing narrows; no database. Proved on a local mock server only: not yet tried with
   Luke's own link (his press). Step 2 is live (2026-11-29), nothing visible: the rules underneath
   (`app/lib/watch/up-next-format.ts`, `up-next-series.ts`; nothing on the site calls them yet) and the podcast type, Archive
-  collections and TMDB show type and keywords they read. Steps 3-9 not built; thumbs, a switch column and an ordinary-tabs
-  table each wait for Luke's typed OK.
+  collections and TMDB show type and keywords they read. Step 3 is live (2026-11-29): when a stream room's queue ends, the
+  black screen shows UP NEXT with up to three cards of the same format (CARRY ON, LIKE THIS, SOMETHING ELSE); nothing
+  plays until pressed; each viewer's are their own; the QUEUE window's UP NEXT tab reads QUEUE (drive:
+  `scripts/drive-up-next.cjs`; proved on a local mock server, not yet seen by Luke with a real account). Own room after
+  music: no cards until step 4 (the bar still walks on to the next site song; step 4 stops that and must flip the drive's
+  `ownsong` asserts). Steps 4-9 not built; thumbs, a switch column and an ordinary-tabs table each wait for Luke's typed
+  OK.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in

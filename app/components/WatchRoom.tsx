@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import Link from 'next/link';
-import { stopFollowing } from '../lib/audio/follow';
+import { followState, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
+import { radioState, subscribeToRadio } from '../lib/audio/radio';
 import { AUTO_FILED_BODY, autoThreadTitle, threadDomId } from '../lib/forum/anchors';
 import { webAnchor } from '../lib/web/bridges';
 import { useForum } from './ForumProvider';
@@ -108,7 +109,11 @@ import {
   viewerStep,
   withSeries,
   isGuestLabel,
+  queueRights,
 } from '../lib/watch/rules';
+import { putInRoom, putWebItem } from '../lib/watch/room-add';
+import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
+import { useUpNext } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { previousPlay, registerRoomReplay } from '../lib/watch/room-transport';
 import { steadyInterval } from '../lib/watch/steady-timer';
@@ -138,6 +143,7 @@ import { useRoomIdentity } from './use-room-identity';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import ArtMark from './ArtMark';
 import BlankScreen from './BlankScreen';
+import UpNextCards, { type UpNextKey } from './UpNextCards';
 import { LookToggle } from './CytubeLayout';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import LanguageFlag from './LanguageFlag';
@@ -333,6 +339,29 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (jump !== undefined) video.currentTime = jump;
   });
   const waiting = upcoming(read.queue);
+
+  // UP NEXT (SPEC-up-next.md step 3): the queue has run out, so this browser works out its own three. None while PLAY FOR
+  // YOU, the loop or following keeps things coming. A guest's come from the room's plays alone.
+  const radio = useSyncExternalStore(subscribeToRadio, radioState, radioState);
+  const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
+  const upCards = useUpNext({
+    read,
+    userId: user?.id ?? null,
+    itemsById,
+    shelf: player.queue.slice(0, player.shelfSize),
+    allowed: cardsAllowed({ radio: radio.on, loop: player.roomLoop, following: follow.hostId !== null }),
+    ready: !catalogue.loading,
+  });
+  const upRights = me === null ? null : queueRights(room, read.crowns, me.id, live);
+  const upKey: UpNextKey = upRights === null ? 'login' : !upRights.add ? null : upRights.arrange ? 'play' : 'add';
+  /** A card's key does what ADD does in the queue search: with a crown it goes into the queue, else onto your own list. */
+  async function pressCard(card: Candidate): Promise<string | null> {
+    if (me === null) return null;
+    const context = { read, userId: me.id, live };
+    const straight = upRights?.arrange === true;
+    if (card.add.kind === 'web') return putWebItem(context, card.add.item, straight);
+    return putInRoom(context, card.add.kind === 'file' ? { mediaItemId: card.add.mediaItemId } : { link: card.add.link }, straight);
+  }
 
   /** The stage's player: a `<video>`, or an embedded site's player wrapped to act as one (lib/watch/playable.ts). */
   const videoRef = useRef<Playable>(null);
@@ -749,8 +778,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
     // The queue ran out: back to the black screen with its three keys (SPEC-cytube.md), not a loop of the last file.
     if (after.kind === 'black') {
-      // A skip with nothing behind does nothing, except off a picture: NEXT is the only way a picture ever leaves.
-      if (skip && !pictureOn) return;
+      // A skip with nothing behind does nothing, except off what never says it has ended (a picture, another site's own
+      // player, a live stream): NEXT is the only way those ever leave, and it is what brings UP NEXT after them.
+      if (skip && !pictureOn && !officialOn && !stageLive) return;
       hostEntry.current = null;
       goingBlack.current = true;
       video?.pause();
@@ -1956,10 +1986,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       <button
         type="button"
         className={`${PLATE_ON_BLACK} shrink-0`}
-        disabled={waiting.length === 0 && !pictureOn}
+        disabled={waiting.length === 0 && !pictureOn && !officialOn && !stageLive}
         aria-label="Skip to the next video"
-        title={waiting.length === 0 && !pictureOn ? 'Nothing queued' : 'Skip'}
-        {...explain('Skips to the next thing in the queue.', 'In a room you host, everyone watching along moves with you. Greyed out when nothing is queued.')}
+        title={waiting.length === 0 && !pictureOn && !officialOn && !stageLive ? 'Nothing queued' : 'Skip'}
+        {...explain('Skips to the next thing in the queue; with nothing queued, clears what never ends by itself.', 'In a room you host, everyone watching along moves with you. Greyed out when there is nothing to go to.')}
         onClick={() => moveOn(true)}
       >
         [ ▶▶ ]
@@ -2235,7 +2265,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           its title strip, deeper on a phone where the strip's keys are the tap size, so nothing sits over the picture (2026-11-08). */}
       <div ref={pictureBox} onDoubleClick={fullOnDoublePress} {...(pictureFloats ? floatDrag.picture : {})} className={`${pictureFloats ? `fixed visible frame bg-ink-plate pt-10 max-sm:pt-14 [&:fullscreen]:pt-0 ${NO_FRAME_FULLSCREEN} select-none` : 'relative'} ${ROOM_PICTURE_BOX} ${dressed ? 'stage-surround' : ''}`} data-room-picture={pictureFloats ? 'floating' : 'in-room'} data-backdrop-press={dressed ? '' : undefined} data-companion-avoid={pictureFloats ? '' : undefined}>
         {blank ? (
-          <BlankScreen fit={pictureFit} onPick={(key) => openQueue(key)} hidden={screen !== 'picture'} />
+          <BlankScreen
+            fit={pictureFit}
+            onPick={(key) => openQueue(key)}
+            hidden={screen !== 'picture'}
+            above={upCards === null ? undefined : <UpNextCards state={upCards} keyKind={upKey} onPress={pressCard} />}
+          />
         ) : src === undefined ? (
           <div className={`flex items-center justify-center text-label font-bold text-ink-bar ${pictureFit}`}>
             {catalogue.loading ? 'READING THE CATALOGUE...' : 'THIS FILE IS NOT IN THE CATALOGUE.'}
@@ -2807,7 +2842,7 @@ function ChatPanel({
               </li>
             ) : (
               <li key={line.note.id} className="rule-pixel py-1 text-label font-bold text-ink-quiet" data-watch-up-next>
-                UP NEXT :: {line.note.text}
+                NEXT :: {line.note.text}
                 <LanguageFlag tag={detectLanguage(line.note.text)} className="ml-1.5" />
               </li>
             )

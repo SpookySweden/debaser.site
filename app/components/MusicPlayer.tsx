@@ -440,7 +440,7 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
 }
 
 /**
- * `[ QUEUE ]` on the bar: your room's queue window, on UP NEXT, with how many things wait in it. The same window the
+ * `[ QUEUE ]` on the bar: your room's queue window, on its QUEUE tab, with how many things wait in it. The same window the
  * SHELF's key opens (`queue-window.ts`), so the two cannot disagree about what QUEUE means.
  */
 function BarQueueKey() {
@@ -1131,7 +1131,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
             onClick={onQueues}
             className={PLATE}
             aria-haspopup="dialog"
-            {...explain('Opens the QUEUE window: UP NEXT, your playlists, and RADI-OH.', 'UP NEXT is your own room\'s queue: search, add, reorder and take things out.')}
+            {...explain('Opens the QUEUE window: your queue, your playlists, and RADI-OH.', 'The QUEUE tab is your own room\'s queue: search, add, reorder and take things out.')}
           >
             [ {SIDE_QUEUES.mark} {SIDE_QUEUES.label} ]
           </button>

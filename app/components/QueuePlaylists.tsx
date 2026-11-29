@@ -27,7 +27,7 @@ import { NOTE, explain } from '../lib/ui/explain';
  * - `[ + QUEUE ]` adds it to the end of the queue you are on: your own, or the live room's by the crown rule.
  * - A name opens the list: every item, each with `[ × ]` to take it out.
  *
- * Making one is SAVE AS PLAYLIST under any queue (UP NEXT), or the PLAYLIST key on a song or a MEDIA row. Naming,
+ * Making one is SAVE AS PLAYLIST under any queue (the QUEUE tab), or the PLAYLIST key on a song or a MEDIA row. Naming,
  * and deleting a whole playlist, are in MY MUSIC.
  */
 export default function QueuePlaylists() {
@@ -126,7 +126,7 @@ export default function QueuePlaylists() {
   if (library.playlists.length === 0) {
     return (
       <p className="p-3 text-label font-bold text-ink" data-queue-playlists="none">
-        NO PLAYLISTS YET. [ SAVE AS PLAYLIST ] IS UNDER YOUR QUEUE, ON UP NEXT.
+        NO PLAYLISTS YET. [ SAVE AS PLAYLIST ] IS UNDER YOUR QUEUE, ON THE QUEUE TAB.
       </p>
     );
   }

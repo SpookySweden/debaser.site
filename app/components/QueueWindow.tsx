@@ -36,7 +36,7 @@ import { explain } from '../lib/ui/explain';
  * archive and the arcade keep the same arrangement, and `app/lib/audio/queue-window.ts` holds the state
  * so no page has to know the window exists.
  *
- * UP NEXT is your own room's queue, the same queue window a live room has (`StreamQueueWindow`), drawn
+ * QUEUE (it read UP NEXT until 2026-11-29: that name is the three picks' now) is your own room's queue, the same queue window a live room has (`StreamQueueWindow`), drawn
  * without a frame of its own: search, add, reorder, take out. It is kept on your account, or in this
  * browser for a signed-out visitor. PLAYLISTS is your saved queues (`QueuePlaylists.tsx`). RADI-OH is the plates of what you played lately, as before. The list
  * of live rooms that used to be the second tab is on the STREAM page's ROOMS tab, where the same list
@@ -104,7 +104,7 @@ export default function QueueWindow() {
       status="YOUR ROOM"
     >
       <div className="mb-2 flex items-stretch gap-1" role="tablist" aria-label="Queue screens">
-        <QueueTabPlate label="UP NEXT" selected={tab === 'queues'} onSelect={() => show('queues')} />
+        <QueueTabPlate label="QUEUE" selected={tab === 'queues'} onSelect={() => show('queues')} />
         <QueueTabPlate label="PLAYLISTS" selected={tab === 'third'} onSelect={() => show('third')} />
         <QueueTabPlate label="RADI-OH" selected={tab === 'radio'} onSelect={() => show('radio')} />
       </div>
@@ -124,7 +124,7 @@ export default function QueueWindow() {
 }
 
 /**
- * UP NEXT: your own room's queue. The room's keeper (`MusicRoomKeeper.tsx`) found or started the room; this reads the
+ * QUEUE: your own room's queue. The room's keeper (`MusicRoomKeeper.tsx`) found or started the room; this reads the
  * same copy the bar plays from, so a song queued anywhere on the site is here at once.
  */
 function OwnQueue({ onClose }: { onClose: () => void }) {
@@ -141,7 +141,7 @@ function OwnQueue({ onClose }: { onClose: () => void }) {
 
   if (liveId !== null && user !== null && liveRoom !== undefined && liveRoom !== null && roomIsLive(liveRoom.room, now)) {
     return (
-      <section aria-label="Up next" data-own-room="live">
+      <section aria-label="Your queue" data-own-room="live">
         <p className="border-b border-ink px-2 py-1 text-label font-bold text-ink" data-own-room-note="live">
           THE LIVE ROOM&apos;S QUEUE. YOUR OWN QUEUE WAITS FOR YOU UNTIL YOU LEAVE.
         </p>
@@ -155,7 +155,7 @@ function OwnQueue({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <section aria-label="Up next" data-own-room={own.visitor ? 'browser' : 'account'}>
+    <section aria-label="Your queue" data-own-room={own.visitor ? 'browser' : 'account'}>
       {own.visitor ? (
         <p className="border-b border-ink px-2 py-1 text-label text-ink" data-own-room-note="visitor">
           KEPT IN THIS BROWSER ONLY.{' '}
@@ -197,7 +197,7 @@ function QueueTabPlate({
       role="tab"
       aria-selected={selected}
       onClick={onSelect}
-      {...explain(({ 'UP NEXT': 'Shows what plays next: your queue, or the live room\'s.', PLAYLISTS: 'Shows your playlists, to play one or add it to the queue.', 'RADI-OH': 'Shows RADI-OH: what you have been listening to lately, kept so you can jump straight back in.' } as Record<string, string>)[label] ?? 'Shows this screen of the queue window.', 'One screen of the queue window at a time.')}
+      {...explain(({ QUEUE: 'Shows what plays next: your queue, or the live room\'s.', PLAYLISTS: 'Shows your playlists, to play one or add it to the queue.', 'RADI-OH': 'Shows RADI-OH: what you have been listening to lately, kept so you can jump straight back in.' } as Record<string, string>)[label] ?? 'Shows this screen of the queue window.', 'One screen of the queue window at a time.')}
       className={`min-w-0 flex-1 cursor-pointer truncate px-2 py-1 text-key tracking-wide max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
         selected
           ? 'key key-fill [--key-fill:var(--color-ink)] text-paper'

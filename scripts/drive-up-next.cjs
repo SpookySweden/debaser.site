@@ -1,0 +1,517 @@
+/*
+ * Drives UP NEXT (SPEC-up-next.md step 3) in a real browser, on a local dev server with mock data only:
+ *
+ *   1. A video ends in your room: the black screen shows UP NEXT, at most three cards, all videos, with the three keys
+ *      still there. Nothing plays by itself, and the same three stay when the window is folded away and brought back.
+ *   2. The QUEUE window's first tab reads QUEUE.
+ *   3. [ ▶ PLAY ] on a card puts it on, and the cards go.
+ *   4. A song ends in your own room: the bar walks on to the next site song, so no cards (step 4 changes this and must
+ *      flip it). A song ends in a live room: the cards are all music.
+ *   5. A live room, two accounts: each sees its own cards, closing one's leaves the other's; the one without a crown
+ *      presses [ + ADD ] (it waits on their list, nothing plays); the host plays a card and both screens' cards go.
+ *      The queue search's own ADD keys still add as they did (their list, and straight into the queue).
+ *   6. Another site's own player, which never says it has ended: NEXT is on, and brings the cards.
+ *
+ *   node scripts/drive-up-next.cjs --base http://localhost:3337
+ *
+ * Start the server with every NEXT_PUBLIC_*_DATA_SOURCE on mock and the Supabase address empty. The browser reaches
+ * nothing but this computer: outside addresses and our own /api/web/ routes are answered here or cut off. The
+ * "accounts" are made-up ones in the browser's mock store.
+ */
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+const { createServer } = require('node:http');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const BASE = opt('--base', 'http://localhost:3337');
+const SHOTS = join('Temp', 'browse', 'up-next');
+mkdirSync(SHOTS, { recursive: true });
+const FILES_PORT = 3338;
+const FILES = `http://127.0.0.1:${FILES_PORT}`;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let passed = 0;
+const pass = (what) => {
+  passed += 1;
+  console.log(`  ok  ${what}`);
+};
+const note = (what) => console.log(`  NOTE ${what}`);
+
+/* --- the files that play: quiet tones made here, served here -------------------------------------- */
+
+function toneWav(seconds, rate = 8000) {
+  const samples = seconds * rate;
+  const data = Buffer.alloc(44 + samples);
+  data.write('RIFF', 0);
+  data.writeUInt32LE(36 + samples, 4);
+  data.write('WAVEfmt ', 8);
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20);
+  data.writeUInt16LE(1, 22);
+  data.writeUInt32LE(rate, 24);
+  data.writeUInt32LE(rate, 28);
+  data.writeUInt16LE(1, 32);
+  data.writeUInt16LE(8, 34);
+  data.write('data', 36);
+  data.writeUInt32LE(samples, 40);
+  for (let n = 0; n < samples; n += 1) data[44 + n] = 128 + Math.round(20 * Math.sin((n * 440 * 2 * Math.PI) / rate));
+  return data;
+}
+const TONES = { short: toneWav(4), live: toneWav(30), long: toneWav(60) };
+function fileHost() {
+  const server = createServer((request, response) => {
+    const name = request.url.split('?')[0].slice(1).split('-')[0];
+    const body = TONES[name] ?? TONES.long;
+    const base = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+    const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? '');
+    if (range === null) return void response.writeHead(200, { ...base, 'Content-Length': body.length }).end(body);
+    const from = Number(range[1]);
+    const to = range[2] === '' ? body.length - 1 : Math.min(Number(range[2]), body.length - 1);
+    response.writeHead(206, { ...base, 'Content-Range': `bytes ${from}-${to}/${body.length}`, 'Content-Length': to - from + 1 }).end(body.subarray(from, to + 1));
+  });
+  return new Promise((resolve, reject) => server.once('error', reject).listen(FILES_PORT, '127.0.0.1', () => resolve(server)));
+}
+
+/* --- what the browser starts with ----------------------------------------------------------------- */
+
+const video = (id, title, file) => ({ id, kind: 'video', bucket: '', path: '', src: `${FILES}/${file}`, sha256: id, bytes: 1, mime: 'video/webm', length: '1:00', title, credit: 'THE DRIVE', tags: [], source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: new Date().toISOString() });
+const VIDEOS = [
+  video('drive-ending', 'KESTREL ENDING', 'short-ending.wav'),
+  video('drive-live', 'KESTREL LIVE', 'live-clip.wav'),
+  video('drive-two', 'KESTREL TWO', 'long-two.wav'),
+  video('drive-three', 'KESTREL THREE', 'long-three.wav'),
+  video('drive-four', 'MARMOT FOUR', 'long-four.wav'),
+  video('drive-five', 'MARMOT FIVE', 'long-five.wav'),
+];
+// A room takes https links only: the songs have the address an upload has, and the drive answers it.
+const SONG_HOST = 'drive-songs.test';
+const song = (id, title, file) => ({ id, title, credit: 'THE BAND', kind: 'UPLOADED TO THE SHELF', src: `https://${SONG_HOST}/storage/v1/object/public/mp3/${file}`, length: '1:00', tags: [], folderPath: null, shelf: 'bucket' });
+const SONGS = [song('drive-song-1', 'OTTER SONG', 'short-song.wav'), song('drive-song-2', 'OTTER AGAIN', 'long-s2.wav'), song('drive-song-3', 'BADGER TUNE', 'long-s3.wav'), song('drive-song-4', 'HERON TUNE', 'long-s4.wav')];
+
+const account = (id, name) => ({ id, email: `${id}@debaser.site`, displayName: name, createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true });
+const SEED = `(() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? 'null');
+    if (kept === null) localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: ${JSON.stringify([account('drive-user', 'TEST DRIVE'), account('drive-other', 'TEST OTHER')])}, bannedIds: [], sessionUserId: 'drive-user' }));
+    if (localStorage.getItem('debaser.media.items.v1') === null) localStorage.setItem('debaser.media.items.v1', ${JSON.stringify(JSON.stringify(VIDEOS))});
+    if (localStorage.getItem('debaser.audio.mock.v1') === null) localStorage.setItem('debaser.audio.mock.v1', ${JSON.stringify(JSON.stringify({ version: 1, tracks: SONGS }))});
+    sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
+  } catch {}
+})()`;
+
+/** A tab that reads the browser's mock sign-in as somebody else: the two tabs share one store, so this is the only way
+ *  to have two accounts in one live room. */
+const AS_OTHER = `(() => {
+  const read = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (key) {
+    const value = read.call(this, key);
+    if (key !== 'debaser.auth.mock.v1' || value === null) return value;
+    return JSON.stringify({ ...JSON.parse(value), sessionUserId: 'drive-other' });
+  };
+})()`;
+
+/* --- driving -------------------------------------------------------------------------------------- */
+
+const pageErrors = [];
+async function newContext(browser, { shortSongs = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(SEED);
+  await context.route(
+    (url) => !['localhost', '127.0.0.1'].includes(url.hostname),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.hostname === 'archive.org' && url.pathname.startsWith('/metadata/')) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ metadata: { mediatype: 'movies', creator: 'THE DRIVE' } }) });
+      if (url.hostname === 'archive.org' && url.pathname.startsWith('/embed/')) return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>player</title><p>ANOTHER SITE\'S PLAYER</p>' });
+      return route.abort();
+    },
+  );
+  await context.route(
+    (url) => url.hostname === SONG_HOST,
+    (route) => {
+      const name = new URL(route.request().url()).pathname.split('/').pop().split('-')[0];
+      return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'Access-Control-Allow-Origin': '*' }, body: shortSongs ? TONES.short : (TONES[name] ?? TONES.long) });
+    },
+  );
+  await context.route(/\/api\/web\//, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  // The queue search's outside half: nothing found (added after, so it is asked first).
+  await context.route(/\/api\/web\/search/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], statuses: [], nextCursor: null }) }));
+  return context;
+}
+async function newPage(context, who) {
+  const page = await context.newPage();
+  page.on('pageerror', (error) => pageErrors.push(`${who}: ${error.message}`));
+  // A dev server builds a page the first time it is asked for.
+  page.setDefaultNavigationTimeout(180000);
+  return page;
+}
+async function visit(page, path) {
+  await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-bar-queue], [data-stream-bar]', { timeout: 180000 });
+  for (const words of ['NOT NOW', '[ KEEP THESE SETTINGS ]']) {
+    const key = page.getByText(words, { exact: false });
+    if (await key.count()) await key.first().click().catch(() => undefined);
+  }
+  await page.mouse.move(400, 300);
+  await sleep(1500);
+}
+/** PLAY on a row of FILES' list, pressed in the page itself. */
+async function pressRow(page, title, group) {
+  await page.waitForFunction(([wanted, fold]) => {
+    if (document.querySelector(`button[aria-label='Play "${wanted}" here']`) !== null) return true;
+    const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
+    (shut.find((button) => button.textContent.includes(wanted)) ?? shut.find((button) => button.textContent.includes(fold)))?.click();
+    return false;
+  }, [title, group], { timeout: 60000, polling: 500 });
+  await page.evaluate((wanted) => document.querySelector(`button[aria-label='Play "${wanted}" here']`).click(), title);
+}
+const ROOM = '[data-dock-window="stream"]';
+const store = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[],"queue":[]}'));
+const openRoomOf = async (page) => (await store(page)).rooms.find((room) => room.origin === 'music' && room.originalHostId === 'drive-user' && room.endedAt === null);
+const rowsOf = async (page) => {
+  const room = await openRoomOf(page);
+  return (await store(page)).queue.filter((row) => row.roomId === room.id);
+};
+const cards = (page) =>
+  page.evaluate((room) => [...document.querySelectorAll(`${room} [data-up-next-card]`)].map((card) => ({
+    job: card.getAttribute('data-up-next-card'),
+    ref: card.getAttribute('data-up-next-ref'),
+    format: card.getAttribute('data-up-next-format'),
+    why: card.querySelector('[data-up-next-why]')?.textContent ?? '',
+    key: card.querySelector('button, a')?.textContent.trim() ?? null,
+  })), ROOM);
+async function waitCards(page, who, timeout = 60000) {
+  await page.waitForSelector(`${ROOM} [data-up-next="shown"]`, { timeout }).catch(() => {
+    throw new Error(`${who}: no UP NEXT cards`);
+  });
+  return cards(page);
+}
+/** Where the VIDEO key sits inside the room's window: it must not move as cards come and go. */
+const keyPlace = (page) =>
+  page.evaluate((room) => {
+    const key = document.querySelector(`${room} [data-blank-key="video"]`).getBoundingClientRect();
+    const around = document.querySelector(room).getBoundingClientRect();
+    return [key.x - around.x, key.y - around.y, key.width, key.height].map(Math.round);
+  }, ROOM);
+const noCards = (page, who) =>
+  page.waitForFunction((room) => document.querySelector(`${room} [data-up-next]`) === null, ROOM, { timeout: 20000 }).catch(() => {
+    throw new Error(`${who}: the cards did not go`);
+  });
+const playing = (page) =>
+  page.evaluate((room) => {
+    const element = document.querySelector(`${room} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.2;
+  }, ROOM);
+/** Which cards are wholly on the screen, key and all, without scrolling. */
+const cardsInSight = (page) =>
+  page.evaluate((room) => {
+    const view = document.querySelector(`${room} [data-up-next-place]`).getBoundingClientRect();
+    return [...document.querySelectorAll(`${room} [data-up-next-card]`)].map((card) => {
+      const box = card.getBoundingClientRect();
+      return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+    });
+  }, ROOM);
+/** Nothing starts on its own: the room's row, its player and the queue stay as they are for a while. */
+async function staysQuiet(page, who, ms = 7000) {
+  const before = JSON.stringify((await rowsOf(page)).map((row) => [row.id, row.inQueue, row.playedAt !== null]));
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    assert.equal((await openRoomOf(page)).currentEntryId, null, `${who}: nothing was put on`);
+    assert.equal(await playing(page), false, `${who}: nothing plays`);
+    await sleep(500);
+  }
+  assert.equal(JSON.stringify((await rowsOf(page)).map((row) => [row.id, row.inQueue, row.playedAt !== null])), before, `${who}: nothing was queued`);
+}
+const names = (list) => list.map((card) => `${card.job} ${card.ref} (${card.why})`).join('; ');
+function threeAtMost(list, format) {
+  assert.ok(list.length >= 1 && list.length <= 3, `one to three cards (${list.length})`);
+  assert.equal(new Set(list.map((card) => card.job)).size, list.length, 'one card a job');
+  assert.deepEqual([...new Set(list.map((card) => card.format))], [format], `every card is ${format}: ${names(list)}`);
+}
+
+/* --- the steps ------------------------------------------------------------------------------------ */
+
+async function ownRoom(browser) {
+  console.log('A VIDEO ENDS IN YOUR ROOM');
+  const context = await newContext(browser);
+  const page = await newPage(context, 'own');
+  await visit(page, '/files?kind=video');
+  await pressRow(page, 'KESTREL ENDING', '[+] VIDEOS');
+  // The cards' place is there from the moment the queue ends, before anything is looked for.
+  await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 60000 });
+  const place = await keyPlace(page);
+  assert.equal(await page.locator(`${ROOM} [data-up-next-card]`).count(), 0, 'measured before the cards came');
+  const ended = Date.now();
+  const first = await waitCards(page, 'own');
+  note(`the cards came ${((Date.now() - ended) / 1000).toFixed(1)} s after the queue ended`);
+  assert.deepEqual(await keyPlace(page), place, "the cards' arriving did not move the keys");
+  threeAtMost(first, 'video');
+  assert.equal(first.length, 3, `three cards when three things fit: ${names(first)}`);
+  assert.ok(!first.some((card) => card.ref === 'file:drive-ending'), 'what just ended is not offered');
+  assert.deepEqual(await cardsInSight(page), [true, true, true], 'every card and its key is on the screen without scrolling');
+  assert.deepEqual([...new Set(first.map((card) => card.key))], ['[ ▶ PLAY ]'], 'in your own room a card plays');
+  assert.equal(await page.locator(`${ROOM} [data-blank-key]`).count(), 3, 'BOOKS, VIDEO and MUSIC stay');
+  assert.equal(await page.locator(`${ROOM} [data-up-next] [class*="thumb"]`).count(), 0, 'no thumbs yet');
+  await page.screenshot({ path: join(SHOTS, '1-video-ended.png') });
+  pass(`the video ended: ${first.length} video cards: ${names(first)}`);
+
+  await staysQuiet(page, 'own');
+  pass('nothing played or was queued by itself in 7 seconds');
+
+  await page.locator(`${ROOM} button[aria-label^="Close"]`).first().click();
+  await page.waitForSelector('[data-room-shelf-key]', { timeout: 10000 });
+  await page.locator('[data-room-shelf-key] button').click();
+  assert.deepEqual((await waitCards(page, 'own again')).map((card) => card.ref), first.map((card) => card.ref));
+  pass('the window folded away and back: the same three, not reshuffled');
+
+  const wide = await page.evaluate(() => {
+    document.documentElement.dataset.driveWide = String(document.documentElement.scrollWidth);
+    return document.documentElement.scrollWidth;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(1200);
+  const narrow = await page.evaluate(() => document.documentElement.scrollWidth);
+  note(`page width at 1440: ${wide}; at 390: ${narrow}`);
+  await page.screenshot({ path: join(SHOTS, '1b-narrow.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sleep(800);
+
+  const queue = await newPage(context, 'queue window');
+  await visit(queue, '/forum?queues=queues');
+  await queue.getByRole('tab', { name: /QUEUE/ }).waitFor({ timeout: 30000 });
+  const tabs = (await queue.getByRole('tab').allInnerTexts()).map((text) => text.trim());
+  assert.ok(tabs.includes('[ QUEUE ]'), `the tab reads QUEUE (${tabs.join(' ')})`);
+  assert.ok(!tabs.some((text) => /UP NEXT/.test(text)), 'and no tab reads UP NEXT');
+  await queue.close();
+  pass(`the QUEUE window's tabs: ${tabs.join(' ')}`);
+
+  const picked = (await waitCards(page, 'own'))[0];
+  await page.locator(`${ROOM} [data-up-next-card] [data-up-next-key]`).first().click();
+  await noCards(page, 'own');
+  await page.waitForFunction((room) => {
+    const element = document.querySelector(`${room} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.5;
+  }, ROOM, { timeout: 30000 });
+  const room = await openRoomOf(page);
+  const on = (await rowsOf(page)).find((row) => row.id === room.currentEntryId);
+  assert.equal(`file:${on.mediaItemId}`, picked.ref, 'what plays is the card that was pressed');
+  pass(`[ ▶ PLAY ] put ${picked.ref} on, and the cards went`);
+  await context.close();
+}
+
+/** The first tab plays a catalogue video in its own room and goes live with it. */
+async function goLive(context, title) {
+  const host = await newPage(context, 'host');
+  await visit(host, '/files?kind=video');
+  await pressRow(host, title, '[+] VIDEOS');
+  await host.waitForSelector('[data-main-room-live="private"]', { timeout: 30000 });
+  await host.locator('[data-main-room-live="private"]').first().click();
+  await host.waitForSelector('[data-main-room-who]', { timeout: 10000 });
+  const open = host.locator('[data-main-room-who] button, [data-main-room-who] label', { hasText: 'OPEN' });
+  if (await open.count()) await open.first().click();
+  await host.locator('[data-main-room-start]').click();
+  await host.waitForSelector('[data-main-room-live="live"]', { timeout: 15000 });
+  if ((await host.locator('[data-room-settings]').count()) !== 0) await host.keyboard.press('Escape');
+  return host;
+}
+
+// A live room: in your own room the player bar walks on to the next of the site's songs, so a queue of songs never runs out there.
+async function songs(browser) {
+  console.log('A SONG ENDS IN A LIVE ROOM');
+  const context = await newContext(browser);
+  const host = await goLive(context, 'KESTREL LIVE');
+  const row = await searchRoom(host, 'OTTER SONG');
+  await row.locator('[data-add-queue]').click();
+  await host.waitForFunction(() => (document.querySelector('[data-watch-results]')?.innerText ?? '').includes('QUEUED'), null, { timeout: 10000 });
+  // The video, then the four-second song, then nothing waits.
+  const list = await waitCards(host, 'song', 120000);
+  assert.ok((await rowsOf(host)).some((one) => one.link?.title?.includes('OTTER SONG') && one.playedAt !== null), 'the song is what played last');
+  threeAtMost(list, 'music');
+  // A site song, or music from MEDIA's stream: never one of the videos, though one just played here.
+  assert.ok(!list.some((card) => card.ref.startsWith('file:') || card.ref.startsWith('peertube:')), `no video among them: ${names(list)}`);
+  assert.ok(list.some((card) => card.ref.includes(SONG_HOST)), `one of the site's songs is offered: ${names(list)}`);
+  // The queue search's window is over the room: closed for the picture.
+  await host.keyboard.press('Escape');
+  await sleep(800);
+  await host.screenshot({ path: join(SHOTS, '2-song-ended.png') });
+  pass(`the song ended: music only: ${names(list)}`);
+  await context.close();
+}
+
+/*
+ * Own room after music: no cards until step 4. When a song ends there the player bar walks on to the next of the site's
+ * songs, so the queue never runs out. Step 4 stops that walk ("the bar stops instead of walking the shelf",
+ * SPEC-up-next.md): it must flip these asserts to expect cards.
+ */
+async function ownSongs(browser) {
+  console.log('A SONG ENDS IN YOUR OWN ROOM: THE BAR WALKS ON, SO NO CARDS (until step 4)');
+  const context = await newContext(browser, { shortSongs: true });
+  const page = await newPage(context, 'own song');
+  await visit(page, '/files?kind=audio');
+  const onNow = () =>
+    page.evaluate(() => {
+      const kept = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[],"queue":[]}');
+      const room = kept.rooms.find((one) => one.origin === 'music' && one.endedAt === null);
+      return kept.queue.find((row) => row.id === room?.currentEntryId)?.link?.url ?? null;
+    });
+  // The middle key walks paused, looping, playing: stop on playing, with repeat off.
+  const key = page.getByRole('button', { name: /^(Playing|Looping|Paused)$/ }).first();
+  for (let press = 0; press < 4 && (await key.getAttribute('title')) !== 'Playing'; press += 1) {
+    await key.click();
+    await sleep(700);
+  }
+  const seen = new Set();
+  const until = Date.now() + 20000;
+  while (Date.now() < until && seen.size < 3) {
+    const url = await onNow();
+    if (url !== null) seen.add(url);
+    assert.equal(await page.locator('[data-up-next]').count(), 0, 'no cards while the bar walks on');
+    await sleep(300);
+  }
+  assert.ok(seen.size >= 2, `the bar walked on to the next song (${seen.size} songs heard)`);
+  const room = await openRoomOf(page);
+  await visit(page, `/forum?watch=${room.id}`);
+  await page.waitForSelector(ROOM, { timeout: 30000 });
+  await sleep(2000);
+  assert.equal(await page.locator('[data-up-next]').count(), 0, 'and none in the room window');
+  pass(`own room after music: the bar walked on through ${seen.size} songs, and no cards came (step 4 changes this)`);
+  await context.close();
+}
+
+/** The room's queue search: a word typed, SEARCH, and that row's keys. */
+async function searchRoom(page, words) {
+  if ((await page.locator('#stream-queue-search').count()) === 0) await page.locator('[data-watch-queue-key], [data-stream-bar-queue]').first().click();
+  await page.locator('#stream-queue-search').fill(words);
+  await page.locator('#stream-queue-search').press('Enter');
+  const row = page.locator('[data-watch-results] li', { hasText: words }).first();
+  await row.waitFor({ timeout: 30000 });
+  return row;
+}
+
+async function liveRoom(browser) {
+  console.log('A LIVE ROOM, TWO ACCOUNTS');
+  const context = await newContext(browser);
+  const host = await goLive(context, 'KESTREL LIVE');
+  const room = await openRoomOf(host);
+  note(`live room: privacy ${room.privacy}`);
+
+  const other = await newPage(context, 'other');
+  await other.addInitScript(AS_OTHER);
+  await visit(other, `/forum?watch=${room.id}`);
+  await other.waitForSelector(ROOM, { timeout: 30000 });
+
+  const mine = await waitCards(host, 'host', 90000);
+  const theirs = await waitCards(other, 'other', 60000);
+  threeAtMost(mine, 'video');
+  threeAtMost(theirs, 'video');
+  assert.deepEqual([...new Set(mine.map((card) => card.key))], ['[ ▶ PLAY ]'], 'the host, crowned, plays');
+  assert.deepEqual([...new Set(theirs.map((card) => card.key))], ['[ + ADD ]'], 'somebody without a crown adds');
+  await other.screenshot({ path: join(SHOTS, '3-other.png') });
+  pass(`both see their own cards. Host: ${names(mine)}. Other: ${names(theirs)}`);
+
+  await other.locator(`${ROOM} [data-up-next-card] [data-up-next-key]`).first().click();
+  await other.waitForFunction((place) => document.querySelector(`${place} [data-up-next-card] [data-up-next-key]`)?.textContent.includes('ADDED'), ROOM, { timeout: 15000 });
+  let added = (await rowsOf(host)).filter((row) => row.addedBy === 'drive-other');
+  assert.equal(added.length, 1, 'one row added by the other account');
+  assert.equal(added[0].inQueue, false, 'it waits on their own list');
+  assert.equal(`file:${added[0].mediaItemId}`, theirs[0].ref, 'and it is the card they pressed');
+  await staysQuiet(host, 'host after their ADD', 4000);
+  assert.equal((await cards(host)).length, mine.length, "the host's cards stay");
+  assert.equal((await cards(other)).length, theirs.length, 'theirs stay too: nothing has played');
+  const sent = await host.evaluate(() => localStorage.getItem('debaser.watch.v1'));
+  for (const card of theirs) assert.ok(!sent.includes(card.why), `why a card was there is not written to the room (${card.why})`);
+  pass('[ + ADD ] put it on their own list (ADDED); nothing played; nobody was told why');
+
+  const shownAt = await keyPlace(other);
+  await other.locator(`${ROOM} [data-up-next-close]`).click();
+  await noCards(other, 'other, closed');
+  assert.deepEqual(await keyPlace(other), shownAt, 'closing the cards did not move the keys');
+  assert.equal((await cards(host)).length, mine.length);
+  pass("closing one account's cards leaves the other's");
+
+  // The queue search's ADD, whose words moved into room-add.ts: their own list, and (the host) straight into the queue.
+  let row = await searchRoom(other, 'MARMOT FOUR');
+  await row.getByText('[ + ADD ]', { exact: false }).click();
+  await other.waitForFunction(() => (document.querySelector('[data-watch-results]')?.innerText ?? '').includes('ADDED'), null, { timeout: 10000 });
+  added = (await rowsOf(host)).filter((one) => one.addedBy === 'drive-other' && one.mediaItemId === 'drive-four');
+  assert.deepEqual(added.map((one) => one.inQueue), [false], "the search's ADD: their own list");
+  assert.equal(await row.locator('[data-add-queue]').count(), 0, 'no straight-into-the-queue key without a crown');
+  await staysQuiet(host, "host after the search's ADD", 2000);
+  pass("the queue search's [ + ADD ] without a crown: their own list, reads ADDED, as before");
+
+  // A third ending is not wanted here: the host plays a card first, then searches.
+  await host.locator(`${ROOM} [data-up-next-card] [data-up-next-key]`).first().click();
+  await noCards(host, 'host');
+  await noCards(other, 'other');
+  await host.waitForFunction((place) => {
+    const element = document.querySelector(`${place} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.3;
+  }, ROOM, { timeout: 30000 });
+  pass('the host pressed a card: it plays, and no screen shows cards');
+
+  row = await searchRoom(host, 'MARMOT FIVE');
+  await row.locator('[data-add-queue]').click();
+  await host.waitForFunction(() => (document.querySelector('[data-watch-results]')?.innerText ?? '').includes('QUEUED'), null, { timeout: 10000 });
+  added = (await rowsOf(host)).filter((one) => one.mediaItemId === 'drive-five' && one.addedBy === 'drive-user');
+  assert.ok(added.some((one) => one.inQueue && one.playedAt === null), "the search's crown key: straight into the queue, waiting");
+  pass("the queue search's straight-into-the-queue key: reads QUEUED, as before");
+  await context.close();
+}
+
+async function neverEnds(browser) {
+  console.log("ANOTHER SITE'S OWN PLAYER: IT NEVER SAYS IT HAS ENDED");
+  const context = await newContext(browser);
+  const page = await newPage(context, 'never');
+  await visit(page, '/files?kind=video');
+  await pressRow(page, 'KESTREL TWO', '[+] VIDEOS');
+  await page.waitForSelector('[data-main-room-live]', { timeout: 30000 });
+  await sleep(1500);
+  const room = await openRoomOf(page);
+  // The row that is on becomes an embed, written into the mock store as a queued link would be.
+  await page.evaluate((id) => {
+    const kept = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const on = kept.rooms.find((one) => one.id === id).currentEntryId;
+    kept.queue = kept.queue.map((row) => (row.id === on ? { ...row, mediaItemId: null, link: { kind: 'embed', url: 'https://archive.org/embed/drive-never', title: 'DRIVE NEVER ENDS' } } : row));
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(kept));
+  }, room.id);
+  await visit(page, `/forum?watch=${room.id}`);
+  await page.waitForSelector(`${ROOM} iframe`, { timeout: 30000 });
+  await sleep(3000);
+  assert.equal(await page.locator(`${ROOM} [data-up-next]`).count(), 0, 'no cards while it is on');
+  // With another site's player on, the room's keys are in the bar at the foot of the screen.
+  const next = page.locator('button[aria-label="Skip to the next video"]').first();
+  assert.equal(await next.isDisabled(), false, 'NEXT is on with nothing queued');
+  await next.click();
+  const list = await waitCards(page, 'never');
+  assert.ok(list.length >= 1 && list.length <= 3);
+  assert.deepEqual([...new Set(list.map((card) => card.format))], ['video'], names(list));
+  pass(`NEXT cleared it and brought the cards: ${names(list)}`);
+  await context.close();
+}
+
+(async () => {
+  const host = await fileHost();
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
+  const only = opt('--only', null);
+  const steps = { own: ownRoom, ownsong: ownSongs, songs, live: liveRoom, never: neverEnds };
+  let failed = 0;
+  for (const [name, step] of Object.entries(steps)) {
+    if (only !== null && !only.split(',').includes(name)) continue;
+    try {
+      await step(browser);
+    } catch (failure) {
+      failed += 1;
+      console.log(`  FAIL ${name}: ${failure.message.split('\n').slice(0, 6).join('\n')}`);
+      for (const [index, page] of browser.contexts().flatMap((context) => context.pages()).entries()) await page.screenshot({ path: join(SHOTS, `fail-${name}-${index}.png`) }).catch(() => undefined);
+      for (const context of browser.contexts()) await context.close();
+    }
+  }
+  for (const error of pageErrors) note(`page error ${error}`);
+  await browser.close();
+  host.close();
+  console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'}: ${passed} checks held, ${failed} steps failed`);
+  process.exit(failed === 0 ? 0 : 1);
+})();

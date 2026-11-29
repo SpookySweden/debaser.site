@@ -190,6 +190,9 @@ async function problem(work) {
     // Added on purpose 2026-11-14 (Luke: YouTube's "watch next"; lib/web/youtube-next.ts): when InnerTube fails, the route
     // falls back to the provider's own search, which may need the key; server only, handed to the provider, never in an answer.
     'app/api/web/youtube/related/route.ts',
+    // Added on purpose 2026-11-29 (SPEC-up-next.md step 3; lib/web/youtube-about.ts): asks YouTube a video's category and
+    // channel by its id for the same-format rule; server only, handed to the reader, never in an answer.
+    'app/api/web/youtube/about/route.ts',
   ]);
   const walk = (dir, out = []) => {
     for (const name of readdirSync(dir)) {
@@ -217,6 +220,9 @@ async function problem(work) {
   ok(!/console\./.test(provider), 'the provider logs nothing');
   const routeText = readFileSync(join(ROOT, 'app/api/web/search/route.ts'), 'utf8');
   ok(!/console\./.test(routeText), 'the route logs nothing');
+  for (const about of ['app/api/web/youtube/about/route.ts', 'app/lib/web/youtube-about.ts']) {
+    ok(!/console\./.test(readFileSync(join(ROOT, about), 'utf8')), `${about} logs nothing`);
+  }
 
   asserts.done();
 })().catch((error) => {

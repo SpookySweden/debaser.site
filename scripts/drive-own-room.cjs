@@ -325,15 +325,15 @@ async function open(page, path) {
     await openBarQueue(page);
     await page.waitForSelector('[data-own-room="browser"]', { timeout: 15000 });
     const tabs = await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent.trim()));
-    assert.deepEqual(tabs, ['[ UP NEXT ]', '[ PLAYLISTS ]', '[ RADI-OH ]'], 'the queue window has UP NEXT, PLAYLISTS and RADI-OH (answer 9A)');
+    assert.deepEqual(tabs, ['[ QUEUE ]', '[ PLAYLISTS ]', '[ RADI-OH ]'], 'the queue window has QUEUE, PLAYLISTS and RADI-OH (answer 9A)');
     // Signed out, PLAYLISTS says to log in: a playlist is an account's.
     await page.getByRole('tab', { name: /PLAYLISTS/ }).click();
     await page.waitForSelector('[data-queue-playlists="signed-out"]', { timeout: 10000 });
-    await page.getByRole('tab', { name: /UP NEXT/ }).click();
+    await page.getByRole('tab', { name: /QUEUE/ }).click();
     assert.ok(await page.locator('[data-own-room-note="visitor"]').count(), 'and tells a visitor it is kept in this browser');
     const states = await page.evaluate(() => [...document.querySelectorAll('[data-own-queue] [data-queue-state]')].map((row) => row.getAttribute('data-queue-state')));
     assert.ok(states.includes('now') && states.includes('queued'), `the queue shows what is on and what waits (${states.join(',')})`);
-    pass('the QUEUE window: UP NEXT (what is on, what waits) and RADI-OH');
+    pass('the QUEUE window: QUEUE (what is on, what waits) and RADI-OH');
     await page.screenshot({ path: join(SHOTS, 'own-queue-visitor.png') });
 
     if (!flag('--no-video')) {
@@ -498,7 +498,7 @@ async function open(page, path) {
     assert.ok(await page.locator('[data-playlist="DRIVE MIX"] [data-playlist-queue]').count(), 'and + QUEUE');
     pass(`the PLAYLISTS tab lists DRIVE MIX with its ${listed} items, PLAY and + QUEUE`);
     await page.screenshot({ path: join(SHOTS, 'queue-playlists.png') });
-    await page.getByRole('tab', { name: /UP NEXT/ }).click();
+    await page.getByRole('tab', { name: /QUEUE/ }).click();
     await page.screenshot({ path: join(SHOTS, 'own-queue-account.png') });
 
     // Updated on purpose 2026-11-16 (list 3, SPEC-rooms-perpetual.md): signed in, your room opens in the live room's window

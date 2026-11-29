@@ -423,7 +423,7 @@ export default function DesktopSidebar({ foldedOnThisPage = false }: { foldedOnT
             <RemoteKey />
             <RecommendationsKey me={user?.id ?? null} />
             <ShelfKey item={SIDE_MUSIC} isOpen={musicOpen} onPress={pressMusic} words={{ what: 'Opens MY MUSIC, the window with your own music: what you liked, and the lists you made.', why: 'Play and sort your music while the page stays where it is. Every music file on the site is in FILES. Press again to close it.' }} />
-            <ShelfKey item={SIDE_QUEUES} isOpen={queuesOpen} onPress={pressQueues} words={{ what: 'Opens the QUEUE window: UP NEXT, your playlists, and RADI-OH.', why: 'UP NEXT is your own room\'s queue: search, add, reorder and take things out. PLAYLISTS are queues you saved; RADI-OH is what you played lately. Press again to close it.' }} />
+            <ShelfKey item={SIDE_QUEUES} isOpen={queuesOpen} onPress={pressQueues} words={{ what: 'Opens the QUEUE window: your queue, your playlists, and RADI-OH.', why: 'The QUEUE tab is your own room\'s queue: search, add, reorder and take things out. PLAYLISTS are queues you saved; RADI-OH is what you played lately. Press again to close it.' }} />
             <ShelfKey item={SIDE_HISTORY} isOpen={historyOpen} onPress={pressHistory} words={{ what: 'Opens HISTORY, the log of what you played, how it reached you, and when.', why: 'Find something you heard or watched again: press a line to see more, or jump back in where you left off. Only you see it. Press again to close it.' }} />
             {/* DESK (Luke, 2026-11-21: "have the desk be accessible near where notifications are accessible"): the shelf's last
                 key, straight above the COMMS line that carries the bell. Signed in only: a visitor has no desk. */}

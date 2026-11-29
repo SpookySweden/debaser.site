@@ -84,9 +84,12 @@ const same = (actual, expected, what) => {
   ok(/if \(!readable\) return;/.test(own), 'the room arriving is not an add: a queue that already waited stays put');
   ok(/const toStart = amHost && live \? blankStart\(room, read\.queue\) : null;/.test(read('app/components/WatchRoom.tsx')), 'a live room starts what is in its queue on a blank screen');
   // In a live room ENTER puts a link on your own list, which waits for a crown: on a blank screen it never started.
-  const queue = read('app/components/StreamQueueWindow.tsx');
+  // Moved on 2026-11-29 (UP NEXT step 3) from the queue window into the shared ADD, which the cards use too.
+  const queue = read('app/lib/watch/room-add.ts');
   const blankStraight = /const inQueue = \(straight \|\| ownRoom \|\| screenIsBlank\(read\.room, read\.queue\)\) && rights\.arrange;/g;
   ok((queue.match(blankStraight) ?? []).length === 2, 'a blank screen takes an add (one, or a series) straight into the queue, for somebody who may arrange it');
+  const window = read('app/components/StreamQueueWindow.tsx');
+  ok(/putInRoom\(\{ read, userId, live \}, what, straight\)/.test(window) && /putSeriesInRoom\(\{ read, userId, live \}, title, links, straight\)/.test(window) && /putWebItem\(\{ read, userId, live \}, item, straight\)/.test(window), 'and the queue window adds through it');
 }
 
 /* 3. YouTube's captions in a room. */

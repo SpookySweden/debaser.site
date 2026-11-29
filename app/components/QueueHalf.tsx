@@ -20,7 +20,7 @@ import { explain } from '../lib/ui/explain';
  * of their own with a queue in it (`app/lib/watch/my-queue.ts`). In this order:
  * - **In a room you can add to:** `+ QUEUE` puts it at the back of that room's queue (or your own list there without a crown),
  *   as ADD TO ROOM did.
- * - **Something the music bar plays** (`bar`): `+ QUEUE` puts its files at the end of the bar's UP NEXT, which is your own
+ * - **Something the music bar plays** (`bar`): `+ QUEUE` puts its files at the end of the bar's queue, which is your own
  *   room's queue.
  * - **A video outside a room:** `+ QUEUE` puts it on your own room's queue, behind whatever is on, without stopping it. Kept
  *   on your account, or in this browser for a signed-out visitor. (WATCH IN ROOM stays on the floating player until GO LIVE
@@ -92,8 +92,8 @@ export function useQueueHalf({
     };
     return {
       words: state === 'busy' ? '… ADDING' : state === 'queued' ? '✓ QUEUED' : '+ QUEUE',
-      label: `Add "${title}" to the music player's up next`,
-      explain: { what: 'Adds this to UP NEXT in the music player.', why: 'It plays after everything already waiting.' },
+      label: `Add "${title}" to the music player's queue`,
+      explain: { what: 'Adds this to your queue in the music player.', why: 'It plays after everything already waiting.' },
       press: () => void queue(),
       disabled: state === 'busy',
       busy: state === 'busy',

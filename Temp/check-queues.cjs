@@ -77,9 +77,9 @@ assert.doesNotMatch(slotText, /useContext|createContext/, 'and not a context');
 assert.equal(slot.QUEUES_HREF, '/forum?queues=1', 'the window is addressed on the board');
 assert.equal(slot.queuesRequested('?queues=1'), true, 'that address asks for it');
 assert.equal(slot.queuesRequested('?music=1'), false, 'a query about anything else does not');
-// (2026-11-14, SPEC-rooms-queues.md, Luke's answer 8A: the SHELF key "opens your room's queue") The window opens on UP NEXT,
+// (2026-11-14, SPEC-rooms-queues.md, Luke's answer 8A: the SHELF key "opens your room's queue") The window opens on QUEUE (read UP NEXT until 2026-11-29),
 // your own room's queue, which keeps the tab's old name inside the code (`queues`); RADI-OH is asked for by name.
-assert.equal(slot.queueTabRequested('?queues=queues'), 'queues', 'queues names the UP NEXT tab');
+assert.equal(slot.queueTabRequested('?queues=queues'), 'queues', 'queues names the QUEUE tab');
 // Changed on purpose 2026-11-15 (SPEC-rooms-queues.md phase 4): the middle tab is PLAYLISTS now, not empty.
 assert.equal(slot.queueTabRequested('?queues=third'), 'third', 'third names the middle tab, PLAYLISTS');
 assert.equal(slot.queueTabRequested('?queues=playlists'), 'third', 'and its address says playlists');
@@ -94,11 +94,13 @@ assert.match(windowText, /router\.replace\(pathname\)/, 'which the window really
 // address that still asks for the third tab (`?queues=third`) lands on RADI-OH instead.
 assert.match(windowText, /<QueueTabPlate label="RADI-OH"/, 'the strip has a RADI-OH tab');
 // (2026-11-14, SPEC-rooms-queues.md, answer 9A) The second tab was QUEUES, a GO PUBLIC switch and the list of live rooms.
-// GO PUBLIC is gone and that list is on STREAM's ROOMS tab, where it already was; the tab is UP NEXT, your room's queue.
-assert.match(windowText, /<QueueTabPlate label="UP NEXT"/, 'an UP NEXT tab');
+// GO PUBLIC is gone and that list is on STREAM's ROOMS tab, where it already was; the tab is your room's queue.
+// (2026-11-29, SPEC-up-next.md step 3, Luke: "Picks get UP NEXT") It reads QUEUE; UP NEXT is the three picks' name.
+assert.match(windowText, /<QueueTabPlate label="QUEUE"/, 'a QUEUE tab');
+assert.doesNotMatch(windowText, /<QueueTabPlate label="UP NEXT"/, 'which no longer reads UP NEXT');
 assert.doesNotMatch(windowText, /<QueueTabPlate label="QUEUES"/, 'and no QUEUES tab');
 assert.doesNotMatch(windowText, /QueueBrowser/, 'the list of live rooms is not drawn here any more');
-assert.match(windowText, /<StreamQueueWindow bare /, "UP NEXT is the same queue window a live room has, drawn for your own room");
+assert.match(windowText, /<StreamQueueWindow bare /, "QUEUE is the same queue window a live room has, drawn for your own room");
 // Changed on purpose 2026-11-15 (SPEC-rooms-queues.md phase 7; Luke: "Delete it"): the old QUEUES list of rooms is deleted,
 // and GO PUBLIC with it. Going live always makes a new room.
 assert.equal(fs.existsSync('app/components/QueueBrowser.tsx'), false, 'the old QUEUES browser is gone');
