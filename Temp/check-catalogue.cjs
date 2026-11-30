@@ -10,7 +10,7 @@
  * - `look` refuses anything that looks like a key.
  */
 const assert = require('node:assert/strict');
-const { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 
@@ -90,6 +90,25 @@ try {
 } finally {
   rmSync(home, { recursive: true, force: true });
   cat = load();
+}
+
+// 6. The inside half fills by itself (R1130-22): what the code map says now is what `find` and `show` answer, with no
+// `seed` and nothing written into the repository; with no code map in reach, the committed files answer.
+const mapDir = mkdtempSync(join(tmpdir(), 'catalogue-map-'));
+try {
+  const booksFile = join(ROOT, 'docs', 'catalogue', 'inside', 'books-reader.json');
+  const committed = readFileSync(booksFile, 'utf8');
+  const path = JSON.parse(committed).files[0].path;
+  writeFileSync(join(mapDir, 'x.json'), JSON.stringify({ path, hash: 'x', at: new Date().toISOString(), summary: 'Zyzzyva is what this file is for.' }));
+  process.env.CATALOGUE_CODE_MAP = mapDir;
+  assert.match(cat.show('books-reader'), /Zyzzyva is what this file is for/, "show did not take the code map's newer words");
+  assert.match(cat.find('zyzzyva').split('FOUND BEFORE')[0], /books-reader:/, "find did not search the code map's newer words");
+  assert.equal(readFileSync(booksFile, 'utf8'), committed, 'reading the catalogue wrote into the repository');
+  process.env.CATALOGUE_CODE_MAP = join(mapDir, 'not-there');
+  assert.deepEqual(JSON.parse(cat.show('books-reader')), JSON.parse(committed), 'with no code map the committed entry should answer');
+} finally {
+  delete process.env.CATALOGUE_CODE_MAP;
+  rmSync(mapDir, { recursive: true, force: true });
 }
 
 // 5. Only words go out.

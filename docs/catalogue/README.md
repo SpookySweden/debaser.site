@@ -8,19 +8,22 @@ rebuilt twice (Luke, 2026-11-30: "Avoid rediscovering the same solutions repeate
 npm run catalogue -- find <words>            both halves, then the code map's best files
 npm run catalogue -- show <id>               one entry in full
 npm run catalogue -- add <id> field=value    add or change an outside entry (lists: comma-separated)
-npm run catalogue -- seed                    rewrite inside/ and the dep-* entries
+npm run catalogue -- seed                    rewrite the committed copy (inside/) and the dep-* entries
 npm run catalogue -- look npm|repos|code|docs <words>   search outside, live, no sign-in
 npm run catalogue -- check                   every entry well-formed (Temp/check-catalogue.cjs runs it)
 ```
 
-## inside/ (written by `seed`, never by hand)
-One file per shared piece of DEBASER (Web Audio, the music player, windows, realtime and presence, accounts and
+## inside/ (worked out on each read; the files are a copy written by `seed`, never by hand)
+One entry per shared piece of DEBASER (Web Audio, the music player, windows, realtime and presence, accounts and
 permissions, storage, the mock/Supabase switch, MEDIA sources, books and the reader, live editing, notifications, the
 animator, 3D, search, speech, themes and art slots). Each lists its files with a one-line summary from FREE MODELS' code
 map (`I:\DEBASER\free-models\code-map`, written by the gaming PC's model) or, for a file the map hasn't reached yet, the
 file's own opening comment (marked `file header`); and `usedBy`, the other parts of the site that import it, read from
-the code. Which files make a group is the only hand-written part (`GROUPS` in `scripts/catalogue.cjs`). Re-run `seed`
-when the code map has filled in more, or after a merge that adds a shared piece.
+the code. Which files make a group is the only hand-written part (`GROUPS` in `scripts/catalogue.cjs`).
+
+`find` and `show` work the entries out from the code and the code map each time (about two seconds), so they fill in as
+the map does with nobody running `seed` (R1130-22; the free models never commit). Where the code map can't be reached,
+the committed files answer; run `seed` after a merge that adds or removes a shared file, so that copy stays true.
 
 Reading it for sharing: a group held by many areas (`web-audio`: nine places make their own sound) is a chance to
 share one piece instead of growing a tenth.

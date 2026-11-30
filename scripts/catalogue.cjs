@@ -2,9 +2,10 @@
 /*
  * The DEBASER catalogue (REUSE-FIRST, Luke 2026-11-30: "Avoid rediscovering the same solutions repeatedly"). Two halves,
  * one search, all in `docs/catalogue/` (its README says what each field means):
- *   INSIDE   what DEBASER already has that another area could share (`inside/*.json`). Written by `seed`, never by hand:
- *            each group's files and their summaries come from FREE MODELS' code map (or, for a file the map hasn't
- *            reached yet, the file's own opening comment, marked), and who uses them from an import scan of the code.
+ *   INSIDE   what DEBASER already has that another area could share. Worked out on each `find` and `show`, so it is
+ *            never behind: each group's files and their summaries come from FREE MODELS' code map (or, for a file the map
+ *            hasn't reached yet, the file's own opening comment, marked), and who uses them from an import scan of the
+ *            code. `seed` keeps a copy in `inside/*.json` for where the map can't be reached.
  *   OUTSIDE  libraries, projects, feeds and services found while researching (`outside/*.json`): licence, upkeep, fit
  *            with the stack, how to bring it in, whether it is tested or in use here, which areas could use it.
  *            The installed dependencies are seeded too (`dep-*.json`, from package.json and node_modules).
@@ -12,7 +13,7 @@
  *   npm run catalogue -- find <words>          both halves, then the code map's best files
  *   npm run catalogue -- show <id>             one entry in full
  *   npm run catalogue -- add <id> field=value ...   add or change an outside entry (arrays: comma-separated)
- *   npm run catalogue -- seed                  rewrite the inside half and the dep-* entries (re-run as the map fills)
+ *   npm run catalogue -- seed                  rewrite the committed copy (inside/) and the dep-* entries
  *   npm run catalogue -- look npm|repos|code|docs <words>   search outside, live, no sign-in needed
  *   npm run catalogue -- check                 every entry well-formed (the check runs this)
  *
@@ -212,11 +213,10 @@ const GROUPS = [
   { id: 'theming-ui', name: 'Themes, tokens, art slots and shared controls', paths: ['app/lib/ui/themes', 'app/lib/ui/theme-slot', 'app/lib/ui/colour', 'app/lib/ui/controls', 'app/lib/ui/art/', 'app/lib/ui/icons', 'app/lib/ui/window-slot', 'app/lib/ui/cursor-slot', 'app/lib/ui/backdrop-slot'] },
 ];
 
-function seedInside(files, graph, map) {
-  rmSync(INSIDE, { recursive: true, force: true });
+function insideEntries(files, graph, map) {
   let mapped = 0;
   let total = 0;
-  for (const group of GROUPS) {
+  const entries = GROUPS.map((group) => {
     const chosen = files.filter(
       ({ path }) =>
         /^app\//.test(path) &&
@@ -224,7 +224,7 @@ function seedInside(files, graph, map) {
     );
     const own = new Set(chosen.map((f) => f.path));
     const usedBy = new Set();
-    const entries = chosen.map(({ path, hash }) => {
+    const described = chosen.map(({ path, hash }) => {
       const fromMap = map.get(path);
       let summary;
       let source;
@@ -242,7 +242,7 @@ function seedInside(files, graph, map) {
     });
     const areas = [...new Set(chosen.map((f) => areaOf(f.path)))].sort();
     for (const area of areas) usedBy.delete(area);
-    writeJson(join(INSIDE, `${group.id}.json`), {
+    return {
       id: group.id,
       half: 'inside',
       name: group.name,
@@ -250,10 +250,28 @@ function seedInside(files, graph, map) {
       usedBy: [...usedBy].sort().slice(0, 40),
       ...(usedBy.size > 40 ? { usedByMore: usedBy.size - 40 } : {}),
       shared: `${areas.length} area(s) hold it, ${usedBy.size} other area(s) use it`,
-      files: entries,
-    });
-  }
-  return { groups: GROUPS.length, mapped, total };
+      files: described,
+    };
+  });
+  return { entries, mapped, total };
+}
+
+function seedInside(files, graph, map) {
+  const { entries, mapped, total } = insideEntries(files, graph, map);
+  rmSync(INSIDE, { recursive: true, force: true });
+  for (const entry of entries) writeJson(join(INSIDE, `${entry.id}.json`), entry);
+  return { groups: entries.length, mapped, total };
+}
+
+/**
+ * The inside half as the code and the code map stand now, worked out on each read and written nowhere, so it fills as the
+ * map does and nobody has to run `seed` (R1130-22; the free models never commit). Where the map can't be reached (or in a
+ * scratch catalogue) the committed files answer.
+ */
+function insideNow(map = codeMap()) {
+  if (map.size === 0 || process.env.CATALOGUE_HOME) return listEntries(INSIDE).map(({ entry }) => entry);
+  const files = trackedCode();
+  return insideEntries(files, importGraph(files), map).entries;
 }
 
 /** The installed dependencies as outside entries (`dep-<name>.json`): licence and description from node_modules. */
@@ -342,8 +360,9 @@ function score(entry, asked, weights) {
 function find(question, limit = 6) {
   const asked = words(question);
   if (asked.length === 0) return 'Give some words: npm run catalogue -- find <words>';
-  const inside = listEntries(INSIDE)
-    .map(({ entry }) => ({ entry, s: score(entry, asked, [['name', 5], ['id', 4], ['areas', 2], ['usedBy', 1], ['files', 1]]) }))
+  const map = codeMap();
+  const inside = insideNow(map)
+    .map((entry) => ({ entry, s: score(entry, asked, [['name', 5], ['id', 4], ['areas', 2], ['usedBy', 1], ['files', 1]]) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, limit);
@@ -353,7 +372,6 @@ function find(question, limit = 6) {
     .filter((x) => x.s > 0 && (!x.entry.seeded || score(x.entry, asked, [['name', 1], ['what', 1]]) > 0))
     .sort((a, b) => b.s - a.s || (a.entry.seeded ? 1 : 0) - (b.entry.seeded ? 1 : 0))
     .slice(0, limit);
-  const map = codeMap();
   const filesHit = trackedCode()
     .map(({ path }) => {
       const summary = map.get(path)?.summary ?? '';
@@ -474,7 +492,7 @@ function add(id, pairs) {
 }
 
 function show(id) {
-  const entry = readJson(join(OUTSIDE, `${id}.json`)) ?? readJson(join(INSIDE, `${id}.json`));
+  const entry = readJson(join(OUTSIDE, `${id}.json`)) ?? insideNow().find((one) => one.id === id);
   return entry ? JSON.stringify(entry, null, 2) : `No entry "${id}". Try: npm run catalogue -- find <words>`;
 }
 
@@ -509,4 +527,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { licenceClass, find, problems, safeWords, areaOf, headerLine, GROUPS, ARTWORK };
+module.exports = { licenceClass, find, show, problems, safeWords, areaOf, headerLine, GROUPS, ARTWORK };
