@@ -1,0 +1,19 @@
+/* ---------------------------------------------------------------------------------------------
+   CONSTITUTION: what the surfaces are made of (SPEC-constitution.md; Luke, 2026-11-30: "New setting in preferences
+   above themes. Called constitution ... Themes apply to these as well as backgrounds.").
+
+   One block per material, and every rule in a block sits under `html[data-constitution='<id>']`
+   (`app/lib/ui/constitution-slot.ts` writes it). ORIGINAL, the default, has no block: with it on, nothing here
+   matches, so the site is today's to the pixel.
+
+   - **The surfaces it reaches.** The `.frame` family (`app/globals.css`, `@layer components`: every window, panel,
+     field and key outline on the site) and the few shell pieces that draw their own edge, marked
+     `data-surface="shell"` (side panel, top bar, music bar, the page window).
+   - **Unlayered on purpose.** These rules are outside every `@layer`, so they win over the frame family and over a
+     component's own `bg-*` utility: a window is `frame bg-sun-pale`, and a material has to be able to change that fill.
+   - **Colours only from the theme.** Every colour here is a `var(--color-*)` the theme writes on `<html>` (or a house
+     dye from `tokens.css` for light and shadow), mixed with `color-mix`, so any theme recolours any material.
+     `npm run tokens` reads this file like any stylesheet and refuses a raw colour in it. Each material's own amounts
+     (blur radii, how see-through, grid sizes) are custom properties at the top of its block, named `--con-*`.
+   - **Materials, not drawings** (`.claude/rules/art.md`): blur, gradients, dithers, scanlines, grids, grain, shadows.
+   --------------------------------------------------------------------------------------------- */

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { initBackdrop } from '../lib/ui/backdrop-slot';
+import { initConstitution } from '../lib/ui/constitution-slot';
 import { initCursor } from '../lib/ui/cursor-slot';
 import { initTheme } from '../lib/ui/theme-slot';
 
@@ -23,6 +24,8 @@ export default function ThemeHost() {
   useEffect(() => initCursor(), []);
   // ...and the background behind the window (AQUARIUM or TILE), the same kind of attribute.
   useEffect(() => initBackdrop(), []);
+  // ...and the constitution, what the surfaces are made of (SPEC-constitution.md): one more attribute on <html>.
+  useEffect(() => initConstitution(), []);
 
   return null;
 }

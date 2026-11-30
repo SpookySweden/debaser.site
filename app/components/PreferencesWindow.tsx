@@ -36,6 +36,7 @@ const PREFERENCES_ID = 'preferences';
 import { backdropDef } from '../lib/backdrops/registry';
 import { openBackdropWindow } from '../lib/backdrops/store';
 import { BACKDROPS, backdropState, setBackdrop, subscribeToBackdrop } from '../lib/ui/backdrop-slot';
+import { CONSTITUTIONS, constitutionState, setConstitution, subscribeToConstitution } from '../lib/ui/constitution-slot';
 import CompanionPreferences from './CompanionPreferences';
 import NotificationSwitches from './NotificationSwitches';
 import DockWindow from './DockWindow';
@@ -243,6 +244,44 @@ function OutsidePicturesChoice() {
   );
 }
 
+/**
+ * CONSTITUTION, directly above THEME (SPEC-constitution.md; Luke, 2026-11-30: "New setting in preferences above themes"):
+ * what the surfaces are made of, one row each, the theme row's key, the chosen one filled. The theme and the background
+ * still apply on top of whichever is on. Saved to the account, like the theme.
+ */
+function ConstitutionChoice() {
+  const { id } = useSyncExternalStore(subscribeToConstitution, constitutionState, constitutionState);
+  return (
+    <section className="mt-2" data-constitution-section>
+      <div className={TITLE_BAR_INACTIVE}>
+        <span>CONSTITUTION</span>
+      </div>
+
+      <div className="space-y-1 p-2" role="group" aria-label="Constitution" data-constitution-choice={id}>
+        {CONSTITUTIONS.map((constitution) => (
+          <button
+            key={constitution.id}
+            type="button"
+            onClick={() => setConstitution(constitution.id)}
+            aria-pressed={constitution.id === id}
+            title={constitution.note}
+            data-constitution-option={constitution.id}
+            {...explain(
+              `Makes the site's surfaces ${constitution.label}: ${constitution.note.toLowerCase()}.`,
+              'What the windows, bars, menus and keys are made of. The theme still picks the colours and the background still shows behind. The filled row is the one on. Saved to your account.',
+            )}
+            className={`flex w-full min-w-0 cursor-pointer items-center gap-2 px-2 py-1 text-left text-label max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
+              constitution.id === id ? 'key key-fill [--key-fill:var(--color-ink)] text-paper' : 'key'
+            }`}
+          >
+            <span className="min-w-0 flex-1 truncate">[ {constitution.label} ]</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** AQUARIUM or TILE: one row each, the theme row's key, the chosen one filled. Kept in this browser only, like the cursor. */
 function BackdropChoice() {
   const { id } = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState);
@@ -356,7 +395,10 @@ export default function PreferencesWindow() {
           the back-to-default key went with them: the filled row already says which theme is on. */}
       <ExplainChoice />
 
-      <section className="mt-2">
+      {/* What the surfaces are made of, above the colours (SPEC-constitution.md). */}
+      <ConstitutionChoice />
+
+      <section className="mt-2" data-theme-section>
         <div className={TITLE_BAR_INACTIVE}>
           <span>THEME</span>
         </div>

@@ -131,6 +131,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
 | `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 10368 |
+| `SPEC-constitution.md` | CONSTITUTION, what the site's surfaces are made of: 8 materials beside the themes (Luke, 2026-11-30) | 2400 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |

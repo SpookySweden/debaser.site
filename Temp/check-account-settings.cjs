@@ -167,6 +167,8 @@ function loadSync() {
     theme: 'app/lib/ui/theme-slot.ts',
     cursor: 'app/lib/ui/cursor-slot.ts',
     backdrop: 'app/lib/ui/backdrop-slot.ts',
+    // CONSTITUTION (2026-11-30, SPEC-constitution.md): what the surfaces are made of.
+    constitution: 'app/lib/ui/constitution-slot.ts',
     forumPlace: 'app/lib/forum/board-address.ts',
     forumSort: 'app/lib/forum/board-sort.ts',
     wirePaused: 'app/components/NewsTicker.tsx',

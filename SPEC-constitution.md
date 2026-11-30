@@ -1,0 +1,92 @@
+# CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30)
+
+## Luke's words
+- 2026-11-30, to the coordinator: "New feature request. Create it in 5 steps comprehensively. New setting in preferences
+  above themes. Called constitution, with different styles for the site such as liquid glass and dithered look into at
+  least 7 unique options. Themes apply to these as well as backgrounds."
+- The same day, for the run: "prompt me in batches for log ins etc again, only if absolutely necessary" and "leave nothing".
+
+## What it is
+A new setting, CONSTITUTION, in PREFERENCES directly above THEME. A theme picks the **colours**; a constitution picks
+the **material** the surfaces are made of: windows, the side panel, the top bar, the music bar, menus, keys, panels and
+fields (their outline, depth, see-through, texture and corners). Any theme × any constitution × any background works.
+
+## The eight styles (what you will see)
+1. **ORIGINAL** (the default). Today's site, exactly: flat paper surfaces, the notched 2px ink outline.
+   Nothing changes by a pixel until someone picks another one.
+2. **LIQUID GLASS.** Windows, bars and menus turn to frosted glass in the theme's colours: the background shows through,
+   blurred and brightened. A thin light rim along the top edge, soft shadow under, rounded corners.
+3. **DITHERED.** The chrome (title bars, the top band, the side panel, the music bar) is filled with a fine two-tone
+   checker dither of the theme's own inks, like an old 1-bit screen; what you read on stays solid. Outlines crisp and
+   square, a hard offset shadow under windows.
+4. **BEVEL.** Chunky raised panels and keys, light on the top-left edge and dark on the bottom-right, like a 90s desktop.
+   Pressed keys and fields sink in.
+5. **PHOSPHOR.** A CRT monitor: dark glass surfaces with faint scanlines, outlines and text that glow softly in the
+   theme's ink colour.
+6. **BLUEPRINT.** Draughtsman's paper: surfaces carry a faint measuring grid, outlines turn into thin dashed lines, and
+   windows are slightly see-through (never so much that text is hard to read).
+7. **RISOGRAPH.** Printed on a riso: a soft grain over every surface and a second-colour outline printed a hair off
+   register, like two inks that didn't quite line up.
+8. **SOFT PLASTIC.** Smooth moulded plastic: round corners, a soft highlight on top and a soft shadow underneath, no hard
+   outline. Keys look like rubber buttons.
+
+All eight are materials (blur, gradients, dithers, scanlines, grids, grain, shadows): no drawn texture, ornament,
+icon or picture (`.claude/rules/art.md`). Colours always come from the theme in force.
+
+## Architecture (the smallest thing that reaches the whole site)
+- **One choice, the cursor/backdrop pattern** (`app/lib/ui/cursor-slot.ts`, `backdrop-slot.ts`):
+  `app/lib/ui/constitution-slot.ts` keeps the choice in a window slot, writes `data-constitution="<id>"` on `<html>`,
+  and has a `<head>` boot script so the page never flashes the wrong material. Remembered in the browser
+  (`debaser.site.constitution.v1`) and synced to the account by adding `constitution` to `SYNCED_KEYS`
+  (`app/lib/settings/settings-bus.ts`): the account's settings are one jsonb blob of named keys, so **no database
+  change**. ORIGINAL writes no attribute value that any rule matches.
+- **One stylesheet, one block per material**: `app/theme/constitution.css`, imported from `app/globals.css`. Every
+  rule sits under `html[data-constitution='<id>']`, so ORIGINAL has no rule at all and cannot move a pixel. Each
+  material's amounts (blur radii, alpha amounts, grid sizes) are `--con-*` custom properties at the top of its block;
+  `npm run tokens` still reads the file and refuses a raw colour in it (a code-review finding, step 1).
+- **The surfaces it reaches**: the `.frame` family in `app/globals.css` (`.frame, .key, .plate*, .title-bar-button,
+  .glyph-button, .shelf-chip, .bevel-*, .panel*, .field*`) is every notched outline on the site, and windows are
+  `frame bg-sun-pale` (`DockWindow`, `PopoutWindow`). The few shell pieces that draw their own border (side panel,
+  top bar, music bar, the page window) get one hook attribute, `data-surface="shell"`, and nothing else changes in them.
+- **Themes on top for free**: the theme writes `--color-*` on `<html>`; every material mixes those
+  (`color-mix(in srgb, var(--color-sun-pale) 72%, transparent)`), so a theme change recolours every material.
+- **Why not seven stylesheets or per-component cases**: the outline is already one rule set, so one attribute selector
+  per material reaches 700+ components at once and a new component is covered by being a `.frame` or `.key`.
+- Outside: plain CSS only (REUSE CARD `docs/catalogue/cards/R1130-30.md`). liquid-glass-react was rejected (a wrapper
+  per surface; refraction is Chromium-only). No new dependency.
+
+## Readability and speed (fixed for every style)
+- Text on a see-through surface keeps 4.5:1 against the worst case: see-through surfaces that carry text keep at least
+  70% of their fill, plus the blur, so a bright moving backdrop can't wash text out.
+- Blur only on windows and the shell, never on keys or rows (blur is costly on a slow machine); dragging a window or the
+  music bar must not get visibly slower on SERVER.
+- Calm fallback: where the browser lacks `backdrop-filter`, or the person asks for reduced transparency, LIQUID GLASS
+  becomes an opaque frosted fill; under reduced motion nothing in a material moves (none of them animate anyway).
+- Focus rings stay visible on every material.
+
+## The five steps (one push each)
+1. **The layer.** The slot, boot script, account sync, `constitution.css` (empty blocks), the CONSTITUTION section above
+   THEME showing ORIGINAL picked. Proof: capture + audit identical to before; a check that the setting is above THEME,
+   sets `data-constitution` and is remembered, seen failing first.
+2. **LIQUID GLASS and DITHERED**, across the whole site.
+3. **BEVEL, PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC.**
+4. **The grid.** Every theme × every constitution × a still and a moving background read for contrast and focus, fixed;
+   `/specimen` gets a CONSTITUTIONS section; `ui-ux-auditor` once.
+5. **Finish.** A small live preview of each material in the setting, the fallbacks, 390 wide not broken, `docs/theming.md`,
+   `docs/design.md`, `docs/STATE.md`.
+
+Each step: shots from a local mock dev server (desktop with windows, forum, MEDIA, music bar, a menu open, preferences)
+under two contrasting themes and one moving background; a contact sheet in
+`I:\DEBASER\sessions\handovers\constitution-shots\`; one code-reviewer; the house loop to live.
+
+## Defaults taken (no question for Luke)
+- Kept where THEME is kept: the browser plus the account's settings blob (no database change).
+- Eight styles, not seven: ORIGINAL plus seven new ones, so Luke's "at least 7" holds even counting only the new ones.
+- Names are set in capitals like the themes; the order is the list above.
+- Corners: LIQUID GLASS and SOFT PLASTIC round them; the others keep the notched or square corner.
+
+## Risks
+- Blur on many open windows can cost frames on SERVER: capped to windows and shell, measured once per step.
+- The SVG refraction of "real" liquid glass works in Chromium only and can't be feature-tested: left out; maybe a
+  Chromium-only extra in step 5.
+- Software-rendered shots (no GPU) draw blur differently from a real graphics card: each proof says which machine made it.

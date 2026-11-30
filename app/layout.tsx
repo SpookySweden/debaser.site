@@ -43,6 +43,7 @@ import WindowLayoutHost from './components/WindowLayoutHost';
 import ExplainLayer from './components/ExplainLayer';
 import { cursorBootScript } from './lib/ui/cursor-slot';
 import { backdropBootScript } from './lib/ui/backdrop-slot';
+import { constitutionBootScript } from './lib/ui/constitution-slot';
 import Aquarium from './components/Aquarium';
 import Backdrops from './components/backdrops/Backdrops';
 import BackdropThreads from './BackdropThreads';
@@ -92,7 +93,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           later - and it exists because those writes land in a React effect, which is one painted frame
           too late: a reader who chose the dark theme saw a white flash first. */}
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + siteFillBootScript() + siteHiddenBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() }} />
       </head>
       <body className="min-h-full flex flex-col">
         {/* The keyboard's first listener, for CONTROL of the PC from a room (SPEC-screens.md): first here, so it is first to hear. Draws nothing. */}

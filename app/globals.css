@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* Every value the look is drawn with: sizes, lines, colours, faces, layers, motion. docs/theming.md. */
 @import "./theme/tokens.css";
+/* CONSTITUTION, what the surfaces are made of (SPEC-constitution.md): a second axis beside the theme. */
+@import "./theme/constitution.css";
 /* The beat box (/beatbox). Scoped to its own class and its own bb- names, and only those names reach Tailwind. */
 @import "./features/beatbox/theme/tokens.css";
 @import "./features/beatbox/theme/beatbox.css";

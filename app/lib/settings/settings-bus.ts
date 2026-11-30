@@ -13,6 +13,8 @@ export const SYNCED_KEYS = {
   theme: 'debaser.site.theme.v2',
   cursor: 'debaser.site.cursor.v2',
   backdrop: 'debaser.site.backdrop.v2',
+  // CONSTITUTION, what the surfaces are made of (SPEC-constitution.md; `../ui/constitution-slot.ts`).
+  constitution: 'debaser.site.constitution.v1',
   forumPlace: 'debaser.forum.board.v1',
   forumSort: 'debaser.forum.sort',
   wirePaused: 'debaser.forum.wire-paused.v1',
