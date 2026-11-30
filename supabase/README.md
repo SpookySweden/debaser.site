@@ -59,7 +59,9 @@ merge or truncate word appears in it outside comments and quoted text, so a
 refusal a write does (R1130-37, 2026-11-30). `explain analyze` (or
 `explain (analyze ...)`) runs the statement it explains, so it is a read only
 when that statement is, and a block comment inside another, or one left open,
-makes a statement a write and is refused (R1130-38). The
+makes a statement a write and is refused (R1130-38). Anything but white space
+or comments after a `;` (a second statement), and `select ... into` (it makes a
+table), are writes too (R1130-40). The
 CLI has no read-only mode of its own, so this is a courtesy rather than a guard -
 but it is the difference between a typo and an outage. Only the credential lives
 outside the repository, in the gitignored `.env.local`.

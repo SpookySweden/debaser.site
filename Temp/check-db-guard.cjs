@@ -108,6 +108,39 @@ allowed('delete from public.t where "id" = 1');
 write('with x as (select 1 as a$b$) delete from public.t returning 1 -- $b$');
 console.log('  ok    isRead: explain analyze is what it explains; nested comments are writes');
 
+// R1130-40: two statements in one are a write (the second is never looked at as a read), and `select ... into` makes a table.
+write('select 1; delete from public.t where id = 1');
+write('select 1;delete from public.t');
+write('select 1; select 2');
+write('select 1 -- one\n; /* two */ update public.t set a = 1 where id = 1');
+read('select 1;');
+read('select 1;  -- the end\n /* really */ \n');
+read("select ';' as semi, 'a; delete from t' as words");
+read('select 1 as "a;b"');
+write('select * into public.copy from public.t');
+write('SELECT id INTO TEMP gone FROM public.t');
+write('with x as (select 1 as a) select a into public.copy from x');
+write('explain analyze select * into public.copy from public.t');
+write('explain (analyze) select 1 into public.copy');
+read('explain select * into public.copy from public.t');
+read("select 'into the night' as words");
+// The strip must not blank more than Postgres does (Opus review of R1130-40): a `--` comment also ends at a bare carriage return,
+// and a letter past ASCII is a name letter, so `é$a$` is a name and `$é$` a dollar tag.
+write('select 1 -- note\r; delete from auth.users');
+refused('update public.t set a = 1 where id = 1 -- x\r; delete from public.t');
+write('select 1 as é$a$; delete from public.t where id = 1; select 1 as é$a$');
+write('with x as (select 1 as é$a$) delete from public.t where id = 1 returning 1 as é$a$');
+refused('update public.t set a = 1 where id = 1 returning 1 as é$a$; delete from auth.users; select 1 as é$a$');
+write('select $é$ $$ $é$ as x; delete from public.t where id = 1; select $$ as y $$');
+read('select $é$ a; b $é$ as words');
+read('select 1 -- note\r\n');
+// ...and a word that excuses (a where, a create function) is a whole word only: `éwhere` is an alias, and the delete has no where.
+refused('delete from public.t éwhere');
+refused('delete from public.t whereé');
+refused('update public.t set a = 1 returning 1 as écreate function');
+allowed('delete from public.t where id = 1');
+console.log('  ok    isRead: two statements and select ... into are writes');
+
 // The tool itself, always with --dry-run (and --cloud, so no machine's settings are needed) so nothing could reach a database whatever isRead says: --read-only refuses the
 // clean-up before anything else, and lets an honest `with ... select` through to the preview.
 const dry = (args) =>

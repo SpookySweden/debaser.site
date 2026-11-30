@@ -140,7 +140,13 @@ function cli(args, environment) {
  * With `names`, a quoted name that is a plain word keeps its word without the quotes (`"auth".users` is auth.users,
  * `("analyze")` is analyze): for the looks where finding a word is the careful side, never for the where.
  */
-const QUOTED = /\/\*[\s\S]*?\*\/|--[^\n]*|(?<![A-Za-z0-9_$])\$([A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$\1\$|"(?:[^"]|"")*"|\b[eE]'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'/g;
+// A name letter, as Postgres lexes one, is an ASCII letter, digit, _ or $, or any character past ASCII; a `--` comment also ends
+// at a bare carriage return (Opus review of R1130-40).
+const QUOTED = /\/\*[\s\S]*?\*\/|--[^\n\r]*|(?<![A-Za-z0-9_$\u0080-￿])\$([A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$[\s\S]*?\$\1\$|"(?:[^"]|"")*"|(?<![A-Za-z0-9_$\u0080-￿])[eE]'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'/g;
+/** A word that excuses (a where, a create function) counts only whole: `éwhere` and `whereé` are names, as in Postgres. */
+const whole = (words) => new RegExp(`(?<![A-Za-z0-9_$\\u0080-\\uffff])(?:${words})(?![A-Za-z0-9_$\\u0080-\\uffff])`);
+const WHERE = whole('where');
+const CREATES_BODY = whole('create\\s+(?:or\\s+replace\\s+)?(?:function|trigger|policy|rule|procedure)');
 const unquoted = (sql, names = false) =>
   sql.replace(QUOTED, (match) => {
     if (/^[eE]?'/.test(match)) return "''";
@@ -165,6 +171,8 @@ function isRead(sql) {
 
   // A block comment inside another (Postgres nests them) or one left open leaves a `/*` or `*/` whose depth can't be told.
   if (/\/\*|\*\//.test(plain)) return false;
+  // Anything but white space after a `;` is a second statement, and the read rule only looks at the first (R1130-40).
+  if (/;[\s\S]*\S/.test(plain)) return false;
   return readWords(plain);
 }
 
@@ -175,6 +183,8 @@ function readWords(plain) {
     const [, options, explained] = /^explain\s*(\([^()]*\)|(?:\s*\b(?:analy[sz]e|verbose)\b)*)\s*([\s\S]*)$/.exec(plain);
     return readWords(explained) || !/\banaly[sz]e\b/.test(options);
   }
+  // `select ... into` makes a table (R1130-40); an `into` that is a quoted name counts too, the careful side.
+  if (/\binto\b/.test(plain)) return false;
   return !/^with\b/.test(plain) || !/\b(insert|update|delete|merge|truncate)\b/.test(plain);
 }
 
@@ -194,8 +204,8 @@ function writeProblem(sql, { fromFile, viaNpm, destructive }) {
     const bare = blind[at].trim();
     if (text === '') continue;
     // A grant or revoke only names the right to update or delete (`grant select, update on t to r`): it changes no row.
-    const changes = /\b(delete\s+from|update)\b/.test(text) && !/\bcreate\s+(or\s+replace\s+)?(function|trigger|policy|rule|procedure)\b/.test(bare) && !/^(grant|revoke)\b/.test(bare);
-    if (changes && !/\bwhere\b/.test(bare)) return `No "where": this would change every row. ${describe(text)}`;
+    const changes = /\b(delete\s+from|update)\b/.test(text) && !CREATES_BODY.test(bare) && !/^(grant|revoke)\b/.test(bare);
+    if (changes && !WHERE.test(bare)) return `No "where": this would change every row. ${describe(text)}`;
     if (destructive) continue;
     if (/\btruncate\b/.test(text) || /^drop\s+(table|schema|database)\b/.test(text)) return `This empties or drops a table, so it also needs --destructive. ${describe(text)}`;
     if (/\bdelete\s+from\s+"?auth"?\./.test(text)) return `This deletes accounts, so it also needs --destructive. ${describe(text)}`;
