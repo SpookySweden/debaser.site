@@ -26,13 +26,14 @@ working sessions' status notes.
   turns with SERVER); off, asleep, busy or in a League match, they stay on SERVER. Off switch
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
-- The PC also runs a free local model (Ollama, qwen2.5-coder:14b, installed 2026-11-30) for one job: `npm run local-tagging`
-  words the old untagged search results and saved items (Luke, 2026-11-30: "Local model tags the old backlog"), run by the
-  free models' idle filler (below), which lends it the card; it always stops Ollama after. Its ids:
-  `I:\DEBASER\local-tagging\log.jsonl`. Haiku keeps tagging new items. For everything else the free models use
-  gemma4:12b (the 20-question comparison, 2026-11-30: 19 right against qwen2.5-coder's 18, 2.5 times faster, wholly on
-  the card; qwen3.5:9b got 12 and was removed). qwen2.5-coder stays installed because the tagging script names it.
-- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-3 and 5 of 8: `npm run ask` and the `free-models` tools
+- The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
+  and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
+  (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
+  keeps tagging new items. Why gemma4 (2026-11-30): 19 of 20 code questions right against qwen2.5-coder's 18 and
+  2.5 times faster; on the same 20 untagged items it worded 16, qwen2.5-coder 1 (qwen mostly repeated the title, so the
+  first 2,000 items tagged that day by qwen were the ones that passed its rules).
+- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-5 of 8: `npm run ask`, `npm run fm:drafts` (routine drafts
+  queued for a free model, back as a patch a session reviews; failed logs explained) and the `free-models` tools
   (`.mcp.json`) put questions and repo files to the gaming PC's model, then to Groq, Gemini and OpenRouter's free tiers
   (keys in `.env.local`, 2026-11-30); sessions plan to use them (core.md "Use everything"). Keys and `.env*` are
   refused; database things never leave the house; drafts only. Gemini: billing stays off (his choice 2026-11-30, "Keep

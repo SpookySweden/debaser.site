@@ -11,6 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mapOne, staleFiles } from './code-map.mjs';
+import { alone, queueAt, workOne } from './drafts.mjs';
 import { gamingPc } from './pc.mjs';
 import { localProvider, takeGpu } from './providers.mjs';
 import { makeState } from './state.mjs';
@@ -63,13 +64,22 @@ export async function mapRound({ board, root, failed, stale = staleFiles, map = 
 }
 
 /**
- * The jobs in order (code map, then tagging); the first that has work does one piece of it, and a job with nothing to do
- * is left alone for a while. `holdsCard`: the filler takes the card's lock for it. The code map must not: it asks through
- * the switchboard, and the local provider takes the lock itself.
+ * The jobs in order (queued drafts, code map, then tagging); the first that has work does one piece of it, and a job with
+ * nothing to do is left alone for a while. `holdsCard`: the filler takes the card's lock for it. Drafts and the code map
+ * must not: they ask through the switchboard, and the local provider takes the lock itself.
  */
 export function makeJobs({ pc, state, board, root = ROOT }) {
   const failed = new Map();
+  const queue = queueAt(state.dir);
+  // The filler asks the one local model, so its misses are not held against a job: a session's worker may well do it.
+  const skip = new Set();
+  const draft = async () => {
+    const result = await workOne({ queue, board, skip, counts: false });
+    if (result === null) skip.clear();
+    return result === true;
+  };
   return [
+    { name: 'drafts', holdsCard: false, restMinutes: 1, run: () => alone(queue, draft) },
     { name: 'code map', holdsCard: false, restMinutes: 10, run: () => mapRound({ board, root, failed }) },
     { name: 'tagging', holdsCard: true, restMinutes: 60, run: () => taggingRound({ pc, state }) },
   ];

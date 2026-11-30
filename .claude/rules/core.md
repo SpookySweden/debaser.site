@@ -42,9 +42,9 @@ the task (a one-sentence change needs none; never stall waiting on one):
   these new resources"): the plan says how they carry the routine parts. Reading first: `fm_find` and `fm_map` (the code
   map: free, instant) before searching or opening files; `fm_explain` for a long file or a failed log; `fm_summarise`
   for long text. Without those tools: `npm run ask -- explain <file> "question"`,
-  `node scripts/free-models/code-map.mjs show <file>`. Drafts of docs, tests and repetitive edits
-  (`npm run ask -- code <file> "what to write"`, until the free-model queue is built) while Claude does the judgement
-  work. Claude plans and reviews: take only as many drafts as can be checked properly, throw a wrong one away rather
+  `node scripts/free-models/code-map.mjs show <file>`. A failed log: `npm run fm:drafts -- why <log>`. Drafts of docs,
+  tests, repetitive edits and simple fixes (`npm run fm:drafts -- add <edit|fix|docs|test|test-ideas> <files> --ask
+  "..."`; look later with `npm run fm:drafts`) while Claude does the judgement work. Claude plans and reviews: take only as many drafts as can be checked properly, throw a wrong one away rather
   than patching it, commit nothing unread; free models never commit. "No free model" means carry on without it: never
   wait or retry. Keys and `.env*` are refused; database things never leave the house. Hand-overs say what they did and
   saved (`npm run ask -- ledger`).

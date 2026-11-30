@@ -214,7 +214,7 @@ const put = (path, content) => {
 
   const { makeJobs, mapRound } = await load('filler.mjs');
   const jobs = makeJobs({ pc: roundPc('lent'), state, board: { state }, root: repo });
-  ok('the filler maps code first, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'code map:false,tagging:true');
+  ok('the filler does drafts, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,code map:false,tagging:true');
   const tried = [];
   const missed = new Map();
   const pile = [{ path: 'a.ts', hash: '1' }, { path: 'b.ts', hash: '2' }];

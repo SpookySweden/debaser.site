@@ -49,7 +49,8 @@ one page each in `I:\DEBASER\sessions\scouts\<id>.md`, questions to the coordina
 
 ## Free models
 <which routine parts go to them (`.claude/rules/core.md` "Use everything"): the reading and mapping first (`fm_find`,
-`fm_map`, `fm_explain`), which drafts (docs, tests, repetitive edits), failed logs explained before you read them; and
+`fm_map`, `fm_explain`), which drafts (`npm run fm:drafts`: docs, tests, repetitive edits, simple fixes), failed logs
+explained before you read them (`npm run fm:drafts -- why <log>`); and
 "nothing" only with the reason>
 
 ## Files you own
