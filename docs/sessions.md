@@ -198,8 +198,18 @@ in a one-at-a-time side lane instead of waiting behind a long check run: `npm ru
 `--live-check` when you add `--light` before the `--`. Never light, whatever is said: builds, verify, dev servers, drives,
 shots, captures, audits, `db:push`, migrations. Only while SERVER has at least 1.5 GB of memory available; never beside a
 `db:push` or a speed-measuring step holding the turn, never two live steps at once, and a `db:push` waits for the light lane
-to empty. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
+to empty. A step that touches the database (`db:*`, `web:fetch`, a live step) never runs beside another one; a step that
+WRITES to the live database is never light unless its caller says `--light`. Since 20:45Z the same day a `bash -c` chain
+(`;`, `&&`) or `for c in ...; do npm run checks -- --only $c; done` loop of up to six single-check runs is light by itself
+too (`only-series.cjs` beside the tool), and `--who` says how long the holder has run and waited. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
 it was: `heavy-step.before-light-lane.cjs`.
+**The laptop as a worker (2026-11-30, R1130-36; kit ready, not yet run):** Luke double-clicks
+`C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo). It
+reports the machine, then turns on OpenSSH with SERVER's key only and port 22 open to SERVER only, and makes
+`C:\debaser-worker`. SERVER then copies the same worker scripts as the PC's there and adds the laptop to the lane. The
+laptop takes jobs ONLY while plugged in, at below-normal priority (`below-normal.on`), never gets keys or `.env*` (so
+`verify:clean` and own-folder `verify`, never the database checks), and `C:\debaser-worker\worker.off` stops it. Sessions
+still never run on the laptop; the lane sends it jobs, as it does to the PC.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
@@ -214,7 +224,13 @@ the PC since 2026-11-30, above); a step waiting for SERVER's turn moves to the P
 (`--base`/`--url http://localhost:<port>`, running on SERVER): the PC reaches it through an SSH reverse tunnel, and Chrome
 there uses the PC's real graphics card (RTX 3060), not software rendering; the output line says so, and WebGL timing and look
 can differ from SERVER's. `checks:changed` goes only when every check it picks needs no database, secret, server or build
-output (a change under `app/` usually picks some that do, so it then stays on SERVER, with the reason printed). Stays on
+output (a change under `app/` usually picks some that do, so it then stays on SERVER, with the reason printed). The same
+goes for `npm run checks -- --only <prefix>`, alone or as a `bash -c` chain or loop of them (2026-11-30), and for a drive
+that brings its own pretend server and needs nothing of SERVER's (no `.env`, database, other local port, or program but
+node/npm/npx/git). What comes back under `Temp/` never replaces a file git tracks or one changed in your folder while the
+job ran (2026-11-30: older copies of tracked checks had come back over newer ones). On a worker, `npm run verify` runs
+lint, tokens and typecheck side by side when over 6 GB is free (the worker sets `DEBASER_VERIFY_JOBS=3`); the build still
+runs alone, last. Stays on
 SERVER: `capture`, `read`, `deploy-status`, `db*`, `--live`, `--claim`, `--attach`/`--signin` shots, drives that start
 servers or read `.env`/the database, anything the PC cannot reproduce. Falls back to SERVER by itself when the PC is off,
 busy, in a League match, `remote-lane.off` exists, or the PC run could not start or finish. The old scripts are kept as

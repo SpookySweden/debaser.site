@@ -26,6 +26,12 @@ working sessions' status notes.
   turns with SERVER); off, asleep, busy or in a League match, they stay on SERVER. Off switch
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
+- Idle processors (2026-11-30, R1130-36; Luke: "cpu utilization is low, look into a way to fix this and implement it on
+  every device"): the PC takes up to 3 jobs at once (memory permitting, never in a League match), every movable step
+  asks again until a worker can take it, speed-measuring steps get it alone, and when only memory stops a waiting job the
+  local model unloads to make room (off switch `model-gives-way.off`). SERVER runs light steps beside its one heavy turn.
+  `npm run checks -- --jobs N` runs checks side by side. The laptop kit (`C:\DEBASER-SETUP\laptop-worker\`) waits for
+  Luke to run it on the laptop. All in `docs/sessions.md`, "The heavy-step turn".
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
   (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
