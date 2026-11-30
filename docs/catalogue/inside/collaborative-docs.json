@@ -1,0 +1,114 @@
+{
+  "id": "collaborative-docs",
+  "half": "inside",
+  "name": "Live shared editing (Tiptap + Yjs)",
+  "areas": [
+    "components/DocEditor",
+    "components/DocHistoryWindow",
+    "lib/docs"
+  ],
+  "usedBy": [
+    "components/DocMargin",
+    "components/DocMoveWindow",
+    "components/DocPointers",
+    "components/DocRows",
+    "components/DocSharingWindow",
+    "components/DocView",
+    "components/DocsBrowser",
+    "components/DocsScale",
+    "components/ForYouCommunity",
+    "components/ForumThreadCard",
+    "components/LoreDirectory",
+    "components/NewDocFolderWindow",
+    "components/NewDocWindow",
+    "components/SearchWindow",
+    "components/comic",
+    "lib/comic",
+    "lib/letters",
+    "page/docs",
+    "page/lore"
+  ],
+  "shared": "3 area(s) hold it, 19 other area(s) use it",
+  "files": [
+    {
+      "path": "app/components/DocEditor.tsx",
+      "summary": "The gap kept between the typing spot and the edge of what can be seen, in pixels of scroll (not a look value).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/DocHistoryWindow.tsx",
+      "summary": "The live document, so KEEP copies what is there now.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/anchors.ts",
+      "summary": "A place in a document's text that survives edits around it: a Yjs relative position, carried as base64.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/comment-marks.ts",
+      "summary": "The words margin comments are left on, shaded in the document.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/forum.ts",
+      "summary": "DOCS on the forum (SPEC-live-docs.md, decision 8).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/mock-docs-repository.ts",
+      "summary": "DOCS with no database: everything in localStorage, and a `BroadcastChannel` between tabs as the room.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/people.ts",
+      "summary": "Faces for the people in a document: the picture on a caret, the picture on a pointer.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/picture-node.ts",
+      "summary": "A picture in a document: one block holding the address of a file in our own bucket.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/repository.ts",
+      "summary": "Where DOCS live: the database, or this browser (the mock store).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/rules.ts",
+      "summary": "The pure facts about DOCS: addresses, labels, who may do what, and the timings live editing keeps.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/session.ts",
+      "summary": "The part of live editing that does not care where the messages come from (it began as the lore pages' provider, and the lore pages are documents now).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/supabase-docs-repository.ts",
+      "summary": "DOCS in Supabase (supabase/migrations/20261113022846_live_docs.sql).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/types.ts",
+      "summary": "DOCS: shared live documents in folders (SPEC-live-docs.md, Luke 2026-11-13).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/ui.ts",
+      "summary": "DOCS' own look (Luke, 2026-11-13: \"more like google docs ...",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/use-doc.ts",
+      "summary": "Whether this reader edits (and so sends on the channel).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/use-docs-size.ts",
+      "summary": "The reader's TEXT SIZE step for DOCS (./ui.ts says what the steps are): kept in this browser's storage, read by every DOCS screen and window through one small store, so pressing `[ A+ ]` on the page a",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "id": "storage-uploads",
+  "half": "inside",
+  "name": "Files in storage: uploads and buckets",
+  "areas": [
+    "api/comic",
+    "lib/audio",
+    "lib/character",
+    "lib/comic",
+    "lib/docs",
+    "lib/letters",
+    "lib/media",
+    "lib/profile",
+    "lib/seeing",
+    "lib/tag-station",
+    "lib/watch",
+    "lib/web"
+  ],
+  "usedBy": [
+    "api/web",
+    "components/ForYouCommunity",
+    "components/HistoryWindow",
+    "components/LetterDragLayer",
+    "components/LetterSettings",
+    "components/MediaUploadWindow",
+    "components/NewArchiveFileWindow",
+    "components/ProfileCustomiserWindow",
+    "lib/forum",
+    "lib/recommendations"
+  ],
+  "shared": "12 area(s) hold it, 10 other area(s) use it",
+  "files": [
+    {
+      "path": "app/api/comic/page/[id]/[size]/route.ts",
+      "summary": "GET /api/comic/page/<pageId>/<reading|zoom>?v=<version>: a comic page's reading or zoom copy (SPEC-comic.md, \"Serving\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/audio/supabase-music-repository.ts",
+      "summary": "The music shelf in Supabase - the production implementation of `MusicRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/character/supabase-profile-character-repository.ts",
+      "summary": "`profile_characters` and the `profile-characters` picture folder (`20261113022903_profile_characters.sql`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/comic/server.ts",
+      "summary": "The server's half of COMIC (SPEC-comic.md, \"Page files\"): who may upload, the copies made of each page, and where the files go.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/supabase-docs-repository.ts",
+      "summary": "DOCS in Supabase (supabase/migrations/20261113022846_live_docs.sql).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/letters/repository.ts",
+      "summary": "Where letters live: the tables when `NEXT_PUBLIC_LETTERS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase (letters live on a profile, so they follow it, as window layouts do); otherwise in memory.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/media/supabase-media-repository.ts",
+      "summary": "The catalogue in Supabase - the production implementation of `MediaRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/media/upload.ts",
+      "summary": "Getting a file into the catalogue, from any screen that takes one.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/avatar-upload.ts",
+      "summary": "Where an uploaded drawing goes.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/song-upload.ts",
+      "summary": "Where an account's own track goes.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/seeing/supabase-pages-repository.ts",
+      "summary": "Kept pages on the site.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/tag-station/supabase-tag-repository.ts",
+      "summary": "TAG STATION's read of the live data: `web_items` with each item's row from `web_item_tags`, and the tagged results nobody saved from `web_seen_items` (SPEC-tag-station.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/watch/supabase-canvas-repository.ts",
+      "summary": "Room canvases on Supabase (supabase/migrations/*_stream_art.sql).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/sweep.ts",
+      "summary": "The catalogue sweep (Luke, 2026-11-05; SPEC-discover.md): open catalogues read through their public APIs, tagged by Claude through the Message Batches API, and counted.",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

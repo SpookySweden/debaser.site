@@ -1,0 +1,20 @@
+{
+  "id": "standard-ebooks-github-list",
+  "name": "Standard Ebooks catalogue via GitHub org listing",
+  "kind": "feed",
+  "url": "https://api.github.com/orgs/standardebooks/repos",
+  "repo": "https://github.com/standardebooks",
+  "what": "Every Standard Ebooks book is a public GitHub repo (1554 repos on 2026-11-30): name author_title, description \"Epub source for the Standard Ebooks edition of <Title>, by <Author>\", homepage = the book page. A full, open catalogue with no login and no HTML scraping.",
+  "licence": "CC0-1.0",
+  "maintenance": "GitHub REST, stable; anonymous 60 requests an hour (16 pages of 100 for the whole list)",
+  "stackFit": "a server job or check-in list built once a day, like book-sources.ts lists; no dependency",
+  "integrate": "GET /orgs/standardebooks/repos?per_page=100&page=N, keep repos whose description starts \"Epub source for the Standard Ebooks edition of\", take title/author from the description and the book path from homepage (must be https://standardebooks.org/ebooks/...). Each repo has src/epub/content.opf with dc:source links to Gutenberg.",
+  "status": "tested",
+  "areas": [
+    "lib/books",
+    "lib/web"
+  ],
+  "notes": "Repo licence shows NOASSERTION on GitHub; the ebook text is CC0 (their LICENSE.md per repo).",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "dep-tailwindcss",
+  "name": "tailwindcss",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/tailwindcss",
+  "repo": "https://github.com/tailwindlabs/tailwindcss",
+  "what": "A utility-first CSS framework for rapidly building custom user interfaces.",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 4.3.3 (package.json ^4)",
+  "stackFit": "already installed (tooling, not shipped to the browser)",
+  "dependencies": [],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [],
+  "areas": [],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

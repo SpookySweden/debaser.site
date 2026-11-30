@@ -1,0 +1,26 @@
+{
+  "id": "dep-umap-js",
+  "name": "umap-js",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/umap-js",
+  "repo": "PAIR-code/umap-js",
+  "what": "JavaScript implementation of UMAP",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 1.4.0 (package.json ^1.4.0)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "ml-levenberg-marquardt"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/tag-station/layout.ts"
+  ],
+  "areas": [
+    "lib/tag-station"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

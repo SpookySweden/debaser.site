@@ -1,0 +1,34 @@
+{
+  "id": "dep-eslint-config-next",
+  "name": "eslint-config-next",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/eslint-config-next",
+  "repo": "vercel/next.js",
+  "what": "ESLint configuration used by Next.js.",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 16.3.5 (package.json 16.3.5)",
+  "stackFit": "already installed (tooling, not shipped to the browser)",
+  "dependencies": [
+    "@next/eslint-plugin-next",
+    "eslint-import-resolver-node",
+    "eslint-import-resolver-typescript",
+    "eslint-plugin-import",
+    "eslint-plugin-jsx-a11y",
+    "eslint-plugin-react",
+    "eslint-plugin-react-hooks",
+    "globals",
+    "typescript-eslint"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "eslint.config.mjs"
+  ],
+  "areas": [
+    "eslint.config.mjs"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

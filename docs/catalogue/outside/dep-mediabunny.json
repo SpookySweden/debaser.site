@@ -1,0 +1,27 @@
+{
+  "id": "dep-mediabunny",
+  "name": "mediabunny",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/mediabunny",
+  "repo": "https://github.com/Vanilagy/mediabunny",
+  "what": "Pure TypeScript media toolkit for reading, writing, and converting media files, directly in the browser.",
+  "licence": "MPL-2.0",
+  "licenceClass": "ask",
+  "maintenance": "installed 1.65.2 (package.json 1.65.2)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@types/dom-mediacapture-transform",
+    "@types/dom-webcodecs"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/animate/export.ts"
+  ],
+  "areas": [
+    "lib/animate"
+  ],
+  "notes": "MPL-2.0 is file-level copyleft: using it unmodified from npm is fine; changing its own files means publishing those changes. Installed before reuse-first (2026-11-30); flagged to Luke in the REUSE-FIRST report.",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

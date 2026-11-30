@@ -1,0 +1,137 @@
+{
+  "id": "realtime-presence",
+  "half": "inside",
+  "name": "Realtime channels and who is here (presence)",
+  "areas": [
+    "lib/audio",
+    "lib/comms",
+    "lib/forum",
+    "lib/games",
+    "lib/media",
+    "lib/moderation",
+    "lib/notifications",
+    "lib/profile",
+    "lib/watch"
+  ],
+  "usedBy": [
+    "components/AnchorLink",
+    "components/AudioTagPill",
+    "components/ChallengeControl",
+    "components/CommentComposer",
+    "components/CommentNodeCard",
+    "components/CommentPopout",
+    "components/CommentRow",
+    "components/CommentSlider",
+    "components/CommentThreadList",
+    "components/CommentWindow",
+    "components/CommsConsole",
+    "components/CommsGroupBar",
+    "components/CommsProvider",
+    "components/CommsThreadPanel",
+    "components/DeskWindow",
+    "components/ElementComments",
+    "components/ForumBoard",
+    "components/ForumGalleryTile",
+    "components/ForumGalleryView",
+    "components/ForumModerationControls",
+    "components/ForumPinPanel",
+    "components/ForumProvider",
+    "components/ForumThreadCard",
+    "components/GameMatch",
+    "components/GamesHub",
+    "components/GoLiveWindow",
+    "components/IncomingMessageWindow",
+    "components/InlineTrackPlayer",
+    "components/MediaPicker",
+    "components/MediaThumbnail",
+    "components/NewArchiveFileWindow",
+    "components/NewArchiveFolderWindow",
+    "components/NewPostForm",
+    "components/NotificationMenu",
+    "components/NotificationsProvider",
+    "components/PicturePicker",
+    "components/PostAuthorRow",
+    "components/PostReplyReel",
+    "components/PostRowDetails",
+    "components/PresenceProvider"
+  ],
+  "usedByMore": 39,
+  "shared": "9 area(s) hold it, 79 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/audio/supabase-music-repository.ts",
+      "summary": "The music shelf in Supabase - the production implementation of `MusicRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/comms/supabase-comms-repository.ts",
+      "summary": "Conversations in Supabase - the production implementation of `CommsRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/comms/types.ts",
+      "summary": "Direct messages between accounts.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/forum/supabase-repository.ts",
+      "summary": "Supabase backed repository - the production implementation of `ForumRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/forum/types.ts",
+      "summary": "Domain types for the Debaser forum / message board.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/games/supabase-games-repository.ts",
+      "summary": "Invitations in the project's own database (section 23 of `supabase/schema.sql`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/games/types.ts",
+      "summary": "The arcade: two games, and the invitations that put two accounts into one of them.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/media/supabase-media-repository.ts",
+      "summary": "The catalogue in Supabase - the production implementation of `MediaRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/moderation/supabase-moderation-repository.ts",
+      "summary": "The real moderation store: the moderators' functions and tables on the live database (20261120090000_moderation.sql).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/notifications/supabase-notifications-repository.ts",
+      "summary": "The notification feed in Supabase - the production implementation of `NotificationsRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/notifications/types.ts",
+      "summary": "Notifications: who was tagged, who was answered, and who wants a game.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/presence.ts",
+      "summary": "Presence: who is actually at the keyboard.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/supabase-profile-repository.ts",
+      "summary": "Profile storage in Supabase - the production implementation of `ProfileRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/types.ts",
+      "summary": "Domain types for public profiles.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/watch/supabase-watch-repository.ts",
+      "summary": "Stream rooms on Supabase (supabase/migrations/20261027120000_watch_rooms.sql; additions and crowns, 20261102192043_watch_queue_additions.sql; series, 20261102224336_watch_queue_series.sql; music rooms",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "r2-opds-js",
+  "name": "r2-opds-js (Readium)",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/r2-opds-js",
+  "repo": "https://github.com/readium/r2-opds-js",
+  "what": "Readium 2 OPDS 1 and 2 parser and model in TypeScript.",
+  "licence": "BSD-3-Clause",
+  "maintenance": "1.0.47, ~1100 downloads a week",
+  "stackFit": "heavy for one feed: xmldom + ta-json-x",
+  "dependencies": [
+    "xmldom",
+    "ta-json-x"
+  ],
+  "integrate": "only if DEBASER ever reads many OPDS catalogues (OPDS 2 JSON)",
+  "status": "rejected",
+  "areas": [
+    "lib/web"
+  ],
+  "notes": "Rejected 2026-11-30 for R1130-01; keep in mind for a general OPDS source later.",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

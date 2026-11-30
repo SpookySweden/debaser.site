@@ -1,0 +1,164 @@
+{
+  "id": "books-reader",
+  "half": "inside",
+  "name": "Books and the reader (EPUB/PDF, sources, editions)",
+  "areas": [
+    "api/web",
+    "components/reader",
+    "lib/books",
+    "lib/web"
+  ],
+  "usedBy": [
+    "components/BookEditions",
+    "components/BookPage",
+    "components/DeskWindow",
+    "components/GetThisBook",
+    "components/SearchWindow",
+    "components/WebStream",
+    "lib/letters",
+    "page/read"
+  ],
+  "shared": "4 area(s) hold it, 8 other area(s) use it",
+  "files": [
+    {
+      "path": "app/api/web/book/editions/route.ts",
+      "summary": "GET /api/web/book/editions?ref=books:OL…W&offset=0&show=all|readable|details&order=details|newest|oldest&at=OL…M (SPEC-book-editions.md, Luke 2026-11-11): a book's editions, fifty at a time, read live",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/api/web/book/epub/route.ts",
+      "summary": "GET /api/web/book/epub?ref=books:OL85892W-pg345: a Project Gutenberg book's EPUB, pictures included, for the site's reader (SPEC-reader.md, Luke's OK 2026-11-11, widening SPEC-books.md's for the text).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/api/web/book/info/route.ts",
+      "summary": "GET /api/web/book/info?ref=…: one book's MEDIA row (title, authors, year, cover, readable here or not) for its page and the reader's title (SPEC-books.md), read from Open Library or LibriVox.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/reader/HighlightBar.tsx",
+      "summary": "The swatch's fill: a token per colour, written out so the stylesheet keeps each class.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/reader/OwnFileDrop.tsx",
+      "summary": "Per-browser memory: never trusted, never required.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/reader/ReaderPage.tsx",
+      "summary": "EXPLAIN's words for the top row's panel keys: what each panel holds (a second press closes it).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/reader/ReaderPanels.tsx",
+      "summary": "One of the reader's side panels (SPEC-reader.md): a drawer at the right on a wide screen, a sheet from the foot on an upright one.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/reader/ReaderUpNext.tsx",
+      "summary": "UP NEXT in the reader (SPEC-up-next.md step 5): a book has just been finished, so up to three free books stand under the page.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/reader/ReadingShelf.tsx",
+      "summary": "This browser's places (a visitor's shelf), or none where storage is blocked.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/book-sources.ts",
+      "summary": "Book sources added by hand (Luke, 2026-11-11), the two lists the Book Source Patcher writes.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/copies.ts",
+      "summary": "Every copy of a book counts as that book (Luke, 2026-11-13).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/editions.ts",
+      "summary": "Every edition of every book (SPEC-book-editions.md, Luke 2026-11-11): one Open Library edition as the book's page lists it, and the pure rules for the list (reading an edition, how detailed it is, the",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/get-book.ts",
+      "summary": "GET THIS BOOK (Luke, 2026-11-13): for a book with no free copy, every legal way to get it, under one dropdown on its page: borrow it free, find it in a library, buy it new or second-hand, listen to it, or preview it.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/ipfs-catalogue.ts",
+      "summary": "The books on IPFS that BOOKS search lists now live in `book-sources.ts`, beside the Open Library works named by hand: both lists are written by the Book Source Patcher, one file with a marked block for each.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/ipfs.ts",
+      "summary": "Books on IPFS (Luke, 2026-11-11): a book named `ipfs:<CID>` is fetched by the reader's own browser straight from a public IPFS gateway, one gateway at a time, and handed to the reader as a Blob in memory.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/mock-books-repository.ts",
+      "summary": "Highlights, bookmarks, places and settings in memory for the page load, for the mock accounts: no database, so nothing is kept.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/own-files.ts",
+      "summary": "The READ module's own files (Luke, 2026-11-13: \"upload pdfs to be read, which will then automatically hook to the correct book and all its variants\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/own-library.ts",
+      "summary": "YOUR FILES (the READ module, Luke 2026-11-13): a reader's own PDFs and EPUBs kept in this browser's own storage (IndexedDB), so a file opened once stays on the shelf and opens again without being chosen.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/page-pictures.ts",
+      "summary": "A scanned Internet Archive book's page pictures, shown in the site's own reader (SPEC-reading-places.md, decision 6, Luke 2026-11-13): for a book with no EPUB and no PDF, which used to show only the Archive's own viewer.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/reader-engine.ts",
+      "summary": "The reader's engine (SPEC-reader.md, Luke 2026-11-11): foliate-js, a pinned copy in `vendor/foliate-js/` (MIT; see its README-DEBASER.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/reader-look.ts",
+      "summary": "The reader's look and the pure parts of reading (SPEC-reader.md, Luke 2026-11-11): the LOOK settings (text size, line spacing, margins, font, paper), checked whatever was saved; the CSS the engine lay",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/reading-places.ts",
+      "summary": "Keeping your place in every book (SPEC-reading-places.md, Luke 2026-11-13): the pure parts, shared by the reader and /read.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/repository.ts",
+      "summary": "The tables when `NEXT_PUBLIC_BOOKS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/supabase-books-repository.ts",
+      "summary": "Other readers' public highlights shown in a book: the newest 200.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/types.ts",
+      "summary": "Book highlights, bookmarks and reading places (SPEC-books.md, Luke 2026-11-10; SPEC-reader.md, 2026-11-11).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/book-editions.ts",
+      "summary": "Every edition of every book (SPEC-book-editions.md, Luke 2026-11-11).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/books.ts",
+      "summary": "Books for the reader and a book's page (SPEC-books.md, Luke 2026-11-10; SPEC-reader.md, 2026-11-11).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/ipfs-pass.ts",
+      "summary": "IPFS books, step 3 (Luke, 2026-11-11): the server's way round a gateway that refuses the reader's browser.",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

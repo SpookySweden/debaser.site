@@ -43,6 +43,11 @@ working sessions' status notes.
   2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it"). SERVER's sign-in task
   "DebaserFreeModels" (installed 2026-11-30, `G:\DEBASER-HOST\free-models`) keeps the card busy: first the code map
   (about 1,700 files, some hours; then new and changed ones), then old tagging.
+- REUSE FIRST (2026-11-30): the `reuse-first` skill (core.md "Use everything") and its REUSE CARD start every M/L feature;
+  `npm run catalogue` (`docs/catalogue/`) searches what DEBASER has (16 shared groups, seeded from the code map: re-run
+  `seed` as the map fills) and outside finds, and searches npm, GitHub, grep.app and Context7 with no sign-in. Context7
+  and grep.app are also MCP tools in `.mcp.json` (Luke: "Add it"; the app asks him once to allow each). `gh` installed
+  on SERVER; GitHub code search waits on Luke's own `gh auth login`. First card: R1130-01.
 
 ## Sessions now
 Since 2026-11-30 the board is the current picture, not this paragraph: `npm run board` (one card per request of

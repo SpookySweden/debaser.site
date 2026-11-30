@@ -1,0 +1,30 @@
+{
+  "id": "dep-tiptap-y-tiptap",
+  "name": "@tiptap/y-tiptap",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@tiptap/y-tiptap",
+  "repo": "https://github.com/ueberdosis/y-tiptap",
+  "what": "Tiptap prosemirror bindings for Yjs",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 3.0.9 (package.json ^3.0.9)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "lib0"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/components/DocEditor.tsx",
+    "app/components/DocHistoryWindow.tsx",
+    "app/lib/docs/anchors.ts"
+  ],
+  "areas": [
+    "components/DocEditor",
+    "components/DocHistoryWindow",
+    "lib/docs"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

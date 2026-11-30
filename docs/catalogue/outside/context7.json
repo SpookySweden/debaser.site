@@ -1,0 +1,19 @@
+{
+  "id": "context7",
+  "name": "Context7",
+  "kind": "docs",
+  "url": "https://context7.com",
+  "repo": "https://github.com/upstash/context7",
+  "what": "Current, versioned documentation and code snippets for libraries (Next.js, React, Supabase...), searchable by topic.",
+  "licence": "MIT",
+  "maintenance": "active (Upstash)",
+  "stackFit": "no install: public REST used by npm run catalogue -- look docs; remote MCP https://mcp.context7.com/mcp answers with no key",
+  "integrate": "npm run catalogue -- look docs <library> <topic>; MCP entry in .mcp.json only with Luke OK",
+  "status": "tested",
+  "areas": [
+    "scripts"
+  ],
+  "notes": "Free tier, rate-limited without a key. The MCP server code is MIT; the hosted service is Upstash terms.",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

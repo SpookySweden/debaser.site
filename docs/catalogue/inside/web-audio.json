@@ -1,0 +1,81 @@
+{
+  "id": "web-audio",
+  "half": "inside",
+  "name": "Sound in the browser (Web Audio)",
+  "areas": [
+    "components/ForumPinPanel",
+    "components/RoomVisualiser",
+    "components/SoundGraph",
+    "features/beatbox",
+    "lib/animate",
+    "lib/audio",
+    "lib/screens",
+    "lib/speech",
+    "lib/watch"
+  ],
+  "usedBy": [
+    "components/Companion",
+    "components/FloatingPlayer",
+    "components/ForumBoard",
+    "components/ForumThreadCard",
+    "components/MusicPlayer",
+    "components/MusicPlayerProvider",
+    "components/ProfileRoom",
+    "components/SpeechAudioKey",
+    "components/WatchRoom",
+    "components/animate"
+  ],
+  "shared": "9 area(s) hold it, 10 other area(s) use it",
+  "files": [
+    {
+      "path": "app/components/ForumPinPanel.tsx",
+      "summary": "One shared audio context for the selector's beep, made lazily on the first click.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/RoomVisualiser.tsx",
+      "summary": "A frame of sound as Butterchurn reads it: 1024 bytes resting at 128, for both channels together, left and right.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/components/SoundGraph.tsx",
+      "summary": "The sound graph: one small canvas behind the words on the music bar's black display (Luke, 2026-11-16).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/features/beatbox/engine/index.ts",
+      "summary": "The small adapter around BeepBox's Synth.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/animate/sound.ts",
+      "summary": "This file manages the playback, decoding, and visualization of audio tracks within the studio.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/audio/sound-graph.ts",
+      "summary": "The sound graph behind the music bar's black display (Luke, 2026-11-16: \"behind the music player / video player info bar at the bottom of the screen, the black space should have a neat looking colourf",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/screens/site-way-client.ts",
+      "summary": "REMOTE's slowest way, THROUGH THE SITE: the browser's side (SPEC-screens.md, \"Away from home with no setup\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/speech/blip.ts",
+      "summary": "The sound of a character talking, and the reader's choice to hear it (SPEC-character-speech.md; Luke, 2026-11-14).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/watch/audio-tap.ts",
+      "summary": "Letting the visualiser and the sound graph hear what plays (Luke, 2026-11-11; the research's \"two technical gotchas\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/watch/butterchurn.d.ts",
+      "summary": "Butterchurn (github.com/jberg/butterchurn, MIT): Milkdrop's visualiser in WebGL 2.",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

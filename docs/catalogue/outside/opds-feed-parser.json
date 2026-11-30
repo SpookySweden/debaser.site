@@ -1,0 +1,21 @@
+{
+  "id": "opds-feed-parser",
+  "name": "opds-feed-parser",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/opds-feed-parser",
+  "what": "Parses OPDS 1.x Atom feeds into objects (TypeScript types included).",
+  "licence": "Apache-2.0",
+  "maintenance": "v0.1.0, last published 2024-07-17, ~338 downloads a week",
+  "stackFit": "works, but pulls xml2js; OPDS 1 only",
+  "dependencies": [
+    "xml2js"
+  ],
+  "integrate": "not needed: app/lib/web/adapters/xml.ts reads Atom already",
+  "status": "rejected",
+  "areas": [
+    "lib/web"
+  ],
+  "notes": "Rejected 2026-11-30 for R1130-01: the house XML reader is stricter (no DTDs) and adds no dependency.",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

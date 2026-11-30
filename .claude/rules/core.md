@@ -50,6 +50,10 @@ the task (a one-sentence change needs none; never stall waiting on one):
   saved (`npm run ask -- ledger`).
 - **Parallel work:** subagents for contained reads, side sessions for independent pieces, lighter models wherever they
   can do the job.
+- **Reuse first** (2026-11-30: "minimise unnecessary original code, maximise intelligent reuse of existing software"):
+  every substantial feature (board M or L, a new library, source or subsystem) starts with the `reuse-first` skill and
+  its REUSE CARD: what DEBASER has, then installed packages, then outside code (`npm run catalogue -- find`), custom
+  code last. Trivial changes skip it.
 - Each report says what was used and what it saved.
 
 ## Delegating to agents

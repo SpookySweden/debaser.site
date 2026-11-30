@@ -1,0 +1,268 @@
+{
+  "id": "data-source-switch",
+  "half": "inside",
+  "name": "The mock / Supabase switch every feature uses",
+  "areas": [
+    "api/media",
+    "lib/audio",
+    "lib/backdrops",
+    "lib/beatbox",
+    "lib/books",
+    "lib/character",
+    "lib/comic",
+    "lib/comms",
+    "lib/cytube",
+    "lib/docs",
+    "lib/forum",
+    "lib/games",
+    "lib/history",
+    "lib/leaguebot",
+    "lib/letters",
+    "lib/media",
+    "lib/notifications",
+    "lib/profile",
+    "lib/recommendations",
+    "lib/seeing",
+    "lib/supabase",
+    "lib/tag-station",
+    "lib/watch",
+    "lib/web",
+    "lib/windows"
+  ],
+  "usedBy": [
+    "api/tag-station",
+    "api/web",
+    "components/AccountSecurityPanel",
+    "components/BackdropSettingsWindow",
+    "components/BeatBoxSongs",
+    "components/BookPage",
+    "components/BroadcastHeartbeat",
+    "components/CommsConsole",
+    "components/CommsNotifier",
+    "components/CommsProvider",
+    "components/CytubeLiveStreams",
+    "components/CytubePage",
+    "components/DeskWindow",
+    "components/DocEditor",
+    "components/DocHistoryWindow",
+    "components/DocMargin",
+    "components/DocSharingWindow",
+    "components/DocView",
+    "components/DocsBrowser",
+    "components/ForYou",
+    "components/ForYouCommunity",
+    "components/ForumProvider",
+    "components/GamesHub",
+    "components/HistoryWindow",
+    "components/KeptPagesLane",
+    "components/LeagueBot",
+    "components/LetterDragLayer",
+    "components/LetterSettings",
+    "components/LoreDirectory",
+    "components/LostAccountWindow",
+    "components/MainRoomKeys",
+    "components/MediaCatalogue",
+    "components/MusicLibraryProvider",
+    "components/MusicPlayerProvider",
+    "components/MusicRoomKeeper",
+    "components/NewArchiveFileWindow",
+    "components/NewArchiveFolderWindow",
+    "components/NewDocFolderWindow",
+    "components/NewDocWindow",
+    "components/NotificationsProvider"
+  ],
+  "usedByMore": 40,
+  "shared": "25 area(s) hold it, 80 other area(s) use it",
+  "files": [
+    {
+      "path": "app/api/media/upload/route.ts",
+      "summary": "Receives a catalogue file and files it into the project assets folder - the mock store's half of the media catalogue, used only while `NEXT_PUBLIC_MEDIA_DATA_SOURCE` is not `supabase`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/audio/mock-music-repository.ts",
+      "summary": "The music shelf used while Supabase is not wired up.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/audio/repository.ts",
+      "summary": "The switch that decides where the music shelf keeps its uploads.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/backdrops/store.ts",
+      "summary": "Every background's settings as the site holds them (SPEC-aquarium-settings.md, then SPEC-backgrounds.md): a store outside React, the MODULOS arrangement (`../ui/modules-slot.ts`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/beatbox/repository.ts",
+      "summary": "Where saved songs live: the table when `NEXT_PUBLIC_BEATBOX_DATA_SOURCE=supabase`, otherwise in memory.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/books/repository.ts",
+      "summary": "The tables when `NEXT_PUBLIC_BOOKS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/character/profile-character-repository.ts",
+      "summary": "The character a person shows on their profile (SPEC-profile-characters.md): which of their saved ones, its mood, and its baked picture strip.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/comic/source.ts",
+      "summary": "Where COMIC lives, readable by the server's routes as well as the browser (no browser client imported here): the database when `NEXT_PUBLIC_COMIC_DATA_SOURCE=supabase`, or, with that unset, when the b",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/comms/repository.ts",
+      "summary": "The single switch that decides where conversations live.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/comms/supabase-comms-repository.ts",
+      "summary": "Conversations in Supabase - the production implementation of `CommsRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/cytube/look-repository.ts",
+      "summary": "Where each person's broadcaster look and SHOW THE HOST'S LOOK switch are kept (SPEC-cytube.md, \"Data\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/docs/repository.ts",
+      "summary": "Where DOCS live: the database, or this browser (the mock store).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/forum/repository.ts",
+      "summary": "The single switch that decides where the board reads and writes.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/forum/supabase-repository.ts",
+      "summary": "Supabase backed repository - the production implementation of `ForumRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/games/repository.ts",
+      "summary": "The single switch that decides where invitations live.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/history/repository.ts",
+      "summary": "Where HISTORY's lines are kept (SPEC-history.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/leaguebot/riot-id-store.ts",
+      "summary": "Where your own Riot ID is kept (SPEC-leaguebot.md, Luke's 3B): on your account, private (`user_league`, owner only by Row Level Security), or, signed out, in this browser alone.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/letters/repository.ts",
+      "summary": "Where letters live: the tables when `NEXT_PUBLIC_LETTERS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase (letters live on a profile, so they follow it, as window layouts do); otherwise in memory.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/media/repository.ts",
+      "summary": "The switch that decides where the catalogue keeps its records and its files.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/notifications/repository.ts",
+      "summary": "The single switch that decides where the notification feed lives.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/notifications/supabase-notifications-repository.ts",
+      "summary": "The notification feed in Supabase - the production implementation of `NotificationsRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/profile-title.ts",
+      "summary": "The browser tab's words for a profile page (list 4, from a test run Luke passed on: the tab read \"Profile 44661640-...\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/repository.ts",
+      "summary": "The single switch that decides where profiles live.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/profile/supabase-profile-repository.ts",
+      "summary": "Profile storage in Supabase - the production implementation of `ProfileRepository`.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/recommendations/repository.ts",
+      "summary": "The tables when `NEXT_PUBLIC_RECOMMENDATIONS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/seeing/account.ts",
+      "summary": "What BROWSER keeps on the account (SPEC-seeing-machine.md, Phase 5): history, tabs and notes.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/seeing/pages-repository.ts",
+      "summary": "Where kept pages are kept.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/seeing/pages-store.ts",
+      "summary": "The kept pages this browser may show, held once for everything that draws them (BROWSER, Ctrl+K).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/seeing/supabase-pages-repository.ts",
+      "summary": "Kept pages on the site.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/seeing/together-store.ts",
+      "summary": "The room's own channel for SEEN TOGETHER, held once for BROWSER and the Room's window.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/supabase/client.ts",
+      "summary": "Supabase client helper.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/tag-station/repository.ts",
+      "summary": "Where TAG STATION reads its items and words, by MEDIA's own switch (`NEXT_PUBLIC_WEB_DATA_SOURCE`): the mock unless the site is reading the live stream.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/watch/canvas-repository.ts",
+      "summary": "Where room canvases live (SPEC-stream-art.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/watch/repository.ts",
+      "summary": "Where stream rooms live (SPEC-watch-together.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/recommendations.ts",
+      "summary": "Recommending (Luke, 2026-11-05; SPEC-discover.md): one press of `[ RECOMMEND ]` on a MEDIA row, pressed again to take it back, with no note.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/repository.ts",
+      "summary": "Where /web reads its stream from, by the same switch as the other features.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/seen-items.ts",
+      "summary": "Search results that get Claude's words without being saved (Luke, 2026-11-05; SPEC-tag-station.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/windows/repository.ts",
+      "summary": "Where one account's window layouts are kept.",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

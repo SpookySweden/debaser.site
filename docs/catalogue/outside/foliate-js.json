@@ -1,0 +1,27 @@
+{
+  "id": "foliate-js",
+  "name": "foliate-js",
+  "kind": "library",
+  "url": "https://github.com/johnfactotum/foliate-js",
+  "repo": "https://github.com/johnfactotum/foliate-js",
+  "what": "EPUB/PDF/MOBI rendering in the browser: pages, spreads, CFI positions, search, highlight layer.",
+  "licence": "MIT",
+  "maintenance": "pinned at 78914aef (2026-05-01), copied 2026-11-11",
+  "stackFit": "browser only; loaded by the reader page alone",
+  "dependencies": [
+    "zip.js (BSD-3-Clause)",
+    "pdf.js (Apache-2.0)"
+  ],
+  "integrate": "in use: vendor/foliate-js (README-DEBASER.md), app/lib/books/reader-engine.ts",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/books/reader-engine.ts",
+    "vendor/foliate-js"
+  ],
+  "areas": [
+    "lib/books",
+    "components/reader"
+  ],
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

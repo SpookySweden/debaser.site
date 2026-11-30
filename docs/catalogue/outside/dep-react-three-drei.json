@@ -1,0 +1,48 @@
+{
+  "id": "dep-react-three-drei",
+  "name": "@react-three/drei",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@react-three/drei",
+  "repo": "https://github.com/pmndrs/drei",
+  "what": "useful add-ons for react-three-fiber",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 10.7.8 (package.json ^10.7.8)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@babel/runtime",
+    "@mediapipe/tasks-vision",
+    "@monogrid/gainmap-js",
+    "@use-gesture/react",
+    "camera-controls",
+    "cross-env",
+    "detect-gpu",
+    "glsl-noise",
+    "hls.js",
+    "maath",
+    "meshline",
+    "stats-gl",
+    "stats.js",
+    "suspend-react",
+    "three-mesh-bvh",
+    "three-stdlib",
+    "troika-three-text",
+    "tunnel-rat",
+    "use-sync-external-store",
+    "utility-types",
+    "zustand"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/components/CharacterPresetPicker.tsx",
+    "app/components/CharacterScene.tsx"
+  ],
+  "areas": [
+    "components/CharacterPresetPicker",
+    "components/CharacterScene"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

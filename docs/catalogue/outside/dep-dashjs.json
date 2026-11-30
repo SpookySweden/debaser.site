@@ -1,0 +1,39 @@
+{
+  "id": "dep-dashjs",
+  "name": "dashjs",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/dashjs",
+  "repo": "https://github.com/Dash-Industry-Forum/dash.js",
+  "what": "A reference client implementation for the playback of MPEG DASH via Javascript and compliant browsers.",
+  "licence": "BSD-3-Clause",
+  "licenceClass": "permissive",
+  "maintenance": "installed 5.2.1 (package.json ^5.2.1)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@svta/cml-608",
+    "@svta/cml-cmcd",
+    "@svta/cml-cmsd",
+    "@svta/cml-dash",
+    "@svta/cml-id3",
+    "@svta/cml-request",
+    "@svta/cml-xml",
+    "bcp-47-match",
+    "codem-isoboxer",
+    "fast-deep-equal",
+    "html-entities",
+    "imsc",
+    "localforage",
+    "path-browserify"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/watch/stream-player.ts"
+  ],
+  "areas": [
+    "lib/watch"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

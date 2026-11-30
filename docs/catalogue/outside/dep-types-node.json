@@ -1,0 +1,22 @@
+{
+  "id": "dep-types-node",
+  "name": "@types/node",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@types/node",
+  "repo": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+  "what": "TypeScript definitions for node",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 20.19.43 (package.json ^20)",
+  "stackFit": "already installed (tooling, not shipped to the browser)",
+  "dependencies": [
+    "undici-types"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [],
+  "areas": [],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

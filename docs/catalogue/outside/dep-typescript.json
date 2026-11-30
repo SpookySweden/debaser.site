@@ -1,0 +1,37 @@
+{
+  "id": "dep-typescript",
+  "name": "typescript",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/typescript",
+  "repo": "https://github.com/microsoft/TypeScript",
+  "what": "TypeScript is a language for application scale JavaScript development",
+  "licence": "Apache-2.0",
+  "licenceClass": "permissive",
+  "maintenance": "installed 5.9.3 (package.json ^5)",
+  "stackFit": "already installed (tooling, not shipped to the browser)",
+  "dependencies": [],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "Temp/check-explain.cjs",
+    "Temp/check-room-chat-discuss.cjs",
+    "Temp/check-seeing.cjs",
+    "Temp/check-topbar-word.cjs",
+    "scripts/check-cytube.cjs",
+    "scripts/check-tokens.cjs",
+    "scripts/drive-bookmark-key.cjs",
+    "scripts/drive-companion-throw.cjs",
+    "scripts/drive-see-firefox.cjs",
+    "scripts/drive-see.cjs",
+    "scripts/see-own-web-live.cjs",
+    "scripts/see-pages-live.cjs",
+    "scripts/see-table.cjs"
+  ],
+  "areas": [
+    "Temp",
+    "scripts"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

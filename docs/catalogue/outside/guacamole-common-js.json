@@ -1,0 +1,22 @@
+{
+  "id": "guacamole-common-js",
+  "name": "guacamole-common-js (Apache Guacamole)",
+  "kind": "library",
+  "url": "https://guacamole.apache.org",
+  "repo": "https://github.com/apache/guacamole-client",
+  "what": "Browser half of Apache Guacamole: draws a remote desktop and sends mouse and keys back.",
+  "licence": "Apache-2.0",
+  "maintenance": "1.5.0, pinned copy",
+  "stackFit": "browser only, loaded when the Remote Desktop view opens",
+  "integrate": "in use: vendor/guacamole-common-js (README-DEBASER.md), app/components/RoomRdpScreen.tsx",
+  "status": "integrated",
+  "usedIn": [
+    "app/components/RoomRdpScreen.tsx"
+  ],
+  "areas": [
+    "lib/screens",
+    "components/RoomRdpScreen"
+  ],
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

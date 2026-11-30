@@ -1,0 +1,22 @@
+{
+  "id": "dep-types-react",
+  "name": "@types/react",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@types/react",
+  "repo": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+  "what": "TypeScript definitions for react",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 19.3.0 (package.json ^19)",
+  "stackFit": "already installed (tooling, not shipped to the browser)",
+  "dependencies": [
+    "csstype"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [],
+  "areas": [],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

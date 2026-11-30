@@ -1,0 +1,39 @@
+{
+  "id": "dep-react-three-fiber",
+  "name": "@react-three/fiber",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@react-three/fiber",
+  "repo": "https://github.com/pmndrs/react-three-fiber",
+  "what": "A React renderer for Threejs",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 9.8.1 (package.json ^9.8.1)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@babel/runtime",
+    "@types/webxr",
+    "base64-js",
+    "buffer",
+    "its-fine",
+    "react-use-measure",
+    "scheduler",
+    "suspend-react",
+    "use-sync-external-store",
+    "zustand"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/components/CharacterPixelRender.tsx",
+    "app/components/CharacterPresetPicker.tsx",
+    "app/components/CharacterScene.tsx"
+  ],
+  "areas": [
+    "components/CharacterPixelRender",
+    "components/CharacterPresetPicker",
+    "components/CharacterScene"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

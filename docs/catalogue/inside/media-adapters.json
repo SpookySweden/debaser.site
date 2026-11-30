@@ -1,0 +1,146 @@
+{
+  "id": "media-adapters",
+  "half": "inside",
+  "name": "MEDIA sources: adapters, search providers, safe fetching",
+  "areas": [
+    "lib/web"
+  ],
+  "usedBy": [
+    "api/watch",
+    "api/web",
+    "lib/audio",
+    "lib/books",
+    "lib/leaguebot",
+    "lib/seeing",
+    "lib/tag-station",
+    "lib/watch"
+  ],
+  "shared": "1 area(s) hold it, 8 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/web/adapters/index.ts",
+      "summary": "One adapter per platform.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/internet-archive.ts",
+      "summary": "The Internet Archive, through its public, keyless Advanced Search API (archive.org/advancedsearch.php).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/openverse.ts",
+      "summary": "Openverse, through its public, keyless anonymous API (api.openverse.org/v1), images or audio.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/peertube.ts",
+      "summary": "PeerTube, through each instance's public, keyless REST API (`/api/v1/video-channels/{channel}/videos`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/podcast.ts",
+      "summary": "Podcasts, through their own public RSS 2.0 feeds.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/types.ts",
+      "summary": "What an adapter is handed, so a check can run it offline with a fake fetch and a fixed clock.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/xml.ts",
+      "summary": "A small, strict, bounded XML reader for the feeds WEB reads (podcast RSS 2.0, YouTube's Atom feed).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/adapters/youtube.ts",
+      "summary": "YouTube, through a channel's public Atom feed (`www.youtube.com/feeds/videos.xml?channel_id=...`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/hosts.ts",
+      "summary": "A media title's picture: TMDB's poster at the stream's size, or a plain path on the server (no `..`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/safe-fetch.ts",
+      "summary": "The only way WEB reaches another site.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/sanitise.ts",
+      "summary": "Third-party text, made safe to show as plain text.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/anna.ts",
+      "summary": "ANNA'S ARCHIVE (Luke, 2026-11-13; rearchitected 2026-11-14): search hits a home-run proxy (Luke's desktop, WireGuard-split-tunnelled + Playwright + persistent Anna's cookies at `I:\\debaser-cache\\.browser-profile\\`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/audiobooks.ts",
+      "summary": "AUDIOBOOKS (SPEC-books.md, Luke 2026-11-10): LibriVox's own catalogue API (librivox.org/api/feed/audiobooks, keyless, JSON), asked only when AUDIOBOOKS is the SOURCE.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/books.ts",
+      "summary": "BOOKS (SPEC-books.md, Luke 2026-11-10): Open Library's search API (openlibrary.org/search.json, keyless, JSON), asked only when BOOKS is the SOURCE.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/internet-archive.ts",
+      "summary": "Search everywhere: the whole Internet Archive, through the same keyless Advanced Search API as the stream's adapter (`../../adapters/internet-archive.ts`), whose `toWebItem` turns each document into a",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/kino.ts",
+      "summary": "KINO (Luke, 2026-11-02: \"include a tmdb search parameter but call it kino, when using kino search it only lists stuff through the tmdb search\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/openverse.ts",
+      "summary": "Search everywhere: Openverse, through the same keyless anonymous API as the stream's adapter (`../../adapters/openverse.ts`), whose `toWebItem` turns each result into an item: the same addresses built",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/peertube.ts",
+      "summary": "Search everywhere: all of PeerTube, through Sepia Search (sepiasearch.org, Framasoft's keyless index of public PeerTube videos; `GET /api/v1/search/videos`).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/twitch.ts",
+      "summary": "Twitch's channels that are live now (SPEC-live-streams.md, Luke 2026-11-17: \"official api keys if they are permenenat and best\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/vimeo.ts",
+      "summary": "Vimeo, for a pasted link only: Vimeo's keyless oEmbed (`vimeo.com/api/oembed.json`), asked about the address built from the validated numeric id - never the pasted address itself.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/wikimedia-commons.ts",
+      "summary": "Search everywhere: Wikimedia Commons, through the MediaWiki API (commons.wikimedia.org/w/api.php, keyless): a full-text search of the File namespace with each file's upload time, uploader, type and th",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/youtube-dates.ts",
+      "summary": "YouTube by date (SPEC-web-sort.md, \"YouTube by date\").",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/youtube-innertube.ts",
+      "summary": "Search everywhere: YouTube the unofficial way, through InnerTube, the JSON API YouTube's own website calls (`POST https://www.youtube.com/youtubei/v1/search`, the WEB client, videos only).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/search/providers/youtube.ts",
+      "summary": "Search everywhere: all of YouTube.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/web/urls.ts",
+      "summary": "URL rules WEB shares between the server (safe-fetch, adapters) and the page (which re-checks every link, thumbnail and player address before it draws one).",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

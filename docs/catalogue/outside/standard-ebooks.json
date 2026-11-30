@@ -1,0 +1,22 @@
+{
+  "id": "standard-ebooks",
+  "name": "Standard Ebooks",
+  "kind": "feed",
+  "url": "https://standardebooks.org",
+  "repo": "https://github.com/standardebooks",
+  "what": "Carefully produced public-domain ebooks (EPUB, kepub, azw3) with covers; an open Atom new-releases feed (latest 15), full OPDS/Atom feeds and feed search only for Patrons Circle members (401 otherwise), an HTML catalogue search at /ebooks?query=.",
+  "licence": "CC0-1.0",
+  "maintenance": "active: new books weekly (checked 2026-11-30)",
+  "stackFit": "EPUB opens in the reader (foliate-js) as Gutenberg books do; Atom parses with app/lib/web/adapters/xml.ts; one host for safe-fetch",
+  "dependencies": [],
+  "integrate": "Book EPUB: https://standardebooks.org/ebooks/<author>/<title>/downloads/<author>_<title>.epub?source=download (bare URL answers an HTML thank-you page). Range works (206, application/epub+zip). Covers: .../downloads/cover.jpg and cover-thumbnail.jpg. Never follow /honeypot (24 h IP ban). See docs/catalogue/cards/R1130-01.md.",
+  "status": "tested",
+  "areas": [
+    "lib/books",
+    "lib/web",
+    "components/reader"
+  ],
+  "notes": "Books CC0 in the US (may be in copyright elsewhere, their note). Their tools repo is GPL-3.0: never copy its code. No published rate limit or terms page (404).",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

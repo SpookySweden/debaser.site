@@ -1,0 +1,26 @@
+{
+  "id": "dep-undici",
+  "name": "undici",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/undici",
+  "repo": "https://github.com/nodejs/undici",
+  "what": "An HTTP/1.1 client, written from scratch for Node.js",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 8.12.4 (package.json ^8.12.4)",
+  "stackFit": "already installed",
+  "dependencies": [],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/seeing/server/way-out.ts",
+    "app/lib/web/shadow-books.ts"
+  ],
+  "areas": [
+    "lib/seeing",
+    "lib/web"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

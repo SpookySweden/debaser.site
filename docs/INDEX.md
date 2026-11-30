@@ -11,7 +11,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `.claude/rules/art.md` | when a file in its area is opened | 1062 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
 | `.claude/rules/browser.md` | when a file in its area is opened | 1431 |
-| `.claude/rules/core.md` | every session | 3693 |
+| `.claude/rules/core.md` | every session | 3792 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
 | `.claude/rules/media.md` | when a file in its area is opened | 3045 |
 
@@ -22,6 +22,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 - `.claude/skills/brief`: The DEBASER_OS template for starting another Claude session (a builder, a reader, a fresh coordinator) - the brief's shape, worktree and file ownership, notes f
 - `.claude/skills/handoff`: The one shape for a DEBASER_OS session's hand-over and status note, the coordinator's notes, and wrapping up. Use when Luke says "wrap up", when the context hoo
 - `.claude/skills/interview`: How to ask Luke anything on DEBASER_OS - an interview for a SPEC, a choice between approaches, a database or delete approval. Always the multiple-choice questio
+- `.claude/skills/reuse-first`: DEBASER_OS's reuse-first research before building - find what the site already has and what already exists outside (npm, GitHub, grep.app, Context7, official do
 - `.claude/skills/verify-site`: Run the full proof that a change is done - verify, the checks it can affect, capture + audit locally, then confirm the pushed commit is live on debaser.site and
 
 ## BROWSER
@@ -152,8 +153,8 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 7760 |
-| `docs/commands.md` | Commands | 1869 |
+| `docs/STATE.md` | State of the site (the one current picture) | 6762 |
+| `docs/commands.md` | Commands | 2033 |
 | `docs/decisions.md` | Luke's standing decisions | 2650 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
 | `docs/sessions.md` | How sessions are run | 7010 |

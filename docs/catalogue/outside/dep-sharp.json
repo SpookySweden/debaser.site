@@ -1,0 +1,36 @@
+{
+  "id": "dep-sharp",
+  "name": "sharp",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/sharp",
+  "repo": "https://github.com/lovell/sharp",
+  "what": "High performance Node.js image processing, the fastest module to resize JPEG, PNG, WebP, GIF, AVIF and TIFF images",
+  "licence": "Apache-2.0",
+  "licenceClass": "permissive",
+  "maintenance": "installed 0.35.4 (package.json 0.35.4)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@img/colour",
+    "detect-libc",
+    "semver"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "Temp/check-see-attack.cjs",
+    "Temp/check-see-rewrite.cjs",
+    "app/lib/comic/server.ts",
+    "app/lib/seeing/server/keep.ts",
+    "scripts/drive-player-tv.cjs",
+    "scripts/media-migrate.cjs"
+  ],
+  "areas": [
+    "Temp",
+    "lib/comic",
+    "lib/seeing",
+    "scripts"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

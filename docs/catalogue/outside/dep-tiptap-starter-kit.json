@@ -1,0 +1,51 @@
+{
+  "id": "dep-tiptap-starter-kit",
+  "name": "@tiptap/starter-kit",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@tiptap/starter-kit",
+  "repo": "https://github.com/ueberdosis/tiptap",
+  "what": "starter kit for tiptap",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 3.31.3 (package.json ^3.31.3)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@tiptap/core",
+    "@tiptap/extension-blockquote",
+    "@tiptap/extension-bold",
+    "@tiptap/extension-code",
+    "@tiptap/extension-code-block",
+    "@tiptap/extension-bullet-list",
+    "@tiptap/extension-document",
+    "@tiptap/extension-dropcursor",
+    "@tiptap/extension-gapcursor",
+    "@tiptap/extension-hard-break",
+    "@tiptap/extension-heading",
+    "@tiptap/extension-horizontal-rule",
+    "@tiptap/extension-link",
+    "@tiptap/extension-italic",
+    "@tiptap/extension-list",
+    "@tiptap/extension-list-item",
+    "@tiptap/extension-ordered-list",
+    "@tiptap/extension-paragraph",
+    "@tiptap/extension-strike",
+    "@tiptap/extension-list-keymap",
+    "@tiptap/extension-underline",
+    "@tiptap/extension-text",
+    "@tiptap/pm",
+    "@tiptap/extensions"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/components/DocEditor.tsx",
+    "app/components/DocHistoryWindow.tsx"
+  ],
+  "areas": [
+    "components/DocEditor",
+    "components/DocHistoryWindow"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

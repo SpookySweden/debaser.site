@@ -1,0 +1,110 @@
+{
+  "id": "windows",
+  "half": "inside",
+  "name": "Windows: dragging, layouts, floating frames, saved positions",
+  "areas": [
+    "lib/ui",
+    "lib/windows"
+  ],
+  "usedBy": [
+    "components/Companion",
+    "components/DeskWindow",
+    "components/DockWindow",
+    "components/ExtensionWindow",
+    "components/FloatingPlayer",
+    "components/FloatingStageBar",
+    "components/GoLiveWindow",
+    "components/KinoSources",
+    "components/LoveBuzzOnArrival",
+    "components/MediaCatalogue",
+    "components/MusicPlayer",
+    "components/MusicRoomKeeper",
+    "components/OwnRoomWindow",
+    "components/PlayHistoryKeeper",
+    "components/PlayerBox",
+    "components/PlayerTv",
+    "components/PopoutWindow",
+    "components/PreferencesWindow",
+    "components/QueueHalf",
+    "components/RoomFloatChrome",
+    "components/SidebarProfile",
+    "components/SiteHistoryKeeper",
+    "components/SoundGraph",
+    "components/TagStation",
+    "components/WatchInRoomKey",
+    "components/WatchRoom",
+    "components/WatchWindow",
+    "components/WebMediaRow",
+    "components/WebSiteFiles",
+    "components/WebStream",
+    "components/WindowLayoutHost",
+    "components/seeing",
+    "lib/aquarium",
+    "lib/audio",
+    "lib/backdrops",
+    "lib/character",
+    "lib/companion",
+    "lib/desk",
+    "lib/games",
+    "lib/history"
+  ],
+  "usedByMore": 7,
+  "shared": "2 area(s) hold it, 47 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/ui/extension-window.ts",
+      "summary": "The EXTENSION window (Luke, 2026-11-23): opened from the profile's SETTINGS, and by any key that needs the extension when it isn't there or is old.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/float-geometry.ts",
+      "summary": "Where a floating picture may be (SPEC-floating-player.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/floating-player.ts",
+      "summary": "The one video playing on the site, outside React (SPEC-floating-player.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/use-float-frame.ts",
+      "summary": "What the strips along the foot reach up to right now (`use-edge-reserve.ts`), read from `<html>`'s own style.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/use-window-drag.ts",
+      "summary": "Title-bar drag behaviour shared by the Win95-style pop-up windows (comment windows and the tag creator).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/window-layout.ts",
+      "summary": "Where the docked windows sit on a desktop: their boxes, their groups, their stacking - and the rules that move them.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/window-slot.ts",
+      "summary": "One window's state, as a store outside React.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/windows/guest-window-layouts.ts",
+      "summary": "A guest's layouts: this browser only, one per screen shape, in local storage.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/windows/mock-window-layout-repository.ts",
+      "summary": "Layouts kept in this browser, one entry per account.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/windows/repository.ts",
+      "summary": "Where one account's window layouts are kept.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/windows/supabase-window-layout-repository.ts",
+      "summary": "Layouts in `window_layouts`: one row per account, the whole bundle in one `jsonb` column.",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

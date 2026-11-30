@@ -1,0 +1,104 @@
+{
+  "id": "theming-ui",
+  "half": "inside",
+  "name": "Themes, tokens, art slots and shared controls",
+  "areas": [
+    "lib/ui"
+  ],
+  "usedBy": [
+    "app",
+    "components/AccountConsole",
+    "components/AccountDetails",
+    "components/AccountForms",
+    "components/AccountGoogleLink",
+    "components/AccountProfilePanel",
+    "components/AccountSecurityPanel",
+    "components/AddToLetterKey",
+    "components/AddToPlaylistKey",
+    "components/Aquarium",
+    "components/AsciiEmoticonPicker",
+    "components/AudioTagChooser",
+    "components/BackdropSettingsWindow",
+    "components/BeatBoxRoom",
+    "components/BlankScreen",
+    "components/BookEditions",
+    "components/BookPage",
+    "components/CanvasToggle",
+    "components/CatCursor",
+    "components/ChallengeControl",
+    "components/CharacterBrowserWindow",
+    "components/CharacterEditorPanel",
+    "components/CharacterPresetPicker",
+    "components/CharacterViewport",
+    "components/ChooseFileKey",
+    "components/CommentComposer",
+    "components/CommentNodeCard",
+    "components/CommentPopout",
+    "components/CommentSlider",
+    "components/CommsConsole",
+    "components/CommsGroupBar",
+    "components/CommsThreadPanel",
+    "components/Companion",
+    "components/CompanionPreferences",
+    "components/CompanionReactions",
+    "components/CornerShelf",
+    "components/CytubeLayout",
+    "components/CytubePage",
+    "components/DeskWindow",
+    "components/DesktopSidebar"
+  ],
+  "usedByMore": 202,
+  "shared": "1 area(s) hold it, 242 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/ui/art/on-disk.ts",
+      "summary": "Which of the watched art files were on disk when the site was built (`ART_ON_DISK`, written by next.config.ts).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/art/slots.ts",
+      "summary": "The artwork slot registry: every drawing the site asks for, one entry each.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/backdrop-slot.ts",
+      "summary": "Which background is behind the site window, as a store outside React - the cursor's arrangement (`./cursor-slot.ts`), and for the same reason: changing it must not re-render the board.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/colour.ts",
+      "summary": "Colour as this site uses it: a hue given a *weight*, and two colours asked how well one reads on the other.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/controls.ts",
+      "summary": "The keys, and the fields that sit beside them, in one place.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/cursor-slot.ts",
+      "summary": "Which cursor is on, as a store outside React - the theme's arrangement (`./theme-slot.ts`), and for the same reason: changing it must not re-render the board.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/icons.ts",
+      "summary": "The chrome's marks, in one place.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/theme-slot.ts",
+      "summary": "Which theme is on, as a store outside React.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/themes.ts",
+      "summary": "The site's colour themes, as data.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/ui/window-slot.ts",
+      "summary": "One window's state, as a store outside React.",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

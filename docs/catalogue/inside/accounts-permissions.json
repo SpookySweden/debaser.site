@@ -1,0 +1,141 @@
+{
+  "id": "accounts-permissions",
+  "half": "inside",
+  "name": "Accounts, sign-in, hidden accounts and moderation",
+  "areas": [
+    "lib/auth",
+    "lib/moderation",
+    "lib/settings"
+  ],
+  "usedBy": [
+    "components/AccountDetails",
+    "components/AccountForms",
+    "components/AccountGoogleLink",
+    "components/AccountSecurityPanel",
+    "components/AccountSettingsKeeper",
+    "components/AuthProvider",
+    "components/ChallengeControl",
+    "components/CommentNodeCard",
+    "components/CommentRow",
+    "components/CommsGroupBar",
+    "components/CommsProvider",
+    "components/CytubePage",
+    "components/DeskWindow",
+    "components/DesktopSidebar",
+    "components/FirstVisitTour",
+    "components/ForYouCommunity",
+    "components/ForumGalleryTile",
+    "components/ForumModerationControls",
+    "components/ForumProvider",
+    "components/ForumThreadCard",
+    "components/GoLiveWindow",
+    "components/GoogleSignInButton",
+    "components/LostAccountWindow",
+    "components/ModerationKeys",
+    "components/ModerationProvider",
+    "components/ModerationStanding",
+    "components/PostAuthorRow",
+    "components/PrivacySwitches",
+    "components/ProfileAvatarLink",
+    "components/ProfileCustomiserWindow",
+    "components/ProfileLink",
+    "components/ProfileModerationKeys",
+    "components/ProfileName",
+    "components/ProfileTagList",
+    "components/PublicProfileWindow",
+    "components/ReportWindow",
+    "components/ReportsWindow",
+    "components/SiteNav",
+    "lib/audio",
+    "lib/backdrops"
+  ],
+  "usedByMore": 10,
+  "shared": "3 area(s) hold it, 50 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/auth/auth-repository.ts",
+      "summary": "The switch that decides where accounts live.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/author.ts",
+      "summary": "The author a post is filed under.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/builtin-account.ts",
+      "summary": "The house account. debaser.site is a real account, not just a label: it can be signed into with the credentials below, it owns the byline on every thread an item's comment box opened (see app/lib/foru",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/failure-messages.ts",
+      "summary": "What a sign-up failure says to the visitor.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/google.ts",
+      "summary": "Google sign-in. One place for the two things the button cannot work out for itself: where the hand-drawn retro Google mark lives, and what to say when the backend cannot do OAuth at all.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/hidden.ts",
+      "summary": "The accounts a list of people may show: everybody except the site's own test accounts (TEST ACCOUNT A-D, `hidden` on the account - see SPEC-test-accounts.md).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/lost-account.ts",
+      "summary": "Somebody who was logged in when the accounts were lost (2026-11-06, about 21:11 UTC).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/mock-auth.ts",
+      "summary": "Mock auth backend: accounts live in this browser only.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/supabase-auth.ts",
+      "summary": "The one Google permission linking YouTube asks for: read only.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/types.ts",
+      "summary": "Account types. The auth layer is described the same way the forum's storage layer is: one interface, a mock implementation that works today, and a Supabase implementation that drops in once Auth is sw",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/auth/validation.ts",
+      "summary": "Credential rules, shared by the forms and both auth backends so a field can never be accepted by one and rejected by the other.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/moderation/mock-moderation-repository.ts",
+      "summary": "The mock moderation store: this browser's storage, like every other mock repository, so local drives can see each side.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/moderation/moderation-windows.ts",
+      "summary": "Moderation's two windows (SPEC-moderation.md), each in its own small store so opening one re-renders only that window: REPORT (the form, opened from a profile or from the menu beside a line) and REPOR",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/moderation/repository.ts",
+      "summary": "Moderation follows the accounts: the mock accounts get the mock store (this browser's storage), real accounts the database.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/moderation/supabase-moderation-repository.ts",
+      "summary": "The real moderation store: the moderators' functions and tables on the live database (20261120090000_moderation.sql).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/moderation/types.ts",
+      "summary": "Moderation (SPEC-moderation.md, Luke 2026-11-20): report, block, hide.",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/settings/account-settings.ts",
+      "summary": "Settings that follow the account (SPEC-forum-v3.md, F1B and F2A; the table is `user_settings`, Luke's typed OK 2026-11-17: \"Yes, create it\").",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

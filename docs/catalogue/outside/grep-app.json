@@ -1,0 +1,18 @@
+{
+  "id": "grep-app",
+  "name": "grep.app (Vercel)",
+  "kind": "service",
+  "url": "https://grep.app",
+  "what": "Literal/regex code search across about a million public GitHub repos.",
+  "licence": "n/a",
+  "maintenance": "active (Vercel)",
+  "stackFit": "no install: its public MCP endpoint https://mcp.grep.app (tool searchGitHub) answers scripts; the web API turns scripts away (bot checkpoint, 429)",
+  "integrate": "npm run catalogue -- look code \"<literal code>\" e.g. \"createAnalyser(\"; MCP entry in .mcp.json only with Luke OK",
+  "status": "tested",
+  "areas": [
+    "scripts"
+  ],
+  "notes": "A search service we call, never code we copy: anything it finds is judged by that repo own licence.",
+  "checked": "2026-11-30",
+  "licenceClass": "n/a"
+}

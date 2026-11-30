@@ -1,0 +1,36 @@
+{
+  "id": "dep-yjs",
+  "name": "yjs",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/yjs",
+  "repo": "https://github.com/yjs/yjs",
+  "what": "Shared Editing Library",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 13.6.32 (package.json ^13.6.32)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "lib0"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "Temp/check-docs-render.cjs",
+    "Temp/check-docs.cjs",
+    "app/components/DocEditor.tsx",
+    "app/components/DocHistoryWindow.tsx",
+    "app/lib/docs/anchors.ts",
+    "app/lib/docs/mock-docs-repository.ts",
+    "app/lib/docs/session.ts",
+    "app/lib/docs/use-doc.ts"
+  ],
+  "areas": [
+    "Temp",
+    "components/DocEditor",
+    "components/DocHistoryWindow",
+    "lib/docs"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

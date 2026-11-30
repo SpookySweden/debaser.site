@@ -1,0 +1,35 @@
+{
+  "id": "dep-anthropic-ai-sdk",
+  "name": "@anthropic-ai/sdk",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@anthropic-ai/sdk",
+  "repo": "github:anthropics/anthropic-sdk-typescript",
+  "what": "The official TypeScript library for the Anthropic API",
+  "licence": "Apache-2.0",
+  "licenceClass": "permissive",
+  "maintenance": "installed 1.5.0 (package.json ^1.5.0)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "@opentelemetry/api",
+    "standardwebhooks",
+    "json-schema-to-ts"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/api/web/sweep/route.ts",
+    "app/api/web/tag/route.ts",
+    "app/lib/web/sweep.ts",
+    "app/lib/web/tagging.ts",
+    "app/lib/web/word-pass.ts",
+    "scripts/leaguebot-advice-batch.mjs"
+  ],
+  "areas": [
+    "api/web",
+    "lib/web",
+    "scripts"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}

@@ -1,0 +1,170 @@
+{
+  "id": "animation",
+  "half": "inside",
+  "name": "The animator: frames, sound, export",
+  "areas": [
+    "lib/animate"
+  ],
+  "usedBy": [
+    "components/animate",
+    "page/animate"
+  ],
+  "shared": "1 area(s) hold it, 2 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/animate/actions.ts",
+      "summary": "This file serves as the central registry and handler for all keyboard shortcuts and studio actions.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/brushes.ts",
+      "summary": "Defines brush types, pressure curves, and stabilization logic for the drawing engine.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/colours.ts",
+      "summary": "Defines the default color palette and UI constants for the ANIMATE drawing tool.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/composite.ts",
+      "summary": "This file provides the core logic for rendering a single frame of the project by compositing all active layers and their associated drawings.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/engine.ts",
+      "summary": "This file manages the core rendering engine and state for the drawing canvas.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/export.ts",
+      "summary": "This file handles the export of project animations into various file formats (GIF, PNG sequence, MP4, and WebM).",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/export.worker.ts",
+      "summary": "This file is a Web Worker for offloading heavy GIF encoding from the main UI thread.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/gifenc.d.ts",
+      "summary": "This file provides TypeScript type definitions for the `gifenc` library used by the ANIMATE system.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/history.ts",
+      "summary": "This file manages the undo/redo state for the animation project.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/layers.ts",
+      "summary": "This file manages the logic for the application's layer and folder hierarchy.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/paint.ts",
+      "summary": "Handles the rendering of brush strokes and masks onto a canvas.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/picture.ts",
+      "summary": "This file handles importing and rendering external images as \"Reference\" layers for tracing.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/planes.ts",
+      "summary": "Manages an LRU cache of `OffscreenCanvas` objects for drawing planes to balance memory usage and persistence.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/playback.ts",
+      "summary": "Handles the pre-rendering and playback of animation frames.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/pointer.ts",
+      "summary": "This file manages the input logic for the drawing canvas, translating raw pointer, touch, and wheel events into engine actions.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/project-file.ts",
+      "summary": "Handles the creation and parsing of `.animate.zip` files for project portability.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/project.ts",
+      "summary": "This file provides pure functions for managing a project's timeline, layers, and drawings.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/regions-core.ts",
+      "summary": "This file provides a pipeline to convert a line-art image into a structured map of distinct, colorable regions.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/regions.worker.ts",
+      "summary": "This worker processes image data to generate a spatial region map for the animation system.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/save.worker.ts",
+      "summary": "This worker handles the background saving of plane pictures to the browser's local file system.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/selection.ts",
+      "summary": "This file manages the lasso and rectangle selection tools, including move, scale, and rotate transformations.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/smart.ts",
+      "summary": "This file manages \"Smart Figure\" logic, which automatically handles color fills that stay contained within line art boundaries.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/sound.ts",
+      "summary": "This file manages the playback, decoding, and visualization of audio tracks within the studio.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/storage.ts",
+      "summary": "Handles all local persistence for project data, drawings, and assets.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/store.ts",
+      "summary": "This file manages the global application state for the animation studio using Zustand.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/tags.ts",
+      "summary": "Defines and manages \"Smart Layer Tags,\" which bundle specific drawing behaviors (like \"tuck under\" or \"close gaps\") with project layers.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/timeline.ts",
+      "summary": "This file manages timeline-based animation actions and keyboard shortcuts.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/trace.ts",
+      "summary": "Handles the \"Light Table\" and \"Shift and Trace\" features for manipulating onion layers.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/types.ts",
+      "summary": "Defines the core data structures for the ANIMATE project format.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/workers.ts",
+      "summary": "This file manages the registration and instantiation of background Web Workers.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/animate/zip.ts",
+      "summary": "Provides low-level utilities to create and read plain ZIP files in the browser.",
+      "source": "code-map"
+    }
+  ]
+}

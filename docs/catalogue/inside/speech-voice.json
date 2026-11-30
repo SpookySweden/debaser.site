@@ -1,0 +1,33 @@
+{
+  "id": "speech-voice",
+  "half": "inside",
+  "name": "Speech and voices",
+  "areas": [
+    "lib/speech"
+  ],
+  "usedBy": [
+    "components/Companion",
+    "components/ProfileRoom",
+    "components/SpeechAudioKey",
+    "components/SpeechBubble",
+    "lib/character"
+  ],
+  "shared": "1 area(s) hold it, 5 other area(s) use it",
+  "files": [
+    {
+      "path": "app/lib/speech/blip.ts",
+      "summary": "The sound of a character talking, and the reader's choice to hear it (SPEC-character-speech.md; Luke, 2026-11-14).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/speech/script.ts",
+      "summary": "What a character may say, and how it is cut into bubbles (SPEC-character-speech.md; Luke, 2026-11-14).",
+      "source": "file header (code map not there yet)"
+    },
+    {
+      "path": "app/lib/speech/voice.ts",
+      "summary": "A character's voice, worked out and never chosen (SPEC-character-speech.md; Luke, 2026-11-14: \"Make our own blip voice\", and of whose voice is whose: \"A: From the character\").",
+      "source": "file header (code map not there yet)"
+    }
+  ]
+}

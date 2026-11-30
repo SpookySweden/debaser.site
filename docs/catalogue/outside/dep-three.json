@@ -1,0 +1,32 @@
+{
+  "id": "dep-three",
+  "name": "three",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/three",
+  "repo": "https://github.com/mrdoob/three.js",
+  "what": "JavaScript 3D library",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 0.186.1 (package.json ^0.186.1)",
+  "stackFit": "already installed",
+  "dependencies": [],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "Temp/check-character-frame.cjs",
+    "Temp/check-character-pixel.cjs",
+    "app/components/CharacterPixelRender.tsx",
+    "app/components/CharacterScene.tsx",
+    "app/lib/character/bake.ts",
+    "app/lib/character/geometry.ts"
+  ],
+  "areas": [
+    "Temp",
+    "components/CharacterPixelRender",
+    "components/CharacterScene",
+    "lib/character"
+  ],
+  "notes": "",
+  "checked": "2026-11-30",
+  "seeded": "package.json"
+}
