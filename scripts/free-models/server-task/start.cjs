@@ -59,3 +59,12 @@ function run() {
 
 say('start: signed in');
 run();
+// SERVER stays signed in for days: an hourly look keeps the copy on today's main, so new files get mapped. The filler's
+// own code changes take effect when it next starts.
+setInterval(() => {
+  try {
+    ready();
+  } catch (error) {
+    say(`start: the copy was not updated (${error.code ?? error.message})`);
+  }
+}, 60 * 60_000);
