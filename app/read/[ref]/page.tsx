@@ -21,7 +21,7 @@ export default async function ReadRoute({ params }: { params: Promise<{ ref: str
     <SiteWindow title="DEBASER_OS - v1.0 [READER]" active="read" tip="A free book, read here." fill>
       {isReadable(bookRef) ? (
         <Suspense fallback={null}>
-          <ReaderPage bookRef={bookRef} />
+          <ReaderPage key={bookRef} bookRef={bookRef} />
         </Suspense>
       ) : (
         <p className="p-4 text-label text-ink">THIS BOOK CAN&apos;T BE READ HERE.</p>

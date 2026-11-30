@@ -1,3 +1,5 @@
+import { barredSrcs } from '../audio/barrs';
+import { getMusicRepository } from '../audio/repository';
 import { readPlays } from '../history/plays';
 import type { Play } from '../history/types';
 import { readBrowserSuggests } from '../recommender/history';
@@ -19,10 +21,25 @@ async function browsed(userId: string): Promise<Browsed[]> {
   return kept === null ? [] : rowsFrom(JSON.parse(kept), Date.now());
 }
 
-export async function readLearned(userId: string, songs: { liked?: readonly SongSaid[]; barred?: readonly SongSaid[] } = {}, plays?: readonly Play[]): Promise<Learned> {
+/** The songs this person hearted and the ones they BARR'd, by title and credit (the shelf is read for the names). */
+async function songsSaid(userId: string): Promise<{ liked: SongSaid[]; barred: SongSaid[] }> {
+  const repository = getMusicRepository();
+  const [likes, shelf] = await Promise.all([repository.listLikes(userId), repository.listTracks()]);
+  const liked = new Set(likes.items.map((like) => like.trackId));
+  const barred = barredSrcs();
+  const said = (track: { title: string; credit: string }) => ({ title: track.title, maker: track.credit });
+  return { liked: shelf.filter((track) => liked.has(track.id)).map(said), barred: shelf.filter((track) => barred.has(track.src)).map(said) };
+}
+
+/** `songs`: given by a caller that already holds the shelf (UP NEXT); otherwise read here, so FOR YOU and MEDIA's feed hear likes and BARRs too. */
+export async function readLearned(userId: string, songs?: { liked?: readonly SongSaid[]; barred?: readonly SongSaid[] }, plays?: readonly Play[]): Promise<Learned> {
   try {
-    const [read, pages] = await Promise.all([plays ?? readPlays(300).catch(() => [] as Play[]), browsed(userId).catch(() => [] as Browsed[])]);
-    return learn({ plays: read, browsed: pages, liked: songs.liked, barred: songs.barred, now: Date.now() });
+    const [read, pages, said] = await Promise.all([
+      plays ?? readPlays(300).catch(() => [] as Play[]),
+      browsed(userId).catch(() => [] as Browsed[]),
+      songs ?? songsSaid(userId).catch(() => ({ liked: [], barred: [] })),
+    ]);
+    return learn({ plays: read, browsed: pages, liked: said.liked, barred: said.barred, now: Date.now() });
   } catch {
     return NOTHING_LEARNED;
   }
