@@ -62,6 +62,17 @@ export const COPY_WORDS = {
   on: 'SIGN-IN COPY: ON. A SITE SHOWN INSIDE BROWSER ON DEBASER.SITE GETS A COPY OF YOUR SIGN-IN FROM THIS BROWSER, KEPT FOR DEBASER.SITE ALONE. SIGN-INS, BANKS AND PAYMENTS NEVER.',
   off: 'SIGN-IN COPY: OFF. A SITE SHOWN INSIDE BROWSER IS SIGNED IN ONLY WHERE IT LETS ITS OWN SIGN-IN WORK INSIDE ANOTHER SITE.',
 };
+/**
+ * MEDIA IN ORDINARY TABS (0.9.5; SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"), as the SITES page says it, and
+ * the plain words shown between its two presses.
+ */
+export const TAB_WATCH_WORDS = {
+  off: 'MEDIA IN ORDINARY TABS: OFF. NOTHING YOU PLAY IN A TAB IS NOTED.',
+  on: 'MEDIA IN ORDINARY TABS: ON. WHAT YOU PLAY FOR 30 SECONDS OR MORE ON YOUTUBE, THE INTERNET ARCHIVE, VIMEO, BANDCAMP, TWITCH, SOUNDCLOUD AND THREE PEERTUBE SITES IS NOTED AND HANDED TO DEBASER.SITE.',
+  ask: 'ONLY ON YOUTUBE, THE INTERNET ARCHIVE, VIMEO, BANDCAMP, TWITCH, SOUNDCLOUD, VIDEO.BLENDER.ORG, FRAMATUBE.ORG AND TILVIDS.COM, IN ORDINARY TABS: WHAT YOU PLAY THERE FOR 30 SECONDS OR MORE, AS ITS ADDRESS, ITS TITLE AND HOW MANY SECONDS. NEVER THE WORDS OF A PAGE, NEVER WHAT YOU TYPE, NEVER COOKIES, NEVER A PRIVATE WINDOW, NEVER ANOTHER SITE. DEBASER.SITE KEEPS THE LINES ON YOUR ACCOUNT FOR 90 DAYS, PRIVATE TO YOU, AND LISTS THEM ON ITS PRIVACY TAB WITH CLEAR. TURN IT OFF THERE OR HERE. YOUR BROWSER ASKS YOU TOO, IN ITS OWN BOX, FOR THOSE SITES ONLY: THEY ARE NOT ADDED TO THE LIST AND ARE NEVER SHOWN INSIDE BROWSER BY THIS.',
+  gone: 'MEDIA IN ORDINARY TABS: ON, BUT THE EXTENSION NO LONGER HAS YOUR BROWSER\'S LEAVE FOR SOME OF THOSE SITES (TAKEN BACK IN THE BROWSER\'S SETTINGS, OR WITH A SITE REMOVED HERE), SO NOTHING IS NOTED ON THEM. [ ASK AGAIN ] ASKS FOR THEM ONCE MORE.',
+};
+
 export const KEY_WORDS = {
   serverEye: 'Opens this page in BROWSER on debaser.site through the SERVER EYE: fetched by the house, never signed in, rebuilt through the lenses. The site sees the house, not you. The site name and the time are written down there.',
   tab: 'Opens this page in an ordinary tab of your browser, where every site works as usual. The lenses are in the side panel there.',
@@ -77,6 +88,10 @@ export const KEY_WORDS = {
   copy: "Turns SIGN-IN COPY back on: as BROWSER on debaser.site shows a site you allowed, this browser copies that site's sign-in into a copy it keeps for debaser.site alone, so the page there is signed in as you. The copy is never sent to any other site, never to debaser.site's server, and never touches the original. Sign-in, bank and payment pages are never copied.",
   copyStop: 'Stops SIGN-IN COPY and takes every copy away at once: sites shown inside BROWSER are then signed in only where they let their own sign-in work inside another site. Your sign-ins in ordinary tabs are not touched.',
   addGroup: 'Adds every site this company signs you in across, in one press, so its sign-in works here. Your browser asks you too, naming them.',
+  tabWatch: 'MEDIA IN ORDINARY TABS: notes what you play for 30 seconds or more on a few media sites in ordinary tabs (address, title, seconds), for your own suggestions on debaser.site. Off until you turn it on here, in two presses. The next press shows exactly what is noted; nothing happens until you say yes.',
+  tabWatchYes: 'Turns it on, in this browser only. Your browser asks you, in its own box, for leave on those media sites alone. Never the words of a page, never what you type, never cookies, never a private window.',
+  tabWatchNo: 'Leaves it off. Nothing is noted.',
+  tabWatchStop: 'Stops noting, at once, and forgets what was noted here and not yet handed to debaser.site. The leave asked for those sites alone is given back. Lines already on debaser.site stay until you CLEAR them on its PRIVACY tab.',
 };
 
 /** A list of things with a key each, in words only. */

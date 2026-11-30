@@ -51,6 +51,12 @@ paths:
   debaser.site's own top frame may ask, for its own tab. Opening the side panel by the key does not count as the press (measured), so
   the worker opens the panel itself (`action.onClicked`). Firefox drops both permissions. A change to it re-runs
   `scripts/drive-see-hear.cjs` and its mutants `nopress`, `sound` (each must fail), and changes /privacy in the same push.
+- MEDIA IN ORDINARY TABS (0.9.5, SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"): `extension/tabwatch.js` and
+  `extension/watch.js` note what plays 30 s or more in an ordinary tab on the media sites in `MEDIA_ORIGINS` (sites.js) only: address,
+  title, seconds, length, never a word of the page, anything typed, cookies or a private window. Off for everybody, per browser, on
+  only by two presses on the SITES page; the site can switch it off, never on. Its host leave is kept apart (`unnamed`): never in
+  `allowedSites`/`isAllowed`, so never shown, framed or sign-in-copied by it; given back on STOP, copies taken first. A change to it
+  re-runs `scripts/drive-see-tabwatch.cjs` and its mutant `unnamed` (must fail), and changes /privacy in the same push.
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

@@ -248,6 +248,31 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   grant doesn't: `getMediaStreamId` fails and says `press`). The graph reads `tabLevels()` as its 'tab' source. Proof:
   `scripts/drive-see-hear.cjs` (a real Edge, a pretend https site; mutants nopress, sound), drive-sound-graph `extension` (pretend
   extension), Temp/check-sound-graph.cjs, Temp/check-see-extension.cjs.
+- **MEDIA IN ORDINARY TABS** (extension 0.9.5; SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"): off for
+  everybody, per browser, in `chrome.storage.local` `tabWatch` (`true` | `false` | `'asking'`), switched on only by two presses on
+  the SITES page (`#tabwatch` row in machine.js: [ NOTE MEDIA IN MY TABS ], the words `TAB_WATCH_WORDS.ask`, [ YES, NOTE THEM ]).
+  The YES press writes `unnamed` and `tabWatch:'asking'` without awaiting, then `permissions.request` for the media origins still
+  missing (`MEDIA_ORIGINS` in sites.js: nine sites, https, with their `www.`/`m.`/`music.` hosts) in the same click, and on the
+  answer sends `{see:'tab-watch-set', on|refused}` (only machine.html may). A box left open is settled at the next start by
+  `settleTabWatch`: 'asking' and every marked origin granted -> on, else off. **Kept apart:** leave asked this way is recorded in
+  `storage.local` `unnamed` as `{site:{for:['watch'], origins}}`; `allowedSites` and `isAllowed` skip those origins (unless EVERY
+  SITE is on), so such a site is never shown in BROWSER, never framed, never given a sign-in copy or an OWN EYE frame, and is not on the
+  SITES list (BROWSER's conditions (a) and (b), 2026-11-30). `nameSites` drops an entry when the reader later ADDs that site (or its
+  parent) by name. While on, `settleTabWatch` registers one content script (`id:'watch'`, `watch.js`, top frame only,
+  `persistAcrossSessions:false`, matches = the granted media origins). watch.js reads nothing but whether a `video`/`audio` element
+  is on the page: it counts seconds from trusted `timeupdate` events (each step 0-4 s, not paused, seeking, muted or at volume 0) and,
+  with no such element (SoundCloud plays a detached Audio), from `navigator.mediaSession.playbackState === 'playing'` by the clock; it
+  sends `{see:'watched', address, title, length, seconds}` every 10 s and on pagehide, hidden or an address change. tabwatch.js
+  `watched` takes it only from its own content script in a top frame of a non-incognito tab whose URL is the same media site, caps
+  each step at 1200 s, and keeps `tabLines` (`mediaAddress` strips everything but the thing's own address; at most 2000 lines, 14
+  days). **Hand-over:** debaser.site's top frame asks `{see:'tab-watches'}` and gets one snapshot `{mark, lines}` of the lines with
+  30 s or more and something not yet handed (re-handed until `{see:'tab-watches-taken', mark}`), `first`/`last` in ms; the site
+  calls the RPC `tab_watches_note` (TabWatchKeeper, app/lib/watch/tab-watches.ts). `{see:'tab-watch', off:true}` from the site turns
+  it off; the site can never turn it on. **Off** (`stopTabWatch`, from STOP NOTING or the site): `tabWatch:false`, the held lines
+  forgotten, the script unregistered, and for each `unnamed` entry used for 'watch' alone: `takeCopies(site)` first, then
+  `permissions.remove`. `incognito: not_allowed` keeps private windows out. Proof: `scripts/drive-see-tabwatch.cjs` (T1-T8, a real
+  Edge, pretend media sites; mutant `unnamed` must fail T4), Temp/check-see-extension.cjs (MEDIA IN ORDINARY TABS block), the site's
+  Temp/check-up-next-tabs.cjs, scripts/drive-up-next-tabs.cjs and scripts/probe-tab-watches.cjs (live, A/B).
 - **Firefox** (decision 82, extension 0.9.1): one source, two manifests. `scripts/build-firefox-extension.cjs` writes the Firefox one
   (`firefoxManifest`) into a folder outside the repo; the site serves only the Edge/Chrome copy. Talking: Firefox has no
   `externally_connectable`, so `extension/bridge.js` (content script, `https://debaser.site/*`, top frame, document_start) relays

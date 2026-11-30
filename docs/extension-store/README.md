@@ -100,10 +100,17 @@ is built), LOW-FI (plain, in the site's colours) and YOUR THEME.
 - HEAR (since 0.9.3): debaser.site's sound graph can move with a debaser.site tab's own sound with no "sharing this tab" strip, after you
   press [ HEAR ] there and then this extension's toolbar key on that tab (the first time your browser asks first). Only how loud each band
   of pitch is reaches that page; the sound is never sent, recorded or kept, and no other tab is ever heard.
+- MEDIA IN ORDINARY TABS (since 0.9.5): off until you turn it on in two presses on the extension's own SITES page, after the plain words
+  (your browser asks you too, for the media sites alone). While it is on, what you play for 30 seconds or more in an ordinary tab on
+  YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud, video.blender.org, framatube.org or tilvids.com is noted as its
+  address, title, seconds played and length, and handed to debaser.site, which keeps it on your account for 90 days, private to you, for
+  your own suggestions there. Never a word of the page, never what you type, never cookies, never a private window, never another site.
+  Those sites are not added to the list by this, and never shown inside BROWSER by it. STOP NOTING turns it off and forgets what is held.
 
 ## Privacy tab
 **Single purpose**: the companion to debaser.site: shows websites the user chooses inside debaser.site's BROWSER, signed in as the user,
-changes how a page looks (lenses) when the user asks, and lets debaser.site's sound graph hear its own tab when the user presses for it.
+changes how a page looks (lenses) when the user asks, lets debaser.site's sound graph hear its own tab when the user presses for it, and,
+when the user switches it on, notes what they play on a few media sites for their own suggestions on debaser.site.
 
 **Permission reasons**:
 - `declarativeNetRequestWithHostAccess`: to lift a site's "don't show me inside another site" rule, only for sites the user added (or every
@@ -125,6 +132,10 @@ changes how a page looks (lenses) when the user asks, and lets debaser.site's so
   extension's toolbar key on a debaser.site tab whose sound graph asked to hear it ([ HEAR ]); takes that one tab's sound, never another's.
 - `offscreen` (0.9.3, HEAR): the hidden extension page that holds that tab's sound, plays it on to the user (capturing mutes a tab), and
   measures how loud each of 128 bands of pitch is for debaser.site's sound graph in that tab. Never recorded, stored or sent anywhere.
+- `scripting`, also (0.9.5, MEDIA IN ORDINARY TABS; Luke, 2026-11-30: "Build both (Recommended)"): only while the user has switched it on
+  on the extension's own page, a small script (watch.js) in the top frame of ordinary tabs on nine media sites, which counts how many
+  seconds a video or sound played there and tells the extension that, with the page's address, title and the thing's length. It reads
+  no words of the page, nothing typed, no cookies or storage.
 - `sidePanel`: the lenses beside an ordinary tab.
 - `storage`: the user's settings (the KEEP OWN EYE'S PAGES switch among them, off by default), the site's colours, and which sites it was
   asked about this hour.
@@ -137,6 +148,10 @@ changes how a page looks (lenses) when the user asks, and lets debaser.site's so
   OWN EYE?) and says nothing more unless the page answers yes, which BROWSER does for its own OWN EYE frame alone. Only in that frame, and in
   the extension's own page, does it tell the extension the page's address and title, for BROWSER's address box and the lenses.
 - Optional `history`: asked for only when the user presses IMPORT FROM THIS BROWSER, used once to list site names, and given back at once.
+- The same optional host permissions, for nine media sites only (YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud and
+  three PeerTube servers, https only), asked for only when the user presses YES, NOTE THEM for MEDIA IN ORDINARY TABS (0.9.5). That leave
+  is kept apart: those sites are not added to the user's list, are never shown inside BROWSER or given a sign-in copy by it, and the leave
+  is given back when the user presses STOP NOTING.
 
 **Remote code**: No. Every script is in the package.
 
@@ -144,7 +159,10 @@ changes how a page looks (lenses) when the user asks, and lets debaser.site's so
 - Web browsing activity: the address of a page the user presses to send to debaser.site (to look at it through the site's own eye, or a
   video to a room); and the address and title of a page the user is looking at inside debaser.site's BROWSER, told to that page, which
   keeps them in the user's own HISTORY on their debaser.site account (read by that user alone; CLEAR empties it). Nothing of any other
-  tab is sent.
+  tab is sent. And (0.9.5), only while the user has switched MEDIA IN ORDINARY TABS on: for a video or sound played 30 seconds or more in
+  an ordinary tab on one of nine media sites, its address, title, seconds played and length, handed to debaser.site when it is open, which
+  keeps them on the user's own account for 90 days (read by that user alone; CLEAR deletes them). Held in the extension until then, at
+  most 14 days; STOP NOTING forgets them.
 - Website content: yes, when the user switches it on (since 0.8.2). KEEP OWN EYE'S PAGES is off by default and is turned on only by two
   presses on the extension's own page, after the plain words of what is stored. While on, the visible words of a page the user is
   looking at inside debaser.site's BROWSER are told to that page, which keeps them on the user's own debaser.site account, private to

@@ -3,8 +3,9 @@
  * because this page is the extension's and has leave for that site. The frame can't move this page (no allow-top-navigation). Signing in is
  * always done in an ordinary tab: a sign-in page is never framed.
  */
-import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, toRoom, toServerEye, wear } from './act.js';
-import { allowedSites, EVERY_SITE, everySite, groupOf, inATab, isAllowed, isNamed, neverFramed, originsOf, originsOfAll, readAddress, SIGN_IN_GROUPS, siteOf } from './sites.js';
+import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, TAB_WATCH_WORDS, toRoom, toServerEye, wear } from './act.js';
+import { allowedSites, EVERY_SITE, everySite, groupOf, inATab, isAllowed, isNamed, MEDIA_HOSTS, MEDIA_NAMES, MEDIA_ORIGINS, nameSites, neverFramed, originsOf, originsOfAll, readAddress, SIGN_IN_GROUPS, siteOf, unnamedSites } from './sites.js';
+import { grantedMedia, tabWatchState } from './tabwatch.js';
 
 const at = (id) => document.getElementById(id);
 const frame = at('page');
@@ -47,6 +48,8 @@ addEventListener('message', (event) => {
 /** A press that adds sites by name (and everything under their names, in one box of the browser's), then shows the page again. */
 const adding = (read, sites) => async () => {
   if (await chrome.permissions.request({ origins: originsOfAll(sites) })) {
+    // (0.9.5) A site whose leave was asked only to note media is now added by name, as any other.
+    await nameSites(sites);
     await chrome.runtime.sendMessage({ see: 'rules' });
     await show(read);
   }
@@ -223,7 +226,51 @@ async function open(which) {
       await chrome.storage.local.set({ copy: !copies });
       await open('sites');
     }));
-    into.prepend(all, cost, kept, copy);
+    // MEDIA IN ORDINARY TABS (0.9.5; SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"): off for everybody, on in two
+    // presses with the plain words between them. The browser's own box asks for the media sites alone, and that leave is kept apart from the
+    // list (`unnamed`, sites.js): never shown inside BROWSER, never copied, never on the list. debaser.site can only read it and switch it off.
+    const watching = (await tabWatchState()) === true;
+    const granted = await grantedMedia();
+    const missing = MEDIA_ORIGINS.filter((origin) => !granted.includes(origin));
+    const unnamed = await unnamedSites();
+    const watch = document.createElement('div');
+    watch.className = 'row';
+    watch.id = 'tabwatch';
+    const watchSaid = document.createElement('span');
+    const setWatch = async (set) => {
+      await chrome.runtime.sendMessage({ see: 'tab-watch-set', set });
+      await open('sites');
+    };
+    // The YES itself asks the browser (its box needs this press, so nothing is awaited first): the sites not yet given, marked apart as it asks.
+    const ask = () => {
+      if (missing.length === 0) return void setWatch('on');
+      const marked = { ...unnamed };
+      for (const name of [...MEDIA_NAMES, ...MEDIA_HOSTS]) {
+        const origins = missing.filter((origin) => origin === 'https://' + name + '/*' || origin === 'https://*.' + name + '/*');
+        if (origins.length === 0) continue;
+        marked[name] = { for: [...new Set([...(marked[name]?.for ?? []), 'watch'])], origins: [...new Set([...(marked[name]?.origins ?? []), ...origins])] };
+      }
+      void chrome.storage.local.set({ unnamed: marked, tabWatch: 'asking' });
+      void chrome.permissions.request({ origins: missing }).then(
+        (yes) => setWatch(yes ? 'on' : 'refused'),
+        () => setWatch('refused'),
+      );
+    };
+    if (watching) {
+      watchSaid.textContent = missing.length === 0 ? TAB_WATCH_WORDS.on : TAB_WATCH_WORDS.gone;
+      watch.append(watchSaid, ...(missing.length === 0 ? [] : [keyFor('[ ASK AGAIN ]', KEY_WORDS.tabWatchYes, ask)]), keyFor('[ STOP NOTING ]', KEY_WORDS.tabWatchStop, () => setWatch('off')));
+    } else {
+      watchSaid.textContent = TAB_WATCH_WORDS.off;
+      watch.append(
+        watchSaid,
+        keyFor('[ NOTE MEDIA IN MY TABS ]', KEY_WORDS.tabWatch, () => {
+          // The first press: the plain words, and the two keys. Nothing is asked or noted yet.
+          watchSaid.textContent = TAB_WATCH_WORDS.ask;
+          watch.replaceChildren(watchSaid, keyFor('[ YES, NOTE THEM ]', KEY_WORDS.tabWatchYes, ask), keyFor('[ NO ]', KEY_WORDS.tabWatchNo, () => open('sites')));
+        }),
+      );
+    }
+    into.prepend(all, cost, kept, copy, watch);
     // Sign-ins, each a whole company's sites in one press; and IMPORT, the sites this browser has been to.
     const offers = document.createElement('div');
     const heading = document.createElement('h2');
@@ -236,7 +283,10 @@ async function open(which) {
       key.textContent = '[ ' + group.name + ' ]';
       key.title = KEY_WORDS.addGroup + ' These: ' + group.sites.join(', ') + '.';
       key.addEventListener('click', async () => {
-        if (await chrome.permissions.request({ origins: originsOfAll(missing) })) await chrome.runtime.sendMessage({ see: 'rules' });
+        if (await chrome.permissions.request({ origins: originsOfAll(missing) })) {
+          await nameSites(missing);
+          await chrome.runtime.sendMessage({ see: 'rules' });
+        }
         await open('sites');
       });
       offers.append(key);
@@ -295,7 +345,10 @@ async function importSites(into) {
   add.disabled = offered.length === 0;
   add.addEventListener('click', async () => {
     const ticked = [...box.querySelectorAll('input:checked')].map((each) => each.value);
-    if (ticked.length > 0 && (await chrome.permissions.request({ origins: originsOfAll(ticked) }))) await chrome.runtime.sendMessage({ see: 'rules' });
+    if (ticked.length > 0 && (await chrome.permissions.request({ origins: originsOfAll(ticked) }))) {
+      await nameSites(ticked);
+      await chrome.runtime.sendMessage({ see: 'rules' });
+    }
     await open('sites');
   });
   box.append(add);

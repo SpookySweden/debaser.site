@@ -170,18 +170,93 @@ export const originsOfAll = (sites) => [...new Set(sites.flatMap(originsOf))];
 
 export const originsOf = (site) => (/^[\d.]+$/.test(site) ? ['https://' + site + '/*', 'http://' + site + '/*'] : ['https://' + site + '/*', 'https://*.' + site + '/*', 'http://' + site + '/*', 'http://*.' + site + '/*']);
 
+/**
+ * MEDIA IN ORDINARY TABS (0.9.5; SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"): the media sites whose ordinary
+ * tabs may note what plays, while the reader's own switch is on. The same list as debaser.site's (`app/lib/watch/tab-watch-lines.ts`) and
+ * its database's (`tab_watch_site`). Https only.
+ */
+export const MEDIA_NAMES = ['youtube.com', 'youtu.be', 'archive.org', 'vimeo.com', 'bandcamp.com', 'twitch.tv', 'soundcloud.com'];
+export const MEDIA_HOSTS = ['video.blender.org', 'framatube.org', 'tilvids.com'];
+export const MEDIA_ORIGINS = [...MEDIA_NAMES.flatMap((name) => ['https://' + name + '/*', 'https://*.' + name + '/*']), ...MEDIA_HOSTS.map((host) => 'https://' + host + '/*')];
+
+/** Which media site an address is on, by debaser.site's names for them, or null. */
+export function mediaSite(address) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || (url.port !== '' && url.port !== '443')) return null;
+  const host = url.hostname.toLowerCase();
+  const on = (name) => host === name || host.endsWith('.' + name);
+  if (on('youtube.com') || on('youtu.be')) return 'youtube';
+  if (on('archive.org')) return 'archive';
+  if (on('vimeo.com')) return 'vimeo';
+  if (on('bandcamp.com')) return 'bandcamp';
+  if (on('twitch.tv')) return 'twitch';
+  if (on('soundcloud.com')) return 'soundcloud';
+  return MEDIA_HOSTS.includes(host) ? 'peertube' : null;
+}
+
+/** One address per thing (as debaser.site's `tabAddress`): a YouTube video as watch?v=<id>, anything else without its #part. */
+export function mediaAddress(address) {
+  const site = mediaSite(address);
+  if (site === null) return null;
+  const url = new URL(address);
+  url.hash = '';
+  if (site !== 'youtube') return url.href;
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname.split('/').filter(Boolean);
+  const id = host === 'youtu.be' || host.endsWith('.youtu.be') ? path[0] : path[0] === 'watch' ? url.searchParams.get('v') : ['shorts', 'live', 'embed', 'v'].includes(path[0] ?? '') ? path[1] : null;
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? 'https://www.youtube.com/watch?v=' + id : url.href;
+}
+
+/**
+ * Leave the extension asked for only for a feature of its own (MEDIA IN ORDINARY TABS, 0.9.5), never a site added by name: kept in
+ * `unnamed` as { site: { for: ['watch'], origins } }. Those origins are left out of every "added by name" and "allowed" answer below, so
+ * such a site is never framed inside BROWSER or OWN EYE, never given a SIGN-IN COPY, never a REAL PAGE, and never on the SITES list.
+ * Adding it by name later (`nameSites`) makes it an ordinary added site.
+ */
+export async function unnamedSites() {
+  const kept = (await chrome.storage.local.get('unnamed')).unnamed;
+  return typeof kept === 'object' && kept !== null && !Array.isArray(kept) ? kept : {};
+}
+const unnamedOrigins = async () => Object.values(await unnamedSites()).flatMap((each) => (Array.isArray(each?.origins) ? each.origins : []));
+/** Whether an origin as the browser lists it covers a host (https only). */
+const covers = (origin, host) => {
+  const found = /^https:\/\/(\*\.)?([^/*]+)\//.exec(origin);
+  return found !== null && (host === found[2] || (found[1] !== undefined && host.endsWith('.' + found[2])));
+};
+/**
+ * Sites just added by name, by any key: no longer kept apart as `unnamed`. Only a whole one: adding one artist's page on bandcamp.com by name
+ * leaves the rest of bandcamp.com apart.
+ */
+export async function nameSites(sites) {
+  const unnamed = await unnamedSites();
+  const left = Object.fromEntries(Object.entries(unnamed).filter(([site]) => !sites.some((named) => named === site || site.endsWith('.' + named))));
+  if (Object.keys(left).length !== Object.keys(unnamed).length) await chrome.storage.local.set({ unnamed: left });
+}
+
 export async function allowedSites() {
-  const all = await chrome.permissions.getAll();
+  const [all, apart] = await Promise.all([chrome.permissions.getAll(), unnamedOrigins()]);
   const sites = new Set();
   for (const origin of all.origins ?? []) {
+    if (apart.includes(origin)) continue;
     const host = /^https:\/\/(?:\*\.)?([^/*]+)\//.exec(origin)?.[1];
     if (host !== undefined) sites.add(siteOf(host));
   }
   return [...sites].sort();
 }
 
-/** Allowed, by name or because every site is (below). */
-export const isAllowed = async (address) => chrome.permissions.contains({ origins: ['https://' + siteOf(new URL(address).hostname) + '/*'] });
+/** Allowed, by name or because every site is (below). Leave asked for only to note media (`unnamed`) never counts. */
+export const isAllowed = async (address) => {
+  const site = siteOf(new URL(address).hostname);
+  if (!(await chrome.permissions.contains({ origins: ['https://' + site + '/*'] }))) return false;
+  const apart = await unnamedOrigins();
+  if (apart.length === 0 || (await everySite())) return true;
+  return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));
+};
 
 /**
  * ALLOW EVERY SITE (Luke, 2026-11-27: "One optional key (Recommended)"): one leave for every site, asked for in one press on the machine's

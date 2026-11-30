@@ -216,6 +216,37 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.deepEqual([(off.match(/sendMessage\(/g) ?? []).length, off.includes("chrome.runtime.sendMessage({ see: 'hear-levels', levels: Array.from(bytes) })")], [2, true], 'off.js says the levels, and that the sound ended, to the worker alone');
   assert.ok(read('off.html').includes('<script src="off.js"></script>'));
 }
+// MEDIA IN ORDINARY TABS (0.9.5; SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"): off until two presses on the SITES
+// page; the site reads it or switches it OFF; on media sites alone, top frame, seconds and nothing of a page but its address and title; the
+// leave asked for those sites never counts as a site added by name. (What it does, in a real browser: scripts/drive-up-next-tabs.cjs
+// --only extension, with its mutant `unnamed`.)
+{
+  const tw = read('tabwatch.js');
+  const watchJs = read('watch.js');
+  const sites = read('sites.js');
+  const machine = read('machine.js');
+  const asks = worker.slice(worker.indexOf('chrome.runtime.onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
+  assert.deepEqual([...asks.matchAll(/message\.see === '(tab-watch[\w-]*)'/g)].map((each) => each[1]), ['tab-watch', 'tab-watches', 'tab-watches-taken'], 'the site may say three things of it');
+  assert.ok(asks.includes("void (message.off === true ? stopTabWatch() : Promise.resolve()).then(tabWatchOn).then((on) => answer({ see: 'tab-watch', on }));"), 'the site reads the switch or switches it off, never on');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /tabWatch: true/.test(read(file))), ['tabwatch.js'], 'the switch goes on in tabwatch.js alone');
+  assert.ok(worker.includes("else if (message.see === 'tab-watch-set' && ['on', 'refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true)") && (worker.match(/startTabWatch\(\)/g) ?? []).length === 1, 'and only on a press on the SITES page');
+  assert.ok(machine.includes("keyFor('[ NOTE MEDIA IN MY TABS ]', KEY_WORDS.tabWatch, () => {") && machine.includes("keyFor('[ YES, NOTE THEM ]', KEY_WORDS.tabWatchYes, ask)"), 'two presses, the plain words between them');
+  assert.ok(machine.includes("void chrome.storage.local.set({ unnamed: marked, tabWatch: 'asking' });\n      void chrome.permissions.request({ origins: missing }).then("), 'the media sites marked apart as the browser is asked, in the same press');
+  assert.ok(sites.includes("export const MEDIA_ORIGINS = [...MEDIA_NAMES.flatMap((name) => ['https://' + name + '/*', 'https://*.' + name + '/*']), ...MEDIA_HOSTS.map((host) => 'https://' + host + '/*')];") && sites.includes("export const MEDIA_NAMES = ['youtube.com', 'youtu.be', 'archive.org', 'vimeo.com', 'bandcamp.com', 'twitch.tv', 'soundcloud.com'];") && sites.includes("export const MEDIA_HOSTS = ['video.blender.org', 'framatube.org', 'tilvids.com'];"), 'the media sites, https only, and no others');
+  assert.ok(tw.includes("await chrome.scripting.registerContentScripts([{ id: WATCH, matches, js: ['watch.js'], allFrames: false, runAt: 'document_idle', persistAcrossSessions: false }]);") && tw.includes('const matches = await grantedMedia();') && tw.includes('if (state !== true) return;'), 'its script: on the media sites the extension may enter, top frame only, only while the switch is on');
+  assert.ok(tw.includes("if (sender.id !== chrome.runtime.id || sender.tab?.id === undefined || sender.tab.incognito === true || sender.frameId !== 0) return;") && tw.includes('if (address === null || site === null || mediaSite(sender.url) !== site) return;') && tw.includes('if (!(await tabWatchOn())) return;'), 'heard from a tab\'s top frame on a media site, only while on');
+  assert.ok(tw.includes('if (line.total < AT_LEAST || seconds < 1) continue;') && tw.includes('export const AT_LEAST = 30;'), 'a line is handed over only once it reaches 30 seconds');
+  assert.ok(worker.includes("if (message.see === 'watched') return void watched(message, sender).catch(() => undefined);") && worker.includes("if (sender.frameId !== 0) return answer({ see: 'tab-watches', lines: [] });"), 'seconds from watch.js; the lines to debaser.site\'s own top frame only');
+  assert.ok(tw.includes('await inTurn(() => chrome.storage.local.set({ tabWatch: false, tabLines: EMPTY }));') && tw.indexOf('await takeCopies(site)') < tw.indexOf('await chrome.permissions.remove({ origins: each.origins ?? [] })'), 'off: everything held forgotten, and each site\'s copies taken before its leave is given back');
+  assert.deepEqual([...watchJs.matchAll(/sendMessage\(\{ see: '(\w+)', ([^}]*)\}/g)].map((each) => [each[1], each[2].trim()]), [['watched', 'address, title, length, seconds: Math.round(seconds * 10) / 10']], 'watch.js says one thing: the address, title, length and seconds played');
+  assert.ok(!/innerText|textContent|innerHTML|getSelection|\.value\b|document\.cookie|chrome\.cookies|localStorage|sessionStorage|indexedDB|querySelectorAll|'(?:input|keydown|keyup|keypress|change|submit|paste)'/.test(watchJs) && (watchJs.match(/querySelector\(/g) ?? []).length === 1 && watchJs.includes("document.querySelector('video,audio') === null"), 'watch.js reads no words, nothing typed, no storage: only whether a player is on the page');
+  assert.ok(watchJs.includes('if (!event.isTrusted || !(player instanceof HTMLMediaElement)) return;') && watchJs.includes("if (window !== window.top || globalThis.debaserWatch !== undefined) return;"), 'from the browser\'s own events, top frame only');
+  assert.equal(manifest.incognito, 'not_allowed', 'never in a private window');
+  // BROWSER's condition (a), 2026-11-30: leave kept apart for this is never "allowed" or "added by name".
+  assert.ok(sites.includes('if (apart.includes(origin)) continue;') && sites.includes("return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));"), 'leave kept apart never counts as allowed or named');
+  assert.ok(worker.includes("if (typeof href === 'string' && /^https?:\\/\\//.test(href) && new URL(href).origin !== SITE && !(await isAllowed(href).catch(() => false))) href = undefined;"), 'nor carries REAL PAGE\'s bar');
+  for (const [file, adds] of [['machine.js', 3], ['panel.js', 1]]) assert.equal((read(file).match(/await nameSites\(/g) ?? []).length, adds, `${file}: a site added by name, by any key, is no longer kept apart`);
+}
 const external = worker.slice(worker.indexOf('onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
 assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page (but its own tab\'s trip, by `back`, pinned above)');
 // Its whole contents, whatever the machine does with line ends.

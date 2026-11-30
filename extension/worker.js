@@ -8,6 +8,7 @@
 import { findMedia, findWatchers, putLens } from './act.js';
 import { copySignIn, followOriginals, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
+import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
 const RULE = 1;
@@ -15,7 +16,9 @@ followOriginals();
 
 /** On added sites, the few lines that say which frame the machine's page is (frame.js), and no others. */
 async function frameScript(sites, every) {
-  await chrome.scripting.unregisterContentScripts().catch(() => undefined);
+  // Its own script only: MEDIA IN ORDINARY TABS has one of its own (tabwatch.js).
+  const had = await chrome.scripting.getRegisteredContentScripts({ ids: ['frame'] }).catch(() => []);
+  if (had.length > 0) await chrome.scripting.unregisterContentScripts({ ids: ['frame'] }).catch(() => undefined);
   // With EVERY SITE on it is on every page of the browser, and ends at its first line anywhere but directly inside a debaser.site page or the
   // machine's; inside a debaser.site page it speaks only once that page says its frame is the one BROWSER made for OWN EYE.
   const matches = every ? EVERY_SITE : sites.flatMap(originsOf);
@@ -176,7 +179,8 @@ async function frameRule() {
 let last = Promise.resolve();
 const again = () => (last = last.then(frameRule).catch((error) => console.warn('the machine could not set its rules:', error.message)));
 // (0.9.4) Each time also the sign-in copies of any site no longer allowed, and any left over from before, taken away (signin.js).
-const sweep = () => void sweepCopies().catch(() => undefined);
+// (0.9.5) And MEDIA IN ORDINARY TABS' script put where the extension may now go, or taken away (tabwatch.js).
+const sweep = () => (void sweepCopies().catch(() => undefined), void settleTabWatch().catch(() => undefined));
 chrome.runtime.onInstalled.addListener(() => (void again(), sweep()));
 chrome.runtime.onStartup.addListener(() => (void again(), sweep()));
 chrome.permissions.onAdded.addListener(() => (void again(), sweep()));
@@ -546,7 +550,9 @@ async function onRealTab(tab, change, about) {
   // The browser says where a tab is only on a site the reader gave the extension leave for: elsewhere, nothing is noted and no bar is put.
   // Until the tab has left (no page noted yet), it is still on BROWSER's page, and nothing it does there ends the trip.
   const left = mark.pages.length > 0;
-  const href = about.url;
+  let href = about.url;
+  // (0.9.5) A page the extension sees only because MEDIA IN ORDINARY TABS has leave for its site is as one it can't see: no bar, nothing noted.
+  if (typeof href === 'string' && /^https?:\/\//.test(href) && new URL(href).origin !== SITE && !(await isAllowed(href).catch(() => false))) href = undefined;
   if (typeof href !== 'string') {
     // A page the extension can't see may be anywhere, debaser.site too: the trip ends there, so the bar never follows a tab it lost sight
     // of into a page BROWSER isn't driving. Its pages are still handed back to BROWSER's page.
@@ -687,6 +693,23 @@ function fromSite(message, sender, answer) {
       .catch(() => ({ copied: 0, on: true, why: 'failed' }))
       .then((said) => answer({ see: 'signin', copied: said.copied, on: said.on, ...(said.why === undefined ? {} : { why: said.why }) }));
     return true;
+  } else if (message.see === 'tab-watch') {
+    // MEDIA IN ORDINARY TABS (0.9.5): its switch read, or switched OFF. Never on from here: that is two presses on the SITES page.
+    void (message.off === true ? stopTabWatch() : Promise.resolve()).then(tabWatchOn).then((on) => answer({ see: 'tab-watch', on }));
+    return true;
+  } else if (message.see === 'tab-watches') {
+    // What was played: only to debaser.site's own top frame, and handed again, unchanged, until it says it took it.
+    if (sender.frameId !== 0) return answer({ see: 'tab-watches', lines: [] });
+    void handOver()
+      .catch(() => ({ see: 'tab-watches', lines: [] }))
+      .then(answer);
+    return true;
+  } else if (message.see === 'tab-watches-taken' && typeof message.mark === 'string') {
+    if (sender.frameId !== 0) return answer({ ok: false });
+    void handedOver(message.mark)
+      .catch(() => undefined)
+      .then(() => answer({ ok: true }));
+    return true;
   } else if (message.see === 'back') {
     // BROWSER's own page, back in the tab it sent: that tab's own trip, addresses and titles only, and then it is forgotten.
     void cameBack(sender)
@@ -705,6 +728,8 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
     const page = bridged(sender);
     return page === null ? undefined : fromSite(message.message, page, answer);
   }
+  // (0.9.5) MEDIA IN ORDINARY TABS: seconds played, from watch.js in an ordinary tab's top frame (tabwatch.js checks who and where).
+  if (message.see === 'watched') return void watched(message, sender).catch(() => undefined);
   if (message.see === 'machine') void openMachine(message.address).then(() => answer({ ok: true }));
   else if (message.see === 'frame' && sender.tab?.id !== undefined && sender.frameId !== 0 && typeof message.href === 'string') {
     // A page in one of BROWSER's tabs: where it got to, to that tab's BROWSER page alone.
@@ -728,9 +753,12 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
   else if (message.see === 'rules') void again().then(() => answer({ ok: true }));
   // The SITES page, before a site's leave (or every site's) is taken back, or as the copy switch goes off: its copies go first.
   else if (message.see === 'uncopy' && (message.site === null || typeof message.site === 'string') && sender.url?.startsWith(chrome.runtime.getURL('')) === true) void takeCopies(message.site).catch(() => undefined).then(() => answer({ ok: true }));
+  // MEDIA IN ORDINARY TABS' switch, from the SITES page alone: on (the browser's box said yes), refused, or off.
+  else if (message.see === 'tab-watch-set' && ['on', 'refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true) void (message.set === 'on' ? startTabWatch() : message.set === 'off' ? stopTabWatch() : refusedTabWatch()).catch(() => undefined).then(() => answer({ ok: true }));
   else if (BAR_SAYS.includes(message.see) && fromBar(sender)) void barSaid(sender.tab.id, message).catch(() => ({ gone: true })).then(answer);
   else return;
   return true;
 });
 
 void again();
+void settleTabWatch().catch(() => undefined);

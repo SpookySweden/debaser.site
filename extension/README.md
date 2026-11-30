@@ -38,7 +38,11 @@ then; the browser asks first; TAKE IT BACK undoes it). It never reads passwords.
 it copies that site's cookies into a copy your browser keeps for debaser.site alone, so the page there is signed in; never a sign-in, bank or
 payment page's, never a value to anyone; each copy lasts a day at most, renewed when BROWSER shows the site again (0.9.4). HEAR (0.9.3, Chrome/Edge): after [ HEAR ] on debaser.site's sound graph and one press of this
 extension's toolbar key on that tab, it hears that one tab and hands that page only how loud each band of pitch is, never the sound;
-the first time the browser asks first. It sends debaser.site nothing but what you press: a
+the first time the browser asks first. MEDIA IN ORDINARY TABS (0.9.5, off until you press NOTE MEDIA IN MY TABS and then YES under
+SITES; the browser asks too, for nine media sites alone, which are not added to the list): what you play for 30 seconds or more in an
+ordinary tab on YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud and three PeerTube sites is noted as its address,
+title, seconds and length, and handed to debaser.site, which keeps it on your account for 90 days, private to you; never a word of the
+page, what you type, cookies or a private window; STOP NOTING turns it off and gives that leave back. Otherwise it sends debaser.site nothing but what you press: a
 media item's address, or a page's address for the server's eye; and, for the one page BROWSER shows through OWN EYE, what MEDIA, WATCHERS,
 SEARCH THIS and ERASE find when you press them there (0.8.2). OWN WEB (SITES, first row; 0.8.2) is off until you press KEEP OWN EYE'S PAGES and
 then YES: while it is on, the words you can see on each page BROWSER shows through OWN EYE are stored on your debaser.site account, private to
