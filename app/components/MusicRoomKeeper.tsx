@@ -6,7 +6,7 @@ import type { AudioTrack } from '../lib/audio/tracks';
 import { useCatalogue } from '../lib/media/catalogue';
 import type { MediaItem } from '../lib/media/types';
 import { closeFloating, floatingState, onFloatingEnded, orderFloating, playFloating, subscribeToFloating } from '../lib/ui/floating-player';
-import { SEEK_SECONDS, isOwnPlayback, playbackChanged } from '../lib/watch/device-lead';
+import { SEEK_SECONDS, isOwnPlayback, noteBarFollows, playbackChanged } from '../lib/watch/device-lead';
 import { getBrowserWatchRepository } from '../lib/watch/mock-watch-repository';
 import { playInMainRoom } from '../lib/watch/main-room-play';
 import { takeUnhandledPlay } from '../lib/watch/row-handoff';
@@ -200,6 +200,11 @@ export default function MusicRoomKeeper() {
 
   /** Whether this device leads your room: it does until another of your devices changes what plays, and again once it presses. */
   const lead = useRef<'lead' | 'follow'>('lead');
+  /** Said to the room's window too, which asks it as it opens (R1130-24). */
+  const leads = (as: 'lead' | 'follow') => {
+    lead.current = as;
+    noteBarFollows(as === 'follow');
+  };
   /** The room as this keeper last saw it, to tell a real change of what plays from a beat or a setting. */
   const seenRoom = useRef<WatchRoom | null>(null);
   /** The room's last few states as this keeper saw them, to know an old one read again (`PAST_STATES_KEPT`). */
@@ -220,7 +225,7 @@ export default function MusicRoomKeeper() {
     window.clearTimeout(leadWait.current);
     leadWait.current = window.setTimeout(() => {
       if (session.read()?.room.currentEntryId !== ended || now.current.room !== null) return;
-      lead.current = 'lead';
+      leads('lead');
       const next = takeNext();
       if (next === null) session.stopped();
       else if (next !== 'other') now.current.cue(next.track);
@@ -298,10 +303,10 @@ export default function MusicRoomKeeper() {
     seenRoom.current = room;
     if (before === null || before.id !== room.id || room.id !== session.id() || !playbackChanged(before, room)) return;
     if (isOwnPlayback(room)) {
-      lead.current = 'lead';
+      leads('lead');
       return;
     }
-    lead.current = 'follow';
+    leads('follow');
     followOther(heldNow);
   }, [heldNow, session, own.visitor]);
 

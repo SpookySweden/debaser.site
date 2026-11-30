@@ -650,8 +650,9 @@ async function open(page, path) {
     const opening = await jolts();
     const opened = await audio(page);
     assert.ok(!opened.paused && opened.src === atStart.src, 'the song plays on behind the menu');
-    // The room's window, opening, puts the song where the room says it is: noted, not held (it is the window, not GO LIVE).
-    if (opening.seeks > 0 || opening.pauses > 0) note(`opening your room's window moved the bar's song ${opening.seeks} time(s) (${atStart.time.toFixed(1)}s before, ${opened.time.toFixed(1)}s after)`);
+    // Updated on purpose 2026-11-30 (R1130-24): the window opening used to seek the bar to the room's clock, which runs
+    // from the press and so a little ahead of the sound. It leaves the song where it is now.
+    assert.deepEqual(opening, { seeks: 0, pauses: 0 }, `opening your room's window leaves the bar's song where it is (${atStart.time.toFixed(1)}s before, ${opened.time.toFixed(1)}s after)`);
     pass('GO LIVE on the bar opens your own room on WHO CAN JOIN, and starts nothing by itself');
     await watchBar();
     await page.locator('[data-main-room-start]').click();

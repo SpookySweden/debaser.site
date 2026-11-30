@@ -123,7 +123,7 @@ import { askForSound, everPressed, noticePress, soundAllowed, soundJustCame, sou
 import { UP_NEXT_EVERY_MS, notInStepId, notInStepNote, upNextRepeats, type RoomNote } from '../lib/watch/room-notes';
 import { attachStream, playsDirectly, type StreamHandle } from '../lib/watch/stream-player';
 import { applyLocalChange } from '../lib/watch/use-watch-room';
-import { SEEK_SECONDS, isOwnPlayback, leadFromChange, playbackChanged } from '../lib/watch/device-lead';
+import { SEEK_SECONDS, barFollowsAnother, isOwnPlayback, leadFromChange, playbackChanged } from '../lib/watch/device-lead';
 import { HiddenNote, HideControl, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
@@ -539,7 +539,13 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
    * here alone when another came in; `follow` after another of your devices pressed; `unset` until either, when it leads
    * only while it is the one device here.
    */
-  const [lead, setLead] = useState<'unset' | 'lead' | 'follow'>('unset');
+  // Your own room opened over the song this bar is already playing for it: what was on as it opened. The window leads from
+  // the start and leaves the song where it is, rather than moving it to the room's clock (which runs from the press, a
+  // little ahead of the sound) while it waits to hear who else is here (R1130-24). Not on a device following another.
+  const [openedOnBar] = useState(() =>
+    music && accountHosts && player.playing && entry !== undefined && entry.link !== null && player.track?.src === entry.link.url && !barFollowsAnother() ? entry.id : null,
+  );
+  const [lead, setLead] = useState<'unset' | 'lead' | 'follow'>(openedOnBar === null ? 'unset' : 'lead');
   /** When a press here took the lead: the hosting below tells the room what this player shows, not the other way round. */
   const pressedLead = useRef(0);
   const [leadSeen, setLeadSeen] = useState({ room, otherDeviceHere, heard: membersHeard });
@@ -1322,14 +1328,20 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const songStart = useEffectEvent(() => (entryId === fromTop.current ? 0 : room.currentEntryId === entryId ? hostPosition(room, Date.now()) : 0));
   // The host's bar plays it when the room says so (a room opened paused stays paused); a follower's clock decides theirs.
   const songPlays = useEffectEvent(() => !amHost || room.currentEntryId !== entryId || room.isPlaying);
+  /** Forgotten once anything else is on, so the same row put on again starts as it always did. */
+  const stillOnBar = useRef(openedOnBar);
+  useEffect(() => {
+    if (entryId !== stillOnBar.current) stillOnBar.current = null;
+  }, [entryId]);
   // Cued once per song row: `cue` changes whenever the player's own list does (a song it did not hold joins it as it
   // is cued, or the shelf is read again), and following that would put the song on again, from the top for an
   // off-queue play (code review, 2026-11-03).
   const cueSong = useEffectEvent((track: AudioTrack) => {
     const at = songStart();
-    // The host's bar is already on this song (GO LIVE carried it in a moment ago): it is not moved, so nothing skips.
-    // Known by the row GO LIVE filed, never by comparing clocks: this device's and the database's can disagree.
-    const inPlace = amHost && player.track?.src === track.src && isCarriedSong(entryId);
+    // The host's bar is already on this song (GO LIVE carried it in a moment ago, or this window is opening over your own
+    // room's song): it is not moved, so nothing skips. Never known by comparing clocks: this device's and the database's
+    // can disagree.
+    const inPlace = amHost && player.track?.src === track.src && (isCarriedSong(entryId) || entryId === stillOnBar.current);
     cue(track, inPlace ? {} : { at }, songPlays());
   });
   useEffect(() => {

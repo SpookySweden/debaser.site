@@ -66,6 +66,17 @@ export function forgetOwnPlayback(): void {
   sent = [];
 }
 
+/** Whether this tab's bar is following another of your devices: its keeper (MusicRoomKeeper) says, the room's window asks. */
+let barFollows = false;
+
+export function noteBarFollows(follows: boolean): void {
+  barFollows = follows;
+}
+
+export function barFollowsAnother(): boolean {
+  return barFollows;
+}
+
 type Playback = Pick<WatchRoom, 'currentEntryId' | 'positionSeconds' | 'isPlaying' | 'updatedAt'>;
 
 /**
