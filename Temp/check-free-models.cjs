@@ -121,6 +121,12 @@ const put = (path, content) => {
 
   const ledgerText = readFileSync(state.ledgerFile, 'utf8');
   ok('the ledger has every try and the saving', state.ledger().some((l) => l.ok && l.provider === 'ollama-cloud' && l.savedClaudeTokens === 380) && state.ledger().some((l) => l.provider === 'local' && l.why === 'busy'));
+  // The filler's own map calls save nothing by themselves: only a session reading them would.
+  const own = [];
+  process.env.FM_CALLER = 'filler';
+  await makeSwitchboard({ root: repo, secrets, providers: [stand('local', false, 'a note')], state: { record: (l) => own.push(l), blocked: () => null, block() {} } }).ask('explain', { files: ['app/plain.ts'], cwd: repo });
+  delete process.env.FM_CALLER;
+  ok('the filler\'s own calls are not counted as tokens saved', own.length === 1 && own[0].ok && own[0].savedClaudeTokens === 0, JSON.stringify(own));
   ok('the ledger holds no words sent or answered', !ledgerText.includes('from the cloud') && !ledgerText.includes('add = (a') && !ledgerText.includes(madeUpKey));
 
   // The gaming PC's provider, with a stand-in PC.

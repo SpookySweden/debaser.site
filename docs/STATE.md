@@ -27,9 +27,11 @@ working sessions' status notes.
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
 - The PC also runs a free local model (Ollama, qwen2.5-coder:14b, installed 2026-11-30) for one job: `npm run local-tagging`
-  words the old untagged search results and saved items (Luke, 2026-11-30: "Local model tags the old backlog"), by hand for
-  now, only while the PC is idle; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku keeps
-  tagging new items.
+  words the old untagged search results and saved items (Luke, 2026-11-30: "Local model tags the old backlog"), run by the
+  free models' idle filler (below), which lends it the card; it always stops Ollama after. Its ids:
+  `I:\DEBASER\local-tagging\log.jsonl`. Haiku keeps tagging new items. For everything else the free models use
+  gemma4:12b (the 20-question comparison, 2026-11-30: 19 right against qwen2.5-coder's 18, 2.5 times faster, wholly on
+  the card; qwen3.5:9b got 12 and was removed). qwen2.5-coder stays installed because the tagging script names it.
 - FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-3 and 5 of 8: `npm run ask` and the `free-models` tools
   (`.mcp.json`) put questions and repo files to the gaming PC's model, then to Groq, Gemini and OpenRouter's free tiers
   (keys in `.env.local`, 2026-11-30); sessions plan to use them (core.md "Use everything"). Keys and `.env*` are
@@ -38,7 +40,9 @@ working sessions' status notes.
   free models guard" takes the model off the graphics card while a Steam or League game runs (proved 2026-11-30 with
   stand-ins, under 3 s). While it runs, `local-tagging` by hand refuses ("already running"): the filler lends it the
   card instead. Ollama's hosted models: his account has no free allowance (every one answered "add usage credits",
-  2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it").
+  2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it"). SERVER's sign-in task
+  "DebaserFreeModels" (installed 2026-11-30, `G:\DEBASER-HOST\free-models`) keeps the card busy: first the code map
+  (about 1,700 files, some hours; then new and changed ones), then old tagging.
 
 ## Sessions now
 One coordinator, the only main session (top level, pinned; the first coordinator and PC setup archived 2026-11-27 at

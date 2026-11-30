@@ -118,7 +118,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
           // Reading jobs save what Claude did not have to read; drafting jobs save what it did not have to write. An estimate.
-          const saved = kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
+          // The idle filler's own calls (the code map) save nothing until a session reads them.
+          const saved = caller === 'filler' ? 0 : kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
           state.record({ ...entry, model: answer.model, ok: true, seconds, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut, savedClaudeTokens: saved });
           return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy };
         } catch (error) {
