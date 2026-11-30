@@ -10,10 +10,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `.claude/rules/art.md` | when a file in its area is opened | 1062 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
-| `.claude/rules/browser.md` | when a file in its area is opened | 759 |
+| `.claude/rules/browser.md` | when a file in its area is opened | 1431 |
 | `.claude/rules/core.md` | every session | 3178 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
-| `.claude/rules/media.md` | when a file in its area is opened | 2766 |
+| `.claude/rules/media.md` | when a file in its area is opened | 3045 |
 
 ## Skills
 
@@ -27,9 +27,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 13596 |
+| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 17684 |
 | `docs/seeing-machine-improvements.md` | BROWSER: what to make better next (the IMPROVE rounds, browser-fallback brief) | 4110 |
-| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 11788 |
+| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 14088 |
 
 ## MEDIA
 
@@ -43,7 +43,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-media-catalogue.md` | the media catalogue (`/media`) | 2455 |
 | `SPEC-media-feed-v2.md` | MEDIA's default feed, version 2: a real ranking (FEEDALGO, 2026-11-17) | 4867 |
 | `SPEC-media-feed.md` | MEDIA's default feed (Luke's second list, 2026-11-16) | 5761 |
-| `SPEC-media-picks.md` | MEDIA picks (Luke, 2026-11-04) | 1447 |
+| `SPEC-media-picks.md` | MEDIA picks (Luke, 2026-11-04) | 1471 |
 | `SPEC-media-servers.md` | media servers in WEB (/web) | 1912 |
 | `SPEC-reader.md` | the DEBASER reader (Luke, 2026-11-11) | 1368 |
 | `SPEC-reading-places.md` | keeping your place in every book (Luke, 2026-11-13) | 1392 |
@@ -69,7 +69,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-room-devices.md` | [ DEVICES ], YOUR OWN DEVICES IN A ROOM (Luke, 2026-11-27) | 2870 |
 | `SPEC-room-settings.md` | Room settings (Luke, 2026-11-05) | 592 |
 | `SPEC-rooms-perpetual.md` | THE PERPETUAL ROOM (Luke's second list, ROOMMODEL; 2026-11-16) | 7457 |
-| `SPEC-rooms-queues.md` | queues become rooms (Luke's list P1 and P2; answers of 2026-11-14) | 11307 |
+| `SPEC-rooms-queues.md` | queues become rooms (Luke's list P1 and P2; answers of 2026-11-14) | 11346 |
 | `SPEC-rooms-your-room.md` | YOUR ROOM LIKE THE LIVE ROOM, A ROOM WINDOW THAT LIFTS, AND BACKGROUNDS IN FULLSCREEN (Luke, 2026-11-16) | 4048 |
 | `SPEC-screens.md` | SCREENS — sharing a screen in a room and controlling your own devices, on our own engine | 12895 |
 | `SPEC-stream-art.md` | the room canvas ("magma mode") and STREAM ART in the archive (2026-11-03) | 1494 |
@@ -101,7 +101,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-comic.md` | COMIC, the comic reader, lore links and the ARG (2026-11-20) | 5339 |
+| `SPEC-comic.md` | COMIC, the comic reader, lore links and the ARG (2026-11-20) | 5511 |
 | `SPEC-forum-search.md` | Forum: HOT sort and Discord-style search | 1867 |
 | `SPEC-forum-v2.md` | Forum v2, the board's keys working together (2026-11-17) | 2339 |
 | `SPEC-forum-v3.md` | Forum v3, the rest of the vision (2026-11-17) | 2540 |
@@ -128,11 +128,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
-| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 4513 |
+| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 9447 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
-| `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3099 |
+| `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3277 |
 | `SPEC-themes-marmalade.md` | the orange and green themes (MARMALADE, OVERDRIVE, TIGERBREAD, CLEMENTINE) | 4920 |
 | `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1654 |
 | `docs/design.md` | DEBASER_OS design guide | 4905 |
@@ -151,19 +151,20 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 4922 |
-| `docs/commands.md` | Commands | 1126 |
-| `docs/decisions.md` | Luke's standing decisions | 1982 |
+| `docs/STATE.md` | State of the site (the one current picture) | 7277 |
+| `docs/commands.md` | Commands | 1249 |
+| `docs/decisions.md` | Luke's standing decisions | 2148 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 4950 |
+| `docs/sessions.md` | How sessions are run | 5416 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
 
 | File | What | ≈ tokens |
 |---|---|---|
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 2667 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
-| `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 4472 |
+| `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5478 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
 | `docs/theming.md` | Theming: how the look is changed | 2256 |
 

@@ -1,0 +1,121 @@
+# FREE MODELS (Luke, 2026-11-30)
+
+The gaming PC's graphics card and the free hosted AI models do the cheap, routine work of building the site (reading and
+explaining code, routine file edits, simple bug fixes, documentation, test ideas, repetitive refactoring), so Claude
+sessions spend Luke's plan only on what needs Claude. Nothing they do may stall a Claude session: every call has a short
+timeout, and when no free model answers, the session carries on without it.
+
+## What Luke asked for
+2026-11-30, typed to the coordinator: "okay i want to make sure my gpu is always being used unless a video game from steam
+or league of legends is in a game, i want my gpu to be used for reading and explaining code with the local model, i want
+you to also put effort in finding an efficient way and efficient architecture for calling on the ollama free hosted models
+too for any work that we can, be smart about it and scrape resources from anywhere we can. interview me about extra ideas
+too and implement every single one efficiently and creatively. i will soon be upgrading to ultra so do some good work. the
+extra models will be used for reading and explaining code, routine file edits, simple bug fixes, documentation, generating
+tests, repetative refactoring, and anything else you deem them efficiently capable of and implementable in ways that dont
+stall the workflow."
+
+Said to him before the interview (coordinator, 2026-11-30): a GPU busy all day draws ~170 W (about 4 kWh, roughly $1 a
+day) and hums; free models make confident mistakes, so their edits go through checks and a Claude review; code sent to
+hosted models is seen by those providers (never `.env*` or secrets); "from anywhere" means every proper free tier with one
+account each that Luke signs up for, never throwaway accounts or getting around limits.
+
+Later the same day, typed to the coordinator: "make sure that every single session and request thinks of ways to use all
+of these new resources to maximally complete their task and astonish with the results, we can essentially have a swarm
+workforce well structured and intelligent."
+
+## The swarm rule (from that message)
+Once step 3 is live, every session and every brief must plan how the free models carry its routine parts: reading and
+mapping code first (`fm_map`, `fm_explain`), drafts for docs, tests and repetitive edits sent to the queue in parallel
+while Claude does the judgement work, and failed logs explained before Claude reads them. Claude stays the planner and
+the reviewer: free models fan out, Claude decides and checks. The limit is review, not drafting: a session takes only as
+many drafts as it can review properly, and a wrong draft is thrown away, not patched up. Delivered as: a "Free models"
+section in `.claude/rules/core.md` (loaded by every session), the same heading in the `brief` skill's template (each
+brief names what goes to the free models), and a paragraph in `docs/sessions.md`. Each hand-over says what the free models
+did and what it saved (the ledger has the numbers).
+
+## Decisions (the interview, 2026-11-30, word for word)
+1. LUKE, to "when no session has sent the gaming PC's local model any work, what should keep the GPU busy?": "Code map,
+   then tagging (Recommended)" (a plain-English explanation of every file, refreshed after each push, so sessions read a
+   summary instead of whole files; then MEDIA's untagged items).
+2. LUKE, to "besides your own GPU, which hosted free models should be used?": "Ollama Cloud + other free tiers
+   (Recommended)" (one account each, Luke signs up and pastes keys into `.env.local`; a switchboard sends each job to
+   whichever is free and quickest).
+3. LUKE, to "how should Claude sessions use them?": "Both: ask tool + job queue (Recommended)".
+4. LUKE, to "when a free model edits code ..., what may it do on its own?": "Draft; Claude checks first (Recommended)".
+   Free models never commit, push or deploy. A Claude session reviews each draft, then the usual checks, then commit.
+5. LUKE, to "what should make the gaming PC's GPU stop its AI work at once?": "Steam game or League match
+   (Recommended)" (pauses within a few seconds; League = a match, not the client; Steam = Steam's own "game running" flag).
+6. LUKE, to "should the GPU work at all hours?": "All hours (Recommended)".
+7. LUKE, to "extra ideas, part 1": "Plain-English changelog, Failed-check explainer, Nightly bug hunt, Lore consistency
+   reader".
+8. LUKE, to "extra ideas, part 2": "Usage dashboard, Test idea writer, Search words for MEDIA". (Not chosen: forum spam
+   watch.)
+9. LUKE, to "May the builder download one (about 9-18 GB) and keep whichever does best on a short test?": "Yes, test and
+   keep best (Recommended)" (up to two newer models from Ollama's library, the same 20 code questions each, keep the
+   winner, remove the losers).
+10. LUKE, to "the gaming PC needs a small program that starts with Windows ... May the builder add it?": "Yes, starts at
+    sign-in (Recommended)" (one scheduled task under his Windows user, no window, a log file, off switch
+    `free-models.off`, easy to remove).
+11. LUKE, to "where should the plain-English changelog and the usage dashboard live?": "Admin page on the site
+    (Recommended)" (only Luke can open it; its small table is asked for separately before it is made).
+12. LUKE, to "Which [accounts] may the builder plan for?": "Ollama (cloud models), Google AI Studio (Gemini), Groq,
+    OpenRouter (free models)".
+
+## The shape (architecture)
+- **Switchboard** (`scripts/free-models/`, on SERVER): one `ask(kind, input, {privacy})` that picks a provider by job kind,
+  privacy and what is free right now. Providers: `local` (the gaming PC's Ollama over the SSH tunnel LOCAL-TAGGING uses),
+  `ollama-cloud`, `gemini`, `groq`, `openrouter`. Each provider records its limits from response headers and errors
+  (429s) and is skipped until it resets; a chain per kind (e.g. explain: local -> groq -> ollama-cloud -> gemini ->
+  openrouter; long multi-file reads: gemini first). A provider with no key in `.env.local` is simply absent. Short
+  timeouts; on total failure it returns "no free model available" and the caller goes on.
+- **Privacy classes**: `outside-ok` = repository code and docs only, never `.env*`, never anything a secret scanner flags.
+  `local-only` = anything from the database (lore pages, posts, MEDIA items, people), logs with addresses, Luke's notes.
+  The switchboard refuses to send `local-only` work outside, whatever the caller says.
+- **Ask tool**: a small MCP server (project `.mcp.json`) that every Claude session gets: `fm_explain(paths, question)`,
+  `fm_map(path)` (the code map entry), `fm_summarise(text)`, `fm_find(question)`. Answers are short, so a session reads a
+  summary instead of whole files. The same through `npm run ask -- ...` for agents without MCP.
+- **Code map**: per-file plain-English summaries (what it does, what calls it, what it touches), keyed by the file's hash,
+  stored on SERVER (`I:\DEBASER\free-models\code-map`, not in the repo, so no commit churn); stale entries redone after each
+  deploy, local GPU first. `node scripts/ctx.cjs` and `fm_map` read it.
+- **Job queue**: folder queue on SERVER (`I:\DEBASER\free-models\queue`, JSON in, results out). Kinds: docs draft, test
+  draft, repetitive edit, simple fix, log explain. Edits come back as a patch file plus a note; `npm run fm:drafts` lists
+  them for a Claude session to review, apply in its own worktree and put through the house loop.
+- **GPU guard** (gaming PC, the start-up task): keeps Ollama serving on localhost only, stops the model within seconds when
+  Steam's `HKCU\Software\Valve\Steam\RunningAppID` is non-zero or a League match is running (the check heavy-step already
+  has), and lets work resume after. Writes a small status file SERVER reads (busy, paused-for-game, idle).
+- **Idle filler** (SERVER, drives the PC): when the queue is empty and the guard says free, code map, then MEDIA tagging
+  (LOCAL-TAGGING), then the extras' nightly jobs. One job on the GPU at a time.
+- **Ledger**: every call logged (kind, provider, seconds, tokens, ok/fail, estimated Claude tokens saved) to a file first;
+  the dashboard reads it.
+
+## Build steps (each one committed, live and useful on its own)
+1. Switchboard + `local` + `ollama-cloud` providers, ledger, `npm run ask`, the secret/privacy guard with its checker
+   (prove: a `.env` path and a planted fake key are refused; a `local-only` job never leaves).
+2. GPU guard start-up task on the gaming PC + idle filler; the model bake-off (download, 20 questions, keep the winner,
+   remove losers). Prove the pause with Steam's flag and a League match stand-in, and VRAM freed within seconds.
+3. Code map + the MCP ask tool; then the swarm rule above goes into `core.md`, the `brief` skill and `docs/sessions.md`.
+4. Job queue, drafts, `fm:drafts`; Test idea writer; Failed-check explainer (heavy-step writes a short cause next to a
+   failing check log).
+5. Gemini, Groq, OpenRouter providers (each live once Luke has pasted its key; absent until then).
+6. Plain-English changelog (after each deploy) and Nightly bug hunt (that day's changes, likely bugs listed for the
+   coordinator); Lore consistency reader (suggestions only, lore text never changed, local GPU only).
+7. Admin page `/admin/free-models` (Luke only): dashboard (jobs today, providers, time, plan usage saved, GPU busy and
+   paused hours), changelog by day, bug-hunt and lore lists. DATABASE: its table needs Luke's OK first, described in
+   plain English. Mock and Supabase repositories both.
+8. Search words for MEDIA: re-word items Haiku tagged weakly, then books and songs. DATABASE: Luke's OK of 2026-11-30
+   covers saving tag rows for the old untagged backlog only; anything wider is asked first, in plain English.
+
+## What waits on Luke
+- Sign up and paste keys into `.env.local` himself: an Ollama account (sign in on the gaming PC's Ollama for cloud
+  models, or an `OLLAMA_API_KEY`), `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. Builders give him the exact
+  page and the line's name, never handle the key.
+- The table for step 7; any MEDIA writes beyond the backlog (step 8).
+
+## Out of scope
+Forum spam watch (not chosen). Free models never commit, push, deploy, write to the database on their own beyond step 8,
+or touch artwork. No throwaway accounts, no getting around providers' limits. Not in `G:\gane-conductor` or shadow-books.
+
+## Proof
+Each step: its checker proved to fail first; local runs on the mock data sources; the house loop. The guard proved on the
+gaming PC itself. The ledger shows real calls going to each provider that has a key.
