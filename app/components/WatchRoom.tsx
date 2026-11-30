@@ -1517,9 +1517,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
    */
   const [offlineEntry, setOfflineEntry] = useState<string | null>(null);
   const offlineChannel = linkDead && offlineEntry === entryId && link !== null ? (twitchOf(link)?.channel ?? null) : null;
-  /** The number YouTube gave with its refusal (R1130-39), said after the note; none for anything else. */
+  /** The number YouTube gave with its refusal (R1130-39), said after the note; none for anything else. -1 is ours: its
+   *  player's script never loaded, said in words (R1130-73). */
   const [youtubeError, setYoutubeError] = useState<{ entry: string | null; code: number } | null>(null);
-  const errorNumber = youtubeError !== null && youtubeError.entry === entryId ? ` · YOUTUBE ERROR ${youtubeError.code}` : '';
+  const errorNumber = youtubeError === null || youtubeError.entry !== entryId ? '' : youtubeError.code === -1 ? ' · YOUTUBE\u2019S PLAYER NEVER LOADED (SOMETHING IN THIS BROWSER BLOCKED ITS SCRIPT)' : ` · YOUTUBE ERROR ${youtubeError.code}`;
   /** A Twitch channel's own page, for the note's way out when Twitch's player can't start here. */
   const twitchChannel = link === null ? null : (twitchOf(link)?.channel ?? null);
   const twitchPage = twitchChannel === null ? null : `https://www.twitch.tv/${encodeURIComponent(twitchChannel)}`;
@@ -3437,8 +3438,8 @@ function EmbedStage({
     }
     const onTick = () => time();
     const onPlay = () => playing(player);
-    // YouTube's own numbers are above zero; -1 is ours, for its script failing to load.
-    const onFail = () => failed(player.refusal ?? null, player instanceof YouTubePlayable && (player.errorCode ?? 0) > 0 ? player.errorCode : null);
+    // YouTube's own numbers are above zero; -1 is ours, for its script failing to load: both are passed on.
+    const onFail = () => failed(player.refusal ?? null, player instanceof YouTubePlayable && (player.errorCode ?? 0) !== 0 ? player.errorCode : null);
     const onBlock = () => blocked();
     player.addEventListener('blocked', onBlock);
     for (const type of ['timeupdate', 'loadedmetadata', 'play', 'pause']) player.addEventListener(type, onTick);

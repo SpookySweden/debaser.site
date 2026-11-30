@@ -1,7 +1,8 @@
 /*
  * Drives what a room says when YouTube's player refuses a video (R1130-39): the note carries the number YouTube gave
- * (THIS LINK WON'T PLAY HERE · YOUTUBE ERROR 150), and is unchanged when there is no number (the player's script
- * failing to load is passed on as -1). Not in `npm run checks`: it needs a running site.
+ * (THIS LINK WON'T PLAY HERE · YOUTUBE ERROR 150). When the player's script never loads (blocked here by aborting the
+ * request, R1130-73) it says that instead. The note must lie inside the room's picture, wide and narrow.
+ * Not in `npm run checks`: it needs a running site.
  *
  *   node scripts/drive-youtube-refusal.cjs --base http://localhost:3337
  *
@@ -94,7 +95,10 @@ async function noteAfterRefusal(browser, code) {
   );
   await context.route(/^https?:\/\/([^/]*\.)?(debaser\.site|supabase\.co)(:\d+)?\//, (route) => route.abort());
   await context.route(`**${SONG}`, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silence() }));
-  await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_YT }));
+  // `blocked` refuses the player's script from the moment the link is in the queue: this browser could not have taken it
+  // otherwise (a pasted link is tried first), as with a link queued from another device.
+  let refuseScript = false;
+  await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => (refuseScript ? route.abort('blockedbyclient') : route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_YT })));
   await context.route(/^https:\/\/www\.youtube\.com\/oembed/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"title":"THE REFUSED VIDEO"}' }));
   await context.route(/^https:\/\/(i\.ytimg\.com|www\.youtube-nocookie\.com)\//, (route) => route.fulfill({ status: 404, body: '' }));
   const page = await context.newPage();
@@ -122,15 +126,41 @@ async function noteAfterRefusal(browser, code) {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue')) === 1, null, { timeout: 30000 });
 
+    if (code === 'blocked') {
+      // A fresh load, so the script is asked for again, and this time refused.
+      refuseScript = true;
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 180000 });
+      await page.waitForSelector('[data-bar-queue]', { timeout: 120000 });
+      await sleep(2500);
+      await page.waitForFunction(() => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue')) === 1, null, { timeout: 30000 });
+    }
+
     // The room's window open, so the video takes its screen; from here the stand-in refuses.
     await page.locator('[data-own-room-door] button').click();
     await page.waitForSelector('[data-dock-window="stream"] [data-room-picture]', { timeout: 15000 });
-    await page.evaluate((code) => (window.__youtubeRefuses = code), code);
+    if (code !== 'blocked') await page.evaluate((code) => (window.__youtubeRefuses = code), code);
     await musicFace(page);
     await page.evaluate(() => document.querySelector('button[aria-label="Next track"]').click());
     const note = page.locator('[data-dock-window="stream"] [data-watch-dead] [role="alert"]');
     await note.waitFor({ timeout: 20000 });
-    return (await note.innerText()).trim();
+    const said = (await note.innerText()).replace(/\s+/g, ' ').trim();
+    for (const [width, height] of [[1440, 900], [1024, 700]]) {
+      await page.setViewportSize({ width, height });
+      await sleep(900);
+      const fit = await note.evaluate((box) => {
+        const inner = box.getBoundingClientRect();
+        const outer = box.closest('[data-watch-dead]').getBoundingClientRect();
+        return {
+          note: [Math.round(inner.width), Math.round(inner.height)],
+          picture: [Math.round(outer.width), Math.round(outer.height)],
+          inside: inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1,
+          cut: box.scrollWidth > box.clientWidth + 1,
+        };
+      });
+      console.log(`    at ${width}: note ${fit.note.join('x')} in a picture ${fit.picture.join('x')}`);
+      assert.ok(fit.inside && !fit.cut, `the note fits the room's picture at ${width} (${JSON.stringify(fit)})`);
+    }
+    return said;
   } finally {
     await context.close();
   }
@@ -142,7 +172,7 @@ async function noteAfterRefusal(browser, code) {
   try {
     for (const [what, code, want] of [
       ['YouTube refuses with 150', 150, 'THIS LINK WON’T PLAY HERE · YOUTUBE ERROR 150'],
-      ['no number (the script failed)', -1, 'THIS LINK WON’T PLAY HERE'],
+      ['the player script is blocked', 'blocked', 'THIS LINK WON’T PLAY HERE · YOUTUBE’S PLAYER NEVER LOADED (SOMETHING IN THIS BROWSER BLOCKED ITS SCRIPT)'],
     ]) {
       const said = await noteAfterRefusal(browser, code);
       assert.equal(said, want, `${what}: the note says "${said}"`);
