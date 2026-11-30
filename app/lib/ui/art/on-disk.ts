@@ -10,3 +10,10 @@ const ON_DISK = (process.env.ART_ON_DISK ?? '').split(',').filter((path) => path
 export function artOnDisk(path: string): boolean {
   return ON_DISK.includes(path);
 }
+
+const NOT_ON_DISK = (process.env.ART_NOT_ON_DISK ?? '').split(',').filter((path) => path.length > 0);
+
+/** A watched drawing the build looked for and did not find: asking for it could only come back "not found". */
+export function artNotDrawn(path: string): boolean {
+  return NOT_ON_DISK.includes(path);
+}

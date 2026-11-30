@@ -58,6 +58,39 @@ function set(next: State): void {
   for (const listener of listeners) listener();
 }
 
+/** Where a refusal is remembered, for this tab only: whose it was and when. */
+const REFUSED_STORE = 'debaser.screens.refused.v1';
+/** For so long that account is not asked about again; then once more, so a passing fault on the site does not stick. */
+const REFUSED_FOR_MS = 10 * 60 * 1000;
+
+/** The account the session's token names, or '' when it names none that can be read (mock data has no token). */
+function accountIn(headers: Record<string, string>): string {
+  try {
+    const claims: unknown = JSON.parse(atob((headers.Authorization ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const sub = (claims as { sub?: unknown }).sub;
+    return typeof sub === 'string' ? sub : '';
+  } catch {
+    return '';
+  }
+}
+
+function refusedLately(account: string): boolean {
+  try {
+    const [who, at] = (window.sessionStorage.getItem(REFUSED_STORE) ?? '').split(' ');
+    return account !== '' && who === account && Date.now() - Number(at) < REFUSED_FOR_MS;
+  } catch {
+    return false;
+  }
+}
+
+function noteRefused(account: string): void {
+  try {
+    if (account !== '') window.sessionStorage.setItem(REFUSED_STORE, `${account} ${Date.now()}`);
+  } catch {
+    // A browser that refuses to remember asks again on the next page.
+  }
+}
+
 async function hereIAm(): Promise<void> {
   if (stopped) return;
   const headers = await sessionHeaders();
@@ -65,6 +98,12 @@ async function hereIAm(): Promise<void> {
     // Signed out: nothing is sent; looked at again now and then, in case somebody signs in on this page.
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void hereIAm(), 15_000);
+    return;
+  }
+  const account = accountIn(headers);
+  // Refused a little while ago in this tab (not the owner): this page does not ask (R1130-48).
+  if (refusedLately(account)) {
+    stopped = true;
     return;
   }
   try {
@@ -77,6 +116,7 @@ async function hereIAm(): Promise<void> {
     if (response.status === 403) {
       // Not the owner (or the feature is off): nothing more is asked on this page.
       stopped = true;
+      noteRefused(account);
       set({ on: false, others: [] });
       return;
     }

@@ -16,11 +16,16 @@ const ART_WATCHED = [
   "/assets/icons/thumb-down.png",
   // What a MEDIA result is, where it has no picture (app/components/MediaKindMark.tsx).
   ...["video", "audio", "image", "text", "film", "live", "other"].map((kind) => `/assets/media-kinds/${kind}.png`),
+  // The keys' little marks, the sprites and the beat box's pictures (R1130-48): visitors' pages were asking for each.
+  ...["tv", "canvas", "visualiser", "pen", "eraser", "undo", "save", "send", "up-wide", "speaker", "speaker-muted", "crown", "crown-filled", "add-queue"].map((name) => `/assets/icons/${name}.png`),
+  ...["portal", "profile", "companion-book"].map((name) => `/assets/sprites/${name}.gif`),
+  ...["record-light", "channel-1", "channel-2", "channel-3", "channel-4", "empty-bar"].map((name) => `/assets/beatbox/${name}.png`),
 ];
 
 const nextConfig: NextConfig = {
   env: {
     ART_ON_DISK: ART_WATCHED.filter((path) => existsSync(`.${path}`)).join(","),
+    ART_NOT_ON_DISK: ART_WATCHED.filter((path) => !existsSync(`.${path}`)).join(","),
     // Read by /api/version, so `npm run deploy-status` can tell which commit debaser.site is running (SPEC-self-hosting.md).
     DEBASER_BUILD_COMMIT: process.env.DEBASER_BUILD_COMMIT ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "",
     DEBASER_HOST: process.env.DEBASER_HOST ?? (process.env.VERCEL ? "vercel" : "local"),

@@ -71,6 +71,9 @@ export function createSupabaseRecommendationsRepository(client: SupabaseClient):
     async players(ids) {
       const found: Record<string, string[]> = {};
       if (ids.length === 0) return found;
+      // Signed out, the table refuses the read: it is not asked (R1130-48).
+      const { data: who } = await client.auth.getSession();
+      if (who.session === null) return found;
       const { data, error } = await client
         .from('recommendation_plays')
         .select('recommendation_id, person, played_at')

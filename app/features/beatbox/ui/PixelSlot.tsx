@@ -4,6 +4,7 @@
 // Places for Luke's own pixel art. This never draws anything itself: with no art given a slot is
 // empty, and `showEmpty` marks where it is with a dotted box so the art can be placed by eye.
 import { useState } from "react";
+import { artNotDrawn } from "../../../lib/ui/art/on-disk";
 
 export interface BeatBoxArt {
   /** Beside the Record button. */
@@ -34,7 +35,7 @@ export function PixelSlot({
 }) {
   const box = { width: SLOT_SIZES[size], height: SLOT_SIZES[size] };
   const [fileMissing, setFileMissing] = useState(false);
-  if (src && !fileMissing) {
+  if (src && !fileMissing && !artNotDrawn(src)) {
     return (
       <img
         src={src}

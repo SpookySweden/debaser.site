@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useCallback, useState, type ReactNode } from 'react';
+import { artNotDrawn } from '../lib/ui/art/on-disk';
 
 type ArtMarkProps = {
   /** The hand-drawn file's address, e.g. `/assets/icons/tv.png` (its slot in app/lib/ui/art/slots.ts). */
@@ -30,18 +31,21 @@ export default function ArtMark({ src, size, width, fallback }: ArtMarkProps) {
   return (
     <span aria-hidden="true" className="inline-grid place-items-center">
       <span className={`col-start-1 row-start-1 ${drawn ? 'invisible' : ''}`}>{fallback}</span>
-      <Image
-        src={src}
-        alt=""
-        width={width ?? size}
-        height={size}
-        // The file as drawn (k=2): the optimiser would resample it and blur it.
-        unoptimized
-        loading="eager"
-        ref={markRef}
-        onLoad={() => setDrawn(true)}
-        className={`col-start-1 row-start-1 rounded-none ${drawn ? '' : 'opacity-0'}`}
-      />
+      {/* A drawing the build did not find is not asked for (`artNotDrawn`): the stand-in is all until it lands. */}
+      {artNotDrawn(src) ? null : (
+        <Image
+          src={src}
+          alt=""
+          width={width ?? size}
+          height={size}
+          // The file as drawn (k=2): the optimiser would resample it and blur it.
+          unoptimized
+          loading="eager"
+          ref={markRef}
+          onLoad={() => setDrawn(true)}
+          className={`col-start-1 row-start-1 rounded-none ${drawn ? '' : 'opacity-0'}`}
+        />
+      )}
     </span>
   );
 }

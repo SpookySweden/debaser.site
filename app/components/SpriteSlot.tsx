@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useState, type ReactNode } from 'react';
+import { artNotDrawn } from '../lib/ui/art/on-disk';
 import { SPRITE_SLOT } from '../lib/ui/controls';
 
 type SpriteSlotProps = {
@@ -40,7 +41,9 @@ type SpriteSlotProps = {
  * the layout honest while the drawing is still being made.
  */
 export default function SpriteSlot({ src, alt, width, height, title, fallback, className }: SpriteSlotProps) {
-  const [missing, setMissing] = useState(false);
+  const [failed, setMissing] = useState(false);
+  // A drawing the build did not find is not asked for (`artNotDrawn`).
+  const missing = failed || artNotDrawn(src);
 
   return (
     <span
