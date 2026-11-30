@@ -252,7 +252,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   moving on the screen, YouTube stills, the character at the seat, gone when the float is closed; no fault found).
 - Google sign-in check on debaser.site from his own browser.
 - The gaming PC's security (Defender off, dead startup entries, old encrypted files in `C:\tmp`): his to change.
-- Test leftovers on TEST ACCOUNT A/B (ROOMCHAT lines, CANVAS rooms): a delete, waits for his OK. POPOUT on hold.
+- POPOUT on hold. Test-account rooms left after the R1130-29 delete (2026-11-30: 18 CANVAS rooms and 3 test lines gone): B's music room dcc13d48 and 13 companion-drive rooms of 2026-11-14 with board threads, not in his OK; the coordinator asks him.
 - Optional private GitHub backup of the game repo (needs his clear yes).
 - Asked by the PC setup session: whether SUNSHINE's engine can hold its frame buffers only while someone watches
   (about 1.5 GB held while idle).
