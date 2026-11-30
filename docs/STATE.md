@@ -148,7 +148,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (the browser refuses the extension that site's cookies, measured), so they end within the day or go once it may act there again. HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
-  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.3 and takes one look at
+  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.4 (live 99eec6bb) and takes one look at
   openfront.io; Luke uploads the Edge store zip himself (docs/extension-store/README.md); Firefox submit when the coordinator relays
   that the Mozilla key is in .env.local. REAL PAGE (extension 0.9.0, decision 81):
   a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
