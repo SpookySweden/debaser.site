@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run lint && npm run tokens && npm run typecheck && npm run build",
+    "verify": "node scripts/verify.cjs",
     "verify:clean": "node scripts/verify-clean.cjs",
     "read": "node scripts/read-site.cjs",
     "read:local": "node scripts/read-site.cjs --local",
