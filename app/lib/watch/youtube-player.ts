@@ -3,6 +3,7 @@ import { normaliseLanguage } from '../web/language';
 import type { SubtitleTrack } from '../web/subtitles';
 import { AUTO_QUALITY, type EmbedPlayable, type QualityChoice, type QualityControl, type SubtitleControl } from './playable';
 import { fitTrimmed, WIDE } from './video-shape';
+import { WIDGET_SCRIPT_FALLBACK, widgetScriptOr } from './youtube-widget';
 
 /**
  * YouTube videos in the stream room (SPEC-watch-links.md step 3), through YouTube's own embed player
@@ -131,7 +132,55 @@ const PLAY_WAIT_MS = 4000;
 
 let api: Promise<YTNamespace> | null = null;
 
-/** YouTube's player script, loaded once, from YouTube. */
+/** A script tag for `src`, settled by its own load or error. */
+function addScript(src: string): Promise<void> {
+  return new Promise((loaded, failed) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => loaded();
+    script.onerror = () => failed(new Error('YouTube could not be reached.'));
+    document.head.appendChild(script);
+  });
+}
+
+/**
+ * The second way (R1130-74, `youtube-widget.ts`): YouTube's player script itself, by the file its loader names today (asked of this
+ * site, which reads the loader without cookies), with the little the loader sets up before it: `YT.ready`, `YT.setConfig` and the
+ * `onYTReady` the player script calls when it is in. The player's own host (youtube-nocookie.com) is given per player, as before.
+ */
+async function loadWidgetDirectly(): Promise<void> {
+  const named = await fetch('/api/watch/youtube-widget', { cache: 'no-store' })
+    .then((answer) => (answer.ok ? answer.json() : null))
+    .then((body: unknown) => widgetScriptOr((body as { script?: unknown } | null)?.script))
+    .catch(() => null);
+  if (!window.YT) {
+    const waiting: (() => void)[] = [];
+    const yt = { loading: 1, loaded: 0 } as unknown as Record<string, unknown>;
+    yt.ready = (then: () => void) => (yt.loaded ? then() : waiting.push(then));
+    yt.setConfig = (config: Record<string, unknown>) => Object.assign((window as unknown as { YTConfig: Record<string, unknown> }).YTConfig, config);
+    (window as unknown as { YT: unknown }).YT = yt;
+    const own = window as unknown as { YTConfig?: Record<string, unknown>; onYTReady?: () => void };
+    own.YTConfig ??= { host: 'https://www.youtube.com' };
+    own.onYTReady = () => {
+      yt.loaded = 1;
+      for (const then of waiting) {
+        try {
+          then();
+        } catch {
+          // One waiter's fault never stops the rest (as YouTube's own loader does it).
+        }
+      }
+    };
+  }
+  await addScript(named ?? WIDGET_SCRIPT_FALLBACK);
+}
+
+/**
+ * YouTube's player script, loaded once, from YouTube: by its loader (`iframe_api`), and when that fails (a browser whose Google
+ * cookies YouTube's loader answers with a sign-in page instead, R1130-74), by the player script's own file. Only when both fail
+ * does a link count as unreachable (`onError(-1)`, the queue's THIS LINK WOULDN'T LOAD).
+ */
 function loadApi(): Promise<YTNamespace> {
   if (api !== null) return api;
   api = new Promise((resolve, reject) => {
@@ -139,19 +188,20 @@ function loadApi(): Promise<YTNamespace> {
       resolve(window.YT);
       return;
     }
+    const ready = () => {
+      if (window.YT?.Player) resolve(window.YT);
+    };
     const before = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       before?.();
-      if (window.YT) resolve(window.YT);
+      ready();
     };
-    const script = document.createElement('script');
-    script.src = 'https://www.youtube.com/iframe_api';
-    script.async = true;
-    script.onerror = () => {
-      api = null;
-      reject(new Error('YouTube could not be reached.'));
-    };
-    document.head.appendChild(script);
+    addScript('https://www.youtube.com/iframe_api')
+      .catch(() => loadWidgetDirectly().then(ready))
+      .catch(() => {
+        api = null;
+        reject(new Error('YouTube could not be reached.'));
+      });
   });
   return api;
 }
