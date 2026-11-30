@@ -318,6 +318,23 @@ universe read flat; `app/lib/backdrops/starfieldplus/galaxy.ts`):
   well off the band are skipped. Measured in Node at 1920 x 1080 (640 x 360 dots), the galaxy alone, fastest of seven passes
   over a drift: about 0.8 ms a frame at GALAXY 60 and 0.9 at 100, while SERVER was running a game.
 
+As built, step 2 (MOMENTS; picked because step 1's shots showed the bare strips of desk either side of the site window calm
+and sparse between systems, with nothing ever happening there; `app/lib/backdrops/starfieldplus/moments.ts`):
+- **What you see:** now and then something happens in the sky. A shooting star: a short bright streak with a fading tail,
+  gone in under a second. Every minute or two a shower: for six to ten seconds streaks fly out of one point of the sky, all
+  away from it. A comet: a bright head with a dithered haze, its tail a stream of specks blown one way, crossing for some
+  twenty seconds as the sky turns. A far star flaring: up in under half a second to a cross of light with a faint dithered
+  halo, fading over five to nine seconds. Each is born where the desk is bare (a spot no window covers), so it is seen, not
+  hidden behind the site; all of it is at infinity, so it turns with the view like the stars. Nothing happens in the first
+  four seconds, so the still frame shown when motion is off never has one.
+- **MOMENTS**, a new knob in SKY (0 to 100, 50 to start with): how often. At 50 a shooting star about every eight seconds, a
+  shower and a comet every few minutes, a flare about every minute; at 100 twice as often. **MOMENTS 0 is step 1's sky, dot
+  for dot** (checked against fingerprints of step 1 after fifteen seconds), and turning it to 0 clears whatever is under way at
+  once. Every look has MOMENTS 50.
+- Simulated, per the art rule: streaks along paths in the sky, specks that drift and fade, dithered glows; nothing drawn by hand.
+- **How:** its own seeded generator (so nothing else's chances change); a few dozen cells a frame at most, so it costs next to
+  nothing.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

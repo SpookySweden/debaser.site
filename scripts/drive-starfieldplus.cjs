@@ -12,7 +12,7 @@
  *      background running) on the same page;
  *   3. a press on the bare desk is a warp jump (the picture changes far more in a moment than drifting does);
  *   4. the settings window has its sections and knobs, and fits at 1366 x 768 with no scrolling;
- *   4a. GALAXY (STARFIELDPLUS-2 step 1): its knob, and at 100 more of the sky lit than at 0;
+ *   4a. GALAXY (STARFIELDPLUS-2 step 1): its knob, and at 100 more of the sky lit than at 0; MOMENTS (step 2): its knob, at 50;
  *   4b. RUSH: it flies far faster than drifting, still fills the view after a long flight, what it costs, and calms back to DRIFT;
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
@@ -216,6 +216,11 @@ async function main() {
     assert.ok(fullGalaxy > noGalaxy, `GALAXY 100 lights more of the sky than GALAXY 0 (${fullGalaxy} against ${noGalaxy})`);
     pass(`GALAXY: ${noGalaxy} cells lit at 0, ${fullGalaxy} at 100`);
     await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('60');
+    // MOMENTS (STARFIELDPLUS-2 step 2): its knob is there, in SKY, at 50 (what happens and how often is held by the check).
+    const momentsKnob = page.locator(`${WINDOW} input[data-backdrop-knob="moments"]`);
+    assert.equal(await momentsKnob.count() > 0, true, 'a MOMENTS knob');
+    assert.equal(await momentsKnob.inputValue(), '50', 'MOMENTS starts at 50');
+    pass('MOMENTS: the knob is there, at 50');
 
     console.log('RUSH');
     await page.locator(`${WINDOW} [data-backdrop-knob="mode-rush"]`).click();

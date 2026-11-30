@@ -2,6 +2,7 @@ import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Pal
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
 import { drawGalaxy } from './galaxy';
+import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import {
   aimCamera,
   makeUniverse,
@@ -125,6 +126,8 @@ export type StarState = {
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
   sb: Sandbox;
   clock: number;
+  /** MOMENTS (STARFIELDPLUS-2 step 2, `./moments.ts`): shooting stars, showers, comets, far stars flaring. */
+  moments: Moments;
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -188,6 +191,7 @@ export function newStars(w: number, h: number): StarState {
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(),
     clock: 0,
+    moments: newMoments(),
   };
   placeCamera(state);
   return state;
@@ -295,6 +299,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     flyBack(state);
   }
   holdStep(state, values, env);
+  const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
+  stepMoments(state.moments, num(values, 'moments') / 100, state.clock, state.camera, state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   stepSandbox(sb, state.systems, count, Math.round(num(values, 'planets')), state.t, dt, num(values, 'pull'), env.random);
 }
@@ -1142,6 +1148,21 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
 
   drawNebulae(state, values, pixels, palette, rush);
+
+  // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none.
+  if (num(values, 'moments') > 0) {
+    const sky = chosen === 'sky';
+    const blue = dye(palette, 'light-blue');
+    drawMoments(state.moments, camera, w, h, pixels, state.stars, {
+      streak: (tone) => (sky ? mix(white, blue, 0.15) : fromSet(tone)),
+      comet: (tone) => (sky ? mix(blue, white, 0.35) : fromSet(tone)),
+      star: (n) => {
+        const tone = state.starTone[n];
+        return sky ? dye(palette, STAR_HEAT[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]]) : fromSet(tone);
+      },
+      white,
+    });
+  }
 
   // The systems: what is near enough and in front is worked out, its orbits dotted in, its bodies listed to be drawn in depth order.
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));

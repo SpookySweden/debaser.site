@@ -11,7 +11,7 @@
  * jump; long runs stay finite); knobs, looks and parties in range; and what a step and a picture cost at 1920 x 1080.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -849,6 +849,142 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.ok(coloured.glints >= 3, `and a few glint (${coloured.glints})`);
 }
 
+/* ------------------------------------------------------------------ 8. MOMENTS (STARFIELDPLUS-2 step 2, 2026-11-30) */
+{
+  const M = require(path.join(OUT, 'starfieldplus/moments.js'));
+  const crypto = require('node:crypto');
+  // A window over the middle two thirds of the screen: the bare desk is the strips round it.
+  const box = { x0: 100, y0: 20, x1: 220, y1: 160 };
+  const fixed = { w: W, h: H, pointer: null, solids: [box], random: () => 0.5 };
+  // MOMENTS 0 is the sky of step 1 (aa88221) dot for dot after fifteen seconds: fingerprints taken from that code.
+  const STEP1 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
+  const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
+  const printOf = (changes, steps = 900) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const st = ST.newStars(W, H);
+    const px = new Uint32Array(W * H);
+    for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
+    ST.renderStars(st, v, px, palette);
+    return crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
+  };
+  assert.deepEqual(cases.map((c) => printOf({ ...c, moments: 0 })), STEP1, 'MOMENTS 0: the same sky as step 1, dot for dot');
+  assert.notEqual(printOf({ moments: 100 }), STEP1[0], 'MOMENTS 100 changes fifteen seconds of sky');
+  // The still frame shown when motion is off (30 steps) never has one: nothing in the first seconds.
+  assert.equal(printOf({ moments: 100 }, 30), printOf({ moments: 0 }, 30), 'nothing happens in the first seconds (the still frame)');
+
+  // The knob: in SKY, 0 to 100, 50 to start with, every look at 50.
+  const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'moments');
+  assert.ok(knob && knob.tab === 'sky' && knob.min === 0 && knob.max === 100 && knob.tip.length > 20, 'a MOMENTS knob in SKY, 0 to 100, explained');
+  assert.equal(SD.moments, 50, 'MOMENTS 50 to start with');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.moments, 50, `look ${lk.id} has MOMENTS 50`);
+
+  // A long run (fewer systems, so it is quick): what happens, how often, where.
+  const few = { systems: 30 };
+  const run = (amount, seconds, watch = () => {}) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...few, moments: amount });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < seconds * 60; n += 1) {
+      ST.stepStars(st, v, fixed);
+      watch(st, v, n);
+    }
+    return st;
+  };
+  const before = run(100, M.FIRST_AFTER - 0.1).moments.counts;
+  assert.deepEqual(before, { meteors: 0, showers: 0, comets: 0, flares: 0 }, `nothing before ${M.FIRST_AFTER} seconds`);
+
+  const births = [];
+  let showerChecked = 0;
+  let tailChecked = 0;
+  const drawnBy = { meteor: 0, comet: 0, flare: 0 };
+  const changed = (st, v) => {
+    // The same moment drawn with MOMENTS and without: the cells it adds, and how far they spread.
+    // A picture remembers where things were drawn (for streaks), so one first settles that, then the two are compared.
+    const [a, b] = [new Uint32Array(W * H), new Uint32Array(W * H)];
+    const none = K.parseValues(STARFIELD_PLUS_DEF, { ...v, moments: 0 });
+    ST.renderStars(st, none, b, palette);
+    ST.renderStars(st, v, a, palette);
+    ST.renderStars(st, none, b, palette);
+    let [count, x0, x1, y0, y1] = [0, W, -1, H, -1];
+    for (let i = 0; i < W * H; i += 1) {
+      if (a[i] === b[i]) continue;
+      count += 1;
+      const [x, y] = [i % W, Math.floor(i / W)];
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    }
+    return { count, spread: Math.max(x1 - x0, y1 - y0), a };
+  };
+  const st100 = run(100, 200, (st, v) => {
+    const m = st.moments;
+    const [bx, by] = [m.born[m.born.length - 2], m.born[m.born.length - 1]];
+    if (bx !== undefined && (bx !== births[births.length - 2] || by !== births[births.length - 1])) births.push(bx, by);
+    // A shower: each of its streaks starts near the radiant and flies on away from it.
+    if (m.shower !== null) {
+      for (const met of m.meteors) {
+        const off = { x: met.x - m.shower.x, y: met.y - m.shower.y, z: met.z - m.shower.z };
+        if (len(off) > 0.15 || met.age > 0.02) continue;
+        assert.ok(off.x * met.tx + off.y * met.ty + off.z * met.tz > 0, 'a shower streak flies away from its radiant');
+        showerChecked += 1;
+      }
+    }
+    // A comet's tail streams the way its wind blows, away from the head.
+    if (m.comets.length > 0 && m.comets[0].age > 6 && m.comets[0].age < 6 + 1 / 60) {
+      const c = m.comets[0];
+      let [sum, count] = [0, 0];
+      for (let n = 0; n < m.specks.length; n += 8) {
+        if (m.specks[n + 7] <= 0 || m.specks[n + 6] < 1) continue;
+        sum += (m.specks[n] - c.x) * c.ax + (m.specks[n + 1] - c.y) * c.ay + (m.specks[n + 2] - c.z) * c.az;
+        count += 1;
+      }
+      assert.ok(count > 50 && sum / count > 0.01, `a comet's tail streams one way (${count} specks, ${(sum / Math.max(1, count)).toFixed(3)} along)`);
+      tailChecked += 1;
+    }
+    // Drawn, once it has a tail, the first time nothing else is under way.
+    if (drawnBy.comet === 0 && m.comets.length > 0 && m.comets[0].age > 2.5 && m.comets[0].age < m.comets[0].life && m.meteors.length === 0 && m.flares.length === 0) {
+      const seen = changed(st, v);
+      if (seen.count > 0) drawnBy.comet = seen.spread;
+    }
+    if (m.meteors.length === 1 && m.shower === null && m.comets.length === 0 && m.flares.length === 0 && Math.abs(m.meteors[0].age - 0.3) < 0.5 / 60 && m.meteors[0].life > 0.5) {
+      const seen = changed(st, v);
+      if (seen.count > 0) drawnBy.meteor = Math.max(drawnBy.meteor, seen.spread);
+    }
+    if (m.flares.length === 1 && m.meteors.length === 0 && m.comets.length === 0 && Math.abs(m.flares[0].age - 0.6) < 0.5 / 60) {
+      const seen = changed(st, v);
+      if (seen.count > 0) drawnBy.flare = Math.max(drawnBy.flare, seen.count);
+    }
+  });
+  const c100 = st100.moments.counts;
+  assert.ok(c100.meteors >= 25 && c100.showers >= 1 && c100.comets >= 1 && c100.flares >= 2, `at MOMENTS 100 over 200 seconds: streaks, a shower, a comet, flares (${JSON.stringify(c100)})`);
+  assert.ok(showerChecked >= 3, `shower streaks checked (${showerChecked})`);
+  assert.ok(tailChecked >= 1, 'a comet tail checked');
+  // Each is drawn: a streak some cells long, a comet's tail longer, a flare a cross of cells.
+  assert.ok(drawnBy.meteor >= 6, `a streak is drawn across the sky (${drawnBy.meteor} cells long)`);
+  assert.ok(drawnBy.comet >= 12, `a comet and its tail are drawn (${drawnBy.comet} cells long)`);
+  assert.ok(drawnBy.flare >= 9, `a flaring star is drawn (${drawnBy.flare} cells)`);
+  // Born where the desk is bare: never under the window.
+  assert.ok(births.length >= 40, `births kept (${births.length / 2})`);
+  for (let i = 0; i < births.length; i += 2) {
+    const [x, y] = [births[i], births[i + 1]];
+    assert.ok(!(x >= box.x0 && x < box.x1 && y >= box.y0 && y < box.y1), `born on bare desk, not under a window (${x.toFixed(0)}, ${y.toFixed(0)})`);
+  }
+  // Half as often at 50 (within what chance allows), none at 0.
+  const c50 = run(50, 200).moments.counts;
+  assert.ok(c50.meteors > c100.meteors * 0.3 && c50.meteors < c100.meteors * 0.75, `MOMENTS 50 about half as often (${c50.meteors} streaks against ${c100.meteors})`);
+  console.log(`  moments numbers: at 100 over 200 s ${JSON.stringify(c100)}, at 50 ${c50.meteors} streaks; drawn: streak ${drawnBy.meteor}, comet ${drawnBy.comet}, flare ${drawnBy.flare} cells; ${showerChecked} shower streaks, ${births.length / 2} births`);
+  const c0 = run(0, 60).moments.counts;
+  assert.deepEqual(c0, { meteors: 0, showers: 0, comets: 0, flares: 0 }, 'MOMENTS 0: none');
+  // Turned to 0 mid-comet: gone at once.
+  const v0 = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...few, moments: 0 });
+  let gone = false;
+  run(100, 200, (st) => {
+    if (gone || st.moments.comets.length === 0 || st.moments.comets[0].age < 5) return;
+    ST.stepStars(st, v0, fixed);
+    const m = st.moments;
+    assert.ok(m.comets.length + m.meteors.length + m.flares.length === 0 && m.shower === null, 'MOMENTS 0 mid-comet: gone at once');
+    gone = true;
+  });
+  assert.ok(gone, 'a comet was turned off');
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -905,4 +1041,5 @@ console.log('  rush      : picks up from the drift, builds and eases speed, endl
 console.log('  find      : NEAREST arrives and faces the sun, turns by itself and by a drag, zoom held, FOLLOW keeps up, a press picks, NEXT tours, A BIG ONE, WIDE flies back, RUSH');
 console.log('  powers    : untouched costs nothing, FLING holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
 console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
+console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

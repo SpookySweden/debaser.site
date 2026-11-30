@@ -50,7 +50,8 @@ through an endless cosmos), 3 (FIND: fly to a system, orbit it, follow a planet)
 planets and black holes, a gravity well, novas, collisions, time backwards) and 5 (speed and memory measured,
 faster drawing) are live; STARFIELDPLUS-2, five more steps (Luke, 2026-11-30: "lets make it the best it can be"): step 1
 THE GALAXY live (a band of stars round the sky with a dust lane, far galaxies, star colours and glints; SKY > GALAXY, 0 is
-the old sky); EXPLAIN-REST-1
+the old sky), step 2 MOMENTS live (shooting stars, showers, comets, far stars flaring, born on bare desk; SKY > MOMENTS,
+0 is step 1's sky); EXPLAIN-REST-1
 (hover words in letters, docs and lore), and ROOM-DEVICE-SYNC (one account's devices in a room staying linked: pause, play, mute,
 and a device that wakes by itself where a browser allows it; Luke, 2026-11-28: "i need this sorted so they are all smoothly
 linked"; first push live: an untouched device starts muted and in step (video) or says SOUND IS WAITING (the music bar
