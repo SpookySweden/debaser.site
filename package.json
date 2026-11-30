@@ -25,6 +25,7 @@
     "deploy-status": "node scripts/deploy-status.cjs",
     "checks": "node scripts/run-checks.cjs",
     "local-tagging": "node scripts/local-tagging.mjs",
+    "ask": "node scripts/free-models/ask.mjs",
     "checks:web": "node scripts/run-checks.cjs --only check-web-",
     "checks:changed": "node scripts/run-checks.cjs --changed",
     "web:fetch": "node scripts/web-fetch.cjs",

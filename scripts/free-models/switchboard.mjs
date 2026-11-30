@@ -1,0 +1,125 @@
+/*
+ * FREE MODELS: the switchboard (SPEC-free-models.md "The shape"). One `ask()`: the guard settles the privacy, the job's
+ * chain is tried in order, every try is written in the ledger, and when nobody answers it says so and the caller goes on.
+ * Free models only ever answer in words here: nothing is edited, committed or run.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { envFiles, inspect, knownSecrets, Refused } from './guard.mjs';
+import { localProvider, ollamaCloudProvider, Skip } from './providers.mjs';
+import { makeState } from './state.mjs';
+
+export { Refused };
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** The order tried, per kind of job. Names with no provider yet (step 5) are passed over. */
+export const CHAINS = {
+  explain: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
+  summarise: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
+  question: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
+  code: ['ollama-cloud', 'gemini', 'local', 'groq', 'openrouter'],
+};
+
+const SYSTEMS = {
+  explain: 'You explain code and documents to a busy engineer. Be brief and concrete: what it does, what calls it or what it touches, anything surprising. Name line numbers when they help. Say "not sure" rather than guess.',
+  summarise: 'You summarise for a busy engineer. Short, plain English, the facts that change what someone would do first. Invent nothing.',
+  question: 'You are a careful engineer. Answer briefly and concretely. Say "not sure" rather than guess.',
+  code: 'You are a careful engineer drafting a change another engineer will review. Give only the code or text asked for, in the file\'s own style, then one short note on anything you were unsure of.',
+};
+
+/** The main checkout (where Luke pastes keys), even when this runs from a session's worktree. */
+export function mainRoot(root = ROOT) {
+  const out = spawnSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true, timeout: 10_000 });
+  return out.status === 0 ? dirname(out.stdout.trim()) : root;
+}
+
+/** One named line from .env.local (main checkout first). Never printed. */
+export function envValue(name, root = ROOT) {
+  if (process.env[name]) return process.env[name];
+  for (const dir of [mainRoot(root), root]) {
+    const file = join(dir, '.env.local');
+    if (!existsSync(file)) continue;
+    const match = new RegExp(`^\\s*${name}\\s*=\\s*(.*)$`, 'm').exec(readFileSync(file, 'utf8'));
+    const value = match?.[1].trim().replace(/^(['"])(.*)\1$/, '$2');
+    if (value) return value;
+  }
+  return '';
+}
+
+const estimateTokens = (text) => Math.ceil(text.length / 3.5);
+const numbered = (content) => content.split('\n').map((line, i) => `${i + 1}\t${line}`).join('\n');
+
+export function makeSwitchboard({ root = ROOT, state = makeState(), providers, secrets } = {}) {
+  const all = providers ?? [localProvider({ stateDir: state.dir }), ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root) })];
+  const byName = new Map(all.map((provider) => [provider.name, provider]));
+  const known = secrets ?? knownSecrets(envFiles(root, mainRoot(root)));
+  const caller = process.env.FM_CALLER ?? '';
+
+  return {
+    state,
+    providers: all,
+    /**
+     * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
+     * Throws `Refused` when the guard will not have it given to any model.
+     */
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = 240_000 } = {}) {
+      const chain = CHAINS[kind];
+      if (!chain) throw new Error(`unknown kind "${kind}" (${Object.keys(CHAINS).join(', ')})`);
+      let seen;
+      try {
+        seen = inspect({ files, text, question, wanted: privacy, root, cwd, secrets: known });
+      } catch (error) {
+        if (error instanceof Refused) state.record({ kind, caller, ok: false, why: 'refused by the guard' });
+        throw error;
+      }
+
+      const prompt = [question, text, ...seen.files.map((file) => `--- ${file.name} ---\n${numbered(file.content)}`)].filter(Boolean).join('\n\n');
+      if (!prompt.trim()) throw new Error('nothing to ask');
+      const system = SYSTEMS[kind];
+      const estTokens = estimateTokens(system + prompt);
+      const started = Date.now();
+      const tried = [];
+
+      for (const name of chain) {
+        const provider = byName.get(name);
+        if (!provider) continue;
+        // The guard's word is final: nothing hosted sees local-only work, whatever the caller asked.
+        if (provider.outside && seen.privacy !== 'outside-ok') {
+          tried.push({ provider: name, why: 'this job may not leave the house' });
+          continue;
+        }
+        const absent = provider.available();
+        const limit = state.blocked(name);
+        if (absent || limit) {
+          tried.push({ provider: name, why: absent ?? `skipped until ${new Date(limit.until).toISOString().slice(11, 16)}Z: ${limit.why}` });
+          continue;
+        }
+        const left = totalMs - (Date.now() - started);
+        if (left < 5000) {
+          tried.push({ provider: name, why: 'out of time' });
+          continue;
+        }
+        const at = Date.now();
+        const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
+        try {
+          const budget = Math.min(maxMs ?? (name === 'local' ? 150_000 : 60_000), left);
+          const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens });
+          const seconds = Math.round((Date.now() - at) / 100) / 10;
+          // Reading jobs save what Claude did not have to read; drafting jobs save what it did not have to write. An estimate.
+          const saved = kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
+          state.record({ ...entry, model: answer.model, ok: true, seconds, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut, savedClaudeTokens: saved });
+          return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy };
+        } catch (error) {
+          const why = error instanceof Skip ? error.message : `failed (${error?.name ?? 'error'})`;
+          if (error instanceof Skip && error.forSeconds > 0) state.block(name, error.forSeconds, why);
+          state.record({ ...entry, ok: false, seconds: Math.round((Date.now() - at) / 100) / 10, why });
+          tried.push({ provider: name, why });
+        }
+      }
+      state.record({ kind, caller, ok: false, privacy: seen.privacy, chars: prompt.length, why: 'no free model available', tried });
+      return { ok: false, why: 'no free model available', tried, privacy: seen.privacy, privacyReasons: seen.reasons };
+    },
+  };
+}
