@@ -1,6 +1,7 @@
 import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
+import { atlasStore } from './atlas';
 import { bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
@@ -129,6 +130,10 @@ export type StarState = {
   clock: number;
   /** MOMENTS (STARFIELDPLUS-2 step 2, `./moments.ts`): shooting stars, showers, comets, far stars flaring. */
   moments: Moments;
+  /** DISCOVERY (STARFIELDPLUS-2 step 4, `./atlas.ts`): 1 for every system ever visited (kept in this browser), how many, and the one found just now (-1: none). */
+  atlas: Uint8Array;
+  atlasCount: number;
+  newFind: number;
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -193,8 +198,12 @@ export function newStars(w: number, h: number): StarState {
     sb: newSandbox(),
     clock: 0,
     moments: newMoments(),
+    atlas: new Uint8Array(MOST_SYSTEMS),
+    atlasCount: 0,
+    newFind: -1,
   };
   placeCamera(state);
+  loadAtlas(state);
   return state;
 }
 
@@ -434,6 +443,27 @@ function bareSpot(w: number, h: number, solids: readonly Box[]): typeof spot {
 const aimAt: Projected = { sx: 0, sy: 0, depth: 0 };
 
 /** Sets off for a system (and, from inside one, a planet of it or its sun), from wherever the camera is now. */
+/** The atlas as it was kept: those systems are marked (when it arrives, which may be a moment after the start). */
+function loadAtlas(state: StarState): void {
+  atlasStore.current?.load((list) => {
+    for (const k of list) {
+      if (Number.isInteger(k) && k >= 0 && k < MOST_SYSTEMS && state.atlas[k] === 0) {
+        state.atlas[k] = 1;
+        state.atlasCount += 1;
+      }
+    }
+  });
+}
+
+/** Writes the atlas to where it is kept. */
+function keepAtlas(state: StarState): void {
+  const store = atlasStore.current;
+  if (store === null) return;
+  const list: number[] = [];
+  for (let k = 0; k < MOST_SYSTEMS; k += 1) if (state.atlas[k] === 1) list.push(k);
+  store.save(list);
+}
+
 export function goTo(state: StarState, k: number, values: Values, planet = -1): void {
   const rush = rushMode(values) || state.rushing;
   const system = state.systems[k];
@@ -462,6 +492,13 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
     from: poseOf(camera),
   };
   if (!state.visited.includes(k)) state.visited.push(k);
+  // DISCOVERY: the first time ever (in this browser) is a find, and written down.
+  if (state.atlas[k] === 0) {
+    state.atlas[k] = 1;
+    state.atlasCount += 1;
+    state.newFind = k;
+    keepAtlas(state);
+  }
   state.back = 0;
   state.hyper = 0;
 }
@@ -569,6 +606,19 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       if (k >= 0) goTo(state, k, values);
       return;
     }
+    case 'unseen': {
+      // The nearest sun never visited (in this browser): the goal of the atlas.
+      const from = here ?? camera;
+      const k = nearestTo(state, values, from.x, from.y, from.z, visit === null ? [] : [visit.system], (n) => state.atlas[n] === 0 && state.sb.how[n] === WHOLE);
+      if (k >= 0) goTo(state, k, values);
+      return;
+    }
+    case 'forget':
+      state.atlas.fill(0);
+      state.atlasCount = 0;
+      state.newFind = -1;
+      keepAtlas(state);
+      return;
     case 'follow': {
       // Each planet in turn, outward, then the sun again. Out in the open: the nearest system first.
       if (visit === null) {
@@ -1362,6 +1412,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
       else if (r > CLOSE.sun) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
       else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
+      // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
+      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), mix(black, white, 0.32));
       continue;
     }
     if (s.kind[n] === 3) {
@@ -1629,9 +1681,9 @@ export const starfieldplusEngine: Engine<StarState> = {
     { id: 'bodies', label: 'PLANETS IN VIEW', value: state.bodiesInView, most: 400 },
     {
       id: 'visit',
-      label: state.visit === null ? 'FREE FLIGHT' : `AT ${state.systems[state.visit.system].name}${state.visit.planet >= 0 ? `, PLANET ${state.visit.planet + 1}` : ''}`,
-      value: state.visit === null ? 0 : state.systems[state.visit.system].planets.length,
-      most: 8,
+      label: state.visit === null ? `FREE FLIGHT, ATLAS ${state.atlasCount}` : `AT ${state.systems[state.visit.system].name}${state.newFind === state.visit.system ? ' (NEW)' : ''}${state.visit.planet >= 0 ? `, PLANET ${state.visit.planet + 1}` : ''}`,
+      value: state.visit === null ? state.atlasCount : state.systems[state.visit.system].planets.length,
+      most: state.visit === null ? MOST_SYSTEMS : 8,
     },
     { id: 'added', label: 'ADDED', value: state.sb.free.length, most: MOST_FREE },
   ],

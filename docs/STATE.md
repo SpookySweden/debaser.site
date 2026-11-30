@@ -55,7 +55,7 @@ planets and black holes, a gravity well, novas, collisions, time backwards) and 
 faster drawing) are live; STARFIELDPLUS-2, five more steps (Luke, 2026-11-30: "lets make it the best it can be"): step 1
 THE GALAXY live (a band of stars round the sky with a dust lane, far galaxies, star colours and glints; SKY > GALAXY, 0 is
 the old sky), step 2 MOMENTS live (shooting stars, showers, comets, far stars flaring, born on bare desk; SKY > MOMENTS,
-0 is step 1's sky), step 3 CLOSE UP live (a big sun has a surface: darker toward its edge, spots, a turning corona; gas giants striped, rocky ones patched, three rings; no knob, only when a body is big); EXPLAIN-REST-1
+0 is step 1's sky), step 3 CLOSE UP live (a big sun has a surface: darker toward its edge, spots, a turning corona; gas giants striped, rocky ones patched, three rings; no knob, only when a body is big); step 4 DISCOVERY (an atlas of the systems you have flown to, kept in this browser only: a ring on each sun you have been to, UNVISITED, FORGET ATLAS; no knob); EXPLAIN-REST-1
 (hover words in letters, docs and lore), and ROOM-DEVICE-SYNC (one account's devices in a room staying linked: pause, play, mute,
 and a device that wakes by itself where a browser allows it; Luke, 2026-11-28: "i need this sorted so they are all smoothly
 linked"; first push live: an untouched device starts muted and in step (video) or says SOUND IS WAITING (the music bar

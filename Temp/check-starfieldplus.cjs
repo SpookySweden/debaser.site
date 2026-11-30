@@ -11,7 +11,7 @@
  * jump; long runs stay finite); knobs, looks and parties in range; and what a step and a picture cost at 1920 x 1080.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -361,7 +361,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 
   // NEAREST: sets off for a system, arrives within the flight's seconds, and sits at the orbit's distance looking at the sun.
   const state = fresh(values, 30);
-  assert.equal(nameOf(state), 'FREE FLIGHT', 'out in the open the meter says so');
+  assert.equal(nameOf(state), 'FREE FLIGHT, ATLAS 0', 'out in the open the meter says so, and how many systems the atlas holds');
   engine.action(state, 'nearest', values, env);
   assert.ok(state.visit !== null, 'NEAREST starts a visit');
   const k = state.visit.system;
@@ -529,7 +529,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 
   // The FIND tab and its keys.
   assert.ok(STARFIELD_PLUS_DEF.tabs.some((t) => t.id === 'find'), 'a FIND tab');
-  assert.deepEqual(STARFIELD_PLUS_DEF.actions.filter((a) => a.tab === 'find').map((a) => a.id), ['nearest', 'next', 'big', 'follow', 'wide'], 'its keys');
+  assert.deepEqual(STARFIELD_PLUS_DEF.actions.filter((a) => a.tab === 'find').map((a) => a.id), ['nearest', 'next', 'big', 'unseen', 'follow', 'wide', 'forget'], 'its keys');
 }
 
 /* ------------------------------------------------------------------ 5c. POWERS (step 4) */
@@ -1133,6 +1133,93 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 10. DISCOVERY (STARFIELDPLUS-2 step 4, 2026-11-30) */
+{
+  const A = require(path.join(OUT, 'starfieldplus/atlas.js'));
+  const env = envOf();
+  const values = vals({ moments: 0 });
+  const wasStore = A.atlasStore.current;
+  try {
+    // With nowhere to keep it (Node), the atlas is for this run only and nothing breaks.
+    A.atlasStore.current = null;
+    let bare = fresh(values, 30);
+    engine.action(bare, 'nearest', values, env);
+    assert.equal(bare.atlasCount, 1, 'a visit is written in the atlas');
+
+    // A store of its own: what was kept comes back, and each find is written down.
+    const kept = { list: [3, 7, 9], saves: 0 };
+    A.atlasStore.current = {
+      load: (done) => done(kept.list.slice()),
+      save: (list) => {
+        kept.list = list.slice();
+        kept.saves += 1;
+      },
+    };
+    const state = fresh(values, 30);
+    assert.equal(state.atlasCount, 3, 'the atlas kept in this browser comes back');
+    assert.deepEqual([state.atlas[3], state.atlas[7], state.atlas[9], state.atlas[4]], [1, 1, 1, 0], 'those systems are marked, no others');
+    const label = (s) => engine.meters(s, values, env).find((m) => m.id === 'visit').label;
+    const count = (s) => engine.meters(s, values, env).find((m) => m.id === 'visit');
+    assert.deepEqual([count(state).value, count(state).label], [3, 'FREE FLIGHT, ATLAS 3'], 'the strip counts them');
+    engine.action(state, 'nearest', values, env);
+    const first = state.visit.system;
+    assert.ok(state.atlas[first] === 1 && kept.list.includes(first), 'a first visit is marked and written down');
+    assert.ok(kept.saves >= 1, 'saved when it happened');
+    assert.equal(label(state).includes('(NEW)'), ![3, 7, 9].includes(first), 'a first visit says NEW (a remembered one does not)');
+    const saves = kept.saves;
+    for (let n = 0; n < 5; n += 1) engine.action(state, 'follow', values, env);
+    assert.equal(kept.saves, saves, 'going round the same system writes nothing more');
+    engine.action(state, 'wide', values, env);
+    for (let n = 0; n < 300; n += 1) engine.step(state, values, env);
+    // Back to one visited before: not NEW.
+    engine.action(state, 'forget', values, env);
+    engine.action(state, 'nearest', values, env);
+    assert.ok(label(state).includes('(NEW)'), 'after FORGET it is a find again');
+
+    // UNVISITED: only ever to a system not in the atlas; the last one left is the one it goes to.
+    const goal = fresh(values, 30);
+    for (let k = 0; k < goal.systems.length; k += 1) if (k !== 41) goal.atlas[k] = 1;
+    goal.atlasCount = goal.systems.length - 1;
+    const before = goal.atlasCount;
+    engine.action(goal, 'unseen', values, env);
+    assert.equal(goal.visit.system, 41, 'UNVISITED flies to the one system never been to');
+    assert.equal(goal.atlasCount, before + 1, 'the find was counted');
+    engine.action(goal, 'wide', values, env);
+    engine.action(goal, 'unseen', values, env);
+    assert.equal(goal.atlasCount, before + 1, 'and with none left to find, it goes nowhere new');
+
+    // FORGET wipes it, here and where it is kept.
+    engine.action(goal, 'forget', values, env);
+    assert.equal(goal.atlasCount, 0, 'FORGET ATLAS empties it');
+    assert.deepEqual(kept.list, [], 'and the kept copy');
+
+    // The keys: in FIND, explained. There is no knob: the rings show only for a sun you have been to, and FORGET ATLAS is the old sky.
+    for (const id of ['unseen', 'forget']) assert.ok(STARFIELD_PLUS_DEF.actions.some((a) => a.id === id && a.tab === 'find' && a.tip.length > 20), `a ${id} key in FIND, explained`);
+
+    A.atlasStore.current = null;
+    const wholeSky = (marked) => {
+      const s = fresh(values, 30);
+      if (marked) {
+        s.atlas.fill(1);
+        s.atlasCount = s.systems.length;
+      }
+      return picture(s, values);
+    };
+    const plain = wholeSky(false);
+    const ringed = wholeSky(true);
+    let differ = 0;
+    for (let n = 0; n < plain.length; n += 1) if (plain[n] !== ringed[n]) differ += 1;
+    assert.ok(differ > 25, `the suns you have been to wear a ring (${differ} cells)`);
+    const forgotten = fresh(values, 30);
+    forgotten.atlas.fill(1);
+    forgotten.atlasCount = forgotten.systems.length;
+    engine.action(forgotten, 'forget', values, env);
+    assert.deepEqual(Array.from(picture(forgotten, values)), Array.from(plain), 'after FORGET ATLAS the sky is as it was, dot for dot');
+  } finally {
+    A.atlasStore.current = wasStore;
+  }
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -1191,4 +1278,5 @@ console.log('  powers    : untouched costs nothing, FLING holds and throws a sys
 console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
+console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

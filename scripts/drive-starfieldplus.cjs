@@ -253,6 +253,23 @@ async function main() {
     assert.ok(/AT [A-Z]/.test(at), `NEAREST flies to a system the window names (${at.replace(/\s+/g, ' ')})`);
     await shot(page, 'find-nearest');
     pass(`NEAREST: ${at.match(/AT [A-Z0-9 -]+/)[0].trim()}`);
+    // DISCOVERY (STARFIELDPLUS-2 step 4): the visit is in the atlas, kept in this browser (IndexedDB), and its keys are there.
+    for (const key of ['unseen', 'forget']) assert.equal((await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count()) > 0, true, `a ${key} key`);
+    await sleep(500);
+    const kept = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const open = indexedDB.open('debaser-starfieldplus', 1);
+          open.onerror = () => resolve(null);
+          open.onsuccess = () => {
+            const get = open.result.transaction('kept', 'readonly').objectStore('kept').get('atlas');
+            get.onsuccess = () => resolve(get.result ?? null);
+            get.onerror = () => resolve(null);
+          };
+        }),
+    );
+    assert.ok(Array.isArray(kept) && kept.length >= 1, `the atlas is kept in this browser (${JSON.stringify(kept)})`);
+    pass(`DISCOVERY: the atlas holds ${kept.length} system(s) in this browser's own storage`);
     // A drag on the bare desk turns the view faster than it turns by itself. PRESS goes to LOOK for it: with FLING (the
     // default) a press near one of the other suns grabs that system, and while something is held the view does not turn
     // at all (STARFIELDPLUS-2 step 1 caught this: where NEAREST lands decides whether a sun sits under the drag).

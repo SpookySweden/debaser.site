@@ -350,6 +350,22 @@ a planet's ring as a dark scratch across it; `app/lib/backdrops/starfieldplus/cl
 - Simulated, per the art rule: one seeded noise map on a sphere, read by longitude and latitude, plus a table of streamers; nothing
   drawn by hand. **How:** the map is built once; a big sun costs one arcsine a cell and two table lookups (drive: 60.1 frames a second with a big sun in view, main thread 233 ms a second against 221 drifting, SERVER quiet).
 
+As built, step 4 (DISCOVERY; picked because the sky now rewarded looking but gave no reason to go anywhere in particular, and
+nothing remembered where you had been; `app/lib/backdrops/starfieldplus/atlas.ts`):
+- **What you see** (FIND in PREFERENCES > BACKGROUND > STARFIELDPLUS): every system you fly to (NEAREST, NEXT, A BIG ONE, a press
+  on a sun) is written in an ATLAS, kept in this browser only (IndexedDB: the engine may run in a worker, which has no
+  localStorage; nothing goes to the server, the database or an account). In the open sky the window's AT strip reads FREE FLIGHT, ATLAS 12
+  (how many systems you have been to, its bar filling toward all of them), and it says (NEW) the first time you reach a system. A sun you have been to wears a faint
+  dotted ring in the open sky, so you can see where you have been. **UNVISITED** flies to the nearest sun you have never been to
+  (the gentle goal: visit them all); **FORGET ATLAS** wipes it, here and in the browser's storage, and the sky is as it was.
+- No knob and no new strip (the sheet at 1366 x 768 has no room for another row; the drive caught that), and a ring only ever shows once you have visited: **FORGET ATLAS
+  brings back the old sky, dot for dot** (checked), and a browser that has never visited anything shows step 3's sky exactly.
+- Left out: a PHOTO key (a clean still of the sky without the site). A saved picture has to be read off the background's canvas,
+  which the background worker owns (shared files: `backdrop.worker.ts`, `Aquarium.tsx`, outside this work's files), so it is
+  asked of Luke instead; and the sky breathing with the sound (`app/lib/audio/**` is read-only for this work).
+- Simulated, per the art rule: the rings are dotted lines, as the orbits are. **How:** one flag a system (320 bytes), a dotted
+  ring drawn for the few visited suns on the screen.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).
