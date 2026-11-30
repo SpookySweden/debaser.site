@@ -7,8 +7,8 @@
   "what": "GitHub from the command line: repo search, code search (signed in), reading files and releases without cloning.",
   "licence": "MIT",
   "maintenance": "active",
-  "stackFit": "installed on SERVER 2026-11-30 (gh 2.106.0, winget); look repos uses it by itself once Luke has run gh auth login, anonymous REST until then",
-  "integrate": "installed; Luke signs in himself: gh auth login --web --hostname github.com --git-protocol https",
+  "stackFit": "installed on SERVER 2026-11-30 (gh 2.106.0, winget) and signed in (Luke, 2026-11-30: \"Standard sign-in\"); look repos and look code use it by themselves, anonymous REST and grep.app when it is not signed in",
+  "integrate": "installed and signed in; read-only use only: gh auth status, gh search, gh api GET. Never writes, repos, issues, PRs, gists, secrets, settings or the token. Undo: gh auth logout",
   "status": "tested",
   "areas": [
     "scripts"

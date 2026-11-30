@@ -398,7 +398,14 @@ async function getJson(url, init = {}, again = true) {
   return text;
 }
 
-const ghReady = () => spawnSync('gh', ['auth', 'status'], { encoding: 'utf8', windowsHide: true }).status === 0;
+/** `gh` on PATH, or where winget puts it (shells opened before the install don't have it on PATH). */
+const GH = (() => {
+  const where = 'C:\\Program Files\\GitHub CLI\\gh.exe';
+  return spawnSync('gh', ['--version'], { windowsHide: true }).status === 0 ? 'gh' : existsSync(where) ? where : null;
+})();
+// Only `auth status` and read-only searches: never `auth token`, `--show-token`, writes, repos, issues, PRs or gists.
+const gh = (args) => spawnSync(GH, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+const ghReady = () => GH !== null && gh(['auth', 'status']).status === 0;
 
 async function look(where, rest) {
   const q = safeWords(rest);
@@ -411,7 +418,7 @@ async function look(where, rest) {
   if (where === 'repos') {
     const path = `search/repositories?q=${encodeURIComponent(q)}&sort=stars&per_page=8`;
     let body;
-    const viaGh = ghReady() ? spawnSync('gh', ['api', '--method', 'GET', path], { encoding: 'utf8', windowsHide: true }) : null;
+    const viaGh = ghReady() ? gh(['api', '--method', 'GET', path]) : null;
     if (viaGh && viaGh.status === 0) body = JSON.parse(viaGh.stdout);
     else body = JSON.parse(await getJson(`https://api.github.com/${path}`, { headers: { Accept: 'application/vnd.github+json' } }));
     return body.items
@@ -419,12 +426,18 @@ async function look(where, rest) {
       .join('\n');
   }
   if (where === 'code') {
-    // grep.app's own public MCP endpoint (its web API turns scripts away); literal code, not questions.
+    // GitHub's own code search when Luke's `gh` sign-in is there (Luke, 2026-11-30: "Standard sign-in"); else, or if it
+    // fails, grep.app's own public MCP endpoint (its web API turns scripts away). Literal code, not questions.
+    const viaGh = ghReady() ? gh(['search', 'code', q, '--limit', '8', '--json', 'repository,path,url']) : null;
+    if (viaGh && viaGh.status === 0) {
+      const hits = JSON.parse(viaGh.stdout || '[]');
+      if (hits.length) return `GitHub code search (gh):\n${hits.map((h) => `${h.repository?.nameWithOwner ?? '?'}  ${h.path}\n    ${h.url}`).join('\n')}`;
+    }
     const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'searchGitHub', arguments: { query: q } } };
     const text = await getJson('https://mcp.grep.app', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify(call) });
     const data = text.split('\n').filter((l) => l.startsWith('data:')).map((l) => JSON.parse(l.slice(5)));
     const content = (data.find((d) => d.result)?.result?.content ?? []).map((c) => c.text ?? '').join('\n');
-    return content.slice(0, 6000) || 'grep.app found nothing (it matches literal code, e.g. "createAnalyser(")';
+    return content ? `grep.app:\n${content.slice(0, 6000)}` : 'grep.app found nothing (it matches literal code, e.g. "createAnalyser(")';
   }
   if (where === 'docs') {
     // Context7's public REST (no key): `docs <library> [topic words]`.

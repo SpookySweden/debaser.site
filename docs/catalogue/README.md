@@ -57,8 +57,8 @@ The REUSE CARD of each researched request, by board id (`R1130-01.md`). A builde
 | Tool | How it is reached | Sign-in |
 |---|---|---|
 | npm | registry search API | none |
-| GitHub repositories | REST API, anonymous (10 a minute); `gh` by itself once signed in | `gh` installed 2026-11-30 (Luke's OK); Luke signs in himself with `gh auth login` |
-| GitHub code search | `gh search code` once Luke has signed in; grep.app meanwhile | Luke's sign-in |
+| GitHub repositories | `gh api` GET (signed in); anonymous REST if that fails (10 a minute) | `gh` installed and signed in 2026-11-30 (Luke: "Standard sign-in"); search and read only |
+| GitHub code search | `gh search code` (signed in); grep.app if gh isn't signed in or finds nothing | Luke's sign-in (2026-11-30); undo with `gh auth logout` |
 | grep.app | the `grep` MCP tool (`.mcp.json`, `https://mcp.grep.app`), and `look code` through the same endpoint (its web API turns scripts away) | none |
 | Context7 | the `context7` MCP tool (`.mcp.json`, `https://mcp.context7.com/mcp`), and `look docs` through its public REST API | none (free tier, rate-limited) |
 | Research subagents | `systems-researcher` (`.claude/agents/`), several at once | none |
