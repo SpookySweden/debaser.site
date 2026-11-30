@@ -66,6 +66,11 @@ export default function CommentThreadList({
   const { accounts } = useComms();
   const notifications = useNotifications();
   const nodes = useMemo(() => buildCommentTree(thread.comments), [thread.comments]);
+  /** Each reply's place in the whole thread, in the order written: one `#n` per reply, nested or not (R1130-45). */
+  const writtenOrder = useMemo(
+    () => new Map([...thread.comments].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map((comment, index) => [comment.id, index])),
+    [thread.comments],
+  );
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   /** The MP3 each open reply box has attached, by the comment it answers. */
@@ -120,7 +125,7 @@ export default function CommentThreadList({
     }
   }
 
-  function renderNode(node: CommentNode, siblingIndex: number): ReactNode {
+  function renderNode(node: CommentNode): ReactNode {
     const { comment, children, depth } = node;
     const replyOpen = openReplyId === comment.id;
     const repliesHidden = collapsedIds.includes(comment.id);
@@ -129,7 +134,7 @@ export default function CommentThreadList({
       <CommentNodeCard
         key={comment.id}
         comment={comment}
-        index={siblingIndex}
+        index={writtenOrder.get(comment.id) ?? 0}
         depth={depth}
         avatarSize={avatarSize}
         maxIndentDepth={maxIndentDepth}
@@ -161,7 +166,7 @@ export default function CommentThreadList({
       >
         {children.length === 0 || repliesHidden ? undefined : (
           <ul className="mt-2 space-y-2">
-            {children.map((child, childIndex) => renderNode(child, childIndex))}
+            {children.map((child) => renderNode(child))}
           </ul>
         )}
       </CommentNodeCard>
@@ -173,7 +178,7 @@ export default function CommentThreadList({
   }
 
   // The comments and the extras, one list in time order (the comments keep their own order among themselves).
-  const items: { at: number; key: string; node: ReactNode }[] = nodes.map((node, index) => ({ at: Date.parse(node.comment.createdAt), key: node.comment.id, node: renderNode(node, index) }));
+  const items: { at: number; key: string; node: ReactNode }[] = nodes.map((node) => ({ at: Date.parse(node.comment.createdAt), key: node.comment.id, node: renderNode(node) }));
   for (const extra of extras) items.push({ at: Date.parse(extra.at), key: extra.key, node: extra.node });
   items.sort((a, b) => a.at - b.at);
   return <ul className="mt-2 space-y-2">{items.map((item) => item.node)}</ul>;

@@ -38,5 +38,5 @@ export function authorLabel(author: ForumAuthor): string {
 
 /** Compact "who wrote this" line for thread chrome, e.g. `Anonymous (guest)`. */
 export function authorTag(author: ForumAuthor): string {
-  return author.id === null ? `${authorLabel(author)} (guest)` : `${authorLabel(author)} (account)`;
+  return author.id === null ? `${authorLabel(author)} (guest)` : authorLabel(author);
 }

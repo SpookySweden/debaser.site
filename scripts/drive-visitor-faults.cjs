@@ -2,7 +2,7 @@
  * Drives the small faults Luke's visitor test found (cards R1130-43 to -51), as a stranger would meet them. Not in
  * `npm run checks`: it needs a running site.
  *
- *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers]
+ *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,time,requests]
  *
  * For a local dev server on mock data only: accounts, profiles and posts are seeded into this browser's own storage,
  * and the live hosts are blocked.
@@ -19,28 +19,45 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const SLOW = 180000;
 
 const ME = { id: 'vf-me', name: 'STRANGER' };
+const MODERATION_KEY = 'debaser.moderation.mock.v1';
 
 /** Runs before every page, once per context: the theme, and (when asked) a signed-in mock account and stored posts. */
-function seed({ account, nameColour, theme, threads }) {
+function seed({ account, nameColour, theme, threads, firstVisit, stored }) {
   if (window.localStorage.getItem('vf-seeded') !== null) return;
   window.localStorage.setItem('vf-seeded', '1');
   window.localStorage.setItem('debaser.site.theme.v2', theme);
-  // The tour has been seen, and the DESK does not open by itself in the steps that are about something else.
-  window.localStorage.setItem('debaser.tour.v2', 'done');
+  // A first visit is toured like a person's. Elsewhere the tour has been seen and the DESK does not open by itself.
+  if (firstVisit) window.localStorage.setItem('debaser.tour.drive', '1');
+  else {
+    window.localStorage.setItem('debaser.tour.v2', 'done');
+    window.localStorage.setItem('debaser.desk.auto.v1', '0');
+  }
+  for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(key, value);
   if (threads !== null) window.localStorage.setItem('debaser.forum.ugc.v2', JSON.stringify({ version: 1, threads, pins: [] }));
   if (account === null) return;
   const at = new Date(Date.now() - 60000).toISOString();
   const user = { id: account.id, email: `${account.id}@debaser.site`, displayName: account.name, createdAt: at, salt: '', secretHash: '', hidden: true };
   window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: account.id, bannedIds: [] }));
-  const profile = { userId: account.id, displayName: account.name, bio: '', tags: [], comments: [], updatedAt: at, privacySeen: true, ...(nameColour === null ? {} : { nameColour }) };
+  const profile = { userId: account.id, displayName: account.name, bio: '', tags: [], comments: [], updatedAt: at, privacySeen: !firstVisit, ...(nameColour === null ? {} : { nameColour }) };
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [account.id]: profile } }));
 }
 
-async function open(browser, path, { account = null, nameColour = null, theme = 'dark', threads = null } = {}) {
+/** The browser's own project store refuses every write, as a full or locked-down one does. */
+function refuseProjectSaves() {
+  const real = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function transaction(stores, mode, ...rest) {
+    if (mode === 'readwrite' && [].concat(stores).includes('projects')) throw new DOMException('refused by the drive', 'QuotaExceededError');
+    return real.call(this, stores, mode, ...rest);
+  };
+}
+
+async function open(browser, path, { account = null, nameColour = null, theme = 'dark', threads = null, firstVisit = false, stored = {}, watch = null, before = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.route(/supabase\.(co|in)\/|api\.debaser\.site|\/\/debaser\.site|vercel\.app/, (route) => route.abort());
-  await context.addInitScript(seed, { account, nameColour, theme, threads });
+  await context.addInitScript(seed, { account, nameColour, theme, threads, firstVisit, stored });
+  if (before !== null) await context.addInitScript(before);
   const page = await context.newPage();
+  if (watch !== null) page.on('response', watch);
   page.on('pageerror', (error) => console.log(`  page error: ${String(error).slice(0, 300)}`));
   await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: SLOW });
   return { context, page };
@@ -172,10 +189,180 @@ const STEPS = {
       await context.close();
     }
   },
+
+  /* R1130-49: on a first visit PRIVACY comes, then the tour, and only then the DESK. */
+  async desk(browser) {
+    const { context, page } = await open(browser, '/forum', { account: ME, firstVisit: true });
+    try {
+      const privacy = page.locator('aside[aria-label="PRIVACY"]');
+      const desk = page.locator('aside[aria-label="DESK"]');
+      await privacy.waitFor({ timeout: SLOW });
+      await sleep(4000);
+      assert.equal(await desk.count(), 0, 'no DESK over the PRIVACY window');
+      // Its key says what keeping means: PRIVATE with nothing shared, THESE SETTINGS otherwise.
+      await privacy.getByRole('button', { name: /\[ KEEP (IT PRIVATE|THESE SETTINGS) \]/ }).click();
+      await page.locator('[data-tour-card]').waitFor({ timeout: 40000 });
+      await sleep(1500);
+      assert.equal(await desk.count(), 0, 'no DESK under the tour');
+      await page.locator('[data-tour-skip]').click();
+      await desk.waitFor({ timeout: 20000 }).catch(() => {
+        throw new Error('the DESK never came after PRIVACY and the tour');
+      });
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1130-46: ESC closes the front window and only that one; a field with words in it keeps the key. */
+  async escape(browser) {
+    const { context, page } = await open(browser, '/forum', { account: ME });
+    const problems = [];
+    try {
+      const shelf = page.locator('section[data-tour="shelf"]');
+      await shelf.waitFor({ timeout: SLOW });
+      await sleep(2500);
+      const keys = {
+        MODULOS: page.locator('[data-tour="modulos"]'),
+        MUSIC: shelf.getByRole('button', { name: /MUSIC/ }),
+        QUEUE: shelf.getByRole('button', { name: /QUEUE/ }),
+        HISTORY: shelf.getByRole('button', { name: /HISTORY/ }),
+        DESK: page.locator('[data-desk-key]'),
+      };
+      const aside = (title) => page.locator(`aside[aria-label="${title}"]`);
+      const gone = (title) => aside(title).waitFor({ state: 'detached', timeout: 4000 }).then(() => true, () => false);
+      const up = async (title) => {
+        await keys[title].click();
+        await aside(title).waitFor({ timeout: 40000 });
+        await sleep(900);
+      };
+      const shut = async (title) => {
+        if ((await aside(title).count()) > 0) await aside(title).locator(`button[aria-label="Close ${title}"]`).click();
+        await gone(title);
+      };
+
+      // Straight after the press that opened it, with the keyboard still on that key.
+      for (const title of Object.keys(keys)) {
+        await up(title);
+        await page.keyboard.press('Escape');
+        if (await gone(title)) console.log(`  ${title}: ESC closed it`);
+        else problems.push(`ESC did not close ${title}`);
+        await shut(title);
+      }
+
+      await up('MUSIC');
+      // The first window may lie over the shelf, so the second key is pressed where it stands.
+      await keys.HISTORY.evaluate((key) => {
+        key.focus();
+        key.click();
+      });
+      await aside('HISTORY').waitFor({ timeout: 40000 });
+      await sleep(900);
+      await page.keyboard.press('Escape');
+      if (!(await gone('HISTORY')) || (await aside('MUSIC').count()) !== 1) problems.push('ESC did not close just the front window (HISTORY over MUSIC)');
+      else {
+        await page.keyboard.press('Escape');
+        if (!(await gone('MUSIC'))) problems.push('a second ESC did not close MUSIC');
+      }
+      await shut('HISTORY');
+      await shut('MUSIC');
+
+      await up('QUEUE');
+      const field = aside('QUEUE').locator('input[type="search"], input[type="text"], input:not([type])').first();
+      if ((await field.count()) === 0) console.log('  QUEUE has no text field: the words-in-a-field rule was not tried');
+      else {
+        await field.fill('some words');
+        await field.press('Escape');
+        await sleep(1200);
+        if ((await aside('QUEUE').count()) !== 1) problems.push('ESC closed a window from a field with words in it');
+      }
+      assert.deepEqual(problems, [], problems.join('; '));
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1130-50: an empty place says what is empty. */
+  async empty(browser) {
+    const comic = (volumes) => ({ 'debaser.site.comic.mock.v1': JSON.stringify({ volumes, chapters: [], pages: [], panels: [], tags: [], characters: [] }) });
+    const problems = [];
+    const look = async (what, path, sentence, options, press) => {
+      const { context, page } = await open(browser, path, { account: ME, ...options });
+      try {
+        if (press) await press(page);
+        await page.getByText(sentence, { exact: true }).first().waitFor({ timeout: 60000 });
+        console.log(`  ${what}: ${sentence}`);
+      } catch (failure) {
+        problems.push(`${what} does not say "${sentence}" (${failure.message.split('\n')[0].slice(0, 80)})`);
+      } finally {
+        await context.close();
+      }
+    };
+    await look('an empty comic', '/comic', 'THE FIRST PAGES ARE NOT OUT YET.', { stored: comic([]) });
+    // A visitor is never shown a volume with nothing released in it, so only a moderator meets this one.
+    const moderator = JSON.stringify({ moderators: [{ id: ME.id, owner: false, addedAt: new Date(0).toISOString() }] });
+    await look('an empty volume, seen by a moderator', '/comic', 'NO CHAPTERS IN THIS VOLUME YET.', { stored: { ...comic([{ id: 'vf-v', number: 1, title: 'EMPTY' }]), [MODERATION_KEY]: moderator } });
+    await look('a new profile', `/profile/${ME.id}`, 'NO POSTS OR REPLIES ON THE BOARD YET.', {}, async (page) => {
+      const key = page.locator('[data-board-activity] button').first();
+      await key.waitFor({ timeout: SLOW });
+      await sleep(1500);
+      await key.click();
+    });
+    // The animator saves the open project as the list opens, so the list is empty only when the browser refuses to save.
+    await look('the animator, in a browser that will not save', '/animate', 'NO PROJECTS SAVED IN THIS BROWSER YET.', { before: refuseProjectSaves }, async (page) => {
+      await sleep(9000);
+      await page.keyboard.press('Shift+?');
+      await page.getByRole('button', { name: /^PROJECTS/ }).first().click({ timeout: 30000 });
+    });
+    assert.deepEqual(problems, [], problems.join('; '));
+  },
+
+  /* R1130-51: the workbench's saved time is written like the rest of the site's. */
+  async time(browser) {
+    const { context, page } = await open(browser, `/profile/${ME.id}`, { account: ME });
+    try {
+      const edit = page.getByRole('button', { name: /EDIT PROFILE/ }).first();
+      await edit.waitFor({ timeout: SLOW });
+      await sleep(1500);
+      await edit.click();
+      await page.getByRole('button', { name: /CHAR 🐰/ }).click({ timeout: 40000 });
+      await page.getByRole('button', { name: '[ SAVED CHARACTERS ]' }).click({ timeout: 90000 });
+      await page.locator('#character-save-name').fill('VF FIGURE');
+      await page.getByRole('button', { name: '[ SAVE ]', exact: true }).last().click();
+      const row = page.locator('li').filter({ hasText: 'VF FIGURE' }).filter({ hasText: 'SHAPES' }).first();
+      await row.waitFor({ timeout: 30000 });
+      const line = (await row.innerText()).replace(/\s+/g, ' ');
+      console.log(`  ${line.slice(0, 120)}`);
+      assert.match(line, /SHAPES :: \d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!:)/, 'the saved time reads like the rest of the site (YYYY-MM-DD HH:MM)');
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1130-48: a visitor's and a member's pages ask for nothing that comes back refused or not found. */
+  async requests(browser) {
+    const refused = new Set();
+    let asked = 0;
+    for (const [path, account] of [['/forum', null], ['/forum', ME], ['/beatbox', null], ['/beatbox', ME], [`/profile/${ME.id}`, ME], ['/stream', ME]]) {
+      const watch = (response) => {
+        const url = decodeURIComponent(response.url().replace(BASE, ''));
+        if (!/^\/(assets\/|_next\/image\?url=\/assets|api\/screens\/devices)/.test(url)) return;
+        asked += 1;
+        if (response.status() >= 400) refused.add(`${response.status()} ${url.split('&')[0]}`);
+      };
+      const { context } = await open(browser, path, { account, watch });
+      try {
+        await sleep(12000);
+      } finally {
+        await context.close();
+      }
+    }
+    console.log(`  ${asked} art and device requests answered, ${refused.size} different refusals`);
+    assert.deepEqual([...refused].sort(), [], `refused or not found: ${[...refused].sort().join(', ')}`);
+  },
 };
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let passed = 0;
   let failed = 0;
   try {

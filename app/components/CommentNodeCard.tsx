@@ -33,7 +33,7 @@ function reportedLine(id: string, text: string): { kind: 'reply' | 'profile_comm
 
 type CommentNodeCardProps = {
   comment: ForumComment;
-  /** Position among its siblings. */
+  /** Place in the whole thread in the order written, 0 for the first. */
   index: number;
   /** 0 for a top-level reply, rising with each nesting level. */
   depth: number;

@@ -331,7 +331,8 @@ assert.equal(authorLabel({ id: 'user-x', displayName: '' }), 'Anonymous', 'a bla
 assert.equal(authorLabel({ id: 'user-x', displayName: '   ' }), 'Anonymous', 'and so does whitespace');
 assert.equal(authorLabel({ id: 'user-x' }), 'Anonymous', 'and a name that is not there at all');
 assert.equal(authorLabel({ id: 'user-x', displayName: 'amy' }), 'amy', 'a real name is left alone');
-assert.equal(authorTag({ id: 'user-x' }), 'Anonymous (account)', 'the tag says which kind of author it is');
+assert.equal(authorTag({ id: 'user-x' }), 'Anonymous', 'an account has nothing after its name (R1130-45)');
+assert.equal(authorTag({ id: null, displayName: 'amy' }), 'amy (guest)', 'and a guest still says so');
 
 console.log('name colour checks passed');
 console.log('  name     :', named);

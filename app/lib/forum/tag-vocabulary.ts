@@ -218,10 +218,12 @@ export function collectTagLabels(threads: ForumThread[]): string[] {
 /** Builds the coloured badge record stored on a post. */
 export function makeUserTag(raw: string, colour?: string): ForumTag {
   const label = normaliseTagLabel(raw);
+  // A starter tag the chooser lists under `theme:` stays a theme tag when a poster picks it (R1130-45).
+  const theme = STARTER_TAGS.includes(label) && STARTER_NAMESPACES[tagKey(raw)] === undefined;
 
   return {
-    id: `user-${tagKey(raw)}`,
-    kind: 'user',
+    id: `${theme ? 'cat' : 'user'}-${tagKey(raw)}`,
+    kind: theme ? 'category' : 'user',
     label,
     ...(colour === undefined ? {} : { colour }),
   };
@@ -249,7 +251,8 @@ export function buildTagVocabulary(
     counts.set(key, {
       label: normaliseTagLabel(tag.label),
       count: current === undefined ? 1 : current.count + 1,
-      namespace: tagNamespace(tag),
+      // One post filing it as a theme is enough: those from before R1130-45 hold a picked theme tag as `user:`.
+      namespace: current?.namespace === 'theme' ? 'theme' : tagNamespace(tag),
       ...(colour === undefined ? {} : { colour }),
     });
   };
