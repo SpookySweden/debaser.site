@@ -6,6 +6,7 @@
  *   some-command | npm run ask -- summarise --stdin
  *   npm run ask -- status      who can answer now
  *   npm run ask -- ledger      what has been asked, and roughly what it saved
+ *   npm run ask -- cloud-models    which of Ollama's hosted models the free plan answers (one tiny request each)
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */
@@ -50,8 +51,14 @@ async function main() {
   const board = makeSwitchboard();
   if (kind === 'status') return status(board);
   if (kind === 'ledger') return ledger(board);
+  if (kind === 'cloud-models') {
+    const cloud = board.providers.find((provider) => provider.name === 'ollama-cloud');
+    if (cloud.available()) return console.log(cloud.available());
+    for (const row of await cloud.probe()) console.log(`  ${row.model.padEnd(22)} ${row.why}`);
+    return;
+  }
   if (!CHAINS[kind]) {
-    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, status or ledger. (node scripts/free-models/ask.mjs explain <file> "question")`);
+    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
     process.exitCode = 1;
     return;
   }

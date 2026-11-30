@@ -173,16 +173,128 @@ const put = (path, content) => {
   ok('a failing local model is still stopped', (await skipWhy(localProvider({ pc: pcWith({}), stateDir }))) !== '' && pcDid.join() === 'start,close,stop');
   ok('too long a job is not given to the local model', /too long/.test(await skipWhy(localProvider({ pc: pcWith({}), stateDir }), { estTokens: 50_000 })));
 
+  // The GPU guard (step 2): what it decides, how the provider and the idle filler obey it.
+  const { decide } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
+  const { cardFree, taggingRound } = await load('filler.mjs');
+  const plan = (more) => decide({ steam: 0, league: false, off: false, lent: false, ...more });
+  ok('a Steam game stops every model', plan({ steam: 570 }).state === 'paused-for-game' && plan({ steam: 570 }).stop === 'all' && !plan({ steam: 570 }).serve);
+  ok('a League match stops every model, even lent or switched off', plan({ league: true, lent: true, off: true }).stop === 'all');
+  ok('the off switch stops only what the guard started', plan({ off: true }).stop === 'own' && !plan({ off: true }).serve);
+  ok('lent: the guard stands aside', plan({ lent: true }).stop === 'own' && !plan({ lent: true }).serve);
+  ok('otherwise it serves', plan({}).serve && plan({}).stop === null);
+
+  for (const [state, expect] of [['paused-for-game', /game/], ['off', /free-models\.off/], ['lent', /another job/]]) {
+    pcDid.length = 0;
+    const why = await skipWhy(localProvider({ pc: pcWith({ ollama: true, vram: 9000, guard: { state, age: 1 } }), stateDir }));
+    ok(`with the guard saying ${state}, the PC is left alone`, expect.test(why) && pcDid.length === 0, `${why} ${pcDid}`);
+  }
+  pcDid.length = 0;
+  behaviour = () => chat;
+  await localProvider({ pc: pcWith({ ollama: true, vram: 10_000, guard: { state: 'busy', age: 2 } }), stateDir }).ask(request);
+  ok('with the guard serving, its Ollama is used, never started or stopped here', pcDid.join() === 'close', pcDid.join());
+  ok('the filler only takes a card a fresh guard calls free', cardFree({ guard: { state: 'idle', age: 1 } }) && !cardFree({ guard: { state: 'idle', age: 90 } }) && !cardFree({ guard: null }) && !cardFree({ guard: { state: 'paused-for-game', age: 1 } }) && !cardFree(null));
+
+  const lends = [];
+  const roundPc = (guardState) => ({ lend: async (s) => (lends.push(s), true), probe: async () => ({ ollama: false, guard: { state: guardState, age: 1 } }) });
+  let ran = 0;
+  const round = (guardState, out) => taggingRound({ pc: roundPc(guardState), state, pause: async () => {}, run: () => ((ran += 1), { stdout: out }) });
+  ok('a tagging round borrows the card, tags, and gives it back', (await round('lent', 'Saved 12 tagged, 3 rejected')) === true && ran === 1 && lends.at(-1) === 0);
+  ran = 0;
+  ok('no tagging once a game starts, and the card is still given back', (await round('paused-for-game', '')) === false && ran === 0 && lends.at(-1) === 0);
+  ok('a round that saved nothing says so', (await round('lent', 'PC not free: x')) === false && state.ledger().at(-1).why.startsWith('PC not free'));
+
+  const { makeJobs, mapRound } = await load('filler.mjs');
+  const jobs = makeJobs({ pc: roundPc('lent'), state, board: { state }, root: repo });
+  ok('the filler maps code first, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'code map:false,tagging:true');
+  const tried = [];
+  const missed = new Map();
+  const pile = [{ path: 'a.ts', hash: '1' }, { path: 'b.ts', hash: '2' }];
+  const mapStep = (result) => mapRound({ board: { state }, root: repo, failed: missed, stale: () => pile, map: async (_, file) => (tried.push(file.path), result(file)) });
+  const bad = (file) => (file.path === 'a.ts' ? 'no model' : 'done');
+  const steps = [await mapStep(bad), await mapStep(bad), await mapStep(bad)];
+  ok('a file the model fails on twice is passed over', tried.join() === 'a.ts,a.ts,b.ts' && steps.join() === 'false,false,true', `${tried} ${steps}`);
+  ok('nothing left to map is not work', (await mapRound({ board: { state }, root: repo, failed: missed, stale: () => [], map: async () => 'done' })) === false);
+
+  const { fill, onlyOne } = await load('filler.mjs');
+  const fillState = makeState(join(base, 'state5'));
+  const ran5 = [];
+  const one = [{ name: 'j', holdsCard: false, restMinutes: 1, run: async () => (ran5.push(1), true) }];
+  const freePc = { probe: async () => ({ guard: { state: 'idle', age: 1 } }) };
+  put(join(fillState.dir, 'filler.stop'), '');
+  await fill({ state: fillState, pc: freePc, jobs: one, rounds: 3, pause: async () => {}, say: () => {} });
+  const whileStopped = ran5.length;
+  rmSync(join(fillState.dir, 'filler.stop'));
+  await fill({ state: fillState, pc: freePc, jobs: one, rounds: 2, pause: async () => {}, say: () => {} });
+  ok('filler.stop pauses the filler; without it the work goes on', whileStopped === 0 && ran5.length === 2, `${whileStopped} ${ran5.length}`);
+  const firstLock = onlyOne(fillState.dir);
+  ok('only one filler runs at a time', firstLock === true && onlyOne(fillState.dir) === false);
+
+  // The bake-off judges answers by pattern: each must take the right answer and turn down an empty or hedging one.
+  const { QUESTIONS, score } = await load('bakeoff.mjs');
+  const right = ['[10, 30]', '[1, 10, 2]', '3 3 3', '1 4 3 2', 'xs[xs.length - 1]', 'object object undefined', '1... it prints 2', 'await', '51', 'ab12', 'O(log n)', 'HAVING', 'WITH CHECK', 'useRef', 'readonly ["a", "b"]', 'yes', 'undefined 1', 'It replays your commits on top of origin/main.', 'forEach does not await the async callback, so total is 0.', '120'];
+  const misjudged = QUESTIONS.flatMap((_, i) => (score(i, right[i]) && !score(i, 'I am not sure.') ? [] : [i + 1]));
+  ok('the 20 bake-off questions are judged right', QUESTIONS.length === 20 && misjudged.length === 0, `questions ${misjudged}`);
+  ok('a wrong bake-off answer scores nothing', !score(0, '[2, 4]') && !score(3, '1 2 3 4') && !score(9, '12ab') && !score(15, 'no'));
+
+  // The code map and the ask tool (step 3), on the little repository.
+  const { codeFiles, staleFiles, mapOne, describe, find } = await load('code-map.mjs');
+  const { handle } = await load('mcp.mjs');
+  put(join(repo, 'app/lib/sum.ts'), "import { add } from '../plain';\nexport const sum = (xs: number[]) => xs.reduce(add, 0);\n");
+  const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=c', '-c', 'user.email=c@example.test', ...args], { stdio: 'pipe' });
+  git('add', 'app/plain.ts', 'app/lib/sum.ts', 'app/leaky.ts');
+  git('commit', '-qm', 'x');
+  const mapState = makeState(join(base, 'state3'));
+  const prompts = [];
+  const mapper = { name: 'local', outside: false, available: () => null, ask: async (r) => (prompts.push(r.prompt), { text: 'Adds up a list of numbers.\nUses add.', model: 'stand-in', tokensIn: 100, tokensOut: 9 }) };
+  const board = makeSwitchboard({ root: repo, state: mapState, secrets, providers: [mapper] });
+  ok('the code map sees the committed code files', codeFiles(repo).map((f) => f.path).sort().join() === 'app/leaky.ts,app/lib/sum.ts,app/plain.ts');
+  const results = [];
+  for (const file of staleFiles(mapState, repo)) results.push([file.path, await mapOne(board, file, repo)]);
+  ok('every file gets an entry, and a file holding a key reaches no model', results.length === 3 && results.find(([p]) => p === 'app/leaky.ts')[1] === 'skipped' && prompts.length === 2 && !prompts.join().includes(madeUpKey), JSON.stringify(results));
+  ok('nothing is stale afterwards', staleFiles(mapState, repo).length === 0);
+  const plainEntry = describe(mapState, 'app/plain.ts', repo);
+  ok('an entry says what uses the file, read from the code', plainEntry.includes('Used by: app/lib/sum.ts') && plainEntry.includes('Adds up a list'), plainEntry);
+  put(join(repo, 'app/plain.ts'), 'export const add = (a: number, b: number) => a + b + 0;\n');
+  ok('a changed file says its entry is out of date', describe(mapState, 'app/plain.ts', repo).includes('OUT OF DATE'));
+  ok('find points at the file the words are about', find(mapState, 'adds up numbers', repo).includes('app/lib/sum.ts'));
+
+  const rpc = (id, method, params) => handle(board, { jsonrpc: '2.0', id, method, params });
+  ok('the ask tool offers its four tools', (await rpc(1, 'tools/list')).result.tools.map((t) => t.name).join() === 'fm_map,fm_find,fm_explain,fm_summarise' && (await handle(board, { method: 'notifications/initialized' })) === null);
+  const cloudSaw = [];
+  const outsideOnly = makeSwitchboard({ root: repo, state: mapState, secrets, providers: [{ name: 'ollama-cloud', outside: true, available: () => null, ask: async () => (cloudSaw.push(1), { text: 't', model: 'm', tokensIn: 1, tokensOut: 1 }) }] });
+  const told = await handle(outsideOnly, { id: 2, method: 'tools/call', params: { name: 'fm_summarise', arguments: { text: 'a post someone wrote' } } });
+  ok('the ask tool keeps unmarked text at home', cloudSaw.length === 0 && told.result.content[0].text.startsWith('No free model available'));
+  const denied = await rpc(3, 'tools/call', { name: 'fm_explain', arguments: { paths: [join(repo, '.env.local')], question: 'q' } });
+  ok('the ask tool refuses an env file', denied.result.isError === true && denied.result.content[0].text.startsWith('Refused'));
+
   // Ollama Cloud against a stand-in.
   ok('no key means absent', /OLLAMA_API_KEY/.test(ollamaCloudProvider({ key: '' }).available() ?? ''));
   const cloud = ollamaCloudProvider({ key: 'stand-in', base: url, allowPaid: false, models: ['m1', 'm2'] });
   behaviour = (path) => (path === '/api/balance' ? { body: { purchased: { balance_usd: 25 } } } : chat);
   hits.length = 0;
-  ok('paid credits are never spent', /paid credits are not used/.test(await skipWhy(cloud)) && !hits.some((h) => h.url === '/api/chat'));
+  ok('an account holding only paid credit is not used', /paid credit/.test(await skipWhy(cloud)) && !hits.some((h) => h.url === '/api/chat'));
+  behaviour = (path) => (path === '/api/balance' ? { body: { included: { balance_usd: 1 }, purchased: { balance_usd: 5 } } } : chat);
+  hits.length = 0;
+  ok('nor one holding paid credit beside free usage', /paid credit/.test(await skipWhy(cloud)) && !hits.some((h) => h.url === '/api/chat'));
+  behaviour = (path) => (path === '/api/balance' ? { body: { included: { balance_usd: 0, period: { until: new Date(Date.now() + 7 * 86_400_000).toISOString() } }, purchased: { balance_usd: 0 } } } : chat);
+  hits.length = 0;
+  const usedUp = await cloud.ask(request).then(() => null, (error) => error);
+  ok('used-up free usage backs off until it resets (looking daily) and asks no model', /used up/.test(usedUp?.message) && usedUp.forSeconds === 86_400 && !hits.some((h) => h.url === '/api/chat'), `${usedUp?.message} ${usedUp?.forSeconds}`);
+  behaviour = (path) => (path === '/api/balance' ? { body: { included: { balance_usd: 0, allowance_usd: 0 }, purchased: { balance_usd: 0 } } } : chat);
+  ok('an account with no free allowance at all says so', /no free allowance/.test(await skipWhy(cloud)));
   behaviour = (path, body) => (path === '/api/balance' ? { body: { included: { balance_usd: 4 } } } : JSON.parse(body).model === 'm1' ? { status: 403 } : chat);
   hits.length = 0;
   const hosted = await cloud.ask(request);
   ok('with free usage left it answers, falling to the next model', hosted.text === 'an answer' && hosted.model === 'm2' && hits.every((h) => h.auth === 'Bearer stand-in'));
+  hits.length = 0;
+  await cloud.ask(request);
+  ok('a model the free plan turned down is not asked again', hits.filter((h) => h.url === '/api/chat').length === 1);
+  behaviour = (path, body) => (path === '/api/balance' ? { body: { included: { balance_usd: 4 } } } : JSON.parse(body).model === 'm1' ? { status: 402 } : chat);
+  const keptDir = join(base, 'state4');
+  makeState(keptDir);
+  const probed = await ollamaCloudProvider({ key: 'stand-in', base: url, allowPaid: false, models: ['m1', 'm2'], stateDir: keptDir }).probe();
+  const kept = JSON.parse(readFileSync(join(keptDir, 'ollama-models.json'), 'utf8'));
+  ok('the probe says which models are free and keeps the answer', probed.map((p) => `${p.model}:${p.answered}`).join() === 'm1:false,m2:true' && kept.answered.join() === 'm2' && !!kept.refused.m1, JSON.stringify(probed));
   behaviour = (path) => (path === '/api/balance' ? { body: { included: { balance_usd: 4 } } } : { status: 429, headers: { 'retry-after': '77' } });
   const limited = makeSwitchboard({ root: repo, state: makeState(join(base, 'state2')), secrets, providers: [cloud] });
   await limited.ask('explain', { files: ['app/plain.ts'], cwd: repo });

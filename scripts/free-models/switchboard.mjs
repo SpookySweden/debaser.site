@@ -52,7 +52,7 @@ const estimateTokens = (text) => Math.ceil(text.length / 3.5);
 const numbered = (content) => content.split('\n').map((line, i) => `${i + 1}\t${line}`).join('\n');
 
 export function makeSwitchboard({ root = ROOT, state = makeState(), providers, secrets } = {}) {
-  const all = providers ?? [localProvider({ stateDir: state.dir }), ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root) })];
+  const all = providers ?? [localProvider({ stateDir: state.dir }), ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root), stateDir: state.dir })];
   const byName = new Map(all.map((provider) => [provider.name, provider]));
   const known = secrets ?? knownSecrets(envFiles(root, mainRoot(root)));
   const caller = process.env.FM_CALLER ?? '';

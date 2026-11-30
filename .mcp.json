@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "free-models": {
+      "command": "node",
+      "args": ["scripts/free-models/mcp.mjs"]
+    }
+  }
+}

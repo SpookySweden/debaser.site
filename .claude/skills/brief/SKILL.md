@@ -38,6 +38,11 @@ STATE: working
 <decisions with dates and where they live: SPEC section, docs/decisions.md line, earlier answers quoted>
 <plan-and-wait or not: small items from his lists need none; SPEC FIRST items interview, write the SPEC, wait for OK>
 
+## Free models
+<which routine parts go to them (`.claude/rules/core.md` "Use everything"): the reading and mapping first (`fm_find`,
+`fm_map`, `fm_explain`), which drafts (docs, tests, repetitive edits), failed logs explained before you read them; and
+"nothing" only with the reason>
+
 ## Files you own
 <paths or folders; everything else is read-only for you. Shared files (app/globals.css, shared checks): your own
 block and assertions only>

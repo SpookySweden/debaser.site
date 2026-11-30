@@ -38,10 +38,16 @@ the task (a one-sentence change needs none; never stall waiting on one):
 - **Both machines:** every heavy step through heavy-step, which picks the gaming PC first and SERVER as fallback (the PC's
   RTX 3060 for drives and shots). Sessions run on SERVER; Luke reaches them from the laptop or phone by Remote Control or
   over Tailscale (`docs/sessions.md`, "Which machine does what").
-- **Free models** (`SPEC-free-models.md`): read big files through the code map and the ask tool first (`npm run ask`
-  until the MCP tool is live), send docs, tests and repetitive edits to the free-model queue as drafts in parallel while
-  Claude does the judgement work, and have failed logs explained before reading them. Claude plans and reviews; free
-  models never commit.
+- **Free models** (`SPEC-free-models.md`; 2026-11-30: "every single session and request thinks of ways to use all of
+  these new resources"): the plan says how they carry the routine parts. Reading first: `fm_find` and `fm_map` (the code
+  map: free, instant) before searching or opening files; `fm_explain` for a long file or a failed log; `fm_summarise`
+  for long text. Without those tools: `npm run ask -- explain <file> "question"`,
+  `node scripts/free-models/code-map.mjs show <file>`. Drafts of docs, tests and repetitive edits
+  (`npm run ask -- code <file> "what to write"`, until the free-model queue is built) while Claude does the judgement
+  work. Claude plans and reviews: take only as many drafts as can be checked properly, throw a wrong one away rather
+  than patching it, commit nothing unread; free models never commit. "No free model" means carry on without it: never
+  wait or retry. Keys and `.env*` are refused; database things never leave the house. Hand-overs say what they did and
+  saved (`npm run ask -- ledger`).
 - **Parallel work:** subagents for contained reads, side sessions for independent pieces, lighter models wherever they
   can do the job.
 - Each report says what was used and what it saved.

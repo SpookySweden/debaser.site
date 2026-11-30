@@ -18,7 +18,10 @@ $steam = (Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').RunningAppID
 $league = [bool](Get-Process 'League of Legends')
 $ollama = [bool](Get-Process 'ollama')
 $vram = (nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1)
-Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; ollama = $ollama; vram = [int]$vram } | ConvertTo-Json -Compress))
+$guard = $null
+$s = Get-Content 'G:\\debaser-worker\\free-models\\status.json' -Raw | ConvertFrom-Json
+if ($s) { $guard = @{ state = $s.state; age = [int](([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $s.at) / 1000) } }
+Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; ollama = $ollama; vram = [int]$vram; guard = $guard } | ConvertTo-Json -Compress))
 `;
 
 const ssh = (command, input, timeout = 20_000) => spawnSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', HOST, command], { encoding: 'utf8', timeout, windowsHide: true, input });
@@ -34,7 +37,7 @@ const freePort = () =>
   });
 
 export const gamingPc = {
-  /** `{ steam, league, ollama, vram }`, or null when the PC cannot be reached. */
+  /** `{ steam, league, ollama, vram, guard: { state, age } | null }`, or null when the PC cannot be reached. */
   async probe() {
     const out = ssh('powershell -NoProfile -Command -', PROBE);
     const line = /^FM (\{.*\})\s*$/m.exec(out.stdout ?? '');
@@ -51,7 +54,15 @@ export const gamingPc = {
     return ssh('powershell -NoProfile -Command -', script, 30_000).status === 0;
   },
   async stop() {
-    ssh('taskkill /f /im ollama.exe');
+    // /t: with the process that holds the graphics card (llama-server).
+    ssh('taskkill /f /t /im ollama.exe');
+  },
+  /** Asks the guard to stand aside for another job's own Ollama, for `seconds` (0 = give it back). */
+  async lend(seconds) {
+    const script = seconds > 0
+      ? `Set-Content 'G:\\debaser-worker\\free-models\\lend.json' ('{"until":' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + ${Math.round(seconds * 1000)}) + '}') -Encoding ascii`
+      : `Remove-Item 'G:\\debaser-worker\\free-models\\lend.json' -ErrorAction SilentlyContinue`;
+    return ssh('powershell -NoProfile -Command -', `${script}\n`).status === 0;
   },
   /** `{ url, close() }` once Ollama answers through the tunnel, else null. */
   async tunnel() {

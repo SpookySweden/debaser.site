@@ -74,6 +74,14 @@ session), `interview` (asking Luke), `handoff` (hand-overs and status).
 - Big work: at most one heavy builder per area at a time, and few at once: SERVER ran out of memory with four heavy
   steps side by side (2026-11-27).
 
+## The free models: a swarm beside Claude (Luke, 2026-11-30, typed to the coordinator: "we can essentially have a swarm workforce well structured and intelligent")
+The rule every session follows is `.claude/rules/core.md` "Use everything"; the design is `SPEC-free-models.md`. In short:
+free models fan out (read, map, explain, draft), Claude decides and checks. The limit is review, not drafting. A brief
+names what goes to them (`brief` skill, "Free models"), and a hand-over says what they did and what it saved. They never
+commit, push, deploy, write to the database or touch artwork. The ask tool is the project's `.mcp.json` server
+`free-models` (`fm_find`, `fm_map`, `fm_explain`, `fm_summarise`); the app may ask once to allow it, and `npm run ask`
+works without it. One job at a time on the gaming PC's card: a question may wait up to 45 s for it, then moves on.
+
 ## Questions and approvals
 - Luke chose (2026-11-27): "Everything via coordinator". A builder never asks Luke itself. It sends the coordinator its
   questions ready to ask: each with 2-4 options, its recommendation first with one line of why, what Luke will see for
