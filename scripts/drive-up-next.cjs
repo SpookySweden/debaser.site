@@ -164,7 +164,7 @@ async function newContext(browser, { shortSongs = false, viewport = { width: 144
 }
 async function newPage(context, who) {
   const page = await context.newPage();
-  page.on('pageerror', (error) => pageErrors.push(`${who}: ${error.message}`));
+  page.on('pageerror', (error) => { pageErrors.push(`${who}: ${error.message}`); if (process.env.DRIVE_STACKS) console.log(error.stack); });
   // A dev server builds a page the first time it is asked for.
   page.setDefaultNavigationTimeout(180000);
   return page;
@@ -1059,6 +1059,14 @@ async function reader(browser) {
   await page.screenshot({ path: join(SHOTS, '10-reader-counting.png') });
   await page.waitForURL(/\/read\/books:OL51W-pg51/, { timeout: 25000 });
   pass('AUTOPLAY on, left alone: the first card counted down and opened its book in the reader');
+  // The book that opens is its own: the finished one's three books don't stand under it (7bebe1b7), and moving on to it
+  // logs no page error (R1130-09: the old book's engine drew once more after its page had gone).
+  await page.waitForSelector('[data-reader-percent]', { timeout: 180000 });
+  await sleep(4000);
+  assert.equal(await page.locator('[data-reader-up-next]').count(), 0, 'the next book starts with no cards under it');
+  pass('the next book opens clean: nothing left over from the finished one');
+  assert.deepEqual(pageErrors.filter((error) => error.startsWith('reader, left alone')), [], 'no page error moving on to the next book');
+  pass('moving on to the next book logged no page error');
   await context.close();
 
   ({ context, page } = await finishedBook(browser, 'reader, a key', { autoplay: true }));

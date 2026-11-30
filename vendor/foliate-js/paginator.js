@@ -752,7 +752,9 @@ export class Paginator extends HTMLElement {
         return { height, width, margin, gap, columnWidth }
     }
     render() {
-        if (!this.#view) return
+        // DEBASER: the resize observer also fires when the book has just left the screen (moving on to the next one),
+        // before `destroy` runs: the frame has no document to lay out then (README-DEBASER.md).
+        if (!this.#view?.document) return
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,

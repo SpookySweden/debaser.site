@@ -29,6 +29,10 @@ Left out: the comic book, FB2 and MOBI readers, `dict.js`, `opds.js`, `footnotes
 - `paginator.js`, the touch handlers: a swipe snaps to the next page when the zoom didn't change during it, instead of
   only at zoom 1. Phones get the site laid out at 1280px and shrunk to fit (`app/layout.tsx`), so their zoom is never
   1, and upstream's test left every swipe half-turned there.
+- `paginator.js`, `Paginator.render`: nothing is drawn when the book's frame has no document. Its resize observer fires
+  once more as the reader leaves the screen (moving from a finished book to the next), before `destroy` runs, and
+  upstream then threw "Cannot read properties of null (reading 'documentElement')" (2026-11-30;
+  `scripts/drive-up-next.cjs`, the `reader` step).
 - `pdf.js`: pdf.js's helper files come from the site's `/vendor/pdfjs/`; `wasmUrl` and `iccUrl` are given; and only the
   pages being read are fetched, in half-megabyte slices (`rangeChunkSize`, `disableAutoFetch`, `disableStream`), so a
   scan of hundreds of megabytes is never pulled whole.
