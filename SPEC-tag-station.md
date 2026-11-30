@@ -124,6 +124,8 @@ $60. It then stops and the run's answer says so.
 limit (`SPEND_LIMIT_USD`, also used by the word pass) is $75 in all. The catalogue sweep keeps its own $60 (`SWEEP_LIMIT_USD`) and
 stays stopped. The page's "limit reached" notice still answers from the database's own $59.90 threshold (`web_tag_limit_reached`,
 migration 20261105135926) until that is changed by a migration Luke approves.
+**Notice changed to $75 (Luke, 2026-11-30, "Yes, change it to 75 (Recommended)"):** migration `20261130114548_tag_limit_75`
+changes `web_tag_limit_reached` from 59.9 to 75 and nothing else. Live read: `false`; source reads `>= 75`.
 
 **Cost:** about $0.035 per 1,000 items at the last batch's rate (519 in and 34 out per item, batch prices). The site-wide cap of
 5,000 a day is about $0.17 a day, so $60 lasts about a year at the very most. Real cost is reported after the first run.
