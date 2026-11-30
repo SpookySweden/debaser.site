@@ -150,7 +150,16 @@ export default function SidebarProfile() {
 
           {settingsOpen ? (
             // On its own layer, with the panel's own fill, so a docked window over the panel (ARCADE) does not cover it (R1130-21).
-            <div className="fold-body relative z-panel-menu space-y-1 border-t border-ink bg-sun-pale pt-2" role="menu" aria-label="Profile settings">
+            // Any row pressed shuts the list: on its own layer it would lie over the keys of the window it just opened
+            // (R1130-72: EXTENSION's [ CHOOSE AN EMPTY FOLDER ] took the press for [ PREFERENCES ]).
+            <div
+              className="fold-body relative z-panel-menu space-y-1 border-t border-ink bg-sun-pale pt-2"
+              role="menu"
+              aria-label="Profile settings"
+              onClick={(event) => {
+                if ((event.target as Element).closest('[role="menuitem"]')) setSettingsOpen(false);
+              }}
+            >
               <Link href="/account" className={MENU_ROW} role="menuitem" onClick={() => setSettingsOpen(false)} {...explain('Goes to your ACCOUNT page: how you sign in, your details, your privacy and security.', 'Where you change your password or the Google account you sign in with.')}>
                 [ ACCOUNT ]
               </Link>

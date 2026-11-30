@@ -275,7 +275,62 @@ const STEPS = {
         await sleep(1200);
         if ((await aside('QUEUE').count()) !== 1) problems.push('ESC closed a window from a field with words in it');
       }
+      await shut('QUEUE');
+
+      // Boxes and panels with an ESC of their own keep the key, empty or not (the review's three cases).
+      await up('MUSIC');
+      const mine = aside('MUSIC').getByRole('button', { name: '[ MY MUSIC ]' });
+      if ((await mine.count()) > 0) await mine.click({ timeout: 30000 });
+      await aside('MUSIC').getByRole('button', { name: '[ + NEW PLAYLIST ]' }).click({ timeout: 30000 });
+      const naming = aside('MUSIC').getByRole('textbox', { name: 'New playlist name' });
+      await naming.focus();
+      await page.keyboard.press('Escape');
+      await sleep(1200);
+      if ((await aside('MUSIC').count()) !== 1) problems.push('ESC in the empty new-playlist box closed MUSIC');
+      else if ((await naming.count()) !== 0) problems.push('ESC no longer shuts the new-playlist box');
+      else console.log('  new-playlist box: ESC shut the box, MUSIC stayed');
+      await shut('MUSIC');
+
+      await up('HISTORY');
+      for (const [words, id] of [[/^\[ FILTER/, 'board-tags-panel'], [/^\[ SORT/, 'board-controls-panel']]) {
+        await page.getByRole('button', { name: words }).first().evaluate((key) => {
+          key.focus();
+          key.click();
+        });
+        await page.locator(`#${id}`).waitFor({ timeout: 20000 });
+        await page.keyboard.press('Escape');
+        await sleep(1200);
+        if ((await page.locator(`#${id}`).count()) !== 0) problems.push(`ESC did not fold ${id}`);
+        if ((await aside('HISTORY').count()) !== 1) {
+          problems.push(`one ESC folded ${id} and closed HISTORY too`);
+          await up('HISTORY');
+        } else console.log(`  ${id}: ESC folded it, HISTORY stayed`);
+      }
+
+      const search = page.getByRole('combobox', { name: 'Search the board' });
+      // The window may lie over the box: the keyboard is put there as a Tab would.
+      await search.focus();
+      // A finished filter (key, word, space) becomes a pill in front of the box.
+      await search.pressSequentially('from:someone ', { delay: 60 });
+      await sleep(900);
+      const pill = page.getByText('×', { exact: true });
+      if ((await pill.count()) === 0) console.log('  no search filter pill could be made: that case was not tried');
+      else {
+        await search.fill('');
+        await search.focus();
+        // The first ESC shuts an open list; the second takes the pills off.
+        for (let press = 0; press < 3 && (await pill.count()) > 0; press += 1) {
+          await page.keyboard.press('Escape');
+          await sleep(900);
+        }
+        if ((await aside('HISTORY').count()) !== 1) problems.push('ESC taking the search filters off closed HISTORY too');
+        else console.log('  search filters: ESC took them off, HISTORY stayed');
+      }
       assert.deepEqual(problems, [], problems.join('; '));
+    } catch (failure) {
+      await page.screenshot({ path: 'Temp/quick-escape-fail.png' }).catch(() => undefined);
+      console.log(`  so far: ${problems.join('; ') || 'no problems'}`);
+      throw failure;
     } finally {
       await context.close();
     }
@@ -324,8 +379,17 @@ const STEPS = {
       await page.getByRole('button', { name: /SIDE PANEL/ }).first().click();
       const menu = page.getByRole('menu', { name: 'Profile settings' });
       const pick = async (row) => {
-        await page.getByRole('button', { name: 'Profile settings' }).click({ timeout: 30000 });
-        await page.getByRole('menuitem', { name: row }).click({ timeout: 30000 });
+        const settings = page.getByRole('button', { name: 'Profile settings' });
+        const count = await settings.count();
+        if (count > 1) {
+          const where = await settings.evaluateAll((keys) => keys.map((key) => {
+            const holder = key.closest('[data-dock-window], aside, [data-tour], nav, [role="dialog"]');
+            return holder === null ? 'the page' : `${holder.tagName.toLowerCase()} ${holder.getAttribute('data-dock-window') ?? holder.getAttribute('aria-label') ?? holder.getAttribute('data-tour') ?? ''}`;
+          }));
+          console.log(`  ${count} SETTINGS keys: ${where.join(' | ')}`);
+        }
+        await settings.first().click({ timeout: 30000 });
+        await page.getByRole('menuitem', { name: row }).first().click({ timeout: 30000 });
       };
       await pick(/\[ EXTENSION \]/);
       const key = page.getByRole('button', { name: '[ CHOOSE AN EMPTY FOLDER ]' });
@@ -367,26 +431,38 @@ const STEPS = {
     }
   },
 
-  /* R1130-48: a visitor's and a member's pages ask for nothing that comes back refused or not found. */
+  /* R1130-48: a visitor's and a member's pages ask for nothing that comes back refused or not found. The one
+     question a tab cannot answer without asking, whether this account owns the screens, is reported apart. */
   async requests(browser) {
     const refused = new Set();
+    const devices = [];
     let asked = 0;
-    for (const [path, account] of [['/forum', null], ['/forum', ME], ['/beatbox', null], ['/beatbox', ME], [`/profile/${ME.id}`, ME], ['/stream', ME]]) {
+    for (const [account, paths] of [[null, ['/forum', '/beatbox']], [ME, ['/forum', '/beatbox', `/profile/${ME.id}`, '/stream']]]) {
+      let at = paths[0];
       const watch = (response) => {
         const url = decodeURIComponent(response.url().replace(BASE, ''));
         if (!/^\/(assets\/|_next\/image\?url=\/assets|api\/screens\/devices)/.test(url)) return;
         asked += 1;
-        if (response.status() >= 400) refused.add(`${response.status()} ${url.split('&')[0]}`);
+        if (response.status() < 400) return;
+        if (url.startsWith('/api/screens/devices')) devices.push(at);
+        else refused.add(`${response.status()} ${url.split('&')[0]}`);
       };
-      const { context } = await open(browser, path, { account, watch });
+      // One tab, walked from page to page, as a person does.
+      const { context, page } = await open(browser, at, { account, watch });
       try {
-        await sleep(12000);
+        for (const [index, path] of paths.entries()) {
+          at = path;
+          if (index > 0) await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: SLOW });
+          await sleep(12000);
+        }
       } finally {
         await context.close();
       }
     }
-    console.log(`  ${asked} art and device requests answered, ${refused.size} different refusals`);
+    console.log(`  ${asked} art and device requests answered, ${refused.size} different refusals; screens refused on: ${devices.join(' ') || 'none'}`);
     assert.deepEqual([...refused].sort(), [], `refused or not found: ${[...refused].sort().join(', ')}`);
+    // Not asserted: the mock accounts carry no token, so there is no account to remember the answer against.
+    // That memory is proved with a token in Temp/check-doomed-requests.cjs.
   },
 };
 
