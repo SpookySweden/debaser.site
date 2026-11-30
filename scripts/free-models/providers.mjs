@@ -7,7 +7,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { gamingPc } from './pc.mjs';
 
-export const LOCAL_MODEL = 'qwen2.5-coder:14b';
+export const LOCAL_MODEL = 'gemma4:12b';
 const LOCAL_CTX = 12288;
 const ANSWER_ROOM = 1500;
 const MAX_VRAM_MB = 3000;

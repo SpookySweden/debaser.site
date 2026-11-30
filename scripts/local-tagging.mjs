@@ -1,6 +1,6 @@
 /*
- * LOCAL-TAGGING (Luke, 2026-11-30: "Local model tags the old backlog"): the gaming PC's local model (Ollama, qwen2.5-coder:14b)
- * puts words on the OLD untagged search results and saved items, free, when the PC is idle. Haiku keeps tagging new ones.
+ * LOCAL-TAGGING (Luke, 2026-11-30: "Local model tags the old backlog"): the gaming PC's local model (Ollama, the one the free
+ * models keep: gemma4:12b, which worded 16 of 20 items beside qwen2.5-coder's 1 on 2026-11-30) puts words on the OLD untagged search results and saved items, free, when the PC is idle. Haiku keeps tagging new ones.
  *
  *   npm run local-tagging -- --dry --limit 20     show the words next to the titles, save nothing
  *   npm run local-tagging -- --limit 500          tag up to 500 and save them
@@ -23,11 +23,15 @@ import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import { createClient } from '@supabase/supabase-js';
 import { judge } from './local-tagging-rules.mjs';
+import { localModel } from './free-models/providers.mjs';
+import { makeState } from './free-models/state.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const HOST = process.env.LOCAL_TAGGING_HOST ?? 'gaming-pc';
-const MODEL = 'qwen2.5-coder:14b';
+// The model the free models keep (`local-model.json`). LOCAL_TAGGING_MODEL puts another installed one beside it on a --dry run.
+const MODEL = process.env.LOCAL_TAGGING_MODEL ?? localModel(makeState().dir);
+const THINKS = /^(qwen3|gemma4|deepseek|nemotron)/.test(MODEL);
 const MAX_VRAM_MB = 3000;
 const PER_ITEM_MS = 60_000;
 
@@ -97,6 +101,8 @@ async function ask(port, item, requestFor) {
       model: MODEL,
       stream: false,
       keep_alive: '5m',
+      // A model that thinks out loud first takes minutes an item on this card.
+      ...(THINKS ? { think: false } : {}),
       format: { type: 'object', properties: { words: { type: 'array', items: { type: 'string' } } }, required: ['words'] },
       options: { temperature: 0.2, num_ctx: 4096 },
       messages: [{ role: 'system', content: request.system }, ...request.messages],
@@ -166,6 +172,8 @@ async function main() {
         fromSaved = false;
         round = (await store.seen(Math.min(want, 100 + rejected.size)))      .filter((item) => !rejected.has(item.id) && !tagged.some((t) => t.id === item.id));
       }
+      // A dry run is for comparing: fill it up from the seen items, so there is enough to look at.
+      if (DRY && fromSaved && round.length > 0 && round.length < LIMIT) round = round.concat((await store.seen(LIMIT)).filter((item) => !round.some((r) => r.id === item.id)));
       round = round.slice(0, LIMIT - tagged.length);
       if (round.length === 0) {
         say('No new waiting items in reach (the rest were rejected or none are left).');

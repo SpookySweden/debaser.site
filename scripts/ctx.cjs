@@ -2,7 +2,8 @@
 /*
  * The context finder (Luke, 2026-11-27: "Build it"). Instead of reading whole SPECs, a session asks for a topic and
  * gets one page: the SPECs and docs about it (title, date, the headings that match), the rule lines, Luke's standing
- * decisions, his quoted words in those files, and the recent commits.
+ * decisions, his quoted words in those files, the code files about it (from the free models' code map) and the recent
+ * commits.
  *
  *   node scripts/ctx.cjs <words...>     a digest for a topic, e.g. `node scripts/ctx.cjs rooms queue`
  *   node scripts/ctx.cjs --index        rewrites docs/INDEX.md, the map of every SPEC, doc, rule file and skill
@@ -138,6 +139,18 @@ function digest(words) {
     print(`- ${s.file} (${lastChanged(s.f)}, ≈${s.tokens} tokens): ${s.title}`);
     for (const h of s.heads.slice(0, 6)) print(`    § ${h}`);
     for (const q of s.quotes.slice(0, 3)) print(`    " ${q}`);
+  }
+
+  // The code files about it, from the free models' code map (no model is asked; left out where there is no map).
+  try {
+    const found = execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'free-models', 'code-map.mjs'), 'find', terms.join(' ')], { cwd: ROOT, encoding: 'utf8', timeout: 30000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (found && !found.startsWith('Nothing')) {
+      print('');
+      print('## Code, from the code map (`node scripts/free-models/code-map.mjs show <file>` for one)');
+      print(found.split('\n').map((l) => '- ' + l).join('\n'));
+    }
+  } catch {
+    // No code map on this machine.
   }
 
   print('');
