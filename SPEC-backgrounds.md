@@ -335,6 +335,21 @@ and sparse between systems, with nothing ever happening there; `app/lib/backdrop
 - **How:** its own seeded generator (so nothing else's chances change); a few dozen cells a frame at most, so it costs next to
   nothing.
 
+As built, step 3 (CLOSE UP; picked because step 2's zoomed-in shot showed the sun as a flat white disc with a ring of dither, and
+a planet's ring as a dark scratch across it; `app/lib/backdrops/starfieldplus/closeup.ts`):
+- **What you see, only when a body is big on the screen** (a sun more than 8 cells in radius, a planet more than 5; far views are
+  untouched): the sun has a surface. Its heat colour deepens toward the edge in dithered rings (the middle is bright), granulation
+  mottles it, a few dark sunspots sit on it, and all of it turns slowly with the sun's spin. Round it a corona: streamers of dithered
+  haze reaching out into the dark, turning slowly (GLOW still sets how far; GLOW 0 takes the corona away). Big planets: gas giants
+  are striped, bands tipped at their own angle with dithered edges; rocky ones have dark patches that turn slowly, like seas and
+  land; both keep the lit and night sides. A ringed planet shows three rings with gaps, the back halves behind the planet, the
+  fronts before it. A planet's ring no longer reads as one dark scratch.
+- No new knob: it shows only close up, and there is nothing to choose. **With the close-up switched off in the check, the sky is
+  step 2's, dot for dot** (fingerprints at 40 and 900 steps), and a far view with nothing big in it is the same with it on.
+- Binary suns were left out: a second sun would change the orbits of the systems that have one (the universe is fixed by its seed).
+- Simulated, per the art rule: one seeded noise map on a sphere, read by longitude and latitude, plus a table of streamers; nothing
+  drawn by hand. **How:** the map is built once; a big sun costs one arcsine a cell and two table lookups (drive: 60.1 frames a second with a big sun in view, main thread 233 ms a second against 221 drifting, SERVER quiet).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

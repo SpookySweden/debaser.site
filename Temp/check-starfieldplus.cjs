@@ -11,7 +11,7 @@
  * jump; long runs stay finite); knobs, looks and parties in range; and what a step and a picture cost at 1920 x 1080.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -739,7 +739,13 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     ST.renderStars(st, v, px, palette);
     return crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
   };
+  // (With the close-up of step 3 switched off: it only changes what is drawn once a body is big.)
+  const CL = require(path.join(OUT, 'starfieldplus/closeup.js')).CLOSE;
+  const kept = { ...CL };
+  CL.sun = Infinity;
+  CL.planet = Infinity;
   assert.deepEqual(cases.map((c) => printOf({ ...c, galaxy: 0 })), STEP5, 'GALAXY 0: the same sky as before, dot for dot');
+  Object.assign(CL, kept);
   assert.notEqual(printOf({ galaxy: 60 }), STEP5[0], 'GALAXY 60 changes it');
 
   // The knob: in SKY, 0 to 100, 60 to start with, and every look has it at 60 (POP too: Luke's own knobs, plus the galaxy).
@@ -867,7 +873,13 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     ST.renderStars(st, v, px, palette);
     return crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
   };
+  // (With the close-up of step 3 switched off: it only changes what is drawn once a body is big.)
+  const CL = require(path.join(OUT, 'starfieldplus/closeup.js')).CLOSE;
+  const kept = { ...CL };
+  CL.sun = Infinity;
+  CL.planet = Infinity;
   assert.deepEqual(cases.map((c) => printOf({ ...c, moments: 0 })), STEP1, 'MOMENTS 0: the same sky as step 1, dot for dot');
+  Object.assign(CL, kept);
   assert.notEqual(printOf({ moments: 100 }), STEP1[0], 'MOMENTS 100 changes fifteen seconds of sky');
   // The still frame shown when motion is off (30 steps) never has one: nothing in the first seconds.
   assert.equal(printOf({ moments: 100 }, 30), printOf({ moments: 0 }, 30), 'nothing happens in the first seconds (the still frame)');
@@ -985,6 +997,142 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.ok(gone, 'a comet was turned off');
 }
 
+/* ------------------------------------------------------------------ 9. CLOSE UP (STARFIELDPLUS-2 step 3, 2026-11-30) */
+{
+  const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
+  const crypto = require('node:crypto');
+  const box = { x0: 100, y0: 20, x1: 220, y1: 160 };
+  const fixed = { w: W, h: H, pointer: null, solids: [box], random: () => 0.5 };
+  // With the close-up switched off the sky is step 2's (73c42397) dot for dot; on, a far view with nothing big in it is too.
+  const STEP2 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
+  const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
+  const printOf = (changes, steps = 900) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes, moments: 0 });
+    const st = ST.newStars(W, H);
+    const px = new Uint32Array(W * H);
+    for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
+    ST.renderStars(st, v, px, palette);
+    return crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
+  };
+  const was = { ...C.CLOSE };
+  C.CLOSE.sun = Infinity;
+  C.CLOSE.planet = Infinity;
+  assert.deepEqual(cases.map((c) => printOf(c)), STEP2, 'CLOSE UP off: the same sky as step 2, dot for dot');
+  Object.assign(C.CLOSE, was);
+  assert.equal(printOf(cases[1]), STEP2[1], 'a far view with nothing big in it is unchanged by the close-up');
+  assert.notEqual(printOf(cases[0]), STEP2[0], 'a big sun or planet in the view is drawn with its surface');
+
+  // A visit: the sun big and in the middle.
+  const [CW, CH] = [640, 360];
+  const env = envOf(CW, CH);
+  const values = vals({ moments: 0 });
+  const state = fresh(values, 30, env);
+  engine.action(state, 'nearest', values, env);
+  for (let n = 0; n < 300; n += 1) engine.step(state, values, env);
+  for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-in', values, env);
+  for (let n = 0; n < 60; n += 1) engine.step(state, values, env);
+  const draw = (s = state, v = values) => {
+    const px = new Uint32Array(CW * CH);
+    ST.renderStars(s, v, px, palette);
+    ST.renderStars(s, v, px, palette);
+    return px;
+  };
+  const shine = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
+  const a = draw();
+  const [cx, cy, r] = [CW / 2, CH / 2, state.sunR];
+  assert.ok(r > C.CLOSE.sun, `the sun is big on the screen (radius ${r.toFixed(1)} cells)`);
+  const cells = (from, to, each) => {
+    for (let y = Math.max(0, Math.floor(cy - r * to)); y <= Math.min(CH - 1, Math.ceil(cy + r * to)); y += 1) {
+      for (let x = Math.max(0, Math.floor(cx - r * to)); x <= Math.min(CW - 1, Math.ceil(cx + r * to)); x += 1) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
+        if (d >= from && d < to) each(y * CW + x);
+      }
+    }
+  };
+  const meanShine = (px, from, to) => {
+    let [sum, count] = [0, 0];
+    cells(from, to, (i) => {
+      sum += shine(px[i]);
+      count += 1;
+    });
+    return sum / count;
+  };
+  const [middle, rim] = [meanShine(a, 0, 0.4), meanShine(a, 0.85, 0.98)];
+  assert.ok(middle > rim * 1.25, `limb darkening: the middle is brighter than the edge (${middle.toFixed(0)} against ${rim.toFixed(0)})`);
+  const tones = new Set();
+  cells(0, 0.9, (i) => tones.add(a[i]));
+  assert.ok(tones.size >= 5 && tones.size <= 12, `the disc is not flat, and holds only the sun's own tones, no orbit dots (${tones.size} tones)`);
+
+  // It turns: later the surface is not the same (the sun's spin runs on the forward clock, TIME or not).
+  state.clock += 20;
+  const b = draw();
+  let moved = 0;
+  cells(0, 0.8, (i) => {
+    if (a[i] !== b[i]) moved += 1;
+  });
+  assert.ok(moved > 40, `the granulation and spots turn with time (${moved} cells moved)`);
+  // The corona: haze outside the disc, gone with GLOW 0.
+  const hazeOf = (px) => {
+    let n = 0;
+    cells(1.05, 1.5, (i) => {
+      if (px[i] !== 0) n += 1;
+    });
+    return n;
+  };
+  const haze = hazeOf(b);
+  assert.ok(haze > r * 6, `a corona round the disc (${haze} cells)`);
+  const none = hazeOf(draw(state, vals({ moments: 0, glow: 0 })));
+  assert.ok(none < haze * 0.3, `GLOW 0 takes the corona away (${none} against ${haze})`);
+
+  // A big planet has stripes (a gas giant) or turning patches, a dim night side.
+  const disc = (bands, tilt, spin) => {
+    const px = new Uint32Array(200 * 200);
+    C.bandedDisc(px, 200, 200, 100, 100, 60, 0.6, 0, -0.8, palette.mint, E.pixel(10, 20, 10), bands, tilt, spin, 3, palette.white);
+    return px;
+  };
+  const colours = (px) => new Set(Array.from(px).filter((p) => p !== 0)).size;
+  assert.ok(colours(disc(5, 0.3, 0)) >= 5, 'a gas giant is striped');
+  assert.ok(colours(disc(0, 0, 0)) >= 4, 'a rocky one has patches');
+  assert.notDeepEqual(Array.from(disc(0, 0, 0)), Array.from(disc(0, 0, 3)), 'the patches turn with its spin');
+  assert.ok(shine(disc(5, 0.3, 0)[100 * 200 + 45]) < shine(disc(5, 0.3, 0)[100 * 200 + 150]) * 0.6, 'the night side is dim');
+
+  // Rings, close up: three round it, more dots than the one ring far off.
+  const ringed = (() => {
+    const s = fresh(values, 30, env);
+    for (let n = 0; n < 250; n += 1) {
+      engine.action(s, n === 0 ? 'nearest' : 'next', values, env);
+      const p = s.systems[s.visit.system].planets.findIndex((pl, i) => pl.ring && pl.radius > 0.5 && i < Math.round(values.planets));
+      if (p < 0) continue;
+      for (let m = 0; m < 300; m += 1) engine.step(s, values, env);
+      for (let m = 0; m <= p; m += 1) engine.action(s, 'follow', values, env);
+      for (let m = 0; m < 200; m += 1) engine.step(s, values, env);
+      // Far enough out that the rings are on the screen, near enough that the planet is big.
+      for (let m = 0; m < 30 && (draw(s), s.pickR[p] > 22); m += 1) {
+        engine.action(s, 'zoom-out', values, env);
+        for (let q = 0; q < 8; q += 1) engine.step(s, values, env);
+      }
+      if (s.pickR[p] > 9 && s.pickR[p] <= 22) return { s, p };
+    }
+    return null;
+  })();
+  assert.ok(ringed !== null, 'found a big ringed planet to look at');
+  {
+    const { s, p } = ringed;
+    const [px0, py0, pr] = [s.pickX[p], s.pickY[p], s.pickR[p]];
+    const near = draw(s);
+    C.CLOSE.planet = Infinity;
+    const far = draw(s);
+    Object.assign(C.CLOSE, was);
+    let added = 0;
+    for (let y = 0; y < CH; y += 1) {
+      for (let x = 0; x < CW; x += 1) {
+        if (Math.hypot(x - px0, y - py0) > pr * 1.1 && near[y * CW + x] !== 0 && far[y * CW + x] === 0) added += 1;
+      }
+    }
+    assert.ok(added > pr * 3.5, `close up a ringed planet has more rings round it (${added} ring cells, where the old one-ring look had none, round a planet ${pr.toFixed(0)} cells across)`);
+  }
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -1042,4 +1190,5 @@ console.log('  find      : NEAREST arrives and faces the sun, turns by itself an
 console.log('  powers    : untouched costs nothing, FLING holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
 console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
+console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

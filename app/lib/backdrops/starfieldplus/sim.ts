@@ -1,6 +1,7 @@
 import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
+import { bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import {
@@ -1064,6 +1065,10 @@ const scratch = {
   lz: new Float32Array(MOST_DRAWN),
   /** Which system and planet, for a ring. -1: no ring. */
   ring: new Int32Array(MOST_DRAWN),
+  /** Close up (`./closeup.ts`): stripes on a big planet (0: patches instead), their tilt, and which one it is for its own turn. */
+  bands: new Uint8Array(MOST_DRAWN),
+  tilt: new Float32Array(MOST_DRAWN),
+  which: new Int32Array(MOST_DRAWN),
   system: new Int32Array(MOST_DRAWN),
   wx: new Float32Array(MOST_DRAWN),
   wy: new Float32Array(MOST_DRAWN),
@@ -1215,6 +1220,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.colour[drawn] = fade < 1 ? mix(black, sunCol, fade) : sunCol;
       s.night[drawn] = mix(sunCol, white, 0.6);
       s.ring[drawn] = -1;
+      s.which[drawn] = k;
       s.system[drawn] = k;
       drawn += 1;
       // A warp jump, or a rush: the sun streaks back along the way it came, longer with WARP.
@@ -1271,6 +1277,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.ly[drawn] = -(tx * camera.ux + ty * camera.uy + tz * camera.uz) / length;
       s.lz[drawn] = (tx * camera.fx + ty * camera.fy + tz * camera.fz) / length;
       s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
+      s.which[drawn] = k * 16 + p + 1;
+      s.bands[drawn] = planet.radius > 0.36 ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
+      s.tilt[drawn] = (((planet.tone * 53.3) % 1) - 0.5) * 0.9;
       s.system[drawn] = k;
       s.wx[drawn] = px;
       s.wy[drawn] = py;
@@ -1296,6 +1305,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;
         s.lz[drawn] = (mx * camera.fx + my * camera.fy + mz * camera.fz) / ml;
         s.ring[drawn] = -1;
+        s.bands[drawn] = 0;
+        s.which[drawn] = 0;
         s.system[drawn] = k;
         drawn += 1;
       }
@@ -1318,6 +1329,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     s.depth[drawn] = where.depth;
     s.rad[drawn] = rad;
     s.ring[drawn] = -1;
+    s.bands[drawn] = 0;
+    s.which[drawn] = 0;
     s.system[drawn] = -1;
     if (b.kind === SUN) {
       s.kind[drawn] = 0;
@@ -1347,6 +1360,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (s.kind[n] === 0) {
       const r = s.rad[n];
       if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
+      else if (r > CLOSE.sun) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
       else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
       continue;
     }
@@ -1356,7 +1370,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
     const ring = s.ring[n];
     if (ring >= 0) drawRing(pixels, state, n, ring, size, true);
-    litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
+    if (s.kind[n] === 1 && s.rad[n] > CLOSE.planet) bandedDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white);
+    else litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
     if (ring >= 0) drawRing(pixels, state, n, ring, size, false);
   }
   if (sb.touched) {
@@ -1373,16 +1388,20 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   const { w, h, camera } = state;
   const s = scratch;
   const planet = state.systems[s.system[n]].planets[p];
-  const reach = planet.radius * size * 2.1;
-  const dots = Math.max(12, Math.min(90, Math.round(s.rad[n] * 9)));
-  const colour = mix(pixel(0, 0, 0), s.colour[n], 0.55);
-  for (let d = 0; d < dots; d += 1) {
-    const turn = (d / dots) * Math.PI * 2;
-    const [c, sn] = [Math.cos(turn) * reach, Math.sin(turn) * reach];
-    project(camera, s.wx[n] + planet.px * c + planet.qx * sn, s.wy[n] + planet.py * c + planet.qy * sn, s.wz[n] + planet.pz * c + planet.qz * sn, w, h, where);
-    if (where.depth < NEAR_PLANE || (where.depth > s.depth[n]) !== behind) continue;
-    const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
-    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+  // Close up (closeup.ts) a ring is three, a gap between them, the middle one the brightest.
+  const close = s.rad[n] > CLOSE.planet;
+  for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
+    const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
+    const dots = Math.max(12, Math.min(close ? 220 : 90, Math.round(s.rad[n] * (close ? 6 + band * 3 : 9))));
+    const colour = mix(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
+    for (let d = 0; d < dots; d += 1) {
+      const turn = (d / dots) * Math.PI * 2;
+      const [c, sn] = [Math.cos(turn) * reach, Math.sin(turn) * reach];
+      project(camera, s.wx[n] + planet.px * c + planet.qx * sn, s.wy[n] + planet.py * c + planet.qy * sn, s.wz[n] + planet.pz * c + planet.qz * sn, w, h, where);
+      if (where.depth < NEAR_PLANE || (where.depth > s.depth[n]) !== behind) continue;
+      const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
+      if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+    }
   }
 }
 

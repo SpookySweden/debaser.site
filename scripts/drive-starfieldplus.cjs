@@ -13,6 +13,7 @@
  *   3. a press on the bare desk is a warp jump (the picture changes far more in a moment than drifting does);
  *   4. the settings window has its sections and knobs, and fits at 1366 x 768 with no scrolling;
  *   4a. GALAXY (STARFIELDPLUS-2 step 1): its knob, and at 100 more of the sky lit than at 0; MOMENTS (step 2): its knob, at 50;
+ *   4a'. CLOSE UP (STARFIELDPLUS-2 step 3): a big sun on the screen still runs at a smooth frame rate;
  *   4b. RUSH: it flies far faster than drifting, still fills the view after a long flight, what it costs, and calms back to DRIFT;
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
@@ -287,6 +288,11 @@ async function main() {
     await keep(page, 'u');
     const nearer = (await census(page, 'u')).lit;
     await shot(page, 'find-zoom');
+    // CLOSE UP (STARFIELDPLUS-2 step 3): the sun big on the screen with its surface and corona must still run.
+    const closeCost = await cost(page, 3);
+    console.log(`      CLOSE UP (a big sun): ${closeCost.fps.toFixed(1)} frames a second (95% of frames within ${closeCost.p95.toFixed(1)} ms); main thread busy ${closeCost.busy.toFixed(0)} ms a second, scripts ${closeCost.script.toFixed(0)} ms`);
+    assert.ok(closeCost.fps > 30, `a big sun still runs smoothly (${closeCost.fps.toFixed(1)} frames a second)`);
+    pass(`close up: ${closeCost.fps.toFixed(1)} frames a second with the sun big`);
     assert.ok(nearer !== farOff, `the wheel changes how near it is (${farOff} cells lit, then ${nearer})`);
     pass(`wheel: ${farOff} cells lit, then ${nearer} nearer in`);
     await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
