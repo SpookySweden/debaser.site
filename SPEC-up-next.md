@@ -1,6 +1,6 @@
 # SPEC: UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28)
 
-Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY, step 6 (thumbs) and step 7 (the bigger algorithm, 2026-11-30) built; steps 5, 8 and 9 not built. Each build step below is its own push.
+Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY, step 6 (thumbs) and step 7 (the bigger algorithm) and step 5 (the reader, 2026-11-30) built; steps 8 and 9 not built. Each build step below is its own push.
 
 ## What Luke asked for (2026-11-28, typed to the coordinator, word for word)
 "add your youtube to queue search and start a new research project to first alter the algorithms efficiency, by drawing from more
@@ -139,7 +139,13 @@ are kept in the browser (a table only if Luke asks for them to follow him). Watc
 3. **UP NEXT in stream rooms** (`WatchRoom.tsx` `moveOn`, where the queue's end writes the black screen), and the tab renamed QUEUE.
    No database, no thumbs yet.
 4. **UP NEXT on the player bar** (it stops instead of walking the shelf).
-5. **UP NEXT in the reader** (a finish is already detected: `app/lib/books/reading-places.ts` `finishedAfter`).
+5. **UP NEXT in the reader** (a finish is already detected: `app/lib/books/reading-places.ts` `finishedAfter`). **Built 2026-11-30**
+   (`up-next-books.ts` pure, `use-up-next-books.ts`, `ReaderPage.tsx` + `ReaderUpNext.tsx`): finishing a book while the page is there
+   puts up to three free books under the page (CARRY ON = same author, LIKE THIS = the title's words, SOMETHING ELSE = your book
+   taste), found through BOOKS' own search: a Project Gutenberg copy or a library's free Archive scan; never borrow-only or
+   link-only. Same cards, thumbs and taste as step 7. The key reads [ OPEN ]; AUTOPLAY's countdown only OPENS the first card's
+   book (never a download beyond opening it). **Standard Ebooks is NOT a source yet**: the site has no adapter or reader route for it
+   (a new server host, `app/api/web/book/**`): needs its own step and Luke's word.
 6. **Thumbs** (database 1, after the typed OK) and /privacy.
 7. **The main algorithm** (database 2) and /privacy. **Built 2026-11-30** (`up-next-taste.ts` pure, `up-next-learned.ts` reads; plays,
    skips, finishes, replays, follows, song likes and BARR, thumbs, BROWSER's video and music pages behind the PRIVACY switch;

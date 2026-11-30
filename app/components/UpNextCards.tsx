@@ -31,7 +31,7 @@ const MARK: Record<string, MediaMarkKind> = { video: 'video', book: 'text', musi
  * neither).
  */
 /** What the keys say under [ EXPLAIN ], where the room's words don't fit (the player bar): what it does, and when. */
-export type UpNextWords = { key: readonly [string, string]; close: readonly [string, string] };
+export type UpNextWords = { key: readonly [string, string]; close: readonly [string, string]; /** What the key reads where it is not PLAY (the reader's OPEN). */ label?: string };
 
 export default function UpNextCards({
   state,
@@ -93,6 +93,7 @@ export default function UpNextCards({
               keyKind={keyKind}
               onPress={onPress}
               help={words?.key}
+              label={words?.label}
               rates={state.rates}
               counting={at === 0 && autoplay ? { ending: state.ending, state: { on, keyKind, ...auto, cards: state.cards.length } } : null}
             />
@@ -113,6 +114,7 @@ function Card({
   keyKind,
   onPress,
   help,
+  label,
   rates,
   counting,
 }: {
@@ -120,6 +122,7 @@ function Card({
   keyKind: UpNextKey;
   onPress: (card: Candidate) => Promise<string | null>;
   help?: readonly [string, string];
+  label?: string;
   rates: boolean;
   counting: Counting;
 }) {
@@ -172,7 +175,7 @@ function Card({
           )}
           data-up-next-key={keyKind}
         >
-          [ {words ?? (keyKind === 'play' ? '▶ PLAY' : '+ ADD')} ]
+          [ {words ?? (label ?? (keyKind === 'play' ? '▶ PLAY' : '+ ADD'))} ]
         </button>
       ) : null}
       {rates ? <Thumbs card={card} /> : null}

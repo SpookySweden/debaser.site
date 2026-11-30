@@ -84,6 +84,8 @@ import { useForum } from '../ForumProvider';
 import HighlightBar, { type BarSpot } from './HighlightBar';
 import { BookmarkList, ContentsList, HighlightList, LookSettings, Panel, SearchBox, type PanelName, type SearchGroup } from './ReaderPanels';
 import ReadingShelf from './ReadingShelf';
+import ReaderUpNext from './ReaderUpNext';
+import type { FinishedBook } from '../../lib/watch/use-up-next-books';
 import { noteHistory } from '../../lib/recommender/history';
 import { notePlay } from '../../lib/history/plays';
 import { pokeCompanion } from '../../lib/companion/events';
@@ -345,6 +347,9 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
   const [title, setTitle] = useState('');
   /** The book's author as FOR YOU's history notes it, kept for the FINISHED note made inside the engine's callback. */
   const historyMaker = useRef('');
+  /** The book finished while this page was here: UP NEXT offers three books under the page (SPEC-up-next.md step 5). */
+  const [finishedBook, setFinishedBook] = useState<FinishedBook | null>(null);
+  const authorOf = useRef('');
   const [settings, setSettings] = useState<ReaderSettings>(DEFAULT_SETTINGS);
   const [location, setLocation] = useState<Location>({ fraction: 0, chapter: '', chapterHref: null, timeLeft: '', cfi: null, page: 0 });
   const [dragging, setDragging] = useState<number | null>(null);
@@ -442,7 +447,12 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
     let live = true;
     fetch(`/api/web/book/info?ref=${encodeURIComponent(bookRef)}`)
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { item?: { title?: string } } | null) => live && body?.item?.title && setTitle(body.item.title))
+      .then((body: { item?: { title?: string; creator?: string } } | null) => {
+        if (!live) return;
+        // The author, for UP NEXT's CARRY ON when the book is finished.
+        authorOf.current = body?.item?.creator ?? '';
+        if (body?.item?.title) setTitle(body.item.title);
+      })
       .catch(() => undefined);
     return () => {
       live = false;
@@ -1094,6 +1104,7 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
             if (finishedAt && !held?.finishedAt && !own && bookRef) {
               noteHistory({ kind: 'book', ref: bookRef, title: savedTitle.current, maker: historyMaker.current, words: [], action: 'finished' });
               pokeCompanion('cheer');
+              setFinishedBook({ ref: bookRef, title: savedTitle.current, author: historyMaker.current || authorOf.current, at: Date.now() });
             }
             const save: PlaceSave = {
               cfi,
@@ -1750,6 +1761,8 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
           </button>
         ) : null}
       </div>
+
+      <ReaderUpNext finished={finishedBook} />
 
       {!focus && phase === 'viewer' ? (
         <footer className="border-t border-ink bg-sun-pale px-2 py-1 text-label text-ink-quiet">THE INTERNET ARCHIVE&apos;S OWN VIEWER: THIS BOOK HAS NO EPUB FOR THE SITE&apos;S READER.</footer>

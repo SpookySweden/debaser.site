@@ -92,7 +92,11 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   play again or play one after another, your song likes and BARRs, thumbs and (while a switch on the PRIVACY tab is on,
   starting on) BROWSER's video and music pages lean UP NEXT, FOR YOU and MEDIA's feed, taste kept per format (column
   `user_history_settings.browser_media_suggests`; `up-next-taste.ts`, `up-next-learned.ts`; drive step `learnt`); rooms now
-  tell a finish when the screen reaches the end. Steps 5, 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK.
+  tell a finish when the screen reaches the end. THE READER (step 5) is built (2026-11-30): finishing a book while the page
+  is open puts up to three free books (Gutenberg, free Archive scans; CARRY ON = same author) under the page with the same
+  cards, thumbs and taste, and AUTOPLAY's ten seconds only opens the first card's book (`up-next-books.ts`,
+  `ReaderUpNext.tsx`; drive step `reader` on a local mock server with a made-up book; Standard Ebooks is not a source yet:
+  no adapter). Steps 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in

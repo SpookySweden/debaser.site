@@ -944,11 +944,147 @@ async function learnt(browser) {
   await context.close();
 }
 
+/* --- the reader: a finished book offers three books ------------------------------------------------ */
+
+const { crc32 } = require('node:zlib');
+/** A tiny EPUB made here (a stored zip): three short chapters of made-up words. */
+function miniEpub() {
+  const chapter = (n) => `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>c${n}</title></head><body><h1>CHAPTER ${n}</h1>${Array.from({ length: 14 }, (_, p) => `<p>Drive page text number ${n}.${p}, made up for the drive and nobody's book at all, long enough to fill a line or two of the page.</p>`).join('')}</body></html>`;
+  const files = [
+    ['mimetype', 'application/epub+zip'],
+    ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+    ['OEBPS/content.opf', `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">drive-book</dc:identifier><dc:title>THE DRIVE ENDING TALE</dc:title><dc:language>en</dc:language><dc:creator>Lewis Carroll</dc:creator><meta property="dcterms:modified">2026-11-30T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${[1, 2, 3].map((n) => `<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${[1, 2, 3].map((n) => `<itemref idref="c${n}"/>`).join('')}</spine></package>`],
+    ['OEBPS/nav.xhtml', `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>nav</title></head><body><nav epub:type="toc"><ol>${[1, 2, 3].map((n) => `<li><a href="c${n}.xhtml">Chapter ${n}</a></li>`).join('')}</ol></nav></body></html>`],
+    ...[1, 2, 3].map((n) => [`OEBPS/c${n}.xhtml`, chapter(n)]),
+  ];
+  const parts = [];
+  const central = [];
+  let at = 0;
+  for (const [name, text] of files) {
+    const data = Buffer.from(text, 'utf8');
+    const label = Buffer.from(name, 'utf8');
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x21, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(label.length, 26);
+    const head = Buffer.alloc(46);
+    head.writeUInt32LE(0x02014b50, 0);
+    head.writeUInt16LE(20, 4);
+    head.writeUInt16LE(20, 6);
+    head.writeUInt16LE(0x21, 14);
+    head.writeUInt32LE(crc, 16);
+    head.writeUInt32LE(data.length, 20);
+    head.writeUInt32LE(data.length, 24);
+    head.writeUInt16LE(label.length, 28);
+    head.writeUInt32LE(at, 42);
+    parts.push(local, label, data);
+    central.push(head, label);
+    at += 30 + label.length + data.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, directory, end]);
+}
+
+const BOOK_REF = 'books:OL50W-pg50';
+const bookItem = (id, title, creator, more = {}) => {
+  const [platform, externalId] = id.split(/:(.+)/);
+  return { id, platform, externalId, kind: 'text', url: `https://openlibrary.org/${externalId}`, canonicalUrl: `https://openlibrary.org/${externalId}`, title, creator, publishedAt: '1900-01-01T00:00:00Z', fetchedAt: '2026-11-30T00:00:00Z', ...more };
+};
+/** What every BOOKS search finds here: two free ones, a scan, one lent only, the one just read, and one read three days ago. */
+const BOOK_FINDS = [
+  bookItem('books:OL51W-pg51', 'THROUGH THE LOOKING GLASS', 'Carroll, Lewis'),
+  bookItem('books:OL52W-pg52', 'PETER PAN', 'J. M. Barrie'),
+  bookItem('books:OL53W-pg53', 'HARPOON WHALING', 'Herman Melville'),
+  bookItem('internet_archive:drive-scan', 'MOBY SCAN', 'Herman Melville'),
+  bookItem('books:OL54W', 'LENT BOOK', 'Somebody Else', { book: { editions: 3 } }),
+  bookItem(BOOK_REF, 'THE DRIVE ENDING TALE', 'Lewis Carroll'),
+];
+const bookPlay = (ref, title, maker, days) => ({
+  id: `drive-book-${ref}`, kind: 'book', ref, title, maker, picture: null, how: 'reader', whereLabel: 'THE READER', whereHref: `/read/${ref}`, addedBy: null, addedByName: '',
+  roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: new Date(Date.now() - days * 86400000).toISOString(), stoppedAt: null, leftAtSeconds: null, lengthSeconds: null,
+});
+
+/** The reader at a book of its own: a context that serves the book and its searches from here, and reads it to its end. */
+async function finishedBook(browser, who, { autoplay: on }) {
+  const context = await newContext(browser, { autoplay: on, viewport: { width: 1280, height: 900 } });
+  await context.addInitScript((plays) => localStorage.setItem('debaser.plays.mock.v1', plays), JSON.stringify([bookPlay('books:OL53W-pg53', 'HARPOON WHALING', 'Herman Melville', 3)]));
+  const epub = miniEpub();
+  const asked = [];
+  await context.route(/\/api\/web\/book\/epub/, (route) => route.fulfill({ status: 200, contentType: 'application/epub+zip', body: epub }));
+  await context.route(/\/api\/web\/book\/info/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: BOOK_FINDS[5] }) }));
+  await context.route(/\/api\/web\/search/, (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get('q'));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: BOOK_FINDS, statuses: [], nextCursor: null }) });
+  });
+  const page = await newPage(context, who);
+  await page.goto(`${BASE}/read/${BOOK_REF}`, { waitUntil: 'domcontentloaded' });
+  const percent = () => page.locator('[data-reader-percent]').innerText().then((text) => Number.parseInt(text, 10)).catch(() => 0);
+  await page.waitForSelector('[data-reader-percent]', { timeout: 180000 });
+  await page.waitForFunction(() => document.querySelector('foliate-view') !== null, null, { timeout: 60000 });
+  await sleep(2500);
+  for (let turn = 0; turn < 150 && (await percent()) < 100; turn += 1) {
+    await page.evaluate(() => document.querySelector('foliate-view')?.next());
+    await sleep(250);
+  }
+  assert.equal(await percent(), 100, `${who}: the book reaches its last page`);
+  return { context, page, asked };
+}
+const readerCards = (page) =>
+  page.$$eval('[data-reader-up-next] [data-up-next-card]', (items) => items.map((item) => ({ job: item.getAttribute('data-up-next-card'), ref: item.getAttribute('data-up-next-ref'), format: item.getAttribute('data-up-next-format') })));
+
+async function reader(browser) {
+  console.log('READER');
+  let { context, page, asked } = await finishedBook(browser, 'reader, left alone', { autoplay: true });
+  await page.waitForSelector('[data-reader-up-next] [data-up-next="shown"]', { timeout: 30000 });
+  const list = await readerCards(page);
+  note(`asked ${JSON.stringify(asked)}; cards ${list.map((card) => `${card.job} ${card.ref}`).join('; ')}`);
+  assert.equal(list.find((card) => card.job === 'carry')?.ref, 'books:OL51W-pg51', 'CARRY ON is the same author');
+  assert.deepEqual(list.map((card) => card.format), list.map(() => 'book'), 'all books');
+  const refs = list.map((card) => card.ref);
+  for (const never of [BOOK_REF, 'books:OL53W-pg53', 'books:OL54W']) assert.ok(!refs.includes(never), `${never} is not offered`);
+  assert.deepEqual(refs.filter((ref) => ref !== 'books:OL51W-pg51').sort(), ['books:OL52W-pg52', 'internet_archive:drive-scan'], 'the other two are the free ones');
+  pass(`a finished book offers ${list.length} free books, CARRY ON by its author; the book itself, a recent read and a lent-only one are left out`);
+  await page.waitForFunction(() => document.querySelector('[data-reader-up-next] [data-up-next-count]')?.getAttribute('data-up-next-count'), null, { timeout: 15000 });
+  await page.screenshot({ path: join(SHOTS, '10-reader-counting.png') });
+  await page.waitForURL(/\/read\/books:OL51W-pg51/, { timeout: 25000 });
+  pass('AUTOPLAY on, left alone: the first card counted down and opened its book in the reader');
+  await context.close();
+
+  ({ context, page } = await finishedBook(browser, 'reader, a key', { autoplay: true }));
+  await page.waitForFunction(() => document.querySelector('[data-reader-up-next] [data-up-next-count]')?.getAttribute('data-up-next-count'), null, { timeout: 30000 });
+  await page.keyboard.press('Shift');
+  await sleep(13000);
+  assert.ok(page.url().includes(BOOK_REF), 'still on the finished book');
+  assert.ok((await readerCards(page)).length > 0, 'the cards stay');
+  pass('a key press stopped the countdown: nothing opened');
+  await context.close();
+
+  ({ context, page } = await finishedBook(browser, 'reader, off', { autoplay: false }));
+  await page.waitForSelector('[data-reader-up-next] [data-up-next="shown"]', { timeout: 30000 });
+  await sleep(13000);
+  assert.ok(page.url().includes(BOOK_REF), 'AUTOPLAY off: nothing opened');
+  await page.locator('[data-reader-up-next] [data-up-next-card="like"] [data-up-next-key]').click();
+  await page.waitForURL((url) => /\/read\/(books:OL52W-pg52|internet_archive:drive-scan)/.test(url.href), { timeout: 25000 });
+  pass('AUTOPLAY off: nothing opened by itself; OPEN on a card opened its book');
+  await context.close();
+}
+
 (async () => {
   const host = await fileHost();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
   const only = opt('--only', null);
-  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, thumbs, learnt };
+  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, thumbs, learnt, reader };
   let failed = 0;
   for (const [name, step] of Object.entries(steps)) {
     if (only !== null && !only.split(',').includes(name)) continue;
