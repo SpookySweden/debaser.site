@@ -38,6 +38,7 @@ import ProfileCommentPin from './ProfileCommentPin';
 import ProfileCommentWindow from './ProfileCommentWindow';
 import ProfileCustomiserWindow from './ProfileCustomiserWindow';
 import ProfileLetters from './ProfileLetters';
+import ProfileName from './ProfileName';
 import ProfileRoom from './ProfileRoom';
 import ProfileStatusBar from './ProfileStatusBar';
 import ProfileTrackPanel from './ProfileTrackPanel';
@@ -161,10 +162,11 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
         <div className="title-line text-accent-ink">
           {/* The name and nothing else: the window already says it is a profile. In its own
               colour, or the title line's ink when the account has not chosen one: no plate
-              behind it, so a name is never drawn the same colour as the thing it sits on. */}
-          <span style={nameColour === undefined ? undefined : { color: nameColour }}>
+              behind it, so a name is never drawn the same colour as the thing it sits on.
+              Drawn by `ProfileName`, as in every list, so it wears the shade made for this theme. */}
+          <ProfileName author={{ id: userId, displayName }} colour={nameColour} lamp={false} flag={false}>
             {displayName.toUpperCase()}
-          </span>
+          </ProfileName>
           {/* The owner's way into the customiser: clicking your own name lands here, so this page must
               not be a dead end for somebody who came to change it (a test run, 2026-10-30). */}
           {owner ? (
