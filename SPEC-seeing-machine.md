@@ -361,6 +361,14 @@ Each can be changed later by saying so.
     (`COPY_LIFE_SECONDS` in `extension/signin.js`; sooner with its original), renewed each time BROWSER shows the site, so a left-over
     ends by itself within a day. THE DAY IS A DEFAULT the coordinator took on 2026-11-30, NOT YET CHOSEN BY LUKE (the other ways: a new
     `browsingData` permission to take them at once, or leaving them till their own end). Proved by drive-see-signin S2b, S8, S9.
+    No player site left out (R1130-34, 2026-11-30): for the room's THIS LINK WON'T PLAY HERE on SERVER's Edge, a never-copy list (youtube.com,
+    youtube-nocookie.com, google.com, twitch.tv; old copies swept with no press; a SITES page line saying they show signed out) was
+    prepared for 0.9.5 and dropped before it shipped. LUKE, 2026-11-30, typed to UP NEXT: "okay forget the no copy list and old copies
+    taken away, and the sites page line about YOUTUBE, GOOGLE AND TWITCH NEVER EITHER ... we had a working way around this, go back to it
+    immediaitely and change all rules relating to it"; then, in the box, to which way around: "make sure sign ins all work perfectly and
+    by default". So sign-in copy stays on by default for every site the extension may show, YouTube, Google and Twitch included, and a
+    sign-in that breaks something is mended so it works, never fixed by leaving the site signed out (browser.md says so). The room error's
+    cause was not proved when this was written (BROWSER's card).
 85. **HEAR through the extension (0.9.3).** LUKE, 2026-11-29, to building HEAR's no-strip way with the extension: "Build it with
     BROWSER's next version (Recommended)"; 2026-11-30, to "the extension needs one more permission than you OK'd ("offscreen": a hidden
     page inside the extension that does the listening, no warning shown to you) on top of tab capture. Build it, and when?": "Yes, build
