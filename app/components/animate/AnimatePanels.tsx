@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { getEngine } from '../../lib/animate/engine';
 import { DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../../lib/animate/project';
+import { formatStamp } from '../../lib/forum/format';
 import type { ProjectListing } from '../../lib/animate/storage';
 import { useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM, TITLE_BAR } from '../../lib/ui/controls';
@@ -131,7 +132,7 @@ function ProjectsPanel() {
           <ul className="flex flex-col gap-1">
             {versions.map((version) => (
               <li key={version.name} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">{new Date(version.time).toLocaleString()}</span>
+                <span className="min-w-0 flex-1 truncate">{formatStamp(new Date(version.time).toISOString())}</span>
                 <button type="button" className={PLATE_MEDIUM} onClick={() => void getEngine().openVersion(version.name)} {...explain('Opens this older version as a new project of its own.', 'The project you have now stays as it is.')}>
                   [ OPEN A COPY ]
                 </button>

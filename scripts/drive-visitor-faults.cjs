@@ -316,6 +316,35 @@ const STEPS = {
     assert.deepEqual(problems, [], problems.join('; '));
   },
 
+  /* R1130-72: the SETTINGS list shuts when one of its rows opens a window, so it covers none of that window's keys. */
+  async settings(browser) {
+    const { context, page } = await open(browser, '/browser', { account: ME });
+    try {
+      await page.locator('[data-seeing-tabs]').waitFor({ timeout: SLOW });
+      await page.getByRole('button', { name: /SIDE PANEL/ }).first().click();
+      const menu = page.getByRole('menu', { name: 'Profile settings' });
+      const pick = async (row) => {
+        await page.getByRole('button', { name: 'Profile settings' }).click({ timeout: 30000 });
+        await page.getByRole('menuitem', { name: row }).click({ timeout: 30000 });
+      };
+      await pick(/\[ EXTENSION \]/);
+      const key = page.getByRole('button', { name: '[ CHOOSE AN EMPTY FOLDER ]' });
+      await key.waitFor({ timeout: 30000 });
+      // A trial press: everything a real press checks (nothing lies over the key), with no folder picker opened.
+      await key.click({ trial: true, timeout: 8000 }).catch((failure) => {
+        const over = /<[^\n]*intercepts pointer events/.exec(failure.message);
+        throw new Error(`[ CHOOSE AN EMPTY FOLDER ] cannot be pressed: ${over ? over[0].slice(0, 160) : failure.message.split('\n')[0]}`);
+      });
+      assert.equal(await menu.count(), 0, 'the settings list shut when EXTENSION opened');
+      await pick(/\[ PREFERENCES \]/);
+      await page.locator('[data-dock-window="preferences"]').waitFor({ timeout: 30000 });
+      assert.equal(await menu.count(), 0, 'and when PREFERENCES opened');
+      console.log('  EXTENSION and PREFERENCES open with the settings list shut');
+    } finally {
+      await context.close();
+    }
+  },
+
   /* R1130-51: the workbench's saved time is written like the rest of the site's. */
   async time(browser) {
     const { context, page } = await open(browser, `/profile/${ME.id}`, { account: ME });

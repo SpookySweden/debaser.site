@@ -20,6 +20,7 @@ import type { Figure } from '../lib/character/figure';
 import { isRigPresetId, nodeName, RIG_PRESETS, type RigPresetId } from '../lib/character/rig';
 import { useCharacterStore, type Placing } from '../lib/character/store';
 import { saveRefusal } from '../lib/character/structure';
+import { formatStamp } from '../lib/forum/format';
 import { hideFromProfile, loadedCharacter, noteLoadedCharacter, showOnProfile } from '../lib/character/show-on-profile';
 import { useShownCharacter } from '../lib/character/use-shown-character';
 import { PLATE, PLATE_LARGE, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
@@ -220,7 +221,7 @@ export default function CharacterBrowserWindow() {
                   <span className="min-w-40 grow">
                     <span className="font-bold">{character.name}</span>
                     <span className="ml-2 text-ink-quiet">
-                      {presetLabel} :: {shapes} SHAPES :: {new Date(character.savedAt).toLocaleString()}
+                      {presetLabel} :: {shapes} SHAPES :: {formatStamp(character.savedAt)}
                     </span>
                   </span>
 
