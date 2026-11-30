@@ -237,7 +237,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // A star held and dragged must not paint a text selection across whatever it passes (STARFIELD's PRESS A STAR).
       if (engine.id === 'starfield' && values.touch !== 'off') document.addEventListener('selectstart', noSelect);
       if (thread !== null) tell({ type: 'press', x: event.clientX / cell, y: event.clientY / cell });
-      else if (state !== null) engine.press?.(state, event.clientX / cell, event.clientY / cell, sized(), env);
+      else if (state !== null) engine.press?.(state, event.clientX / cell, event.clientY / cell, sized(), env, event.shiftKey);
     };
     const release = () => {
       held = false;
@@ -263,11 +263,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (still) paint();
     };
     const stopActions = onBackdropAction(engine.id, act);
-    // STARFIELDPLUS's FIND: the wheel over the bare desk comes nearer or goes farther from the system the camera goes round,
-    // and with nothing focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`).
+    // STARFIELDPLUS's FIND: the wheel over the bare desk zooms onto what the pointer is over (R1130-41), and with nothing
+    // focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`).
     const universe = engine.id === 'starfieldplus';
     const wheelOver = (event: WheelEvent) => {
-      if (onBare(event.target) && event.deltaY !== 0) act(event.deltaY < 0 ? 'zoom-in' : 'zoom-out');
+      if (onBare(event.target) && event.deltaY !== 0) act(event.deltaY < 0 ? 'wheel-in' : 'wheel-out');
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide' };
     const keyDown = (event: KeyboardEvent) => {

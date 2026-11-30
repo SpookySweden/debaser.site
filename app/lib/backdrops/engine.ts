@@ -50,8 +50,8 @@ export type Engine<State> = {
   render: (state: State, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv) => void;
   /** One of the window's one-press keys. */
   action?: (state: State, action: string, values: Values, env: EngineEnv) => void;
-  /** A press on the bare background, at a cell. */
-  press?: (state: State, x: number, y: number, values: Values, env: EngineEnv) => void;
+  /** A press on the bare background, at a cell; `move`: SHIFT was held (STARFIELDPLUS moves a body only on purpose). */
+  press?: (state: State, x: number, y: number, values: Values, env: EngineEnv, move?: boolean) => void;
   /** A few numbers about the world, for the window's live strips. */
   meters?: (state: State, values: Values, env: EngineEnv) => Reading[];
   /** How many steps to run before the one still frame that is shown when motion is off. */

@@ -17,6 +17,9 @@
  *   4c. MUSIC (step 6): with the bar playing a tone made here, MUSIC 100 lights more of the sky than MUSIC 0; paused, it rests;
  *   4a'. CLOSE UP (STARFIELDPLUS-2 step 3): a big sun on the screen still runs at a smooth frame rate;
  *   4b. RUSH: it flies far faster than drifting, still fills the view after a long flight, what it costs, and calms back to DRIFT;
+ *   4d. PAN, ZOOM AND FOLLOW (R1130-41): out in the open a drag that starts on a sun moves the whole sky (it pans) and starts
+ *       no visit; SHIFT and the same drag moves that one system only; a click on a sun follows it, and it is still followed
+ *       seconds later; the wheel rolled in over a sun flies to it, rolled out far enough goes back to FREE FLIGHT;
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -153,6 +156,36 @@ const census = (page, name) =>
     const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
     return { lit: cells.length - counts.get(ground), colours: counts.size - 1 };
   }, name);
+
+/**
+ * The densest few dots of sky on the bare desk (a sun and its glow), as a point on the screen, or null. Only where a press
+ * counts: on the desk, not on a window. `skip` leaves out a box round a point already used.
+ */
+const densest = (page, skip = null) =>
+  page.evaluate((avoid) => {
+    const canvas = document.querySelector('.backdrop-canvas');
+    const { width: w, height: h } = canvas;
+    const cells = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const counts = new Map();
+    for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    const scale = window.innerWidth / w;
+    let best = null;
+    for (let y = 4; y < h - 4; y += 1) {
+      for (let x = 4; x < w - 4; x += 1) {
+        if (cells[y * w + x] === ground) continue;
+        let lit = 0;
+        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) if (cells[(y + dy) * w + x + dx] !== ground) lit += 1;
+        if (best !== null && lit <= best.lit) continue;
+        const [cx, cy] = [(x + 0.5) * scale, (y + 0.5) * scale];
+        if (avoid !== null && Math.abs(cx - avoid.x) < 160 && Math.abs(cy - avoid.y) < 160) continue;
+        const under = document.elementFromPoint(cx, cy);
+        if (under === null || under.closest('[data-site-window="desk"]') === null || under.closest('[data-site-window="frame"]') !== null) continue;
+        best = { x: cx, y: cy, lit };
+      }
+    }
+    return best;
+  }, skip);
 
 /** Frames a second and the main thread's busy share over a few seconds (Chrome's own counters). */
 async function cost(page, seconds = 5) {
@@ -424,9 +457,9 @@ async function main() {
     );
     assert.ok(Array.isArray(kept) && kept.length >= 1, `the atlas is kept in this browser (${JSON.stringify(kept)})`);
     pass(`DISCOVERY: the atlas holds ${kept.length} system(s) in this browser's own storage`);
-    // A drag on the bare desk turns the view faster than it turns by itself. PRESS goes to LOOK for it: with FLING (the
-    // default) a press near one of the other suns grabs that system, and while something is held the view does not turn
-    // at all (STARFIELDPLUS-2 step 1 caught this: where NEAREST lands decides whether a sun sits under the drag).
+    // A drag on the bare desk turns the view faster than it turns by itself. PRESS is LOOK, the default since R1130-41 (with
+    // FLING, the old default, a press near one of the other suns grabbed that system and the view did not turn at all:
+    // STARFIELDPLUS-2 step 1 caught it, and it is the accident Luke reported).
     await page.locator(`${WINDOW} [data-backdrop-knob="press-look"]`).click();
     await sleep(200);
     // The press is held a moment first, then the mouse crosses some 320 px at once, and the rest lasts as long as that did:
@@ -451,7 +484,7 @@ async function main() {
     const resting = await shifted(page, 'p', 'q');
     assert.ok(dragged > resting * 1.3, `a drag turns the view (${dragged} cells came or went, against ${resting} resting)`);
     pass(`drag: ${dragged} cells come or go in a drag, against ${resting} in the same time resting`);
-    await page.locator(`${WINDOW} [data-backdrop-knob="press-fling"]`).click();
+    await page.locator(`${WINDOW} [data-backdrop-knob="press-look"]`).click();
     // The wheel brings it nearer: the sun and its paths take up more of the picture.
     await keep(page, 't');
     const farOff = (await census(page, 't')).lit;
@@ -484,6 +517,80 @@ async function main() {
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'ESC goes back out to the open sky');
     pass('ESC: FREE FLIGHT again');
 
+    console.log('PAN, ZOOM AND FOLLOW (R1130-41)');
+    // Luke, 2026-11-30: "by default you can accidentallly click and move a planet when trying to pan around, make panning
+    // around and zooming on planets and following them the default mode".
+    await sleep(2500);
+    const visitName = async () => ((await meterText()).replace(/\s+/g, ' ').match(/AT ([A-Z0-9-]+)/) ?? [null, null])[1];
+    // A drag that starts on a sun, PRESS as it comes (LOOK): the whole sky goes with the hand, and no visit starts.
+    const sunA = await densest(page);
+    assert.ok(sunA !== null, 'a sun on the bare desk to start a drag on');
+    const across = (from) => ({ x: from.x + (from.x < 960 ? 220 : -220), y: from.y + 40 });
+    const dragFrom = async (from, shift) => {
+      const to = across(from);
+      await page.mouse.move(from.x, from.y);
+      if (shift) await page.keyboard.down('Shift');
+      await page.mouse.down();
+      await sleep(150);
+      await keep(page, 'd1');
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      await sleep(100);
+      await keep(page, 'd2');
+      await page.mouse.up();
+      if (shift) await page.keyboard.up('Shift');
+      return shifted(page, 'd1', 'd2');
+    };
+    // The sky drifts by itself: the same wait with no drag, to take off both.
+    await keep(page, 'd1');
+    await sleep(250);
+    await keep(page, 'd2');
+    const stillSky = await shifted(page, 'd1', 'd2');
+    const panned = await dragFrom(sunA, false);
+    await sleep(400);
+    assert.ok((await meterText()).includes('FREE FLIGHT'), 'a drag that starts on a sun starts no visit');
+    await shot(page, 'pan-drag');
+    // SHIFT and the same drag on a sun: only that system moves, so far fewer dots come or go than when the sky pans.
+    const sunB = await densest(page);
+    assert.ok(sunB !== null, 'a sun for SHIFT and a drag');
+    const lifted = await dragFrom(sunB, true);
+    await sleep(400);
+    assert.ok((await meterText()).includes('FREE FLIGHT'), 'SHIFT and a drag starts no visit either');
+    assert.ok(panned - stillSky > (lifted - stillSky) * 2, `a plain drag pans the whole sky (${panned} dots came or went), SHIFT and a drag moves one system (${lifted}); the sky by itself ${stillSky}`);
+    pass(`drag on a sun: ${panned} dots come or go (the sky pans); SHIFT and a drag: ${lifted} (one system moves); the sky by itself: ${stillSky}`);
+    // A click on a sun follows it: the window names it, and still names it seconds later.
+    const sunC = await densest(page);
+    assert.ok(sunC !== null, 'a sun to click');
+    await page.mouse.click(sunC.x, sunC.y);
+    await sleep(3500);
+    const followed = await visitName();
+    assert.ok(followed !== null, `a click on a sun flies to it and follows it (${(await meterText()).replace(/\s+/g, ' ')})`);
+    await sleep(3000);
+    assert.equal(await visitName(), followed, 'and seconds later it is still followed');
+    await shot(page, 'pan-follow');
+    pass(`click: AT ${followed}, still followed three seconds on`);
+    // The wheel rolled out goes farther, then back out to the open sky.
+    const bare = Math.max(20, frame.x / 2);
+    // One roll at a time with a pause: a flick stops at the far zoom, and only a fresh roll steps out.
+    for (let n = 0; n < 24 && !(await meterText()).includes('FREE FLIGHT'); n += 1) {
+      await page.mouse.move(bare, 600);
+      await page.mouse.wheel(0, 120);
+      await sleep(500);
+    }
+    assert.ok((await meterText()).includes('FREE FLIGHT'), 'rolled out far enough, the wheel goes back to the open sky');
+    // Rolled in over a sun, it flies to it.
+    await sleep(2500);
+    const sunD = await densest(page);
+    assert.ok(sunD !== null, 'a sun to roll the wheel over');
+    await page.mouse.move(sunD.x, sunD.y);
+    await page.mouse.wheel(0, -120);
+    await sleep(3000);
+    assert.ok((await visitName()) !== null, `rolled in over a sun, the wheel flies to it (${(await meterText()).replace(/\s+/g, ' ')})`);
+    await shot(page, 'pan-wheel');
+    pass('wheel: rolled out back to FREE FLIGHT, rolled in over a sun to it');
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press('Escape');
+    await sleep(800);
+
     console.log('POWERS');
     const addedNow = async () => {
       const found = (await meterText()).replace(/\s+/g, ' ').match(/ADDED (\d+)/);
@@ -497,7 +604,7 @@ async function main() {
       }
       return addedNow();
     };
-    for (const word of ['POWERS', 'PRESS', 'FLING', 'GRAVITY', 'BACKWARDS']) assert.ok((await page.locator(WINDOW).innerText()).includes(word), `the window shows ${word}`);
+    for (const word of ['POWERS', 'PRESS', 'MOVE', 'GRAVITY', 'BACKWARDS']) assert.ok((await page.locator(WINDOW).innerText()).includes(word), `the window shows ${word}`);
     assert.equal(await addedNow(), 0, 'nothing added yet (the strip says ADDED 0)');
     // SUN: a press on the bare desk makes one; a drag throws one.
     await page.locator(`${WINDOW} [data-backdrop-knob="press-sun"]`).click();
@@ -540,7 +647,7 @@ async function main() {
     pass(`POWERS: SUN by press and by drag, SHOWER, BLACK HOLE, NOVA (${blown} cells came or went); busy at ${busyCost.fps.toFixed(1)} frames a second`);
     await page.locator(`${WINDOW} [data-backdrop-knob="clear"]`).click();
     assert.equal(await addedSoon((n) => n === 0), 0, 'CLEAR puts the universe back');
-    await page.locator(`${WINDOW} [data-backdrop-knob="press-fling"]`).click();
+    await page.locator(`${WINDOW} [data-backdrop-knob="press-look"]`).click();
     pass('CLEAR: ADDED 0 again');
 
     console.log('MEMORY');

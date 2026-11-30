@@ -400,6 +400,42 @@ As built, step 6 (the two things step 4 left out; Luke, 2026-11-30, asked about 
   canvas (`photo.ts`); MUSIC reads the two values the bar's sound graph already writes on its own canvas, once a second
   (`music.ts`). Nothing under `app/lib/audio/**` changed.
 
+### STARFIELDPLUS-3, five more steps (2026-11-30)
+Luke (to the coordinator): "new task, 5 steps, use every tool available, iteratively and emergently and inspirationally
+continue the project of the starfield theme. using its second state, starfieldplus-2 from earlier today as the main
+inspirational jumping point, work on everything". As in -2, each step is picked from the last one's real result, one push
+each; every new knob's 0 is the previous sky dot for dot; the sheet fits 1366 x 768; 60 frames a second.
+
+As built, step 1 (PAN, ZOOM AND FOLLOW BY DEFAULT; card R1130-41, given as the first pick; Luke, 2026-11-30: "currently in the
+starfield theme, by default you can accidentallly click and move a planet when trying to pan around, make panning around and
+zooming on planets and following them the default mode"):
+- **Why it happened:** PRESS started on FLING, which took hold of a sun (its planets and all) the moment the button went down, so
+  a drag meant to look round threw a system instead. In a visit the drag only turned the view where no sun sat under it; out in
+  the open a drag did nothing at all.
+- **What you see now** (PRESS as it comes, LOOK): a drag on the bare desk always pans, even one that starts on a sun or planet,
+  and moves nothing. Out in the open the sky goes with the hand (in DRIFT the gaze turns and tips, then the drift carries on from
+  there; in RUSH the heading turns); in a visit the view turns round what it follows, as before. A click (let go where it was
+  pressed) on a sun or a planet flies to it and follows it: the view stays with it, centred in the bare patch of desk, until a
+  drag turns round it, the wheel or ESC/WIDE takes you out, or another body is clicked. A click on the empty sky is still a warp
+  jump. The wheel goes to what the pointer is over: rolled in over a sun or planet it flies there and follows it, over a
+  planet of the system you are at it follows that planet, anywhere else in a visit it comes nearer; rolled out it goes farther,
+  then out a step (from a planet to its sun, from the sun back to the open sky); a quick flick stops at the farthest view, and only a fresh roll after a pause steps out, so one flick never throws you out of what you follow. Out in the open over empty sky the wheel does
+  nothing, so it never jumps you somewhere you didn't point. The keyboard is unchanged (+ and - zoom, arrows turn, ESC leaves).
+- **Moving a body is on purpose only:** hold SHIFT and drag a sun (or anything POWERS added) to move and throw it, whatever
+  PRESS is; or set PRESS to MOVE (FLING's new name) to do it without SHIFT. The PRESS help line says so ("HOLD SHIFT AND DRAG A
+  SUN TO MOVE IT"), and so do LOOK's and MOVE's. PRESS's other powers (SUN, PLANET, BLACK HOLE, WELL, NOVA) act on a plain
+  press as before when chosen.
+- **A saved PRESS of FLING reads as LOOK** (decided, not asked: the coordinator left it to this step). The sheet saves every knob,
+  so a FLING saved before today is the old default carried along, and keeping it would keep the accident Luke reported; MOVE is
+  one click away, and SHIFT does the same in any mode. Every other saved setting is untouched.
+- No new knob. Nobody dragging, the sky is the old one dot for dot (every fingerprint in the check unchanged).
+- **How:** a press under LOOK only notes where it was; each step measures how far the held pointer has gone (`dragStep`); a
+  press let go within 2 dots of where it began is a click (`clickSky`), which finds what is under it in the list of bodies the
+  last frame drew (`bodyUnder`), so planets out in the open can be clicked too. The wheel and SHIFT reach the engine through the
+  shared `CanvasBackdrop.tsx` and `engine.ts` (SHIFT as an optional sixth argument of `press`; the wheel as `wheel-in` /
+  `wheel-out`, read at the pointer). Check section 5d holds it, each rule seen failing under a mutation (a plain press grabbing
+  again, a click finding suns only, a drag not panning).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

@@ -16,7 +16,7 @@ const DEFAULTS: Values = {
   spin: 0,
   time: 1,
   backwards: false,
-  press: 'fling',
+  press: 'look',
   pull: 50,
   systems: 220,
   planets: 7,
@@ -68,22 +68,25 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'time', tab: 'flight', label: 'TIME', tip: 'EVERYTHING SLOWER OR FASTER: THE PLANETS ROUND THEIR SUNS, AND YOUR DRIFT', min: 0.25, max: 3, step: 0.25, unit: 'x', party: [0.5, 2.5] },
     { kind: 'switch', key: 'backwards', tab: 'flight', label: 'BACKWARDS', tip: 'TIME RUNS BACKWARDS: PLANETS GO BACK ROUND, WHAT YOU THREW FLIES BACK', party: 0.1 },
     // POWERS (step 4; Luke: "the other interactions need to be massively reworked to be more fun powerful and meaningfully
-    // interactive"): what a press on the bare desk does to the universe.
+    // interactive"): what a press on the bare desk does to the universe. LOOK is the default (R1130-41; Luke, 2026-11-30:
+    // "make panning around and zooming on planets and following them the default mode"): a drag pans, a click follows, and
+    // a body moves only on purpose, with SHIFT held or PRESS set to MOVE. MOVE was FLING (value 'fling'): a PRESS saved as
+    // FLING is no longer an option, so it reads as LOOK, the new default, by design.
     {
       kind: 'choice',
       key: 'press',
       tab: 'powers',
       label: 'PRESS',
-      tip: 'WHAT A PRESS ON THE BARE DESK DOES. DRAG AND LET GO TO THROW',
+      tip: 'WHAT A PRESS ON THE BARE DESK DOES. WITH LOOK A DRAG PANS AND A CLICK FOLLOWS. HOLD SHIFT AND DRAG A SUN TO MOVE IT',
       party: false,
       options: [
-        { value: 'fling', label: 'FLING', tip: 'GRAB A SUN, ITS PLANETS AND ALL, OR ANYTHING YOU ADDED, AND THROW IT. A PRESS WITHOUT A DRAG FLIES TO IT' },
+        { value: 'look', label: 'LOOK', tip: 'DRAG TO PAN, WHEEL TO ZOOM ONTO WHAT YOU POINT AT, CLICK A SUN OR PLANET TO FOLLOW IT, CLICK THE EMPTY SKY FOR A WARP JUMP. HOLD SHIFT AND DRAG TO MOVE A SUN' },
+        { value: 'move', label: 'MOVE', tip: 'GRAB A SUN, ITS PLANETS AND ALL, OR ANYTHING YOU ADDED, AND THROW IT (SHIFT DOES THIS IN ANY MODE). A PRESS WITHOUT A DRAG FLIES TO IT' },
         { value: 'sun', label: 'SUN', tip: 'A NEW SUN WHERE YOU PRESS. DRAG TO THROW IT' },
         { value: 'planet', label: 'PLANET', tip: 'A NEW PLANET. LET GO STILL AND IT GOES INTO ORBIT; DRAG TO THROW IT' },
         { value: 'hole', label: 'HOLE', tip: 'A BLACK HOLE: IT PULLS EVERYTHING IN AND SWALLOWS IT' },
         { value: 'well', label: 'WELL', tip: 'HOLD DOWN TO PULL EVERYTHING TOWARD YOUR POINTER' },
         { value: 'nova', label: 'NOVA', tip: 'THE SUN YOU PRESS BLOWS APART, THROWING ITS PLANETS OUT' },
-        { value: 'look', label: 'LOOK', tip: 'NO POWERS: A SUN PRESSED FLIES TO IT, THE EMPTY SKY IS A WARP JUMP' },
       ],
     },
     { kind: 'range', key: 'pull', tab: 'powers', label: 'GRAVITY', tip: 'HOW HARD WHAT YOU ADD PULLS: BLACK HOLES AND THE WELL', min: 0, max: 100, step: 5, unit: '%', party: [20, 90] },
@@ -121,14 +124,15 @@ const BASE: BackdropDef = {
   ],
   widgets: [],
   // FIND (step 3; Luke: "allow also the ability to orbit systems and locate them"): fly to a system and go round it. There, a
-  // drag on the bare desk turns the view, the wheel (or + and -) comes nearer or goes farther, the arrow keys turn it, a press
-  // on a planet follows it, and ESC is WIDE. Out in the open a press on a sun flies to it.
+  // drag on the bare desk turns the view, the wheel (or + and -) comes nearer or goes farther, the arrow keys turn it, a click
+  // on a planet follows it, and ESC is WIDE. Out in the open a drag pans, and a click (or the wheel) on a sun or planet flies
+  // to it (R1130-41).
   actions: [
     { id: 'nearest', tab: 'find', label: 'NEAREST', tip: 'FLY TO THE NEAREST SUN AND GO ROUND IT' },
     { id: 'next', tab: 'find', label: 'NEXT', tip: 'A TOUR: ON TO THE NEAREST SUN NOT YET SEEN' },
     { id: 'big', tab: 'find', label: 'A BIG ONE', tip: 'FLY TO THE NEAREST SUN WITH A FULL FAMILY OF PLANETS' },
     { id: 'unseen', tab: 'find', label: 'UNVISITED', tip: 'FLY TO THE NEAREST SUN YOU HAVE NEVER BEEN TO. THE SUNS YOU HAVE BEEN TO WEAR A FAINT DOTTED RING, REMEMBERED IN THIS BROWSER' },
-    { id: 'follow', tab: 'find', label: 'FOLLOW', tip: 'RIDE ALONG WITH EACH PLANET IN TURN, THEN BACK TO THE SUN' },
+    { id: 'follow', tab: 'find', label: 'FOLLOW', tip: 'RIDE ALONG WITH EACH PLANET IN TURN, THEN BACK TO THE SUN. OR CLICK ONE (OR ROLL THE WHEEL OVER IT) TO FOLLOW IT' },
     { id: 'wide', tab: 'find', label: 'WIDE', tip: 'LEAVE: BACK OUT TO THE OPEN SKY (ESC DOES IT TOO)' },
     { id: 'forget', tab: 'find', label: 'FORGET ATLAS', tip: 'WIPE THE ATLAS OF SYSTEMS YOU HAVE VISITED, FROM THIS BROWSER: THE RINGS GO AND THE SKY IS AS IT WAS' },
     { id: 'photo', tab: 'look', label: 'PHOTO', tip: 'SAVE A PICTURE OF THE SKY AS IT IS NOW, WITHOUT THE WINDOWS, TO YOUR DOWNLOADS. NOTHING IS SENT ANYWHERE' },

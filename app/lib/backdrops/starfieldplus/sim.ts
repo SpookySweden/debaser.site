@@ -117,6 +117,14 @@ export type StarState = {
   /** Where a drag on the bare desk was last step (null: nobody holding it). */
   dragX: number | null;
   dragY: number | null;
+  /**
+   * A plain press on the bare desk, waiting to be told from a drag (R1130-41; Luke, 2026-11-30: "make panning around and
+   * zooming on planets and following them the default mode"): let go where it was pressed it is a click (follow what is under
+   * it), moved further it was a drag (the view pans). Null: none waiting.
+   */
+  pending: { x: number; y: number; moved: number } | null;
+  /** Out in the open in DRIFT, how far a drag has tipped the view up or down (0: as the drift has it). */
+  tilt: number;
   /** After WIDE in DRIFT: seconds of the flight back to the drift's loop left, and where it set off from. */
   back: number;
   backFrom: Pose;
@@ -130,6 +138,8 @@ export type StarState = {
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
   sb: Sandbox;
   clock: number;
+  /** The clock at the last roll of the wheel outward (R1130-41: a flick stops at the far zoom). */
+  wheelOut: number;
   /** MOMENTS (STARFIELDPLUS-2 step 2, `./moments.ts`): shooting stars, showers, comets, far stars flaring. */
   moments: Moments;
   /** DISCOVERY (STARFIELDPLUS-2 step 4, `./atlas.ts`): 1 for every system ever visited (kept in this browser), how many, and the one found just now (-1: none). */
@@ -195,6 +205,8 @@ export function newStars(w: number, h: number): StarState {
     visited: [],
     dragX: null,
     dragY: null,
+    pending: null,
+    tilt: 0,
     back: 0,
     backFrom: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
     pickX: new Float32Array(MOST_PICKED).fill(Number.NaN),
@@ -204,6 +216,7 @@ export function newStars(w: number, h: number): StarState {
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(),
     clock: 0,
+    wheelOut: -1,
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),
     atlasCount: 0,
@@ -270,7 +283,7 @@ function placeCamera(state: StarState): void {
   const tx = ringAhead * Math.cos(ahead) - camera.x;
   const tz = ringAhead * Math.sin(ahead) - camera.z;
   camera.yaw = Math.atan2(tx, tz) + 0.35 + state.gaze;
-  camera.pitch = -0.1 + 0.08 * Math.sin(along * 0.9);
+  camera.pitch = -0.1 + 0.08 * Math.sin(along * 0.9) + state.tilt;
   camera.focal = Math.max(state.w, state.h) * 0.55;
   aimCamera(camera);
 }
@@ -316,7 +329,15 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const sb = state.sb;
   if (state.visit !== null && sb.how[state.visit.system] === GONE) leaveVisit(state);
   if (state.visit !== null && sb.how[state.visit.system] === DWARF) state.visit.planet = -1;
-  if (state.visit !== null) visitStep(state, values, env);
+  const [dx, dy] = dragStep(state, env);
+  if (state.pending !== null && (env.pointer === null || !env.pointer.down)) {
+    // Let go: where it was pressed (a click) it follows what is under it; a drag has already panned.
+    const press = state.pending;
+    state.pending = null;
+    if (press.moved < CLICK) clickSky(state, press.x, press.y, values);
+  }
+  if (state.visit === null && (dx !== 0 || dy !== 0)) panOpen(state, values, dx, dy);
+  if (state.visit !== null) visitStep(state, values, env, dx, dy);
   else if (rushMode(values)) {
     state.back = 0;
     fly(state, values, env, real);
@@ -692,6 +713,10 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     case 'zoom-out':
       if (visit !== null) visit.zoom = Math.max(0.2, Math.min(6, visit.zoom * (action === 'zoom-in' ? 0.82 : 1.22)));
       return;
+    case 'wheel-in':
+    case 'wheel-out':
+      wheelAt(state, action === 'wheel-in', values, env?.pointer ?? null);
+      return;
     case 'left':
     case 'right':
     case 'up':
@@ -711,25 +736,15 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
   }
 }
 
-/** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag or by itself. */
-function visitStep(state: StarState, values: Values, env: EngineEnv): void {
+/** One step of a visit: the flight there, then the orbit round what it looks at, turned by a drag (`dx`, `dy`) or by itself. */
+function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
   const { camera } = state;
-  const pointer = env.pointer;
-  if (state.sb.grab !== null) {
-    // Something in the hand (POWERS): the drag moves it, not the view.
-    state.dragX = null;
-    state.dragY = null;
-  } else if (pointer !== null && pointer.down) {
-    if (state.dragX !== null && state.dragY !== null) {
-      visit.yaw += ((pointer.x - state.dragX) / Math.max(1, state.w)) * 5;
-      visit.pitch = clampPitch(visit.pitch - ((pointer.y - state.dragY) / Math.max(1, state.h)) * 3.5);
-    }
-    state.dragX = pointer.x;
-    state.dragY = pointer.y;
-  } else {
-    state.dragX = null;
-    state.dragY = null;
+  if (state.dragX !== null) {
+    // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
+    visit.yaw += (dx / Math.max(1, state.w)) * 5;
+    visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
+  } else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     visit.yaw += (0.05 + (num(values, 'spin') / 100) * 0.3) / 60;
   }
@@ -892,7 +907,7 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
   const { camera, sb, w, h } = state;
   const seen = { x: 0, y: 0, z: 0 };
   const real = { x: 0, y: 0, z: 0 };
-  if (power === 'fling' || power === 'nova') {
+  if (power === 'move' || power === 'nova') {
     const body = freeUnder(sb, x, y);
     if (body !== null) {
       if (power === 'nova') {
@@ -1039,40 +1054,141 @@ export function setOnOrbit(state: StarState, values: Values, body: Free): void {
   [body.vx, body.vy, body.vz] = [cvx + (tx / length) * speed, cvy + (ty / length) * speed, cvz + (tz / length) * speed];
 }
 
+/** How far (in dots) a press may wander before it is a drag, not a click. */
+const CLICK = 2;
+const STILL: readonly [number, number] = [0, 0];
+
+/** How far the hand moved this step while it holds the bare desk with nothing in it; [0, 0] when it doesn't. */
+function dragStep(state: StarState, env: EngineEnv): readonly [number, number] {
+  const pointer = env.pointer;
+  if (state.sb.grab !== null || pointer === null || !pointer.down) {
+    state.dragX = null;
+    state.dragY = null;
+    return STILL;
+  }
+  const dx = state.dragX === null || state.dragY === null ? 0 : pointer.x - state.dragX;
+  const dy = state.dragX === null || state.dragY === null ? 0 : pointer.y - state.dragY;
+  state.dragX = pointer.x;
+  state.dragY = pointer.y;
+  if (state.pending !== null) state.pending.moved += Math.hypot(dx, dy);
+  return dx === 0 && dy === 0 ? STILL : [dx, dy];
+}
+
+/** Out in the open a drag pans: the sky goes with the hand (in DRIFT the gaze turns and tips; in RUSH the heading). */
+function panOpen(state: StarState, values: Values, dx: number, dy: number): void {
+  const { camera } = state;
+  const turn = Math.atan(dx / camera.focal);
+  const tip = Math.atan(dy / camera.focal);
+  if (rushMode(values)) {
+    camera.yaw -= turn;
+    camera.pitch = Math.max(-1.2, Math.min(1.2, camera.pitch + tip));
+    aimCamera(camera);
+  } else {
+    state.gaze -= turn;
+    state.tilt = Math.max(-1.1, Math.min(1.1, state.tilt + tip));
+  }
+}
+
+/** The sun or planet drawn under a spot out in the open, as [system, planet] (planet -1: the sun); null: nothing near. */
+function bodyUnder(state: StarState, x: number, y: number): readonly [number, number] | null {
+  if (drawnBy !== state) {
+    // Another sky was drawn last (never on the page, which has one): its suns only, as they were last drawn.
+    const k = sunUnder(state, { systems: state.systems.length }, x, y, 5);
+    return k < 0 ? null : [k, -1];
+  }
+  const s = scratch;
+  let best = -1;
+  let bestGap = Infinity;
+  for (let n = 0; n < drawnLast; n += 1) {
+    // Moons, black holes and what POWERS added (no system of its own) are not followed.
+    if (s.kind[n] > 1 || s.system[n] < 0) continue;
+    const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
+    // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
+    const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
+    if (gap < reach && (gap < bestGap || (gap === bestGap && best >= 0 && s.depth[n] < s.depth[best]))) [best, bestGap] = [n, gap];
+  }
+  if (best < 0) return null;
+  return s.kind[best] === 0 ? [s.system[best], -1] : [s.system[best], (s.which[best] - 1) % 16];
+}
+
 /**
- * A press on the bare background: first its POWER (FLING to start with); then, with LOOK or where the power had nothing to take,
- * as before. In a visit: a planet pressed is followed, the sun pressed is looked at again; anywhere else nothing (a drag turns
- * the view). Out in the open: a sun pressed is flown to; the empty sky is a warp jump.
+ * The wheel (R1130-41: "zooming on planets"): toward what the pointer is over. In a visit, rolled in over another of its
+ * planets (or its sun) it follows that one, anywhere else it comes nearer; rolled out it goes farther, and when it is as far
+ * as it goes, out a step: from a planet to its sun, from the sun back to the open sky. Out in the open, rolled in over a sun
+ * or a planet it flies to it and follows it; elsewhere it does nothing (the wheel never jumps you somewhere you didn't point).
  */
-export function pressSky(state: StarState, x: number, y: number, values: Values, env?: EngineEnv): void {
-  const power = typeof values.press === 'string' ? values.press : 'look';
+function wheelAt(state: StarState, inward: boolean, values: Values, pointer: EngineEnv['pointer']): void {
+  const visit = state.visit;
+  if (visit === null) {
+    if (!inward || pointer === null) return;
+    const hit = bodyUnder(state, pointer.x, pointer.y);
+    if (hit !== null) goTo(state, hit[0], values, hit[1]);
+    return;
+  }
+  if (inward) {
+    const picked = pointer === null ? -2 : pickedInVisit(state, visit, pointer.x, pointer.y);
+    if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked);
+    else visit.zoom = Math.max(0.2, visit.zoom * 0.82);
+    return;
+  }
+  // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
+  // sun to the open sky, needs a fresh roll after a pause, so one hard flick never throws you out of what you follow.
+  const fresh = state.clock - state.wheelOut > 0.4;
+  state.wheelOut = state.clock;
+  if (visit.zoom < 6) visit.zoom = Math.min(6, visit.zoom * 1.22);
+  else if (!fresh) return;
+  else if (visit.planet >= 0) goTo(state, visit.system, values, -1);
+  else leaveVisit(state);
+}
+
+/** In a visit, which of its bodies is drawn under a spot: a planet's number, -1 the sun, -2 neither. */
+function pickedInVisit(state: StarState, visit: Visit, x: number, y: number): number {
+  let best = -2;
+  let bestGap = Infinity;
+  const sunX = state.lastX[visit.system];
+  if (!Number.isNaN(sunX)) {
+    const gap = Math.hypot(sunX - x, state.lastY[visit.system] - y);
+    if (gap < Math.max(4, state.sunR) && gap < bestGap) [best, bestGap] = [-1, gap];
+  }
+  for (let p = 0; p < state.pickX.length; p += 1) {
+    if (Number.isNaN(state.pickX[p])) continue;
+    const gap = Math.hypot(state.pickX[p] - x, state.pickY[p] - y);
+    if (gap < Math.max(3.5, state.pickR[p] + 2) && gap < bestGap) [best, bestGap] = [p, gap];
+  }
+  return best;
+}
+
+/**
+ * A press on the bare background (R1130-41; Luke, 2026-11-30: "by default you can accidentallly click and move a planet when
+ * trying to pan around, make panning around and zooming on planets and following them the default mode"). A plain press
+ * moves nothing: it waits to be told from a drag. Dragged, the view pans; let go where it was pressed, it is a click
+ * (`clickSky`). A body is moved only on purpose: with SHIFT held (`move`), or with PRESS set to MOVE; PRESS's other POWERS
+ * (SUN, PLANET, BLACK HOLE, WELL, NOVA) still act at once when chosen, and SHIFT does what MOVE does whatever PRESS is.
+ */
+export function pressSky(state: StarState, x: number, y: number, values: Values, env?: EngineEnv, move = false): void {
+  const chosen = typeof values.press === 'string' ? values.press : 'look';
+  const power = move ? 'move' : chosen;
   if (power !== 'look' && pressPower(state, x, y, values, power, env?.random ?? Math.random)) return;
+  // The drag is measured from here: the first step already counts how far the hand has gone since the press.
+  state.pending = { x, y, moved: 0 };
+  state.dragX = x;
+  state.dragY = y;
+}
+
+/**
+ * A click on the bare background (let go where it was pressed). In a visit: a planet clicked is followed, the sun clicked
+ * is looked at again; anywhere else nothing. Out in the open: a sun or planet clicked is flown to and followed; the empty sky
+ * is a warp jump.
+ */
+function clickSky(state: StarState, x: number, y: number, values: Values): void {
   const visit = state.visit;
   if (visit !== null) {
-    let best = -2;
-    let bestGap = Infinity;
-    const sunX = state.lastX[visit.system];
-    if (!Number.isNaN(sunX)) {
-      const gap = Math.hypot(sunX - x, state.lastY[visit.system] - y);
-      if (gap < Math.max(4, state.sunR) && gap < bestGap) [best, bestGap] = [-1, gap];
-    }
-    for (let p = 0; p < state.pickX.length; p += 1) {
-      if (Number.isNaN(state.pickX[p])) continue;
-      const gap = Math.hypot(state.pickX[p] - x, state.pickY[p] - y);
-      if (gap < Math.max(3.5, state.pickR[p] + 2) && gap < bestGap) [best, bestGap] = [p, gap];
-    }
+    const best = pickedInVisit(state, visit, x, y);
     if (best > -2 && best !== visit.planet) goTo(state, visit.system, values, best);
     return;
   }
-  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-  let best = -1;
-  let bestGap = 5;
-  for (let k = 0; k < count; k += 1) {
-    if (Number.isNaN(state.lastX[k])) continue;
-    const gap = Math.hypot(state.lastX[k] - x, state.lastY[k] - y);
-    if (gap < bestGap) [best, bestGap] = [k, gap];
-  }
-  if (best >= 0) goTo(state, best, values);
+  const hit = bodyUnder(state, x, y);
+  if (hit !== null) goTo(state, hit[0], values, hit[1]);
   else starsPress(state);
 }
 
@@ -1168,6 +1284,10 @@ function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
     }
   }
 }
+
+/** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
+let drawnBy: StarState | null = null;
+let drawnLast = 0;
 
 /** Reused every step: nothing is made anew while drawing. */
 const scratch = {
@@ -1473,6 +1593,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
 
   // Farthest first, so nearer bodies cover farther ones.
   const order = s.order;
+  drawnBy = state;
+  drawnLast = drawn;
   order.length = drawn;
   for (let n = 0; n < drawn; n += 1) order[n] = n;
   order.sort((a, b) => s.depth[b] - s.depth[a]);

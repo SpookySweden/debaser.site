@@ -429,10 +429,13 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   picture(state, values);
   const p = [...state.pickX].findIndex((x) => !Number.isNaN(x));
   assert.ok(p >= 0, 'the visited planets are noted where they are drawn');
+  // Let go where it was pressed (the step after), a press is a click (R1130-41).
   engine.press(state, state.pickX[p], state.pickY[p], values, env);
-  assert.equal(state.visit.planet, p, 'a press on a planet follows it');
+  engine.step(state, values, env);
+  assert.equal(state.visit.planet, p, 'a click on a planet follows it');
   engine.press(state, 0, 0, values, env);
-  assert.equal(state.visit.planet, p, 'a press on nothing changes nothing');
+  engine.step(state, values, env);
+  assert.equal(state.visit.planet, p, 'a click on nothing changes nothing');
   assert.equal(state.hyper, 0, 'and is no warp jump in a visit');
 
   // NEXT: a tour, never the same one twice running; A BIG ONE has a full family.
@@ -470,13 +473,15 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const sun = [...open.lastX].findIndex((x) => !Number.isNaN(x));
   assert.ok(sun >= 0, 'a sun is on the screen');
   engine.press(open, open.lastX[sun], open.lastY[sun], values, env);
-  // FLING (the first POWER) takes hold of it; let go without a drag, it flies to it.
+  // LOOK (the default since R1130-41) waits to tell a click from a drag; let go where it was pressed, it flies to it.
+  assert.equal(open.visit, null, 'not before it is let go');
   engine.step(open, values, env);
-  assert.ok(open.visit !== null && open.visit.system === sun, 'a press on a sun flies to it');
-  const looking = fresh(vals({ press: 'look' }), 30);
-  picture(looking, vals({ press: 'look' }));
-  engine.press(looking, looking.lastX[sun], looking.lastY[sun], vals({ press: 'look' }), env);
-  assert.ok(looking.visit !== null && looking.visit.system === sun, 'with LOOK at once');
+  assert.ok(open.visit !== null && open.visit.system === sun, 'a click on a sun flies to it');
+  const looking = fresh(vals({ press: 'move' }), 30);
+  picture(looking, vals({ press: 'move' }));
+  engine.press(looking, looking.lastX[sun], looking.lastY[sun], vals({ press: 'move' }), env);
+  engine.step(looking, vals({ press: 'move' }), env);
+  assert.ok(looking.visit !== null && looking.visit.system === sun, 'with MOVE a press without a drag flies to it too');
   const sky = fresh(values, 30);
   picture(sky, values);
   let spot = null;
@@ -486,7 +491,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     }
   }
   engine.press(sky, spot[0], spot[1], values, env);
-  assert.ok(sky.visit === null && sky.hyper > 0, 'a press on the empty sky is a warp jump');
+  engine.step(sky, values, env);
+  assert.ok(sky.visit === null && sky.hyper > 0, 'a click on the empty sky is a warp jump');
 
   // In RUSH: NEAREST stops the flight at the repeat it chose; WIDE flies on from there, building speed again.
   const rv = vals({ mode: 'rush' });
@@ -549,23 +555,24 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.equal(clean.sb.touched, false, 'untouched until something is done');
   assert.ok(clean.sb.off.every((v) => v === 0), 'every system where it was seeded');
 
-  // FLING: a sun held and dragged, then let go, flies on with its planets as the hand was moving.
-  const fling = fresh(values, 30);
-  picture(fling, values);
+  // MOVE (FLING until R1130-41): a sun held and dragged, then let go, flies on with its planets as the hand was moving.
+  const mv = vals({ press: 'move' });
+  const fling = fresh(mv, 30);
+  picture(fling, mv);
   const k = [...fling.lastX].findIndex((x, n) => !Number.isNaN(x) && x > 40 && x < W - 80 && fling.lastY[n] > 30 && fling.lastY[n] < H - 30);
   assert.ok(k >= 0, 'a sun to take hold of');
   const [x0, y0] = [fling.lastX[k], fling.lastY[k]];
-  engine.press(fling, x0, y0, values, at({ x: x0, y: y0, down: true }));
-  for (let n = 1; n <= 10; n += 1) engine.step(fling, values, at({ x: x0 + n * 4, y: y0, down: true }));
-  assert.ok(fling.sb.grab !== null && fling.sb.grab.what === 'system', 'FLING holds the system');
-  picture(fling, values);
+  engine.press(fling, x0, y0, mv, at({ x: x0, y: y0, down: true }));
+  for (let n = 1; n <= 10; n += 1) engine.step(fling, mv, at({ x: x0 + n * 4, y: y0, down: true }));
+  assert.ok(fling.sb.grab !== null && fling.sb.grab.what === 'system', 'MOVE holds the system');
+  picture(fling, mv);
   assert.ok(Math.abs(fling.lastX[k] - (x0 + 40)) < 4, `it follows the hand (${fling.lastX[k].toFixed(1)} against ${x0 + 40})`);
-  engine.step(fling, values, env);
+  engine.step(fling, mv, env);
   assert.equal(fling.sb.grab, null, 'let go');
   const v = Math.hypot(fling.sb.vel[k * 3], fling.sb.vel[k * 3 + 1], fling.sb.vel[k * 3 + 2]);
   assert.ok(v > 5, `thrown (${v.toFixed(1)} units a second)`);
   const before = sunOf(fling, k);
-  run(fling, 60);
+  run(fling, 60, mv);
   const after = sunOf(fling, k);
   assert.ok(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) > v * 0.5, 'and still flying a second later');
 
@@ -718,9 +725,145 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 
   // The POWERS tab and its keys.
   assert.ok(STARFIELD_PLUS_DEF.tabs.some((t) => t.id === 'powers'), 'a POWERS tab');
-  assert.deepEqual(STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'press').options.map((o) => o.value), ['fling', 'sun', 'planet', 'hole', 'well', 'nova', 'look'], 'its powers');
-  assert.equal(SD.press, 'fling', 'FLING to start with');
+  assert.deepEqual(STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'press').options.map((o) => o.value), ['look', 'move', 'sun', 'planet', 'hole', 'well', 'nova'], 'its powers (R1130-41: LOOK first and the default, FLING renamed MOVE)');
+  assert.equal(SD.press, 'look', 'LOOK to start with (R1130-41)');
   assert.deepEqual(STARFIELD_PLUS_DEF.actions.filter((a) => a.tab === 'powers').map((a) => a.id), ['nova', 'hole', 'shower', 'clear'], 'its keys');
+}
+
+/* ------------------------------------------------------------------ 5d. PAN, ZOOM AND FOLLOW BY DEFAULT (R1130-41, 2026-11-30) */
+// Luke: "by default you can accidentallly click and move a planet when trying to pan around, make panning around and zooming
+// on planets and following them the default mode". A drag pans, even one that starts on a sun; a click follows what is under
+// it; the wheel goes to what the pointer is over; a body moves only on purpose (SHIFT held, or PRESS: MOVE).
+{
+  const values = vals();
+  const env = envOf();
+  const at = (pointer) => ({ ...env, pointer });
+  const run = (state, steps, v = values, e = env) => {
+    for (let n = 0; n < steps; n += 1) engine.step(state, v, e);
+  };
+  const pressKnob = STARFIELD_PLUS_DEF.knobs.find((knob) => knob.key === 'press');
+  assert.equal(SD.press, 'look', 'PRESS is LOOK to start with');
+  assert.ok(pressKnob.options.some((o) => o.value === 'move') && !pressKnob.options.some((o) => o.value === 'fling'), 'FLING is MOVE now');
+  assert.equal(K.parseValues(STARFIELD_PLUS_DEF, { ...SD, press: 'fling' }).press, 'look', 'a PRESS saved as FLING reads as LOOK');
+  assert.match(pressKnob.tip, /HOLD SHIFT AND DRAG/, 'the help line names the gesture');
+  const middle = (s) => [...s.lastX].findIndex((x, n) => !Number.isNaN(x) && x > 70 && x < W - 70 && s.lastY[n] > 45 && s.lastY[n] < H - 45);
+
+  // A drag that starts on a sun: nothing is taken hold of, every system stays where it was, and the view goes with the hand.
+  const drag = fresh(values, 30);
+  picture(drag, values);
+  const k = middle(drag);
+  assert.ok(k >= 0, 'a sun to start a drag on');
+  const [x0, y0] = [drag.lastX[k], drag.lastY[k]];
+  engine.press(drag, x0, y0, values, at({ x: x0, y: y0, down: true }));
+  for (let n = 1; n <= 10; n += 1) engine.step(drag, values, at({ x: x0 + n * 3, y: y0, down: true }));
+  assert.equal(drag.sb.grab, null, 'a drag on a sun takes nothing');
+  assert.ok(drag.sb.off.every((v) => v === 0) && !drag.sb.touched, 'every system is where it was');
+  const still = fresh(values, 40);
+  picture(still, values);
+  picture(drag, values);
+  const went = drag.lastX[k] - still.lastX[k];
+  assert.ok(went > 20 && went < 55, `the view went with the hand (the sun drawn ${went.toFixed(1)} dots on, the hand 30)`);
+  engine.step(drag, values, env);
+  assert.ok(drag.visit === null && drag.hyper === 0, 'let go after a drag: no flight, no warp jump');
+
+  // SHIFT held: the same drag moves the sun, its planets and all (the gesture on purpose).
+  const shifted = fresh(values, 30);
+  picture(shifted, values);
+  engine.press(shifted, x0, y0, values, at({ x: x0, y: y0, down: true }), true);
+  for (let n = 1; n <= 10; n += 1) engine.step(shifted, values, at({ x: x0 + n * 4, y: y0, down: true }));
+  assert.ok(shifted.sb.grab !== null && shifted.sb.grab.what === 'system' && shifted.sb.grab.index === k, 'SHIFT and a drag takes hold of the sun');
+  picture(shifted, values);
+  assert.ok(Math.abs(shifted.lastX[k] - (x0 + 40)) < 4, `and it follows the hand (${shifted.lastX[k].toFixed(1)} against ${x0 + 40})`);
+  engine.step(shifted, values, env);
+  assert.ok(Math.hypot(shifted.sb.off[k * 3], shifted.sb.off[k * 3 + 1], shifted.sb.off[k * 3 + 2]) > 1, 'let go, it has been moved');
+
+  // In RUSH a drag turns the heading the other way from the hand (the sky follows it), and still moves nothing.
+  const rv = vals({ mode: 'rush' });
+  const rushed = fresh(rv, 60);
+  const rushStill = fresh(rv, 60);
+  engine.press(rushed, W / 2, H / 2, rv, at({ x: W / 2, y: H / 2, down: true }));
+  for (let n = 1; n <= 10; n += 1) engine.step(rushed, rv, at({ x: W / 2 + n * 3, y: H / 2 + n, down: true }));
+  run(rushStill, 10, rv);
+  assert.ok(rushed.camera.yaw < rushStill.camera.yaw - 0.1, `RUSH: a drag to the right turns the view left (${(rushed.camera.yaw - rushStill.camera.yaw).toFixed(3)})`);
+  assert.ok(rushed.sb.grab === null && !rushed.sb.touched, 'and moves nothing');
+
+  // A click on a planet out in the open flies to it and follows it: seconds on, it is still in the middle of the view.
+  let found = null;
+  for (let steps = 30; steps <= 600 && found === null; steps += 30) {
+    const s = fresh(values, steps);
+    picture(s, values);
+    const most = Math.round(values.planets);
+    for (let sk = 0; sk < s.systems.length && found === null; sk += 1) {
+      if (Number.isNaN(s.lastX[sk])) continue;
+      const system = s.systems[sk];
+      for (let p = 0; p < Math.min(most, system.planets.length) && found === null; p += 1) {
+        const o = { x: 0, y: 0, z: 0 };
+        U.placeOnOrbit(system.planets[p], s.t, o);
+        const seen = {};
+        U.project(s.camera, system.x + o.x, system.y + o.y, system.z + o.z, W, H, seen);
+        if (seen.depth < 1 || seen.sx < 10 || seen.sx > W - 10 || seen.sy < 10 || seen.sy > H - 10) continue;
+        // Well clear of every sun, so the click can only mean the planet.
+        if ([...s.lastX].some((sx, n) => !Number.isNaN(sx) && Math.hypot(sx - seen.sx, s.lastY[n] - seen.sy) < 7)) continue;
+        found = { s, sk, p, x: seen.sx, y: seen.sy };
+      }
+    }
+  }
+  assert.ok(found !== null, 'a planet on the screen to click');
+  const { s: follow, sk, p } = found;
+  engine.press(follow, found.x, found.y, values, at({ x: found.x, y: found.y, down: true }));
+  engine.step(follow, values, env);
+  assert.ok(follow.visit !== null && follow.visit.system === sk && follow.visit.planet === p, `a click on a planet follows it (system ${sk}, planet ${p})`);
+  const planetAt = () => {
+    const system = follow.systems[sk];
+    const o = { x: 0, y: 0, z: 0 };
+    U.placeOnOrbit(system.planets[p], follow.t, o);
+    const seen = {};
+    U.project(follow.camera, system.x + follow.visit.ox + o.x, system.y + follow.visit.oy + o.y, system.z + follow.visit.oz + o.z, W, H, seen);
+    return Math.hypot(seen.sx - follow.aim.x, seen.sy - follow.aim.y);
+  };
+  run(follow, 60 * 5);
+  const off1 = planetAt();
+  run(follow, 60 * 4);
+  const off2 = planetAt();
+  assert.ok(off1 < 2 && off2 < 2, `time passing keeps it in the middle of the view (${off1.toFixed(2)}, then ${off2.toFixed(2)} dots off)`);
+  assert.equal(follow.visit.planet, p, 'and still following it');
+
+  // The wheel: a flick (forty rolls at once) goes to the far zoom and stops there, still on the planet.
+  for (let n = 0; n < 40; n += 1) engine.action(follow, 'wheel-out', values, at({ x: W / 2, y: H / 2, down: false }));
+  assert.ok(follow.visit !== null && follow.visit.planet === p, 'a flick of the wheel stops at the far zoom: still following the planet');
+  // Rolled out with a pause between rolls, it goes farther, then out to the sun, then back to the open sky.
+  let sawSun = false;
+  for (let n = 0; n < 40 && follow.visit !== null; n += 1) {
+    run(follow, 30);
+    engine.action(follow, 'wheel-out', values, at({ x: W / 2, y: H / 2, down: false }));
+    if (follow.visit !== null && follow.visit.planet === -1) sawSun = true;
+  }
+  assert.ok(sawSun && follow.visit === null, 'rolled out: farther, then the sun, then the open sky');
+
+  // Out in the open, rolled in over a sun it flies there; over the empty sky it does nothing.
+  const wheel = fresh(values, 30);
+  picture(wheel, values);
+  const wk = middle(wheel);
+  engine.action(wheel, 'wheel-in', values, at({ x: wheel.lastX[wk], y: wheel.lastY[wk], down: false }));
+  assert.ok(wheel.visit !== null && wheel.visit.system === wk, 'rolled in over a sun, it flies to it');
+  const empty = fresh(values, 30);
+  picture(empty, values);
+  let gap = null;
+  for (let y = 4; y < H && gap === null; y += 5) {
+    for (let x = 4; x < W && gap === null; x += 5) {
+      if ([...empty.lastX].every((sx, n) => Number.isNaN(sx) || Math.hypot(sx - x, empty.lastY[n] - y) > 12)) gap = [x, y];
+    }
+  }
+  engine.action(empty, 'wheel-in', values, at({ x: gap[0], y: gap[1], down: false }));
+  assert.ok(empty.visit === null && empty.hyper === 0, 'rolled in over the empty sky, nothing');
+
+  // In a visit, rolled in over one of its planets it follows that one.
+  run(wheel, 60 * 5);
+  picture(wheel, values);
+  const wp = [...wheel.pickX].findIndex((x, n) => !Number.isNaN(x) && Math.hypot(x - wheel.lastX[wk], wheel.pickY[n] - wheel.lastY[wk]) > 6);
+  assert.ok(wp >= 0, 'a planet of the visit to point at');
+  engine.action(wheel, 'wheel-in', values, at({ x: wheel.pickX[wp], y: wheel.pickY[wp], down: false }));
+  assert.equal(wheel.visit.planet, wp, 'rolled in over a planet of the visit, it follows it');
 }
 
 /* ------------------------------------------------------------------ 7. THE GALAXY (STARFIELDPLUS-2 step 1, 2026-11-30) */
@@ -1422,7 +1565,8 @@ console.log('  universe  : the same from its seed, systems apart, planets outwar
 console.log('  camera    : ahead is the middle, right, up, behind not drawn');
 console.log('  rush      : picks up from the drift, builds and eases speed, endless, REVERSE, STEER, DUST, WARP, NEBULAE');
 console.log('  find      : NEAREST arrives and faces the sun, turns by itself and by a drag, zoom held, FOLLOW keeps up, a press picks, NEXT tours, A BIG ONE, WIDE flies back, RUSH');
-console.log('  powers    : untouched costs nothing, FLING holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
+console.log('  pan       : (R1130-41) LOOK by default, a saved FLING reads as LOOK, a drag on a sun pans and moves nothing, SHIFT and a drag moves it, RUSH pans, a click on a planet follows it and keeps it centred, the wheel steps out (a flick stops at the far zoom) and goes to what it points at');
+console.log('  powers    : untouched costs nothing, MOVE holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
 console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
