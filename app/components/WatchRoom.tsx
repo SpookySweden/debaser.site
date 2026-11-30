@@ -1517,6 +1517,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
    */
   const [offlineEntry, setOfflineEntry] = useState<string | null>(null);
   const offlineChannel = linkDead && offlineEntry === entryId && link !== null ? (twitchOf(link)?.channel ?? null) : null;
+  /** The number YouTube gave with its refusal (R1130-39), said after the note; none for anything else. */
+  const [youtubeError, setYoutubeError] = useState<{ entry: string | null; code: number } | null>(null);
+  const errorNumber = youtubeError !== null && youtubeError.entry === entryId ? ` · YOUTUBE ERROR ${youtubeError.code}` : '';
   /** A Twitch channel's own page, for the note's way out when Twitch's player can't start here. */
   const twitchChannel = link === null ? null : (twitchOf(link)?.channel ?? null);
   const twitchPage = twitchChannel === null ? null : `https://www.twitch.tv/${encodeURIComponent(twitchChannel)}`;
@@ -2404,8 +2407,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               setDeadEntry((dead) => (dead === entryId ? null : dead));
               setStreamPlayedEntry(entryId);
             }}
-            onError={(why) => {
+            onError={(why, code) => {
               setOfflineEntry(why === 'offline' ? entryId : null);
+              setYoutubeError(code === null ? null : { entry: entryId, code });
               setDeadEntry(entryId);
             }}
             onBlocked={blockedByPlayer}
@@ -2470,7 +2474,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
                   ? 'TWITCH ONLY SHOWS THIS STREAM AFTER YOU SIGN IN TO TWITCH'
                   : twitchPage !== null
                     ? 'TWITCH COULDN\u2019T START THIS STREAM HERE'
-                    : 'THIS LINK WON\u2019T PLAY HERE'}
+                    : `THIS LINK WON\u2019T PLAY HERE${errorNumber}`}
               {/* Twitch's network error (#2000) is its player failing to reach its stream: often an ad blocker, a VPN or a filtering DNS on
                   the viewer's side. Its own page may still play it. */}
               {offlineChannel === null && twitchPage !== null ? (
@@ -3401,8 +3405,8 @@ function EmbedStage({
   onGone: (player: Playable) => void;
   onTime: () => void;
   onPlaying: (player: EmbedPlayable) => void;
-  /** `why`: the site's own refusal, when it said one (`offline`: a Twitch channel that is not broadcasting). */
-  onError: (why: EmbedRefusal | null) => void;
+  /** `why`: the site's own refusal, when it said one (`offline`: a Twitch channel that is not broadcasting). `code`: YouTube's error number, when its player gave one. */
+  onError: (why: EmbedRefusal | null, code: number | null) => void;
   /** The browser would not start it without a press. */
   onBlocked: () => void;
   role: 'host' | 'viewer';
@@ -3412,7 +3416,7 @@ function EmbedStage({
   const startsPlaying = useEffectEvent(() => autoPlay);
   const time = useEffectEvent(() => onTime());
   const playing = useEffectEvent((player: EmbedPlayable) => onPlaying(player));
-  const failed = useEffectEvent((why: EmbedRefusal | null) => onError(why));
+  const failed = useEffectEvent((why: EmbedRefusal | null, code: number | null) => onError(why, code));
   const blocked = useEffectEvent(() => onBlocked());
   const give = useEffectEvent((player: EmbedPlayable) => onPlayer(player));
   const take = useEffectEvent((player: EmbedPlayable) => onGone(player));
@@ -3428,12 +3432,13 @@ function EmbedStage({
     if (box === null) return;
     const player = createEmbed({ url, kind, title: '' }, box, startsPlaying());
     if (player === null) {
-      failed(null);
+      failed(null, null);
       return;
     }
     const onTick = () => time();
     const onPlay = () => playing(player);
-    const onFail = () => failed(player.refusal ?? null);
+    // YouTube's own numbers are above zero; -1 is ours, for its script failing to load.
+    const onFail = () => failed(player.refusal ?? null, player instanceof YouTubePlayable && (player.errorCode ?? 0) > 0 ? player.errorCode : null);
     const onBlock = () => blocked();
     player.addEventListener('blocked', onBlock);
     for (const type of ['timeupdate', 'loadedmetadata', 'play', 'pause']) player.addEventListener(type, onTick);
