@@ -64,7 +64,7 @@ No Win95 bevels anywhere - not on windows, not on buttons, not on the scrollbar.
   their own row (a window's own title keeps one row so its close key stays in the corner).
 - **No taskbar** (Luke, 2026-11-14): the OS window has no strip along its foot, so the page runs to the
   window's bottom edge. `[ START ]`, its menu and the sprite slot beside it are gone from the screen
-  (`Taskbar.tsx` and `StartMenu.tsx` are kept, not drawn). What only the menu led to on a computer, the
+  (`StartMenu.tsx` is kept, not drawn; `Taskbar.tsx` was deleted 2026-11-30). What only the menu led to on a computer, the
   projects map and FILES, is listed under ALSO in the MODULOS window. The top bar has no `MODULES:` title,
   and the side panel's shelf has no ARCADE key (`ARCADE_KEY_SHOWN` in `SiteNav.tsx`; the arcade still opens
   from an invitation or a challenge). Docked and pop-up windows have no foot unless they carry their own

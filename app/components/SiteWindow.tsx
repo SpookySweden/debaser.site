@@ -105,7 +105,7 @@ export default function SiteWindow({ title, active, tip, fill = false, children 
         <SiteNav active={active} endKey={<>{fill ? null : (<><HideWindowKey /><FullWindowKey on={chosen} /></>)}<SiteFullscreenKey /></>} />
 
         {/* No strip along the foot (Luke, 2026-11-14: "remove the 'start' button and the extra section it occupies"): the page runs to
-            the window's bottom edge. ./Taskbar.tsx and ./StartMenu.tsx are kept in the repo, not drawn. */}
+            the window's bottom edge. ./StartMenu.tsx is kept in the repo, not drawn (the strip itself, Taskbar.tsx, was deleted 2026-11-30). */}
 
         {/* Page and side panel */}
         <div className="flex min-h-0 flex-1">

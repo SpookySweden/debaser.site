@@ -325,14 +325,6 @@ if (!/\.focus\(\)|autoFocus/.test(codeOf('app/components/PopoutWindow.tsx'))) {
   );
 }
 
-if (!/aria-label="[^"]*"|title="/.test(codeOf('app/components/Taskbar.tsx').split('[ START ]')[0])) {
-  note(
-    'medium',
-    'phone chrome',
-    'the Start button holds every destination on a phone and does not say what it opens',
-    'name it: `title`/`aria-label` saying it is the site menu',
-  );
-}
 
 if (/crawl/.test(codeOf('app/components/NewsTicker.tsx'))) {
   note(
