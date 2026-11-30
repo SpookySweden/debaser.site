@@ -52,7 +52,11 @@ Two flags matter when the SQL is not a question:
 
 A statement that is not a read is **refused** without `--write`, and printed in
 full first, so the review is of the SQL rather than of the flag. `--read-only`
-refuses the other way: it errors if the statement turns out to be a write. The
+refuses the other way: it errors if the statement turns out to be a write. A
+statement starting with `with` is a read only when no insert, update, delete,
+merge or truncate word appears in it outside comments and quoted text, so a
+`with ... (delete ... returning id) select ...` needs `--write` and meets every
+refusal a write does (R1130-37, 2026-11-30). The
 CLI has no read-only mode of its own, so this is a courtesy rather than a guard -
 but it is the difference between a typo and an outage. Only the credential lives
 outside the repository, in the gitignored `.env.local`.

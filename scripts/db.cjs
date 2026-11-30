@@ -132,21 +132,28 @@ function cli(args, environment) {
 }
 
 /**
+ * The statement with its comments, dollar-quoted bodies, double-quoted names, E'' strings and plain strings blanked (strings
+ * become '' so they still show), in one pass left to right, so each is read as what it is: a `--` inside a string is not a
+ * comment, a `'` inside a quoted name starts no string. Block comments that nest are not followed (R1130-37).
+ */
+const QUOTED = /\/\*[\s\S]*?\*\/|--[^\n]*|\$([A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$\1\$|"(?:[^"]|"")*"|\b[eE]'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'/g;
+const unquoted = (sql) => sql.replace(QUOTED, (match) => (/^[eE]?'/.test(match) ? "''" : ' '));
+
+/**
  * Is this statement allowed to change things?
  *
- * Deliberately crude: it strips the comments, then looks at the first word left and treats anything
- * but a read keyword as a write. A `with ... delete` is therefore a write, which is the right mistake
- * to make - the cost of a false "this is a write" is one extra flag, and the cost of a false "this is
- * a read" is somebody's table.
+ * Deliberately crude: it strips the comments and quoted text, then looks at the first word left and
+ * treats anything but a read keyword as a write. A `with` is a read only when no insert, update,
+ * delete, merge or truncate word is left anywhere in it (`with gone as (delete ... returning id)
+ * select ...` is a write: R1130-37, after the R1130-29 clean-up ran as a read), so a `with ... select
+ * ... for update` counts as a write too, which is the right mistake to make - the cost of a false
+ * "this is a write" is one extra flag, and the cost of a false "this is a read" is somebody's table.
  */
 function isRead(sql) {
-  const stripped = sql
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/--[^\n]*/g, ' ')
-    .trimStart()
-    .toLowerCase();
+  const plain = unquoted(sql).trimStart().toLowerCase();
 
-  return /^(select|with|show|explain|table|values)\b/.test(stripped);
+  if (!/^(select|with|show|explain|table|values)\b/.test(plain)) return false;
+  return !/^with\b/.test(plain) || !/\b(insert|update|delete|merge|truncate)\b/.test(plain);
 }
 
 /**
@@ -156,12 +163,7 @@ function isRead(sql) {
  */
 function writeProblem(sql, { fromFile, viaNpm, destructive }) {
   if (viaNpm && !fromFile) return 'A write through `npm run db` must come from --file: this command line can lose everything after its first line.';
-  const plain = sql
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/--[^\n]*/g, ' ')
-    .replace(/\$([a-z_]*)\$[\s\S]*?\$\1\$/gi, ' ')
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .toLowerCase();
+  const plain = unquoted(sql).toLowerCase();
   for (const piece of plain.split(';')) {
     const text = piece.trim();
     if (text === '') continue;

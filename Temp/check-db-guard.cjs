@@ -5,7 +5,9 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { writeProblem } = require(path.join(__dirname, '..', 'scripts', 'db.cjs'));
+const { readFileSync } = require('node:fs');
+const os = require('node:os');
+const { isRead, writeProblem } = require(path.join(__dirname, '..', 'scripts', 'db.cjs'));
 
 const file = { fromFile: true, viaNpm: true, destructive: false };
 const refused = (sql, how = file) => assert.notEqual(writeProblem(sql, how), null, sql);
@@ -41,6 +43,59 @@ allowed('revoke update, delete on game.worlds from game_worker;');
 // ...but a real update riding after one still needs its where.
 refused('grant update on game.worlds to game_worker; update game.worlds set tick = 0');
 console.log('  ok    writeProblem');
+
+// A `with` that carries a delete, insert, update or merge is a write (R1130-37). The R1130-29 clean-up, a `with` holding two
+// deletes, ran as "read ::" on 2026-11-30: no --write asked, no writeProblem, and --read-only would have let it through.
+const cleanup = path.join(__dirname, '..', 'supabase', 'cleanup', 'test-account-leftovers-2026-11-30', 'delete.sql');
+const write = (sql) => assert.equal(isRead(sql), false, sql);
+const read = (sql) => assert.equal(isRead(sql), true, sql);
+write(readFileSync(cleanup, 'utf8'));
+write('with gone as (delete from public.forum_threads returning id) select count(*) from gone');
+write("WITH n AS (INSERT INTO public.t (a) VALUES ('x') RETURNING id) SELECT * FROM n");
+write('with u as (update public.t set a = 1 where id = 2 returning id) select * from u');
+write('with s as (select 1) merge into public.t using s on true when matched then do nothing');
+// A `--` inside a string is not a comment, so it can't hide the delete after it on the same line; nor can quoting the strip
+// once misread (a quote inside a quoted name, an E'' escape, a dollar tag with a digit or in capitals) swallow it.
+write("with x as (select '--') delete from public.t where true");
+write('with x as (select 1 as "--") delete from public.t returning 1');
+write(`with x as (select 1 as "it's") delete from public.t returning 1 -- '`);
+write(`with x as (select E'\\'') delete from public.t returning 1 -- '`);
+write(`with x as (select $a1$'$a1$) delete from public.t returning 1 -- '`);
+write(`with x as (select $A$ $a$ ' $A$) delete from public.t returning 1 -- '`);
+// The same misreading can't hide the missing where from writeProblem either.
+refused("with x as (select '--') delete from public.t");
+refused("with x as (select '/*') delete from public.t /* */");
+refused("update public.t set a = 'x' -- where id = 1");
+// Once it counts as a write it meets writeProblem like any other: the clean-up itself passes from a file...
+assert.equal(writeProblem(readFileSync(cleanup, 'utf8'), file), null);
+// ...and a hidden delete with no where, or on accounts, is refused.
+refused('with gone as (delete from public.forum_threads returning id) select count(*) from gone');
+refused("with gone as (delete from auth.users where email = 'a' returning id) select 1");
+// An honest `with ... select` stays a read, and a write word in a string, a comment or a dollar quote doesn't change that.
+read("with recent as (select id, updated_at from public.watch_rooms where created_at > now() - interval '1 day') select count(*) from recent");
+read("with x as (select id from public.forum_threads where title = 'delete me; update you') select * from x");
+read('-- update the counts later\nwith x as (select 1 as n) /* insert here */ select n from x');
+read('with x as (select $$merge$$ as word) select word from x');
+read('select 1');
+write('delete from public.t where id = 1');
+console.log('  ok    isRead: a with that carries a write is a write');
+
+// The tool itself, always with --dry-run (and --cloud, so no machine's settings are needed) so nothing could reach a database whatever isRead says: --read-only refuses the
+// clean-up before anything else, and lets an honest `with ... select` through to the preview.
+const dry = (args) =>
+  spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'db.cjs'), '--dry-run', '--cloud', ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, npm_lifecycle_event: 'db', SUPABASE_ACCESS_TOKEN: 'not-a-token', NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co' },
+    cwd: os.tmpdir(),
+  });
+const refusedRead = dry(['--read-only', '--file', cleanup]);
+assert.equal(refusedRead.status, 1, refusedRead.stdout + refusedRead.stderr);
+assert.match(refusedRead.stderr, /--read-only was given but the statement is not a read/);
+assert.doesNotMatch(refusedRead.stdout, /nothing is run/);
+const honest = dry(['--read-only', 'with x as (select 1 as n) select n from x']);
+assert.equal(honest.status, 0, honest.stdout + honest.stderr);
+assert.match(honest.stdout, /\(nothing is run\)/);
+console.log('  ok    --read-only refuses the clean-up and passes an honest with ... select (dry runs only)');
 
 // The tool itself: through npm's name, a command-line write stops before any credential or database is asked for.
 const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'db.cjs'), '--write', 'delete from auth.users u'], {
