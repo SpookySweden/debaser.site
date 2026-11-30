@@ -369,13 +369,23 @@ nothing remembered where you had been; `app/lib/backdrops/starfieldplus/atlas.ts
 As built, step 5 (SPEED, measured first: a frame costs 3 to 6 ms to draw at 640 x 360 in node, against 16.7 ms to spare, so the sky
 was never short of time; the largest pieces are the star and body drawing (20%), single dots (15%), the nebulae (10%), the galaxy
 (10%) and the garbage collector (9%)):
-- **What you see:** nothing different. The sky is the same dot for dot (every fingerprint in the check is unchanged). It is a few
-  percent lighter to draw, most where it was heaviest (a big sun up close, a rush), because dots, orbit points and projections no
-  longer make a small throw-away list for every dot, thousands of times a frame.
+- **What you see:** nothing different. The sky is the same dot for dot (every fingerprint in the check is unchanged). Dots, orbit
+  points and projections no longer make a small throw-away list for every dot; measured before and after (the check's cost lines,
+  twice each), the difference is inside the noise (2.3 ms a frame drifting, 4.0 ms a full rush, 3.8 ms a busy sandbox, either way):
+  the browser's engine had already been doing that for us. The honest finding of this step is that the sky has room to spare.
+- Frame rates in a real browser at 1920 x 1080 (the drive, 2026-11-30): 60 frames a second in every mode on both machines, 95% of
+  frames within 16.8 ms. On SERVER (software graphics): drifting 60.0, RUSH 60.1, a big sun up close 60.1, busy POWERS 60.2; the
+  sky's own cost about 4.7 ms of each 16.7 ms frame. On the gaming PC (its RTX 3060, through the heavy lane): 60.1, 60.1, 60.1,
+  60.3; about 2.5 ms a frame. Memory stays flat (about 22 MB, a full sandbox and CLEAR included).
+- The drive's "a drag turns the view" rule was a coin toss near a sun (a short drag against a shorter rest; it failed on steps 4
+  and 5 by chance): the drag is now twice as long and the rest lasts exactly as long as the drag did (2.5 times resting on SERVER,
+  1.4 on the PC, against 1.3 needed).
+- Fixed (the code review over steps 3 to 5): the atlas waits for what was kept before writing anything. Before, a find in the
+  first moment after the sky started (before the browser's storage answered) wrote a list of one and wiped the kept atlas, and
+  FORGET ATLAS pressed in that moment could be undone when the old list arrived. Check section 10 proves both, failing first.
 - No new knob (nothing to bring back; the proof that the sky is unchanged is the old fingerprints).
-- Not done: moving the drawing onto the graphics card (the 2D pixel buffer is the look; a card would change the dither), and a
-  frame-rate number from the gaming PC's RTX 3060: its lane takes only verify:clean and the full checks, never a browser, and nothing
-  may be installed on either machine, so the frame rates here are SERVER's.
+- Not done: moving the drawing onto the graphics card (the 2D pixel buffer is the look; a card would change the dither); two tabs
+  open at once each keep their own atlas, and the last one to write wins (a small loss; noted, not fixed).
 
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout

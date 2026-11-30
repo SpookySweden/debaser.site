@@ -275,21 +275,26 @@ async function main() {
     // at all (STARFIELDPLUS-2 step 1 caught this: where NEAREST lands decides whether a sun sits under the drag).
     await page.locator(`${WINDOW} [data-backdrop-knob="press-look"]`).click();
     await sleep(200);
+    // The drag is long (some 320 px) and the resting window lasts as long as the drag did: up close a sun's corona turns
+    // and moments come and go, so a short drag against a shorter rest was a coin toss (STARFIELDPLUS-2 steps 4 and 5).
     const edge = Math.max(20, frame.x / 2);
-    await keep(page, 'p');
-    await sleep(400);
-    await keep(page, 'q');
-    const resting = await shifted(page, 'p', 'q');
     await keep(page, 'r');
+    const dragStart = Date.now();
     await page.mouse.move(edge - 40, 300);
     await page.mouse.down();
-    for (let n = 1; n <= 8; n += 1) {
-      await page.mouse.move(edge - 40 + n * 12, 300 + n * 4);
+    for (let n = 1; n <= 16; n += 1) {
+      await page.mouse.move(edge - 40 + n * 20, 300 + n * 4);
       await sleep(40);
     }
     await page.mouse.up();
     await keep(page, 's');
+    const dragTook = Date.now() - dragStart;
     const dragged = await shifted(page, 'r', 's');
+    await sleep(1500);
+    await keep(page, 'p');
+    await sleep(dragTook);
+    await keep(page, 'q');
+    const resting = await shifted(page, 'p', 'q');
     assert.ok(dragged > resting * 1.3, `a drag turns the view (${dragged} cells came or went, against ${resting} resting)`);
     pass(`drag: ${dragged} cells come or go in a drag, against ${resting} in the same time resting`);
     await page.locator(`${WINDOW} [data-backdrop-knob="press-fling"]`).click();

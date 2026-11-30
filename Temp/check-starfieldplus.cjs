@@ -1193,6 +1193,32 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     assert.equal(goal.atlasCount, 0, 'FORGET ATLAS empties it');
     assert.deepEqual(kept.list, [], 'and the kept copy');
 
+    // A slow store (a worker, a slow disk): what was kept arrives after the first find. Nothing is written before it arrives
+    // (that would wipe the kept list), and once it does the two together are written (code review, STARFIELDPLUS-2 step 5).
+    const slow = { list: [3, 7, 9], saves: 0, arrive: null };
+    A.atlasStore.current = {
+      load: (done) => {
+        slow.arrive = () => done(slow.list.slice());
+      },
+      save: (list) => {
+        slow.list = list.slice();
+        slow.saves += 1;
+      },
+    };
+    const early = fresh(values, 30);
+    engine.action(early, 'nearest', values, env);
+    const found = early.visit.system;
+    assert.equal(slow.saves, 0, 'a find before the kept atlas arrives writes nothing yet');
+    slow.arrive();
+    assert.ok([3, 7, 9, found].every((k) => slow.list.includes(k) && early.atlas[k] === 1), `when it arrives, the kept ones and the new find are written together (${slow.list})`);
+    // FORGET ATLAS before it arrives: the kept list is thrown away, not brought back.
+    slow.list = [3, 7, 9];
+    slow.saves = 0;
+    const forgetFirst = fresh(values, 30);
+    engine.action(forgetFirst, 'forget', values, env);
+    slow.arrive();
+    assert.deepEqual([forgetFirst.atlasCount, forgetFirst.atlas[3], slow.list], [0, 0, []], 'FORGET ATLAS before the kept atlas arrives forgets it for good');
+
     // The keys: in FIND, explained. There is no knob: the rings show only for a sun you have been to, and FORGET ATLAS is the old sky.
     for (const id of ['unseen', 'forget']) assert.ok(STARFIELD_PLUS_DEF.actions.some((a) => a.id === id && a.tab === 'find' && a.tip.length > 20), `a ${id} key in FIND, explained`);
 

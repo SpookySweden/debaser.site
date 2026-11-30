@@ -134,6 +134,8 @@ export type StarState = {
   atlas: Uint8Array;
   atlasCount: number;
   newFind: number;
+  /** Until the kept atlas has arrived nothing is written (a save then would wipe it); 'save' writes once it arrives, 'forgot' throws it away (FORGET ATLAS came first). */
+  atlasWait: 'none' | 'waiting' | 'save' | 'forgot';
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -201,6 +203,7 @@ export function newStars(w: number, h: number): StarState {
     atlas: new Uint8Array(MOST_SYSTEMS),
     atlasCount: 0,
     newFind: -1,
+    atlasWait: 'none',
   };
   placeCamera(state);
   loadAtlas(state);
@@ -450,13 +453,23 @@ const aimAt: Projected = { sx: 0, sy: 0, depth: 0 };
 /** Sets off for a system (and, from inside one, a planet of it or its sun), from wherever the camera is now. */
 /** The atlas as it was kept: those systems are marked (when it arrives, which may be a moment after the start). */
 function loadAtlas(state: StarState): void {
-  atlasStore.current?.load((list) => {
+  const store = atlasStore.current;
+  if (store === null) return;
+  state.atlasWait = 'waiting';
+  store.load((list) => {
+    const wait = state.atlasWait;
+    state.atlasWait = 'none';
+    if (wait === 'forgot') {
+      keepAtlas(state);
+      return;
+    }
     for (const k of list) {
       if (Number.isInteger(k) && k >= 0 && k < MOST_SYSTEMS && state.atlas[k] === 0) {
         state.atlas[k] = 1;
         state.atlasCount += 1;
       }
     }
+    if (wait === 'save') keepAtlas(state);
   });
 }
 
@@ -464,6 +477,10 @@ function loadAtlas(state: StarState): void {
 function keepAtlas(state: StarState): void {
   const store = atlasStore.current;
   if (store === null) return;
+  if (state.atlasWait !== 'none') {
+    if (state.atlasWait === 'waiting') state.atlasWait = 'save';
+    return;
+  }
   const list: number[] = [];
   for (let k = 0; k < MOST_SYSTEMS; k += 1) if (state.atlas[k] === 1) list.push(k);
   store.save(list);
@@ -627,6 +644,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       state.atlas.fill(0);
       state.atlasCount = 0;
       state.newFind = -1;
+      if (state.atlasWait !== 'none') state.atlasWait = 'forgot';
       keepAtlas(state);
       return;
     case 'follow': {

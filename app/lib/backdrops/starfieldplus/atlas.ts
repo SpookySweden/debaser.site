@@ -8,7 +8,7 @@
  */
 
 export type AtlasStore = {
-  /** Calls back with the systems remembered (may be later, or never). */
+  /** Calls back with the systems remembered, [] when none are (may be later; never only when the browser's storage fails, and then nothing is written). */
   load: (done: (list: number[]) => void) => void;
   save: (list: number[]) => void;
 };
@@ -41,7 +41,8 @@ const browserStore: AtlasStore = {
       if (table === null) return;
       const get = table.get(KEY);
       get.onsuccess = () => {
-        if (Array.isArray(get.result)) done(get.result.filter((n: unknown): n is number => typeof n === 'number'));
+        // Nothing kept yet (the first visit) is an empty atlas: it has arrived, so finds may be written from now on.
+        done(Array.isArray(get.result) ? get.result.filter((n: unknown): n is number => typeof n === 'number') : []);
         close();
       };
       get.onerror = close;
