@@ -32,7 +32,13 @@ working sessions' status notes.
   keeps tagging new items. Why gemma4 (2026-11-30): 19 of 20 code questions right against qwen2.5-coder's 18 and
   2.5 times faster; on the same 20 untagged items it worded 16, qwen2.5-coder 1 (qwen mostly repeated the title, so the
   first 2,000 items tagged that day by qwen were the ones that passed its rules).
-- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-7 of 8: `npm run ask`, `npm run fm:drafts` (routine drafts
+- NIGHT SHIFT (2026-11-30; Luke: "Yes, nightly when due (Recommended)"): between 01:00 and 06:00, when the whole check
+  suite is due and the gaming PC is on with no game, the filler runs it there and leaves the result in
+  `I:\DEBASER\sessions\night` and on `/admin/ops` (NIGHT CHECKS), each failure explained by the local model. Built and
+  its first real night had not happened when this was written. A game started in the middle of a night run stops it
+  within seconds (proven on the PC 2026-11-30 with a pretend Steam game: 2.8 s); that night reads as stopped, not red,
+  and stays due.
+- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-8: `npm run ask`, `npm run fm:drafts` (routine drafts
   queued for a free model, back as a patch a session reviews; failed logs explained) and the `free-models` tools
   (`.mcp.json`) put questions and repo files to the gaming PC's model, then to Groq, Gemini and OpenRouter's free tiers
   (keys in `.env.local`, 2026-11-30); sessions plan to use them (core.md "Use everything"). Keys and `.env*` are
@@ -43,7 +49,9 @@ working sessions' status notes.
   card instead. Ollama's hosted models: his account has no free allowance (every one answered "add usage credits",
   2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it"). SERVER's sign-in task
   "DebaserFreeModels" (installed 2026-11-30, `G:\DEBASER-HOST\free-models`) keeps the card busy: first the code map
-  (about 1,700 files, some hours; then new and changed ones), then old tagging.
+  (about 1,700 files, some hours; then new and changed ones), then old tagging. The 236 items that had only three words
+  were worded again on 2026-11-30 (his choice "Redo weak ones too": 190 changed, 46 kept; old words in
+  `I:\DEBASER\free-models\redo-words`).
 - REUSE FIRST (2026-11-30): the `reuse-first` skill (core.md "Use everything") and its REUSE CARD start every M/L feature;
   `npm run catalogue` (`docs/catalogue/`) searches what DEBASER has (16 shared groups, seeded from the code map: re-run
   `seed` as the map fills) and outside finds, and searches npm, GitHub, grep.app and Context7 with no sign-in. Context7

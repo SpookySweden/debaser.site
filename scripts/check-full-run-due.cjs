@@ -23,8 +23,11 @@ for (const name of ['run-checks.cjs', 'checks-changed.cjs', 'known-red-checks.cj
   if (existsSync(join(__dirname, name))) copyFileSync(join(__dirname, name), join(scripts, name));
 }
 
+// The night shift's stamp, pretended too: this machine's real one must not answer for the copy.
+const nightFile = join(root, 'night-last-full.json');
 const run = (...flags) => {
-  const result = spawnSync(process.execPath, [join('scripts', 'run-checks.cjs'), ...flags], { cwd: root, encoding: 'utf8' });
+  const env = { ...process.env, DEBASER_NIGHT_STAMP: nightFile };
+  const result = spawnSync(process.execPath, [join('scripts', 'run-checks.cjs'), ...flags], { cwd: root, encoding: 'utf8', env });
   assert.ok(result.stdout.includes('checks passed'), `the runner did not finish: ${result.stderr}`);
   return result.stdout;
 };
@@ -59,6 +62,17 @@ try {
   // (d) The days limit still counts, whatever failed.
   assert.equal(due(fullRun(6, KNOWN)), '', 'six days old is not yet due');
   assert.match(due(fullRun(7, KNOWN)), /7 day\(s\) ago/, 'a week old is due');
+
+  // (e) The night shift's run of main counts like a daytime one, but never hides this folder's own failed run.
+  const night = (stamp) => writeFileSync(nightFile, JSON.stringify(stamp));
+  night(fullRun(1, KNOWN));
+  assert.equal(due(null), '', "a night's run counts where this folder has none of its own");
+  assert.equal(due(fullRun(10, KNOWN)), '', "a night's newer run counts for the week");
+  assert.match(due(fullRun(2, 'check-themes.cjs')), /check-themes\.cjs/, "a green night does not hide this folder's failed run");
+  night(fullRun(1, 'check-night-only.cjs'));
+  assert.match(due(fullRun(2, KNOWN)), /check-night-only\.cjs/, "a night's newer failure is owed");
+  assert.equal(due(fullRun(0, KNOWN)), '', "a newer run of the folder's own puts the night's failure behind it");
+  rmSync(nightFile, { force: true });
 
   // The writing side: a full run records which checks failed, and checks:changed reads that back.
   const pretend = (name) => writeFileSync(join(root, 'Temp', name), "throw new Error('pretend failure');\n");

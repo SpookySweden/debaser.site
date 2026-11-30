@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { codeFiles, mapOne, staleFiles } from './code-map.mjs';
 import { alone, queueAt, workOne } from './drafts.mjs';
+import { nightShift } from './night.mjs';
 import { bugHunt, changelog, lore } from './nightly.mjs';
 import { saveMapStatus, watchCard } from './ops-record.mjs';
 import { gamingPc } from './pc.mjs';
@@ -74,7 +75,7 @@ export async function mapRound({ board, root, failed, stale = staleFiles, map = 
 }
 
 /**
- * The jobs in order (queued drafts, the changelog and nightly lists, code map, then tagging); the first that has work does one piece of it, and a job with
+ * The jobs in order (queued drafts, the night shift, the changelog and nightly lists, code map, then tagging); the first that has work does one piece of it, and a job with
  * nothing to do is left alone for a while. `holdsCard`: the filler takes the card's lock for it. Drafts and the code map
  * must not: they ask through the switchboard, and the local provider takes the lock itself.
  */
@@ -90,6 +91,8 @@ export function makeJobs({ pc, state, board, root = ROOT }) {
   };
   return [
     { name: 'drafts', holdsCard: false, restMinutes: 1, run: () => alone(queue, draft) },
+    // The whole check suite, once a night when owed: it starts the run on the gaming PC and returns, so the card carries on.
+    { name: 'night checks', holdsCard: false, restMinutes: 10, run: nightShift({ board, root }) },
     // The /admin/ops lists. Each says at once when it has nothing due, so they come before the long code map.
     { name: 'changelog', holdsCard: false, restMinutes: 30, run: () => changelog({ board, root }) },
     { name: 'bug hunt', holdsCard: false, restMinutes: 30, run: () => bugHunt({ board, root }) },

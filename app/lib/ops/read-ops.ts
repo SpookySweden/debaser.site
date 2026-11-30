@@ -6,7 +6,7 @@
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { cardDaysFrom, cardFrom, DAYS_SHOWN, listFrom, mapFrom, usageFrom, type OpsData, type OpsList } from './ops-format';
+import { cardDaysFrom, cardFrom, DAYS_SHOWN, listFrom, mapFrom, nightFrom, usageFrom, type OpsData, type OpsList, type OpsNight } from './ops-format';
 
 export type OpsFolders = { models: string; sessions: string };
 
@@ -51,6 +51,12 @@ async function lists(folder: string): Promise<OpsList[]> {
   return read.filter((list): list is OpsList => list !== null);
 }
 
+/** The newest night's result. */
+async function lastNight(folder: string): Promise<OpsNight | null> {
+  const newest = ((await names(folder)) ?? []).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort().pop();
+  return newest === undefined ? null : nightFrom(newest.slice(0, 10), await json(inside(folder, newest)));
+}
+
 const jobs = async (folder: string) => ((await names(folder)) ?? []).filter((name) => !name.endsWith('.tmp')).length;
 
 /** Everything the page shows, or null when this host keeps neither folder. */
@@ -61,7 +67,7 @@ export async function readOps(folders: OpsFolders): Promise<OpsData | null> {
   const cardFiles = ((await names(board)) ?? []).filter((name) => /^R\d{4}-\d{2,3}\.json$/.test(name));
   const cards = await Promise.all(cardFiles.map(async (name) => cardFrom(await json(inside(board, name)))));
   const queue = inside(folders.models, 'queue');
-  const [ledger, cardDays, map, waiting, ready, failed, changelog, bughunt, lore] = await Promise.all([
+  const [ledger, cardDays, map, waiting, ready, failed, changelog, bughunt, lore, night] = await Promise.all([
     words(inside(folders.models, 'ledger.jsonl')),
     json(inside(folders.models, 'card-days.json')),
     json(inside(folders.models, 'map-status.json')),
@@ -71,6 +77,7 @@ export async function readOps(folders: OpsFolders): Promise<OpsData | null> {
     lists(inside(folders.models, 'changelog')),
     lists(inside(folders.models, 'bughunt')),
     lists(inside(folders.models, 'lore')),
+    lastNight(inside(folders.sessions, 'night')),
   ]);
   return {
     // The newest 300 by their last change: a card's name carries no year, so names cannot say which are newest.
@@ -85,5 +92,6 @@ export async function readOps(folders: OpsFolders): Promise<OpsData | null> {
     changelog,
     bughunt,
     lore,
+    night,
   };
 }

@@ -135,6 +135,40 @@ function Card({ data }: { data: OpsData }) {
   );
 }
 
+function Night({ data }: { data: OpsData }) {
+  const { night } = data;
+  if (night === null) return <Line>NOTHING YET.</Line>;
+  const line = [whenWords(night.date), night.finished ? `${night.passed} OF ${night.total} PASSED` : '', night.minutes > 0 ? spanWords(night.minutes) : '', night.commit].filter(Boolean);
+  return (
+    <>
+      <p className="flex flex-wrap gap-x-4 p-2 text-label text-ink">
+        {line.map((bit) => (
+          <span key={bit}>{bit}</span>
+        ))}
+      </p>
+      {night.stopped !== '' ? (
+        <Line>STOPPED: {night.stopped.toUpperCase()}. IT RUNS AGAIN ANOTHER NIGHT.</Line>
+      ) : !night.finished ? (
+        <Fault>THE RUN DIDN&apos;T FINISH.</Fault>
+      ) : night.failed.length === 0 ? (
+        <Line>ALL GREEN.</Line>
+      ) : (
+        <Fault>{night.failed.length} BROKE:</Fault>
+      )}
+      <ul>
+        {night.failed.map((failure) => (
+          <li key={failure.name} className="rule-pixel space-y-1 break-words p-2 text-label text-ink">
+            <p className="text-accent-ink">{failure.name}</p>
+            {failure.why === '' ? null : <p>{failure.why}</p>}
+            {failure.said === '' ? null : <p>IT SAID: {failure.said}</p>}
+          </li>
+        ))}
+      </ul>
+      {night.knownRed.length === 0 ? null : <p className="break-words p-2 text-label text-ink">RED ON PURPOSE: {night.knownRed.join(', ')}</p>}
+    </>
+  );
+}
+
 function Lists({ lists }: { lists: OpsList[] }) {
   if (lists.length === 0) return <Line>NOTHING YET.</Line>;
   return (
@@ -189,6 +223,9 @@ export function OpsView({ seen }: { seen: Seen }) {
     <>
       <Part title="THE BOARD">
         <Board data={data} />
+      </Part>
+      <Part title="NIGHT CHECKS">
+        <Night data={data} />
       </Part>
       <Part title="FREE MODELS">
         <Models data={data} />

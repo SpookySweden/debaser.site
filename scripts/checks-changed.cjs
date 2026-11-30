@@ -121,4 +121,43 @@ function changedFiles(root = ROOT) {
   }
 }
 
-module.exports = { changedFiles, pickChecks };
+/**
+ * The newest of the stamps that can be read, or null. One that cannot be read counts as none: it must never stop the
+ * checks, or hide that a full run is owed.
+ */
+function newestStamp(files) {
+  let newest = null;
+  for (const file of files) {
+    try {
+      const stamp = JSON.parse(readFileSync(file, 'utf8'));
+      if (!(Date.parse(newest?.at) >= Date.parse(stamp.at))) newest = stamp;
+    } catch {
+      // Missing or half written.
+    }
+  }
+  return newest;
+}
+
+/** Where the night shift's stamp is: SERVER's sessions folder, and the copy it leaves on the gaming PC. */
+const NIGHT_STAMPS = ['I:\\DEBASER\\sessions\\night\\last-full.json', 'G:\\debaser-worker\\night-last-full.json'];
+
+/**
+ * Why `checks:changed` says a full run is due, in words, or null. `own`: this folder's last full run. `night`: the night
+ * shift's run of main (`free-models/night.mjs`), which counts like a daytime one. A failure in this folder's own run
+ * stands whatever the night says (it was of other code); the night's failures count when its run is the newer.
+ */
+function fullRunDue({ own, night, knownRed, now = Date.now() }) {
+  const at = (stamp) => Date.parse(stamp?.at) || 0;
+  const last = at(night) > at(own) ? night : own;
+  const days = Math.floor((now - Date.parse(last?.at)) / 86_400_000);
+  // A failure owes another full run unless it is red on purpose. A stamp that does not say which failed counts as owed.
+  const judged = [own, last === night ? night : null].filter(Boolean);
+  const unexpected = [...new Set(judged.flatMap((stamp) => (Array.isArray(stamp.failedChecks) ? stamp.failedChecks : [])))].filter((name) => !knownRed.includes(name));
+  const unnamed = judged.find((stamp) => !Array.isArray(stamp.failedChecks) && stamp.failed !== 0);
+  if (Number.isFinite(days) && days < 7 && !unnamed && unexpected.length === 0) return null;
+  if (!Number.isFinite(days)) return 'none on this machine yet';
+  if (unexpected.length > 0) return `${days} day(s) ago, failed: ${unexpected.join(', ')}`;
+  return `${days} day(s) ago, ${unnamed ? `${unnamed.failed} failed, which ones not recorded` : `${last.failed} failed`}`;
+}
+
+module.exports = { changedFiles, pickChecks, newestStamp, fullRunDue, NIGHT_STAMPS, EVERYTHING };

@@ -1,0 +1,17 @@
+{
+  "date": "2026-01-03",
+  "at": "2026-01-03T02:25:00Z",
+  "finished": true,
+  "commit": "abc1234",
+  "passed": 281,
+  "total": 283,
+  "minutes": 19,
+  "failed": [
+    {
+      "name": "check-example.cjs",
+      "said": "AssertionError: the made-up key is missing",
+      "why": "Example: it looked for a key on a made-up page and the key was not there."
+    }
+  ],
+  "knownRed": ["check-hidden-accounts.cjs"]
+}

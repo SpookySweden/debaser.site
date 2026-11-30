@@ -61,6 +61,19 @@ did and what it saved (the ledger has the numbers).
     (Recommended)" (only Luke can open it; its small table is asked for separately before it is made).
 12. LUKE, to "Which [accounts] may the builder plan for?": "Ollama (cloud models), Google AI Studio (Gemini), Groq,
     OpenRouter (free models)".
+13. LUKE, to "NEW WORKFLOW, night shift: may the machines run the whole check suite by themselves at night (on the gaming
+    PC, only when it's due and no game is running), so daytime sessions never spend an hour on it?": "Yes, nightly when
+    due (Recommended)" (the start-up task already OK'd also runs every check at night when a push made them due; in the
+    morning the board shows all green or a short list of what broke, explained by the free models; uses the test accounts
+    as the checks always do; no Claude usage). A game starting during the run stops it (the coordinator, 2026-11-30:
+    his "no game is running" and the standing rule that the PC is left alone while a Steam game or League match runs):
+    a watch started
+    on the PC beside the run (`pc-guard/night-watch.cjs`; not the sign-in guard, which has no rights over jobs started
+    from SERVER) ends it within seconds, the night is written as stopped, not red, and stays due. Proven on the PC the
+    same day: a real run stopped 2.8 s after a pretend Steam game, nothing of it left running.
+14. LUKE, to "FREE MODELS step 8 (search words for MEDIA): what should it do?": "Redo weak ones too" (the untagged
+    backlog, plus the 236 three-word items read again from their platforms and their words replaced; a database write
+    over existing words; the new words not proven better than the paid model's).
 
 ## The shape (architecture)
 - **Switchboard** (`scripts/free-models/`, on SERVER): one `ask(kind, input, {privacy})` that picks a provider by job kind,
@@ -104,8 +117,13 @@ did and what it saved (the ledger has the numbers).
    the page reads SERVER's own files, and the mock accounts read `app/lib/ops/fixtures/`.) Admin page `/admin/free-models` (Luke only): dashboard (jobs today, providers, time, plan usage saved, GPU busy and
    paused hours), changelog by day, bug-hunt and lore lists. DATABASE: its table needs Luke's OK first, described in
    plain English. Mock and Supabase repositories both.
-8. Search words for MEDIA: re-word items Haiku tagged weakly, then books and songs. DATABASE: Luke's OK of 2026-11-30
-   covers saving tag rows for the old untagged backlog only; anything wider is asked first, in plain English.
+8. Search words for MEDIA: the old untagged backlog (the filler, as it goes) and the 236 items with only three words
+   (decision 14). DATABASE: tag rows for those two sets only; anything wider is asked first, in plain English.
+   Done for the 236 on 2026-11-30 (gemma4 on the gaming PC): 190 got new words (187 search results and 3 saved items,
+   read back from the database and matching), 46 kept their old words (too little text, and the new words had nothing in
+   common with the old), none gone, none failed. The 236 had all been worded that morning by the earlier local model
+   (qwen2.5-coder), not by Haiku. The old words: `I:\DEBASER\free-models\redo-words\old-words.json` (`node redo.mjs
+   restore` there puts them back).
 
 ## What waits on Luke
 - Sign up and paste keys into `.env.local` himself: an Ollama account (sign in on the gaming PC's Ollama for cloud

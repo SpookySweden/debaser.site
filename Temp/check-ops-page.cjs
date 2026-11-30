@@ -97,6 +97,13 @@ const ok = (value, what) => same(Boolean(value), true, what);
   same(data.queue, { waiting: 1, ready: 1, failed: 0 }, 'the queue counted, half-written jobs left out');
   same(data.map, { mapped: 7, total: 10, at: '2026-01-03T00:00:00Z' }, 'the code map');
   same(data.changelog.map((d) => d.lines[0]), ['new', 'old'], 'lists newest first');
+  same(data.night, null, 'no night yet');
+  put('sessions/night/2026-01-02.json', { finished: true, passed: 1, total: 2 });
+  put('sessions/night/2026-01-03.json', { finished: true, passed: 2, total: 2, commit: 'abcdef0123456', minutes: 18, failed: [{ why: 'no name' }], knownRed: ['check-red.cjs', 3] });
+  put('sessions/night/last-full.json', { at: '2026-01-04T00:00:00Z' });
+  put('sessions/night/tried.json', { date: '2026-01-04' });
+  same((await reader.readOps(folders)).night, { date: '2026-01-03', finished: true, stopped: '', commit: 'abcdef01', passed: 2, total: 2, minutes: 18, failed: [], knownRed: ['check-red.cjs'] }, "the newest night, not the stamp's files");
+  same(format.nightFrom('2026-01-01', { at: 'x' }), null, 'a file that is not a result');
   const fixtures = await reader.readOps(reader.fixtureFolders(ROOT));
   ok(fixtures && fixtures.board.length >= 4 && fixtures.days.length === 2 && fixtures.card.length === 2 && fixtures.map && fixtures.changelog.length && fixtures.bughunt.length && fixtures.lore.length && fixtures.queue.waiting === 1, 'the made-up files for the mock accounts fill every part');
   same(reader.SERVER_FOLDERS, { models: 'I:\\DEBASER\\free-models', sessions: 'I:\\DEBASER\\sessions' }, "SERVER's folders");
@@ -109,7 +116,13 @@ const ok = (value, what) => same(Boolean(value), true, what);
   const text = (html) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const whole = drawn({ kind: 'here', data: fixtures });
   const shown = text(whole);
-  for (const heading of ['THE BOARD', 'FREE MODELS', 'GRAPHICS CARD', 'CHANGELOG', 'BUG HUNT', 'LORE']) ok(shown.includes(heading), `the ${heading} panel`);
+  for (const heading of ['THE BOARD', 'NIGHT CHECKS', 'FREE MODELS', 'GRAPHICS CARD', 'CHANGELOG', 'BUG HUNT', 'LORE']) ok(shown.includes(heading), `the ${heading} panel`);
+  for (const line of ['281 OF 283 PASSED', '1 BROKE:', fixtures.night.failed[0].name, fixtures.night.failed[0].why, 'RED ON PURPOSE: check-hidden-accounts.cjs']) ok(shown.includes(line), `the night shows ${line}`);
+  const green = text(drawn({ kind: 'here', data: { ...fixtures, night: { ...fixtures.night, failed: [] } } }));
+  ok(green.includes('ALL GREEN.') && !green.includes('BROKE'), 'a green night says so');
+  ok(text(drawn({ kind: 'here', data: { ...fixtures, night: { ...fixtures.night, finished: false, failed: [] } } })).includes('THE RUN DIDN&#x27;T FINISH.'), 'a broken-off night says so');
+  const gamed = text(drawn({ kind: 'here', data: { ...fixtures, night: { ...fixtures.night, finished: false, stopped: 'a game started', failed: [] } } }));
+  ok(gamed.includes('STOPPED: A GAME STARTED.') && !gamed.includes('FINISH.') && !gamed.includes('BROKE'), 'a night stopped for a game is not a red one');
   for (const [what, line] of [['a card', fixtures.board[0].title], ['the changelog', fixtures.changelog[0].lines[0]], ['the bug hunt', fixtures.bughunt[0].lines[0]], ['the lore list', fixtures.lore[0].lines[0]]]) {
     ok(shown.includes(line.replace(/\s+/g, ' ').replace(/'/g, '&#x27;')), `${what} is shown`);
   }

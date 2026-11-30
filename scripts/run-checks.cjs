@@ -33,7 +33,7 @@
 const { execSync } = require('node:child_process');
 const { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, relative } = require('node:path');
-const { changedFiles, pickChecks } = require('./checks-changed.cjs');
+const { changedFiles, pickChecks, newestStamp, fullRunDue, NIGHT_STAMPS } = require('./checks-changed.cjs');
 const KNOWN_RED = require('./known-red-checks.cjs');
 
 /**
@@ -87,9 +87,8 @@ for (const dir of CHECK_DIRS) {
 files.sort((a, b) => a.name.localeCompare(b.name));
 
 const CHANGED = process.argv.includes('--changed');
-/** The last whole-suite run on this machine: `checks:changed` says when another is due. */
+/** The last whole-suite run on this machine: `checks:changed` says when another is due (a week, or a failure). */
 const LAST_FULL_RUN = join(ROOT, 'Temp', '.last-full-checks.json');
-const FULL_RUN_DAYS = 7;
 
 if (CHANGED) {
   const changed = changedFiles();
@@ -107,26 +106,12 @@ if (CHANGED) {
     else if (files.length === 0) console.log('No check knows these files: verify and the live read are the proof.');
   }
 
-  // A stamp that cannot be read counts as no stamp: it must never stop the checks, or hide that a full run is owed.
-  let last = null;
-  try {
-    last = JSON.parse(readFileSync(LAST_FULL_RUN, 'utf8'));
-  } catch {
-    last = null;
-  }
-  const days = Math.floor((Date.now() - Date.parse(last?.at)) / 86_400_000);
-  // A failure owes another full run unless it is red on purpose. A stamp that does not say which failed counts as owed.
-  const named = Array.isArray(last?.failedChecks);
-  const unexpected = named ? last.failedChecks.filter((name) => !KNOWN_RED.some(({ check }) => check === name)) : [];
-  const unnamed = !named && last?.failed !== 0;
-  if (!Number.isFinite(days) || days >= FULL_RUN_DAYS || unnamed || unexpected.length > 0) {
-    let state = 'none on this machine yet';
-    if (Number.isFinite(days)) {
-      const count = unnamed ? `${last.failed} failed, which ones not recorded` : `${last.failed} failed`;
-      state = `${days} day(s) ago, ${unexpected.length > 0 ? `failed: ${unexpected.join(', ')}` : count}`;
-    }
-    console.log(`*** FULL RUN DUE: npm run checks (last: ${state}) ***`);
-  }
+  const state = fullRunDue({
+    own: newestStamp([LAST_FULL_RUN]),
+    night: newestStamp(process.env.DEBASER_NIGHT_STAMP ? [process.env.DEBASER_NIGHT_STAMP] : NIGHT_STAMPS),
+    knownRed: KNOWN_RED.map(({ check }) => check),
+  });
+  if (state !== null) console.log(`*** FULL RUN DUE: npm run checks (last: ${state}) ***`);
   console.log('');
 }
 

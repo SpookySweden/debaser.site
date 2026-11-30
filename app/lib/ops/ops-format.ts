@@ -21,6 +21,8 @@ export type OpsModelUse = { provider: string; asked: number; answered: number };
 export type OpsDay = { date: string; asked: number; answered: number; seconds: number; saved: number; refused: number; models: OpsModelUse[] };
 export type OpsCardDay = { date: string; busy: number; idle: number; game: number; away: number };
 export type OpsList = { date: string; lines: string[] };
+export type OpsFailure = { name: string; why: string; said: string };
+export type OpsNight = { date: string; finished: boolean; stopped: string; commit: string; passed: number; total: number; minutes: number; failed: OpsFailure[]; knownRed: string[] };
 
 export type OpsData = {
   board: OpsCard[];
@@ -32,6 +34,7 @@ export type OpsData = {
   changelog: OpsList[];
   bughunt: OpsList[];
   lore: OpsList[];
+  night: OpsNight | null;
 };
 
 /** The board's states in the order the page lists them: what needs him first, finished last. */
@@ -151,6 +154,19 @@ export function listFrom(date: string, raw: unknown): OpsList | null {
   if (!Array.isArray(lines)) return null;
   const kept = lines.map((line) => text(line, 600).trim()).filter(Boolean).slice(0, 60);
   return kept.length === 0 ? null : { date, lines: kept };
+}
+
+/** The night shift's result (`sessions/night/YYYY-MM-DD.json`, written by `free-models/night.mjs`). */
+export function nightFrom(date: string, raw: unknown): OpsNight | null {
+  const night = record(raw);
+  if (night === null || typeof night.finished !== 'boolean') return null;
+  const failed = (Array.isArray(night.failed) ? night.failed : []).flatMap((entry) => {
+    const failure = record(entry);
+    const name = text(failure?.name, 80);
+    return name === '' ? [] : [{ name, why: text(failure?.why, 400), said: text(failure?.said, 500) }];
+  });
+  const knownRed = (Array.isArray(night.knownRed) ? night.knownRed : []).map((name) => text(name, 80)).filter(Boolean);
+  return { date, finished: night.finished, stopped: text(night.stopped, 80), commit: text(night.commit, 40).slice(0, 8), passed: count(night.passed), total: count(night.total), minutes: count(night.minutes), failed: failed.slice(0, 60), knownRed: knownRed.slice(0, 20) };
 }
 
 /** 125 minutes reads "2 h 05", 45 reads "45 min". */

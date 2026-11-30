@@ -64,6 +64,53 @@ export const gamingPc = {
       : `Remove-Item 'G:\\debaser-worker\\free-models\\lend.json' -ErrorAction SilentlyContinue`;
     return ssh('powershell -NoProfile -Command -', `${script}\n`).status === 0;
   },
+  /**
+   * Starts the PC's own watch on the night's run (pc-guard/night-watch.cjs), which ends it when a game starts. Null when
+   * it could not be started. `why()`: the game it ended the run for, or ''. `ended`: true when the watch left by itself,
+   * false when the line to it broke. `close()` drops the line.
+   */
+  async nightWatch(sha, forMs) {
+    if (!/^[0-9a-f]{7,40}$/.test(sha)) return null;
+    const there = 'G:/debaser-worker/free-models/night-watch.cjs';
+    const copy = spawnSync('scp', ['-q', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', join(HERE, 'pc-guard', 'night-watch.cjs'), `${HOST}:${there}`], { timeout: 60_000, windowsHide: true });
+    if (copy.status !== 0) return null;
+    const child = spawn('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=10', HOST, `node ${there} ${sha} ${Math.round(forMs)}`], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let said = '';
+    const ended = new Promise((done) => {
+      child.on('close', (code) => done(code === 0));
+      child.on('error', () => done(false));
+    });
+    const watching = await new Promise((done) => {
+      const giveUp = setTimeout(() => done(false), 20_000);
+      child.stdout.on('data', (data) => {
+        said += data;
+        if (said.includes('watching')) {
+          clearTimeout(giveUp);
+          done(true);
+        }
+      });
+      ended.then(() => {
+        clearTimeout(giveUp);
+        done(said.includes('watching'));
+      });
+    });
+    if (!watching) {
+      child.kill();
+      return null;
+    }
+    return { ended, why: () => /^stopped: (.+?)\s*$/m.exec(said)?.[1] ?? '', close: () => child.kill() };
+  },
+  /** Ends the night's run on the PC, if the job runner there is still on that commit (the run took far too long). */
+  async nightStop(sha) {
+    const script = `$lock = Get-Content 'G:\\debaser-worker\\job.lock' -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+if ($lock -and $lock.kind -eq 'checks' -and $lock.sha -eq '${/^[0-9a-f]{7,40}$/.test(sha) ? sha : ''}') { taskkill /f /t /pid $lock.pid | Out-Null; Remove-Item 'G:\\debaser-worker\\job.lock' -ErrorAction SilentlyContinue }`;
+    return ssh('powershell -NoProfile -Command -', `${script}\n`).status === 0;
+  },
+  /** The night's stamp, left on the PC too: a `checks:changed` that runs there reads it. */
+  async nightStamp(stamp) {
+    const script = `Set-Content 'G:\\debaser-worker\\night-last-full.json' '${JSON.stringify(stamp).replaceAll("'", "''")}' -Encoding ascii`;
+    return ssh('powershell -NoProfile -Command -', `${script}\n`).status === 0;
+  },
   /** `{ url, close() }` once Ollama answers through the tunnel, else null. */
   async tunnel() {
     const port = await freePort();

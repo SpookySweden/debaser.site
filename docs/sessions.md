@@ -118,8 +118,11 @@ The recipe is the `batch` skill; these are the rules behind it.
   findings are fixed in the same card. S cards rely on their check.
 - **The night shift (Luke, 2026-11-30: "Yes, nightly when due (Recommended)").** While nobody works, the machines do
   what needs no judgement: the whole check suite on the gaming PC when a push made it due, the code map, the changelog
-  and the bug hunt (`SPEC-free-models.md`). Results land in `I:\DEBASER\sessions\night\<date>.json`. The coordinator's
-  first turn of a day reads it and makes a card for each real failure, so daytime lanes never run the whole suite.
+  and the bug hunt (`SPEC-free-models.md`). Results land in `I:\DEBASER\sessions\night\<date>.json` (and on
+  `/admin/ops`, NIGHT CHECKS). The coordinator's first turn of a day reads it and makes a card for each real failure, so
+  daytime lanes never run the whole suite. "Due": no run on record, one a week old, one with a failure not red on
+  purpose, or a push that changed something every check depends on; `checks:changed` counts the night's run. A Steam or
+  League game that starts during the run stops it within seconds: that night reads as stopped, not red, and stays due.
 - **A batch is done** when every card is `done`, `backlog` or `question`; the lanes have archived themselves;
   `docs/STATE.md` is current; and the coordinator's batch report says, per card, what Luke will see, how it was proved,
   what wasn't, and what the free models and the second machine carried.
