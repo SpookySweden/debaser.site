@@ -185,6 +185,8 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
     name,
     outside: true,
     available: () => (key ? (guard?.held() ?? null) : `no ${keyName} in .env.local`),
+    /** Whether an ask this size fits the host's free limit at all (Groq: about 5,500 tokens), so it can be passed over unasked. */
+    fits: (estTokens) => !most || estTokens + ANSWER_ROOM <= most,
     async ask({ system, prompt, maxMs, estTokens }) {
       if (most && estTokens + ANSWER_ROOM > most) throw new Skip(`too long for its free limit (about ${estTokens} tokens, it takes ${most - ANSWER_ROOM})`);
       const hold = guard?.held();

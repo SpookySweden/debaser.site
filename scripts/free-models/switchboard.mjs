@@ -27,6 +27,13 @@ export const CHAINS = {
 };
 /** A longer read than this goes to Gemini first (SPEC: long multi-file reads), when it may leave the house. */
 export const LONG_TOKENS = 10_000;
+/**
+ * A big ask (R1130-75 step 3): over this, Gemini gets 40 s instead of 60 (its slowest good answer over 5,500 tokens in the
+ * ledger by 2026-11-30 took 34.8 s; one hung the full 60), and a host it cannot fit (Groq) is passed over without a ledger
+ * line, so it costs nothing of that host's day.
+ */
+export const BIG_TOKENS = 5_500;
+const BIG_GEMINI_MS = 40_000;
 
 const SYSTEMS = {
   explain: 'You explain code and documents to a busy engineer. Be brief and concrete: what it does, what calls it or what it touches, anything surprising. Name line numbers when they help. Say "not sure" rather than guess.',
@@ -103,6 +110,10 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           tried.push({ provider: name, why: 'this job may not leave the house' });
           continue;
         }
+        if (provider.fits && !provider.fits(estTokens)) {
+          tried.push({ provider: name, why: `too long for its free limit (about ${estTokens} tokens)` });
+          continue;
+        }
         const absent = provider.available();
         const limit = state.blocked(name);
         if (absent || limit) {
@@ -117,7 +128,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
         const at = Date.now();
         const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
         try {
-          const budget = Math.min(maxMs ?? (name === 'local' ? 150_000 : 60_000), left);
+          const budget = Math.min(maxMs ?? (name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
           const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
           // Reading jobs save what Claude did not have to read; drafting jobs save what it did not have to write. An estimate.

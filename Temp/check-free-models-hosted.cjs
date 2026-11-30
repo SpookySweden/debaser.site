@@ -171,6 +171,30 @@ async function main() {
   };
   ok('the filler reads that counter: half of OpenRouter\'s day is 500 requests, not ledger lines', halfSpent('openrouter', counterState(500)) === true && halfSpent('openrouter', counterState(499)) === false);
 
+  // R1130-75 (3): a 6,000-token ask never goes to Groq, and leaves no line in its day; Gemini gets 40 s for a big ask.
+  {
+    const rows = [];
+    const budgets = [];
+    const { Skip } = await load('providers.mjs');
+    const failLocal = { name: 'local', outside: false, available: () => null, ask: async () => { throw new Skip('busy'); } };
+    const gem2 = { name: 'gemini', outside: true, available: () => null, ask: async (r) => { budgets.push(r.maxMs); throw new Skip('busy'); } };
+    const orFake = { name: 'openrouter', outside: true, available: () => null, ask: async () => ({ text: 'x', model: 'vendor/nemotron:free', tokensIn: 1, tokensOut: 1 }) };
+    const sizeBoard = makeSwitchboard({ secrets: [], providers: [failLocal, groqProvider({ key: 'stand-in', base }), gem2, orFake], state: { record: (row) => rows.push(row), blocked: () => null, block() {} } });
+    hits.length = 0;
+    behaviour = () => ({ body: chat });
+    // 'code' asks Groq before OpenRouter, so a Groq try would show.
+    const bigAsk = await sizeBoard.ask('code', { text: 'w'.repeat(21_000), privacy: 'outside-ok' });
+    budgets.length = 0;
+    ok('a 6,000-token ask never goes to Groq, and leaves no line in its day', bigAsk.provider === 'openrouter' && hits.length === 0 && !rows.some((row) => row.provider === 'groq'), `${bigAsk.provider} hits ${hits.length} rows ${rows.map((row) => row.provider).join()}`);
+    rows.length = 0;
+    const gemFirst = makeSwitchboard({ secrets: [], providers: [failLocal, gem2, orFake], state: { record: (row) => rows.push(row), blocked: () => null, block() {} } });
+    await gemFirst.ask('code', { text: 'w'.repeat(21_000), privacy: 'outside-ok' });
+    await gemFirst.ask('code', { text: 'w'.repeat(3_500), privacy: 'outside-ok' });
+    ok('Gemini gets 40 s for an ask over 5,500 tokens, 60 s for a small one', budgets[0] === 40_000 && budgets[1] === 60_000, budgets.join());
+    const smallAsk = await sizeBoard.ask('code', { text: 'w'.repeat(3_500), privacy: 'outside-ok' });
+    ok('a small ask still reaches Groq', smallAsk.provider === 'groq' || hits.length > 0, `${smallAsk.provider} ${hits.length}`);
+  }
+
   // A long read goes to Gemini first; a short one keeps the usual order; local-only work never leaves.
   const asked = [];
   const fake = (name, outside) => ({ name, outside, available: () => null, ask: async () => (asked.push(name), { text: 'x', model: 'm', tokensIn: 1, tokensOut: 1 }) });
