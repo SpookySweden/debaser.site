@@ -4,6 +4,7 @@
  *
  *   node scripts/drive-player-tv.cjs --serve          (starts and stops its own mock dev server on port 3347)
  *   node scripts/drive-player-tv.cjs --base http://localhost:<port>
+ *   add --float for the floating player's TV alone
  *
  * It records its own test clip (left half red, right half blue, a white square crossing the top), so what is on the TV's
  * screen can be compared with a known picture. GUY is baked by the workbench's own bake as the mock account's character,
@@ -31,7 +32,7 @@ if (!/localhost|127\.0\.0\.1/.test(BASE)) {
 }
 const SHOTS = join('Temp', 'browse', 'player-tv');
 // A part run (`--rest`, `--shots`) keeps the pictures of the run before it.
-if (!process.argv.includes('--rest') && !process.argv.includes('--shots')) rmSync(SHOTS, { recursive: true, force: true });
+if (!process.argv.includes('--rest') && !process.argv.includes('--shots') && !process.argv.includes('--float')) rmSync(SHOTS, { recursive: true, force: true });
 mkdirSync(SHOTS, { recursive: true });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -346,21 +347,82 @@ async function playInRoom(page) {
   return found;
 }
 
-/** Signed out: the floating player. */
-async function playFloat(page) {
-  await pressPlay(page);
+/**
+ * The floating player's TV. A row's PLAY puts a video in your room, so the floating player has one when your room's queue
+ * puts it on with the room's window shut: + QUEUE on a /media row, then the bar's NEXT.
+ */
+async function queueOne(page) {
+  // Searched for: the mock feed's first screen no longer holds a YouTube row.
+  await go(page, '/media?q=real%20YouTube%20video');
+  const key = page.getByRole('button', { name: /^Add ".*real YouTube video" to your queue$/ }).first();
+  await key.waitFor({ timeout: 90000 });
+  await sleep(1500);
+  await key.click();
+  await page.waitForFunction(() => (JSON.parse(window.localStorage.getItem('debaser.watch.v1') ?? '{}').queue ?? []).length > 0, null, { timeout: 15000 });
+  await sleep(1500);
+}
+
+async function nextIntoFloat(page) {
+  await openBar(page);
+  await page.waitForFunction(() => document.querySelector('[data-companion="own"]')?.style.visibility === 'visible', null, { timeout: 120000 });
+  await page.getByRole('button', { name: 'Next track' }).first().click();
+  await page.waitForSelector('[data-floating-player]', { state: 'attached', timeout: 20000 });
+  await page.waitForSelector('[data-player-tv]', { timeout: 30000 }).catch(() => undefined);
+  await page.waitForFunction(() => document.querySelector('[data-companion="own"]')?.dataset.tv === 'seat', null, { timeout: 30000 }).catch(() => undefined);
   await sleep(2500);
-  await page.screenshot({ path: join_(SHOTS, 'float-playing.png') });
-  const found = await page.waitForSelector('[data-floating-player] video', { state: 'attached', timeout: 20000 }).then(() => true).catch(() => false);
-  if (found) {
-    await page.evaluate(() => {
-      const video = document.querySelector('[data-floating-player] video');
-      video.loop = true;
-      video.muted = true;
-      void video.play().catch(() => undefined);
-    });
+}
+
+async function floatingTv(browser, shown) {
+  for (const kind of ['a site file', 'YouTube']) {
+    console.log(`The floating player: ${kind}`);
+    const { context, page } = await openPage(browser, shown);
+    // The bar's NEXT is dead while the shelf has no song: one is listed, and never played.
+    await context.addInitScript((src) => {
+      window.localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ tracks: [{ id: 'drive-song', title: 'THE TV SONG', credit: 'THE DRIVE', kind: 'TEST', src, length: '0:25', tags: [], folderPath: null, shelf: 'bucket' }] }));
+    }, `${BASE}${CLIP_PATH}`);
+    await queueOne(page);
+    if (kind === 'a site file') {
+      // No row queues one of the site's own video files here, so the queued row is rewritten to the test clip.
+      await page.evaluate(() => {
+        const tables = JSON.parse(window.localStorage.getItem('debaser.watch.v1'));
+        for (const entry of tables.queue) Object.assign(entry, { link: null, mediaItemId: 'drive-video' });
+        window.localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+      });
+      await go(page, '/forum');
+      await sleep(3000);
+    }
+    await nextIntoFloat(page);
+    const where = await page.evaluate(() => ({ room: document.querySelector('[data-stream-bar-screen]') !== null, video: document.querySelector('[data-floating-player] video') !== null, frame: document.querySelector('[data-floating-player] iframe') !== null }));
+    check(!where.room && (kind === 'a site file' ? where.video : where.frame), 'the video is in the floating player, not in a room', JSON.stringify(where));
+    if (kind === 'a site file') {
+      await page.evaluate(() => {
+        const video = document.querySelector('[data-floating-player] video');
+        video.loop = true;
+        video.muted = true;
+        void video.play().catch(() => undefined);
+      });
+      await sleep(1500);
+    }
+    const seen = await page.evaluate(readTv);
+    const own = await page.evaluate(readOwn);
+    console.log(`  floating: ${JSON.stringify({ shows: seen.shows, still: seen.still, frames: seen.frames, left: seen.left, right: seen.right, bar: seen.bar, tv: seen.box, own: own?.tv })}`);
+    check(seen.count === 1 && !seen.inRoomBar, "one TV, in the music bar's black", JSON.stringify({ count: seen.count, inRoomBar: seen.inRoomBar }));
+    if (kind === 'a site file') {
+      check(seen.shows === 'video', "the floating player's file shows on the screen", JSON.stringify(seen.shows));
+      check(Array.isArray(seen.left) && seen.left[0] > 150 && seen.left[2] < 90 && seen.right[2] > 150 && seen.right[0] < 90, "the screen holds the clip's red left and blue right", JSON.stringify({ left: seen.left, right: seen.right }));
+      await sleep(800);
+      check((await page.evaluate(readTv)).frames > seen.frames, 'and it moves with the clip');
+    } else check(seen.shows === 'stills' && seen.still !== null, "the floating player's YouTube video shows a still", JSON.stringify({ shows: seen.shows, still: seen.still }));
+    check(own?.tv === 'seat' && own.half, 'the character goes to watch, at half size', JSON.stringify(own));
+    check((await page.evaluate(readKeys)).covered.length === 0, 'no bar key is covered');
+    await barShot(page, kind === 'a site file' ? 'float-file' : 'float-youtube');
+    await page.screenshot({ path: join_(SHOTS, kind === 'a site file' ? 'float-file-whole.png' : 'float-youtube-whole.png') });
+    await page.locator('[data-floating-player]').getByRole('button', { name: /close/i }).first().click({ timeout: 8000 }).catch((error) => note(`no close key pressed: ${String(error.message).split('\n')[0]}`));
+    const gone = await page.waitForFunction(() => document.querySelector('[data-player-tv]') === null, null, { timeout: 15000 }).then(() => true).catch(() => false);
+    await page.waitForFunction(() => document.querySelector('[data-companion="own"]')?.dataset.tv === undefined, null, { timeout: 20000 }).catch(() => undefined);
+    check(gone && (await page.evaluate(readOwn))?.tv === null, 'the float closed: the TV goes and the character leaves its seat', JSON.stringify(await page.evaluate(readOwn)));
+    await context.close();
   }
-  return found;
 }
 
 async function openBar(page) {
@@ -416,6 +478,9 @@ async function main(browser) {
   const baked = await bake(browser);
   check(baked.sheet.motions.crawl !== undefined, 'the baked strip holds the crawl');
   const shown = { [PERSON]: { characterId: 'tv-drive', mood: 'calm', stripUrl: baked.stripUrl, sheet: baked.sheet, bakedAt: new Date().toISOString() } };
+
+  // `--float`: only the floating player's TV.
+  if (flag('--float')) return floatingTv(browser, shown);
 
   // `--rest`: only the phone width and the /media room, so the long part is not run again for them.
   if (!flag('--rest')) {
@@ -608,6 +673,7 @@ async function main(browser) {
   }
 
   await mediaRoom(browser, shown);
+  await floatingTv(browser, shown);
 }
 
 (async () => {

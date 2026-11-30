@@ -248,7 +248,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   him on the live site): while a video plays, a small voxel TV sits at the right of the player bar's black and the
   character crawls down to watch it at half size. A file of the site's own plays on the screen; YouTube shows stills;
   Vimeo, Twitch and his server films a dark screen ("Not now" to the bridge change that would show them). Proved on a
-  local mock server only; the floating player's TV was not driven.
+  local mock server only; the floating player's TV too (2026-11-30, `scripts/drive-player-tv.cjs --float`: a site file
+  moving on the screen, YouTube stills, the character at the seat, gone when the float is closed; no fault found).
 - Google sign-in check on debaser.site from his own browser.
 - The gaming PC's security (Defender off, dead startup entries, old encrypted files in `C:\tmp`): his to change.
 - Test leftovers on TEST ACCOUNT A/B (ROOMCHAT lines, CANVAS rooms): a delete, waits for his OK. POPOUT on hold.
