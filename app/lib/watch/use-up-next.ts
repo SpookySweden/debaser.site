@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+import { stopAutoplay } from './up-next-auto';
 import { gatherUpNext, type GatherInput } from './up-next-gather';
 import { endedEntry, type Candidate } from './up-next-pick';
 import type { WatchQueueEntry, WatchRoomRead } from './types';
@@ -32,7 +33,8 @@ function subscribe(listener: () => void): () => void {
 /** A moment between two rows can read as an ending: the looking starts only once it has stayed one this long. */
 const SETTLE_MS = 700;
 
-export type UpNextState = { looking: boolean; cards: Candidate[]; close: () => void };
+/** `ending` names this ending wherever its cards are drawn; `endedId` is the entry that ran out. */
+export type UpNextState = { looking: boolean; cards: Candidate[]; close: () => void; ending: string; endedId: string };
 
 /**
  * Null when the queue has not ended. At an ending it is always there, with nothing to draw before the looking starts,
@@ -64,11 +66,16 @@ export function useUpNext(input: Omit<GatherInput, 'ended' | 'read'> & { read: W
     return () => window.clearTimeout(timer);
   }, [key, ready]);
 
-  if (key === null) return null;
+  if (key === null || ended === null) return null;
   const closed = found?.closed ?? false;
   return {
     looking: !closed && found !== null && found.cards === null,
     cards: closed ? [] : (found?.cards ?? []),
-    close: () => keep(key, { cards: found?.cards ?? null, closed: true }),
+    close: () => {
+      stopAutoplay(key);
+      keep(key, { cards: found?.cards ?? null, closed: true });
+    },
+    ending: key,
+    endedId: ended.id,
   };
 }

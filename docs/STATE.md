@@ -75,7 +75,10 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   above the bar (your own room's screen instead, while its window is in sight and showing it; opening your room afterwards
   does not play the finished song again). A list pressed as one (a web audiobook, a tag's songs) and PLAY FOR YOU still carry on; the NEXT key still goes down the shelf; the bar's key reads LOOPING as it
   comes, and a looping song never ends. Same proof, same limit. Fixed with it: a song card pressed on your own room's
-  screen (step 3) blacked the room again at once and left the bar flickering between play and pause. Steps 5-9 not built; thumbs, a switch column and an
+  screen (step 3) blacked the room again at once and left the bar flickering between play and pause. AUTOPLAY is live
+  (2026-11-30, replaces "wait for a press"): `[ AUTOPLAY: ON ]` on the UP NEXT box (starts on, follows the account); the
+  first card counts down ten seconds and plays; any press or key stops it; only where a press would play, on the device
+  playing the room (drive step `auto`, local mock). Steps 5-9 not built; thumbs, a switch column and an
   ordinary-tabs table each wait for Luke's typed OK.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the

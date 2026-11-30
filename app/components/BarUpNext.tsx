@@ -12,7 +12,7 @@ import { playInMainRoom, type MainRoomSource } from '../lib/watch/main-room-play
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
 import { isSongLink, trackForSong } from '../lib/watch/songs';
 import type { WatchRoomRead } from '../lib/watch/types';
-import { barEnded, barRanOut, subscribeToBarRanOut } from '../lib/watch/up-next-bar';
+import { barEnded, barRanOut, barRanOutAt, subscribeToBarRanOut } from '../lib/watch/up-next-bar';
 import { cardsAllowed, endedEntry, type Candidate } from '../lib/watch/up-next-pick';
 import { useUpNext } from '../lib/watch/use-up-next';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
@@ -23,8 +23,8 @@ import UpNextCards, { type UpNextWords } from './UpNextCards';
 
 /**
  * UP NEXT above the player bar (SPEC-up-next.md step 4): the bar's queue has run out, so it has stopped, and the same
- * three cards a stream room shows stand just above it. Nothing plays until a key is pressed: a song or any sound plays
- * in the bar, a video opens your room with it on screen.
+ * three cards a stream room shows stand just above it. Nothing plays until a key is pressed or AUTOPLAY's countdown
+ * ends (up-next-auto.ts): a song or any sound plays in the bar, a video opens your room with it on screen.
  *
  * Your room's screen and the bar never show two sets: with your room's window open and black (it draws them itself,
  * WatchRoom.tsx), the bar draws none; folded away or closed, the bar does. Never with PLAY FOR YOU, repeat or
@@ -108,7 +108,8 @@ function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
     // Just above the player in whichever shape it is (`--music-top`), over open windows; it never reaches the bar's keys.
     <div className="pointer-events-none fixed inset-x-0 bottom-(--music-top) z-popout flex justify-center p-2" data-bar-up-next>
       <div className="pointer-events-auto max-h-[calc(100dvh-var(--music-top,0px)-1rem)] w-[min(36rem,100%)] overflow-y-auto frame bg-hardware p-3" data-companion-avoid>
-        <UpNextCards state={state} keyKind="play" onPress={press} words={WORDS} />
+        {/* The bar ran out here, on the device that was playing: AUTOPLAY may run. */}
+        <UpNextCards state={state} keyKind="play" onPress={press} words={WORDS} auto={{ leads: true, ranOutAt: barRanOutAt() }} />
       </div>
     </div>
   );

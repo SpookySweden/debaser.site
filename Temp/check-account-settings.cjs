@@ -184,6 +184,8 @@ function loadSync() {
     keysInPicture: 'app/lib/watch/keys-in-picture.ts',
     // EXPLAIN (2026-11-27, Luke: "A: a switch, off"): the explanation box on every key.
     explain: 'app/lib/ui/explain-mode.ts',
+    // UP NEXT's AUTOPLAY (2026-11-30, Luke: "Switch, countdown, on").
+    upNextAutoplay: 'app/lib/watch/use-up-next-auto.ts',
   };
   const usedBy = { forumPlace: 'app/components/ForumBoard.tsx', forumSort: 'app/components/ForumBoard.tsx' };
   assert.deepEqual(Object.keys(owners).sort(), Object.keys(SYNCED_KEYS).sort(), 'every synced setting has an owner here');

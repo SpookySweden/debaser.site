@@ -31,6 +31,8 @@ export const SYNCED_KEYS = {
   keysInPicture: 'debaser.room.keys-in-picture.v1',
   // `[ EXPLAIN ]`, the explanation box on every key, `1` on and `0` off (Luke, 2026-11-27; `../ui/explain-mode.ts`).
   explain: 'debaser.site.explain.v1',
+  // UP NEXT's AUTOPLAY, `0` off (Luke, 2026-11-30; `../watch/use-up-next-auto.ts`).
+  upNextAutoplay: 'debaser.upnext.autoplay.v1',
 } as const;
 
 export type SyncedName = keyof typeof SYNCED_KEYS;

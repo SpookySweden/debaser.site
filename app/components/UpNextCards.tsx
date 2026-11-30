@@ -1,26 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PLATE_ON_BLACK } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { playedKeys, JOB_NAMES, type Candidate } from '../lib/watch/up-next-pick';
+import { playedKeys, JOB_NAMES, type Candidate, type UpNextKey } from '../lib/watch/up-next-pick';
 import { readFormat } from '../lib/watch/up-next-format';
 import type { UpNextState } from '../lib/watch/use-up-next';
+import { setAutoplayMode, useAutoplayMode, useCountdown } from '../lib/watch/use-up-next-auto';
 import MediaKindMark, { type MediaMarkKind } from './MediaKindMark';
 
+export type { UpNextKey };
+
 /**
- * What a card's key does for this viewer: `play` (a crown: into the queue, so it starts), `add` (onto their own list),
- * `login` (a guest), or no key (somebody who may not add here).
+ * Where AUTOPLAY could run: `leads`, this device plays the room (the host's, and of their devices the leading one);
+ * `ranOutAt`, when the queue ran out while this page was there to see it (up-next-auto.ts).
  */
-export type UpNextKey = 'play' | 'add' | 'login' | null;
+export type UpNextAuto = { leads: boolean; ranOutAt: number | null };
 
 const MARK: Record<string, MediaMarkKind> = { video: 'video', book: 'text', music: 'audio', podcast: 'audio', audiobook: 'audio', audio: 'audio' };
 
 /**
  * UP NEXT (SPEC-up-next.md steps 3 and 4): up to three cards on a room's black screen once its queue has ended, over the
- * three keys, or above the player bar once its queue has (BarUpNext.tsx). Nothing plays until a key is pressed. Each card: the source's own picture (else the kind's mark), title,
- * maker, one line saying why, which of the three it is, and one key. The thumbs of a later step are not drawn.
+ * three keys, or above the player bar once its queue has (BarUpNext.tsx). Nothing plays until a key is pressed, or until
+ * AUTOPLAY's countdown on the first card ends (up-next-auto.ts). Each card: the source's own picture (else the kind's
+ * mark), title, maker, one line saying why, which of the three it is, and one key.
  */
 /** What the keys say under [ EXPLAIN ], where the room's words don't fit (the player bar): what it does, and when. */
 export type UpNextWords = { key: readonly [string, string]; close: readonly [string, string] };
@@ -30,19 +34,39 @@ export default function UpNextCards({
   keyKind,
   onPress,
   words,
+  auto,
 }: {
   state: UpNextState;
   keyKind: UpNextKey;
   /** Adds the card's thing to the room; the words are what its key then reads. Throws with words fit to show. */
   onPress: (card: Candidate) => Promise<string | null>;
   words?: UpNextWords;
+  auto: UpNextAuto;
 }) {
+  const on = useAutoplayMode();
+  // The switch is offered only where it could do something: a key that plays, on the device that plays the room.
+  const autoplay = keyKind === 'play' && auto.leads;
   // Nothing to say (not looked yet, closed, or nothing fitted): the screen still keeps this place.
   if (!state.looking && state.cards.length === 0) return null;
   return (
     <section aria-label="Up next" className="flex w-full flex-col items-center gap-2" data-up-next={state.looking ? 'looking' : 'shown'}>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <h3 className="text-title text-sun">UP NEXT</h3>
+        {autoplay ? (
+          <button
+            type="button"
+            className={PLATE_ON_BLACK}
+            aria-pressed={on}
+            onClick={() => setAutoplayMode(!on)}
+            {...explain(
+              on ? 'AUTOPLAY is on: the first pick counts down ten seconds, then plays. This turns it off.' : 'AUTOPLAY is off: nothing starts until you press. This turns it on.',
+              'Any press stops a countdown. The choice follows your account.',
+            )}
+            data-up-next-autoplay={on ? 'on' : 'off'}
+          >
+            [ AUTOPLAY: {on ? 'ON' : 'OFF'} ]
+          </button>
+        ) : null}
         <button
           type="button"
           className={PLATE_ON_BLACK}
@@ -58,8 +82,15 @@ export default function UpNextCards({
         <p role="status" className="text-label text-ink-bar">FINDING UP NEXT...</p>
       ) : (
         <ul className="flex w-full flex-wrap items-start justify-center gap-3">
-          {state.cards.map((card) => (
-            <Card key={`${card.job}:${card.ref}`} card={card} keyKind={keyKind} onPress={onPress} help={words?.key} />
+          {state.cards.map((card, at) => (
+            <Card
+              key={`${card.job}:${card.ref}`}
+              card={card}
+              keyKind={keyKind}
+              onPress={onPress}
+              help={words?.key}
+              counting={at === 0 && autoplay ? { ending: state.ending, state: { on, keyKind, ...auto, cards: state.cards.length } } : null}
+            />
           ))}
         </ul>
       )}
@@ -67,7 +98,25 @@ export default function UpNextCards({
   );
 }
 
-function Card({ card, keyKind, onPress, help }: { card: Candidate; keyKind: UpNextKey; onPress: (card: Candidate) => Promise<string | null>; help?: readonly [string, string] }) {
+/** The countdown's facts, on the first card alone. */
+type Counting = { ending: string; state: Parameters<typeof useCountdown>[0]['state'] } | null;
+
+const NEVER: Parameters<typeof useCountdown>[0]['state'] = { on: false, keyKind: null, leads: false, ranOutAt: null, cards: 0 };
+
+function Card({
+  card,
+  keyKind,
+  onPress,
+  help,
+  counting,
+}: {
+  card: Candidate;
+  keyKind: UpNextKey;
+  onPress: (card: Candidate) => Promise<string | null>;
+  help?: readonly [string, string];
+  counting: Counting;
+}) {
+  const box = useRef<HTMLLIElement>(null);
   const [broken, setBroken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [words, setWords] = useState<string | null>(null);
@@ -84,8 +133,10 @@ function Card({ card, keyKind, onPress, help }: { card: Candidate; keyKind: UpNe
     setBusy(false);
   }
 
+  const left = useCountdown({ ending: counting?.ending ?? null, state: counting?.state ?? NEVER, box, fire: () => void press() });
+
   return (
-    <li className="flex min-w-32 max-w-44 flex-1 basis-32 flex-col gap-1 text-center" data-up-next-card={card.job} data-up-next-ref={playedKeys(card.ref).own} data-up-next-format={readFormat(card.clues)}>
+    <li ref={box} className="flex min-w-32 max-w-44 flex-1 basis-32 flex-col gap-1 text-center" data-up-next-card={card.job} data-up-next-ref={playedKeys(card.ref).own} data-up-next-format={readFormat(card.clues)}>
       <span className="text-label text-sun">{JOB_NAMES[card.job]}</span>
       <span className="flex aspect-video w-full items-center justify-center overflow-hidden bg-ink-plate">
         {card.picture !== null && !broken ? (
@@ -116,6 +167,12 @@ function Card({ card, keyKind, onPress, help }: { card: Candidate; keyKind: UpNe
         >
           [ {words ?? (keyKind === 'play' ? '▶ PLAY' : '+ ADD')} ]
         </button>
+      ) : null}
+      {/* Under the key, and its room kept, so the countdown moves nothing as it starts or stops. */}
+      {counting !== null ? (
+        <span role="status" className="min-h-8 text-label text-sun" data-up-next-count={left ?? ''}>
+          {left === null ? null : `PLAYS IN ${left} · PRESS TO STOP`}
+        </span>
       ) : null}
       {problem !== null ? <span role="alert" className="mx-auto w-fit bg-bubble-pale px-1 text-label text-ink-bar">{problem}</span> : null}
     </li>

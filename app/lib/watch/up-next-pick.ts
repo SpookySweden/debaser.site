@@ -20,6 +20,12 @@ import type { WebItem } from '../web/types';
 
 export type UpNextJob = 'carry' | 'like' | 'else';
 
+/**
+ * What a card's key does for this viewer: `play` (a crown: into the queue, so it starts), `add` (onto their own list),
+ * `login` (a guest), or no key (somebody who may not add here).
+ */
+export type UpNextKey = 'play' | 'add' | 'login' | null;
+
 export const UP_NEXT_JOBS: readonly UpNextJob[] = ['carry', 'like', 'else'];
 
 export const JOB_NAMES: Record<UpNextJob, string> = { carry: 'CARRY ON', like: 'LIKE THIS', else: 'SOMETHING ELSE' };

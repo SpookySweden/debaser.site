@@ -61,10 +61,14 @@ export function barEnded(read: Pick<WatchRoomRead, 'room' | 'queue'>, src: strin
 /* --- the note ------------------------------------------------------------------------------------------------- */
 
 let ranOut: string | null = null;
+let ranOutAt: number | null = null;
 const listeners = new Set<() => void>();
 
 /** The address of the song the bar has just run out on, or null. */
 export const barRanOut = (): string | null => ranOut;
+
+/** When it ran out, for AUTOPLAY (up-next-auto.ts): null with `barRanOut`. */
+export const barRanOutAt = (): number | null => ranOutAt;
 
 export function subscribeToBarRanOut(listener: () => void): () => void {
   listeners.add(listener);
@@ -77,5 +81,6 @@ export function subscribeToBarRanOut(listener: () => void): () => void {
 export function noteBarRanOut(src: string | null): void {
   if (src === ranOut) return;
   ranOut = src;
+  ranOutAt = src === null ? null : Date.now();
   for (const listener of listeners) listener();
 }

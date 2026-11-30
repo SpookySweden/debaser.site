@@ -13,6 +13,8 @@
  *      presses [ + ADD ] (it waits on their list, nothing plays); the host plays a card and both screens' cards go.
  *      The queue search's own ADD keys still add as they did (their list, and straight into the queue).
  *   6. Another site's own player, which never says it has ended: NEXT is on, and brings the cards.
+ *   7. AUTOPLAY (`--only auto`; the steps above run with it switched off): it starts ON; the first card counts down ten
+ *      seconds and plays; a key press, the switch or the close key stops it; without a crown there is none.
  *
  *   node scripts/drive-up-next.cjs --base http://localhost:3337
  *
@@ -116,6 +118,8 @@ const AS_OTHER = `(() => {
   };
 })()`;
 
+const AUTOPLAY_OFF = `(() => { try { if (localStorage.getItem('debaser.upnext.autoplay.v1') === null) localStorage.setItem('debaser.upnext.autoplay.v1', '0'); } catch {} })()`;
+
 /* --- driving -------------------------------------------------------------------------------------- */
 
 const pageErrors = [];
@@ -131,9 +135,11 @@ const PLAYS = `(() => {
     return play.call(this);
   };
 })()`;
-async function newContext(browser, { shortSongs = false, viewport = { width: 1440, height: 900 } } = {}) {
+async function newContext(browser, { shortSongs = false, viewport = { width: 1440, height: 900 }, autoplay = false } = {}) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript(SEED);
+  // AUTOPLAY starts ON: off for the steps that watch that nothing starts by itself.
+  if (!autoplay) await context.addInitScript(AUTOPLAY_OFF);
   await context.addInitScript(PLAYS);
   await context.route(
     (url) => !['localhost', '127.0.0.1'].includes(url.hostname),
@@ -704,11 +710,140 @@ async function neverEnds(browser) {
   await context.close();
 }
 
+/* --- autoplay ------------------------------------------------------------------------------------- */
+
+const counting = (where) => `${where} [data-up-next-count]:not([data-up-next-count=""])`;
+const switchOf = (page, where) => page.locator(`${where} [data-up-next-autoplay]`);
+const countStarts = (page, where, who) =>
+  page.waitForSelector(counting(where), { timeout: 20000 }).catch(() => {
+    throw new Error(`${who}: no countdown started`);
+  });
+/** A video of your own room ends, and the first card is counting. */
+async function videoCounting(browser, who) {
+  const context = await newContext(browser, { autoplay: true });
+  const page = await newPage(context, who);
+  await visit(page, '/files?kind=video');
+  await pressRow(page, 'KESTREL ENDING', '[+] VIDEOS');
+  const list = await waitCards(page, who);
+  await countStarts(page, ROOM, who);
+  assert.equal(await page.locator(`${ROOM} [data-up-next-count]`).count(), 1, `${who}: only the first card counts`);
+  return { context, page, list };
+}
+/** Longer than the countdown: nothing started. */
+async function neverStarts(page, who) {
+  assert.equal(await page.locator(counting(ROOM)).count(), 0, `${who}: the countdown is gone`);
+  await staysQuiet(page, who, 13000);
+}
+
+async function autoplay(browser) {
+  console.log('AUTOPLAY');
+  let { context, page, list } = await videoCounting(browser, 'auto, a key');
+  assert.equal((await switchOf(page, ROOM).textContent()).trim(), '[ AUTOPLAY: ON ]', 'it starts ON');
+  const place = await keyPlace(page);
+  assert.deepEqual(await cardsInSight(page), list.map(() => true), 'every card is on the screen while it counts');
+  await page.screenshot({ path: join(SHOTS, '7-counting.png') });
+  await page.keyboard.press('Shift');
+  await neverStarts(page, 'auto, a key');
+  assert.deepEqual(await keyPlace(page), place, 'the countdown stopping moved nothing');
+  assert.equal((await cards(page)).length, list.length, 'the cards stay');
+  pass('it starts ON and counts on the first card; one key press stopped it, and nothing played in 13 seconds');
+  await context.close();
+
+  ({ context, page } = await videoCounting(browser, 'auto, switched off'));
+  await switchOf(page, ROOM).click();
+  assert.equal((await switchOf(page, ROOM).textContent()).trim(), '[ AUTOPLAY: OFF ]');
+  assert.equal(await page.evaluate(() => localStorage.getItem('debaser.upnext.autoplay.v1')), '0', 'the choice is kept');
+  await neverStarts(page, 'auto, switched off');
+  await switchOf(page, ROOM).click();
+  assert.equal((await switchOf(page, ROOM).textContent()).trim(), '[ AUTOPLAY: ON ]');
+  await neverStarts(page, 'auto, on again at the same ending');
+  pass('[ AUTOPLAY: ON ] pressed: OFF, kept, nothing played; ON again does not restart this ending');
+  await context.close();
+
+  ({ context, page } = await videoCounting(browser, 'auto, closed'));
+  await page.locator(`${ROOM} [data-up-next-close]`).click();
+  await noCards(page, 'auto, closed');
+  await staysQuiet(page, 'auto, closed', 13000);
+  pass('the close key stopped it: nothing played');
+  await context.close();
+
+  ({ context, page, list } = await videoCounting(browser, 'auto, left alone'));
+  const from = Date.now();
+  await noCards(page, 'auto, left alone');
+  const took = (Date.now() - from) / 1000;
+  assert.ok(took > 8 && took < 14, `about ten seconds (${took.toFixed(1)})`);
+  await page.waitForFunction((room) => {
+    const element = document.querySelector(`${room} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.5;
+  }, ROOM, { timeout: 30000 });
+  const room = await openRoomOf(page);
+  const on = (await rowsOf(page)).find((row) => row.id === room.currentEntryId);
+  assert.equal(`file:${on.mediaItemId}`, list[0].ref, 'what plays is the first card');
+  assert.equal((await rowsOf(page)).filter((row) => row.mediaItemId === on.mediaItemId).length, 1, 'added once');
+  pass(`left alone: the first card played after ${took.toFixed(1)} s, added once`);
+  await context.close();
+
+  context = await newContext(browser, { shortSongs: true, viewport: { width: 1366, height: 768 }, autoplay: true });
+  page = await newPage(context, 'auto, bar');
+  await visit(page, '/files?kind=audio');
+  await playOnce(page);
+  list = await waitBarCards(page, 'auto, bar');
+  await countStarts(page, BAR, 'auto, bar');
+  const before = (await starts(page)).length;
+  await page.screenshot({ path: join(SHOTS, '7b-bar-counting.png') });
+  await page.waitForFunction(([count, ref]) => window.__starts.slice(count).includes(ref), [before, list[0].ref], { timeout: 20000 });
+  pass(`above the player bar: the first card (${list[0].ref.split('/').pop()}) played by itself`);
+  const again = await waitBarCards(page, 'auto, bar again');
+  await countStarts(page, BAR, 'auto, bar again');
+  await page.mouse.click(5, 5);
+  const told = (await starts(page)).length;
+  await sleep(13000);
+  assert.equal((await starts(page)).length, told, 'a click anywhere stopped it');
+  assert.equal(await page.locator(counting(BAR)).count(), 0);
+  assert.equal((await barCards(page)).length, again.length);
+  pass('the next ending counts again; a click anywhere on the page stopped it');
+  await context.close();
+
+  context = await newContext(browser, { shortSongs: true, viewport: { width: 1366, height: 768 }, autoplay: true });
+  page = await newPage(context, 'auto, own window');
+  await visit(page, '/files?kind=audio');
+  await playOnce(page);
+  await page.waitForFunction(() => (JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[]}').rooms ?? []).some((one) => one.origin === 'music'), null, { timeout: 30000 });
+  await visit(page, `/forum?watch=${(await openRoomOf(page)).id}`);
+  await page.waitForSelector(ROOM, { timeout: 30000 });
+  await sleep(1500);
+  const play = page.locator('[data-stream-bar] button[aria-label="Play"]');
+  if (await play.count()) await play.click({ force: true });
+  list = await waitCards(page, 'auto, own window');
+  await countStarts(page, ROOM, 'auto, own window');
+  assert.equal(await page.locator(BAR).count(), 0, 'one countdown: none above the bar');
+  const was = (await starts(page)).length;
+  await page.waitForFunction(([count, ref]) => window.__starts.slice(count).includes(ref), [was, list[0].ref], { timeout: 20000 });
+  pass("on your room's screen a song's ending counts down and plays the first card");
+  await context.close();
+
+  context = await newContext(browser, { autoplay: true });
+  const host = await goLive(context, 'KESTREL LIVE');
+  const other = await newPage(context, 'auto, other');
+  await other.addInitScript(AS_OTHER);
+  await visit(other, `/forum?watch=${(await openRoomOf(host)).id}`);
+  await other.waitForSelector(ROOM, { timeout: 30000 });
+  const theirs = await waitCards(other, 'auto, other', 90000);
+  assert.deepEqual([...new Set(theirs.map((card) => card.key))], ['[ + ADD ]']);
+  assert.equal(await other.locator(`${ROOM} [data-up-next-autoplay], ${ROOM} [data-up-next-count]`).count(), 0, 'no switch and no countdown without a crown');
+  await countStarts(host, ROOM, 'auto, host');
+  await noCards(host, 'auto, host');
+  await noCards(other, 'auto, other');
+  assert.equal((await rowsOf(host)).filter((row) => row.addedBy === 'drive-other').length, 0, 'the other account added nothing');
+  pass('live room: only the host counts down; without a crown there is no switch and nothing is added');
+  await context.close();
+}
+
 (async () => {
   const host = await fileHost();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
   const only = opt('--only', null);
-  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds };
+  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay };
   let failed = 0;
   for (const [name, step] of Object.entries(steps)) {
     if (only !== null && !only.split(',').includes(name)) continue;

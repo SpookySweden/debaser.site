@@ -113,7 +113,8 @@ import {
 } from '../lib/watch/rules';
 import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
-import { barEnded, barRanOut } from '../lib/watch/up-next-bar';
+import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
+import { noteRoomRanOut, roomRanOutAt } from '../lib/watch/use-up-next-auto';
 import { useUpNext } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { previousPlay, registerRoomReplay } from '../lib/watch/room-transport';
@@ -767,6 +768,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   });
 
   /** The host moves on: the next file in the queue (inside a series, its next episode), or the same one again from the top. */
+  /** For AUTOPLAY: when the queue ran out, as this room saw it, or as the player bar did while this window was shut. */
+  const upNextRanOutAt = (endedId: string): number | null => {
+    const bar = barRanOut();
+    return roomRanOutAt(endedId) ?? (bar !== null && barEnded(read, bar)?.id === endedId ? barRanOutAt() : null);
+  };
   function moveOn(skip: boolean) {
     if (!takeLead()) return;
     // The room's loop (ROOMSYNC, "the loop button to loop it"): at its end, what is on starts again. A skip still skips.
@@ -781,6 +787,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       // A skip with nothing behind does nothing, except off what never says it has ended (a picture, another site's own
       // player, a live stream): NEXT is the only way those ever leave, and it is what brings UP NEXT after them.
       if (skip && !pictureOn && !officialOn && !stageLive) return;
+      // Said here, not in goBlack(): a song that ran out while this window was shut is not an ending you were here for.
+      if (entry !== undefined) noteRoomRanOut(entry.id);
       goBlack();
       return;
     }
@@ -2304,7 +2312,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             fit={pictureFit}
             onPick={(key) => openQueue(key)}
             hidden={screen !== 'picture'}
-            above={upCards === null ? undefined : <UpNextCards state={upCards} keyKind={upKey} onPress={pressCard} />}
+            above={upCards === null ? undefined : <UpNextCards state={upCards} keyKind={upKey} onPress={pressCard} auto={{ leads: amHost, ranOutAt: upNextRanOutAt(upCards.endedId) }} />}
           />
         ) : src === undefined ? (
           <div className={`flex items-center justify-center text-label font-bold text-ink-bar ${pictureFit}`}>

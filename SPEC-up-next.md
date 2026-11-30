@@ -1,6 +1,6 @@
 # SPEC: UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28)
 
-Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29) built; steps 5-9 not built. Each build step below is its own push.
+Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29) and AUTOPLAY (2026-11-30) built; steps 5-9 not built. Each build step below is its own push.
 
 ## What Luke asked for (2026-11-28, typed to the coordinator, word for word)
 "add your youtube to queue search and start a new research project to first alter the algorithms efficiency, by drawing from more
@@ -18,7 +18,7 @@ options once the queue in a stream has ended. each option can be rated thumbs up
 | About | His answer | What it means |
 |---|---|---|
 | Series: which unstarted shows start at episode one | "Like I meant (Recommended)" | Shows where one story runs on start at episode one (or your next unplayed one); shows like Regular Show or Gumball may offer any episode; a key flips a show. |
-| Autoplay | "Wait for a press (Recommended)" | Three options stay on screen until someone picks. Nothing starts by itself. |
+| Autoplay | "Wait for a press (Recommended)" | **Replaced 2026-11-30** (see AUTOPLAY under Rules). Was: nothing starts by itself. |
 | Which web activity feeds suggestions | "Ordinary tabs too" (the option said: also what you watch in normal Edge tabs; needs new extension work, and the site would keep much more about you) | BROWSER's media pages, and media watched in ordinary tabs. |
 | YOUR YOUTUBE in queue search | "Also Watch Later" (the option said: liked, subs, playlists plus the extension reading Watch Later and history from youtube.com; later, breaks when YouTube changes) | Two stages: the Google link now, the extension later. |
 | Thumbs down | "Never, and less like it (Recommended)" | That one is never offered again and similar ones come a bit less; thumbs can be seen and undone. |
@@ -34,11 +34,29 @@ options once the queue in a stream has ended. each option can be rated thumbs up
 3. **The player bar** whose queue runs out: it **stops** and shows the same three above the bar. This replaces "the bar carries on
    down the shelf when up-next is empty" (SPEC-rooms-queues.md:164): music no longer goes on by itself.
 4. **The reader**, when you finish a book: three books.
-5. Nothing starts until you press. Neither thumb pressed means no opinion; pressing a lit thumb again takes it back.
+5. With AUTOPLAY off, nothing starts until you press; with it on (it starts on), the first card counts down ten seconds and plays
+   (replaces "Nothing starts until you press", 2026-11-30). Neither thumb pressed means no opinion; pressing a lit thumb again takes
+   it back.
 6. The QUEUE window's **UP NEXT** tab reads **QUEUE**.
 7. FOR YOU and MEDIA's feed get better informed (step 7).
 
 ## Rules
+### AUTOPLAY (Luke, 2026-11-30)
+His words: "also the up next feature doesnt seem complete as per my request, can you look into the things it missed, for example i see no rating
+feature and im not sure if it integrated the large scale algorithm accomodations i was asking for, i also need up next to have an auto
+play option."
+Asked in the box how it should work, his answer: "Switch, countdown, on (Recommended)". It replaces "Wait for a press" and the
+Out-of-scope "Autoplay" of 2026-11-28.
+- An `[ AUTOPLAY: ON / OFF ]` key on the UP NEXT box. It starts ON and follows the account (a key in `user_settings.settings`; no
+  database change).
+- On: the first card counts down ten seconds, then is pressed as if by hand. Any press or key anywhere on the page, or the close key,
+  stops it for that ending.
+- Only where a press would PLAY, on the device that plays the room (in a live room: the host's leading device). Never for a guest or
+  somebody without a crown in another person's room.
+- Only for an ending you were there for: nothing starts by itself on opening a room or a page that had already run out.
+- It counts only while its card is in sight (not a folded window, not under the canvas).
+- PLAY FOR YOU, repeat and following are unchanged (no cards).
+
 ### The three cards
 - **Same format as what just ended:** video, music, podcast, audiobook or book. Never mixed.
 - **Three different jobs:** CARRY ON (next episode, next in the series, same maker; for books the same author), LIKE THIS (close to
@@ -158,7 +176,7 @@ Steps 8 and 9 are separate from each other.
 ## Proof
 - Pure checks (`Temp/check-up-next*.cjs`), each seen to fail first: formats never mix; an unstarted story show is never offered
   mid-way; Regular Show-shaped data may offer any episode; a thumbed-down thing never returns; fewer than three shows fewer.
-- Local dev server on mock data: a queue ends, three cards, a press plays it, nothing plays unpressed; the bar stops; a finished
+- Local dev server on mock data: a queue ends, three cards, a press plays it, nothing plays unpressed with AUTOPLAY off; the bar stops; a finished
   book offers three.
 - Step 6 and 8: one short live check with TEST ACCOUNT A and B that neither reads the other's lines.
 - Each push: `npm run verify`, `checks:changed`, capture + audit, deploy-status, `npm run read`. Desktop first; 390 wide only
@@ -177,7 +195,7 @@ Steps 8 and 9 are separate from each other.
 
 ## Why built this way (research, 2026-11-28; read as search summaries, not full papers)
 - Autoplay is the best-measured way to keep people watching (about 17 minutes longer sessions in a
-  [76-person Netflix study](https://arxiv.org/html/2412.16040v1)). Luke chose to wait for a press.
+  [76-person Netflix study](https://arxiv.org/html/2412.16040v1)). Luke chose to wait for a press (2026-11-28), then asked for a switch (2026-11-30).
 - Watch time isn't satisfaction: [YouTube](https://blog.youtube/inside-youtube/on-youtubes-recommendation-system/) and its
   [next-video ranker](https://research.google/pubs/pub49380/) weigh likes and surveys too; ranking only for engagement can leave
   [regret](https://pubsonline.informs.org/doi/fpi/10.1287/mnsc.2022.03683).
@@ -199,7 +217,7 @@ YouTube's lists are read on a press and kept in the browser only; PLAY FOR YOU, 
 "UP NEXT ::" chat line (`WatchRoom.tsx`) and the keys' explanations that name the tab are reworded (QUEUE, NEXT).
 
 ## Out of scope
-Autoplay; learning from other people's private history; machine-learning models; per-person Claude calls; any site outside the
+(Autoplay was here until 2026-11-30: see AUTOPLAY under Rules.) Learning from other people's private history; machine-learning models; per-person Claude calls; any site outside the
 media list; page words from ordinary tabs; downloading media; showing counts; drawn thumb icons (his to draw).
 
 ## Also read before building
