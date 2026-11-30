@@ -35,6 +35,7 @@ import type { AppNotification } from '../lib/notifications/types';
 import { useUnreadRecommendations } from '../lib/recommendations/store';
 import { accountSettingsLoaded, serverAccountSettingsLoaded, subscribeToAccountSettingsLoaded } from '../lib/settings/account-settings';
 import { clearMainKeys } from '../lib/ui/clear-main-keys';
+import { automatedWithoutTour, readTourSaid, subscribeToTour, tourHeld } from '../lib/ui/first-visit-tour';
 import { PLATE } from '../lib/ui/controls';
 import {
   defaultRect,
@@ -320,6 +321,8 @@ export default function DeskWindow() {
       frame = window.requestAnimationFrame(() => {
         // A phone has no saved layout to wait for (`WindowLayoutHost`).
         if (window.matchMedia('(min-width: 640px)').matches && !layoutReady()) return;
+        // A first visit's PRIVACY window and tour come first (R1130-49): not looked yet, so it opens once they are done.
+        if (tourHeld() || (readTourSaid() === null && !automatedWithoutTour())) return;
         looked = true;
         let lastDay: string | null = null;
         try {
@@ -339,9 +342,11 @@ export default function DeskWindow() {
       });
     };
     const stop = subscribeToWindowLayout(look);
+    const stopTour = subscribeToTour(look);
     look();
     return () => {
       stop();
+      stopTour();
       window.cancelAnimationFrame(frame);
     };
   }, [me, status, pathname, settingsRead, auto]);
