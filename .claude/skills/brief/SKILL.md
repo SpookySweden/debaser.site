@@ -12,13 +12,15 @@ the decisions; it points at files instead of copying them.
 - Its own worktree (`use_worktree: true`) unless it only reads. Check no running session owns the files you will give
   it (`coordinator-notes.md`). Few heavy builders at once: SERVER has 16 GB.
 - The lightest model that can do the job (Luke, 2026-11-28: "new tasks need to be started in lighter models where
-  possible"): pass `model` to start_session. Sonnet for words-only work (EXPLAIN areas), small fixes with a clear proof,
-  docs and read-only work; Haiku for spelled-out bulk edits; the coordinator's own model only for design-heavy work, a
-  SPEC interview, or a task that leans on a long history (BROWSER). A card Luke starts himself inherits the coordinator's
-  model: switch it with `set_session_model` as soon as it starts. Say in the report to Luke which model each session got.
-- Write the brief to `<task>-brief.md` in the group's notes folder first, then start the session with a short prompt
-  that names that file and repeats the goal, so nothing depends on the message alone.
-- Record it in `coordinator-notes.md`: name, id, task, worktree, files owned, STATE.
+  possible"; on Ultra, 2026-11-30: "Fable for the hardest too"): pass `model` to start_session. Haiku for spelled-out
+  bulk edits; Sonnet for the `quick` lane, small fixes with a clear proof, docs, routine tooling and read-only work; Opus
+  for M and L features, tricky bugs and code reviews; Fable for the few hardest (new architecture across areas). A card
+  Luke starts himself inherits the coordinator's model: switch it with `set_session_model` as soon as it starts. Say in
+  the report to Luke which model each session got.
+- Write the brief to `I:\DEBASER\sessions\briefs\<task>-brief.md` first, then start the session with a short prompt that
+  names that file and repeats the goal, so nothing depends on the message alone.
+- Every task has a card on the board (`node scripts/board.cjs`; the `batch` skill): set its `lane`, `session` and
+  `state=queued`. `I:\DEBASER\sessions\coordinator-notes.md` keeps only what the board can't: worktrees, files owned.
 
 ## The template (`<task>-brief.md`)
 
@@ -38,6 +40,13 @@ STATE: working
 <decisions with dates and where they live: SPEC section, docs/decisions.md line, earlier answers quoted>
 <plan-and-wait or not: small items from his lists need none; SPEC FIRST items interview, write the SPEC, wait for OK>
 
+## Cards
+<the board ids this session works, in order: `R1130-07 <title>` each. Scout every M and L card before building the
+first (files, SPEC lines that answer it, the REUSE CARD from the `reuse-first` skill, risks, proof, questions for Luke):
+one page each in `I:\DEBASER\sessions\scouts\<id>.md`, questions to the coordinator at once. Set your card as you go:
+`node scripts/board.cjs set <id> state=working`, `review`, `live commit=<sha>`, `done`; `question` or `blocked` with
+`waiting=...` and take the next card>
+
 ## Free models
 <which routine parts go to them (`.claude/rules/core.md` "Use everything"): the reading and mapping first (`fm_find`,
 `fm_map`, `fm_explain`), which drafts (docs, tests, repetitive edits), failed logs explained before you read them; and
@@ -55,7 +64,8 @@ docs/STATE.md, <area rule file>, <the SPEC sections and docs that matter>, `node
 live step and why nothing local can prove it>
 
 ## Report
-- Hand-over: `<task>-handover.md` in <notes folder path>, the `handoff` skill's shape, kept current as items land.
+- Hand-over: `I:\DEBASER\sessions\handovers\<task or lane>-handover.md`, the `handoff` skill's shape, a section per
+  card, kept current as items land.
 - Questions for Luke: to the coordinator (<id>), ready to ask (`interview` skill). Never the box yourself.
 - End of every turn: first line = what is now live (commit); then what Luke will see, how it was proved, what wasn't.
 - When done (Luke, 2026-11-27: "check to see when the work is done and archive yourselves"): archive yourself
@@ -73,9 +83,9 @@ No database writes, deletes, DNS, tunnels, keys or security settings without Luk
 
 ## The `background` field of start_session
 Two or three sentences: DEBASER_OS is Luke's comic companion site on SERVER; he doesn't write code and judges by
-looking; read docs/sessions.md; the notes folder path; which sessions are working on what nearby.
+looking; read docs/sessions.md; the notes folder `I:\DEBASER\sessions`; which lanes are working on what nearby.
 
 ## A fresh coordinator
-Brief: "You are the DEBASER coordinator. Read docs/sessions.md, docs/STATE.md and <notes folder>\coordinator-notes.md,
-then carry on from its NEXT list. You plan, brief, track and ask Luke; you don't build. Pin yourself so you are never
+Brief: "You are the DEBASER coordinator. Read docs/sessions.md, docs/STATE.md and
+I:\DEBASER\sessions\coordinator-notes.md, run `node scripts/board.cjs`, then carry on from the board and the notes' NEXT list. You plan, brief, track and ask Luke; you don't build. Pin yourself so you are never
 archived." No worktree.

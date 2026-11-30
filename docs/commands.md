@@ -22,3 +22,4 @@
 - `node scripts/free-models/bakeoff.mjs <model> <model>`: the same real questions to two local models, to choose the one that stays.
 - `npm run local-tagging -- --dry --limit 20` / `-- --limit 500`: the gaming PC's local model (Ollama) puts words on the old untagged search results and saved items, free, only while the PC is idle (refuses quietly otherwise), and always closes its tunnel and stops ollama.exe after. Saves through the same store functions as the Haiku job; its ids go to `I:DEBASERlocal-tagginglog.jsonl` so Haiku can redo them. Proof of its rules: `node scripts/local-tagging-check.cjs` (Luke, 2026-11-30).
 
+- `npm run board` (`node scripts/board.cjs`; `add --file`, `set <id> key=value`, `list`, `lanes`, `show`): the board, one card per request of Luke's, kept as small JSON files in `I:\DEBASER\sessions\board` on SERVER. The coordinator adds cards, builders set their own card's state. `docs/sessions.md`, "Batches" (Luke, 2026-11-30).

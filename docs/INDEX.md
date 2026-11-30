@@ -11,13 +11,14 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `.claude/rules/art.md` | when a file in its area is opened | 1062 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
 | `.claude/rules/browser.md` | when a file in its area is opened | 1431 |
-| `.claude/rules/core.md` | every session | 3178 |
+| `.claude/rules/core.md` | every session | 3693 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
 | `.claude/rules/media.md` | when a file in its area is opened | 3045 |
 
 ## Skills
 
 - `.claude/skills/add-web-adapter`: The recipe for adding a new platform (Openverse, PeerTube, a podcast RSS feed, YouTube channel RSS...) to WEB, the media stream on the MEDIA page (/media, calle
+- `.claude/skills/batch`: The DEBASER_OS coordinator's recipe for taking in one or many requests from Luke at once - cards on the board, free-model routing, lanes, scouts, question round
 - `.claude/skills/brief`: The DEBASER_OS template for starting another Claude session (a builder, a reader, a fresh coordinator) - the brief's shape, worktree and file ownership, notes f
 - `.claude/skills/handoff`: The one shape for a DEBASER_OS session's hand-over and status note, the coordinator's notes, and wrapping up. Use when Luke says "wrap up", when the context hoo
 - `.claude/skills/interview`: How to ask Luke anything on DEBASER_OS - an interview for a SPEC, a choice between approaches, a database or delete approval. Always the multiple-choice questio
@@ -128,7 +129,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
-| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 9447 |
+| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 10368 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
@@ -151,18 +152,18 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 7277 |
-| `docs/commands.md` | Commands | 1249 |
-| `docs/decisions.md` | Luke's standing decisions | 2148 |
+| `docs/STATE.md` | State of the site (the one current picture) | 7760 |
+| `docs/commands.md` | Commands | 1869 |
+| `docs/decisions.md` | Luke's standing decisions | 2650 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 5416 |
+| `docs/sessions.md` | How sessions are run | 7010 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 2667 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 2697 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5478 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |

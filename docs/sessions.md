@@ -2,8 +2,9 @@
 
 Read this when you are the coordinator or a session it started. It replaces the old notes-folder file
 `luke-list-agent-rules.md` (2026-11-14 to 11-27, kept there as history): every rule of it that still holds is here,
-in `.claude/rules/core.md` or in `docs/decisions.md`, with its date and Luke's words. Skills: `brief` (starting a
-session), `interview` (asking Luke), `handoff` (hand-overs and status).
+in `.claude/rules/core.md` or in `docs/decisions.md`, with its date and Luke's words. Skills: `batch` (the coordinator
+taking in several requests at once), `brief` (starting a session), `interview` (asking Luke), `handoff` (hand-overs and
+status), `reuse-first` (finding what already exists before building).
 
 ## Roles
 - **Luke** decides. He follows sessions in the Claude desktop app, often from his phone over Remote Control, by their
@@ -15,13 +16,15 @@ session), `interview` (asking Luke), `handoff` (hand-overs and status).
 - **Agents** (`.claude/agents/`) do contained jobs inside a session; at most 10 a session.
 
 ## Notes: one folder, one shape
-- Every session of a group writes in the group's notes folder: the one the app names in the brief ("Shared notes folder
-  for this group of sessions"). Never in another group's folder, never only in a message. A note written anywhere else
-  is a note nobody reads (2026-11-23: the paid fallback nearly didn't start because a hand-over was in the wrong folder).
-- Which folder, in practice (2026-11-27): the app gives each starting session a folder of its own, so there are three.
-  Briefs, hand-overs and `coordinator-notes.md` live in `local_69ad3dc0-…`; a brief names it by its full path, and that
-  path wins over the app's "Shared notes folder" line (two builders followed the app's line and wrote their hand-overs
-  in `local_83ffacf4-…`: the coordinator's notes say where each one is). `heavy-step.cjs` and its locks: `local_4199eda8-…`.
+- **One folder since 2026-11-30: `I:\DEBASER\sessions`** on SERVER, outside the repo, the same path for every session
+  whatever the app calls its "Shared notes folder" (that line is ignored): `board\` (one card per request, "Batches"
+  below), `briefs\`, `handovers\`, `scouts\`, `night\` (the night shift's results) and `coordinator-notes.md`. Never only
+  in a message: a note written anywhere else is a note nobody reads (2026-11-23: the paid fallback nearly didn't start
+  because a hand-over was in the wrong folder; 2026-11-27 to 11-30: three app-named folders, and builders wrote in the
+  wrong one twice).
+- History, read-only: the app-named folders under `…\side-session-notes\` (`local_69ad3dc0-…` and `local_83ffacf4-…`:
+  briefs, hand-overs and the coordinator's notes up to 2026-11-30). `heavy-step.cjs` and its locks stay in
+  `local_4199eda8-…`: that path is in every brief.
 - Names, so nothing is hunted for: `<task>-brief.md` (from the coordinator), `<task>-handover.md` (the builder's living
   status and hand-over, one file per task, kept current as items land), `<task>-report.md` (a long finding), and the
   coordinator's own `coordinator-notes.md`. Drafts of SQL: `<task>-<what>-draft.sql`.
@@ -30,7 +33,7 @@ session), `interview` (asking Luke), `handoff` (hand-overs and status).
   holds one task's progress. git log is the truth for what landed.
 
 ## The coordinator
-- **Keeps:** `coordinator-notes.md` in its notes folder: who is running (name, id, task, worktree), what each waits on,
+- **Keeps:** the board ("Batches" below) for every request, and `I:\DEBASER\sessions\coordinator-notes.md` for the rest: who is running (name, id, lane, worktree), what each waits on,
   Luke's open questions and his answers word for word with dates, and what is next. Newest at the top; anything older
   than a week that no longer matters moves to the bottom under HISTORY. It keeps this current as it goes, so a restart
   loses nothing.
@@ -73,6 +76,53 @@ session), `interview` (asking Luke), `handoff` (hand-overs and status).
   and the notes folder. A builder reads `docs/STATE.md` and its area's rule file, not every rule file.
 - Big work: at most one heavy builder per area at a time, and few at once: SERVER ran out of memory with four heavy
   steps side by side (2026-11-27).
+
+## Batches: board, lanes, scouts (Luke, 2026-11-30, on moving to the Ultra plan, typed to the coordinator: "now that i have ultra we can start seriously working at full scale, before i start with the batch requests however, i need the new workflow that incorporates the previous requests down patt")
+The recipe is the `batch` skill; these are the rules behind it.
+- **The board is the truth.** Every request of Luke's is one card: `node scripts/board.cjs` (cards are small JSON files
+  in `I:\DEBASER\sessions\board`; `add`, `set`, `list`, `lanes`). The coordinator adds the card with his exact words; the
+  builder that has it sets its state as it goes: `inbox` → `scouted` → `queued` → `working` → `review` → `live` → `done`,
+  or `question` (waits on Luke), `blocked` (waits on a session or a machine), `backlog` (not now). Messages can arrive
+  hours late, so anyone asking "where is X?" reads the board and git, never the order of messages. Nothing is built
+  that has no card. Luke reads it at `/admin/ops` once FREE MODELS step 7 is live; until then in the coordinator's reports.
+- **Sizes:** S = a few lines with an obvious proof (no scout, no review agent); M = one feature in one area; L = new
+  architecture, several areas or a database change (SPEC first, as core.md says, unless he has already answered it).
+- **Lanes.** A lane is one builder session that owns a named set of files for the batch and works its cards in order.
+  The standing lanes follow the rule files: `frontend` (pages, windows, components, backdrops), `backend` (server and
+  database), `media` (MEDIA, reader, UP NEXT), `browser`, `tooling` (scripts, checks, both machines, free models), and
+  `quick`: every S card, wherever it lives, one small commit each, yielding a file to the lane that owns it when that
+  lane is in it. A busy area is split into two lanes only with file lists that don't overlap (the scouts give them). A
+  card that needs another lane's file asks that lane for the change. At most six lanes work at once (SERVER has 16 GB
+  and there are two heavy-step lanes); two sessions never share an area unsplit.
+- **Why lanes are started at intake:** `start_session` works on a turn Luke's own message started, not on one a
+  session's message started. So the coordinator starts every lane the batch needs in the intake turn and feeds later
+  cards to the same lanes by message. A lane with nothing left archives itself.
+- **Scouts before building.** At intake the coordinator asks the free models where each card lives (`node scripts/free-models/code-map.mjs find
+  "<request>"`: seconds, no Claude usage) to pick its lane and see overlaps. Then each lane scouts ALL its M and L
+  cards before building the first: the files, the SPEC lines and decisions that already answer parts of it, the REUSE
+  CARD (`reuse-first` skill: what DEBASER already has, what exists outside, what custom code is left), the risks, how it
+  will be proved, and its questions for Luke ready to ask. One page per card in `scouts\<id>.md`; reading goes to the
+  free models and to read-only agents on a cheap model.
+- **Questions come first, in rounds.** A lane sends every question its scouting found within its first minutes, not one
+  at a time as it reaches them. The coordinator asks Luke in rounds of up to four, the most blocking first (the box
+  holds the coordinator's turn until he answers, so few rounds). A card with an open question sits in `question` and
+  the lane takes its next card: a lane never idles on Luke.
+- **Explore cards.** When his request is open ("make it the best it can be") or a matter of taste, the builder makes two
+  or three variants (behind a knob, or as shots from a mock server) and the coordinator shows him the choice in the box.
+  That is the one case screenshots go to him.
+- **Which model (Luke, 2026-11-30, to "which Claude model should builders start on?": "Fable for the hardest too"):**
+  Haiku for spelled-out bulk edits; Sonnet for the `quick` lane, S cards, docs and routine tooling; Opus for M and L
+  features, tricky bugs and every code review; Fable for the few hardest (new architecture across areas) and the
+  coordinator. The free models read and draft under all of them. The report says which model each lane got.
+- **Review.** M and L cards get one `code-reviewer` (Opus, fresh context) on the diff before the push; its real
+  findings are fixed in the same card. S cards rely on their check.
+- **The night shift (Luke, 2026-11-30: "Yes, nightly when due (Recommended)").** While nobody works, the machines do
+  what needs no judgement: the whole check suite on the gaming PC when a push made it due, the code map, the changelog
+  and the bug hunt (`SPEC-free-models.md`). Results land in `I:\DEBASER\sessions\night\<date>.json`. The coordinator's
+  first turn of a day reads it and makes a card for each real failure, so daytime lanes never run the whole suite.
+- **A batch is done** when every card is `done`, `backlog` or `question`; the lanes have archived themselves;
+  `docs/STATE.md` is current; and the coordinator's batch report says, per card, what Luke will see, how it was proved,
+  what wasn't, and what the free models and the second machine carried.
 
 ## The free models: a swarm beside Claude (Luke, 2026-11-30, typed to the coordinator: "we can essentially have a swarm workforce well structured and intelligent")
 The rule every session follows is `.claude/rules/core.md` "Use everything"; the design is `SPEC-free-models.md`. In short:
@@ -218,7 +268,7 @@ does what" below.
   They start from the pushed `main` and never push; building stays on SERVER. Setting the cloud up for the repo is
   Luke's click.
 - **Which model:** a new session starts on the lightest model that can do its job (Luke, 2026-11-28: "new tasks need to
-  be started in lighter models where possible"; the `brief` skill says which for what).
+  be started in lighter models where possible"); which for what, since Ultra: "Batches" above.
 - **Inside a session:** subagents for contained jobs, read-only ones on a cheaper model where they suit; skills for
   repeated recipes (`brief`, `interview`, `handoff`, `verify-site`, `add-web-adapter`); hooks for the guards; memory
   for Luke's standing rules about Claude itself.
