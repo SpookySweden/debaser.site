@@ -33,8 +33,9 @@ function subscribe(listener: () => void): () => void {
 /** A moment between two rows can read as an ending: the looking starts only once it has stayed one this long. */
 const SETTLE_MS = 700;
 
-/** `ending` names this ending wherever its cards are drawn; `endedId` is the entry that ran out. */
-export type UpNextState = { looking: boolean; cards: Candidate[]; close: () => void; ending: string; endedId: string };
+/** `ending` names this ending wherever its cards are drawn; `endedId` is the entry that ran out; `rates`, whether this
+ * viewer has thumbs (a guest has none). */
+export type UpNextState = { looking: boolean; cards: Candidate[]; close: () => void; ending: string; endedId: string; rates: boolean };
 
 /**
  * Null when the queue has not ended. At an ending it is always there, with nothing to draw before the looking starts,
@@ -77,5 +78,6 @@ export function useUpNext(input: Omit<GatherInput, 'ended' | 'read'> & { read: W
     },
     ending: key,
     endedId: ended.id,
+    rates: userId !== null,
   };
 }

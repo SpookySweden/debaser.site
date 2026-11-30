@@ -1,6 +1,6 @@
 # SPEC: UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28)
 
-Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29) and AUTOPLAY (2026-11-30) built; steps 5-9 not built. Each build step below is its own push.
+Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY and step 6 (thumbs, 2026-11-30) built; steps 5 and 7-9 not built. Each build step below is its own push.
 
 ## What Luke asked for (2026-11-28, typed to the coordinator, word for word)
 "add your youtube to queue search and start a new research project to first alter the algorithms efficiency, by drawing from more
@@ -105,12 +105,18 @@ show is not offered. Audiobooks are always story order. No source says "stand-al
 Up: more like this (the weight of MORE LIKE THIS). Down: that thing is never offered again, and its maker and words count a little
 against (much less than SHOW LESS). Seen and undone in a list on the account's PRIVACY tab. ERASE MY HISTORY clears them too.
 
+Built (2026-11-30, `app/lib/watch/up-next-thumbs.ts`): `[ UP ] [ DOWN ]` under each card's key (art slots `mark-thumb-up`,
+`mark-thumb-down`, words alone until his drawings land); none for a guest; pressing one stops AUTOPLAY's countdown; PAUSE
+HISTORY does not stop a thumb (it is a press of its own). A maker or title word leans by which way most of its thumbs point,
+within the ending's format; CARRY ON's next episode stays first. No "few words" column: the words come from the title (the
+table is what he was asked about and said yes to). Feeding FOR YOU and MEDIA's feed is step 7.
+
 ### Where candidates come from
 The rest of the series (`app/lib/watch/series.ts`; KINO seasons only where a playable copy exists), the podcast's own feed,
 LibriVox, the same maker on the same source, the saved stream, YouTube's "next to this" (`app/lib/web/youtube-related.ts`), YOUR
 YOUTUBE, site songs; for books Gutenberg, Standard Ebooks and free Archive scans. Live look-ups run only near an ending.
 
-## Database (described only; **none made**, each needs Luke's typed OK when its step comes)
+## Database (each needed Luke's typed OK when its step came; 1 was **made** 2026-11-30, the others not yet)
 1. **Your thumbs** (new table `up_next_ratings`, step 6). One line per thing you rated: whose, which thing (its id or address),
    its format, title, maker, a few words, up or down, when. Only you can read or change it. No rating, no line. At most 2000 (the
    oldest go). Cleared by ERASE MY HISTORY and with the account. Mock and Supabase repositories both.

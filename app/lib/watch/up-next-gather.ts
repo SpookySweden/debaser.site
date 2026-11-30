@@ -24,6 +24,7 @@ import type { WatchQueueEntry, WatchRoomRead } from './types';
 import { cluesFromEntry, cluesFromItem, cluesFromTrack, readFormat, type FormatClues } from './up-next-format';
 import { followsOn, offerableEpisodes, showCluesFromDetails, showOrder } from './up-next-series';
 import { PLAYED_DAYS, endingTold, pickCards, playedKeys, playedSet, rotated, titleWords, type Candidate, type UpNextJob } from './up-next-pick';
+import { readThumbs } from './up-next-thumbs';
 
 /**
  * UP NEXT: what each browser reads to find its own three cards (SPEC-up-next.md "The three cards"). Reads only, at an
@@ -292,12 +293,13 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
   const ownRoom = read.room.origin === 'music';
   const since = Date.now() - PLAYED_DAYS * DAY_MS;
 
-  const [ended, history, lists, stream] = await Promise.all([
+  const [ended, history, lists, stream, thumbs] = await Promise.all([
     readEnded(input),
     userId === null ? Promise.resolve([] as Play[]) : within(() => readPlays(300), [] as Play[]),
     userId === null ? Promise.resolve(NO_LISTS) : within(readMyLists, NO_LISTS),
     // MEDIA's saved stream is anybody's to read: it holds nothing about the person.
     within(async () => (await getWebRepository().listItems({ limit: 80 })).items as WebItem[], [] as WebItem[]),
+    userId === null ? Promise.resolve([]) : within(readThumbs, []),
   ]);
   // What ended can't say whether it is music or not: no cards, rather than a mix.
   if (!endingTold(ended.clues, ended.archive?.kind ?? null)) return [];
@@ -399,5 +401,5 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
     ...recentPlays.slice(0, 8).map((play) => play.maker),
     ...recentRoom.map((row) => shelf.find((track) => track.src === row.link?.url)?.credit ?? ''),
   ];
-  return pickCards(ended.clues, playable, { played, barred: playedSet(barredSrcs()), recentMakers });
+  return pickCards(ended.clues, playable, { played, barred: playedSet(barredSrcs()), recentMakers, thumbs });
 }

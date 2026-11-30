@@ -8,6 +8,7 @@ import AccountForms from './AccountForms';
 import { useAuth } from './AuthProvider';
 import PrivacySwitches from './PrivacySwitches';
 import HistoryPanel from './HistoryPanel';
+import ThumbsPanel from './ThumbsPanel';
 import { explain } from '../lib/ui/explain';
 
 type AccountTab = 'account' | 'privacy';
@@ -76,6 +77,10 @@ export default function AccountConsole() {
             {/* FOR YOU's private history (SPEC-recommender.md): pause, erase, and the list of what is kept. */}
             <div className="mt-4">
               <HistoryPanel />
+            </div>
+            {/* UP NEXT's thumbs (SPEC-up-next.md): seen and taken back. */}
+            <div className="mt-4">
+              <ThumbsPanel />
             </div>
             <p className="mt-4 text-label font-bold text-ink">
               <Link href="/privacy" className="underline">

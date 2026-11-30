@@ -11,6 +11,9 @@ const ART_WATCHED = [
   "/assets/icons/google-retro.png",
   // BROWSER's lens key (`mark-lens`, app/components/seeing/SeeingLenses.tsx).
   "/assets/icons/lens.png",
+  // UP NEXT's thumbs (`mark-thumb-up`, `mark-thumb-down`, app/components/UpNextCards.tsx).
+  "/assets/icons/thumb-up.png",
+  "/assets/icons/thumb-down.png",
   // What a MEDIA result is, where it has no picture (app/components/MediaKindMark.tsx).
   ...["video", "audio", "image", "text", "film", "live", "other"].map((kind) => `/assets/media-kinds/${kind}.png`),
 ];

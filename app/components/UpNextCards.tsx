@@ -1,12 +1,15 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { PLATE_ON_BLACK } from '../lib/ui/controls';
+import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
+import { artOnDisk } from '../lib/ui/art/on-disk';
 import { explain } from '../lib/ui/explain';
 import { playedKeys, JOB_NAMES, type Candidate, type UpNextKey } from '../lib/watch/up-next-pick';
 import { readFormat } from '../lib/watch/up-next-format';
 import type { UpNextState } from '../lib/watch/use-up-next';
+import { setThumb, useThumbOf } from '../lib/watch/up-next-thumbs';
 import { setAutoplayMode, useAutoplayMode, useCountdown } from '../lib/watch/use-up-next-auto';
 import MediaKindMark, { type MediaMarkKind } from './MediaKindMark';
 
@@ -24,7 +27,8 @@ const MARK: Record<string, MediaMarkKind> = { video: 'video', book: 'text', musi
  * UP NEXT (SPEC-up-next.md steps 3 and 4): up to three cards on a room's black screen once its queue has ended, over the
  * three keys, or above the player bar once its queue has (BarUpNext.tsx). Nothing plays until a key is pressed, or until
  * AUTOPLAY's countdown on the first card ends (up-next-auto.ts). Each card: the source's own picture (else the kind's
- * mark), title, maker, one line saying why, which of the three it is, and one key.
+ * mark), title, maker, one line saying why, which of the three it is, one key, and a thumbs up and down (a guest has
+ * neither).
  */
 /** What the keys say under [ EXPLAIN ], where the room's words don't fit (the player bar): what it does, and when. */
 export type UpNextWords = { key: readonly [string, string]; close: readonly [string, string] };
@@ -89,6 +93,7 @@ export default function UpNextCards({
               keyKind={keyKind}
               onPress={onPress}
               help={words?.key}
+              rates={state.rates}
               counting={at === 0 && autoplay ? { ending: state.ending, state: { on, keyKind, ...auto, cards: state.cards.length } } : null}
             />
           ))}
@@ -108,12 +113,14 @@ function Card({
   keyKind,
   onPress,
   help,
+  rates,
   counting,
 }: {
   card: Candidate;
   keyKind: UpNextKey;
   onPress: (card: Candidate) => Promise<string | null>;
   help?: readonly [string, string];
+  rates: boolean;
   counting: Counting;
 }) {
   const box = useRef<HTMLLIElement>(null);
@@ -168,7 +175,8 @@ function Card({
           [ {words ?? (keyKind === 'play' ? '▶ PLAY' : '+ ADD')} ]
         </button>
       ) : null}
-      {/* Under the key, and its room kept, so the countdown moves nothing as it starts or stops. */}
+      {rates ? <Thumbs card={card} /> : null}
+      {/* Under the keys, and its room kept, so the countdown moves nothing as it starts or stops. */}
       {counting !== null ? (
         <span role="status" className="min-h-8 text-label text-sun" data-up-next-count={left ?? ''}>
           {left === null ? null : `PLAYS IN ${left} · PRESS TO STOP`}
@@ -176,5 +184,53 @@ function Card({
       ) : null}
       {problem !== null ? <span role="alert" className="mx-auto w-fit bg-bubble-pale px-1 text-label text-ink-bar">{problem}</span> : null}
     </li>
+  );
+}
+
+/** Luke's thumb drawings (`mark-thumb-up`, `mark-thumb-down` in app/lib/ui/art/slots.ts), shown at 16px; until they land, words alone. */
+const THUMBS = [
+  { up: true, word: 'UP', src: '/assets/icons/thumb-up.png' },
+  { up: false, word: 'DOWN', src: '/assets/icons/thumb-down.png' },
+].map((thumb) => ({ ...thumb, drawn: artOnDisk(thumb.src) }));
+
+/**
+ * Thumbs up and down for one card (SPEC-up-next.md "Thumbs"): neither lit means no opinion, a lit one pressed again
+ * takes it back. The cards on show never reshuffle for it.
+ */
+function Thumbs({ card }: { card: Candidate }) {
+  const ref = playedKeys(card.ref).own;
+  const rated = useThumbOf(ref);
+  const [failed, setFailed] = useState(false);
+
+  async function rate(up: boolean) {
+    setFailed(false);
+    const thing = { ref, format: readFormat(card.clues), title: card.title, maker: card.maker };
+    if (!(await setThumb(thing, rated === up ? null : up))) setFailed(true);
+  }
+
+  return (
+    <span className="flex flex-wrap items-center justify-center gap-1" data-up-next-thumbs={rated === null ? '' : rated ? 'up' : 'down'}>
+      {THUMBS.map((thumb) => (
+        <button
+          key={thumb.word}
+          type="button"
+          className={rated === thumb.up ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK}
+          aria-pressed={rated === thumb.up}
+          aria-label={`Thumbs ${thumb.word.toLowerCase()}: ${card.title}`}
+          onClick={() => void rate(thumb.up)}
+          {...explain(
+            rated === thumb.up ? `Takes your thumbs ${thumb.word.toLowerCase()} back.` : thumb.up ? 'Thumbs up: more like this is suggested to you.' : 'Thumbs down: this is never offered again, and things like it a bit less.',
+            'Only you see it. Your account’s PRIVACY tab lists your thumbs.',
+          )}
+          data-up-next-thumb={thumb.word.toLowerCase()}
+        >
+          [ {thumb.drawn ? (
+            // The file as drawn (32x32, k=2): the optimiser would resample it and blur it.
+            <Image src={thumb.src} alt="" width={16} height={16} unoptimized loading="eager" className="inline-block size-4 rounded-none align-middle" />
+          ) : null} {thumb.word} ]
+        </button>
+      ))}
+      {failed ? <span role="alert" className="bg-bubble-pale px-1 text-label text-ink-bar">NOT SAVED.</span> : null}
+    </span>
   );
 }

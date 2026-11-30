@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { eraseHistory, forgetOne, readHistory, readPaused, setPaused, subscribeHistory } from '../lib/recommender/history';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
 import { erasePlays } from '../lib/history/plays';
+import { eraseThumbs } from '../lib/watch/up-next-thumbs';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { NOTE, explain } from '../lib/ui/explain';
 
@@ -76,9 +77,9 @@ export default function HistoryPanel() {
     }
     setConfirming(false);
     setFault(null);
-    // The HISTORY window's log goes too (SPEC-history.md: PRIVACY's ERASE removes both).
-    const [kept, plays] = await Promise.all([eraseHistory(), erasePlays()]);
-    if (!kept || !plays) setFault('COULD NOT ERASE IT. TRY AGAIN.');
+    // The HISTORY window's log goes too (SPEC-history.md: PRIVACY's ERASE removes both), and UP NEXT's thumbs.
+    const [kept, plays, thumbs] = await Promise.all([eraseHistory(), erasePlays(), eraseThumbs()]);
+    if (!kept || !plays || !thumbs) setFault('COULD NOT ERASE IT. TRY AGAIN.');
   };
 
   return (
@@ -86,12 +87,12 @@ export default function HistoryPanel() {
       <h3 id="history-title" className="title-line text-accent-ink text-title">
         HISTORY
       </h3>
-      <p className="text-key text-ink">WHAT YOU OPEN, PLAY AND READ HERE, KEPT 90 DAYS. ONLY YOU CAN SEE IT. FOR YOU PICKS FROM IT. PAUSE AND ERASE ALSO COVER THE HISTORY WINDOW&apos;S LOG.</p>
+      <p className="text-key text-ink">WHAT YOU OPEN, PLAY AND READ HERE, KEPT 90 DAYS. ONLY YOU CAN SEE IT. FOR YOU PICKS FROM IT. PAUSE AND ERASE ALSO COVER THE HISTORY WINDOW&apos;S LOG. ERASE ALSO CLEARS YOUR UP NEXT THUMBS.</p>
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" onClick={() => void flipPause()} aria-pressed={paused} className={paused ? PLATE_PRESSED : PLATE} data-history-pause {...explain(paused ? 'Starts keeping your history again.' : 'Stops keeping what you open, play and read until you resume.', 'What is kept stays. It pauses the HISTORY window\'s log too.')}>
           {paused ? 'PAUSED: [ RESUME HISTORY ]' : '[ PAUSE HISTORY ]'}
         </button>
-        <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={PLATE} data-history-erase {...explain(confirming ? 'Erases all your history now, and the HISTORY window\'s log with it.' : 'Asks first, then erases all your history and the HISTORY window\'s log.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
+        <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={PLATE} data-history-erase {...explain(confirming ? 'Erases all your history now, with the HISTORY window\'s log and your UP NEXT thumbs.' : 'Asks first, then erases all your history, the HISTORY window\'s log and your UP NEXT thumbs.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
           {confirming ? '[ YES, ERASE IT ]' : '[ ERASE MY HISTORY ]'}
         </button>
       </div>

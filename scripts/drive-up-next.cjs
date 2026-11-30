@@ -275,7 +275,8 @@ async function ownRoom(browser) {
   assert.deepEqual(await cardsInSight(page), [true, true, true], 'every card and its key is on the screen without scrolling');
   assert.deepEqual([...new Set(first.map((card) => card.key))], ['[ ▶ PLAY ]'], 'in your own room a card plays');
   assert.equal(await page.locator(`${ROOM} [data-blank-key]`).count(), 3, 'BOOKS, VIDEO and MUSIC stay');
-  assert.equal(await page.locator(`${ROOM} [data-up-next] [class*="thumb"]`).count(), 0, 'no thumbs yet');
+  assert.equal(await page.locator(`${ROOM} [data-up-next-card] [data-up-next-thumb]`).count(), first.length * 2, 'a thumbs up and down on every card');
+  assert.equal(await page.locator(`${ROOM} [data-up-next-thumb][aria-pressed="true"]`).count(), 0, 'neither is lit: no opinion');
   await page.screenshot({ path: join(SHOTS, '1-video-ended.png') });
   pass(`the video ended: ${first.length} video cards: ${names(first)}`);
 
@@ -839,11 +840,73 @@ async function autoplay(browser) {
   await context.close();
 }
 
+/** What the mock site keeps of the thumbs. */
+const keptThumbs = (page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('debaser.upnext.thumbs.mock.v1') ?? '[]').map((thumb) => ({ ref: thumb.ref, up: thumb.up, format: thumb.format, maker: thumb.maker })));
+
+async function thumbs(browser) {
+  console.log('THUMBS');
+  const { context, page, list } = await videoCounting(browser, 'thumbs');
+  const thumb = (at, way) => page.locator(`${ROOM} [data-up-next-card]`).nth(at).locator(`[data-up-next-thumb="${way}"]`);
+  const lit = (at, way, on) => page.waitForFunction(([room, nth, which, wanted]) => document.querySelectorAll(`${room} [data-up-next-card]`)[nth]?.querySelector(`[data-up-next-thumb="${which}"]`)?.getAttribute('aria-pressed') === wanted, [ROOM, at, way, String(on)], { timeout: 10000 });
+  const place = await keyPlace(page);
+  assert.deepEqual([list[0].job, list[0].ref], ['carry', 'file:drive-live'], 'the card the later checks lean on');
+  assert.ok(list.length >= 2, 'two cards to thumb');
+
+  await thumb(1, 'up').click();
+  await lit(1, 'up', true);
+  assert.deepEqual(await keptThumbs(page), [{ ref: list[1].ref, up: true, format: 'video', maker: 'THE DRIVE' }]);
+  await neverStarts(page, 'thumbs, the countdown');
+  await thumb(1, 'up').click();
+  await lit(1, 'up', false);
+  assert.deepEqual(await keptThumbs(page), [], 'a lit thumb pressed again takes it back');
+  await thumb(1, 'up').click();
+  await lit(1, 'up', true);
+  await thumb(0, 'down').click();
+  await lit(0, 'down', true);
+  assert.deepEqual((await keptThumbs(page)).map((one) => [one.ref, one.up]), [[list[0].ref, false], [list[1].ref, true]]);
+  assert.deepEqual((await cards(page)).map((card) => card.ref), list.map((card) => card.ref), 'the cards on show do not reshuffle');
+  assert.deepEqual(await cardsInSight(page), list.map(() => true), 'every card and its keys are on the screen without scrolling');
+  assert.deepEqual(await keyPlace(page), place, 'thumbing moved nothing');
+  await page.screenshot({ path: join(SHOTS, '8-thumbs.png') });
+  pass('a thumb lights and is kept, a second press takes it back, a press stops the countdown, nothing reshuffles or plays');
+
+  await visit(page, '/files?kind=video');
+  await pressRow(page, 'KESTREL ENDING', '[+] VIDEOS');
+  await page.waitForFunction((room) => document.querySelector(`${room} [data-up-next]`) === null, ROOM, { timeout: 30000 }).catch(() => undefined);
+  const next = await waitCards(page, 'thumbs, the next ending');
+  assert.ok(!next.some((card) => card.ref === list[0].ref), `the thumbed-down thing is not offered again: ${names(next)}`);
+  assert.ok(next.some((card) => card.job === 'carry'), 'CARRY ON still has a card: the next best');
+  pass(`the next ending leaves the thumbed-down one out: ${names(next)}`);
+
+  await visit(page, '/account?tab=privacy');
+  // The room's window and a new account's first-look window float over the page: out of sight for this part.
+  await page.addStyleTag({ content: `${ROOM}, [data-bar-up-next], [data-dock-window="privacy-first-look"] { display: none !important; }` });
+  const panel = page.locator('[data-thumbs-panel]');
+  await panel.locator('li').first().waitFor({ timeout: 60000 });
+  const lines = (await panel.locator('li').allInnerTexts()).map((line) => line.replace(/\s+/g, ' ').trim());
+  assert.equal(lines.length, 2, `both thumbs are listed (${lines.join(' | ')})`);
+  assert.match(lines[0], /^DOWN · VIDEO ·/);
+  assert.match(lines[1], /^UP · VIDEO ·/);
+  await panel.screenshot({ path: join(SHOTS, '8b-privacy-thumbs.png') });
+  await panel.locator('li').first().getByRole('button').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-thumbs-panel] li').length === 1, null, { timeout: 10000 });
+  assert.deepEqual((await keptThumbs(page)).map((one) => one.up), [true], 'TAKE BACK removed the line');
+  const history = page.locator('[data-history-panel] [data-history-erase]');
+  await history.click();
+  await history.click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-thumbs-panel] li').length === 0, null, { timeout: 10000 });
+  assert.deepEqual(await keptThumbs(page), [], 'ERASE MY HISTORY cleared the thumbs');
+  assert.match(await panel.innerText(), /NO THUMBS\./);
+  pass('the PRIVACY tab lists them, TAKE BACK removes one, ERASE MY HISTORY clears the rest');
+  await context.close();
+}
+
 (async () => {
   const host = await fileHost();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
   const only = opt('--only', null);
-  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay };
+  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, thumbs };
   let failed = 0;
   for (const [name, step] of Object.entries(steps)) {
     if (only !== null && !only.split(',').includes(name)) continue;
