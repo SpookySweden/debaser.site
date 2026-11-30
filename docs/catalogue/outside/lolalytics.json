@@ -1,0 +1,15 @@
+{
+  "id": "lolalytics",
+  "name": "Lolalytics / League of Graphs",
+  "kind": "service",
+  "url": "https://lolalytics.com",
+  "what": "Champion-wide build and timing statistics sites.",
+  "licence": "unclear",
+  "status": "rejected",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1130-31: their champion-wide early-item data is script-filled or refuses scripts; no keyless source of champion-wide minute numbers confirmed.",
+  "checked": "2026-11-30",
+  "licenceClass": "ask"
+}

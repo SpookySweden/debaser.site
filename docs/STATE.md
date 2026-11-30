@@ -79,6 +79,14 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
+  fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
+  minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
+  the lane opponent, items held (with + NEW), stats as in game worked out from level and items, skill order, timings
+  (first back, item finishes); `[ PIN ]` one minute to compare; `[ COMPARE WITH TOP PLAYERS ]` reads OP.GG's leaderboard
+  players' games on a press (labelled with the real count; a site-wide ceiling; OP.GG's usual build when refused). The
+  coordinator's defaults, Luke not asked yet (SPEC "Defaults taken"). Proved on a local mock server (drive
+  `scripts/drive-leaguebot-time.cjs`) and one real-source ask. Steps 2 (friendlier, ADHD-friendly) and 3 to come.
 - UP NEXT and YOUR YOUTUBE: `SPEC-up-next.md` (d152f610; Luke's 8 answers of 2026-11-28 in it). 9 steps, one push each. Step 1
   is live (2026-11-28): a `[ YOUR YOUTUBE ]` source in a room's queue search lists likes, followed channels' new videos and
   playlists' videos from the YouTube link; typing narrows; no database. Proved on a local mock server only: not yet tried with

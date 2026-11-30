@@ -1,0 +1,15 @@
+{
+  "id": "meraki-lolstaticdata",
+  "name": "Meraki lolstaticdata",
+  "kind": "feed",
+  "url": "https://github.com/meraki-analytics/lolstaticdata",
+  "what": "Community-built structured League items and champions JSON, including ability haste and lethality as fields.",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1130-31: fallback only. Data Dragon's own item description <stats> lines already give haste/lethality/pen (champion-stats.ts parseItemStats); another unofficial CDN not needed.",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

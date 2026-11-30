@@ -1,0 +1,15 @@
+{
+  "id": "radix-slider",
+  "name": "Radix UI Slider",
+  "kind": "component",
+  "url": "https://www.radix-ui.com/primitives/docs/components/slider",
+  "what": "Headless accessible slider for React.",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1130-31: a native input type=range already gives arrows, Home/End and Page keys with aria-valuetext; no new dependency for that.",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

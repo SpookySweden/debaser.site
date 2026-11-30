@@ -12,7 +12,8 @@ import type { RiotId } from './riot-id';
 import type { LiveAnswer, MatchupGuide } from './live-types';
 import type { MatchReview } from './review-types';
 import type { PairAdvice } from './advice-notes';
-import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type PlayerAnswer } from './types';
+import type { TopPlayersAnswer } from './top-players-answer';
+import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
 
 export class LookupError extends Error {
   constructor(message: string) {
@@ -84,6 +85,69 @@ export async function lookUpChampionGames(id: RiotId, region: RegionId, champion
   } catch {
     return { ...answer, notes: ["Neither U.GG nor OP.GG answered for this player's games."] };
   }
+}
+
+/** How many of a player's games on one champion TIME averages (SPEC-leaguebot-timescale.md, Q3: the last 10). */
+export const TIME_GAMES = 10;
+
+/** TIME's sample: the games read in full, how many were asked for, and plain notes on any that didn't come. */
+export type TimeSample = { games: MatchReview[]; asked: number; notes: string[] };
+
+/**
+ * A player's last `TIME_GAMES` games on one champion, each read minute by minute from U.GG (as REVIEW reads one), three at
+ * a time. The list comes from U.GG's games on that champion, or else from the history already on screen. Each game is
+ * kept a day on the server, so picking the champion again costs nothing; a fresh pick costs up to 11 of the visitor's 20
+ * look-ups a minute, and when the limit is reached the games that came are used and the note says so.
+ */
+export async function lookUpTimeGames(id: RiotId, region: RegionId, championId: number, history: MatchSummary[] | null): Promise<TimeSample> {
+  if (LEAGUEBOT_DATA_SOURCE === 'mock') {
+    const { mockTimeGames } = await import('./fixtures/mock-answers');
+    return mockTimeGames(id, championId);
+  }
+  let list: MatchSummary[] = [];
+  try {
+    const answer = await lookUpChampionGames(id, region, championId);
+    // OP.GG's list can't be opened on U.GG minute by minute: the history (read from U.GG) is the fallback.
+    if (answer.source === 'U.GG' && answer.matches) list = answer.matches;
+  } catch {
+    // the history below
+  }
+  if (list.length === 0 && history) list = history.filter((m) => m.championId === championId);
+  list = [...list].sort((a, b) => b.at - a.at).slice(0, TIME_GAMES);
+  const games: MatchReview[] = [];
+  let failed = 0;
+  let limited = false;
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length && !limited) {
+      const match = list[next++];
+      try {
+        games.push(await lookUpReview(id, region, match.id, match.version));
+      } catch (error) {
+        if (error instanceof LookupError && /too many/i.test(error.message)) limited = true;
+        failed += 1;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  const notes: string[] = [];
+  const missing = list.length - games.length;
+  if (limited) notes.push(`Only ${games.length} of ${list.length} games came: the site's limit of 20 look-ups a minute was reached. Pick the champion again in a minute for the rest.`);
+  else if (failed > 0 || missing > 0) notes.push(`${missing} of ${list.length} games didn't come from U.GG: the numbers are from the other ${games.length}.`);
+  games.sort((a, b) => Number(b.id) - Number(a.id));
+  return { games, asked: list.length, notes };
+}
+
+/**
+ * TIME's VS TOP PLAYERS, only on a press: a few recent games of OP.GG's top players on the champion, or (when they can't be
+ * had) OP.GG's usual build order without times, with why. Kept for the patch on the server.
+ */
+export async function lookUpTopPlayers(id: RiotId, region: RegionId, championId: number, lane: Lane, patch: string): Promise<TopPlayersAnswer> {
+  if (LEAGUEBOT_DATA_SOURCE === 'mock') {
+    const { mockTopPlayers } = await import('./fixtures/mock-answers');
+    return mockTopPlayers(id, championId, lane);
+  }
+  return getAnswer<TopPlayersAnswer>('/api/leaguebot/top-players', { region, champion: String(championId), lane, patch });
 }
 
 /** The Claude-written notes for your champion and the picked one, by Data Dragon's aliases. */

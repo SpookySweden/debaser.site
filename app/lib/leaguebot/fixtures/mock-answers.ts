@@ -11,6 +11,8 @@ import type { LiveAnswer, LiveGame, MatchupGuide } from '../live-types';
 import type { MatchReview } from '../review-types';
 import type { ChampionGamesAnswer, Lane, LpPoint, MatchSummary, PlayerAnswer, Profile } from '../types';
 import type { CcNote, NoteLine, PairAdvice } from '../advice-notes';
+import type { TopPlayersAnswer } from '../top-players-answer';
+import type { TimeGame } from '../timescale';
 import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
 import lpUgg from './lp-ugg.json';
@@ -130,6 +132,80 @@ export async function mockChampionGames(id: RiotId, championId: number): Promise
   const want = name.endsWith('7') ? 0 : name.endsWith('3') ? 3 : 20;
   const games = MOCK_MATCHES.slice(offset, offset + want).map((m) => ({ ...m, championId, players: [] }));
   return { matches: games, source: 'U.GG', notes: [], uggTrouble: null };
+}
+
+/**
+ * TIME's sample on the mock site (SPEC-leaguebot-timescale.md): the recorded game ten times over, each copy varied the same
+ * way every time for the same player (gold, CS and XP a little higher or lower, items bought sooner or later, the game
+ * ending between minute 20 and 29, the skill order's first two swapped in every other game), so averages, thinning
+ * samples and medians can be seen. A name ending `1` has one game, `3` three, `7` none; a name starting `blocked` is U.GG
+ * down (no minute data from anywhere).
+ */
+export async function mockTimeGames(id: RiotId, championId: number): Promise<{ games: MatchReview[]; asked: number; notes: string[] }> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const name = id.name.toLowerCase();
+  if (name.startsWith('blocked')) return { games: [], asked: 10, notes: ["U.GG didn't answer, and only U.GG has the minute-by-minute detail. Try again in a minute."] };
+  const want = name.endsWith('7') ? 0 : name.endsWith('3') ? 3 : name.endsWith('1') ? 1 : 10;
+  const seed = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) + championId;
+  const base = matchReview as MatchReview;
+  const games: MatchReview[] = [];
+  for (let i = 0; i < want; i += 1) {
+    const f = 0.85 + ((seed + i * 37) % 30) / 100;
+    const last = Math.min(base.frames.length - 1, 20 + ((seed + i * 7) % 10));
+    const durationSec = last * 60 + 30;
+    const scale = (value: number, start = 0) => Math.round(start + (value - start) * f);
+    const skills = i % 2 ? [base.skills[1], base.skills[0], ...base.skills.slice(2)] : base.skills;
+    games.push({
+      ...base,
+      id: String(8_000_000_000 + seed * 100 + i),
+      win: (seed + i) % 2 === 0,
+      durationSec,
+      me: { ...base.me, name: id.name, tag: id.tag, championId },
+      frames: base.frames.slice(0, last + 1).map((frame) => ({
+        minute: frame.minute,
+        gold: [scale(frame.gold[0], 500), frame.gold[1]],
+        cs: [scale(frame.cs[0]), frame.cs[1]],
+        xp: [scale(frame.xp[0]), frame.xp[1]],
+      })),
+      buys: base.buys.map((b) => ({ ...b, atSec: b.atSec === 0 ? 0 : Math.round(b.atSec / f) })).filter((b) => b.atSec <= durationSec),
+      skills,
+      events: base.events.filter((e) => e.atSec <= durationSec),
+    });
+  }
+  return { games, asked: want, notes: [] };
+}
+
+/**
+ * VS TOP PLAYERS on the mock site: six made-up "top player" games (the recorded game, a little ahead of the player's) from
+ * three players; for a name ending 3 the sources "refuse", so the fallback B answers with a usual build and why.
+ */
+export async function mockTopPlayers(id: RiotId, championId: number, lane: Lane): Promise<TopPlayersAnswer> {
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  if (id.name.toLowerCase().endsWith('3')) {
+    return {
+      kind: 'build',
+      build: { lane, starter: [1056, 2003], core: [6655, 4645, 3089], boots: 3020, skills: ['Q', 'W', 'E', 'Q', 'Q', 'R', 'Q', 'E', 'Q', 'E', 'R', 'E', 'E', 'W', 'W', 'R', 'W', 'W'] },
+      why: "The top players' games couldn't be read just now (the sites they come from refused or were slow).",
+    };
+  }
+  const base = matchReview as MatchReview;
+  const games: TimeGame[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const f = 1.1 + ((championId + i * 13) % 20) / 100;
+    const last = Math.min(base.frames.length - 1, 22 + i);
+    const durationSec = last * 60 + 10;
+    const scale = (value: number, start = 0) => Math.round(start + (value - start) * f);
+    games.push({
+      id: String(9_000_000_000 + championId * 100 + i),
+      win: i % 3 !== 0,
+      durationSec,
+      frames: base.frames.slice(0, last + 1).map((frame) => ({ minute: frame.minute, gold: [scale(frame.gold[0], 500), frame.gold[1]], cs: [scale(frame.cs[0]), frame.cs[1]], xp: [scale(frame.xp[0]), frame.xp[1]] })),
+      buys: base.buys.map((b) => ({ ...b, atSec: b.atSec === 0 ? 0 : Math.round(b.atSec / f) })).filter((b) => b.atSec <= durationSec),
+      skills: base.skills,
+      events: base.events.filter((e) => e.atSec <= durationSec),
+    });
+  }
+  return { kind: 'top', games, players: 3 };
 }
 
 /**

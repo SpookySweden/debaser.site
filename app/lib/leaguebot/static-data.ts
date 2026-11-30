@@ -9,13 +9,24 @@ export const DDRAGON_HOST = 'ddragon.leagueoflegends.com';
 export const CDRAGON_HOST = 'raw.communitydragon.org';
 const DDRAGON = `https://${DDRAGON_HOST}`;
 
+import { parseItemStats, type ChampionBaseStats, type ItemStats } from './champion-stats';
+import type { ItemBook } from './timescale';
+
 export type Named = { name: string; icon: string };
+
+/** A champion: its Data Dragon alias, and its base stats and growth for TIME's stat panel (null when the file lacks them). */
+export type ChampionFacts = Named & { alias: string; stats: ChampionBaseStats | null; usesMana: boolean };
+
+/**
+ * An item. `completed`: a finished item worth naming in a build (nothing builds from it, 900 gold or more, not a
+ * consumable). `from`: its recipe's parts. `stats`: what its description's `<stats>` lines give (TIME's panel).
+ */
+export type ItemEntry = Named & { completed: boolean; boots: boolean; consumable: boolean; gold: number; from: number[]; stats: ItemStats };
 
 export type StaticData = {
   patch: string;
-  champions: Map<number, Named & { alias: string }>;
-  /** `completed`: a finished item worth naming in a build (nothing builds from it, 900 gold or more, not a consumable). */
-  items: Map<number, Named & { completed: boolean; boots: boolean }>;
+  champions: Map<number, ChampionFacts>;
+  items: Map<number, ItemEntry>;
   spells: Map<number, Named>;
   runes: Map<number, Named>;
 };
@@ -40,15 +51,21 @@ async function latestPatch(): Promise<string> {
 
 /** Turns Data Dragon's four files into LEAGUEBOT's maps. Exported for the checks. */
 export function buildStaticData(patch: string, champion: Json, item: Json, summoner: Json, runesReforged: Json[]): StaticData {
-  const champions = new Map<number, Named & { alias: string }>();
+  const champions = new Map<number, ChampionFacts>();
   for (const entry of Object.values((champion.data ?? {}) as Record<string, Json>)) {
     const id = Number(entry.key);
     const image = (entry.image as Json | undefined)?.full;
     if (Number.isFinite(id) && typeof entry.name === 'string' && typeof image === 'string') {
-      champions.set(id, { name: entry.name, alias: String(entry.id), icon: `${DDRAGON}/cdn/${patch}/img/champion/${image}` });
+      champions.set(id, {
+        name: entry.name,
+        alias: String(entry.id),
+        icon: `${DDRAGON}/cdn/${patch}/img/champion/${image}`,
+        stats: baseStats(entry.stats),
+        usesMana: entry.partype === 'Mana',
+      });
     }
   }
-  const items = new Map<number, Named & { completed: boolean; boots: boolean }>();
+  const items = new Map<number, ItemEntry>();
   for (const [key, entry] of Object.entries((item.data ?? {}) as Record<string, Json>)) {
     const image = (entry.image as Json | undefined)?.full;
     if (typeof entry.name === 'string' && typeof image === 'string') {
@@ -56,7 +73,16 @@ export function buildStaticData(patch: string, champion: Json, item: Json, summo
       const into = Array.isArray(entry.into) ? entry.into : [];
       const gold = Number((entry.gold as Json | undefined)?.total ?? 0);
       const completed = into.length === 0 && gold >= 900 && !tags.includes('Consumable') && !tags.includes('Trinket');
-      items.set(Number(key), { name: entry.name, icon: `${DDRAGON}/cdn/${patch}/img/item/${image}`, completed, boots: tags.includes('Boots') });
+      items.set(Number(key), {
+        name: entry.name,
+        icon: `${DDRAGON}/cdn/${patch}/img/item/${image}`,
+        completed,
+        boots: tags.includes('Boots'),
+        consumable: tags.includes('Consumable') || tags.includes('Trinket'),
+        gold,
+        from: Array.isArray(entry.from) ? (entry.from as unknown[]).map(Number).filter(Number.isFinite) : [],
+        stats: parseItemStats(typeof entry.description === 'string' ? entry.description : ''),
+      });
     }
   }
   const spells = new Map<number, Named>();
@@ -74,6 +100,27 @@ export function buildStaticData(patch: string, champion: Json, item: Json, summo
     }
   }
   return { patch, champions, items, spells, runes };
+}
+
+const BASE_KEYS = ['hp', 'hpperlevel', 'mp', 'mpperlevel', 'movespeed', 'armor', 'armorperlevel', 'spellblock', 'spellblockperlevel', 'attackdamage', 'attackdamageperlevel', 'attackspeed', 'attackspeedperlevel'] as const;
+
+/** A champion's `stats` from champion.json, or null when any number is missing. */
+function baseStats(raw: unknown): ChampionBaseStats | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const out: Partial<ChampionBaseStats> = {};
+  for (const key of BASE_KEYS) {
+    const value = (raw as Json)[key];
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    out[key] = value;
+  }
+  return out as ChampionBaseStats;
+}
+
+/** TIME's view of the items: recipes, prices and which are finished, boots or consumables. */
+export function itemBook(data: StaticData): ItemBook {
+  const book: ItemBook = new Map();
+  for (const [id, item] of data.items) book.set(id, { from: item.from, completed: item.completed, boots: item.boots, consumable: item.consumable, gold: item.gold });
+  return book;
 }
 
 let loading: Promise<StaticData> | null = null;
