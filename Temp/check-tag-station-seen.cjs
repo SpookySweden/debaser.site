@@ -68,7 +68,7 @@ const withToken = new Request('https://x.example/', { headers: { authorization: 
 
   // 4. The job: saved items first, then seen ones; each marked in its own table; a batch's cost is counted.
   const { batchCost, worstCaseCost, runTagging, SPEND_LIMIT_USD, MAX_OUTPUT_TOKENS, requestFor, customIdFor } = tagging;
-  assert.equal(SPEND_LIMIT_USD, 60);
+  assert.equal(SPEND_LIMIT_USD, 75, 'Luke raised the tagging limit from $60 to $75 on 2026-11-30');
   assert.equal(requestFor({ id: 'x', kind: 'video', title: 't', creator: null, description: null, tags: null }).params.max_tokens, MAX_OUTPUT_TOKENS, 'the answer is capped');
   assert.ok(Math.abs(batchCost(83553, 5461) - 0.00554) < 0.0002, 'matches the first real batch: about half a cent');
   const item = (id, over = {}) => ({ id, kind: 'video', title: 'A title', creator: null, description: null, tags: null, ...over });
@@ -117,7 +117,7 @@ const withToken = new Request('https://x.example/', { headers: { authorization: 
   assert.deepEqual(collected.log.spend, [['b1', 1000, 100, batchCost(1000, 100)]], 'what a batch cost is recorded');
 
   // 5. The limit. At or past it nothing is even read; near it, only what fits the worst case goes; a result says so.
-  const atLimit = fake({ spent: 60, saved: [item('a')], seen: [item('b')] });
+  const atLimit = fake({ spent: SPEND_LIMIT_USD, saved: [item('a')], seen: [item('b')] });
   let readAtLimit = false;
   atLimit.store.untagged = async () => ((readAtLimit = true), []);
   const stopped = await runTagging(atLimit.client, atLimit.store);
@@ -127,13 +127,13 @@ const withToken = new Request('https://x.example/', { headers: { authorization: 
   assert.equal(readAtLimit, false, 'nothing is even read');
 
   const one = worstCaseCost(item('x'));
-  const near = fake({ spent: 60 - 0.1 - one * 2.5, saved: [item('a1'), item('a2'), item('a3'), item('a4')] });
+  const near = fake({ spent: SPEND_LIMIT_USD - 0.1 - one * 2.5, saved: [item('a1'), item('a2'), item('a3'), item('a4')] });
   const nearResult = await runTagging(near.client, near.store);
   assert.equal(nearResult.sent, 2, 'only what fits the worst case goes');
   assert.equal(nearResult.stopped, 'spending limit');
   assert.ok(near.log.created[0].length === 2);
 
-  const justOver = fake({ spent: 60 - 0.1 - one / 2, saved: [item('a1')] });
+  const justOver = fake({ spent: SPEND_LIMIT_USD - 0.1 - one / 2, saved: [item('a1')] });
   const overResult = await runTagging(justOver.client, justOver.store);
   assert.equal(overResult.sent, 0);
   assert.equal(overResult.stopped, 'spending limit');

@@ -129,20 +129,21 @@ const row = (id, words) => ({ item: { id, platform: 'peertube', externalId: id, 
   assert.deepEqual(collecting.log.spend, [['b1', 3000, 300, batchCost(3000, 300)]], 'but it was paid for, so it counts');
   assert.deepEqual(collecting.log.released, ['b1']);
 
-  // 5. The $60 stop, with room kept for a tagging batch still out.
-  for (const spent of [60, 59.8]) {
+  // 5. The stop (the shared tagging limit, $75 since 2026-11-30), with room kept for a tagging batch still out.
+  const stopAt = 75;
+  for (const spent of [stopAt, stopAt - 0.2]) {
     const stopped = fake({ words, spent });
     const result = await pass.runWordPass(stopped.client, stopped.store);
     assert.equal(result.stopped, 'spending limit', `at ${spent}`);
     assert.deepEqual(stopped.log.created, [], `nothing goes out at ${spent}`);
   }
-  const atLimit = fake({ words, spent: 60 });
+  const atLimit = fake({ words, spent: stopAt });
   let readAtLimit = false;
   atLimit.store.waiting = async () => ((readAtLimit = true), []);
   assert.equal((await pass.runWordPass(atLimit.client, atLimit.store)).stopped, 'spending limit');
   assert.equal(readAtLimit, false, 'at the limit nothing is even read');
   const room = pass.worstCaseForWords(words.slice(0, 100), []);
-  const edge = fake({ words, spent: 60 - 0.5 - room * 1.5 });
+  const edge = fake({ words, spent: stopAt - 0.5 - room * 1.5 });
   const edgeResult = await pass.runWordPass(edge.client, edge.store);
   assert.equal(edgeResult.sent, 100, 'near the limit only what fits goes');
   assert.equal(edgeResult.stopped, 'spending limit');

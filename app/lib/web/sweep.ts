@@ -24,7 +24,10 @@ import type { WebItem } from './types';
 export const SWEEP_SOURCES = ['internet_archive', 'peertube', 'openverse', 'wikidata', 'tvmaze'] as const;
 export type SweepSource = (typeof SWEEP_SOURCES)[number];
 
-/** Luke's limit, the whole of it (2026-11-06). Everything out counts at its worst case, so what's in flight can't pass it. */
+/**
+ * Luke's limit, the whole of it (2026-11-06). Everything out counts at its worst case, so what's in flight can't pass it.
+ * Stays $60 when the tagging limit goes to $75 (Luke, 2026-11-30): the catalogue sweep stays stopped; it does not follow SPEND_LIMIT_USD.
+ */
 export const SWEEP_LIMIT_USD = 60;
 /** What the tagging job and the word pass may have out at worst, which the sweep leaves them. */
 const OTHER_JOBS_IN_FLIGHT_USD = 0.6;

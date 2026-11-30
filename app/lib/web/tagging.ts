@@ -15,8 +15,11 @@ export const TAGGING_MODEL = 'claude-haiku-5-5';
 export const BATCH_SIZE = 500;
 /** Search results sent per run, on top of the saved items (SPEC-tag-station.md). */
 export const SEEN_PER_RUN = 500;
-/** Luke's limit (2026-11-05): nothing more goes out once this much is spent or could be. Then a person has to decide. */
-export const SPEND_LIMIT_USD = 60;
+/**
+ * Luke's limit (2026-11-05, raised from $60 to $75 on 2026-11-30, "Raise the limit, Haiku tags"): nothing more goes out once this much is spent or
+ * could be. Shared with the word pass (word-pass.ts). The catalogue sweep has its own limit (SWEEP_LIMIT_USD, sweep.ts), still $60, and stays stopped.
+ */
+export const SPEND_LIMIT_USD = 75;
 /** Haiku 5.5 in a batch: $0.05 in and $0.25 out per million tokens. */
 const USD_PER_INPUT_TOKEN = 0.05 / 1_000_000;
 const USD_PER_OUTPUT_TOKEN = 0.25 / 1_000_000;

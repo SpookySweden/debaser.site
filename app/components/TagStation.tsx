@@ -401,7 +401,7 @@ export function Station({ index: mapIndex }: { index: StationIndex }) {
       {/* YOUR YOUTUBE's topics as starting words (SPEC-recommender.md step 3); nothing until Google is set up. */}
       <YouTubeTopicChips index={index} onWord={pickTag} />
 
-      {index.graph.limitReached ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">TAGGING STOPPED: THE $60 LIMIT IS REACHED.</p> : null}
+      {index.graph.limitReached ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">TAGGING STOPPED: THE $75 LIMIT IS REACHED.</p> : null}
 
       <TagStationFilters index={index} mapIndex={mapIndex} recipe={recipe} looking={digging.loading} onChange={(next) => go(next)} />
 
