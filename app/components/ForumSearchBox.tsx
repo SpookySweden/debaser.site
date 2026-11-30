@@ -311,8 +311,9 @@ export default function ForumSearchBox({ threads, directory, directoryIds, tagVo
 
   const row = (item: Item, index: number, content: ReactNode, extra?: ReactNode) => (
     <li
-      {...explainFrom(rowWords(item))}
+      // `key` before any spread: after one, the compiler builds the row the old way and warns that its two children have no keys.
       key={`${item.kind}-${index}`}
+      {...explainFrom(rowWords(item))}
       id={optionId(index)}
       role="option"
       aria-selected={highlight === index}
