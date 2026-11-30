@@ -143,7 +143,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   default"): as BROWSER shows a site you allowed inside, the extension copies its sign-in into a cookie kept for debaser.site alone (on
   by default, STOP COPYING on its SITES page; never sign-in, bank or payment pages; never a value to anyone); the first time, the frame
   says so once. Proved on pretend sites (`scripts/drive-see-signin.cjs`); a site renewing a rotating Lax pass inside the frame signs
-  out in its own tab too. HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
+  out in its own tab too. 0.9.4 (R1130-17): each copy lasts a day at most, renewed when BROWSER shows the site (a DEFAULT the
+  coordinator took 2026-11-30, not yet Luke's choice); a site's leave taken away in the browser's own settings leaves its copies
+  (the browser refuses the extension that site's cookies, measured), so they end within the day or go once it may act there again. HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
   page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.3 and takes one look at

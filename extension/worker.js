@@ -6,7 +6,7 @@
  * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
 import { findMedia, findWatchers, putLens } from './act.js';
-import { copySignIn, followOriginals, takeCopies } from './signin.js';
+import { copySignIn, followOriginals, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
@@ -175,10 +175,12 @@ async function frameRule() {
 // One at a time: two at once would each undo the other's half.
 let last = Promise.resolve();
 const again = () => (last = last.then(frameRule).catch((error) => console.warn('the machine could not set its rules:', error.message)));
-chrome.runtime.onInstalled.addListener(() => void again());
-chrome.runtime.onStartup.addListener(() => void again());
-chrome.permissions.onAdded.addListener(() => void again());
-chrome.permissions.onRemoved.addListener(() => void again());
+// (0.9.4) Each time also the sign-in copies of any site no longer allowed, and any left over from before, taken away (signin.js).
+const sweep = () => void sweepCopies().catch(() => undefined);
+chrome.runtime.onInstalled.addListener(() => (void again(), sweep()));
+chrome.runtime.onStartup.addListener(() => (void again(), sweep()));
+chrome.permissions.onAdded.addListener(() => (void again(), sweep()));
+chrome.permissions.onRemoved.addListener(() => (void again(), sweep()));
 
 // The key in the browser's own bar opens the panel beside the tab. Firefox has no side panel: its sidebar, the same page, opens from the key.
 // (0.9.3, HEAR) Opened from here, not by the browser by itself: a press that only opens the panel doesn't count to the browser as the reader's

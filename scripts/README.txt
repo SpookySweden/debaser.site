@@ -471,8 +471,11 @@ BROWSER's SIGN-IN COPY (extension 0.9.2, SPEC decision 84) with real cookies on 
 framed inside a pretend BROWSER page a shop is signed out; asked first, the extension copies its sign-in for that page alone and the frame
 is signed in, the page told a count only; the same shop framed inside another site stays signed out and its own tab keeps one set; never a
 never-list page's cookies (accounts.google.com) nor a site without leave; the copy follows a fresh sign-in; STOP COPYING takes every copy
-away and leaves the originals. S7 records (not asserts) what a site renewing its pass from inside the frame does to its own tab. Each
-mutant must fail.
+away and leaves the originals. S7 records (not asserts) what a site renewing its pass from inside the frame does to its own tab. S8
+(0.9.4): the shop's leave taken away on chrome://extensions (site access, as the browser's own setting does); its copies are remembered as
+left over and go as soon as the leave is given back. S9 (0.9.4): a restart takes away copies the extension may no longer keep. Each
+mutant must fail. S2b (0.9.4): a ten-day sign-in's copy ends a day after it was made, renewed when shown again. SKIP=S2b,S8 leaves
+steps out, to watch a later one fail on an older extension.
 
 drive-see-hear.cjs
 ------------------

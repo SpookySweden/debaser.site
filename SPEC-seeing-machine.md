@@ -353,6 +353,14 @@ Each can be changed later by saying so.
     page), as it is keyed to debaser.site, not to BROWSER alone. Firefox: the same files; unproved there with real cookies (the drive is
     Chromium's). Proved by `scripts/drive-see-signin.cjs` (16 steps; mutants `never`, `visible`, `unpartitioned` each fail) and
     Temp/check-see-extension.cjs. Store submit for Edge and Firefox waits for Luke's word through the coordinator.
+    0.9.4 (R1130-17, the coordinator's card from Luke's "tie up all the current loose ends", 2026-11-30): measured, once a site's leave
+    is taken away in the browser's own settings (site access), the browser refuses the extension that site's cookies ("No host
+    permissions for cookies at url"), so its copies can't be taken away then. Now: a copy is forgotten only once the browser let it go;
+    the rest are kept as left over and taken away as soon as the browser allows (`sweepCopies`: the leave given back, any change of
+    leave, each start; also every copy while copying is off, and one whose original went). And every copy lasts a day at most
+    (`COPY_LIFE_SECONDS` in `extension/signin.js`; sooner with its original), renewed each time BROWSER shows the site, so a left-over
+    ends by itself within a day. THE DAY IS A DEFAULT the coordinator took on 2026-11-30, NOT YET CHOSEN BY LUKE (the other ways: a new
+    `browsingData` permission to take them at once, or leaving them till their own end). Proved by drive-see-signin S2b, S8, S9.
 85. **HEAR through the extension (0.9.3).** LUKE, 2026-11-29, to building HEAR's no-strip way with the extension: "Build it with
     BROWSER's next version (Recommended)"; 2026-11-30, to "the extension needs one more permission than you OK'd ("offscreen": a hidden
     page inside the extension that does the listening, no warning shown to you) on top of tab capture. Build it, and when?": "Yes, build

@@ -117,7 +117,10 @@ changes how a page looks (lenses) when the user asks, and lets debaser.site's so
 - `cookies` (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default"): as debaser.site's BROWSER is
   about to show a site the user allowed inside its page, to copy that site's cookies into a partitioned cookie kept for debaser.site
   alone (Chrome/Edge 119+), so the framed page is signed in. Never a sign-in, bank or payment page's cookies; never a value to the page,
-  to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away.
+  to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away. (0.9.4) Each
+  copy lasts a day at most, renewed when BROWSER shows the site again. A site's leave taken away in the browser's own settings: the
+  browser then refuses the extension that site's cookies, so its copies end within that day by themselves, or are taken away as soon
+  as the browser allows it again (and at each start).
 - Optional `tabCapture` (0.9.3, HEAR; Luke, 2026-11-30: "Yes, build it now"): asked for, and used, only when the user presses the
   extension's toolbar key on a debaser.site tab whose sound graph asked to hear it ([ HEAR ]); takes that one tab's sound, never another's.
 - `offscreen` (0.9.3, HEAR): the hidden extension page that holds that tab's sound, plays it on to the user (capturing mutes a tab), and
