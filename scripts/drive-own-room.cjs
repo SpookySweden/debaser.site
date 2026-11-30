@@ -272,6 +272,29 @@ async function open(page, path) {
     assert.ok((await audio(page)).time > 10, 'and the song really was playing');
     pass('15 seconds of playing: the room was not written once');
 
+    // A pause and a play in the same instant (R1130-18): both of the element's events are late news. Acted on as they
+    // came, they turned each other over hundreds of times a second and never stopped.
+    for (const [name, poke, ends] of [['pause then play', 'el.pause(); void el.play();', false], ['pause, play, pause', 'el.pause(); void el.play().catch(() => {}); el.pause();', true]]) {
+      const said = await page.evaluate(async (poke) => {
+        const el = window.__audios[window.__audios.length - 1];
+        let events = 0;
+        const note = () => (events += 1);
+        el.addEventListener('play', note);
+        el.addEventListener('pause', note);
+        new Function('el', poke)(el);
+        await new Promise((done) => setTimeout(done, 1500));
+        el.removeEventListener('play', note);
+        el.removeEventListener('pause', note);
+        return { events, paused: el.paused };
+      }, poke);
+      assert.ok(said.events >= 2 && said.events <= 4, `${name} in one instant: it settles (${said.events} play and pause events in 1.5 s)`);
+      assert.equal(said.paused, ends, `${name}: it stays ${ends ? 'paused' : 'playing'}`);
+      assert.equal((await tables(page))[0].isPlaying, !ends, `${name}: the room says the same`);
+      pass(`${name} in one instant settles after ${said.events} events`);
+    }
+    await page.evaluate(() => window.__audios[window.__audios.length - 1].play());
+    await sleep(800);
+
     await pressUntil(page, true);
     rooms = await tables(page);
     const paused = await audio(page);

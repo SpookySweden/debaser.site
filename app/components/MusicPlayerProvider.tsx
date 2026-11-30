@@ -489,7 +489,12 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       setPlaybackRateState(audio.playbackRate);
     };
     const onRateChange = () => setPlaybackRateState(audio.playbackRate);
-    const onPlay = () => setPlaying(true);
+    // The element's `play` and `pause` arrive a moment after the fact. One the element no longer agrees with is late news
+    // and is left alone (here and in `onPause`): acted on, a pause and a play in the same instant turned each other over
+    // for ever, the bar flickering between the two (R1130-18).
+    const onPlay = () => {
+      if (!audio.paused) setPlaying(true);
+    };
     /**
      * A pause the provider did not ask for - headphones pulled, a call, the OS - lets go of a follow.
      * Without this the follower would see "host playing, me paused" and start the music again a second
@@ -501,6 +506,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       if (holding.current) return;
       // Nor is the plain reload of a song whose host refused being asked (lib/watch/audio-tap.ts): it plays on.
       if (reloadingPlainly(audio)) return;
+      // Playing again already: late news (see `onPlay`).
+      if (!audio.paused) return;
 
       if (intendsToPlay.current && !audio.ended && Date.now() - swappedAt.current > 2000) {
         stopFollowing('PAUSED');
