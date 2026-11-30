@@ -172,7 +172,7 @@ async function noteAfterRefusal(browser, code) {
   try {
     for (const [what, code, want] of [
       ['YouTube refuses with 150', 150, 'THIS LINK WON’T PLAY HERE · YOUTUBE ERROR 150'],
-      ['the player script is blocked', 'blocked', 'THIS LINK WON’T PLAY HERE · YOUTUBE’S PLAYER NEVER LOADED (SOMETHING IN THIS BROWSER BLOCKED ITS SCRIPT)'],
+      ['the player script is blocked', 'blocked', 'THIS LINK WON’T PLAY HERE · YOUTUBE’S PLAYER NEVER LOADED (YOUTUBE DID NOT SEND ITS PLAYER SCRIPT TO THIS BROWSER)'],
     ]) {
       const said = await noteAfterRefusal(browser, code);
       assert.equal(said, want, `${what}: the note says "${said}"`);

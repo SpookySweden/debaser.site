@@ -1520,7 +1520,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   /** The number YouTube gave with its refusal (R1130-39), said after the note; none for anything else. -1 is ours: its
    *  player's script never loaded, said in words (R1130-73). */
   const [youtubeError, setYoutubeError] = useState<{ entry: string | null; code: number } | null>(null);
-  const errorNumber = youtubeError === null || youtubeError.entry !== entryId ? '' : youtubeError.code === -1 ? ' · YOUTUBE\u2019S PLAYER NEVER LOADED (SOMETHING IN THIS BROWSER BLOCKED ITS SCRIPT)' : ` · YOUTUBE ERROR ${youtubeError.code}`;
+  const errorNumber = youtubeError === null || youtubeError.entry !== entryId ? '' : youtubeError.code === -1 ? ' · YOUTUBE\u2019S PLAYER NEVER LOADED (YOUTUBE DID NOT SEND ITS PLAYER SCRIPT TO THIS BROWSER)' : ` · YOUTUBE ERROR ${youtubeError.code}`;
   /** A Twitch channel's own page, for the note's way out when Twitch's player can't start here. */
   const twitchChannel = link === null ? null : (twitchOf(link)?.channel ?? null);
   const twitchPage = twitchChannel === null ? null : `https://www.twitch.tv/${encodeURIComponent(twitchChannel)}`;
