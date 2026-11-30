@@ -20,7 +20,7 @@ const SECRET_PATTERNS = [
   ['a signed token (JWT)', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/],
   ['an API key (sk-)', /\bsk-[A-Za-z0-9_-]{20,}/],
   ['a Groq key', /\bgsk_[A-Za-z0-9]{20,}/],
-  ['a Google key', /\bAIza[0-9A-Za-z_-]{30,}/],
+  ['a Google key', /\bAIza[0-9A-Za-z_-]{30,}|\bAQ\.[A-Za-z0-9_-]{30,}/],
   ['an AWS key', /\bAKIA[0-9A-Z]{16}\b/],
   ['a GitHub token', /\b(ghp|gho|ghs)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}/],
   ['a Supabase key', /\bsbp_[a-f0-9]{30,}|\bsb_secret_[A-Za-z0-9_-]{16,}/],

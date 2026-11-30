@@ -74,6 +74,9 @@ const put = (path, content) => {
   ok('a key typed into the question is refused', refused({ question: `is ${madeUpKey} valid?` }));
   ok('a private key block is spotted', secretIn(['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ')) !== null);
   ok('plain code is not a secret', secretIn('const password = form.get("password"); // type="password"') === null);
+  // The hosted providers' key shapes, made up here from pieces so no key-like text sits in the file.
+  const shapes = [['AQ', 'x1'.repeat(24)].join('.'), `${'gsk'}_${'a1'.repeat(20)}`, ['sk', 'or', 'v1', 'b2'.repeat(24)].join('-')];
+  ok('a Google "AQ." key, a Groq key and an OpenRouter key are spotted by shape', shapes.every((key) => secretIn(`const k = ${key};`) !== null), String(shapes.map((key) => secretIn(key) !== null)));
 
   ok('plain repository code may go outside', see({ files: ['app/plain.ts'] }).privacy === 'outside-ok');
   ok('a git-ignored file stays home', see({ files: ['private/notes.md'], wanted: 'outside-ok' }).privacy === 'local-only');
