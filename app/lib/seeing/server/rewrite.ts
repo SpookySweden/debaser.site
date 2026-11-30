@@ -104,12 +104,11 @@ export function rewritePage(html: string, address: string, sign: Sign, scripts: 
   const feeds: string[] = [];
   /** A script in a drawing was left out: its end goes too. */
   let dropped = false;
-  const media = createMediaFinder(address);
+  const media = createMediaFinder(address, (text) => mediaPicture(text));
   /** What the page calls the thing it shows, which is better than its window's title. */
   let shownTitle = '';
   /** The words inside a link to media, until it ends. */
   let linking: { address: string; words: string } | null = null;
-  if (isMediaLink(address)) media.add(address, '', 'page');
 
   const absolute = (text: string): URL | null => {
     try {
@@ -143,6 +142,13 @@ export function rewritePage(html: string, address: string, sign: Sign, scripts: 
     return answer;
   };
   const css = (text: string) => rewriteCss(text, file);
+  /** A media item's picture for the tray: signed like the page's own pictures, never a watcher's, and not counted as one the page drew. */
+  const mediaPicture = (text: string): string | null => {
+    const url = absolute(text);
+    return url === null || watcherAt(url.hostname) !== null ? null : sign(url.href, 'picture');
+  };
+  // After mediaPicture: a YouTube page's own find asks for its still at once.
+  if (isMediaLink(address)) media.add(address, '', 'page');
 
   let out = '';
   /** The raw insides that come next belong to this. */
@@ -231,6 +237,7 @@ export function rewritePage(html: string, address: string, sign: Sign, scripts: 
     if (name === 'meta') {
       const said = (value('property') ?? value('name') ?? '').toLowerCase();
       if (said === 'og:title') shownTitle = value('content') ?? '';
+      if (said === 'og:image' || said === 'og:image:secure_url' || said === 'twitter:image') media.sharePicture(value('content'));
       if (/^(?:og:video(?::url|:secure_url)?|og:audio(?::url|:secure_url)?|twitter:player(?::stream)?)$/.test(said)) media.add(value('content'), '', 'declared');
       if ((value('http-equiv') ?? '').trim().toLowerCase() === 'refresh' && refresh === null) {
         // Not left for the frame, which may go nowhere: the site is told where, and goes there as a pressed link would.
@@ -346,7 +353,7 @@ export function rewritePage(html: string, address: string, sign: Sign, scripts: 
         if (!picture || name === 'source') {
           // Video and sound never pass through: the tray is where they are played from (Phase 4).
           if (name === 'video' || name === 'audio' || name === 'track' || name === 'source') put('data-see-media', absolute(text)?.href ?? '');
-          if (name === 'video' || name === 'audio') media.add(text, value('title') ?? value('aria-label') ?? '', name);
+          if (name === 'video' || name === 'audio') media.add(text, value('title') ?? value('aria-label') ?? '', name, null, name === 'video' ? value('poster') : null);
           if (name === 'source') media.add(text, '', /^audio\//i.test(value('type') ?? '') ? 'audio' : 'video');
           continue;
         }

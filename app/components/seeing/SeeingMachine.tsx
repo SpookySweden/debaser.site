@@ -767,6 +767,15 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     };
   }, [ownHref, trayOpen]);
   const ownTray = useMemo(() => (ownHref !== null && ownMedia !== null && ownMedia.at === ownHref ? trayOf([...sent, ...ownMedia.media]) : tray), [ownHref, ownMedia, sent, tray]);
+  // How many finds the MEDIA key has shown as seen on this page: those the page came with, and all of them while the tray is open.
+  // Counted during drawing (the page's own answer, kept per page), so the NEW mark never waits for an effect.
+  const mediaPage = ownHref ?? address ?? '';
+  const [mediaCounted, setMediaCounted] = useState<{ page: string; count: number; ready: boolean }>({ page: '', count: 0, ready: false });
+  if (mediaCounted.page !== mediaPage || (!mediaCounted.ready && seen !== null) || (trayOpen && mediaCounted.count !== ownTray.length)) {
+    setMediaCounted({ page: mediaPage, count: ownTray.length, ready: seen !== null });
+  }
+  const freshMedia = mediaCounted.page === mediaPage ? Math.max(0, ownTray.length - mediaCounted.count) : 0;
+  const keyPicture = ownTray.find((each) => each.picture !== null)?.picture ?? null;
   const ownWatching = now.state === 'elsewhere' && tab.lens === 'watchers';
   const [ownWatchers, setOwnWatchers] = useState<{ at: string; hosts: { host: string; count: number }[] | null } | null>(null);
   useEffect(() => {
@@ -915,6 +924,31 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         onAll={searchAll}
         end={
           <>
+            {/* MEDIA on its own, first after the address and never under MORE (SPEC-browser-hooked-in.md, stage 1): its count, the
+                first find's picture, and a still mark of how many came since the tray was last looked at. Quiet when there is none. */}
+            {(address !== null && now.state !== 'refused') || sent.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={trayOpen}
+                disabled={seen === null && sent.length === 0 && ownHref === null}
+                onClick={() => setTrayOpen(!trayOpen)}
+                className={`${trayOpen ? `${PLATE_PRESSED} cursor-pointer` : PLATE} flex shrink-0 items-center gap-1${ownTray.length === 0 ? ' text-ink-quiet' : ''}`}
+                data-seeing-media-key={ownTray.length}
+                {...explain('Opens the MEDIA tray beside the page: the videos and sounds this page plays, with their pictures, each with keys to play it in your room or queue it; press again to close it.', 'Video and sound never come through the house: the tray hands them to the Room. The number is how many there are; NEW is how many came since you last looked.')}
+              >
+                {keyPicture !== null ? (
+                  // The first find's own picture, from where it lives (as the tray's).
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={keyPicture} alt="" width={24} height={16} referrerPolicy="no-referrer" className="block h-4 w-6 border border-ink-plate object-cover" data-seeing-media-key-picture />
+                ) : null}
+                <span>{ownTray.length === 0 ? '[ NO MEDIA ]' : `[ MEDIA (${ownTray.length}) ]`}</span>
+                {freshMedia > 0 ? (
+                  <span className="bg-sun px-0.5 text-ink-plate" data-seeing-media-new={freshMedia}>
+                    +{freshMedia} NEW
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
             {/* The tools on the address row (decision 80); what does not fit is along it, and under MORE. */}
             <SeeingToolStrip>
             <SeeingTools
@@ -964,11 +998,6 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                     [ GRAFFITI ]
                   </button>
                 </>
-              ) : null}
-              {(address !== null && now.state !== 'refused') || sent.length > 0 ? (
-                <button type="button" aria-expanded={trayOpen} disabled={seen === null && sent.length === 0 && ownHref === null} onClick={() => setTrayOpen(!trayOpen)} className={PLATE} {...explain('Opens the MEDIA tray beside the page: the videos and sounds this page plays, each with keys to play it in your room; press again to close it.', 'Video and sound never come through the house: the tray hands them to the Room. The number is how many there are.')}>
-                [ MEDIA {ownTray.length} ]
-              </button>
               ) : null}
               {outside && seen !== null && (seen.feeds ?? []).length > 0 ? (
                 // The page's own news feed, drawn as its list (decision 44).

@@ -78,7 +78,7 @@ assert.ok(p.html.includes('[ FRAME: news.seeing.org/main/' + 'x'.repeat(33) + 'â
 assert.ok(!write('<iframe src="https://a.org/"></iframe>').html.includes('display:block'), 'an iframe stays in its line');
 p = write('<video src=/v.mp4 poster=/p.jpg autoplay><source src=/v.webm type=video/webm><track src=/t.vtt></video><audio src=/a.mp3></audio>');
 assert.ok(!/\ssrc=/.test(p.html), 'video and sound never pass through');
-assert.deepEqual(signed.map((each) => each[0]), ['picture'], 'only a poster');
+assert.deepEqual(signed, [['picture', 'https://news.seeing.org/p.jpg'], ['picture', 'https://news.seeing.org/p.jpg']], "only a poster: the page's, and the tray's picture of the video (SPEC-browser-hooked-in.md)");
 
 // However it is written, in a script's words too, no browser finds a frame.
 for (const html of ['<p><IFRAME>', '<iframe/src=x>', '<svg><iframe></svg>', '<script>x="<iframe src=y>"</script>', '<textarea><iframe></textarea>', '<title></title><frame>', '<a title="<iframe>">', '<x<iframe>', '<!--><iframe>', '<iframe\n', '<math><mtext></mtext><iframe></math>', '<noscript><iframe></noscript>', '<template><iframe></template>', '<style><iframe></style>', '<object>', '<embed>', '<frameset><frame>', '<noembed><link rel=preconnect></noembed>', '<svg><style><p><link></style></svg>', '<svg><script><p><link></script></svg>', '<LINK rel=icon>', '<link rel=stylesheet href=/s.css>', '<xmp><link></xmp>']) assert.ok(!/<\/?(?:iframe|frame|frameset|object|embed|link)(?![a-z0-9-])/i.test(write(html).html), html);
@@ -157,6 +157,29 @@ for (const on of [true, false]) {
   p = write(SHOWS, on);
   assert.deepEqual(p.media.map((each) => [each.from, each.address.replace('https://news.seeing.org', ''), each.title, each.seconds]), [['declared', 'https://v.org/og.mp4', 'The film', null], ['video', '/a.mp4', 'A', null], ['video', '/b.webm', 'The film', null], ['audio', '/c.mp3', 'The film', null], ['player', 'https://www.youtube.com/embed/aqz-KE-bpKQ', 'The film', null], ['link', '/d.mp4?x=1', 'D words', null], ['declared', '/told.mp4', 'Told', 3723], ['declared', 'https://player.org/e/1', 'Told', 3723]], `scripts ${on ? 'on' : 'off'}`);
   assert.ok(!/views|rating|likes/i.test(JSON.stringify(p.media)));
+}
+// SPEC-browser-hooked-in.md stage 1: each find's own picture, signed like the page's pictures (never a watcher's): a video's poster,
+// a declared thumbnail, else the page's share picture for what the page itself says it plays; a find with none has none.
+{
+  const LD_PICTURE = JSON.stringify({ '@type': 'VideoObject', name: 'Told', contentUrl: '/told.mp4', thumbnailUrl: ['/told.jpg'] });
+  const pictured = write(`<meta property="og:video" content="https://v.org/og.mp4"><meta property="og:image" content="/share.jpg"><video src=/a.mp4 poster=/a.jpg></video><video src=/b.mp4 poster="https://ad.doubleclick.net/p.jpg"></video><a href=/d.mp4>D</a><iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ"></iframe><script type="application/ld+json">${LD_PICTURE}</script>`);
+  const pictureOf = (address) => {
+    const at = pictured.media.find((each) => each.address === address)?.picture ?? null;
+    const asked = at === null ? null : signed[Number(at.split('-').pop()) - 1];
+    return asked === undefined || asked === null ? at : `${asked[0]} ${asked[1]}`;
+  };
+  assert.equal(pictureOf('https://news.seeing.org/a.mp4'), 'picture https://news.seeing.org/a.jpg', 'a poster');
+  assert.equal(pictureOf('https://news.seeing.org/told.mp4'), 'picture https://news.seeing.org/told.jpg', 'a declared thumbnail');
+  assert.equal(pictureOf('https://v.org/og.mp4'), 'picture https://news.seeing.org/share.jpg', 'the share picture, for what the page says it plays');
+  assert.equal(pictureOf('https://www.youtube.com/embed/aqz-KE-bpKQ'), 'picture https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg', 'YouTube\'s own still, signed: the browser still asks only the site');
+  assert.equal(pictureOf('https://news.seeing.org/b.mp4'), null, 'never a watcher\'s picture');
+  assert.equal(pictureOf('https://news.seeing.org/d.mp4'), null, 'a link to media is not the page\'s own: no share picture');
+  assert.ok(pictured.media.every((each) => each.picture === null || each.picture.startsWith('https://see.org/api/see/asset/picture-')), 'only signed addresses');
+  // A page that IS a YouTube video: its own find asks for the still before anything else is read (it once ran before the signer existed).
+  signed.length = 0;
+  const watch = rewritePage('<p>a video</p>', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', sign, true);
+  assert.equal(watch.media[0]?.address, 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'a video page is its own find');
+  assert.deepEqual(signed, [['picture', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg']], 'with its still, signed');
 }
 assert.ok(!/<script/.test(write(SHOWS, false).html), 'and the data is not a script when scripts are off');
 for (const inside of ['</template><base href=https://evil.org/><a href=https://evil.org/>x</a>', '{"a":"</template><form action=https://evil.org>"}']) assert.ok(!/evil\.org|<template|<base/.test(write(`<script type="application/ld+json">${inside}</script><p>after`, false).html), 'nor anything else');

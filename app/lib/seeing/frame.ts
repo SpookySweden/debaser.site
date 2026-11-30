@@ -148,7 +148,8 @@ function readMedia(data: Record<string, unknown>): FrameMessage | null {
   for (const each of data.media.slice(0, 20)) {
     const { address, title, from, seconds } = (typeof each === 'object' && each !== null ? each : {}) as Record<string, unknown>;
     if (!isAddress(address) || !/^https?:/.test(address)) continue;
-    media.push({ address, title: words(title, 160), from: from === 'audio' ? 'audio' : 'video', seconds: isCount(seconds) && seconds > 0 ? seconds : null });
+    // Through the house: no picture (`null`, never a platform's from where it lives; SPEC-browser-hooked-in.md, stage 1).
+    media.push({ address, title: words(title, 160), from: from === 'audio' ? 'audio' : 'video', seconds: isCount(seconds) && seconds > 0 ? seconds : null, picture: null });
   }
   return { see: 'media', media };
 }

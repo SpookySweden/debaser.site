@@ -121,11 +121,12 @@ assert.match(html(el(at('SeeingWatchers'), { document: { ...page, watchers: [] }
 const SeeKey = require('./seeing-render-out/components/SeeKey.js');
 assert.equal(html(el(SeeKey.default, { href: 'https://example.com/' })), '', 'no SEE key for somebody whose bar has no BROWSER on it');
 assert.equal(html(el(SeeKey.SeeKeysIn, { text: 'see https://example.com/ and javascript:x' })), '');
-const tray = html(el(at('SeeingTray'), { items: [{ key: 'a', title: '<b>x</b>', site: 'y.org', kind: 'VIDEO', seconds: 61, rung: 2, link: { url: 'https://y.org/a.mp4', kind: 'file', title: 'x' } }, { key: 'b', title: 'z', site: 'z.org', kind: 'VIDEO', seconds: null, rung: 5, reason: 'WHY' }] }));
-assert.ok(tray.includes('&lt;b&gt;x') && /▶ PLAY IN ROOM/.test(tray) && /\+ QUEUE/.test(tray) && tray.includes('1:01') && tray.includes('WHY'));
+const tray = html(el(at('SeeingTray'), { items: [{ key: 'a', title: '<b>x</b>', site: 'y.org', kind: 'VIDEO', seconds: 61, picture: null, rung: 2, link: { url: 'https://y.org/a.mp4', kind: 'file', title: 'x' } }, { key: 'b', title: 'z', site: 'z.org', kind: 'VIDEO', seconds: null, picture: null, rung: 5, reason: 'WHY' }] }));
+// SPEC-browser-hooked-in.md stage 1: the halves are ▶ PLAY and + QUEUE, the count is in the heading, and the remembered place is said.
+assert.ok(tray.includes('&lt;b&gt;x') && /▶ PLAY</.test(tray) && /\+ QUEUE/.test(tray) && tray.includes('1:01') && tray.includes('WHY') && tray.includes('MEDIA (2)') && tray.includes('data-tray-place="queue"'));
 // The tray's two halves each say what they do and why (EXPLAIN; the morning's gap G3).
 assert.ok(tray.includes('data-explain="Plays this in your room now') && tray.includes('data-explain="Adds this to the queue'), "the tray's PLAY IN ROOM and + QUEUE each explain themselves");
-assert.match(html(el(at('SeeingTray'), { items: [] })), /NOTHING FOUND\./);
+assert.match(html(el(at('SeeingTray'), { items: [] })), /NOTHING FOUND ON THIS PAGE\./);
 const history = html(el(at('SeeingHistory'), { onGo: none, onClose: none }));
 assert.ok(/ONLY YOU SEE THIS\. 90 DAYS\./.test(history) && /NOTHING YET\./.test(history) && /TRAIL/.test(history));
 const keepPanel = html(el(at('SeeingKeep'), { address: 'https://a.example/', owner: { id: 'u1', label: 'U' }, selected: '', onOpen: none, onClose: none }));

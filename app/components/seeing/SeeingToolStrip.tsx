@@ -59,7 +59,8 @@ export default function SeeingToolStrip({ children }: { children: ReactNode }) {
           data-open={open ? '' : undefined}
           className={
             open
-              ? 'frame absolute top-0 left-0 z-20 flex w-full min-w-80 flex-wrap items-center gap-1 bg-paper p-1 whitespace-nowrap'
+              ? // Laid out from the strip's right edge leftward, over MEDIA and the address if it needs to, so a narrow strip still lays each tool out whole.
+                'frame absolute top-0 right-0 z-20 flex w-max max-w-2xl min-w-full flex-wrap items-center gap-1 bg-paper p-1 whitespace-nowrap'
               : 'seeing-strip flex min-w-0 flex-1 flex-nowrap items-center gap-x-1 overflow-x-auto whitespace-nowrap'
           }
           onClickCapture={(event) => {

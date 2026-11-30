@@ -11,7 +11,8 @@ export type SeeStep = 'ACQUIRING SOURCE' | 'PARSING DOCUMENT STRUCTURE' | 'EXTRA
 export type Watcher = { company: string; host: string; refused: boolean };
 
 /** A video or a sound found on a page, as the page says it: words and addresses, nothing played or fetched. Never counts, ratings or views. */
-export type FoundMedia = { address: string; title: string; from: 'page' | 'video' | 'audio' | 'player' | 'declared' | 'link'; seconds: number | null };
+/** `picture`: the page's own picture of it (a video's poster, its declared thumbnail, the page's share picture), as an address the reader may load. */
+export type FoundMedia = { address: string; title: string; from: 'page' | 'video' | 'audio' | 'player' | 'declared' | 'link'; seconds: number | null; picture?: string | null };
 
 export type SeenDocument = {
   /** Where it really came from: the address asked for, or where that led. */

@@ -22,7 +22,7 @@ Status: **SPEC written 2026-11-30; building stage by stage, one push each.** Sco
 
 Words used here: the **tray** is the MEDIA list BROWSER shows for the page you are on. A **find** is one media item on a
 page. A **door** is a small module other parts of the site call to reach BROWSER (or BROWSER calls to reach them). The
-**place** is where a find goes when you press it: on now in your room, in your queue, or in the room's list.
+**place** is where a find goes when you press it: on now in your room (PLAY), or in the queue (QUEUE).
 
 ## Fixed (decided; don't reopen)
 - **Order stays.** The tray keeps today's order (Luke: "it works well currently by listing the most relevant media
@@ -49,24 +49,30 @@ page. A **door** is a small module other parts of the site call to reach BROWSER
 slider with words, where there is a slider. 8. A click-only way too (no drag needed, no hover needed). 9. Every press
 answers at once (a word on the key itself: `QUEUED ✓`). 10. Change, not only totals (`+2 NEW`). 11. Nothing moves by
 itself (marks are static; nothing slides, pulses or reorders under the pointer). 12. Plain words, same order every time
-(PLAY · QUEUE · LIST, always in that order). 13. Say how old and how much (`3 MIN`, `FOUND 2 MIN AGO`). 14. One plain
+(PLAY · QUEUE, always in that order). 13. Say how old and how much (`3 MIN`, `FOUND 2 MIN AGO`). 14. One plain
 suggestion (the top find is shown first and big; the rest are a list).
 
 ## What Luke will see, stage by stage
 
 ### Stage 1: the MEDIA key and the tray, redesigned (site side only)
-- The MEDIA key leaves the crowded tool row and sits on its own at the top right of the page window, where the eye
-  already is: `MEDIA (4)` with the first find's picture beside the count. With nothing found it says `NO MEDIA` and is
+- The MEDIA key leaves the crowded tool row (where it could slide under MORE) and sits on its own first after the
+  address box, where the eye already is: `[ MEDIA (4) ]` with the first find's picture beside the count. With nothing found it says `NO MEDIA` and is
   quiet (greyed), never hidden, so it is always in the same place (rules 3, 11, 12).
 - New finds while you read the page: the count changes and a static `+2 NEW` mark shows until the tray is opened (rule 10).
-- The tray: the top find first and big (picture, title, site, length) with three keys `▶ PLAY` · `+ QUEUE` · `≡ LIST`
-  (rule 14, 12); then up to 6 more as rows with small pictures, then `MORE (n)` (rule 4).
-- **One press, remembered:** the first time you press a find, the three keys are all shown; the one you use becomes the
-  big key on every row next time (`+ QUEUE` big, the other two small beside it), and the tray's top line says
-  `PRESSING ADDS TO: YOUR QUEUE · CHANGE` (rules 5, 6). Remembered on this device.
-- Every press answers on the key: `ON IN YOUR ROOM ✓`, `QUEUED ✓`, `LISTED ✓`, or the plain reason it can't (rule 9).
-- Pictures: the platform's own still (YouTube's), else the page's declared picture for that video (JSON-LD
-  `thumbnailUrl`, the video's poster), else the page's own share picture for its main media, else the placeholder slot.
+- The tray: the top find first and big (picture, title, site, length) with the Room's two keys `▶ PLAY` · `+ QUEUE`,
+  always in that order (rules 14, 12); then up to 6 more as rows with small pictures, then `MORE (n)` (rule 4). (A third
+  key, LIST, was dropped while building: "your list in somebody's room" is where + QUEUE already goes when you hold no
+  crown, so it is not a choice of its own.)
+- **One press, remembered:** a press on a find's picture sends it to the place; the tray's top line says which
+  (`A PICTURE PRESS: + QUEUE`, with `▶ PLAY INSTEAD` beside it), and pressing either key on any find makes that key's
+  place the place (rules 5, 6). It starts on + QUEUE (question 3's default) and is remembered on this device.
+- Every press answers on the row: `ON IN YOUR ROOM ✓`, `IN YOUR QUEUE ✓`, `IN THE ROOM'S QUEUE ✓`, `ON YOUR LIST IN THE
+  ROOM ✓`, or the plain reason it can't (rule 9).
+- Pictures: on a page the server's eye shows, the house signs every picture so the reader's browser still asks nobody
+  but debaser.site: YouTube's own still for a YouTube find, else the page's declared picture for that video (the
+  video's poster, JSON-LD `thumbnailUrl`), else the page's own share picture (og:image) for what the page itself is or
+  says it plays. A find from the reader's own browser (the extension, OWN EYE) shows YouTube's still from YouTube.
+  Where there is none: MEDIA's kind mark (`MediaKindMark`, Luke's slot).
 
 ### Stage 2: the doors (modules other parts of the site can call)
 - `app/lib/seeing/doors.ts`: `mediaOnPage()` (the finds of the page BROWSER is showing, in tray order, with pictures)
@@ -97,7 +103,7 @@ suggestion (the top find is shown first and big; the rest are a list).
 - **SEND TO A FRIEND'S ROOM** from the tray (stage 1+, if a room list door exists: the room you were last in is offered).
 - **"PLAYS HERE" badge** on search results and links inside BROWSER that are media (stage 3).
 - **A page's media as a playlist:** `QUEUE ALL (5)` on the tray's top line (stage 1, small).
-- **Watch-later shelf:** `≡ LIST` as a personal list that UP NEXT reads first (needs UP NEXT's lane; maybe a table: ask).
+- **Watch-later shelf:** a `LATER` key as a personal list that UP NEXT reads first (needs UP NEXT's lane; maybe a table: ask).
 - **Sites as stations:** a site you return to often becomes a card in MEDIA that opens BROWSER on its newest page
   (stage 4; asked below).
 - **Found-in-the-wild counter:** `YOU FOUND 12 THINGS THIS WEEK` in the tray, static (rule 10; stage 5).

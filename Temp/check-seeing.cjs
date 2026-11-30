@@ -341,7 +341,23 @@ const tray = trayOf([found('https://youtu.be/aqz-KE-bpKQ', 'player', 'Bunny', 63
 assert.deepEqual(tray.map((item) => [item.rung, item.kind, item.title]), [[1, 'YOUTUBE', 'Bunny'], [2, 'VIDEO', 'A'], [2, 'STREAM', 'x.example.org'], [5, 'VIDEO', 'media.example.org'], [5, 'VIDEO', 'Film']], 'one of each, the best rung first, and a frame nobody called media left out');
 assert.ok(tray.every((item) => item.rung === 5 ? item.reason.length > 0 && !('link' in item) : item.link.url.startsWith('https://')), 'what can go to the Room has a link, what cannot says why');
 assert.deepEqual([lengthText(59), lengthText(61.4), lengthText(3723)], ['0:59', '1:01', '1:02:03']);
-assert.deepEqual(F.readFrameMessage({ see: 'media', media: [{ address: 'https://a.example/x.mp4', title: 'T'.repeat(500), from: 'evil', seconds: -5 }, { address: 'javascript:x' }, 5] }), { see: 'media', media: [{ address: 'https://a.example/x.mp4', title: 'T'.repeat(160), from: 'video', seconds: null }] });
+// SPEC-browser-hooked-in.md stage 1: YouTube's own still first, else the page's own picture (signed, or https), else none.
+const pictured = trayOf([
+  found('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'link', 'Bunny'),
+  { ...found('https://www.youtube.com/watch?v=YE7VzlLtp-4', 'link', 'Housed'), picture: '/api/see/asset/picture-1' },
+  { ...found('https://www.youtube.com/watch?v=eRsGyueVLvQ', 'link', 'Housed, none'), picture: null },
+  { ...found('https://media.example.org/a.mp4', 'video', 'A'), picture: '/api/see/asset/picture-2' },
+  { ...found('https://media.example.org/b.mp4', 'video', 'B'), picture: 'javascript:alert(1)' },
+  { ...found('https://media.example.org/c.mp4', 'video', 'C'), picture: 'http://media.example.org/c.jpg' },
+  found('https://x.example.org/watch/1', 'declared', 'Film'),
+]);
+assert.deepEqual(
+  pictured.map((item) => [item.title, item.picture]),
+  [['Bunny', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg'], ['Housed', '/api/see/asset/picture-1'], ['Housed, none', null], ['A', '/api/see/asset/picture-2'], ['B', null], ['C', null], ['Film', null]],
+  'the platform\'s still only for a find from the reader\'s own browser; one through the house keeps the house\'s picture or none; nothing that is not https or signed',
+);
+assert.ok(tray.every((item) => 'picture' in item), 'every find says whether it has a picture');
+assert.deepEqual(F.readFrameMessage({ see: 'media', media: [{ address: 'https://a.example/x.mp4', title: 'T'.repeat(500), from: 'evil', seconds: -5 }, { address: 'javascript:x' }, 5] }), { see: 'media', media: [{ address: 'https://a.example/x.mp4', title: 'T'.repeat(160), from: 'video', seconds: null, picture: null }] });
 assert.equal(F.readFrameMessage({ see: 'media' }), null);
 askToSee('https://example.com/');
 assert.equal(takeAsked(), 'https://example.com/');

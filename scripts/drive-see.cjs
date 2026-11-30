@@ -1058,6 +1058,8 @@ async function lenses(browser) {
   const layout = { standard: { screen: { w: 1900, h: 1000 }, windows: { 'preferences-tall': { rect: { x: 20, y: 600, w: 384, h: 380 }, group: null, open: true, restore: null } }, order: ['preferences-tall'] } };
   // The PREFERENCES window the themes are picked from stands low on the left, clear of the lens key's list (decision 78) and X-RAY's rows on the right, so it covers nothing pressed.
   const { context, page } = await open(browser, { as: ANN, width: 1900, height: 1000, storage: { 'debaser.windows.mock.v1': JSON.stringify({ [ANN.id]: layout }) } });
+  // The tray's YouTube still (stage 1 of SPEC-browser-hooked-in.md), answered here so the drive needs no internet: a 2x2 PNG.
+  await context.route(/^https:\/\/i\.ytimg\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGM4IScnd0KOQQ5MAwAcfgQRJw0IOAAAAABJRU5ErkJggg==', 'base64') }));
   await machine(page);
   await go(page, 'see:test');
   await say(page, 'DOCUMENT RECONSTRUCTED');
@@ -1219,21 +1221,46 @@ async function lenses(browser) {
   // The tray (Phase 4): what the test page says it plays, and the Room's own halves.
   await go(page, 'see:test');
   await say(page, 'DOCUMENT RECONSTRUCTED');
-  await page.getByRole('button', { name: /^\[ MEDIA 3 \]$/ }).click();
+  // SPEC-browser-hooked-in.md stage 1: the key on its own, not under MORE, with its count and the first find's picture.
+  const mediaKey = page.locator('[data-seeing-media-key]');
+  ok((await mediaKey.innerText()).includes('[ MEDIA (3) ]') && (await mediaKey.isVisible()), 'MEDIA is a key of its own, with its count');
+  ok(/^https:\/\/i\.ytimg\.com\/vi\/aqz-KE-bpKQ\/mqdefault\.jpg$/.test((await mediaKey.locator('[data-seeing-media-key-picture]').getAttribute('src')) ?? ''), "and the first find's own picture");
+  await mediaKey.click();
   const trayText = await page.locator('[data-seeing-tray]').innerText();
   ok(/Big Buck Bunny/.test(trayText) && /10:35/.test(trayText) && /ONLY HTTPS LINKS/.test(trayText), 'the tray lists what the page plays, and says why the Room can not have one');
   ok((await page.locator('[data-seeing-tray] [data-split-key]').count()) === 2, "with the Room's own two halves on the rest");
+  ok(/Big Buck Bunny/.test(await page.locator('[data-tray-row="top"]').innerText()) && (await page.locator('[data-tray-row="top"] [data-tray-picture="shown"] img').count()) === 1, 'the top find first and big, with its picture');
+  ok((await page.locator('[data-tray-row="more"] [data-tray-picture="none"] [data-media-mark]').count()) === 2 && (await page.locator('[data-tray-more]').count()) === 0, "a find with no picture has its kind's mark; three need no MORE");
+  // One press, remembered: a press on a picture goes where the place says (+ QUEUE until another is chosen), and the place outlives a reload.
+  ok((await page.locator('[data-tray-place]').getAttribute('data-tray-place')) === 'queue', 'a picture press queues to begin with');
+  await page.locator('[data-tray-row="top"] [data-tray-picture-press]').click();
+  await page.locator('[data-tray-row="top"] [data-tray-said="queue"]').waitFor({ timeout: 10000 });
+  ok(true, 'a press on the picture queued it, and said so on the row');
+  await page.locator('[data-tray-place-switch]').click();
+  ok((await page.locator('[data-tray-place]').getAttribute('data-tray-place')) === 'play', 'PLAY INSTEAD makes a picture press play it');
+  await page.reload();
+  await say(page, 'DOCUMENT RECONSTRUCTED');
+  await page.locator('[data-seeing-media-key]').click();
+  ok((await page.locator('[data-tray-place]').getAttribute('data-tray-place')) === 'play', 'remembered after a reload');
+  await page.locator('[data-tray-row="top"] [data-tray-picture-press]').click();
+  await page.locator('[data-tray-row="top"] [data-tray-said="play"]').waitFor({ timeout: 10000 });
+  // It really played: the room's window opened over the page. Folded away, as a reader would, so the tray's keys are reachable again.
+  const roomWindow = page.locator('[data-dock-window="stream"]');
+  if ((await roomWindow.count()) > 0) await roomWindow.getByRole('button', { name: /^Fold / }).click();
+  await page.locator('[data-tray-row="top"]').getByRole('button', { name: 'Queue: Big Buck Bunny' }).click();
+  ok((await page.locator('[data-tray-place]').getAttribute('data-tray-place')) === 'queue', 'and a press on + QUEUE makes that the place again');
   await page.getByRole('button', { name: 'Play in room: A file that is not there' }).click();
-  await page.waitForFunction(() => /WOULDN'T LOAD/i.test(document.querySelector('[data-seeing-tray] [role=status]')?.textContent ?? ''), null, { timeout: 25000 });
+  // Each row answers on itself (stage 1), so the file's answer is on the file's row, not the first one.
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-seeing-tray] li')].some((row) => /A file that is not there/.test(row.textContent ?? '') && /WOULDN'T LOAD/i.test(row.querySelector('[role=status]')?.textContent ?? '')), null, { timeout: 25000 });
   ok(true, 'a file is proved in this browser before it goes: one that will not load stays');
-  await page.getByRole('button', { name: /^\[ MEDIA 3 \]$/ }).click();
+  await page.locator('[data-seeing-media-key]').click();
   // From the extension: in the tray, and nothing plays until it is pressed.
   await page.evaluate(() => {
     window.location.hash = `#media=${encodeURIComponent('https://youtu.be/aqz-KE-bpKQ')}&title=${encodeURIComponent('From the extension')}`;
   });
   await page.waitForFunction(() => /From the extension/.test(document.querySelector('[data-seeing-tray]')?.textContent ?? ''));
   ok(!page.url().includes('media='), 'a thing sent by the extension waits in the tray');
-  await page.getByRole('button', { name: /^\[ MEDIA \d \]$/ }).click();
+  await page.locator('[data-seeing-media-key]').click();
 
   await tool('[ ERASE ]').click();
   await go(page, 'https://example.com/');
@@ -1691,11 +1718,11 @@ async function ownEyeFirst(browser) {
 
     // The four tools.
     ok(/THE LENSES, MEDIA, WATCHERS, SEARCH THIS AND ERASE REACH IT THROUGH THE EXTENSION/.test(await page.locator('[data-seeing-own-tools]').innerText()), 'the line under the tools names the four that now reach a page OWN EYE shows');
-    const mediaKey = page.getByRole('button', { name: /^\[ MEDIA \d+ \]$/ });
+    const mediaKey = page.locator('[data-seeing-media-key]');
     await mediaKey.click();
     await page.locator('[data-seeing-tray]').waitFor();
-    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((each) => each.textContent.trim() === '[ MEDIA 1 ]'), null, { timeout: 5000 }).catch(() => undefined);
-    ok((await mediaKey.innerText()) === '[ MEDIA 1 ]' && /a film/.test(await page.locator('[data-seeing-tray]').innerText()) && (await toolsAsked()).some(([tool]) => tool === 'media'), "MEDIA on a page OWN EYE shows: the tray lists what the extension found on it, asked when the tray is opened");
+    await page.waitForFunction(() => document.querySelector('[data-seeing-media-key]')?.getAttribute('data-seeing-media-key') === '1', null, { timeout: 5000 }).catch(() => undefined);
+    ok((await mediaKey.innerText()).includes('[ MEDIA (1) ]') && /a film/.test(await page.locator('[data-seeing-tray]').innerText()) && (await toolsAsked()).some(([tool]) => tool === 'media'), "MEDIA on a page OWN EYE shows: the tray lists what the extension found on it, asked when the tray is opened");
     await mediaKey.click();
     await pressLens(page, { name: '[ WATCHERS ]' });
     await page.locator('[data-seeing-own-watchers="1"]').waitFor({ timeout: 5000 });

@@ -36,7 +36,7 @@ function load(mutant) {
     return module.exports;
   };
   const at = (name) => take(path.join(OUT, `${name}.js`));
-  return { keep: at('lib/seeing/server/keep'), visits: at('lib/seeing/server/visits'), cache: at('lib/seeing/server/cache'), address: at('lib/web/public-address'), fetching: at('lib/web/safe-fetch'), assets: at('lib/seeing/server/assets'), limits: at('lib/seeing/server/limits'), gate: at('lib/seeing/server/gate'), way: at('lib/seeing/server/way-out') };
+  return { keep: at('lib/seeing/server/keep'), visits: at('lib/seeing/server/visits'), cache: at('lib/seeing/server/cache'), address: at('lib/web/public-address'), fetching: at('lib/web/safe-fetch'), assets: at('lib/seeing/server/assets'), limits: at('lib/seeing/server/limits'), gate: at('lib/seeing/server/gate'), way: at('lib/seeing/server/way-out'), rewrite: at('lib/seeing/server/rewrite') };
 }
 
 const HOME = '81.2.69.142';
@@ -399,9 +399,19 @@ const CASES = {
     const pictures = await keep('https://page.org/', { 'https://page.org/': page('<p>x' + '<img src=/n.png>'.repeat(200)), 'https://page.org/n.png': () => new Response(noise, { headers: { 'content-type': 'image/png' } }) });
     assert.ok(pictures.copy !== null && pictures.copy.html.length < 10.5 * 1024 * 1024, 'and one picture');
   },
+  // SPEC-browser-hooked-in.md stage 1: the tray's pictures are signed like the page's own, so a watcher's (an ad server's poster, a tracker's
+  // share picture) is never handed to the reader's browser to fetch.
+  async "a find's picture is never a watcher's"(M) {
+    const signed = [];
+    const sign = (address, kind) => (signed.push([kind, address]), `/api/see/asset/${signed.length}`);
+    const out = M.rewrite.rewritePage('<meta property="og:video" content="https://v.org/a.mp4"><meta property="og:image" content="https://ad.doubleclick.net/s.jpg"><video src=/b.mp4 poster="https://ad.doubleclick.net/p.jpg"></video>', 'https://page.org/', sign, false);
+    assert.ok(out.media.length === 2 && out.media.every((each) => each.picture === null), `no find carries a watcher's picture (${JSON.stringify(out.media)})`);
+    assert.ok(!signed.some(([, address]) => address.includes('doubleclick')), 'nor is one signed');
+  },
 };
 
 const A = 'lib/web/public-address.js';
+const R = 'lib/seeing/server/rewrite.js';
 const S = 'lib/web/safe-fetch.js';
 const P = 'lib/seeing/server/assets.js';
 const G = 'lib/seeing/server/gate.js';
@@ -474,6 +484,7 @@ const MUTANTS = [
   { name: 'a copy of a sign-in', file: K, find: ' && !(page.signIn && reading === null)', put: '', caught: 'a kept copy' },
   { name: "a copy's sheets", file: K, find: 'if (sheet.length > left)', put: 'if (false)', caught: 'a kept copy' },
   { name: "a copy's pictures", file: K, find: 'if (data.length > left)', put: 'if (false)', caught: 'a kept copy' },
+  { name: "a watcher's picture in the tray", file: R, find: "!== null ? null : sign(url.href, 'picture')", put: "=== undefined ? null : sign(url.href, 'picture')", caught: "a find's picture is never a watcher's" },
 ];
 
 // Timeouts don't hold the process open by themselves: without this, a case left hanging would end the run quietly, as if it had passed.

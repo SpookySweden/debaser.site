@@ -20,10 +20,33 @@ export function isoSeconds(text: unknown): number | null {
   return seconds > 0 ? seconds : null;
 }
 
-export function createMediaFinder(page: string) {
+/** A YouTube video's address, and its id. */
+const YOUTUBE_VIDEO = /^https:\/\/(?:(?:www\.|m\.|music\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|live\/|shorts\/)|youtu\.be\/)([\w-]{11})(?:[?&#/]|$)/;
+
+/** YouTube's own thumbnail of a video it names, or null. Signed like any picture, so the reader's browser still asks only the site. */
+export const youtubeStill = (address: string): string | null => {
+  const id = YOUTUBE_VIDEO.exec(address)?.[1];
+  return id === undefined ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+};
+
+/** A JSON-LD `thumbnailUrl` or `thumbnail`: a text, a list of them, or an ImageObject with a `url`. */
+function firstPicture(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.length > 0 ? firstPicture(value[0]) : null;
+  if (typeof value === 'object' && value !== null) return firstPicture((value as Record<string, unknown>).url ?? (value as Record<string, unknown>).contentUrl);
+  return null;
+}
+
+/**
+ * `pictureOf` turns a picture's address as the page wrote it into one the reader may load (the server's own signed address for it), or
+ * null; without it, media carries no picture. The page's share picture (og:image) goes to what the page itself is, or says it plays.
+ */
+export function createMediaFinder(page: string, pictureOf: (text: string) => string | null = () => null) {
   const found: FoundMedia[] = [];
   const seen = new Set<string>();
-  const add = (address: string | null | undefined, title: string, from: FoundMedia['from'], seconds: number | null = null): void => {
+  let shared: string | null = null;
+  const picture = (text: string | null | undefined): string | null => (typeof text === 'string' && text.trim() !== '' && text.length <= 2000 ? pictureOf(text.trim()) : null);
+  const add = (address: string | null | undefined, title: string, from: FoundMedia['from'], seconds: number | null = null, drawn: string | null = null): void => {
     if (typeof address !== 'string' || found.length >= MEDIA_MOST) return;
     let url: URL;
     try {
@@ -33,7 +56,7 @@ export function createMediaFinder(page: string) {
     }
     if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.href.length > 2000 || seen.has(url.href)) return;
     seen.add(url.href);
-    found.push({ address: url.href, title: title.replace(/\s+/g, ' ').trim().slice(0, 160), from, seconds });
+    found.push({ address: url.href, title: title.replace(/\s+/g, ' ').trim().slice(0, 160), from, seconds, picture: picture(youtubeStill(url.href) ?? drawn) });
   };
 
   /** Schema.org's words about a video or a sound, wherever they are in what the page wrote. */
@@ -58,13 +81,24 @@ export function createMediaFinder(page: string) {
       if (kinds.some((kind) => /^(?:VideoObject|AudioObject|MusicRecording|PodcastEpisode|Clip|Movie)$/.test(kind))) {
         const title = typeof thing.name === 'string' ? thing.name : '';
         const seconds = isoSeconds(thing.duration);
-        add(thing.contentUrl as string, title, 'declared', seconds);
-        add(thing.embedUrl as string, title, 'declared', seconds);
+        const drawn = firstPicture(thing.thumbnailUrl ?? thing.thumbnail ?? thing.image);
+        add(thing.contentUrl as string, title, 'declared', seconds, drawn);
+        add(thing.embedUrl as string, title, 'declared', seconds, drawn);
       }
       for (const each of Object.values(thing)) walk(each, depth + 1);
     };
     walk(value, 0);
   };
 
-  return { add, linkedData, list: (): FoundMedia[] => found };
+  /** The page's share picture (og:image), the first one it gives. */
+  const sharePicture = (text: string | null | undefined): void => {
+    shared ??= picture(text);
+  };
+
+  return {
+    add,
+    linkedData,
+    sharePicture,
+    list: (): FoundMedia[] => found.map((each) => (each.picture === null && shared !== null && (each.from === 'page' || each.from === 'declared') ? { ...each, picture: shared } : each)),
+  };
 }
