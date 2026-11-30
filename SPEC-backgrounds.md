@@ -366,6 +366,17 @@ nothing remembered where you had been; `app/lib/backdrops/starfieldplus/atlas.ts
 - Simulated, per the art rule: the rings are dotted lines, as the orbits are. **How:** one flag a system (320 bytes), a dotted
   ring drawn for the few visited suns on the screen.
 
+As built, step 5 (SPEED, measured first: a frame costs 3 to 6 ms to draw at 640 x 360 in node, against 16.7 ms to spare, so the sky
+was never short of time; the largest pieces are the star and body drawing (20%), single dots (15%), the nebulae (10%), the galaxy
+(10%) and the garbage collector (9%)):
+- **What you see:** nothing different. The sky is the same dot for dot (every fingerprint in the check is unchanged). It is a few
+  percent lighter to draw, most where it was heaviest (a big sun up close, a rush), because dots, orbit points and projections no
+  longer make a small throw-away list for every dot, thousands of times a frame.
+- No new knob (nothing to bring back; the proof that the sky is unchanged is the old fingerprints).
+- Not done: moving the drawing onto the graphics card (the 2D pixel buffer is the look; a card would change the dither), and a
+  frame-rate number from the gaming PC's RTX 3060: its lane takes only verify:clean and the full checks, never a browser, and nothing
+  may be installed on either machine, so the frame rates here are SERVER's.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

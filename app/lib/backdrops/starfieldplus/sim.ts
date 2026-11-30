@@ -257,7 +257,8 @@ function placeCamera(state: StarState): void {
   // The way it goes, a little ahead.
   const ahead = along + 0.02;
   const ringAhead = LOOP + 70 * Math.sin(ahead * 0.6);
-  const [tx, tz] = [ringAhead * Math.cos(ahead) - camera.x, ringAhead * Math.sin(ahead) - camera.z];
+  const tx = ringAhead * Math.cos(ahead) - camera.x;
+  const tz = ringAhead * Math.sin(ahead) - camera.z;
   camera.yaw = Math.atan2(tx, tz) + 0.35 + state.gaze;
   camera.pitch = -0.1 + 0.08 * Math.sin(along * 0.9);
   camera.focal = Math.max(state.w, state.h) * 0.55;
@@ -360,7 +361,9 @@ const BACK_SECONDS = 2.2;
 function middleOf(state: StarState, k: number, rush: boolean, out: Vec): Vec {
   const system = state.systems[k];
   const { camera, sb } = state;
-  const [x, y, z] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+  const x = system.x + sb.off[k * 3];
+  const y = system.y + sb.off[k * 3 + 1];
+  const z = system.z + sb.off[k * 3 + 2];
   out.x = rush ? camera.x + wrap(x - camera.x, REPEAT) : x;
   out.y = rush ? camera.y + wrap(y - camera.y, REPEAT_UP) : y;
   out.z = rush ? camera.z + wrap(z - camera.z, REPEAT) : z;
@@ -416,14 +419,16 @@ let spotGrid = new Uint16Array(0);
 function bareSpot(w: number, h: number, solids: readonly Box[]): typeof spot {
   if (solids === spotFor && w === spotW && h === spotH) return spot;
   [spotFor, spotW, spotH] = [solids, w, h];
-  const [gw, gh] = [Math.ceil(w / GRAIN), Math.ceil(h / GRAIN)];
+  const gw = Math.ceil(w / GRAIN);
+  const gh = Math.ceil(h / GRAIN);
   if (spotGrid.length < gw * gh) spotGrid = new Uint16Array(gw * gh);
   const grid = spotGrid;
   let [best, bx, by] = [0, 0, 0];
   const centred = (gx: number, gy: number, size: number) => Math.abs((gx + 1 - size / 2) * GRAIN - w / 2) + Math.abs((gy + 1 - size / 2) * GRAIN - h / 2);
   for (let gy = 0; gy < gh; gy += 1) {
     for (let gx = 0; gx < gw; gx += 1) {
-      const [x0, y0] = [gx * GRAIN, gy * GRAIN];
+      const x0 = gx * GRAIN;
+      const y0 = gy * GRAIN;
       const covered = solids.some((box) => x0 < box.x1 && x0 + GRAIN > box.x0 && y0 < box.y1 && y0 + GRAIN > box.y0);
       const n = gy * gw + gx;
       // The biggest bare square with this grain at its bottom right corner.
@@ -472,7 +477,8 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
   const was = state.visit;
   const same = was !== null && was.system === k;
   // Coming in from where the camera is: the orbit starts on the near side, a little above.
-  const [dx, dz] = [visitAt.x - camera.x, visitAt.z - camera.z];
+  const dx = visitAt.x - camera.x;
+  const dz = visitAt.z - camera.z;
   const yaw = same ? was.yaw : Math.atan2(dx, dz);
   const pitch = same ? was.pitch : -0.32;
   const distance = Math.hypot(dx, visitAt.y - camera.y, dz);
@@ -524,7 +530,9 @@ function nearestTo(state: StarState, values: Values, x: number, y: number, z: nu
   for (let k = 0; k < count; k += 1) {
     if (skip.includes(k) || state.sb.how[k] === GONE || !test(k)) continue;
     middleOf(state, k, rush, visitAt);
-    const [dx, dy, dz] = [visitAt.x - x, visitAt.y - y, visitAt.z - z];
+    const dx = visitAt.x - x;
+    const dy = visitAt.y - y;
+    const dz = visitAt.z - z;
     const d = Math.hypot(dx, dy, dz);
     // Ahead counts for more than behind: the nearest one you can see, rather than one just over your shoulder.
     const ahead = (visitAt.x - camera.x) * camera.fx + (visitAt.y - camera.y) * camera.fy + (visitAt.z - camera.z) * camera.fz;
@@ -571,7 +579,9 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
         const left = n % 2 === 0;
         underScreen(camera, state.w, state.h, left ? -state.w * 0.1 : state.w * 1.1, state.h * (0.15 + random() * 0.7), depth * (0.8 + random() * 0.4), from);
         underScreen(camera, state.w, state.h, state.w * (0.3 + random() * 0.4), state.h * (0.3 + random() * 0.4), depth, to);
-        const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const dz = to.z - from.z;
         const length = Math.hypot(dx, dy, dz) || 1;
         // Fast enough to cross the view in about four seconds.
         const speed = (length / 4) * (0.8 + random() * 0.5);
@@ -693,14 +703,18 @@ function visitStep(state: StarState, values: Values, env: EngineEnv): void {
   const distance = visitDistance(state, visit, values, bare.r);
   // Where the orbit puts the camera: out from the target, against the way it looks.
   const cos = Math.cos(visit.pitch);
-  const [fx, fy, fz] = [Math.sin(visit.yaw) * cos, Math.sin(visit.pitch), Math.cos(visit.yaw) * cos];
+  const fx = Math.sin(visit.yaw) * cos;
+  const fy = Math.sin(visit.pitch);
+  const fz = Math.cos(visit.yaw) * cos;
   const k = ease(visit.arrive);
   const from = visit.from;
   camera.x = from.x + (target.x - fx * distance - from.x) * k;
   camera.y = from.y + (target.y - fy * distance - from.y) * k;
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
-  const [lx, ly, lz] = [target.x - camera.x, target.y - camera.y, target.z - camera.z];
+  const lx = target.x - camera.x;
+  const ly = target.y - camera.y;
+  const lz = target.z - camera.z;
   const lookYaw = Math.atan2(lx, lz);
   const lookPitch = Math.atan2(ly, Math.hypot(lx, lz));
   const facing = ease(Math.min(1, visit.arrive / 0.3));
@@ -901,7 +915,9 @@ function holdStep(state: StarState, values: Values, env: EngineEnv): void {
   grab.vz += ((handAt.z - handWas.z) * 60 - grab.vz) * 0.35;
   grab.moved += Math.hypot(pointer.x - grab.handX, pointer.y - grab.handY);
   [grab.handX, grab.handY] = [pointer.x, pointer.y];
-  const [x, y, z] = [handAt.x + grab.shiftX, handAt.y + grab.shiftY, handAt.z + grab.shiftZ];
+  const x = handAt.x + grab.shiftX;
+  const y = handAt.y + grab.shiftY;
+  const z = handAt.z + grab.shiftZ;
   if (grab.body !== null) {
     [grab.body.x, grab.body.y, grab.body.z] = [x, y, z];
     [grab.body.vx, grab.body.vy, grab.body.vz] = [grab.vx, grab.vy, grab.vz];
@@ -921,7 +937,9 @@ function letGo(state: StarState, values: Values): void {
   const sb = state.sb;
   const grab = sb.grab as Grab;
   sb.grab = null;
-  const [vx, vy, vz] = [grab.vx * THROW, grab.vy * THROW, grab.vz * THROW];
+  const vx = grab.vx * THROW;
+  const vy = grab.vy * THROW;
+  const vz = grab.vz * THROW;
   if (grab.what === 'well') {
     sb.well = null;
     return;
@@ -951,7 +969,9 @@ export function setOnOrbit(state: StarState, values: Values, body: Free): void {
   for (let k = 0; k < count; k += 1) {
     if (sb.how[k] === GONE) continue;
     const system = state.systems[k];
-    const [x, y, z] = [system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2]];
+    const x = system.x + sb.off[k * 3];
+    const y = system.y + sb.off[k * 3 + 1];
+    const z = system.z + sb.off[k * 3 + 2];
     const m = massOf(sb, system, k);
     const pull = m / ((x - body.x) ** 2 + (y - body.y) ** 2 + (z - body.z) ** 2 + 0.01);
     if (pull > best) [best, cx, cy, cz, cvx, cvy, cvz, cm] = [pull, x, y, z, sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2], m];
@@ -962,7 +982,9 @@ export function setOnOrbit(state: StarState, values: Values, body: Free): void {
     if (pull > best) [best, cx, cy, cz, cvx, cvy, cvz, cm] = [pull, other.x, other.y, other.z, other.vx, other.vy, other.vz, other.m];
   }
   if (best === 0) return;
-  const [dx, dy, dz] = [body.x - cx, body.y - cy, body.z - cz];
+  const dx = body.x - cx;
+  const dy = body.y - cy;
+  const dz = body.z - cz;
   const r = Math.hypot(dx, dy, dz) || 1;
   // Across the line to it and across the way you look: round in the plane facing you.
   let [tx, ty, tz] = [dy * camera.fz - dz * camera.fy, dz * camera.fx - dx * camera.fz, dx * camera.fy - dy * camera.fx];
@@ -1035,10 +1057,12 @@ const GLINT = 0.975;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
 function dot(pixels: Uint32Array, w: number, h: number, x: number, y: number, size: number, colour: number): void {
-  const [x0, y0] = [Math.round(x), Math.round(y)];
+  const x0 = Math.round(x);
+  const y0 = Math.round(y);
   for (let dy = 0; dy < size; dy += 1) {
     for (let dx = 0; dx < size; dx += 1) {
-      const [px, py] = [x0 + dx, y0 + dy];
+      const px = x0 + dx;
+      const py = y0 + dy;
       if (px >= 0 && px < w && py >= 0 && py < h) pixels[py * w + px] = colour;
     }
   }
@@ -1175,7 +1199,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin(state.t * (3 + tone * 7) + tone * 40));
       const bright = (tone * 13) % 1;
       const base = chosen === 'sky' ? heatDyes[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]] : fromSet(tone);
-      const [px, py] = [Math.floor(sx), Math.floor(sy)];
+      const px = Math.floor(sx);
+      const py = Math.floor(sy);
       const i = py * w + px;
       pixels[i] = mix(black, base, (0.14 + 0.6 * bright ** 2.2) * flicker);
       if (bright > GLINT && px > 0 && px < w - 1 && py > 0 && py < h - 1) {
@@ -1448,10 +1473,12 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
     const colour = mix(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
     for (let d = 0; d < dots; d += 1) {
       const turn = (d / dots) * Math.PI * 2;
-      const [c, sn] = [Math.cos(turn) * reach, Math.sin(turn) * reach];
+      const c = Math.cos(turn) * reach;
+      const sn = Math.sin(turn) * reach;
       project(camera, s.wx[n] + planet.px * c + planet.qx * sn, s.wy[n] + planet.py * c + planet.qy * sn, s.wz[n] + planet.pz * c + planet.qz * sn, w, h, where);
       if (where.depth < NEAR_PLANE || (where.depth > s.depth[n]) !== behind) continue;
-      const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
+      const x = Math.floor(where.sx);
+      const y = Math.floor(where.sy);
       if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
     }
   }
@@ -1467,13 +1494,15 @@ function holeDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
     dot(pixels, w, h, cx - 0.5, cy - 0.5, 1, colour);
     return;
   }
-  const [rx, ry] = [r * 2.6, r * 0.7];
+  const rx = r * 2.6;
+  const ry = r * 0.7;
   const dots = Math.max(16, Math.min(220, Math.round(rx * 4)));
   const ringDots = (far: boolean) => {
     for (let d = 0; d < dots; d += 1) {
       const a = (d / dots) * Math.PI * 2 + turn;
       if (Math.sin(a) < 0 !== far) continue;
-      const [x, y] = [Math.floor(cx + Math.cos(a) * rx), Math.floor(cy + Math.sin(a) * ry)];
+      const x = Math.floor(cx + Math.cos(a) * rx);
+      const y = Math.floor(cy + Math.sin(a) * ry);
       if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(black, colour, 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(a)));
     }
   };
@@ -1516,7 +1545,8 @@ function dottedRing(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
   const dots = Math.max(12, Math.min(400, Math.round(r * 3.1)));
   for (let d = 0; d < dots; d += 1) {
     const a = (d / dots) * Math.PI * 2;
-    const [x, y] = [Math.floor(cx + Math.cos(a) * r), Math.floor(cy + Math.sin(a) * r)];
+    const x = Math.floor(cx + Math.cos(a) * r);
+    const y = Math.floor(cy + Math.sin(a) * r);
     if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
   }
 }
@@ -1660,7 +1690,8 @@ function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette
     if (light <= 0.03) continue;
     const colour = mix(black, white, 0.15 + light * 0.75);
     if (trail > 0.2 && !cameBack && !Number.isNaN(lastX)) {
-      const [ex, ey] = [where.sx + (lastX - where.sx) * trail, where.sy + (lastY - where.sy) * trail];
+      const ex = where.sx + (lastX - where.sx) * trail;
+      const ey = where.sy + (lastY - where.sy) * trail;
       if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, colour, 0.55));
     }
     dot(pixels, w, h, where.sx, where.sy, where.depth < half * 0.25 ? 2 : 1, colour);
