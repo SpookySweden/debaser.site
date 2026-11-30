@@ -21,6 +21,7 @@ import HistoryWindow from './components/HistoryWindow';
 import DeskWindow from './components/DeskWindow';
 import SearchWindow from './components/SearchWindow';
 import PlayHistoryKeeper from './components/PlayHistoryKeeper';
+import TabWatchKeeper from './components/TabWatchKeeper';
 import NotificationsProvider from './components/NotificationsProvider';
 import LostAccountWindow from './components/LostAccountWindow';
 import ModulesWindow from './components/ModulesWindow';
@@ -148,6 +149,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <MusicRoomKeeper />
                       {/* HISTORY's ears (SPEC-history.md): notes each play as the room you hear moves on. Draws nothing. */}
                       <PlayHistoryKeeper />
+                      {/* MEDIA IN ORDINARY TABS (SPEC-up-next.md step 8): what the extension noted, onto the account. Draws nothing. */}
+                      <TabWatchKeeper />
                       <ForYouRadio />
                       {/* The site's two utility windows, drawn once and docked beside whatever is
                           being read rather than being pages of their own: the arcade (a post's

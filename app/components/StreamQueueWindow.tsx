@@ -17,6 +17,7 @@ import { PICTURE_REFUSALS, isTrustedPicture, mayTakeOutPicture, recognizePicture
 import { keepsKind, mineRows, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable } from '../lib/watch/blank-screen';
 import { askToLinkYouTube } from '../lib/web/use-your-youtube';
 import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
+import YouTubeOwnListsKey from './YouTubeOwnListsKey';
 import { getWebRepository } from '../lib/web/repository';
 import { repositoryFor } from '../lib/watch/repository';
 import { putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
@@ -1122,6 +1123,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                   onAddSeries={(item, links, straight) => void addSeriesResult(item, links, straight)}
                   onLink={() => void linkYouTube()}
                   onLogIn={onClose}
+                  onReread={() => void find(mineSearch.words)}
                   onMore={() => setSearch((current) => (current.kind === 'mine' ? { ...current, shown: current.shown + MINE_PAGE } : current))}
                   onBack={backToAdditions}
                 />
@@ -1719,6 +1721,7 @@ function MineResults({
   onAddSeries,
   onLink,
   onLogIn,
+  onReread,
   onMore,
   onBack,
 }: {
@@ -1734,9 +1737,16 @@ function MineResults({
   onAddSeries: (item: WebItem, links: WatchLink[] | null, straight: boolean) => void;
   onLink: () => void;
   onLogIn: () => void;
+  /** Reads the lists again (after Watch Later and history were read from youtube.com, or forgotten). */
+  onReread: () => void;
   onMore: () => void;
   onBack: () => void;
 }) {
+  // Watch Later and history (step 9), read on a press by the DEBASER extension: offered with or without the Google link.
+  const ownKey =
+    read === null || read.state === 'signed-out' ? null : (
+      <YouTubeOwnListsKey ownAt={read.ownAt} counts={{ watchLater: read.watchLater.length, watched: read.watched.length }} onRead={onReread} />
+    );
   return (
     <div className="flex flex-col gap-1" data-watch-results="mine" data-mine-state={read?.state ?? 'reading'}>
       <div className="flex flex-wrap items-center gap-2">
@@ -1761,10 +1771,17 @@ function MineResults({
             [ LINK YOUTUBE ]
           </button>
           <p>GOOGLE OPENS IN THIS TAB AND BRINGS YOU BACK TO MEDIA, SO YOU LEAVE THIS PAGE. THEN OPEN YOUR ROOM AND PRESS YOUR YOUTUBE AGAIN.</p>
+          <p className="font-bold">OR, WITH THE DEBASER EXTENSION:</p>
+          {ownKey}
         </>
       ) : (
         <>
-          {read.fresh ? null : (
+          {ownKey}
+          {!read.linked ? (
+            <button type="button" className={`${PLATE} w-fit`} onClick={onLink} data-mine-link {...explain('Asks Google to let this site read your YouTube: your likes, channels and playlists.', 'Read only. It is the same link as on the MEDIA page. Google opens in this tab.')}>
+              [ LINK YOUTUBE ]
+            </button>
+          ) : read.fresh ? null : (
             <p className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1">THE COPY KEPT IN THIS BROWSER. REFRESH LEAVES THIS PAGE FOR GOOGLE AND COMES BACK TO MEDIA.</span>
               <button type="button" className={PLATE} onClick={onLink} data-mine-refresh {...explain('Asks Google for your YouTube again, as it is now.', 'The same link as on the MEDIA page.')}>

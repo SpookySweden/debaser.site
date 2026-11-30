@@ -8,6 +8,7 @@ import AccountForms from './AccountForms';
 import { useAuth } from './AuthProvider';
 import PrivacySwitches from './PrivacySwitches';
 import HistoryPanel from './HistoryPanel';
+import TabWatchesPanel from './TabWatchesPanel';
 import ThumbsPanel from './ThumbsPanel';
 import { explain } from '../lib/ui/explain';
 
@@ -81,6 +82,10 @@ export default function AccountConsole() {
             {/* UP NEXT's thumbs (SPEC-up-next.md): seen and taken back. */}
             <div className="mt-4">
               <ThumbsPanel />
+            </div>
+            {/* UP NEXT step 8: media played in ordinary tabs, noted by the extension only while its own switch is on. */}
+            <div className="mt-4">
+              <TabWatchesPanel />
             </div>
             <p className="mt-4 text-label font-bold text-ink">
               <Link href="/privacy" className="underline">

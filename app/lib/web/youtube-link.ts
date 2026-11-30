@@ -7,6 +7,7 @@ import { asRead, NOTHING_READ, watchedHere, weigh, type YouTubeFound as Found, t
 import { getSupabaseBrowserClient } from '../supabase/client';
 import type { WebItem } from './types';
 import { relatedNow } from './youtube-related';
+import { keptLists } from './youtube-own-lists-read';
 import { forgetAccountTaste, readAccountTaste, saveAccountTaste } from './youtube-taste';
 
 /**
@@ -132,14 +133,22 @@ export type MyYouTubeLists = {
   liked: WebItem[];
   uploads: WebItem[];
   playlistVideos: WebItem[];
+  /** youtube.com's own Watch Later and watch history, read by the extension on a press (step 9), kept here a week. */
+  watchLater: WebItem[];
+  watched: WebItem[];
+  /** When those two were read; null: never, or past their week. */
+  ownAt: number | null;
+  /** `ready`: something to list (the Google link's copy, the two lists, or both). */
   state: 'ready' | 'unlinked' | 'signed-out' | 'wrong-account';
+  /** The Google link's copy is here (likes, uploads, playlists). */
+  linked: boolean;
   /** Just read from Google; otherwise the copy this browser kept, up to a week old. */
   fresh: boolean;
 };
 
 /** What was just read, or the copy this browser kept. Never someone else's: the copy is read by account. */
 export async function readMyLists(): Promise<MyYouTubeLists> {
-  const none = { liked: [], uploads: [], playlistVideos: [], fresh: false };
+  const none = { liked: [], uploads: [], playlistVideos: [], watchLater: [], watched: [], ownAt: null, linked: false, fresh: false };
   let found = await readMineOnce();
   const db = getSupabaseBrowserClient();
   let user: string | null = null;
@@ -157,10 +166,12 @@ export async function readMyLists(): Promise<MyYouTubeLists> {
     found = await readOnce;
     saved = keptCopy(user);
   }
+  const own = await keptLists();
+  const ownLists = own === null ? { watchLater: [], watched: [], ownAt: null } : { watchLater: own.watchLater, watched: own.watched, ownAt: own.at };
   // "Another account" is only said to somebody with nothing of their own here: signing back in clears it.
-  if (saved === null) return { ...none, state: found.wrongAccount ? 'wrong-account' : 'unlinked' };
+  if (saved === null) return { ...none, ...ownLists, state: own !== null ? 'ready' : found.wrongAccount ? 'wrong-account' : 'unlinked' };
   const read = asRead<WebItem>(saved);
-  return { liked: read.liked, uploads: read.uploads, playlistVideos: videoRows(saved.playlistVideos), state: 'ready', fresh: found.fresh && google };
+  return { liked: read.liked, uploads: read.uploads, playlistVideos: videoRows(saved.playlistVideos), ...ownLists, state: 'ready', linked: true, fresh: found.fresh && google };
 }
 
 /**

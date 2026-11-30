@@ -218,18 +218,18 @@ export function roomListable(
   return link !== null && isQueueableWebLink(link);
 }
 
-/** A person's own videos, as the YouTube link read them. */
-export type MineLists = { liked: readonly WebItem[]; uploads: readonly WebItem[]; playlistVideos: readonly WebItem[] };
+/** A person's own videos, as the YouTube link read them; `watchLater` and `watched`: youtube.com's own two lists, read by the extension on a press (SPEC-up-next.md step 9). */
+export type MineLists = { liked: readonly WebItem[]; uploads: readonly WebItem[]; playlistVideos: readonly WebItem[]; watchLater?: readonly WebItem[]; watched?: readonly WebItem[] };
 
 /**
- * YOUR YOUTUBE's rows: likes (newest like first), new uploads (newest first) and playlist videos take turns, each video
- * once. The words narrow them as they are typed, part words too, against the title and the channel (`vibe:on` takes any
+ * YOUR YOUTUBE's rows: likes (newest like first), new uploads (newest first), playlist videos, Watch Later and watch history
+ * take turns, each video once. The words narrow them as they are typed, part words too, against the title and the channel (`vibe:on` takes any
  * word, else every word); `from:` keeps a channel; BOOKS keeps what says audiobook; DATE orders by the video's own day.
  * There are no counts here, so POPULAR is the plain order.
  */
 export function mineRows(lists: MineLists, plan: Pick<QueueSearchPlan, 'words' | 'preset' | 'authors' | 'vibe' | 'sort'>): WebItem[] {
   const newestFirst = (a: WebItem, b: WebItem) => b.publishedAt.localeCompare(a.publishedAt);
-  const turns = [lists.liked, [...lists.uploads].sort(newestFirst), lists.playlistVideos];
+  const turns = [lists.liked, [...lists.uploads].sort(newestFirst), lists.playlistVideos, lists.watchLater ?? [], lists.watched ?? []];
   const once = new Map<string, WebItem>();
   for (let at = 0; at < Math.max(...turns.map((list) => list.length)); at += 1) {
     for (const list of turns) if (at < list.length && !once.has(list[at].id)) once.set(list[at].id, list[at]);

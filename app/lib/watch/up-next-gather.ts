@@ -275,7 +275,7 @@ async function serverEpisode(input: GatherInput, played: ReadonlySet<string>): P
 }
 
 type Lists = Awaited<ReturnType<typeof readMyLists>>;
-const NO_LISTS: Lists = { liked: [], uploads: [], playlistVideos: [], state: 'signed-out', fresh: false };
+const NO_LISTS: Lists = { liked: [], uploads: [], playlistVideos: [], watchLater: [], watched: [], ownAt: null, state: 'signed-out', linked: false, fresh: false };
 
 const AUDIO_SEARCH: Partial<Record<string, WebPlatform[]>> = { music: ['openverse', 'internet_archive'], audiobook: ['audiobooks'], podcast: [], audio: ['internet_archive'] };
 

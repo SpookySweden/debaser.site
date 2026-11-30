@@ -29,6 +29,8 @@ const CHOSEN = 0.5;
 const LIKED = 3;
 const BARRED = -2;
 const BROWSED = 0.5;
+/** A thing played 30 seconds or more in an ordinary tab (step 8): a play of its own, known by its title alone. */
+const TABBED = { played: 1, finished: 2 } as const;
 
 export type Verdict = keyof typeof SAID;
 
@@ -41,18 +43,23 @@ export type SongSaid = { title: string; maker: string };
 /** One page of BROWSER's history. */
 export type Browsed = { address: string; title: string; at: number };
 
+/** One thing played in an ordinary tab (`tab_watches`, SPEC-up-next.md step 8): seconds played in all, its length, last played. */
+export type Tabbed = { address: string; title: string; seconds: number; length: number | null; at: number };
+
 export type LearnedInput = {
   plays: readonly Play[];
   liked?: readonly SongSaid[];
   barred?: readonly SongSaid[];
   /** BROWSER's history; empty when the switch is off. */
   browsed?: readonly Browsed[];
+  /** Media played in ordinary tabs; empty unless the extension's switch was turned on. */
+  tabbed?: readonly Tabbed[];
   now: number;
 };
 
 export type Learned = {
   lessons: readonly Lesson[];
-  /** The one name (`playedKeys(ref).own`) of what was played, or opened in BROWSER, in the last 30 days. */
+  /** The one name (`playedKeys(ref).own`) of what was played, opened in BROWSER or played in a tab, in the last 30 days. */
   seen: ReadonlySet<string>;
   /** A thing's one name -> what you have played straight after it, most often first. */
   follows: ReadonlyMap<string, readonly string[]>;
@@ -97,7 +104,7 @@ export function mediaPage(address: string): { format: 'video' | 'music' | null }
 /** A site's name tacked on a page's title says nothing about the thing. */
 const siteTitle = (title: string) => title.replace(/\s+[-|·]\s+(YouTube Music|YouTube|Vimeo|Twitch|SoundCloud|Bandcamp)\s*$/i, '').trim();
 
-export function learn({ plays, liked = [], barred = [], browsed = [], now }: LearnedInput): Learned {
+export function learn({ plays, liked = [], barred = [], browsed = [], tabbed = [], now }: LearnedInput): Learned {
   const lessons: Lesson[] = [];
   const seen = new Set<string>();
   const after = new Map<string, Map<string, number>>();
@@ -140,6 +147,14 @@ export function learn({ plays, liked = [], barred = [], browsed = [], now }: Lea
     if (site === null) continue;
     if (recent(page.at)) seen.add(playedKeys(page.address).own);
     if (site.format !== null) lessons.push({ format: site.format, maker: '', title: siteTitle(page.title), weight: BROWSED * fade(page.at) });
+  }
+
+  for (const watch of tabbed) {
+    const site = mediaPage(watch.address);
+    if (site === null || !Number.isFinite(watch.at)) continue;
+    if (recent(watch.at)) seen.add(playedKeys(watch.address).own);
+    const finished = watch.length !== null && watch.length > 0 && watch.seconds >= watch.length * FINISHED_SHARE;
+    if (site.format !== null) lessons.push({ format: site.format, maker: '', title: siteTitle(watch.title), weight: TABBED[finished ? 'finished' : 'played'] * fade(watch.at) });
   }
 
   const follows = new Map([...after].map(([key, next]) => [key, [...next].sort((a, b) => b[1] - a[1]).map(([one]) => one)]));

@@ -5,11 +5,13 @@ import type { Play } from '../history/types';
 import { readBrowserSuggests } from '../recommender/history';
 import { accountHistory, ON_THE_ACCOUNT } from '../seeing/account';
 import { rowsFrom } from '../seeing/history';
-import { learn, NOTHING_LEARNED, type Browsed, type Learned, type SongSaid } from './up-next-taste';
+import { readTabWatches } from './tab-watches';
+import { learn, NOTHING_LEARNED, type Browsed, type Learned, type SongSaid, type Tabbed } from './up-next-taste';
 
 /**
  * What the algorithm reads about the signed-in person, in their own browser (SPEC-up-next.md step 7): their play history,
- * and, while their switch is on, BROWSER's history (only video and music sites' pages are heard: `up-next-taste.ts`).
+ * and, while their switch is on, BROWSER's history (only video and music sites' pages are heard: `up-next-taste.ts`), and
+ * what they played in ordinary tabs (step 8; only while the extension's own switch was on, so none unless they turned it on).
  * Reads only. A read that fails leaves its part out.
  */
 
@@ -31,15 +33,21 @@ async function songsSaid(userId: string): Promise<{ liked: SongSaid[]; barred: S
   return { liked: shelf.filter((track) => liked.has(track.id)).map(said), barred: shelf.filter((track) => barred.has(track.src)).map(said) };
 }
 
+/** What the person played in ordinary tabs (step 8), as taste hears it. */
+async function inTabs(): Promise<Tabbed[]> {
+  return (await readTabWatches()).map((watch) => ({ address: watch.address, title: watch.title, seconds: watch.seconds, length: watch.length, at: Date.parse(watch.lastAt) }));
+}
+
 /** `songs`: given by a caller that already holds the shelf (UP NEXT); otherwise read here, so FOR YOU and MEDIA's feed hear likes and BARRs too. */
 export async function readLearned(userId: string, songs?: { liked?: readonly SongSaid[]; barred?: readonly SongSaid[] }, plays?: readonly Play[]): Promise<Learned> {
   try {
-    const [read, pages, said] = await Promise.all([
+    const [read, pages, said, tabbed] = await Promise.all([
       plays ?? readPlays(300).catch(() => [] as Play[]),
       browsed(userId).catch(() => [] as Browsed[]),
       songs ?? songsSaid(userId).catch(() => ({ liked: [], barred: [] })),
+      inTabs().catch(() => [] as Tabbed[]),
     ]);
-    return learn({ plays: read, browsed: pages, liked: said.liked, barred: said.barred, now: Date.now() });
+    return learn({ plays: read, browsed: pages, liked: said.liked, barred: said.barred, tabbed, now: Date.now() });
   } catch {
     return NOTHING_LEARNED;
   }

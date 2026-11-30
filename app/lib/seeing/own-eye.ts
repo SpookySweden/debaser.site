@@ -436,3 +436,10 @@ export async function ownEyeBack(): Promise<RealTrip | null> {
 export async function openInOwnEye(address: string, where: 'tab' | 'machine' = 'tab'): Promise<void> {
   await say({ see: 'open', address, in: where });
 }
+
+/**
+ * UP NEXT's two extension asks (SPEC-up-next.md steps 8 and 9; the UP NEXT lane's, `app/lib/watch/tab-watches.ts` and
+ * `app/lib/web/youtube-own-lists.ts`): one message, its answer as it came, null when none came. Callers take only fields of a known
+ * shape and size from it.
+ */
+export const askOwnEye = (message: Record<string, unknown>, wait = 1500): Promise<unknown> => say(message, talkingTo, wait);
