@@ -243,6 +243,25 @@ same(history.waysFrom(1, 3), 'both', 'in the middle: both');
 same(history.waysFrom(2, 3), 'back', 'at the end: only back');
 same(history.waysFrom(-1, 0), 'none', 'not in the list: quiet');
 same(history.siteHistoryServerWays(), 'none', 'the server draws them quiet');
+// The arrows are told of a new entry a microtask late: the browser raises the event while Next is inside a
+// `useInsertionEffect`, where React refuses a redraw (2026-11-30).
+{
+  const real = globalThis.queueMicrotask;
+  const later = [];
+  const heard = [];
+  global.window.navigation = { addEventListener: (type, listener) => heard.push(listener), removeEventListener: (type, listener) => heard.splice(heard.indexOf(listener), 1) };
+  globalThis.queueMicrotask = (job) => void later.push(job);
+  let told = 0;
+  const stop = history.subscribeToSiteHistory(() => (told += 1));
+  heard[0]();
+  same(told, 0, 'nothing is redrawn while the address is being written');
+  later.splice(0).forEach((job) => job());
+  same(told, 1, 'then the arrows are told');
+  stop();
+  same(heard.length, 0, 'and stopping lets go of the very listener that was added');
+  globalThis.queueMicrotask = real;
+  delete global.window.navigation;
+}
 global.window.sessionStorage = { getItem: () => null, setItem: () => undefined };
 history.savePlace('entry-1', 'page', 400);
 history.savePlace('entry-2', 'page', 90);

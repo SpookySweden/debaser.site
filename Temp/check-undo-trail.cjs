@@ -217,4 +217,36 @@ assert.ok(read('app/components/WebStream.tsx').includes('data-undo-picks="ORDER"
 const stream = read('app/components/WebStream.tsx');
 assert.doesNotMatch(stream, /data-quick-picks data-undo-picks|data-top-row data-undo-picks/, 'the quick picks and the top row are not marked themselves');
 
+// 11. A link's address is written from inside Next's `useInsertionEffect` (2026-11-30: "useInsertionEffect must not schedule
+// updates"): the trail takes the page change in at once, but tells whoever draws the arrows only a microtask later.
+{
+  const { startUndoTrail, subscribeToUndoTrail, undoTrailState } = require('./undo-trail-out/lib/ui/undo-trail.js');
+  const real = globalThis.queueMicrotask;
+  const later = [];
+  let entryChanged = null;
+  const navigation = { currentEntry: { index: 0 }, entries: () => [1, 2], addEventListener: (type, listener) => void (entryChanged = listener) };
+  const location = { pathname: '/forum', search: '' };
+  globalThis.window = { navigation, location, addEventListener: () => undefined };
+  globalThis.document = { addEventListener: () => undefined };
+  globalThis.queueMicrotask = (job) => void later.push(job);
+  startUndoTrail();
+  let told = 0;
+  subscribeToUndoTrail(() => (told += 1));
+  navigation.currentEntry = { index: 1 };
+  location.pathname = '/media';
+  entryChanged();
+  assert.equal(told, 0, 'nothing is redrawn while the address is being written');
+  later.splice(0).forEach((job) => job());
+  assert.deepEqual([told, undoTrailState().steps, undoTrailState().undoKind], [1, 1, 'page'], 'then the page change is a step');
+  navigation.currentEntry = { index: 0 };
+  location.pathname = '/forum';
+  entryChanged();
+  assert.equal(told, 1, 'going back some other way waits the same way');
+  later.splice(0).forEach((job) => job());
+  assert.deepEqual([told, undoTrailState().steps], [2, 0], 'and then the trail forgets that step');
+  globalThis.queueMicrotask = real;
+  delete globalThis.window;
+  delete globalThis.document;
+}
+
 console.log('undo trail: newest first, redo in reverse, a new step clears redo, gone steps and sent things stepped past, 100 long: OK');

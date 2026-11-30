@@ -45,8 +45,11 @@ export const siteHistoryServerWays = (): SiteHistoryWays => 'none';
 export function subscribeToSiteHistory(listener: () => void): () => void {
   const navigation = navigationNow();
   if (navigation === null) return () => undefined;
-  navigation.addEventListener('currententrychange', listener);
-  return () => navigation.removeEventListener('currententrychange', listener);
+  // Told a moment late (a microtask) on purpose: Next writes the address from inside a `useInsertionEffect`, the browser
+  // raises this event during that write, and React refuses a redraw asked for from there.
+  const later = () => queueMicrotask(listener);
+  navigation.addEventListener('currententrychange', later);
+  return () => navigation.removeEventListener('currententrychange', later);
 }
 
 /**

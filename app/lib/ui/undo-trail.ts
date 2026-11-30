@@ -569,8 +569,10 @@ function onEntryChange(): void {
   }
   // A new entry is a step. The same entry with a new address is a window's query being spent, not a page change. An entry
   // further back, reached some other way (the browser's own key), means the trail's newer steps no longer follow from here.
-  if (index > was && was >= 0 && path !== from) trail.record(pageStep(from, path));
-  else if (index < was) trail.wentBackOutside();
+  // The address is read now; the trail (which redraws the arrows) is told a microtask later, because a link's address is
+  // written from inside Next's `useInsertionEffect`, where React refuses a redraw.
+  if (index > was && was >= 0 && path !== from) queueMicrotask(() => trail.record(pageStep(from, path)));
+  else if (index < was) queueMicrotask(() => trail.wentBackOutside());
 }
 
 function showNoticeBriefly(): void {

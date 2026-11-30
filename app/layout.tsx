@@ -84,7 +84,9 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${FACE_VARIABLES} h-full`}>
+    // `suppressHydrationWarning`: the script below marks <html> (theme, cursor, background) before React loads, on purpose, so
+    // this one element differs from what the server sent. It covers <html> alone, nothing inside it.
+    <html lang="en" className={`${FACE_VARIABLES} h-full`} suppressHydrationWarning>
       {/* The theme, before the browser has anything to paint. It is generated from the theme library
           (`themeBootScript`), so the values cannot drift from the ones `ThemeHost` writes a moment
           later - and it exists because those writes land in a React effect, which is one painted frame
