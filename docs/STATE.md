@@ -119,6 +119,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the browser, the epub route as fallback; the list is `app/lib/books/standard-ebooks-data.ts`, re-made by
   `node scripts/standard-ebooks-list.cjs` (by hand; new books only appear after a re-run). Steps 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK. None of AUTOPLAY, thumbs,
   the algorithm or the reader has been tried with Luke's own account.
+- BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
+  first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
+  line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
+  line says. Through the house's eye the pictures are signed by the house, never hotlinked. Proved on a local mock server
+  (`scripts/drive-see.cjs` lenses phase); not seen by Luke yet. Stages 2-5 (doors, + ROOM key, FROM YOUR BROWSING, the ADHD
+  pass) to come.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in
@@ -156,7 +162,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   says so once. Proved on pretend sites (`scripts/drive-see-signin.cjs`); a site renewing a rotating Lax pass inside the frame signs
   out in its own tab too. 0.9.4 (R1130-17): each copy lasts a day at most, renewed when BROWSER shows the site (a DEFAULT the
   coordinator took 2026-11-30, not yet Luke's choice); a site's leave taken away in the browser's own settings leaves its copies
-  (the browser refuses the extension that site's cookies, measured), so they end within the day or go once it may act there again. HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
+  (the browser refuses the extension that site's cookies, measured), so they end within the day or go once it may act there again.
+  YouTube's copies made YouTube's loader answer a sign-in page on SERVER (R1130-34, 2026-11-30): copying is OFF in Luke's Edge
+  there until UP NEXT's extension fix; the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
+  script is loaded by the file `/api/watch/youtube-widget` names; drive `scripts/drive-yt-fallback.cjs`, red then green). HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
   page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.4 (live 99eec6bb) and takes one look at
