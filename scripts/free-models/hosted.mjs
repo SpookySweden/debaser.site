@@ -77,6 +77,44 @@ function moneyGuard(stateDir, most) {
   };
 }
 
+/*
+ * Benches, one per MODEL (R1130-75 step 1): a rate limit on one model sets that model aside until it lifts, and the
+ * host's other models keep working. The switchboard sets the whole host aside only when every model is benched, and only
+ * until the first one comes back. Kept in benches.json beside limits.json, so every session sees them.
+ */
+function benches(stateDir, host) {
+  const memory = {};
+  const file = stateDir ? join(stateDir, 'benches.json') : null;
+  const read = () => {
+    if (!file) return memory;
+    try {
+      return JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+  return {
+    /** Seconds left on the model's bench, or 0. */
+    left(model, now = Date.now()) {
+      const until = read()[`${host}|${model}`]?.until ?? 0;
+      return until > now ? Math.ceil((until - now) / 1000) : 0;
+    },
+    bench(model, seconds, why) {
+      const all = read();
+      const now = Date.now();
+      for (const [key, value] of Object.entries(all)) if (!(value.until > now)) delete all[key];
+      all[`${host}|${model}`] = { until: now + Math.max(1, seconds) * 1000, why };
+      if (!file) return Object.assign(memory, all);
+      try {
+        mkdirSync(stateDir, { recursive: true });
+        writeFileSync(file, JSON.stringify(all, null, 2));
+      } catch {
+        // Not worth failing a call over.
+      }
+    },
+  };
+}
+
 /** Seconds until a refusal lifts: the header, or what the body says, else `fallback`. */
 function liftsIn(response, body, fallback) {
   const header = Number(response.headers.get('retry-after'));
@@ -96,7 +134,8 @@ async function call(url, headers, body, maxMs) {
 }
 
 /** Tries each model in turn: a model that is gone, refused or over its own limit gives way to the next. */
-function hosted({ name, keyName, key, models, request, read, most, guard }) {
+function hosted({ name, keyName, key, models, request, read, most, guard, stateDir }) {
+  const bench = benches(stateDir, name);
   return {
     name,
     outside: true,
@@ -107,7 +146,10 @@ function hosted({ name, keyName, key, models, request, read, most, guard }) {
       if (hold) throw new Skip(hold, 3600);
       let last = new Skip('no model of the list answered', 600);
       const until = Date.now() + maxMs;
-      for (const [index, model] of models.entries()) {
+      const benched = models.map((model) => bench.left(model));
+      if (models.length && benched.every((seconds) => seconds > 0)) throw new Skip('every model is rate limited', Math.min(...benched));
+      const open = models.filter((_, index) => !benched[index]);
+      for (const [index, model] of open.entries()) {
         // A model that hangs must not spend the whole job's time: each gets a share of what is left.
         const left = until - Date.now();
         if (left < 1000) break;
@@ -115,7 +157,7 @@ function hosted({ name, keyName, key, models, request, read, most, guard }) {
         const { url, headers, body } = request(model, system, prompt);
         let reply;
         try {
-          reply = await call(url, headers, body, Math.ceil(left / Math.min(3, models.length - index)));
+          reply = await call(url, headers, body, Math.ceil(left / Math.min(3, open.length - index)));
         } catch (error) {
           last = error;
           continue;
@@ -139,10 +181,17 @@ function hosted({ name, keyName, key, models, request, read, most, guard }) {
         if (response.status < 500) guard?.refused(text);
         if (response.status === 401) throw new Skip('the key was refused', 3600);
         if (response.status === 402) throw new Skip('no free usage left', 6 * 3600);
-        if (response.status === 429) last = new Skip('rate limited', liftsIn(response, text, 900));
-        else if ([400, 403, 404, 413].includes(response.status)) last = new Skip(`${model} refused the request (${response.status})`, 600);
+        if (response.status === 429) {
+          // This model only: the others of the host are still asked, now and in later calls.
+          const seconds = liftsIn(response, text, 900);
+          bench.bench(model, seconds, 'rate limited');
+          last = new Skip('rate limited', Math.min(seconds, 60));
+        } else if ([400, 403, 404, 413].includes(response.status)) last = new Skip(`${model} refused the request (${response.status})`, 600);
         else last = new Skip(`it answered ${response.status}`, 60);
       }
+      // Every model now benched: the host waits only until the first comes back.
+      const now = models.map((model) => bench.left(model));
+      if (models.length && now.every((seconds) => seconds > 0)) throw new Skip('rate limited', Math.min(...now));
       throw last;
     },
   };
@@ -159,6 +208,7 @@ const turns = (system, prompt) => [{ role: 'system', content: system }, { role: 
 export function geminiProvider({ key, base = 'https://generativelanguage.googleapis.com', models = MODELS.gemini, stateDir, day = GEMINI_DAY } = {}) {
   return hosted({
     guard: moneyGuard(stateDir, day),
+    stateDir,
     name: 'gemini',
     keyName: 'GEMINI_API_KEY',
     key,
@@ -177,8 +227,9 @@ export function geminiProvider({ key, base = 'https://generativelanguage.googlea
   });
 }
 
-export function groqProvider({ key, base = 'https://api.groq.com', models = MODELS.groq } = {}) {
+export function groqProvider({ key, base = 'https://api.groq.com', models = MODELS.groq, stateDir } = {}) {
   return hosted({
+    stateDir,
     name: 'groq',
     keyName: 'GROQ_API_KEY',
     key,
@@ -193,8 +244,9 @@ export function groqProvider({ key, base = 'https://api.groq.com', models = MODE
   });
 }
 
-export function openRouterProvider({ key, base = 'https://openrouter.ai', models = MODELS.openrouter } = {}) {
+export function openRouterProvider({ key, base = 'https://openrouter.ai', models = MODELS.openrouter, stateDir } = {}) {
   return hosted({
+    stateDir,
     name: 'openrouter',
     keyName: 'OPENROUTER_API_KEY',
     key,

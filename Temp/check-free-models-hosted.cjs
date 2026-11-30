@@ -71,6 +71,27 @@ async function main() {
   const refused = await why(groqProvider({ key: 'stand-in', base, models: ['m1', 'm2'] }));
   ok('a refused key stops at once', /key was refused/.test(refused?.message) && hits.length === 1);
 
+  // R1130-75 (1): a rate limit benches that MODEL, not the host; the host waits only when every model is benched.
+  const benchDir = mkdtempSync(join(tmpdir(), 'fm-bench-'));
+  const pair = () => openRouterProvider({ key: 'stand-in', base, models: ['vendor/a:free', 'vendor/b:free'], stateDir: benchDir });
+  behaviour = (hit) => (hit.body.model === 'vendor/a:free' ? { status: 429, headers: { 'retry-after': '300' } } : { body: chat });
+  hits.length = 0;
+  const firstGo = await pair().ask(request);
+  ok('a 429 on model A: model B of the same host answers', firstGo.model === 'vendor/b:free' && hits.length === 2, `${firstGo.model} ${hits.length}`);
+  hits.length = 0;
+  const secondGo = await pair().ask(request);
+  ok('and later calls (any session) skip A until its limit lifts, asking B straight away', secondGo.model === 'vendor/b:free' && hits.length === 1 && hits[0].body.model === 'vendor/b:free', hits.map((h) => h.body.model).join());
+  behaviour = () => ({ status: 429, headers: { 'retry-after': '40' } });
+  hits.length = 0;
+  const allBenched = await why(pair());
+  ok('when the last open model is limited too, the host waits only until the first comes back', allBenched?.message === 'rate limited' && allBenched.forSeconds === 40 && hits.length === 1, `${allBenched?.message} ${allBenched?.forSeconds} ${hits.length}`);
+  hits.length = 0;
+  const nothingOpen = await why(pair());
+  ok('with every model benched nothing is sent', /every model/.test(nothingOpen?.message) && nothingOpen.forSeconds > 0 && nothingOpen.forSeconds <= 40 && hits.length === 0, `${nothingOpen?.message} ${nothingOpen?.forSeconds} ${hits.length}`);
+  behaviour = (hit) => (hit.body.model === 'vendor/c:free' ? { status: 429, headers: { 'retry-after': '900' } } : { status: 503 });
+  const mixed = await why(openRouterProvider({ key: 'stand-in', base, models: ['vendor/d:free', 'vendor/c:free'] }));
+  ok('one model limited and another merely down: the host is not set aside for the long limit', mixed?.forSeconds <= 60, `${mixed?.message} ${mixed?.forSeconds}`);
+
   hits.length = 0;
   behaviour = () => ({ body: chat });
   const o = await openRouterProvider({ key: 'stand-in', base, models: ['vendor/paid-model', 'vendor/model:free'] }).ask(request);
@@ -89,6 +110,7 @@ async function main() {
   const free = await why(gemini(dir));
   ok('a free-tier limit is just a limit, billing words and all', free?.message === 'rate limited' && gemini(dir).available() === null, free?.message);
   behaviour = () => quota('GenerateRequestsPerDayPerProjectPerModel-PaidTier1');
+  dir = fresh(); // the free-tier refusal above benched both models there
   hits.length = 0;
   const paid = await why(gemini(dir));
   ok('a quota that is not the free tier\'s stops at once', /held back/.test(paid?.message) && hits.length === 1, paid?.message);

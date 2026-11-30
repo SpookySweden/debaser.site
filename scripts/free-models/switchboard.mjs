@@ -59,8 +59,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
     localProvider({ stateDir: state.dir }),
     ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root), stateDir: state.dir }),
     geminiProvider({ key: envValue('GEMINI_API_KEY', root), stateDir: state.dir }),
-    groqProvider({ key: envValue('GROQ_API_KEY', root) }),
-    openRouterProvider({ key: envValue('OPENROUTER_API_KEY', root) }),
+    groqProvider({ key: envValue('GROQ_API_KEY', root), stateDir: state.dir }),
+    openRouterProvider({ key: envValue('OPENROUTER_API_KEY', root), stateDir: state.dir }),
   ];
   const byName = new Map(all.map((provider) => [provider.name, provider]));
   const known = secrets ?? knownSecrets(envFiles(root, mainRoot(root)));
