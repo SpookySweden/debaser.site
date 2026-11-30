@@ -30,9 +30,11 @@ working sessions' status notes.
   words the old untagged search results and saved items (Luke, 2026-11-30: "Local model tags the old backlog"), by hand for
   now, only while the PC is idle; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku keeps
   tagging new items.
-- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-3 of 8: `npm run ask` and the `free-models` tools
-  (`.mcp.json`) put questions and repo files to the gaming PC's model; sessions plan to use them (core.md "Use
-  everything"). Keys and `.env*` are refused; database things never leave the house; drafts only. The PC task "DEBASER
+- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-3 and 5 of 8: `npm run ask` and the `free-models` tools
+  (`.mcp.json`) put questions and repo files to the gaming PC's model, then to Groq, Gemini and OpenRouter's free tiers
+  (keys in `.env.local`, 2026-11-30); sessions plan to use them (core.md "Use everything"). Keys and `.env*` are
+  refused; database things never leave the house; drafts only. Gemini: billing stays off (his choice 2026-11-30, "Keep
+  billing off"); not visible from code, so its plan shown beside the key in AI Studio is the proof. The PC task "DEBASER
   free models guard" takes the model off the graphics card while a Steam or League game runs (proved 2026-11-30 with
   stand-ins, under 3 s). While it runs, `local-tagging` by hand refuses ("already running"): the filler lends it the
   card instead. Ollama's hosted models: his account has no free allowance (every one answered "add usage credits",

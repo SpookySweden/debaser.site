@@ -1,0 +1,138 @@
+/*
+ * FREE MODELS step 5: Gemini, Groq and OpenRouter against a stand-in on this machine (no key, no outside call).
+ * What matters: only free things are ever asked, a busy model gives way to the next, limits are honoured.
+ */
+const { mkdtempSync } = require('node:fs');
+const { createServer } = require('node:http');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const ROOT = join(__dirname, '..');
+const load = (name) => import(pathToFileURL(join(ROOT, 'scripts', 'free-models', name)).href);
+
+let passed = 0;
+let failed = 0;
+const ok = (name, truth, detail = '') => {
+  if (truth) passed += 1;
+  else {
+    failed += 1;
+    console.log(`FAIL ${name}${detail ? `: ${detail}` : ''}`);
+  }
+};
+
+async function main() {
+  const { geminiProvider, groqProvider, openRouterProvider } = await load('hosted.mjs');
+  const hits = [];
+  let behaviour = () => ({ status: 500 });
+  const server = createServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk) => (raw += chunk));
+    request.on('end', () => {
+      const hit = { url: request.url, headers: request.headers, body: JSON.parse(raw || '{}') };
+      hits.push(hit);
+      const answer = behaviour(hit);
+      if (answer.hang) return;
+      response.writeHead(answer.status ?? 200, { 'Content-Type': 'application/json', ...(answer.headers ?? {}) });
+      response.end(JSON.stringify(answer.body ?? {}));
+    });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = { system: 'Be brief.', prompt: 'a question', maxMs: 5000, estTokens: 20 };
+  const why = (provider, more) => provider.ask({ ...request, ...more }).then(() => null, (error) => error);
+
+  ok('no key means absent, each by its own line name', /GEMINI_API_KEY/.test(geminiProvider({ key: '' }).available()) && /GROQ_API_KEY/.test(groqProvider({ key: '' }).available()) && /OPENROUTER_API_KEY/.test(openRouterProvider({ key: '' }).available()));
+  ok('all three are marked as outside the house', [geminiProvider({}), groqProvider({}), openRouterProvider({})].every((p) => p.outside === true));
+
+  const gem = { candidates: [{ content: { parts: [{ text: 'thinking...', thought: true }, { text: 'an answer' }] } }], usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 3 } };
+  behaviour = (hit) => (hit.url.includes('gemini-a') ? { status: 503 } : { body: gem });
+  const g = await geminiProvider({ key: 'stand-in', base, models: ['gemini-a', 'gemma-b'] }).ask(request);
+  ok('a busy Gemini model gives way to the next; thinking is left out', g.text === 'an answer' && g.model === 'gemma-b' && g.tokensIn === 7 && g.tokensOut === 3, JSON.stringify(g));
+  ok('Gemini gets the key as a header, never in the address', hits.every((h) => h.headers['x-goog-api-key'] === 'stand-in' && !h.url.includes('stand-in')));
+  ok('Gemma gets the instruction in front of the question', !hits[1].body.systemInstruction && hits[1].body.contents[0].parts[0].text.startsWith('Be brief.') && !!hits[0].body.systemInstruction);
+
+  behaviour = (hit) => (hit.url.includes('slow') ? { hang: true } : { body: gem });
+  const second = await geminiProvider({ key: 'stand-in', base, models: ['slow', 'quick'] }).ask({ ...request, maxMs: 4000 }).catch((error) => error);
+  ok('a model that hangs gives way to the next, inside the same job', second.model === 'quick', second.message);
+
+  const chat = { choices: [{ message: { content: 'an answer' } }], usage: { prompt_tokens: 5, completion_tokens: 2 } };
+  hits.length = 0;
+  behaviour = () => ({ body: chat });
+  const long = await why(groqProvider({ key: 'stand-in', base }), { estTokens: 9000 });
+  ok('Groq is not sent more than its free limit takes', /too long/.test(long?.message) && hits.length === 0);
+  const q = await groqProvider({ key: 'stand-in', base, models: ['m1'] }).ask(request);
+  ok('Groq answers through its chat shape', q.text === 'an answer' && q.tokensIn === 5 && hits[0].headers.authorization === 'Bearer stand-in' && hits[0].url === '/openai/v1/chat/completions');
+  behaviour = () => ({ status: 429, headers: { 'retry-after': '33' } });
+  const limited = await why(groqProvider({ key: 'stand-in', base, models: ['m1', 'm2'] }));
+  ok('a rate limit says how long to leave it alone', limited?.message === 'rate limited' && limited.forSeconds === 33, `${limited?.message} ${limited?.forSeconds}`);
+  behaviour = () => ({ status: 401 });
+  hits.length = 0;
+  const refused = await why(groqProvider({ key: 'stand-in', base, models: ['m1', 'm2'] }));
+  ok('a refused key stops at once', /key was refused/.test(refused?.message) && hits.length === 1);
+
+  hits.length = 0;
+  behaviour = () => ({ body: chat });
+  const o = await openRouterProvider({ key: 'stand-in', base, models: ['vendor/paid-model', 'vendor/model:free'] }).ask(request);
+  ok('OpenRouter is only ever asked for a free model', o.model === 'vendor/model:free' && hits.length === 1 && hits[0].body.model === 'vendor/model:free');
+  ok('and is told it may cost nothing', hits[0].body.provider?.max_price?.prompt === 0 && hits[0].body.provider?.max_price?.completion === 0);
+  hits.length = 0;
+  const nothing = await why(openRouterProvider({ key: 'stand-in', base, models: ['vendor/paid-model'] }));
+  ok('with no free model listed nothing is asked', !!nothing && hits.length === 0);
+
+  // Money: the free tier's own refusal is only a limit; anything else about quota or billing holds Gemini back.
+  const quota = (id) => ({ status: 429, body: { error: { message: 'You exceeded your current quota, please check your plan and billing details.', details: [{ violations: [{ quotaId: id }] }] } } });
+  const fresh = () => mkdtempSync(join(tmpdir(), 'fm-hosted-'));
+  const gemini = (stateDir, more) => geminiProvider({ key: 'stand-in', base, models: ['g1', 'g2'], stateDir, ...more });
+  let dir = fresh();
+  behaviour = () => quota('GenerateRequestsPerDayPerProjectPerModel-FreeTier');
+  const free = await why(gemini(dir));
+  ok('a free-tier limit is just a limit, billing words and all', free?.message === 'rate limited' && gemini(dir).available() === null, free?.message);
+  behaviour = () => quota('GenerateRequestsPerDayPerProjectPerModel-PaidTier1');
+  hits.length = 0;
+  const paid = await why(gemini(dir));
+  ok('a quota that is not the free tier\'s stops at once', /held back/.test(paid?.message) && hits.length === 1, paid?.message);
+  hits.length = 0;
+  behaviour = () => ({ body: gem });
+  const after = await why(gemini(dir));
+  ok('and stays held, for every later session, with nothing sent', /held back/.test(after?.message) && /held back/.test(gemini(dir).available()) && hits.length === 0, after?.message);
+  behaviour = () => ({ status: 400, body: { error: { message: 'Please enable billing on your project.' } } });
+  dir = fresh();
+  await why(gemini(dir));
+  ok('a refusal that mentions billing holds it too', /held back/.test(gemini(dir).available()));
+  behaviour = () => ({ status: 503, body: { error: { message: 'billing service is busy' } } });
+  dir = fresh();
+  await why(gemini(dir));
+  ok('a server fault holds nothing', gemini(dir).available() === null);
+  dir = fresh();
+  behaviour = () => ({ body: gem });
+  await gemini(dir, { day: { requests: 1, tokensIn: 1000 } }).ask(request);
+  hits.length = 0;
+  const capped = await why(gemini(dir, { day: { requests: 1, tokensIn: 1000 } }));
+  ok('past our own daily ceiling nothing is sent', /daily ceiling/.test(capped?.message) && hits.length === 0, capped?.message);
+
+  const { CHAINS } = await load('switchboard.mjs');
+  ok('every kind of job can reach all three', Object.values(CHAINS).every((chain) => ['gemini', 'groq', 'openrouter'].every((name) => chain.includes(name))));
+  const { makeSwitchboard } = await load('switchboard.mjs');
+  const names = makeSwitchboard({ secrets: [], state: { record() {}, blocked: () => null, dir: require('node:os').tmpdir() } }).providers.map((p) => p.name);
+  ok('the switchboard has all five', ['local', 'ollama-cloud', 'gemini', 'groq', 'openrouter'].every((n) => names.includes(n)), names.join());
+
+  // A long read goes to Gemini first; a short one keeps the usual order; local-only work never leaves.
+  const asked = [];
+  const fake = (name, outside) => ({ name, outside, available: () => null, ask: async () => (asked.push(name), { text: 'x', model: 'm', tokensIn: 1, tokensOut: 1 }) });
+  const board = makeSwitchboard({ secrets: [], providers: [fake('local', false), fake('gemini', true), fake('groq', true)], state: { record() {}, blocked: () => null, block() {} } });
+  await board.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok' });
+  await board.ask('explain', { text: 'word '.repeat(20_000), privacy: 'outside-ok' });
+  await board.ask('explain', { text: 'word '.repeat(20_000) });
+  ok('short reads stay local, long ones go to Gemini, private ones stay home', asked.join() === 'local,gemini,local', asked.join());
+
+  server.closeAllConnections();
+  server.close();
+  console.log(`free models (hosted): ${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((error) => {
+  console.log(`FAIL the check itself broke: ${error.stack}`);
+  process.exit(1);
+});

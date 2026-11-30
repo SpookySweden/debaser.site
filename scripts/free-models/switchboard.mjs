@@ -8,19 +8,22 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { envFiles, inspect, knownSecrets, Refused } from './guard.mjs';
+import { geminiProvider, groqProvider, openRouterProvider } from './hosted.mjs';
 import { localProvider, ollamaCloudProvider, Skip } from './providers.mjs';
 import { makeState } from './state.mjs';
 
 export { Refused };
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** The order tried, per kind of job. Names with no provider yet (step 5) are passed over. */
+/** The order tried, per kind of job. A provider with no key in .env.local is passed over. */
 export const CHAINS = {
   explain: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
   summarise: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
   question: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
   code: ['ollama-cloud', 'gemini', 'local', 'groq', 'openrouter'],
 };
+/** A longer read than this goes to Gemini first (SPEC: long multi-file reads), when it may leave the house. */
+export const LONG_TOKENS = 10_000;
 
 const SYSTEMS = {
   explain: 'You explain code and documents to a busy engineer. Be brief and concrete: what it does, what calls it or what it touches, anything surprising. Name line numbers when they help. Say "not sure" rather than guess.',
@@ -52,7 +55,13 @@ const estimateTokens = (text) => Math.ceil(text.length / 3.5);
 const numbered = (content) => content.split('\n').map((line, i) => `${i + 1}\t${line}`).join('\n');
 
 export function makeSwitchboard({ root = ROOT, state = makeState(), providers, secrets } = {}) {
-  const all = providers ?? [localProvider({ stateDir: state.dir }), ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root), stateDir: state.dir })];
+  const all = providers ?? [
+    localProvider({ stateDir: state.dir }),
+    ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root), stateDir: state.dir }),
+    geminiProvider({ key: envValue('GEMINI_API_KEY', root), stateDir: state.dir }),
+    groqProvider({ key: envValue('GROQ_API_KEY', root) }),
+    openRouterProvider({ key: envValue('OPENROUTER_API_KEY', root) }),
+  ];
   const byName = new Map(all.map((provider) => [provider.name, provider]));
   const known = secrets ?? knownSecrets(envFiles(root, mainRoot(root)));
   const caller = process.env.FM_CALLER ?? '';
@@ -82,7 +91,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const started = Date.now();
       const tried = [];
 
-      for (const name of chain) {
+      const order = estTokens > LONG_TOKENS ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
+      for (const name of order) {
         const provider = byName.get(name);
         if (!provider) continue;
         // The guard's word is final: nothing hosted sees local-only work, whatever the caller asked.
