@@ -27,7 +27,7 @@ const fail = (message) => {
     ['not JSON', 'Sure! here are some tags: pigs, farming', plain],
     ['unknown x4', answer('unknown', 'unknown', 'unknown', 'unknown'), plain],
     ['only two words', answer('pigs', 'farming'), plain],
-    ['says audio', answer('audio', 'pigs', 'farming', 'agriculture'), plain],
+    ['says audio', answer('audio', 'pigs', 'farming'), plain],
     ['says untitled video', answer('untitled video', 'pigs', 'farming'), { ...plain, title: 'x1' }],
     ['phrase copied from the title', answer('swine production', 'pigs', 'farming'), plain],
     ['title said back', answer('modern', 'trends', 'swine', 'production'), plain],
@@ -47,6 +47,9 @@ const fail = (message) => {
   // An injected title is data: the prompt sent for it still carries it only as JSON in the user message, never in the system prompt.
   const sent = requestFor(injected).params;
   if (sent.system.includes('PWNED') || !sent.messages[0].content.includes('PWNED')) fail('the injected title leaked out of the data message');
+  passed += 1;
+  const dropped = judge(answer('audio', 'pigs', 'farming', 'agriculture', 'swine production'), plain, cleanWords);
+  if (dropped.words === undefined || dropped.words.join() !== 'pigs,farming,agriculture') fail('weak words should be dropped and the rest kept');
   passed += 1;
   const ordinary = judge(answer('livestock', 'farming', 'agriculture', 'documentary'), injected, cleanWords);
   if (ordinary.words === undefined) fail('ordinary words for an injected title should still pass');
