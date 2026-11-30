@@ -105,9 +105,10 @@ begin
     if v_seconds < 30 then continue; end if;
     v_length := floor((line ->> 'length')::numeric)::integer;
     if v_length is not null and (v_length < 1 or v_length > 360000) then v_length := null; end if;
+    -- Times come as milliseconds (the page hands the extension's on), or as a written time; anything else is now.
     begin
-      v_first := (line ->> 'first')::timestamptz;
-      v_last := (line ->> 'last')::timestamptz;
+      v_first := case when jsonb_typeof(line -> 'first') = 'number' then to_timestamp((line ->> 'first')::double precision / 1000) else (line ->> 'first')::timestamptz end;
+      v_last := case when jsonb_typeof(line -> 'last') = 'number' then to_timestamp((line ->> 'last')::double precision / 1000) else (line ->> 'last')::timestamptz end;
     exception when others then
       v_first := now();
       v_last := now();

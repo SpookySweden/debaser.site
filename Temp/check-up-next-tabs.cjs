@@ -127,6 +127,7 @@ check('the table is the owner’s own, written only through its checked function
   assert.match(sql, /interval '90 days'/);
   assert.match(sql, /2000/);
   assert.match(sql, /seconds >= 30|seconds < 30/);
+  assert.match(sql, /jsonb_typeof\(line -> 'first'\) = 'number' then to_timestamp/, 'the extension’s millisecond times are read as times, not dropped to now');
 });
 
 // --- step 9: Watch Later and history -------------------------------------------------------------------------------

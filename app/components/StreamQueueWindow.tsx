@@ -1755,6 +1755,8 @@ function MineResults({
           [ ◀ ADDITIONS ]
         </button>
       </div>
+      {/* One place in every state, so what it last said stays while the lists are read again. */}
+      {ownKey}
       {read === null ? (
         <p className="font-bold">READING YOUR YOUTUBE...</p>
       ) : read.state === 'signed-out' ? (
@@ -1771,12 +1773,9 @@ function MineResults({
             [ LINK YOUTUBE ]
           </button>
           <p>GOOGLE OPENS IN THIS TAB AND BRINGS YOU BACK TO MEDIA, SO YOU LEAVE THIS PAGE. THEN OPEN YOUR ROOM AND PRESS YOUR YOUTUBE AGAIN.</p>
-          <p className="font-bold">OR, WITH THE DEBASER EXTENSION:</p>
-          {ownKey}
         </>
       ) : (
         <>
-          {ownKey}
           {!read.linked ? (
             <button type="button" className={`${PLATE} w-fit`} onClick={onLink} data-mine-link {...explain('Asks Google to let this site read your YouTube: your likes, channels and playlists.', 'Read only. It is the same link as on the MEDIA page. Google opens in this tab.')}>
               [ LINK YOUTUBE ]
