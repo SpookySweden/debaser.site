@@ -7,7 +7,7 @@
  *   node scripts/drive-forumfix.cjs --base http://localhost:<port> [--out Temp/browse/forumfix] [--measure]
  *
  *   1. "HAD AN ACCOUNT?" never opens by itself (FIRSTVISIT, 2026-11-20: a first visit gets the desktop tour): a quiet line in
- *      the board's PROFILE panel and in the LOG IN box opens it; /account never opens it over the login form.
+ *      the LOG IN box opens it (not on the board since 2026-11-30); /account never opens it over the login form.
  *   2. Every forum key has a hit area of at least 24px each way (measured by asking the page what is under the
  *      pointer across a 24px square around each key's centre).
  *   3. Auto-made STREAM records stay off the main board; [ STREAMS ] lists them; a record with a reply is back.
@@ -136,31 +136,23 @@ async function lostWindowOpen(page, wait = 4000) {
 
 async function item1(browser) {
   // Changed on purpose 2026-11-20 (FIRSTVISIT, Luke: "replace the full-page 'HAD AN ACCOUNT?' pop-up with a short guided tour of
-  // the desktop"): a first visit is toured, never asked; the offer is a quiet line in the board's PROFILE panel that opens the window.
-  console.log('1. HAD AN ACCOUNT? never by itself: a quiet line on the board, never over the login form');
+  // the desktop"): a first visit is toured, never asked; the offer is a quiet line that opens the window.
+  console.log('1. HAD AN ACCOUNT? never by itself: a quiet line in the LOG IN box, never over the login form');
   const { context, page, liveHits } = await newPage(browser, { tour: true });
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   const toured = await page.locator('[data-tour-card]').waitFor({ timeout: 60000 }).then(() => true, () => false);
   check(toured, 'a first visit on /forum gets the desktop tour');
   check(!(await lostWindowOpen(page, 3000)), 'and no HAD AN ACCOUNT? pop-up');
   if (toured) await page.locator('[data-tour-skip]').click();
-  const line = page.getByRole('button', { name: '[ GET IT BACK ]' });
-  const hasLine = await line.first().waitFor({ timeout: 30000 }).then(() => true, () => false);
-  check(hasLine, "the board's PROFILE panel carries the quiet line: HAD AN ACCOUNT BEFORE 6 NOVEMBER? [ GET IT BACK ]");
-  await page.screenshot({ path: join(OUT, 'board-quiet-line.png') });
-  if (hasLine) {
-    await line.first().click();
-    const opened = await lostWindowOpen(page, 10000);
-    check(opened, 'pressing it opens the window (asked for)');
-    if (opened) await lostWindow(page).getByRole('button', { name: '[ NOT NOW ]' }).click();
-    check(!(await lostWindowOpen(page, 2000)), 'NOT NOW closes it');
-  }
-  for (const path of ['/media', '/stream', '/forum']) {
+  // Changed on purpose 2026-11-30 (R1130-61, Luke: "the 6 November line shows only inside LOG IN"): none on the board.
+  for (const path of ['/forum', '/media', '/stream', '/forum']) {
     await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
     await page.locator('[data-top-bar]').waitFor({ timeout: 60000 });
+    await sleep(1500);
     check(!(await lostWindowOpen(page)), `it stays away on ${path} (a fresh page load)`);
+    check((await page.getByRole('button', { name: /GET IT BACK/ }).count()) === 0, `no 6 November line on ${path}`);
   }
-  check((await page.getByRole('button', { name: '[ GET IT BACK ]' }).count()) > 0, 'the quiet line is still there after NOT NOW: the way back, not a nag');
+  await page.screenshot({ path: join(OUT, 'board-no-line.png') });
   await context.close();
 
   // A new browser, straight to /account: the window must not sit on the login form.
@@ -173,7 +165,11 @@ async function item1(browser) {
   check(hasBack, 'the LOG IN box carries a one-line way back to a lost account');
   if (hasBack) {
     await back.first().click();
-    check(await lostWindowOpen(fresh.page), 'pressing it opens the window (asked for)');
+    const opened = await lostWindowOpen(fresh.page, 10000);
+    check(opened, 'pressing it opens the window (asked for)');
+    if (opened) await lostWindow(fresh.page).getByRole('button', { name: '[ NOT NOW ]' }).click();
+    check(!(await lostWindowOpen(fresh.page, 2000)), 'NOT NOW closes it');
+    check((await back.count()) > 0, 'the line is still there after NOT NOW: the way back, not a nag');
   }
   await fresh.page.screenshot({ path: join(OUT, 'account.png') });
   check(liveHits() + fresh.liveHits() === 0, 'nothing reached the live site');

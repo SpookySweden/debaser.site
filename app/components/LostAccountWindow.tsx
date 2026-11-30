@@ -40,8 +40,12 @@ const notAskedOnServer = () => false;
  *
  * FIRSTVISIT (Luke, 2026-11-20: "Gentler first visits: replace the full-page 'HAD AN ACCOUNT?' pop-up with a short guided
  * tour of the desktop"): it no longer opens by itself anywhere. It waits to be asked, by the quiet line
- * (`LostAccountLine`: the board's PROFILE panel for a visitor, the LOG IN box) or by logging in with an address that is
+ * (`LostAccountLine`, in the LOG IN box) or by logging in with an address that is
  * waiting to come back. A first visit gets the desktop tour instead (`FirstVisitTour.tsx`).
+ *
+ * Since 2026-11-30 the line is in the LOG IN box only, not the board's PROFILE panel. Luke, to "what should a stranger
+ * see first on debaser.site?": "Small fixes now" (the option read "... the 6 November line shows only inside LOG IN ...
+ * Changes your 2026-11-20 placing of the 6 November line.").
  */
 export default function LostAccountWindow() {
   const raw = useSyncExternalStore(subscribeToLostAccount, readLostAccountRaw, onServer);

@@ -153,4 +153,13 @@ ok('the guest strip says plainly what ERROR: UNREGISTERED ENTITY means', () => {
   assert.match(strip, /NOT SIGNED IN/, 'the plain line');
 });
 
+// Changed on purpose 2026-11-30 (R1130-61, Luke: "Small fixes now"): the plain sentence leads, what Debaser is follows,
+// and the ERROR joke comes after both.
+ok('the guest strip leads with the plain sentence, says what Debaser is, then the joke', () => {
+  const strip = read('app/components/GuestPrompt.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const at = (words) => strip.indexOf(words);
+  assert.ok(at('NOT SIGNED IN') > 0 && at('THIS IS THE COMPANION SITE TO THE COMIC DEBASER.') > at('NOT SIGNED IN'), 'plain sentence, then what Debaser is');
+  assert.ok(at('ERROR: UNREGISTERED ENTITY.') > at('THIS IS THE COMPANION SITE'), 'the joke after both');
+});
+
 console.log(`\ncheck-forumfix: ${passed} passed`);

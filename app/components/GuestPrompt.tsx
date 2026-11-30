@@ -37,6 +37,9 @@ import { explain } from '../lib/ui/explain';
  * Rose but 2.25:1 on Emerald. A strip whose field alternated would be unreadable for half of every
  * second whichever ink it used, so the thing that flashes is the part that carries no text.
  *
+ * What a stranger reads, in order (Luke, 2026-11-30, from the visitor test: "Small fixes now"): the plain sentence, one
+ * line saying what Debaser is, then the ERROR joke. The 6 November line left the board for the LOG IN box the same day.
+ *
  * It is drawn only once the session has been read and came back empty. The guard is written the long
  * way round - `status !== 'anonymous'` rather than `user === null` - because `user` is null while the
  * session is still in flight, so the shorter test would flash a fault at somebody who is signed in.
@@ -70,11 +73,9 @@ export default function GuestPrompt() {
           ☻
         </span>
 
-        <MarqueeText
-          text="ERROR: UNREGISTERED ENTITY."
-          className="min-w-0 flex-1"
-          durationSeconds={18}
-        />
+        {/* The plain sentence leads (Luke's 7A wording, 2026-11-17; first since 2026-11-30), so a new visitor doesn't read
+            the site as broken. */}
+        <p className="min-w-0 flex-1">YOU&apos;RE NOT SIGNED IN. LOG IN, OR BROWSE AS A VISITOR.</p>
 
         <Link
           href="/account"
@@ -85,9 +86,11 @@ export default function GuestPrompt() {
           [ LOG IN ]
         </Link>
 
-        {/* The flavour above stays; this says it plainly, so a new visitor doesn't read the site as broken
-            (Luke's 7A, 2026-11-17). Its own line, still, and not bold: it explains rather than alarms. */}
-        <p className="basis-full text-label font-normal text-ink-bar">YOU&apos;RE NOT SIGNED IN. LOG IN, OR BROWSE AS A VISITOR.</p>
+        {/* What this place is, then the flavour (2026-11-30). One row on a desktop; they stack when narrow. */}
+        <div className="flex basis-full flex-wrap items-baseline gap-x-3">
+          <p className="font-normal">THIS IS THE COMPANION SITE TO THE COMIC DEBASER.</p>
+          <MarqueeText text="ERROR: UNREGISTERED ENTITY." className="min-w-0 flex-1 basis-60" durationSeconds={18} />
+        </div>
       </div>
     </div>
   );

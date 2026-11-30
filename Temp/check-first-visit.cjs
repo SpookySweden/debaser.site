@@ -114,14 +114,15 @@ refuse = true;
 assert.equal(tour.readTourSaid(), 'done', 'storage refused: never nagged on every page');
 refuse = false;
 
-// The lost-account window waits to be asked (FIRSTVISIT): no pop-up by itself on any page; the quiet line is on the board.
+// The lost-account window waits to be asked (FIRSTVISIT): no pop-up by itself on any page; the quiet line is in the LOG IN box.
 const lost = read('app/components/LostAccountWindow.tsx');
 const body = lost.slice(lost.indexOf('export default function LostAccountWindow'), lost.indexOf('export function LostAccountLine'));
 const firstReturn = body.indexOf('const find = async');
 assert.match(body.slice(0, firstReturn), /if \(!asked\) return null;/, 'the window opens only when asked');
 assert.doesNotMatch(body, /saidNotNowTo|loginFormShown|LOGIN_PAGE/, 'no longer decides by itself where it may pop up');
-assert.match(read('app/components/SidebarProfile.tsx'), /<LostAccountLine \/>/, "the quiet line sits in the board's PROFILE panel for a visitor");
-assert.match(read('app/components/AccountForms.tsx'), /<LostAccountLine \/>/, 'and still in the LOG IN box');
+// Changed on purpose 2026-11-30 (R1130-61, Luke: "the 6 November line shows only inside LOG IN").
+assert.doesNotMatch(read('app/components/SidebarProfile.tsx'), /LostAccountLine/, "not in the board's PROFILE panel");
+assert.match(read('app/components/AccountForms.tsx'), /<LostAccountLine \/>/, 'only in the LOG IN box');
 
 // Drawn once, instant, still under reduced motion; MODULOS replays it; PRIVACY hands over to it.
 assert.match(read('app/layout.tsx'), /<FirstVisitTour \/>/, 'drawn in the layout');
