@@ -390,7 +390,12 @@ const route = require('./sound-graph-out/api/audio/relay/[id]/route.js');
   assert.match(component, /document\.hidden/);
   const unmount = component.slice(component.indexOf('// The bar folded away'), component.indexOf('// Keeping the relay in step'));
   assert.match(unmount, /relay\.removeAttribute\('src'\)/, 'folding the bar stops the relay fetching');
-  assert.match(unmount, /context\.close\(\)/, 'and closes the audio context');
+  // The page's one sound engine (R1130-23, `app/lib/audio/shared-audio.ts`) is shared, so the graph lets its own nodes go
+  // and never closes it (until 2026-11-30 each graph made and closed its own).
+  assert.doesNotMatch(unmount, /context\.close\(\)/, 'and does not close the shared sound engine');
+  assert.match(unmount, /kept\.node\?\.disconnect\(\)/, 'it lets its analyser go');
+  assert.match(unmount, /relayNode\?\.disconnect\(\)/, 'and the relay\'s source');
+  assert.match(component, /sharedAudioContext\(\)/, 'the graph listens through the page\'s one engine');
   console.log('  ok    the graph only measures: nothing reaches the speakers');
 })().catch((error) => {
   console.error(error);
