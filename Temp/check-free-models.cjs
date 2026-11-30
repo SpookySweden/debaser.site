@@ -307,10 +307,11 @@ const put = (path, content) => {
   const shareState = makeState(join(base, 'state8'));
   const today = new Date().toISOString().slice(0, 10);
   const lineFor = (provider, more = {}) => shareState.record({ provider, ok: true, tokensIn: 0, tokensOut: 0, ...more });
-  for (let n = 0; n < 24; n += 1) lineFor('openrouter');
+  // OpenRouter's day is 1,000 (its key endpoint for the site's key, 2026-11-30): the filler stops at 500.
+  for (let n = 0; n < 499; n += 1) lineFor('openrouter');
   const under = halfSpent('openrouter', shareState);
   lineFor('openrouter');
-  ok('it stops at half the free requests of a day', under === false && halfSpent('openrouter', shareState) === true && halfSpent('openrouter', shareState, 0, new Date(Date.now() + 86_400_000)) === false);
+  ok('it stops at half the free requests of a day (OpenRouter: 500 of its 1,000)', under === false && halfSpent('openrouter', shareState) === true && halfSpent('openrouter', shareState, 0, new Date(Date.now() + 86_400_000)) === false);
   lineFor('groq', { tokensIn: 90_000, tokensOut: 5_000 });
   ok('and at half the free tokens, counting what the file would add', halfSpent('groq', shareState, 4000) === false && halfSpent('groq', shareState, 6000) === true);
   writeFileSync(join(shareState.dir, 'gemini-day.json'), JSON.stringify({ day: today, requests: 30, tokensIn: 1000 }));

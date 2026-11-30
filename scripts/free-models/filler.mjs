@@ -85,13 +85,15 @@ export const gameOn = (probe) => (probe?.league ? 'a League match' : probe?.stea
 
 /**
  * The hosted providers the filler may borrow, and each one's free day. Groq: console.groq.com/docs/rate-limits (read
- * 2026-11-30). Gemini: our own daily ceiling (hosted.mjs). OpenRouter's ':free' models: 50 requests a day, its lowest
- * published tier (openrouter.ai/docs/api/reference/limits, read 2026-11-30). A provider not listed is never borrowed.
+ * 2026-11-30). Gemini: our own daily ceiling (hosted.mjs). OpenRouter's ':free' models: 1,000 requests a day, as
+ * OpenRouter's own key endpoint (api/v1/key, free_model_daily_requests.limit) answered for the site's key on 2026-11-30
+ * 23:3xZ (not free tier: Luke, "ive already done that before on openrouter"; the key's credit limit is 0, so nothing can
+ * be spent); was 50, the lowest published tier. A provider not listed is never borrowed.
  */
 export const FREE_DAY = {
   groq: { requests: 1000, tokens: 200_000 },
   gemini: { requests: GEMINI_DAY.requests, tokens: GEMINI_DAY.tokensIn },
-  openrouter: { requests: 50 },
+  openrouter: { requests: 1000 },
 };
 /** Room kept for the answer when asking whether a file still fits. */
 const ANSWER_TOKENS = 2000;
