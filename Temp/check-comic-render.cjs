@@ -91,7 +91,7 @@ html = draw(el(ComicHome));
 assert.ok(html.includes('[ STUDIO ]'), 'the house account gets STUDIO');
 
 comicState = { ...comicState, contents: { volumes: [], chapters: [], pages: [] }, admin: false };
-assert.ok(draw(el(ComicHome)).includes('NOTHING YET.'), 'an empty comic says so in one line');
+assert.ok(draw(el(ComicHome)).includes('THE FIRST PAGES ARE NOT OUT YET.'), 'an empty comic says why in one line (R1130-50)');
 
 // ---------- a chapter ----------
 comicState = { ...comicState, contents: released, admin: false };

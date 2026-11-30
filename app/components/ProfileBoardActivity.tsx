@@ -49,7 +49,7 @@ export default function ProfileBoardActivity({ userId, threads, ready = true }: 
       {!open ? null : (
         <div className="p-3 text-ink">
           {rows.length === 0 ? (
-            <p className="text-label font-bold text-ink">{ready ? 'NOTHING YET.' : 'READING...'}</p>
+            <p className="text-label font-bold text-ink">{ready ? 'NO POSTS OR REPLIES ON THE BOARD YET.' : 'READING...'}</p>
           ) : (
             <ul className="space-y-1">
               {rows.slice(0, shown).map((row) => (

@@ -95,7 +95,7 @@ function ProjectsPanel() {
         </button>
       </form>
       {list === null && <p>LOOKING...</p>}
-      {list !== null && list.length === 0 && <p>NOTHING YET.</p>}
+      {list !== null && list.length === 0 && <p>NO PROJECTS SAVED IN THIS BROWSER YET.</p>}
       <ul className="flex flex-col gap-1">
         {list?.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center gap-2">

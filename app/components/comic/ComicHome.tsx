@@ -71,7 +71,7 @@ export default function ComicHome() {
       {error ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">{error}</p> : null}
       {lost ? <p className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">THAT PANEL ISN&apos;T THERE ANY MORE.</p> : null}
 
-      {volumes.length === 0 ? <p className="text-label text-ink">NOTHING YET.</p> : null}
+      {volumes.length === 0 ? <p className="text-label text-ink">THE FIRST PAGES ARE NOT OUT YET.</p> : null}
 
       {volumes.map((volume) => {
         const chapters = chaptersOfVolume(contents, volume.id);
@@ -80,7 +80,7 @@ export default function ComicHome() {
             <h2 id={`volume-${volume.id}`} className={TITLE_BAR}>
               {volume.title.length > 0 ? `VOLUME ${volume.number}: ${volume.title}` : `VOLUME ${volume.number}`}
             </h2>
-            {chapters.length === 0 ? <p className="text-label text-ink">NOTHING YET.</p> : null}
+            {chapters.length === 0 ? <p className="text-label text-ink">NO CHAPTERS IN THIS VOLUME YET.</p> : null}
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {chapters.map((chapter) => {
                 const cover = coverOf(contents, chapter);
