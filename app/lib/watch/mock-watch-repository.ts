@@ -712,7 +712,8 @@ class MockWatchRepository implements WatchRepository {
     const room = tables.rooms.find((candidate) => candidate.id === roomId);
     if (room === undefined) throw new Error('NO SUCH STREAM.');
     if (me === null || (room.hostId !== me && room.originalHostId !== me)) throw new Error(NOT_ALLOWED);
-    save({ ...tables, rooms: tables.rooms.map((candidate) => (candidate.id === roomId ? { ...candidate, chatOnDiscuss: on } : candidate)) }, roomId);
+    // Stamped as every write to the row is in the database (`watch_rooms_guard`).
+    save({ ...tables, rooms: tables.rooms.map((candidate) => (candidate.id === roomId ? { ...candidate, chatOnDiscuss: on, updatedAt: stamp() } : candidate)) }, roomId);
   }
 
   async discussChat(query: DiscussQuery): Promise<DiscussLine[]> {

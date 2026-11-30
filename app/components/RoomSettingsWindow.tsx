@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { LOOKS, lookClass, type LookId } from '../lib/cytube/looks';
 import { saveLookChoice, useLookChoice } from '../lib/cytube/use-looks';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
+import { writeClockFirst } from '../lib/watch/keep-clock';
 import { getWatchRepository } from '../lib/watch/repository';
 import { ROOM_NAME_MAX, ROOM_TOPIC_MAX, cleanRoomWords, roomPrivacyLabel } from '../lib/watch/rules';
 import type { RoomAddMode, RoomMemberRow, RoomPrivacy, WatchRoom } from '../lib/watch/types';
@@ -79,6 +80,7 @@ export default function RoomSettingsWindow({
   async function savePrivacy() {
     setPrivacyState({ kind: 'saving' });
     try {
+      await writeClockFirst(getWatchRepository(), room);
       await getWatchRepository().setRoomPrivacy(room.id, privacy, passwordDraft.length > 0 ? passwordDraft : null);
       applyLocalChange(room.id, { kind: 'refresh' });
       setPrivacyDraft(null);
@@ -128,6 +130,8 @@ export default function RoomSettingsWindow({
   async function setChatOnDiscuss(on: boolean) {
     setDiscussFault(null);
     try {
+      // An ended room's switch has no clock to keep (`writeClockFirst` leaves it alone).
+      if (room.hostId === userId) await writeClockFirst(getWatchRepository(), room);
       await getWatchRepository().setChatOnDiscuss(room.id, on);
       applyLocalChange(room.id, { kind: 'refresh' });
     } catch (failure) {

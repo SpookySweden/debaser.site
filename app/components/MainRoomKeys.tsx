@@ -5,7 +5,8 @@ import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED,
 import { ownRoomState } from '../lib/watch/own-room-client';
 import { getWatchRepository, repositoryFor } from '../lib/watch/repository';
 import Link from 'next/link';
-import { hostPosition, streamAnchor, streamThreadTitle } from '../lib/watch/rules';
+import { writeClockFirst } from '../lib/watch/keep-clock';
+import { streamAnchor, streamThreadTitle } from '../lib/watch/rules';
 import type { RoomPrivacy, WatchMember, WatchRoom } from '../lib/watch/types';
 import { askToSaveCanvas } from '../lib/watch/use-room-canvas';
 import { applyLocalChange } from '../lib/watch/use-watch-room';
@@ -184,11 +185,8 @@ export function MainRoomLiveSection({ room, hostName }: { room: WatchRoom; hostN
     setFault(null);
     setSaid(null);
     try {
-      // The change below stamps the room anew, and its clock runs from that stamp: what the clock reads now is written
-      // first, or the song on goes back to where the room last heard of it, for you and for whoever joins (R1130-11).
-      if (room.currentEntryId !== null && room.isPlaying) {
-        await getWatchRepository().writePlayback(room.id, { currentEntryId: room.currentEntryId, positionSeconds: hostPosition(room, Date.now()), isPlaying: true });
-      }
+      // The change below would stamp the room anew with an old place: the clock is written first (R1130-11).
+      await writeClockFirst(getWatchRepository(), room);
       await getWatchRepository().announceRoom(room.id, on, privacy, privacy === 'password' && password.length > 0 ? password : null);
       // A room has one record on the board, filed the first time it goes live. One that could not be filed is still live.
       if (on && room.forumThreadId === null) {
