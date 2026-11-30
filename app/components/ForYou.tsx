@@ -18,6 +18,9 @@ import { loadLiveNow, searchEverywhere } from '../lib/web/everywhere-client';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { liveAsk, playedChannel } from '../lib/web/live-lane';
 import { readPlays } from '../lib/history/plays';
+import { readLearned } from '../lib/watch/up-next-learned';
+import { NOTHING_LEARNED, thumbLessons, withLessons, type Lesson } from '../lib/watch/up-next-taste';
+import { readThumbs } from '../lib/watch/up-next-thumbs';
 import { playInMainRoom } from '../lib/watch/main-room-play';
 import { rowAddresses, type ExtraHosts } from '../lib/web/row-addresses';
 import { readTaste } from '../lib/web/taste-store';
@@ -144,6 +147,26 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   );
   const context = useMemo(() => ({ taste, rows: history, explore, now, size: MOST }), [taste, history, explore, now]);
 
+  // What plays, BROWSER pages and thumbs teach (SPEC-up-next.md step 7), each lane hearing its own format only.
+  const [lessons, setLessons] = useState<readonly Lesson[]>([]);
+  useEffect(() => {
+    if (userId === null) return;
+    let on = true;
+    void (async () => {
+      const [learned, thumbs] = await Promise.all([readLearned(userId).catch(() => NOTHING_LEARNED), readThumbs().catch(() => [])]);
+      if (!on) return;
+      setLessons([...learned.lessons, ...thumbLessons(thumbs)]);
+      const down = thumbs.filter((thumb) => !thumb.up);
+      if (down.length > 0) setHidden((current) => new Set([...current, ...down.flatMap((thumb) => [keyOf('media', thumb.ref), keyOf('song', thumb.ref), keyOf('book', thumb.ref)])]));
+    })();
+    return () => {
+      on = false;
+    };
+  }, [userId]);
+  const videoContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'video') }), [context, lessons]);
+  const musicContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'music') }), [context, lessons]);
+  const bookContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'book') }), [context, lessons]);
+
   const hide = (kind: HistoryKind, ref: string, title: string, maker: string, words: readonly string[]) => {
     setHidden((current) => new Set([...current, keyOf(kind, ref)]));
     void notForMe({ kind, ref, title, maker, words: [...words] }).then((saved) => {
@@ -159,8 +182,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
     const candidates: Candidate<StationItem>[] = index.graph.items
       .filter((item) => !item.seenOnly && !isShort(item))
       .map((item) => ({ key: keyOf('media', item.id), words: item.words.map((word) => word.word), maker: item.creator, item }));
-    return pickLane(candidates, context);
-  }, [index, context]);
+    return pickLane(candidates, videoContext);
+  }, [index, videoContext]);
 
   /*
    * LIVE NOW (SPEC-live-streams.md; Luke, 2026-11-17: "reccomend twitch streams based on user history- linked youtube and tags and
@@ -185,8 +208,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   }, [historyRead, userId]);
   const livePicks = useMemo(() => {
     const candidates: Candidate<WebItem>[] = (lives ?? []).map((item) => ({ key: keyOf('media', item.id), words: item.tags ?? [], maker: item.creator, item }));
-    return pickLane(candidates, context);
-  }, [lives, context]);
+    return pickLane(candidates, videoContext);
+  }, [lives, videoContext]);
 
   /* SONGS: the site's own music; people close to the reader count as an openly shared reason (VANITY's FOR YOU). */
   const songData = useSongs(userId);
@@ -203,8 +226,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
         ...(why && !/\d/.test(why) ? { shared: { why, weight: 1 } } : {}),
       };
     });
-    return pickLane(candidates, context);
-  }, [songData, context]);
+    return pickLane(candidates, musicContext);
+  }, [songData, musicContext]);
 
   /* BOOKS: authors the reader has read, then their strongest words. */
   const bookQueries = useMemo(() => {
@@ -219,8 +242,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       maker: item.creator,
       item,
     }));
-    return pickLane(candidates, context);
-  }, [bookFinds, context]);
+    return pickLane(candidates, bookContext);
+  }, [bookFinds, bookContext]);
 
   if (user === null) {
     return (

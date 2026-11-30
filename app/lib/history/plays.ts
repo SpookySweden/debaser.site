@@ -113,6 +113,22 @@ export function takePlayContext(): PlayContext | null {
   return held !== null && Date.now() - held.at < CONTEXT_FOR_MS ? held.context : null;
 }
 
+/* --- a room's player reached the end -------------------------------------------------------------- */
+
+const endedListeners = new Set<(entryId: string) => void>();
+
+/** A room's screen played its queue row to the end: its play is told as finished, even where no length is known. */
+export function notePlayEnded(entryId: string): void {
+  endedListeners.forEach((listener) => listener(entryId));
+}
+
+export function subscribePlayEnded(listener: (entryId: string) => void): () => void {
+  endedListeners.add(listener);
+  return () => {
+    endedListeners.delete(listener);
+  };
+}
+
 /* --- writing -------------------------------------------------------------------------------------- */
 
 /** One play under way: `stop` says where it got to, once. */

@@ -18,7 +18,8 @@ import type { WebItem } from '../web/types';
  * job with nothing good has no card: another job never fills its place.
  *
  * Thumbs also lean the order (SPEC-up-next.md "Thumbs"), within the ending's format alone: a maker or a title word you
- * have thumbed up comes a little sooner, one you have thumbed down a little later.
+ * have thumbed up comes a little sooner, one you have thumbed down a little later. So do what your own plays have taught
+ * about that format (`up-next-taste.ts`) and what you usually play straight after what ended.
  */
 
 export type UpNextJob = 'carry' | 'like' | 'else';
@@ -134,7 +135,14 @@ export type PickContext = {
   recentMakers: readonly string[];
   /** The viewer's thumbs. */
   thumbs?: readonly Rated[];
+  /** How far the viewer's own taste in the ending's format leans a candidate (`leanOf`). */
+  taste?: (candidate: Candidate) => number;
+  /** The one names of what the viewer usually plays straight after what ended, most often first. */
+  follows?: readonly string[];
 };
+
+/** What is usually played straight after what ended counts as much as a thumb on its maker, and a little more. */
+const FOLLOWS_LEAN = 1.5;
 
 /** A thumb as the picking needs it: `ref` is the thing's one name (`playedKeys(ref).own`). */
 export type Rated = { ref: string; format: string; title: string; maker: string; up: boolean };
@@ -210,7 +218,11 @@ export function pickCards(ended: FormatClues, candidates: readonly Candidate[], 
     // CARRY ON: the next one before anything else by the same maker.
     const next = (candidate: Candidate) => job === 'carry' && (candidate.nextUnplayed === true || candidate.follows === true);
     // LIKE THIS: a maker you have just had a lot of comes lower. Each job: what the thumbs lean towards comes sooner.
-    const score = (candidate: Candidate) => lean(candidate) - (job === 'like' ? justHad(candidate) : 0);
+    const usual = (candidate: Candidate) => {
+      const at = Math.min(...keysOf(candidate).map((key) => context.follows?.indexOf(key) ?? -1).filter((one) => one >= 0));
+      return Number.isFinite(at) ? FOLLOWS_LEAN / (1 + at / 4) : 0;
+    };
+    const score = (candidate: Candidate) => lean(candidate) + (context.taste?.(candidate) ?? 0) + usual(candidate) - (job === 'like' ? justHad(candidate) : 0);
     wanted = [...wanted].sort((a, b) => Number(next(b)) - Number(next(a)) || score(b) - score(a));
     const card = wanted.find((candidate) => {
       const keys = keysOf(candidate);

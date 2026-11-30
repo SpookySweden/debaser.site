@@ -84,7 +84,11 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   playing the room (drive step `auto`, local mock). THUMBS are live (2026-11-30; Luke: "Yes, add it"): `[ UP ] [ DOWN ]`
   on every card, a thumbed-down thing never offered again, the list with TAKE BACK on the account's PRIVACY tab, cleared by
   ERASE MY HISTORY (table `up_next_ratings`, owner only, checked live with TEST ACCOUNT A and B; drive step `thumbs`).
-  Steps 5, 7, 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK.
+  THE BIGGER ALGORITHM (step 7) is built (2026-11-30; Luke: "Yes, add it"): what you finish, leave within 30 seconds,
+  play again or play one after another, your song likes and BARRs, thumbs and (while a switch on the PRIVACY tab is on,
+  starting on) BROWSER's video and music pages lean UP NEXT, FOR YOU and MEDIA's feed, taste kept per format (column
+  `user_history_settings.browser_media_suggests`; `up-next-taste.ts`, `up-next-learned.ts`; drive step `learnt`); rooms now
+  tell a finish when the screen reaches the end. Steps 5, 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in

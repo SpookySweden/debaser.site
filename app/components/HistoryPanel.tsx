@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { eraseHistory, forgetOne, readHistory, readPaused, setPaused, subscribeHistory } from '../lib/recommender/history';
+import { eraseHistory, forgetOne, readBrowserSuggests, readHistory, readPaused, setBrowserSuggests, setPaused, subscribeHistory } from '../lib/recommender/history';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
 import { erasePlays } from '../lib/history/plays';
 import { eraseThumbs } from '../lib/watch/up-next-thumbs';
@@ -42,14 +42,16 @@ const STEP = 30;
 export default function HistoryPanel() {
   const [rows, setRows] = useState<HistoryRow[] | null>(null);
   const [paused, setPausedState] = useState(false);
+  const [browser, setBrowser] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [shown, setShown] = useState(STEP);
   const [fault, setFault] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [read, isPaused] = await Promise.all([readHistory(3000), readPaused()]);
+    const [read, isPaused, browserOn] = await Promise.all([readHistory(3000), readPaused(), readBrowserSuggests()]);
     setRows(read);
     setPausedState(isPaused);
+    setBrowser(browserOn);
   }, []);
 
   useEffect(() => {
@@ -68,6 +70,11 @@ export default function HistoryPanel() {
   const flipPause = async () => {
     setFault(null);
     if (!(await setPaused(!paused))) setFault('COULD NOT CHANGE IT. TRY AGAIN.');
+  };
+
+  const flipBrowser = async () => {
+    setFault(null);
+    if (!(await setBrowserSuggests(!browser))) setFault('COULD NOT CHANGE IT. TRY AGAIN.');
   };
 
   const erase = async () => {
@@ -95,7 +102,11 @@ export default function HistoryPanel() {
         <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={PLATE} data-history-erase {...explain(confirming ? 'Erases all your history now, with the HISTORY window\'s log and your UP NEXT thumbs.' : 'Asks first, then erases all your history, the HISTORY window\'s log and your UP NEXT thumbs.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
           {confirming ? '[ YES, ERASE IT ]' : '[ ERASE MY HISTORY ]'}
         </button>
+        <button type="button" onClick={() => void flipBrowser()} aria-pressed={browser} className={browser ? PLATE_PRESSED : PLATE} data-history-browser {...explain(browser ? 'Stops BROWSER\'s video and music pages feeding your suggestions.' : 'Lets BROWSER\'s video and music pages feed your suggestions again.', 'Only pages from video and music sites are ever used.', NOTE.undo)}>
+          {browser ? '[ BROWSER FEEDS SUGGESTIONS: ON ]' : '[ BROWSER FEEDS SUGGESTIONS: OFF ]'}
+        </button>
       </div>
+      <p className="text-key text-ink">YOUR PLAYS, THUMBS AND SONG LIKES SHAPE WHAT IS SUGGESTED TO YOU. SO DO THE VIDEO AND MUSIC PAGES IN YOUR BROWSER HISTORY (YOUTUBE, THE INTERNET ARCHIVE, VIMEO, BANDCAMP, TWITCH, SOUNDCLOUD, PEERTUBE) WHILE THAT SWITCH IS ON. OTHER PAGES ARE NEVER USED.</p>
       {paused ? <p className="text-key text-ink-quiet">NOTHING NEW IS KEPT WHILE IT IS PAUSED.</p> : null}
       {fault !== null ? (
         <p role="alert" className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">

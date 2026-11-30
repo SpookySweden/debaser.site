@@ -183,6 +183,7 @@ import { askToSaveCanvas, closeRoomCanvas, type CanvasContext } from '../lib/wat
 import SongCoverCard from './SongCoverCard';
 import SpeechAudioKey from './SpeechAudioKey';
 import { noteHistory } from '../lib/recommender/history';
+import { notePlayEnded } from '../lib/history/plays';
 import { useCompanionScene } from '../lib/companion/use-companion-scene';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -832,7 +833,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         setFault(failure instanceof Error ? failure.message : 'THE NEXT FILE COULD NOT START.');
       });
   }
-  const fileEnded = useEffectEvent(() => moveOn(false));
+  const fileEnded = useEffectEvent(() => {
+    // HISTORY: this row was played to its end (UP NEXT and the feed learn from that).
+    if (entry !== undefined) notePlayEnded(entry.id);
+    moveOn(false);
+  });
 
   /** What is on starts again from the top, for everybody: the room's loop, or the back arrow with nothing before it. */
   function fromTheTop() {

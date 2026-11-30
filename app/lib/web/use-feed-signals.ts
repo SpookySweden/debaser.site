@@ -8,6 +8,10 @@ import { getSupabaseBrowserClient } from '../supabase/client';
 import { getPresetStore, withPreset } from '../tag-station/presets';
 import { EMPTY_RECIPE } from '../tag-station/recipe';
 import { WATCH_DATA_SOURCE } from '../watch/repository';
+import { readLearned } from '../watch/up-next-learned';
+import { feedLean, thumbLessons } from '../watch/up-next-taste';
+import { readThumbs } from '../watch/up-next-thumbs';
+import type { FeedSignals } from './feed-profile';
 import type { Person } from './feed-rank';
 import { getRecommendationStore, type RecommendedPick } from './recommendations';
 import { MAX_PAGE_SIZE } from './paging';
@@ -37,7 +41,15 @@ export type FeedPeopleSignals = {
   picks: readonly RecommendedPick[];
   /** The active DISCOVER preset's words (the ones it must or may have). */
   presetWords: readonly string[];
+  /** What their plays, BROWSER pages and thumbs teach (SPEC-up-next.md step 7). */
+  learned?: FeedSignals['learned'];
 };
+
+async function readFeedLearned(userId: string): Promise<FeedSignals['learned']> {
+  const [learned, thumbs] = await Promise.all([readLearned(userId), readThumbs().catch(() => [])]);
+  const out = new Set([...learned.seen, ...thumbs.filter((thumb) => !thumb.up).map((thumb) => thumb.ref)]);
+  return { lean: feedLean([...learned.lessons, ...thumbLessons(thumbs)]), out };
+}
 
 export const NO_PEOPLE_SIGNALS: FeedPeopleSignals = { letters: [], recommended: [], sent: [], queued: [], closeness: [], picks: [], presetWords: [] };
 
@@ -135,15 +147,16 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
         if (live) setSignals({ ...NO_PEOPLE_SIGNALS, picks });
         return;
       }
-      const [letters, recommendations, queued, closeness, picks, presetWords] = await Promise.all([
+      const [letters, recommendations, queued, closeness, picks, presetWords, learned] = await Promise.all([
         within(readLetters(userId), []),
         within(readRecommendations(), { sent: [], recommended: [] }),
         within(readQueued(rooms === null || rooms === '' ? [] : rooms.split(',')), []),
         within(readCloseness(userId), []),
         within(getRecommendationStore().feed(300), []),
         within(readPresetWords(), []),
+        within(readFeedLearned(userId), undefined),
       ]);
-      if (live) setSignals({ letters, recommended: recommendations.recommended, sent: recommendations.sent, queued, closeness, picks, presetWords });
+      if (live) setSignals({ letters, recommended: recommendations.recommended, sent: recommendations.sent, queued, closeness, picks, presetWords, learned });
     })();
     return () => {
       live = false;

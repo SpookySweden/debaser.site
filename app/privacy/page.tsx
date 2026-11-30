@@ -45,6 +45,8 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
       'A picture added from outside the site is loaded from wherever it lives, only after you press SHOW, and that server then sees that your browser loaded it.',
       'Your private history: what you open, play and read, whether you finished a video or closed it within half a minute, and what you press on a result’s feedback key (NOT FOR ME, MORE LIKE THIS, SHOW LESS FROM THIS CHANNEL). It is used only to suggest things for you (FOR YOU, and the three UP NEXT cards a stream room or the player bar shows when its queue runs out: your own browser picks those, and nobody else in the room sees your history or why a card is there). Only you can see it. It deletes itself after 90 days, and you can pause it, forget single items or erase it all on your account PRIVACY tab.',
       'Your thumbs: what you rated up or down on UP NEXT, with its title and maker, is kept on your account, read by you alone, to choose what is suggested to you, until you take it back or erase your history.',
+      'What you play (your play history, the HISTORY window’s log) is also used to suggest things to you: what you finish, leave within half a minute, play again or play one after another, with the songs you like or BARR. It is worked out in your own browser and nobody else sees it.',
+      'Pages from video and music sites in your BROWSER history (YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud, PeerTube) are used to suggest things to you. Other pages are never used. A switch on your PRIVACY tab turns this off.',
       'Settings you choose, such as your theme and which pages are on your top bar.',
     ],
   },

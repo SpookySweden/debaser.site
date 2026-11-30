@@ -1,6 +1,6 @@
 # SPEC: UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28)
 
-Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY and step 6 (thumbs, 2026-11-30) built; steps 5 and 7-9 not built. Each build step below is its own push.
+Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY, step 6 (thumbs) and step 7 (the bigger algorithm, 2026-11-30) built; steps 5, 8 and 9 not built. Each build step below is its own push.
 
 ## What Luke asked for (2026-11-28, typed to the coordinator, word for word)
 "add your youtube to queue search and start a new research project to first alter the algorithms efficiency, by drawing from more
@@ -116,7 +116,7 @@ The rest of the series (`app/lib/watch/series.ts`; KINO seasons only where a pla
 LibriVox, the same maker on the same source, the saved stream, YouTube's "next to this" (`app/lib/web/youtube-related.ts`), YOUR
 YOUTUBE, site songs; for books Gutenberg, Standard Ebooks and free Archive scans. Live look-ups run only near an ending.
 
-## Database (each needed Luke's typed OK when its step came; 1 was **made** 2026-11-30, the others not yet)
+## Database (each needed Luke's typed OK when its step came; 1 and 2 were **made** 2026-11-30 (2: Luke, "Yes, add it (Recommended)", migration `browser_media_suggests`), 3 not yet)
 1. **Your thumbs** (new table `up_next_ratings`, step 6). One line per thing you rated: whose, which thing (its id or address),
    its format, title, maker, a few words, up or down, when. Only you can read or change it. No rating, no line. At most 2000 (the
    oldest go). Cleared by ERASE MY HISTORY and with the account. Mock and Supabase repositories both.
@@ -141,7 +141,10 @@ are kept in the browser (a table only if Luke asks for them to follow him). Watc
 4. **UP NEXT on the player bar** (it stops instead of walking the shelf).
 5. **UP NEXT in the reader** (a finish is already detected: `app/lib/books/reading-places.ts` `finishedAfter`).
 6. **Thumbs** (database 1, after the typed OK) and /privacy.
-7. **The main algorithm** (database 2, after the typed OK) and /privacy:
+7. **The main algorithm** (database 2) and /privacy. **Built 2026-11-30** (`up-next-taste.ts` pure, `up-next-learned.ts` reads; plays,
+   skips, finishes, replays, follows, song likes and BARR, thumbs, BROWSER's video and music pages behind the PRIVACY switch;
+   feeds UP NEXT's order, FOR YOU's lanes and MEDIA's feed, each format its own; stream rooms tell a finish when the screen
+   reaches the end; "queue adds" count through the plays you chose yourself: an add never played is not counted):
    - read HISTORY (`user_plays`): finished, skipped within 30 s, replayed, what follows what. Today nothing suggesting reads it
      (`app/lib/web/use-feed-signals.ts`), and stream rooms teach no skips or finishes;
    - thumbs, song likes and BARR, your own queue adds;

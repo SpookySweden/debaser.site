@@ -1134,6 +1134,7 @@ export default function WebStream() {
         browser: savedTaste,
         youtube: youtube.signals,
         presetWords: peopleSignals.presetWords,
+        learned: peopleSignals.learned,
         letters: filedWithMaker(peopleSignals.letters, byId),
         recommended: filedWithMaker(peopleSignals.recommended, byId),
         queued: peopleSignals.queued,

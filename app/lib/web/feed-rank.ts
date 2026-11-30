@@ -81,7 +81,7 @@ const VIDEO_PLATFORMS = new Set(['youtube', 'peertube', 'vimeo']);
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** How well a row fits the person: its words, its maker (capped, so one channel can never outweigh everything), its site. */
-export function fitOf(item: Pick<WebItem, 'title' | 'tags' | 'pickWords' | 'creator' | 'platform'>, profile: Profile): number {
+export function fitOf(item: Pick<WebItem, 'title' | 'tags' | 'pickWords' | 'creator' | 'platform' | 'kind'>, profile: Profile): number {
   const words = itemWords(item);
   let raw = 0;
   let size = 0;
@@ -93,7 +93,7 @@ export function fitOf(item: Pick<WebItem, 'title' | 'tags' | 'pickWords' | 'crea
   const wordScore = size > 4 ? raw / Math.sqrt(size / 4) : raw;
   const maker = item.creator ? clamp(profile.makers[normalMaker(item.creator)] ?? 0, -8, MAKER_CAP) * MAKER_WEIGHT : 0;
   const site = Math.min(Math.max(profile.platforms[item.platform] ?? 0, 0), 4) * 0.25;
-  return wordScore + maker + site;
+  return wordScore + maker + site + (profile.lean?.(item) ?? 0);
 }
 
 /** Freshness by kind: uploads halve every 30 days; audiobooks, films and archives barely date. */
@@ -193,7 +193,7 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
   const day = Math.floor(now / DAY_MS);
   const cold = profile.evidence < COLD_BELOW;
   const out = profile.out;
-  const gone = (item: T) => out.has(item.id) || input.dropped(item);
+  const gone = (item: T) => out.has(item.id) || out.has(`${item.platform}:${item.externalId}`) || input.dropped(item);
 
   // Every candidate once: a row offered by two sources keeps the entry that scores higher (a person's pick usually).
   const entries = new Map<string, Entry<T>>();

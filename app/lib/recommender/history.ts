@@ -20,6 +20,7 @@ import { actionAfter, HISTORY_KINDS, makerRef, MAX_MAKER, MAX_REF, MAX_TITLE, MA
 
 const MOCK_KEY = 'debaser.history.mock.v1';
 const MOCK_PAUSED_KEY = 'debaser.history.mock-paused.v1';
+const MOCK_BROWSER_OFF_KEY = 'debaser.history.mock-browser-off.v1';
 /** The same thing noted again within this long is not sent again. */
 const QUIET_MS = 10 * 60_000;
 const recent = new Map<string, number>();
@@ -211,6 +212,41 @@ export async function setPaused(paused: boolean): Promise<boolean> {
   const person = data.session?.user.id;
   if (!person) return false;
   const { error } = await db.from('user_history_settings').upsert({ person, paused, changed_at: new Date().toISOString() });
+  changed();
+  return error === null;
+}
+
+/** May BROWSER's video and music pages feed your suggestions? Yes until switched off (SPEC-up-next.md step 7). */
+export async function readBrowserSuggests(): Promise<boolean> {
+  const db = getSupabaseBrowserClient();
+  if (db === null) {
+    try {
+      return window.localStorage.getItem(MOCK_BROWSER_OFF_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  }
+  if (!(await signedIn())) return false;
+  const { data, error } = await db.from('user_history_settings').select('browser_media_suggests').maybeSingle();
+  // A switch that cannot be read is taken as off: nothing is used against a choice we cannot see.
+  return error === null && data?.browser_media_suggests !== false;
+}
+
+export async function setBrowserSuggests(on: boolean): Promise<boolean> {
+  const db = getSupabaseBrowserClient();
+  if (db === null) {
+    try {
+      window.localStorage.setItem(MOCK_BROWSER_OFF_KEY, on ? '0' : '1');
+    } catch {
+      return false;
+    }
+    changed();
+    return true;
+  }
+  const { data } = await db.auth.getSession();
+  const person = data.session?.user.id;
+  if (!person) return false;
+  const { error } = await db.from('user_history_settings').upsert({ person, browser_media_suggests: on, changed_at: new Date().toISOString() });
   changed();
   return error === null;
 }

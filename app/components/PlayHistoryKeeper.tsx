@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { lengthSeconds } from '../lib/audio/track-context';
 import { accountName, loadAccountNames } from '../lib/history/names';
-import { historyAccountChanged, notePlay, takePlayContext, type PlayHandle } from '../lib/history/plays';
+import { historyAccountChanged, notePlay, subscribePlayEnded, takePlayContext, type PlayHandle } from '../lib/history/plays';
 import type { PlayHow, PlayNote } from '../lib/history/types';
 import { floatingState } from '../lib/ui/floating-player';
 import { twitchOf, youtubeIdOf } from '../lib/watch/links';
@@ -238,6 +238,18 @@ function RoomEars({
     current.current = { key, kind: note.kind === 'song' ? 'song' : 'video', ref: note.ref, handle: notePlay(note), room, length: note.lengthSeconds ?? null };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `stopCurrent` reads refs only.
   }, [read, ownRoomId, me, playerNow]);
+
+  // The screen reached the end: all of it was played. The line is told once, so a later stop says nothing more.
+  useEffect(
+    () =>
+      subscribePlayEnded((entryId) => {
+        const held = current.current;
+        if (held === null || held.key !== `${roomId}:${entryId}`) return;
+        const end = held.kind === 'song' ? (songPlace.current?.src === held.ref ? songPlace.current.at : (held.length ?? null)) : roomPlace(held.room, Date.now());
+        if (end !== null && end > 0) held.handle.stop(end, end);
+      }),
+    [roomId, songPlace],
+  );
 
   // Where it got to is said when the tab is hidden (the request still goes out then; one sent while the page is being
   // closed may be cut off), and again as the page goes away. Coming back, the same row is the same line (6-hour rule).

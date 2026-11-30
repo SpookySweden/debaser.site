@@ -1,5 +1,6 @@
 import type { HistoryRow } from '../recommender/types';
 import type { Taste } from './recommend';
+import type { WebItemKind } from './types';
 import { spellWord, titleWords, wordKey } from './title-words';
 
 /**
@@ -67,6 +68,13 @@ export type FeedSignals = {
   /** VANITY's closeness (`music_for_you`): the people the person is closest to, any scale. */
   closeness: readonly { id: string; closeness: number }[];
   now: number;
+  /** What the person's plays, BROWSER pages and thumbs teach, each format its own (`up-next-taste.ts`). */
+  learned?: {
+    /** How far the row's own format leans it. */
+    lean: (item: { platform: string; kind: WebItemKind; title: string; creator?: string | null }) => number;
+    /** One names (`platform:id`) never offered here: thumbed down, or played or opened in the last 30 days. */
+    out: ReadonlySet<string>;
+  };
 };
 
 /** A thing done that can explain a pick: "BECAUSE YOU PLAYED ...". */
@@ -88,6 +96,8 @@ export type Profile = {
   reasons: readonly Reason[];
   /** 0 to 1, the closest person 1. */
   closeness: ReadonlyMap<string, number>;
+  /** `FeedSignals.learned.lean`: nothing when there is none. */
+  lean?: NonNullable<FeedSignals['learned']>['lean'];
   /** How much the person has shown at all: under `COLD_BELOW` the feed is a balanced sampler. */
   evidence: number;
 };
@@ -130,7 +140,7 @@ export function buildProfile(signals: FeedSignals): Profile {
   const makers: Record<string, number> = {};
   const kinds: Record<string, number> = {};
   const platforms: Record<string, number> = {};
-  const out = new Set<string>();
+  const out = new Set<string>(signals.learned?.out);
   const reasons: Reason[] = [];
   let evidence = 0;
   const spelled: Record<string, string> = {};
@@ -234,7 +244,7 @@ export function buildProfile(signals: FeedSignals): Profile {
   const closeness = new Map<string, number>();
   if (top > 0) for (const one of signals.closeness) if (one.closeness > 0) closeness.set(one.id, Math.max(closeness.get(one.id) ?? 0, one.closeness / top));
 
-  return { words, spelled, makers, kinds, platforms, out, channels, reasons, closeness, evidence };
+  return { words, spelled, makers, kinds, platforms, out, channels, reasons, closeness, evidence, lean: signals.learned?.lean };
 }
 
 /** A matching key as the person would read it ("physic" -> "physics"). */

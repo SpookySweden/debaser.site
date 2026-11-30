@@ -902,11 +902,53 @@ async function thumbs(browser) {
   await context.close();
 }
 
+/** A play the mock site keeps from `days` ago: older than the 30 days that keep a thing off the cards. */
+const oldPlay = (ref, days, minutes) => ({
+  id: `drive-${ref}-${days}`, kind: 'video', ref, title: ref, maker: '', picture: null, how: 'room', whereLabel: '', whereHref: null, addedBy: null, addedByName: '',
+  roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: new Date(Date.now() - days * 86400000 + minutes * 60000).toISOString(),
+  stoppedAt: null, leftAtSeconds: null, lengthSeconds: null,
+});
+
+async function learnt(browser) {
+  console.log('LEARNT');
+  const before = await videoCounting(browser, 'learnt, nothing learnt');
+  await before.context.close();
+  const carry = (list) => list.find((card) => card.job === 'carry')?.ref;
+  const ended = 'file:drive-ending';
+  const wanted = 'file:drive-three';
+  note(`with nothing learnt: ${names(before.list)}`);
+  assert.notEqual(carry(before.list), wanted, 'CARRY ON starts on another one');
+
+  const context = await newContext(browser, { autoplay: true });
+  const seeded = [1, 2, 3].flatMap((n) => [oldPlay(ended, 40 + n, 0), oldPlay(wanted, 40 + n, 5)]);
+  await context.addInitScript((plays) => localStorage.setItem('debaser.plays.mock.v1', plays), JSON.stringify(seeded));
+  const page = await newPage(context, 'learnt, after seeding');
+  await visit(page, '/files?kind=video');
+  await pressRow(page, 'KESTREL ENDING', '[+] VIDEOS');
+  const after = await waitCards(page, 'learnt, after seeding');
+  assert.equal(carry(after), wanted, `what was usually played next comes first: ${names(after)}`);
+  pass(`what you usually play straight after it comes first: ${names(after)}`);
+
+  const hide = () => page.addStyleTag({ content: `${ROOM}, [data-bar-up-next], [data-dock-window="privacy-first-look"] { display: none !important; }` });
+  const says = (word) => page.waitForFunction((wanted) => document.querySelector('[data-history-browser]')?.textContent?.includes(wanted), word, { timeout: 30000 });
+  await visit(page, '/account?tab=privacy');
+  await hide();
+  await says('SUGGESTIONS: ON');
+  await page.locator('[data-history-browser]').click();
+  await says('SUGGESTIONS: OFF');
+  await visit(page, '/account?tab=privacy');
+  await hide();
+  await says('SUGGESTIONS: OFF');
+  await page.locator('[data-history-panel]').screenshot({ path: join(SHOTS, '9-browser-switch.png') });
+  pass('the PRIVACY switch starts on, flips off and is kept');
+  await context.close();
+}
+
 (async () => {
   const host = await fileHost();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
   const only = opt('--only', null);
-  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, thumbs };
+  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, thumbs, learnt };
   let failed = 0;
   for (const [name, step] of Object.entries(steps)) {
     if (only !== null && !only.split(',').includes(name)) continue;

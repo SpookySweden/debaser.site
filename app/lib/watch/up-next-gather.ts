@@ -1,4 +1,5 @@
 import { barredSrcs } from '../audio/barrs';
+import { getMusicRepository } from '../audio/repository';
 import { readPlays } from '../history/plays';
 import type { Play } from '../history/types';
 import type { MediaItem } from '../media/types';
@@ -25,6 +26,8 @@ import { cluesFromEntry, cluesFromItem, cluesFromTrack, readFormat, type FormatC
 import { followsOn, offerableEpisodes, showCluesFromDetails, showOrder } from './up-next-series';
 import { PLAYED_DAYS, endingTold, pickCards, playedKeys, playedSet, rotated, titleWords, type Candidate, type UpNextJob } from './up-next-pick';
 import { readThumbs } from './up-next-thumbs';
+import { readLearned } from './up-next-learned';
+import { formatTaste, leanOf, NOTHING_LEARNED } from './up-next-taste';
 
 /**
  * UP NEXT: what each browser reads to find its own three cards (SPEC-up-next.md "The three cards"). Reads only, at an
@@ -293,13 +296,14 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
   const ownRoom = read.room.origin === 'music';
   const since = Date.now() - PLAYED_DAYS * DAY_MS;
 
-  const [ended, history, lists, stream, thumbs] = await Promise.all([
+  const [ended, history, lists, stream, thumbs, likes] = await Promise.all([
     readEnded(input),
     userId === null ? Promise.resolve([] as Play[]) : within(() => readPlays(300), [] as Play[]),
     userId === null ? Promise.resolve(NO_LISTS) : within(readMyLists, NO_LISTS),
     // MEDIA's saved stream is anybody's to read: it holds nothing about the person.
     within(async () => (await getWebRepository().listItems({ limit: 80 })).items as WebItem[], [] as WebItem[]),
     userId === null ? Promise.resolve([]) : within(readThumbs, []),
+    userId === null ? Promise.resolve([] as string[]) : within(async () => (await getMusicRepository().listLikes(userId)).items.map((like) => like.trackId), [] as string[]),
   ]);
   // What ended can't say whether it is music or not: no cards, rather than a mix.
   if (!endingTold(ended.clues, ended.archive?.kind ?? null)) return [];
@@ -314,7 +318,17 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
     if (row.webRef) roomRefs.push(row.webRef);
   }
   const recentPlays = history.filter((play) => Date.parse(play.playedAt) >= since);
-  const played = playedSet([...roomRefs, ...recentPlays.map((play) => play.ref)]);
+  const barred = barredSrcs();
+  const said = (tracks: readonly AudioTrack[]) => tracks.map((track) => ({ title: track.title, maker: track.credit }));
+  // What the viewer's own doings teach; a guest's cards come from the room's plays alone.
+  const learned =
+    userId === null
+      ? NOTHING_LEARNED
+      : await within(
+          () => readLearned(userId, { liked: said(shelf.filter((track) => likes.includes(track.id))), barred: said(shelf.filter((track) => barred.has(track.src))) }, history),
+          NOTHING_LEARNED,
+        );
+  const played = new Set([...playedSet([...roomRefs, ...recentPlays.map((play) => play.ref)]), ...learned.seen]);
   const seed = input.ended.id;
   const format = readFormat(ended.clues);
 
@@ -401,5 +415,7 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
     ...recentPlays.slice(0, 8).map((play) => play.maker),
     ...recentRoom.map((row) => shelf.find((track) => track.src === row.link?.url)?.credit ?? ''),
   ];
-  return pickCards(ended.clues, playable, { played, barred: playedSet(barredSrcs()), recentMakers, thumbs });
+  const taste = leanOf(formatTaste(learned.lessons, format));
+  const follows = learned.follows.get(playedKeys(input.ended.link?.url ?? `file:${input.ended.mediaItemId}`).own);
+  return pickCards(ended.clues, playable, { played, barred: playedSet(barred), recentMakers, thumbs, taste, follows });
 }
