@@ -43,7 +43,10 @@ paths:
   COPYING on the SITES page. Never a never-list page's cookies; never a value to the page, the site's server, a log or HISTORY; a copy
   is taken away by setting it expired in the partition, never `chrome.cookies.remove` (it takes the original too). `chrome.cookies` lives
   in signin.js alone. A copy is forgotten only once the browser let it go: after a site's leave is taken away in the browser's own
-  settings it refuses the extension that site's cookies (measured, 0.9.4), so those are kept as `left` and swept when it may again; and a copy lasts `COPY_LIFE_SECONDS` (a day) at most. A change to it re-runs `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned` (each
+  settings it refuses the extension that site's cookies (measured, 0.9.4), so those are kept as `left` and swept when it may again; and a copy lasts `COPY_LIFE_SECONDS` (a day) at most. No site is left out for being one whose player debaser.site embeds (YouTube, Google, Twitch): a never-copy list for those
+  was proposed for the room's THIS LINK WON'T PLAY HERE (R1130-34) and dropped at Luke's word (2026-11-30, to UP NEXT: "forget the no copy
+  list and old copies taken away", then "make sure sign ins all work perfectly and by default"). A sign-in that breaks something is mended
+  so it works, never fixed by leaving the site signed out. A change to it re-runs `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned` (each
   must fail), and changes /privacy in the same push.
 - HEAR (0.9.3, SPEC decision 85; Luke, 2026-11-30: "Yes, build it now"): `extension/hear.js` hears a debaser.site tab only after the
   reader presses the extension's toolbar key on that tab (`tabCapture`, optional, asked at the press; `offscreen` does the listening in
