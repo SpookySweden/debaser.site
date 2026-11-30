@@ -111,12 +111,25 @@ hold `--claim` waits on yourself until the claim goes stale, so `--release` firs
 has the turn; never delete a lock by hand. A wait can be long: run it in the background and carry on. Cheap steps need
 no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-only `db`.
 
-**The gaming PC lane (live and proved 2026-11-27):** `verify:clean` and the full `npm run checks` may run on the gaming
-PC instead; nothing changes for the session asking. Commit first, then `node "<that folder>\heavy-step.cjs" <GROUP> --
-npm run verify:clean` (optionally `-- <sha>`) or `-- npm run checks`. heavy-step prints where it went and why:
-`heavy-step: remote lane: running on the GAMING PC (<why>)` or `... running on SERVER (<why>)`. The output streams
-back; the exit code and the final CLEAN VERIFY PASSED/FAILED line are the same as on SERVER (the PC's line adds "on the
-gaming PC"). Which machine, and what never goes: "Which machine does what" below.
+**The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
+gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
+commit (commit first, as before). Since 2026-11-30 it also takes `npm run verify`, `npm run checks:changed` and browser
+drives/shots from your own folder, on your UNCOMMITTED work: heavy-step sends the base commit plus the changed, staged and new
+files (never `.env*`) to a per-group copy on the PC (`G:\debaser-worker\lane\<GROUP>`, node_modules reused until
+package-lock.json changes), runs the same command there with mock data sources, and brings the output, the exit code and the
+files it wrote under `Temp/` (shots, stamps) back to your folder. Call it as always: `node "<that folder>\heavy-step.cjs"
+<GROUP> -- <command>`. It prints `heavy-step: remote lane: running on the GAMING PC (second lane) (<why>)` or `... running on
+SERVER (<why>)`. A job on the PC takes no SERVER turn, so SERVER's turn and the PC run side by side (one job at a time on the
+PC); a step waiting for SERVER's turn moves to the PC by itself when it frees up. Drives and shots must name your dev server
+(`--base`/`--url http://localhost:<port>`, running on SERVER): the PC reaches it through an SSH reverse tunnel, and Chrome
+there uses the PC's real graphics card (RTX 3060), not software rendering; the output line says so, and WebGL timing and look
+can differ from SERVER's. `checks:changed` goes only when every check it picks needs no database, secret, server or build
+output (a change under `app/` usually picks some that do, so it then stays on SERVER, with the reason printed). Stays on
+SERVER: `capture`, `read`, `deploy-status`, `db*`, `--live`, `--claim`, `--attach`/`--signin` shots, drives that start
+servers or read `.env`/the database, anything the PC cannot reproduce. Falls back to SERVER by itself when the PC is off,
+busy, in a League match, `remote-lane.off` exists, or the PC run could not start or finish. The old scripts are kept as
+`heavy-step.before-wide-lane.cjs` and `remote-lane.before-wide-lane.cjs`. Which machine, and what never goes: "Which machine
+does what" below.
 
 ## Builders' setup and loop
 1. In your worktree: `git fetch origin`, start from `origin/main`. Copy `.env.local` and `.env.test` from
@@ -159,9 +172,10 @@ gaming PC"). Which machine, and what never goes: "Which machine does what" below
   fallback (Luke, to "should the gaming PC become the FIRST choice, with SERVER as the fallback, instead of today's taking
   turns?": "PC first (Recommended)"; the old taking-turns rule is kept beside it as `remote-lane.before-pc-first.cjs`).
   How a session uses it: "The heavy-step turn" above.
-  - **Only** `verify:clean` and the full `npm run checks` can go to the PC. Never `--live`, `--live-check`, `--claim`,
-    dev servers, browser drives, `checks:changed` or `checks --only`; never the live site, database, Docker, tunnel or
-    engines; never whole sessions.
+  - **Goes to the PC:** `verify:clean`, the full `npm run checks`, and (2026-11-30) `npm run verify`, `checks:changed`
+    and local drives/shots on uncommitted work, as in "The gaming PC lane" above; those wide-lane jobs take no SERVER turn.
+    Never `checks --only`, `--live`, `--live-check`, `--claim`, dev servers, `capture`, the live site, database, Docker,
+    tunnel or engines; never whole sessions.
   - **Stays on SERVER** when the PC is off, asleep or unreachable (a probe of about 3 seconds), a League match is on
     the PC, the PC is already running a job, the full checks are asked for and the PC has no `.env.local`/`.env.test`
     (copied there on 2026-11-27 at Luke's word "Yes, copy them", relayed by PC setup; its probe says `checksReady`), or
