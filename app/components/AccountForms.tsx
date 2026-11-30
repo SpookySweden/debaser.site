@@ -58,6 +58,14 @@ export default function AccountForms({ stacked = false }: { stacked?: boolean })
   const [signInBusy, setSignInBusy] = useState(false);
   const [signInMessage, setSignInMessage] = useState<string | null>(null);
 
+  /** A box typed in drops its own error line (R1130-44); the repeat's line goes with the password's, which it compares. */
+  function typedInSignUp(field: keyof CredentialErrors, set: (value: string) => void) {
+    return (value: string) => {
+      set(value);
+      setSignUpErrors((errors) => ({ ...errors, [field]: undefined, ...(field === 'password' ? { confirmPassword: undefined } : {}) }));
+    };
+  }
+
   async function handleSignUp() {
     const input = {
       email: signUpEmail,
@@ -117,8 +125,10 @@ export default function AccountForms({ stacked = false }: { stacked?: boolean })
           <span>CREATE ACCOUNT</span>
         </div>
 
+        {/* `noValidate`: the browser's own bubble would stand in for the site's line, which says the same (R1130-44). */}
         <form
           className="p-3"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void handleSignUp();
@@ -129,7 +139,7 @@ export default function AccountForms({ stacked = false }: { stacked?: boolean })
             label="EMAIL ADDRESS:"
             type="email"
             value={signUpEmail}
-            onChange={setSignUpEmail}
+            onChange={typedInSignUp('email', setSignUpEmail)}
             placeholder="you@example.com"
             autoComplete="email"
             error={signUpErrors.email}
@@ -139,7 +149,7 @@ export default function AccountForms({ stacked = false }: { stacked?: boolean })
             label="DISPLAY NAME:"
             type="text"
             value={signUpName}
-            onChange={setSignUpName}
+            onChange={typedInSignUp('displayName', setSignUpName)}
             placeholder=""
             autoComplete="nickname"
             error={signUpErrors.displayName}
@@ -149,7 +159,7 @@ export default function AccountForms({ stacked = false }: { stacked?: boolean })
             label="PASSWORD:"
             type="password"
             value={signUpPassword}
-            onChange={setSignUpPassword}
+            onChange={typedInSignUp('password', setSignUpPassword)}
             placeholder={`${MIN_PASSWORD_LENGTH}+ characters`}
             autoComplete="new-password"
             error={signUpErrors.password}
@@ -159,7 +169,7 @@ export default function AccountForms({ stacked = false }: { stacked?: boolean })
             label="CONFIRM PASSWORD:"
             type="password"
             value={signUpConfirm}
-            onChange={setSignUpConfirm}
+            onChange={typedInSignUp('confirmPassword', setSignUpConfirm)}
             placeholder="repeat password"
             autoComplete="new-password"
             error={signUpErrors.confirmPassword}
