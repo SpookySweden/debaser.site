@@ -97,6 +97,10 @@ did and what it saved (the ledger has the numbers).
 - **GPU guard** (gaming PC, the start-up task): keeps Ollama serving on localhost only, stops the model within seconds when
   Steam's `HKCU\Software\Valve\Steam\RunningAppID` is non-zero or a League match is running (the check heavy-step already
   has), and lets work resume after. Writes a small status file SERVER reads (busy, paused-for-game, idle).
+- **While a game has the card** (2026-11-30, the coordinator's card R1130-27): the filler says so once in its log, and
+  once when the card is back. The code map carries on through Groq, Gemini and OpenRouter's `:free` models ("local GPU
+  first" above), one file a minute: program code only (no SQL, no made-up site data), and never once half of a provider's
+  free day is used by anyone (OpenRouter counted at its lowest tier, 50 requests). Never Ollama's cloud, never paid.
 - **Idle filler** (SERVER, drives the PC): when the queue is empty and the guard says free, code map, then MEDIA tagging
   (LOCAL-TAGGING), then the extras' nightly jobs. One job on the GPU at a time.
 - **Ledger**: every call logged (kind, provider, seconds, tokens, ok/fail, estimated Claude tokens saved) to a file first;

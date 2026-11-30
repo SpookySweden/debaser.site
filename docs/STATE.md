@@ -50,12 +50,13 @@ working sessions' status notes.
   card instead. Ollama's hosted models: his account has no free allowance (every one answered "add usage credits",
   2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it"). SERVER's sign-in task
   "DebaserFreeModels" (installed 2026-11-30, `G:\DEBASER-HOST\free-models`) keeps the card busy: first the code map
-  (about 1,700 files, some hours; then new and changed ones), then old tagging. The 236 items that had only three words
+  (about 1,700 files, some hours; then new and changed ones), then old tagging. While a game has the card its log says so and
+  the map carries on through the free hosted models, up to half their free day (2026-11-30). The 236 items that had only three words
   were worded again on 2026-11-30 (his choice "Redo weak ones too": 190 changed, 46 kept; old words in
   `I:\DEBASER\free-models\redo-words`).
 - REUSE FIRST (2026-11-30): the `reuse-first` skill (core.md "Use everything") and its REUSE CARD start every M/L feature;
-  `npm run catalogue` (`docs/catalogue/`) searches what DEBASER has (16 shared groups, seeded from the code map: re-run
-  `seed` as the map fills) and outside finds, and searches npm, GitHub, grep.app and Context7 with no sign-in. Context7
+  `npm run catalogue` (`docs/catalogue/`) searches what DEBASER has (16 shared groups, which fill by
+  themselves from the code map as it is read) and outside finds, and searches npm, GitHub, grep.app and Context7 with no sign-in. Context7
   and grep.app are also MCP tools in `.mcp.json` (Luke: "Add it"; the app asks him once to allow each). `gh` installed
   on SERVER and signed in (Luke's standard sign-in, 2026-11-30; read-only use only): `look code` uses GitHub's code
   search, grep.app when gh isn't signed in. First card: R1130-01.

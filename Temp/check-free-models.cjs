@@ -271,6 +271,52 @@ const put = (path, content) => {
   ok('a changed file says its entry is out of date', describe(mapState, 'app/plain.ts', repo).includes('OUT OF DATE'));
   ok('find points at the file the words are about', find(mapState, 'adds up numbers', repo).includes('app/lib/sum.ts'));
 
+  // While a game has the card (R1130-27): said once each way, and the code map borrows half of the free hosted day.
+  const { gameOn, gameMapRound, halfOnly, halfSpent, mayGoOut, borrowed } = await load('filler.mjs');
+  ok('a game is a League match, a Steam game or the guard saying so, not a PC out of reach', gameOn({ league: true }) === 'a League match' && gameOn({ steam: 570 }) === 'a Steam game' && gameOn({ guard: { state: 'paused-for-game', age: 1 } }) === 'a game' && gameOn({ guard: { state: 'paused-for-game', age: 90 } }) === '' && gameOn({ guard: { state: 'idle', age: 1 } }) === '' && gameOn(null) === '');
+
+  const gameState = makeState(join(base, 'state6'));
+  const sentOut = [];
+  const standGroq = { name: 'groq', outside: true, available: () => null, ask: async () => (sentOut.push(1), { text: 'A note from outside.', model: 'stand-in', tokensIn: 900, tokensOut: 40 }) };
+  process.env.FM_CALLER = 'filler';
+  const hostedBoard = makeSwitchboard({ root: repo, state: gameState, secrets, providers: [halfOnly(standGroq, gameState)] });
+  delete process.env.FM_CALLER;
+  const leftForCard = new Set();
+  const round6 = () => gameMapRound({ board: hostedBoard, root: repo, passed: leftForCard });
+  const idle = { guard: { state: 'idle', age: 1 } };
+  const match = { league: true, guard: { state: 'paused-for-game', age: 1 } };
+  const looks = [idle, match, match, null, idle];
+  const said = [];
+  const gameFill = makeState(join(base, 'state7'));
+  await fill({ state: gameFill, pc: { probe: async () => looks.shift() }, jobs: [{ name: 'j', holdsCard: false, restMinutes: 1, run: async () => true }], duringGame: round6, rounds: 5, pause: async () => {}, say: (line) => said.push(line) });
+  const taken = said.filter((line) => /a League match has taken the card/.test(line));
+  const back = said.filter((line) => /the game has given the card back/.test(line));
+  ok('the filler says once that a game has the card, and once that it has it back', taken.length === 1 && back.length === 1 && said.indexOf(taken[0]) < said.indexOf(back[0]), said.join(' | '));
+  const lines = gameState.ledger().filter((line) => line.ok);
+  ok('during the game one file a minute is mapped by a hosted model, and the ledger names it', sentOut.length === 2 && lines.length === 2 && lines.every((line) => line.provider === 'groq' && line.caller === 'filler' && line.privacy === 'outside-ok') && staleFiles(gameState, repo).length === 0, `${sentOut.length} ${JSON.stringify(gameState.ledger())}`);
+
+  const shareState = makeState(join(base, 'state8'));
+  const today = new Date().toISOString().slice(0, 10);
+  const lineFor = (provider, more = {}) => shareState.record({ provider, ok: true, tokensIn: 0, tokensOut: 0, ...more });
+  for (let n = 0; n < 24; n += 1) lineFor('openrouter');
+  const under = halfSpent('openrouter', shareState);
+  lineFor('openrouter');
+  ok('it stops at half the free requests of a day', under === false && halfSpent('openrouter', shareState) === true && halfSpent('openrouter', shareState, 0, new Date(Date.now() + 86_400_000)) === false);
+  lineFor('groq', { tokensIn: 90_000, tokensOut: 5_000 });
+  ok('and at half the free tokens, counting what the file would add', halfSpent('groq', shareState, 4000) === false && halfSpent('groq', shareState, 6000) === true);
+  writeFileSync(join(shareState.dir, 'gemini-day.json'), JSON.stringify({ day: today, requests: 30, tokensIn: 1000 }));
+  ok('Gemini\'s own day count is read too, and a provider with no listed free day is never borrowed', halfSpent('gemini', shareState) === true && halfSpent('ollama-cloud', shareState) === true && halfSpent('local', shareState) === true);
+
+  put(join(repo, 'app/lib/more.ts'), 'export const more = 1;\n');
+  git('add', 'app/lib/more.ts');
+  git('commit', '-qm', 'y');
+  for (let n = 0; n < 500; n += 1) gameState.record({ provider: 'groq', ok: true });
+  sentOut.length = 0;
+  const atHalf = await round6();
+  ok('with half the day used the filler asks no hosted model and the file waits', atHalf === false && sentOut.length === 0 && staleFiles(gameState, repo).length === 1);
+  ok('only program code goes out: no SQL, no made-up site data', mayGoOut({ path: 'app/lib/sum.ts' }) && mayGoOut({ path: 'extension/background.js' }) && !mayGoOut({ path: 'supabase/cleanup/a.sql' }) && !mayGoOut({ path: 'supabase/functions/f.ts' }) && !mayGoOut({ path: 'app/lib/ops/fixtures/a.ts' }) && !mayGoOut({ path: 'app/lib/forum/mock-repository.ts' }) && !mayGoOut({ path: 'scripts/db.sql' }));
+  ok('the filler borrows Groq, Gemini and OpenRouter only', borrowed(shareState, () => '').map((p) => p.name).join() === 'groq,gemini,openrouter');
+
   const rpc = (id, method, params) => handle(board, { jsonrpc: '2.0', id, method, params });
   ok('the ask tool offers its four tools', (await rpc(1, 'tools/list')).result.tools.map((t) => t.name).join() === 'fm_map,fm_find,fm_explain,fm_summarise' && (await handle(board, { method: 'notifications/initialized' })) === null);
   const cloudSaw = [];
