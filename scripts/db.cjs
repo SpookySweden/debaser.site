@@ -134,10 +134,20 @@ function cli(args, environment) {
 /**
  * The statement with its comments, dollar-quoted bodies, double-quoted names, E'' strings and plain strings blanked (strings
  * become '' so they still show), in one pass left to right, so each is read as what it is: a `--` inside a string is not a
- * comment, a `'` inside a quoted name starts no string. Block comments that nest are not followed (R1130-37).
+ * comment, a `'` inside a quoted name starts no string. Block comments nest in Postgres and are not followed here: one that
+ * holds another `/*` is left as a bare `/*`, as one left open is, so isRead and writeProblem see a depth they can't tell and
+ * treat it as a write (R1130-37, R1130-38). A dollar quote never starts inside a name (`a$b$` is one name, as in Postgres).
+ * With `names`, a quoted name that is a plain word keeps its word without the quotes (`"auth".users` is auth.users,
+ * `("analyze")` is analyze): for the looks where finding a word is the careful side, never for the where.
  */
-const QUOTED = /\/\*[\s\S]*?\*\/|--[^\n]*|\$([A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$\1\$|"(?:[^"]|"")*"|\b[eE]'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'/g;
-const unquoted = (sql) => sql.replace(QUOTED, (match) => (/^[eE]?'/.test(match) ? "''" : ' '));
+const QUOTED = /\/\*[\s\S]*?\*\/|--[^\n]*|(?<![A-Za-z0-9_$])\$([A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$\1\$|"(?:[^"]|"")*"|\b[eE]'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'/g;
+const unquoted = (sql, names = false) =>
+  sql.replace(QUOTED, (match) => {
+    if (/^[eE]?'/.test(match)) return "''";
+    if (match.startsWith('/*') && match.includes('/*', 2)) return ' /* ';
+    if (names && /^"[A-Za-z_][A-Za-z0-9_$]*"$/.test(match)) return match.slice(1, -1);
+    return ' ';
+  });
 
 /**
  * Is this statement allowed to change things?
@@ -150,9 +160,21 @@ const unquoted = (sql) => sql.replace(QUOTED, (match) => (/^[eE]?'/.test(match) 
  * "this is a write" is one extra flag, and the cost of a false "this is a read" is somebody's table.
  */
 function isRead(sql) {
-  const plain = unquoted(sql).trimStart().toLowerCase();
+  // Quoted names kept as words: one can only add a write word or an analyze, the careful side.
+  const plain = unquoted(sql, true).trimStart().toLowerCase();
 
+  // A block comment inside another (Postgres nests them) or one left open leaves a `/*` or `*/` whose depth can't be told.
+  if (/\/\*|\*\//.test(plain)) return false;
+  return readWords(plain);
+}
+
+/** The read rule on a statement already stripped: `explain analyze` runs what it explains, so it is a read only when that is (R1130-38). */
+function readWords(plain) {
   if (!/^(select|with|show|explain|table|values)\b/.test(plain)) return false;
+  if (/^explain\b/.test(plain)) {
+    const [, options, explained] = /^explain\s*(\([^()]*\)|(?:\s*\b(?:analy[sz]e|verbose)\b)*)\s*([\s\S]*)$/.exec(plain);
+    return readWords(explained) || !/\banaly[sz]e\b/.test(options);
+  }
   return !/^with\b/.test(plain) || !/\b(insert|update|delete|merge|truncate)\b/.test(plain);
 }
 
@@ -163,13 +185,17 @@ function isRead(sql) {
  */
 function writeProblem(sql, { fromFile, viaNpm, destructive }) {
   if (viaNpm && !fromFile) return 'A write through `npm run db` must come from --file: this command line can lose everything after its first line.';
-  const plain = unquoted(sql).toLowerCase();
-  for (const piece of plain.split(';')) {
+  // Quoted names: kept as words where a word means more care (`"auth".users`), blanked where it would excuse (a `"where"`).
+  const plain = unquoted(sql, true).toLowerCase();
+  const blind = unquoted(sql).toLowerCase().split(';');
+  if (/\/\*|\*\//.test(plain)) return 'A block comment inside another, or one left open: where it ends can\'t be told here, so it could hide a where. Write it without one.';
+  for (const [at, piece] of plain.split(';').entries()) {
     const text = piece.trim();
+    const bare = blind[at].trim();
     if (text === '') continue;
     // A grant or revoke only names the right to update or delete (`grant select, update on t to r`): it changes no row.
-    const changes = /\b(delete\s+from|update)\b/.test(text) && !/\bcreate\s+(or\s+replace\s+)?(function|trigger|policy|rule|procedure)\b/.test(text) && !/^(grant|revoke)\b/.test(text);
-    if (changes && !/\bwhere\b/.test(text)) return `No "where": this would change every row. ${describe(text)}`;
+    const changes = /\b(delete\s+from|update)\b/.test(text) && !/\bcreate\s+(or\s+replace\s+)?(function|trigger|policy|rule|procedure)\b/.test(bare) && !/^(grant|revoke)\b/.test(bare);
+    if (changes && !/\bwhere\b/.test(bare)) return `No "where": this would change every row. ${describe(text)}`;
     if (destructive) continue;
     if (/\btruncate\b/.test(text) || /^drop\s+(table|schema|database)\b/.test(text)) return `This empties or drops a table, so it also needs --destructive. ${describe(text)}`;
     if (/\bdelete\s+from\s+"?auth"?\./.test(text)) return `This deletes accounts, so it also needs --destructive. ${describe(text)}`;

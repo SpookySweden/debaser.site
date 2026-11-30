@@ -80,6 +80,34 @@ read('select 1');
 write('delete from public.t where id = 1');
 console.log('  ok    isRead: a with that carries a write is a write');
 
+// EXPLAIN ANALYZE runs the statement it explains (R1130-38): it is a read only when that statement is. A plain EXPLAIN runs
+// nothing, so it stays a read whatever it explains.
+write('explain analyze delete from public.t where id = 1');
+write('explain (analyze, buffers) update public.t set a = 1');
+write('EXPLAIN ANALYSE VERBOSE insert into public.t (a) values (1)');
+write('explain (format json, analyze true) with g as (delete from public.t returning 1) select * from g');
+read('explain analyze select * from public.t');
+read('explain delete from public.t where id = 1');
+read('explain (costs off, verbose) update public.t set a = 1');
+// ...and once a write, it meets writeProblem like the statement it explains.
+refused('explain (analyze, buffers) update public.t set a = 1');
+// Postgres nests block comments; where the strip can't tell a comment's depth, the statement is a write, and a write is
+// refused (a nested comment could hide the real where, or a delete).
+write("with x as (select 1 /* /* */ ' */) delete from public.t returning 1 -- '");
+write('select 1 /* not closed');
+refused('delete from public.t /* /* */ where */');
+// A quoted option or schema name is still that word (Opus review): "analyze" still runs, "auth" is still the accounts...
+write('explain ("analyze") delete from public.t where id = 1');
+refused('explain ("analyze", buffers) update public.t set a = 1');
+refused('delete from "auth".users where id = 1');
+refused('delete from "auth"."users" where true');
+// ...but a quoted "where" is a name, not a where.
+refused('delete from public.t returning "where"');
+allowed('delete from public.t where "id" = 1');
+// A `$` inside a name starts no dollar quote, so it can't swallow the delete after it.
+write('with x as (select 1 as a$b$) delete from public.t returning 1 -- $b$');
+console.log('  ok    isRead: explain analyze is what it explains; nested comments are writes');
+
 // The tool itself, always with --dry-run (and --cloud, so no machine's settings are needed) so nothing could reach a database whatever isRead says: --read-only refuses the
 // clean-up before anything else, and lets an honest `with ... select` through to the preview.
 const dry = (args) =>
