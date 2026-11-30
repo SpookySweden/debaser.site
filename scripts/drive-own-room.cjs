@@ -571,10 +571,9 @@ async function open(page, path) {
     await asAccount('drive-user', 'TEST DRIVE');
     await open(page, '/forum');
     await pressUntil(page, false);
-    // List 4: the owner's room was open before the friends' turns, so after the page load it is back folded (its key above
-    // the player) rather than behind [ ▲ ROOM ]: either way back opens it.
-    await page.locator('[data-own-room-door] button, [data-room-shelf-key] button').first().click();
-    await page.waitForSelector('[data-dock-window="stream"] [data-room-settings-key]', { timeout: 15000 });
+    // Updated on purpose 2026-11-30 (R1130-11): the owner's window was open before the friends' turns, so it comes back
+    // open by itself (Luke, 2026-11-22: "stays open on the screen if it was open"): there is no folded key to press.
+    await page.waitForSelector('[data-dock-window="stream"] [data-room-settings-key]', { timeout: 20000 });
     await page.locator('[data-dock-window="stream"] [data-room-settings-key]').click();
     await page.waitForSelector('[data-room-remove="drive-friend"]', { timeout: 10000 });
     pass('the owner sees TEST FRIEND is in, in the cog\'s list with REMOVE');
