@@ -146,6 +146,35 @@ function barFloor(): number {
   return window.innerHeight - (Number.isFinite(reach) ? reach : 0) - (Number.isFinite(rem) ? rem : 16) * 0.25;
 }
 
+/** The docked windows on screen, by layout id: ESC is for the front one of these and no other (R1130-46). */
+const onScreen = new Map<string, { room: boolean; close: () => void }>();
+
+/** Whether what has the keyboard has a use of its own for ESC: a list, a menu, an open picker, or a field with words in it. */
+function keepsEscape(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  // An open list or picker. A key that merely says its window or fold is open (MODULOS, a folded row) does not count.
+  const picker = '[role="listbox"], [role="menu"], [role="dialog"], [role="combobox"][aria-expanded="true"], [aria-haspopup="menu"][aria-expanded="true"], [aria-haspopup="listbox"][aria-expanded="true"], [aria-haspopup="true"][aria-expanded="true"]';
+  if (target.closest(picker) !== null) return true;
+  if (target instanceof HTMLInputElement) return /^(text|search|email|url|tel|password|number)$/.test(target.type) && target.value !== '';
+  return target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+}
+
+/** Closes the front window, as its own [ × ] would, and only that one. */
+function escapeFrontWindow(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented) return;
+  // A dialogue or the tour is over everything and takes the key itself (heard on the way down, so it is still there to see).
+  if (keepsEscape(event.target) || document.querySelector('[role="dialog"][aria-modal="true"], [data-tour-card]') !== null) return;
+  let front: { z: number; room: boolean; close: () => void } | null = null;
+  for (const [id, entry] of onScreen) {
+    const z = liveWindow(id)?.z ?? -1;
+    if (front === null || z > front.z) front = { z, ...entry };
+  }
+  // A room is left by its own keys only: with one in front, ESC does nothing.
+  if (front === null || front.room) return;
+  event.preventDefault();
+  front.close();
+}
+
 /**
  * A utility window: docked beside the page, draggable, and no scrim.
  *
@@ -161,8 +190,8 @@ function barFloor(): number {
  * where it was is saved per account and per screen shape. A shake while dragging, or the `⇲` key, takes
  * it out of its group. **On a phone** it is the bottom sheet it always was, and none of that applies.
  *
- * ESC is deliberately not wired: two of these can be open at once, and one key closing both is worse
- * than a `[ CLOSE ]` that says what it closes.
+ * ESC closes the front one only, on a desktop (R1130-46): two can be open at once, and one key closing both would be
+ * worse than none. Never a room, never from a field with words in it, never under a dialogue (`escapeFrontWindow`).
  */
 export default function DockWindow({
   id: domId,
@@ -207,6 +236,20 @@ export default function DockWindow({
 
   const managed = desktop && live !== undefined && live.open;
   const grouped = managed && live.grouped;
+
+  const closing = useRef(onClose);
+  useEffect(() => {
+    closing.current = onClose;
+  });
+  useEffect(() => {
+    if (!managed || minimized) return;
+    onScreen.set(id, { room: domId === 'stream', close: () => closing.current() });
+    document.addEventListener('keydown', escapeFrontWindow, true);
+    return () => {
+      onScreen.delete(id);
+      if (onScreen.size === 0) document.removeEventListener('keydown', escapeFrontWindow, true);
+    };
+  }, [managed, minimized, id, domId]);
 
   // Unfolded, it comes back on top: a window opened while it was folded away would otherwise cover it.
   const wasMinimized = useRef(minimized);
