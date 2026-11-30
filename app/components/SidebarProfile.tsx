@@ -150,16 +150,7 @@ export default function SidebarProfile() {
 
           {settingsOpen ? (
             // On its own layer, with the panel's own fill, so a docked window over the panel (ARCADE) does not cover it (R1130-21).
-            // Any row pressed shuts the list: on its own layer it would lie over the keys of the window it just opened
-            // (R1130-72: EXTENSION's [ CHOOSE AN EMPTY FOLDER ] took the press for [ PREFERENCES ]).
-            <div
-              className="fold-body relative z-panel-menu space-y-1 border-t border-ink bg-sun-pale pt-2"
-              role="menu"
-              aria-label="Profile settings"
-              onClick={(event) => {
-                if ((event.target as Element).closest('[role="menuitem"]')) setSettingsOpen(false);
-              }}
-            >
+            <div className="fold-body relative z-panel-menu space-y-1 border-t border-ink bg-sun-pale pt-2" role="menu" aria-label="Profile settings">
               <Link href="/account" className={MENU_ROW} role="menuitem" onClick={() => setSettingsOpen(false)} {...explain('Goes to your ACCOUNT page: how you sign in, your details, your privacy and security.', 'Where you change your password or the Google account you sign in with.')}>
                 [ ACCOUNT ]
               </Link>
@@ -179,6 +170,9 @@ export default function SidebarProfile() {
               <button
                 type="button"
                 onClick={togglePreferences}
+                // A row that opens a window shuts the list: on its own layer it would lie over that window's keys
+                // (R1130-72: EXTENSION's [ CHOOSE AN EMPTY FOLDER ] took the press for [ PREFERENCES ]).
+                onClickCapture={() => setSettingsOpen(false)}
                 aria-haspopup="dialog"
                 title={preferencesOpen ? 'Close preferences' : 'Open preferences'}
                 className={MENU_ROW}
@@ -192,7 +186,7 @@ export default function SidebarProfile() {
               </button>
 
               {/* BROWSER's extension (Luke, 2026-11-23): getting it or updating it first, then its settings. */}
-              <button type="button" onClick={toggleExtensionWindow} aria-haspopup="dialog" title={extensionOpen ? 'Close extension' : 'Open extension'} className={MENU_ROW} role="menuitem" {...explain(extensionOpen ? 'Closes the EXTENSION window.' : 'Opens the EXTENSION window: get or update the DEBASER browser add-on, then its settings.', 'The add-on lets BROWSER open sites in your own browser, signed in as you, with the machine beside them.')}>
+              <button type="button" onClick={toggleExtensionWindow} onClickCapture={() => setSettingsOpen(false)} aria-haspopup="dialog" title={extensionOpen ? 'Close extension' : 'Open extension'} className={MENU_ROW} role="menuitem" {...explain(extensionOpen ? 'Closes the EXTENSION window.' : 'Opens the EXTENSION window: get or update the DEBASER browser add-on, then its settings.', 'The add-on lets BROWSER open sites in your own browser, signed in as you, with the machine beside them.')}>
                 [ EXTENSION ] {extensionOpen ? '[ ON ]' : '[ ▶ ]'}
               </button>
 
