@@ -32,6 +32,20 @@ Companion website for my comic book "Debaser": a social simulation styled as an 
 - One task per session. If I jump to something unrelated, remind me to start fresh. If I've corrected you twice on the same thing, stop and suggest a clean restart with a better prompt instead of a third attempt.
 - Commit small and often, after each verified step, so I can roll back. Keep the task list honest: tick each step as it ends (2026-11-17).
 
+## Use everything (2026-11-30: "make sure that every request i make in claude across any device in the future makes full use of all the capabilities ive set up automatically such as tailscale and pulling power efficiently and smartly between devices and using all these extra models whenever it could")
+Every request, from any device, plans up front which of these it will use and uses them without being asked, scaled to
+the task (a one-sentence change needs none; never stall waiting on one):
+- **Both machines:** every heavy step through heavy-step, which picks the gaming PC first and SERVER as fallback (the PC's
+  RTX 3060 for drives and shots). Sessions run on SERVER; Luke reaches them from the laptop or phone by Remote Control or
+  over Tailscale (`docs/sessions.md`, "Which machine does what").
+- **Free models** (`SPEC-free-models.md`): read big files through the code map and the ask tool first (`npm run ask`
+  until the MCP tool is live), send docs, tests and repetitive edits to the free-model queue as drafts in parallel while
+  Claude does the judgement work, and have failed logs explained before reading them. Claude plans and reviews; free
+  models never commit.
+- **Parallel work:** subagents for contained reads, side sessions for independent pieces, lighter models wherever they
+  can do the job.
+- Each report says what was used and what it saved.
+
 ## Delegating to agents
 The main session plans, decides and talks to me. The agents in `.claude/agents/` do contained jobs and report back. A report is evidence to check, not proof. `code-reviewer` after larger work (the diff against the plan, fresh context; only gaps that affect correctness or what I asked for, no style opinions); `test-runner` when a long log fails; `mechanic` (Haiku) for spelled-out bulk edits, then look them over; `ui-ux-auditor`, `seo-metadata-analyzer`, `api-performance-monitor`, `systems-researcher`: read-only reports. At most 10 agents a session (`.claude/hooks/agent-limit.cjs` refuses the 11th): then do the rest here or tell me to start fresh.
 
