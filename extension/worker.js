@@ -7,6 +7,7 @@
  */
 import { findMedia, findWatchers, putLens } from './act.js';
 import { copySignIn, followOriginals, takeCopies } from './signin.js';
+import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
 const RULE = 1;
@@ -67,6 +68,8 @@ async function wearIn(tab) {
   await putLens({ tabId: tab, frameIds: [frameId] }, lens).catch(() => undefined);
 }
 chrome.runtime.onConnectExternal.addListener((port) => {
+  // (0.9.3) HEAR: a debaser.site page asking to hear its own tab (hear.js holds who may).
+  if (port.name === 'hear') return hearLine(port);
   const tab = port.sender?.tab?.id;
   // BROWSER's own page only, the tab's top frame: debaser.site framed inside another site's tab must not unlock frames in that tab.
   if (port.name !== 'browser' || port.sender?.origin !== SITE || tab === undefined || port.sender?.frameId !== 0) return port.disconnect();
@@ -178,8 +181,15 @@ chrome.permissions.onAdded.addListener(() => void again());
 chrome.permissions.onRemoved.addListener(() => void again());
 
 // The key in the browser's own bar opens the panel beside the tab. Firefox has no side panel: its sidebar, the same page, opens from the key.
-if (chrome.sidePanel !== undefined) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
-else if (chrome.sidebarAction !== undefined) chrome.action.onClicked.addListener(() => void chrome.sidebarAction.toggle().catch(() => undefined));
+// (0.9.3, HEAR) Opened from here, not by the browser by itself: a press that only opens the panel doesn't count to the browser as the reader's
+// press on that tab (tried in Edge 158), and on a tab whose debaser.site page asks to hear, this press is what lets it (hear.js).
+if (chrome.sidePanel !== undefined) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => undefined);
+  chrome.action.onClicked.addListener((tab) => {
+    if (wantsHearing(tab.id)) return void hearOnPress(tab);
+    void chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);
+  });
+} else if (chrome.sidebarAction !== undefined) chrome.action.onClicked.addListener(() => void chrome.sidebarAction.toggle().catch(() => undefined));
 
 /** The lenses there are, and whether it wears the site's theme: nothing else is a setting. */
 export function settingsFrom(value) {
@@ -686,6 +696,8 @@ function fromSite(message, sender, answer) {
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
   if (sender.id !== chrome.runtime.id || typeof message !== 'object' || message === null) return;
+  // (0.9.3) HEAR's hidden page: the levels for the page being heard, or that its sound ended.
+  if (hearFromOff(message, sender)) return;
   // Firefox: what debaser.site's page said, passed on by the bridge on that page, heard exactly as the direct line hears it.
   if (message.see === 'site') {
     const page = bridged(sender);

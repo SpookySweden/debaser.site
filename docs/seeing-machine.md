@@ -226,6 +226,20 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   `expirationDate: 1` in the partition: `chrome.cookies.remove` with a partitionKey also deleted the unpartitioned original (Chrome,
   2026-11-30, caught by the drive). Renewal: a rotating Lax pass renewed inside the frame signs out both places; SameSite=None is fine.
   Proof: `scripts/drive-see-signin.cjs` (mutants never, visible, unpartitioned).
+- **HEAR** (decision 85, extension 0.9.3, optional `tabCapture` + `offscreen`, Chrome/Edge): the sound graph's `[ HEAR ]`
+  (`askToHearTab(hearThroughExtension)`, app/lib/audio/tab-listen.ts) opens a port named `hear` (own-eye.ts, the extension 0.9.3 or
+  newer, never Firefox) and sends `{see:'hear'}`. `extension/hear.js` answers `{see:'hear', on, why}` (why: press, refused, unable,
+  failed, ended); while it is `press` the key says `[ NOW PRESS THE D ICON ]` and the page sends `{see:'wait'}` every 20 s to keep the
+  worker awake. The toolbar key: `openPanelOnActionClick:false`, and `action.onClicked` hears the tab if its page is waiting
+  (`wantsHearing`), else `sidePanel.open({windowId})` (measured on Edge 158: opening the panel by the key does not grant `tabCapture`,
+  `onClicked` does). On the press: `permissions.request(tabCapture)` (the browser's box the first time), a mark in
+  `storage.session` (`hear-pressed:<tab>`, cleared when the tab closes or the capture fails), `tabCapture.getMediaStreamId`, then
+  `off.html` (reason USER_MEDIA) takes the stream, plays it to `destination` and posts `getByteFrequencyData`'s 128 numbers every 33 ms
+  (fftSize 256, smoothing 0.5, as the page's own analyser); the worker hands them to the port as `{see:'levels', levels}`. Only a port
+  from `https://debaser.site`'s top frame with a tab; it stops when the port goes. A reload needs a new press (the mark survives, the
+  grant doesn't: `getMediaStreamId` fails and says `press`). The graph reads `tabLevels()` as its 'tab' source. Proof:
+  `scripts/drive-see-hear.cjs` (a real Edge, a pretend https site; mutants nopress, sound), drive-sound-graph `extension` (pretend
+  extension), Temp/check-sound-graph.cjs, Temp/check-see-extension.cjs.
 - **Firefox** (decision 82, extension 0.9.1): one source, two manifests. `scripts/build-firefox-extension.cjs` writes the Firefox one
   (`firefoxManifest`) into a folder outside the repo; the site serves only the Edge/Chrome copy. Talking: Firefox has no
   `externally_connectable`, so `extension/bridge.js` (content script, `https://debaser.site/*`, top frame, document_start) relays

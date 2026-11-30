@@ -44,6 +44,12 @@ paths:
   is taken away by setting it expired in the partition, never `chrome.cookies.remove` (it takes the original too). `chrome.cookies` lives
   in signin.js alone. A change to it re-runs `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned` (each
   must fail), and changes /privacy in the same push.
+- HEAR (0.9.3, SPEC decision 85; Luke, 2026-11-30: "Yes, build it now"): `extension/hear.js` hears a debaser.site tab only after the
+  reader presses the extension's toolbar key on that tab (`tabCapture`, optional, asked at the press; `offscreen` does the listening in
+  `extension/off.html`), and sends that tab's page only 128 band levels, never the sound, never stored, nothing to the server. Only
+  debaser.site's own top frame may ask, for its own tab. Opening the side panel by the key does not count as the press (measured), so
+  the worker opens the panel itself (`action.onClicked`). Firefox drops both permissions. A change to it re-runs
+  `scripts/drive-see-hear.cjs` and its mutants `nopress`, `sound` (each must fail), and changes /privacy in the same push.
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

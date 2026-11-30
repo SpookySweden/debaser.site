@@ -36,7 +36,11 @@ in `firefox-listing.json`, and what each permission is for there).
    panel opens with the lenses (READER, X-RAY, LOW-FI, YOUR THEME). Its own page ([ SITES ]) lists the sites it may act on; it asks for no
    site until one is added there, or [ ALLOW EVERY SITE ] is pressed there (off until then). debaser.site is the companion site. The cookies permission is for SIGN-IN
    COPY: when debaser.site's BROWSER shows a site the user allowed inside its page, that site's cookies are copied into a partitioned cookie
-   kept for debaser.site alone, inside the browser; never sent anywhere; [ STOP COPYING ] on the SITES page removes every copy." Microsoft says certification takes up to seven business days.
+   kept for debaser.site alone, inside the browser; never sent anywhere; [ STOP COPYING ] on the SITES page removes every copy. The
+   tabCapture (optional) and offscreen permissions are for HEAR: on debaser.site, the music bar's [ HEAR ] key asks the user to press the
+   extension's toolbar key on that tab; only then does a hidden extension page take that one tab's sound, play it on, and hand that
+   debaser.site page 128 loudness numbers for its sound graph; the sound is never sent, recorded or stored. Without a debaser.site tab
+   asking, the toolbar key opens the side panel as before." Microsoft says certification takes up to seven business days.
 8. When it is published, the **Extension overview** page shows its store address. Its id is the 32 letters at the end of that address: send
    it to the coordinator (or the BROWSER session).
 
@@ -93,10 +97,13 @@ is built), LOW-FI (plain, in the site's colours) and YOUR THEME.
 - REAL PAGE (since 0.9.0): BROWSER can send its own tab to the page itself, with BROWSER's bar along the top; the bar is never put on a
   sign-in, bank or payment page, nor in a tab BROWSER didn't send. Back on BROWSER, the address and title of each page of that trip go into
   your HISTORY there; never a word of the pages.
+- HEAR (since 0.9.3): debaser.site's sound graph can move with a debaser.site tab's own sound with no "sharing this tab" strip, after you
+  press [ HEAR ] there and then this extension's toolbar key on that tab (the first time your browser asks first). Only how loud each band
+  of pitch is reaches that page; the sound is never sent, recorded or kept, and no other tab is ever heard.
 
 ## Privacy tab
-**Single purpose**: shows websites the user chooses inside debaser.site's BROWSER, signed in as the user, and changes how a page looks (lenses)
-when the user asks.
+**Single purpose**: the companion to debaser.site: shows websites the user chooses inside debaser.site's BROWSER, signed in as the user,
+changes how a page looks (lenses) when the user asks, and lets debaser.site's sound graph hear its own tab when the user presses for it.
 
 **Permission reasons**:
 - `declarativeNetRequestWithHostAccess`: to lift a site's "don't show me inside another site" rule, only for sites the user added (or every
@@ -111,6 +118,10 @@ when the user asks.
   about to show a site the user allowed inside its page, to copy that site's cookies into a partitioned cookie kept for debaser.site
   alone (Chrome/Edge 119+), so the framed page is signed in. Never a sign-in, bank or payment page's cookies; never a value to the page,
   to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away.
+- Optional `tabCapture` (0.9.3, HEAR; Luke, 2026-11-30: "Yes, build it now"): asked for, and used, only when the user presses the
+  extension's toolbar key on a debaser.site tab whose sound graph asked to hear it ([ HEAR ]); takes that one tab's sound, never another's.
+- `offscreen` (0.9.3, HEAR): the hidden extension page that holds that tab's sound, plays it on to the user (capturing mutes a tab), and
+  measures how loud each of 128 bands of pitch is for debaser.site's sound graph in that tab. Never recorded, stored or sent anywhere.
 - `sidePanel`: the lenses beside an ordinary tab.
 - `storage`: the user's settings (the KEEP OWN EYE'S PAGES switch among them, off by default), the site's colours, and which sites it was
   asked about this hour.
@@ -141,6 +152,8 @@ when the user asks.
 - Authentication information: No. SIGN-IN COPY (0.9.2) copies a site's cookies inside the user's own browser, into a copy the
   browser keeps for debaser.site alone; no cookie and no value is sent off the device, to debaser.site's server or anywhere else
   (debaser.site's page is told only how many were copied).
+- Audio: No. HEAR (0.9.3) hands the debaser.site page in the tab the user pressed for only 128 loudness numbers, which that page draws
+  as its sound graph and keeps nowhere; the sound itself never leaves the extension and nothing of it is sent off the device.
 - Personal communications: the extension never picks them out, but a page the user chose to keep can be their own mail. If the form
   asks, the truthful answer is yes, for that reason alone.
 - No personally identifiable information, health, financial, authentication or location data is asked for or picked out by the extension.

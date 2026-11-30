@@ -30,11 +30,13 @@ const manifest = JSON.parse(read('manifest.json'));
 
 assert.equal(manifest.manifest_version, 3);
 // (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default") cookies, to copy a site's sign-in for debaser.site alone.
-assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'scripting', 'sidePanel', 'storage'], 'nothing that reads history, other tabs or requests; cookies only for the sign-in copy');
+// (0.9.3, HEAR; Luke, 2026-11-30: "Yes, build it now") offscreen, the hidden page that listens to a tab once the reader lets it (no warning).
+assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'offscreen', 'scripting', 'sidePanel', 'storage'], 'nothing that reads history, other tabs or requests; cookies only for the sign-in copy; offscreen only for HEAR');
 assert.equal(manifest.minimum_chrome_version, '119', 'a browser that keeps a cookie apart for debaser.site (partitionKey), so a copy can never land on the original');
 assert.equal(manifest.host_permissions, undefined, 'no site until it is added');
 // (2026-11-27) IMPORT FROM THIS BROWSER reads the browser's history once, on a press, and gives the leave back at once.
-assert.deepEqual(manifest.optional_permissions, ['history'], 'nothing else to ask for later');
+// (0.9.3) HEAR: a tab's sound, asked for on the reader's own press of the toolbar key, never at install.
+assert.deepEqual(manifest.optional_permissions, ['history', 'tabCapture'], 'nothing else to ask for later');
 assert.ok(read('machine.js').includes("await chrome.permissions.remove({ permissions: ['history'] }).catch(() => undefined);") && !/chrome\.history/.test(read('worker.js') + read('panel.js') + read('act.js')), 'given back after the one read, and read nowhere else');
 assert.equal(manifest.content_scripts, undefined, 'and on no page until it is asked');
 // (2026-11-27) and in one of BROWSER's tabs on debaser.site, where OWN EYE shows a page in a frame too.
@@ -113,7 +115,7 @@ assert.ok(read('README.md').includes(id));
   const { firefoxManifest, GECKO_ID } = require('../scripts/build-firefox-extension.cjs');
   const fox = firefoxManifest(manifest);
   assert.deepEqual([...fox.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage'], 'Firefox: the same permissions but the side panel it has no such thing as');
-  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [undefined, manifest.optional_permissions, manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later');
+  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [undefined, ['history'], manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later (but HEAR\'s, which Firefox has no such thing as)');
   assert.deepEqual(fox.content_scripts, [{ matches: ['https://debaser.site/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }], 'the bridge on debaser.site, top frame only, and nothing else on any page at install');
   assert.deepEqual(fox.browser_specific_settings, { gecko: { id: GECKO_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] } } }, 'what it sends, said at install');
   assert.equal(GECKO_ID, 'seeing-machine@debaser.site');
@@ -190,6 +192,29 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.ok(worker.includes("answer({ see: 'signin', copied: said.copied, on: said.on,") && !/value/.test(worker.slice(worker.indexOf("message.see === 'signin'"), worker.indexOf("message.see === 'back'"))), 'the page is told how many, never a value');
   assert.ok(!/\.value\b/.test(signin.replace('value: cookie.value,', '')), 'a value is read in one place: into its copy');
   assert.deepEqual(files.filter((file) => file.endsWith('.js') && /chrome\.cookies/.test(read(file))).sort(), ['signin.js'], 'cookies are touched in signin.js alone');
+}
+// HEAR (0.9.3; Luke, 2026-11-30: "Yes, build it now"; SPEC decision 85): a tab's sound is taken only after the reader presses the toolbar
+// key on that tab while its debaser.site page asks; it is played back out and measured in the extension's own hidden page; the page gets
+// loudness numbers by pitch band, never the sound. (What it does, in a real browser: scripts/drive-see-hear.cjs, mutants nopress and sound.)
+{
+  const hear = read('hear.js');
+  const off = read('off.js');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /chrome\.tabCapture/.test(read(file))).sort(), ['hear.js'], 'a tab is captured in hear.js alone');
+  assert.equal((hear.match(/getMediaStreamId\(/g) ?? []).length, 1, 'one place asks for a tab\'s sound');
+  assert.ok(hear.includes("if (!(await wasPressed(tab))) return say(port, { see: 'hear', on: false, why: 'press' });"), 'the page\'s ask takes nothing until the toolbar key was pressed on that tab');
+  assert.ok(worker.includes('chrome.action.onClicked.addListener((tab) => {') && worker.includes('if (wantsHearing(tab.id)) return void hearOnPress(tab);'), 'the press is the toolbar key\'s own, on a tab whose page asks');
+  assert.ok(worker.includes("chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false })") && worker.includes('void chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);'), 'otherwise the key opens the panel, as before (a press that only opens the panel is no press to the browser)');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /permissions\.request\(\{ permissions: \['tabCapture'\] \}\)/.test(read(file))), ['hear.js'], 'its leave is asked for in one place, on that press');
+  assert.ok(hear.includes("if (port.name !== 'hear' || port.sender?.origin !== SITE || port.sender.tab?.id === undefined || port.sender.frameId !== 0) return port.disconnect();"), 'only a debaser.site page, a tab\'s top frame, asks to hear, and only its own tab');
+  assert.ok(worker.includes("if (port.name === 'hear') return hearLine(port);"), 'through its own line');
+  assert.ok(/port\.onDisconnect\.addListener\(\(\) => \{\s*if \(lines\.get\(tab\) !== port\) return;\s*void chrome\.storage\.session\.remove\(pressedKey\(tab\)\);\s*void stopFor\(tab\);/.test(hear), 'the page gone, the listening stops and its press goes with it; a late goodbye from a replaced line leaves the new one be');
+  assert.ok(hear.includes('let queue = Promise.resolve().then(() => closeOff());'), 'one start at a time, and a hidden page left from before the worker slept is closed');
+  assert.ok(hear.includes("line.postMessage({ see: 'levels', levels: message.levels.slice(0, LEVELS).map(level) });") && hear.includes('const LEVELS = 128;'), 'the page gets 128 numbers, each 0 to 255, and nothing else');
+  assert.equal((off.match(/getByteFrequencyData\(/g) ?? []).length, 1, 'off.js measures loudness by pitch band');
+  assert.ok(!/TimeDomain|getFloatFrequencyData|MediaRecorder|captureStream|AudioWorklet|ScriptProcessor|createMediaStreamDestination|\bfetch\(|WebSocket|indexedDB|storage\./.test(off), 'off.js never takes the sound itself, records it, keeps it or sends it anywhere');
+  assert.ok(off.includes('source.connect(context.destination);'), 'what it hears is played back out (capturing silences the tab)');
+  assert.deepEqual([(off.match(/sendMessage\(/g) ?? []).length, off.includes("chrome.runtime.sendMessage({ see: 'hear-levels', levels: Array.from(bytes) })")], [2, true], 'off.js says the levels, and that the sound ended, to the worker alone');
+  assert.ok(read('off.html').includes('<script src="off.js"></script>'));
 }
 const external = worker.slice(worker.indexOf('onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
 assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page (but its own tab\'s trip, by `back`, pinned above)');

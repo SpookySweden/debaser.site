@@ -9,7 +9,7 @@ import { crc32, deflateRawSync } from 'node:zlib';
 import type { ExtensionList } from '../extension';
 
 /** Every file of it. `Temp/check-see-extension.cjs` holds this to the folder. */
-export const EXTENSION_FILES = ['README.md', 'act.js', 'bar.html', 'bar.js', 'bridge.js', 'frame.js', 'icon-128.png', 'icon-16.png', 'icon-32.png', 'icon-48.png', 'lens.js', 'machine.css', 'machine.html', 'machine.js', 'manifest.json', 'panel.css', 'panel.html', 'panel.js', 'signin.js', 'sites.js', 'worker.js'] as const;
+export const EXTENSION_FILES = ['README.md', 'act.js', 'bar.html', 'bar.js', 'bridge.js', 'frame.js', 'hear.js', 'icon-128.png', 'icon-16.png', 'icon-32.png', 'icon-48.png', 'lens.js', 'machine.css', 'machine.html', 'machine.js', 'manifest.json', 'off.html', 'off.js', 'panel.css', 'panel.html', 'panel.js', 'signin.js', 'sites.js', 'worker.js'] as const;
 
 /**
  * A file as it is served: the same bytes on whichever machine the site is built, whatever that machine does with line ends. Its icons

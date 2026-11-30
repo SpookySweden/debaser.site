@@ -5,6 +5,7 @@
  * asking it to open a page. Nothing is asked of it but that, and it answers nothing about the reader.
  */
 import { themeById, type ThemeTokens } from '../ui/themes';
+import type { HearLine, HearSaid } from '../audio/tab-listen';
 import { CHROME_STORE_ID, EDGE_STORE_ID, isExtensionId, type ExtensionFrom } from './extension-ids';
 
 /** From the `key` in extension/manifest.json; Temp/check-see-extension.cjs holds the two together. */
@@ -155,6 +156,59 @@ export async function ownEyeSettings(change?: OwnEyeSettings): Promise<OwnEyeSet
 
 /** The first extension that copies a site's sign-in for debaser.site (SIGN-IN COPY, decision 84). */
 export const COPY_FROM = '0.9.2';
+
+/** The first extension that lets the sound graph hear this tab after a press on its toolbar key (HEAR, decision 85). */
+export const HEAR_FROM = '0.9.3';
+
+const atLeast = (version: string, from: string): boolean => {
+  const [a, b] = [version.split('.').map(Number), from.split('.').map(Number)];
+  for (let at = 0; at < Math.max(a.length, b.length); at += 1) if ((a[at] ?? 0) !== (b[at] ?? 0)) return (a[at] ?? 0) > (b[at] ?? 0);
+  return true;
+};
+
+/**
+ * HEAR through the extension (0.9.3; Luke, 2026-11-30: "Yes, build it now"): a line to it, asking to hear this tab. It hears only after the
+ * reader presses its toolbar key on this tab (it answers `why: 'press'` until then), and sends only how loud each band of pitch is, never the
+ * sound. Null where there is no such extension here (none, an older one, or Firefox, which can't): the browser's own share is then the way.
+ */
+export async function hearThroughExtension(onSaid: (said: HearSaid) => void): Promise<HearLine | null> {
+  const found = await extensionFound();
+  const own = (globalThis as typeof globalThis & { chrome?: { runtime?: { connect?: (id: string, info: { name: string }) => HeldPort } } }).chrome?.runtime;
+  if (found === null || found.from === 'firefox' || own?.connect === undefined || !atLeast(found.version, HEAR_FROM)) return null;
+  let line: HeldPort;
+  try {
+    line = own.connect(talkingTo, { name: 'hear' });
+  } catch {
+    return null;
+  }
+  let open = true;
+  line.onMessage.addListener((value) => {
+    const levels = field(value, 'levels');
+    if (field(value, 'see') === 'levels' && Array.isArray(levels) && levels.length === 128) onSaid({ see: 'levels', levels: Uint8Array.from(levels, (n) => (Number.isInteger(n) ? n : 0)) });
+    else if (field(value, 'see') === 'hear') {
+      const why = field(value, 'why');
+      onSaid({ see: 'hear', on: field(value, 'on') === true, why: typeof why === 'string' ? why.slice(0, 20) : null });
+    }
+  });
+  line.onDisconnect.addListener(() => {
+    if (!open) return;
+    open = false;
+    onSaid({ see: 'hear', on: false, why: 'gone' });
+  });
+  return {
+    ask: () => {
+      if (open) line.postMessage({ see: 'hear' });
+    },
+    wait: () => {
+      if (open) line.postMessage({ see: 'wait' });
+    },
+    stop: () => {
+      if (!open) return;
+      open = false;
+      line.disconnect();
+    },
+  };
+}
 
 /**
  * SIGN-IN COPY (extension 0.9.2; Luke, 2026-11-29: "the sign in copy but mass automated by default"): asked just before a page is shown inside

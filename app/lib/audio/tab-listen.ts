@@ -13,16 +13,40 @@
  *   away and its STOP ends the share.
  *
  * Chrome and Edge share a tab's sound; Firefox and Safari share no sound at all, so there the key is never shown.
+ *
+ * HEAR through the extension (0.9.3; Luke, 2026-11-30: "Yes, build it now"; SPEC-seeing-machine decision 85): with the DEBASER extension
+ * 0.9.3 or later in, `[ HEAR ]` asks it first. It hears this tab after the reader presses its toolbar key on this tab once (the first
+ * time the browser asks to let it), with no "sharing this tab" strip, and sends this page only how loud each band of pitch is
+ * (`tabLevels`), never the sound. While it waits for that press the key says so (`press`); pressed again then, the browser's own share
+ * is used instead. Without the extension (or an older one, or a copy that can't) the share is the way, as before.
  */
 
-export type TabListen = 'unasked' | 'asking' | 'allowed' | 'refused' | 'unsupported';
+/** What the extension says on HEAR's line (`hearThroughExtension` in own-eye.ts): heard or not and why, or the levels. */
+export type HearSaid = { see: 'hear'; on: boolean; why: string | null } | { see: 'levels'; levels: Uint8Array };
+/** The line: ask to hear; keep the extension awake while the press is awaited; let go (it stops listening). */
+export type HearLine = { ask: () => void; wait: () => void; stop: () => void };
+export type HearLineMaker = (onSaid: (said: HearSaid) => void) => Promise<HearLine | null>;
+/** While the press is awaited, the extension is told so this often (its worker sleeps after half a minute unheard, and forgets the line). */
+const WAIT_MS = 20000;
+/** How long the extension has to answer before the browser's share is used instead (short: the share prompt needs the press still fresh). */
+const ANSWER_MS = 2000;
 
-type State = { status: TabListen; stream: MediaStream | null };
+export type TabListen = 'unasked' | 'asking' | 'press' | 'allowed' | 'refused' | 'unsupported';
 
-let state: State = { status: canHearTab() ? 'unasked' : 'unsupported', stream: null };
+/** `stream`: the browser's share; `line` and `levels`: the extension's. */
+type State = { status: TabListen; stream: MediaStream | null; line: HearLine | null; levels: Uint8Array | null };
+const NONE = { stream: null, line: null, levels: null } as const;
+
+let state: State = { status: canHearTab() ? 'unasked' : 'unsupported', ...NONE };
+let waiting: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: State): void {
+  if (state.line !== null && state.line !== next.line) state.line.stop();
+  if (waiting !== null && next.status !== 'press') {
+    clearInterval(waiting);
+    waiting = null;
+  }
   state = next;
   for (const listener of listeners) listener();
 }
@@ -66,6 +90,12 @@ export function tabSound(): MediaStream | null {
   return state.status === 'allowed' ? state.stream : null;
 }
 
+const SILENT = new Uint8Array(128);
+/** While the extension hears this tab: its latest levels (128 bands of pitch, each 0 to 255; silence until the first come). Null otherwise. */
+export function tabLevels(): Uint8Array | null {
+  return state.status === 'allowed' && state.line !== null ? (state.levels ?? SILENT) : null;
+}
+
 /** Whether this browser can share a tab's sound: Chromium's (Chrome, Edge), which alone carry `userAgentData`. */
 export function canHearTab(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -78,9 +108,74 @@ export function canHearTab(): boolean {
  * the reader picks it and presses Share. A share with no sound (the box unticked, another window picked) is let go and
  * counted as refused, so the key stays.
  */
-export async function askToHearTab(): Promise<void> {
+export async function askToHearTab(viaExtension?: HearLineMaker): Promise<void> {
   if (!canHearTab() || state.status === 'asking' || state.status === 'allowed') return;
-  set({ status: 'asking', stream: null });
+  // The extension's press awaited, and [ HEAR ] pressed again: the browser's own share instead.
+  if (state.status !== 'press' && viaExtension !== undefined) {
+    set({ status: 'asking', ...NONE });
+    if (await hearByExtension(viaExtension)) return;
+  }
+  await shareTab();
+}
+
+/** The extension asked; true when it answered (heard, waiting for the press, or the reader said no), false for the browser's share instead. */
+function hearByExtension(make: HearLineMaker): Promise<boolean> {
+  return new Promise((done) => {
+    let answered = false;
+    let line: HearLine | null = null;
+    const finish = (took: boolean) => {
+      if (answered) return;
+      answered = true;
+      clearTimeout(timer);
+      if (!took) {
+        line?.stop();
+        if (state.status === 'asking') set({ status: 'unasked', ...NONE });
+      }
+      done(took);
+    };
+    const timer = setTimeout(() => finish(false), ANSWER_MS);
+    const onSaid = (said: HearSaid) => {
+      const ours = line !== null && (state.line === line || (state.status === 'asking' && !answered));
+      if (!ours) return;
+      if (said.see === 'levels') {
+        // Read by the graph each frame: not told to the key, which only cares whether it hears.
+        if (state.status === 'allowed') state = { ...state, levels: said.levels };
+        return;
+      }
+      if (said.on) {
+        set({ status: 'allowed', stream: null, line, levels: null });
+        return finish(true);
+      }
+      if (said.why === 'press') {
+        set({ status: 'press', stream: null, line, levels: null });
+        if (waiting === null) waiting = setInterval(() => state.line?.wait(), WAIT_MS);
+        return finish(true);
+      }
+      if (said.why === 'refused') {
+        set({ status: 'refused', ...NONE });
+        return finish(true);
+      }
+      // Ended (the tab went elsewhere), the line gone, or a copy that can't: the key comes back; before any answer, the share instead.
+      if (answered) set({ status: 'unasked', ...NONE });
+      finish(false);
+    };
+    make(onSaid).then(
+      (made) => {
+        if (made === null || answered) {
+          made?.stop();
+          return finish(false);
+        }
+        line = made;
+        made.ask();
+      },
+      () => finish(false),
+    );
+  });
+}
+
+/** The browser's own share prompt. */
+async function shareTab(): Promise<void> {
+  set({ status: 'asking', ...NONE });
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
@@ -92,20 +187,20 @@ export async function askToHearTab(): Promise<void> {
       surfaceSwitching: 'exclude',
     } as DisplayMediaStreamOptions);
   } catch {
-    set({ status: 'refused', stream: null });
+    set({ status: 'refused', ...NONE });
     return;
   }
   // The picture is never wanted: stopped at once.
   for (const track of stream.getVideoTracks()) track.stop();
   const audio = stream.getAudioTracks();
   if (audio.length === 0) {
-    set({ status: 'refused', stream: null });
+    set({ status: 'refused', ...NONE });
     return;
   }
   const sound = new MediaStream(audio);
   // The browser's STOP, or the tab's share ending any other way: the key comes back.
   audio[0].addEventListener('ended', () => {
-    if (state.stream === sound) set({ status: 'unasked', stream: null });
+    if (state.stream === sound) set({ status: 'unasked', ...NONE });
   });
-  set({ status: 'allowed', stream: sound });
+  set({ status: 'allowed', stream: sound, line: null, levels: null });
 }

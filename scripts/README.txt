@@ -474,6 +474,17 @@ never-list page's cookies (accounts.google.com) nor a site without leave; the co
 away and leaves the originals. S7 records (not asserts) what a site renewing its pass from inside the frame does to its own tab. Each
 mutant must fail.
 
+drive-see-hear.cjs
+------------------
+    node scripts/drive-see-hear.cjs [--mutant nopress|sound]
+
+HEAR through the extension (0.9.3, SPEC decision 85) in a real Edge with a pretend https debaser page playing a tone (port 443, its own
+certificate): asked before any press of the toolbar key the page is told to press and nothing is captured; a press on another tab hears
+nothing and opens the side panel; the press on the asking tab hears it, one tab captured; the levels that come are 128 numbers, loud
+where the tone is and quiet far above it; after a reload nothing is heard until pressed again; STOP lets go. nopress (no press needed)
+and sound (the waveform instead of the levels) must each fail. The browser's first-time permission box and the sound going on to the
+speakers are not provable here (headless).
+
 drive-see-real.cjs
 ------------------
     node scripts/drive-see-real.cjs [--mutant neverbar|anytab|words|lostsight]

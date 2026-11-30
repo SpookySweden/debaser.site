@@ -31,11 +31,13 @@ import {
   subscribeToTabListen,
   subscribeToTabNeeded,
   tabListenServerState,
+  tabLevels,
   tabListenState,
   tabNeeded,
   tabSound,
   tellTabNeeded,
 } from '../lib/audio/tab-listen';
+import { hearThroughExtension } from '../lib/seeing/own-eye';
 import { PLATE_ON_BLACK } from '../lib/ui/controls';
 import { floatingClock, floatingState, subscribeToFloating, subscribeToFloatingClock } from '../lib/ui/floating-player';
 import { soundTrack, tapSound } from '../lib/watch/audio-tap';
@@ -329,7 +331,8 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
         }),
       );
       const source = pickSource({
-        tab: tabTrack !== null,
+        // The tab's sound from the browser's share, or its levels from the extension (HEAR, 0.9.3).
+        tab: tabTrack !== null || tabLevels() !== null,
         barPlaying: now.barPlaying,
         barHeard: barTrack !== null,
         remote: remoteTrack !== null,
@@ -344,6 +347,11 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
         return source;
       }
       const kept = makeEars();
+      // The extension's levels need no analyser here: whatever it was hearing is let go.
+      if (source === 'tab' && tabTrack === null) {
+        listenTo(kept, null, null);
+        return source;
+      }
       const track = source === 'tab' ? tabTrack : source === 'bar' ? barTrack : source === 'remote' ? remoteTrack : source === 'video' ? videoTrack : null;
       if (track !== null && kept.heard !== `${source}:${track.id}`) {
         try {
@@ -385,18 +393,22 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
         chosenAt = began;
       }
       const kept = ears.current;
+      // The extension hearing this tab (HEAR, 0.9.3): its levels, measured there the way the analyser here measures.
+      const outside = source === 'tab' ? tabLevels() : null;
       // An analyser not yet woken (or a relay not yet playing) measures nothing: the swell, never flat bars.
-      const hears =
-        heardSource(source) && kept !== null && kept.node !== null && kept.context.state === 'running' && !(source === 'relay' && (kept.relay?.paused ?? true));
+      const inside =
+        outside === null && heardSource(source) && kept !== null && kept.node !== null && kept.context.state === 'running' && !(source === 'relay' && (kept.relay?.paused ?? true));
+      if (inside) kept.analyser.getByteFrequencyData(kept.bytes);
+      const bytes = outside ?? (inside ? kept.bytes : null);
+      const hears = bytes !== null;
       const shown: GraphSource = hears ? source : playing ? 'gentle' : 'off';
-      if (hears) kept.analyser.getByteFrequencyData(kept.bytes);
       const seconds = now / 1000;
       const { width, height } = drawn;
       draw2d.clearRect(0, 0, width, height);
       const per = SEGMENT + SEGMENT_GAP;
       silent = true;
       for (let i = 0; i < bars; i += 1) {
-        const target = hears ? bandLevel(kept.bytes, edges[i][0], edges[i][1]) : shown === 'gentle' ? gentleLevel(i, seconds) : 0;
+        const target = bytes !== null ? bandLevel(bytes, edges[i][0], edges[i][1]) : shown === 'gentle' ? gentleLevel(i, seconds) : 0;
         levels[i] = settle(levels[i], target);
         if (levels[i] > 0) silent = false;
         loud += levels[i];
@@ -447,7 +459,8 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
 }
 
 /**
- * `[ HEAR ]`: lets the graph hear this tab, through the browser's own share prompt. Small, at the right inside the black
+ * `[ HEAR ]`: lets the graph hear this tab: through the DEBASER extension (0.9.3 on) after one press of its toolbar key, else through the
+ * browser's own share prompt. Small, at the right inside the black
  * display, and only while it is not yet allowed (Luke's words: "the button to allow it, if not initially allowed, is small
  * and to the right inside the black of the bar at the bottom") and what is playing can be heard no other way (2026-11-29;
  * the graph beside it says so through `tellTabNeeded`). Not drawn where the browser cannot share a tab's sound.
@@ -455,27 +468,38 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
 export function TabListenKey() {
   const status = useSyncExternalStore(subscribeToTabListen, tabListenState, tabListenServerState);
   const needed = useSyncExternalStore(subscribeToTabNeeded, tabNeeded, () => false);
-  // While the browser is asking, the key stays where it was pressed.
-  if (status === 'allowed' || status === 'unsupported' || (!needed && status !== 'asking')) return null;
-  const tip =
-    "Let the sound graph hear this tab: it can't hear what is playing now by itself. Your browser will ask to share this tab: " +
-    'pick this tab, keep "Also share tab audio" on, and press Share. While it listens the browser shows its own "sharing this tab" ' +
-    'strip: its HIDE folds it away, its STOP ends it. Only the sound is measured, here on this page; nothing is recorded or sent.';
+  // While the browser is asking, or the extension waits for its key, the key stays where it was pressed.
+  if (status === 'allowed' || status === 'unsupported' || (!needed && status !== 'asking' && status !== 'press')) return null;
+  const press = status === 'press';
+  const tip = press
+    ? "Now press DEBASER's own key in your browser's toolbar, at the top right (the yellow D; under the puzzle piece if it isn't pinned), " +
+      'once, on this tab. The first time, the browser asks to let DEBASER hear your tabs. Then the graph hears this tab with no ' +
+      '"sharing" strip, until you leave the page. Only how loud each pitch is reaches this page; nothing is recorded or sent. ' +
+      "Or press this key again to use your browser's own share instead."
+    : "Let the sound graph hear this tab: it can't hear what is playing now by itself. Your browser will ask to share this tab: " +
+      'pick this tab, keep "Also share tab audio" on, and press Share. While it listens the browser shows its own "sharing this tab" ' +
+      "strip: its HIDE folds it away, its STOP ends it. With DEBASER's extension in, there is no prompt and no strip: one press of its " +
+      'key in the toolbar instead. Only the sound is measured; nothing is recorded or sent.';
   return (
     <button
       type="button"
-      onClick={() => void askToHearTab()}
+      onClick={() => void askToHearTab(hearThroughExtension)}
       disabled={status === 'asking'}
       title={tip}
       aria-label={tip}
       className={`${PLATE_ON_BLACK} relative shrink-0 self-start`}
-      {...explain(
-        'Lets the sound graph hear this tab, when it can’t hear what is playing by itself.',
-        'The browser asks which tab to share: pick this one with its sound. While it listens the browser shows its own "sharing this tab" strip: HIDE folds it away, STOP ends it. Nothing is recorded or kept.',
-      )}
+      {...(press
+        ? explain(
+            'Press DEBASER’s key in your browser’s toolbar once, on this tab, and the graph hears it.',
+            'The yellow D at the top right (under the puzzle piece if it isn’t pinned). The first time, the browser asks to let it hear your tabs. No sharing strip. Press this key again for the browser’s own share instead.',
+          )
+        : explain(
+            'Lets the sound graph hear this tab, when it can’t hear what is playing by itself.',
+            'The browser asks which tab to share: pick this one with its sound. While it listens the browser shows its own "sharing this tab" strip: HIDE folds it away, STOP ends it. With DEBASER’s extension in: one press of its toolbar key instead, and no strip. Nothing is recorded or kept.',
+          ))}
       data-tab-listen={status}
     >
-      [ HEAR ]
+      {press ? '[ NOW PRESS THE D ICON ]' : '[ HEAR ]'}
     </button>
   );
 }

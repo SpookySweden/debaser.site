@@ -29,7 +29,9 @@ const OLDEST = '140.0';
 function firefoxManifest(manifest) {
   const made = { ...manifest };
   for (const gone of ['key', 'minimum_chrome_version', 'externally_connectable', 'side_panel']) delete made[gone];
-  made.permissions = manifest.permissions.filter((each) => each !== 'sidePanel');
+  // (0.9.3) HEAR's hidden page and a tab's sound: Firefox has neither, and keeps the browser's own share.
+  made.permissions = manifest.permissions.filter((each) => each !== 'sidePanel' && each !== 'offscreen');
+  made.optional_permissions = manifest.optional_permissions.filter((each) => each !== 'tabCapture');
   made.background = { scripts: [manifest.background.service_worker], type: manifest.background.type };
   made.sidebar_action = { default_title: manifest.action.default_title, default_panel: manifest.side_panel.default_path, default_icon: manifest.action.default_icon, open_at_install: false };
   made.content_scripts = [{ matches: ['https://debaser.site/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }];

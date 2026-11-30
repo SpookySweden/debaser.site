@@ -75,6 +75,9 @@ Firefox lists what an add-on may do, and (since November 2025, required for new 
   debaser.site's page posts to itself, answers only that page, and reads nothing of it.
 - Optional, asked later: any https or http site (one site, or one company's sign-in, at a time, when the user presses ADD; or every site,
   only on ALLOW EVERY SITE); `history` (only on IMPORT FROM THIS BROWSER, used once, given back at once).
+- Not in the Firefox copy: HEAR (0.9.3) uses `tabCapture` and `offscreen`, which Firefox doesn't have; `scripts/build-firefox-extension.cjs`
+  drops both, and debaser.site's [ HEAR ] uses Firefox's own route there (none: Firefox shares no tab sound, so the key isn't shown).
+  `hear.js`, `off.html` and `off.js` ride along unused.
 
 **Data it sends** (`data_collection_permissions`, required; Luke, 2026-11-29: "Both, up front (Recommended)"):
 - `browsingActivity`: the address and title of a page shown inside BROWSER, and of each page of a REAL PAGE trip, told to debaser.site's

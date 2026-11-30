@@ -68,6 +68,10 @@ paths:
   and Firefox and Safari, are heard only through `[ HEAR ]`; otherwise the slow swell. `[ HEAR ]` is drawn only while
   what is playing can be heard no other way (Luke, 2026-11-29; `needsTab`). Chromium doesn't apply CORS to
   answers Playwright fakes: prove refusals against a real local server (`scripts/drive-sound-graph.cjs`).
+- `[ HEAR ]` asks the DEBASER extension first (0.9.3+, Chrome/Edge; SPEC-seeing-machine decision 85): after one press of
+  its toolbar key it sends the page only 128 band levels (`tabLevels()`), never the sound, and no sharing strip shows;
+  the browser's own share stays the way without it. A change to that route re-runs drive-sound-graph `extension`, and
+  on the extension's side the rule in browser.md (HEAR).
 - Subtitles (SPEC-subtitles.md, Luke's OK 2026-11-03): an Internet Archive item's `.vtt`/`.srt` subtitle text passes
   through our server (`/api/web/subtitles`) to a viewer's player when they switch it on (archive.org sends no CORS
   header): the files the item lists, SRT converted to VTT. Each viewer picks their own; nothing is synced.

@@ -353,6 +353,21 @@ Each can be changed later by saying so.
     page), as it is keyed to debaser.site, not to BROWSER alone. Firefox: the same files; unproved there with real cookies (the drive is
     Chromium's). Proved by `scripts/drive-see-signin.cjs` (16 steps; mutants `never`, `visible`, `unpartitioned` each fail) and
     Temp/check-see-extension.cjs. Store submit for Edge and Firefox waits for Luke's word through the coordinator.
+85. **HEAR through the extension (0.9.3).** LUKE, 2026-11-29, to building HEAR's no-strip way with the extension: "Build it with
+    BROWSER's next version (Recommended)"; 2026-11-30, to "the extension needs one more permission than you OK'd ("offscreen": a hidden
+    page inside the extension that does the listening, no warning shown to you) on top of tab capture. Build it, and when?": "Yes, build
+    it now". The sound graph's `[ HEAR ]` asks the extension first (0.9.3 or newer, Chrome/Edge; Firefox has no tab capture). The key
+    then says `[ NOW PRESS THE D ICON ]`: one press of the extension's own toolbar key on that tab (the first time the browser asks for
+    `tabCapture`, an optional permission) lets it hear the tab, with no "sharing this tab" strip, until the page is left or reloaded.
+    A hidden page inside the extension (`extension/off.html`, the `offscreen` permission) takes the tab's sound, plays it on (capturing
+    mutes a tab), measures how loud each of 128 bands of pitch is, and sends the page only those 128 numbers, 30 times a second: never
+    the sound, never recorded, nothing to the server. Only debaser.site's own top frame may ask, and only for its own tab. Measured
+    (Edge 158): opening the side panel by the toolbar key does NOT count as the press `tabCapture` needs, so the key opens the side panel
+    itself unless that tab is waiting to be heard (`openPanelOnActionClick` off, `action.onClicked`). The browser's own share stays the
+    way without the extension, with an older one, or when the key is pressed again while it waits. Proved by
+    `scripts/drive-see-hear.cjs` (16 steps, a real Edge with the extension; mutants `nopress` and `sound` each fail),
+    Temp/check-see-extension.cjs and Temp/check-sound-graph.cjs (both seen failing first) and drive-sound-graph section `extension`.
+    Unproved by script: the browser's permission box the first time, and hearing the sound go on (headless has no speakers).
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

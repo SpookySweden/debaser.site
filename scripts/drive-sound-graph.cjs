@@ -2,7 +2,7 @@
  * Drives the music bar's sound graph and LOVE BUZZ on arrival in a real browser (PLAYERBAR, Luke's second list,
  * 2026-11-16), on a LOCAL mock dev server (core.md, "Test locally"): no sign-in, no database.
  *
- *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,hear,asleep,rooms,float,stream,room,strip,tab,relay,youtube]
+ *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,hear,extension,asleep,rooms,float,stream,room,strip,tab,relay,youtube]
  *
  * The anything-playing sections (BAR-GRAPH, Luke 2026-11-29: "anything playing through the site") answer two outside
  * hosts themselves, one that allows the page to hear its files and one that refuses (no Access-Control-Allow-Origin):
@@ -29,6 +29,10 @@
  *           can't be heard any other way: absent with nothing playing, a measured song and a measured room file; there for a
  *           refusing host's file and a Vimeo video in your room (Vimeo's player script is a stand-in answered here); its tip
  *           names the sharing strip's HIDE and STOP.
+ *   extension (HEAR through the extension 0.9.3, decision 85; the extension stood in for, its own drive is drive-see-hear.cjs)
+ *           [ HEAR ] asks the extension first: the key says [ NOW PRESS THE D ICON ] and no share prompt comes; the toolbar press
+ *           and the graph draws the extension's levels; the line gone and the key is back; pressed again while it waits, the
+ *           browser's own share instead.
  *   relay   the site's relay of a YouTube video's sound, played into an analyser in the page: 206 slices, sound heard,
  *           and a seek past the first slice still plays (the second slice).
  *   youtube a YouTube video from MEDIA in the floating player with the bar quiet: the graph listens to the relay.
@@ -45,7 +49,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3317');
 const OUT = opt('--out', join('Temp', 'browse', 'playerbar'));
-const ONLY = opt('--only', 'buzz,graph,outside,hear,asleep,rooms,float,stream,room,strip,tab,relay,youtube').split(',');
+const ONLY = opt('--only', 'buzz,graph,outside,hear,extension,asleep,rooms,float,stream,room,strip,tab,relay,youtube').split(',');
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -848,6 +852,112 @@ async function vimeoInRoom(context, page) {
   await page.waitForFunction(() => /DRIVE VIMEO/.test(document.querySelector('[data-stream-bar-screen]')?.innerText ?? ''), null, { timeout: 60000 });
 }
 
+/**
+ * The DEBASER extension 0.9.3, stood in for (its own drive is scripts/drive-see-hear.cjs): it answers the site's ping, and on HEAR's line
+ * says "press" until the drive presses its toolbar key (`__pressIcon`), then sends levels (loud low bands, quiet high ones) every 33 ms.
+ * `__gone` drops the line. The browser's own share is counted and refused, so a share asked for shows.
+ */
+const FAKE_EXTENSION = () => {
+  window.__shares = 0;
+  window.__lines = [];
+  if (navigator.mediaDevices) navigator.mediaDevices.getDisplayMedia = () => {
+    window.__shares += 1;
+    return Promise.reject(new DOMException('drive', 'NotAllowedError'));
+  };
+  const levels = Array.from({ length: 128 }, (_, i) => (i < 12 ? 210 : 8));
+  const runtime = {
+    lastError: undefined,
+    sendMessage(id, message, answer) {
+      setTimeout(() => answer(message && message.see === 'ping' ? { see: 'pong', version: '0.9.3' } : undefined), 10);
+    },
+    connect(id, info) {
+      const heard = [];
+      const lost = [];
+      let timer = null;
+      const line = { name: info.name, said: [], closed: false };
+      const say = (value) => heard.forEach((fn) => fn(value));
+      line.press = () => {
+        say({ see: 'hear', on: true, why: null });
+        timer = setInterval(() => say({ see: 'levels', levels }), 33);
+      };
+      line.gone = () => {
+        clearInterval(timer);
+        line.closed = true;
+        lost.forEach((fn) => fn());
+      };
+      window.__lines.push(line);
+      return {
+        name: info.name,
+        onMessage: { addListener: (fn) => heard.push(fn) },
+        onDisconnect: { addListener: (fn) => lost.push(fn) },
+        postMessage(message) {
+          line.said.push(message.see);
+          if (info.name === 'hear' && message.see === 'hear') setTimeout(() => say({ see: 'hear', on: false, why: 'press' }), 50);
+        },
+        disconnect() {
+          clearInterval(timer);
+          line.closed = true;
+        },
+      };
+    },
+  };
+  Object.defineProperty(window, 'chrome', { configurable: true, writable: true, value: { ...(window.chrome ?? {}), runtime } });
+  const last = () => window.__lines.filter((line) => line.name === 'hear').pop();
+  window.__pressIcon = () => last().press();
+  window.__gone = () => last().gone();
+};
+
+/** HEAR through the extension (0.9.3, decision 85): the key asks it first, waits for the toolbar press, and the graph draws its levels. */
+async function extension(browser) {
+  console.log('[ HEAR ] through the extension');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await serveHere(context);
+  await context.addInitScript(SONGS);
+  await context.addInitScript(KEEP_AUDIO);
+  await context.addInitScript(FAKE_EXTENSION);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => /ALLOWED SONG/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
+  await sleep(1000);
+  await playBar2(page);
+  await onSong(page, 'song-a.wav', 'the allowing host');
+  await page.getByRole('button', { name: 'Next track' }).first().click();
+  await onSong(page, 'song-b.wav', 'the refusing host');
+  const key = page.locator('[data-tab-listen]');
+  await key.waitFor({ timeout: 30000 });
+  assert.equal(await key.innerText(), '[ HEAR ]');
+  const status = () => page.evaluate(() => document.querySelector('[data-tab-listen]')?.dataset.tabListen ?? 'gone');
+  const seen = () => page.evaluate(() => ({ shares: window.__shares, lines: window.__lines.filter((l) => l.name === 'hear').map((l) => ({ said: l.said, closed: l.closed })) }));
+  await key.click();
+  await until('the key waits for the toolbar press', status, (s) => s === 'press', 8000);
+  assert.equal(await key.innerText(), '[ NOW PRESS THE D ICON ]');
+  assert.match(await key.getAttribute('title'), /press DEBASER's own key in your browser's toolbar/);
+  let held = await seen();
+  assert.equal(held.shares, 0, "the browser's own share is not asked");
+  assert.deepEqual(held.lines.map((l) => l.said[0]), ['hear'], 'one line to the extension, asking to hear');
+  pass('[ HEAR ] asks the extension first: the key says [ NOW PRESS THE D ICON ], no share prompt');
+  await page.locator('[data-bar-led]').screenshot({ path: join(OUT, 'hear-extension-press.png') });
+  await page.evaluate(() => window.__pressIcon());
+  await until('the key goes once it hears', status, (s) => s === 'gone', 8000);
+  const state = await graphOn(page, 'tab');
+  assert.equal((await seen()).shares, 0, 'still no share');
+  pass(`the toolbar press: the key goes, the graph draws the extension's levels (source tab, level ${state.level})`);
+  await page.evaluate(() => window.__gone());
+  await until('the key comes back when the line is gone', status, (s) => s === 'unasked', 8000);
+  assert.equal(await key.innerText(), '[ HEAR ]');
+  await graphOn(page, 'gentle');
+  pass('the line gone (the tab went elsewhere): [ HEAR ] comes back, the graph moves gently again');
+  await key.click();
+  await until('waiting for the press again', status, (s) => s === 'press', 8000);
+  await key.click();
+  await until("the browser's own share is asked", () => seen(), (s) => s.shares === 1, 8000);
+  held = await seen();
+  assert.ok(held.lines.every((l) => l.closed), 'the line to the extension is let go');
+  pass("pressed again while it waits: the browser's own share instead, the extension's line let go");
+  await context.close();
+}
+
 /** HEAR (Luke, 2026-11-29: "Fewer HEARs + say HIDE"): the key only while what plays can't be heard any other way. */
 async function hear(browser) {
   console.log('[ HEAR ] only when it is needed');
@@ -1180,7 +1290,7 @@ async function stream(browser) {
       await roomBrowser.close();
     }
   }
-  const media = [['outside', outside], ['hear', hear], ['asleep', asleep], ['rooms', rooms], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
+  const media = [['outside', outside], ['hear', hear], ['extension', extension], ['asleep', asleep], ['rooms', rooms], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
   if (media.length > 0) {
     const hosts = await startHosts();
     const mediaBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output', '--no-first-run'] });

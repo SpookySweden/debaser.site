@@ -112,8 +112,12 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   default"): as BROWSER shows a site you allowed inside, the extension copies its sign-in into a cookie kept for debaser.site alone (on
   by default, STOP COPYING on its SITES page; never sign-in, bank or payment pages; never a value to anyone); the first time, the frame
   says so once. Proved on pretend sites (`scripts/drive-see-signin.cjs`); a site renewing a rotating Lax pass inside the frame signs
-  out in its own tab too. Waiting: Luke updates his Edge copy to 0.9.2 and takes one look at openfront.io; no store submit (Edge or
-  Firefox) until his word. HEAR's tab listening deferred from 0.9.2. REAL PAGE (extension 0.9.0, decision 81):
+  out in its own tab too. HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
+  asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
+  time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
+  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.3 and takes one look at
+  openfront.io; Luke uploads the Edge store zip himself (docs/extension-store/README.md); Firefox submit when the coordinator relays
+  that the Mozilla key is in .env.local. REAL PAGE (extension 0.9.0, decision 81):
   a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
   pages, never in another tab), and back on BROWSER its pages are in HISTORY (addresses and titles only). Luke updates his Edge copy
   to 0.9.1 from the EXTENSION window. FIREFOX (extension 0.9.1, decision 82; Luke: "On Mozilla's store too"): built and proved in
