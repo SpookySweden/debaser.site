@@ -171,6 +171,9 @@ hold `--claim` waits on yourself until the claim goes stale, so `--release` firs
 (browser on the live site, 10 minutes apart) or `--live-check` (live database, no browser, 2 minutes). `--who` says who
 has the turn; never delete a lock by hand. A wait can be long: run it in the background and carry on. Cheap steps need
 no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-only `db`.
+Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
+ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
+stuck one (3 minutes) is passed over. The tool as it was: `heavy-step.before-fifo.cjs`.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
