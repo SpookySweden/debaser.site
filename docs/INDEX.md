@@ -10,8 +10,8 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `.claude/rules/art.md` | when a file in its area is opened | 1062 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
-| `.claude/rules/browser.md` | when a file in its area is opened | 1431 |
-| `.claude/rules/core.md` | every session | 3792 |
+| `.claude/rules/browser.md` | when a file in its area is opened | 1505 |
+| `.claude/rules/core.md` | every session | 3739 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
 | `.claude/rules/media.md` | when a file in its area is opened | 3045 |
 
@@ -29,9 +29,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 17684 |
+| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 17950 |
 | `docs/seeing-machine-improvements.md` | BROWSER: what to make better next (the IMPROVE rounds, browser-fallback brief) | 4110 |
-| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 14088 |
+| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 14354 |
 
 ## MEDIA
 
@@ -131,14 +131,13 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
 | `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 10368 |
-| `SPEC-constitution.md` | CONSTITUTION, what the site's surfaces are made of: 8 materials beside the themes (Luke, 2026-11-30) | 2400 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
 | `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3277 |
 | `SPEC-themes-marmalade.md` | the orange and green themes (MARMALADE, OVERDRIVE, TIGERBREAD, CLEMENTINE) | 4920 |
 | `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1654 |
-| `docs/design.md` | DEBASER_OS design guide | 4905 |
+| `docs/design.md` | DEBASER_OS design guide | 4910 |
 
 ## GAMES
 
@@ -154,18 +153,20 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 6762 |
-| `docs/commands.md` | Commands | 2033 |
-| `docs/decisions.md` | Luke's standing decisions | 2650 |
+| `docs/STATE.md` | State of the site (the one current picture) | 7453 |
+| `docs/commands.md` | Commands | 2472 |
+| `docs/decisions.md` | Luke's standing decisions | 3035 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 7010 |
+| `docs/sessions.md` | How sessions are run | 7981 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 2697 |
+| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 2630 |
+| `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 1890 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 3349 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5478 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
