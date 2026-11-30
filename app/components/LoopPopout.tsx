@@ -84,6 +84,7 @@ export default function LoopPopout({
       <div
         ref={card}
         role="dialog"
+        data-escape-first
         aria-label={`Loop at ${label}`}
         onPointerDown={(event) => event.stopPropagation()}
         className="relative w-full max-w-sm frame bg-sun-pale"

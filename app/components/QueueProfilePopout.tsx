@@ -132,6 +132,7 @@ export default function QueueProfilePopout({
     >
       <div
         role="dialog"
+        data-escape-first
         aria-label="A queue somebody is broadcasting"
         onPointerDown={(event) => event.stopPropagation()}
         className="w-full max-w-sm frame bg-sun-pale"

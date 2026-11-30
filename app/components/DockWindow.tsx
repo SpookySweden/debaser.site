@@ -155,6 +155,8 @@ function keepsEscape(target: EventTarget | null): boolean {
   // An open list or picker. A key that merely says its window or fold is open (MODULOS, a folded row) does not count.
   const picker = '[role="listbox"], [role="menu"], [role="dialog"], [role="combobox"][aria-expanded="true"], [aria-haspopup="menu"][aria-expanded="true"], [aria-haspopup="listbox"][aria-expanded="true"], [aria-haspopup="true"][aria-expanded="true"]';
   if (target.closest(picker) !== null) return true;
+  // A box whose own ESC does something even when empty says so itself (the new-playlist name, the board's search).
+  if (target.closest('[data-keeps-escape]') !== null) return true;
   if (target instanceof HTMLInputElement) return /^(text|search|email|url|tel|password|number)$/.test(target.type) && target.value !== '';
   return target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
@@ -162,8 +164,10 @@ function keepsEscape(target: EventTarget | null): boolean {
 /** Closes the front window, as its own [ × ] would, and only that one. */
 function escapeFrontWindow(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented) return;
-  // A dialogue or the tour is over everything and takes the key itself (heard on the way down, so it is still there to see).
-  if (keepsEscape(event.target) || document.querySelector('[role="dialog"][aria-modal="true"], [data-tour-card]') !== null) return;
+  // A dialogue or the tour is over everything and takes the key itself (heard on the way down, so it is still there to see),
+  // and so does an open panel or card that folds on ESC wherever the keyboard is.
+  const first = '[role="dialog"][aria-modal="true"], [data-tour-card], [data-escape-first], [data-seeing-lens-list], [data-seeing-keyrow][data-open]';
+  if (keepsEscape(event.target) || document.querySelector(first) !== null) return;
   let front: { z: number; room: boolean; close: () => void } | null = null;
   for (const [id, entry] of onScreen) {
     const z = liveWindow(id)?.z ?? -1;

@@ -367,6 +367,7 @@ export default function ForumSearchBox({ threads, directory, directoryIds, tagVo
           type="text"
           role="combobox"
           aria-label="Search the board"
+          data-keeps-escape
           aria-expanded={showList}
           aria-controls={LIST_ID}
           aria-autocomplete="list"

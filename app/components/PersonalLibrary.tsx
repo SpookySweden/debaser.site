@@ -293,6 +293,7 @@ export default function PersonalLibrary() {
             <div className="flex flex-wrap items-center gap-1">
               <input
                 id="new-playlist-name"
+                data-keeps-escape
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
                 placeholder="e.g. LATE NIGHT"

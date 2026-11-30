@@ -947,7 +947,7 @@ export default function ForumBoard() {
             ranking is the only order offered: what a board's tags are *for* is telling you what is on it, and that is a
             count. Under it, where posts come from. */}
         {menu === 'tags' ? (
-          <div id="board-tags-panel" className={MENU_PANEL}>
+          <div id="board-tags-panel" className={MENU_PANEL} data-escape-first>
             {setAside ? <p className="mb-2 text-label font-bold text-ink">TAGS AND SOURCES DON&apos;T APPLY TO STREAMS.</p> : null}
             {/* The wall scrolls inside the panel, so a hundred chips never make the panel taller
                 than the screen it opened on. */}
@@ -1095,7 +1095,7 @@ export default function ForumBoard() {
         {/* The sort and its time frame, nothing else (Luke's 10A): folded away by default, because the posts themselves
             are the practical information on this page. */}
         {menu === 'controls' ? (
-          <div id="board-controls-panel" className={`${MENU_PANEL} grid gap-3 sm:grid-cols-2`}>
+          <div id="board-controls-panel" className={`${MENU_PANEL} grid gap-3 sm:grid-cols-2`} data-escape-first>
             <div className="flex flex-wrap gap-x-6 gap-y-3">
               {/* The sorts (./board-sort.ts). BY TAG only while tags are picked: it ranks by them. */}
               <fieldset>
