@@ -18,7 +18,7 @@ import { GEMINI_DAY, geminiProvider, groqProvider, openRouterProvider } from './
 import { nightShift } from './night.mjs';
 import { bugHunt, changelog, lore } from './nightly.mjs';
 import { saveMapStatus, watchCard } from './ops-record.mjs';
-import { gamingPc } from './pc.mjs';
+import { gamingPc, jobsHold } from './pc.mjs';
 import { localProvider, Skip, takeGpu } from './providers.mjs';
 import { makeState } from './state.mjs';
 import { envValue, makeSwitchboard, ROOT } from './switchboard.mjs';
@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const MINUTE = 60_000;
 
 /** Is the card the filler's to use? Only with a fresh guard saying so: no guard, no filling. */
-export const cardFree = (probe) => !!probe && !!probe.guard && probe.guard.age < 20 && (probe.guard.state === 'idle' || probe.guard.state === 'busy');
+export const cardFree = (probe) => !!probe && !!probe.guard && probe.guard.age < 20 && (probe.guard.state === 'idle' || probe.guard.state === 'busy') && !jobsHold(probe);
 
 /**
  * One round of MEDIA tagging (LOCAL-TAGGING). It runs its own Ollama, so the guard is asked to stand aside for the round
@@ -77,8 +77,11 @@ export async function mapRound({ board, root, failed, stale = staleFiles, map = 
   return inARow < 3;
 }
 
-/** Which game has the gaming PC's card, or ''. */
-export const gameOn = (probe) => (probe?.league ? 'a League match' : probe?.steam ? 'a Steam game' : probe?.guard && probe.guard.age < 20 && probe.guard.state === 'paused-for-game' ? 'a game' : '');
+/**
+ * Which game has the gaming PC's card, or ''. The heavy-step lane's jobs count as one (R1130-36): while they hold the
+ * model's memory the filler does what it does during a game (pc.mjs `jobsHold`).
+ */
+export const gameOn = (probe) => (probe?.league ? 'a League match' : probe?.steam ? 'a Steam game' : probe?.guard && probe.guard.age < 20 && probe.guard.state === 'paused-for-game' ? 'a game' : jobsHold(probe));
 
 /**
  * The hosted providers the filler may borrow, and each one's free day. Groq: console.groq.com/docs/rate-limits (read
@@ -215,7 +218,7 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
     if (probe) {
       const now = gameOn(probe);
       if (now && !game) say(`filler: ${clock()} ${now} has taken the card`);
-      if (!now && game) say(`filler: ${clock()} the game has given the card back`);
+      if (!now && game) say(`filler: ${clock()} ${game.startsWith('the heavy-step lane') ? 'the heavy-step lane' : 'the game'} has given the card back`);
       game = now;
     }
     if (!cardFree(probe)) {

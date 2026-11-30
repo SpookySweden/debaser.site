@@ -21,7 +21,12 @@ $vram = (nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | Sele
 $guard = $null
 $s = Get-Content 'G:\\debaser-worker\\free-models\\status.json' -Raw | ConvertFrom-Json
 if ($s) { $guard = @{ state = $s.state; age = [int](([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $s.at) / 1000) } }
-Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; ollama = $ollama; vram = [int]$vram; guard = $guard } | ConvertTo-Json -Compress))
+$jobs = 0
+foreach ($f in @(Get-ChildItem 'G:\\debaser-worker\\slots\\*.lock') + @(Get-Item 'G:\\debaser-worker\\job.lock')) { if ($f) { $j = Get-Content $f.FullName -Raw | ConvertFrom-Json; if ($j -and $j.pid -and (Get-Process -Id $j.pid)) { $jobs++ } } }
+$away = Get-Content 'G:\\debaser-worker\\model-given-away.json' -Raw | ConvertFrom-Json
+$awayLeft = 0
+if ($away -and $away.until) { $awayLeft = [int](($away.until - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000) }
+Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; ollama = $ollama; vram = [int]$vram; guard = $guard; jobs = $jobs; awayLeft = $awayLeft } | ConvertTo-Json -Compress))
 `;
 
 const ssh = (command, input, timeout = 20_000) => spawnSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', HOST, command], { encoding: 'utf8', timeout, windowsHide: true, input });
@@ -36,8 +41,19 @@ const freePort = () =>
     server.on('error', failed);
   });
 
+/**
+ * Has the heavy-step lane taken the local model's memory? While two or more jobs run on the PC, or for two minutes after
+ * the lane unloaded the model for a waiting job (G:\debaser-worker\model-given-away.json; card R1130-36, the coordinator's
+ * decision of 2026-11-30), the filler treats the model as given away, as during a game, so nothing reloads it under the
+ * jobs. A session's own question may still load it. '' when not.
+ */
+export const jobsHold = (probe) => (!probe ? '' : (probe.jobs ?? 0) >= 2 ? `the heavy-step lane (${probe.jobs} jobs on the PC)` : (probe.awayLeft ?? 0) > 0 ? 'the heavy-step lane (the model gave way to a waiting job)' : '');
+
 export const gamingPc = {
-  /** `{ steam, league, ollama, vram, guard: { state, age } | null }`, or null when the PC cannot be reached. */
+  /**
+   * `{ steam, league, ollama, vram, guard: { state, age } | null, jobs, awayLeft }`, or null when the PC cannot be reached.
+   * jobs: heavy-step jobs running on the PC now; awayLeft: seconds the lane's "model gives way" hold has left (R1130-36).
+   */
   async probe() {
     const out = ssh('powershell -NoProfile -Command -', PROBE);
     const line = /^FM (\{.*\})\s*$/m.exec(out.stdout ?? '');

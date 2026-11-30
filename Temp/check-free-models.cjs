@@ -295,6 +295,15 @@ const put = (path, content) => {
   const lines = gameState.ledger().filter((line) => line.ok);
   ok('during the game one file a minute is mapped by a hosted model, and the ledger names it', sentOut.length === 2 && lines.length === 2 && lines.every((line) => line.provider === 'groq' && line.caller === 'filler' && line.privacy === 'outside-ok') && staleFiles(gameState, repo).length === 0, `${sentOut.length} ${JSON.stringify(gameState.ledger())}`);
 
+  // The heavy-step lane's jobs (R1130-36): two or more jobs on the PC, or the lane's two-minute hold after it unloaded the
+  // model for a waiting job, count as a game: no card work, said once each way. One job alone does not.
+  ok('two lane jobs, or the lane\'s hold, keep the filler off the card; one job does not', !cardFree({ ...idle, jobs: 2 }) && !cardFree({ ...idle, jobs: 1, awayLeft: 30 }) && cardFree({ ...idle, jobs: 1, awayLeft: 0 }) && /heavy-step lane \(2 jobs/.test(gameOn({ ...idle, jobs: 2 })) && /gave way/.test(gameOn({ ...idle, awayLeft: 5 })) && gameOn({ ...idle, jobs: 1 }) === '');
+  const laneLooks = [idle, { ...idle, jobs: 2 }, { ...idle, jobs: 3 }, { ...idle, jobs: 1 }];
+  const laneSaid = [];
+  const laneRuns = [];
+  await fill({ state: makeState(join(base, 'state7b')), pc: { probe: async () => laneLooks.shift() }, jobs: [{ name: 'j', holdsCard: false, restMinutes: 1, run: async () => (laneRuns.push(1), true) }], duringGame: async () => false, rounds: 4, pause: async () => {}, say: (line) => laneSaid.push(line) });
+  ok('the filler says once that the lane has the card, does no card work meanwhile, and says once that it has it back', laneSaid.filter((l) => /heavy-step lane \(2 jobs on the PC\) has taken the card/.test(l)).length === 1 && laneSaid.filter((l) => /the heavy-step lane has given the card back/.test(l)).length === 1 && laneRuns.length === 2, laneSaid.join(' | '));
+
   const shareState = makeState(join(base, 'state8'));
   const today = new Date().toISOString().slice(0, 10);
   const lineFor = (provider, more = {}) => shareState.record({ provider, ok: true, tokensIn: 0, tokensOut: 0, ...more });

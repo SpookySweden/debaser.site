@@ -184,6 +184,22 @@ moves the moment one can take it. A step that MEASURES speed (60 fps drives, fra
 `--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed`. Every step adds
 a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool. The tool as it
 was: `heavy-step.before-many-lanes.cjs` and `remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
+**The local model gives way (2026-11-30, R1130-36; the coordinator's decision, Luke may turn it round):** when a step waits
+for the PC, one or more jobs already run there, and only memory stops it, the PC unloads its local model through Ollama's
+own way (keep_alive 0; never by stopping a process, never for the first job) and the step starts once the memory is back.
+While two or more jobs run there, and for two minutes after an unload, the free-models filler treats the model as given
+away, as during a League match: its log says "the heavy-step lane ... has taken the card", the code map uses the free hosted
+day, nothing reloads the model under the jobs. A session's own `npm run ask` may still load it; the next job then waits.
+Each unload is a line in `G:\debaser-worker\model-gives-way.log`. Off switch (jobs wait, the model stays):
+`model-gives-way.off` beside heavy-step.cjs.
+**SERVER's light lane (2026-11-30, R1130-36):** SERVER still runs one heavy step at a time, but a LIGHT step runs beside it
+in a one-at-a-time side lane instead of waiting behind a long check run: `npm run db:backup`, `read`, `deploy-status`, and
+`checks -- --only <name>` when the name picks exactly one check, by themselves; a small scratch script or a read-only
+`--live-check` when you add `--light` before the `--`. Never light, whatever is said: builds, verify, dev servers, drives,
+shots, captures, audits, `db:push`, migrations. Only while SERVER has at least 1.5 GB of memory available; never beside a
+`db:push` or a speed-measuring step holding the turn, never two live steps at once, and a `db:push` waits for the light lane
+to empty. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
+it was: `heavy-step.before-light-lane.cjs`.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
