@@ -383,11 +383,6 @@ assert.match(
   /\[ COMMS \][\s\S]{0,900}<NotificationBell \/>/,
   'and it sits on the same row as the `[ COMMS ]` button',
 );
-assert.doesNotMatch(
-  require('node:fs').readFileSync('app/components/Taskbar.tsx', 'utf8'),
-  /NotificationBell/,
-  'and the tray does not: it was moved out, and must not creep back',
-);
 console.log('  notifies   : the bell is a key on the comms row, and only when something is unread');
 })().catch((error) => {
   console.error(error);

@@ -1,7 +1,7 @@
 /*
  * Scratch check for the window frame, the phone controls and the Google seam
  * (run from the project root):
- *   npx tsc app/components/SiteWindow.tsx app/components/Taskbar.tsx app/components/StartMenu.tsx app/components/SidebarProfile.tsx app/components/SidebarComms.tsx app/components/GoogleSignInButton.tsx app/components/UserDirectory.tsx app/components/SiteNav.tsx app/components/PresenceProvider.tsx app/components/GuestPrompt.tsx --outDir Temp/shell-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/components/SiteWindow.tsx app/components/StartMenu.tsx app/components/SidebarProfile.tsx app/components/SidebarComms.tsx app/components/GoogleSignInButton.tsx app/components/UserDirectory.tsx app/components/SiteNav.tsx app/components/PresenceProvider.tsx app/components/GuestPrompt.tsx --outDir Temp/shell-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strict
  *   npx tsc app/lib/auth/mock-auth.ts app/lib/auth/google.ts --outDir Temp/shell-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-shell.cjs
  *
@@ -25,7 +25,6 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
 const SiteWindow = require('./shell-render/components/SiteWindow.js').default;
-const Taskbar = require('./shell-render/components/Taskbar.js').default;
 const StartMenu = require('./shell-render/components/StartMenu.js').default;
 const { NAV_ITEMS } = require('./shell-render/components/SiteNav.js');
 const { PROJECT_SECTIONS } = require('./shell-render/lib/projects/debaser.js');
@@ -279,26 +278,9 @@ const esc = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // reader both get (held by the list above). The band itself is named, so it can be told from the menus.
 assert.match(nav, /<nav aria-label="(?!Site menu")[^"]+"/, 'the band is a labelled nav, not named as the Start menu is');
 
-const bar = withProviders(element(Taskbar, null));
-assert.match(bar, /\[ START \]/, 'the foot of the window carries a Start button');
-// (2026-10-23, SPEC-efficiency.md) The tray's status line and its UTF-8 are cut; on a phone the strip is gone.
-assert.doesNotMatch(bar, /Status: |UTF-8/, 'and no status line or encoding beside it');
-assert.match(bar, /max-sm:hidden/, 'and a phone does not draw the strip at all');
-assert.equal(
-  (bar.match(/<button/g) ?? []).length,
-  1,
-  'and one pressable thing on it: the Start button',
-);
-// The notices plate is not here any more: it sits in the side panel beside `[ OPEN COMMS ]`, because a
-// tag or a reply is the same kind of thing as a message. The tray is the foot of every window, which
-// is where a notice went when there was nowhere better - and the panel is better.
-assert.doesNotMatch(bar, /Notifications:/, 'the tray does not carry the notices plate any more');
-for (const item of NAV_ITEMS) {
-  assert.doesNotMatch(bar, new RegExp(`>${esc(item.label)}<`), `${item.label} is a tab in the header, not drawn twice`);
-}
 // Changed on purpose 2026-11-14 (Luke: "remove the 'start' button and the extra section it occupies ... you can also remove the empty
-// space for pixel sprite"): the window no longer draws the strip. Taskbar.tsx and StartMenu.tsx stay in the repo on his word, so the
-// renders above and below still hold the kept code; what is held here is that the frame does not draw either.
+// space for pixel sprite"): the window no longer draws the strip. StartMenu.tsx stays in the repo on his word (the strip itself,
+// Taskbar.tsx, was deleted 2026-11-30, R1130-19); what is held here is that the frame draws neither.
 assert.doesNotMatch(frame, /\[ START \]/, 'the frame carries no START strip');
 assert.doesNotMatch(frame, /walk-cycle/, 'nor the space kept for the pixel sprite');
 assert.doesNotMatch(require('node:fs').readFileSync('app/components/SiteWindow.tsx', 'utf8'), /<Taskbar|from '\.\/Taskbar'/, 'and the window does not mount it');
@@ -423,11 +405,6 @@ assert.match(
   readShellFile('app/components/NotificationBell.tsx'),
   /if \(unread === 0\) return null;/,
   'which draws nothing at all until there is something to say',
-);
-assert.doesNotMatch(
-  readShellFile('app/components/Taskbar.tsx'),
-  /NotificationBell/,
-  'and the tray does not: it was moved out, and must not creep back',
 );
 
 // The compact directory drops the legend and links to the whole page instead.

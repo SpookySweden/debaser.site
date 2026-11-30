@@ -66,11 +66,6 @@ assert.ok(
   window.indexOf('<SiteNav') < window.indexOf('{children}'),
   'the tabs are written before the page, so the keyboard reaches them first',
 );
-assert.match(
-  codeOf('app/components/Taskbar.tsx'),
-  /relative order-last/,
-  'and the tray is drawn at the foot of the window with `order-last`',
-);
 
 // 4. On a phone the Start menu and the project strip *are* the navigation, so their rows are 44px.
 assert.match(codeOf('app/components/StartMenu.tsx'), /max-sm:min-h-tap/, 'the menu rows ask for a thumb`s height');
@@ -187,11 +182,6 @@ assert.match(popout, /aria-label="Close window"/, 'and the close control has a n
 
 // 7. Every destination on a phone is behind one button, so that button has to say what it opens -
 //    and the name it is read with still starts with the word on the plate.
-const taskbar = codeOf('app/components/Taskbar.tsx');
-assert.match(taskbar, /aria-label="START/, 'the Start button is read with the word on its plate');
-// (2026-10-25, SPEC-less-text.md) The tip `The site menu: every page, and the debaser project's shelves` -> `Menu`.
-assert.match(taskbar, /title="Menu"/, 'and describes itself to a pointer');
-assert.doesNotMatch(taskbar, /title="The site menu/, 'in a word');
 assert.match(
   codeOf('app/components/SiteNav.tsx'),
   // (2026-11-04, Luke 2026-10-30) The keys became named pages, and the label moved with them. What is held is that it has

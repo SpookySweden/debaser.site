@@ -9,8 +9,8 @@ the drawing can land later without touching a line of TypeScript.
 
 The slots that exist today, and what belongs in each:
 
-  walk-cycle.gif   24x24, 4 frames, loops. The little figure that walks along the taskbar
-                   (app/components/Taskbar.tsx). Loose and hand-made, in the site's palette.
+  walk-cycle.gif   24x24, 4 frames, loops. The little figure that walked along the taskbar
+                   (the taskbar, Taskbar.tsx, was deleted 2026-11-30; the slot waits for a new home). Loose and hand-made, in the site's palette.
 
   profile.gif      24x24, loops. The sprite beside a profile's status line
                    (app/components/ProfileStatusBar.tsx). Anything that moves: a blinking

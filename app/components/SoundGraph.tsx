@@ -235,7 +235,7 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
 
     const makeEars = () => {
       if (ears.current !== null) return ears.current;
-      // The page's one sound engine, shared with the other graph and the talking blips (R1130-23).
+      // The page's one sound engine, shared with the other graph (R1130-23).
       const context = sharedAudioContext() ?? new AudioContext();
       const analyser = context.createAnalyser();
       analyser.fftSize = FFT;

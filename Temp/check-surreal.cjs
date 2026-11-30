@@ -329,8 +329,7 @@ assert.match(slot, /width="24"/, 'at the size the hand-drawn sprite will be');
 assert.match(slot, /sprites\/walk-cycle\.gif/, 'pointing at the path the file belongs at');
 assert.match(slot, /not in the assets folder yet/, 'and saying which file it is waiting for');
 
-assert.match(read('app/components/Taskbar.tsx'), /<SpriteSlot/, 'the taskbar leaves room for a walking figure');
-assert.match(read('app/components/ProfileStatusBar.tsx'), /<SpriteSlot/, 'and so does a profile status line');
+assert.match(read('app/components/ProfileStatusBar.tsx'), /<SpriteSlot/, 'a profile status line leaves room for a sprite');
 assert.ok(fs.existsSync('assets/sprites/README.txt'), 'with both files named in the assets README');
 
 /* 6. The mandates: the things that are rules rather than taste -------------------------- */
@@ -351,7 +350,6 @@ assert.doesNotMatch(nav, />\s*MUSIC\s*</, 'neither key is drawn as a word');
 // The header band and the Start plate are wide-screen chrome: a phone's only door is the picture.
 // (2026-11-04) The band now appears from `md`, not `sm`; below that it is still hidden, which is the rule.
 assert.match(nav, /<nav\b[^>]*className="hidden[^"]*\b(sm|md):flex/, 'the key band is hidden on a phone');
-assert.match(read('app/components/Taskbar.tsx'), /hidden sm:inline-flex/, 'and so is the Start plate');
 // The picture button: the label comes first in the JSX and the avatar sits inside it, which is the
 // thing worth holding - the avatar is *in* the control, not beside it.
 assert.match(
