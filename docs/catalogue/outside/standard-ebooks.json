@@ -10,7 +10,7 @@
   "stackFit": "EPUB opens in the reader (foliate-js) as Gutenberg books do; Atom parses with app/lib/web/adapters/xml.ts; one host for safe-fetch",
   "dependencies": [],
   "integrate": "Book EPUB: https://standardebooks.org/ebooks/<author>/<title>/downloads/<author>_<title>.epub?source=download (bare URL answers an HTML thank-you page). Range works (206, application/epub+zip). Covers: .../downloads/cover.jpg and cover-thumbnail.jpg. Never follow /honeypot (24 h IP ban). See docs/catalogue/cards/R1130-01.md.",
-  "status": "tested",
+  "status": "integrated",
   "areas": [
     "lib/books",
     "lib/web",

@@ -103,10 +103,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   starting on) BROWSER's video and music pages lean UP NEXT, FOR YOU and MEDIA's feed, taste kept per format (column
   `user_history_settings.browser_media_suggests`; `up-next-taste.ts`, `up-next-learned.ts`; drive step `learnt`); rooms now
   tell a finish when the screen reaches the end. THE READER (step 5) is live (2026-11-30): finishing a book while the page
-  is open puts up to three free books (Gutenberg, free Archive scans; CARRY ON = same author) under the page with the same
+  is open puts up to three free books (Gutenberg, free Archive scans, Standard Ebooks; CARRY ON = same author) under the page with the same
   cards, thumbs and taste, and AUTOPLAY's ten seconds only opens the first card's book (`up-next-books.ts`,
-  `ReaderUpNext.tsx`; drive step `reader` on a local mock server with a made-up book; Standard Ebooks is not a source yet:
-  no adapter). Steps 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK. None of AUTOPLAY, thumbs,
+  `ReaderUpNext.tsx`; drive step `reader` on a local mock server with a made-up book). STANDARD EBOOKS (R1130-01,
+  2026-11-30) is BOOKS' third source: its own rows beside the Open Library row for the same book (a default Luke hasn't
+  answered: `STANDARD_EBOOKS_DUPLICATES` in `search/providers/books.ts`), read in the reader from standardebooks.org by
+  the browser, the epub route as fallback; the list is `app/lib/books/standard-ebooks-data.ts`, re-made by
+  `node scripts/standard-ebooks-list.cjs` (by hand; new books only appear after a re-run). Steps 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK. None of AUTOPLAY, thumbs,
   the algorithm or the reader has been tried with Luke's own account.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "h-g-wells_the-time-machine",
+    "description": "Epub source for the Standard Ebooks edition of The Time Machine, by H. G. Wells",
+    "homepage": "https://standardebooks.org/ebooks/h-g-wells/the-time-machine",
+    "fork": false,
+    "archived": false,
+    "created_at": "2015-05-12T05:30:43Z"
+  },
+  {
+    "name": "bram-stoker_dracula",
+    "description": "Epub source for the Standard Ebooks edition of Dracula<script>alert(1)</script>, by Bram Stoker",
+    "homepage": "javascript:alert(1)//standardebooks.org/ebooks/bram-stoker/dracula",
+    "fork": false,
+    "archived": false,
+    "created_at": "2015-05-12T05:31:00Z"
+  },
+  {
+    "name": "jane-austen_pride-and-prejudice",
+    "description": "Epub source for the Standard Ebooks edition of Pride and Prejudice, by Jane Austen",
+    "homepage": "https://standardebooks.org/ebooks/jane-austen/../../honeypot",
+    "fork": false,
+    "archived": false,
+    "created_at": "2015-05-12T05:32:00Z"
+  },
+  {
+    "name": "mary-shelley_frankenstein",
+    "description": "Epub source for the Standard Ebooks edition of Frankenstein, by Mary Shelley",
+    "homepage": "https://standardebooks.org.evil.example/ebooks/mary-shelley/frankenstein",
+    "fork": false,
+    "archived": false,
+    "created_at": "2015-05-12T05:33:00Z"
+  },
+  {
+    "name": "tools",
+    "description": "The Standard Ebooks toolset for producing our ebook files.",
+    "homepage": "",
+    "fork": false,
+    "archived": false,
+    "created_at": "2015-05-12T05:34:00Z"
+  }
+]

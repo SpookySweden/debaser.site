@@ -18,7 +18,9 @@
  * The details for a book's page: Open Library's search answer for one work, LibriVox's for one book, or the Archive's
  * metadata for one item: title, authors, year, cover, and whether the reader can open it. No counts or ratings are asked for.
  */
-import { bookParts } from './search/providers/books';
+import { bookParts, toStandardEbookItem } from './search/providers/books';
+import { standardEbookById } from '../books/standard-ebooks-list';
+import { STANDARD_EBOOKS_HOST, STANDARD_EBOOKS_MAX_BYTES, standardEbookEpub, standardEbookId } from '../books/standard-ebooks';
 import { readEdition, readWorkRow, resolveWorkCopy } from './book-editions';
 import { AUDIOBOOKS_SEARCH_HOSTS, toAudiobookItem } from './search/providers/audiobooks';
 import { toWebItem as toArchiveItem, IA_ALLOWED_HOSTS } from './adapters/internet-archive';
@@ -34,7 +36,7 @@ export const GUTENBERG_HOST = 'www.gutenberg.org';
  * book, `/read/internet_archive:<identifier>`, and one edition of a book, `/media/book/edition:OL7247530M`
  * (SPEC-book-editions.md: its book's page, opened at that edition).
  */
-export const BOOK_REF = /^(books:OL[1-9][0-9]{0,11}W(?:-pg[1-9][0-9]{0,6})?|audiobooks:[1-9][0-9]{0,8}|internet_archive:[A-Za-z0-9][A-Za-z0-9._-]{0,100}|edition:OL[1-9][0-9]{0,11}M|shadow:[0-9a-f]{32})$/;
+export const BOOK_REF = /^(books:OL[1-9][0-9]{0,11}W(?:-pg[1-9][0-9]{0,6})?|audiobooks:[1-9][0-9]{0,8}|internet_archive:[A-Za-z0-9][A-Za-z0-9._-]{0,100}|edition:OL[1-9][0-9]{0,11}M|shadow:[0-9a-f]{32}|standard_ebooks:[a-z0-9][a-z0-9_-]{0,300})$/;
 
 /** The Archive's file servers a download is sent on to (`ia800300.us.archive.org`, `dn721905.ca.archive.org`). */
 const IA_FILE_SERVER = /^(?:ia|dn)\d{1,8}\.(?:[a-z]{2}\.)?archive\.org$/;
@@ -175,6 +177,21 @@ export async function openBookEpub(
 > {
   if (!BOOK_REF.test(ref)) return null;
   if (ref.startsWith('internet_archive:')) return openArchiveEpub(ref.slice('internet_archive:'.length), epubFetch);
+  if (ref.startsWith('standard_ebooks:')) {
+    // A Standard Ebooks book (R1130-01), only when the reader's own browser couldn't fetch it: its EPUB from
+    // standardebooks.org, the address built from the list's checked path, passed through and never kept.
+    const id = standardEbookId(ref);
+    const book = id === null ? null : standardEbookById(id);
+    if (!book) return null;
+    const opened = await safeFetchStream(standardEbookEpub(book.path), {
+      allowedHosts: [STANDARD_EBOOKS_HOST],
+      fetchImpl: epubFetch,
+      maxBytes: STANDARD_EBOOKS_MAX_BYTES,
+      timeoutMs: EPUB_TIMEOUT_MS,
+      accept: 'application/epub+zip',
+    });
+    return { body: opened.body, length: opened.length };
+  }
   if (ref.startsWith('shadow:')) {
     // Luke, 2026-11-13 (SPEC-books.md's "Shadow-library sources"): a shadow copy by its md5, passed through from LibGen's
     // mirrors and never kept. shadow-books.ts uses its own insecure-TLS agent, so epubFetch is left out here.
@@ -303,6 +320,13 @@ export async function readBookInfo(ref: string, fetchImpl?: FetchLike, now: Date
     const book = await readArchiveBook(id, fetchImpl);
     return book ? toArchiveItem({ ...book.metadata, identifier: id }, fetchedAt) : null;
   }
+  if (ref.startsWith('standard_ebooks:')) {
+    // From the site's own list (R1130-01): nothing is asked of Standard Ebooks.
+    const id = standardEbookId(ref);
+    const book = id === null ? null : standardEbookById(id);
+    return book ? toStandardEbookItem(book, fetchedAt) : null;
+  }
+  if (!ref.startsWith('audiobooks:')) return null;
   const number = ref.slice('audiobooks:'.length);
   const url = buildUrl('librivox.org', ['api', 'feed', 'audiobooks'], [
     ['id', number],

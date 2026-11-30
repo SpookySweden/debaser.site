@@ -103,6 +103,8 @@ export const WATCH_KIND_BY_PLATFORM: Record<WebPlatform, Extract<WatchLinkKind, 
   audiobooks: null,
   // Books on IPFS open in the site's reader too (lib/books/ipfs.ts): nothing for a room.
   ipfs: null,
+  // And Standard Ebooks' books (R1130-01), the same.
+  standard_ebooks: null,
   // Media-server titles play on /web only, from the server's own player (SPEC-media-servers.md).
   ...(Object.fromEntries(MEDIA_SERVER_IDS.map((id) => [id, null])) as Record<MediaServerId, null>),
 };

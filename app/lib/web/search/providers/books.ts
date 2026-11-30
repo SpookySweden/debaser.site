@@ -22,7 +22,9 @@
  * Addresses: page https://openlibrary.org/works/OL…W, cover https://covers.openlibrary.org/b/id/{n}-M.jpg. An item's
  * external id is the work's key, with `-pg{n}` when Project Gutenberg has it: `OL85892W-pg345`.
  */
-import { findNamedWorks, type NamedWork } from '../../../books/book-sources';
+import { findNamedWorks, wordsOf, type NamedWork } from '../../../books/book-sources';
+import { findStandardEbooks, type StandardEbook } from '../../../books/standard-ebooks-list';
+import { standardEbookCover, standardEbookPage } from '../../../books/standard-ebooks';
 import { isbnOf } from '../../../books/editions';
 import { findIpfsBooks, type IpfsBook } from '../../../books/ipfs-catalogue';
 import { gatewayUrl, IPFS_GATEWAYS } from '../../../books/ipfs';
@@ -199,6 +201,75 @@ export function toIpfsItem(book: IpfsBook, fetchedAt: string): WebItem {
   };
 }
 
+/**
+ * A Standard Ebooks edition from the site's list as a row (R1130-01, Luke 2026-11-30): `standard_ebooks:<id>`, the reader's
+ * own name for it, so READ opens it at /read. Its page and cover are built from the list's checked path on standardebooks.org;
+ * its date is the day Standard Ebooks released it. Their books are all in English.
+ */
+export function toStandardEbookItem(book: StandardEbook, fetchedAt: string): WebItem {
+  const page = standardEbookPage(book.path);
+  return {
+    id: `standard_ebooks:${book.id}`,
+    platform: 'standard_ebooks',
+    externalId: book.id,
+    kind: 'text',
+    url: page,
+    canonicalUrl: page,
+    title: sanitiseText(book.title, 300),
+    creator: sanitiseText(book.author, 200) || undefined,
+    thumbnailUrl: standardEbookCover(book.path),
+    publishedAt: new Date(`${book.released}T00:00:00Z`).toISOString(),
+    fetchedAt,
+    language: 'en',
+  };
+}
+
+/** Standard Ebooks rows a BOOKS page holds at most (the list is searched in full; the rest come on later pages). */
+export const STANDARD_EBOOKS_PAGE_SIZE = 10;
+
+/**
+ * What happens when a book is both an Open Library row and a Standard Ebooks edition (R1130-01). Not answered by Luke:
+ * the default (the scout's recommendation, taken by the coordinator) is `'beside'`, the STANDARD EBOOKS row right after
+ * the Open Library one. To show only one row, change this to `'open-library-only'` or `'standard-ebooks-only'`.
+ */
+export type StandardEbooksDuplicates = 'beside' | 'open-library-only' | 'standard-ebooks-only';
+export const STANDARD_EBOOKS_DUPLICATES: StandardEbooksDuplicates = 'beside';
+
+/** Whether an Open Library row and a Standard Ebooks row are the same book: the same title words, and an author word shared. */
+function sameBook(work: WebItem, edition: WebItem): boolean {
+  const title = wordsOf(work.title).join(' ');
+  if (title === '' || title !== wordsOf(edition.title).join(' ')) return false;
+  const theirs = new Set(wordsOf(edition.creator ?? '').filter((word) => word.length > 2));
+  return wordsOf(work.creator ?? '').some((word) => theirs.has(word));
+}
+
+/**
+ * The Open Library rows and Standard Ebooks rows of one page together, by `STANDARD_EBOOKS_DUPLICATES`: each Open Library
+ * row whose book Standard Ebooks has (looked for in `partners`, every Standard Ebooks match of the search, not only this
+ * page's, since Open Library's pages are in its own order and ours by title) gets its edition right after it (or replaced
+ * by it, or alone); this page's `editions` not placed so follow the Open Library rows. An edition placed on an earlier
+ * page may come again in a later page's tail: the stream shows a row once (live-merge.ts `arrive`), so it is dropped there.
+ * Under `'open-library-only'` such an edition still shows in its own page's tail when its Open Library row came on another
+ * page (a later page can't know an earlier one's rows).
+ */
+export function placeStandardEbooks(works: readonly WebItem[], editions: readonly WebItem[], rule: StandardEbooksDuplicates = STANDARD_EBOOKS_DUPLICATES, partners: readonly WebItem[] = editions): WebItem[] {
+  const keyed = partners.map((edition) => ({ edition, title: wordsOf(edition.title).join(' ') }));
+  const used = new Set<string>();
+  const placed: WebItem[] = [];
+  for (const work of works) {
+    const title = wordsOf(work.title).join(' ');
+    const found = title === '' ? undefined : keyed.find((entry) => entry.title === title && !used.has(entry.edition.id) && sameBook(work, entry.edition));
+    if (found === undefined) {
+      placed.push(work);
+      continue;
+    }
+    used.add(found.edition.id);
+    if (rule === 'beside') placed.push(work, found.edition);
+    else placed.push(rule === 'open-library-only' ? work : found.edition);
+  }
+  return [...placed, ...editions.filter((edition) => !used.has(edition.id))];
+}
+
 function pageNumber(page: ProviderPage | null): number {
   return typeof page === 'number' && Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1;
 }
@@ -208,7 +279,8 @@ export const booksSearch: SearchProvider = {
   allowedHosts: [...BOOKS_SEARCH_HOSTS, ...IA_SEARCH_HOSTS],
   // The library scans keep their own source's name: INTERNET ARCHIVE rows (run.ts would drop them otherwise). And the books on
   // IPFS named in `ipfs-catalogue.ts`, as IPFS rows (Luke, 2026-11-11).
-  alsoAnswersFor: ['internet_archive', 'ipfs'],
+  // And Standard Ebooks' editions from the site's list, as STANDARD EBOOKS rows (R1130-01, Luke 2026-11-30).
+  alsoAnswersFor: ['internet_archive', 'ipfs', 'standard_ebooks'],
   timeoutMs: 12_000,
   orders: ['newest', 'oldest'],
   byAuthor: true,
@@ -228,15 +300,20 @@ export const booksSearch: SearchProvider = {
     // copies, then the Open Library works named by hand (a work Open Library's own answer also returns is left to that row).
     const fromIpfs = at === 1 ? findIpfsBooks(words, author).map((book) => toIpfsItem(book, fetchedAt)) : [];
     const namedWorks = at === 1 ? findNamedWorks(words, author).map((work) => toNamedWorkItem(work, fetchedAt)) : [];
+    // Standard Ebooks' editions, from the site's list (nothing is asked), a page's worth at a time; all English, so none
+    // for a LANGUAGE filter asking another language.
+    const standardMatches = deps.lang === undefined || deps.lang === 'en' ? findStandardEbooks(words, author) : [];
+    const standardAll = standardMatches.map((book) => toStandardEbookItem(book, fetchedAt));
+    const standard = standardAll.slice((at - 1) * STANDARD_EBOOKS_PAGE_SIZE, at * STANDARD_EBOOKS_PAGE_SIZE);
     // Both sources at once: Open Library's works, and the Archive's library scans.
     const [gutenberg, scans] = await Promise.allSettled([
       safeFetchJson(booksSearchUrl(words, at, author, order, deps.lang), { allowedHosts: BOOKS_SEARCH_HOSTS, fetchImpl: deps.fetch }),
       safeFetchJson(iaSearchUrl(libraryScanQuery(words, author, deps.lang), at, order), { allowedHosts: IA_SEARCH_HOSTS, fetchImpl: deps.fetch, timeoutMs: IA_SEARCH_TIMEOUT_MS }),
     ]);
-    if (gutenberg.status === 'rejected' && scans.status === 'rejected' && fromIpfs.length === 0 && namedWorks.length === 0) throw new SearchProblemError('NO ANSWER');
+    if (gutenberg.status === 'rejected' && scans.status === 'rejected' && fromIpfs.length === 0 && namedWorks.length === 0 && standard.length === 0) throw new SearchProblemError('NO ANSWER');
     let works: WebItem[] = [];
     let libraryScans: WebItem[] = [];
-    let more = false;
+    let more = standardMatches.length > at * STANDARD_EBOOKS_PAGE_SIZE;
     if (gutenberg.status === 'fulfilled') {
       const record = gutenberg.value && typeof gutenberg.value === 'object' ? (gutenberg.value as Record<string, unknown>) : {};
       const docs = Array.isArray(record.docs) ? record.docs : [];
@@ -248,7 +325,7 @@ export const booksSearch: SearchProvider = {
         .sort((a, b) => b.score - a.score || a.index - b.index)
         .map(({ item }) => item);
       const found = typeof record.numFound === 'number' ? record.numFound : 0;
-      more = at * BOOKS_PAGE_SIZE < found;
+      more = more || at * BOOKS_PAGE_SIZE < found;
     }
     if (scans.status === 'fulfilled') {
       try {
@@ -268,7 +345,8 @@ export const booksSearch: SearchProvider = {
     const named = namedWorks.map((item) => fromOpenLibrary.get(item.externalId) ?? item);
     const namedKeys = new Set(namedWorks.map((item) => item.externalId));
     const rest = works.filter((item) => !namedKeys.has(workOf(item)));
-    const items = [...fromIpfs, ...named, ...rest, ...libraryScans];
+    // Standard Ebooks' editions beside the same book's Open Library row (`placeStandardEbooks`), the rest after those rows.
+    const items = [...fromIpfs, ...placeStandardEbooks([...named, ...rest], standard, STANDARD_EBOOKS_DUPLICATES, standardAll), ...libraryScans];
     return { items, next: at < MAX_PAGE && more ? at + 1 : null };
   },
   // A BOOKS row is never saved into the stream: its book page reads it again from Open Library when it's opened.

@@ -125,7 +125,10 @@ const ok = (condition, message) => {
       throw new TypeError('offline');
     };
     const alone = await books.booksSearch.search('stoker', null, { fetch: down, now: () => NOW });
-    ok(alone.items.length === 1 && alone.items[0].id === 'books:OL85892W', 'with Open Library and the Archive down, a named work still comes');
+    // Updated on purpose 2026-11-30 (R1130-01): Standard Ebooks' editions come from the site's own list, so they come with
+    // both sources down too (Stoker's are); this rule is about the named work, so they are set aside.
+    const aloneRows = alone.items.filter((row) => row.platform !== 'standard_ebooks');
+    ok(aloneRows.length === 1 && aloneRows[0].id === 'books:OL85892W', 'with Open Library and the Archive down, a named work still comes');
   } finally {
     sources.NAMED_WORKS.length = 0;
     sources.IPFS_BOOKS.length = 0;

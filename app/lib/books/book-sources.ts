@@ -79,7 +79,7 @@ export function usableWork(work: NamedWork, now = new Date()): boolean {
 }
 
 /** Lower-case letters and digits, as words: how a search's words and an entry's title and author are compared. */
-function wordsOf(text: string): string[] {
+export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
     .normalize('NFKD')
@@ -90,7 +90,7 @@ function wordsOf(text: string): string[] {
 }
 
 /** Whether every asked word is among these, and every `from:` word among the author's. */
-function wordsMatch(title: string, author: string, asked: string[], by: string[]): boolean {
+export function wordsMatch(title: string, author: string, asked: string[], by: string[]): boolean {
   const all = new Set([...wordsOf(title), ...wordsOf(author)]);
   const authors = new Set(wordsOf(author));
   return asked.every((word) => all.has(word)) && by.every((word) => authors.has(word));

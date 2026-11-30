@@ -86,7 +86,10 @@ const ok = (condition, message) => {
       throw new TypeError('offline');
     };
     const alone = await books.booksSearch.search('jekyll', null, { fetch: down, now: () => NOW });
-    ok(alone.items.length === 1 && alone.items[0].id === `ipfs:${V0}`, 'with Open Library and the Archive down, the IPFS book still comes');
+    // Updated on purpose 2026-11-30 (R1130-01): Standard Ebooks' editions come from the site's own list, so they come with
+    // both sources down too (its Jekyll and Hyde does); this rule is about the IPFS book, so they are set aside. It still leads.
+    const aloneRows = alone.items.filter((row) => row.platform !== 'standard_ebooks');
+    ok(aloneRows.length === 1 && alone.items[0].id === `ipfs:${V0}`, 'with Open Library and the Archive down, the IPFS book still comes');
     let refused = null;
     await books.booksSearch.search('nothing here', null, { fetch: down, now: () => NOW }).catch((error) => (refused = error.problem));
     ok(refused === 'NO ANSWER', 'and with nothing at all: NO ANSWER, as before');

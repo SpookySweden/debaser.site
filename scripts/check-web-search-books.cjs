@@ -82,20 +82,29 @@ const deps = (fetch, order) => ({ fetch, now: () => new Date(NOW), order });
   same(page.items[0].externalId, 'OL85892W-pg345', 'a work Project Gutenberg has carries its number, and comes first');
   // Updated on purpose 2026-11-16 (list 3): since 1329ce3 (Luke, 2026-11-13) every work keeps Open Library's own order, Gutenberg
   // or not, and the library scans are the tail. The old "Gutenberg works, then scans, then the rest" ranker is gone.
-  same(page.items.findIndex((item) => item.platform === 'internet_archive'), workRows.length, 'every Open Library work first, in its own order');
-  ok(page.items.slice(workRows.length).every((item) => item.platform === 'internet_archive'), 'then the library scans, at the end');
+  // Updated on purpose 2026-11-30 (R1130-01, Luke: "Yes, add it"): Standard Ebooks' editions now come from the site's own list
+  // (Dracula is one), each beside its Open Library row; their order is held by check-web-search-standard-ebooks.cjs, so
+  // they are set aside here and the rule stays: Open Library's works in their own order, then the scans.
+  const notStandard = page.items.filter((item) => item.platform !== 'standard_ebooks');
+  same(notStandard.findIndex((item) => item.platform === 'internet_archive'), workRows.length, 'every Open Library work first, in its own order');
+  ok(notStandard.slice(workRows.length).every((item) => item.platform === 'internet_archive'), 'then the library scans, at the end');
   same(scanRows.map((item) => item.id), ['internet_archive:made_up_scan_one'], 'the lent item and the film are left out');
   checkItem(asserts, rowAddresses, scanRows[0], scanRows[0].title);
   same(scanRows[0].kind, 'text');
   same(page.next, 2, 'and there is more to page through');
   urls.length = 0;
   const olDown = await books.booksSearch.search('dracula', null, deps(routed(null, iaScans)));
-  same(olDown.items.map((item) => item.id), ['internet_archive:made_up_scan_one'], 'Open Library down: the scans still show');
+  // Standard Ebooks' rows (from the site's own list, so there with either source down) set aside, as above (R1130-01).
+  same(olDown.items.filter((item) => item.platform !== 'standard_ebooks').map((item) => item.id), ['internet_archive:made_up_scan_one'], 'Open Library down: the scans still show');
   const iaDown = await books.booksSearch.search('dracula', null, deps(routed(olFixture, null)));
-  ok(iaDown.items.length === olFixture.docs.length && iaDown.items.every((item) => item.platform === 'books'), 'the Archive down: the Open Library rows still show');
+  const iaDownRows = iaDown.items.filter((item) => item.platform !== 'standard_ebooks');
+  ok(iaDownRows.length === olFixture.docs.length && iaDownRows.every((item) => item.platform === 'books'), 'the Archive down: the Open Library rows still show');
+  // Both down: a book the site's own lists hold still shows (Standard Ebooks' Dracula, R1130-01, as the IPFS books and named
+  // works do); for words nothing of ours holds, the search says so.
+  same((await books.booksSearch.search('dracula', null, deps(routed(null, null)))).items.map((item) => item.platform), ['standard_ebooks'], 'both down: the Standard Ebooks edition the site lists still shows');
   let bothDown = null;
   try {
-    await books.booksSearch.search('dracula', null, deps(routed(null, null)));
+    await books.booksSearch.search('qzxv nothing', null, deps(routed(null, null)));
   } catch (error) {
     bothDown = error;
   }

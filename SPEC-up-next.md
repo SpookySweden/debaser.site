@@ -142,10 +142,10 @@ are kept in the browser (a table only if Luke asks for them to follow him). Watc
 5. **UP NEXT in the reader** (a finish is already detected: `app/lib/books/reading-places.ts` `finishedAfter`). **Built 2026-11-30**
    (`up-next-books.ts` pure, `use-up-next-books.ts`, `ReaderPage.tsx` + `ReaderUpNext.tsx`): finishing a book while the page is there
    puts up to three free books under the page (CARRY ON = same author, LIKE THIS = the title's words, SOMETHING ELSE = your book
-   taste), found through BOOKS' own search: a Project Gutenberg copy or a library's free Archive scan; never borrow-only or
-   link-only. Same cards, thumbs and taste as step 7. The key reads [ OPEN ]; AUTOPLAY's countdown only OPENS the first card's
-   book (never a download beyond opening it). **Standard Ebooks is NOT a source yet**: the site has no adapter or reader route for it
-   (a new server host, `app/api/web/book/**`): needs its own step and Luke's word.
+   taste), found through BOOKS' own search: a Project Gutenberg copy, a library's free Archive scan, or a Standard Ebooks
+   edition (added 2026-11-30, board card R1130-01, Luke: "Yes, add it"); never borrow-only or link-only, and never the
+   finished book again in its other edition. Same cards, thumbs and taste as step 7. The key reads [ OPEN ]; AUTOPLAY's
+   countdown only OPENS the first card's book (never a download beyond opening it).
 6. **Thumbs** (database 1, after the typed OK) and /privacy.
 7. **The main algorithm** (database 2) and /privacy. **Built 2026-11-30** (`up-next-taste.ts` pure, `up-next-learned.ts` reads; plays,
    skips, finishes, replays, follows, song likes and BARR, thumbs, BROWSER's video and music pages behind the PRIVACY switch;

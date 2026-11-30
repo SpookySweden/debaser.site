@@ -154,6 +154,7 @@ export function copyName(bookRef: string): string {
   if (bookRef.startsWith('books:')) return "PROJECT GUTENBERG'S COPY";
   if (bookRef.startsWith('internet_archive:')) return 'AN INTERNET ARCHIVE COPY';
   if (bookRef.startsWith('ipfs:')) return 'A COPY ON IPFS';
+  if (bookRef.startsWith('standard_ebooks:')) return "STANDARD EBOOKS' EDITION";
   return 'ANOTHER COPY';
 }
 

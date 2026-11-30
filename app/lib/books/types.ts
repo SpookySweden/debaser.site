@@ -1,4 +1,5 @@
 import { ipfsCid } from './ipfs';
+import { standardEbookId } from './standard-ebooks';
 
 /**
  * Book highlights, bookmarks and reading places (SPEC-books.md, Luke 2026-11-10; SPEC-reader.md, 2026-11-11). A book is
@@ -170,6 +171,8 @@ export function isReadable(bookRef: string): boolean {
     || ARCHIVE_BOOK.test(bookRef)
     || /^shadow:[0-9a-f]{32}$/.test(bookRef)
     || ipfsCid(bookRef) !== null
+    // A Standard Ebooks book (R1130-01), fetched by the reader's own browser from standardebooks.org (`standard-ebooks.ts`).
+    || standardEbookId(bookRef) !== null
   );
 }
 

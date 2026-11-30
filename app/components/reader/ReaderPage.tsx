@@ -58,6 +58,7 @@ import {
   NO_PACE,
   type Pace,
 } from '../../lib/books/reading-places';
+import { readStandardEbook, standardEbookId } from '../../lib/books/standard-ebooks';
 import { fetchFromGateways, ipfsCid, IpfsFetchError, IPFS_MAX_BYTES, type IpfsProblem, type IpfsProgress } from '../../lib/books/ipfs';
 import {
   bookThreadAnchor,
@@ -843,6 +844,7 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
         storyEnd.current = 1;
         pdfDocs.current.clear();
         const cid = own ? null : ipfsCid(bookRef);
+        const standardId = own ? null : standardEbookId(bookRef);
         if (cid) {
           // A book on IPFS: fetched by this browser straight from a gateway, one at a time, into memory (ipfs.ts).
           setArriving(null);
@@ -862,6 +864,15 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
             }
             file = await response.blob();
           }
+        } else if (standardId) {
+          // A Standard Ebooks book (R1130-01): fetched by this browser from standardebooks.org, else through the site's route.
+          setArriving(null);
+          setThrough(false);
+          file = await readStandardEbook(standardId, {
+            signal: leaving.signal,
+            onProgress: (progress) => live && setArriving(progress),
+            onThrough: () => live && setThrough(true),
+          });
         } else if (own) {
           // A reader's own file: opened here, from their device, never sent anywhere.
           if (!ownFile) {
@@ -1590,6 +1601,10 @@ export default function ReaderPage({ bookRef: askedRef }: { bookRef: string | nu
                 ? through
                   ? 'READING THE BOOK FROM IPFS THROUGH DEBASER.SITE...'
                   : `READING THE BOOK FROM IPFS${arriving ? ` (${arriving.gateway})... ${arrivedText(arriving)}` : '...'}`
+                : standardEbookId(bookRef)
+                  ? through
+                    ? 'READING THE BOOK FROM STANDARD EBOOKS THROUGH DEBASER.SITE...'
+                    : `READING THE BOOK FROM STANDARD EBOOKS...${arriving ? ` ${arrivedText(arriving)}` : ''}`
                 : `READING THE BOOK FROM ${archiveViewerUrl(bookRef) ? 'THE INTERNET ARCHIVE' : 'PROJECT GUTENBERG'}...`
               : 'OPENING THE BOOK...'}
           </p>

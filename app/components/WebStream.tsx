@@ -1861,7 +1861,7 @@ export function WebRow({
   // every Internet Archive text (free, lent or unknown), and every book on IPFS. The reader resolves a bare OL work ref
   // to its best copy server-side, opens the Archive's viewer for lent items, and shows a "no free copy" page inside its
   // own frame when nothing opens.
-  const readable = (item.platform === 'books' || item.platform === 'ipfs' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
+  const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
   const bookPage = item.platform === 'books' && item.book?.edition ? `/media/book/edition:${item.book.edition}` : `/media/book/${item.id}`;
   const thumb = thumbFailed ? null : addresses.thumb;
   const inBar = playsInBar(item);

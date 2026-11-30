@@ -95,8 +95,8 @@ export type IpfsFetchOptions = {
   maxBytes?: number;
 };
 
-/** How one gateway went: the book, or why not (which decides the line shown when every gateway failed). */
-type Attempt = { book: { blob: Blob; type: string | null; gateway: string } } | { failed: 'missing' | 'slow' | 'blocked' | 'refused' };
+/** How one gateway (or one fixed source, `askSource`) went: the book, or why not (which decides the line shown when every gateway failed). */
+export type SourceAttempt = { book: { blob: Blob; type: string | null; gateway: string } } | { failed: 'missing' | 'slow' | 'blocked' | 'refused' };
 
 /**
  * The book for a CID, from the first gateway that gives all of it. Gateways are asked one after another, never at once
@@ -122,7 +122,16 @@ export async function fetchFromGateways(cid: string, options: IpfsFetchOptions =
   throw new IpfsFetchError('SOURCE NOT ANSWERING');
 }
 
-async function askGateway(cid: string, gateway: { name: string; host: string }, options: IpfsFetchOptions): Promise<Attempt> {
+function askGateway(cid: string, gateway: { name: string; host: string }, options: IpfsFetchOptions): Promise<SourceAttempt> {
+  return askSource(gatewayUrl(gateway.host, cid), (address) => onGateway(address, gateway.host), gateway.name, options);
+}
+
+/**
+ * One book from one address, with a gateway's start timer, stall timer, size cap and progress (Standard Ebooks uses it
+ * too, `standard-ebooks.ts`, R1130-01). `stays` says whether the answer's final address (after redirects) is still the
+ * source; anything else is refused unread.
+ */
+export async function askSource(url: string, stays: (address: string) => boolean, name: string, options: IpfsFetchOptions): Promise<SourceAttempt> {
   const { signal, onProgress, fetchImpl = fetch, startMs = IPFS_START_MS, stallMs = IPFS_STALL_MS, maxBytes = IPFS_MAX_BYTES } = options;
   const controller = new AbortController();
   const leave = () => controller.abort();
@@ -135,7 +144,7 @@ async function askGateway(cid: string, gateway: { name: string; host: string }, 
   try {
     let response: Response;
     try {
-      response = await fetchImpl(gatewayUrl(gateway.host, cid), {
+      response = await fetchImpl(url, {
         signal: controller.signal,
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
@@ -147,7 +156,7 @@ async function askGateway(cid: string, gateway: { name: string; host: string }, 
       // header and a dropped connection the same way, as a TypeError with nothing in it.
       return { failed: controller.signal.aborted ? 'slow' : 'blocked' };
     }
-    if (response.url && !onGateway(response.url, gateway.host)) {
+    if (response.url && !stays(response.url)) {
       controller.abort();
       return { failed: 'refused' };
     }
@@ -170,7 +179,7 @@ async function askGateway(cid: string, gateway: { name: string; host: string }, 
     const chunks: Uint8Array[] = [];
     let loaded = 0;
     restartTimer(stallMs);
-    onProgress?.({ gateway: gateway.name, loaded, total });
+    onProgress?.({ gateway: name, loaded, total });
     for (;;) {
       let next: ReadableStreamReadResult<Uint8Array>;
       try {
@@ -186,11 +195,11 @@ async function askGateway(cid: string, gateway: { name: string; host: string }, 
       }
       chunks.push(next.value);
       restartTimer(stallMs);
-      onProgress?.({ gateway: gateway.name, loaded, total });
+      onProgress?.({ gateway: name, loaded, total });
     }
     if (total !== null && loaded !== total) return { failed: 'refused' };
     const type = response.headers.get('content-type');
-    return { book: { blob: new Blob(chunks as BlobPart[], type ? { type } : undefined), type, gateway: gateway.name } };
+    return { book: { blob: new Blob(chunks as BlobPart[], type ? { type } : undefined), type, gateway: name } };
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', leave);

@@ -6,7 +6,8 @@ import { titleWords, type Candidate, type UpNextJob } from './up-next-pick';
  * books are looked for and which found ones may be offered; `use-up-next-books.ts` does the looking, `up-next-pick.ts`
  * the choosing (one format, one card a job, nothing played in the last 30 days, nothing thumbed down).
  *
- * Only books the reader opens free: a Project Gutenberg copy, or a library's scan from the Internet Archive. Never a
+ * Only books the reader opens free: a Project Gutenberg copy, a library's scan from the Internet Archive, or a Standard
+ * Ebooks edition (R1130-01). Never the finished book again in another edition. Never a
  * borrow-only or link-only book, never a shadow copy. A card's key opens the book; nothing is downloaded by the cards.
  */
 
@@ -22,6 +23,8 @@ export const sameWork = (a: string, b: string): boolean => workOf(a) === workOf(
 export function freeBook(item: Pick<WebItem, 'platform' | 'externalId' | 'kind' | 'book'>): boolean {
   if (item.kind !== 'text') return false;
   if (item.platform === 'books') return /-pg[1-9]\d*$/.test(item.externalId) || item.book?.scan === true;
+  // Standard Ebooks' editions (R1130-01, Luke 2026-11-30): free, and the reader opens every one.
+  if (item.platform === 'standard_ebooks') return true;
   // The Archive's library scans (a lending-library item never reaches here: the source drops it).
   return item.platform === 'internet_archive';
 }
@@ -37,6 +40,12 @@ export function sameAuthor(a: string, b: string): boolean {
   const [few, many] = first.length <= second.length ? [first, second] : [second, first];
   return few.every((word) => many.includes(word));
 }
+
+/** Whether two titles are the same words, ignoring case and punctuation. */
+const sameTitle = (a: string, b: string): boolean => {
+  const words = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+  return words(a) !== '' && words(a) === words(b);
+};
 
 /**
  * What to look for, a job each: the author for CARRY ON, the telling words of the title for LIKE THIS, and for SOMETHING
@@ -59,6 +68,8 @@ export function bookCandidates(ended: EndedBook, found: readonly { job: UpNextJo
     if (!freeBook(item) || sameWork(item.id, ended.ref)) continue;
     const maker = item.creator ?? '';
     const theirs = ended.author !== '' && sameAuthor(maker, ended.author);
+    // The finished book in another edition (Open Library's after Standard Ebooks', or the other way) is not a next book.
+    if (theirs && sameTitle(item.title, ended.title)) continue;
     if (job === 'carry' && !theirs) continue;
     if (job === 'else' && theirs) continue;
     cards.push({

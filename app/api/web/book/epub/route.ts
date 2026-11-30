@@ -166,7 +166,9 @@ export async function GET(request: Request): Promise<Response> {
         ? 'THE INTERNET ARCHIVE'
         : ref.startsWith('shadow:')
           ? 'THE SHADOW MIRROR'
-          : 'PROJECT GUTENBERG';
+          : ref.startsWith('standard_ebooks:')
+            ? 'STANDARD EBOOKS'
+            : 'PROJECT GUTENBERG';
       // Temporary: the SafeFetchError's message (what actually went wrong — timeout, host blocked, HTTP code) is sent
       // back in the JSON so drive-shadow.cjs can tell libgen reachability from title-ranker misses. Remove once working.
       const detail = (error as Error).message || 'unknown';

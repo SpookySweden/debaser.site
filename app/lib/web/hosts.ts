@@ -236,6 +236,18 @@ export const PLATFORM_HOSTS: Record<WebPlatform, PlatformAddresses> = {
     thumbHosts: ['4everland.io'],
     embedHosts: [],
   },
+  // STANDARD EBOOKS (R1130-01, Luke 2026-11-30): a book's page and its small cover on standardebooks.org, both built from
+  // the committed list's checked path. No player: the row's READ opens the book in the site's reader.
+  standard_ebooks: {
+    hosts: ['standardebooks.org'],
+    linkHosts: [],
+    pagePath: /^\/ebooks\/[a-z0-9][a-z0-9_-]{0,120}(?:\/[a-z0-9][a-z0-9_-]{0,160}){1,3}$/,
+    thumbPath: /^\/ebooks\/[a-z0-9][a-z0-9_-]{0,120}(?:\/[a-z0-9][a-z0-9_-]{0,160}){1,3}\/downloads\/cover-thumbnail\.jpg$/,
+    embedPath: NEVER,
+    pageHosts: ['standardebooks.org'],
+    thumbHosts: ['standardebooks.org'],
+    embedHosts: [],
+  },
   // The media servers (SPEC-media-servers.md), one entry each from media-servers.ts. A title's row has no link
   // and no embed of its own here: its player is built per server by `mediaPlayUrl` (media-titles.ts), on that
   // server's host. Its picture is TMDB's poster on TMDB's image host, or a picture from the server's list on the

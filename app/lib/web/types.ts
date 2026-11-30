@@ -34,7 +34,7 @@ void STREAM_PLATFORMS_COMPLETE;
  * Found only by searching everywhere or by a pasted link (`app/lib/web/search/`, SPEC-web-search.md): no
  * stream source reads them, but an opened one can be saved into the stream like any other item.
  */
-export type SearchOnlyPlatform = 'wikimedia_commons' | 'vimeo' | 'kino' | 'books' | 'audiobooks' | 'ipfs' | 'anna' | 'twitch';
+export type SearchOnlyPlatform = 'wikimedia_commons' | 'vimeo' | 'kino' | 'books' | 'audiobooks' | 'ipfs' | 'standard_ebooks' | 'anna' | 'twitch';
 
 /**
  * The reading mixed into MEDIA's default feed (SPEC-media-feed.md, Luke 2026-11-16): papers, news, long reads and tech
@@ -165,6 +165,9 @@ export const PLATFORM_LABELS: Record<WebPlatform, string> = {
   audiobooks: 'AUDIOBOOKS',
   // Books on IPFS named in `app/lib/books/ipfs-catalogue.ts`, listed by BOOKS and read in the site's reader (Luke, 2026-11-11).
   ipfs: 'IPFS',
+  // Standard Ebooks' editions (R1130-01, Luke 2026-11-30), from the list in `app/lib/books/standard-ebooks-data.ts`, listed by
+  // BOOKS and read in the site's reader (`lib/books/standard-ebooks.ts`).
+  standard_ebooks: 'STANDARD EBOOKS',
   // Anna's Archive (Luke, 2026-11-13: "annahs archive as a specific search option under where from"). Server-side
   // reach is blocked by Vercel's DNS for the real mirrors; this label is the option the reader picks when the Vercel
   // block is worked around (an outside proxy, or client-side fetching).

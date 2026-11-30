@@ -9,12 +9,12 @@
   "maintenance": "GitHub REST, stable; anonymous 60 requests an hour (16 pages of 100 for the whole list)",
   "stackFit": "a server job or check-in list built once a day, like book-sources.ts lists; no dependency",
   "integrate": "GET /orgs/standardebooks/repos?per_page=100&page=N, keep repos whose description starts \"Epub source for the Standard Ebooks edition of\", take title/author from the description and the book path from homepage (must be https://standardebooks.org/ebooks/...). Each repo has src/epub/content.opf with dc:source links to Gutenberg.",
-  "status": "tested",
+  "status": "integrated",
   "areas": [
     "lib/books",
     "lib/web"
   ],
-  "notes": "Repo licence shows NOASSERTION on GitHub; the ebook text is CC0 (their LICENSE.md per repo).",
+  "notes": "Repo licence shows NOASSERTION on GitHub; the ebook text is CC0 (their LICENSE.md per repo). Integrated 2026-11-30 (R1130-01): scripts/standard-ebooks-list.cjs writes app/lib/books/standard-ebooks-data.ts, 1539 of 1554 repos kept (the rest are tools, the website, or repos whose name is not their page path).",
   "checked": "2026-11-30",
   "licenceClass": "permissive"
 }

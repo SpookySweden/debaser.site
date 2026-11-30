@@ -367,6 +367,7 @@ const SOURCE_GROUP_OF: Readonly<Partial<Record<WebPlatform, string>>> = {
   wikimedia_commons: 'PICTURES',
   books: 'BOOKS',
   ipfs: 'BOOKS',
+  standard_ebooks: 'BOOKS',
   anna: 'BOOKS',
   paper: 'READING',
   news: 'READING',
@@ -511,6 +512,8 @@ export function matchesFilters(
   if (search.source === 'books' && !fromStream && item.platform === 'internet_archive' && item.kind === 'text') return true;
   // And the books on IPFS named in the site's own list (ipfs-catalogue.ts, Luke 2026-11-11), as IPFS rows.
   if (search.source === 'books' && !fromStream && item.platform === 'ipfs') return true;
+  // And Standard Ebooks' editions from the site's own list (R1130-01, Luke 2026-11-30), as STANDARD EBOOKS rows.
+  if (search.source === 'books' && !fromStream && item.platform === 'standard_ebooks') return true;
   // READING keeps its own rows here (`news` for `in:news`); the brief's news videos and lectures served under a kind are
   // let through by the page itself, which knows they came from the brief (WebStream.tsx `settle`).
   // A media-server title is one row for every server holding it: `in:server-2` keeps it when server 2 has a copy.
