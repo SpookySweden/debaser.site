@@ -214,6 +214,24 @@ below-normal back), never gets keys or `.env*` (so `verify:clean`, own-folder `v
 SERVER, never the database checks), never drives or shots (no graphics card), and `C:\debaser-worker\worker.off` stops
 it. With 5.9 GB of memory it runs one job at a time (a whole verify with the build: about 250 s). Sessions still never
 run on the laptop.
+**The phone as a worker (2026-11-30, R1130-70; on the list since 23:05Z, takes jobs once the split swap puts
+`remote-lane-many.cjs` live):** Luke's Honor phone runs Termux with its SSH server on port 8022 (SERVER's key only) and
+`~/debaser-worker` with the same worker scripts. Luke: "enable unless its below 15% charge, ill plug it in now" and "okay
+i think you can ramp up its priority and usage as well, its stronger than the laptop and i wont be using it while termux
+is open", then "Allow the phone to get to 50c". So: normal priority, up to 3 jobs at once (memory decides the second and
+third: each needs 1.5 GB with 1.5 GB left free), and it refuses a job under 15% battery, at 48 °C or more, when the
+battery cannot be read (Termux:API), or with `worker.off` there; a running job is stopped at 50 °C and SERVER runs it
+instead (was 40 / 42 until 23:4xZ).
+Closing Termux takes it off the lane. It takes verify's PARTS only (`npx tsc`, `typecheck`, `lint`, `tokens`): Next's
+build refuses Android (no native compiler), Playwright has no Chromium for it (no drives or shots), and it never gets
+keys or `.env*` (no `verify:clean`, no database checks). Measured on cold typechecks: PC 37 s; laptop 53 s alone, two at
+once 82/83 s (0.2 GB left: its memory rule normally keeps it to one); phone 58 s alone and 57/58 s for two at once early
+on, later (warmer, slower) 88 s alone, 92 s each for two, 103-107 s each for three (38 °C at most, 1.3 GB left). Two
+at once the phone did 2 in 58 s against the laptop's 2 in 83 s, so it comes before the laptop in `workers.json`; memory,
+not heat, now limits it. Node there gets a 3 GB heap (its default 1.2 GB ran out), and a battery reading (about 4 s) is
+kept 15 s so a probe answers in about 5 s. If its home-network address changes, the lane looks for it once (port 8022, 192.168.0.2-.254, at most once per 30
+min, `find-phone.cjs` beside heavy-step.cjs) and accepts only the same host key. Setup and undo:
+`C:\DEBASER-SETUP\phone-worker\README.txt`.
 **What the lane moves, and seeing the workers (2026-11-30, R1130-36):** besides `verify`, `verify:clean` and the checks,
 since 21:03Z verify's parts on their own (`npx tsc --noEmit [-p .]`, `npm run typecheck`, `lint`, `tokens`) and
 self-contained drives that use openssl (the PC has it). A step the lane cannot move says why in its first lines
