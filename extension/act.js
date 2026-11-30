@@ -57,6 +57,11 @@ export const LENS_WORDS = {
 export const NAMED_COST = 'A site added by name is shown even when that means switching off its own script-safety rules (its Content-Security-Policy) while it is inside BROWSER or the machine. Some sites, DuckDuckGo and GitHub among them, only show that way.';
 /** What turning OWN WEB on for OWN EYE's pages means, said before the second press (the coordinator, 2026-11-28: "Keep those words as you wrote them"). */
 export const KEEP_WORDS = 'THE WORDS OF EVERY PAGE OWN EYE SHOWS HERE, SIGNED IN, YOUR MAIL INCLUDED, ARE STORED ON DEBASER.SITE\'S SERVER, PRIVATE TO YOU. THE SERVER\'S OWNER AND ITS BACKUPS HOLD THEM TOO.';
+/** SIGN-IN COPY (0.9.2), as the SITES page says it, on and off. */
+export const COPY_WORDS = {
+  on: 'SIGN-IN COPY: ON. A SITE SHOWN INSIDE BROWSER ON DEBASER.SITE GETS A COPY OF YOUR SIGN-IN FROM THIS BROWSER, KEPT FOR DEBASER.SITE ALONE. SIGN-INS, BANKS AND PAYMENTS NEVER.',
+  off: 'SIGN-IN COPY: OFF. A SITE SHOWN INSIDE BROWSER IS SIGNED IN ONLY WHERE IT LETS ITS OWN SIGN-IN WORK INSIDE ANOTHER SITE.',
+};
 export const KEY_WORDS = {
   serverEye: 'Opens this page in BROWSER on debaser.site through the SERVER EYE: fetched by the house, never signed in, rebuilt through the lenses. The site sees the house, not you. The site name and the time are written down there.',
   tab: 'Opens this page in an ordinary tab of your browser, where every site works as usual. The lenses are in the side panel there.',
@@ -69,6 +74,8 @@ export const KEY_WORDS = {
   keepYes: 'Turns it on, in this browser only. From now on, while BROWSER shows a page through OWN EYE, the words a reader can see on it are stored on debaser.site, private to you. Never what is typed in a box, never a password, never a page opened in an ordinary tab, never a sign-in, bank or payment page.',
   keepNo: 'Leaves it off. No page is read and nothing is kept.',
   keepStop: 'Stops keeping, at once. Pages already kept stay in OWN WEB on debaser.site until you delete them there, one page, one site or all.',
+  copy: "Turns SIGN-IN COPY back on: as BROWSER on debaser.site shows a site you allowed, this browser copies that site's sign-in into a copy it keeps for debaser.site alone, so the page there is signed in as you. The copy is never sent to any other site, never to debaser.site's server, and never touches the original. Sign-in, bank and payment pages are never copied.",
+  copyStop: 'Stops SIGN-IN COPY and takes every copy away at once: sites shown inside BROWSER are then signed in only where they let their own sign-in work inside another site. Your sign-ins in ordinary tabs are not touched.',
   addGroup: 'Adds every site this company signs you in across, in one press, so its sign-in works here. Your browser asks you too, naming them.',
 };
 

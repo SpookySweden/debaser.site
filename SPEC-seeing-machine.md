@@ -333,6 +333,26 @@ Each can be changed later by saying so.
     PLAIN TAB and FROM THE HOUSE stay as picks under LENS ▾, remembered per site. Signed in INSIDE DEBASER (openfront.io first): being
     researched, a plan to Luke through the coordinator before anything is built. Proved by Temp/check-seeing.cjs (seen failing on the old
     order) and drive-see section `real`.
+84. **SIGN-IN COPY (extension 0.9.2).** LUKE, 2026-11-29, to "BROWSER signed in: ... Which way should it sign you in?" (Sign-in copy
+    (Recommended) / House browser, me only / Both / Keep REAL PAGE): "the sign in copy but mass automated by default". The coordinator's
+    relay: on by default for every site shown INSIDE DEBASER, no per-site ADD or press; his yes to the `cookies` permission in 0.9.2;
+    "copy on show", not everything up front. A site framed inside debaser.site is signed out because a browser sends a framed site only
+    its SameSite=None cookies. So, as BROWSER is about to show a page inside (`SeeingOwnFrame` waits for the answer, up to 2.5 s), the
+    extension copies that site's cookies, as this browser holds them, into a partitioned cookie keyed to https://debaser.site
+    (`extension/signin.js`; Chrome/Edge 119+): sent to that site only while debaser.site is the page on top, never anywhere else; the
+    original never changed. Lines: only a site the extension may already show; never a never-list page's cookies (sign-ins, banks,
+    payments); no cookie value ever leaves the worker (the page is told a count, the switch and why none); what is remembered to take the
+    copies away is each one's address, name and reach, never its value; each copy follows its original (signed in again in a tab) and
+    goes when it goes; off with [ STOP COPYING ] on the extension's SITES page, which takes every copy away (also before a site's leave or
+    EVERY SITE is taken back). The first time, the frame says it once in plain words with a key to the SITES page. A copy is taken away
+    by writing it again already expired in the partition, never by `chrome.cookies.remove`, which given a partition took the original
+    too (the drive caught it signing the reader out of the site's own tab). Measured (drive-see-signin S7): a site that renews a
+    rotating pass from inside the frame with a default (Lax) cookie signs the reader out inside AND in its own tab (the renewed cookie is
+    refused in a frame, the old one is dead); a site renewing with SameSite=None stays signed in in both. Signing in again in a tab
+    mends it, and the copy follows. The copy also signs that site in wherever debaser.site frames it (an embed on another debaser.site
+    page), as it is keyed to debaser.site, not to BROWSER alone. Firefox: the same files; unproved there with real cookies (the drive is
+    Chromium's). Proved by `scripts/drive-see-signin.cjs` (16 steps; mutants `never`, `visible`, `unpartitioned` each fail) and
+    Temp/check-see-extension.cjs. Store submit for Edge and Firefox waits for Luke's word through the coordinator.
 
 ## Risks, said once
 1. **SERVER is beside everything.** The torrent page (no password at home), Jellyfin, the database and its dashboard, the

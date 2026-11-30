@@ -153,6 +153,21 @@ export async function ownEyeSettings(change?: OwnEyeSettings): Promise<OwnEyeSet
   return lens === undefined || typeof wear !== 'boolean' ? null : { lens, wear };
 }
 
+/** The first extension that copies a site's sign-in for debaser.site (SIGN-IN COPY, decision 84). */
+export const COPY_FROM = '0.9.2';
+
+/**
+ * SIGN-IN COPY (extension 0.9.2; Luke, 2026-11-29: "the sign in copy but mass automated by default"): asked just before a page is shown inside
+ * BROWSER. The extension copies that site's sign-in from this browser into a copy kept for debaser.site alone, and says how many cookies it
+ * copied, never what they are. `on`: its switch on the SITES page. Null when it doesn't answer.
+ */
+export async function ownEyeSignIn(address: string): Promise<{ copied: number; on: boolean } | null> {
+  const answer = await say({ see: 'signin', address }, talkingTo, 2500);
+  const copied = field(answer, 'copied');
+  const on = field(answer, 'on');
+  return field(answer, 'see') === 'signin' && typeof copied === 'number' && typeof on === 'boolean' ? { copied, on } : null;
+}
+
 /**
  * Whether this page may be shown from the reader's own browser (`on`: its site was added by name, or EVERY SITE is on), whether its site is on
  * the list by name (`named`; null from a copy that doesn't say), and that site's name as the extension counts sites. Null when it doesn't say.

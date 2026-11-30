@@ -5,9 +5,12 @@ import { explain, NOTE } from '../../lib/ui/explain';
 import { PLATE, PLATE_MAIN, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { youtubeId } from '../../lib/watch/links';
 import { checkTab, knownTab } from '../../lib/seeing/known-tab';
+import { ownEyeSignIn } from '../../lib/seeing/own-eye';
 
 /** What the frame may do: run, keep its own site's sign-in, send forms, open windows of its own; never move this page. */
 export const OWN_FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
+/** SIGN-IN COPY said once in this browser (decision 84): the first page shown with a copy says so, and none after it. */
+const COPY_SAID = 'debaser-seeing-copy-said-v1';
 /** A page that has said nothing by now did not show here. */
 const SILENT_MS = 8000;
 
@@ -106,15 +109,42 @@ type Props = {
   kept: boolean | null;
   onKeep: () => void;
   onStopKeeping: () => void;
+  /** The extension copies a site's sign-in for debaser.site (0.9.2): asked first, and the page shown once it has answered. */
+  copyFirst: boolean;
 };
 
 /**
  * OWN EYE in one of BROWSER's own tabs (Luke, 2026-11-27): the page from your own browser, signed in as you where the site lets its sign-in work
  * inside another site. A real tab, the machine's own page, and the house's look are each one press away.
  */
-export default function SeeingOwnFrame({ address, onList, named, site, at, onTab, onMachine, onHouse, onAdd, onEvery, keeping, kept, onKeep, onStopKeeping }: Props) {
+export default function SeeingOwnFrame({ address, onList, named, site, at, onTab, onMachine, onHouse, onAdd, onEvery, keeping, kept, onKeep, onStopKeeping, copyFirst }: Props) {
   const src = framedAddress(address);
   const embedded = src !== address;
+  // SIGN-IN COPY (Luke, 2026-11-29: "the sign in copy but mass automated by default"): before the page is shown, the extension copies its
+  // site's sign-in from this browser into a copy kept for debaser.site alone, and says how many cookies, never what. Said here once.
+  const [copy, setCopy] = useState<{ address: string; copied: number; first: boolean } | null>(null);
+  const shows = onList !== false && knownTab(address) === null;
+  useEffect(() => {
+    if (!copyFirst || !shows) return;
+    let gone = false;
+    void ownEyeSignIn(address).then((said) => {
+      if (gone) return;
+      const copied = said?.on === true ? said.copied : 0;
+      let first = false;
+      try {
+        first = copied > 0 && window.localStorage.getItem(COPY_SAID) === null;
+        if (first) window.localStorage.setItem(COPY_SAID, String(Date.now()));
+      } catch {
+        // No storage: never said, rather than said every time.
+      }
+      setCopy({ address, copied, first });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [copyFirst, shows, address]);
+  const copying = copyFirst && shows && copy?.address !== address;
+  const copySaid = copy !== null && copy.address === address && copy.first;
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   // The extension's few lines in a framed page ask whether theirs is the frame BROWSER made for OWN EYE. Only this frame is told yes, so no
@@ -235,6 +265,19 @@ export default function SeeingOwnFrame({ address, onList, named, site, at, onTab
         ) : null}
         {keys}
       </p>
+      {copySaid ? (
+        <p className="rule-pixel px-1 py-1 text-label text-ink" data-seeing-copy-said>
+          SIGNED IN HERE WITH A COPY OF YOUR {site.toUpperCase()} SIGN-IN FROM THIS BROWSER, KEPT FOR DEBASER.SITE ALONE: NO OTHER SITE GETS IT, AND IT NEVER REACHES DEBASER.SITE&apos;S SERVER. SIGN-INS, BANKS AND PAYMENTS ARE NEVER COPIED. THIS IS SAID ONCE.{' '}
+          <button type="button" onClick={onEvery} className={PLATE} data-seeing-copy-sites {...explain("Opens the extension's SITES page, where [ STOP COPYING ] turns SIGN-IN COPY off and takes every copy away.", 'On by default: each site you allowed is signed in here as in your browser. Your sign-ins in ordinary tabs are never touched.', NOTE.leaves)}>
+            [ SIGN-IN COPY ↗ ]
+          </button>
+        </p>
+      ) : null}
+      {copying ? (
+        <p className="seeing-acquiring flex min-h-0 flex-1 items-center justify-center p-4 text-label text-ink" data-seeing-copying>
+          COPYING YOUR SIGN-IN FOR {site.toUpperCase()}…
+        </p>
+      ) : (
       <iframe
         ref={frame}
         key={src}
@@ -247,6 +290,7 @@ export default function SeeingOwnFrame({ address, onList, named, site, at, onTab
         className="min-h-0 w-full flex-1 border-0 bg-ink-bar"
         data-seeing-own-frame
       />
+      )}
     </div>
   );
 }

@@ -463,6 +463,17 @@ drive-see-extension.cjs
 -----------------------
 BROWSER's extension (extension/) in a real browser with a throwaway profile, on pretend sites the script serves on port 80. Signs in to nothing.
 
+drive-see-signin.cjs
+--------------------
+    node scripts/drive-see-signin.cjs [--mutant never|visible|unpartitioned]
+
+BROWSER's SIGN-IN COPY (extension 0.9.2, SPEC decision 84) with real cookies on pretend https sites (port 443, its own certificate):
+framed inside a pretend BROWSER page a shop is signed out; asked first, the extension copies its sign-in for that page alone and the frame
+is signed in, the page told a count only; the same shop framed inside another site stays signed out and its own tab keeps one set; never a
+never-list page's cookies (accounts.google.com) nor a site without leave; the copy follows a fresh sign-in; STOP COPYING takes every copy
+away and leaves the originals. S7 records (not asserts) what a site renewing its pass from inside the frame does to its own tab. Each
+mutant must fail.
+
 drive-see-real.cjs
 ------------------
     node scripts/drive-see-real.cjs [--mutant neverbar|anytab|words|lostsight]

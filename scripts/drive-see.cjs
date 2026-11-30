@@ -2079,6 +2079,8 @@ async function real(browser) {
           }
           if (message.see === 'settings') return setTimeout(() => answer({ see: 'settings', settings: { lens: 'standard', wear: true } }), 5);
           if (message.see === 'real') return setTimeout(() => answer(it.real === 'ok' ? { see: 'real', ok: true } : { see: 'real', ok: false, why: it.real }), 5);
+          // SIGN-IN COPY (0.9.2): how many, never what, as the extension answers.
+          if (message.see === 'signin') return setTimeout(() => answer({ see: 'signin', copied: it.copied ?? 0, on: true }), 5);
           if (message.see === 'back') {
             // Handed back once, then forgotten, as the extension does.
             sessionStorage.setItem('pretend', JSON.stringify({ ...it, trip: null }));
@@ -2106,6 +2108,20 @@ async function real(browser) {
     await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/a`, { timeout: 10000 });
     let way = await wayOf(page);
     ok(way.picked === 'auto' && way.showing === 'inside' && way.why === 'best' && (await sent()).length === 0, `with extension ${version}, AUTOMATIC is INSIDE DEBASER: the page in BROWSER's own frame, nothing sent off (${JSON.stringify(way)})`);
+    // SIGN-IN COPY (decision 84): asked for, with the address alone, before the page is shown; nothing copied, nothing said.
+    const signins = async () => (await page.evaluate(() => window.toldIt ?? [])).filter((each) => each.see === 'signin');
+    let copyAsks = await signins();
+    ok(copyAsks.length >= 1 && copyAsks.every((each) => Object.keys(each).sort().join(' ') === 'address see') && copyAsks.at(-1).address === `${SITE_R}/a` && (await page.locator('[data-seeing-copy-said]').count()) === 0, `BROWSER asks the extension to copy the sign-in before it shows the page, with the address alone; none copied, nothing said (${JSON.stringify(copyAsks.at(-1))})`);
+    await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok', copied: 3 });
+    await go(page, `${SITE_R}/c`);
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/c`, { timeout: 10000 });
+    const saidOnce = page.locator('[data-seeing-copy-said]');
+    ok((await saidOnce.count()) === 1 && /A COPY OF YOUR SEEING-FIXTURE\.ORG SIGN-IN FROM THIS BROWSER, KEPT FOR DEBASER\.SITE ALONE/.test(await saidOnce.innerText()) && (await saidOnce.locator('[data-seeing-copy-sites]').count()) === 1, 'the first page shown with a copy says so in plain words, with a key to the SITES page');
+    await go(page, `${SITE_R}/d`);
+    await page.waitForFunction((src) => document.querySelector('[data-seeing-own-frame]')?.getAttribute('src') === src, `${SITE_R}/d`, { timeout: 10000 });
+    copyAsks = await signins();
+    ok((await saidOnce.count()) === 0 && copyAsks.at(-1)?.address === `${SITE_R}/d` && (await page.evaluate(() => localStorage.getItem('debaser-seeing-copy-said-v1'))) !== null, 'said once: the next page is signed in the same way and says nothing, remembered in this browser');
+    await pretend({ version, sites: ['seeing-fixture.org'], real: 'ok' });
     await pickWay(page, 'real');
     // Picked on a page already open, it waits for a press (nothing leaves by itself); GO again sends it.
     await page.locator('[data-seeing-way-real="waiting"]').waitFor({ timeout: 10000 });

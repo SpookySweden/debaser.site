@@ -64,6 +64,10 @@ Firefox lists what an add-on may do, and (since November 2025, required for new 
 - `scripting`: to put a lens on a page when the user presses one; in the one frame BROWSER made for a page, to do the tool the user
   presses (MEDIA, WATCHERS, SEARCH THIS, ERASE) and, only while KEEP OWN EYE'S PAGES is on, to read that page's visible words; to put
   BROWSER's bar on a REAL PAGE tab BROWSER sent. Never the value of an input, a password, a hidden field, cookies or storage.
+- `cookies` (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default"): as debaser.site's BROWSER is
+  about to show a site the user allowed inside its page, to copy that site's cookies into a partitioned cookie kept for debaser.site
+  alone (Firefox: the same partition key), so the framed page is signed in. Never a sign-in, bank or payment page's cookies; never a value to the page,
+  to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away.
 - `storage`: the settings (the KEEP OWN EYE'S PAGES switch, off by default), the site's colours, which sites it was asked about this hour.
 - `activeTab`: the tab the user presses the add-on's key on, and only it.
 - **"Access your data for debaser.site"** (Luke, 2026-11-29: "Allow it (Recommended)"): `bridge.js` on debaser.site's pages, top frame only.

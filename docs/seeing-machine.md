@@ -215,6 +215,17 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   it. No permission was added: tabs, scripting and storage were all there in 0.8.2. The drive's `real` section proves the site's side
   (pretend extension); `scripts/drive-see-real.cjs` the extension's (mutants `neverbar`, `anytab`, `words`, `lostsight`, each must fail). The drive's
   `owneye` section is held at 0.8.2 (the served list is routed) so it keeps proving INSIDE DEBASER.
+- **SIGN-IN COPY** (decision 84, extension 0.9.2, `cookies`, Chrome/Edge 119+): `SeeingOwnFrame` (with `copyFirst`, the extension
+  0.9.2 or newer) asks `ownEyeSignIn(address)` (`{see:'signin'}`, 2.5 s) before it draws the frame, showing COPYING YOUR SIGN-IN FOR ...
+  meanwhile; the first copy says itself once (localStorage `debaser-seeing-copy-said-v1`). The worker's `copySignIn` (signin.js): off
+  (`storage.local.copy === false`), not https, never-list, or no leave -> nothing; else every unpartitioned cookie of the page's site
+  (less never-list hosts) set again as `sameSite:'no_restriction'`, `secure`, `partitionKey:{topLevelSite:'https://debaser.site'}`; a
+  set that comes back without that partition puts the original back and counts nothing. `copies` in storage: url, name, site, domain,
+  path, never a value. `followOriginals` (cookies.onChanged) re-copies a changed original, drops the copy when its original goes
+  (not on 'overwrite'). `takeCopies(site|null)` runs before REMOVE, TAKE IT BACK and STOP COPYING. Dropping is a set with
+  `expirationDate: 1` in the partition: `chrome.cookies.remove` with a partitionKey also deleted the unpartitioned original (Chrome,
+  2026-11-30, caught by the drive). Renewal: a rotating Lax pass renewed inside the frame signs out both places; SameSite=None is fine.
+  Proof: `scripts/drive-see-signin.cjs` (mutants never, visible, unpartitioned).
 - **Firefox** (decision 82, extension 0.9.1): one source, two manifests. `scripts/build-firefox-extension.cjs` writes the Firefox one
   (`firefoxManifest`) into a folder outside the repo; the site serves only the Edge/Chrome copy. Talking: Firefox has no
   `externally_connectable`, so `extension/bridge.js` (content script, `https://debaser.site/*`, top frame, document_start) relays

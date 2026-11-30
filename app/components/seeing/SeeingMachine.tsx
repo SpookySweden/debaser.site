@@ -39,7 +39,7 @@ import { keptPage, keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKep
 import { partOf, type FrameScroll } from '../../lib/seeing/frame';
 import { engineFor } from '../../lib/seeing/engines';
 import { extensionState, extensionStateOnServer, lookForExtension, subscribeToExtension } from '../../lib/seeing/extension-store';
-import { holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeBack, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeReal, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold, type RealTrip } from '../../lib/seeing/own-eye';
+import { COPY_FROM, holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeBack, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeReal, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold, type RealTrip } from '../../lib/seeing/own-eye';
 import { chooseNewPages, lensForPage, newPagesChoice, newPagesOnServer, subscribeToNewPages } from '../../lib/seeing/new-pages';
 import { dontAskAgain, notAskedAgain, notAskedAgainOnServer, offerFor, subscribeToEyeChoice } from '../../lib/seeing/eye-choice';
 import { houseIsShut, pickWay, REAL_FROM, subscribeToWays, versionAtLeast, wayFor, wayMemory, wayMemoryOnServer, wayPicked, type WayPick } from '../../lib/seeing/way';
@@ -1223,6 +1223,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             kept={ownSeen !== null && ownKept !== null && ownKept.href === ownSeen.href ? ownKept.kept : null}
             onKeep={() => void openOwnEyeSites()}
             onStopKeeping={() => void ownEyeKeep(true).then(setOwnKeep)}
+            copyFirst={extension === 'current' && versionAtLeast(extensionHas.version, COPY_FROM)}
           />
           {ownWatching ? <SeeingOwnWatchers said={ownHref !== null} hosts={ownHref !== null && ownWatchers !== null && ownWatchers.at === ownHref ? ownWatchers.hosts : undefined} /> : null}
           </>

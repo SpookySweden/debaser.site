@@ -108,7 +108,12 @@ and shows a short LINING UP line (the one kept player needed no change in a fron
   (decision 80): the title in the tabs row, the tools on the address row with `[ MORE ▾ ]`, the GO notice over the page, and
   `[ FULL PAGE ]` (everything but the address row put away; Escape, the dotted strip or the key brings it back): at 1440x900 the page
   is 662 px tall (587 before), 749 with FULL PAGE. AUTOMATIC opens pages INSIDE DEBASER first (decision 83, Luke: "by defauly it
-  needs to open "inside debaser""; signing in there, openfront.io first, is being researched). REAL PAGE (extension 0.9.0, decision 81):
+  needs to open "inside debaser""). SIGN-IN COPY (extension 0.9.2, decision 84, Luke: "the sign in copy but mass automated by
+  default"): as BROWSER shows a site you allowed inside, the extension copies its sign-in into a cookie kept for debaser.site alone (on
+  by default, STOP COPYING on its SITES page; never sign-in, bank or payment pages; never a value to anyone); the first time, the frame
+  says so once. Proved on pretend sites (`scripts/drive-see-signin.cjs`); a site renewing a rotating Lax pass inside the frame signs
+  out in its own tab too. Waiting: Luke updates his Edge copy to 0.9.2 and takes one look at openfront.io; no store submit (Edge or
+  Firefox) until his word. HEAR's tab listening deferred from 0.9.2. REAL PAGE (extension 0.9.0, decision 81):
   a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
   pages, never in another tab), and back on BROWSER its pages are in HISTORY (addresses and titles only). Luke updates his Edge copy
   to 0.9.1 from the EXTENSION window. FIREFOX (extension 0.9.1, decision 82; Luke: "On Mozilla's store too"): built and proved in

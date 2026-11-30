@@ -38,6 +38,12 @@ paths:
   no `externally_connectable`. A change to the extension's talking, the bridge or the Firefox manifest re-runs
   `scripts/drive-see-firefox.cjs` and its mutants `bridge`, `everysite` (each must fail). Mozilla's key is Luke's, read from `.env.local` by
   `scripts/sign-firefox.cjs` only; no submit without the coordinator relaying his word.
+- SIGN-IN COPY (0.9.2, SPEC decision 84; Luke, 2026-11-29: "the sign in copy but mass automated by default"): `extension/signin.js` copies a
+  site's cookies, as BROWSER is about to show it inside, into a partitioned cookie keyed to debaser.site, on by default, off with STOP
+  COPYING on the SITES page. Never a never-list page's cookies; never a value to the page, the site's server, a log or HISTORY; a copy
+  is taken away by setting it expired in the partition, never `chrome.cookies.remove` (it takes the original too). `chrome.cookies` lives
+  in signin.js alone. A change to it re-runs `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned` (each
+  must fail), and changes /privacy in the same push.
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

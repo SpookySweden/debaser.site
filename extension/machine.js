@@ -3,7 +3,7 @@
  * because this page is the extension's and has leave for that site. The frame can't move this page (no allow-top-navigation). Signing in is
  * always done in an ordinary tab: a sign-in page is never framed.
  */
-import { findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, toRoom, toServerEye, wear } from './act.js';
+import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, toRoom, toServerEye, wear } from './act.js';
 import { allowedSites, EVERY_SITE, everySite, groupOf, inATab, isAllowed, isNamed, neverFramed, originsOf, originsOfAll, readAddress, SIGN_IN_GROUPS, siteOf } from './sites.js';
 
 const at = (id) => document.getElementById(id);
@@ -149,6 +149,8 @@ async function open(which) {
   if (which === 'sites') {
     const sites = await allowedSites();
     list(into, sites.map((site) => ({ words: site, keys: [['REMOVE', async () => {
+      // Its sign-in copies go first, while the browser still lets the extension reach that site's cookies.
+      await chrome.runtime.sendMessage({ see: 'uncopy', site });
       await chrome.permissions.remove({ origins: originsOf(site) });
       await chrome.runtime.sendMessage({ see: 'rules' });
       await open('sites');
@@ -165,7 +167,10 @@ async function open(which) {
     everyKey.title = every ? KEY_WORDS.everyBack : KEY_WORDS.every;
     everyKey.addEventListener('click', async () => {
       // The press is the one the browser needs for its own box; taking it back asks nothing.
-      if (every) await chrome.permissions.remove({ origins: EVERY_SITE });
+      if (every) {
+        await chrome.runtime.sendMessage({ see: 'uncopy', site: null });
+        await chrome.permissions.remove({ origins: EVERY_SITE });
+      }
       else if (!(await chrome.permissions.request({ origins: EVERY_SITE }))) return;
       await chrome.runtime.sendMessage({ see: 'rules' });
       await open('sites');
@@ -206,7 +211,19 @@ async function open(which) {
         }),
       );
     }
-    into.prepend(all, cost, kept);
+    // SIGN-IN COPY (Luke, 2026-11-29: "the sign in copy but mass automated by default"): on until switched off here, one key either way.
+    const copies = (await chrome.storage.local.get('copy')).copy !== false;
+    const copy = document.createElement('div');
+    copy.className = 'row';
+    copy.id = 'copy';
+    const copySaid = document.createElement('span');
+    copySaid.textContent = copies ? COPY_WORDS.on : COPY_WORDS.off;
+    copy.append(copySaid, keyFor(copies ? '[ STOP COPYING ]' : '[ COPY SIGN-INS ]', copies ? KEY_WORDS.copyStop : KEY_WORDS.copy, async () => {
+      if (copies) await chrome.runtime.sendMessage({ see: 'uncopy', site: null });
+      await chrome.storage.local.set({ copy: !copies });
+      await open('sites');
+    }));
+    into.prepend(all, cost, kept, copy);
     // Sign-ins, each a whole company's sites in one press; and IMPORT, the sites this browser has been to.
     const offers = document.createElement('div');
     const heading = document.createElement('h2');

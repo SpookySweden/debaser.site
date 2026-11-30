@@ -1,14 +1,16 @@
 /*
  * The extension's worker. It lifts the no-framing header for the sites the reader has added, in the tabs the machine's own page is
- * open in and nowhere else; opens the machine when the site or the panel asks; and keeps the theme the site sends. It reads no cookie and nothing typed
- * in a box. Of a page it reads only the one frame BROWSER made for OWN EYE: its drawn words while the reader's own OWN WEB switch is on
+ * open in and nowhere else; opens the machine when the site or the panel asks; and keeps the theme the site sends. It reads nothing typed in a
+ * box, and a cookie only to copy it for debaser.site alone (SIGN-IN COPY, 0.9.2, signin.js: never its value to anyone). Of a page it reads only the one frame BROWSER made for OWN EYE: its drawn words while the reader's own OWN WEB switch is on
  * (off until two presses on the SITES page), and what a tool the reader pressed there asks for (0.8.2). REAL PAGE (0.9.0): sends BROWSER's
  * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
 import { findMedia, findWatchers, putLens } from './act.js';
+import { copySignIn, followOriginals, takeCopies } from './signin.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
 const RULE = 1;
+followOriginals();
 
 /** On added sites, the few lines that say which frame the machine's page is (frame.js), and no others. */
 async function frameScript(sites, every) {
@@ -667,6 +669,12 @@ function fromSite(message, sender, answer) {
       .catch(() => ({ why: 'failed' }))
       .then((said) => answer({ see: 'real', ...said }));
     return true;
+  } else if (message.see === 'signin' && typeof message.address === 'string') {
+    // SIGN-IN COPY (0.9.2): BROWSER's own page, about to show a page inside: that site's sign-in copied for debaser.site alone. How many, never what.
+    void copySignIn(message.address)
+      .catch(() => ({ copied: 0, on: true, why: 'failed' }))
+      .then((said) => answer({ see: 'signin', copied: said.copied, on: said.on, ...(said.why === undefined ? {} : { why: said.why }) }));
+    return true;
   } else if (message.see === 'back') {
     // BROWSER's own page, back in the tab it sent: that tab's own trip, addresses and titles only, and then it is forgotten.
     void cameBack(sender)
@@ -704,6 +712,8 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
     return;
   } else if (message.see === 'tab' && typeof message.address === 'string') void openTab(message.address).then(() => answer({ ok: true }));
   else if (message.see === 'rules') void again().then(() => answer({ ok: true }));
+  // The SITES page, before a site's leave (or every site's) is taken back, or as the copy switch goes off: its copies go first.
+  else if (message.see === 'uncopy' && (message.site === null || typeof message.site === 'string') && sender.url?.startsWith(chrome.runtime.getURL('')) === true) void takeCopies(message.site).catch(() => undefined).then(() => answer({ ok: true }));
   else if (BAR_SAYS.includes(message.see) && fromBar(sender)) void barSaid(sender.tab.id, message).catch(() => ({ gone: true })).then(answer);
   else return;
   return true;

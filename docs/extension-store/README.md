@@ -73,7 +73,10 @@ is built), LOW-FI (plain, in the site's colours) and YOUR THEME.
   Meta, Amazon) offers the rest of that company's sites, named first.
 - A site added by name is shown even when that means switching off its own script-safety rules (its Content-Security-Policy) while it is
   inside BROWSER; some sites only show that way. ALLOW EVERY SITE alone never does that.
-- It never reads your passwords or cookies, and sign-in pages are never shown inside anything: you sign in on the site itself.
+- It never reads your passwords, and sign-in pages are never shown inside anything: you sign in on the site itself. SIGN-IN COPY (on
+  until you press STOP COPYING on its own page): as BROWSER shows a site you allowed inside debaser.site, it copies that site's cookies
+  into a copy your browser keeps for debaser.site alone, so the page there is signed in as you; never a sign-in, bank or payment page's,
+  never sent to any other site or to debaser.site's server, and debaser.site is told only how many.
 - It tells debaser.site only its version, its settings, whether the page in front of you may be shown, the address and title of a page
   it is showing inside BROWSER (for the address box and your HISTORY there), and what you press to send (a page to look at through the
   site's own eye, a video to a room).
@@ -102,6 +105,10 @@ when the user asks.
   debaser.site's BROWSER made for the page, to do the tool the user presses there (list the media the page names, the outside hosts it
   spoke to, the words the user selected, or hide the part the user presses) and, only while the user has switched KEEP OWN EYE'S PAGES
   on, to read the words shown on that page. It never reads the value of an input, a password, a hidden field, cookies or storage.
+- `cookies` (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default"): as debaser.site's BROWSER is
+  about to show a site the user allowed inside its page, to copy that site's cookies into a partitioned cookie kept for debaser.site
+  alone (Chrome/Edge 119+), so the framed page is signed in. Never a sign-in, bank or payment page's cookies; never a value to the page,
+  to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away.
 - `sidePanel`: the lenses beside an ordinary tab.
 - `storage`: the user's settings (the KEEP OWN EYE'S PAGES switch among them, off by default), the site's colours, and which sites it was
   asked about this hour.

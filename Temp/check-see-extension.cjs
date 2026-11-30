@@ -29,7 +29,9 @@ const files = fs.readdirSync(path.join(ROOT, 'extension'));
 const manifest = JSON.parse(read('manifest.json'));
 
 assert.equal(manifest.manifest_version, 3);
-assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'declarativeNetRequestWithHostAccess', 'scripting', 'sidePanel', 'storage'], 'nothing that reads cookies, history, other tabs or requests');
+// (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default") cookies, to copy a site's sign-in for debaser.site alone.
+assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'scripting', 'sidePanel', 'storage'], 'nothing that reads history, other tabs or requests; cookies only for the sign-in copy');
+assert.equal(manifest.minimum_chrome_version, '119', 'a browser that keeps a cookie apart for debaser.site (partitionKey), so a copy can never land on the original');
 assert.equal(manifest.host_permissions, undefined, 'no site until it is added');
 // (2026-11-27) IMPORT FROM THIS BROWSER reads the browser's history once, on a press, and gives the leave back at once.
 assert.deepEqual(manifest.optional_permissions, ['history'], 'nothing else to ask for later');
@@ -110,7 +112,7 @@ assert.ok(read('README.md').includes(id));
 {
   const { firefoxManifest, GECKO_ID } = require('../scripts/build-firefox-extension.cjs');
   const fox = firefoxManifest(manifest);
-  assert.deepEqual([...fox.permissions].sort(), ['activeTab', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage'], 'Firefox: the same permissions but the side panel it has no such thing as');
+  assert.deepEqual([...fox.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage'], 'Firefox: the same permissions but the side panel it has no such thing as');
   assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [undefined, manifest.optional_permissions, manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later');
   assert.deepEqual(fox.content_scripts, [{ matches: ['https://debaser.site/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }], 'the bridge on debaser.site, top frame only, and nothing else on any page at install');
   assert.deepEqual(fox.browser_specific_settings, { gecko: { id: GECKO_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] } } }, 'what it sends, said at install');
@@ -134,13 +136,13 @@ for (const file of files) {
   const text = read(file);
   assert.ok(!/BEGIN [A-Z ]*PRIVATE KEY/.test(text), file);
   if (!/\.(?:js|html)$/.test(file)) continue;
-  assert.ok(!/document\.cookie|chrome\.cookies|type=["']?password|\.value\b.*password|innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts|XMLHttpRequest|\bfetch\(|WebSocket/i.test(text), `${file}: no cookies, passwords, markup from words, remote code or requests of its own`);
+  assert.ok(!/document\.cookie|chrome\.cookies|type=["']?password|\.value\b.*password|innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts|XMLHttpRequest|\bfetch\(|WebSocket/i.test(file === 'signin.js' ? text.replace(/chrome\.cookies/g, '') : text), `${file}: no cookies (but SIGN-IN COPY's, in signin.js alone, pinned below), passwords, markup from words, remote code or requests of its own`);
   for (const src of text.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(!/^https?:|^\/\//.test(src[1]), file);
 }
 const worker = read('worker.js');
 {
   const asks = worker.slice(worker.indexOf('chrome.runtime.onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
-  assert.deepEqual([...asks.matchAll(/message\.see === '(\w+)'/g)].map((each) => each[1]), ['ping', 'theme', 'open', 'has', 'settings', 'sites', 'keep', 'words', 'tool', 'newest', 'reload', 'real', 'back']);
+  assert.deepEqual([...asks.matchAll(/message\.see === '(\w+)'/g)].map((each) => each[1]), ['ping', 'theme', 'open', 'has', 'settings', 'sites', 'keep', 'words', 'tool', 'newest', 'reload', 'real', 'signin', 'back']);
 }
 // (2026-11-28, extension 0.9.0; Luke: "Real page, BROWSER bar (Recommended)", "History yes, words no (Recommended)") REAL PAGE: BROWSER's
 // own page, its top frame, sends its own tab and asks for that tab's trip back; no other tab is ever marked, and the trip handed back is the
@@ -177,6 +179,18 @@ assert.deepEqual(
 // (2026-11-28, ALLOW EVERY SITE) and whether its site is there by name; with every site allowed, "yes" past the few says nothing of the list.
 assert.ok(worker.includes('void Promise.all([mayAsk(site), everySite()]).then(async ([may, every]) => answer(may ? { on: await isAllowed(read), site, named: await isNamed(read) } : every ? { on: true, site, named: null, every: true } : { on: null }));'), 'whether the one page may be shown and is on the list, and nothing else');
 assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker) && /chrome\.storage\.session\.set\(\{ asked \}\)/.test(worker), 'a few sites an hour, counted while the browser is open, not while the worker is awake');
+// SIGN-IN COPY (0.9.2): every copy is debaser.site's partitioned one; never a never-list page's cookie; the page is told a count, never a value.
+{
+  const signin = read('signin.js');
+  assert.ok(signin.includes("export const PARTITION = { topLevelSite: SITE };") && (signin.match(/chrome\.cookies\.set\(/g) ?? []).length === 3 && signin.includes('    partitionKey: PARTITION,\n') && signin.includes("sameSite: 'no_restriction',"), "a copy is set only with debaser.site's partition (one more set puts back an original a browser wrote over, one more expires a copy)");
+  assert.ok(signin.includes("expirationDate: 1, partitionKey: PARTITION };") && !/chrome\.cookies\.remove\(/.test(signin), 'a copy is taken away by expiring it in the partition, never by chrome.cookies.remove (which takes the original too)');
+  assert.ok(signin.includes('made.partitionKey?.topLevelSite !== PARTITION.topLevelSite'), 'a copy that did not land in the partition is not kept');
+  assert.ok(signin.includes('cookie.partitionKey === undefined && !neverFramed(urlOf(cookie))') && signin.includes('if (neverFramed(read)) return'), 'never a never-list page, never a copy of a copy');
+  assert.ok(signin.includes("if (!(await copying())) return { copied: 0, on: false, why: 'off' };") && signin.includes("(await chrome.storage.local.get('copy')).copy !== false"), 'on by default, off by the switch');
+  assert.ok(worker.includes("answer({ see: 'signin', copied: said.copied, on: said.on,") && !/value/.test(worker.slice(worker.indexOf("message.see === 'signin'"), worker.indexOf("message.see === 'back'"))), 'the page is told how many, never a value');
+  assert.ok(!/\.value\b/.test(signin.replace('value: cookie.value,', '')), 'a value is read in one place: into its copy');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /chrome\.cookies/.test(read(file))).sort(), ['signin.js'], 'cookies are touched in signin.js alone');
+}
 const external = worker.slice(worker.indexOf('onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
 assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page (but its own tab\'s trip, by `back`, pinned above)');
 // Its whole contents, whatever the machine does with line ends.
@@ -218,7 +232,7 @@ assert.ok(worker.includes('(sites.length === 0 && !every) || tabIds.length === 0
 // ALLOW EVERY SITE is asked for by a press on the machine's own page and nowhere else, for exactly what the manifest says may be asked.
 assert.ok(read('sites.js').includes("export const EVERY_SITE = ['https://*/*', 'http://*/*'];") && JSON.stringify(manifest.optional_host_permissions) === JSON.stringify(['https://*/*', 'http://*/*']), 'every site is the two patterns the manifest may ask for later');
 assert.deepEqual([read('machine.js'), read('panel.js'), worker, read('act.js')].map((each) => (each.match(/permissions\.request\(\{ origins: EVERY_SITE \}\)/g) ?? []).length), [1, 0, 0, 0], 'asked for in one place: the key on the SITES page');
-assert.ok(read('machine.js').includes('if (every) await chrome.permissions.remove({ origins: EVERY_SITE });') && read('machine.js').includes("everyKey.title = every ? KEY_WORDS.everyBack : KEY_WORDS.every;"), 'the same key takes it back, and says what it does either way');
+assert.ok(read('machine.js').includes("      if (every) {\n        await chrome.runtime.sendMessage({ see: 'uncopy', site: null });\n        await chrome.permissions.remove({ origins: EVERY_SITE });\n      }") &&read('machine.js').includes("everyKey.title = every ? KEY_WORDS.everyBack : KEY_WORDS.every;"), 'the same key takes it back, and says what it does either way');
 assert.ok(worker.includes('const matches = every ? EVERY_SITE : sites.flatMap(originsOf);'), 'the few lines that say where a framed page is go on every site only then');
 {
   const act = read('act.js');
