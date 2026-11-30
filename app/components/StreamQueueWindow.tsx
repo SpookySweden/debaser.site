@@ -18,6 +18,9 @@ import { keepsKind, mineRows, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOUR
 import { askToLinkYouTube } from '../lib/web/use-your-youtube';
 import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
 import YouTubeOwnListsKey from './YouTubeOwnListsKey';
+
+/** UP NEXT step 9's key, held back until the extension that reads YouTube's lists ships (its own push turns it on). */
+const STEP_9_LIVE = false;
 import { getWebRepository } from '../lib/web/repository';
 import { repositoryFor } from '../lib/watch/repository';
 import { putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
@@ -1743,8 +1746,9 @@ function MineResults({
   onBack: () => void;
 }) {
   // Watch Later and history (step 9), read on a press by the DEBASER extension: offered with or without the Google link.
+  // (Held back until step 9's extension version ships; its push reverts this.)
   const ownKey =
-    read === null || read.state === 'signed-out' ? null : (
+    !STEP_9_LIVE || read === null || read.state === 'signed-out' ? null : (
       <YouTubeOwnListsKey ownAt={read.ownAt} counts={{ watchLater: read.watchLater.length, watched: read.watched.length }} onRead={onReread} />
     );
   return (
