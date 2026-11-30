@@ -67,10 +67,12 @@ async function bringVisitorQueue(session: OwnRoomSession): Promise<void> {
   const kept = await browser.readRoom(room.id);
   if (kept === null || kept.queue.length === 0) return;
   session.enqueueAll(upcoming([...kept.queue]).flatMap((entry) => (entry.link === null ? [] : [entry.link])));
+  // What the account holds is read now, before the write is waited for: once it has been saved the room's copy is briefly
+  // empty (the drive saw it), which left the browser's queue unemptied and brought its songs back after a sign-out.
+  const held = new Set((session.read()?.queue ?? []).flatMap((entry) => (entry.link === null ? [] : [entry.link.url])));
   // The browser's copy is emptied only once the account's has been written, and only of what the account now holds:
   // a full queue, or a closed tab, loses nothing.
   if (!(await session.saved())) return;
-  const held = new Set((session.read()?.queue ?? []).flatMap((entry) => (entry.link === null ? [] : [entry.link.url])));
   const moved = kept.queue.filter((entry) => entry.playedAt !== null || (entry.link !== null && held.has(entry.link.url)));
   await browser.removeOwnEntries(room.id, visitorId, moved.map((entry) => entry.id));
   await browser.writePlayback(room.id, { currentEntryId: null, positionSeconds: 0, isPlaying: false });

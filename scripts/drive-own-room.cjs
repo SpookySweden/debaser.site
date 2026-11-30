@@ -415,7 +415,9 @@ async function open(page, path) {
     }
 
     console.log('A RELOAD: the room is back, paused');
-    await songMenu(page, 'ADD TO QUEUE');
+    // The song menu only ever offers the song that is on, so a second press would queue the same song twice, and
+    // joining an account counts that once: queue only if nothing waits yet (one song, so the later count is exact).
+    if ((await barQueue(page)) === 0) await songMenu(page, 'ADD TO QUEUE');
     const before = (await tables(page))[0];
     const waitingBefore = await barQueue(page);
     assert.ok(waitingBefore >= 1);
