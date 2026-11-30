@@ -34,7 +34,9 @@ in `firefox-listing.json`, and what each permission is for there).
 6. **Privacy**: paste the single purpose, each permission's reason, "No" to remote code, and the data answers, all below.
 7. **Submit**. In **Notes for certification** paste: "No account is needed. Press the extension's toolbar key on any https page: the side
    panel opens with the lenses (READER, X-RAY, LOW-FI, YOUR THEME). Its own page ([ SITES ]) lists the sites it may act on; it asks for no
-   site until one is added there, or [ ALLOW EVERY SITE ] is pressed there (off until then). debaser.site is the companion site." Microsoft says certification takes up to seven business days.
+   site until one is added there, or [ ALLOW EVERY SITE ] is pressed there (off until then). debaser.site is the companion site. The cookies permission is for SIGN-IN
+   COPY: when debaser.site's BROWSER shows a site the user allowed inside its page, that site's cookies are copied into a partitioned cookie
+   kept for debaser.site alone, inside the browser; never sent anywhere; [ STOP COPYING ] on the SITES page removes every copy." Microsoft says certification takes up to seven business days.
 8. When it is published, the **Extension overview** page shows its store address. Its id is the 32 letters at the end of that address: send
    it to the coordinator (or the BROWSER session).
 
@@ -136,6 +138,9 @@ when the user asks.
   a hidden field, cookies or storage; never a page in an ordinary tab; never a sign-in, bank or payment page. And on a press of a tool
   there: the media addresses a page names, the names of outside hosts it spoke to, or the words the user selected, shown to the user
   and not stored.
+- Authentication information: No. SIGN-IN COPY (0.9.2) copies a site's cookies inside the user's own browser, into a copy the
+  browser keeps for debaser.site alone; no cookie and no value is sent off the device, to debaser.site's server or anywhere else
+  (debaser.site's page is told only how many were copied).
 - Personal communications: the extension never picks them out, but a page the user chose to keep can be their own mail. If the form
   asks, the truthful answer is yes, for that reason alone.
 - No personally identifiable information, health, financial, authentication or location data is asked for or picked out by the extension.
