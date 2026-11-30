@@ -14,7 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { codeFiles, mapOne, staleFiles } from './code-map.mjs';
 import { alone, queueAt, workOne } from './drafts.mjs';
-import { GEMINI_DAY, geminiProvider, groqProvider, openRouterProvider } from './hosted.mjs';
+import { GEMINI_DAY, geminiProvider, groqProvider, OPENROUTER_DAY, openRouterProvider } from './hosted.mjs';
 import { nightShift } from './night.mjs';
 import { bugHunt, changelog, lore } from './nightly.mjs';
 import { saveMapStatus, watchCard } from './ops-record.mjs';
@@ -88,12 +88,12 @@ export const gameOn = (probe) => (probe?.league ? 'a League match' : probe?.stea
  * 2026-11-30). Gemini: our own daily ceiling (hosted.mjs). OpenRouter's ':free' models: 1,000 requests a day, as
  * OpenRouter's own key endpoint (api/v1/key, free_model_daily_requests.limit) answered for the site's key on 2026-11-30
  * 23:3xZ (not free tier: Luke, "ive already done that before on openrouter"; the key's credit limit is 0, so nothing can
- * be spent); was 50, the lowest published tier. A provider not listed is never borrowed.
+ * be spent); was 50, the lowest published tier (OPENROUTER_DAY, hosted.mjs). A provider not listed is never borrowed.
  */
 export const FREE_DAY = {
   groq: { requests: 1000, tokens: 200_000 },
   gemini: { requests: GEMINI_DAY.requests, tokens: GEMINI_DAY.tokensIn },
-  openrouter: { requests: 1000 },
+  openrouter: { requests: OPENROUTER_DAY.requests },
 };
 /** Room kept for the answer when asking whether a file still fits. */
 const ANSWER_TOKENS = 2000;
@@ -118,6 +118,15 @@ export function halfSpent(name, state, more = 0, now = new Date()) {
       }
     } catch {
       // Gemini not asked yet.
+    }
+  }
+  if (name === 'openrouter') {
+    // One ledger line can be several requests (one per model tried): the host's own counter is the truer figure.
+    try {
+      const kept = JSON.parse(readFileSync(join(state.dir, 'openrouter-requests.json'), 'utf8'));
+      if (kept.day === date) requests = Math.max(requests, kept.requests);
+    } catch {
+      // OpenRouter not asked yet today.
     }
   }
   return requests + 1 > day.requests / 2 || (day.tokens !== undefined && tokens + more > day.tokens / 2);

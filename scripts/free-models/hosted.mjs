@@ -22,6 +22,12 @@ const MODELS = {
 const GROQ_MOST = 7500;
 const ANSWER_ROOM = 2000;
 export const GEMINI_DAY = { requests: 60, tokensIn: 400_000 };
+/**
+ * OpenRouter's ':free' models: 1,000 requests a day for this account, as its own key endpoint (api/v1/key,
+ * free_model_daily_requests.limit) answered on 2026-11-30 23:3xZ; the key's credit limit is 0, so nothing can be spent.
+ * Every request sent counts, a refused one too (whether OpenRouter counts those is not published).
+ */
+export const OPENROUTER_DAY = { requests: 1000 };
 
 /** What in a refusal shows the project is not on the free tier, or null. */
 export function paidSign(text) {
@@ -115,6 +121,44 @@ function benches(stateDir, host) {
   };
 }
 
+/** Requests sent today (UTC) to one host, in <host>-requests.json; past `most` nothing more is sent until midnight UTC. */
+function dayCounter(stateDir, host, most) {
+  const memory = {};
+  const file = stateDir ? join(stateDir, `${host}-requests.json`) : null;
+  const today = () => {
+    const day = new Date().toISOString().slice(0, 10);
+    let kept = memory.value ?? null;
+    if (file) {
+      try {
+        kept = JSON.parse(readFileSync(file, 'utf8'));
+      } catch {
+        kept = null;
+      }
+    }
+    return kept?.day === day ? kept : { day, requests: 0 };
+  };
+  return {
+    before() {
+      if (!most || today().requests < most) return;
+      const midnight = new Date();
+      midnight.setUTCHours(24, 0, 0, 0);
+      throw new Skip(`its free day is used (${most} requests)`, Math.ceil((midnight.getTime() - Date.now()) / 1000));
+    },
+    sent() {
+      const value = { ...today() };
+      value.requests += 1;
+      memory.value = value;
+      if (!file) return;
+      try {
+        mkdirSync(stateDir, { recursive: true });
+        writeFileSync(file, JSON.stringify(value));
+      } catch {
+        // Not worth failing a call over.
+      }
+    },
+  };
+}
+
 /** Seconds until a refusal lifts: the header, or what the body says, else `fallback`. */
 function liftsIn(response, body, fallback) {
   const header = Number(response.headers.get('retry-after'));
@@ -134,8 +178,9 @@ async function call(url, headers, body, maxMs) {
 }
 
 /** Tries each model in turn: a model that is gone, refused or over its own limit gives way to the next. */
-function hosted({ name, keyName, key, models, request, read, most, guard, stateDir }) {
+function hosted({ name, keyName, key, models, request, read, most, guard, stateDir, dayRequests }) {
   const bench = benches(stateDir, name);
+  const counter = dayCounter(stateDir, name, dayRequests);
   return {
     name,
     outside: true,
@@ -154,7 +199,9 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
         const left = until - Date.now();
         if (left < 1000) break;
         guard?.before(estTokens);
+        counter.before();
         const { url, headers, body } = request(model, system, prompt);
+        counter.sent();
         let reply;
         try {
           reply = await call(url, headers, body, Math.ceil(left / Math.min(3, open.length - index)));
@@ -244,9 +291,10 @@ export function groqProvider({ key, base = 'https://api.groq.com', models = MODE
   });
 }
 
-export function openRouterProvider({ key, base = 'https://openrouter.ai', models = MODELS.openrouter, stateDir } = {}) {
+export function openRouterProvider({ key, base = 'https://openrouter.ai', models = MODELS.openrouter, stateDir, day = OPENROUTER_DAY } = {}) {
   return hosted({
     stateDir,
+    dayRequests: day.requests,
     name: 'openrouter',
     keyName: 'OPENROUTER_API_KEY',
     key,

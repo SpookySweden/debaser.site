@@ -15,11 +15,14 @@ import { makeState } from './state.mjs';
 export { Refused };
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** The order tried, per kind of job. A provider with no key in .env.local is passed over. */
+/**
+ * The order tried, per kind of job. A provider with no key in .env.local is passed over. OpenRouter is second for the
+ * reading jobs (R1130-75 step 2): 1,000 free requests a day, counted in openrouter-requests.json (hosted.mjs).
+ */
 export const CHAINS = {
-  explain: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
-  summarise: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
-  question: ['local', 'groq', 'ollama-cloud', 'gemini', 'openrouter'],
+  explain: ['local', 'openrouter', 'groq', 'ollama-cloud', 'gemini'],
+  summarise: ['local', 'openrouter', 'groq', 'ollama-cloud', 'gemini'],
+  question: ['local', 'openrouter', 'groq', 'ollama-cloud', 'gemini'],
   code: ['ollama-cloud', 'gemini', 'local', 'groq', 'openrouter'],
 };
 /** A longer read than this goes to Gemini first (SPEC: long multi-file reads), when it may leave the house. */

@@ -139,6 +139,38 @@ async function main() {
   const names = makeSwitchboard({ secrets: [], state: { record() {}, blocked: () => null, dir: require('node:os').tmpdir() } }).providers.map((p) => p.name);
   ok('the switchboard has all five', ['local', 'ollama-cloud', 'gemini', 'groq', 'openrouter'].every((n) => names.includes(n)), names.join());
 
+  // R1130-75 (2): OpenRouter is asked second, right after local, for the reading jobs; drafting keeps its order.
+  const orderOf = async (kind) => {
+    const seenOrder = [];
+    const failing = (name) => ({ name, outside: name !== 'local', available: () => null, ask: async () => { seenOrder.push(name); throw new (await load('providers.mjs')).Skip('busy'); } });
+    const sb = makeSwitchboard({ secrets: [], providers: ['local', 'ollama-cloud', 'gemini', 'groq', 'openrouter'].map(failing), state: { record() {}, blocked: () => null, block() {} } });
+    await sb.ask(kind, { text: 'word '.repeat(20), privacy: 'outside-ok' });
+    return seenOrder;
+  };
+  const reading = await Promise.all(['explain', 'summarise', 'question'].map(orderOf));
+  ok('explain, summarise and question ask local, then OpenRouter', reading.every((o) => o[0] === 'local' && o[1] === 'openrouter' && o.length === 5), reading.map((o) => o.join('>')).join(' | '));
+  const drafting = await orderOf('code');
+  ok('code drafting keeps its own order (Ollama Cloud first)', drafting[0] === 'ollama-cloud', drafting.join('>'));
+  // The daily request counter: every request sent counts; past the day's number nothing more is sent.
+  const dayDir = mkdtempSync(join(tmpdir(), 'fm-day-'));
+  const counted = () => openRouterProvider({ key: 'stand-in', base, models: ['vendor/a:free', 'vendor/b:free'], stateDir: dayDir, day: { requests: 3 } });
+  behaviour = (hit) => (hit.body.model === 'vendor/a:free' ? { status: 503 } : { body: chat });
+  hits.length = 0;
+  await counted().ask(request); // two requests: a (down), then b
+  await why(counted()); // two more would pass 3: a is sent (the 3rd), b is not
+  const dayFile = (() => { try { return JSON.parse(require('node:fs').readFileSync(join(dayDir, 'openrouter-requests.json'), 'utf8')); } catch { return null; } })();
+  hits.length = 0;
+  const overDay = await why(counted());
+  ok('OpenRouter counts every request sent today, a refused one too', dayFile?.requests === 3, JSON.stringify(dayFile));
+  ok('past its day nothing is sent, until midnight UTC', /free day is used/.test(overDay?.message) && overDay.forSeconds > 0 && overDay.forSeconds <= 86_400 && hits.length === 0, `${overDay?.message} ${overDay?.forSeconds} ${hits.length}`);
+  const { halfSpent } = await load('filler.mjs');
+  const counterState = (n) => {
+    const d = mkdtempSync(join(tmpdir(), 'fm-half-'));
+    require('node:fs').writeFileSync(join(d, 'openrouter-requests.json'), JSON.stringify({ day: new Date().toISOString().slice(0, 10), requests: n }));
+    return { dir: d, ledger: () => [] };
+  };
+  ok('the filler reads that counter: half of OpenRouter\'s day is 500 requests, not ledger lines', halfSpent('openrouter', counterState(500)) === true && halfSpent('openrouter', counterState(499)) === false);
+
   // A long read goes to Gemini first; a short one keeps the usual order; local-only work never leaves.
   const asked = [];
   const fake = (name, outside) => ({ name, outside, available: () => null, ask: async () => (asked.push(name), { text: 'x', model: 'm', tokensIn: 1, tokensOut: 1 }) });
