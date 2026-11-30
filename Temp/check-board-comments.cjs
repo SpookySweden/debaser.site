@@ -81,6 +81,7 @@ stub('./board-render/components/AuthProvider.js', {
   default: ({ children }) => children,
   useAuth: () => ({
     user: viewer,
+    status: viewer === null ? 'signed-out' : 'signed-in',
     ready: true,
     banAccount: async () => undefined,
     unbanAccount: async () => undefined,
@@ -358,6 +359,12 @@ assert.match(card, /pointer-events-none/, 'the hover preview keeps its space res
 assert.match(card, /the second pass reads better/, 'the replies are on the card');
 
 // 6. The new-post form: fields, the target it is filed against, and the way to file it.
+// (R1130-47) A guest is asked to log in before anything can be typed; the form itself is a signed-in reader's.
+viewer = null;
+const guestForm = render(element(NewPostForm, { onClose: () => undefined, onCreated: () => undefined }));
+assert.match(guestForm, /LOG IN FIRST TO POST\./, 'a guest is asked to log in first');
+assert.doesNotMatch(guestForm, /<textarea/, 'and is given nothing to type into');
+viewer = { id: 'user-sweden', displayName: 'sweden' };
 const form = render(element(NewPostForm, { onClose: () => undefined, onCreated: () => undefined }));
 assert.match(form, /<textarea/, 'a body field');
 assert.match(form, /FILE COMMENT|POST/, 'and the button that files it');
@@ -390,6 +397,7 @@ assert.match(form, /TAG A USER:/, 'the composer offers to tag somebody');
 // (2026-10-25, SPEC-less-text.md) The how-to line `OR WRITE @NAME IN THE POST - IT IS THE SAME TAG.` is cut (rule 1).
 assert.doesNotMatch(form, /OR WRITE @NAME IN THE POST/, 'without the how-to line beside it');
 assert.match(form, /PICK AN ACCOUNT\.\.\./, 'with the accounts to choose from');
+viewer = null;
 
 // A reply answers somebody, so that somebody is tagged without being asked. (FORUMFIX 2026-11-17: the reply box is
 // built only on REPLY, so its parts are read from the box itself, `replyBox` above.)
