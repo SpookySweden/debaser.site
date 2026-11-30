@@ -115,10 +115,27 @@ if (CHANGED) {
 }
 
 /**
+ * `--names a.cjs,b.cjs` keeps only those checks, `--skip-names a.cjs,b.cjs` leaves them out, after `--changed` has picked
+ * (R1130-36, 2026-11-30). The heavy-step lane splits a `checks:changed` this way: the checks that need SERVER (the
+ * database, a key, a local server, the build) run there, the rest on a worker, with one combined list at the end.
+ * A run narrowed by name is never a whole run: it keeps compiled output and writes no full-run stamp (WHOLE below).
+ */
+const BY_NAME = process.argv.includes('--names') || process.argv.includes('--skip-names');
+const WHOLE = !CHANGED && onlyAt === -1 && !BY_NAME;
+for (const flag of ['--names', '--skip-names']) {
+  const at = process.argv.indexOf(flag);
+  if (at === -1) continue;
+  const names = new Set(String(process.argv[at + 1] || '').split(',').map((n) => n.trim()).filter(Boolean));
+  const keep = files.filter(({ name }) => names.has(name) === (flag === '--names'));
+  console.log(`${flag} ${names.size}: ${keep.length} of ${files.length} checks run here\n`);
+  files.splice(0, files.length, ...keep);
+}
+
+/**
  * A whole run starts from nothing. Compiled output left by an earlier run let checks pass against old code: two compiled
  * nothing at all and were still reading files from September until 2026-11-04. A narrowed run keeps them, to stay quick.
  */
-if (!CHANGED && onlyAt === -1) {
+if (WHOLE) {
   for (const { dir, name } of files) {
     for (const match of readFileSync(join(dir, name), 'utf8').matchAll(/--outDir (Temp\/[\w-]+)/g)) {
       rmSync(join(ROOT, match[1]), { recursive: true, force: true });
@@ -334,8 +351,8 @@ async function runOne({ dir, name, steps }) {
 })().catch((error) => { console.error(error); process.exit(1); });
 
 function finishRun() {
-  if (!CHANGED && onlyAt === -1) {
-    const stamp = { at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, jobs: JOBS };
+  if (WHOLE) {
+    const stamp ={ at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, jobs: JOBS };
     writeFileSync(LAST_FULL_RUN, JSON.stringify(stamp));
   }
 
