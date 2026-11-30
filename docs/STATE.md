@@ -31,7 +31,8 @@ working sessions' status notes.
   (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
   keeps tagging new items. Why gemma4 (2026-11-30): 19 of 20 code questions right against qwen2.5-coder's 18 and
   2.5 times faster; on the same 20 untagged items it worded 16, qwen2.5-coder 1 (qwen mostly repeated the title, so the
-  first 2,000 items tagged that day by qwen were the ones that passed its rules).
+  first 2,000 items tagged that day by qwen were the ones that passed its rules). qwen2.5-coder was removed from the PC
+  the same day.
 - NIGHT SHIFT (2026-11-30; Luke: "Yes, nightly when due (Recommended)"): between 01:00 and 06:00, when the whole check
   suite is due and the gaming PC is on with no game, the filler runs it there and leaves the result in
   `I:\DEBASER\sessions\night` and on `/admin/ops` (NIGHT CHECKS), each failure explained by the local model. Built and
