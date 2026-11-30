@@ -37,18 +37,21 @@ export async function keptLists(): Promise<OwnLists | null> {
   }
 }
 
-/** The press: both lists read now and kept, or why not (a copy kept before stays). */
-export async function readOwnListsNow(): Promise<{ ok: true; lists: OwnLists } | { ok: false; why: OwnListsWhy }> {
+/**
+ * The press: both lists read now and kept, or why not (a copy kept before stays). `kept` false: read, but this browser would not
+ * keep them (its storage is full, or it keeps nothing), so they are not listed.
+ */
+export async function readOwnListsNow(): Promise<{ ok: true; lists: OwnLists; account: string; kept: boolean } | { ok: false; why: OwnListsWhy }> {
   const user = await owner();
   if (user === false) return { ok: false, why: 'failed' };
   const read = ownListsAnswer(await askOwnEye({ see: 'youtube-lists' }, WAIT_MS), Date.now());
   if (!read.ok) return read;
   try {
     window.localStorage.setItem(KEY, JSON.stringify({ user, at: read.lists.at, watchLater: listFor(read.lists.watchLater), watched: listFor(read.lists.watched) }));
+    return { ...read, kept: true };
   } catch {
-    // Not kept (the browser's storage is full): shown this once.
+    return { ...read, kept: false };
   }
-  return read;
 }
 
 /** Kept as the extension's own shape, so reading it back goes through the same checks. */

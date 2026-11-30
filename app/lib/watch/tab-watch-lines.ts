@@ -46,6 +46,24 @@ export function tabSite(address: string): TabSite | null {
   return null;
 }
 
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * One address per thing: a YouTube video, however it was opened (watch?v=, /shorts/, /live/, /embed/, youtu.be, music.youtube.com,
+ * with &t= or &list= after it), is `https://www.youtube.com/watch?v=<id>`; any other address loses only its #part. Null: not a media
+ * site's.
+ */
+export function tabAddress(address: string): string | null {
+  if (tabSite(address) === null) return null;
+  const url = new URL(address);
+  url.hash = '';
+  if (tabSite(address) !== 'youtube') return url.toString();
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname.split('/').filter(Boolean);
+  const id = host === 'youtu.be' || host.endsWith('.youtu.be') ? path[0] : path[0] === 'watch' ? url.searchParams.get('v') : ['shorts', 'live', 'embed', 'v'].includes(path[0] ?? '') ? path[1] : null;
+  return id && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : url.toString();
+}
+
 /** The site's own name for a line's list. */
 export const TAB_SITE_NAMES: Record<TabSite, string> = {
   youtube: 'YOUTUBE',
@@ -62,15 +80,18 @@ const count = (value: unknown): number | null => (typeof value === 'number' && N
 
 /**
  * What the extension handed over, as lines the site may keep: media sites only, https only, 30 seconds or more, a title of plain
- * words, times within the last 90 days and not ahead of now. Anything else is dropped, never mended. At most `TAB_MOST_LINES`.
+ * words, times within the last 90 days and not ahead of now. Anything else is dropped, never mended. Each address once (`tabAddress`;
+ * two lines of one thing add up). At most `TAB_MOST_LINES`.
  */
 export function tabLinesFrom(value: unknown, now: number): TabLine[] {
   if (!Array.isArray(value)) return [];
   const lines: TabLine[] = [];
   const oldest = now - TAB_KEEP_DAYS * DAY_MS;
   for (const each of value.slice(0, TAB_MOST_LINES)) {
-    const address = field(each, 'address');
-    if (typeof address !== 'string' || address.length < 9 || address.length > 2000 || tabSite(address) === null) continue;
+    const given = field(each, 'address');
+    if (typeof given !== 'string' || given.length < 9 || given.length > 2000) continue;
+    const address = tabAddress(given);
+    if (address === null || address.length > 2000) continue;
     const seconds = count(field(each, 'seconds'));
     if (seconds === null || seconds < TAB_MIN_SECONDS) continue;
     const length = count(field(each, 'length'));
@@ -87,7 +108,54 @@ export function tabLinesFrom(value: unknown, now: number): TabLine[] {
       last: Math.max(at(first), at(last)),
     });
   }
-  return lines;
+  const byAddress = new Map<string, TabLine>();
+  for (const line of lines) {
+    const before = byAddress.get(line.address);
+    byAddress.set(
+      line.address,
+      before === undefined
+        ? line
+        : {
+            address: line.address,
+            title: line.title || before.title,
+            seconds: Math.min(before.seconds + line.seconds, TAB_MOST_SECONDS),
+            length: line.length ?? before.length,
+            first: Math.min(before.first, line.first),
+            last: Math.max(before.last, line.last),
+          },
+    );
+  }
+  return [...byAddress.values()];
+}
+
+/**
+ * Hand-overs already kept in this browser, by the extension's mark: how many batches of 200 went onto the account (`all`: every
+ * one). The extension hands the same lines under the same mark until it is told they were taken, so a hand-over seen again (two
+ * debaser.site windows at once, a lost "taken", a batch that failed half way) is never added twice.
+ */
+export type TabMarks = Record<string, { at: number; batches: number | 'all' }>;
+
+const MARKS_KEEP = 50;
+
+/** The kept record, read back: well-formed entries of the last 14 days, the newest 50. */
+export function tabMarksFrom(saved: unknown, now: number): TabMarks {
+  const marks: TabMarks = {};
+  if (typeof saved !== 'object' || saved === null) return marks;
+  const entries = Object.entries(saved as Record<string, unknown>)
+    .map(([mark, value]) => [mark, field(value, 'at'), field(value, 'batches')] as const)
+    .filter(([mark, at, batches]) => /^[\w.:-]{1,64}$/.test(mark) && typeof at === 'number' && now - at < 14 * DAY_MS && at <= now + 60_000 && (batches === 'all' || (typeof batches === 'number' && Number.isInteger(batches) && batches >= 0)))
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .slice(0, MARKS_KEEP);
+  for (const [mark, at, batches] of entries) marks[mark] = { at: at as number, batches: batches as number | 'all' };
+  return marks;
+}
+
+/** The lines of a hand-over still to be kept: none if all of it was, else those after the batches already kept. */
+export function tabLinesLeft(lines: readonly TabLine[], marks: TabMarks, mark: string): { lines: TabLine[]; skipped: number } {
+  const done = Object.prototype.hasOwnProperty.call(marks, mark) ? marks[mark].batches : 0;
+  if (done === 'all') return { lines: [], skipped: lines.length };
+  const skipped = Math.min(lines.length, done * TAB_LINES_A_CALL);
+  return { lines: lines.slice(skipped), skipped };
 }
 
 /** One kept line, as the PRIVACY tab lists it and suggestions read it. */

@@ -18,7 +18,9 @@ export default function YouTubeOwnListsKey({ ownAt, counts, onRead }: { ownAt: n
     setState({ kind: 'reading' });
     const answer = await readOwnListsNow();
     if (answer.ok) {
-      setState({ kind: 'said', fault: false, words: `READ: ${answer.lists.watchLater.length} IN WATCH LATER, ${answer.lists.watched.length} FROM YOUR HISTORY. KEPT IN THIS BROWSER FOR A WEEK.` });
+      const from = answer.account === '' ? 'FROM THE YOUTUBE ACCOUNT SIGNED IN IN THIS BROWSER' : `FROM THE YOUTUBE ACCOUNT ${answer.account.toUpperCase()}`;
+      const read = `READ ${from}: ${answer.lists.watchLater.length} IN WATCH LATER, ${answer.lists.watched.length} FROM ITS HISTORY.`;
+      setState(answer.kept ? { kind: 'said', fault: false, words: `${read} KEPT IN THIS BROWSER FOR A WEEK.` } : { kind: 'said', fault: true, words: `${read} BUT NOT KEPT: THIS BROWSER'S STORAGE IS FULL OR SWITCHED OFF.` });
       onRead();
     } else setState({ kind: 'said', fault: true, words: OWN_LISTS_WHY_WORDS[answer.why] });
   }

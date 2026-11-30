@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { readPaused } from '../recommender/history';
 import { askOwnEye } from '../seeing/own-eye';
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { mergeTabWatches, TAB_LINES_A_CALL, TAB_MOST_LINES, tabLinesFrom, tabSite, type TabLine, type TabWatch } from './tab-watch-lines';
+import { mergeTabWatches, TAB_LINES_A_CALL, TAB_MOST_LINES, tabLinesFrom, tabLinesLeft, tabMarksFrom, tabSite, type TabLine, type TabMarks, type TabWatch } from './tab-watch-lines';
 
 /**
  * MEDIA IN ORDINARY TABS on the account (`tab_watches`; SPEC-up-next.md step 8, Luke's OK 2026-11-30): one line per thing played
@@ -110,7 +110,7 @@ export async function readTabWatches(): Promise<TabWatch[]> {
  * are not kept, and the extension forgets them too (nothing new is kept while paused). `nobody`: signed out or a guest; the
  * extension keeps holding them. `failed`: try again later; the extension keeps holding them.
  */
-export async function noteTabWatches(lines: readonly TabLine[]): Promise<'saved' | 'paused' | 'nobody' | 'failed'> {
+export async function noteTabWatches(lines: readonly TabLine[], onBatch?: (kept: number) => void): Promise<'saved' | 'paused' | 'nobody' | 'failed'> {
   const owner = await person();
   if (owner === null) return 'nobody';
   if (lines.length === 0) return 'saved';
@@ -123,6 +123,7 @@ export async function noteTabWatches(lines: readonly TabLine[]): Promise<'saved'
     return 'saved';
   }
   for (let from = 0; from < lines.length; from += TAB_LINES_A_CALL) {
+    if (from > 0) onBatch?.(from / TAB_LINES_A_CALL);
     const batch = lines.slice(from, from + TAB_LINES_A_CALL).map((line) => ({
       address: line.address,
       title: line.title,
@@ -138,19 +139,25 @@ export async function noteTabWatches(lines: readonly TabLine[]): Promise<'saved'
   return 'saved';
 }
 
-/** CLEAR, and ERASE MY HISTORY: every line of the person's. */
+/**
+ * CLEAR, and ERASE MY HISTORY: every line of the person's. What this browser's extension still holds is taken first and goes
+ * with the rest, so it does not come back a minute later.
+ */
 export async function clearTabWatches(): Promise<boolean> {
-  const owner = await person();
-  if (owner === null) return false;
-  const db = getSupabaseBrowserClient();
-  if (db === null) {
-    if (!keepMock([])) return false;
-  } else {
-    const { error } = await db.from('tab_watches').delete().eq('person', owner);
-    if (error !== null) return false;
-  }
-  hold({ person: owner, watches: [] });
-  return true;
+  return inTurn(async () => {
+    await takeHeld();
+    const owner = await person();
+    if (owner === null) return false;
+    const db = getSupabaseBrowserClient();
+    if (db === null) {
+      if (!keepMock([])) return false;
+    } else {
+      const { error } = await db.from('tab_watches').delete().eq('person', owner);
+      if (error !== null) return false;
+    }
+    hold({ person: owner, watches: [] });
+    return true;
+  });
 }
 
 let reading: Promise<unknown> | null = null;
@@ -187,22 +194,60 @@ export async function tabWatchSwitch(off = false): Promise<boolean | null> {
   return field(answer, 'see') === 'tab-watch' && typeof on === 'boolean' ? on : null;
 }
 
+const MARKS_KEY = 'debaser.tab-watches.marks.v1';
+
+function readMarks(): TabMarks {
+  try {
+    return tabMarksFrom(JSON.parse(window.localStorage.getItem(MARKS_KEY) ?? 'null'), Date.now());
+  } catch {
+    return {};
+  }
+}
+
+function keepMark(mark: string, batches: number | 'all'): void {
+  try {
+    window.localStorage.setItem(MARKS_KEY, JSON.stringify(tabMarksFrom({ ...readMarks(), [mark]: { at: Date.now(), batches } }, Date.now())));
+  } catch {
+    // Not kept: at worst a hand-over seen again is added again.
+  }
+}
+
+let turn: Promise<unknown> = Promise.resolve();
+
+/**
+ * One taking or clearing at a time across every debaser.site window of this browser (the browser's own lock), so two windows never
+ * keep the same hand-over at once; one at a time in this page where the browser has no lock.
+ */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  const run = (): Promise<T> => (locks ? (locks.request('debaser-tab-watches', work) as Promise<T>) : work());
+  const next = turn.then(run, run);
+  turn = next.catch(() => undefined);
+  return next;
+}
+
+/** The hand-over itself; call only in turn. */
+async function takeHeld(): Promise<void> {
+  if ((await person()) === null) return;
+  const answer = await askOwnEye({ see: 'tab-watches' }, 3000);
+  const mark = field(answer, 'mark');
+  if (field(answer, 'see') !== 'tab-watches' || typeof mark !== 'string' || !/^[\w.:-]{1,64}$/.test(mark)) return;
+  const { lines, skipped } = tabLinesLeft(tabLinesFrom(field(answer, 'lines'), Date.now()), readMarks(), mark);
+  const kept = lines.length === 0 ? 'saved' : await noteTabWatches(lines, (batches) => keepMark(mark, skipped / TAB_LINES_A_CALL + batches));
+  if (kept !== 'saved' && kept !== 'paused') return;
+  keepMark(mark, 'all');
+  await askOwnEye({ see: 'tab-watches-taken', mark });
+}
+
 let taking: Promise<unknown> | null = null;
 
 /**
  * What the extension holds, onto the account, and then forgotten by the extension: only once kept (or refused because history is
- * paused, when nothing new is kept). Signed out, a guest, or a failure: the extension goes on holding them. One at a time.
+ * paused, when nothing new is kept). Signed out, a guest, or a failure: the extension goes on holding them. A hand-over already
+ * kept here (its mark remembered) is never kept twice: the extension is only told again that it was taken.
  */
 export function takeTabWatches(): Promise<unknown> {
-  taking ??= (async () => {
-    if ((await person()) === null) return;
-    const answer = await askOwnEye({ see: 'tab-watches' }, 3000);
-    const mark = field(answer, 'mark');
-    if (field(answer, 'see') !== 'tab-watches' || typeof mark !== 'string' || !/^[\w.:-]{1,64}$/.test(mark)) return;
-    const lines = tabLinesFrom(field(answer, 'lines'), Date.now());
-    const kept = await noteTabWatches(lines);
-    if (kept === 'saved' || kept === 'paused') await askOwnEye({ see: 'tab-watches-taken', mark });
-  })()
+  taking ??= inTurn(takeHeld)
     .catch(() => undefined)
     .finally(() => {
       taking = null;

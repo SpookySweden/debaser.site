@@ -61,15 +61,23 @@ export function ownListFrom(value: unknown): WebItem[] {
   return rows;
 }
 
-/** The extension's answer: both lists, or why there are none. Anything not of the known shape is `failed`. */
-export function ownListsAnswer(answer: unknown, now: number): { ok: true; lists: OwnLists } | { ok: false; why: OwnListsWhy } {
+/**
+ * The extension's answer: both lists, or why there are none. Anything not of the known shape is `failed`; a list missing, or one
+ * whose every row fails the checks, is `unread` (never taken as an empty list, so the copy kept before stays). `account`: the
+ * YouTube account's name as youtube.com showed it, when the extension could see it.
+ */
+export function ownListsAnswer(answer: unknown, now: number): { ok: true; lists: OwnLists; account: string } | { ok: false; why: OwnListsWhy } {
   if (answer === null || answer === undefined) return { ok: false, why: 'no-extension' };
   if (field(answer, 'see') !== 'youtube-lists') return { ok: false, why: 'failed' };
   if (field(answer, 'ok') !== true) {
     const why = field(answer, 'why');
     return { ok: false, why: why === 'leave' || why === 'signed-out' || why === 'unread' ? why : 'failed' };
   }
-  return { ok: true, lists: { watchLater: ownListFrom(field(answer, 'watchLater')), watched: ownListFrom(field(answer, 'history')), at: now } };
+  const given = [field(answer, 'watchLater'), field(answer, 'history')];
+  if (!given.every(Array.isArray)) return { ok: false, why: 'unread' };
+  const [watchLater, watched] = given.map(ownListFrom);
+  if ((watchLater.length === 0 && (given[0] as unknown[]).length > 0) || (watched.length === 0 && (given[1] as unknown[]).length > 0)) return { ok: false, why: 'unread' };
+  return { ok: true, lists: { watchLater, watched, at: now }, account: words(field(answer, 'account'), 100) };
 }
 
 /** A kept copy, read back: this account's and within its week, or null. `user` null: the mock site, whoever's it is. */

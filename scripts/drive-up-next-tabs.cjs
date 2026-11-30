@@ -84,12 +84,20 @@ const FAKE_EXTENSION = `(() => {
         if (message.on !== undefined) state.said.push('asked-on');
         reply = { see: 'tab-watch', on: state.on };
       } else if (see === 'tab-watches') {
-        const mark = 'mark-' + state.next++;
-        state.marks.push(mark);
-        reply = { see: 'tab-watches', mark, lines: state.lines };
+        // As the real one: the same hand-over (mark and lines) again until it is told they were taken.
+        if (!state.out) {
+          state.out = { mark: 'mark-' + state.next++, lines: state.lines };
+          state.marks.push(state.out.mark);
+        }
+        reply = { see: 'tab-watches', mark: state.out.mark, lines: state.out.lines };
       } else if (see === 'tab-watches-taken') {
-        if (state.marks.includes(message.mark)) state.lines = [];
         state.taken.push(message.mark);
+        if (state.loseTaken) {
+          // Lost on the way: it goes on holding them.
+        } else if (state.out && state.out.mark === message.mark) {
+          state.lines = [];
+          state.out = null;
+        }
         reply = { see: 'tab-watches-taken' };
       } else if (see === 'youtube-lists') {
         state.asked += 1;
@@ -156,7 +164,7 @@ async function tabs(browser) {
   await rowCount(page, 2);
   const listed = await rows(page);
   assert.match(listed.join(' | '), /YOUTUBE · 5 MIN OF 10 MIN/, `the YouTube line (${listed.join(' | ')})`);
-  assert.match(listed.join(' | '), /SOUNDCLOUD · 200 S OF 200 S/, 'the SoundCloud line');
+  assert.match(listed.join(' | '), /SOUNDCLOUD · 3 MIN OF 3 MIN/, `the SoundCloud line (${listed.join(' | ')})`);
   assert.match(listed.join(' | '), /Harbour Walk/);
   assert.ok(!listed.join(' ').includes('Inbox') && !listed.join(' ').includes('Too Short'), 'another site and a play under 30 s are refused by the page');
   await page.waitForSelector(`${PANEL} [data-tab-watch-here="on"]`, { timeout: 10000 });
@@ -167,12 +175,37 @@ async function tabs(browser) {
   await page.locator(PANEL).screenshot({ path: join(SHOTS, '1-privacy-tabs.png') });
   pass(`the page took the extension's lines, refused the rest, listed them: ${listed.length} lines; IN THIS BROWSER: ON`);
 
+  // The "taken" is lost on the way (the extension's worker asleep): the same hand-over comes again and is not kept twice.
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('__drive_ext'));
+    const at = Date.now() - 60000;
+    localStorage.setItem('__drive_ext', JSON.stringify({ ...state, loseTaken: true, lines: [{ address: 'https://www.youtube.com/shorts/Lmnopqrstuv?feature=share', title: 'Pier Short', seconds: 95, length: 400, first: at, last: at }] }));
+  });
+  await privacyTab(page);
+  await rowCount(page, 3);
+  await sleep(1500);
+  assert.equal((await extension(page)).lines.length, 1, 'the "taken" was lost: the extension still holds the line');
+  assert.equal((await keptMock(page)).find((watch) => watch.title === 'Pier Short')?.seconds, 95, 'kept once, however often it was handed over on this visit');
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('__drive_ext'));
+    localStorage.setItem('__drive_ext', JSON.stringify({ ...state, loseTaken: false }));
+  });
+  await privacyTab(page);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('__drive_ext')).lines.length === 0, null, { timeout: 20000 });
+  const pier = (await keptMock(page)).filter((watch) => watch.title === 'Pier Short');
+  assert.deepEqual(
+    pier.map((watch) => [watch.address, watch.seconds]),
+    [['https://www.youtube.com/watch?v=Lmnopqrstuv', 95]],
+    `handed over twice, kept once, under the video's one address (${JSON.stringify(pier)})`,
+  );
+  pass('a hand-over seen again (its "taken" lost) is kept once; a YouTube short is kept as watch?v=<id>');
+
   await page.locator(`${PANEL} [data-tab-watch-off]`).click();
   await page.waitForSelector(`${PANEL} [data-tab-watch-here="off"]`, { timeout: 10000 });
   held = await extension(page);
   assert.equal(held.on, false, 'the extension is off');
   assert.equal(await page.locator(`${PANEL} [data-tab-watch-off]`).count(), 0, 'no key to switch it on from the site');
-  assert.equal(await rows(page).then((list) => list.length), 2, 'what was kept stays');
+  assert.equal(await rows(page).then((list) => list.length), 3, 'what was kept stays');
   pass('TURN IT OFF IN THIS BROWSER switched the extension off; the site offers no way back on; the list stays');
 
   const clear = page.locator(`${PANEL} [data-tab-watches-clear]`);
@@ -191,12 +224,21 @@ async function tabs(browser) {
   }, await page.evaluate(() => [{ address: 'https://vimeo.com/76979871', title: 'Lighthouse Film', seconds: 95, length: 400, first: Date.now() - 60000, last: Date.now() - 60000 }]));
   await privacyTab(page);
   await rowCount(page, 1);
+  // Something played since the page took the lines: still in the extension when ERASE is pressed.
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('__drive_ext'));
+    localStorage.setItem('__drive_ext', JSON.stringify({ ...state, lines: [{ address: 'https://vimeo.com/1084537', title: 'Late Film', seconds: 60, length: 600, first: Date.now() - 30000, last: Date.now() - 30000 }] }));
+  });
   const erase = page.locator('[data-history-panel] [data-history-erase]');
   await erase.click();
   await erase.click();
   await rowCount(page, 0);
   assert.deepEqual(await keptMock(page), [], 'ERASE MY HISTORY emptied it');
-  pass('a new play is taken on the next visit; ERASE MY HISTORY empties the list with the rest');
+  assert.deepEqual((await extension(page)).lines, [], 'what the extension still held went too');
+  await privacyTab(page);
+  await sleep(1500);
+  assert.equal((await rows(page)).length, 0, 'and it does not come back on the next visit');
+  pass('a new play is taken on the next visit; ERASE MY HISTORY empties the list, what the extension still held included');
 
   const pause = page.locator('[data-history-panel] [data-history-pause]');
   await pause.click();
@@ -233,9 +275,9 @@ async function tabs(browser) {
 
 /** Your room's queue search on YOUR YOUTUBE. */
 async function mine(page) {
-  await page.locator('[data-own-room-door] button').first().click();
-  await page.locator('[data-watch-queue-key], [data-stream-bar-queue]').first().waitFor({ timeout: 60000 });
-  await page.locator('[data-watch-queue-key], [data-stream-bar-queue]').first().click();
+  // The music bar's [ QUEUE ]: your room's queue window, on any page.
+  await page.locator('[data-bar-queue]').first().click();
+  await page.locator('#stream-queue-search').waitFor({ timeout: 60000 });
   await page.locator('#stream-queue-search').fill('in:your-youtube');
   await page.locator('#stream-queue-search').press('Enter');
   await page.waitForSelector('[data-watch-results="mine"]:not([data-mine-state="reading"])', { timeout: 30000 });
@@ -275,6 +317,16 @@ async function lists(browser) {
 
   await page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem('__drive_ext'));
+    localStorage.setItem('__drive_ext', JSON.stringify({ ...state, said: [], lists: { see: 'youtube-lists', ok: true, watchLater: [{ id: 'bad id!', title: 'Never' }], history: 'nonsense' } }));
+  });
+  await key.click();
+  await page.waitForSelector(`${MINE} [data-own-lists="reading"]`, { timeout: 5000 });
+  await page.waitForFunction((mine) => /COULD NOT BE READ/.test(document.querySelector(`${mine} [role="alert"]`)?.textContent ?? ''), MINE, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem('debaser.youtube-own-lists.v1')), null, 'a malformed answer keeps nothing');
+  pass('an answer that says ok but holds no list it can read is taken as unread, never as two empty lists');
+
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('__drive_ext'));
     localStorage.setItem('__drive_ext', JSON.stringify({
       ...state,
       lists: {
@@ -286,6 +338,7 @@ async function lists(browser) {
           { id: 'ccccccccccc', title: 'Kite Lesson', channel: 'Cid', seconds: 300 },
         ],
         history: [{ id: 'bbbbbbbbbbb', title: 'Tide Song', channel: 'Bob', seconds: 200 }],
+        account: 'Ann Smith',
       },
     }));
   });
@@ -298,7 +351,7 @@ async function lists(browser) {
   assert.match(shown, /Tide Song/);
   assert.ok(!shown.includes('Never Shown'), 'a malformed id is never listed');
   assert.match(await page.locator(`${MINE} [data-own-lists]`).innerText(), /WATCH LATER 2 · HISTORY 1 · READ/);
-  assert.match(await page.locator(`${MINE} [role="status"]`).innerText(), /READ: 2 IN WATCH LATER, 1 FROM YOUR HISTORY/);
+  assert.match(await page.locator(`${MINE} [role="status"]`).innerText(), /READ FROM THE YOUTUBE ACCOUNT ANN SMITH: 2 IN WATCH LATER, 1 FROM ITS HISTORY. KEPT IN THIS BROWSER FOR A WEEK./);
   assert.equal(await page.locator(`${MINE} [data-mine-link]`).count(), 1, 'LINK YOUTUBE still offered (Google link not made)');
   assert.equal(await page.locator(`${MINE} [data-mine-refresh]`).count(), 0, 'no REFRESH for a link that was never made');
   await page.locator(MINE).screenshot({ path: join(SHOTS, '2-your-youtube-lists.png') });

@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const OUT = './out-up-next-tabs/lib';
-const { tabSite, tabLinesFrom, mergeTabWatches, playedWords, TAB_MOST_LINES } = require(`${OUT}/watch/tab-watch-lines.js`);
+const { tabSite, tabAddress, tabLinesFrom, tabLinesLeft, tabMarksFrom, mergeTabWatches, playedWords, TAB_MOST_LINES } = require(`${OUT}/watch/tab-watch-lines.js`);
 const { learn, formatTaste } = require(`${OUT}/watch/up-next-taste.js`);
 const { ownListFrom, ownListsAnswer, keptOwnLists, OWN_LISTS_KEEP_MS } = require(`${OUT}/web/youtube-own-lists.js`);
 const { mineRows, queueSearchPlan } = require(`${OUT}/watch/blank-screen.js`);
@@ -158,6 +158,32 @@ check('the extension’s answer: lists, or why not, never a guess', () => {
   assert.equal(read.ok, true);
   assert.equal(read.lists.watchLater[0].title, 'Later');
   assert.equal(read.lists.watched[0].title, 'Seen');
+  assert.equal(read.account, '', 'no account name handed over: none shown');
+  assert.equal(ownListsAnswer({ see: 'youtube-lists', ok: true, watchLater: [], history: [], account: ' Ann  Smith ' }, NOW).account, 'Ann Smith');
+  assert.deepEqual(ownListsAnswer({ see: 'youtube-lists', ok: true, watchLater: [] }, NOW), { ok: false, why: 'unread' }, 'a list missing is unread, not empty');
+  assert.deepEqual(ownListsAnswer({ see: 'youtube-lists', ok: true, watchLater: 'x', history: [] }, NOW), { ok: false, why: 'unread' });
+  assert.deepEqual(ownListsAnswer({ see: 'youtube-lists', ok: true, watchLater: [{ id: 'bad id!', title: 'X' }], history: [] }, NOW), { ok: false, why: 'unread' }, 'rows sent, none of them readable: unread');
+  assert.equal(ownListsAnswer({ see: 'youtube-lists', ok: true, watchLater: [], history: [] }, NOW).ok, true, 'two truly empty lists are a real answer');
+});
+
+check('one address per video, and a hand-over seen again is never kept twice', () => {
+  for (const given of ['https://www.youtube.com/watch?v=abcdefghijk&t=40s&list=PL1', 'https://youtu.be/abcdefghijk?si=x', 'https://www.youtube.com/shorts/abcdefghijk', 'https://music.youtube.com/watch?v=abcdefghijk', 'https://m.youtube.com/watch?v=abcdefghijk#comments', 'https://www.youtube.com/live/abcdefghijk']) {
+    assert.equal(tabAddress(given), 'https://www.youtube.com/watch?v=abcdefghijk', given);
+  }
+  assert.equal(tabAddress('https://vimeo.com/123#t=5'), 'https://vimeo.com/123');
+  assert.equal(tabAddress('https://mail.google.com/'), null);
+  const two = tabLinesFrom([line('https://www.youtube.com/watch?v=abcdefghijk&t=1'), line('https://youtu.be/abcdefghijk', { seconds: 60, first: NOW - 2 * DAY })], NOW);
+  assert.deepEqual(two.map((each) => [each.address, each.seconds, each.first]), [['https://www.youtube.com/watch?v=abcdefghijk', 105, NOW - 2 * DAY]], 'two lines of one video add up into one');
+
+  const lines = Array.from({ length: 450 }, (_, at) => line(`https://vimeo.com/${at + 1}`));
+  assert.equal(tabLinesLeft(lines, {}, 't1:1').lines.length, 450, 'a new hand-over: all of it');
+  assert.deepEqual(tabLinesLeft(lines, { 't1:1': { at: NOW, batches: 'all' } }, 't1:1'), { lines: [], skipped: 450 }, 'kept before: none of it again');
+  const left = tabLinesLeft(lines, { 't1:1': { at: NOW, batches: 1 } }, 't1:1');
+  assert.deepEqual([left.skipped, left.lines.length, left.lines[0].address], [200, 250, 'https://vimeo.com/201'], 'failed after one batch: the rest only');
+  const marks = tabMarksFrom({ 't1:1': { at: NOW - DAY, batches: 'all' }, old: { at: NOW - 15 * DAY, batches: 'all' }, 'bad mark!': { at: NOW, batches: 1 }, odd: { at: NOW, batches: -1 }, __proto__x: 5 }, NOW);
+  assert.deepEqual(Object.keys(marks), ['t1:1'], 'only well-formed marks of the last 14 days are remembered');
+  assert.equal(Object.keys(tabMarksFrom(Object.fromEntries(Array.from({ length: 80 }, (_, at) => [`m${at}`, { at: NOW - at, batches: 'all' }])), NOW)).length, 50, 'the newest 50');
+  assert.equal(tabLinesLeft(lines, tabMarksFrom({}, NOW), 'toString').lines.length, 450, "a mark named like an object's own key is still new");
 });
 
 check('a kept copy is the account’s own, for a week', () => {
