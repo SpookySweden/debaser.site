@@ -445,9 +445,21 @@ async function open(page, path) {
       const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
       localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...kept, users: [...(kept.users ?? []).filter((held) => held.id !== user.id), user], sessionUserId: user.id }));
     });
+    // Every number the bar's QUEUE count shows from this page load on (R1130-12): it may only go up while the account's room
+    // is being written, never back to what the half-written copy holds.
+    await page.addInitScript(() => {
+      window.__barCounts = [];
+      new MutationObserver(() => {
+        const shown = document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue');
+        if (shown !== undefined && shown !== null && window.__barCounts[window.__barCounts.length - 1] !== Number(shown)) window.__barCounts.push(Number(shown));
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-bar-queue'] });
+    });
     await open(page, '/forum');
     await page.waitForFunction((count) => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue')) === count, waitingBefore, { timeout: 20000 });
     await sleep(800);
+    const shownCounts = await page.evaluate(() => window.__barCounts);
+    assert.ok(shownCounts.every((count, at) => at === 0 || count >= shownCounts[at - 1]), `the bar's queue count never dips while logging in (showed ${shownCounts.join(', ')})`);
+    pass(`the bar's queue count never dipped while logging in (showed ${shownCounts.join(', ')})`);
     rooms = await tables(page);
     const account = rooms.find((room) => room.hostId === 'drive-user');
     const visitor = rooms.find((room) => room.hostId.startsWith('visitor:'));

@@ -19,7 +19,7 @@ import { getWatchRepository, registerBrowserRoom } from '../lib/watch/repository
 import { currentEntry, hostPosition, upcoming } from '../lib/watch/rules';
 import { isSongLink, songLink, trackForSong } from '../lib/watch/songs';
 import type { WatchRoom, WatchRoomRead } from '../lib/watch/types';
-import { useWatchRoom } from '../lib/watch/use-watch-room';
+import { keepOwnCopy, useWatchRoom } from '../lib/watch/use-watch-room';
 import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useAuth } from './AuthProvider';
 import { useMusicPlayer, type MusicPlayerValue } from './MusicPlayerProvider';
@@ -120,11 +120,14 @@ export default function MusicRoomKeeper() {
       onWaiting: (waiting) => patchOwnRoom(made, { waiting }),
     });
     setOwnRoom({ session: made, roomId: null, hostId, visitor, waiting: false });
+    // A read of your room made while its writes are still going doesn't replace this browser's copy (R1130-12).
+    const stopKeeping = keepOwnCopy(made);
     void made
       .load()
       .then(() => (visitor ? undefined : bringVisitorQueue(made)))
       .catch(() => undefined);
     return () => {
+      stopKeeping();
       made.close();
       clearOwnRoom(made);
     };

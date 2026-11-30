@@ -49,6 +49,19 @@ function publish(entry: Entry, state: WatchRoomState): void {
   for (const listener of entry.listeners) listener();
 }
 
+/** Somebody in this tab who writes a room and may be ahead of what a read of it brings: your own room's session (own-room.ts). */
+export type RoomWriter = { id(): string | null; mark(): number | null; saved(): Promise<boolean> };
+
+const writers = new Set<RoomWriter>();
+
+/** Reads of this writer's room don't replace the copy here while its writes are on their way. Returns the way to stop. */
+export function keepOwnCopy(writer: RoomWriter): () => void {
+  writers.add(writer);
+  return () => {
+    writers.delete(writer);
+  };
+}
+
 function read(roomId: string): void {
   const entry = entryFor(roomId);
   if (entry.reading) {
@@ -56,10 +69,20 @@ function read(roomId: string): void {
     return;
   }
   entry.reading = true;
+  const writer = [...writers].find((one) => one.id() === roomId);
+  const mark = writer?.mark();
 
   void repositoryFor(roomId)
     .readRoom(roomId)
     .then((fresh) => {
+      // Read while this tab was still writing the room: half of it may be missing, which showed as the bar's queue count
+      // dropping and coming back (R1130-12). Asked again once the writes have landed.
+      if (writer !== undefined && (mark === null || writer.mark() !== mark)) {
+        void writer.saved().then((sent) => {
+          if (sent) read(roomId);
+        });
+        return;
+      }
       publish(entry, { read: fresh, error: null });
       // A room everybody left without ending (every tab closed at once) is closed by whoever reads it
       // once it has been quiet long enough; the database decides (`watch_close_stale`). A person's own room is

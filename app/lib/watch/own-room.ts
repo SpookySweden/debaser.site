@@ -147,6 +147,14 @@ export class OwnRoomSession {
     return this.writes.length;
   }
 
+  /**
+   * Where the copy here stands against the database's: null while writes are on their way (this one is the newer then),
+   * otherwise a number that moves with every change made here (use-watch-room.ts holds a read up against it).
+   */
+  mark(): number | null {
+    return this.writes.length > 0 ? null : this.changes;
+  }
+
   /** Stops this session's writes: the person signed out, or another took its place. */
   close(): void {
     this.closed = true;
