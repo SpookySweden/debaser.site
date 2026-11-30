@@ -1219,6 +1219,53 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     slow.arrive();
     assert.deepEqual([forgetFirst.atlasCount, forgetFirst.atlas[3], slow.list], [0, 0, []], 'FORGET ATLAS before the kept atlas arrives forgets it for good');
 
+    // Two tabs on one browser: each writes what it found onto what is kept, so neither loses the other's (R1130-15).
+    // The browser's own store, run on a pretend IndexedDB whose answers arrive when `answer` is called.
+    const rows = new Map([['atlas', [3]]]);
+    const owed = [];
+    const answer = () => {
+      while (owed.length > 0) owed.shift()();
+    };
+    const table = {
+      transaction: {},
+      get: (key) => {
+        const get = {};
+        owed.push(() => {
+          get.result = rows.get(key);
+          get.onsuccess();
+        });
+        return get;
+      },
+      put: (value, key) => rows.set(key, value.slice()),
+    };
+    globalThis.indexedDB = {
+      open: () => {
+        const request = { result: { transaction: () => ({ objectStore: () => table }), close: () => {} } };
+        owed.push(() => request.onsuccess());
+        return request;
+      },
+    };
+    const atlasFile = require.resolve(path.join(OUT, 'starfieldplus/atlas.js'));
+    const cached = require.cache[atlasFile];
+    delete require.cache[atlasFile];
+    A.atlasStore.current = require(atlasFile).atlasStore.current;
+    require.cache[atlasFile] = cached;
+    try {
+      const one = fresh(values, 30);
+      const two = fresh(values, 30);
+      answer();
+      ST.goTo(one, 11, values);
+      answer();
+      ST.goTo(two, 22, values);
+      answer();
+      assert.deepEqual(rows.get('atlas'), [3, 11, 22], 'two tabs open: the finds of both are kept');
+      engine.action(one, 'forget', values, env);
+      answer();
+      assert.deepEqual(rows.get('atlas'), [], 'and FORGET ATLAS still empties what is kept');
+    } finally {
+      delete globalThis.indexedDB;
+    }
+
     // The keys: in FIND, explained. There is no knob: the rings show only for a sun you have been to, and FORGET ATLAS is the old sky.
     for (const id of ['unseen', 'forget']) assert.ok(STARFIELD_PLUS_DEF.actions.some((a) => a.id === id && a.tab === 'find' && a.tip.length > 20), `a ${id} key in FIND, explained`);
 

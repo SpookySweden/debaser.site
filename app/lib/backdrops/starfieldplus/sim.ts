@@ -483,7 +483,7 @@ function loadAtlas(state: StarState): void {
     const wait = state.atlasWait;
     state.atlasWait = 'none';
     if (wait === 'forgot') {
-      keepAtlas(state);
+      keepAtlas(state, true);
       return;
     }
     for (const k of list) {
@@ -496,8 +496,8 @@ function loadAtlas(state: StarState): void {
   });
 }
 
-/** Writes the atlas to where it is kept. */
-function keepAtlas(state: StarState): void {
+/** Writes the atlas to where it is kept: onto what is there, or `over` it (FORGET ATLAS). */
+function keepAtlas(state: StarState, over = false): void {
   const store = atlasStore.current;
   if (store === null) return;
   if (state.atlasWait !== 'none') {
@@ -506,7 +506,7 @@ function keepAtlas(state: StarState): void {
   }
   const list: number[] = [];
   for (let k = 0; k < MOST_SYSTEMS; k += 1) if (state.atlas[k] === 1) list.push(k);
-  store.save(list);
+  store.save(list, over);
 }
 
 export function goTo(state: StarState, k: number, values: Values, planet = -1): void {
@@ -672,7 +672,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       state.atlasCount = 0;
       state.newFind = -1;
       if (state.atlasWait !== 'none') state.atlasWait = 'forgot';
-      keepAtlas(state);
+      keepAtlas(state, true);
       return;
     case 'follow': {
       // Each planet in turn, outward, then the sun again. Out in the open: the nearest system first.

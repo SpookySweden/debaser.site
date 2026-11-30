@@ -10,7 +10,11 @@
 export type AtlasStore = {
   /** Calls back with the systems remembered, [] when none are (may be later; never only when the browser's storage fails, and then nothing is written). */
   load: (done: (list: number[]) => void) => void;
-  save: (list: number[]) => void;
+  /**
+   * Adds these to what is kept, so two tabs open at once do not lose each other's finds (each only knows its own since it
+   * started). `over` writes the list in place of what is kept: FORGET ATLAS.
+   */
+  save: (list: number[], over?: boolean) => void;
 };
 
 const DB = 'debaser-starfieldplus';
@@ -47,12 +51,21 @@ const browserStore: AtlasStore = {
       };
       get.onerror = close;
     }, false),
-  save: (list) =>
+  save: (list, over = false) =>
     open((table, close) => {
       if (table === null) return;
-      table.put(list, KEY);
       table.transaction.oncomplete = close;
       table.transaction.onerror = close;
+      if (over) {
+        table.put(list, KEY);
+        return;
+      }
+      // Read and written in the one transaction, so another tab's write cannot come between them.
+      const get = table.get(KEY);
+      get.onsuccess = () => {
+        const kept = Array.isArray(get.result) ? get.result.filter((n: unknown): n is number => typeof n === 'number') : [];
+        table.put([...new Set([...kept, ...list])].sort((a, b) => a - b), KEY);
+      };
     }, true),
 };
 
