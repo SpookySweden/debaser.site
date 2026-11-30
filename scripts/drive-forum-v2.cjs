@@ -127,6 +127,14 @@ async function newContext(browser, { width = 1440, height = 900, reducedMotion =
   return { context, liveHits: () => live };
 }
 
+/** Puts a signed-in mock account into the browser: signed out, + NEW POST only asks to log in (R1130-47). */
+function signInMock() {
+  const user = { id: 'drive-me', email: 'drive-me@debaser.site', displayName: 'DRIVER', createdAt: new Date(Date.now() - 60000).toISOString(), salt: '', secretHash: '', hidden: true };
+  window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+  const profile = { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true };
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: profile } }));
+}
+
 async function boardReady(page) {
   await page.getByRole('button', { name: '+ NEW POST' }).first().waitFor({ timeout: 180000 });
   await page.locator('#forum-thread-list').first().waitFor({ timeout: 60000 });
@@ -320,6 +328,14 @@ async function openFilter(page) {
     console.log('9. Tidy-ups (13)');
     const boardText = await page.locator('#forum-thread-list').textContent();
     check(!/NO TAGS/.test(boardText), 'no "NO TAGS" on the feed');
+    liveTotal += liveHits();
+    await context.close();
+    // The composer is only drawn for somebody signed in.
+    ({ context, liveHits } = await newContext(browser));
+    await context.addInitScript(signInMock);
+    page = await context.newPage();
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+    await boardReady(page);
     await page.getByRole('button', { name: '+ NEW POST' }).first().click();
     await sleep(800);
     check((await page.locator('[data-picture-pane="none"]', { hasText: 'NO PICTURE' }).count()) === 1, 'the composer says NO PICTURE in a quiet box');

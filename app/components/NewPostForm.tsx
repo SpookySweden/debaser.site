@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from './AuthProvider';
 import { TRACK_TARGET_GROUP, forumTrackFromArchive, trackTargetKey, trackTargets } from '../lib/audio/forum-tracks';
 import { useCatalogue } from '../lib/media/catalogue';
 import { postUse, previewFor, recordUses, replyUse } from '../lib/media/uses';
@@ -18,7 +20,7 @@ import { useNotifications } from './NotificationsProvider';
 import PicturePicker from './PicturePicker';
 import PopoutWindow from './PopoutWindow';
 import TreePicker from './TreePicker';
-import { NOTE } from '../lib/ui/explain';
+import { NOTE, explain } from '../lib/ui/explain';
 
 /** Destinations as folders and items, the shape a file dialog draws. */
 const TARGET_TREE = postTargetTree();
@@ -64,6 +66,7 @@ type NewPostFormProps = {
  */
 export default function NewPostForm({ onClose, onCreated, initialTrack = null, initialTarget }: NewPostFormProps) {
   const forum = useForum();
+  const { status: signIn } = useAuth();
   const { accounts } = useComms();
   const notifications = useNotifications();
   // The shelf, so every track on it is a destination: a post can be filed under a song the way it
@@ -239,6 +242,21 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
     } finally {
       setBusy(false);
     }
+  }
+
+  // Asked before a word is typed (R1130-47): the live database refuses a signed-out post, so the form
+  // would take it all and then lose it. `loading` is left alone: the session has not been read yet.
+  if (signIn !== 'signed-in' && signIn !== 'loading') {
+    return (
+      <PopoutWindow title="NEW POST" onClose={onClose}>
+        <p className="p-2 text-label font-bold text-ink">
+          LOG IN FIRST TO POST.{' '}
+          <Link href="/account" onClick={onClose} className="key px-1 py-1 text-label" {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Posting needs an account. Open + NEW POST again afterwards.')}>
+            [ LOG IN ]
+          </Link>
+        </p>
+      </PopoutWindow>
+    );
   }
 
   return (

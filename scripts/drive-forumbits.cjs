@@ -28,6 +28,14 @@ const pass = (what) => {
   console.log(`  ok  ${what}`);
 };
 
+/** Puts a signed-in mock account into the browser: signed out, + NEW POST only asks to log in (R1130-47). */
+function signInMock() {
+  const user = { id: 'drive-me', email: 'drive-me@debaser.site', displayName: 'DRIVER', createdAt: new Date(Date.now() - 60000).toISOString(), salt: '', secretHash: '', hidden: true };
+  window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+  const profile = { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true };
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: profile } }));
+}
+
 async function newPage(browser, init) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   let live = 0;
@@ -70,7 +78,7 @@ const PREFS = '[data-dock-window="preferences"]';
 
 async function formatting(browser) {
   console.log('post formatting and #tags');
-  const { context, page, liveHits } = await newPage(browser);
+  const { context, page, liveHits } = await newPage(browser, { script: signInMock });
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: '+ NEW POST' }).waitFor({ timeout: 90000 });
   await sleep(1000);
