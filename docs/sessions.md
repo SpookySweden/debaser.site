@@ -186,7 +186,9 @@ a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.led
 was: `heavy-step.before-many-lanes.cjs` and `remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
 **The local model gives way (2026-11-30, R1130-36; the coordinator's decision, Luke may turn it round):** when a step waits
 for the PC, one or more jobs already run there, and only memory stops it, the PC unloads its local model through Ollama's
-own way (keep_alive 0; never by stopping a process, never for the first job) and the step starts once the memory is back.
+own way (keep_alive 0; never by stopping a process) and the step starts once the memory is back. Since 21:09Z the same day
+the FIRST job does the same when the PC's available memory is under that job's need (coordinator: "the first job also
+makes the model give way"): the hold then lasts while jobs run (up to 30 minutes) and ends the moment the last one leaves.
 While two or more jobs run there, and for two minutes after an unload, the free-models filler treats the model as given
 away, as during a League match: its log says "the heavy-step lane ... has taken the card", the code map uses the free hosted
 day, nothing reloads the model under the jobs. A session's own `npm run ask` may still load it; the next job then waits.
@@ -203,13 +205,22 @@ WRITES to the live database is never light unless its caller says `--light`. Sin
 (`;`, `&&`) or `for c in ...; do npm run checks -- --only $c; done` loop of up to six single-check runs is light by itself
 too (`only-series.cjs` beside the tool), and `--who` says how long the holder has run and waited. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
 it was: `heavy-step.before-light-lane.cjs`.
-**The laptop as a worker (2026-11-30, R1130-36; kit ready, not yet run):** Luke double-clicks
-`C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo). It
-reports the machine, then turns on OpenSSH with SERVER's key only and port 22 open to SERVER only, and makes
-`C:\debaser-worker`. SERVER then copies the same worker scripts as the PC's there and adds the laptop to the lane. The
-laptop takes jobs ONLY while plugged in, at below-normal priority (`below-normal.on`), never gets keys or `.env*` (so
-`verify:clean` and own-folder `verify`, never the database checks), and `C:\debaser-worker\worker.off` stops it. Sessions
-still never run on the laptop; the lane sends it jobs, as it does to the PC.
+**The laptop as a worker (2026-11-30, R1130-36; on the lane since 21:00Z):** Luke ran
+`C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo): OpenSSH
+with SERVER's key only, port 22 open to SERVER only, `C:\debaser-worker` with the same worker scripts as the PC's. The lane
+asks the PC first, then the laptop (`workers.json` beside heavy-step.cjs). The laptop takes jobs ONLY while plugged in, at
+normal priority (Luke: "you are allowed to max out the laptop, i wont be using it"; an empty `below-normal.on` there puts
+below-normal back), never gets keys or `.env*` (so `verify:clean`, own-folder `verify` and checks that need nothing from
+SERVER, never the database checks), never drives or shots (no graphics card), and `C:\debaser-worker\worker.off` stops
+it. With 5.9 GB of memory it runs one job at a time (a whole verify with the build: about 250 s). Sessions still never
+run on the laptop.
+**What the lane moves, and seeing the workers (2026-11-30, R1130-36):** besides `verify`, `verify:clean` and the checks,
+since 21:03Z verify's parts on their own (`npx tsc --noEmit [-p .]`, `npm run typecheck`, `lint`, `tokens`) and
+self-contained drives that use openssl (the PC has it). A step the lane cannot move says why in its first lines
+("remote lane: running on SERVER (...)"); a step that started before a lane change keeps the old rules, so ask again.
+`node <notes>\pc-slots.cjs` (beside heavy-step.cjs) shows every worker's slots, memory, League and the clean clone,
+read only. When a speed-measuring (`--alone`) step is refused because jobs run, the worker starts no new job until it
+has run (the drain rule, 5 minutes fresh).
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
