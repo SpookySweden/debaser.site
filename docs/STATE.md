@@ -45,41 +45,14 @@ working sessions' status notes.
   (about 1,700 files, some hours; then new and changed ones), then old tagging.
 
 ## Sessions now
-One coordinator, the only main session (top level, pinned; the first coordinator and PC setup archived 2026-11-27 at
-Luke's word). Its notes: `coordinator-notes.md` in the group's notes folder (`docs/sessions.md`). Working under it since the
-evening of 2026-11-27, each in its own worktree: BROWSER-FIREFOX (first the key named OWN EYE showing its page inside BROWSER,
-then the Firefox trial and the bookmarks-bar key; hand-over `browser-firefox-handover.md` in the `local_83ffacf4-…` notes folder; then the morning's BROWSER gaps and Luke's two evening choices: an optional ALLOW EVERY SITE key, and OWN WEB
-keeping the pages OWN EYE shows). Done, live and archived
-that day: the book reader's EXPLAIN words (f3a9828), a profile track version's "pause" key in the history really pauses (e6c051f), the room builder (the
-FULL key ccb030a, your own devices' volume 05f4f90, `[ DEVICES ]` 2c51b18), EXPLAIN for profile, settings and the forum, BROWSER's
-review fixes and easy-install items 1 and 2, room sync and the context system. The gaming PC's heavy lane is on again
-since 2026-11-28 (Luke: "league is done we can open the pc switch and use it at full capacity too"). Also working since that
-night, on the lighter model: READER-FIXES (done, live as 3868301: no EXPLAIN box over the book's page; the place saved on leaving) and (done, live as a8fe1d3 and archived; EXPLAIN-REST-2 followed it: comic studio, character workbench, animate, beatbox, done and live as bd99483; EXPLAIN-REST-3, the last areas, done and live 2026-11-28, so every key now has its hover words (none left; shown
-only while `[ EXPLAIN ]` in PREFERENCES is on, off by default; `Temp/check-explain.cjs` fails a new key without them); and
-FULL-RUN-DUE, done and live as 46d286c: the quick checks stop demanding the whole suite because of the one check that is red on purpose; and
-STARFIELD-PLAY: pressing a star in the STARFIELD background does something to it, the way chosen in settings, Luke, 2026-11-28:
-"physics inspired some options including laser beams, nudges, drag/throw"; done and live, b0f7e43: NUDGE (as it comes),
-LASER, THROW, PULL, BURST, TIE or OFF; with a mode on, hyperspace takes two presses on empty sky; how it looks not yet
-judged by him); STARFIELDPLUS, a new background beside STARFIELD (which stays as it was): a universe of star systems with
-planets on real orbits, Luke, 2026-11-29: "make it a universe with planets and systems that orbit", "make sure the new one is a
-separate starfield called starfieldplus"; five steps (SPEC-backgrounds.md "STARFIELDPLUS"); steps 1 (the universe), 2 (RUSH
-through an endless cosmos), 3 (FIND: fly to a system, orbit it, follow a planet), 4 (POWERS: fling a system, make suns,
-planets and black holes, a gravity well, novas, collisions, time backwards) and 5 (speed and memory measured,
-faster drawing) are live; STARFIELDPLUS-2, five more steps (Luke, 2026-11-30: "lets make it the best it can be"): step 1
-THE GALAXY live (a band of stars round the sky with a dust lane, far galaxies, star colours and glints; SKY > GALAXY, 0 is
-the old sky), step 2 MOMENTS live (shooting stars, showers, comets, far stars flaring, born on bare desk; SKY > MOMENTS,
-0 is step 1's sky), step 3 CLOSE UP live (a big sun has a surface: darker toward its edge, spots, a turning corona; gas giants striped, rocky ones patched, three rings; no knob, only when a body is big); step 4 DISCOVERY (an atlas of the systems you have flown to, kept in this browser only: a ring on each sun you have been to, UNVISITED, FORGET ATLAS; no knob); step 5 SPEED (no change to the picture, same dot for dot; 60 frames a second in every mode on SERVER and on the gaming PC's RTX 3060; a found system no longer wipes the kept atlas when it comes in the first moment); step 6 PHOTO (LOOK: a PNG of the sky to the downloads) and MUSIC (LOOK, 50: glow and drift swell with what the player bar's sound graph hears; 0 is the old sky); EXPLAIN-REST-1
-(hover words in letters, docs and lore), and ROOM-DEVICE-SYNC (one account's devices in a room staying linked: pause, play, mute,
-and a device that wakes by itself where a browser allows it; Luke, 2026-11-28: "i need this sorted so they are all smoothly
-linked"; first push live: an untouched device starts muted and in step (video) or says SOUND IS WAITING (the music bar
-alone), and no longer pauses the others; second push: devices pulled tight (on a local stand-in 0.03 s apart on a file and
-about 0.11 s on a server film, from 0.33 s and swings to 0.8 s) with a LINING UP line; not yet tried on a real phone or a real
-server film), and INSTALL-APP (debaser.site installable as an app with the yellow text icon; Luke, 2026-11-28:
-"Yes, yellow text icon (Recommended)"; no service worker, no push; done and live, 2b1980e: installed from the browser's own
-menu; not yet tried as a real install on his PC or phone). Decided 2026-11-28 after an interview: no
-server stream for rooms (Luke: "Keep today's way, fix it (Recommended)"); each device keeps playing the media itself, and
-ROOM-DEVICE-SYNC also pulls one account's devices to about a tenth of a second apart (Luke: "Yes, pull them tight (Recommended)")
-and shows a short LINING UP line (the one kept player needed no change in a front tab; a background tab not tested).
+Since 2026-11-30 the board is the current picture, not this paragraph: `npm run board` (one card per request of
+Luke's, in `I:\DEBASER\sessions\board`; `npm run board -- lanes` says who is working where). How it runs:
+`docs/sessions.md`, "Batches" (board, lanes, scouts, question rounds, the night shift), the `batch` skill. One
+coordinator, pinned, on Fable 5.2 since Luke moved to the Ultra plan (2026-11-30); its notes:
+`I:\DEBASER\sessions\coordinator-notes.md`. Builders work in lanes (`frontend`, `backend`, `media`, `browser`,
+`tooling`, `quick`), each in its own worktree. Kept idle on purpose, never archived: BROWSER-FIREFOX (waits for the
+Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sessions did before 2026-11-30: git log and
+the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
 - UP NEXT and YOUR YOUTUBE: `SPEC-up-next.md` (d152f610; Luke's 8 answers of 2026-11-28 in it). 9 steps, one push each. Step 1
