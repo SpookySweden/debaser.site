@@ -83,6 +83,7 @@ const LAYERS = [
   ['z-menu', 'the start menu'],
   ['z-dock', 'a docked window'],
   ['z-banner', "the guest's alarm banner"],
+  ['z-panel-menu', "the side panel's SETTINGS list, open over a docked window"],
   ['z-float', 'the floating video'],
   ['z-popout', 'a pop-out window and its scrim'],
   ['z-overlay', 'a pop-up over a pop-out'],

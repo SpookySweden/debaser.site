@@ -150,7 +150,8 @@ export default function SidebarProfile() {
           </div>
 
           {settingsOpen ? (
-            <div className="fold-body space-y-1 border-t border-ink pt-2" role="menu" aria-label="Profile settings">
+            // On its own layer, with the panel's own fill, so a docked window over the panel (ARCADE) does not cover it (R1130-21).
+            <div className="fold-body relative z-panel-menu space-y-1 border-t border-ink bg-sun-pale pt-2" role="menu" aria-label="Profile settings">
               <Link href="/account" className={MENU_ROW} role="menuitem" onClick={() => setSettingsOpen(false)} {...explain('Goes to your ACCOUNT page: how you sign in, your details, your privacy and security.', 'Where you change your password or the Google account you sign in with.')}>
                 [ ACCOUNT ]
               </Link>
