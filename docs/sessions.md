@@ -174,6 +174,16 @@ no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-
 Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
 ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
 stuck one (3 minutes) is passed over. The tool as it was: `heavy-step.before-fifo.cjs`.
+**Several jobs per worker, ask again, alone (2026-11-30, card R1130-36; Luke: "cpu utilization is low, look into a way to
+fix this and implement it on every device"):** a worker (the gaming PC; later the laptop) takes up to 3 jobs at once, one per
+copy (the clean clone, each group's lane copy), one browser drive on the graphics card at a time, never in a League match.
+The first job always starts as before; a 2nd or 3rd only while the worker's available memory stays 2 GB above what the job
+needs (3 GB for verify/checks, 1.5 GB for a drive or shot). EVERY step the lane can move (`verify:clean` and the full checks
+too) that finds every worker full keeps its ticket and asks again every 20 s (every 2 minutes while no worker answers), and
+moves the moment one can take it. A step that MEASURES speed (60 fps drives, frame timing, a benchmark) gets a worker alone:
+`--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed`. Every step adds
+a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool. The tool as it
+was: `heavy-step.before-many-lanes.cjs` and `remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
@@ -183,8 +193,8 @@ files (never `.env*`) to a per-group copy on the PC (`G:\debaser-worker\lane\<GR
 package-lock.json changes), runs the same command there with mock data sources, and brings the output, the exit code and the
 files it wrote under `Temp/` (shots, stamps) back to your folder. Call it as always: `node "<that folder>\heavy-step.cjs"
 <GROUP> -- <command>`. It prints `heavy-step: remote lane: running on the GAMING PC (second lane) (<why>)` or `... running on
-SERVER (<why>)`. A job on the PC takes no SERVER turn, so SERVER's turn and the PC run side by side (one job at a time on the
-PC); a step waiting for SERVER's turn moves to the PC by itself when it frees up. Drives and shots must name your dev server
+SERVER (<why>)`. A job on the PC takes no SERVER turn, so SERVER's turn and the PC run side by side (up to 3 jobs at once on
+the PC since 2026-11-30, above); a step waiting for SERVER's turn moves to the PC by itself when it can take it. Drives and shots must name your dev server
 (`--base`/`--url http://localhost:<port>`, running on SERVER): the PC reaches it through an SSH reverse tunnel, and Chrome
 there uses the PC's real graphics card (RTX 3060), not software rendering; the output line says so, and WebGL timing and look
 can differ from SERVER's. `checks:changed` goes only when every check it picks needs no database, secret, server or build
@@ -240,15 +250,16 @@ does what" below.
     and local drives/shots on uncommitted work, as in "The gaming PC lane" above; those wide-lane jobs take no SERVER turn.
     Never `checks --only`, `--live`, `--live-check`, `--claim`, dev servers, `capture`, the live site, database, Docker,
     tunnel or engines; never whole sessions.
-  - **Stays on SERVER** when the PC is off, asleep or unreachable (a probe of about 3 seconds), a League match is on
-    the PC, the PC is already running a job, the full checks are asked for and the PC has no `.env.local`/`.env.test`
+  - **Stays on SERVER** (and asks the PC again while it waits for SERVER's turn) when the PC is off, asleep or unreachable
+    (a probe of a few seconds), a League match is on the PC, the PC is full (3 jobs, no memory to spare for another, the
+    same copy or the graphics card in use, or a speed-measuring job has it alone), the full checks are asked for and the PC has no `.env.local`/`.env.test`
     (copied there on 2026-11-27 at Luke's word "Yes, copy them", relayed by PC setup; its probe says `checksReady`), or
     the off switch is set: a file `remote-lane.off` beside
     `heavy-step.cjs` (everything stays on SERVER while it exists).
-  - **Goes to the PC** when SERVER's memory is over 60% in use (Luke's ceiling) or another heavy step holds SERVER's
-    turn. Otherwise the two take turns (`remote-lane.next` beside the script remembers whose turn is next).
-  - **Failures:** if SSH drops part-way, or the PC reports it is busy or its setup failed, the step re-runs on SERVER by
-    itself. A real verify or check failure on the PC comes back as a failure, like one on SERVER.
+  - **Goes to the PC** whenever it can take the step (PC first since 2026-11-28; SERVER's memory and turn are only
+    named in the reason line).
+  - **Failures:** if SSH drops part-way, or the PC reports it is busy or its setup failed, the step goes back to its
+    place in SERVER's queue and keeps asking the PC. A real verify or check failure on the PC comes back as a failure, like one on SERVER.
   - **How it runs:** the exact commit goes to the PC as a git bundle over `scp`, into the PC's own clean clone
     `G:\debaser-worker\repo` (on the PC's SSD), and `G:\debaser-worker\run-job.cjs` there runs the same steps as on
     SERVER (its source is `C:\DEBASER-SETUP\pc-worker\run-job.cjs` on SERVER). Full speed on the PC; if a League match
