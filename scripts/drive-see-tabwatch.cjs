@@ -72,7 +72,7 @@ function silence(seconds) {
     const host = request.headers.host.split(':')[0];
     const url = new URL(request.url, `https://${host}`);
     const html = { 'content-type': 'text/html' };
-    if (url.pathname === '/tone.wav') return answer.writeHead(200, { 'content-type': 'audio/wav', 'accept-ranges': 'none' }).end(tone);
+    if (url.pathname === '/tone.wav') return answer.writeHead(200, { 'content-type': 'audio/wav', 'accept-ranges': 'none', 'content-length': tone.length }).end(tone);
     if (host === 'www.machinesite.test') return answer.writeHead(200, html).end('<title>TOP</title><p>BROWSER</p>');
     if (host === 'soundcloud.com') {
       // A sound never put on the page, as SoundCloud plays: only the browser's media keys know it plays.
@@ -262,7 +262,9 @@ function silence(seconds) {
 
     console.log('\nT6: handed again until taken');
     const again = await say({ see: 'tab-watches' });
-    ok(again?.mark === first.mark && JSON.stringify(again.lines) === JSON.stringify(first.lines), 'asked again: the same hand-over, the same mark');
+    // The extension's storage keeps a line's keys in its own order: the same line, compared key by key.
+    const same = (lines) => JSON.stringify((lines ?? []).map((line) => Object.fromEntries(Object.entries(line).sort(([a], [b]) => a.localeCompare(b)))));
+    ok(again?.mark === first.mark && same(again.lines) === same(first.lines), `asked again: the same hand-over, the same mark (first ${first?.mark} ${same(first?.lines)}; again ${JSON.stringify(again)})`);
     await say({ see: 'tab-watches-taken', mark: 'not-it-1' });
     ok((await say({ see: 'tab-watches' }))?.mark === first.mark, 'told another mark was taken: still held');
     await say({ see: 'tab-watches-taken', mark: first.mark });
