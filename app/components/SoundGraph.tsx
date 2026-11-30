@@ -42,6 +42,7 @@ import { PLATE_ON_BLACK } from '../lib/ui/controls';
 import { floatingClock, floatingState, subscribeToFloating, subscribeToFloatingClock } from '../lib/ui/floating-player';
 import { soundTrack, tapSound } from '../lib/watch/audio-tap';
 import { remoteSound, roomScreenSound, subscribeToRemoteSound, subscribeToRoomScreenSound } from '../lib/audio/room-screen-sound';
+import { sharedAudioContext } from '../lib/audio/shared-audio';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { explain } from '../lib/ui/explain';
 
@@ -161,19 +162,19 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
     relayFailed: string | null;
   } | null>(null);
 
-  // The bar folded away, or a stream room's strip took its place: the ears go with it, so the relay stops fetching and the
-  // audio context is closed (a remount makes new ones).
+  // The bar folded away, or a stream room's strip took its place: the ears go with it, so the relay stops fetching and
+  // this graph's nodes are let go. The sound engine is the page's one, shared (R1130-23), so it is never closed here.
   useEffect(
     () => () => {
       const kept = ears.current;
       if (kept === null) return;
       kept.node?.disconnect();
+      kept.relayNode?.disconnect();
       if (kept.relay !== null) {
         kept.relay.pause();
         kept.relay.removeAttribute('src');
         kept.relay.load();
       }
-      void kept.context.close().catch(() => undefined);
       ears.current = null;
     },
     [],
@@ -234,7 +235,8 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
 
     const makeEars = () => {
       if (ears.current !== null) return ears.current;
-      const context = new AudioContext();
+      // The page's one sound engine, shared with the other graph and the talking blips (R1130-23).
+      const context = sharedAudioContext() ?? new AudioContext();
       const analyser = context.createAnalyser();
       analyser.fftSize = FFT;
       analyser.smoothingTimeConstant = 0.5;

@@ -2,7 +2,7 @@
  * Drives the music bar's sound graph and LOVE BUZZ on arrival in a real browser (PLAYERBAR, Luke's second list,
  * 2026-11-16), on a LOCAL mock dev server (core.md, "Test locally"): no sign-in, no database.
  *
- *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,hear,extension,asleep,rooms,float,stream,room,strip,tab,relay,youtube]
+ *   node scripts/drive-sound-graph.cjs --base http://localhost:<port> [--out Temp/browse/playerbar] [--only buzz,graph,outside,hear,extension,asleep,rooms,float,stream,room,strip,shared,tab,relay,youtube]
  *
  * The anything-playing sections (BAR-GRAPH, Luke 2026-11-29: "anything playing through the site") answer two outside
  * hosts themselves, one that allows the page to hear its files and one that refuses (no Access-Control-Allow-Origin):
@@ -33,6 +33,8 @@
  *           [ HEAR ] asks the extension first: the key says [ NOW PRESS THE D ICON ] and no share prompt comes; the toolbar press
  *           and the graph draws the extension's levels; the line gone and the key is back; pressed again while it waits, the
  *           browser's own share instead.
+ *   shared  (R1130-23) the bar's graph hears its song, then your room's strip graph hears a video file: the page made ONE
+ *           sound engine (AudioContext) for both (counted by wrapping the page's AudioContext; two before the sharing).
  *   relay   the site's relay of a YouTube video's sound, played into an analyser in the page: 206 slices, sound heard,
  *           and a seek past the first slice still plays (the second slice).
  *   youtube a YouTube video from MEDIA in the floating player with the bar quiet: the graph listens to the relay.
@@ -49,7 +51,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3317');
 const OUT = opt('--out', join('Temp', 'browse', 'playerbar'));
-const ONLY = opt('--only', 'buzz,graph,outside,hear,extension,asleep,rooms,float,stream,room,strip,tab,relay,youtube').split(',');
+const ONLY = opt('--only', 'buzz,graph,outside,hear,extension,asleep,rooms,float,stream,room,strip,shared,tab,relay,youtube').split(',');
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -368,6 +370,49 @@ async function room(browser) {
   assert.ok(contrast.worst >= 4.5, `every word 4.5:1 over what was drawn (worst ${contrast.worst.toFixed(2)}, words in ${contrast.inks.join(' / ')})`);
   pass(`worst contrast over the drawn pixels ${contrast.worst.toFixed(2)}:1 (words in ${contrast.inks.join(' / ')})`);
   await page.locator('[data-stream-bar-screen]').screenshot({ path: join(OUT, 'room-strip.png') });
+  await context.close();
+}
+
+/** Counts every sound engine (AudioContext) the page makes, whoever makes it: wrapped here, apart from the site's code. */
+const COUNT_CONTEXTS = `
+  (() => {
+    const Real = window.AudioContext;
+    window.__contexts = 0;
+    if (!Real) return;
+    window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__contexts += 1; } };
+  })();
+`;
+
+/**
+ * R1130-23, one shared sound engine (`app/lib/audio/shared-audio.ts`): the bar's graph hears its song, then a video file
+ * opens your room and the strip's own graph hears that. Both graphs listen through ONE engine made on the page (each made
+ * its own before: two).
+ */
+async function shared(browser) {
+  console.log('one sound engine for both graphs');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  asks.length = 0;
+  await serveHere(context);
+  await context.addInitScript(SONGS);
+  await context.addInitScript(ROOM_SEED);
+  await context.addInitScript(KEEP_AUDIO);
+  await context.addInitScript(COUNT_CONTEXTS);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => note(`page error: ${error.message}`));
+  await openRoomPage(page);
+  await page.waitForFunction(() => /ALLOWED SONG/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
+  await playBar2(page);
+  await onSong(page, 'song-a.wav', 'the allowing host');
+  const bar = await graphOn(page, 'bar');
+  pass(`the bar's graph hears its song (level ${bar.level}); sound engines made so far: ${await page.evaluate(() => window.__contexts)}`);
+  await pressRow(page, 'ALLOW CLIP');
+  await onClip(page, 'clip-a.wav', 'your room');
+  await page.waitForSelector('[data-stream-bar-screen]', { timeout: 30000 });
+  const strip = await graphOn(page, 'video', 20000);
+  pass(`your room's strip took the bar's place and its graph hears the video file (level ${strip.level})`);
+  const made = await page.evaluate(() => window.__contexts);
+  assert.equal(made, 1, `both graphs listen through one sound engine (the page made ${made})`);
+  pass('both graphs listened through ONE sound engine made on the page');
   await context.close();
 }
 
@@ -1290,7 +1335,7 @@ async function stream(browser) {
       await roomBrowser.close();
     }
   }
-  const media = [['outside', outside], ['hear', hear], ['extension', extension], ['asleep', asleep], ['rooms', rooms], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
+  const media = [['outside', outside], ['hear', hear], ['extension', extension], ['asleep', asleep], ['rooms', rooms], ['shared', shared], ['float', float], ['stream', stream]].filter(([name]) => ONLY.includes(name));
   if (media.length > 0) {
     const hosts = await startHosts();
     const mediaBrowser = await chromium.launch({ executablePath: browserPath, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output', '--no-first-run'] });
