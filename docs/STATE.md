@@ -26,6 +26,10 @@ working sessions' status notes.
   turns with SERVER); off, asleep, busy or in a League match, they stay on SERVER. Off switch
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
+- The PC also runs a free local model (Ollama, qwen2.5-coder:14b, installed 2026-11-30) for one job: `npm run local-tagging`
+  words the old untagged search results and saved items (Luke, 2026-11-30: "Local model tags the old backlog"), by hand for
+  now, only while the PC is idle; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku keeps
+  tagging new items.
 
 ## Sessions now
 One coordinator, the only main session (top level, pinned; the first coordinator and PC setup archived 2026-11-27 at
