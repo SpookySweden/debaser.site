@@ -43,9 +43,8 @@ the task (a one-sentence change needs none; never stall waiting on one):
   map: free, instant) before searching or opening files; `fm_explain` for a long file or a failed log; `fm_summarise`
   for long text. Without those tools: `npm run ask -- explain <file> "question"`,
   `node scripts/free-models/code-map.mjs show <file>`. A failed log: `npm run fm:drafts -- why <log>`. Drafts of docs,
-  tests, repetitive edits and simple fixes (`npm run fm:drafts -- add <edit|fix|docs|test|test-ideas> <files> --ask
-  "..."`; look later with `npm run fm:drafts`) while Claude does the judgement work. Claude plans and reviews: take only as many drafts as can be checked properly, throw a wrong one away rather
-  than patching it, commit nothing unread; free models never commit. "No free model" means carry on without it: never
+  tests, repetitive edits and simple fixes: `npm run fm:drafts` (`docs/commands.md`) while Claude does the judgement
+  work: take only as many as can be checked, throw a wrong one away, commit nothing unread; free models never commit. "No free model" means carry on without it: never
   wait or retry. Keys and `.env*` are refused; database things never leave the house. Hand-overs say what they did and
   saved (`npm run ask -- ledger`).
 - **Parallel work:** subagents for contained reads, side sessions for independent pieces, lighter models wherever they
