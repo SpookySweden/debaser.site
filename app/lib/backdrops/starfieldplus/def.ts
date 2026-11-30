@@ -27,6 +27,7 @@ const DEFAULTS: Values = {
   glow: 50,
   dust: 50,
   nebulae: 35,
+  galaxy: 60,
   size: 2,
   cell: 3,
   colours: 'sky',
@@ -93,6 +94,8 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'glow', tab: 'sky', label: 'GLOW', tip: 'HOW FAR EACH SUN’S LIGHT SPREADS ROUND IT', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
     { kind: 'range', key: 'dust', tab: 'sky', label: 'DUST', tip: 'SPECKS CLOSE BY THAT FLY PAST AS YOU MOVE: HOW MANY', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
     { kind: 'range', key: 'nebulae', tab: 'sky', label: 'NEBULAE', tip: 'GREAT FAINT CLOUDS OF COLOUR AMONG THE SYSTEMS: HOW THICK', min: 0, max: 100, step: 5, unit: '%', party: [0, 80] },
+    // THE GALAXY (STARFIELDPLUS-2 step 1, 2026-11-30): the band round the sky, star colours, far galaxies. 0 is the sky as it was.
+    { kind: 'range', key: 'galaxy', tab: 'sky', label: 'GALAXY', tip: 'THE GALAXY YOU ARE IN: A BAND OF STARS ROUND THE SKY, FAR GALAXIES, STARS IN THEIR COLOURS. 0 HIDES IT', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     { kind: 'range', key: 'size', tab: 'look', label: 'SIZE', tip: 'HOW BIG SUNS, PLANETS AND MOONS ARE DRAWN', min: 1, max: 5, step: 1, unit: '', party: [1, 4] },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG ONE DOT IS ON THE SCREEN. CHANGING IT STARTS THE SKY AGAIN', min: 2, max: 8, step: 1, unit: 'px', party: [2, 5] },
     {

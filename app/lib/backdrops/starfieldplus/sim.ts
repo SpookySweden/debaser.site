@@ -1,6 +1,7 @@
 import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
+import { drawGalaxy } from './galaxy';
 import {
   aimCamera,
   makeUniverse,
@@ -964,6 +965,15 @@ const SETS: Readonly<Record<string, readonly DyeName[]>> = {
   warm: ['vellum', 'daffodil', 'tangerine', 'salmon'],
 };
 
+/**
+ * The far stars by heat once the galaxy is on (step 1 of STARFIELDPLUS-2): blue-white, white, pale, yellow, orange, red, in
+ * about the shares a real sky has to the eye (`STAR_HEAT_OF` is 25 slots, each naming one), and the brightest few glint.
+ */
+const STAR_HEAT: readonly DyeName[] = ['light-blue', 'white', 'vellum', 'daffodil', 'tangerine', 'salmon'];
+const STAR_HEAT_OF = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5];
+const heatDyes = new Uint32Array(STAR_HEAT.length);
+const GLINT = 0.975;
+
 /** A 4 x 4 ordered dither: which cells of a faint glow are lit. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -1083,9 +1093,42 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // WARP 0: no streaks, but a warp jump always streaks a little.
   const trail = Math.max((num(values, 'warp') / 100) * 8, warp * 3);
 
+  // THE GALAXY behind everything (`./galaxy.ts`): its band, its glow, the far galaxies. GALAXY 0 draws none of it and leaves
+  // the far stars as they were.
+  const galaxy = num(values, 'galaxy') / 100;
+  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet });
+
   // The far stars: directions only, so they turn with the camera and never come nearer.
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
-  for (let n = 0; n < starCount; n += 1) {
+  if (galaxy > 0) {
+    // With the galaxy: each star its heat's colour (COLOURS SKY), most faint and a few bright, the brightest with a small glint.
+    for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
+    for (let n = 0; n < starCount; n += 1) {
+      const x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
+      const depth = x * camera.fx + y * camera.fy + z * camera.fz;
+      if (depth < 0.05) continue;
+      const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
+      const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
+      if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+      const tone = state.starTone[n];
+      const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin(state.t * (3 + tone * 7) + tone * 40));
+      const bright = (tone * 13) % 1;
+      const base = chosen === 'sky' ? heatDyes[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]] : fromSet(tone);
+      const [px, py] = [Math.floor(sx), Math.floor(sy)];
+      const i = py * w + px;
+      pixels[i] = mix(black, base, (0.14 + 0.6 * bright ** 2.2) * flicker);
+      if (bright > GLINT && px > 0 && px < w - 1 && py > 0 && py < h - 1) {
+        // The glint: the four cells round it, fainter, and its middle nearly white.
+        pixels[i] = mix(base, white, 0.5 * flicker);
+        const arm = mix(black, base, 0.35 * flicker);
+        pixels[i - 1] = arm;
+        pixels[i + 1] = arm;
+        pixels[i - w] = arm;
+        pixels[i + w] = arm;
+      }
+    }
+  }
+  for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {
     const x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
     const depth = x * camera.fx + y * camera.fy + z * camera.fz;
     if (depth < 0.05) continue;

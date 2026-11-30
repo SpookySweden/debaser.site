@@ -292,6 +292,32 @@ As built, step 5 (speed and polish; Luke: "make it run extremely well"):
   that a press doesn't move; nothing scrolls sideways at 390 wide; the settings sheet fits 1366 x 768 whole; an untouched
   sandbox runs nothing. The background stays on the page's own thread: at about 3 ms a frame a worker thread isn't needed.
 
+### STARFIELDPLUS-2, five more steps (2026-11-30)
+Luke (to the coordinator): "i really like the starfieldplus vibe at the moment, coordinate 5 more steps to imrpove it
+recursively, i can see a lot more potential in this and i am sure you can too so lets make it the best it can be". Recursively:
+each step is picked by looking at the last one's result (what is weakest, or has the most untapped potential); the vibe he
+likes is kept (same inks, pixel feel, calm drift by default). The plan as it stood at the start: 1 THE GALAXY, 2 MOMENTS (rare
+events in the drift), 3 CLOSE UP (what a visit shows), 4 DISCOVERY (systems remembered, a clean still of the sky), 5 SPEED.
+
+As built, step 1 (THE GALAXY; picked because round one's shots showed most of the screen as an even grey sprinkle, so the
+universe read flat; `app/lib/backdrops/starfieldplus/galaxy.ts`):
+- **What you see:** the sky behind the systems has a shape. A band of faint stars runs right round the sky (the galaxy the
+  universe sits in, seen from inside), aslant across the view when you face it, thicker and warmer toward its heart, bluer out
+  along it, with star clouds along it and a dark lane of dust down its middle. Its glow is an ordered dither on every other
+  cell, as the nebulae are, so it stays pixels, never a smooth wash. Nine far galaxies hang off the band: small tilted dithered
+  ovals with a bright core. The far stars take their heat's colour (blue-white, white, pale, yellow, orange, red; COLOURS SKY),
+  most faint and a few bright, the brightest glinting with a small plus. All of it is at infinity, like the far stars: it turns
+  as you look round, glides in RUSH and never comes nearer.
+- **GALAXY**, a new knob in SKY (0 to 100, 60 to start with): how strong. **GALAXY 0 is the sky as it was, dot for dot**
+  (checked against fingerprints of step 5's pictures). Every look has GALAXY 60, POP too: the knob didn't exist when Luke saved
+  POP, every knob he set is as he set it, and GALAXY 0 brings back POP's old sky (the coordinator's call, 2026-11-30).
+- Simulated, per the art rule: every star, the band and the far galaxies come from the same seeded generator; nothing drawn
+  by hand, no picture, no outside image.
+- **How:** the band is 24,000 seeded stars in 64 stretches along it, and a picture only looks at the stretches in front of
+  it; the glow is worked out exactly every 16 cells along a row and in a straight line between (it changes slowly), and rows
+  well off the band are skipped. Measured in Node at 1920 x 1080 (640 x 360 dots), the galaxy alone, fastest of seven passes
+  over a drift: about 0.8 ms a frame at GALAXY 60 and 0.9 at 100, while SERVER was running a game.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

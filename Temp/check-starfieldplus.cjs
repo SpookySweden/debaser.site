@@ -11,7 +11,7 @@
  * jump; long runs stay finite); knobs, looks and parties in range; and what a step and a picture cost at 1920 x 1080.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -723,6 +723,132 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.deepEqual(STARFIELD_PLUS_DEF.actions.filter((a) => a.tab === 'powers').map((a) => a.id), ['nova', 'hole', 'shower', 'clear'], 'its keys');
 }
 
+/* ------------------------------------------------------------------ 7. THE GALAXY (STARFIELDPLUS-2 step 1, 2026-11-30) */
+{
+  const G = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+  const crypto = require('node:crypto');
+  // GALAXY 0 is the sky of step 5 (a634c9c) dot for dot: these fingerprints were taken from that code, before the galaxy.
+  const STEP5 = ['44de4ac41301e4fb', '7edc508483af2513', '3e7c274c5cecd0ee', '62ef8f44413dea01'];
+  const cases = [{}, { colours: 'rainbow', stars: 1200, twinkle: 60 }, { mode: 'rush', speed: 80, nebulae: 60, dust: 80 }, { colours: 'white', size: 5, glow: 100 }];
+  const fixed = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+  const printOf = (changes) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const st = ST.newStars(W, H);
+    const px = new Uint32Array(W * H);
+    for (let n = 0; n < 40; n += 1) ST.stepStars(st, v, fixed);
+    ST.renderStars(st, v, px, palette);
+    return crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
+  };
+  assert.deepEqual(cases.map((c) => printOf({ ...c, galaxy: 0 })), STEP5, 'GALAXY 0: the same sky as before, dot for dot');
+  assert.notEqual(printOf({ galaxy: 60 }), STEP5[0], 'GALAXY 60 changes it');
+
+  // The knob: in SKY, 0 to 100, 60 to start with, and every look has it at 60 (POP too: Luke's own knobs, plus the galaxy).
+  const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'galaxy');
+  assert.ok(knob && knob.tab === 'sky' && knob.min === 0 && knob.max === 100, 'a GALAXY knob in SKY, 0 to 100');
+  assert.equal(SD.galaxy, 60, 'GALAXY 60 to start with');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.galaxy, 60, `look ${lk.id} has GALAXY 60`);
+
+  // A camera looking straight at a direction.
+  const looking = (d) => {
+    const cam = U.newCamera();
+    cam.focal = 300;
+    cam.yaw = Math.atan2(d.x, d.z);
+    cam.pitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
+    U.aimCamera(cam);
+    return cam;
+  };
+  const { N, A } = G.BAND_FRAME;
+  const [gw, gh] = [640, 360];
+  const sky = { sky: true, set: () => E.pixel(255, 255, 255) };
+  const galaxyLit = (cam, amount) => {
+    const px = new Uint32Array(gw * gh);
+    G.drawGalaxy(cam, gw, gh, px, amount, palette, sky);
+    return lit(px);
+  };
+  // The band: looking along it (at its heart, and a quarter turn round) is crowded; looking square away from it is not.
+  const B = { x: N.y * A.z - N.z * A.y, y: N.z * A.x - N.x * A.z, z: N.x * A.y - N.y * A.x };
+  const heart = galaxyLit(looking(A), 1);
+  const along = galaxyLit(looking(B), 1);
+  const pole = galaxyLit(looking(N), 1);
+  const otherPole = galaxyLit(looking({ x: -N.x, y: -N.y, z: -N.z }), 1);
+  assert.ok(along > 3 * Math.max(1, pole, otherPole) && heart > along, `GALAXY 100: the band crowds the sky along it (heart ${heart}, along ${along}) and not square away from it (${pole}, ${otherPole})`);
+  assert.equal(galaxyLit(looking(A), 0), 0, 'GALAXY 0 draws nothing of it');
+  // Its stars lie in the band, and fewer in the dust lane down its middle than just beside it.
+  const band = G.bandStars();
+  let inBand = 0, inLane = 0, besideLane = 0;
+  for (let n = 0; n < G.MOST_BAND; n += 1) {
+    const height = band.dirs[n * 3] * N.x + band.dirs[n * 3 + 1] * N.y + band.dirs[n * 3 + 2] * N.z;
+    if (Math.abs(height) < 0.3) inBand += 1;
+    if (Math.abs(height - 0.012) < 0.006) inLane += 1;
+    if (Math.abs(height - 0.012 - 0.03) < 0.006) besideLane += 1;
+  }
+  assert.ok(inBand > 0.95 * G.MOST_BAND, `the band's stars lie in it (${inBand} of ${G.MOST_BAND})`);
+  assert.ok(inLane < besideLane * 0.75, `a dark lane down its middle (${inLane} stars in it, ${besideLane} beside it)`);
+  // The far sky at GALAXY 0 is as even as it was: as many far stars toward the band as away from it.
+  const farLit = (d) => {
+    const st = ST.newStars(gw, gh);
+    st.camera = looking(d);
+    const px = new Uint32Array(gw * gh);
+    ST.renderStars(st, vals({ galaxy: 0, systems: 20, nebulae: 0, dust: 0 }), px, palette);
+    return lit(px);
+  };
+  const [evenAlong, evenPole] = [farLit(B), farLit(N)];
+  assert.ok(evenAlong < evenPole * 1.6 && evenPole < evenAlong * 1.6, `GALAXY 0: the far stars are even all round (${evenAlong} along, ${evenPole} away)`);
+
+  // The far galaxies: nine, off the band, each drawn as an oval with a bright core where it is.
+  const fars = G.farGalaxies();
+  assert.equal(fars.length, 9, 'nine far galaxies');
+  for (const far of fars) {
+    assert.ok(Math.abs(far.x * N.x + far.y * N.y + far.z * N.z) >= 0.3, 'each off the band');
+    const cam = looking(far);
+    const px = new Uint32Array(gw * gh);
+    G.drawGalaxy(cam, gw, gh, px, 0.6, palette, sky);
+    // (Looked at straight, its middle lands on the corner of four cells, a hair either way.)
+    const core = E.mix(E.pixel(0, 0, 0), palette.white, 0.75);
+    const middle = [0, 1, gw, gw + 1].map((d) => px[(gh / 2 - 1) * gw + gw / 2 - 1 + d]);
+    assert.ok(middle.includes(core), 'its bright core in the middle when looked at');
+    let oval = 0;
+    for (let y = gh / 2 - 12; y < gh / 2 + 12; y += 1) for (let x = gw / 2 - 12; x < gw / 2 + 12; x += 1) if (px[y * gw + x] !== 0) oval += 1;
+    assert.ok(oval >= 6, `and a haze round it (${oval} dots)`);
+  }
+
+  // The far stars in their colours with the galaxy on (COLOURS SKY): several heats in one view, a few glinting.
+  const tints = (amount) => {
+    const st = ST.newStars(gw, gh);
+    st.camera = looking(N);
+    const px = new Uint32Array(gw * gh);
+    ST.renderStars(st, vals({ galaxy: amount, stars: 1200, systems: 20, nebulae: 0, dust: 0, colours: 'sky' }), px, palette);
+    // Which heat each lit dot is nearest to (by its own colour, scaled up to full brightness).
+    const heats = ['light-blue', 'white', 'vellum', 'daffodil', 'tangerine', 'salmon'];
+    const seen = new Set();
+    let glints = 0;
+    for (let i = 0; i < px.length; i += 1) {
+      const p = px[i];
+      if (p === 0) continue;
+      const rgb = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+      const top = Math.max(...rgb, 1);
+      let best = '', bestD = Infinity;
+      for (const name of heats) {
+        const q = palette[name];
+        const qr = [q & 255, (q >>> 8) & 255, (q >>> 16) & 255];
+        const qt = Math.max(...qr, 1);
+        const dd = rgb.reduce((sum, c, j) => sum + (c / top - qr[j] / qt) ** 2, 0);
+        if (dd < bestD) [best, bestD] = [name, dd];
+      }
+      seen.add(best);
+      const x = i % gw;
+      // A glint is a small plus: its four arms lit, its corners not (a far galaxy's haze fills its corners too).
+      const arms = px[i - 1] !== 0 && px[i + 1] !== 0 && px[i - gw] !== 0 && px[i + gw] !== 0;
+      const corners = px[i - gw - 1] !== 0 || px[i - gw + 1] !== 0 || px[i + gw - 1] !== 0 || px[i + gw + 1] !== 0;
+      if (x > 0 && x < gw - 1 && arms && !corners) glints += 1;
+    }
+    return { heats: seen.size, glints };
+  };
+  const coloured = tints(60);
+  assert.ok(coloured.heats >= 5, `GALAXY on: far stars in ${coloured.heats} heats`);
+  assert.ok(coloured.glints >= 3, `and a few glint (${coloured.glints})`);
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -747,14 +873,14 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const mean = Number(process.hrtime.bigint() - start) / 1e6 / frames;
   console.log(`  cost at 1920x1080 (640x360 dots): ${mean.toFixed(2)} ms a frame on average, worst ${worst.toFixed(2)} ms (budget 8)`);
   assert.ok(mean < 8, `a step and a picture under 8 ms on average (${mean.toFixed(2)})`);
-  const rushValues = vals({ mode: 'rush', speed: 100, dust: 100, nebulae: 100, warp: 100 });
+  const rushValues = vals({ mode: 'rush', speed: 100, dust: 100, nebulae: 100, warp: 100, galaxy: 100 });
   const t0 = process.hrtime.bigint();
   for (let n = 0; n < frames; n += 1) {
     engine.step(state, rushValues, env);
     engine.render(state, rushValues, pixels, palette, env);
   }
   const rushMean = Number(process.hrtime.bigint() - t0) / 1e6 / frames;
-  console.log(`  cost of a full rush (dust, nebulae, streaks all up): ${rushMean.toFixed(2)} ms a frame on average`);
+  console.log(`  cost of a full rush (dust, nebulae, streaks all up, GALAXY 100): ${rushMean.toFixed(2)} ms a frame on average`);
   assert.ok(rushMean < 8, `a full rush under 8 ms a frame (${rushMean.toFixed(2)})`);
   // A busy sandbox: five showers and two black holes thrown in, drifting.
   const busy = engine.init(env, values);
@@ -778,4 +904,5 @@ console.log('  camera    : ahead is the middle, right, up, behind not drawn');
 console.log('  rush      : picks up from the drift, builds and eases speed, endless, REVERSE, STEER, DUST, WARP, NEBULAE');
 console.log('  find      : NEAREST arrives and faces the sun, turns by itself and by a drag, zoom held, FOLLOW keeps up, a press picks, NEXT tours, A BIG ONE, WIDE flies back, RUSH');
 console.log('  powers    : untouched costs nothing, FLING holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
+console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

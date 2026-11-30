@@ -12,6 +12,7 @@
  *      background running) on the same page;
  *   3. a press on the bare desk is a warp jump (the picture changes far more in a moment than drifting does);
  *   4. the settings window has its sections and knobs, and fits at 1366 x 768 with no scrolling;
+ *   4a. GALAXY (STARFIELDPLUS-2 step 1): its knob, and at 100 more of the sky lit than at 0;
  *   4b. RUSH: it flies far faster than drifting, still fills the view after a long flight, what it costs, and calms back to DRIFT;
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
@@ -201,6 +202,20 @@ async function main() {
     const withOrbits = (await census(page, 'i')).lit;
     assert.ok(withOrbits > without, `ORBITS 100 dots in more than ORBITS 0 (${withOrbits} against ${without})`);
     pass(`ORBITS: ${without} cells lit at 0, ${withOrbits} at 100`);
+    // GALAXY (STARFIELDPLUS-2 step 1): 0 is the old even sky; up, the band, the far galaxies and the glinting stars add to it.
+    // (Read from the background's canvas alone; the far stars glint and the band's dots fill in wherever it is in view.)
+    assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="galaxy"]`).count() > 0, true, 'a galaxy knob');
+    await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('0');
+    await sleep(600);
+    await keep(page, 'g0');
+    const noGalaxy = (await census(page, 'g0')).lit;
+    await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('100');
+    await sleep(600);
+    await keep(page, 'g1');
+    const fullGalaxy = (await census(page, 'g1')).lit;
+    assert.ok(fullGalaxy > noGalaxy, `GALAXY 100 lights more of the sky than GALAXY 0 (${fullGalaxy} against ${noGalaxy})`);
+    pass(`GALAXY: ${noGalaxy} cells lit at 0, ${fullGalaxy} at 100`);
+    await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('60');
 
     console.log('RUSH');
     await page.locator(`${WINDOW} [data-backdrop-knob="mode-rush"]`).click();
@@ -232,7 +247,11 @@ async function main() {
     assert.ok(/AT [A-Z]/.test(at), `NEAREST flies to a system the window names (${at.replace(/\s+/g, ' ')})`);
     await shot(page, 'find-nearest');
     pass(`NEAREST: ${at.match(/AT [A-Z0-9 -]+/)[0].trim()}`);
-    // A drag on the bare desk turns the view faster than it turns by itself.
+    // A drag on the bare desk turns the view faster than it turns by itself. PRESS goes to LOOK for it: with FLING (the
+    // default) a press near one of the other suns grabs that system, and while something is held the view does not turn
+    // at all (STARFIELDPLUS-2 step 1 caught this: where NEAREST lands decides whether a sun sits under the drag).
+    await page.locator(`${WINDOW} [data-backdrop-knob="press-look"]`).click();
+    await sleep(200);
     const edge = Math.max(20, frame.x / 2);
     await keep(page, 'p');
     await sleep(400);
@@ -250,6 +269,7 @@ async function main() {
     const dragged = await shifted(page, 'r', 's');
     assert.ok(dragged > resting * 1.3, `a drag turns the view (${dragged} cells came or went, against ${resting} resting)`);
     pass(`drag: ${dragged} cells come or go in a drag, against ${resting} in the same time resting`);
+    await page.locator(`${WINDOW} [data-backdrop-knob="press-fling"]`).click();
     // The wheel brings it nearer: the sun and its paths take up more of the picture.
     await keep(page, 't');
     const farOff = (await census(page, 't')).lit;
