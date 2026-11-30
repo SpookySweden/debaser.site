@@ -100,7 +100,8 @@ did and what it saved (the ledger has the numbers).
 5. Gemini, Groq, OpenRouter providers (each live once Luke has pasted its key; absent until then).
 6. Plain-English changelog (after each deploy) and Nightly bug hunt (that day's changes, likely bugs listed for the
    coordinator); Lore consistency reader (suggestions only, lore text never changed, local GPU only).
-7. Admin page `/admin/free-models` (Luke only): dashboard (jobs today, providers, time, plan usage saved, GPU busy and
+7. (Built as `/admin/ops`, with THE BOARD of requests as its first panel and NO database table: the coordinator, 2026-11-30;
+   the page reads SERVER's own files, and the mock accounts read `app/lib/ops/fixtures/`.) Admin page `/admin/free-models` (Luke only): dashboard (jobs today, providers, time, plan usage saved, GPU busy and
    paused hours), changelog by day, bug-hunt and lore lists. DATABASE: its table needs Luke's OK first, described in
    plain English. Mock and Supabase repositories both.
 8. Search words for MEDIA: re-word items Haiku tagged weakly, then books and songs. DATABASE: Luke's OK of 2026-11-30

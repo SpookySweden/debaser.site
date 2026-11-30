@@ -10,8 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { mapOne, staleFiles } from './code-map.mjs';
+import { codeFiles, mapOne, staleFiles } from './code-map.mjs';
 import { alone, queueAt, workOne } from './drafts.mjs';
+import { bugHunt, changelog, lore } from './nightly.mjs';
+import { saveMapStatus, watchCard } from './ops-record.mjs';
 import { gamingPc } from './pc.mjs';
 import { localProvider, takeGpu } from './providers.mjs';
 import { makeState } from './state.mjs';
@@ -52,19 +54,27 @@ export async function taggingRound({ pc, state, run = () => spawnSync(process.ex
 
 /**
  * Maps one file whose entry is missing or out of date. A file the model fails on twice is passed over until the filler
- * starts again, so one bad file never holds up the rest.
+ * starts again, so one bad file never holds up the rest. One miss is often just a session's question holding the card,
+ * so the job only rests after three in a row: the card is not to stand idle (Luke, 2026-11-30).
  */
-export async function mapRound({ board, root, failed, stale = staleFiles, map = mapOne }) {
-  const file = stale(board.state, root).find((candidate) => (failed.get(candidate.hash) ?? 0) < 2);
+export async function mapRound({ board, root, failed, stale = staleFiles, map = mapOne, left = () => {} }) {
+  const waiting = stale(board.state, root);
+  left(waiting.length);
+  const file = waiting.find((candidate) => (failed.get(candidate.hash) ?? 0) < 2);
   if (!file) return false;
   const result = await map(board, file, root);
-  if (result !== 'no model') return true;
+  if (result !== 'no model') {
+    failed.delete('in a row');
+    return true;
+  }
   failed.set(file.hash, (failed.get(file.hash) ?? 0) + 1);
-  return false;
+  const inARow = (failed.get('in a row') ?? 0) + 1;
+  failed.set('in a row', inARow < 3 ? inARow : 0);
+  return inARow < 3;
 }
 
 /**
- * The jobs in order (queued drafts, code map, then tagging); the first that has work does one piece of it, and a job with
+ * The jobs in order (queued drafts, the changelog and nightly lists, code map, then tagging); the first that has work does one piece of it, and a job with
  * nothing to do is left alone for a while. `holdsCard`: the filler takes the card's lock for it. Drafts and the code map
  * must not: they ask through the switchboard, and the local provider takes the lock itself.
  */
@@ -80,7 +90,11 @@ export function makeJobs({ pc, state, board, root = ROOT }) {
   };
   return [
     { name: 'drafts', holdsCard: false, restMinutes: 1, run: () => alone(queue, draft) },
-    { name: 'code map', holdsCard: false, restMinutes: 10, run: () => mapRound({ board, root, failed }) },
+    // The /admin/ops lists. Each says at once when it has nothing due, so they come before the long code map.
+    { name: 'changelog', holdsCard: false, restMinutes: 30, run: () => changelog({ board, root }) },
+    { name: 'bug hunt', holdsCard: false, restMinutes: 30, run: () => bugHunt({ board, root }) },
+    { name: 'lore', holdsCard: false, restMinutes: 120, run: () => lore({ board, root }) },
+    { name: 'code map', holdsCard: false, restMinutes: 10, run: () => mapRound({ board, root, failed, left: (n) => saveMapStatus(state.dir, n, codeFiles(root).length) }) },
     { name: 'tagging', holdsCard: true, restMinutes: 60, run: () => taggingRound({ pc, state }) },
   ];
 }
@@ -153,7 +167,13 @@ async function main() {
   const board = makeSwitchboard({ state, providers: [localProvider({ stateDir: state.dir })] });
   const jobs = makeJobs({ pc, state, board });
   console.log(`filler: started (${jobs.map((job) => job.name).join(', ')})`);
-  await fill({ state, pc, jobs, once: process.argv.includes('--once') });
+  // The card's day, minute by minute, for the /admin/ops page.
+  const unwatch = watchCard({ dir: state.dir, pc });
+  try {
+    await fill({ state, pc, jobs, once: process.argv.includes('--once') });
+  } finally {
+    unwatch();
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();

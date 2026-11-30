@@ -214,14 +214,18 @@ const put = (path, content) => {
 
   const { makeJobs, mapRound } = await load('filler.mjs');
   const jobs = makeJobs({ pc: roundPc('lent'), state, board: { state }, root: repo });
-  ok('the filler does drafts, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,code map:false,tagging:true');
+  ok('the filler does drafts, maps code, then tags; only tagging takes the lock itself', jobs.map((job) => `${job.name}:${job.holdsCard}`).join() === 'drafts:false,changelog:false,bug hunt:false,lore:false,code map:false,tagging:true');
   const tried = [];
   const missed = new Map();
   const pile = [{ path: 'a.ts', hash: '1' }, { path: 'b.ts', hash: '2' }];
   const mapStep = (result) => mapRound({ board: { state }, root: repo, failed: missed, stale: () => pile, map: async (_, file) => (tried.push(file.path), result(file)) });
   const bad = (file) => (file.path === 'a.ts' ? 'no model' : 'done');
   const steps = [await mapStep(bad), await mapStep(bad), await mapStep(bad)];
-  ok('a file the model fails on twice is passed over', tried.join() === 'a.ts,a.ts,b.ts' && steps.join() === 'false,false,true', `${tried} ${steps}`);
+  ok('a file the model fails on twice is passed over, and one miss does not put the card to rest', tried.join() === 'a.ts,a.ts,b.ts' && steps.join() === 'true,true,true', `${tried} ${steps}`);
+  const away = new Map();
+  const gone = [];
+  for (let n = 0; n < 3; n += 1) gone.push(await mapRound({ board: { state }, root: repo, failed: away, stale: () => [{ path: 'c.ts', hash: `c${n}` }], map: async () => 'no model' }));
+  ok('three misses in a row mean the card is not to be had: rest', gone.join() === 'true,true,false', `${gone}`);
   ok('nothing left to map is not work', (await mapRound({ board: { state }, root: repo, failed: missed, stale: () => [], map: async () => 'done' })) === false);
 
   const { fill, onlyOne } = await load('filler.mjs');

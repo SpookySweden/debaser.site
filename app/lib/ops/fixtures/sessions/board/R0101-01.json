@@ -1,0 +1,10 @@
+{
+  "id": "R0101-01",
+  "state": "done",
+  "title": "Example: a finished thing",
+  "words": "MADE UP FOR A LOCAL RUN: not a real request.",
+  "size": "S",
+  "lane": "frontend",
+  "updated": "2026-01-01T10:01:00.000Z",
+  "commit": "abc1234def"
+}

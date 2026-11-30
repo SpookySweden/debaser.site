@@ -45,6 +45,8 @@ const LIMIT = flag('--limit', 100);
 const MINUTES = flag('--minutes', 150);
 
 const say = (text) => console.log(text);
+/** What it is doing, for the failure line. */
+let stage = 'starting';
 const ssh = (command, input) => spawnSync('ssh', [HOST, command], { encoding: 'utf8', timeout: 30_000, windowsHide: true, input });
 
 function notFree(why) {
@@ -127,10 +129,12 @@ async function main() {
   if (used > MAX_VRAM_MB) notFree(`the graphics card already holds ${used} MiB (over ${MAX_VRAM_MB})`);
   say(`PC free (graphics card ${used} MiB). Limit ${LIMIT}${DRY ? ', dry run' : ''}.`);
 
+  stage = 'loading the site code';
   const jiti = createJiti(import.meta.url, { interopDefault: true });
   const { cleanWords, makeTaggingStore, requestFor } = await jiti.import(join(ROOT, 'app/lib/web/tagging.ts'));
   const { readSeenItems } = await jiti.import(join(ROOT, 'app/lib/web/seen-items.ts'));
 
+  stage = 'reading the settings and the lock';
   const e = env();
   const db = createClient(e.NEXT_PUBLIC_SUPABASE_URL, e.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const lock = readLock();
@@ -150,6 +154,7 @@ async function main() {
   let asked = 0;
   const started = Date.now();
   try {
+    stage = 'starting the model';
     // 2. Start Ollama (5-minute unload), then the tunnel.
     const startScript = readFileSync(join(HERE, 'host', 'start-ollama.ps1'), 'utf8');
     const start = ssh('powershell -NoProfile -Command -', startScript);
@@ -167,6 +172,7 @@ async function main() {
     while (tagged.length < LIMIT && Date.now() < deadline) {
       const want = Math.min(500, Math.max(10, LIMIT - tagged.length) + rejected.size);
       let fromSaved = true;
+      stage = 'taking the waiting items';
       let round = (await store.untagged(want)).filter((item) => !rejected.has(item.id) && !tagged.some((t) => t.id === item.id));
       if (round.length === 0) {
         fromSaved = false;
@@ -180,6 +186,7 @@ async function main() {
         break;
       }
       const rows = [];
+      stage = 'asking the model';
       for (const item of round) {
         if (Date.now() > deadline) break;
         asked += 1;
@@ -199,6 +206,7 @@ async function main() {
           say(`  skip ${item.title.slice(0, 60)}  (${verdict.reject})`);
         }
       }
+      stage = 'saving';
       if (rows.length > 0 && !DRY) {
         if (fromSaved) {
           // A saved item has no tag row until something sends it: web_tag_save only updates existing rows. Sent and saved at once, so
@@ -229,7 +237,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  // Never print an error's text: it could carry the lock.
-  say(`FAILED: ${error instanceof Error ? error.name + (/^(LOCK_UNAVAILABLE|TAGGING_DATABASE)$/.test(error.message) ? ` ${error.message}` : '') : 'unknown'}`);
+  // Never print an error's text: it could carry the lock. Where it happened is safe to say.
+  say(`FAILED: ${error instanceof Error ? error.name + (/^(LOCK_UNAVAILABLE|TAGGING_DATABASE)$/.test(error.message) ? ` ${error.message}` : '') : 'unknown'} while ${stage}`);
   process.exitCode = 1;
 });

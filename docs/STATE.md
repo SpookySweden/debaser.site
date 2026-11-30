@@ -32,7 +32,7 @@ working sessions' status notes.
   keeps tagging new items. Why gemma4 (2026-11-30): 19 of 20 code questions right against qwen2.5-coder's 18 and
   2.5 times faster; on the same 20 untagged items it worded 16, qwen2.5-coder 1 (qwen mostly repeated the title, so the
   first 2,000 items tagged that day by qwen were the ones that passed its rules).
-- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-5 of 8: `npm run ask`, `npm run fm:drafts` (routine drafts
+- FREE MODELS (`SPEC-free-models.md`, 2026-11-30), steps 1-7 of 8: `npm run ask`, `npm run fm:drafts` (routine drafts
   queued for a free model, back as a patch a session reviews; failed logs explained) and the `free-models` tools
   (`.mcp.json`) put questions and repo files to the gaming PC's model, then to Groq, Gemini and OpenRouter's free tiers
   (keys in `.env.local`, 2026-11-30); sessions plan to use them (core.md "Use everything"). Keys and `.env*` are
@@ -50,6 +50,13 @@ working sessions' status notes.
   and grep.app are also MCP tools in `.mcp.json` (Luke: "Add it"; the app asks him once to allow each). `gh` installed
   on SERVER and signed in (Luke's standard sign-in, 2026-11-30; read-only use only): `look code` uses GitHub's code
   search, grep.app when gh isn't signed in. First card: R1130-01.
+- OPS, `https://debaser.site/admin/ops` (Luke's account only: the one in SCREENS_OWNER_ID; Luke, 2026-11-30: "Admin page on
+  the site (Recommended)"): THE BOARD of requests (the cards `npm run board` writes), what the free models did by day, the
+  graphics card's working / free / gaming hours, and three lists the filler writes: CHANGELOG (after each deploy), BUG
+  HUNT (nightly; the last day's changed code, a few files at a time; the local model takes a second look at each claim and
+  most are still only suspicions) and LORE (nightly when it changed; contradictions only,
+  never an edit; the LORE folder held no documents on 2026-11-30, so it reads NOTHING YET). No database table: it reads
+  `I:\DEBASER\free-models` and `I:\DEBASER\sessions` and asks again every 30 seconds while open. Not in any menu.
 
 ## Sessions now
 Since 2026-11-30 the board is the current picture, not this paragraph: `npm run board` (one card per request of

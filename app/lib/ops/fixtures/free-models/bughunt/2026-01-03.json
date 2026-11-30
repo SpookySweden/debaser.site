@@ -1,0 +1,5 @@
+{
+  "lines": [
+    "Example: app/lib/example.ts line 12 may divide by zero when the list is empty."
+  ]
+}
