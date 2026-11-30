@@ -206,7 +206,8 @@ const direct = (step) => `"${process.execPath}" "${TSC}" --strictNullChecks ${st
  *   - the database (it reads the Supabase keys or `.env.local`, or reaches api.debaser.site);
  *   - the build output or a dev server (`.next/`, `next build|dev|start`, `npm run build|dev`);
  *   - files it writes in Temp/ outside its own compile folder;
- *   - `@serial` anywhere in its header: the way to keep a check out of the side-by-side part by hand.
+ *   - the live database through scripts/db.cjs (`npm run db`, `--write`) or web:fetch.
+ * And checks that time themselves (`ALONE` below, or `@serial` in the header) run alone, one at a time, after the rest.
  * The results are printed in name order whatever order they finish in, so the list reads the same either way.
  */
 const jobsAt = process.argv.indexOf('--jobs');
@@ -222,13 +223,22 @@ function sharedWith(dir, name, steps, outDirs) {
   for (const step of steps) for (const m of step.matchAll(/--outDir\s+(\S+)/g)) keys.add(`out:${m[1].replace(/\\/g, '/').replace(/\/$/, '').replace(/^Temp\//, '')}`);
   for (const out of outDirs) if (new RegExp(`(^|[^\\w-])${out.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`).test(text)) keys.add(`out:${out}`);
   for (const m of text.matchAll(/(?:localhost|127\.0\.0\.1):(\d{4,5})|\blisten\(\s*(\d{4,5})|\bPORT\s*=\s*(\d{4,5})/g)) keys.add(`port:${m[1] || m[2] || m[3]}`);
-  if (/--env-file|\.env\.local|process\.env\.(NEXT_PUBLIC_)?SUPABASE|createClient\(|api\.debaser/.test(text)) keys.add('database');
+  if (/--env-file|\.env\.local|process\.env\.(NEXT_PUBLIC_)?SUPABASE|createClient\(|api\.debaser|\bdb\.cjs\b|npm(\.cmd)?\s+run\s+db\b|web:fetch/.test(text)) keys.add('database');
   if (/\.next[/\\'"]|\bnext\s+(build|dev|start)\b|npm(\.cmd)?\s+run\s+(build|dev)\b/.test(text)) keys.add('build');
-  if (/(writeFileSync|appendFileSync|mkdirSync|rmSync|copyFileSync)\([^)]*Temp/.test(text)) keys.add('temp-files');
+  // Writes a file in Temp/ (the path may be built in a variable first: `join(ROOT, 'Temp', 'x.sql')` then a write).
+  const writes = /\b(writeFileSync|appendFileSync|mkdirSync|rmSync|copyFileSync|renameSync|createWriteStream)\(/.test(text);
+  if (/(writeFileSync|appendFileSync|mkdirSync|rmSync|copyFileSync)\([^)]*Temp/.test(text) || (writes && /['"`]Temp(['"`]|[/\\][^'"`\s]*\.\w+['"`])/.test(text))) keys.add('temp-files');
   const header = text.slice(0, text.indexOf('*/') + 2);
-  if (/@serial\b/.test(header)) keys.add('serial');
+  if (/@serial\b/.test(header) || ALONE.has(name)) keys.add('alone');
   return keys;
 }
+
+/**
+ * Checks that run ALONE, after the side-by-side part, one at a time: they time themselves (a step must take under N ms),
+ * so a machine busy with other checks could fail them where a serial run passes (code-reviewer, 2026-11-30). `@serial`
+ * in a check's header does the same.
+ */
+const ALONE = new Set(['check-tag-station-sweep.cjs', 'check-ipfs-pass.cjs', 'check-animate-regions.cjs', 'check-see-rewrite.cjs']);
 
 /** The checks as chains: checks sharing anything are in one chain (in name order); chains run side by side. */
 function chains(list) {
@@ -273,12 +283,24 @@ async function runOne({ dir, name, steps }) {
 }
 
 (async () => {
+  const plan = process.argv.includes('--plan');
+  // One at a time (the default) reads each check's compile steps just before it runs, exactly as before.
+  if (JOBS === 1 && !plan) {
+    for (const { dir, name } of files) {
+      const steps = compileSteps(dir, name);
+      const result = await runOne({ dir, name, steps });
+      console.log(result.line);
+      if (!result.ok) failures.push(result.name);
+    }
+    return finishRun();
+  }
   const withSteps = files.map(({ dir, name }) => ({ dir, name, steps: compileSteps(dir, name) }));
   const outDirs = new Set(withSteps.flatMap(({ steps }) => steps.flatMap((step) => [...step.matchAll(/--outDir\s+Temp[/\\]([\w.-]+)/g)].map((m) => m[1]))));
   const list = withSteps.map((check) => ({ ...check, shared: sharedWith(check.dir, check.name, check.steps, outDirs) }));
-  if (process.argv.includes('--plan')) {
+  if (plan) {
     // Shows the chains `--jobs` would run, and runs nothing.
-    for (const chain of chains(list)) console.log(`${String(chain.length).padStart(3)}  ${chain.map((c) => `${c.name}${c.shared.size ? ` [${[...c.shared].join(' ')}]` : ''}`).join(' -> ')}`);
+    console.log(`alone, after the rest: ${list.filter((c) => c.shared.has('alone')).map((c) => c.name).join(', ')}`);
+    for (const chain of chains(list.filter((c) => !c.shared.has('alone')))) console.log(`${String(chain.length).padStart(3)}  ${chain.map((c) => `${c.name}${c.shared.size ? ` [${[...c.shared].join(' ')}]` : ''}`).join(' -> ')}`);
     return;
   }
   const results = new Map();
@@ -292,25 +314,26 @@ async function runOne({ dir, name, steps }) {
       printed += 1;
     }
   };
-  if (JOBS === 1) {
-    for (const check of list) {
-      results.set(check.name, await runOne(check));
-      flush();
-    }
-  } else {
-    const queue = chains(list);
-    console.log(`${JOBS} at once: ${list.length} checks in ${queue.length} chains (the longest ${queue[0]?.length ?? 0}, sharing a compile folder, port, the database, the build or Temp files)\n`);
-    const worker = async () => {
-      for (let chain = queue.shift(); chain; chain = queue.shift()) {
-        for (const check of chain) {
-          results.set(check.name, await runOne(check));
-          flush();
-        }
+  const alone = list.filter((check) => check.shared.has('alone'));
+  const queue = chains(list.filter((check) => !check.shared.has('alone')));
+  console.log(`${JOBS} at once: ${list.length} checks in ${queue.length} chains (the longest ${queue[0]?.length ?? 0}, sharing a compile folder, port, the database, the build or Temp files), then ${alone.length} alone\n`);
+  const worker = async () => {
+    for (let chain = queue.shift(); chain; chain = queue.shift()) {
+      for (const check of chain) {
+        results.set(check.name, await runOne(check));
+        flush();
       }
-    };
-    await Promise.all(Array.from({ length: JOBS }, worker));
+    }
+  };
+  await Promise.all(Array.from({ length: JOBS }, worker));
+  for (const check of alone) {
+    results.set(check.name, await runOne(check));
+    flush();
   }
+  finishRun();
+})().catch((error) => { console.error(error); process.exit(1); });
 
+function finishRun() {
   if (!CHANGED && onlyAt === -1) {
     const stamp = { at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, jobs: JOBS };
     writeFileSync(LAST_FULL_RUN, JSON.stringify(stamp));
@@ -318,4 +341,4 @@ async function runOne({ dir, name, steps }) {
 
   console.log(`\n${files.length - failures.length}/${files.length} checks passed`);
   if (failures.length > 0) process.exitCode = 1;
-})();
+}
