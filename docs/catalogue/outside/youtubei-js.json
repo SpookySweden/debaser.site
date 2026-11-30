@@ -1,0 +1,15 @@
+{
+  "id": "youtubei-js",
+  "name": "youtubei.js",
+  "kind": "library",
+  "url": "https://github.com/LuanRT/YouTube.js",
+  "what": "InnerTube client for YouTube: search, playlists, and with cookies the signed-in lists (Watch Later, history)",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "media"
+  ],
+  "notes": "InnerTube client that reads Watch Later and history with cookies. Rejected for UP NEXT step 9 (R1130-16): too big for the plain-file extension (no build step) and would carry the sign-in's cookies through a library; its knowledge of ytInitialData renderers used, no code.",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}

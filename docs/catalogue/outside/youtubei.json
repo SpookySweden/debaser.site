@@ -1,0 +1,15 @@
+{
+  "id": "youtubei",
+  "name": "youtubei",
+  "kind": "library",
+  "url": "https://github.com/SuspiciousLookingOwl/youtubei",
+  "what": "YouTube public videos, channels and playlists, unofficially",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "media"
+  ],
+  "notes": "Public videos and playlists only; cannot read Watch Later or history. Rejected for UP NEXT step 9 (R1130-16).",
+  "checked": "2026-11-30",
+  "licenceClass": "permissive"
+}
