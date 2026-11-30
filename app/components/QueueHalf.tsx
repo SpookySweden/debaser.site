@@ -10,7 +10,6 @@ import { useAuth } from './AuthProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import type { Half } from './SplitKey';
 import { useRoomKey } from './WatchInRoomKey';
-import { explain } from '../lib/ui/explain';
 
 /**
  * **The second half of MEDIA's PLAY key, in one place** (Luke's list, 2026-11-14, M6; his ROOMS answer 7A: "MEDIA's key
