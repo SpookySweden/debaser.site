@@ -29,6 +29,7 @@ const DEFAULTS: Values = {
   nebulae: 35,
   galaxy: 60,
   moments: 50,
+  music: 50,
   size: 2,
   cell: 3,
   colours: 'sky',
@@ -100,6 +101,8 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'moments', tab: 'sky', label: 'MOMENTS', tip: 'RARE THINGS IN THE SKY: A SHOOTING STAR, NOW AND THEN A SHOWER OF THEM, A COMET CROSSING SLOWLY, A FAR STAR FLARING UP. HOW OFTEN. 0: NEVER', min: 0, max: 100, step: 5, unit: '%', party: [40, 100] },
     { kind: 'range', key: 'size', tab: 'look', label: 'SIZE', tip: 'HOW BIG SUNS, PLANETS AND MOONS ARE DRAWN', min: 1, max: 5, step: 1, unit: '', party: [1, 4] },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG ONE DOT IS ON THE SCREEN. CHANGING IT STARTS THE SKY AGAIN', min: 2, max: 8, step: 1, unit: 'px', party: [2, 5] },
+    // The sky breathing with what plays (STARFIELDPLUS-2 step 6, 2026-11-30). 0, or nothing playing, is the sky as it was.
+    { kind: 'range', key: 'music', tab: 'look', label: 'MUSIC', tip: 'THE SKY BREATHES WITH WHAT YOU PLAY: THE GLOW AND THE DRIFT RISE AND FALL WITH THE SONG’S LOUDNESS. NOTHING PLAYING, OR 0: THE SKY AS USUAL', min: 0, max: 100, step: 5, unit: '%', party: [30, 100] },
     {
       kind: 'choice',
       key: 'colours',
@@ -128,6 +131,7 @@ const BASE: BackdropDef = {
     { id: 'follow', tab: 'find', label: 'FOLLOW', tip: 'RIDE ALONG WITH EACH PLANET IN TURN, THEN BACK TO THE SUN' },
     { id: 'wide', tab: 'find', label: 'WIDE', tip: 'LEAVE: BACK OUT TO THE OPEN SKY (ESC DOES IT TOO)' },
     { id: 'forget', tab: 'find', label: 'FORGET ATLAS', tip: 'WIPE THE ATLAS OF SYSTEMS YOU HAVE VISITED, FROM THIS BROWSER: THE RINGS GO AND THE SKY IS AS IT WAS' },
+    { id: 'photo', tab: 'look', label: 'PHOTO', tip: 'SAVE A PICTURE OF THE SKY AS IT IS NOW, WITHOUT THE WINDOWS, TO YOUR DOWNLOADS. NOTHING IS SENT ANYWHERE' },
     { id: 'nova', tab: 'powers', label: 'NOVA', tip: 'THE SUN YOU ARE AT, OR THE NEAREST AHEAD, BLOWS APART' },
     { id: 'hole', tab: 'powers', label: 'BLACK HOLE', tip: 'A BLACK HOLE BESIDE THE SYSTEM YOU ARE AT, OR AHEAD OF YOU' },
     { id: 'shower', tab: 'powers', label: 'SHOWER', tip: 'A DOZEN PLANETS THROWN IN ACROSS THE VIEW' },

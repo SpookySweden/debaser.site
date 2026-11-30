@@ -11,7 +11,7 @@
  * jump; long runs stay finite); knobs, looks and parties in range; and what a step and a picture cost at 1920 x 1080.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/starfieldplus/music.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -1246,6 +1246,81 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 11. MUSIC and PHOTO (STARFIELDPLUS-2 step 6, 2026-11-30) */
+{
+  const crypto = require('node:crypto');
+  const M = require(path.join(OUT, 'starfieldplus/music.js'));
+  const P = require(path.join(OUT, 'starfieldplus/photo.js'));
+  const fixed = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
+  // Step 5's sky (commit 6d5de12) after fifteen seconds: taken from that code, before MUSIC.
+  const STEP5 = ['14e9a6cef7df0d1c', '5b2776535f9ab00d', '888e5f4d9ea886fc'];
+  const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
+  const run = (changes, heard, steps = 900) => {
+    M.loudness.current = typeof heard === 'function' ? heard : () => heard;
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return { print: crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16), state: st, lit: lit(px) };
+  };
+  const was = M.loudness.current;
+  try {
+    // MUSIC 0, loud music playing: today's sky dot for dot. Nothing playing, MUSIC 50: the same.
+    assert.deepEqual(cases.map((c) => run({ ...c, music: 0 }, 0.9).print), STEP5, 'MUSIC 0 with music playing: the sky as before, dot for dot');
+    assert.deepEqual(cases.map((c) => run({ ...c, music: 100 }, null).print), STEP5, 'nothing playing: the sky as before, dot for dot');
+    // MUSIC 100 with loud music: swelled, the glow wider and the drift faster.
+    const quiet = run({ music: 100, drift: 0 }, null);
+    const loud = run({ music: 100, drift: 0 }, 0.9);
+    assert.ok(loud.state.swell > 0.95 && loud.state.swell <= 1, `loud music swells the sky fully (${loud.state.swell.toFixed(2)})`);
+    assert.ok(loud.lit > quiet.lit * 1.04, `the glow spreads: ${loud.lit} cells lit against ${quiet.lit}`);
+    const far = (m) => run({ music: m }, 0.9).state.along - ST.newStars(W, H).along;
+    assert.ok(far(100) > far(0) * 1.4, `the drift goes faster (${(far(100) / far(0)).toFixed(2)}x)`);
+    // Half the knob, half as much; a quiet passage less than a loud one.
+    assert.ok(Math.abs(run({ music: 50 }, 0.9).state.swell - 0.5) < 0.03, 'half the knob, half the swell');
+    const soft = run({ music: 100 }, 0.1).state.swell;
+    assert.ok(soft > 0.2 && soft < 0.3, `a quiet passage swells less (${soft.toFixed(2)})`);
+    // It eases: calm, never a jump; and goes back to rest when the music stops.
+    let playing = true;
+    const eased = run({ music: 100 }, () => (playing ? 0.9 : null), 1);
+    assert.ok(eased.state.swell < 0.05, 'the first moment barely moves');
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, music: 100 });
+    for (let n = 0; n < 120; n += 1) ST.stepStars(eased.state, v, fixed);
+    assert.ok(eased.state.swell > 0.9, `four seconds on it follows the music (${eased.state.swell.toFixed(2)})`);
+    playing = false;
+    for (let n = 0; n < 400; n += 1) ST.stepStars(eased.state, v, fixed);
+    assert.equal(eased.state.swell, 0, 'and rests again when it stops');
+    // The knob: in LOOK, 50 to begin with, explained.
+    const knob = STARFIELD_PLUS_DEF.knobs.find((k) => k.key === 'music');
+    assert.deepEqual([knob.tab, knob.min, knob.max, SD.music, knob.tip.length > 40], ['look', 0, 100, 50, true], 'MUSIC in LOOK, 50, explained');
+  } finally {
+    M.loudness.current = was;
+  }
+  // Node has no page: nothing is heard and nothing saved.
+  assert.equal(was(), null, 'with no page nothing is heard');
+  // PHOTO: the key takes one picture and changes nothing in the sky.
+  const wasPhoto = P.photographer.current;
+  assert.equal(wasPhoto, null, 'with no page nothing can be saved');
+  try {
+    let shots = 0;
+    P.photographer.current = () => {
+      shots += 1;
+    };
+    const env = envOf();
+    const values = vals({ moments: 0 });
+    const a = fresh(values, 40);
+    const b = fresh(values, 40);
+    engine.action(a, 'photo', values, env);
+    assert.equal(shots, 1, 'PHOTO takes one picture');
+    assert.deepEqual(Array.from(picture(a, values)), Array.from(picture(b, values)), 'and leaves the sky as it was');
+    const key = STARFIELD_PLUS_DEF.actions.find((x) => x.id === 'photo');
+    assert.ok(key && key.tab === 'look' && key.tip.length > 40, 'a PHOTO key in LOOK, explained');
+  } finally {
+    P.photographer.current = wasPhoto;
+  }
+}
+
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -1305,4 +1380,5 @@ console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band cr
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
+console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

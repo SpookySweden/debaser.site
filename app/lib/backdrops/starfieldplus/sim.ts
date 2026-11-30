@@ -2,6 +2,8 @@ import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Pal
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
 import { atlasStore } from './atlas';
+import { FULL_LEVEL, loudness } from './music';
+import { photographer } from './photo';
 import { bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
@@ -134,6 +136,9 @@ export type StarState = {
   atlas: Uint8Array;
   atlasCount: number;
   newFind: number;
+  /** MUSIC (STARFIELDPLUS-2 step 6, `./music.ts`): how swelled the sky is by what plays, 0 to 1, eased, times the knob. */
+  breath: number;
+  swell: number;
   /** Until the kept atlas has arrived nothing is written (a save then would wipe it); 'save' writes once it arrives, 'forgot' throws it away (FORGET ATLAS came first). */
   atlasWait: 'none' | 'waiting' | 'save' | 'forgot';
 };
@@ -204,6 +209,8 @@ export function newStars(w: number, h: number): StarState {
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',
+    breath: 0,
+    swell: 0,
   };
   placeCamera(state);
   loadAtlas(state);
@@ -228,7 +235,7 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
     state.rushing = true;
     state.velocity = (num(values, 'drift') / 100) * 30;
   }
-  const wanted = (num(values, 'speed') / 100) * TOP_SPEED * (1 + 4 * warpOf(state.hyper)) * (values.reverse === true ? -1 : 1);
+  const wanted = (num(values, 'speed') / 100) * TOP_SPEED * (1 + 4 * warpOf(state.hyper)) * (values.reverse === true ? -1 : 1) * (1 + RUSH_SWELL * state.swell);
   // The build-up and the slow-down: about a second and a half to reach what is asked.
   state.velocity += (wanted - state.velocity) * Math.min(1, dt * 1.4);
   let turn = (num(values, 'spin') / 100) * 0.3 + Math.sin(state.t * 0.05) * 0.04;
@@ -275,6 +282,21 @@ export function warpOf(hyper: number): number {
   return Math.min(1, gone / 0.35) * Math.min(1, hyper / 0.9);
 }
 
+/** MUSIC at its most: how much farther the glow spreads, and how much faster the drift and a rush go, on the loudest passage. */
+const GLOW_SWELL = 0.5;
+const DRIFT_SWELL = 0.6;
+const RUSH_SWELL = 0.25;
+
+/** The sky eased toward the loudness of what plays (about a second to follow it), and back to rest when nothing does. */
+function breathe(state: StarState, values: Values): void {
+  const knob = num(values, 'music') / 100;
+  const heard = knob > 0 ? loudness.current() : null;
+  const target = heard === null ? 0 : Math.min(1, heard / FULL_LEVEL);
+  state.breath += (target - state.breath) * 0.04;
+  if (state.breath < 0.002 && target === 0) state.breath = 0;
+  state.swell = state.breath * knob;
+}
+
 /**
  * One step: a sixtieth of a second of the universe's own time, stretched by TIME (and run backwards with BACKWARDS: the planets
  * go back round, what was thrown flies back; your own flight still goes forward).
@@ -290,6 +312,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.lastCamera.x = state.camera.x;
   state.lastCamera.y = state.camera.y;
   state.lastCamera.z = state.camera.z;
+  breathe(state, values);
   const sb = state.sb;
   if (state.visit !== null && sb.how[state.visit.system] === GONE) leaveVisit(state);
   if (state.visit !== null && sb.how[state.visit.system] === DWARF) state.visit.planet = -1;
@@ -305,7 +328,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
       state.dustX.fill(Number.NaN);
     }
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
-    const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper));
+    const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
     state.along += (speed * real) / LOOP;
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
@@ -640,6 +663,10 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       if (k >= 0) goTo(state, k, values);
       return;
     }
+    case 'photo':
+      // PHOTO (`./photo.ts`): the sky as it is on the screen, saved as a picture.
+      photographer.current?.();
+      return;
     case 'forget':
       state.atlas.fill(0);
       state.atlasCount = 0;
@@ -1184,7 +1211,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const white = dye(palette, 'white');
   const size = 0.5 + 0.5 * num(values, 'size');
   const orbitsShown = num(values, 'orbits') / 100;
-  const glow = num(values, 'glow') / 100;
+  const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
   const twinkle = num(values, 'twinkle') / 100;
   const warp = warpOf(state.hyper);
   const focal = camera.focal;

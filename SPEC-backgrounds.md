@@ -387,6 +387,19 @@ was never short of time; the largest pieces are the star and body drawing (20%),
 - Not done: moving the drawing onto the graphics card (the 2D pixel buffer is the look; a card would change the dither); two tabs
   open at once each keep their own atlas, and the last one to write wins (a small loss; noted, not fixed).
 
+As built, step 6 (the two things step 4 left out; Luke, 2026-11-30, asked about each: "Yes, a later session adds it
+(Recommended)" for PHOTO, "Yes, add it with a knob (Recommended)" for the music):
+- **PHOTO** (LOOK): saves a picture of the sky as it is at that moment, the size of the screen, dots square, without the windows,
+  to the browser's downloads as `debaser-sky-<date>-<time>.png`. Nothing is sent anywhere.
+- **MUSIC** (LOOK, 50 to begin with, every look): while something plays, the glow around the suns and the drift (and RUSH, less)
+  rise and fall with how loud it is. It eases, a second or two each way, so it follows a song's swells, never its beats.
+  **MUSIC 0 brings back the old sky** (dot for dot, checked); with nothing playing it is the old sky at any setting.
+- It only moves when the player bar's sound graph really hears the sound: not when the graph is only showing its gentle swell
+  (a sound it can't measure), not under reduced motion or in a hidden tab, and not where there is no player bar.
+- **How:** neither needed the shared files named under step 4: STARFIELDPLUS draws on the page itself. PHOTO copies the sky's
+  canvas (`photo.ts`); MUSIC reads the two values the bar's sound graph already writes on its own canvas, once a second
+  (`music.ts`). Nothing under `app/lib/audio/**` changed.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).
