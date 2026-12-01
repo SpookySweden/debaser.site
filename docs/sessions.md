@@ -351,6 +351,11 @@ does what" below.
 7. Leftovers your tests made (ids) go in your hand-over: deleting them waits for Luke.
 8. Done: hand-over to `STATE: done`, final report sent to the coordinator by message, then your own Remote Control off
    and archive yourself ("Archiving when done" above, all four conditions). If anything is still open, stay idle and say what.
+9. Hard-won (2026-12-01): the Claude desktop app is a boxed app. What a session writes under `%LOCALAPPDATA%` or
+   `%APPDATA%` can land in the app's private copy (`AppData\Local\Packages\Claude_…\LocalCache\`), where Luke's own
+   windows and Windows' scheduled tasks don't find it under the path the session sees (Luke's PowerShell said a program a
+   session had installed did not exist). Anything Luke or a task must reach goes in a real folder (`I:\`, `G:\`, the
+   repo): give them that path.
 
 ## Which machine does what (Luke, 2026-11-27, typed to the coordinator: "splitting the workload intelligently between my active devices … utilise the thing we set up that allows the devices to communicate … make sure this also works when prompting on my laptop"; his choices the same day: "Tailscale", "On SERVER", "Heavy lane", "Only for reading work")
 - **SERVER runs every session**, whichever device Luke prompts from. It alone has the code with its notes, the

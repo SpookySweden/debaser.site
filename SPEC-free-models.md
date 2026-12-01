@@ -111,6 +111,27 @@ did and what it saved (the ledger has the numbers).
 - **Ledger**: every call logged (kind, provider, seconds, tokens, ok/fail, estimated Claude tokens saved) to a file first;
   the dashboard reads it.
 
+## The second opinion: `review` (R1201-17)
+LUKE, 2026-12-01, to the coordinator: "prompt my gemini in new sessions to get its valuable input because i know its
+capable of coding etc". The command and its exit codes: `docs/commands.md`.
+- **Optional.** Never required, never waited for, never in the way of a push. Worth asking: before the push of an M or L
+  card's diff; on a plan before it goes to the coordinator; on a bug that has beaten two attempts.
+- **A draft.** Every point is reproduced before anyone acts on it. Add a line to the tally in
+  `I:\DEBASER\sessions\handovers\quick-handover.md` (found, real, missed); nothing real in about ten and it is dropped.
+- **What goes out:** the program code of a commit or range (`app/`, `scripts/` but not `drive-*`, `extension/`,
+  `engine/`; no SQL, mocks or fixtures), or a plan file. An env file, a key or an address anywhere in it refuses the whole
+  ask. The guard cannot know a person's name or a piece of lore: whoever writes a plan keeps them out.
+- **Two routes.** The free Gemini key (billing off), and Google's own tool (Antigravity CLI, `agy`) on SERVER, signed
+  in with Luke's AI Pro plan, asked first once `AGY_ROUTE` is on.
+- **Google's tool is held shut** (`scripts/free-models/agy.mjs`): it runs in an empty folder outside any repository with
+  a stripped environment; its settings deny every read, write, command and address; never a Cloud project, an API key or
+  AI credits; it is not run when the program, its settings, its sign-in or that folder is not as proved. Its web search
+  and its timer are not covered by any rule. A new version or changed settings: run the leak test again
+  (`I:\DEBASER\sessions\handovers\quick-agy-canary.mjs`; a made-up key only, never a real key file), then update `PROVED`.
+- **Its swarm helper:** Google ships a `swarm` plugin inside the tool, switched on by itself: a small web board on the
+  machine (`node main.mjs`) set to restart whenever it stops. The wrapper does not run while one is up, and throws an
+  answer away if one started during the run. None has been seen running.
+
 ## Build steps (each one committed, live and useful on its own)
 1. Switchboard + `local` + `ollama-cloud` providers, ledger, `npm run ask`, the secret/privacy guard with its checker
    (prove: a `.env` path and a planted fake key are refused; a `local-only` job never leaves).
