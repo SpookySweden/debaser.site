@@ -10,6 +10,8 @@ const DEFAULTS: Values = {
   mode: 'drift',
   drift: 25,
   speed: 55,
+  // STARFIELDPLUS-3 step 3: in RUSH the flight leans toward the systems ahead and passes beside them. 0: the old rush.
+  flybys: 50,
   warp: 40,
   reverse: false,
   steer: false,
@@ -64,6 +66,7 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'drift', tab: 'flight', label: 'DRIFT', tip: 'HOW FAST YOU DRIFT THROUGH THE UNIVERSE. PRESS THE EMPTY SKY FOR A WARP JUMP', min: 0, max: 100, step: 1, unit: '%', party: [5, 70] },
     { kind: 'range', key: 'spin', tab: 'flight', label: 'LOOK AROUND', tip: 'YOUR GAZE TURNS SLOWLY, ONE WAY OR THE OTHER, AS YOU DRIFT', min: -100, max: 100, step: 5, unit: '', signed: true, party: [-60, 60] },
     { kind: 'range', key: 'speed', tab: 'flight', label: 'RUSH SPEED', tip: 'HOW FAST YOU RUSH (RUSH ONLY). IT BUILDS UP AND EASES OFF, NEVER JUMPS', min: 0, max: 100, step: 1, unit: '%', party: [20, 100] },
+    { kind: 'range', key: 'flybys', tab: 'flight', label: 'FLY-BYS', tip: 'IN RUSH THE FLIGHT LEANS TOWARD THE SYSTEMS AHEAD AND SWEEPS PAST BESIDE THEM, ONE AFTER ANOTHER. HOW HARD, SO HOW CLOSE AND HOW OFTEN. STEER WINS OVER IT. 0: STRAIGHT ON, AS BEFORE', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     { kind: 'range', key: 'warp', tab: 'flight', label: 'WARP', tip: 'HOW LONG THE STREAKS ARE WHEN YOU GO FAST', min: 0, max: 100, step: 5, unit: '%', party: [0, 90] },
     { kind: 'switch', key: 'reverse', tab: 'flight', label: 'REVERSE', tip: 'RUSH BACKWARDS: EVERYTHING FALLS AWAY INTO THE DISTANCE', party: 0.15 },
     { kind: 'switch', key: 'steer', tab: 'flight', label: 'STEER', tip: 'IN A RUSH, YOUR FLIGHT TURNS TOWARD YOUR POINTER', party: 0.2 },

@@ -271,6 +271,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide' };
     const keyDown = (event: KeyboardEvent) => {
+      // An ESC a window already took is not the sky's: since R1130-46 an ESC with a window in front shuts that window
+      // (`../DockWindow.tsx` hears it first and marks it), and one ESC does one thing (coordinator's ruling, 2026-12-01).
+      if (event.key === 'Escape' && event.defaultPrevented) return;
       if (event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey) return;
       const action = KEYS[event.key];
       if (action === undefined) return;

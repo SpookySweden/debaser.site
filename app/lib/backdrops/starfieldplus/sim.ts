@@ -111,6 +111,14 @@ export type StarState = {
    */
   rushing: boolean;
   velocity: number;
+  /**
+   * FLY-BYS (STARFIELDPLUS-3 step 3): the system a rush leans toward and passes beside (-1: none), the way from the flight's line
+   * out to it when it was chosen (a unit vector; the flight passes on the near side), the last one passed (not chosen again straight away), and seconds of cruise before the next.
+   */
+  flyBy: number;
+  flySide: Vec;
+  flyLast: number;
+  flyRest: number;
   /** The near dust: places in a box round the camera (wrapped as it flies), and where each was on the screen last step. */
   dust: Float32Array;
   dustX: Float32Array;
@@ -168,6 +176,23 @@ export const REPEAT = 900;
 const REPEAT_UP = 300;
 /** The fastest RUSH, in units a second (a system every second or so). */
 export const TOP_SPEED = 140;
+/**
+ * FLY-BYS: a system is chosen from FLY_NEAREST to FLY_RANGE units ahead, within FLY_CONE (the cosine of the widest angle off
+ * the way the flight goes); the flight turns toward a point beside it at FLY_GAIN times the angle still to turn, at most
+ * FLY_TURN radians a second (both times the knob), passes FLY_SIDE of its reach out to the side (at least FLY_MISS), eases by
+ * up to FLY_EASE as it passes, and cruises FLY_REST seconds before choosing the next.
+ */
+const FLY_NEAREST = 25;
+const FLY_RANGE = 420;
+const FLY_CONE = Math.cos(0.7);
+const FLY_GAIN = 3;
+const FLY_TURN = 1.2;
+const FLY_SIDE = 0.6;
+const FLY_MISS = 6;
+const FLY_EASE = 0.4;
+const FLY_REST = 1;
+/** Fly-bys look for systems no farther above or below than this: a third of `REPEAT_UP`, so it is always the same repeat. */
+const FLY_UP = REPEAT_UP / 3;
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
 let universe: StarSystem[] | null = null;
@@ -206,6 +231,10 @@ export function newStars(w: number, h: number): StarState {
     bodiesInView: 0,
     rushing: false,
     velocity: 0,
+    flyBy: -1,
+    flySide: { x: 0, y: 0, z: 0 },
+    flyLast: -1,
+    flyRest: 0,
     dust: new Float32Array(MOST_DUST * 3).map(() => (random() - 0.5) * DUST_BOX),
     dustX: new Float32Array(MOST_DUST).fill(Number.NaN),
     dustY: new Float32Array(MOST_DUST).fill(Number.NaN),
@@ -256,8 +285,18 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
     // Picked up from wherever the drift left the camera, at the drift's own speed.
     state.rushing = true;
     state.velocity = (num(values, 'drift') / 100) * 30;
+    state.flyBy = -1;
+    state.flyRest = FLY_REST;
   }
-  const wanted = (num(values, 'speed') / 100) * TOP_SPEED * (1 + 4 * warpOf(state.hyper)) * (values.reverse === true ? -1 : 1) * (1 + RUSH_SWELL * state.swell);
+  // FLY-BYS (STARFIELDPLUS-3 step 3): lean toward the next system ahead and pass beside it. STEER with the pointer out wins,
+  // and a warp jump carries straight on. At 0 none of this runs: the old rush, dot for dot.
+  const lean = num(values, 'flybys') / 100;
+  const leaning = lean > 0 && !(values.steer === true && env.pointer !== null) && state.hyper <= 0;
+  if (leaning) flyByStep(state, values, dt, lean);
+  // STEER or a warp jump takes over: the system chosen is let go, so the flight never comes back to a far repeat of it.
+  else if (state.flyBy >= 0) [state.flyLast, state.flyBy, state.flyRest] = [state.flyBy, -1, FLY_REST];
+  let wanted = (num(values, 'speed') / 100) * TOP_SPEED * (1 + 4 * warpOf(state.hyper)) * (values.reverse === true ? -1 : 1) * (1 + RUSH_SWELL * state.swell);
+  if (leaning) wanted *= flySlow;
   // The build-up and the slow-down: about a second and a half to reach what is asked.
   state.velocity += (wanted - state.velocity) * Math.min(1, dt * 1.4);
   let turn = (num(values, 'spin') / 100) * 0.3 + Math.sin(state.t * 0.05) * 0.04;
@@ -265,6 +304,10 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
   if (values.steer === true && env.pointer !== null) {
     turn += ((env.pointer.x - state.w / 2) / (state.w / 2)) * 0.7;
     lift -= ((env.pointer.y - state.h / 2) / (state.h / 2)) * 0.5;
+  }
+  if (leaning) {
+    turn += flyTurn;
+    lift += flyLift;
   }
   camera.yaw += turn * dt;
   camera.pitch = Math.max(-1.2, Math.min(1.2, camera.pitch + lift * dt));
@@ -274,6 +317,98 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
   camera.z += camera.fz * state.velocity * dt;
   // The lens widens as the speed builds: the feel of pulling away.
   camera.focal = Math.max(state.w, state.h) * 0.55 * (1 - 0.3 * Math.min(1, Math.abs(state.velocity) / TOP_SPEED));
+}
+
+/** What `flyByStep` asks of the flight this step: radians a second more turn and lift, and the part of the asked speed. */
+let flyTurn = 0;
+let flyLift = 0;
+let flySlow = 1;
+const flyAt: Vec = { x: 0, y: 0, z: 0 };
+const clampTo = (value: number, most: number): number => Math.max(-most, Math.min(most, value));
+
+/**
+ * FLY-BYS: let go of the system passed (behind now, gone, or too far off to reach), choose the next ahead after a cruise, and
+ * turn toward a point beside it, on the side it is already on, easing the turn off near it so it never swings round at the pass.
+ */
+function flyByStep(state: StarState, values: Values, dt: number, lean: number): void {
+  const { camera } = state;
+  // REVERSE: the flight goes back along the heading, so "ahead" is behind the view.
+  const way = state.velocity < 0 ? -1 : 1;
+  const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  flyTurn = 0;
+  flyLift = 0;
+  flySlow = 1;
+  let k = state.flyBy;
+  if (k >= 0) {
+    middleOf(state, k, true, flyAt);
+    const [rx, ry, rz] = [flyAt.x - camera.x, flyAt.y - camera.y, flyAt.z - camera.z];
+    const d = Math.hypot(rx, ry, rz);
+    const ahead = way * (rx * camera.fx + ry * camera.fy + rz * camera.fz);
+    // Off too far above or below, the nearest repeat of it could soon be the next one up or down (300 away): let it go.
+    const lost = (ahead < d * 0.2 && d > state.systems[k].reach * 3) || Math.abs(ry) > FLY_UP;
+    if (k >= count || state.sb.how[k] === GONE || ahead < 0 || lost) {
+      state.flyLast = k;
+      state.flyBy = -1;
+      state.flyRest = FLY_REST;
+      k = -1;
+    }
+  }
+  if (k < 0) {
+    state.flyRest -= Math.abs(dt);
+    if (state.flyRest > 0) return;
+    k = nextFlyBy(state, count, way);
+    if (k < 0) {
+      // Nothing ahead in range: look again in a moment.
+      state.flyRest = 0.25;
+      return;
+    }
+    state.flyBy = k;
+    middleOf(state, k, true, flyAt);
+    const [rx, ry, rz] = [flyAt.x - camera.x, flyAt.y - camera.y, flyAt.z - camera.z];
+    const along = rx * camera.fx + ry * camera.fy + rz * camera.fz;
+    const [px, py, pz] = [rx - camera.fx * along, ry - camera.fy * along, rz - camera.fz * along];
+    const off = Math.hypot(px, py, pz);
+    if (off > 1e-6) Object.assign(state.flySide, { x: px / off, y: py / off, z: pz / off });
+    else Object.assign(state.flySide, { x: camera.rx, y: camera.ry, z: camera.rz });
+  }
+  // The point to pass: in from the system toward the line the flight was on, so the sun stays on its own side of the view
+  // and a turn that falls short passes wider, never through it.
+  const system = state.systems[k];
+  middleOf(state, k, true, flyAt);
+  const miss = Math.max(FLY_MISS, system.reach * FLY_SIDE);
+  const ax = flyAt.x - state.flySide.x * miss - camera.x;
+  const ay = flyAt.y - state.flySide.y * miss - camera.y;
+  const az = flyAt.z - state.flySide.z * miss - camera.z;
+  const yawTo = Math.atan2(way * ax, way * az);
+  const pitchTo = clampTo(Math.atan2(way * ay, Math.hypot(ax, az)), 1.2);
+  const yawOff = Math.atan2(Math.sin(yawTo - camera.yaw), Math.cos(yawTo - camera.yaw));
+  const ahead = way * ((flyAt.x - camera.x) * camera.fx + (flyAt.y - camera.y) * camera.fy + (flyAt.z - camera.z) * camera.fz);
+  const settle = Math.min(1, Math.max(0, ahead / (miss * 2)));
+  const most = FLY_TURN * lean;
+  flyTurn = clampTo(yawOff * FLY_GAIN * lean, most) * settle;
+  flyLift = clampTo((pitchTo - camera.pitch) * FLY_GAIN * lean, most) * settle;
+  // The slingshot: the flight eases as it sweeps past, and builds back after.
+  const d = Math.hypot(flyAt.x - camera.x, flyAt.y - camera.y, flyAt.z - camera.z);
+  flySlow = 1 - FLY_EASE * lean * Math.max(0, 1 - d / (miss * 4));
+}
+
+/** The next system to pass: ahead, in range and in the cone, the nearest to the way the flight goes counting most. */
+function nextFlyBy(state: StarState, count: number, way: number): number {
+  const { camera } = state;
+  let best = -1;
+  let bestScore = Infinity;
+  for (let k = 0; k < count; k += 1) {
+    if (k === state.flyLast || state.sb.how[k] === GONE) continue;
+    middleOf(state, k, true, flyAt);
+    const [rx, ry, rz] = [flyAt.x - camera.x, flyAt.y - camera.y, flyAt.z - camera.z];
+    const d = Math.hypot(rx, ry, rz);
+    if (d < FLY_NEAREST || d > FLY_RANGE || Math.abs(ry) > FLY_UP) continue;
+    const c = (way * (rx * camera.fx + ry * camera.fy + rz * camera.fz)) / d;
+    if (c < FLY_CONE) continue;
+    const score = (1 - c) * 2000 + d;
+    if (score < bestScore) [best, bestScore] = [k, score];
+  }
+  return best;
 }
 
 /** The loop the camera drifts round: a wandering ring through the cloud, rising and dipping. */

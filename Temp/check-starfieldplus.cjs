@@ -875,7 +875,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const cases = [{}, { colours: 'rainbow', stars: 1200, twinkle: 60 }, { mode: 'rush', speed: 80, nebulae: 60, dust: 80 }, { colours: 'white', size: 5, glow: 100 }];
   const fixed = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
   const printOf = (changes) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < 40; n += 1) ST.stepStars(st, v, fixed);
@@ -1009,7 +1009,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const STEP1 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const printOf = (changes, steps = 900) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
@@ -1150,7 +1150,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const STEP2 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const printOf = (changes, steps = 900) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes, moments: 0 });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes, moments: 0 });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
@@ -1447,7 +1447,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const run = (changes, heard, steps = 900) => {
     M.loudness.current = typeof heard === 'function' ? heard : () => heard;
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes });
     const st = ST.newStars(W, H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
     const px = new Uint32Array(W * H);
@@ -1572,7 +1572,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const OLD15 = ['14e9a6cef7df0d1c', '5b2776535f9ab00d', '888e5f4d9ea886fc'];
   const OLD_SCENES = ['963cf0eb457ccc55', 'a0f67d38b023c5ac', '0c4964f53f78d95f'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
-  assert.deepEqual(cases.map((c) => print15({ ...c, holes: 0 })), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
+  assert.deepEqual(cases.map((c) => print15({ ...c, holes: 0, flybys: 0 })), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
   const scenes = (changes) => [added(changes), hash(aheadOf(0, 30, changes).px), hash(aheadOf(0, 200, changes).px)];
   assert.deepEqual(scenes({ holes: 0 }), OLD_SCENES, 'BLACK HOLES 0: a hole added with POWERS, and the places where the black holes are, as before');
   const now = scenes({});
@@ -1719,6 +1719,130 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 5g. FLY-BYS (STARFIELDPLUS-3 step 3) */
+// In RUSH the flight leans toward the next system ahead and passes beside it (SPEC-backgrounds.md "STARFIELDPLUS-3, five more
+// steps", step 3). FLY-BYS 0 is the rush of step 2 (dd458af6) dot for dot: fingerprints taken from that code.
+{
+  const crypto = require('node:crypto');
+  const hash = (px) => crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
+  const wrapTo = (value, span) => value - span * Math.round(value / span);
+
+  // The knob: in FLIGHT under RUSH SPEED, 0 to 100, 50 to start with, every look at 50.
+  const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'flybys');
+  assert.ok(knob && knob.tab === 'flight' && knob.label === 'FLY-BYS' && knob.min === 0 && knob.max === 100 && /0: STRAIGHT ON/.test(knob.tip), 'a FLY-BYS knob in FLIGHT, 0 to 100, explained');
+  assert.equal(SD.flybys, 50, 'FLY-BYS 50 to start with');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.flybys, 50, `look ${lk.id} has FLY-BYS 50`);
+  const order = STARFIELD_PLUS_DEF.knobs.filter((kn) => kn.tab === 'flight').map((kn) => kn.key);
+  assert.equal(order[order.indexOf('speed') + 1], 'flybys', 'under RUSH SPEED');
+
+  // FLY-BYS 0: four rushes as before (as it comes; fast, backwards and looking round; the RUSH look; STEER with the pointer
+  // out). At 50 the first three change and the fourth does not (STEER wins). DRIFT is the same at 100 as it ever was.
+  const print = (changes, frames, pointer = null) => {
+    const env = { w: W, h: H, pointer, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < frames; n += 1) ST.stepStars(st, v, env);
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return hash(px);
+  };
+  const rushes = (changes) => [
+    print({ mode: 'rush', ...changes }, 1200),
+    print({ mode: 'rush', speed: 100, reverse: true, spin: 40, ...changes }, 900),
+    print({ ...STARFIELD_PLUS_DEF.looks.find((l) => l.id === 'rush').values, ...changes }, 1500),
+    print({ mode: 'rush', steer: true, ...changes }, 900, { x: 250, y: 60, down: false }),
+  ];
+  const OLD_RUSH = ['0e22e9d141376621', '934c38be0ba409c7', '6cde6a193d621cbe', '4ec61f8d381f698c'];
+  assert.deepEqual(rushes({ flybys: 0 }), OLD_RUSH, 'FLY-BYS 0: the rush as before, dot for dot');
+  const now = rushes({});
+  for (let n = 0; n < 3; n += 1) assert.notEqual(now[n], OLD_RUSH[n], `FLY-BYS 50 changes rush ${n}`);
+  assert.equal(now[3], OLD_RUSH[3], 'STEER with the pointer out wins over FLY-BYS');
+  assert.equal(print({ holes: 0, flybys: 100 }, 900), '14e9a6cef7df0d1c', 'DRIFT is untouched, even at FLY-BYS 100');
+
+  // A minute of rush: how many systems it passes close by, how near it comes to a sun, and how slow it goes at a pass.
+  const minute = (changes) => {
+    const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', ...changes });
+    const st = ST.newStars(W, H);
+    const count = Math.round(v.systems);
+    const passed = new Set();
+    let nearest = Infinity;
+    let slowest = Infinity;
+    for (let n = 0; n < 3600; n += 1) {
+      ST.stepStars(st, v, env);
+      const c = st.camera;
+      if (n > 300) slowest = Math.min(slowest, Math.abs(st.velocity));
+      for (let k = 0; k < count; k += 1) {
+        const s = st.systems[k];
+        const d = Math.hypot(wrapTo(s.x - c.x, ST.REPEAT), wrapTo(s.y - c.y, 300), wrapTo(s.z - c.z, ST.REPEAT));
+        if (d < s.reach * 1.5 + 8) passed.add(k);
+      }
+      // How near the system it leans toward comes (others may pass close by chance, as they did before).
+      if (st.flyBy >= 0) {
+        const s = st.systems[st.flyBy];
+        const d = Math.hypot(wrapTo(s.x - c.x, ST.REPEAT), wrapTo(s.y - c.y, 300), wrapTo(s.z - c.z, ST.REPEAT));
+        nearest = Math.min(nearest, d / s.radius);
+      }
+    }
+    return { passed: passed.size, nearest, slowest };
+  };
+  const off = minute({ flybys: 0 });
+  const on = minute({});
+  const full = minute({ flybys: 100 });
+  console.log(`  fly-bys: a minute of rush passes ${off.passed} systems close at 0, ${on.passed} at 50, ${full.passed} at 100; nearest the chosen sun comes ${on.nearest.toFixed(1)} / ${full.nearest.toFixed(1)} of its own size away; slowest ${on.slowest.toFixed(1)} (asked ${(0.55 * ST.TOP_SPEED).toFixed(1)})`);
+  assert.ok(on.passed >= off.passed * 1.5 && on.passed >= 30, `FLY-BYS 50 passes far more systems (${on.passed} against ${off.passed})`);
+  assert.ok(full.passed >= off.passed * 1.5, `and at 100 (${full.passed})`);
+  assert.ok(on.nearest > 2.5 && full.nearest > 2.5, `beside, never through: the system it leans toward never nearer than ${2.5} of its size (${on.nearest.toFixed(1)}, ${full.nearest.toFixed(1)})`);
+  assert.ok(off.slowest > 0.55 * ST.TOP_SPEED - 1.5 && on.slowest < 0.55 * ST.TOP_SPEED * 0.95, `the slingshot: it eases at a pass (${on.slowest.toFixed(1)}), not at 0 (${off.slowest.toFixed(1)})`);
+  const back = minute({ reverse: true });
+  const backOff = minute({ reverse: true, flybys: 0 });
+  assert.ok(back.passed >= backOff.passed * 1.2, `backwards too (${back.passed} against ${backOff.passed})`);
+
+  // A warp jump carries straight on: the same flight during a jump at FLY-BYS 100 as at 0.
+  const jump = (fb) => {
+    const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', flybys: 100 });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < 600; n += 1) ST.stepStars(st, v, env);
+    ST.starsPress(st);
+    const during = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', flybys: fb });
+    for (let n = 0; n < 40; n += 1) ST.stepStars(st, during, env);
+    return [st.camera.x, st.camera.y, st.camera.z, st.camera.yaw, st.camera.pitch];
+  };
+  assert.deepEqual(jump(100), jump(0), 'a warp jump carries straight on');
+
+  // The system it leans toward never jumps to another repeat of the universe mid-pass (RUSH repeats every 300 up and down, and
+  // a system is chosen from farther than that: review finding). Step to step it moves only as far as the flight goes.
+  const jumps = (changes) => {
+    const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', flybys: 100, ...changes });
+    const st = ST.newStars(W, H);
+    let [last, lastY, worst, far] = [-1, 0, 0, 0];
+    for (let n = 0; n < 7200; n += 1) {
+      // With STEER on, the pointer is on the desk near the top for four seconds in every ten: the flight climbs, then the
+      // pointer goes and the fly-bys take over again.
+      env.pointer = v.steer === true && n % 600 < 240 ? { x: W / 2, y: 2, down: false } : null;
+      ST.stepStars(st, v, env);
+      const k = st.flyBy;
+      if (k < 0) {
+        last = -1;
+        continue;
+      }
+      const ry = wrapTo(st.systems[k].y + st.sb.off[k * 3 + 1] - st.camera.y, 300);
+      if (k === last) worst = Math.max(worst, Math.abs(ry - lastY));
+      far = Math.max(far, Math.abs(ry));
+      [last, lastY] = [k, ry];
+    }
+    return [worst, far];
+  };
+  for (const changes of [{}, { spin: 60 }, { speed: 100, reverse: true }, { spin: -40, speed: 80 }, { steer: true }]) {
+    const [worst, far] = jumps(changes);
+    assert.ok(worst < 50, `the system it leans toward stays where it is, never a repeat 300 away (${JSON.stringify(changes)}: worst ${worst.toFixed(1)} a step)`);
+    // Kept well inside the repeat: never more than a third of it above or below (one step's climb over, at most).
+    assert.ok(far <= 103, `the system it leans toward is never more than 100 above or below, so never near the next repeat (${JSON.stringify(changes)}: ${far.toFixed(1)})`);
+  }
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -1815,4 +1939,5 @@ console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the 
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');
+console.log('  flybys    : (STARFIELDPLUS-3 step 3) FLY-BYS 0 is the rush of step 2 dot for dot, the knob, far more systems passed close, beside not through, the slingshot, backwards too, STEER wins, a warp jump carries straight on, DRIFT untouched');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

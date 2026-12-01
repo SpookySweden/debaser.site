@@ -465,6 +465,32 @@ Step 2 (BLACK HOLES BETWEEN THE SYSTEMS, AND THE SKY BENT ROUND THEM; card R1130
   Reuses the site's own POWERS black holes and their disc; the lens equation is textbook; no library (none does this to a
   pixel buffer).
 
+Step 3 (FLY-BYS IN RUSH; card R1130-33):
+- **Picked because:** step 2's shots, and a RUSH picture of the same engine twenty seconds in: the screen almost empty black
+  with a few streaks. RUSH flies straight on along a slowly wandering heading and meets a system only by chance, so for
+  most of a rush nothing passes close and there is no feel of going past anything; the systems you fly between are specks.
+  Steps 1 and 2 were the touch and the universe; this one is the flight, a third part of the background.
+- **What you see:** in RUSH the flight leans toward the next system ahead and passes close beside it, one after another:
+  a sun swells from a speck, its planets swing round it as you near, it sweeps past one side of the screen, and the flight
+  eases off a little as it passes (a slingshot) and speeds away to the next. Which side it passes is the side the sun is
+  already on, so it never crosses in front of you. LOOK AROUND, REVERSE and the wander still turn the flight; STEER with the
+  pointer on the desk wins over it (the flight goes where you point); a warp jump carries straight on.
+- **The knob:** FLY-BYS, in FLIGHT under RUSH SPEED, 0 to 100, 50 to start with, every look at 50. How hard the flight leans
+  toward the systems ahead, so how close and how often it passes them. Only RUSH. **FLY-BYS 0 brings back the old rush** (dot
+  for dot; DRIFT is untouched at any setting).
+- **How:** each step of a rush (`fly`), if FLY-BYS is above 0 and nothing is chosen, the system ahead with the smallest angle
+  off the heading, within a cone and a range, is chosen (`nextFlyBy`, from the systems in sight, in the repeat nearest the
+  camera); the flight aims at a point beside it, out to the side it is already on by a part of its reach, and turns toward
+  that at a capped rate (seek with a capped turn, after Reynolds' steering behaviours; a few lines, no library). Once the
+  system is behind the camera, or too far off the heading to reach, it is let go and the next one chosen after a short
+  cruise. Near the pass the speed is eased a little and builds back after. Only systems within a third of the universe's
+  height above or below are chosen (it repeats every 300 up), and one that ends up farther off, or any held when STEER or a
+  warp jump takes over, is let go, so the flight never turns toward a repeat of it 300 away (the code review's finding).
+- **Also in this push, ESC (the coordinator's ruling, 2026-12-01, until Luke says otherwise: "one ESC does one thing"):** since
+  R1130-46 ESC shuts the front window, and on STARFIELDPLUS the same press also stepped the view out of a visit or a follow.
+  Now, with a window in front, ESC only shuts it (the view keeps following); with no window open, ESC steps the view out as
+  before (`CanvasBackdrop.tsx` leaves a key the window already took).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

@@ -381,8 +381,8 @@ async function main() {
     await page.locator(WINDOW).waitFor({ timeout: 30000 });
     await sleep(500);
     const text = await page.locator(WINDOW).innerText();
-    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES']) assert.ok(text.includes(word), `the window shows ${word}`);
-    for (const key of ['drift', 'systems', 'orbits', 'holes', 'stars', 'glow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
+    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES', 'FLY-BYS']) assert.ok(text.includes(word), `the window shows ${word}`);
+    for (const key of ['drift', 'flybys', 'systems', 'orbits', 'holes', 'stars', 'glow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
     await shot(page, 'settings');
     pass('the settings window has FLIGHT, UNIVERSE, SKY, LOOK and the knobs');
     // ORBITS up: more of the paths show. The sky is held still for it (no drift, no moments): two pictures of a moving sky
@@ -565,10 +565,32 @@ async function main() {
     pass('FOLLOW: the window says PLANET 1');
     // ESC, with nothing focused, goes back out.
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    // One ESC does one thing (the coordinator's ruling, 2026-12-01, after R1130-46 made ESC close the front window): with this
+    // window in front ESC shuts it and the view keeps following; with no window open the next ESC goes back out.
+    const reopen = async () => {
+      await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+      await page.locator(WINDOW).waitFor({ timeout: 30000 });
+      await sleep(500);
+    };
     await page.keyboard.press('Escape');
     await sleep(800);
-    assert.ok((await meterText()).includes('FREE FLIGHT'), 'ESC goes back out to the open sky');
-    pass('ESC: FREE FLIGHT again');
+    assert.equal(await page.locator(WINDOW).count(), 0, 'ESC with the settings window in front shuts it');
+    await reopen();
+    const stillFollowing = await meterText();
+    assert.ok(stillFollowing.includes('PLANET 1'), `that ESC only shut the window: the view still follows (${stillFollowing.replace(/\s+/g, ' ')})`);
+    pass('ESC 1: the window shuts, the view still follows PLANET 1');
+    // Out to the open sky: the window shut by its own [ × ], then ESC with no window open, then the window back.
+    const escapeToSky = async () => {
+      await page.locator(WINDOW).getByRole('button', { name: /^Close / }).first().click();
+      await sleep(500);
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      await page.keyboard.press('Escape');
+      await sleep(800);
+      await reopen();
+    };
+    await escapeToSky();
+    assert.ok((await meterText()).includes('FREE FLIGHT'), 'ESC with no window open goes back out to the open sky');
+    pass('ESC 2, no window open: FREE FLIGHT again');
 
     console.log('PAN, ZOOM AND FOLLOW (R1130-41)');
     // Luke, 2026-11-30: "by default you can accidentallly click and move a planet when trying to pan around, make panning
@@ -653,9 +675,7 @@ async function main() {
     assert.ok((await visitName()) !== null, `rolled in over a sun, the wheel flies to it (${(await meterText()).replace(/\s+/g, ' ')})`);
     await shot(page, 'pan-wheel');
     pass('wheel: rolled out back to FREE FLIGHT, rolled in over a sun to it');
-    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-    await page.keyboard.press('Escape');
-    await sleep(800);
+    await escapeToSky();
 
     console.log('POWERS');
     const addedNow = async () => {
