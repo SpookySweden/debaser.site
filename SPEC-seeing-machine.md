@@ -357,10 +357,13 @@ Each can be changed later by saying so.
     is taken away in the browser's own settings (site access), the browser refuses the extension that site's cookies ("No host
     permissions for cookies at url"), so its copies can't be taken away then. Now: a copy is forgotten only once the browser let it go;
     the rest are kept as left over and taken away as soon as the browser allows (`sweepCopies`: the leave given back, any change of
-    leave, each start; also every copy while copying is off, and one whose original went). And every copy lasts a day at most
-    (`COPY_LIFE_SECONDS` in `extension/signin.js`; sooner with its original), renewed each time BROWSER shows the site, so a left-over
-    ends by itself within a day. THE DAY IS A DEFAULT the coordinator took on 2026-11-30, NOT YET CHOSEN BY LUKE (the other ways: a new
-    `browsingData` permission to take them at once, or leaving them till their own end). Proved by drive-see-signin S2b, S8, S9.
+    leave, each start; also every copy while copying is off, and one whose original went). And every copy lasted a day at most
+    (0.9.4's `COPY_LIFE_SECONDS`), renewed each time BROWSER showed the site, a default the coordinator took. LUKE, 2026-11-30 (box,
+    relayed by the coordinator), to "each copied sign-in lasts a day at most ... Should that stay?" (Keep the day / No time limit): "No
+    time limit". So from 0.9.5 a copy ends exactly when its original does, never later, and goes on sign-out there, STOP COPYING, the
+    site's leave taken back, or NEVER MAKE IT WORSE; a site's leave taken away in the browser's own settings leaves its copies until
+    their originals' own end or until the extension may act there again. Proved by drive-see-signin S2b (a ten-day sign-in's copy stands
+    ten days, and goes on sign-out), S8, S9, and the mutant `capped`.
     No player site left out (R1130-34, 2026-11-30): for the room's THIS LINK WON'T PLAY HERE on SERVER's Edge, a never-copy list (youtube.com,
     youtube-nocookie.com, google.com, twitch.tv; old copies swept with no press; a SITES page line saying they show signed out) was
     prepared for 0.9.5 and dropped before it shipped. LUKE, 2026-11-30, typed to UP NEXT: "okay forget the no copy list and old copies
@@ -369,6 +372,24 @@ Each can be changed later by saying so.
     by default". So sign-in copy stays on by default for every site the extension may show, YouTube, Google and Twitch included, and a
     sign-in that breaks something is mended so it works, never fixed by leaving the site signed out (browser.md says so). The room error's
     cause was not proved when this was written (BROWSER's card).
+    The cause, and the mend (0.9.5, R1130-34): the coordinator measured in Luke's Edge (his leave, 2026-11-30) that Google answers
+    www.youtube.com/iframe_api, and a YouTube page framed in BROWSER, with a 302 to its "CookieMismatch" page while the copies ride along,
+    even a fresh whole set; with copying off, 200, and YouTube inside BROWSER signed in by the browser's own SameSite=None cookies. So:
+    whole sets and a once-only clean-up of every older copy at the update; debaser.site's own requests to a copied site go with
+    no cookies (one dynamic request rule, frames excepted; the browser applies it only where the extension has leave for debaser.site too,
+    i.e. with EVERY SITE on, measured 2026-12-01, and debaser.site's own leave would be a new permission, not added); and NEVER MAKE IT WORSE. LUKE, 2026-11-30, to "BROWSER: YouTube and Google
+    refuse a copied sign-in inside debaser.site ... When a site refuses its copied sign-in, what should BROWSER do?" (heal itself and offer
+    a tab / always its own tab / one more try first): "it was working before so i absolutely know it is possible, persist in this". So no
+    end state where YouTube inside BROWSER is signed out in Edge, and no "open it in a tab instead". Built: a site with Secure
+    SameSite=None cookies of its own has its copy watched; if the frame never says where it is within 12 s, its copies go, BROWSER's tab is
+    reloaded, and the site is shown with the browser's own sign-in, remembered with no time limit (LUKE, 2026-11-30, typed to the coordinator: "Make it so it doesn't forget
+    after a set timeframe that can be annoying") until the pieces it was remembered with are gone (signed out there; pieces that end
+    with the browser are not counted, so a restart never re-tests), and kept only if the frame then gets there. Copy first, not "no copy first" (the coordinator's order): a signed-out page with no redirect can't
+    be told from a signed-in one without reading it, and a refusal can. Copies that keep their original SameSite (BROWSER's idea) were
+    weighed and not built: a Lax copy never reaches a frame, so it is no copy at all for the sites the copy is for. Where a browser blocks
+    third-party cookies (Firefox by default, some Chrome set-ups) a site so treated shows signed out inside BROWSER but opens; REAL PAGE in
+    a tab is the way to it signed in there. Proved by drive-see-signin S10-S12 and the mutants capped, oldsets, guard, stay, forget, month; the
+    real YouTube case is the coordinator's to look at in Luke's Edge once 0.9.5 is in his folder.
 85. **HEAR through the extension (0.9.3).** LUKE, 2026-11-29, to building HEAR's no-strip way with the extension: "Build it with
     BROWSER's next version (Recommended)"; 2026-11-30, to "the extension needs one more permission than you OK'd ("offscreen": a hidden
     page inside the extension that does the listening, no warning shown to you) on top of tab capture. Build it, and when?": "Yes, build

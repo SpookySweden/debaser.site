@@ -180,9 +180,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   default"): as BROWSER shows a site you allowed inside, the extension copies its sign-in into a cookie kept for debaser.site alone (on
   by default, STOP COPYING on its SITES page; never sign-in, bank or payment pages; never a value to anyone); the first time, the frame
   says so once. Proved on pretend sites (`scripts/drive-see-signin.cjs`); a site renewing a rotating Lax pass inside the frame signs
-  out in its own tab too. 0.9.4 (R1130-17): each copy lasts a day at most, renewed when BROWSER shows the site (a DEFAULT the
-  coordinator took 2026-11-30, not yet Luke's choice); a site's leave taken away in the browser's own settings leaves its copies
-  (the browser refuses the extension that site's cookies, measured), so they end within the day or go once it may act there again.
+  out in its own tab too. 0.9.5: no time limit (Luke, 2026-11-30: "No time limit"; 0.9.4's day is gone): each copy ends when its
+  original does and goes on sign-out there; a site's leave taken away in the browser's own settings leaves its copies (the browser
+  refuses the extension that site's cookies, measured) until their originals' own end, or until it may act there again.
   YouTube's copies made YouTube's loader answer a sign-in page on SERVER (R1130-34, 2026-11-30): copying is OFF in Luke's Edge
   there until UP NEXT's extension fix; the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
   script is loaded by the file `/api/watch/youtube-widget` names; drive `scripts/drive-yt-fallback.cjs`, red then green; b6e0f61d, the review's three points: a player file that makes no

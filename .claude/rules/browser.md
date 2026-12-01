@@ -43,10 +43,22 @@ paths:
   COPYING on the SITES page. Never a never-list page's cookies; never a value to the page, the site's server, a log or HISTORY; a copy
   is taken away by setting it expired in the partition, never `chrome.cookies.remove` (it takes the original too). `chrome.cookies` lives
   in signin.js alone. A copy is forgotten only once the browser let it go: after a site's leave is taken away in the browser's own
-  settings it refuses the extension that site's cookies (measured, 0.9.4), so those are kept as `left` and swept when it may again; and a copy lasts `COPY_LIFE_SECONDS` (a day) at most. No site is left out for being one whose player debaser.site embeds (YouTube, Google, Twitch): a never-copy list for those
+  settings it refuses the extension that site's cookies (measured, 0.9.4), so those are kept as `left` and swept when it may again. A copy ends with its original, never later, and has no time limit of its own (0.9.5; Luke, 2026-11-30,
+  to a day's cap: "No time limit"; 0.9.4's day is gone). No site is left out for being one whose player debaser.site embeds (YouTube, Google, Twitch): a never-copy list for those
   was proposed for the room's THIS LINK WON'T PLAY HERE (R1130-34) and dropped at Luke's word (2026-11-30, to UP NEXT: "forget the no copy
   list and old copies taken away", then "make sure sign ins all work perfectly and by default"). A sign-in that breaks something is mended
-  so it works, never fixed by leaving the site signed out. A change to it re-runs `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned` (each
+  so it works, never fixed by leaving the site signed out. (0.9.5, R1130-34; the room's THIS LINK WON'T PLAY HERE was Google refusing the
+  copies, its "cookie mismatch", measured in Luke's Edge) A site's copies are one whole set (made and followed together); the update that
+  brought whole sets took every older copy once (`wholeSets`); one dynamic request rule (34001, `guardNow`) strips cookies from
+  debaser.site's own requests to a copied site, frames excepted; the browser applies it only where the extension has host leave for
+  debaser.site too (EVERY SITE), measured 2026-12-01, so it is belt and braces, never what keeps a room working (adding debaser.site's own
+  leave would be a new permission: ask first). NEVER MAKE IT WORSE (Luke, 2026-11-30: "it was working before so i
+  absolutely know it is possible, persist in this"): with no copy, Edge already signs YouTube in inside BROWSER with Google's own
+  SameSite=None cookies. So a site with Secure SameSite=None cookies of its own has its copy watched: if the frame never says where it is
+  (frame.js, no words read), the copies go, BROWSER's tab is reloaded and the site shown with the browser's own sign-in, remembered per site
+  (`signInWays`) with no time limit (Luke, 2026-11-30: "Make it so it doesn't forget after a set timeframe that can be
+  annoying"), forgotten only once the lasting pieces it was remembered with are gone (signed out there), kept only if the frame then gets there. No list of names. A change to it re-runs
+  `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned`, `capped`, `oldsets`, `guard`, `stay`, `forget`, `month` (each
   must fail), and changes /privacy in the same push.
 - HEAR (0.9.3, SPEC decision 85; Luke, 2026-11-30: "Yes, build it now"): `extension/hear.js` hears a debaser.site tab only after the
   reader presses the extension's toolbar key on that tab (`tabCapture`, optional, asked at the press; `offscreen` does the listening in

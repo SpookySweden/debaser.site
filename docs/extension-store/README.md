@@ -82,7 +82,9 @@ is built), LOW-FI (plain, in the site's colours) and YOUR THEME.
 - It never reads your passwords, and sign-in pages are never shown inside anything: you sign in on the site itself. SIGN-IN COPY (on
   until you press STOP COPYING on its own page): as BROWSER shows a site you allowed inside debaser.site, it copies that site's cookies
   into a copy your browser keeps for debaser.site alone, so the page there is signed in as you; never a sign-in, bank or payment page's,
-  never sent to any other site or to debaser.site's server, and debaser.site is told only how many.
+  never sent to any other site or to debaser.site's server, and debaser.site is told only how many. (0.9.5) A site that is already
+  signed in inside debaser.site by your browser itself, and refuses to open there with a copy beside it (YouTube, Google), has its copy
+  taken away by itself and is shown with your browser's own sign-in.
 - It tells debaser.site only its version, its settings, whether the page in front of you may be shown, the address and title of a page
   it is showing inside BROWSER (for the address box and your HISTORY there), and what you press to send (a page to look at through the
   site's own eye, a video to a room).
@@ -115,7 +117,9 @@ when the user switches it on, notes what they play on a few media sites for thei
 **Permission reasons**:
 - `declarativeNetRequestWithHostAccess`: to lift a site's "don't show me inside another site" rule, only for sites the user added (or every
   site, once the user presses ALLOW EVERY SITE), only in frames in the extension's own page or debaser.site's BROWSER tab while it is open,
-  and never for a sign-in page. The rule lasts only for the session. A site's script-safety rules (the rest of its Content-Security-Policy)
+  and never for a sign-in page. The rule lasts only for the session. (0.9.5) One more rule, kept while sign-ins are copied: debaser.site's
+  own requests to a site whose sign-in is copied (a player script, a picture) go with no cookies, so only the framed page gets the copy;
+  the browser applies it only where the user gave the extension leave for debaser.site too (ALLOW EVERY SITE). No new permission. A site's script-safety rules (the rest of its Content-Security-Policy)
   are switched off only for a site the user added by name, and the ADD key says so.
 - `scripting`: to put a lens on a page when the user presses one (it changes how the page looks); and, only in the one frame
   debaser.site's BROWSER made for the page, to do the tool the user presses there (list the media the page names, the outside hosts it
@@ -124,10 +128,13 @@ when the user switches it on, notes what they play on a few media sites for thei
 - `cookies` (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default"): as debaser.site's BROWSER is
   about to show a site the user allowed inside its page, to copy that site's cookies into a partitioned cookie kept for debaser.site
   alone (Chrome/Edge 119+), so the framed page is signed in. Never a sign-in, bank or payment page's cookies; never a value to the page,
-  to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away. (0.9.4) Each
-  copy lasts a day at most, renewed when BROWSER shows the site again. A site's leave taken away in the browser's own settings: the
-  browser then refuses the extension that site's cookies, so its copies end within that day by themselves, or are taken away as soon
-  as the browser allows it again (and at each start).
+  to debaser.site's server or to a log; the originals never changed; STOP COPYING on the SITES page takes every copy away. (0.9.5) Each
+  copy ends when its original does, never later, and goes when the user signs out of that site (0.9.4 capped it at a day). A site's
+  leave taken away in the browser's own settings: the browser then refuses the extension that site's cookies, so its copies stay until
+  their originals' own end, or are taken away as soon as the browser allows it again (and at each start). A site's copies are one set,
+  and the update took every older copy away once. A copy the site refuses (its framed page never opens) is taken away at once and the tab opened again
+  without it; the extension remembers that for the site (its name and the names of its cookies, never a value), with no time limit, until the user
+  signs out of it.
 - Optional `tabCapture` (0.9.3, HEAR; Luke, 2026-11-30: "Yes, build it now"): asked for, and used, only when the user presses the
   extension's toolbar key on a debaser.site tab whose sound graph asked to hear it ([ HEAR ]); takes that one tab's sound, never another's.
 - `offscreen` (0.9.3, HEAR): the hidden extension page that holds that tab's sound, plays it on to the user (capturing mutes a tab), and

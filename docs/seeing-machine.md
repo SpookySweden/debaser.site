@@ -220,8 +220,8 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   SITES page's REMOVE and TAKE IT BACK drop first, then remove). `dropCopy` says whether the browser let it; `dropAll` forgets only those
   and marks the rest `left`; `sweepCopies` (worker: onInstalled, onStartup, permissions.onAdded/onRemoved) drops every copy whose site
   is no longer allowed, every `left` one, every one while copying is off, and (where it may still look) every one whose original went.
-  `copyOne` ends every copy at most `COPY_LIFE_SECONDS` (a day; a default not yet Luke's) after it was made, session ones too, so a
-  left-over ends by itself; each show renews it. Proved by drive-see-signin S2b (the end date and its renewal), S8 (site access set on
+  `copyOne` gives every copy its original's own end and nothing else (0.9.5; Luke: "No time limit"; 0.9.4 capped it at a day); one
+  that ends with the browser ends with it. Proved by drive-see-signin S2b (a ten-day copy stands ten days, and goes on sign-out), S8 (site access set on
   chrome://extensions through `chrome.developerPrivate`, as the browser's own setting does) and S9 (a restart).
 - **SIGN-IN COPY** (decision 84, extension 0.9.2, `cookies`, Chrome/Edge 119+): `SeeingOwnFrame` (with `copyFirst`, the extension
   0.9.2 or newer) asks `ownEyeSignIn(address)` (`{see:'signin'}`, 2.5 s) before it draws the frame, showing COPYING YOUR SIGN-IN FOR ...

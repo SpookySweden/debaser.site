@@ -6,13 +6,14 @@
  * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
 import { findMedia, findWatchers, putLens } from './act.js';
-import { copySignIn, followOriginals, sweepCopies, takeCopies } from './signin.js';
+import { copySignIn, followOriginals, frameLanded, guardOwnRequests, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
 const RULE = 1;
 followOriginals();
+guardOwnRequests();
 
 /** On added sites, the few lines that say which frame the machine's page is (frame.js), and no others. */
 async function frameScript(sites, every) {
@@ -689,7 +690,8 @@ function fromSite(message, sender, answer) {
     return true;
   } else if (message.see === 'signin' && typeof message.address === 'string') {
     // SIGN-IN COPY (0.9.2): BROWSER's own page, about to show a page inside: that site's sign-in copied for debaser.site alone. How many, never what.
-    void copySignIn(message.address)
+    // Its tab, so a copy the site refuses can be taken away and the tab shown again without it (R1130-34, NEVER MAKE IT WORSE).
+    void copySignIn(message.address, sender.frameId === 0 && typeof sender.tab?.id === 'number' ? sender.tab.id : null)
       .catch(() => ({ copied: 0, on: true, why: 'failed' }))
       .then((said) => answer({ see: 'signin', copied: said.copied, on: said.on, ...(said.why === undefined ? {} : { why: said.why }) }));
     return true;
@@ -738,6 +740,7 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
     if (ours.length > 0) {
       framedIn.set(sender.tab.id, sender.frameId);
       framedHref.set(sender.tab.id, message.href);
+      frameLanded(sender.tab.id, message.href);
       void chrome.storage.session.set({ [framedKey(sender.tab.id)]: { frameId: sender.frameId, href: message.href } });
       void wearIn(sender.tab.id);
     }

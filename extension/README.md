@@ -36,7 +36,7 @@ Remove it in `chrome://extensions` (Edge: `edge://extensions`) and delete the fo
 It acts only on sites you add, and on the tab you press its key on; or on every site, once you press ALLOW EVERY SITE under SITES (off until
 then; the browser asks first; TAKE IT BACK undoes it). It never reads passwords. SIGN-IN COPY (0.9.2, on until STOP COPYING under SITES): as BROWSER shows a site you allowed inside debaser.site,
 it copies that site's cookies into a copy your browser keeps for debaser.site alone, so the page there is signed in; never a sign-in, bank or
-payment page's, never a value to anyone; each copy lasts a day at most, renewed when BROWSER shows the site again (0.9.4). HEAR (0.9.3, Chrome/Edge): after [ HEAR ] on debaser.site's sound graph and one press of this
+payment page's, never a value to anyone; each copy ends when its original does, never later, and goes when you sign out there (0.9.5; 0.9.4 capped it at a day); a site's copies are one set, debaser.site's own requests to it go with no cookies where the browser lets the extension act on debaser.site too (EVERY SITE), and a copy the site refuses (YouTube, Google: your browser already signs them in there) is taken away by itself (0.9.5). HEAR (0.9.3, Chrome/Edge): after [ HEAR ] on debaser.site's sound graph and one press of this
 extension's toolbar key on that tab, it hears that one tab and hands that page only how loud each band of pitch is, never the sound;
 the first time the browser asks first. MEDIA IN ORDINARY TABS (0.9.5, off until you press NOTE MEDIA IN MY TABS and then YES under
 SITES; the browser asks too, for nine media sites alone, which are not added to the list): what you play for 30 seconds or more in an
