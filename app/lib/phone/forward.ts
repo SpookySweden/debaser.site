@@ -65,37 +65,56 @@ export function queryFitsPhone(pathname: string, search: string): boolean {
 }
 
 /**
- * Forwarded only for someone who chose PHONE VIEW, never by the phone check alone (the coordinator, 2026-12-01, (a2)).
- * Google sends a sign-in back to `/account` with the session after a `#`, which never reaches the server, so the proxy
- * cannot tell a sign-in coming back from a plain visit. Until Luke has signed in with Google on his phone through the
- * forward and said it worked, a phone with no saved choice keeps today's desktop `/account`. When he has: take
- * `/account` out of this set (one line) and the parity check's matching test.
+ * A desktop address opened for this one visit (`/account?layout=desktop`): the proxy leaves it alone and nothing is
+ * saved, so the next front door follows the reader's choice again. For a key on a phone screen that sends one errand to a
+ * desktop page (PROFILE AND SECURITY, a sign-in that did not finish).
  */
-export const NEEDS_SAVED_PHONE_CHOICE: ReadonlySet<string> = new Set(['/account']);
+export function desktopOnce(address: string): string {
+  const at = address.indexOf('?');
+  const words = new URLSearchParams(at < 0 ? '' : address.slice(at + 1));
+  words.set(STAY_ON_DESKTOP.key, STAY_ON_DESKTOP.value);
+  return `${at < 0 ? address : address.slice(0, at)}?${words.toString()}`;
+}
+
+/**
+ * Whether the browser reports a phone (R1201-18; the coordinator, 2026-12-01: "on what the browser sends ... never on
+ * screen width alone, or a narrow desktop window flips"). The `Sec-CH-UA-Mobile` hint first, when the browser sends it
+ * (Chrome, Edge, Samsung Internet: `?1` a phone, `?0` not; ticking "Desktop site" turns it to `?0`), else the user agent
+ * (Firefox and Safari change their user agent for "Desktop site" / "Request Desktop Website").
+ */
+export function browserSaysPhone(hint: string | null | undefined, userAgentSaysPhone: boolean): boolean {
+  const said = hint?.trim();
+  if (said === '?1') return true;
+  if (said === '?0') return false;
+  return userAgentSaysPhone;
+}
 
 export type ForwardAsk = {
   pathname: string;
   /** The query, with its `?`, or ''. Kept on the forward. */
   search: string;
-  /** The saved choice (the `debaser-layout` cookie), or null when there is none. */
-  choice: LayoutChoice | null;
-  /** Next's `userAgent(request).device.type === 'mobile'`: a phone. Tablets and computers are not. */
+  /** The saved choice (the `debaser-layout` cookie): AUTO when there is none. */
+  choice: LayoutChoice;
+  /** `browserSaysPhone`: the browser reports a phone. Tablets, computers and "Desktop site" do not. */
   mobile: boolean;
   /** Next's `userAgent(request).isBot`: a search engine's crawler keeps the desktop pages. */
   bot: boolean;
 };
 
-/** The phone address to send this request to, or null to leave it alone. */
+/**
+ * The phone address to send this request to, or null to leave it alone. `/account` is forwarded like the rest since
+ * R1201-18 (Luke's "make the phone view on mobile devices default" replaced the wait for his own phone try): Google's
+ * sign-in comes back to `/account#access_token=...`, the browser keeps the `#` part across the forward, and the site's
+ * one AuthProvider reads it on /m/account as on /account. A return that does not finish says so there, with the desktop
+ * page one press away (PhoneAccount.tsx).
+ */
 export function phoneForward({ pathname, search, choice, mobile, bot }: ForwardAsk): string | null {
   if (!Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) return null;
   const target = PHONE_FORWARDS[pathname];
   // A word the phone screen would drop keeps the desktop page, whoever asks (a shared link opens what it pointed at).
   if (!queryFitsPhone(pathname, search)) return null;
-  // A saved choice wins: DESKTOP VIEW stays switched, PHONE VIEW does too (even on a computer).
+  // A saved choice wins: DESKTOP stays desktop on a phone, PHONE goes on even from a computer or with "Desktop site".
   if (choice === 'desktop') return null;
-  if (choice !== 'phone') {
-    if (!mobile || bot) return null;
-    if (NEEDS_SAVED_PHONE_CHOICE.has(pathname)) return null;
-  }
+  if (choice === 'auto' && (!mobile || bot)) return null;
   return `${target}${search}`;
 }

@@ -181,11 +181,14 @@ test('ACCOUNT: signed out, Google and the email form; signed in, SIGN OUT and th
   let html = draw(el(PhoneAccount));
   assert.match(html, /SIGN IN WITH GOOGLE/);
   assert.match(html, /<form class="phone-form"/);
-  assert.match(html, /next=%2Faccount/, 'the lost-account way back goes to the desktop /account');
+  // R1201-18: an errand on the desktop page is one visit (`?layout=desktop`), nothing saved: no switch.
+  assert.match(html, /href="\/account\?layout=desktop"/, 'the lost-account way back opens the desktop /account for one visit');
+  assert.doesNotMatch(html, /switch\?to=desktop/);
   allExplained(html, 'account signed out');
   auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
   html = draw(el(PhoneAccount));
   assert.match(html, />SIGN OUT</);
+  assert.match(html, /href="\/account\?layout=desktop"[^>]*>PROFILE AND SECURITY \(DESKTOP PAGE\)</,'profile and security: one visit');
   allExplained(html, 'account signed in');
   auth = { status: 'loading', user: null, googleSignInAvailable: true };
   assert.match(draw(el(PhoneAccount)), /CHECKING WHO YOU ARE/);
@@ -211,7 +214,8 @@ test('a screen has its title and the back key; the desktop-only card links to th
 
 test('PHONE VIEW: hidden unless the screen is touch, words only, goes to the switch and on to HOME', () => {
   const html = draw(el(PhoneViewKey));
-  assert.match(html, /^<a href="\/m\/switch\?to=phone&amp;next=%2Fm"/);
+  // R1201-18: `phone-view` (AUTOMATIC on a browser that reports a phone, PHONE VIEW anywhere else; the switch decides).
+  assert.match(html, /^<a href="\/m\/switch\?to=phone-view&amp;next=%2Fm"/);
   assert.match(html, /class="hidden [^"]*pointer-coarse:inline-flex/);
   assert.match(html, />\[ PHONE VIEW \]<\/a>$/);
   assert.doesNotMatch(html, /<svg|<img/);

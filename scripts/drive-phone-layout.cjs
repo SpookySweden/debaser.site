@@ -1,0 +1,203 @@
+// Phone view by default (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices default, they can still acess
+// desktop view through browser settings, make it an option in preferances too tho"), against a LOCAL dev server only
+// (mock data sources, mock sign-in):
+//   node scripts/drive-phone-layout.cjs http://localhost:3371
+// Never point it at the live site.
+//
+// What it drives, in a real browser at 390x700 with touch:
+// 1. The browser's own report: a phone (phone user agent, Sec-CH-UA-Mobile ?1) lands on HOME from `/`; "Desktop site"
+//    (a desktop user agent and ?0, as Chrome sends with the box ticked) keeps the desktop, even after an old saved
+//    `phone`; a saved PHONE (`phone-always`) sends even a desktop user agent to HOME.
+// 2. Google's sign-in coming back, both shapes (the live site's client is Supabase's default, the implicit flow:
+//    `/account#access_token=...`; PKCE's `?code=` is driven too): a phone lands on /m/account with the `#` or `?` kept.
+//    Signed in (mock), the account card shows and no warning. Not signed in after a return, or a return carrying
+//    Google's error: the screen says the sign-in did not finish, in plain words, with TRY ON THE DESKTOP PAGE (this visit
+//    only: `/account?layout=desktop`, nothing saved) and USE THE DESKTOP SITE (saved). Both keys are pressed.
+// 3. PHONE VIEW on the desktop title bar (touch screens): from a saved DESKTOP on a phone it takes the cookie away
+//    (AUTOMATIC) and opens HOME; on a browser that does not report a phone it saves PHONE.
+const path = require('node:path');
+const fs = require('node:fs');
+const { open, goto, close } = require('./browser.cjs');
+
+const base = process.argv[2] || 'http://localhost:3371';
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
+  console.error('drive-phone-layout: local dev servers only');
+  process.exit(2);
+}
+const outDir = path.join(__dirname, '..', 'Temp', 'drive-phone-layout');
+fs.mkdirSync(outDir, { recursive: true });
+
+const results = [];
+const ok = (name, pass, detail = '') => {
+  results.push({ name, pass });
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const PHONE = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', 'sec-ch-ua-mobile': '?1' };
+// Chrome on the same phone with "Desktop site" ticked: a desktop user agent, and the hint turned to ?0.
+const DESKTOP_SITE = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'sec-ch-ua-mobile': '?0' };
+
+async function phoneSession(headers, cookie = null) {
+  const session = await open({ size: [390, 700], mobile: true, reducedMotion: true });
+  await session.context.setExtraHTTPHeaders(headers);
+  if (cookie !== null) await session.context.addCookies([{ name: 'debaser-layout', value: cookie, url: base }]);
+  // What the browser actually sent for the first page (logged once per session, so a run shows the hint is real).
+  session.sent = null;
+  session.page.on('request', (request) => {
+    if (session.sent === null && request.isNavigationRequest()) {
+      void request.allHeaders().then((all) => {
+        if (session.sent === null) session.sent = `${all['sec-ch-ua-mobile'] ?? '(no hint)'} ${/Mobile/.test(all['user-agent'] ?? '') ? 'phone UA' : 'desktop UA'}`;
+      });
+    }
+  });
+  return session;
+}
+const where = (page) => {
+  const url = new URL(page.url());
+  return { path: url.pathname, search: url.search, hash: url.hash };
+};
+const layoutCookie = async (session) => (await session.context.cookies(base)).find((c) => c.name === 'debaser-layout')?.value ?? null;
+const isPhoneScreen = (page) => page.evaluate(() => document.querySelector('main.phone-screen, [data-phone-home]') !== null);
+const text = (page, selector) => page.evaluate((s) => document.querySelector(s)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, selector);
+
+async function waitFor(page, fn, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await page.evaluate(fn).catch(() => false)) return true;
+    await sleep(250);
+  }
+  return false;
+}
+
+/* --- 1. the browser's own report ------------------------------------------------------------------------ */
+async function reportRuns() {
+  const cases = [
+    { name: 'a phone, AUTOMATIC (no cookie): / lands on HOME', headers: PHONE, cookie: null, phone: true },
+    { name: 'a phone with "Desktop site" ticked: / stays on the desktop', headers: DESKTOP_SITE, cookie: null, phone: false },
+    { name: 'an old saved "phone" with "Desktop site" ticked: the desktop (nobody stuck)', headers: DESKTOP_SITE, cookie: 'phone', phone: false },
+    { name: 'an old saved "phone" without the box: HOME (it is AUTOMATIC now)', headers: PHONE, cookie: 'phone', phone: true },
+    { name: 'a phone with DESKTOP saved: the desktop', headers: PHONE, cookie: 'desktop', phone: false },
+    { name: 'PHONE saved (phone-always) with "Desktop site" ticked: HOME', headers: DESKTOP_SITE, cookie: 'phone-always', phone: true },
+  ];
+  for (const one of cases) {
+    const session = await phoneSession(one.headers, one.cookie);
+    try {
+      await goto(session.page, `${base}/`, { settle: 1500 });
+      const at = where(session.page);
+      const onPhone = at.path.startsWith('/m') && (await isPhoneScreen(session.page));
+      ok(one.name, onPhone === one.phone, `at ${at.path}; sent ${session.sent}`);
+    } finally {
+      await close(session);
+    }
+  }
+}
+
+/* --- 2. Google's sign-in coming back ----------------------------------------------------------------------- */
+const UNFINISHED = '[data-sign-in-unfinished]';
+async function signInMock(page) {
+  await goto(page, `${base}/m/account`, { settle: 1500 });
+  await page.waitForSelector('form.phone-form', { timeout: 20000 });
+  await page.fill('input[autocomplete="username"]', 'ADMIN1212');
+  await page.fill('input[autocomplete="current-password"]', 'ADMIN1212');
+  await page.click('form.phone-form button[type="submit"]');
+  return waitFor(page, () => document.body.textContent.includes('SIGN OUT'), 20000);
+}
+
+async function returnRuns() {
+  const shapes = [
+    { name: '#access_token (the live shape)', address: '/account#access_token=drive-not-a-token&token_type=bearer&expires_in=3600', keeps: (at) => at.hash.includes('access_token=') },
+    { name: '?code= (PKCE shape)', address: '/account?code=drive-not-a-code', keeps: (at) => at.search.includes('code=') },
+  ];
+  // Signed in (mock): the return lands on the account card, no warning.
+  for (const shape of shapes) {
+    const session = await phoneSession(PHONE);
+    try {
+      const signedIn = await signInMock(session.page);
+      await goto(session.page, `${base}${shape.address}`, { settle: 2500 });
+      const at = where(session.page);
+      ok(`sign-in return, ${shape.name}, signed in: lands on /m/account, return kept`, at.path === '/m/account' && shape.keeps(at), `${at.path}${at.search}${at.hash.slice(0, 20)}; mock sign-in ${signedIn}; sent ${session.sent}`);
+      const card = await waitFor(session.page, () => document.body.textContent.includes('SIGN OUT'));
+      const warned = await session.page.$(UNFINISHED);
+      ok(`sign-in return, ${shape.name}, signed in: the account card, no warning`, card && warned === null);
+    } finally {
+      await close(session);
+    }
+  }
+  // Not signed in after a return (the forced failure), and a return carrying Google's own error.
+  const failures = [
+    ...shapes.map((shape) => ({ ...shape, words: null })),
+    { name: 'Google said no (#error)', address: '/account#error=access_denied&error_code=403&error_description=The+user+denied+the+request', keeps: (at) => at.hash.includes('error='), words: 'The user denied the request' },
+    { name: 'Google said no (?error)', address: '/account?error=server_error&error_description=Unable+to+exchange+external+code', keeps: (at) => at.search.includes('error='), words: 'Unable to exchange external code' },
+  ];
+  for (const shape of failures) {
+    const session = await phoneSession(PHONE);
+    try {
+      await goto(session.page, `${base}${shape.address}`, { settle: 2500 });
+      const at = where(session.page);
+      ok(`sign-in that did not finish, ${shape.name}: lands on /m/account`, at.path === '/m/account' && shape.keeps(at), `${at.path}${at.search.slice(0, 30)}${at.hash.slice(0, 20)}`);
+      const shown = await waitFor(session.page, () => document.querySelector('[data-sign-in-unfinished]') !== null, 12000);
+      const words = shown ? await text(session.page, UNFINISHED) : null;
+      ok(`sign-in that did not finish, ${shape.name}: the screen says so in plain words`, shown && /DIDN.T FINISH/i.test(words ?? '') && (shape.words === null || (words ?? '').includes(shape.words)), words ?? 'no warning on the screen');
+      if (!shown) continue;
+      const once = await session.page.$(`${UNFINISHED} a[href="/account?layout=desktop"]`);
+      const saved = await session.page.$(`${UNFINISHED} a[href^="/m/switch?to=desktop"]`);
+      ok(`sign-in that did not finish, ${shape.name}: both ways to the desktop are offered`, once !== null && saved !== null);
+      if (shape.name.startsWith('#access_token')) {
+        await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), once.click()]);
+        await sleep(2000);
+        const there = where(session.page);
+        ok('TRY ON THE DESKTOP PAGE opens the desktop /account for this visit, saving nothing', there.path === '/account' && !(await isPhoneScreen(session.page)) && (await layoutCookie(session)) === null, `${there.path}${there.search}; cookie ${await layoutCookie(session)}`);
+        await goto(session.page, `${base}/`, { settle: 1500 });
+        ok('...and the next front door is the phone again (nothing was saved)', where(session.page).path === '/m', where(session.page).path);
+        await goto(session.page, `${base}${shape.address}`, { settle: 2500 });
+        await waitFor(session.page, () => document.querySelector('[data-sign-in-unfinished]') !== null, 12000);
+        const savedKey = await session.page.$(`${UNFINISHED} a[href^="/m/switch?to=desktop"]`);
+        if (savedKey !== null) await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), savedKey.click()]);
+        await sleep(2000);
+        ok('USE THE DESKTOP SITE saves DESKTOP and opens the desktop /account', where(session.page).path === '/account' && (await layoutCookie(session)) === 'desktop', `${where(session.page).path}; cookie ${await layoutCookie(session)}`);
+      }
+      await session.page.screenshot({ path: path.join(outDir, `unfinished-${shape.name.replace(/[^a-z]+/gi, '-')}.png`) });
+    } finally {
+      await close(session);
+    }
+  }
+}
+
+/* --- 3. PHONE VIEW on the desktop title bar -------------------------------------------------------------- */
+async function phoneViewRuns() {
+  const runs = [
+    { name: 'a phone with DESKTOP saved', headers: PHONE, cookie: 'desktop', expect: null },
+    { name: 'a touch browser that does not report a phone ("Desktop site", a tablet)', headers: DESKTOP_SITE, cookie: null, expect: 'phone-always' },
+  ];
+  for (const run of runs) {
+    const session = await phoneSession(run.headers, run.cookie);
+    try {
+      await goto(session.page, `${base}/forum`, { settle: 3000 });
+      const key = await session.page.waitForSelector(`a[href^="/m/switch?to=phone-view"]`, { state: 'visible', timeout: 30000 }).catch(() => null);
+      ok(`PHONE VIEW is on the desktop title bar for ${run.name}`, key !== null);
+      if (key === null) continue;
+      await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), key.click()]);
+      await sleep(2000);
+      const cookie = await layoutCookie(session);
+      ok(`PHONE VIEW for ${run.name}: opens HOME and saves ${run.expect === null ? 'AUTOMATIC (no cookie)' : 'PHONE'}`, where(session.page).path === '/m' && cookie === run.expect, `${where(session.page).path}; cookie ${cookie}`);
+      await goto(session.page, `${base}/`, { settle: 1500 });
+      ok(`...and / goes on to HOME after it (${run.name})`, where(session.page).path === '/m', where(session.page).path);
+    } finally {
+      await close(session);
+    }
+  }
+}
+
+(async () => {
+  const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? null;
+  if (only === null || only === 'report') await reportRuns();
+  if (only === null || only === 'return') await returnRuns();
+  if (only === null || only === 'phone-view') await phoneViewRuns();
+  const failed = results.filter((r) => !r.pass).length;
+  console.log(`\ndrive-phone-layout: ${results.length - failed}/${results.length} passed`);
+  process.exit(failed === 0 ? 0 : 1);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -1,15 +1,47 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
 import { USING_MOCK_AUTH } from '../../lib/auth/auth-repository';
+import { desktopOnce } from '../../lib/phone/forward';
 import { switchHref } from '../../lib/phone/layout-choice';
+import { NO_RETURN, readSignInReturn, type SignInReturn } from '../../lib/phone/sign-in-return';
 
 /**
  * ACCOUNT on the phone (SPEC-android-app.md, SIGN-IN): the same accounts through the same `AuthProvider` as the desktop.
- * Big keys, 16px fields so the phone does not zoom. Google comes back to `/account` (the desktop page, which works on a phone too); the proxy sends a phone on here only when PHONE VIEW is the saved choice, for now (SPEC-android-app.md, D8; a browser keeps the `#` sign-in part across that forward).
- * The rest of the account (profile, security, Google link) is still the desktop page's, one key away.
+ * Big keys, 16px fields so the phone does not zoom. Google comes back to `/account`, which the proxy sends on here for a
+ * phone (R1201-18; a browser keeps the `#` sign-in part across that forward, and the site's one AuthProvider reads it here
+ * as on the desktop page). A return that does not end signed in says so, with the desktop page one press away
+ * (SignInDidNotFinish below; the coordinator, 2026-12-01: "must never be a dead end").
+ * The rest of the account (profile, security, Google link) is still the desktop page's, one key away, for that visit only
+ * (`desktopOnce`: nothing saved, so the next front door is the phone again).
  */
+
+/**
+ * The sign-in answer this page was opened with, read once when the page's code first loads in the browser: Supabase
+ * takes the `#` part out of the address as soon as it has read it, so it cannot be read later. Only an address on this
+ * very screen counts, and it is let go once the account is signed in.
+ */
+let returnAtLoad: SignInReturn = typeof window !== 'undefined' && window.location.pathname === '/m/account' ? readSignInReturn(window.location.href) : NO_RETURN;
+
+/** A sign-in that came back here and did not finish: said in plain words, with two ways to the desktop page. */
+function SignInDidNotFinish({ error }: { error: string | null }) {
+  return (
+    <section className="phone-card" role="alert" data-sign-in-unfinished>
+      <h2 className="phone-card-title">YOUR SIGN-IN DIDN&apos;T FINISH</h2>
+      <p className="phone-card-words">
+        You came back from signing in, but this screen could not finish it{error !== null ? <> (the answer was: &ldquo;{error}&rdquo;)</> : null}. Try again
+        below, or on the desktop account page.
+      </p>
+      <a href={desktopOnce('/account')} className="phone-key phone-key-main" data-explain="Opens the desktop account page for this visit only, to sign in there; the phone screens stay as they are.">
+        TRY ON THE DESKTOP PAGE
+      </a>
+      <a href={switchHref('desktop', '/account')} className="phone-key" data-explain="Switches this browser to the desktop site for good and opens its account page. PHONE VIEW in its title bar comes back.">
+        USE THE DESKTOP SITE
+      </a>
+    </section>
+  );
+}
 export default function PhoneAccount() {
   const auth = useAuth();
   const [mode, setMode] = useState<'in' | 'new'>('in');
@@ -19,21 +51,31 @@ export default function PhoneAccount() {
   const [name, setName] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const signedIn = auth.user !== null;
+  // Signed in with nothing refused: the return is done, so it is let go (signing out later says nothing of it).
+  useEffect(() => {
+    if (signedIn && returnAtLoad.error === null) returnAtLoad = NO_RETURN;
+  }, [signedIn]);
 
   if (auth.status === 'loading') return <p className="phone-card-words">CHECKING WHO YOU ARE...</p>;
 
+  const unfinished = returnAtLoad.returned && (auth.user === null || returnAtLoad.error !== null) ? <SignInDidNotFinish error={returnAtLoad.error} /> : null;
+
   if (auth.user !== null) {
     return (
+      <>
+      {unfinished}
       <section className="phone-card">
         <h2 className="phone-card-title">{auth.user.displayName}</h2>
         <p className="phone-card-words">Signed in as {auth.user.email}.</p>
         <button type="button" className="phone-key phone-key-main" onClick={() => void auth.signOut()} data-explain="Signs you out of your account on this phone.">
           SIGN OUT
         </button>
-        <a href={switchHref('desktop', '/account')} className="phone-key" data-explain="Opens the desktop account page, where your profile, password and security settings live.">
+        <a href={desktopOnce('/account')} className="phone-key" data-explain="Opens the desktop account page for this visit, where your profile, password and security settings live.">
           PROFILE AND SECURITY (DESKTOP PAGE)
         </a>
       </section>
+      </>
     );
   }
 
@@ -51,6 +93,8 @@ export default function PhoneAccount() {
   };
 
   return (
+    <>
+    {unfinished}
     <section className="phone-card">
       {auth.googleSignInAvailable ? (
         <>
@@ -137,11 +181,12 @@ export default function PhoneAccount() {
       {USING_MOCK_AUTH ? null : (
         <p className="phone-card-words">
           HAD AN ACCOUNT BEFORE 6 NOVEMBER?{' '}
-          <a href={switchHref('desktop', '/account')} className="phone-way-out-link">
+          <a href={desktopOnce('/account')} className="phone-way-out-link">
             GET IT BACK (DESKTOP PAGE)
           </a>
         </p>
       )}
     </section>
+    </>
   );
 }

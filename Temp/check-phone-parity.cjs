@@ -13,12 +13,17 @@
  *   3. the thumb bar's pins: four at most, the starting four are MEDIA, STREAM, MY MUSIC, FORUM (default D6), a fifth
  *      lets the first go, a stored list that is not a list of places is thrown away;
  *   4. the DESKTOP VIEW / PHONE VIEW switch only ever sends a person to an address on this site;
- *   5. the proxy's forward (step 3): a phone with no saved choice goes from a front door to HOME; computers, tablets and
- *      search bots do not; a saved choice wins both ways; no place's desktop address is forwarded unless its phone
- *      screen is built (the coordinator, 2026-12-01: forwarding /forum would lock a phone out of the board and all
- *      that opens over it); /account goes on only for a saved phone choice until Luke has tried Google sign-in on his
- *      phone; /media goes on only when every word of its query is one the phone's MEDIA honours (PHONE_QUERY); and
- *      proxy.ts's matcher lists exactly the forwarded addresses.
+ *   5. the proxy's forward (step 3; R1201-18, Luke 2026-12-01: "make the phone view on mobile devices default, they can
+ *      still acess desktop view through browser settings"): the browser's own report decides (the Sec-CH-UA-Mobile hint
+ *      first, then the user agent); AUTO (no cookie) sends a phone from a front door to its phone screen and leaves
+ *      computers, tablets, bots and a phone with "Desktop site" ticked alone; PHONE and DESKTOP win both ways; an old
+ *      saved `phone` is read as AUTO; PHONE VIEW saves AUTO on a phone and PHONE elsewhere; no place's desktop address is
+ *      forwarded unless its phone screen is built (the coordinator, 2026-12-01: forwarding /forum would lock a phone out
+ *      of the board and all that opens over it); /account goes on for every phone, with both of Google's return shapes;
+ *      /media goes on only when every word of its query is one the phone's MEDIA honours (PHONE_QUERY); `layout=desktop`
+ *      keeps one visit on the desktop; and proxy.ts's matcher lists exactly the forwarded addresses.
+ *
+ * Every check runs, and every failing one is listed, before the check fails.
  */
 const assert = require('node:assert/strict');
 const { readdirSync, existsSync } = require('node:fs');
@@ -28,16 +33,24 @@ const OUT = path.join(__dirname, 'phone-out');
 const { DESTINATIONS, destinationForPhonePath } = require(path.join(OUT, 'phone', 'destinations.js'));
 const { MODULES } = require(path.join(OUT, 'ui', 'modules.js'));
 const { MAX_PINS, DEFAULT_PINS, parsePins, withPin, withoutPin, withPinMoved } = require(path.join(OUT, 'phone', 'pins.js'));
-const { safeNext, switchHref, parseLayoutChoice } = require(path.join(OUT, 'phone', 'layout-choice.js'));
-const { phoneForward, PHONE_FORWARDS, NEEDS_SAVED_PHONE_CHOICE, PHONE_QUERY } = require(path.join(OUT, 'phone', 'forward.js'));
+const { safeNext, switchHref, parseLayoutChoice, layoutCookieValue, layoutChoiceFromCookies, parseLayoutSwitch, phoneViewChoice } = require(path.join(OUT, 'phone', 'layout-choice.js'));
+const { phoneForward, PHONE_FORWARDS, PHONE_QUERY, browserSaysPhone, desktopOnce } = require(path.join(OUT, 'phone', 'forward.js'));
 const { readFileSync } = require('node:fs');
 
 let passed = 0;
+const failed = [];
 const check = (name, fn) => {
-  fn();
+  try {
+    fn();
+  } catch (error) {
+    failed.push(name);
+    console.log(`FAIL  ${name}\n      ${String(error.message).split('\n')[0]}`);
+    return;
+  }
   passed += 1;
   console.log(`ok  ${name}`);
 };
+const needs = (name, value) => assert.equal(typeof value, 'function', `${name} is missing`);
 
 // 1. Modules.
 check('every top-bar module has a phone address under /m', () => {
@@ -108,10 +121,7 @@ check('the thumb bar starts with MEDIA, STREAM, MY MUSIC, FORUM and holds four a
 });
 
 // 4. The switch.
-check('DESKTOP VIEW and PHONE VIEW only send a person to this site', () => {
-  assert.equal(parseLayoutChoice('phone'), 'phone');
-  assert.equal(parseLayoutChoice('desktop'), 'desktop');
-  assert.equal(parseLayoutChoice('tablet'), null);
+check('the LAYOUT switch only ever sends a person to this site', () => {
   assert.equal(safeNext('/forum?music=1', 'desktop'), '/forum?music=1');
   // The tab / newline / backslash ones: the URL parser drops the first two and reads `\` as `/` (code review, 2026-12-01).
   for (const away of ['//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/x\\..\\\\evil.example', 'https://evil.example', 'evil', '', null, undefined]) {
@@ -119,27 +129,85 @@ check('DESKTOP VIEW and PHONE VIEW only send a person to this site', () => {
       const landed = new URL(safeNext(away, 'phone'), 'https://debaser.site/m/switch');
       assert.equal(landed.origin, 'https://debaser.site', `left the site for ${JSON.stringify(away)}`);
     }
-    assert.ok(['/m', '/forum'].includes(safeNext(away, 'phone')), `stayed home for ${JSON.stringify(away)}`);
-    assert.ok(['/m', '/forum'].includes(safeNext(away, 'desktop')), `stayed home for ${JSON.stringify(away)}`);
+    for (const choice of ['phone', 'desktop', 'auto']) assert.ok(['/m', '/forum', '/'].includes(safeNext(away, choice)), `stayed home for ${JSON.stringify(away)} (${choice})`);
   }
   assert.match(switchHref('desktop', '/files'), /^\/m\/switch\?to=desktop&next=%2Ffiles$/);
 });
 
-// 5. The proxy's forward.
-const ask = (pathname, over = {}) => phoneForward({ pathname, search: '', choice: null, mobile: true, bot: false, ...over });
-check('a phone with no saved choice goes from the front door to HOME, query kept', () => {
+// 5. The proxy's forward (R1201-18 rows: the coordinator's table, 2026-12-01).
+const ask = (pathname, over = {}) => phoneForward({ pathname, search: '', choice: 'auto', mobile: true, bot: false, ...over });
+// What the proxy works out from a request (device-server.ts): the hint, else the user agent. Old code had no hint.
+const said = (hint, userAgentSaysPhone) => (typeof browserSaysPhone === 'function' ? browserSaysPhone(hint, userAgentSaysPhone) : userAgentSaysPhone);
+const DESKTOP_SITE = () => said('?0', false); // Chrome on a phone with "Desktop site" ticked: a desktop user agent and ?0
+check('the browser reports what it is: the Sec-CH-UA-Mobile hint first, then the user agent, never the width', () => {
+  needs('browserSaysPhone', browserSaysPhone);
+  assert.equal(said('?1', false), true, 'Chrome on a phone says ?1 whatever its user agent');
+  assert.equal(said('?0', true), false, '"Desktop site" ticked: ?0 wins over a phone user agent');
+  assert.equal(said(' ?1 ', false), true);
+  assert.equal(said(null, true), true, 'Firefox and Safari send no hint: their user agent decides');
+  assert.equal(said(null, false), false);
+  assert.equal(said('nonsense', true), true, 'an unreadable hint falls back to the user agent');
+});
+check('AUTO (no cookie): a phone goes from the front door to HOME, query kept; Desktop site, computers, tablets and bots keep the desktop', () => {
   assert.equal(ask('/'), '/m');
   assert.equal(ask('/', { search: '?from=x' }), '/m?from=x');
+  assert.equal(ask('/', { mobile: said('?1', false) }), '/m', 'a phone sending ?1');
+  assert.equal(ask('/', { mobile: DESKTOP_SITE() }), null, 'a phone with "Desktop site" ticked');
+  assert.equal(ask('/account', { mobile: DESKTOP_SITE() }), null, 'a phone with "Desktop site" ticked, /account');
+  assert.equal(ask('/', { mobile: false }), null, 'a computer or a tablet');
+  assert.equal(ask('/', { bot: true }), null, 'a search bot');
 });
-check('computers, tablets and search bots keep the desktop', () => {
-  assert.equal(ask('/', { mobile: false }), null);
-  assert.equal(ask('/', { bot: true }), null);
+check('the cookie: none = AUTO, phone-always = PHONE, desktop = DESKTOP, an old "phone" = AUTO', () => {
+  assert.equal(parseLayoutChoice(null), 'auto');
+  assert.equal(parseLayoutChoice(undefined), 'auto');
+  assert.equal(parseLayoutChoice('phone-always'), 'phone');
+  assert.equal(parseLayoutChoice('desktop'), 'desktop');
+  assert.equal(parseLayoutChoice('phone'), 'auto', 'an old PHONE VIEW press is AUTO now');
+  assert.equal(parseLayoutChoice('tablet'), 'auto');
+  needs('layoutCookieValue', layoutCookieValue);
+  assert.equal(layoutCookieValue('auto'), null);
+  assert.equal(layoutCookieValue('phone'), 'phone-always');
+  assert.equal(layoutCookieValue('desktop'), 'desktop');
+  needs('layoutChoiceFromCookies', layoutChoiceFromCookies);
+  assert.equal(layoutChoiceFromCookies('a=1; debaser-layout=phone-always; b=2'), 'phone');
+  assert.equal(layoutChoiceFromCookies('debaser-layout=desktop'), 'desktop');
+  assert.equal(layoutChoiceFromCookies('debaser-layout=phone'), 'auto');
+  assert.equal(layoutChoiceFromCookies('xdebaser-layout=desktop'), 'auto');
+  assert.equal(layoutChoiceFromCookies(''), 'auto');
 });
-check('a saved choice wins: DESKTOP VIEW stays desktop on a phone, PHONE VIEW goes on even from a computer', () => {
-  assert.equal(ask('/', { choice: 'desktop' }), null);
-  assert.equal(ask('/account', { choice: 'desktop' }), null);
+check('nobody is stuck: an old saved "phone" with "Desktop site" ticked gets the desktop', () => {
+  assert.equal(ask('/', { choice: parseLayoutChoice('phone'), mobile: DESKTOP_SITE() }), null);
+  assert.equal(ask('/', { choice: parseLayoutChoice('phone') }), '/m', 'and a phone without the box still gets HOME');
+});
+check('a saved choice wins: DESKTOP stays desktop on a phone; PHONE goes on from a computer and with "Desktop site"', () => {
+  for (const pathname of ['/', '/account', '/media']) assert.equal(ask(pathname, { choice: 'desktop' }), null, pathname);
   assert.equal(ask('/', { choice: 'phone', mobile: false }), '/m');
+  assert.equal(ask('/', { choice: 'phone', mobile: DESKTOP_SITE() }), '/m');
   assert.equal(ask('/account', { choice: 'phone', mobile: false, search: '?code=abc' }), '/m/account?code=abc');
+});
+check('PHONE VIEW (desktop title bar) saves AUTO on a phone and PHONE elsewhere; the switch takes only its four words', () => {
+  needs('phoneViewChoice', phoneViewChoice);
+  assert.equal(phoneViewChoice(true), 'auto');
+  assert.equal(phoneViewChoice(false), 'phone');
+  needs('parseLayoutSwitch', parseLayoutSwitch);
+  for (const word of ['auto', 'phone', 'desktop', 'phone-view']) assert.equal(parseLayoutSwitch(word), word);
+  for (const word of ['phone-always', 'tablet', '', null, 'AUTO']) assert.equal(parseLayoutSwitch(word), null, String(word));
+  assert.match(switchHref('auto', '/account?x=1'), /^\/m\/switch\?to=auto&next=%2Faccount%3Fx%3D1$/);
+});
+check('/account (where Google sends a sign-in back) goes on for every phone, both return shapes', () => {
+  assert.equal(ask('/account'), '/m/account', 'a plain visit, and #access_token=... (the # never reaches the server; the browser keeps it on the 307)');
+  assert.equal(ask('/account', { search: '?code=abc' }), '/m/account?code=abc', 'the ?code= shape, query kept');
+  assert.equal(ask('/account', { search: '?error=access_denied&error_description=Nope' }), '/m/account?error=access_denied&error_description=Nope', 'a failed return, words kept for the screen');
+  assert.equal(ask('/account', { mobile: false }), null, 'a computer');
+});
+check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
+  needs('desktopOnce', desktopOnce);
+  assert.equal(desktopOnce('/account'), '/account?layout=desktop');
+  assert.equal(desktopOnce('/media?q=cats'), '/media?q=cats&layout=desktop');
+  for (const address of [desktopOnce('/account'), desktopOnce('/'), desktopOnce('/media?q=cats')]) {
+    const at = address.indexOf('?');
+    assert.equal(ask(address.slice(0, at), { search: address.slice(at) }), null, address);
+  }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
   for (const pathname of ['/forum', '/forum/', '/users', '/media/', '/media/book/x', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
@@ -159,12 +227,6 @@ check('only built places are forwarded: the board and everything over it stays r
     const home = DESTINATIONS.find((place) => place.phone === to);
     assert.ok(home !== undefined && home.built, `${from} goes to ${to}, which is not a built phone screen`);
   }
-});
-check('/account (where Google sends a sign-in back) goes on only for a saved phone choice, for now', () => {
-  assert.ok(NEEDS_SAVED_PHONE_CHOICE.has('/account'));
-  assert.equal(ask('/account'), null);
-  assert.equal(ask('/account', { search: '?code=abc' }), null);
-  assert.equal(ask('/account', { choice: 'phone' }), '/m/account');
 });
 check('/media goes on only when the phone screen honours every word of its address (a shared link never loses what it pointed at)', () => {
   // The search's own words, which the phone's MEDIA reads as the desktop does.
@@ -187,4 +249,8 @@ check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
 });
 
 assert.ok(existsSync(path.join(OUT, 'phone', 'paths.js')));
+if (failed.length > 0) {
+  console.log(`\ncheck-phone-parity: ${failed.length} FAILED, ${passed} passed`);
+  process.exit(1);
+}
 console.log(`\ncheck-phone-parity: ${passed} passed`);

@@ -36,27 +36,47 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   (`app/m/[...rest]/page.tsx`, `DesktopOnlyCard.tsx`) with a plain link to the desktop page (no saved choice). These
   links are Next `Link`s, a move inside the page, so a song playing carries on. When a step draws a screen, its folder
   (`app/m/media/`) takes the address over and its key joins `BUILT` in `destinations.ts`.
-- **DESKTOP VIEW** (`/m/switch?to=desktop&next=...`, `app/m/switch/route.ts`, `app/lib/phone/layout-choice.ts`): sets the
-  cookie `debaser-layout` for a year and goes to the desktop page. `next` is only ever an address on this site.
+- **LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP VIEW** (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices
+  default, they can still acess desktop view through browser settings, make it an option in preferances too tho").
+  One cookie, `debaser-layout`, read by the proxy before any page is made (`app/lib/phone/layout-choice.ts`):
+  AUTOMATIC is no cookie (the default: follows what the browser reports); PHONE VIEW is `phone-always` (the phone
+  view in this browser even with "Desktop site" ticked); DESKTOP VIEW is `desktop`. An old `phone` (PHONE VIEW
+  pressed before R1201-18, when it beat the browser's own box) is read as AUTOMATIC, so nobody is stuck on the phone
+  view with "Desktop site" ticked. Written by `/m/switch?to=auto|phone|desktop|phone-view&next=...`
+  (`app/m/switch/route.ts`; AUTOMATIC takes the cookie away), kept a year. `next` is only ever an address on this site.
+- **What the browser reports** (`browserSaysPhone` in `forward.ts`, read by `device-server.ts`): the
+  `Sec-CH-UA-Mobile` hint first when the browser sends it (Chrome, Edge, Samsung Internet send `?1` on a phone and
+  `?0` once "Desktop site" is ticked), else the user agent (Next's `userAgent`: `device.type` `mobile`; Firefox and
+  Safari change their user agent for desktop mode). Never the screen width: a narrow desktop window must not flip.
 - **PHONE VIEW** (`app/components/phone/PhoneViewKey.tsx`): the way back, beside the account door in every desktop
   window's title bar (`SiteWindow.tsx`: one import, one element; not in `ProfileControl`, whose wrapper is hidden at
   the 1280 width a phone shows the desktop at). Shown on a touch screen only (`pointer-coarse`), so a computer never
-  sees it; hidden while FILL WINDOW hides the title bar. It goes to `/m/switch?to=phone&next=/m`.
-- **Who is sent to `/m`** (step 3; root `proxy.ts`, the rule in `app/lib/phone/forward.ts`): a saved choice wins both
-  ways; with none, a phone (Next's `userAgent`: `device.type` `mobile`, not a bot) is forwarded (307, never cached)
-  from an address whose phone screen is BUILT, and only those: today the bare front door `/` (to `/m`), `/account`
-  (to `/m/account`) and `/media` (to `/m/media`, only for the words in MEDIA's table below). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until
-  the phone board is built: forwarding it would lock a phone out. Each build step adds its address to `PHONE_FORWARDS`
-  and to proxy.ts's `matcher` (the parity check holds them equal). Tablets, computers and search bots are never sent.
+  sees it; hidden while FILL WINDOW hides the title bar. It goes to `/m/switch?to=phone-view&next=/m`: AUTOMATIC on a
+  browser that reports a phone (that already means the phone view, and leaves "Desktop site" working), PHONE VIEW on
+  anything else (a tablet or a touch laptop, where AUTOMATIC would mean the desktop).
+- **One visit on the desktop** (`desktopOnce` in `forward.ts`: `?layout=desktop`): the proxy leaves that address alone
+  and nothing is saved. ACCOUNT's PROFILE AND SECURITY and GET IT BACK use it, as does MEDIA's left-out line: an errand
+  on a desktop page must not switch the whole browser.
+- **Who is sent to `/m`** (step 3; root `proxy.ts`, the rule in `app/lib/phone/forward.ts`): DESKTOP VIEW never,
+  PHONE VIEW always, AUTOMATIC when the browser reports a phone and is not a bot. Forwarded (307, never cached, `Vary:
+  User-Agent, Cookie, Sec-CH-UA-Mobile`) only from an address whose phone screen is BUILT: today the bare front door
+  `/` (to `/m`), `/account` (to `/m/account`) and `/media` (to `/m/media`, only for the words in MEDIA's table
+  below). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until the
+  phone board is built: forwarding it would lock a phone out. Each build step adds its address to `PHONE_FORWARDS` and
+  to proxy.ts's `matcher` (the parity check holds them equal).
 - **No cache rule may ever be put on `/`** (the coordinator, 2026-12-01) without first changing the computer's answer
   there: it is `307 /forum` with `Cache-Control: s-maxage=31536000` and no `Vary: User-Agent`, safe only because
   nothing between (Cloudflare reports DYNAMIC) keeps it. A cache that kept it would hand a phone the computer's answer;
   the phone's own answer is `private, no-store`, so a computer is never kept on `/m`.
-- **The `/account` exception** (the coordinator's D8): `/account` is forwarded only for a saved phone choice, never by
-  the phone check alone, because Google's sign-in comes back with the session after a `#` that the server never sees.
-  When Luke has pressed PHONE VIEW on his phone, signed in with Google and said it worked: delete `'/account'` from
-  `NEEDS_SAVED_PHONE_CHOICE` in `forward.ts` and the test "/account ... goes on only for a saved phone choice" in
-  `Temp/check-phone-parity.cjs` (replace it with one that a plain phone visit is forwarded).
+- **Google's sign-in coming back** (R1201-18 ended the old `/account` exception, D8): Google and Supabase send the
+  browser back to `/account`, which a phone is now forwarded from like any built screen. This site's client is
+  Supabase's default, the implicit flow, so the live shape is `/account#access_token=...` (the `#` never reaches the
+  server; the browser keeps it across the 307) and a refusal `#error=...&error_description=...`; PKCE's `?code=` is
+  forwarded too, its query kept. The one AuthProvider reads the answer on /m/account as on /account. A return that does
+  not end signed in (or carries Google's refusal) says so on /m/account in plain words (`SignInDidNotFinish` in
+  `PhoneAccount.tsx`, the answer read once by `app/lib/phone/sign-in-return.ts` before Supabase clears it) with TRY ON
+  THE DESKTOP PAGE (one visit) and USE THE DESKTOP SITE (saved). Only a real phone can show Google's own screens: Luke's
+  own try is line 1 of FOR LUKE AT THE END in the hand-over.
 - **Styles** (`app/m/phone.css`): token names only, every key at least a thumb high (`--spacing-tap`, 44 px), fields at
   16 px or more (or the phone zooms in), the sheet's slide only without reduced motion, `env(safe-area-inset-*)` for
   notches and the gesture bar. Nothing in it reaches the desktop: every rule is under a `phone-` class.
