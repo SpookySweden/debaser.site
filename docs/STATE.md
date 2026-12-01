@@ -145,6 +145,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
   the newswire unchanged; opening their ACTIVITY rows or an old link lands on ACTIVITY. Live at the push: FEED 12, ACTIVITY 11.
   Open: Luke on whether ACTIVITY lines should leave the newswire too (7 of its 12 newest).
+- THE BOARD OPENS AT ONCE (R1130-65, live c083ec07, 2026-12-01; Luke: "Yes, per account (Recommended)"): the board seen
+  last time is kept per account in that browser (`app/lib/kept/kept.ts`, IndexedDB `debaser-kept` through idb-keyval, his
+  "Yes, add it"), shown at once with UPDATING... until the fresh one comes; cleared on sign-out (also from another tab);
+  a browser that refuses the store loads as before. MEDIA's history (R1130-64) reuses the same store. Drive
+  `scripts/drive-kept-board.cjs`, check `Temp/check-kept.cjs`.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
