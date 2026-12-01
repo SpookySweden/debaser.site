@@ -136,7 +136,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   2026-11-30) is BOOKS' third source: its own rows beside the Open Library row for the same book (a default Luke hasn't
   answered: `STANDARD_EBOOKS_DUPLICATES` in `search/providers/books.ts`), read in the reader from standardebooks.org by
   the browser, the epub route as fallback; the list is `app/lib/books/standard-ebooks-data.ts`, re-made by
-  `node scripts/standard-ebooks-list.cjs` (by hand; new books only appear after a re-run). Steps 8 and 9 not built; the ordinary-tabs table (8) waits for Luke's typed OK. None of AUTOPLAY, thumbs,
+  `node scripts/standard-ebooks-list.cjs` (by hand; new books only appear after a re-run). MEDIA IN ORDINARY TABS (step 8) is live (2026-12-01, extension 0.9.5, dff56ef4): OFF until switched on in two presses on the extension's own page; then a video or song played 30 s or more in an ordinary tab of a media site is noted (title and address, nothing after a ?, never a page's words or anything typed) into table `tab_watches` (owner only) and leans UP NEXT like BROWSER's pages (drive `scripts/drive-see-tabwatch.cjs`). Step 9 (YOUR YOUTUBE from youtube.com on a press) comes in 0.9.6. None of AUTOPLAY, thumbs,
   the algorithm or the reader has been tried with Luke's own account.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
@@ -189,13 +189,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   out in its own tab too. 0.9.5: no time limit (Luke, 2026-11-30: "No time limit"; 0.9.4's day is gone): each copy ends when its
   original does and goes on sign-out there; a site's leave taken away in the browser's own settings leaves its copies (the browser
   refuses the extension that site's cookies, measured) until their originals' own end, or until it may act there again.
-  YouTube's copies made YouTube's loader answer a sign-in page on SERVER (R1130-34, 2026-11-30): copying is OFF in Luke's Edge
-  there until UP NEXT's extension fix; the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
+  YouTube's copies made YouTube's loader answer a sign-in page on SERVER (R1130-34, 2026-11-30): UP NEXT's fix is live in 0.9.5
+  (NEVER MAKE IT WORSE: a site that goes silent on copies within 12 s keeps its own sign-in from then on), so copying can go back on in Luke's Edge once 0.9.5 is in his folder; the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
   script is loaded by the file `/api/watch/youtube-widget` names; drive `scripts/drive-yt-fallback.cjs`, red then green; b6e0f61d, the review's three points: a player file that makes no
   player gives up in 3 s, a dropped file falls back to the known one, the route remembers a failure a minute). HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
-  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.4 (live 99eec6bb) and takes one look at
+  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.5 (live dff56ef4) and takes one look at
   openfront.io; Luke uploads the Edge store zip himself (docs/extension-store/README.md); Firefox submit when the coordinator relays
   that the Mozilla key is in .env.local. REAL PAGE (extension 0.9.0, decision 81):
   a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
