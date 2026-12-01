@@ -190,7 +190,10 @@ States, honestly told:
   browser's own download starts by itself; `FAILED: <one plain line>` with FETCH AGAIN. This needs the route as two
   steps: start a job (answers a job number at once), ask how far it is (every second while the window or the key is
   showing), fetch the finished file once (attachment). The finished file waits in `C:\DEBASER-TOOLS\tmp\` until fetched
-  or 30 minutes, then is deleted (the only thing ever kept, and only that long). Jobs live in the server's memory, are
+  or 30 minutes, then is deleted (the only thing ever kept, and only that long; accepted by the coordinator,
+  2026-12-01 23:03Z). The folder is emptied of anything older than 30 minutes whenever a job starts and when the site
+  starts (no scheduled task). Its size is capped (20 GB, all jobs together, a default Luke can change): a job that would
+  pass it answers `BUSY: THE SERVER IS FULL OF DOWNLOADS RIGHT NOW. TRY AGAIN IN A FEW MINUTES.` Jobs live in the server's memory, are
   answered only to the account that started them, and go if SERVER restarts (the line then says `LOST WHEN THE SERVER
   RESTARTED: FETCH AGAIN`).
 
@@ -231,8 +234,13 @@ the coordinator clears them): `SiteNav.tsx`, `DesktopSidebar.tsx`, `app/lib/ui/i
    (another account reads public only; owner reads all; switch flips), a local drive of a profile at 1440 and one look
    at 390. The migration: `db:push:dry` output read, then `db:push`, then a live read-only select of the column.
 2. DOWNLOAD, the no-install kinds. New: `download-plan.ts`, `download-member.ts`, `app/api/web/download/route.ts`,
-   `WebDownloadKey.tsx`, `scripts/check-web-download.cjs`. Shared: `WebRowKeys.tsx`, `WebMediaRow.tsx` (MEDIA/STARFIELD
-   lane), `app/api/web/book/epub/route.ts` (an `attachment` option only). Proof: the check (plan per kind; route with
+   `WebDownloadKey.tsx`, `scripts/check-web-download.cjs`. Shared: `WebRowKeys.tsx`, `WebMediaRow.tsx` (cleared by
+   MEDIA/STARFIELD, 2026-12-01 23:00Z), `app/api/web/book/epub/route.ts` (an `attachment` option only).
+   `check-media-list` holds four lines that must stay true: the key goes INSIDE the opened area, never before PLAY; in
+   WebStream `<MoreArrow title={item.title} open={moreOpen}` comes after the `<SplitKey label={`Play or queue` line and
+   `data-row-more>` after the arrow; `<MoreKeys title={item.title}>` appears exactly twice in WebMediaRow.tsx (KINO and
+   server cards); there is no lone `<AddToLetterKey`. If the key needs one of those lines to change, the coordinator is
+   told before the check is. Push 2 adds a route: lines to the coordinator and its reply before the push. Proof: the check (plan per kind; route with
    no session, an anonymous one and a fake valid one through an injected verifier: 401, 401, 200; headers; refusals),
    and a local drive with mock auth signed out (no key) and signed in (key, a file from a local fake file host saved).
    With it, part 4's first half: the DOWNLOADS window, the shelf key, Ctrl+J and the browser list (straight downloads
