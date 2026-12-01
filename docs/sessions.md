@@ -143,6 +143,10 @@ OpenRouter request even when the card wins, so sessions have about 500 a day (1,
 day the filler takes less). When OpenRouter's day is used up the race pairs the card with Groq instead (1,000 a day, the
 same half rule). Over about 5,500 tokens Groq is passed over. Only
 `:free` ids and a top price of 0 ever go to OpenRouter; no paid credit anywhere.
+A session's `free-models` server is started once, from the main checkout, and keeps the code it started with: a change
+to `scripts/free-models/` reaches a session only when it reconnects that server or restarts (R1130-32, 2026-12-01: six
+servers kept the old code; nobody restarts another session's). Meanwhile `npm run ask -- explain` from the worktree runs
+the new code.
 
 ## Questions and approvals
 - Luke chose (2026-11-27): "Everything via coordinator". A builder never asks Luke itself. It sends the coordinator its
@@ -267,6 +271,22 @@ results either way; SERVER's part took 2,348 s against 2,821 s for all 32). heav
 hint to ask them as separate heavy-step calls; add `--server` before the `--` to run the wrapper on SERVER as one step
 anyway. A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
 steps could have moved. The files as they were: `heavy-step.before-split-swap.cjs`, `remote-lane.before-split-swap.cjs`.
+**Whole runs and the database-checks lock (live 2026-12-01 05:55:40Z, R1201-04):** when SERVER's queue is deep (2 or
+more steps ahead) and no verify:clean waits, a bare `npm run checks:changed` goes WHOLE to the gaming PC, which has the
+env files and the database tunnel. It sends a snapshot of your folder (the repository itself is untouched), runs every
+check it picks there, and brings back the output, the exit code and `Temp/.last-checks-run.json`. The last line names the
+checks that failed. It goes whole only if no pick needs a local server, files that only SERVER has, an unknown program,
+or every check; any one of those keeps the step on SERVER, said on the console. When a pick reads the build output, the
+PC builds first, and a build failure is the run's failure. Never during a League match, nor when the PC is short of
+memory (a loaded GPU model is unloaded the documented way at most once every 5 minutes). A failed send goes back to the
+queue with its original ticket time. Two copies of the database checks at once would spoil each other's set-up, so a
+run with database checks holds `whole-db.lock` (beside heavy-step.cjs). It takes the lock first, then looks at SERVER's
+turn. A SERVER checks step (`npm run [flags] checks…`, or `run-checks.cjs` itself) reads the lock after it has the turn.
+While the lock is held it gives the turn back, so the steps behind it run meanwhile. It stays first in line, and no
+second whole run goes before it (`--who`: "given back: …"). A lock whose process has ended, or that is older than 90
+minutes, is stale and gets taken over. The full `checks` on the PC holds the lock too. The files as they were:
+`heavy-step.before-whole.cjs` and `remote-lane.before-whole.cjs` beside heavy-step.cjs, and
+`G:\debaser-worker\run-job-many.before-changed.cjs` on the PC. The tests: `whole/` in the lane tests.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
