@@ -8,6 +8,7 @@ import type { CommsThread } from '../lib/comms/types';
 import { openArcade } from '../lib/games/arcade-window';
 import { EVENT_LABELS, gameTitle } from '../lib/games/events';
 import AsciiEmoticonPicker from './AsciiEmoticonPicker';
+import { useComms } from './CommsProvider';
 import ProfileName from './ProfileName';
 import TimeStamp from './TimeStamp';
 import { ReportKey } from './ModerationKeys';
@@ -51,13 +52,25 @@ export default function CommsThreadPanel({
   autoFocus = false,
   idPrefix,
 }: CommsThreadPanelProps) {
-  const [body, setBody] = useState('');
+  const [body, setBodyState] = useState('');
+  // The box's words as of this very moment: Enter reads and empties this in the same tick as the send,
+  // so a second Enter before the screen has caught up finds nothing to send (R1130-52).
+  const bodyRef = useRef('');
+  const setBody = (value: string) => {
+    bodyRef.current = value;
+    setBodyState(value);
+  };
+  const { pending, retryPending, removePending } = useComms();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
 
   const shown = limit === undefined ? thread.messages : thread.messages.slice(-limit);
+  // This conversation's lines on their way, after its own (a line drops out as its message arrives).
+  const waiting = pending.filter(
+    (line) => line.threadId === thread.id && !thread.messages.some((message) => message.id === line.id),
+  );
   const isGroup = thread.kind === 'group';
   // A direct conversation has one other side; a group is answered as a whole. Who it is with is
   // the title line's business (the page's `COMMS :: name`, the pop-up's `NEW MESSAGE FROM`), so the
@@ -73,26 +86,33 @@ export default function CommsThreadPanel({
     const list = listRef.current;
     if (list === null) return;
     list.scrollTop = list.scrollHeight;
-  }, [shown.length]);
+  }, [shown.length, waiting.length]);
 
   useEffect(() => {
     if (autoFocus) boxRef.current?.focus();
   }, [autoFocus]);
 
-  async function handleSend() {
-    const problem = validateMessage(body);
+  async function handleSend(fromEnter = false) {
+    const text = bodyRef.current;
+    // Enter on an empty box (the second of two fast presses) does nothing; the button still says why.
+    if (fromEnter && text.trim().length === 0) return;
+    const problem = validateMessage(text);
     if (problem !== undefined) {
       setError(problem);
       return;
     }
 
+    // Emptied before the send starts, in the same tick: the line is drawn by the store's side at once.
+    setBody('');
     setBusy(true);
     setError(null);
 
     try {
-      await onSend(body.trim());
-      setBody('');
+      await onSend(text.trim());
     } catch (caught) {
+      // Not sent (the very first message to somebody, which still waits): the words come back, unless
+      // something new has been typed since.
+      if (bodyRef.current.length === 0) setBody(text);
       setError(caught instanceof Error ? caught.message : 'UNKNOWN ERROR');
     } finally {
       setBusy(false);
@@ -110,7 +130,7 @@ export default function CommsThreadPanel({
     const box = boxRef.current;
 
     if (box === null) {
-      setBody((current) => `${current}${text}`);
+      setBody(`${bodyRef.current}${text}`);
       return;
     }
 
@@ -131,7 +151,7 @@ export default function CommsThreadPanel({
         ref={listRef}
         className="min-h-32 flex-1 space-y-2 overflow-y-auto p-2"
       >
-        {shown.length === 0 ? (
+        {shown.length === 0 && waiting.length === 0 ? (
           <li className="text-label font-bold text-ink">NO MESSAGES YET.</li>
         ) : (
           shown.map((message) => (
@@ -196,6 +216,45 @@ export default function CommsThreadPanel({
             </li>
           ))
         )}
+
+        {waiting.map((line) => (
+          <li
+            key={line.id}
+            data-pending-line={line.state}
+            data-message-id={line.id}
+            // On its way: a dashed edge on paper (not faded text, which would fall under the 4.5:1 contrast rule).
+            className={`rounded-none border p-2 ${line.state === 'sending' ? 'border-dashed border-ink bg-paper' : 'border-ink bg-bubble-pale'}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-label font-bold">
+              <span className="inline-flex items-center gap-1">
+                <ProfileName author={{ id: line.authorId, displayName: nameById.get(line.authorId) ?? line.authorName }} />
+                <span className="text-ink">[ YOU ]</span>
+              </span>
+              <span className="text-ink">{line.state === 'sending' ? 'SENDING...' : 'NOT SENT'}</span>
+            </div>
+            <p className="mt-1 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink">{line.body}</p>
+            {line.state === 'failed' ? (
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => retryPending(line.id)}
+                  className={PLATE}
+                  {...explain('Sends this message again.', 'It did not reach the other side the first time.')}
+                >
+                  [ TRY AGAIN ]
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removePending(line.id)}
+                  className={PLATE}
+                  {...explain('Takes this unsent message away.', 'Nothing was sent, so nobody else saw it.')}
+                >
+                  [ REMOVE ]
+                </button>
+              </div>
+            ) : null}
+          </li>
+        ))}
       </ul>
 
       <div className="mt-2 p-2">
@@ -209,7 +268,7 @@ export default function CommsThreadPanel({
             // Slack habit: Enter sends, Shift+Enter starts a new line.
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
-              void handleSend();
+              void handleSend(true);
             }
           }}
           placeholder={isGroup ? 'Message the group...' : `Message ${peerName}...`}

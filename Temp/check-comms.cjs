@@ -220,13 +220,12 @@ assert.deepEqual(
   assert.deepEqual((await repository.listThreads('user-a')).map((item) => item.id), [group.id], 'a member sees it');
   assert.deepEqual(await repository.listThreads('user-z'), [], 'an account outside it sees nothing');
 
-  const sent = await repository.sendMessage({
+  await repository.sendMessage({
     authorId: 'user-b',
     threadId: group.id,
     authorName: 'luke',
     body: 'anybody here',
   });
-  assert.equal(sent.id, group.id, 'a message addressed to a group lands in it');
   assert.equal(lastMessage(await repository.markRead('user-a', group.id))?.body, 'anybody here');
 
   const widened = await repository.addMember(group.id, 'user-z');
@@ -242,13 +241,14 @@ assert.deepEqual(
   assert.equal(isThreadId(group.id), true);
   assert.equal(isThreadId('somewhere-else'), false);
 
-  const dmSent = await repository.sendMessage({
+  await repository.sendMessage({
     authorId: 'user-a',
     recipientId: 'user-b',
     authorName: 'sweden',
     body: 'still works',
   });
-  assert.equal(dmSent.id, threadIdFor('user-a', 'user-b'));
+  const dmSent = (await repository.listThreads('user-a')).find((item) => item.id === threadIdFor('user-a', 'user-b'));
+  assert.equal(dmSent?.id, threadIdFor('user-a', 'user-b'));
   assert.equal(lastMessage(dmSent)?.body, 'still works');
 
   const nameFor = (id) => (id === 'user-b' ? 'luke' : id);

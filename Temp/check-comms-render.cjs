@@ -86,7 +86,11 @@ function context(overrides) {
     send: async () => undefined,
     sendToThread: async () => undefined,
     markRead: async () => undefined,
-    simulateIncoming: async () => ({ id: 'dm:user-a|user-b' }),
+    simulateIncoming: async () => undefined,
+    // Sent lines not back yet (R1130-52): none in these states.
+    pending: [],
+    retryPending: () => undefined,
+    removePending: () => undefined,
     source: 'supabase',
     ...overrides,
   };

@@ -44,6 +44,27 @@ export function groupThreadId(): string {
   return `grp:${uuid ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`}`;
 }
 
+/**
+ * A message's id, made in the sender's browser (R1130-52), so the line drawn at once and the row that
+ * comes back are known to be one message. A uuid, as the column is. Where `randomUUID` is missing (a
+ * page not served over https), the same shape from random bytes.
+ */
+export function newMessageId(): string {
+  const made = globalThis.crypto?.randomUUID?.();
+  if (made !== undefined) return made;
+
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues !== undefined) globalThis.crypto.getRandomValues(bytes);
+  else for (let index = 0; index < 16; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** How long a sent line may wait for its copy to come back before one more read decides (R1130-52). */
+export const PENDING_CHECK_MS = 15 * 1000;
+
 export function isThreadId(value: string): boolean {
   return (value.startsWith('dm:') && value.includes('|')) || value.startsWith('grp:');
 }

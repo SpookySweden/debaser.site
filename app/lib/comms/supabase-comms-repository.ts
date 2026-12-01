@@ -461,13 +461,21 @@ class SupabaseCommsRepository implements CommsRepository {
 
 
 
-  async sendMessage(input: SendMessageInput): Promise<CommsThread> {
+  /**
+   * Files a message in as few round trips as it can (R1130-52, VISITOR TEST item 17: a line sat on
+   * "SENDING..." about 3.5 s, six requests one after another).
+   *
+   * Addressed to a conversation that exists, nothing is read first: the insert itself is the check (a
+   * conversation that is not there, or that this account is not in, is refused by the foreign key and
+   * by the policy), and the stamp that moves the conversation up the list goes at the same time. The
+   * fresh list is published without being waited for, so the send is done when the row is stored.
+   * Addressed to an account, the conversation is opened (or found) first, as before.
+   */
+  async sendMessage(input: SendMessageInput): Promise<void> {
     const thread =
       input.threadId === undefined
         ? await this.openThread(input.authorId, input.recipientId)
-        : await this.getThread(input.threadId);
-
-    if (thread === null) this.fail('THAT CONVERSATION IS NOT THERE.');
+        : { id: input.threadId };
 
     /**
      * The message, with the game-event columns when there is an event.
@@ -477,6 +485,7 @@ class SupabaseCommsRepository implements CommsRepository {
      * buys. `event_kind` is the kind, and the other two are what a plate needs to say which game.
      */
     const row = {
+      ...(input.id === undefined ? {} : { id: input.id }),
       thread_id: thread.id,
       author_id: input.authorId,
       author_name: input.authorName.length > 0 ? input.authorName : 'Anonymous',
@@ -490,7 +499,12 @@ class SupabaseCommsRepository implements CommsRepository {
           }),
     };
 
-    const { error } = await this.client().from(MESSAGES_TABLE).insert(row);
+    // A new message has to move the conversation up the list, and the list sorts by the thread's own
+    // stamp: written beside the insert rather than after it.
+    const [{ error }, { error: bumpError }] = await Promise.all([
+      this.client().from(MESSAGES_TABLE).insert(row),
+      this.client().from(THREADS_TABLE).update({ updated_at: new Date().toISOString() }).eq('id', thread.id),
+    ]);
 
     if (error !== null) {
       /**
@@ -505,6 +519,7 @@ class SupabaseCommsRepository implements CommsRepository {
       if (input.event === undefined || !missingColumn) this.fail(error.message);
 
       const { error: retryError } = await this.client().from(MESSAGES_TABLE).insert({
+        ...(input.id === undefined ? {} : { id: input.id }),
         thread_id: thread.id,
         author_id: row.author_id,
         author_name: row.author_name,
@@ -514,21 +529,12 @@ class SupabaseCommsRepository implements CommsRepository {
       if (retryError !== null) this.fail(retryError.message);
     }
 
-    // A new message has to move the conversation up the list, and the list sorts
-    // by the thread's own stamp.
-    const { error: bumpError } = await this.client()
-      .from(THREADS_TABLE)
-      .update({ updated_at: new Date().toISOString() })
-      .eq('id', thread.id);
-
     if (bumpError !== null) this.fail(bumpError.message);
 
-    const updated = await this.getThread(thread.id);
-    if (updated === null) this.fail('THAT CONVERSATION IS NOT THERE.');
-
-    // The sender's own screen shows it now, rather than whenever the channel answers.
-    await this.publish();
-    return updated;
+    // The sender's own screen hears the fresh list as soon as it is read, without the send waiting
+    // for it: the line is already drawn (CommsProvider's pending lines), and it is the same read the
+    // channel makes, so the two cannot disagree.
+    void this.publish().catch(() => undefined);
   }
 
   /** Moves that account's read marker to the newest message. */
@@ -560,9 +566,12 @@ class SupabaseCommsRepository implements CommsRepository {
    * is what decides, which is why this is asked rather than passed in.
    */
   private async currentUserId(): Promise<string | null> {
-    const { data } = await this.client().auth.getUser();
+    // The session this browser holds, read where it is kept rather than asked of the server (R1130-52:
+    // one round trip less on every publish). It only picks whose list to read; the policies decide
+    // what that read returns.
+    const { data } = await this.client().auth.getSession();
 
-    return data.user?.id ?? null;
+    return data.session?.user.id ?? null;
   }
 
   /**

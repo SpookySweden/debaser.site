@@ -150,6 +150,10 @@ stub('./account-render/components/CommsProvider.js', {
     markRead: () => undefined,
     send: async () => undefined,
     sendToThread: async () => undefined,
+    // R1130-52: the lines on their way (none here) and their two keys.
+    pending: [],
+    retryPending: () => undefined,
+    removePending: () => undefined,
   }),
 });
 

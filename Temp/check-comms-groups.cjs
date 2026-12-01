@@ -188,7 +188,11 @@ function makeClient(shape) {
 
   const client = {
     from,
-    auth: { getUser: async () => ({ data: { user: { id: 'user-a' } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: 'user-a' } } }),
+      // The store's publish reads the session this browser holds (R1130-52).
+      getSession: async () => ({ data: { session: { user: { id: 'user-a' } } } }),
+    },
     channel: () => {
       // What the channel was bound to, which is what a check has to be able to see: a
       // binding for a table that is not in the realtime publication silences the whole
@@ -249,15 +253,15 @@ function makeRepository(shape) {
     assert.equal(dm.kind, 'dm', 'a conversation of two reads as a dm');
     assert.deepEqual(dm.participants, ['user-a', 'user-b']);
 
-    const sent = await comms.sendMessage({
+    await comms.sendMessage({
       authorId: 'user-a',
       recipientId: 'user-b',
       authorName: 'sweden',
       body: 'still works',
     });
-    assert.equal(sent.messages.length, 1, 'a direct message is sent without the migration');
 
     const listed = await comms.listThreads('user-a');
+    assert.equal(listed[0].messages.length, 1, 'a direct message is sent without the migration');
     assert.equal(listed.length, 1, 'and the conversation is in the list');
     assert.equal(listed[0].messages[0].body, 'still works');
 
@@ -327,14 +331,16 @@ function makeRepository(shape) {
     );
     assert.equal(GROUPS_NEED_MIGRATION.includes('schema.sql'), true, 'the message points at both files');
 
-    const sent = await comms.sendMessage({
+    await comms.sendMessage({
       authorId: 'user-b',
       threadId: group.id,
       authorName: 'luke',
       body: 'anybody here',
     });
-    assert.equal(sent.messages.length, 1, 'a message addressed to a group lands in it');
-    assert.equal(published.at(-1)[0].messages.at(-1).body, 'anybody here', 'the write reaches the listeners at once');
+    // The fresh list is published without the send waiting for it (R1130-52): let it land.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(published.at(-1)[0].messages.length, 1, 'a message addressed to a group lands in it');
+    assert.equal(published.at(-1)[0].messages.at(-1).body, 'anybody here', 'the write reaches the listeners straight after');
 
     const widened = await comms.addMember(group.id, 'user-z');
     assert.equal(widened.participants.length, 4, 'anybody in the group can add somebody');

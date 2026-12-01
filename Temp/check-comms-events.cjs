@@ -148,7 +148,9 @@ async function store() {
   const me = 'event-probe-a';
   const them = 'event-probe-b';
 
-  const thread = await repo.sendMessage({
+  // sendMessage resolves with nothing since R1130-52; the conversation is read back.
+  const readBack = async () => (await repo.listThreads(me)).find((item) => item.participants.includes(them));
+  await repo.sendMessage({
     authorId: me,
     recipientId: them,
     authorName: 'Sweden',
@@ -156,6 +158,7 @@ async function store() {
     event: gameEvent('invite', GAME, 'inv-9'),
   });
 
+  const thread = await readBack();
   const stored = thread.messages.at(-1);
   assert.deepEqual(
     stored.event,
@@ -164,7 +167,8 @@ async function store() {
   );
   assert.equal(stored.body, commsEventBody('invite', GAME), 'and so does the line it is drawn with');
 
-  const typed = await repo.sendMessage({ authorId: me, recipientId: them, authorName: 'Sweden', body: 'hello' });
+  await repo.sendMessage({ authorId: me, recipientId: them, authorName: 'Sweden', body: 'hello' });
+  const typed = await readBack();
   assert.equal(typed.messages.at(-1).event, undefined, 'a typed message carries no event');
   assert.equal(typed.messages.at(-1).body, 'hello', 'and is its own words');
 }

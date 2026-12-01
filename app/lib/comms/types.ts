@@ -118,6 +118,13 @@ export type CommsThread = {
  * whichever store it came out of (`commsEventBody` in ./events.ts).
  */
 export type SendMessageInput = {
+  /**
+   * The message's id, made by the sender's browser (R1130-52), so the line drawn the moment Enter is
+   * pressed and the row that comes back are known to be the same message. It decides nothing about who
+   * may write: the database still checks `author_id = auth.uid()` on every insert, and an id already
+   * taken is refused like any duplicate primary key. Left out, the store makes one.
+   */
+  id?: string;
   authorId: string;
   /** The sender's name at the time of writing, for names this store cannot resolve. */
   authorName: string;
@@ -216,7 +223,11 @@ export type CommsRepository = {
   removeMember(threadId: string, userId: string, actorId?: string): Promise<CommsThread>;
   /** Leaves the group. Null when that was the last member and the group is gone. */
   leaveGroup(threadId: string, actorId?: string): Promise<CommsThread | null>;
-  sendMessage(input: SendMessageInput): Promise<CommsThread>;
+  /**
+   * Files a message. Resolves once the store has it (R1130-52: no re-read of the conversation after
+   * it); the fresh list reaches the screen through `subscribe`, as every other change does.
+   */
+  sendMessage(input: SendMessageInput): Promise<void>;
   /** Moves that account's read marker to the newest message. */
   markRead(userId: string, threadId: string): Promise<CommsThread>;
   /** Realtime hook: fires with every thread whenever comms moves. */

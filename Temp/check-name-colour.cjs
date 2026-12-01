@@ -38,6 +38,12 @@ stub('./name-colour-render/components/MusicPlayerProvider.js', {
   useMusicPlayer: () => ({ assign: () => undefined, track: undefined, playing: false }),
 });
 
+// The panel reads its lines on their way from the COMMS store (R1130-52): none here.
+stub('./name-colour-render/components/CommsProvider.js', {
+  default: ({ children }) => children,
+  useComms: () => ({ pending: [], retryPending: () => undefined, removePending: () => undefined }),
+});
+
 stub('./name-colour-render/lib/ui/use-compact-viewport.js', {
   useCompactViewport: () => false,
 });

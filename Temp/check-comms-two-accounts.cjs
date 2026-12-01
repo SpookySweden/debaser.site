@@ -69,13 +69,14 @@ function describe(thread) {
     const dm = await a.repository.openThread(a.id, b.id);
     console.log('openThread :', describe(dm));
 
-    const withMessage = await a.repository.sendMessage({
+    await a.repository.sendMessage({
       authorId: a.id,
       recipientId: b.id,
       authorName: a.label,
       body: 'hello from A',
     });
-    console.log('A sends    :', describe(withMessage));
+    // sendMessage resolves with nothing since R1130-52: what landed is read back below.
+    console.log('A sends    : done');
 
     const aList = theDm(await a.repository.listThreads(a.id));
     console.log('A sees     :', aList === undefined ? 'MISSING' : describe(aList));
@@ -89,13 +90,13 @@ function describe(thread) {
     assert.equal(bList.messages.length, 1, 'with the message in it');
     assert.deepEqual(bList.participants.slice().sort(), [a.id, b.id].sort(), 'and both accounts in it');
 
-    const bReply = await b.repository.sendMessage({
+    await b.repository.sendMessage({
       authorId: b.id,
       recipientId: a.id,
       authorName: b.label,
       body: 'hello from B',
     });
-    console.log('B replies  :', describe(bReply));
+    console.log('B replies  : done');
 
     const aAgain = theDm(await a.repository.listThreads(a.id));
     console.log('A sees     :', aAgain === undefined ? 'MISSING' : describe(aAgain));
@@ -127,14 +128,15 @@ function describe(thread) {
     console.log('B sees it  :', bGroup === undefined ? 'MISSING' : describe(bGroup));
     assert.deepEqual(bGroup?.participants.slice().sort(), [a.id, b.id].sort(), 'the added account sees the group too');
 
-    const groupSent = await b.repository.sendMessage({
+    await b.repository.sendMessage({
       authorId: b.id,
       threadId: group.id,
       authorName: b.label,
       body: 'hello the ward',
     });
-    console.log('B writes   :', describe(groupSent));
-    assert.equal(groupSent.messages.length, 1);
+    const groupSent = (await b.repository.listThreads(b.id)).find((thread) => thread.id === group.id);
+    console.log('B writes   :', groupSent === undefined ? 'MISSING' : describe(groupSent));
+    assert.equal(groupSent?.messages.length, 1);
 
     const aGroup = (await a.repository.listThreads(a.id)).find((thread) => thread.id === group.id);
     console.log('A sees     :', aGroup === undefined ? 'MISSING' : describe(aGroup));

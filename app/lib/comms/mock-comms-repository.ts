@@ -39,6 +39,35 @@ type Listener = (threads: CommsThread[]) => void;
 let state: CommsThread[] | null = null;
 const listeners = new Set<Listener>();
 
+/**
+ * Test-only: how long a send takes in this store, so a drive can see what shows before the store
+ * answers (R1130-52). Zero unless NEXT_PUBLIC_MOCK_DELAY_MS is set when a local dev server starts; it
+ * is in no committed .env file. Read only in the mock stores, never in a Supabase store or a component
+ * (Temp/check-kept.cjs).
+ */
+const MOCK_DELAY_MS = Math.max(0, Number(process.env.NEXT_PUBLIC_MOCK_DELAY_MS ?? 0) || 0);
+
+/**
+ * Test-only, this browser store only: `fail` refuses every send; `lose` takes it and never hands it
+ * back by any road, as a row whose realtime event and poll both go missing; `stored-lost` files it
+ * quietly and then fails, as a send whose answer was lost on the way back; `refuse-id` refuses it as a
+ * duplicate id without filing it. Set by
+ * scripts/drive-comms-send.cjs in localStorage; nothing else writes it.
+ */
+const SEND_KNOB_KEY = 'debaser.comms.mock.send-test';
+
+type MockSendKnob = 'fail' | 'lose' | 'stored-lost' | 'refuse-id';
+
+function mockSendKnob(): MockSendKnob | null {
+  if (!hasStorage()) return null;
+  try {
+    const value = window.localStorage.getItem(SEND_KNOB_KEY);
+    return value === 'fail' || value === 'lose' || value === 'stored-lost' || value === 'refuse-id' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function hasStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 }
@@ -316,9 +345,13 @@ class MockCommsRepository implements CommsRepository {
     return next;
   }
 
-  async sendMessage(input: SendMessageInput): Promise<CommsThread> {
+  async sendMessage(input: SendMessageInput): Promise<void> {
     const problem = validateMessage(input.body);
     if (problem !== undefined) throw new Error(problem);
+
+    if (MOCK_DELAY_MS > 0) await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
+    const knob = mockSendKnob();
+    if (knob === 'fail') throw new Error('THE COMMS STORE DID NOT ANSWER.');
 
     const thread =
       input.threadId === undefined
@@ -327,9 +360,19 @@ class MockCommsRepository implements CommsRepository {
 
     if (thread === undefined) throw new Error('THAT CONVERSATION IS NOT HERE YET.');
 
+    // An id already filed is refused, as the database's primary key refuses it.
+    if (
+      knob === 'refuse-id' ||
+      (input.id !== undefined && ensureState().some((item) => item.messages.some((message) => message.id === input.id)))
+    ) {
+      throw new Error('DUPLICATE KEY VALUE VIOLATES UNIQUE CONSTRAINT "COMMS_MESSAGES_PKEY"');
+    }
+    // Stored but never heard: the copy does not come back by any road (drive step C4).
+    if (knob === 'lose') return;
+
     const createdAt = new Date().toISOString();
     const message: CommsMessage = {
-      id: createLocalId('message'),
+      id: input.id ?? createLocalId('message'),
       threadId: thread.id,
       authorId: input.authorId,
       authorName: input.authorName,
@@ -349,8 +392,14 @@ class MockCommsRepository implements CommsRepository {
       readAt: { ...thread.readAt, [input.authorId]: createdAt },
     };
 
-    commit(ensureState().map((item) => (item.id === thread.id ? next : item)));
-    return next;
+    const threads = ensureState().map((item) => (item.id === thread.id ? next : item));
+    if (knob === 'stored-lost') {
+      // Filed, but nobody is told and the sender hears an error (drive step C5).
+      state = threads;
+      persist();
+      throw new Error('THE ANSWER WAS LOST ON THE WAY BACK.');
+    }
+    commit(threads);
   }
 
   async markRead(userId: string, threadId: string): Promise<CommsThread> {
