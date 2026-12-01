@@ -295,6 +295,15 @@ const put = (path, content) => {
   const lines = gameState.ledger().filter((line) => line.ok);
   ok('during the game one file a minute is mapped by a hosted model, and the ledger names it', sentOut.length === 2 && lines.length === 2 && lines.every((line) => line.provider === 'groq' && line.caller === 'filler' && line.privacy === 'outside-ok') && staleFiles(gameState, repo).length === 0, `${sentOut.length} ${JSON.stringify(gameState.ledger())}`);
 
+  // R1130-75 (5): the hosted code map runs at all hours, not only in a game: the PC off, and beside free-card work (once a minute).
+  const allHours = [];
+  const hoursLooks = [null, { guard: { state: 'idle', age: 1 } }, { guard: { state: 'idle', age: 1 } }];
+  await fill({ state: makeState(join(base, 'state7c')), pc: { probe: async () => hoursLooks.shift() }, jobs: [{ name: 'j', holdsCard: false, restMinutes: 1, run: async () => true }], duringGame: async () => (allHours.push(1), false), rounds: 3, pause: async () => {}, say: () => {} });
+  ok('the hosted code map is tried with the PC out of reach, then not again within the minute', allHours.length === 1, String(allHours.length));
+  const freeOnly = [];
+  await fill({ state: makeState(join(base, 'state7d')), pc: { probe: async () => ({ guard: { state: 'idle', age: 1 } }) }, jobs: [{ name: 'j', holdsCard: false, restMinutes: 1, run: async () => true }], duringGame: async () => (freeOnly.push(1), false), rounds: 4, pause: async () => {}, say: () => {} });
+  ok('with the card free all along it is still tried, once (a minute has not passed)', freeOnly.length === 1, String(freeOnly.length));
+
   // The heavy-step lane's jobs (R1130-36): two or more jobs on the PC, or the lane's two-minute hold after it unloaded the
   // model for a waiting job, count as a game: no card work, said once each way. One job alone does not.
   ok('two lane jobs, or the lane\'s hold, keep the filler off the card; one job does not', !cardFree({ ...idle, jobs: 2 }) && !cardFree({ ...idle, jobs: 1, awayLeft: 30 }) && cardFree({ ...idle, jobs: 1, awayLeft: 0 }) && /heavy-step lane \(2 jobs/.test(gameOn({ ...idle, jobs: 2 })) && /gave way/.test(gameOn({ ...idle, awayLeft: 5 })) && gameOn({ ...idle, jobs: 1 }) === '');

@@ -145,19 +145,23 @@ export function halfOnly(provider, state) {
   };
 }
 
-/** The free hosted providers the filler borrows during a game. Never Ollama's cloud (no free allowance), never paid. */
+/**
+ * The free hosted providers the filler borrows for the code map, at all hours. Never Ollama's cloud (no free allowance),
+ * never paid. Same state folder as the sessions', so the request counter and the model benches are shared.
+ */
 export const borrowed = (state, key = (name) => envValue(name)) =>
   [
-    groqProvider({ key: key('GROQ_API_KEY') }),
+    groqProvider({ key: key('GROQ_API_KEY'), stateDir: state.dir }),
     geminiProvider({ key: key('GEMINI_API_KEY'), stateDir: state.dir }),
-    openRouterProvider({ key: key('OPENROUTER_API_KEY') }),
+    openRouterProvider({ key: key('OPENROUTER_API_KEY'), stateDir: state.dir }),
   ].map((provider) => halfOnly(provider, state));
 
 /** What may be mapped by a hosted model: program code. Not supabase/ (its SQL can name real rows), no made-up site data. */
 export const mayGoOut = ({ path }) => /^(app|scripts|extension|engine)\/.*\.(ts|tsx|js|mjs|cjs)$/.test(path) && !/(^|\/)(fixtures?\/|mock[-.])/.test(path);
 
 /**
- * One file of the code map through a hosted model, while a game has the card: one call at most. A file the guard keeps
+ * One file of the code map through a hosted model (at all hours since R1130-75; the name is from when it was only during a
+ * game): one call at most. A file the guard keeps
  * at home, or that no hosted model could take, is passed over and left for the card. False when nothing was mapped.
  */
 export async function gameMapRound({ board, root, passed, stale = staleFiles, map = mapOne, left = () => {} }) {
@@ -206,7 +210,7 @@ export function makeJobs({ pc, state, board, root = ROOT }) {
 
 /**
  * The loop. While `filler.stop` is there it waits (nothing is given to the card); take the file away and it carries on.
- * `duringGame`: one piece of work that needs no card, tried once a minute while a game has it.
+ * `duringGame`: one piece of work that needs no card (the hosted code map), tried once a minute at all hours.
  */
 export async function fill({ state, pc, jobs, duringGame, once = false, pause = sleep, say = console.log, rounds = Infinity }) {
   const resting = new Map();
@@ -214,6 +218,18 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
   const clock = () => `${new Date().toISOString().slice(11, 19)}Z`;
   let stopped = false;
   let game = '';
+  // R1130-75 step 5: the code-map backlog goes to the free hosted models at all hours (a game, the lane, the PC off or the
+  // card free), one file a minute at most, each host only inside its half of the day (halfOnly).
+  let hostedAt = 0;
+  const hostedTurn = async () => {
+    if (!duringGame) return;
+    hostedAt = Date.now();
+    try {
+      if (await duringGame()) say(`filler: ${clock()} code map did some work on a free hosted model`);
+    } catch (error) {
+      say(`filler: the code map on a hosted model failed (${error.name})`);
+    }
+  };
   for (let round = 0; round < rounds; round += 1) {
     if (existsSync(stopFile)) {
       if (!stopped) say('filler: paused (filler.stop)');
@@ -234,16 +250,12 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
     }
     if (!cardFree(probe)) {
       if (once) return say('filler: the card is not free (no guard, a game, or the PC is off).');
-      if (gameOn(probe) && duringGame) {
-        try {
-          if (await duringGame()) say(`filler: ${clock()} code map did some work on a free hosted model`);
-        } catch (error) {
-          say(`filler: the code map on a hosted model failed (${error.name})`);
-        }
-      }
+      await hostedTurn();
       await pause(MINUTE);
       continue;
     }
+    // The card is free too: the hosted code map still takes its one file a minute beside it.
+    if (!once && Date.now() - hostedAt >= MINUTE) await hostedTurn();
     const job = jobs.find((j) => (resting.get(j.name) ?? 0) < Date.now());
     if (!job) {
       if (once) return say('filler: nothing to do.');
@@ -289,7 +301,7 @@ async function main() {
   const pc = gamingPc;
   process.env.FM_CALLER ||= 'filler';
   // The jobs ask the gaming PC only: the hosted free allowances are the sessions', but for the half the code map may
-  // borrow while a game has the card.
+  // borrow, at all hours (R1130-75; the coordinator's default, 2026-11-30: "half the hosted day is left for sessions").
   const board = makeSwitchboard({ state, providers: [localProvider({ stateDir: state.dir })] });
   const jobs = makeJobs({ pc, state, board });
   const hosted = makeSwitchboard({ state, providers: borrowed(state) });
