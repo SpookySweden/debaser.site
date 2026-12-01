@@ -110,6 +110,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   with Windows high-contrast colours on, or a browser that can't mix colours, the site wears ORIGINAL and keeps the
   choice (`docs/theming.md`). BEVEL, RISOGRAPH and SOFT PLASTIC were made to read as their own look at a glance
   (R1201-06, live ed5357c0). Open: Luke's answer on how clear LIQUID GLASS may be (asked 2026-12-01).
+- FORUM ACTIVITY (R1130-62, live 4b551846 + e8fe04d, 2026-12-01; `SPEC-forum-v3.md` M-answers): a fourth board tab
+  `[ ACTIVITY ]` holds the MADE rows and every item's own COMMENTS ON thread; FEED is only posts people wrote (a post
+  FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
+  the newswire unchanged; opening their ACTIVITY rows or an old link lands on ACTIVITY. Live at the push: FEED 12, ACTIVITY 11.
+  Open: Luke on whether ACTIVITY lines should leave the newswire too (7 of its 12 newest).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
