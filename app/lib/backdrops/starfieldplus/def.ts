@@ -18,6 +18,8 @@ const DEFAULTS: Values = {
   spin: 0,
   time: 1,
   backwards: false,
+  // STARFIELDPLUS-3 step 5: whatever moves glows on behind it (a half-life of 0.36 s: a bright tail about 0.6 s, a faint one 0.2 s). 0: each drawing as it is, as before.
+  afterglow: 30,
   press: 'look',
   pull: 50,
   systems: 220,
@@ -76,6 +78,7 @@ const BASE: BackdropDef = {
     { kind: 'switch', key: 'steer', tab: 'flight', label: 'STEER', tip: 'IN A RUSH, YOUR FLIGHT TURNS TOWARD YOUR POINTER', party: 0.2 },
     { kind: 'range', key: 'time', tab: 'flight', label: 'TIME', tip: 'EVERYTHING SLOWER OR FASTER: THE PLANETS ROUND THEIR SUNS, AND YOUR DRIFT', min: 0.25, max: 3, step: 0.25, unit: 'x', party: [0.5, 2.5] },
     { kind: 'switch', key: 'backwards', tab: 'flight', label: 'BACKWARDS', tip: 'TIME RUNS BACKWARDS: PLANETS GO BACK ROUND, WHAT YOU THREW FLIES BACK', party: 0.1 },
+    { kind: 'range', key: 'afterglow', tab: 'flight', label: 'AFTERGLOW', tip: 'WHATEVER MOVES GLOWS ON BEHIND IT, LIKE AN OLD SCREEN: PLANETS LEAVE TAILS ON THEIR ORBITS, A DRAG SWEEPS THE STARS INTO ARCS. HOW LONG IT LASTS; HIGH, A LONG EXPOSURE. 0: NO GLOW, AS BEFORE', min: 0, max: 100, step: 5, unit: '%', party: [0, 80] },
     // POWERS (step 4; Luke: "the other interactions need to be massively reworked to be more fun powerful and meaningfully
     // interactive"): what a press on the bare desk does to the universe. LOOK is the default (R1130-41; Luke, 2026-11-30:
     // "make panning around and zooming on planets and following them the default mode"): a drag pans, a click follows, and

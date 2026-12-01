@@ -307,7 +307,9 @@ async function main() {
       const playing = await cost(page, 4);
       await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
       await page.locator(WINDOW).waitFor({ timeout: 30000 });
-      for (const [key, value] of [['drift', '0'], ['moments', '0'], ['twinkle', '0'], ['glow', '100']]) {
+      // AFTERGLOW 0 here (STARFIELDPLUS-3 step 5): glowing tails on whatever still moves swing the lit count by thousands of
+      // cells between two measurements, far more than the music's swell this rule weighs.
+      for (const [key, value] of [['drift', '0'], ['moments', '0'], ['twinkle', '0'], ['glow', '100'], ['afterglow', '0']]) {
         await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(value);
       }
       /** The cells lit with MUSIC at a value, averaged over a few pictures. */
@@ -381,8 +383,8 @@ async function main() {
     await page.locator(WINDOW).waitFor({ timeout: 30000 });
     await sleep(500);
     const text = await page.locator(WINDOW).innerText();
-    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES', 'FLY-BYS', 'DUST LIGHT']) assert.ok(text.includes(word), `the window shows ${word}`);
-    for (const key of ['drift', 'flybys', 'systems', 'orbits', 'holes', 'stars', 'glow', 'dustlight']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
+    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES', 'FLY-BYS', 'DUST LIGHT', 'AFTERGLOW']) assert.ok(text.includes(word), `the window shows ${word}`);
+    for (const key of ['drift', 'flybys', 'systems', 'orbits', 'holes', 'stars', 'glow', 'dustlight', 'afterglow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
     await shot(page, 'settings');
     pass('the settings window has FLIGHT, UNIVERSE, SKY, LOOK and the knobs');
     // ORBITS up: more of the paths show. The sky is held still for it (no drift, no moments): two pictures of a moving sky
@@ -593,6 +595,10 @@ async function main() {
     pass('ESC 2, no window open: FREE FLIGHT again');
 
     console.log('PAN, ZOOM AND FOLLOW (R1130-41)');
+    // AFTERGLOW 0 for this part (STARFIELDPLUS-3 step 5): the suns are found from the picture, and a drifting sun's glowing
+    // tail pulls the middle of its lit patch back behind it, past the 5 cells a sun takes a press in; the sky itself picks the
+    // sun by where it is, so a click on the bright disc follows at any AFTERGLOW.
+    await page.locator(`${WINDOW} input[data-backdrop-knob="afterglow"]`).fill('0');
     // Luke, 2026-11-30: "by default you can accidentallly click and move a planet when trying to pan around, make panning
     // around and zooming on planets and following them the default mode".
     await sleep(2500);

@@ -530,6 +530,42 @@ Step 4 (THE NEAR DUST; card R1130-33):
   adds a 7 px cut of [ PHOTO ]): no fix inside this background's own files fits, so the shared head's redesign is its own
   card, R1201-10.
 
+Step 5 (AFTERGLOW; card R1130-33):
+- **Picked because:** step 4's shots (Temp/browse/starfieldplus/step4-look-*.png) are each one instant: a planet going round
+  its sun, a shooting star, a sweep past a system, a drag round the view all leave nothing behind, so a still look hardly says
+  anything moves. Steps 1 to 4 were touch, the universe, the flight and the light close by; this one is time on the screen
+  itself, the way an old monitor's phosphor glows on after the beam has passed.
+- **What you see:** whatever moves leaves a fading glow behind it: planets draw short tails along their orbits, a shooting
+  star or a comet leaves a line that dims away, a fly-by smears the sun past you, and a drag or a FOLLOW sweeps the far stars
+  into short arcs. Turned up high it is a long exposure: following a planet, the stars wheel into circles. PHOTO saves what is
+  on the screen, glow and all.
+- **The knob:** AFTERGLOW, in FLIGHT under TIME and BACKWARDS, 0 to 100, 30 to start with, every look at 30. How long the
+  glow lasts: a bright planet’s tail about 0.6 s at 30, 1.6 s at 50, 6 s at 100; a faint star’s a third of that. **AFTERGLOW 0 brings back the old sky** dot for dot:
+  each drawing is the picture as it was, nothing kept from the one before (proved by pixel prints of four moving scenes against
+  step 4's compiled engine). Luke chose the start, 2026-12-01, to "STARFIELDPLUS, AFTERGLOW (step 5, being built: moving
+  things leave a fading glow, slider 0-100): what should it be set to for someone who has never touched it?": "On at 30
+  (Recommended)" (the option: "Everyone's sky gets short glowing tails on planets and shooting stars straight away, if the
+  lane's speed measurement on a machine like SERVER shows it costs little."). PHOTO saves the screen, so the glow is in
+  the picture; RECORD POINTER records the pointer's path, not pixels, and its ghost replays into a sky that glows as usual.
+- **How:** the engine keeps the last drawing; each new drawing keeps, for every dot and colour, the brighter of what is drawn
+  now and the last drawing faded by the time passed (a half-life on the engine's own clock: 0.36 s at 30, 1 s at 50, 4 s at
+  100, so a slow machine's glow lasts as long as a fast one's). Each colour fades toward a little below black and stops at
+  black, as a phosphor's light does, so a faint dot is gone in about a third of the time a bright one takes: found in the
+  first look renders, where a plain fade at 30 smeared the faint galaxy band into dashes in a FOLLOW. Behind everything is
+  black, so the glow fades to the page behind. A drawing again of the same instant (a knob moved while the sky rests, a screen
+  that draws faster than the steps) is laid on the instant before, never on itself: found by the old GLOW rule, which saw a
+  corona kept after GLOW was turned to 0. A new sky (GRID, a new size) starts the glow afresh; a gap of more than a quarter of a second
+  (the tab asleep) drops it. Under reduced motion the sky is one still frame made 30 steps after the last, so it never
+  glows: AFTERGLOW is off in effect for whoever asked for less motion (a rule in the check: the still frame, a second one
+  after a knob moved, and a key's repaint are each the plain drawing). The near dust is left out: it already draws its own speed streaks, and glowing those turned a
+  RUSH into a web of lines that crossed the middle of the screen (the first look renders and step 4's middle rule), so the
+  dust is drawn over the glow and never kept in it. Cost: one pass over every dot a drawing, about 2 to 3 ms at 1920 x 1080
+  (measured with SERVER busy; inside the engine's 8 ms). RUSH shows it most: its far stars and galaxy band streak into fine
+  lines like rain.
+- **The settings window:** its row goes in column 1, under BACKWARDS. Column 3 stays the tallest, so the window keeps its
+  size (624.5 px) at both screen sizes; at 1366 x 768 with the head filled, column 1's foot comes 25 px lower (measured by
+  drive-settings-sheet, told to the coordinator before the push).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

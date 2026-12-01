@@ -165,6 +165,14 @@ export type StarState = {
   swell: number;
   /** Until the kept atlas has arrived nothing is written (a save then would wipe it); 'save' writes once it arrives, 'forgot' throws it away (FORGET ATLAS came first). */
   atlasWait: 'none' | 'waiting' | 'save' | 'forgot';
+  /**
+   * AFTERGLOW (STARFIELDPLUS-3 step 5): the last drawing as it was shown, glow and all, and the clock when it was drawn (null:
+   * none kept); and the one before it, of an earlier instant, which a drawing again of the same instant is laid on.
+   */
+  glow: Float32Array | null;
+  glowAt: number;
+  glowBase: Float32Array | null;
+  glowBaseAt: number;
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -264,6 +272,10 @@ export function newStars(w: number, h: number): StarState {
     atlasWait: 'none',
     breath: 0,
     swell: 0,
+    glow: null,
+    glowAt: 0,
+    glowBase: null,
+    glowBaseAt: 0,
   };
   placeCamera(state);
   loadAtlas(state);
@@ -1912,9 +1924,135 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
     drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
   }
+  // AFTERGLOW before the near dust: the dust already draws its own speed streaks, and glowing those turned a RUSH into a web
+  // of lines (the first look renders, STARFIELDPLUS-3 step 5), so the dust is drawn over the glow and never kept in it.
+  keepGlow(state, values, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
+}
+
+/**
+ * AFTERGLOW (STARFIELDPLUS-3 step 5): the half-life of the glow, in seconds; 0: no glow at all. 30 (the default): 0.36 s,
+ * so a bright planet's tail glows on for about 0.6 s and a faint star's for 0.2 s; 50: 1 s; 100: 4 s, a long exposure (a
+ * bright tail 6 s).
+ */
+export function afterglowHalf(values: Values): number {
+  const part = num(values, 'afterglow') / 100;
+  return part > 0 ? 4 * part * part : 0;
+}
+
+/**
+ * A gap longer than this between two drawings drops the glow instead of fading it: the tab asleep, and the still sky under
+ * reduced motion, whose every frame comes `stillSteps` (30, half a second) after the last, so it never glows. Running, the
+ * thread draws after at most three steps (0.05 s).
+ */
+export const GLOW_GAP = 0.25;
+/**
+ * Each colour fades toward this far below black and stops at black, as a phosphor's light does: a faint dot is gone in about a
+ * third of the time a bright one takes, so the faint galaxy band does not smear into dashes while a planet leaves its tail.
+ */
+export const GLOW_SINK = 128;
+
+/**
+ * One drawing with an earlier one's glow laid under it: for every dot and colour the brighter of what is drawn now and the
+ * earlier drawing (`from`) faded by `fade` (0 to 1: 0.5 after one half-life) toward GLOW_SINK below black, written to `into`
+ * (which may be `from`). Drawings are kept three colours a dot in fractions (whole steps would make a glow drawn often fade
+ * faster than one drawn seldom); the fade is the same however the time is cut into drawings. Behind everything is black (0),
+ * so the glow fades toward the page behind; a dot faded to black in every colour is bare again (0, the theme's ground shows).
+ */
+export function layGlow(from: Float32Array, into: Float32Array, pixels: Uint32Array, fade: number): void {
+  // (x + GLOW_SINK) * fade - GLOW_SINK, as x * fade + below; the loop runs over every dot of the sky, so it reads each kept
+  // colour once and packs the dot itself (the same numbers as pixel() and Math.round for these, which are never below 0).
+  const below = GLOW_SINK * fade - GLOW_SINK;
+  const count = pixels.length;
+  for (let i = 0, j = 0; i < count; i += 1, j += 3) {
+    const now = pixels[i];
+    const fr = from[j];
+    const fg = from[j + 1];
+    const fb = from[j + 2];
+    const nr = now & 255;
+    const ng = (now >>> 8) & 255;
+    const nb = (now >>> 16) & 255;
+    if (now === 0 ? fr === 0 && fg === 0 && fb === 0 : fr <= nr && fg <= ng && fb <= nb) {
+      // Nothing kept here is brighter than the drawing, and a fade only dims: the drawing as it is (bare, or most of a
+      // lit sky).
+      into[j] = nr;
+      into[j + 1] = ng;
+      into[j + 2] = nb;
+      continue;
+    }
+    let r = fr * fade + below;
+    let g = fg * fade + below;
+    let b = fb * fade + below;
+    if (r < 0) r = 0;
+    if (g < 0) g = 0;
+    if (b < 0) b = 0;
+    if (now !== 0) {
+      if (nr > r) r = nr;
+      if (ng > g) g = ng;
+      if (nb > b) b = nb;
+    } else if (r < 0.5 && g < 0.5 && b < 0.5) {
+      into[j] = 0;
+      into[j + 1] = 0;
+      into[j + 2] = 0;
+      continue;
+    }
+    into[j] = r;
+    into[j + 1] = g;
+    into[j + 2] = b;
+    pixels[i] = ((255 << 24) | ((b + 0.5) << 16) | ((g + 0.5) << 8) | (r + 0.5)) >>> 0;
+  }
+}
+
+/** A drawing as the glow keeps it: three colours a dot. */
+export function glowOf(pixels: Uint32Array): Float32Array {
+  const kept = new Float32Array(pixels.length * 3);
+  for (let i = 0, j = 0; i < pixels.length; i += 1, j += 3) {
+    const p = pixels[i];
+    kept[j] = p & 255;
+    kept[j + 1] = (p >>> 8) & 255;
+    kept[j + 2] = (p >>> 16) & 255;
+  }
+  return kept;
+}
+
+/**
+ * AFTERGLOW after a drawing: lays under it the drawing of the last earlier instant, dimmed by the time passed on the engine's
+ * own clock, so a slow machine's glow lasts as long. A drawing again of the same instant (a knob moved while the sky rests, a
+ * screen that draws faster than the steps) is laid on that same earlier drawing, never on itself, so a knob turned down shows
+ * at once and nothing piles up.
+ */
+function keepGlow(state: StarState, values: Values, pixels: Uint32Array): void {
+  const half = afterglowHalf(values);
+  if (half <= 0) {
+    // AFTERGLOW 0: the drawing as it is, nothing kept (turned up again, it starts afresh).
+    state.glow = null;
+    state.glowBase = null;
+    return;
+  }
+  const size = pixels.length * 3;
+  const gap = state.clock - state.glowAt;
+  // None kept yet, a new size of sky, or a long gap (the tab asleep): this drawing starts the glow.
+  if (state.glow === null || state.glow.length !== size || gap < 0 || gap > GLOW_GAP) {
+    state.glow = glowOf(pixels);
+    state.glowAt = state.clock;
+    state.glowBase = null;
+    return;
+  }
+  if (gap > 0) {
+    // A new instant: the drawing kept so far is what this one is laid on (its buffer reused for the new one).
+    const into = state.glowBase ?? new Float32Array(size);
+    state.glowBase = state.glow;
+    state.glowBaseAt = state.glowAt;
+    state.glow = into;
+    state.glowAt = state.clock;
+  } else if (state.glowBase === null) {
+    // The first instant drawn again: nothing earlier to lay under it.
+    state.glow = glowOf(pixels);
+    return;
+  }
+  layGlow(state.glowBase, state.glow, pixels, 0.5 ** ((state.clock - state.glowBaseAt) / half));
 }
 
 /** A planet's ring, dotted, in the plane of its orbit: the half behind it (`behind`) before the planet, the half in front after. */

@@ -28,6 +28,35 @@ const W = 320;
 const H = 180;
 const envOf = (w = W, h = H) => ({ w, h, pointer: null, solids: [], random: Math.random });
 const SD = STARFIELD_PLUS_DEF.defaults;
+// The speed rules (ms a picture) judge the machine as much as the code. SFP_TIMING=0 prints them without judging, only for
+// STARFIELDPLUS's own mutation proofs run beside other sessions' work on SERVER (STARFIELDPLUS-3 step 5); every ordinary run
+// judges them, and nothing shared may set it (the coordinator's rule, 2026-12-01, as R1201-08: proved just below).
+const JUDGE_TIME = process.env.SFP_TIMING !== '0';
+if (!JUDGE_TIME) console.log('  speed rules NOT JUDGED (SFP_TIMING=0)');
+{
+  // No shared script names SFP_TIMING: none of the repo's tracked scripts but this check (run-checks, checks:changed, verify,
+  // the night run live in scripts/ and package.json: the proof that holds everywhere), and, where the lane's folder is (on
+  // SERVER, beside heavy-step.cjs and the worker runners), none of its scripts either. Notes (.md) may name it.
+  const { execFileSync } = require('node:child_process');
+  const fsx = require('node:fs');
+  const root = path.join(__dirname, '..');
+  const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const lane = 'C:/Users/lukek/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_4199eda8-86da-45a4-a7de-3c7b0c1c4383';
+  const runners = fsx.existsSync(lane) ? fsx.readdirSync(lane).filter((n) => /\.(c?js|mjs|sh|cmd|ps1)$/.test(n)).map((n) => path.join(lane, n)) : [];
+  const word = ['SFP', 'TIMING'].join('_');
+  const naming = [...tracked.filter((n) => n !== 'Temp/check-starfieldplus.cjs' && /\.(c?js|mjs|ts|tsx|json|sh|cmd|ps1|ya?ml)$/.test(n)).map((n) => path.join(root, n)), ...runners].filter((file) => {
+    try {
+      return fsx.readFileSync(file, 'utf8').includes(word);
+    } catch {
+      return false;
+    }
+  });
+  assert.deepEqual(naming, [], `no shared script sets ${word} (it names it: ${naming.join(', ')})`);
+}
+const timed = (ok, message) => {
+  if (JUDGE_TIME) assert.ok(ok, message);
+  else if (!ok) console.log(`  (not judged) ${message}`);
+};
 const vals = (changes = {}) => K.parseValues(STARFIELD_PLUS_DEF, { ...SD, twinkle: 0, ...changes });
 const lit = (pixels) => pixels.reduce((sum, p) => sum + (p !== 0 ? 1 : 0), 0);
 const len = (v) => Math.hypot(v.x, v.y, v.z);
@@ -1054,10 +1083,13 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const changed = (st, v) => {
     // The same moment drawn with MOMENTS and without: the cells it adds, and how far they spread.
     // A picture remembers where things were drawn (for streaks), so one first settles that, then the two are compared.
+    // (AFTERGLOW 0, STARFIELDPLUS-3 step 5: the three drawings are of one instant, and a glow would carry the moment into the
+    // drawing without it.)
     const [a, b] = [new Uint32Array(W * H), new Uint32Array(W * H)];
-    const none = K.parseValues(STARFIELD_PLUS_DEF, { ...v, moments: 0 });
+    const none = K.parseValues(STARFIELD_PLUS_DEF, { ...v, moments: 0, afterglow: 0 });
+    const some = K.parseValues(STARFIELD_PLUS_DEF, { ...v, afterglow: 0 });
     ST.renderStars(st, none, b, palette);
-    ST.renderStars(st, v, a, palette);
+    ST.renderStars(st, some, a, palette);
     ST.renderStars(st, none, b, palette);
     let [count, x0, x1, y0, y1] = [0, W, -1, H, -1];
     for (let i = 0; i < W * H; i += 1) {
@@ -1168,7 +1200,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   // A visit: the sun big and in the middle.
   const [CW, CH] = [640, 360];
   const env = envOf(CW, CH);
-  const values = vals({ moments: 0 });
+  // (AFTERGLOW 0, STARFIELDPLUS-3 step 5: these rules compare drawings of one instant, near and far, with and without.)
+  const values = vals({ moments: 0, afterglow: 0 });
   const state = fresh(values, 30, env);
   engine.action(state, 'nearest', values, env);
   for (let n = 0; n < 300; n += 1) engine.step(state, values, env);
@@ -2045,7 +2078,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   costAt(0);
   const [cost0, cost100] = [costAt(0), costAt(100)];
   console.log(`  dust light: ${cost0.toFixed(2)} ms a picture at 1920 x 1080 through the pass at DUST LIGHT 0, ${cost100.toFixed(2)} at 100`);
-  assert.ok(cost100 - cost0 < 1, `DUST LIGHT 100 adds under 1 ms a picture (${cost0.toFixed(2)} -> ${cost100.toFixed(2)})`);
+  timed(cost100 - cost0 < 1, `DUST LIGHT 100 adds under 1 ms a picture (${cost0.toFixed(2)} -> ${cost100.toFixed(2)})`);
 }
 
 /* ------------------------------------------------------------------ 6. what it costs */
@@ -2071,7 +2104,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
   const mean = Number(process.hrtime.bigint() - start) / 1e6 / frames;
   console.log(`  cost at 1920x1080 (640x360 dots): ${mean.toFixed(2)} ms a frame on average, worst ${worst.toFixed(2)} ms (budget 8)`);
-  assert.ok(mean < 8, `a step and a picture under 8 ms on average (${mean.toFixed(2)})`);
+  timed(mean < 8, `a step and a picture under 8 ms on average (${mean.toFixed(2)})`);
   const rushValues = vals({ mode: 'rush', speed: 100, dust: 100, nebulae: 100, warp: 100, galaxy: 100 });
   const t0 = process.hrtime.bigint();
   for (let n = 0; n < frames; n += 1) {
@@ -2080,7 +2113,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
   const rushMean = Number(process.hrtime.bigint() - t0) / 1e6 / frames;
   console.log(`  cost of a full rush (dust, nebulae, streaks all up, GALAXY 100): ${rushMean.toFixed(2)} ms a frame on average`);
-  assert.ok(rushMean < 8, `a full rush under 8 ms a frame (${rushMean.toFixed(2)})`);
+  timed(rushMean < 8, `a full rush under 8 ms a frame (${rushMean.toFixed(2)})`);
   // A busy sandbox: five showers and two black holes thrown in, drifting.
   const busy = engine.init(env, values);
   for (let n = 0; n < 5; n += 1) engine.action(busy, 'shower', values, env);
@@ -2093,7 +2126,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
   const busyMean = Number(process.hrtime.bigint() - t1) / 1e6 / frames;
   console.log(`  cost of a busy sandbox (${busy.sb.free.length} bodies added, a nova's sparks): ${busyMean.toFixed(2)} ms a frame on average`);
-  assert.ok(busyMean < 8, `a busy sandbox under 8 ms a frame (${busyMean.toFixed(2)})`);
+  timed(busyMean < 8, `a busy sandbox under 8 ms a frame (${busyMean.toFixed(2)})`);
   // A black hole filling the view (STARFIELDPLUS-3 step 2): the bending at its biggest, every frame.
   const near = engine.init(env, values);
   engine.step(near, values, env);
@@ -2106,7 +2139,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
   const nearMean = Number(process.hrtime.bigint() - t2) / 1e6 / frames;
   console.log(`  cost of a black hole filling the view (the sky bent at its biggest): ${nearMean.toFixed(2)} ms a picture on average`);
-  assert.ok(nearMean < 8, `a black hole filling the view under 8 ms a picture (${nearMean.toFixed(2)})`);
+  timed(nearMean < 8, `a black hole filling the view under 8 ms a picture (${nearMean.toFixed(2)})`);
   // A crowd of black holes added with POWERS, all close (code review): at most eight bent a frame, about two screens of sky.
   const crowd = engine.init(env, values);
   engine.action(crowd, 'nearest', values, env);
@@ -2127,7 +2160,241 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const crowdMean = Number(process.hrtime.bigint() - t3) / 1e6 / frames;
   console.log(`  cost of ${holesAdded} black holes added with POWERS round a visit: ${crowdMean.toFixed(2)} ms a picture on average`);
   assert.ok(holesAdded >= 20, `a crowd of black holes added (${holesAdded})`);
-  assert.ok(crowdMean < 8, `a crowd of black holes under 8 ms a picture (${crowdMean.toFixed(2)})`);
+  timed(crowdMean < 8, `a crowd of black holes under 8 ms a picture (${crowdMean.toFixed(2)})`);
+}
+
+/* ------------------------------------------------------------------ 5i. AFTERGLOW (STARFIELDPLUS-3 step 5) */
+// Whatever moves glows on behind it (SPEC-backgrounds.md "STARFIELDPLUS-3, five more steps", step 5). AFTERGLOW 0 is the sky of
+// step 4 dot for dot IN MOTION: fingerprints of whole sequences of drawings (Temp/step5-prints.cjs on the step 4 code).
+{
+  // The knob: in FLIGHT under TIME and BACKWARDS, 0 to 100, 30 to start with, every look at 30.
+  const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'afterglow');
+  assert.ok(knob && knob.kind === 'range' && knob.tab === 'flight' && knob.label === 'AFTERGLOW' && knob.min === 0 && knob.max === 100 && /0: NO GLOW, AS BEFORE/.test(knob.tip), 'an AFTERGLOW knob in FLIGHT, 0 to 100, explained');
+  assert.equal(SD.afterglow, 30, 'AFTERGLOW 30 to start with');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.afterglow, 30, `look ${lk.id} has AFTERGLOW 30`);
+  const order = STARFIELD_PLUS_DEF.knobs.filter((kn) => kn.tab === 'flight').map((kn) => kn.key);
+  assert.deepEqual(order.slice(order.indexOf('time')), ['time', 'backwards', 'afterglow'], 'under TIME and BACKWARDS, last in FLIGHT');
+  close(ST.afterglowHalf(vals({ afterglow: 30 })), 0.36, 1e-9, 'a half-life of 0.36 s at 30');
+  close(ST.afterglowHalf(vals({ afterglow: 50 })), 1, 1e-9, 'a half-life of 1 s at 50');
+  close(ST.afterglowHalf(vals({ afterglow: 100 })), 4, 1e-9, 'a half-life of 4 s at 100');
+
+  // AFTERGLOW 0: every drawing of four sequences (DRIFT, RUSH drawn every 3rd step, POP, a FOLLOW) as step 4 drew it.
+  const { spawnSync } = require('node:child_process');
+  const prints = (glow) => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, 'step5-prints.cjs'), OUT, String(glow)], { encoding: 'utf8' }).stdout);
+  const OLD_MOTION = ['8538cf62543aaa86', '0dff17f22a66d0ab', '5fc42495f44cb773', '323fa8dfacaf882b'];
+  assert.deepEqual(prints(0), OLD_MOTION, 'AFTERGLOW 0: every drawing in motion as before, dot for dot');
+  const at30 = prints(30);
+  for (let n = 0; n < OLD_MOTION.length; n += 1) assert.notEqual(at30[n], OLD_MOTION[n], `AFTERGLOW 30 changes sequence ${n + 1}`);
+
+  // What moves leaves a tail: in a FOLLOW (the stars sweep past), cells lit now that nothing is drawn on (the glow), more at
+  // 100 than at 30; and each glowing cell is dimmer than when it was drawn.
+  const tails = (glow) => {
+    const v = vals({ afterglow: glow });
+    const v0 = vals({ afterglow: 0 });
+    const [a, b] = [ST.newStars(W, H), ST.newStars(W, H)];
+    ST.actOn(a, 'follow', v, envOf());
+    ST.actOn(b, 'follow', v0, envOf());
+    const [pa, pb] = [new Uint32Array(W * H), new Uint32Array(W * H)];
+    for (let n = 0; n < 600; n += 1) {
+      ST.stepStars(a, v, envOf());
+      ST.stepStars(b, v0, envOf());
+      ST.renderStars(a, v, pa, palette);
+      ST.renderStars(b, v0, pb, palette);
+    }
+    let [glowing, brighter] = [0, 0];
+    for (let i = 0; i < pa.length; i += 1) {
+      if (pb[i] === 0 && pa[i] !== 0) glowing += 1;
+      if (pb[i] !== 0 && pa[i] !== pb[i]) {
+        // Where something is drawn the glow can only make it brighter, colour by colour, never darker.
+        for (const s of [0, 8, 16]) if (((pa[i] >>> s) & 255) < ((pb[i] >>> s) & 255)) brighter = -1e9;
+        brighter += 1;
+      }
+    }
+    return { glowing, brighter };
+  };
+  const [t30, t100] = [tails(30), tails(100)];
+  console.log(`  afterglow: in a FOLLOW ${t30.glowing} cells glow on at 30, ${t100.glowing} at 100`);
+  assert.ok(t30.glowing >= 30, `what moves leaves a glow at AFTERGLOW 30 (${t30.glowing} cells)`);
+  assert.ok(t100.glowing > t30.glowing * 2, `far more at 100 (${t100.glowing} against ${t30.glowing})`);
+  assert.ok(t30.brighter >= 0 && t100.brighter >= 0, 'the glow never darkens what is drawn');
+
+  // The fade, on the engine's own clock: one white dot, then bare drawings for half a second at a half-life of 0.5 s, drawn
+  // every step (30 drawings) or every 3rd step (10): about half as bright either way, and gone after long enough.
+  const dot = (every) => {
+    const kept = new Float32Array([240, 240, 240]);
+    const px = new Uint32Array(1);
+    for (let n = 0; n < 30 / every; n += 1) {
+      px[0] = 0;
+      ST.layGlow(kept, kept, px, 0.5 ** ((every / 60) / 0.5));
+    }
+    return px[0] & 255;
+  };
+  // One half-life fades toward GLOW_SINK (128) below black: (240 + 128) / 2 - 128 = 56.
+  const [each, third] = [dot(1), dot(3)];
+  console.log(`  afterglow: a white dot (240) after one half-life (0.5 s): ${each} drawn every step, ${third} every 3rd`);
+  assert.ok(Math.abs(each - 56) <= 2 && Math.abs(third - 56) <= 2, `the same fade after one half-life however often it is drawn (${each}, ${third})`);
+  // A faint dot goes far sooner than a bright one (the faint galaxy band does not smear while a planet leaves its tail).
+  const lasts = (from, half) => {
+    const kept = new Float32Array([from, from, from]);
+    const px = new Uint32Array(1);
+    let n = 0;
+    for (; n < 2000 && kept[0] + kept[1] + kept[2] !== 0; n += 1) {
+      px[0] = 0;
+      ST.layGlow(kept, kept, px, 0.5 ** (1 / 60 / half));
+    }
+    return { n, kept, px };
+  };
+  const [faint, bright] = [lasts(60, 1).n, lasts(240, 1).n];
+  console.log(`  afterglow: at a half-life of 1 s a faint dot (60) glows ${faint} drawings, a bright one (240) ${bright}`);
+  assert.ok(faint * 2.5 < bright, `a faint glow goes far sooner than a bright one (${faint} against ${bright})`);
+  {
+    const { n, kept, px } = lasts(255, 4);
+    assert.ok(kept[0] === 0 && kept[2] === 0 && px[0] === 0, 'a glow fades back to bare (0, the ground shows) at last');
+    assert.ok(n > 300 && n < 450, `a bright one lasts about 6 s at AFTERGLOW 100 (${n} drawings)`);
+  }
+
+  // The same in the engine: a kept drawing of grey 200 everywhere, then half a second at a half-life of 1 s (AFTERGLOW 50),
+  // drawn every step (30 drawings), every 3rd (as a thread behind) or every 10th (a slow page, inside GLOW_GAP): a bare dot
+  // shows (200 + 128) x 0.707 - 128 = 104 every way (by the time passed, not by the drawings).
+  const engineFade = (every) => {
+    const v = vals({ afterglow: 50 });
+    const st = ST.newStars(W, H);
+    const px = new Uint32Array(W * H);
+    for (let n = 0; n < 10; n += 1) ST.stepStars(st, v, envOf());
+    ST.renderStars(st, v, px, palette);
+    st.glow.fill(200);
+    for (let n = 1; n <= 30; n += 1) {
+      ST.stepStars(st, v, envOf());
+      if (n % every === 0) ST.renderStars(st, v, px, palette);
+    }
+    const bare = new Uint32Array(W * H);
+    ST.renderStars(st, vals({ afterglow: 0 }), bare, palette);
+    const i = bare.findIndex((p) => p === 0);
+    return px[i] & 255;
+  };
+  const [eachStep, byThree, byTen] = [engineFade(1), engineFade(3), engineFade(10)];
+  console.log(`  afterglow: in the engine, grey 200 after half a second at a half-life of 1 s: ${eachStep} drawn every step, ${byThree} every 3rd, ${byTen} every 10th`);
+  assert.ok([eachStep, byThree, byTen].every((x) => Math.abs(x - 104) <= 3), `the glow fades by the time passed, not by the drawings (${eachStep}, ${byThree}, ${byTen})`);
+
+  // Off at once: from 100 to 0 the next drawing is the sky with no glow; a new size of sky or a long gap starts afresh.
+  {
+    const v = vals({ afterglow: 100 });
+    const st = ST.newStars(W, H);
+    const px = new Uint32Array(W * H);
+    for (let n = 0; n < 300; n += 1) {
+      ST.stepStars(st, vals({ afterglow: 100, drift: 100 }), envOf());
+      ST.renderStars(st, v, px, palette);
+    }
+    const copy = JSON.parse(JSON.stringify({ clock: st.clock }));
+    const v0 = vals({ afterglow: 0 });
+    ST.renderStars(st, v0, px, palette);
+    assert.ok(st.glow === null && st.glowBase === null, 'AFTERGLOW 0 keeps nothing');
+    const bare = new Uint32Array(W * H);
+    ST.renderStars(st, v0, bare, palette);
+    assert.deepEqual(px, bare, 'turned to 0 the glow is gone at once');
+    assert.equal(copy.clock, st.clock, 'drawing moves no clock');
+    // The drawing before the gap has GLOW and ORBITS up (more than the one after), so a faded copy of it would show.
+    ST.renderStars(st, vals({ afterglow: 100, glow: 100, orbits: 100 }), px, palette);
+    st.clock += 2;
+    const fresh = new Uint32Array(W * H);
+    ST.renderStars(st, vals({ afterglow: 100, glow: 0, orbits: 0 }), fresh, palette);
+    const plain = new Uint32Array(W * H);
+    ST.renderStars(st, vals({ afterglow: 0, glow: 0, orbits: 0 }), plain, palette);
+    assert.deepEqual(fresh, plain, 'after a gap of more than a quarter of a second the glow starts afresh');
+    st.glow = new Float32Array(5);
+    const resized = new Uint32Array(W * H);
+    ST.renderStars(st, v, resized, palette);
+    ST.renderStars(st, v0, plain, palette);
+    assert.deepEqual(resized, plain, 'a kept drawing of another size (a new size of sky) starts the glow afresh');
+    ST.renderStars(st, v, resized, palette);
+    assert.equal(st.glow.length, W * H * 3, 'kept at the new size');
+  }
+
+  // A sky at rest (the one still picture under reduced motion) drawn again with a knob turned down shows the change at once:
+  // the same instant is never laid on itself. And in motion, drawing one instant again changes nothing (a screen drawing
+  // faster than the steps does not pile the glow up).
+  {
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < 200; n += 1) ST.stepStars(st, vals({ afterglow: 100 }), envOf());
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, vals({ afterglow: 100, glow: 100, orbits: 100 }), px, palette);
+    ST.renderStars(st, vals({ afterglow: 100, glow: 0, orbits: 0 }), px, palette);
+    const plain = new Uint32Array(W * H);
+    const twin = ST.newStars(W, H);
+    for (let n = 0; n < 200; n += 1) ST.stepStars(twin, vals({ afterglow: 100 }), envOf());
+    ST.renderStars(twin, vals({ afterglow: 0, glow: 0, orbits: 0 }), plain, palette);
+    assert.deepEqual(px, plain, 'a sky at rest drawn again with GLOW and ORBITS at 0 shows them gone at once');
+    // DUST 0: the near dust is drawn over the glow, never kept in it, and streaks from where it was last drawn, so
+    // drawing it twice shortens its own streaks (step 4's way); this rule is about the glow.
+    const v = vals({ afterglow: 100, dust: 0 });
+    for (let n = 0; n < 60; n += 1) {
+      ST.stepStars(st, v, envOf());
+      ST.renderStars(st, v, px, palette);
+    }
+    const again = new Uint32Array(W * H);
+    ST.renderStars(st, v, again, palette);
+    ST.renderStars(st, v, again, palette);
+    assert.deepEqual(again, px, 'one instant drawn again and again is the same picture');
+  }
+
+  // Reduced motion (CanvasBackdrop's still sky): stillSteps steps out of sight, then one frame; a knob moved makes another the
+  // same way, and a key (the wheel, the arrows) paints at once. None of them glows: each is the plain drawing. (DUST 0: the
+  // near dust streaks from where it was last drawn, step 4's way, whatever AFTERGLOW is.)
+  {
+    const env = envOf();
+    const v = vals({ afterglow: 100, dust: 0 });
+    const v0 = vals({ afterglow: 0, dust: 0 });
+    const st = engine.init(env, v);
+    const still = () => {
+      for (let n = 0; n < engine.stillSteps; n += 1) engine.step(st, v, env);
+      const px = new Uint32Array(W * H);
+      engine.render(st, v, px, palette, env);
+      return px;
+    };
+    // The plain drawing of the same instant, leaving what the glow keeps as it was (drawn at 0 it would drop it).
+    const plainNow = () => {
+      const kept = { glow: st.glow, glowAt: st.glowAt, glowBase: st.glowBase, glowBaseAt: st.glowBaseAt };
+      const px = new Uint32Array(W * H);
+      engine.render(st, v0, px, palette, env);
+      Object.assign(st, kept);
+      return px;
+    };
+    let shown = still();
+    assert.deepEqual(shown, plainNow(), 'under reduced motion the still frame does not glow');
+    shown = still();
+    assert.deepEqual(shown, plainNow(), 'under reduced motion a second still frame (a knob moved) shows no ghost of the first');
+    still();
+    engine.action(st, 'wheel-in', v, env);
+    const keyed = new Uint32Array(W * H);
+    engine.render(st, v, keyed, palette, env);
+    assert.deepEqual(keyed, plainNow(), 'under reduced motion a key paints the sky plain, no ghost of the frame before');
+  }
+
+  // The cost at 1920 x 1080 with GRID 3 (640 x 360 dots): the glow pass goes over every dot of the sky, about 2 to 3 ms a
+  // picture measured; AFTERGLOW 100 keeps the same drift under the engine's 8 ms and adds under 4.
+  {
+    const [bw, bh] = [640, 360];
+    const env = envOf(bw, bh);
+    const cost = (glow) => {
+      const v = vals({ afterglow: glow });
+      const st = ST.newStars(bw, bh);
+      const px = new Uint32Array(bw * bh);
+      for (let n = 0; n < 120; n += 1) {
+        ST.stepStars(st, v, env);
+        ST.renderStars(st, v, px, palette);
+      }
+      const t = process.hrtime.bigint();
+      for (let n = 0; n < 120; n += 1) {
+        ST.stepStars(st, v, env);
+        ST.renderStars(st, v, px, palette);
+      }
+      return Number(process.hrtime.bigint() - t) / 1e6 / 120;
+    };
+    cost(100);
+    const [off, on] = [cost(0), cost(100)];
+    console.log(`  afterglow: a step and a picture at 1920 x 1080 ${off.toFixed(2)} ms at 0, ${on.toFixed(2)} ms at 100`);
+    timed(on < 8 && on - off < 4, `AFTERGLOW 100 keeps a drift under the 8 ms budget and adds under 4 ms a picture (${off.toFixed(2)} -> ${on.toFixed(2)})`);
+  }
 }
 
 console.log('starfieldplus: ok');
@@ -2146,4 +2413,5 @@ console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, 
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');
 console.log('  flybys    : (STARFIELDPLUS-3 step 3) FLY-BYS 0 is the rush of step 2 dot for dot, the knob, far more systems passed close, beside not through, the slingshot, backwards too, STEER wins, a warp jump carries straight on, DRIFT untouched');
 console.log('  dustlight : (STARFIELDPLUS-3 step 4) DUST LIGHT 0 is step 3 dot for dot, the knob, the dust near a sun takes its colour (more at 100), none in the dark between, no dust streak through the middle (drawn every step or every 3rd), the cost');
+console.log('  afterglow : (STARFIELDPLUS-3 step 5) AFTERGLOW 0 is step 4 dot for dot in motion (four sequences of drawings), the knob, what moves glows on (more at 100), never darker, the same fade however often it is drawn, a faint glow goes sooner than a bright one, back to bare, off at once, a gap or a new size starts afresh, the cost');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');
