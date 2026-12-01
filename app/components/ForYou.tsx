@@ -9,8 +9,9 @@ import { getMusicRepository } from '../lib/audio/repository';
 import { uploaderIdFromSrc } from '../lib/audio/track-context';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { vanitySongs, type VanitySong } from '../lib/audio/vanity';
+import { COLD_LINE, coldSongPicks, nothingToGoOn } from '../lib/recommender/cold-start';
 import { exploreWords, keyOf, pickLane, strongestWords, tasteFromHistory, type Candidate, type LanePick } from '../lib/recommender/engine';
-import { notForMe, readHistory, subscribeHistory } from '../lib/recommender/history';
+import { notForMe, readHistoryKnown, subscribeHistory } from '../lib/recommender/history';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
 import { findTag, sourceLabel, type StationIndex } from '../lib/tag-station/query';
 import type { StationItem } from '../lib/tag-station/types';
@@ -18,7 +19,7 @@ import { loadLiveNow, searchEverywhere } from '../lib/web/everywhere-client';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { liveAsk, playedChannel } from '../lib/web/live-lane';
 import { readPlays } from '../lib/history/plays';
-import { readLearned } from '../lib/watch/up-next-learned';
+import { readLearnedChecked } from '../lib/watch/up-next-learned';
 import { NOTHING_LEARNED, thumbLessons, withLessons, type Lesson } from '../lib/watch/up-next-taste';
 import { readThumbs } from '../lib/watch/up-next-thumbs';
 import { playInMainRoom } from '../lib/watch/main-room-play';
@@ -110,6 +111,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   const player = useMusicPlayer();
   const userId = user?.id ?? null;
   const [rows, setRows] = useState<HistoryRow[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [now] = useState(() => Date.now());
   const [browserTaste] = useState(readTaste);
   const [hidden, setHidden] = useState<Hidden>(() => new Set());
@@ -119,7 +121,11 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
 
   const load = useCallback(() => {
     // Every row the cap allows, so a NOT FOR ME from long ago is still read (code review, 2026-11-13).
-    void readHistory(3000).then(setRows);
+    // A read that failed shows the page as it was (no rows) and is remembered, so it is never taken for a person with nothing (R1130-58).
+    void readHistoryKnown(3000).then((read) => {
+      setHistoryFailed(read === null);
+      setRows((current) => read ?? current ?? []);
+    });
   }, []);
   useEffect(() => {
     if (userId === null) return;
@@ -150,13 +156,24 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
 
   // What plays, BROWSER pages and thumbs teach (SPEC-up-next.md step 7), each lane hearing its own format only.
   const [lessons, setLessons] = useState<readonly Lesson[]>([]);
+  const [lessonsRead, setLessonsRead] = useState(false);
+  const [lessonsFailed, setLessonsFailed] = useState(false);
   useEffect(() => {
     if (userId === null) return;
     let on = true;
     void (async () => {
-      const [learned, thumbs] = await Promise.all([readLearned(userId).catch(() => NOTHING_LEARNED), readThumbs().catch(() => [])]);
+      let missed = false;
+      const [read, thumbs] = await Promise.all([
+        readLearnedChecked(userId).catch(() => ({ learned: NOTHING_LEARNED, failed: true })),
+        readThumbs().catch(() => {
+          missed = true;
+          return [];
+        }),
+      ]);
       if (!on) return;
-      setLessons([...learned.lessons, ...thumbLessons(thumbs)]);
+      setLessons([...read.learned.lessons, ...thumbLessons(thumbs)]);
+      setLessonsFailed(read.failed || missed);
+      setLessonsRead(true);
       const down = thumbs.filter((thumb) => !thumb.up);
       if (down.length > 0) setHidden((current) => new Set([...current, ...down.flatMap((thumb) => [keyOf('media', thumb.ref), keyOf('song', thumb.ref), keyOf('book', thumb.ref)])]));
     })();
@@ -164,6 +181,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       on = false;
     };
   }, [userId]);
+  /** Nothing to go on yet (R1130-58): say so, and lead with what people here are playing (cold-start.ts). */
+  const cold = nothingToGoOn({ ready: rows !== null && lessonsRead, failed: historyFailed || lessonsFailed, rows: history, taste, lessons });
   const videoContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'video') }), [context, lessons]);
   const musicContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'music') }), [context, lessons]);
   const bookContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'book') }), [context, lessons]);
@@ -216,6 +235,11 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   const songData = useSongs(userId);
   const songs = useMemo(() => {
     if (songData === null) return [];
+    if (cold) {
+      // Nothing to go on: the songs people here play, most played first (an order, never a number); none played yet = the lane as it was.
+      const played = coldSongPicks(songData.songs, MOST);
+      if (played.length > 0) return played;
+    }
     const shared = new Map(songData.picks.songs.map((pick) => [pick.songs[0]?.track.src, pick.why.replace(/PLAYED BY \d+ PEOPLE/, 'PLAYED BY PEOPLE')]));
     const candidates: Candidate<VanitySong<AudioTrack>>[] = songData.songs.map((song) => {
       const why = shared.get(song.track.src);
@@ -228,7 +252,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       };
     });
     return pickLane(candidates, musicContext);
-  }, [songData, musicContext]);
+  }, [songData, musicContext, cold]);
 
   /* BOOKS: authors the reader has read, then their strongest words. */
   const bookQueries = useMemo(() => {
@@ -268,6 +292,11 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
           {historyOpen ? 'HISTORY' : '[ HISTORY ]'}
         </button>
       </div>
+      {cold ? (
+        <p role="status" className="text-label text-ink" data-for-you-cold>
+          {COLD_LINE}
+        </p>
+      ) : null}
       {pausedHide ? (
         <p role="status" className="text-label text-ink-quiet">
           HISTORY IS PAUSED: NOT FOR ME LASTS UNTIL YOU LEAVE. RESUME HISTORY TO KEEP IT.
@@ -342,7 +371,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
             }}
           />
         </div>
-        <div className="flex min-w-0 flex-1 basis-72 flex-col">
+        <div className={`flex min-w-0 flex-1 basis-72 flex-col ${cold ? 'order-first' : ''}`}>
           <Lane
             id="for-you-songs"
             title="SONGS"
@@ -390,7 +419,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
           />
         </div>
       </div>
-      <ForYouCommunity context={context} hidden={hidden} onHide={hide} close={songData?.close ?? null} loading={loading} />
+      <ForYouCommunity context={context} hidden={hidden} onHide={hide} close={songData?.close ?? null} loading={loading} cold={cold} />
     </section>
   );
 }

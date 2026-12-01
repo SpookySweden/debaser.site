@@ -40,15 +40,25 @@ async function inTabs(): Promise<Tabbed[]> {
 
 /** `songs`: given by a caller that already holds the shelf (UP NEXT); otherwise read here, so FOR YOU and MEDIA's feed hear likes and BARRs too. */
 export async function readLearned(userId: string, songs?: { liked?: readonly SongSaid[]; barred?: readonly SongSaid[] }, plays?: readonly Play[]): Promise<Learned> {
+  return (await readLearnedChecked(userId, songs, plays)).learned;
+}
+
+/** `readLearned`, and whether any part of it could not be read (that part is left out, as before): FOR YOU never takes an empty answer from a failed read as "nothing to go on". */
+export async function readLearnedChecked(userId: string, songs?: { liked?: readonly SongSaid[]; barred?: readonly SongSaid[] }, plays?: readonly Play[]): Promise<{ learned: Learned; failed: boolean }> {
+  let failed = false;
+  const left = <T,>(part: T) => () => {
+    failed = true;
+    return part;
+  };
   try {
     const [read, pages, said, tabbed] = await Promise.all([
-      plays ?? readPlays(300).catch(() => [] as Play[]),
-      browsed(userId).catch(() => [] as Browsed[]),
-      songs ?? songsSaid(userId).catch(() => ({ liked: [], barred: [] })),
-      inTabs().catch(() => [] as Tabbed[]),
+      plays ?? readPlays(300).catch(left([] as Play[])),
+      browsed(userId).catch(left([] as Browsed[])),
+      songs ?? songsSaid(userId).catch(left({ liked: [], barred: [] })),
+      inTabs().catch(left([] as Tabbed[])),
     ]);
-    return learn({ plays: read, browsed: pages, liked: said.liked, barred: said.barred, tabbed, now: Date.now() });
+    return { learned: learn({ plays: read, browsed: pages, liked: said.liked, barred: said.barred, tabbed, now: Date.now() }), failed };
   } catch {
-    return NOTHING_LEARNED;
+    return { learned: NOTHING_LEARNED, failed: true };
   }
 }

@@ -12,6 +12,7 @@ import { getLettersRepository } from '../lib/letters/repository';
 import type { Letter } from '../lib/letters/types';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { getRecommendationsRepository } from '../lib/recommendations/repository';
+import { coldRoomPicks } from '../lib/recommender/cold-start';
 import { keyOf, pickLane, strongestWords, type Candidate, type LanePick } from '../lib/recommender/engine';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
 import type { Taste } from '../lib/web/recommend';
@@ -64,7 +65,7 @@ function PersonRow({ pick, onHide }: { pick: LanePick<{ id: string; name: string
   );
 }
 
-export default function ForYouCommunity({ context, hidden, onHide, close, loading }: { context: Context; hidden: ReadonlySet<string>; onHide: Hide; close: readonly CloseRow[] | null; loading: boolean }) {
+export default function ForYouCommunity({ context, hidden, onHide, close, loading, cold = false }: { context: Context; hidden: ReadonlySet<string>; onHide: Hide; close: readonly CloseRow[] | null; loading: boolean; cold?: boolean }) {
   const { user } = useAuth();
   const me = user?.id ?? null;
   const forum = useForum();
@@ -179,8 +180,10 @@ export default function ForYouCommunity({ context, hidden, onHide, close, loadin
           ...(host ? { shared: { why: `${live.room.originalHostLabel.toUpperCase()} IS HOSTING: ${host.why}`, weight: 1.5 } } : {}),
         };
       });
-    return pickLane(candidates, context);
-  }, [rooms, known, context, me]);
+    const picked = pickLane(candidates, context);
+    // Nothing to go on yet (R1130-58): the rooms with something on right now lead.
+    return cold ? coldRoomPicks(picked) : picked;
+  }, [rooms, known, context, me, cold]);
 
   /* LETTERS: the public letters of the people the reader knows best. */
   const letterPeople = useMemo(
@@ -262,28 +265,30 @@ export default function ForYouCommunity({ context, hidden, onHide, close, loadin
             </li>
           )}
         />
-        <Lane
-          id="for-you-rooms"
-          title="OPEN ROOMS"
-          loading={loading || rooms === null}
-          picks={visible(roomPicks)}
-          render={(pick) => {
-            const { room, current } = pick.item;
-            const name = room.name ?? `${room.originalHostLabel.toUpperCase()}'S ROOM`;
-            return (
-              <li key={pick.key} className="rule-pixel flex flex-col gap-1 py-2">
-                <button type="button" onClick={() => enterRoom(room.id, room.origin)} aria-label={`Join ${name}`} className={`${STATION_KEY} block w-full break-words text-left`} {...explain('Joins this open room, to watch and listen along.', 'A room open now that fits what you like.', 'OTHERS IN THE ROOM SEE THAT YOU JOINED.')}>
-                  {`[ JOIN ] ${name}`}
-                </button>
-                <p className="break-words px-1 text-label text-ink">
-                  {room.originalHostLabel}
-                  {current?.link?.title ? ` · ON NOW: ${current.link.title}` : ''}
-                </p>
-                <PickFoot why={pick.why} item={{ kind: 'room', ref: room.id, title: name, maker: room.originalHostLabel, words: [] }} onHide={() => onHide('room', room.id, name, room.originalHostLabel, [])} />
-              </li>
-            );
-          }}
-        />
+        <div className={cold ? 'order-first' : undefined}>
+          <Lane
+            id="for-you-rooms"
+            title="OPEN ROOMS"
+            loading={loading || rooms === null}
+            picks={visible(roomPicks)}
+            render={(pick) => {
+              const { room, current } = pick.item;
+              const name = room.name ?? `${room.originalHostLabel.toUpperCase()}'S ROOM`;
+              return (
+                <li key={pick.key} className="rule-pixel flex flex-col gap-1 py-2">
+                  <button type="button" onClick={() => enterRoom(room.id, room.origin)} aria-label={`Join ${name}`} className={`${STATION_KEY} block w-full break-words text-left`} {...explain('Joins this open room, to watch and listen along.', 'A room open now that fits what you like.', 'OTHERS IN THE ROOM SEE THAT YOU JOINED.')}>
+                    {`[ JOIN ] ${name}`}
+                  </button>
+                  <p className="break-words px-1 text-label text-ink">
+                    {room.originalHostLabel}
+                    {current?.link?.title ? ` · ON NOW: ${current.link.title}` : ''}
+                  </p>
+                  <PickFoot why={pick.why} item={{ kind: 'room', ref: room.id, title: name, maker: room.originalHostLabel, words: [] }} onHide={() => onHide('room', room.id, name, room.originalHostLabel, [])} />
+                </li>
+              );
+            }}
+          />
+        </div>
         <Lane
           id="for-you-lore"
           title="LORE"

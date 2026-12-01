@@ -156,26 +156,31 @@ export async function notForMe(note: Omit<HistoryNote, 'action'>): Promise<boole
 
 /** A read asked for again within this long is the same read: several parts of a page ask as it loads. */
 const SAME_READ_MS = 3000;
-let lastRead: { limit: number; at: number; rows: Promise<HistoryRow[]> } | null = null;
+let lastRead: { limit: number; at: number; rows: Promise<HistoryRow[] | null> } | null = null;
 
-/** The person's own history, newest first (at most `limit` rows). Signed out: nothing. */
-export function readHistory(limit = 3000): Promise<HistoryRow[]> {
+/** The same read as `readHistory`, but `null` when it could not be done (an error, or not signed in) instead of an empty list that looks like a person with no history. */
+export function readHistoryKnown(limit = 3000): Promise<HistoryRow[] | null> {
   if (lastRead !== null && lastRead.limit === limit && Date.now() - lastRead.at < SAME_READ_MS) return lastRead.rows;
-  const rows = readHistoryNow(limit);
+  const rows = readHistoryNow(limit).catch(() => null);
   lastRead = { limit, at: Date.now(), rows };
   return rows;
 }
 
-async function readHistoryNow(limit: number): Promise<HistoryRow[]> {
+/** The person's own history, newest first (at most `limit` rows). Signed out: nothing. */
+export async function readHistory(limit = 3000): Promise<HistoryRow[]> {
+  return (await readHistoryKnown(limit)) ?? [];
+}
+
+async function readHistoryNow(limit: number): Promise<HistoryRow[] | null> {
   const db = getSupabaseBrowserClient();
   if (db === null) return mockRows().slice(0, limit);
-  if (!(await signedIn())) return [];
+  if (!(await signedIn())) return null;
   const { data, error } = await db
     .from('user_history')
     .select('kind, ref, title, maker, words, action, first_at, last_at')
     .order('last_at', { ascending: false })
     .limit(limit);
-  if (error || !data) return [];
+  if (error || !data) return null;
   return data.map((row) => ({
     kind: row.kind as HistoryKind,
     ref: String(row.ref),
