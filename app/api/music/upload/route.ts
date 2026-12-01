@@ -10,12 +10,18 @@ import { MUSIC_UPLOAD_DIRECTORY, extensionForTrack, slugFromFileName, validateTr
  *   POST multipart/form-data { file }  ->  { ok: true, src }
  *   src: /assets/audio/<slug>-<stamp>.<ext>
  *
- * This is the mock store's half of the music shelf. With Supabase configured the
- * browser uploads straight to the `mp3` bucket instead (see
- * app/lib/audio/supabase-music-repository.ts), which is the path that works on a
- * deployment with a read-only disk - this route says so rather than failing obscurely
- * if the write is refused.
+ * This is the mock stores' half of the shelf: the music archive's own upload
+ * (app/lib/audio/mock-music-repository.ts) and a profile's song (app/lib/profile/song-upload.ts).
+ * With both on the database the browser uploads straight to the `mp3` bucket instead, so nothing
+ * on the site sends a file here and the route refuses before reading one (2026-12-01): it asks for
+ * no sign-in, and the server's disk can be written.
  */
+
+/** A store is on the database only when its switch says so and the database is set up, as the site itself tests it. */
+const DATABASE_SET_UP =
+  (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').length > 0 && (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').length > 0;
+const MUSIC_ON_DATABASE = DATABASE_SET_UP && process.env.NEXT_PUBLIC_MUSIC_DATA_SOURCE === 'supabase';
+const PROFILES_ON_DATABASE = DATABASE_SET_UP && process.env.NEXT_PUBLIC_PROFILE_DATA_SOURCE === 'supabase';
 
 function json(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -25,6 +31,10 @@ function json(body: Record<string, unknown>, status: number): Response {
 }
 
 export async function POST(request: Request) {
+  if (MUSIC_ON_DATABASE && PROFILES_ON_DATABASE) {
+    return json({ ok: false, error: 'THIS ADDRESS TAKES NO FILES ON THIS SITE - TRACKS ARE STORED IN THE DATABASE.' }, 403);
+  }
+
   let file: FormDataEntryValue | null = null;
 
   try {

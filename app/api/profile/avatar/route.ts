@@ -12,12 +12,11 @@ import { visitorAddress } from '../../../lib/net/visitor-address';
  *   POST multipart/form-data { file, userId }  ->  { ok: true, src }
  *   src: /assets/profiles/uploads/<userId>-<stamp>.<ext>
  *
- * Hosting note: this writes to the project folder, which works locally and on
- * any host with a writable disk. On a read-only deployment (Vercel) the write
- * fails and the reply says so - profile pictures then belong in Supabase
- * Storage and only the returned `src` changes (see lib/profile/avatar-upload.ts,
- * which is what the browser calls, and which only comes here when profiles are on
- * the mock store).
+ * This is the mock profile store's half only. lib/profile/avatar-upload.ts, which is what
+ * the browser calls, comes here when profiles are on the mock store and otherwise files the
+ * picture in the `avatars` bucket. So with profiles on the database the route refuses before
+ * anything else (2026-12-01): nothing on the site sends a drawing here, and the server's disk
+ * can be written. On a read-only deployment (Vercel) the mock write fails and the reply says so.
  *
  * Who may file one: with Supabase Auth behind the site - the switch the rest of the
  * site reads, `NEXT_PUBLIC_AUTH_BACKEND=supabase` plus a project url - the caller has
@@ -31,8 +30,8 @@ import { visitorAddress } from '../../../lib/net/visitor-address';
  * One drawing per few minutes, per account, at most: see `tooManyUploads` below. The
  * limit is best-effort rather than a promise - a serverless host may run several
  * instances of this route and each counts only what it saw - but it is what stops a
- * script filling the disk on a host that has one. On the Supabase path the drawing
- * never reaches this file at all, and the bucket's policies are the bound.
+ * script filling the disk on a host that has one. With profiles on the database the
+ * bucket's policies are the bound.
  */
 
 const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
@@ -48,6 +47,10 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 /** True when there is a session worth asking about: the site's auth switch, plus a project. */
 const AUTH_IS_SUPABASE =
   process.env.NEXT_PUBLIC_AUTH_BACKEND === 'supabase' && SUPABASE_URL.length > 0 && SUPABASE_ANON_KEY.length > 0;
+
+/** The profile store's own test (app/lib/profile/repository.ts): the switch, and a database that is set up. */
+const PROFILES_ON_DATABASE =
+  process.env.NEXT_PUBLIC_PROFILE_DATA_SOURCE === 'supabase' && SUPABASE_URL.length > 0 && SUPABASE_ANON_KEY.length > 0;
 
 /** How many drawings one account may file, and the window they are counted over. */
 const MAX_UPLOADS_PER_WINDOW = 5;
@@ -126,6 +129,13 @@ function tooManyUploads(key: string, now: number): boolean {
 }
 
 export async function POST(request: Request) {
+  if (PROFILES_ON_DATABASE) {
+    return json(
+      { ok: false, error: 'THIS ADDRESS TAKES NO FILES ON THIS SITE - DRAWINGS ARE STORED IN THE DATABASE.' },
+      403,
+    );
+  }
+
   // Who is asking, before the body is read: an unauthenticated caller never gets this
   // route to parse a drawing at all.
   const account = AUTH_IS_SUPABASE ? await sessionUserId(request) : null;
