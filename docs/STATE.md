@@ -97,9 +97,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
-  PRIVACY first look and SETTINGS (themes, DESKTOP VIEW); screens not built yet show a DESKTOP ONLY FOR NOW card with a
-  key to the desktop page. Nobody is sent there yet: step 3 (`proxy.ts`) sends every phone visitor, with DESKTOP VIEW
-  and a PHONE VIEW key to switch. Then MEDIA, MUSIC, ROOMS (steps 4-6); the install file (step 7) waits for Luke.
+  PRIVACY first look and SETTINGS (themes, DESKTOP VIEW). Step 3 (2026-12-01): a phone opening debaser.site lands on
+  it (`proxy.ts`; only `/`, and `/account` once PHONE VIEW is chosen, until Luke has tried Google sign-in that way);
+  `/forum` and every other address stays the desktop page; tiles for places not built yet (DESKTOP tag) open the desktop
+  page in one tap; a touch screen gets [ PHONE VIEW ] in the desktop's title bar. Then MEDIA, MUSIC, ROOMS (steps 4-6);
+  the install file (step 7) waits for Luke.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): 5 steps, one push each; steps 1-4 live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
   GLASS, 96% filled so words keep 4.5:1; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and

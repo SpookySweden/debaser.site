@@ -48,6 +48,10 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   (to `/m/account`). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until
   the phone board is built: forwarding it would lock a phone out. Each build step adds its address to `PHONE_FORWARDS`
   and to proxy.ts's `matcher` (the parity check holds them equal). Tablets, computers and search bots are never sent.
+- **No cache rule may ever be put on `/`** (the coordinator, 2026-12-01) without first changing the computer's answer
+  there: it is `307 /forum` with `Cache-Control: s-maxage=31536000` and no `Vary: User-Agent`, safe only because
+  nothing between (Cloudflare reports DYNAMIC) keeps it. A cache that kept it would hand a phone the computer's answer;
+  the phone's own answer is `private, no-store`, so a computer is never kept on `/m`.
 - **The `/account` exception** (the coordinator's D8): `/account` is forwarded only for a saved phone choice, never by
   the phone check alone, because Google's sign-in comes back with the session after a `#` that the server never sees.
   When Luke has pressed PHONE VIEW on his phone, signed in with Google and said it worked: delete `'/account'` from
