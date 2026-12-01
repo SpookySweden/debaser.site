@@ -252,32 +252,76 @@ export async function nameSites(sites) {
  */
 export const OWN_ORIGINS = [SITE + '/*'];
 
+/**
+ * (0.9.7) The lists the extension keeps itself, now that every site's leave is held from install and the browser no longer records one site's
+ * leave apart: `named`, the sites added by name (their script-safety rules lifted inside BROWSER and OWN EYE, decision 67); `aside`, the sites
+ * REMOVE set aside (a leave held from install can't be given back by the extension), never shown, framed, copied or followed until ADD.
+ */
+const keptList = async (key) => {
+  const kept = (await chrome.storage.local.get(key))[key];
+  return Array.isArray(kept) ? kept.filter((each) => typeof each === 'string') : [];
+};
+export const asideSites = () => keptList('aside');
+
 export async function allowedSites() {
-  const [all, apart] = await Promise.all([chrome.permissions.getAll(), unnamedOrigins()]);
-  const sites = new Set();
+  const [all, apart, named, aside] = await Promise.all([chrome.permissions.getAll(), unnamedOrigins(), keptList('named'), keptList('aside')]);
+  const sites = new Set(named);
+  // Sites added by name before 0.9.7 (or while the browser withholds every site): each its own leave, as the browser lists it.
   for (const origin of all.origins ?? []) {
     if (apart.includes(origin) || OWN_ORIGINS.includes(origin)) continue;
     const host = /^https:\/\/(?:\*\.)?([^/*]+)\//.exec(origin)?.[1];
     if (host !== undefined) sites.add(siteOf(host));
   }
-  return [...sites].sort();
+  return [...sites].filter((site) => !aside.includes(site)).sort();
 }
 
-/** Allowed, by name or because every site is (below). Leave asked for only to note media (`unnamed`) never counts. */
+/** Allowed, by name or because every site is (below), and not set aside. Leave asked for only to note media (`unnamed`) never counts. */
 export const isAllowed = async (address) => {
   const site = siteOf(new URL(address).hostname);
+  if ((await keptList('aside')).includes(site)) return false;
   if (!(await chrome.permissions.contains({ origins: ['https://' + site + '/*'] }))) return false;
   const apart = [...(await unnamedOrigins()), ...OWN_ORIGINS];
   if (await everySite()) return true;
+  if ((await keptList('named')).includes(site)) return true;
   return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));
 };
 
 /**
- * ALLOW EVERY SITE (Luke, 2026-11-27: "One optional key (Recommended)"): one leave for every site, asked for in one press on the machine's
- * own page and taken back by the same key. Off until then. The sites added by name stay a list of their own, under it.
+ * EVERY SITE (Luke, 2026-12-01: "Every site from the start", superseding 2026-11-27's "One optional key"): the leave for every site is in the
+ * manifest, held from install with nothing asking. [ TAKE IT BACK ] is the extension's own switch (`everyOff`), so only the sites added by name are
+ * shown again, with no box either way. A browser that withholds the leave (its site access set to "on click" or to some sites) is the one case
+ * the old press still asks for: EVERY_SITE stays in optional_host_permissions for it.
  */
 export const EVERY_SITE = ['https://*/*', 'http://*/*'];
-export const everySite = async () => chrome.permissions.contains({ origins: ['https://*/*'] });
+export const everyHeld = async () => chrome.permissions.contains({ origins: ['https://*/*'] });
+export const everySite = async () => (await everyHeld()) && (await chrome.storage.local.get('everyOff')).everyOff !== true;
+
+/**
+ * ADD by name: the browser is asked first, in the press itself (a box only where the leave isn't held; under every site it answers yes at once),
+ * then the site goes on the extension's own list and off the set-aside one. Says whether it was added.
+ */
+export async function addByName(sites) {
+  if (!(await chrome.permissions.request({ origins: originsOfAll(sites) }))) return false;
+  const [named, aside] = await Promise.all([keptList('named'), keptList('aside')]);
+  await chrome.storage.local.set({ named: [...new Set([...named, ...sites])].sort(), aside: aside.filter((site) => !sites.includes(site)) });
+  // (0.9.5) A site whose leave was asked only to note media is now added by name, as any other.
+  await nameSites(sites);
+  return true;
+}
+
+/** REMOVE: off the list, set aside, and its own leave given back where the browser lets it (one held from install it doesn't). */
+export async function removeByName(site) {
+  const [named, aside] = await Promise.all([keptList('named'), keptList('aside')]);
+  await chrome.storage.local.set({ named: named.filter((each) => each !== site), aside: [...new Set([...aside, site])].sort() });
+  await chrome.permissions.remove({ origins: originsOf(site) }).catch(() => false);
+}
+
+/** EVERY SITE on or off, the extension's own switch; on asks the browser only where it withholds the leave. */
+export async function setEverySite(on) {
+  if (on && !(await chrome.permissions.request({ origins: EVERY_SITE }))) return false;
+  await chrome.storage.local.set({ everyOff: !on });
+  return true;
+}
 /** Added by name: on the list itself, whatever EVERY SITE says. */
 export const isNamed = async (address) => (await allowedSites()).includes(siteOf(new URL(address).hostname));
 

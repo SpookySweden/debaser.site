@@ -4,7 +4,7 @@
  * always done in an ordinary tab: a sign-in page is never framed.
  */
 import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, TAB_WATCH_WORDS, toRoom, toServerEye, wear, YOUTUBE_WORDS } from './act.js';
-import { allowedSites, EVERY_SITE, everySite, groupOf, inATab, isAllowed, isNamed, MEDIA_HOSTS, MEDIA_NAMES, MEDIA_ORIGINS, nameSites, neverFramed, originsOf, originsOfAll, readAddress, SIGN_IN_GROUPS, siteOf, unnamedSites } from './sites.js';
+import { addByName, allowedSites, asideSites, everyHeld, everySite, groupOf, inATab, isAllowed, isNamed, MEDIA_HOSTS, MEDIA_NAMES, MEDIA_ORIGINS, neverFramed, readAddress, removeByName, setEverySite, SIGN_IN_GROUPS, siteOf, unnamedSites } from './sites.js';
 import { grantedMedia, tabWatchState } from './tabwatch.js';
 import { READ, YOUTUBE_ORIGINS, markYouTube, mayReadYouTube } from './youtube.js';
 
@@ -48,9 +48,7 @@ addEventListener('message', (event) => {
 
 /** A press that adds sites by name (and everything under their names, in one box of the browser's), then shows the page again. */
 const adding = (read, sites) => async () => {
-  if (await chrome.permissions.request({ origins: originsOfAll(sites) })) {
-    // (0.9.5) A site whose leave was asked only to note media is now added by name, as any other.
-    await nameSites(sites);
+  if (await addByName(sites)) {
     await chrome.runtime.sendMessage({ see: 'rules' });
     await show(read);
   }
@@ -76,7 +74,7 @@ async function show(text) {
       door2(`✓ ${(await isNamed(read)) ? site + ' IS ON THE LIST' : 'EVERY SITE IS ALLOWED'}. BROWSER ON DEBASER.SITE SHOWS ITS VIDEOS IN ITS OWN TAB, PUTS A LENS ON THEM, AND FOLLOWS A VIDEO YOU CLICK THERE. GO BACK TO THAT TAB: NOTHING ELSE TO PRESS HERE.`);
       return say(`ALLOWED: ${site} · IT OPENS IN AN ORDINARY TAB`);
     }
-    door2(`ADD IT AND BROWSER ON DEBASER.SITE MAY PUT A LENS ON ITS VIDEOS AND FOLLOW A VIDEO YOU CLICK THERE. YOUR BROWSER ASKS TOO.`, `ADD ${site}`, add([site]), KEY_WORDS.add);
+    door2(`ADD IT AND BROWSER ON DEBASER.SITE MAY PUT A LENS ON ITS VIDEOS AND FOLLOW A VIDEO YOU CLICK THERE.`, `ADD ${site}`, add([site]), KEY_WORDS.add);
     if (group !== null) door2(`${group.name} SIGNS YOU IN TO ${group.sites.join(', ')}.`, `ADD ALL OF ${group.name}`, add(group.sites), KEY_WORDS.addGroup);
     return say(`NOT ADDED: ${site} · IT OPENS IN AN ORDINARY TAB`, true);
   }
@@ -133,7 +131,7 @@ frame.addEventListener('load', () => {
     frame.hidden = true;
     at('door').hidden = false;
     door("IT DIDN'T SHOW HERE. EITHER THIS SITE ONLY SHOWS INSIDE ANOTHER WITH ITS OWN SCRIPT-SAFETY RULES SWITCHED OFF, WHICH [ ALLOW EVERY SITE ] NEVER DOES, OR IT IS A SIGN-IN PAGE. A TAB SHOWS IT AS USUAL.", 'OPEN IT IN A TAB', () => chrome.runtime.sendMessage({ see: 'tab', address: read }), KEY_WORDS.tab);
-    door2(`ADD ${site} BY NAME AND IT IS SHOWN HERE WITH THOSE RULES OFF WHILE IT IS INSIDE BROWSER OR THE MACHINE. YOUR BROWSER ASKS TOO.`, `ADD ${site}`, adding(read, [site]), KEY_WORDS.add);
+    door2(`ADD ${site} BY NAME AND IT IS SHOWN HERE WITH THOSE RULES OFF WHILE IT IS INSIDE BROWSER OR THE MACHINE.`, `ADD ${site}`, adding(read, [site]), KEY_WORDS.add);
   }, 2500);
 });
 
@@ -155,27 +153,33 @@ async function open(which) {
     list(into, sites.map((site) => ({ words: site, keys: [['REMOVE', async () => {
       // Its sign-in copies go first, while the browser still lets the extension reach that site's cookies.
       await chrome.runtime.sendMessage({ see: 'uncopy', site });
-      await chrome.permissions.remove({ origins: originsOf(site) });
+      await removeByName(site);
       await chrome.runtime.sendMessage({ see: 'rules' });
       await open('sites');
     }, KEY_WORDS.remove]] })), 'NO SITE ADDED BY NAME.');
-    // ALLOW EVERY SITE (Luke, 2026-11-27: "One optional key (Recommended)"): one line above the list, on or off in words, and its one key.
-    const every = await everySite();
+    // EVERY SITE (Luke, 2026-12-01: "Every site from the start"): held from install, so nothing asks; one line above the list, on or off in
+    // words, and its one key, the extension's own switch with no box either way. Only a browser that withholds the leave (its site access
+    // setting) is asked, by the same key: the old ALLOW EVERY SITE press, kept for that case alone.
+    const [held, every] = await Promise.all([everyHeld(), everySite()]);
     const all = document.createElement('div');
     all.className = 'row';
     all.id = 'every';
     const said = document.createElement('span');
-    said.textContent = every ? 'EVERY SITE: ON. ANY PAGE IS SHOWN FROM YOUR OWN BROWSER, SIGNED IN AS YOU. SIGN-INS, BANKS AND PAYMENTS NEVER.' : 'EVERY SITE: OFF. ONLY THE SITES ADDED BY NAME, BELOW, ARE SHOWN.';
+    said.textContent = every
+      ? 'EVERY SITE: ON FROM INSTALL. ANY PAGE IS SHOWN FROM YOUR OWN BROWSER, SIGNED IN AS YOU. SIGN-INS, BANKS AND PAYMENTS NEVER.'
+      : held
+        ? 'EVERY SITE: OFF. ONLY THE SITES ADDED BY NAME, BELOW, ARE SHOWN.'
+        : 'EVERY SITE: NOT ALLOWED IN THIS BROWSER (ITS SITE ACCESS SETTING). ONLY THE SITES ADDED BY NAME, BELOW, ARE SHOWN.';
     const everyKey = document.createElement('button');
     everyKey.textContent = every ? '[ TAKE IT BACK ]' : '[ ALLOW EVERY SITE ]';
     everyKey.title = every ? KEY_WORDS.everyBack : KEY_WORDS.every;
     everyKey.addEventListener('click', async () => {
-      // The press is the one the browser needs for its own box; taking it back asks nothing.
+      // Neither way asks while the leave is held; where the browser withholds it, this press is the one its own box needs.
       if (every) {
         await chrome.runtime.sendMessage({ see: 'uncopy', site: null });
-        await chrome.permissions.remove({ origins: EVERY_SITE });
+        await setEverySite(false);
       }
-      else if (!(await chrome.permissions.request({ origins: EVERY_SITE }))) return;
+      else if (!(await setEverySite(true))) return;
       await chrome.runtime.sendMessage({ see: 'rules' });
       await open('sites');
     });
@@ -306,6 +310,19 @@ async function open(which) {
       );
     }
     into.prepend(all, cost, kept, copy, watch, reading);
+    // SET ASIDE (0.9.7): a site REMOVE took off is never shown, framed, copied or followed, even with EVERY SITE on, until ADD here.
+    const aside = await asideSites();
+    if (aside.length > 0) {
+      const asideList = document.createElement('div');
+      asideList.id = 'aside';
+      const asideHeading = document.createElement('h2');
+      asideHeading.textContent = 'SET ASIDE';
+      list(asideList, aside.map((site) => ({ words: site, keys: [['ADD', async () => {
+        if (await addByName([site])) await chrome.runtime.sendMessage({ see: 'rules' });
+        await open('sites');
+      }, KEY_WORDS.add]] })), '');
+      into.append(asideHeading, asideList);
+    }
     // Sign-ins, each a whole company's sites in one press; and IMPORT, the sites this browser has been to.
     const offers = document.createElement('div');
     const heading = document.createElement('h2');
@@ -318,10 +335,7 @@ async function open(which) {
       key.textContent = '[ ' + group.name + ' ]';
       key.title = KEY_WORDS.addGroup + ' These: ' + group.sites.join(', ') + '.';
       key.addEventListener('click', async () => {
-        if (await chrome.permissions.request({ origins: originsOfAll(missing) })) {
-          await nameSites(missing);
-          await chrome.runtime.sendMessage({ see: 'rules' });
-        }
+        if (await addByName(missing)) await chrome.runtime.sendMessage({ see: 'rules' });
         await open('sites');
       });
       offers.append(key);
@@ -376,14 +390,11 @@ async function importSites(into) {
   }
   const add = document.createElement('button');
   add.textContent = '[ ADD THE TICKED ]';
-  add.title = 'Adds every site still ticked above to the list in one press, so the machine may show them signed in. Untick any you do not want first. Your browser asks you too.';
+  add.title = 'Adds every site still ticked above to the list in one press, so the machine may show them signed in. Untick any you do not want first. Nothing asks unless your browser withholds the extension\'s leave for every site (its site access setting); then it asks in its own box.';
   add.disabled = offered.length === 0;
   add.addEventListener('click', async () => {
     const ticked = [...box.querySelectorAll('input:checked')].map((each) => each.value);
-    if (ticked.length > 0 && (await chrome.permissions.request({ origins: originsOfAll(ticked) }))) {
-      await nameSites(ticked);
-      await chrome.runtime.sendMessage({ see: 'rules' });
-    }
+    if (ticked.length > 0 && (await addByName(ticked))) await chrome.runtime.sendMessage({ see: 'rules' });
     await open('sites');
   });
   box.append(add);

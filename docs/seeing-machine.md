@@ -306,6 +306,23 @@ look-alike hosts), drive-see `--only owneye` (each kind, nothing pressed for him
   nothing in 8 seconds says why (the site refuses to be inside another, or it is a sign-in page) and its tab key becomes OPEN IT IN A TAB ↗, the
   main key. `drive-see --only owneye` (its last steps fail on the old machine file: the key opened a tab).
 
+## EVERY SITE FROM INSTALL (extension 0.9.7, R1201-26)
+Luke, 2026-12-01: "Every site from the start", then "Yes, everywhere" (docs/decisions.md). The manifest's `host_permissions` are
+`https://*/*` and `http://*/*`: the leave ALLOW EVERY SITE used to ask for, held from install, with today's EVERY SITE ON behaviour for
+everybody (SIGN-IN COPY included, on until switched off). What changed with it:
+- **The lists are the extension's own** (`chrome.storage.local`): `named` (added by name: script-safety rules lifted, decision 67),
+  `aside` (REMOVE sets a site aside, since a leave held from install can't be given back: never shown, framed, copied or followed until ADD
+  under SET ASIDE; frame.js is registered with it in `excludeMatches`, and MEDIA IN ORDINARY TABS leaves it out of `grantedMedia` and
+  `watched`, because the leave alone no longer says the reader wants a site) and `everyOff` ([ TAKE IT BACK ]: only the named sites shown again, no box either way). `addByName`, `removeByName`,
+  `setEverySite` in sites.js; the worker redoes its rules when any of the three changes. Sites added by name before 0.9.7 still count from
+  their own leave.
+- **The fallback**: a browser that withholds the leave (site access "on click" or some sites) shows "EVERY SITE: NOT ALLOWED IN THIS BROWSER
+  (ITS SITE ACCESS SETTING)" and [ ALLOW EVERY SITE ], which asks in the browser's box (`optional_host_permissions` kept for it).
+- **The first-run page** (`welcome.html`): opened once on a first install, never on an update; the two lines and the SIGN-IN COPY switch.
+  Where the browser withholds the leave, its first line says so instead. Only ↻ on the extensions page (or a store update) makes an update:
+  a cold start on new files in an unpacked folder fires no install event at all (measured in the drive's U).
+- Drive: `scripts/drive-see-everysite.cjs`.
+
 ## ALLOW EVERY SITE, and what the frame rule does to a page's headers (extension 0.8.1)
 Luke, 2026-11-27, to "may it be allowed on every site in one press, instead of adding each site one at a time": "One optional key
 (Recommended)" (decision 60). 2026-11-28, on sites that only show with their script-safety rules off: "Keep your default" (decision 67).

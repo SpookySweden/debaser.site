@@ -149,6 +149,8 @@ Each can be changed later by saying so.
     allowed on every site in one press, instead of adding each site one at a time (today even the default search, DuckDuckGo, must be added
     before OWN EYE shows it inside BROWSER)?": "One optional key (Recommended)"): a key ALLOW EVERY SITE beside the site list, the browser's
     own box, and a way to take it back. Site by site, sign-in groups and IMPORT stay. Sign-in pages are still never framed. Not built yet.
+    SUPERSEDED 2026-12-01 by "Every site from the start" (extension 0.9.7, docs/decisions.md): every site is held from install, nothing asks;
+    the key stays only for a browser that withholds the leave, and [ TAKE IT BACK ] is the extension's own switch.
 61. **OWN WEB keeps the pages OWN EYE shows too, by itself** (Luke, 2026-11-27, to "OWN WEB: should pages you open through OWN EYE (your own
     signed-in browser) be kept in your web too? Today only pages fetched by the server's eye are kept, so with OWN EYE as the default your
     web barely fills.": "Keep every page"; chosen over a KEEP press with the risk stated: the text of signed-in pages, mail and bank

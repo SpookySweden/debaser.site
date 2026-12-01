@@ -196,7 +196,7 @@ const SECRETS = ['SECRET', '246810', 'plain'];
     ok(told.some((each) => each.see === 'at' && each.href === 'https://www.shoptrial.test/'), 'and the extension tells BROWSER where it is');
     await inner().locator('#next').click();
     await page.waitForTimeout(1200);
-    ok(told.some((each) => each.see === 'at' && each.href === 'https://www.shoptrial.test/second') && (await drawn()) !== null, 'a link followed inside it is followed, and told');
+    ok(told.some((each) => each.see === 'at' && each.href === 'https://www.shoptrial.test/second') && (await drawn()) !== null, `a link followed inside it is followed, and told (told: ${JSON.stringify(told.map((each) => [each.see, each.href])).slice(0, 400)}; drawn: ${await drawn()})`);
     // The morning's gap G1 (Luke, 2026-11-27: "shorts will play but clicking a video will return a white page"): YouTube changes its address
     // inside one page when a video is clicked, with no new page loaded. That is told too, so BROWSER can put the player there.
     await inner().locator('#inside').click();

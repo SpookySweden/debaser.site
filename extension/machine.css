@@ -22,4 +22,5 @@ p{margin:4px 0}
 #page{flex:1;border:0;background:#fff}
 #beside{width:300px;overflow:auto;border-left:2px solid var(--ink);padding:8px}
 #door{padding:16px}
+#welcome{padding:16px;max-width:80ch}
 [hidden]{display:none!important}

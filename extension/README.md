@@ -33,8 +33,9 @@ Remove it in `chrome://extensions` (Edge: `edge://extensions`) and delete the fo
 - MEDIA lists what a page plays; TO THE ROOM opens debaser.site with it waiting for your press.
 
 ## What it can and can't do
-It acts only on sites you add, and on the tab you press its key on; or on every site, once you press ALLOW EVERY SITE under SITES (off until
-then; the browser asks first; TAKE IT BACK undoes it). It never reads passwords. SIGN-IN COPY (0.9.2, on until STOP COPYING under SITES): as BROWSER shows a site you allowed inside debaser.site,
+It acts on every site from the moment it is put in (0.9.7; Luke, 2026-12-01: "Every site from the start"), less a site REMOVE set aside
+under SITES, and on the tab you press its key on; TAKE IT BACK under SITES narrows it to the sites added by name, with no box either way. A
+page opened once on install says, with the SIGN-IN COPY switch: YOUR BROWSER'S BOX SAYS "ALL WEBSITES" BECAUSE BROWSER ON DEBASER.SITE CAN SHOW ANY SITE FROM YOUR OWN BROWSER, SIGNED IN AS YOU: IT COPIES THAT SITE'S SIGN-IN INTO A COPY YOUR BROWSER KEEPS APART FOR DEBASER.SITE, SENT ONLY TO THAT SITE, NEVER TO DEBASER.SITE'S SERVER. NEVER ON THE SIGN-IN, BANK AND PAYMENT SITES ON ITS LIST, NEVER YOUR PASSWORD, NEVER WHAT YOU TYPE INTO A PAGE. SWITCH SIGN-IN COPY OFF, OR TAKE EVERY SITE BACK, ON ITS SITES PAGE. It never reads passwords. SIGN-IN COPY (0.9.2, on until STOP COPYING under SITES): as BROWSER shows a site you allowed inside debaser.site,
 it copies that site's cookies into a copy your browser keeps for debaser.site alone, so the page there is signed in; never a sign-in, bank or
 payment page's, never a value to anyone; each copy ends when its original does, never later, and goes when you sign out there (0.9.5; 0.9.4 capped it at a day); a site's copies are one set, debaser.site's own requests to it go with no cookies (0.9.6: the extension has leave for debaser.site itself, for that alone; your browser shows it as the extension is put in or updated), and a copy the site refuses (YouTube, Google: your browser already signs them in there) is taken away by itself (0.9.5). HEAR (0.9.3, Chrome/Edge): after [ HEAR ] on debaser.site's sound graph and one press of this
 extension's toolbar key on that tab, it hears that one tab and hands that page only how loud each band of pitch is, never the sound;
@@ -50,7 +51,7 @@ you; never what is typed in a box, a password, or a page in an ordinary tab. Whi
 own tab and in BROWSER's tab on debaser.site only, while one is open there, and tells the page in its place who may frame it here.
 
 A site added by name is shown even when that means switching off its own script-safety rules (its Content-Security-Policy) while it is inside
-BROWSER or the machine; some sites (DuckDuckGo and GitHub among them) only show that way. ALLOW EVERY SITE alone never does that: such a page
+BROWSER or the machine; some sites (DuckDuckGo and GitHub among them) only show that way. Every site alone never does that: such a page
 says it didn't show, and offers a tab or ADD. With every site allowed, a few lines of the extension run on every page of the browser and stop at
 their first line, reading and sending nothing, unless the page is shown directly inside a debaser.site page or the machine. Inside a
 debaser.site page they ask that page one fixed question (is this the frame BROWSER made for OWN EYE?) and say nothing more unless it answers yes:

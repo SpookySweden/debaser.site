@@ -3,7 +3,7 @@
  * that tab and no other (activeTab); a tab it has no leave for says so.
  */
 import { findMedia, findWatchers, KEY_WORDS, LENS_WORDS, LENSES, list, putLens, toRoom, toServerEye, wear } from './act.js';
-import { groupOf, isNamed, nameSites, neverFramed, originsOfAll, siteOf } from './sites.js';
+import { addByName, groupOf, isNamed, neverFramed, siteOf } from './sites.js';
 
 const at = (id) => document.getElementById(id);
 const tabNow = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
@@ -31,11 +31,7 @@ async function look() {
   add.textContent = on ? '[ ✓ ON THE LIST: ' + site + ' ]' : group === null ? '[ ADD ' + site + ' ]' : '[ ADD ' + group.name + ': ' + site + ' AND ' + (group.sites.length - 1) + ' MORE ]';
   add.title = on ? 'This site is on the list already: the machine and BROWSER on debaser.site may show it from your own browser, signed in as you. Take it off under SITES in the machine\'s page.' : group === null ? KEY_WORDS.add : KEY_WORDS.addGroup + ' These: ' + group.sites.join(', ') + '.';
   add.onclick = async () => {
-    if (await chrome.permissions.request({ origins: originsOfAll(group === null ? [site] : group.sites) })) {
-      // (0.9.5) A site whose leave was asked only to note media is now added by name, as any other.
-      await nameSites(group === null ? [site] : group.sites);
-      await chrome.runtime.sendMessage({ see: 'rules' });
-    }
+    if (await addByName(group === null ? [site] : group.sites)) await chrome.runtime.sendMessage({ see: 'rules' });
     await look();
   };
   const where = { tabId: tab.id };

@@ -14,7 +14,7 @@
  * COPY, never a REAL PAGE, never on the SITES list. Switched off, that leave is given back, its sign-in copies (there should be none) first.
  */
 import { takeCopies } from './signin.js';
-import { MEDIA_ORIGINS, mediaAddress, mediaSite, unnamedSites } from './sites.js';
+import { asideSites, MEDIA_ORIGINS, mediaAddress, mediaSite, siteOf, unnamedSites } from './sites.js';
 
 /** The fewest seconds a line needs before it is handed over (the SPEC: "30 s or more"). */
 export const AT_LEAST = 30;
@@ -29,10 +29,17 @@ const EMPTY = { lines: {}, out: null, n: 0 };
 export const tabWatchState = async () => (await chrome.storage.local.get('tabWatch')).tabWatch ?? false;
 export const tabWatchOn = async () => (await tabWatchState()) === true;
 
-/** The media origins this browser lets the extension into now, by any leave (added by name, EVERY SITE, or this feature's own). */
+/**
+ * The media origins this browser lets the extension into now, by any leave (added by name, EVERY SITE, or this feature's own), less a site REMOVE
+ * set aside (0.9.7: with every site's leave held from install, the leave alone no longer says the reader wants that site).
+ */
 export async function grantedMedia() {
+  const aside = await asideSites();
   const granted = [];
-  for (const origin of MEDIA_ORIGINS) if (await chrome.permissions.contains({ origins: [origin] }).catch(() => false)) granted.push(origin);
+  for (const origin of MEDIA_ORIGINS) {
+    if (aside.includes(siteOf(/^https:\/\/(?:\*\.)?([^/]+)\//.exec(origin)?.[1] ?? ''))) continue;
+    if (await chrome.permissions.contains({ origins: [origin] }).catch(() => false)) granted.push(origin);
+  }
   return granted;
 }
 
@@ -66,6 +73,8 @@ export async function watched(message, sender) {
   const seconds = Number(message.seconds);
   if (!Number.isFinite(seconds) || seconds <= 0) return;
   if (!(await tabWatchOn())) return;
+  // (0.9.7) A page already open when its site was set aside: nothing more noted from it.
+  if ((await asideSites()).includes(siteOf(new URL(sender.url).hostname))) return;
   const title = typeof message.title === 'string' ? message.title.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const length = Number.isFinite(message.length) && message.length > 0 && message.length < 360_000 ? Math.round(message.length) : null;
   await inTurn(async () => {

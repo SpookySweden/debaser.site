@@ -106,7 +106,8 @@ const pageOf = (data, loggedIn, account) =>
     fs.cpSync(path.join(__dirname, '..', 'extension'), extension, { recursive: true });
     const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8'));
     // debaser.site's own leave (0.9.6) points at the pretend site, as everything else here does.
-    const own = (manifest.host_permissions ?? []).map((origin) => origin.replace('https://debaser.site/', 'https://www.machinesite.test/'));
+    // (0.9.7) as a browser that withholds every site (its site access setting), with the leave 0.9.6 shipped: this drive's own subject is unchanged there; every site from install is drive-see-everysite.cjs.
+    const own = ['https://www.machinesite.test/*'];
     manifest.host_permissions = given ? ['https://www.youtube.com/*', ...own] : own;
     manifest.externally_connectable.matches = ['https://www.machinesite.test/*'];
     fs.writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
@@ -163,11 +164,12 @@ const pageOf = (data, loggedIn, account) =>
     id = new URL(worker.url()).host;
 
     console.log('\nY1: no leave');
-    const before = context.pages().length;
+    const counted = () => context.pages().filter((each) => !each.url().endsWith('/welcome.html')).length;
+    const before = counted();
     const none = await say({ see: 'youtube-lists' });
     ok(none?.ok === false && none.why === 'leave', `the site is told the extension may not read youtube.com (${JSON.stringify(none)})`);
     const opened = await waitFor(async () => context.pages().find((each) => each.url().endsWith('machine.html#youtube')));
-    ok(opened !== null && context.pages().length === before + 1, 'the SITES page opened at its YouTube row');
+    ok(opened !== null && counted() === before + 1, 'the SITES page opened at its YouTube row');
     await opened.waitForSelector('#youtube', { timeout: 10000 });
     ok(/YOUTUBE\.COM: NOT READ/.test(await opened.locator('#youtube').innerText()) && /\[ LET IT READ YOUTUBE\.COM \]/.test(await opened.locator('#youtube').innerText()), 'it says not read, with the key');
     ok(heard.length === 0 && (await store('unnamed')) === undefined, 'nothing read, nothing asked, nothing marked');

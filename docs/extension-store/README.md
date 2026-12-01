@@ -34,7 +34,9 @@ in `firefox-listing.json`, and what each permission is for there).
 6. **Privacy**: paste the single purpose, each permission's reason, "No" to remote code, and the data answers, all below.
 7. **Submit**. In **Notes for certification** paste: "No account is needed. Press the extension's toolbar key on any https page: the side
    panel opens with the lenses (READER, X-RAY, LOW-FI, YOUR THEME). Its own page ([ SITES ]) lists the sites it may act on; it asks for no
-   site until one is added there, or [ ALLOW EVERY SITE ] is pressed there (off until then). debaser.site is the companion site; its one host permission is for a request rule (debaser.site's own requests to a site whose sign-in is copied go with no cookies), which the browser applies only with it. The cookies permission is for SIGN-IN
+   site: it holds every site from install (the companion site, debaser.site, can show any site from the user's own browser, signed in as
+   them); a page opened once on install says so and carries the SIGN-IN COPY switch. Sites added by name there have their script-safety
+   rules lifted inside BROWSER; [ TAKE IT BACK ] there narrows it to those sites. debaser.site's own requests to a site whose sign-in is copied go with no cookies (a request rule). The cookies permission is for SIGN-IN
    COPY: when debaser.site's BROWSER shows a site the user allowed inside its page, that site's cookies are copied into a partitioned cookie
    kept for debaser.site alone, inside the browser; never sent anywhere; [ STOP COPYING ] on the SITES page removes every copy. The
    tabCapture (optional) and offscreen permissions are for HEAR: on debaser.site, the music bar's [ HEAR ] key asks the user to press the
@@ -74,11 +76,11 @@ BROWSER shows other websites inside debaser.site. With this extension it shows t
 site lets its sign-in work inside another site; and it puts the machine's lenses on any page: READER (the words alone), X-RAY (how a page
 is built), LOW-FI (plain, in the site's colours) and YOUR THEME.
 
-- It acts only on sites you add to it, and on the tab you press its key on; or on every site, once you press ALLOW EVERY SITE on its own
-  page (off until then; your browser asks first; TAKE IT BACK undoes it). Adding a site that shares a sign-in (Google, Microsoft, Apple,
+- It acts on every site from install, less any you set aside with REMOVE on its own page, and on the tab you press its key on; TAKE IT
+  BACK there narrows it to the sites you added by name. YOUR BROWSER'S BOX SAYS "ALL WEBSITES" BECAUSE BROWSER ON DEBASER.SITE CAN SHOW ANY SITE FROM YOUR OWN BROWSER, SIGNED IN AS YOU: IT COPIES THAT SITE'S SIGN-IN INTO A COPY YOUR BROWSER KEEPS APART FOR DEBASER.SITE, SENT ONLY TO THAT SITE, NEVER TO DEBASER.SITE'S SERVER. NEVER ON THE SIGN-IN, BANK AND PAYMENT SITES ON ITS LIST, NEVER YOUR PASSWORD, NEVER WHAT YOU TYPE INTO A PAGE. SWITCH SIGN-IN COPY OFF, OR TAKE EVERY SITE BACK, ON ITS SITES PAGE. Adding a site that shares a sign-in (Google, Microsoft, Apple,
   Meta, Amazon) offers the rest of that company's sites, named first.
 - A site added by name is shown even when that means switching off its own script-safety rules (its Content-Security-Policy) while it is
-  inside BROWSER; some sites only show that way. ALLOW EVERY SITE alone never does that.
+  inside BROWSER; some sites only show that way. Every site alone never does that.
 - It never reads your passwords, and sign-in pages are never shown inside anything: you sign in on the site itself. SIGN-IN COPY (on
   until you press STOP COPYING on its own page): as BROWSER shows a site you allowed inside debaser.site, it copies that site's cookies
   into a copy your browser keeps for debaser.site alone, so the page there is signed in as you; never a sign-in, bank or payment page's,
@@ -116,7 +118,7 @@ when the user switches it on, notes what they play on a few media sites for thei
 
 **Permission reasons**:
 - `declarativeNetRequestWithHostAccess`: to lift a site's "don't show me inside another site" rule, only for sites the user added (or every
-  site, once the user presses ALLOW EVERY SITE), only in frames in the extension's own page or debaser.site's BROWSER tab while it is open,
+  site, held from install, while TAKE IT BACK is not pressed), only in frames in the extension's own page or debaser.site's BROWSER tab while it is open,
   and never for a sign-in page. The rule lasts only for the session. (0.9.5) One more rule, kept while sign-ins are copied: debaser.site's
   own requests to a site whose sign-in is copied (a player script, a picture) go with no cookies, so only the framed page gets the copy;
   (0.9.6) the browser applies it only with leave for debaser.site too, so the extension has that one host permission (below). A site's script-safety rules (the rest of its Content-Security-Policy)
@@ -151,16 +153,23 @@ when the user switches it on, notes what they play on a few media sites for thei
 - `storage`: the user's settings (the KEEP OWN EYE'S PAGES switch among them, off by default), the site's colours, and which sites it was
   asked about this hour.
 - `activeTab`: the tab the user presses the extension's key on, and only it.
-- Optional host permissions (any https and http site): asked for one site, or one company's sign-in, at a time, when the user presses ADD;
-  or for every site at once, only when the user presses ALLOW EVERY SITE on the extension's own page (off until then; TAKE IT BACK gives
-  it back). With every site allowed, one small script of the extension (frame.js) runs in every tab of the browser: its first line asks
+- Host permissions for every https and http site (0.9.7; the store justification): debaser.site's BROWSER shows any site the user opens
+  there from the user's own browser, signed in as them, inside its page. That needs leave on whatever site the user opens: to lift that
+  page's no-framing line in BROWSER's frame alone, to copy its sign-in into a cookie the browser keeps apart for debaser.site (sent only to
+  that site, never to debaser.site's server; never a sign-in, bank or payment site's), to follow BROWSER's own tab through the site and its
+  sign-in hop with BROWSER's bar, and to put a lens on the page. A narrower list can't serve it: the user, not the extension, picks the
+  sites, and asking per site was the box the user chose to remove (Luke, 2026-12-01: "Every site from the start"). It never reads a
+  password or what is typed into a page. The user can narrow it on the extension's own page (TAKE IT BACK: only sites added by name; REMOVE:
+  a site set aside) or in the browser's own site access setting, where the old one-press ask comes back (the optional host permissions
+  below). A page opened once on install says this in two lines, with the SIGN-IN COPY switch. With every site allowed, one small script of the extension (frame.js) runs in every tab of the browser: its first line asks
   whether the page is shown directly inside a debaser.site page or the extension's own page, and anywhere else it returns at once, reading
   nothing and sending nothing. Directly inside a debaser.site page it asks that page one fixed question (is this the frame BROWSER made for
   OWN EYE?) and says nothing more unless the page answers yes, which BROWSER does for its own OWN EYE frame alone. Only in that frame, and in
   the extension's own page, does it tell the extension the page's address and title, for BROWSER's address box and the lenses.
-- Host permission for debaser.site (0.9.6), the companion site, given at install: the browser applies the request rule above (debaser.site's
-  own requests to a site whose sign-in is copied go with no cookies) only where the extension has leave for the page making the request.
-  It is used for that alone: debaser.site is never added to the user's list, shown inside BROWSER or given a sign-in copy by it.
+- Optional host permissions (any https and http site), the same patterns: asked only where the browser withholds the leave above (its site
+  access setting), by [ ALLOW EVERY SITE ] on the extension's own page, or ADD for one site.
+- debaser.site itself (0.9.6, inside the leave above since 0.9.7): the browser applies the request rule above (debaser.site's own requests
+  to a site whose sign-in is copied go with no cookies) only where the extension has leave for the page making the request.
 - Optional `history`: asked for only when the user presses IMPORT FROM THIS BROWSER, used once to list site names, and given back at once.
 - The same optional host permissions, for nine media sites only (YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud and
   three PeerTube servers, https only), asked for only when the user presses YES, NOTE THEM for MEDIA IN ORDINARY TABS (0.9.5). That leave

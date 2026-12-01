@@ -11,21 +11,23 @@ import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
 import { readYouTubeLists, stopReadingYouTube } from './youtube.js';
 import { keyAddress, roomKeysKey, roomKeysLook, roomKeysPage, roomSaid, roomSaidPage } from './roomkey.js';
-import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
+import { allowedSites, asideSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
 const RULE = 1;
 followOriginals();
 guardOwnRequests();
 
 /** On added sites, the few lines that say which frame the machine's page is (frame.js), and no others. */
-async function frameScript(sites, every) {
+async function frameScript(sites, every, aside = []) {
   // Its own script only: MEDIA IN ORDINARY TABS has one of its own (tabwatch.js).
   const had = await chrome.scripting.getRegisteredContentScripts({ ids: ['frame'] }).catch(() => []);
   if (had.length > 0) await chrome.scripting.unregisterContentScripts({ ids: ['frame'] }).catch(() => undefined);
   // With EVERY SITE on it is on every page of the browser, and ends at its first line anywhere but directly inside a debaser.site page or the
   // machine's; inside a debaser.site page it speaks only once that page says its frame is the one BROWSER made for OWN EYE.
   const matches = every ? EVERY_SITE : sites.flatMap(originsOf);
-  if (matches.length > 0) await chrome.scripting.registerContentScripts([{ id: 'frame', matches, js: ['frame.js'], allFrames: true, runAt: 'document_idle', persistAcrossSessions: false }]);
+  // (0.9.7) Never on a site REMOVE set aside: not followed, no lens, no room keys there.
+  const excludeMatches = every ? aside.flatMap(originsOf) : [];
+  if (matches.length > 0) await chrome.scripting.registerContentScripts([{ id: 'frame', matches, ...(excludeMatches.length > 0 ? { excludeMatches } : {}), js: ['frame.js'], allFrames: true, runAt: 'document_idle', persistAcrossSessions: false }]);
 }
 
 /**
@@ -169,8 +171,9 @@ async function roomSaidFor(tab, message) {
  *     added by name (as it always was for added sites); under EVERY SITE alone it is left as it is, and the page does not show (decision 67).
  */
 async function frameRule() {
-  const [sites, every] = await Promise.all([allowedSites(), everySite()]);
-  await frameScript(sites, every);
+  // (0.9.7) A site REMOVE set aside is never lifted, even under EVERY SITE.
+  const [sites, every, aside] = await Promise.all([allowedSites(), everySite(), asideSites()]);
+  await frameScript(sites, every, aside);
   const tabIds = [...new Set([...machines.values(), ...browsers.values()])];
   const never = [...new Set([...NEVER_NAMES, ...NEVER_HOSTS.filter((each) => !each.includes('/'))])];
   // A sign-in kept under a site's own name (github.com/login): its headers are left alone, which is stronger than the rules below.
@@ -192,8 +195,8 @@ async function frameRule() {
         { id: RULE + 3001, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never, responseHeaders: [framing] }, action: lift('set', named) },
       ]),
       ...(!every ? [] : [
-        { id: RULE + 3002, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', anyone) },
-        { id: RULE + 3003, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [framing], excludedResponseHeaders: [{ header: 'content-security-policy', values: PROTECTS }] }, action: lift('set', anyone) },
+        { id: RULE + 3002, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites, ...aside], responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', anyone) },
+        { id: RULE + 3003, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites, ...aside], responseHeaders: [framing], excludedResponseHeaders: [{ header: 'content-security-policy', values: PROTECTS }] }, action: lift('set', anyone) },
       ]),
   ];
   try {
@@ -223,10 +226,19 @@ const again = () => (last = last.then(frameRule).catch((error) => console.warn('
 // (0.9.4) Each time also the sign-in copies of any site no longer allowed, and any left over from before, taken away (signin.js).
 // (0.9.5) And MEDIA IN ORDINARY TABS' script put where the extension may now go, or taken away (tabwatch.js).
 const sweep = () => (void sweepCopies().catch(() => undefined), void settleTabWatch().catch(() => undefined));
-chrome.runtime.onInstalled.addListener(() => (void again(), sweep()));
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  void again();
+  sweep();
+  // (0.9.7) A first install only, never an update: one page with what the extension does on every site, and the SIGN-IN COPY switch.
+  if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(() => undefined);
+});
 chrome.runtime.onStartup.addListener(() => (void again(), sweep()));
 chrome.permissions.onAdded.addListener(() => (void again(), sweep()));
 chrome.permissions.onRemoved.addListener(() => (void again(), sweep()));
+// (0.9.7) The lists the extension keeps itself (sites.js): added by name, set aside, and EVERY SITE's own switch.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && ['named', 'aside', 'everyOff'].some((key) => key in changes)) (void again(), sweep());
+});
 
 // The key in the browser's own bar opens the panel beside the tab. Firefox has no side panel: its sidebar, the same page, opens from the key.
 // (0.9.3, HEAR) Opened from here, not by the browser by itself: a press that only opens the panel doesn't count to the browser as the reader's
@@ -689,7 +701,7 @@ function fromSite(message, sender, answer) {
     const site = siteOf(new URL(read).hostname);
     // `on`: this page may be shown (its site was added by name, or EVERY SITE is on, which says nothing of the list). `named`: this one site is
     // on the list itself; past the few it may ask about, that half is not said, only that every site is allowed.
-    void Promise.all([mayAsk(site), everySite()]).then(async ([may, every]) => answer(may ? { on: await isAllowed(read), site, named: await isNamed(read) } : every ? { on: true, site, named: null, every: true } : { on: null }));
+    void Promise.all([mayAsk(site), everySite()]).then(async ([may, every]) => answer(may ? { on: await isAllowed(read), site, named: await isNamed(read) } : every ? { on: await isAllowed(read), site, named: null, every: true } : { on: null }));
     return true;
   } else if (message.see === 'settings') {
     const given = settingsFrom(message.settings);

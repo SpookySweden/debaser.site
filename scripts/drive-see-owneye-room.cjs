@@ -82,7 +82,8 @@ const PLAYERS = '<title>Players</title><body style="margin:0"><h1>Players</h1>' 
   const extension = path.join(dir, 'extension');
   fs.cpSync(path.join(__dirname, '..', 'extension'), extension, { recursive: true });
   const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8'));
-  manifest.host_permissions = [...NAMED, ...(manifest.host_permissions ?? [])];
+  // (0.9.7) as a browser that withholds every site (its site access setting), with the leave 0.9.6 shipped: this drive's own subject is unchanged there; every site from install is drive-see-everysite.cjs.
+  manifest.host_permissions = [...NAMED, 'https://debaser.site/*'];
   fs.writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
   const context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
     executablePath: findChrome(),

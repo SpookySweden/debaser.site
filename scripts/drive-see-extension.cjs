@@ -210,12 +210,13 @@ const STORY = `<title>Shop</title><nav>menu</nav><article><h1>The shop</h1>${'<p
     if (process.env.STORE_SHOTS) await page.screenshot({ path: path.join(process.env.STORE_SHOTS, 'store-sign-ins.png') });
     ok(/ADD A SIGN-IN/.test(sitesView) && /\[ GOOGLE \]/.test(sitesView) && /\[ MICROSOFT \]/.test(sitesView) && /\[ IMPORT FROM THIS BROWSER \]/.test(sitesView), 'SITES offers each sign-in, and IMPORT FROM THIS BROWSER');
     ok((await context.serviceWorkers().at(-1).evaluate(() => chrome.permissions.contains({ permissions: ['history'] }))) === false, "and holds no leave to read the browser's history until IMPORT is pressed");
-    // ALLOW EVERY SITE (Luke, 2026-11-27: "One optional key (Recommended)"): off until pressed, said in words, and what adding by name costs.
+    // (0.9.7; Luke, 2026-12-01: "Every site from the start") this copy's leave is per site, as a browser that withholds every site: the SITES page
+    // says so, with the one key that asks, and what adding by name costs (every site from install is drive-see-everysite.cjs).
     const everyRow = await page.locator('#every').innerText();
     const everyKey = page.locator('#every button');
-    ok(/^EVERY SITE: OFF\. ONLY THE SITES ADDED BY NAME, BELOW, ARE SHOWN\./.test(everyRow) && (await everyKey.innerText()) === '[ ALLOW EVERY SITE ]', `SITES says every site is off, with its one key (${everyRow.replace(/\s+/g, ' ').slice(0, 90)})`);
+    ok(/^EVERY SITE: NOT ALLOWED IN THIS BROWSER \(ITS SITE ACCESS SETTING\)\. ONLY THE SITES ADDED BY NAME, BELOW, ARE SHOWN\./.test(everyRow) && (await everyKey.innerText()) === '[ ALLOW EVERY SITE ]', `SITES says every site is withheld here, with its one key (${everyRow.replace(/\s+/g, ' ').slice(0, 90)})`);
     const everyWords = await everyKey.getAttribute('title');
-    ok(/Off until you press this/.test(everyWords) && /stop at their first line, reading and sending nothing/.test(everyWords) && /Sign-in pages, banks and payments are still never shown/.test(everyWords), 'its hover words say what it lets, what then runs on every page, and what is still never shown');
+    ok(/this press asks in its own box/.test(everyWords) && /stop at their first line, reading and sending nothing/.test(everyWords) && /Sign-in pages, banks and payments are still never shown/.test(everyWords), 'its hover words say what it lets, what then runs on every page, and what is still never shown');
     ok(/^ADDED BY NAME: A SITE ADDED BY NAME IS SHOWN EVEN WHEN THAT MEANS SWITCHING OFF ITS OWN SCRIPT-SAFETY RULES/.test(await page.locator('#named-cost').innerText()), 'and the page says what adding a site by name costs');
     ok((await context.serviceWorkers().at(-1).evaluate(() => chrome.permissions.contains({ origins: ['https://*/*'] }))) === false, 'it holds no leave for every site until that key is pressed');
 
@@ -276,7 +277,7 @@ const STORY = `<title>Shop</title><nav>menu</nav><article><h1>The shop</h1>${'<p
       ok(/NEVER SHOWN/.test(await doorWords()) && (await tab.locator('#page').getAttribute('src')) === null, 'a sign-in page is still never framed');
       await tab.locator('#sites').click();
       await tab.waitForTimeout(500);
-      ok(/^EVERY SITE: ON\./.test(await tab.locator('#every').innerText()) && (await tab.locator('#every button').innerText()) === '[ TAKE IT BACK ]' && /NO SITE ADDED BY NAME\./.test(await tab.locator('#beside').innerText()), 'SITES says every site is on, with the key that takes it back, and that no site is added by name');
+      ok(/^EVERY SITE: ON FROM INSTALL\./.test(await tab.locator('#every').innerText()) && (await tab.locator('#every button').innerText()) === '[ TAKE IT BACK ]' && /NO SITE ADDED BY NAME\./.test(await tab.locator('#beside').innerText()), 'SITES says every site is on, with the key that takes it back, and that no site is added by name');
       ok(/Sites you added by name stay on the list/.test(await tab.locator('#every button').getAttribute('title')), 'whose hover words say the sites added by name stay');
       await tab.goto('http://www.machinesite.test/');
       const ask = (address) => tab.evaluate(([to, about]) => new Promise((done) => chrome.runtime.sendMessage(to, { see: 'has', address: about }, (answer) => done(answer ?? null))), [idEvery, address]);

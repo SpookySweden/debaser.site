@@ -159,11 +159,13 @@ assert.ok(/CHROME, EDGE AND FIREFOX/.test(body_({ kind: 'unable' })));
   const foxOld = fox({ kind: 'old', version: '0.9.0', from: 'firefox' });
   assert.ok(/about:addons/.test(foxOld) && /Check for Updates/.test(foxOld) && !/CHOOSE ITS FOLDER|\/api\/extension\/zip/.test(foxOld), 'Firefox, old: its own store, asked from about:addons');
 }
-// What it reads, said truly (2026-12-01): never passwords; a site's sign-in cookies only for SIGN-IN COPY, never on the never-list.
+// What it reads, said truly (2026-12-01; 0.9.7, every site from install, R1201-26): why the browser's box says all websites, the sign-in copy kept
+// apart for debaser.site, and the never line.
 for (const kind of ['missing', 'old', 'current', 'unable']) {
   const said = body_({ kind, version: '0.1.0' });
-  assert.match(said, /NEVER READS PASSWORDS\. WHILE SIGN-IN COPY IS ON/);
-  assert.match(said, /SIGN-IN COOKIES ONLY TO COPY THEM FOR DEBASER\.SITE ALONE, NEVER ON THE SIGN-IN, BANK AND PAYMENT SITES ON ITS LIST/);
+  assert.match(said, /ALL WEBSITES[^]{0,40}BECAUSE BROWSER ON DEBASER\.SITE CAN SHOW ANY SITE FROM YOUR OWN BROWSER, SIGNED IN AS YOU/);
+  assert.match(said, /KEEPS APART FOR DEBASER\.SITE, SENT ONLY TO THAT SITE, NEVER TO DEBASER\.SITE/);
+  assert.match(said, /NEVER ON THE SIGN-IN, BANK AND PAYMENT SITES ON ITS LIST, NEVER YOUR PASSWORD, NEVER WHAT YOU TYPE INTO A PAGE/);
   assert.doesNotMatch(said, /PASSWORDS OR COOKIES/);
 }
 // (2026-11-27, "Bookmarks-bar key (no install)") In a browser without the extension, or with an old one: the key to drag, what it is and isn't,

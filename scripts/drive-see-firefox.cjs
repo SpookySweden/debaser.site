@@ -158,9 +158,10 @@ function serve(dir) {
     );
     const OWN = `moz-extension://${facts.host}`;
 
-    await check('put in: Firefox gave it debaser.site at install (the bridge), and no other site', async () => {
+    // (0.9.7; Luke, 2026-12-01: "Every site from the start") Firefox, too, gives every site at install (measured, Firefox 161).
+    await check('put in: Firefox gave it every site at install, debaser.site among them (the bridge)', async () => {
       assert.ok(facts.origins.some((each) => each.startsWith('https://debaser.site/')), JSON.stringify(facts.origins));
-      assert.ok(!facts.origins.some((each) => /fixturesite|\*:\/\/\*|https:\/\/\*\//.test(each)), JSON.stringify(facts.origins));
+      assert.ok(facts.origins.includes('https://*/*') && facts.origins.includes('http://*/*'), JSON.stringify(facts.origins));
       return facts.origins.join(' ');
     });
     // The leave for the outside site, as Firefox's own box gives it when the reader presses ADD (a script can't press that box).
@@ -241,6 +242,9 @@ function serve(dir) {
     });
 
     await check("a frame inside debaser.site's page can't speak through the bridge, and its forged answers aren't the extension's", async () => {
+      // Tabs already open (0.9.7: the first-run page Firefox opened on install among them): none more may open.
+      const before = await client.send('WebDriver:GetWindowHandles');
+      const tabsBefore = (Array.isArray(before) ? before : before.value).length;
       await page(`frame('attack', ${JSON.stringify(FIXTURE + '/attack')}, false); return true;`);
       await until('the frame on the site', async () => (await client.read("return document.getElementById('attack') !== null")), 3000);
       await sleep(1200);
@@ -251,7 +255,7 @@ function serve(dir) {
       assert.deepEqual(stray, [], 'the bridge passed on what a frame posted, and answered it: ' + JSON.stringify(stray));
       const handles = await client.send('WebDriver:GetWindowHandles');
       const tabs = (Array.isArray(handles) ? handles : handles.value).length;
-      assert.equal(tabs, 1, 'a frame opened the SITES page through the bridge');
+      assert.equal(tabs, tabsBefore, 'a frame opened the SITES page through the bridge');
       return 'nothing passed on; version still ' + found.version;
     });
 

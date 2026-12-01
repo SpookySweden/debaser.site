@@ -29,13 +29,18 @@ const files = fs.readdirSync(path.join(ROOT, 'extension'));
 const manifest = JSON.parse(read('manifest.json'));
 
 assert.equal(manifest.manifest_version, 3);
-const OWN_ORIGINS_OF = (sites) => [(/export const SITE = '([^']+)';/.exec(sites)?.[1] ?? '?') + '/*'];
 // (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default") cookies, to copy a site's sign-in for debaser.site alone.
 // (0.9.3, HEAR; Luke, 2026-11-30: "Yes, build it now") offscreen, the hidden page that listens to a tab once the reader lets it (no warning).
 assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'offscreen', 'scripting', 'sidePanel', 'storage'], 'nothing that reads history, other tabs or requests; cookies only for the sign-in copy; offscreen only for HEAR');
 assert.equal(manifest.minimum_chrome_version, '119', 'a browser that keeps a cookie apart for debaser.site (partitionKey), so a copy can never land on the original');
-// (0.9.6; Luke, 2026-12-01: "go ahead") debaser.site's own leave, so SIGN-IN COPY's request rule keeps the room from the first second.
-assert.deepEqual(manifest.host_permissions, ['https://debaser.site/*'], 'no site until it is added, but debaser.site itself');
+// (0.9.7; Luke, 2026-12-01: "Every site from the start") every site's leave, held from install with nothing asking (debaser.site's own, 0.9.6, inside it).
+assert.deepEqual(manifest.host_permissions, ['https://*/*', 'http://*/*'], 'every site from install');
+{
+  const worker = read('worker.js');
+  // (0.9.7) The first-run page: on a first install only, never an update (drive-see-everysite T0 and U, mutants welcome and again).
+  assert.ok(worker.includes("  if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(() => undefined);") && (worker.match(/welcome\.html/g) ?? []).length === 1, 'the first-run page opens on a first install alone');
+  assert.ok(!/fetch\(|sendMessage\(\{ see: '(?!uncopy)/.test(read('welcome.js')) && read('welcome.html').includes('<script type="module" src="welcome.js"></script>'), 'the first-run page says its two lines and holds the SIGN-IN COPY switch, nothing else');
+}
 // (2026-11-27) IMPORT FROM THIS BROWSER reads the browser's history once, on a press, and gives the leave back at once.
 // (0.9.3) HEAR: a tab's sound, asked for on the reader's own press of the toolbar key, never at install.
 assert.deepEqual(manifest.optional_permissions, ['history', 'tabCapture'], 'nothing else to ask for later');
@@ -117,7 +122,7 @@ assert.ok(read('README.md').includes(id));
   const { firefoxManifest, GECKO_ID } = require('../scripts/build-firefox-extension.cjs');
   const fox = firefoxManifest(manifest);
   assert.deepEqual([...fox.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage'], 'Firefox: the same permissions but the side panel it has no such thing as');
-  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [['https://debaser.site/*'], ['history'], manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later (but HEAR\'s, which Firefox has no such thing as)');
+  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [['https://*/*', 'http://*/*'], ['history'], manifest.optional_host_permissions, undefined, undefined], 'every site at install, as in Chrome (0.9.7); the same leave asked for later (but HEAR\'s, which Firefox has no such thing as)');
   assert.deepEqual(fox.content_scripts, [{ matches: ['https://debaser.site/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }], 'the bridge on debaser.site, top frame only, and nothing else on any page at install');
   assert.deepEqual(fox.browser_specific_settings, { gecko: { id: GECKO_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] } } }, 'what it sends, said at install');
   assert.equal(GECKO_ID, 'seeing-machine@debaser.site');
@@ -182,7 +187,7 @@ assert.deepEqual(
 );
 // (2026-11-27) `has`: whether the one page it is asked about is on the list, and no more than a few sites asked about: never the list.
 // (2026-11-28, ALLOW EVERY SITE) and whether its site is there by name; with every site allowed, "yes" past the few says nothing of the list.
-assert.ok(worker.includes('void Promise.all([mayAsk(site), everySite()]).then(async ([may, every]) => answer(may ? { on: await isAllowed(read), site, named: await isNamed(read) } : every ? { on: true, site, named: null, every: true } : { on: null }));'), 'whether the one page may be shown and is on the list, and nothing else');
+assert.ok(worker.includes('void Promise.all([mayAsk(site), everySite()]).then(async ([may, every]) => answer(may ? { on: await isAllowed(read), site, named: await isNamed(read) } : every ? { on: await isAllowed(read), site, named: null, every: true } : { on: null }));'), 'whether the one page may be shown and is on the list, and nothing else (past the few, a set-aside site still no)');
 assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker) && /chrome\.storage\.session\.set\(\{ asked \}\)/.test(worker), 'a few sites an hour, counted while the browser is open, not while the worker is awake');
 // SIGN-IN COPY (0.9.2): every copy is debaser.site's partitioned one; never a never-list page's cookie; the page is told a count, never a value.
 {
@@ -206,7 +211,7 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   // to a day's cap: "No time limit"); the update that brings this clears every
   // older set once, with no press; and debaser.site's own requests to a copied site carry no cookie (only a frame keeps its copies).
   assert.ok(signin.includes("if (!cookie.session && typeof cookie.expirationDate === 'number') copy.expirationDate = cookie.expirationDate;") && signin.includes('const landed = await copyOne(cookie).then(') && signin.includes('for (const cookie of originals) if (await copyOne(cookie)') && !/COPY_LIFE_SECONDS|86400|24 \* 60 \* 60/.test(signin), 'a copy ends with its original, no day of its own');
-  assert.ok(signin.includes('  await wholeSets();\n  const all = await remembered();') && signin.includes('if ((await chrome.storage.local.get(SETS))[SETS] === 1) return;') && worker.includes('chrome.runtime.onInstalled.addListener(() => (void again(), sweep()));'), 'the update that brings whole sets clears the older ones, with no press');
+  assert.ok(signin.includes('  await wholeSets();\n  const all = await remembered();') && signin.includes('if ((await chrome.storage.local.get(SETS))[SETS] === 1) return;') && worker.includes('chrome.runtime.onInstalled.addListener(({ reason }) => {\n  void again();\n  sweep();\n'), 'the update that brings whole sets clears the older ones, with no press');
   assert.ok(signin.includes("requestHeaders: [{ header: 'cookie', operation: 'remove' }] }, condition: { initiatorDomains: [new URL(SITE).hostname], requestDomains: sites, excludedResourceTypes: ['main_frame', 'sub_frame'] }") && worker.includes('\nguardOwnRequests();\n'), "debaser.site's own requests to a copied site go without cookies; frames keep theirs");
   // NEVER MAKE IT WORSE (R1130-34; Luke, 2026-11-30: "persist in this"): a copy is watched only where the browser itself may sign the frame in
   // (the site's own SameSite=None cookies); refused (the frame never says where it is), it is taken away, the tab shown again without it,
@@ -302,9 +307,13 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.equal(manifest.incognito, 'not_allowed', 'never in a private window');
   // BROWSER's condition (a), 2026-11-30: leave kept apart for this is never "allowed" or "added by name".
   assert.ok(sites.includes('if (apart.includes(origin) || OWN_ORIGINS.includes(origin)) continue;') && sites.includes('const apart = [...(await unnamedOrigins()), ...OWN_ORIGINS];') && sites.includes("return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));"), 'leave kept apart, and debaser.site\'s own (0.9.6), never counts as allowed or named');
-  assert.ok(sites.includes("export const OWN_ORIGINS = [SITE + '/*'];") && JSON.stringify(manifest.host_permissions) === JSON.stringify(OWN_ORIGINS_OF(sites)), 'debaser.site\'s own leave is the one kept out');
+  assert.ok(sites.includes("export const OWN_ORIGINS = [SITE + '/*'];"), 'debaser.site\'s own leave is the one kept out');
+  // (0.9.7) REMOVE sets a site aside, ahead of every other answer; TAKE IT BACK is the extension's own switch (drive-see-everysite, mutants aside, everyoff).
+  assert.ok(sites.includes("  const site = siteOf(new URL(address).hostname);\n  if ((await keptList('aside')).includes(site)) return false;\n") && sites.includes("export const everySite = async () => (await everyHeld()) && (await chrome.storage.local.get('everyOff')).everyOff !== true;"), 'a site set aside is never allowed, and every site is off while taken back');
   assert.ok(worker.includes("if (typeof href === 'string' && /^https?:\\/\\//.test(href) && new URL(href).origin !== SITE && !(await isAllowed(href).catch(() => false))) href = undefined;"), 'nor carries REAL PAGE\'s bar');
-  for (const [file, adds] of [['machine.js', 3], ['panel.js', 1]]) assert.equal((read(file).match(/await nameSites\(/g) ?? []).length, adds, `${file}: a site added by name, by any key, is no longer kept apart`);
+  // (0.9.7) Every ADD goes through addByName (sites.js), which names the site: on the extension's own list, off SET ASIDE, no longer kept apart.
+  assert.ok(sites.includes("  await chrome.storage.local.set({ named: [...new Set([...named, ...sites])].sort(), aside: aside.filter((site) => !sites.includes(site)) });\n  // (0.9.5) A site whose leave was asked only to note media is now added by name, as any other.\n  await nameSites(sites);\n"), 'adding by name names the site and takes it off SET ASIDE');
+  for (const [file, adds] of [['machine.js', 4], ['panel.js', 1]]) assert.equal((read(file).match(/await addByName\(/g) ?? []).length, adds, `${file}: a site added by name, by any key, is no longer kept apart`);
 }
 const external = worker.slice(worker.indexOf('onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
 assert.ok(!/allowedSites|chrome\.tabs\.query|chrome\.permissions|\bpages?\b.*answer/.test(external), 'the site is never told a site or a page (but its own tab\'s trip, by `back`, pinned above)');
@@ -330,8 +339,8 @@ assert.ok(worker.includes("const scope = { tabIds, resourceTypes: ['sub_frame'] 
 assert.deepEqual([(worker.match(/\bcondition: \{/g) ?? []).length, (worker.match(/\.\.\.scope\b/g) ?? []).length], [7, 7], 'every rule there is, in those tabs only');
 assert.ok(worker.includes("{ id: RULE, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never, responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', named) },"), 'an added site refused by X-Frame-Options alone keeps its own policy whole');
 assert.ok(worker.includes("{ id: RULE + 3001, priority: 1, condition: { ...scope, requestDomains: sites, excludedRequestDomains: never, responseHeaders: [framing] }, action: lift('set', named) },"), 'an added site whose policy refuses framing has it replaced, as it always was for a site added by name');
-assert.ok(worker.includes("{ id: RULE + 3002, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', anyone) },"), 'under EVERY SITE the same, for any site but a sign-in');
-assert.ok(worker.includes("{ id: RULE + 3003, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites], responseHeaders: [framing], excludedResponseHeaders: [{ header: 'content-security-policy', values: PROTECTS }] }, action: lift('set', anyone) },"), 'and under EVERY SITE alone a policy is replaced only when it holds no script-safety rule (decision 67)');
+assert.ok(worker.includes("{ id: RULE + 3002, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites, ...aside], responseHeaders: [refused], excludedResponseHeaders: [framing] }, action: lift('append', anyone) },"), 'under EVERY SITE the same, for any site but a sign-in');
+assert.ok(worker.includes("{ id: RULE + 3003, priority: 1, condition: { ...scope, excludedRequestDomains: [...never, ...sites, ...aside], responseHeaders: [framing], excludedResponseHeaders: [{ header: 'content-security-policy', values: PROTECTS }] }, action: lift('set', anyone) },"), 'and under EVERY SITE alone a policy is replaced only when it holds no script-safety rule (decision 67)');
 assert.deepEqual([(worker.match(/lift\('set', anyone\)/g) ?? []).length, (worker.match(/lift\('append', anyone\)/g) ?? []).length, (worker.match(/operation: 'remove'/g) ?? []).length], [1, 1, 1], 'no other rule takes a header away');
 // (0.9.1) Firefox refuses a rule chosen by a page's headers. Only on that refusal: a site added by name has its policy replaced (as adding by
 // name says); under EVERY SITE alone nothing is lifted (a rule with no header condition would break the embeds inside a shown page: the
@@ -346,18 +355,19 @@ assert.ok(worker.includes("const framing = { header: 'content-security-policy', 
 assert.ok(worker.includes('(sites.length === 0 && !every) || tabIds.length === 0 ? [] :') && worker.includes('const tabIds = [...new Set([...machines.values(), ...browsers.values()])];'), 'and no rule at all with no machine and no BROWSER open, or nothing allowed');
 // ALLOW EVERY SITE is asked for by a press on the machine's own page and nowhere else, for exactly what the manifest says may be asked.
 assert.ok(read('sites.js').includes("export const EVERY_SITE = ['https://*/*', 'http://*/*'];") && JSON.stringify(manifest.optional_host_permissions) === JSON.stringify(['https://*/*', 'http://*/*']), 'every site is the two patterns the manifest may ask for later');
-assert.deepEqual([read('machine.js'), read('panel.js'), worker, read('act.js')].map((each) => (each.match(/permissions\.request\(\{ origins: EVERY_SITE \}\)/g) ?? []).length), [1, 0, 0, 0], 'asked for in one place: the key on the SITES page');
-assert.ok(read('machine.js').includes("      if (every) {\n        await chrome.runtime.sendMessage({ see: 'uncopy', site: null });\n        await chrome.permissions.remove({ origins: EVERY_SITE });\n      }") &&read('machine.js').includes("everyKey.title = every ? KEY_WORDS.everyBack : KEY_WORDS.every;"), 'the same key takes it back, and says what it does either way');
+assert.deepEqual([read('sites.js'), read('machine.js'), read('panel.js'), worker, read('act.js')].map((each) => (each.match(/permissions\.request\(\{ origins: EVERY_SITE \}\)/g) ?? []).length), [1, 0, 0, 0, 0], 'asked for in one place, setEverySite (only where the browser withholds the leave)');
+assert.deepEqual([read('machine.js'), read('panel.js'), worker, read('act.js')].map((each) => (each.match(/setEverySite\(true\)/g) ?? []).length), [1, 0, 0, 0], 'and turned on by one key: the one on the SITES page');
+assert.ok(read('machine.js').includes("      if (every) {\n        await chrome.runtime.sendMessage({ see: 'uncopy', site: null });\n        await setEverySite(false);\n      }") &&read('machine.js').includes("everyKey.title = every ? KEY_WORDS.everyBack : KEY_WORDS.every;"), 'the same key takes it back, and says what it does either way');
 assert.ok(worker.includes('const matches = every ? EVERY_SITE : sites.flatMap(originsOf);'), 'the few lines that say where a framed page is go on every site only then');
 {
   const act = read('act.js');
   const cost = /export const NAMED_COST = '([^']+)';/.exec(act)?.[1];
   assert.ok(cost !== undefined && /switching off its own script-safety rules/.test(cost) && /DuckDuckGo/.test(cost), 'what adding a site by name costs, in plain words');
-  assert.ok(act.includes("Your browser asks you too. ' + NAMED_COST,"), 'said on every ADD key');
+  assert.ok(act.includes("then it asks in its own box. ' + NAMED_COST,"), 'said on every ADD key');
   assert.ok(fs.readFileSync(path.join(ROOT, 'app', 'components', 'seeing', 'SeeingOwnFrame.tsx'), 'utf8').includes(`export const NAMED_COST = '${cost}';`), "and in the same words on BROWSER's own page");
   assert.ok(read('machine.js').includes("cost.textContent = 'ADDED BY NAME: ' + NAMED_COST.toUpperCase()"), "and on the SITES page");
   for (const key of ['every', 'everyBack']) assert.match(act, new RegExp(`\\n  ${key}: '[^\\n]{120,}',\\n`), `${key}: the key says what it does`);
-  assert.ok(/Off until you press this; the same key takes it back\./.test(act) && /reading and sending nothing, unless the page is shown directly inside a debaser\.site page or the machine/.test(act), 'what it allows, what runs on every page, and how to take it back');
+  assert.ok(/On from install \(Luke, 2026-12-01: "Every site from the start"\)/.test(act) && /The same key turns it on again, with no box\./.test(act) && /reading and sending nothing, unless the page is shown directly inside a debaser\.site page or the machine/.test(act), 'what it allows, what runs on every page, and how to take it back');
 }
 assert.match(worker, /port\.sender\?\.url\?\.startsWith\(chrome\.runtime\.getURL\('machine\.html'\)\) !== true/, "a tab is the machine's only while the machine's own page is in it");
 assert.ok(!/updateDynamicRules|rule_resources/.test(worker + JSON.stringify(manifest)), 'the rule lasts as long as the browser is open');
