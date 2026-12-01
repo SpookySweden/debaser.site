@@ -118,7 +118,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
 | 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
-| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | planned |
+| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16: panel written, not on the page yet (branch `leaguebot-20-mount2`) · 15 planned |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
 ### Push 1 · THE WHOLE GAME (REVIEW)
@@ -294,6 +294,20 @@ two games, the race's scale through every minute, the lead keys, a SEE MINUTE ke
     words).
 16. **TWO PLAYERS SIDE BY SIDE.** Type a second Riot ID: both players' numbers side by side. A comparison, not a
     ranking.
+
+**As built, push 4a (2026-12-01): 13 and 14 are on the page; 15 and 16 are not.** The panels are the gaming PC
+session's; where they sit is SERVER's. 13: MATCHUP NOTEBOOK is the last section of STATS (closed to begin with;
+every note, a champion picker, COPY ALL AS TEXT), and one note sits under YOUR LANE on LIVE and at the end of AGAINST
+YOUR LANE OPPONENT in an opened REVIEW game, for that game's lane opponent. `[ WRITE A NOTE ]` puts the keyboard in
+the box; SAVE, CANCEL and the second DELETE give it back to the note's key. The notebook's list holds still while it
+is open: a saved note stays where it was written, a deleted one keeps its place saying NONE YET (the list is put in
+order, newest first, the next time it is drawn). A browser that refuses storage shows the notes as NONE YET and says
+"THIS BROWSER WOULDN'T SAVE IT." 14: MET BEFORE is a section on LIVE (only once there is a game and a history) and in
+an opened REVIEW game (that game left out of "before"), drawn by `app/components/LeagueMet.tsx` from the match
+history the window already holds: nobody is asked, nothing is kept. 16's panel and library wait on the branch
+`leaguebot-20-mount2` until STATS has a second look-up for it. **Proof:** `check-leaguebot-20-mount` (MET BEFORE
+where it sits), `check-leaguebot-render` (the notebook's place on STATS), `check-leaguebot-20-self*` and `-pair*`
+(the panels), and step 4d of `scripts/drive-leaguebot-20.cjs` for the keys.
 
 ### Push 5 · IMPROVE (a new tab)
 17. **HABITS.** From your last games (read on one press, with a count as it goes): when in a game you die most, where

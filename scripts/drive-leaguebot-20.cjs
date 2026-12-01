@@ -20,6 +20,10 @@
  *   4c. IMPROVE (push 5), by keyboard alone, after five games were opened in REVIEW: six tabs on one row, the arrows
  *      round to the new tab, its one sentence, ONE THING kept and let go, a goal set and removed (two presses), both
  *      still there after a reload, TODAY and HABITS opened; nothing below ONE THING moves when it is kept;
+ *   4d. NOTEBOOK and MET BEFORE (push 4a), by keyboard alone: on LIVE a note written under YOUR LANE (the box takes
+ *      the keyboard, SAVE gives it back to the note's key), MET BEFORE opened (two sentences, nothing above moves);
+ *      an opened REVIEW game has both; after a reload the note is in STATS' MATCHUP NOTEBOOK and back on LIVE; DELETE
+ *      takes two presses;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -786,6 +790,52 @@ async function drive() {
     check(improveIcons.drawn === improveIcons.boxes && improveIcons.wrong.length === 0, `IMPROVE: ${improveIcons.drawn} of ${improveIcons.boxes} stat icons drawn${improveIcons.wrong.length ? `: ${improveIcons.wrong.join('; ')}` : ''}`);
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with every IMPROVE section open');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'improve-dark-1366.png'), fullPage: true });
+
+    console.log('4d. NOTEBOOK and MET BEFORE (push 4a), by keyboard');
+    await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.notes.mock.v1'));
+    await openPlayer(page);
+    await openTab(page, 'live', '[data-chunk="live:clock"]');
+    const openByKey = async (key, most = 120) => {
+      const presses = await tabTo(page, key, most);
+      if (presses > 0 && (await page.locator(key).getAttribute('aria-expanded')) === 'false') await page.keyboard.press('Enter');
+      return presses;
+    };
+    const laneNote = '[data-chunk="live:lane"] [data-note]';
+    check((await openByKey('#lb-live-lane-key')) > 0 && (await page.locator(laneNote).isVisible()), 'LIVE: Tab reaches YOUR LANE and your note against the lane opponent is under it');
+    check(/NONE YET\./.test(await oneLine(`${laneNote} [data-note-text]`)), 'with nothing written it says NONE YET.');
+    check((await tabTo(page, `${laneNote} [data-note-write]`, 60)) > 0, 'Tab reaches [ WRITE A NOTE ]');
+    await page.keyboard.press('Enter');
+    check(await page.evaluate(() => document.activeElement?.matches('[data-note-box]') ?? false), 'Enter opens the box and the keyboard is in it');
+    await page.keyboard.type('respect level six');
+    check((await tabTo(page, `${laneNote} [data-note-save]`, 10)) > 0, 'Tab reaches [ SAVE ]');
+    await page.keyboard.press('Enter');
+    check((await oneLine(`${laneNote} [data-note-text]`)) === 'respect level six', 'Enter saves it: the note is on the page');
+    check(/SAVED IN THIS BROWSER\./.test(await oneLine(`${laneNote} [data-note-said]`)), 'and it says where it was saved');
+    check(await page.evaluate(() => document.activeElement?.matches('[data-note-write]') ?? false), 'the keyboard is back on the note\'s key, not at the top of the page');
+    const laneTop = await page.locator('#lb-live-lane-key').evaluate((key) => Math.round(key.getBoundingClientRect().top + window.scrollY));
+    check((await openByKey('#lb-live-met-key')) > 0 && (await page.locator('[data-chunk="live:met"] [data-leaguebot-met]').isVisible()), 'Tab goes on to MET BEFORE and Enter opens it');
+    const metLines = await page.locator('[data-chunk="live:met"] [data-met-headline]').allInnerTexts();
+    check(metLines.length === 2 && metLines.every((line) => line.trim().length > 20), `one sentence each for the champions and the players: "${metLines.map((line) => line.replace(/\s+/g, ' ').trim()).join('" / "')}"`);
+    check((await page.locator('#lb-live-lane-key').evaluate((key) => Math.round(key.getBoundingClientRect().top + window.scrollY))) === laneTop, 'nothing above MET BEFORE moved when it opened');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with MET BEFORE open');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-met-dark-1366.png'), fullPage: true });
+    await openGame(page);
+    check(await page.locator('[data-chunk="review:met"] [data-leaguebot-met]').isVisible(), 'REVIEW: an opened game has MET BEFORE');
+    check((await page.locator('[data-chunk="review:lane"]').count()) === 0 || (await page.locator('[data-chunk="review:lane"] [data-note]').count()) === 1, 'and your note against that game\'s lane opponent, in the lane section');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-met-dark-1366.png'), fullPage: true });
+    await openPlayer(page);
+    check((await openByKey('#lb-stats-notebook-key', 400)) > 0 && (await page.locator('[data-notebook]').isVisible()), 'STATS: Tab reaches MATCHUP NOTEBOOK, the last section, and Enter opens it');
+    check(/respect level six/.test(await oneLine('[data-notebook]')), 'after a reload the note is in the notebook: it is kept in this browser');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-notebook-dark-1366.png'), fullPage: true });
+    await openTab(page, 'live', '[data-chunk="live:clock"]');
+    await openByKey('#lb-live-lane-key');
+    check((await oneLine(`${laneNote} [data-note-text]`)) === 'respect level six', 'and it came back by itself on LIVE');
+    check((await tabTo(page, `${laneNote} [data-note-delete]`, 60)) > 0, 'Tab reaches [ DELETE ]');
+    await page.keyboard.press('Enter');
+    check(/PRESS AGAIN TO DELETE/.test(await oneLine(`${laneNote} [data-note-delete]`)) && (await oneLine(`${laneNote} [data-note-text]`)) === 'respect level six', 'one press only asks again: the note is still there');
+    await page.keyboard.press('Enter');
+    check(/NONE YET\./.test(await oneLine(`${laneNote} [data-note-text]`)), 'the second press deletes it');
+    check(await page.evaluate(() => document.activeElement?.matches('[data-note-write]') ?? false), 'and the keyboard is on [ WRITE A NOTE ], not at the top of the page');
 
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });

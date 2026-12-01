@@ -19,25 +19,45 @@ export default function LeagueNotebook({ source, champions, notebook }: { source
   const book = useMemo(() => notebook ?? browserNotebook(source), [notebook, source]);
   const [turn, setTurn] = useState(0);
   const [adding, setAdding] = useState<number | null>(null);
+  // The champions listed, in the order they had when the notebook was drawn (newest note first). It is not sorted again
+  // while the notebook is open: a saved note stays where it was written, and a deleted one keeps its place, empty.
+  const [order, setOrder] = useState<number[]>(() => (book?.list() ?? []).map((note) => note.championId));
   const [said, setSaid] = useState('');
   // `turn` moves when a note is saved or deleted, so the list is read again.
   const notes = useMemo(() => (turn >= 0 ? (book?.list() ?? []) : []), [book, turn]);
   const byId = useMemo(() => new Map(champions.map((champion) => [champion.id, champion])), [champions]);
   const nameOf = (id: number) => byId.get(id)?.name ?? `Champion ${id}`;
   const sorted = useMemo(() => [...champions].sort((a, b) => a.name.localeCompare(b.name)), [champions]);
-  const changed = () => setTurn((n) => n + 1);
+  const changed = () => {
+    setTurn((n) => n + 1);
+    if (adding !== null && book?.get(adding)) setOrder((ids) => (ids.includes(adding) ? ids : [adding, ...ids]));
+  };
+  const pick = (id: number | null) => {
+    setAdding(id);
+    setSaid(id !== null && order.includes(id) ? `${nameOf(id).toUpperCase()} IS ALREADY IN THE LIST BELOW.` : '');
+  };
 
   const copy = () => {
-    navigator.clipboard.writeText(notesAsText(notes, nameOf)).then(
-      () => setSaid(`${notes.length} ${notes.length === 1 ? 'NOTE' : 'NOTES'} COPIED AS TEXT.`),
-      () => setSaid("THIS BROWSER WOULDN'T COPY THEM."),
-    );
+    if (notes.length === 0) {
+      setSaid('NO NOTES TO COPY YET.');
+      return;
+    }
+    const refused = () => setSaid("THIS BROWSER WOULDN'T COPY THEM.");
+    try {
+      // No clipboard at all on a page not served securely: say so instead of failing.
+      const going = navigator.clipboard?.writeText(notesAsText(notes, nameOf));
+      if (!going) refused();
+      else going.then(() => setSaid(`${notes.length} ${notes.length === 1 ? 'NOTE' : 'NOTES'} COPIED AS TEXT.`), refused);
+    } catch {
+      refused();
+    }
   };
   const headline =
     notes.length === 0
       ? 'No notes yet. Write one thing to remember against a champion, and it comes back when you meet them.'
       : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'} in your notebook. The newest is against ${nameOf(notes[0].championId)}.`;
-  const addingNow = adding !== null && !notes.some((note) => note.championId === adding) ? adding : null;
+  // The champion picked to write about is the first item until it has a note; then it is in `order`, in the same place.
+  const shown = adding !== null && !order.includes(adding) ? [adding, ...order] : order;
 
   return (
     <div className="space-y-2 p-2" data-notebook>
@@ -47,7 +67,7 @@ export default function LeagueNotebook({ source, champions, notebook }: { source
       <div className="flex flex-wrap items-end gap-2">
         <label htmlFor="lb-notebook-add" className="flex min-w-0 flex-col text-label text-ink sm:max-w-sm">
           WRITE A NOTE AGAINST
-          <select id="lb-notebook-add" value={adding ?? ''} onChange={(event) => setAdding(event.target.value === '' ? null : Number(event.target.value))} className={`${FIELD_TIGHT} mt-1`} data-notebook-add>
+          <select id="lb-notebook-add" value={adding ?? ''} onChange={(event) => pick(event.target.value === '' ? null : Number(event.target.value))} className={`${FIELD_TIGHT} mt-1`} data-notebook-add>
             <option value="">PICK A CHAMPION</option>
             {sorted.map((champion) => (
               <option key={champion.id} value={champion.id}>
@@ -63,12 +83,11 @@ export default function LeagueNotebook({ source, champions, notebook }: { source
       <p className="text-label text-ink" role="status" aria-live="polite" data-notebook-said>
         {said || ' '}
       </p>
-      {addingNow !== null ? <LeagueNotebookNote key={`add-${addingNow}`} championId={addingNow} championName={nameOf(addingNow)} icon={byId.get(addingNow)?.icon} source={source} notebook={book} onChange={changed} /> : null}
-      {notes.length > 0 ? (
+      {shown.length > 0 ? (
         <ul className="grid gap-2 sm:grid-cols-2" data-notebook-list>
-          {notes.map((note) => (
-            <li key={note.championId} className="min-w-0">
-              <LeagueNotebookNote championId={note.championId} championName={nameOf(note.championId)} icon={byId.get(note.championId)?.icon} source={source} notebook={book} onChange={changed} />
+          {shown.map((id) => (
+            <li key={id} className="min-w-0">
+              <LeagueNotebookNote championId={id} championName={nameOf(id)} icon={byId.get(id)?.icon} source={source} notebook={book} onChange={changed} />
             </li>
           ))}
         </ul>

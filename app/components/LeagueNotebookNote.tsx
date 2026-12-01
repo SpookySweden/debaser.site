@@ -7,7 +7,7 @@
  * it is read from this browser when the panel is drawn. Writing takes a press on WRITE or CHANGE; deleting takes two.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { browserKeep } from '../lib/leaguebot/improve/goals';
 import { createNotebook, NOTE_LENGTH, notesKey, roomLeft, type Notebook } from '../lib/leaguebot/notebook/notes';
 import { FIELD_TIGHT, PLATE } from '../lib/ui/controls';
@@ -46,6 +46,16 @@ export default function LeagueNotebookNote({
   const [said, setSaid] = useState('');
   const name = championName.toUpperCase();
   const boxId = `lb-note-${championId}`;
+  // Where the keyboard goes after a press that removes the pressed key: into the box when it opens, back to the note's
+  // own key when it closes. Set by the press, done once the page has redrawn; never by itself.
+  const box = useRef<HTMLTextAreaElement>(null);
+  const writeKey = useRef<HTMLButtonElement>(null);
+  const goTo = useRef<'box' | 'key' | null>(null);
+  useEffect(() => {
+    if (goTo.current === 'box') box.current?.focus();
+    if (goTo.current === 'key') writeKey.current?.focus();
+    goTo.current = null;
+  });
 
   const save = () => {
     if (draft === null || !book) return;
@@ -59,6 +69,7 @@ export default function LeagueNotebookNote({
     }
     setText(book.get(championId)?.text ?? '');
     setDraft(null);
+    goTo.current = 'key';
     setSaid('SAVED IN THIS BROWSER.');
     onChange?.();
   };
@@ -71,6 +82,7 @@ export default function LeagueNotebookNote({
     setText('');
     setDraft(null);
     setSure(false);
+    goTo.current = 'key';
     setSaid('NOTE DELETED FROM THIS BROWSER.');
     onChange?.();
   };
@@ -86,7 +98,7 @@ export default function LeagueNotebookNote({
       </div>
       {draft === null ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={PLATE} onClick={() => { setDraft(text); setSure(false); setSaid(''); }} data-note-write {...explain(text !== '' ? `Change your note against ${championName}.` : `Write a short note to yourself against ${championName}.`, 'Kept in this browser only. It comes back whenever you meet this champion.')}>
+          <button type="button" ref={writeKey} className={PLATE} onClick={() => { setDraft(text); setSure(false); setSaid(''); goTo.current = 'box'; }} data-note-write {...explain(text !== '' ? `Change your note against ${championName}.` : `Write a short note to yourself against ${championName}.`, 'Kept in this browser only. It comes back whenever you meet this champion.')}>
             {text !== '' ? '[ CHANGE ]' : '[ WRITE A NOTE ]'}
           </button>
           {text !== '' ? (
@@ -99,7 +111,7 @@ export default function LeagueNotebookNote({
         <div className="space-y-1">
           <label htmlFor={boxId} className="flex flex-col text-label text-ink">
             ONE THING TO REMEMBER AGAINST {name}
-            <textarea id={boxId} value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={NOTE_LENGTH * 2} className={`${FIELD_TIGHT} mt-1 w-full`} data-note-box />
+            <textarea id={boxId} ref={box} value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={NOTE_LENGTH * 2} className={`${FIELD_TIGHT} mt-1 w-full`} data-note-box />
           </label>
           <p className="text-label text-ink" data-note-room>
             {roomLeft(draft)}
@@ -108,7 +120,7 @@ export default function LeagueNotebookNote({
             <button type="button" className={PLATE} onClick={save} data-note-save {...explain('Saves the note in this browser.')}>
               [ SAVE ]
             </button>
-            <button type="button" className={PLATE} onClick={() => { setDraft(null); setSaid(''); }} data-note-cancel {...explain('Closes the box and keeps the note as it was.')}>
+            <button type="button" className={PLATE} onClick={() => { setDraft(null); setSaid(''); goTo.current = 'key'; }} data-note-cancel {...explain('Closes the box and keeps the note as it was.')}>
               [ CANCEL ]
             </button>
           </div>
