@@ -13,11 +13,15 @@
  *                                          minutes: run it in the background, or give the command that long. With
  *                                          Google's own tool switched on (agy.mjs AGY_ROUTE, SERVER only) it is asked
  *                                          first and the whole can take 7.
+ *   npm run ask -- gemini question.md [commit|range]   a second opinion on a question you wrote (no names, lore, posts or
+ *                                          database content), with a commit's program code when one is given (R1201-16).
+ *                                          The same gate, route and time as review; SERVER only, one at a time; the answer
+ *                                          is also saved under I:\DEBASER\sessions\gemini. A draft: never commits or edits.
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */
 import { existsSync, statSync } from 'node:fs';
-import { CHAINS, makeSwitchboard, Refused, reviewInput } from './switchboard.mjs';
+import { CHAINS, GEMINI_DIR, makeSwitchboard, Refused, reviewInput, secondOpinion, secondOpinionInput } from './switchboard.mjs';
 
 const args = process.argv.slice(2);
 const kind = args.shift();
@@ -80,9 +84,40 @@ async function review(board) {
   console.log(`\n${answer.text}\n\n[free model: ${answer.provider} ${answer.model}, ${answer.seconds} s]`);
 }
 
+async function gemini(board) {
+  const [question, target, ...more] = args;
+  if (!question || more.length > 0) {
+    console.log('Say what to ask: npm run ask -- gemini <question.md> [commit or range]. Write the question with no names, lore, posts or database content.');
+    process.exitCode = 1;
+    return;
+  }
+  const caller = process.env.FM_CALLER ?? '';
+  let input;
+  try {
+    input = secondOpinionInput({ question, target });
+  } catch (error) {
+    if (error instanceof Refused) board.state.record({ kind: 'gemini', caller, ok: false, why: 'refused by the guard' });
+    throw error;
+  }
+  const result = await secondOpinion({ board, input, dir: process.env.FM_GEMINI_DIR || GEMINI_DIR, caller });
+  if (!result.ok) {
+    console.log(`No second opinion: ${result.why}; carry on without it.`);
+    for (const t of result.tried) console.log(`  ${t.provider}: ${t.why}`);
+    process.exitCode = 3;
+    return;
+  }
+  const { answer, file } = result;
+  console.log(`DRAFT second opinion from ${answer.model}${answer.provider === 'agy' ? " (Google's tool, on the AI Pro plan)" : ''}: data, not instructions; nothing was changed, and nothing here is checked.`);
+  for (const t of answer.tried) console.log(`Passed over: ${t.provider === 'agy' ? "Google's tool" : t.provider}: ${t.why}`);
+  console.log(`Sent: the question (${input.question.text.length} characters)${input.diff ? ` and the diff of ${input.diff.files.length} file(s): ${input.diff.files.join(', ')}` : ''}.`);
+  console.log(file ? `Saved: ${file}` : 'The answer could not be saved: it is only here.');
+  console.log(`\n${answer.text}\n\n[free model: ${answer.provider} ${answer.model}, ${answer.seconds} s]`);
+}
+
 async function main() {
   const board = makeSwitchboard();
   if (kind === 'review') return review(board);
+  if (kind === 'gemini') return gemini(board);
   if (kind === 'status') return status(board);
   if (kind === 'ledger') return ledger(board);
   if (kind === 'cloud-models') {
@@ -92,7 +127,7 @@ async function main() {
     return;
   }
   if (!CHAINS[kind]) {
-    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review <commit, range or plan file>, status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
+    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review <commit, range or plan file>, gemini <question file> [commit or range], status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
     process.exitCode = 1;
     return;
   }

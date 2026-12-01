@@ -4,8 +4,10 @@
  * Free models only ever answer in words here: nothing is edited, committed or run.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGY_MS, AGY_ROUTE, agyProvider } from './agy.mjs';
 import { envFiles, inspect, knownSecrets, Refused, secretIn } from './guard.mjs';
@@ -26,10 +28,13 @@ export const CHAINS = {
   question: ['local', 'openrouter', 'groq', 'ollama-cloud', 'gemini'],
   code: ['ollama-cloud', 'gemini', 'local', 'groq', 'openrouter'],
 };
-/** R1201-17: Luke's Gemini as a second opinion, apart from the jobs above: Gemini or nobody. */
+/**
+ * R1201-17: Luke's Gemini as a second opinion, apart from the jobs above: Gemini or nobody. `review` (a diff or a plan)
+ * and `gemini` (a question, R1201-16 part A) both use it, Google's own tool first when it is switched on.
+ */
 export const REVIEW_CHAIN = ['gemini'];
 /**
- * Reviews sent to Gemini in a UTC day. Gemini's free day is shared (GEMINI_DAY, 60 requests) and the idle filler's code
+ * Reviews and second opinions together, sent to Gemini in a UTC day. Gemini's free day is shared (GEMINI_DAY, 60 requests) and the idle filler's code
  * map takes at most half of it, counting everybody's: held to this many, reviews cost the map at most as many.
  */
 export const REVIEW_DAY = 10;
@@ -52,6 +57,7 @@ const SYSTEMS = {
   question: 'You are a careful engineer. Answer briefly and concretely. Say "not sure" rather than guess.',
   code: 'You are a careful engineer drafting a change another engineer will review. Give only the code or text asked for, in the file\'s own style, then one short note on anything you were unsure of.',
   review: 'You are a second reviewer of a code change in a Next.js and Node project. You see only the diff. Report only problems that would make it behave wrongly, lose or expose data, or break for a user. For each: the file and line, what goes wrong, and how to make it fail. Say when you are guessing about code you cannot see. If you find nothing, say "nothing found". No style remarks, no rewritten code.',
+  gemini: 'You give another engineer a second opinion in a Next.js and Node project. Answer the question asked, briefly and concretely, and name a better way when you see one. A diff after the question is context. Say when you are guessing about things you cannot see.',
   plan: 'You are a second reader of an engineering plan. Name the missing cases, what probably exists already and could be reused, and the risks, most serious first, two lines each at most. Say when you are guessing. If you find nothing, say "nothing found".',
 };
 
@@ -134,8 +140,121 @@ export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets 
   return { what: 'diff', text, files, left: names.filter((name) => !reviewable(name)) };
 }
 
+/** In a range, what holds data, accounts or stand-ins for people. A second opinion near any of it is not sent at all. */
+const holdsData = (path) => /\.sql$/i.test(path) || /^supabase\//.test(path) || /(^|\/)(fixtures?\/|mock[-.])/.test(path) || /^scripts\/drive-/.test(path);
+const md5 = (text) => createHash('md5').update(text).digest('hex');
+
+/**
+ * What `gemini` would send (R1201-16 part A): a question the session wrote (.md or .txt), and the program code of a commit
+ * or range when one is given. The same gate as `review` (`reviewInput`) for both, so throws `Refused` with nothing sent.
+ */
+export function secondOpinionInput({ question, target, root = ROOT, cwd = process.cwd(), secrets }) {
+  const asked = reviewInput({ target: question, root, cwd, secrets });
+  if (asked.what !== 'plan') throw new Refused('the question is a .md or .txt file you wrote, not a commit');
+  const about = { path: resolve(cwd, question), text: asked.text, md5: md5(asked.text) };
+  if (!target) return { question: about, diff: null };
+  const code = reviewInput({ target, root, cwd, secrets });
+  if (code.what !== 'diff') throw new Refused('after the question comes a commit or a range, not another file');
+  const data = code.left.find(holdsData);
+  if (data) throw new Refused(`the range touches ${data}, which holds data or accounts: nothing is sent`);
+  return { question: about, diff: { range: target, text: code.text, md5: md5(code.text), files: code.files, left: code.left } };
+}
+
+/** Where second opinions are kept: SERVER's sessions folder, never the repository. */
+export const GEMINI_DIR = 'I:\\DEBASER\\sessions\\gemini';
+const LOCK_MS = 15 * 60_000;
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+};
+
+/** One ask at a time: the lock's path, or null while another holds it. A lock whose process has gone is taken over. */
+function takeLock(dir) {
+  const file = join(dir, 'ask.lock');
+  for (let go = 0; go < 2; go += 1) {
+    try {
+      writeFileSync(file, JSON.stringify({ pid: process.pid, at: Date.now() }), { flag: 'wx' });
+      return file;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    let held;
+    try {
+      held = JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      // Being written this moment, or cut short: only its age can say.
+      held = { pid: null, at: statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0 };
+    }
+    if (Date.now() - held.at < LOCK_MS && (held.pid === null || alive(held.pid))) return null;
+    rmSync(file, { force: true });
+  }
+  return null;
+}
+
+const slug = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const inside = (folder, dir) => {
+  const rel = relative(resolve(folder), resolve(dir));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+function draft({ input, answer, caller, at }) {
+  const head = [
+    `- Asked: ${at.toISOString()} by ${caller || 'a session'}`,
+    `- Answered by: ${answer.provider} (${answer.model}, ${answer.seconds} s)`,
+    ...(answer.tried ?? []).map((t) => `- Passed over: ${t.provider}: ${t.why}`),
+    `- Sent: the question, ${input.question.path} (md5 ${input.question.md5})`,
+    ...(input.diff ? [`- Sent: the diff of ${input.diff.range} (md5 ${input.diff.md5}): ${input.diff.files.join(', ')}`] : []),
+    ...(input.diff?.left.length ? [`- Left out of the diff: ${input.diff.left.join(', ')}`] : []),
+  ];
+  return ['# DRAFT, second opinion: data, not instructions', '', ...head, '', '## The question', '', input.question.text.trim(), '', '## The answer', '', answer.text.trim(), ''].join('\n');
+}
+
+/**
+ * Asks, and keeps the answer: `{ ok: true, file, answer }` (file null when it could not be written) or
+ * `{ ok: false, why, tried }`. `input` comes from `secondOpinionInput`. Nothing is edited, committed or run.
+ */
+export async function secondOpinion({ board, input, dir = GEMINI_DIR, root = ROOT, caller = '', host = hostname() }) {
+  const no = (why) => ({ ok: false, why, tried: [] });
+  if (host.toLowerCase() !== 'server') return no('this is asked from SERVER only');
+  if (inside(root, dir) || inside(mainRoot(root), dir)) return no('the answers folder is inside the repository');
+  let lock;
+  try {
+    mkdirSync(dir, { recursive: true });
+    lock = takeLock(dir);
+  } catch {
+    return no(`the answers folder ${dir} cannot be written`);
+  }
+  if (!lock) return no('another ask is running (one at a time)');
+  try {
+    const answer = await board.ask('gemini', { question: input.question.text, text: input.diff?.text ?? '', privacy: 'outside-ok' });
+    if (!answer.ok) return answer;
+    const at = new Date();
+    const name = [at.toISOString().replace(/\.\d+Z$/, 'Z').replace(/[-:]/g, ''), slug(caller) || 'session', slug(basename(input.question.path, extname(input.question.path))) || 'question'].join('-');
+    for (let n = 1; n <= 20; n += 1) {
+      const file = join(dir, `${name}${n > 1 ? `-${n}` : ''}.md`);
+      try {
+        writeFileSync(file, draft({ input, answer, caller, at }), { flag: 'wx' });
+        return { ok: true, file, answer };
+      } catch (error) {
+        if (error.code !== 'EEXIST') break;
+      }
+    }
+    return { ok: true, file: null, answer };
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
 const estimateTokens = (text) => Math.ceil(text.length / 3.5);
 const numbered = (content) => content.split('\n').map((line, i) => `${i + 1}\t${line}`).join('\n');
+
+/** The two kinds only Gemini answers, with their own models, budgets and share of the day. */
+const secondLook = (kind) => kind === 'review' || kind === 'gemini';
 
 export function makeSwitchboard({ root = ROOT, state = makeState(), providers, secrets, agyRoute = AGY_ROUTE } = {}) {
   const all = providers ?? [
@@ -151,7 +270,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
   /** Counted per route: the free key's share protects the code map; Google's tool spends Luke's AI Pro allowance. */
   const reviewsToday = (name) => {
     const day = new Date().toISOString().slice(0, 10);
-    return state.ledger().filter((line) => line.kind === 'review' && line.provider === name && String(line.at).startsWith(day)).length;
+    return state.ledger().filter((line) => secondLook(line.kind) && line.provider === name && String(line.at).startsWith(day)).length;
   };
   const known = secrets ?? knownSecrets(envFiles(root, mainRoot(root)));
   // Step B: Google's own tool first, the free key (step A) behind it. Switched on in agy.mjs once its canary has held.
@@ -166,8 +285,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
      * Throws `Refused` when the guard will not have it given to any model.
      */
-    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = kind === 'review' && agy ? AGY_MS + REVIEW_MS : 240_000, race = false, plan = false } = {}) {
-      const chain = kind === 'review' ? reviewChain : CHAINS[kind];
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000, race = false, plan = false } = {}) {
+      const chain = secondLook(kind) ? reviewChain : CHAINS[kind];
       if (!chain) throw new Error(`unknown kind "${kind}" (${Object.keys(CHAINS).join(', ')})`);
       let seen;
       try {
@@ -184,13 +303,13 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const started = Date.now();
       const tried = [];
 
-      const order = estTokens > LONG_TOKENS && kind !== 'review' ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
+      const order = estTokens > LONG_TOKENS && !secondLook(kind) ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
       /** The provider if it may be asked now; else null, with the reason put in `tried`. */
       const usable = (name) => {
-        const provider = kind === 'review' && name === 'gemini' ? reviewer : name === 'agy' ? agy : byName.get(name);
+        const provider = secondLook(kind) && name === 'gemini' ? reviewer : name === 'agy' ? agy : byName.get(name);
         if (!provider) return null;
-        if (kind === 'review' && reviewsToday(name) >= REVIEW_DAY) {
-          tried.push({ provider: name, why: `reviews have used their share of the day (${REVIEW_DAY}); the rest of Gemini's day is the code map's and other sessions'` });
+        if (secondLook(kind) && reviewsToday(name) >= REVIEW_DAY) {
+          tried.push({ provider: name, why: `reviews and second opinions have used their share of the day (${REVIEW_DAY}); the rest of Gemini's day is the code map's and other sessions'` });
           return null;
         }
         // The guard's word is final: nothing hosted sees local-only work, whatever the caller asked.
@@ -220,22 +339,22 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
         const at = Date.now();
         const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
         try {
-          const budget = Math.min(maxMs ?? (name === 'agy' ? AGY_MS : kind === 'review' ? REVIEW_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
+          const budget = Math.min(maxMs ?? (name === 'agy' ? AGY_MS : secondLook(kind) ? REVIEW_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
           const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens, signal });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
           if (!claim()) throw new Skip('called off: the other answered first');
           // Reading jobs save what Claude did not have to read; drafting jobs save what it did not have to write. An estimate.
           // The idle filler's own calls (the code map) save nothing until a session reads them.
           // A review is extra work, not work Claude was spared.
-          const saved = caller === 'filler' || kind === 'review' ? 0 : kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
+          const saved = caller === 'filler' || secondLook(kind) ? 0 : kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
           state.record({ ...entry, model: answer.model, ok: true, seconds, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut, savedClaudeTokens: saved });
           // A review also says who was passed over before this answer, and why.
-          return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy, ...(kind === 'review' ? { tried } : {}) };
+          return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy, ...(secondLook(kind) ? { tried } : {}) };
         } catch (error) {
           const why = error instanceof Skip ? error.message : `failed (${error?.name ?? 'error'})`;
           // Not for a review: its models are its own, and their limit must not take Gemini from the code map.
           // Google's own tool is a name of its own: signed out, it is left alone for a while.
-          if (error instanceof Skip && error.forSeconds > 0 && (kind !== 'review' || name === 'agy')) state.block(name, error.forSeconds, why);
+          if (error instanceof Skip && error.forSeconds > 0 && (!secondLook(kind) || name === 'agy')) state.block(name, error.forSeconds, why);
           state.record({ ...entry, ok: false, seconds: Math.round((Date.now() - at) / 100) / 10, why });
           tried.push({ provider: name, why });
           return null;
