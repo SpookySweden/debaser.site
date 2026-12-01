@@ -92,6 +92,14 @@ working sessions' status notes.
   most are still only suspicions) and LORE (nightly when it changed; contradictions only,
   never an edit; the LORE folder held no documents on 2026-11-30, so it reads NOTHING YET). No database table: it reads
   `I:\DEBASER\free-models` and `I:\DEBASER\sessions` and asks again every 30 seconds while open. Not in any menu.
+- FOR YOU for an account with nothing to go on yet (R1130-58, VISITOR 26; live 2026-12-01, the short line from the follow-up
+  commit): once the history, browser taste and lessons have ALL answered and hold nothing, DISCOVER says "NOTHING TO GO ON YET.
+  OPEN, PLAY OR READ A FEW THINGS AND THESE PICKS LEARN FROM THEM." and, when a song somebody has played or an open room with
+  something on leads, adds "FIRST, WHAT PEOPLE HERE ARE PLAYING." SONGS (played ones, most played first) and OPEN ROOMS (rooms with
+  something on first) then go first: an order, never a number, nothing new read (`music_play_counts`, live rooms). A read that
+  failed is never taken for "nothing". MEDIA and BOOKS stay the daily sampler. Rule: `app/lib/recommender/cold-start.ts`;
+  `Temp/check-for-you-cold.cjs` (red first); drive `scripts/drive-for-you-cold.cjs` (mock). Not proved: the SONGS order (the mock has
+  no songs), the failure wiring (the mock cannot make a read fail), a signed-in look on the live site.
 
 ## Sessions now
 Since 2026-11-30 the board is the current picture, not this paragraph: `npm run board` (one card per request of
