@@ -109,11 +109,15 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <CatCursor />
         {/* The AQUARIUM background, fixed under everything while it is the chosen one (PREFERENCES, BACKGROUND). Outside the
             providers on purpose: nothing it shows depends on who is signed in, and nothing above it may make a layer of its own. */}
-        <Aquarium />
-        {/* ...and the simulated ones (SAND and the rest, SPEC-backgrounds.md), the same way: only the chosen one is drawn. */}
-        {/* FLUID runs its world on a thread of its own where it can (PERF 1b): this tells the backgrounds how to start it. */}
-        <BackdropThreads />
-        <Backdrops />
+        {/* Left out on the phone's own screens under /m, which draw flat paper over them: they would only run unseen
+            (SPEC-android-app.md, "Moving backgrounds stay off"). DesktopOnly adds no element of its own. */}
+        <DesktopOnly>
+          <Aquarium />
+          {/* ...and the simulated ones (SAND and the rest, SPEC-backgrounds.md), the same way: only the chosen one is drawn. */}
+          {/* FLUID runs its world on a thread of its own where it can (PERF 1b): this tells the backgrounds how to start it. */}
+          <BackdropThreads />
+          <Backdrops />
+        </DesktopOnly>
 
         <AuthProvider>
           {/* Moderation (SPEC-moderation.md): moderator or not, banned or not, and whom the reader has blocked. */}
@@ -219,10 +223,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                           inside the customiser: the shelf outlives the window that opened it. */}
                       <CharacterBrowserWindow />
 
-                      {/* The one video playing (SPEC-floating-player.md): above every page, so it never reloads as
-                          the reader walks the site. It sits over its row's box, or floats in a corner. */}
-                      <FloatingPlayer />
                       </DesktopOnly>
+                      {/* The one video playing (SPEC-floating-player.md): above every page, so it never reloads as
+                          the reader walks the site. It sits over its row's box, or floats in a corner. Kept on the phone's
+                          screens too: your room's videos play in it (MusicRoomKeeper), so leaving it out there would stop them. */}
+                      <FloatingPlayer />
                       {/* Your place on each page, for the arrows in the nav. Draws nothing. */}
                       <SiteHistoryKeeper />
                       {/* Settings that follow the account (SPEC-forum-v3.md, F1B): tells the sync who is signed in. Draws nothing. */}
