@@ -179,7 +179,10 @@ folder (`local_4199eda8-…`): `node "<that folder>\heavy-step.cjs" <GROUP> -- <
 holds the turn (a wrapper script), runs at once under it, or on a worker; a speed step (`--alone`) that waits for its
 worker lends SERVER's turn to the queue at once and takes it back, first in line, before your job carries on (2026-12-01,
 card R1201-01: STARFIELD's wrapper held the turn 21 minutes with nothing running; the tool before it:
-`heavy-step.before-lend.cjs`). Live steps: `--live`
+`heavy-step.before-lend.cjs`). A lent turn is in `heavy-step.lock.lent` (`--who` shows it); if the lending step is killed,
+its job's own heavy-step takes it back within seconds; a claim lent and then `--release`d is not taken back, but a claim
+whose lending step was killed outright is simply gone (claim again). A job that lends in a loop goes first once each time.
+`--live`/`--live-check` steps inside your own job's turn run at once too, after the live gap. Live steps: `--live`
 (browser on the live site, 10 minutes apart) or `--live-check` (live database, no browser, 2 minutes). `--who` says who
 has the turn; never delete a lock by hand. A wait can be long: run it in the background and carry on. Cheap steps need
 no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-only `db`.
