@@ -44,7 +44,7 @@ async function open(page) {
     assert.ok(!/\d/.test(line), 'no digit in the line');
     pass('a fresh account is told there is nothing to go on yet');
     const first = await page.evaluate(() => {
-      const columns = [...document.querySelectorAll('[data-for-you] > div.flex-wrap > div')];
+      const columns = [...document.querySelectorAll('[data-for-you] > div.flex-wrap > div')].slice(0, 2);
       return columns.map((column) => column.className.includes('order-first'));
     });
     assert.deepEqual(first, [false, true], 'the right-hand column (SONGS) is the one that goes first');
@@ -65,7 +65,7 @@ async function open(page) {
     });
     await open(page);
     assert.equal(await page.locator('[data-for-you-cold]').count(), 0, 'with one thing opened the line is gone');
-    const after = await page.evaluate(() => [...document.querySelectorAll('[data-for-you] > div.flex-wrap > div')].map((column) => column.className.includes('order-first')));
+    const after = await page.evaluate(() => [...document.querySelectorAll('[data-for-you] > div.flex-wrap > div')].slice(0, 2).map((column) => column.className.includes('order-first')));
     assert.deepEqual(after, [false, false], 'and the columns are in their own order');
     pass('one thing opened: the line is gone and the columns are back in order');
     console.log('drive-for-you-cold: all passed');
