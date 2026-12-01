@@ -52,6 +52,7 @@ import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
 import { AllKey, Chunk, useChunks } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueRunePages from './LeagueRunePages';
 import StatLabel from './LeagueStat';
 
 const DRAFT_KEY = 'debaser.leaguebot.build.draft.v1';
@@ -102,7 +103,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   const [sideA, setSideA] = useState('');
   const [sideB, setSideB] = useState<string | null>(null);
   const [worthId, setWorthId] = useState<number | null>(null);
-  const chunks = useChunks('build', who, [{ id: 'plan' }, { id: 'spikes' }, { id: 'versus', mark: String(saved.length) }, { id: 'worth' }], ['plan']);
+  const chunks = useChunks('build', who, [{ id: 'plan' }, { id: 'spikes' }, { id: 'versus', mark: String(saved.length) }, { id: 'worth' }, { id: 'runes' }], ['plan']);
   const book = useMemo(() => (data ? itemBook(data) : null), [data]);
   const rates = useMemo(() => (data ? statRates(data) : null), [data]);
   // A press that changes which keys a row has (an item moved or taken out, a saved build deleted) says here where the
@@ -678,6 +679,10 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
             <p className="text-label text-ink">RAW STATS ONLY. WHAT AN ITEM DOES (ITS PASSIVES AND ACTIVES), AND LIFE STEAL, REGENERATION AND TENACITY, ARE NOT PRICED.</p>
           </div>
         ) : null}
+      </Chunk>
+
+      <Chunk tab="build" id="runes" title="RUNE PAGES" note="made, named and saved like in the game, in this browser only" chunks={chunks}>
+        <LeagueRunePages paths={data.runePaths} />
       </Chunk>
     </div>
   );

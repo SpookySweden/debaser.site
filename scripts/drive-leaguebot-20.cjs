@@ -28,6 +28,10 @@
  *      press, an empty box and a player nobody has heard of each end in words, a second player sets the two side by
  *      side (one sentence first, the keyboard stays in the box, nothing above moves), SWAP, and nothing of the second
  *      player is kept in the browser;
+ *   4f. RUNE PAGES on BUILD (R1201-36), by keyboard alone: a page named, its paths, keystone, rows and shards chosen,
+ *      two runes of one row in the second path take each other's place, SAVE refuses a page with a place left empty
+ *      and says which, then saves it; after a reload it is there; COPY names the copy; REMOVE takes two presses and
+ *      gives the keyboard to NEW PAGE;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -593,7 +597,7 @@ async function drive() {
     const opened = await buildLine();
     check(/^.+ at level 11 with no items yet: pick up to 6\.$/.test(opened), `BUILD opens with one sentence: "${opened}"`);
     const buildChunks = await page.locator('[data-leaguebot-build] [data-chunk]').evaluateAll((list) => list.map((el) => el.getAttribute('data-chunk')));
-    check(buildChunks.join(' ') === 'build:plan build:spikes build:versus build:worth', `four sections, the planner open: ${buildChunks.join(' ')}`);
+    check(buildChunks.join(' ') === 'build:plan build:spikes build:versus build:worth build:runes', `five sections, the planner open: ${buildChunks.join(' ')}`);
     check((await page.locator('[data-build-slot="empty"]').count()) === 6, 'six places, all EMPTY');
 
     // Focus is on the BUILD tab's key (clicked above): from here, Tab and the keyboard alone.
@@ -897,6 +901,71 @@ async function drive() {
     await page.locator('[data-two-players]').waitFor({ timeout: 30000 }).catch(() => {});
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with the two players side by side');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-duo-dark-1366.png'), fullPage: true });
+
+    console.log('4f. RUNE PAGES on BUILD (R1201-36), by keyboard');
+    await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.runepages.mock.v1'));
+    await openPlayer(page);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    const runesSaid = () => oneLine('[data-runes-said]');
+    const runesOn = (selector) => page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
+    const openRunes = async () => {
+      if ((await page.locator('[data-rune-pages]').count()) > 0 && (await page.locator('[data-rune-pages]').isVisible())) return 1;
+      return openByKey('#lb-build-runes-key', 400);
+    };
+    check((await openRunes()) > 0 && (await page.locator('[data-rune-pages]').isVisible()), 'BUILD: Tab reaches RUNE PAGES, the last section, and Enter opens it');
+    await page.locator('[data-runes-first-path]').first().waitFor({ timeout: 30000 }).catch(() => {});
+    const pathCount = await page.locator('[data-runes-first-path]').count();
+    check(pathCount >= 5 && /NONE YET/.test(await oneLine('[data-runes-saved]')), `Riot's paths are offered (${pathCount}) and no page is saved yet`);
+    check((await tabTo(page, '[data-runes-name]', 30)) > 0, 'Tab reaches the NAME field');
+    await page.keyboard.type('Drive page');
+    check((await tabTo(page, '[data-runes-first-path]', 3)) > 0, 'Tab goes on to the first path keys');
+    await page.keyboard.press('Enter');
+    check(/is the first path/.test(await runesSaid()) && (await page.locator('[data-runes-row="first:0"] [data-runes-rune]').count()) >= 3, `Enter chooses it and its keystones appear: "${await runesSaid()}"`);
+    for (const row of [0, 1, 2, 3]) {
+      const reached = (await tabTo(page, `[data-runes-row="first:${row}"] [data-runes-rune]`, 20)) > 0;
+      await page.keyboard.press('Enter');
+      check(reached && (await runesOn('[aria-pressed="true"]')), `Tab and Enter choose ${row === 0 ? 'a keystone' : `a rune of row ${row}`} (the key says it is pressed)`);
+    }
+    check((await tabTo(page, '[data-runes-second-path]', 20)) > 0, 'Tab goes on to the second path keys, past the first path, which cannot be chosen twice');
+    await page.keyboard.press('Enter');
+    check(/is the second path/.test(await runesSaid()), `Enter chooses the second path: "${await runesSaid()}"`);
+    await tabTo(page, '[data-runes-row="second:1"] [data-runes-rune]', 20);
+    await page.keyboard.press('Enter');
+    await tabTo(page, '[data-runes-row="second:1"] [data-runes-rune]', 3);
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-runes-row="second:1"] [aria-pressed="true"]').count()) === 1 && /1 chosen/.test(await oneLine('[data-runes-check]')), 'two runes of one row in the second path: the second takes the first one\'s place, and it says 1 chosen');
+    await tabTo(page, '[data-runes-row="second:2"] [data-runes-rune]', 6);
+    await page.keyboard.press('Enter');
+    check((await tabTo(page, '[data-runes-save]', 30)) > 0, 'Tab goes on, past the shards, to [ SAVE ]');
+    await page.keyboard.press('Enter');
+    check(/^NOT SAVED: Choose a shard for shard row 1\. \(and 2 more below\)$/.test(await runesSaid()) && (await page.locator('[data-runes-page]').count()) === 0, `SAVE with the shards empty saves nothing and says why: "${await runesSaid()}"`);
+    check((await backTo(page, '[data-runes-row="shard:0"] [data-runes-shard]', 12)) > 0, 'Shift+Tab goes back to the first shard row');
+    await page.keyboard.press('Enter');
+    for (const row of [1, 2]) {
+      await tabTo(page, `[data-runes-row="shard:${row}"] [data-runes-shard]`, 6);
+      await page.keyboard.press('Enter');
+    }
+    check((await page.locator('[data-runes-left="0"]').count()) === 1 && /^READY TO SAVE/.test(await oneLine('[data-runes-left]')), `nothing left: "${await oneLine('[data-runes-left]')}"`);
+    await tabTo(page, '[data-runes-save]', 6);
+    await page.keyboard.press('Enter');
+    check(/^Saved as Drive page: 1 of 20/.test(await runesSaid()) && (await page.locator('[data-runes-page="p1"]').count()) === 1, `Enter on SAVE keeps it: "${await runesSaid()}"`);
+    check(await runesOn('[data-runes-save]'), 'the keyboard stays on [ SAVE ]');
+    await openPlayer(page);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    await openRunes();
+    await page.locator('[data-runes-page="p1"]').waitFor({ timeout: 20000 }).catch(() => {});
+    check(/DRIVE PAGE/.test(await oneLine('[data-runes-page="p1"]')), 'after a reload the page is there: it is kept in this browser');
+    check((await tabTo(page, '[data-runes-copy="p1"]', 400)) > 0, 'Tab reaches its [ COPY ]');
+    await page.keyboard.press('Enter');
+    check((await runesSaid()) === 'Copied as Drive page (2).' && (await page.locator('[data-runes-page]').count()) === 2, `Enter copies it under a new name: "${await runesSaid()}"`);
+    check((await tabTo(page, '[data-runes-remove="p2"]', 8)) > 0, 'Tab reaches the copy\'s [ REMOVE ]');
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-runes-page]').count()) === 2 && /PRESS AGAIN/.test(await oneLine('[data-runes-remove="p2"]')), 'one press only asks again: the copy is still there');
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-runes-page]').count()) === 1 && (await runesSaid()) === 'Drive page (2) removed.', 'the second press removes it');
+    check(await runesOn('[data-runes-new]'), 'and the keyboard is on [ NEW PAGE ], not at the top of the page');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with RUNE PAGES open');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-runes-dark-1366.png'), fullPage: true });
 
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });

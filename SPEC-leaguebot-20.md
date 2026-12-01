@@ -440,7 +440,7 @@ Word for word, then what each means for the build:
   game carries the looked-up player's three shards: REAL in REVIEW and TIME games; the 100-game list: shards unknown.
 - None of these answers is an OK for a database change, a route, a host or a package.
 
-## Rune pages (R1201-36; the rules and the saving are built, the page on BUILD is not yet)
+## Rune pages (R1201-36; built: the rules, the saving and the RUNE PAGES section on BUILD)
 LUKE, 2026-12-01: "under build now include a rune page, where you can set rune pages that are saveable and nameable
 like in the game". The brief: `I:\DEBASER\sessions\briefs\leaguebot-runes-brief.md`; the scout and the six questions
 that wait on him: `I:\DEBASER\sessions\handovers\leaguebot-runes-scout.md`. Nothing below depends on an answer.
@@ -461,11 +461,19 @@ that wait on him: `I:\DEBASER\sessions\handovers\leaguebot-runes-scout.md`. Noth
   own key): up to 20 pages, each with a place of its own, so a page can be renamed, copied (`NAME (2)`) and removed.
   What comes back from storage is a whole page or nothing; a page kept from an older patch is read by the same
   rules, so a rune Riot has since moved or removed is said in words, never drawn as a number.
-- **Proof:** `Temp/check-leaguebot-20-runes.cjs` (24 parts), red first on 14 broken behaviours.
+- **On the page** (`app/components/LeagueRunePages.tsx`): RUNE PAGES is the last section of BUILD, folded like the
+  rest. Saved pages first (OPEN, COPY, REMOVE; REMOVE asks once more, anything else keeps the page), then NEW PAGE and
+  the page being made: its name, the first path and its four rows, the second path and its three rows, the three shard
+  rows (words only), then what is left before it can be saved, in sentences, and SAVE. Every rune is a key with Riot's
+  own picture beside its name (decorative; the name is the meaning); what a press did is said in a two-line status
+  box a screen reader hears. Until Riot's rune list has loaded, the section says so and offers no key.
+- **Proof:** `Temp/check-leaguebot-20-runes.cjs` (28 parts, incl. the section on screen),
+  `Temp/check-leaguebot-20-build.cjs` (BUILD's five sections in order), red first on 19 broken behaviours; drive step
+  4f makes, refuses, completes, saves, reloads, copies and removes a page by keyboard alone.
 - **Defaults taken (mine):** 20 pages; no two pages of one name (the list stays unambiguous for a keyboard and a
-  screen reader; the game itself allows it); choosing a first path that is the second one empties the second path.
-- **Left:** the RUNE PAGES section on BUILD (Riot's icons through `LeagueIcon`, every key by keyboard, remove in two
-  presses), its render check and drive step; then item sets (R1201-37) on the same saving.
+  screen reader; the game itself allows it); choosing a first path that is the second one empties the second path;
+  RUNE PAGES sits last on BUILD, below what the planner already showed.
+- **Left:** item sets (R1201-37) on the same saving.
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is

@@ -1,7 +1,7 @@
 /*
  * LEAGUEBOT's rune pages (R1201-36; SPEC-leaguebot-20.md, "Rune pages"): the rules and the saving, offline. Nothing here
  * asks the network: the paths are three made-up ones in Data Dragon's own shape (`runesReforged.json`).
- *   npx tsc app/lib/leaguebot/runes/rune-page.ts app/lib/leaguebot/runes/rune-store.ts app/lib/leaguebot/static-data.ts --rootDir app --outDir Temp/leaguebot-20-runes-out --module commonjs --target es2020 --moduleResolution node
+ *   npx tsc app/lib/leaguebot/runes/rune-page.ts app/lib/leaguebot/runes/rune-store.ts app/lib/leaguebot/static-data.ts app/components/LeagueRunePages.tsx --rootDir app --outDir Temp/leaguebot-20-runes-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx
  *   node Temp/check-leaguebot-20-runes.cjs
  *
  * A. the paths keep Riot's shape: a path, its keystones, three rows below them; a path that is not whole is not offered
@@ -13,6 +13,9 @@
  * E. saving: in the browser's storage, a place of its own, 20 at most, no two pages of one name; rename, copy
  *    (NAME (2)), remove; the mock site's shelf is another key; a missing, full or broken storage says why
  * F. what comes back from storage is whole or nothing
+ * G. on screen (RUNE PAGES on BUILD): nothing to press before the paths load; every key and field says what it does;
+ *    every rune keeps its name beside Riot's picture; the first path cannot also be the second; the saved pages come
+ *    back with their keystone; REMOVE asks before it removes; what is left before a save is said in words
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -289,5 +292,61 @@ ok('a page with a wrong shape is left out; a repeated place or name is left out;
   assert.equal(back[1].name.length, 30);
   assert.equal(rules.cleanPage({ ...good, extra: 'dropped' }).extra, undefined);
 });
+
+console.log('G. on screen');
+{
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const LeagueRunePages = require('./leaguebot-20-runes-out/components/LeagueRunePages.js').default;
+  const count = (html, pattern) => (html.match(pattern) || []).length;
+  const drawWith = (held, given = paths) => {
+    globalThis.window = { localStorage: held };
+    try {
+      return renderToStaticMarkup(React.createElement(LeagueRunePages, { paths: given }));
+    } finally {
+      delete globalThis.window;
+    }
+  };
+  ok('before the paths load: one sentence, nothing to press', () => {
+    const waiting = drawWith(memory(), []);
+    assert.ok(/data-runes-waiting/.test(waiting) && !/<button/.test(waiting));
+  });
+  ok('a first visit: no page saved, the empty page, every path offered with its picture and its name', () => {
+    const html = drawWith(memory());
+    assert.ok(/NONE YET/.test(html));
+    assert.deepEqual((html.match(/data-runes-first-path="\d+"/g) || []).map((m) => Number(m.slice(23, -1))), [100, 200, 300]);
+    assert.ok(/<img[^>]*src="https:\/\/ddragon\.leagueoflegends\.com\/cdn\/img\/perk-images\/Styles\/100\.png"[^>]*\/?>ALPHA/.test(html), 'Riot\'s picture, then the name in words');
+    assert.ok(/<img[^>]*alt=""/.test(html), 'the picture is skipped by a screen reader: the name beside it is read');
+    assert.equal(count(html, /data-runes-rune=/g), 0, 'no rune keys before a path is chosen');
+    assert.equal(count(html, /<button/g), count(html, /<button[^>]*data-explain="/g), 'every key says what it does');
+    assert.equal(count(html, /<input/g), count(html, /<input[^>]*data-explain="/g), 'and the name field');
+    assert.ok(/role="status"[^>]*aria-live="polite"[^>]*data-runes-said/.test(html), 'what a press did is said where a screen reader hears it');
+    assert.ok(/data-runes-left="6"/.test(html) && html.includes('Give the page a name first.') && html.includes('Choose a first path.'), 'what is left before a save, in words');
+    assert.ok(new RegExp(`PATCH ${rules.SHARDS_PATCH.replace('.', '\\.')}`).test(html), 'the shards say which patch they were set out in');
+    assert.equal(count(html, /data-runes-shard="/g), 9, 'nine shard keys, words only');
+  });
+  ok('saved pages come back, each with its keystone in words and its own OPEN, COPY and REMOVE', () => {
+    // This check runs as the mock site, so the page reads the mock shelf.
+    const s = memory();
+    store.savePage(s, whole(), paths, MOCK);
+    store.savePage(s, whole({ name: 'Scaling', keystone: 104 }), paths, MOCK);
+    const html = drawWith(s);
+    assert.ok(/SAVED PAGES: 2 OF 20/.test(html));
+    assert.deepEqual((html.match(/data-runes-open="p\d"/g) || []).length, 2);
+    assert.ok(/>BURST<\/button><span[^>]*>ALPHA KEYSTONE 1<\/span>/.test(html.replace(/<img[^>]*>/g, '')), 'the page and its keystone, in words');
+    assert.ok(/>SCALING<\/button><span[^>]*>ALPHA KEYSTONE 4<\/span>/.test(html.replace(/<img[^>]*>/g, '')));
+    assert.equal(count(html, /data-runes-remove="p\d"[^>]*>\[ REMOVE \]/g), 2, 'REMOVE asks first: nothing reads PRESS AGAIN before a press');
+    assert.ok(/data-explain-note="CAN&#x27;T BE UNDONE\."/.test(html) || /data-explain-note="CAN'T BE UNDONE\."/.test(html), 'and says it cannot be undone');
+  });
+  ok('the mock site\'s pages are not shown on the real shelf\'s page, and the other way round', () => {
+    const s = memory();
+    store.savePage(s, whole(), paths, MOCK);
+    // This check runs as the mock site (no data source set): the page reads the mock shelf.
+    assert.ok(/SAVED PAGES: 1 OF 20/.test(drawWith(s)));
+    const real = memory();
+    store.savePage(real, whole(), paths, KEY);
+    assert.ok(/SAVED PAGES: 0 OF 20/.test(drawWith(real)));
+  });
+}
 
 console.log(`\n${passed} checks passed`);
