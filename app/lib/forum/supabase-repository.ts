@@ -98,6 +98,17 @@ const THREADS_TABLE = 'forum_threads';
 const COMMENTS_TABLE = 'forum_comments';
 const PINS_TABLE = 'forum_pins';
 const THREAD_SELECT = `*, ${COMMENTS_TABLE}(*)`;
+/**
+ * What the board reads of every post and reply, by name (R1130-53: the read was `*`, which also carried columns nothing on the
+ * board shows: hidden_by, watch_room_id, privacy_at_write). These are the fields of ThreadRow and CommentRow, which toThread and
+ * toComment read: a column the board starts to show has to be added here, and the board read falls back to `*` once if the
+ * database has no such column (see `readBoard`).
+ */
+const BOARD_THREAD_COLUMNS = 'id,title,body,author_id,author_label,anchor_kind,anchor_id,anchor_label,tags,media_src,media_alt,media_width,media_height,track,created_at,hidden_at,hidden_reason';
+const BOARD_COMMENT_COLUMNS = 'id,thread_id,body,author_id,author_label,tags,parent_id,media_src,media_alt,media_width,media_height,track,created_at,hidden_at,hidden_reason';
+const BOARD_SELECT = `${BOARD_THREAD_COLUMNS}, ${COMMENTS_TABLE}(${BOARD_COMMENT_COLUMNS})`;
+/** Postgres's "column does not exist", as PostgREST passes it on. */
+const MISSING_COLUMN = '42703';
 
 type CommentRow = {
   id: string;
@@ -340,18 +351,27 @@ class SupabaseForumRepository implements ForumRepository {
     return ((data ?? []) as { thread_id: string; on_day: string; messages: number | string }[]).map((row) => privateRecordThread(row.thread_id, row.on_day, Number(row.messages)));
   }
 
-  async listThreads(): Promise<ForumThread[]> {
-    const banned = await this.bannedAuthorIds();
-
-    const { data, error } = await this.client()
-      .from(THREADS_TABLE)
-      .select(THREAD_SELECT)
-      .order('created_at', { ascending: false });
+  /**
+   * Every post with its replies, by the columns the board reads. A database that lacks one of them (an older copy, a later
+   * rename) answers 42703: the read is then made once more with `*`, as it was before the list was named. Any other failure
+   * stops the board as it always did.
+   */
+  private async readBoard(): Promise<ThreadRow[]> {
+    const ask = (select: string) => this.client().from(THREADS_TABLE).select(select).order('created_at', { ascending: false });
+    let { data, error } = await ask(BOARD_SELECT);
+    if (error !== null && error.code === MISSING_COLUMN) ({ data, error } = await ask(THREAD_SELECT));
 
     if (error !== null) throw new Error(`forum thread select failed: ${error.message}`);
 
-    const threads = ((data ?? []) as ThreadRow[]).map((row) => toThread(row, banned));
-    return [...threads, ...(await this.privateRecords())].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    return (data ?? []) as unknown as ThreadRow[];
+  }
+
+  /** The three reads the board needs go out together (R1130-53: they went one after another, and a member waited for all three). */
+  async listThreads(): Promise<ForumThread[]> {
+    const [banned, rows, records] = await Promise.all([this.bannedAuthorIds(), this.readBoard(), this.privateRecords()]);
+
+    const threads = rows.map((row) => toThread(row, banned));
+    return [...threads, ...records].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }
 
   async createThread(input: CreateThreadInput): Promise<ForumThread> {
