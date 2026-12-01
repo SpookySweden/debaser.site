@@ -174,8 +174,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   kept in this browser), SPIKES BY MINUTE, TWO BUILDS SIDE BY SIDE, WHAT AN ITEM IS WORTH. Proved on a local mock
   server by keyboard (`scripts/drive-leaguebot-20.cjs`), checks `Temp/check-leaguebot-20-*.cjs`. Known: Riot's file
   for patch 16.23.1 gives every champion 0 attack damage a level, so ATTACK DAMAGE does not grow with level on TIME's
-  and BUILD's panels. Next: push 3a (LANE RACE, WINS AGAINST LOSSES, YOU AGAINST YOURSELF), then the rest; some
-  features are built on the gaming PC's branch and mounted from here.
+  and BUILD's panels. Push 3a is live (2026-12-01, 733f0a70; keyboard not driven yet: its drive waits in SERVER's
+  queue): REVIEW has LANE RACE (you against your lane opponent minute by minute, who led and when), STATS has WINS
+  AGAINST LOSSES and YOU AGAINST YOURSELF (any two parts of your games side by side). With it R1201-28: a visitor's
+  look-ups 20 -> 60 a minute, a refresh of one player once a minute (was two), top players' builds 18 champions an hour
+  (was 6), and LEAGUEBOT now waits 2, 4, 8, 16, 30 minutes on a source that says slow down (`backoff.ts`,
+  `Temp/check-leaguebot-backoff.cjs`). Next: the IMPROVE tab (17 to 20, panels built on the gaming PC's branch,
+  mounted from here), then 12 and 15, then 13, 14, 16.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
