@@ -183,6 +183,9 @@ async function material(page, style, theme) {
     return {
       frameBlur: css(frame)?.backdropFilter, frameBeforeBlur: css(frame, '::before')?.backdropFilter, frameRadius: css(frame)?.borderTopLeftRadius,
       frameImage: css(frame)?.backgroundImage, frameColour: css(frame)?.backgroundColor,
+      frameTop: css(frame)?.borderTopColor, frameBottom: css(frame)?.borderBottomColor, frameShadow: css(frame)?.boxShadow,
+      frameText: css(frame)?.textShadow,
+      keyImage: css(document.querySelector('.key-fill:not(:disabled)'))?.backgroundImage ?? null,
       winBlur: css(win)?.backdropFilter, winBeforeBlur: css(win, '::before')?.backdropFilter, winColour: css(win)?.backgroundColor, winImage: css(win)?.backgroundImage,
       barBlur: css(bar)?.backdropFilter, barBeforeBlur: css(bar, '::before')?.backdropFilter, barPosition: css(bar)?.position,
       barColour: css(bar)?.backgroundColor,
@@ -215,6 +218,10 @@ async function material(page, style, theme) {
     step(seen.winBlur === 'none' && (seen.winBeforeBlur === 'none' || seen.winBeforeBlur === undefined) && alphaOf(seen.winColour) === 1 && /gradient/.test(seen.winImage ?? ''),
       `${tag}: ARCADE is solid glass, no blur, with the sheen (${seen.winColour}; ${seen.winImage})`);
     clear('the music bar', seen.barColour, seen.barBlur, seen.barBeforeBlur);
+    // A window is a frame: five background layers with five sizes. The sheen is the fifth, the whole window; alone it
+    // would take the first layer's size, a 2px stripe under the top edge (code review, 2026-12-01).
+    step(gradients(seen.frameImage) === 5 && gradients(seen.winImage) === 5,
+      `${tag}: the sheen spans the page window and ARCADE, not a hidden stripe (${gradients(seen.frameImage)} and ${gradients(seen.winImage)} layers of 5)`);
     step(seen.frameRadius !== '0px', `${tag}: rounded corners (${seen.frameRadius})`);
     // Painted, not only declared: with its fill the window reads as nearly its own colour; with the fill taken off,
     // what is drawn there is the background itself (which a dark theme's background may happen to match).
@@ -241,6 +248,41 @@ async function material(page, style, theme) {
     step(/conic/.test(seen.titleImage ?? ''), `${tag}: the rules beside the window's title are checkered`);
     step(seen.paneImage === 'none', `${tag}: the page you read on stays solid`);
   }
+  // Step 3. Each: what makes it that material, as the browser computes it on the page window.
+  const solid = () => step(alphaOf(seen.frameColour) === 1, `${tag}: the page window is solid (${seen.frameColour})`);
+  if (style === 'bevel') {
+    step(seen.frameTop !== seen.frameBottom && alphaOf(seen.frameTop) === 1 && alphaOf(seen.frameBottom) === 1,
+      `${tag}: the window is raised, lit along the top and shaded along the foot (${seen.frameTop} / ${seen.frameBottom})`);
+    step(seen.frameRadius === '0px', `${tag}: square corners`);
+    solid();
+  }
+  if (style === 'phosphor') {
+    step(/repeating-linear-gradient/.test(seen.paneImage ?? ''), `${tag}: scanlines across the page`);
+    step((seen.frameShadow ?? 'none') !== 'none' && (seen.frameText ?? 'none') !== 'none', `${tag}: the outline and the words glow (${seen.frameShadow}; ${seen.frameText})`);
+    step(/linear-gradient/.test(seen.frameImage ?? ''), `${tag}: the notched outline stays`);
+    solid();
+  }
+  if (style === 'blueprint') {
+    step(/repeating-linear-gradient/.test(seen.frameImage ?? ''), `${tag}: the outline is dashed`);
+    step(/linear-gradient/.test(seen.paneImage ?? '') && !/repeating/.test(seen.paneImage ?? ''), `${tag}: a measuring grid under the page`);
+    solid();
+  }
+  if (style === 'riso') {
+    step(/radial-gradient/.test(seen.paneImage ?? ''), `${tag}: grain over the page`);
+    step((seen.frameShadow ?? 'none') !== 'none', `${tag}: a second ink off register along the outline (${seen.frameShadow})`);
+    solid();
+  }
+  if (style === 'plastic') {
+    step(seen.frameRadius !== '0px' && alphaOf(seen.frameTop) === 0, `${tag}: round corners, no hard outline (${seen.frameRadius}; ${seen.frameTop})`);
+    step((seen.frameShadow ?? 'none') !== 'none', `${tag}: a soft shadow under (${seen.frameShadow})`);
+    step(seen.keyImage !== null && gradients(seen.keyImage) === 5, `${tag}: a filled key's dome spans the key, not a hidden stripe (${gradients(seen.keyImage)} layers of 5)`);
+    solid();
+  }
+}
+
+/** How many gradient layers a computed `background-image` holds. */
+function gradients(image) {
+  return (String(image ?? '').match(/gradient\(/g) ?? []).length;
 }
 
 const PERF = args.includes('--perf');

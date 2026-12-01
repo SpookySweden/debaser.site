@@ -12,7 +12,7 @@
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
 import { createWindowSlot } from './window-slot';
 
-export type ConstitutionId = 'original' | 'glass' | 'dithered';
+export type ConstitutionId = 'original' | 'glass' | 'dithered' | 'bevel' | 'phosphor' | 'blueprint' | 'riso' | 'plastic';
 
 export type Constitution = {
   id: ConstitutionId;
@@ -26,6 +26,11 @@ export const CONSTITUTIONS: readonly Constitution[] = [
   { id: 'original', label: 'ORIGINAL', note: 'THE SITE AS IT WAS MADE: FLAT PAPER SURFACES, THE NOTCHED INK OUTLINE' },
   { id: 'glass', label: 'LIQUID GLASS', note: 'CLEAR GLASS: THE BACKGROUND SHOWS THROUGH FAINTLY; ROUNDED CORNERS, A SHEEN AND A LIGHT RIM' },
   { id: 'dithered', label: 'DITHERED', note: 'A 1-BIT SCREEN: CHECKERED BARS, SQUARE OUTLINES, A HARD SHADOW; THE PAGE STAYS SOLID' },
+  { id: 'bevel', label: 'BEVEL', note: 'A 90S DESKTOP: WINDOWS AND KEYS RAISED, LIT ALONG THE TOP AND LEFT; FIELDS AND PRESSED KEYS SINK IN' },
+  { id: 'phosphor', label: 'PHOSPHOR', note: "A CRT MONITOR: FAINT SCANLINES, OUTLINES AND WORDS GLOWING SOFTLY IN THE THEME'S COLOURS" },
+  { id: 'blueprint', label: 'BLUEPRINT', note: "DRAUGHTSMAN'S PAPER: DASHED OUTLINES AND A FAINT MEASURING GRID UNDER THE PAGE" },
+  { id: 'riso', label: 'RISOGRAPH', note: 'PRINTED ON A RISO: A SOFT GRAIN, AND A SECOND INK A HAIR OFF REGISTER ALONG EVERY OUTLINE' },
+  { id: 'plastic', label: 'SOFT PLASTIC', note: 'MOULDED PLASTIC: ROUND CORNERS, NO HARD OUTLINE, SOFT SHADOWS; KEYS ARE RUBBER BUTTONS' },
 ];
 
 /** What a browser with no choice stored gets, and what an unknown stored id falls back to. */

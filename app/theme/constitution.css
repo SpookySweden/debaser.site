@@ -17,13 +17,29 @@
      dye from `tokens.css` for light and shadow), mixed with `color-mix`, so any theme recolours any material.
      `npm run tokens` reads this file like any stylesheet and refuses a raw colour in it. Each material's own amounts
      (blur radii, how see-through, grid sizes) are custom properties at the top of its block, named `--con-*`.
-   - **Materials, not drawings** (`.claude/rules/art.md`): blur, gradients, dithers, scanlines, grids, grain, shadows.
+   - **Materials, not drawings** (`.claude/rules/art.md`): gradients, dithers, scanlines, grids, grain, shadows.
+   - **Luke's drawings stay.** The frame family's fifth background layer, `--frame-art`, is the face a drawing can be
+     filed for (a panel, a field: `app/lib/ui/art/slots.ts`). A material that takes the outline off makes the four
+     outline stripes transparent (`--con-bare`) and keeps that layer, never `background-image: none` on the family.
+   - **Nothing slows the drag.** `scripts/drive-constitution.cjs --drag` drags ARCADE under every material and fails
+     one that falls below nine tenths of ORIGINAL's frame rate.
    --------------------------------------------------------------------------------------------- */
 
+/* The four outline stripes, transparent, layer for layer with the frame family's own (`globals.css`), so a material
+   writes `background-image: var(--con-bare), var(--frame-art)` and a filed drawing still shows. A material that uses it
+   joins this list. */
+html[data-constitution='glass'],
+html[data-constitution='dithered'],
+html[data-constitution='bevel'],
+html[data-constitution='plastic'] {
+  --con-no-line: linear-gradient(transparent, transparent);
+  --con-bare: var(--con-no-line), var(--con-no-line), var(--con-no-line), var(--con-no-line);
+}
+
 /* ============================================================ LIQUID GLASS (step 2)
-   Glass in the theme's colours: the page window, the floating windows and the music bar are see-through, so the
-   background shows faintly through them; a soft sheen across the top, a thin light rim along the top edge, a soft
-   shadow under, rounded corners.
+   Glass in the theme's colours: the page window and the music bar are see-through, so the background shows faintly
+   through them; the floating windows are solid (see below); a soft sheen across the top, a thin light rim along the
+   top edge, a soft shadow under, rounded corners.
 
    - **No blur.** A frosted look (`backdrop-filter`) has to blur the background again on every frame it moves, and the
      site's backgrounds move all the time: with the floating windows and the music bar frosted the page drew 41 frames
@@ -40,6 +56,7 @@ html[data-constitution='glass'] {
   --con-glass-page: 72%;
   --con-glass-radius: 12px;
   --con-glass-radius-small: 6px;
+  --con-round: var(--con-glass-radius);
   --con-glass-rim: color-mix(in srgb, var(--dye-white) 45%, transparent);
   --con-glass-sheen: color-mix(in srgb, var(--dye-white) 14%, transparent);
   --con-glass-shadow: 0 8px 28px color-mix(in srgb, var(--dye-black) 30%, transparent);
@@ -48,7 +65,7 @@ html[data-constitution='glass'] {
 /* Every notched outline becomes a thin glass edge with rounded corners: the four stripes go, the border is drawn, in
    the element's own line colour (worked out where it is drawn, so a room's window keeps its own lines). */
 html[data-constitution='glass'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in) {
-  background-image: none;
+  background-image: var(--con-bare), var(--frame-art);
   border-color: color-mix(in srgb, var(--frame-line) 24%, transparent);
   border-radius: var(--con-glass-radius-small);
 }
@@ -76,8 +93,18 @@ html[data-constitution='glass'] .frame {
    with the sheen over the top of it. */
 html[data-constitution='glass'] :is([data-site-window='frame'], [data-surface='window'], [data-surface='shell']) {
   background-color: color-mix(in srgb, var(--color-sun-pale) var(--con-glass-fill), transparent);
-  background-image: linear-gradient(to bottom, var(--con-glass-sheen), transparent 40%);
   box-shadow: inset 0 1px 0 var(--con-glass-rim), var(--con-glass-shadow);
+}
+
+/* The windows are frames: their background is five layers, each with its own size (`globals.css`), and a lone layer
+   takes the first one's, a 2px stripe hidden under the top edge. So the sheen goes in the fifth, the whole window. */
+html[data-constitution='glass'] :is([data-site-window='frame'], [data-surface='window']) {
+  background-image: var(--con-bare), linear-gradient(to bottom, var(--con-glass-sheen), transparent 40%);
+}
+
+/* The music bar is no frame: one layer, its whole box. */
+html[data-constitution='glass'] [data-surface='shell'] {
+  background-image: linear-gradient(to bottom, var(--con-glass-sheen), transparent 40%);
 }
 
 html[data-constitution='glass'] :is([data-site-window='frame'], [data-surface='window']) {
@@ -99,6 +126,23 @@ html[data-constitution='glass'] [data-site-window='frame'] :is([data-surface='ba
 
 html[data-constitution='glass'] [data-site-window='frame'] [data-scroll-pane='page'] {
   background-color: color-mix(in srgb, var(--color-paper) var(--con-glass-page), transparent);
+}
+
+/* The page and what stands beside it (the side panel, or its folded rail) follow the window's rounded foot, or their
+   square corners show past its edge. */
+html[data-constitution='glass'] [data-site-window='frame'],
+html[data-constitution='plastic'] [data-site-window='frame'] {
+  --con-foot: calc(var(--con-round) - var(--border-width-line));
+}
+
+html[data-constitution='glass'] [data-site-window='frame'] [data-scroll-pane='page'],
+html[data-constitution='plastic'] [data-site-window='frame'] [data-scroll-pane='page'] {
+  border-bottom-left-radius: var(--con-foot);
+}
+
+html[data-constitution='glass'] [data-site-window='frame'] [data-scroll-pane='page'] + *,
+html[data-constitution='plastic'] [data-site-window='frame'] [data-scroll-pane='page'] + * {
+  border-bottom-right-radius: var(--con-foot);
 }
 
 /* BROWSER's GLASS view (`html[data-see-glass]`, globals.css) makes the page window clear where the page is: no glass
@@ -139,7 +183,7 @@ html[data-constitution='dithered'] {
 }
 
 html[data-constitution='dithered'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in) {
-  background-image: none;
+  background-image: var(--con-bare), var(--frame-art);
   border-color: var(--frame-line);
 }
 
@@ -175,4 +219,194 @@ html[data-constitution='dithered'] :is([data-surface='shell'], [data-surface='ba
     var(--color-sun-pale) 0 50%
   );
   background-size: var(--con-dither-cell) var(--con-dither-cell);
+}
+
+/* ============================================================ BEVEL (step 3)
+   A 90s desktop: windows, panels and filled keys are raised (light along the top and left edges, dark along the bottom
+   and right), and what you type into, or a key held down or switched on, sinks in (the light and dark swap). Square
+   corners. The light and dark are the theme's own window colour mixed with the house's white and the theme's ink. */
+html[data-constitution='bevel'] {
+  --con-bevel-light: color-mix(in srgb, var(--dye-white) 70%, var(--color-sun-pale));
+  --con-bevel-dark: color-mix(in srgb, var(--color-ink) 60%, var(--color-sun-pale));
+  --con-bevel-key-light: 45%;
+  --con-bevel-key-dark: 40%;
+}
+
+html[data-constitution='bevel'] :is(.frame, .panel, .bevel-out) {
+  background-image: var(--con-bare), var(--frame-art);
+  border-color: var(--con-bevel-light) var(--con-bevel-dark) var(--con-bevel-dark) var(--con-bevel-light);
+}
+
+html[data-constitution='bevel'] :is(.panel-inset, .field, .field-tight, .bevel-in) {
+  background-image: var(--con-bare), var(--frame-art);
+  border-color: var(--con-bevel-dark) var(--con-bevel-light) var(--con-bevel-light) var(--con-bevel-dark);
+}
+
+/* A filled key: its own colour, lit and shaded; held down or on, it sinks. */
+html[data-constitution='bevel'] .key-fill {
+  background-image: none;
+  border-color:
+    color-mix(in srgb, var(--dye-white) var(--con-bevel-key-light), var(--key-fill))
+    color-mix(in srgb, var(--dye-black) var(--con-bevel-key-dark), var(--key-fill))
+    color-mix(in srgb, var(--dye-black) var(--con-bevel-key-dark), var(--key-fill))
+    color-mix(in srgb, var(--dye-white) var(--con-bevel-key-light), var(--key-fill));
+}
+
+html[data-constitution='bevel'] .key-fill:is(:active, .key-on, [aria-pressed='true']) {
+  border-color:
+    color-mix(in srgb, var(--dye-black) var(--con-bevel-key-dark), var(--key-fill))
+    color-mix(in srgb, var(--dye-white) var(--con-bevel-key-light), var(--key-fill))
+    color-mix(in srgb, var(--dye-white) var(--con-bevel-key-light), var(--key-fill))
+    color-mix(in srgb, var(--dye-black) var(--con-bevel-key-dark), var(--key-fill));
+}
+
+/* A filled key that cannot be pressed keeps the house's dotted outline (`globals.css`), so "not now" still reads. */
+html[data-constitution='bevel'] .key-fill:disabled:not(.key-on) {
+  background-image: revert-layer;
+  border-color: transparent;
+}
+
+/* The band of modules and the music bar: a raised ledge, lit along the top, shaded along the foot of the band. */
+html[data-constitution='bevel'] [data-surface='band'] {
+  border-bottom-color: var(--con-bevel-dark);
+  box-shadow: inset 0 1px 0 var(--con-bevel-light);
+}
+
+html[data-constitution='bevel'] [data-surface='shell'] {
+  box-shadow: inset 0 1px 0 var(--con-bevel-light);
+}
+
+/* ============================================================ PHOSPHOR (step 3)
+   A CRT: faint scanlines across the shell and the page, and the outlines and words glowing softly in the theme's own
+   colours. It keeps the theme's light or dark (the theme decides the colours); with a dark theme it is the monitor at
+   night. The notched outline stays.
+   - **Words keep their contrast.** The scanlines are 4% ink behind words; the glow sits around the letters, in their
+     own colour, and takes nothing away from the ground behind them. */
+html[data-constitution='phosphor'] {
+  --con-phosphor-line: 2px;
+  --con-phosphor-gap: 3px;
+  --con-phosphor-scan: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --con-phosphor-glow: color-mix(in srgb, var(--color-accent-ink) 55%, transparent);
+  --con-phosphor-text-glow: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+html[data-constitution='phosphor'] :is(.frame, .panel) {
+  box-shadow: 0 0 6px var(--con-phosphor-glow), inset 0 0 4px var(--con-phosphor-glow);
+}
+
+html[data-constitution='phosphor'] :is(.panel-inset, .field, .field-tight, .bevel-in) {
+  box-shadow: inset 0 0 4px var(--con-phosphor-glow);
+}
+
+html[data-constitution='phosphor'] :is([data-site-window='frame'], [data-surface='window'], [data-surface='shell']) {
+  text-shadow: 0 0 3px var(--con-phosphor-text-glow);
+}
+
+/* Scanlines: a background, under the words, so they never take a click. */
+html[data-constitution='phosphor'] :is([data-scroll-pane='page'], [data-side-panel], [data-surface='band'], [data-surface='shell']) {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--con-phosphor-scan) 0 var(--con-phosphor-line),
+    transparent var(--con-phosphor-line) calc(var(--con-phosphor-line) + var(--con-phosphor-gap))
+  );
+}
+
+/* ============================================================ BLUEPRINT (step 3)
+   Draughtsman's paper: the outlines are thin dashed lines (the same four stripes, cut into dashes, so nothing moves),
+   and the shell and the page carry a faint measuring grid. Solid: through a see-through window the one underneath
+   reads as ghost text (LIQUID GLASS, 2026-11-30).
+   - **Words keep their contrast.** The grid is 1px lines of the theme's accent ink at 6%. */
+html[data-constitution='blueprint'] {
+  --con-blue-dash: 6px;
+  --con-blue-gap: 4px;
+  --con-blue-cell: 16px;
+  --con-blue-grid: color-mix(in srgb, var(--color-accent-ink) 6%, transparent);
+}
+
+html[data-constitution='blueprint'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in) {
+  background-image:
+    repeating-linear-gradient(to right, var(--frame-line) 0 var(--con-blue-dash), transparent var(--con-blue-dash) calc(var(--con-blue-dash) + var(--con-blue-gap))),
+    repeating-linear-gradient(to right, var(--frame-line) 0 var(--con-blue-dash), transparent var(--con-blue-dash) calc(var(--con-blue-dash) + var(--con-blue-gap))),
+    repeating-linear-gradient(to bottom, var(--frame-line) 0 var(--con-blue-dash), transparent var(--con-blue-dash) calc(var(--con-blue-dash) + var(--con-blue-gap))),
+    repeating-linear-gradient(to bottom, var(--frame-line) 0 var(--con-blue-dash), transparent var(--con-blue-dash) calc(var(--con-blue-dash) + var(--con-blue-gap))),
+    var(--frame-art);
+}
+
+html[data-constitution='blueprint'] :is([data-scroll-pane='page'], [data-side-panel], [data-surface='band'], [data-surface='shell']) {
+  background-image:
+    linear-gradient(var(--con-blue-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--con-blue-grid) 1px, transparent 1px);
+  background-size: var(--con-blue-cell) var(--con-blue-cell);
+}
+
+/* ============================================================ RISOGRAPH (step 3)
+   Printed on a riso: a soft grain over the shell and the page, and a second ink (the theme's accent) printed a hair off
+   register: a copy of every outline, down and to the right, so the two inks never quite line up.
+   - **Words keep their contrast.** The grain is 5% ink dots behind words. */
+html[data-constitution='riso'] {
+  --con-riso-shift: 2px;
+  --con-riso-ink: color-mix(in srgb, var(--color-accent) 75%, transparent);
+  --con-riso-grain: color-mix(in srgb, var(--color-ink) 5%, transparent);
+}
+
+html[data-constitution='riso'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in, .key-fill) {
+  box-shadow: var(--con-riso-shift) var(--con-riso-shift) 0 calc(-1 * var(--con-riso-shift) / 2) var(--con-riso-ink);
+}
+
+/* Grain: three dot screens at sizes that never line up, so the speckle looks random. */
+html[data-constitution='riso'] :is([data-scroll-pane='page'], [data-side-panel], [data-surface='band'], [data-surface='shell']) {
+  background-image:
+    radial-gradient(var(--con-riso-grain) 0.6px, transparent 0.8px),
+    radial-gradient(var(--con-riso-grain) 0.5px, transparent 0.7px),
+    radial-gradient(var(--con-riso-grain) 0.7px, transparent 0.9px);
+  background-size: 5px 7px, 7px 5px, 11px 13px;
+  background-position: 0 0, 2px 3px, 5px 1px;
+}
+
+/* ============================================================ SOFT PLASTIC (step 3)
+   Moulded plastic: round corners, no hard outline, a soft highlight along the top and a soft shadow under; what you
+   type into is a soft well. Filled keys are rubber buttons, domed by a light gradient, and press in. */
+html[data-constitution='plastic'] {
+  --con-plastic-radius: 10px;
+  --con-plastic-radius-key: 8px;
+  --con-plastic-light: color-mix(in srgb, var(--dye-white) 55%, transparent);
+  --con-plastic-shade: color-mix(in srgb, var(--dye-black) 22%, transparent);
+  --con-round: var(--con-plastic-radius);
+}
+
+html[data-constitution='plastic'] :is(.frame, .panel, .bevel-out) {
+  background-image: var(--con-bare), var(--frame-art);
+  border-color: transparent;
+  border-radius: var(--con-plastic-radius);
+  box-shadow: inset 0 1px 0 var(--con-plastic-light), 0 4px 12px var(--con-plastic-shade);
+}
+
+html[data-constitution='plastic'] :is(.panel-inset, .field, .field-tight, .bevel-in) {
+  background-image: var(--con-bare), var(--frame-art);
+  border-color: transparent;
+  border-radius: var(--con-plastic-radius-key);
+  box-shadow: inset 0 2px 4px var(--con-plastic-shade);
+}
+
+/* The dome goes in the fifth layer, the one sized to the whole key (a filled key is a `.key`, five layers). */
+html[data-constitution='plastic'] .key-fill {
+  background-image: var(--con-bare), linear-gradient(to bottom, var(--con-plastic-light), transparent 60%);
+  border-color: var(--key-fill);
+  border-radius: var(--con-plastic-radius-key);
+  box-shadow: 0 2px 4px var(--con-plastic-shade);
+}
+
+html[data-constitution='plastic'] .key-fill:is(:active, .key-on, [aria-pressed='true']) {
+  box-shadow: inset 0 2px 4px var(--con-plastic-shade);
+}
+
+/* A filled key that cannot be pressed keeps the house's dotted outline (`globals.css`), so "not now" still reads. */
+html[data-constitution='plastic'] .key-fill:disabled:not(.key-on) {
+  background-image: revert-layer;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-constitution='plastic'] [data-surface='shell'] {
+  box-shadow: inset 0 1px 0 var(--con-plastic-light), 0 -4px 12px var(--con-plastic-shade);
 }

@@ -197,13 +197,36 @@ install();
     // A bracket key (`.key` without a fill) is words in brackets: a material never gives it a background, which would
     // also beat its hover and focus colours (these rules are unlayered).
     if (/\.key(?![-\w])/.test(head)) assert.doesNotMatch(body, /(^|[\s;])background(-color)?\s*:/, `no background on a bracket key: "${head}"`);
+    // A drawing filed for a panel or a field (`--frame-art`, the frame family's fifth layer) shows under every material:
+    // a rule that repaints the family's background keeps that layer.
+    if (/\.(frame|panel|panel-inset|field|field-tight|bevel-out|bevel-in)(?![-\w])/.test(head) && /(^|[\s;])background-image\s*:/.test(body)) {
+      assert.match(body, /var\(--frame-art\)/, `a drawing filed for the box still shows: "${head}"`);
+    }
+    // A framed box (the family, a filled key, the page window, a docked window) has five background layers with five
+    // sizes; a lone layer takes the first one's, a 2px stripe hidden under the top edge (the glass sheen and the plastic
+    // dome did, code review 2026-12-01). So a picture there is five layers: `var(--con-bare)` and one more, or four and art.
+    // What the rule styles is its last compound selector (spaces inside `:is(...)` don't split it).
+    const target = head.split(/\s+(?![^(]*\))/).pop();
+    const framed = /\.(frame|panel|panel-inset|field|field-tight|bevel-out|bevel-in|key-fill)(?![-\w:])|data-site-window='frame'|data-surface='window'/.test(target);
+    const image = /(?:^|[\s;])background-image\s*:\s*([^;]+)/.exec(body)?.[1]?.trim();
+    if (framed && image !== undefined && !/^(none|revert-layer)$/.test(image)) {
+      // Top-level commas only: a gradient's own commas and its calc() sit inside brackets.
+      let depth = 0;
+      let layers = 1;
+      for (const ch of image) {
+        if (ch === '(') depth += 1;
+        else if (ch === ')') depth -= 1;
+        else if (ch === ',' && depth === 0) layers += 1;
+      }
+      assert.ok(/var\(--con-bare\)/.test(image) || layers === 5, `a picture on a framed box is five layers, not one squashed into a stripe: "${head}"`);
+    }
   }
   for (const { id } of c.CONSTITUTIONS) {
     if (id !== 'original') assert.ok(styled.has(id), `${id} is offered and has a material of its own`);
   }
-  // A material that takes the stripes off a filled key gives a disabled one its dotted outline back.
+  // A material that repaints a filled key's stripes gives a disabled one its dotted outline back.
   for (const id of styled) {
-    const strips = rules.some((r) => r.head.startsWith(`html[data-constitution='${id}']`) && /\.key-fill(?![-\w:])/.test(r.head) && /background-image\s*:\s*none/.test(r.body));
+    const strips = rules.some((r) => r.head.startsWith(`html[data-constitution='${id}']`) && /\.key-fill(?![-\w:])/.test(r.head) && /background-image\s*:/.test(r.body));
     if (!strips) continue;
     assert.ok(rules.some((r) => r.head.startsWith(`html[data-constitution='${id}']`) && /\.key-fill:disabled:not\(\.key-on\)/.test(r.head) && /background-image\s*:\s*revert-layer/.test(r.body)),
       `${id}: a filled key that cannot be pressed keeps its dotted outline`);

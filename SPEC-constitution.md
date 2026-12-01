@@ -22,10 +22,10 @@ fields (their outline, depth, see-through, texture and corners). Any theme × an
    square, a hard offset shadow under windows.
 4. **BEVEL.** Chunky raised panels and keys, light on the top-left edge and dark on the bottom-right, like a 90s desktop.
    Pressed keys and fields sink in.
-5. **PHOSPHOR.** A CRT monitor: dark glass surfaces with faint scanlines, outlines and text that glow softly in the
-   theme's ink colour.
-6. **BLUEPRINT.** Draughtsman's paper: surfaces carry a faint measuring grid, outlines turn into thin dashed lines, and
-   windows are slightly see-through (never so much that text is hard to read).
+5. **PHOSPHOR.** A CRT monitor: faint scanlines, outlines and text that glow softly in the theme's colours. It keeps
+   the theme's light or dark; with a dark theme it is the monitor at night.
+6. **BLUEPRINT.** Draughtsman's paper: surfaces carry a faint measuring grid, outlines turn into thin dashed lines.
+   Solid (built in step 3: see-through windows show the one underneath as ghost text, as LIQUID GLASS found).
 7. **RISOGRAPH.** Printed on a riso: a soft grain over every surface and a second-colour outline printed a hair off
    register, like two inks that didn't quite line up.
 8. **SOFT PLASTIC.** Smooth moulded plastic: round corners, a soft highlight on top and a soft shadow underneath, no hard
@@ -98,3 +98,8 @@ under two contrasting themes and one moving background; a contact sheet in
 - The SVG refraction of "real" liquid glass works in Chromium only and can't be feature-tested: left out; maybe a
   Chromium-only extra in step 5.
 - Software-rendered shots (no GPU) draw blur differently from a real graphics card: each proof says which machine made it.
+- The frame family's background is five layers with five sizes (four outline stripes and `--frame-art`, the face a
+  drawing of Luke's is filed for). A material keeps all five: `var(--con-bare)` (four transparent stripes) plus
+  `var(--frame-art)` or its own picture. `background-image: none` would hide a filed drawing, and a lone layer takes
+  the first stripe's size, a 2px strip under the top edge: step 2's glass sheen shipped that way and showed on the
+  music bar only, until step 3 (code review, 2026-12-01). The check refuses both; the drive counts the layers.
