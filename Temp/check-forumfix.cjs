@@ -96,7 +96,8 @@ ok('the board has a STREAMS key beside FEED and GALLERY', () => {
 ok('the post builds its reply form only after REPLY', () => {
   const card = read('app/components/ForumThreadCard.tsx');
   assert.match(card, /data-post-reply/, 'a REPLY key on the post');
-  assert.match(card, /replyOpen \? \(\s*<CommentComposer/, 'the composer is drawn only while REPLY is open');
+  // 2026-12-01 (R1201-03): the composer now sits inside the log-in gate, which is itself only built while REPLY is open.
+  assert.match(card, /replyOpen \? \(\s*<ReplyGate>\s*<CommentComposer/, 'the composer is drawn only while REPLY is open');
 });
 
 // --- 5. the text face ------------------------------------------------------------------------------------
