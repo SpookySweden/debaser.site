@@ -161,7 +161,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   store.setBackdropSway('aquarium', 'speed', [2, 0.5]);
   assert.deepEqual(store.backdropExtras('aquarium'), { locks: ['count'], sway: { speed: [0.5, 2] } }, 'a lock and a sway are held (the sway`s lower mark first)');
   const kept = JSON.parse(stored.get('debaser.site.aquarium.v1'));
-  assert.deepEqual([kept._locks, kept._sway, kept.count], [['count'], { speed: [0.5, 2] }, 4], 'and kept in this browser beside the values');
+  // Updated on purpose 2026-12-01 (R1201-31): the browser's copy is lean, so the count, as it comes, is not written.
+  assert.deepEqual([kept._locks, kept._sway, kept.count], [['count'], { speed: [0.5, 2] }, undefined], 'and kept in this browser beside the values');
   store = fresh('lib/backdrops/store.js');
   assert.deepEqual(store.backdropExtras('aquarium'), { locks: ['count'], sway: { speed: [0.5, 2] } }, 'a reload reads them back');
   store.setBackdropLock('aquarium', 'count', true);
@@ -231,6 +232,52 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   for (const def of registry.BACKDROP_DEFS) assert.ok(old.scenes[def.id] !== undefined, `and gives ${def.label} its defaults`);
   const junk = store.parseSavedBackdrops({ scenes: 'no', backdrop: 7, _locks: 'x', _sway: [] });
   assert.deepEqual(junk.scenes.aquarium.extras, { locks: [], sway: {} }, 'junk in a row is read as nothing');
+
+  // R1201-31 (b), 2026-12-01: this browser's own copy is lean like the account's row (only what differs from how a background
+  // comes), so a default changed later reaches a browser that never moved that knob; a value somebody did set still comes back.
+  const offDefault = (def) => {
+    const knob = def.knobs.find((each) => each.kind === 'range');
+    return [knob.key, def.defaults[knob.key] === knob.max ? knob.min : knob.max];
+  };
+  stored.clear();
+  store = fresh('lib/backdrops/store.js');
+  for (const def of defs) store.setBackdropValues(def.id, K.withValue(def, def.defaults, ...offDefault(def)));
+  const browserCopy = (def) => JSON.parse(stored.get(def.id === 'aquarium' ? 'debaser.site.aquarium.v1' : `debaser.site.backdrop.${def.id}.v1`));
+  for (const def of defs) assert.deepEqual(browserCopy(def), Object.fromEntries([offDefault(def)]), `${def.label}: this browser keeps only the knob that was moved (R1201-31)`);
+  store = fresh('lib/backdrops/store.js');
+  for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: a moved knob comes back after a reload`);
+  await store.setBackdropAccount('person-d');
+  const dRow = stored.get('debaser.aquarium.mock.v1');
+  stored.clear();
+  stored.set('debaser.aquarium.mock.v1', dRow);
+  store = fresh('lib/backdrops/store.js');
+  await store.setBackdropAccount('person-d');
+  for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: and after signing in on another machine`);
+  for (const def of defs) assert.deepEqual(browserCopy(def), Object.fromEntries([offDefault(def)]), `${def.label}: whose browser copy, written at sign-in, is lean too`);
+  store = fresh('lib/backdrops/store.js');
+  for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: and after a reload there`);
+
+  // R1201-31 (a): STARFIELD's AFTERGLOW came at 30 until 2026-12-01 and a browser kept that 30 whole. Read once, it becomes the
+  // new 10; a 30 somebody sets after that stays 30 (a marker says the change was made), and nothing else of the copy moves.
+  const SFP_KEY = 'debaser.site.backdrop.starfieldplus.v1';
+  stored.clear();
+  stored.set(SFP_KEY, JSON.stringify({ ...registry.backdropDef('starfieldplus').defaults, afterglow: 30, twinkle: 75 }));
+  store = fresh('lib/backdrops/store.js');
+  assert.deepEqual([store.backdropValues('starfieldplus').afterglow, store.backdropValues('starfieldplus').twinkle], [10, 75], 'a kept AFTERGLOW 30 reads as 10 once; the rest of the copy is as it was');
+  assert.deepEqual(JSON.parse(stored.get(SFP_KEY)), { twinkle: 75 }, 'and the copy is written back lean');
+  store.setBackdropValues('starfieldplus', { ...store.backdropValues('starfieldplus'), afterglow: 30 });
+  store = fresh('lib/backdrops/store.js');
+  assert.equal(store.backdropValues('starfieldplus').afterglow, 30, 'a 30 set after that stays 30');
+  stored.clear();
+  stored.set('debaser.site.backdrop.party.v1', JSON.stringify({ afterglow: 30 }));
+  stored.set(SFP_KEY, JSON.stringify({ afterglow: 45 }));
+  store = fresh('lib/backdrops/store.js');
+  assert.equal(store.backdropValues('starfieldplus').afterglow, 45, 'a kept AFTERGLOW that is not 30 is left alone');
+  stored.clear();
+  store = fresh('lib/backdrops/store.js');
+  store.setBackdropValues('starfieldplus', { ...store.backdropValues('starfieldplus'), afterglow: 30 });
+  store = fresh('lib/backdrops/store.js');
+  assert.equal(store.backdropValues('starfieldplus').afterglow, 30, 'a browser that held no STARFIELD copy: a 30 set on its first visit stays 30');
 
   /* ---------------------------------------------------------------- 4. the runtime */
   stored.clear();

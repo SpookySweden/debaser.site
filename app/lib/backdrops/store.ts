@@ -165,12 +165,33 @@ function setBrowserOwner(person: string): void {
   }
 }
 
+/**
+ * STARFIELD's AFTERGLOW came at 30 until R1201-31 (2026-12-01, Luke: "lets do 10 percent default"), and this browser's copy kept
+ * every value whole, so a 30 here is the old default, not a choice. Read once, it becomes the new 10 and the copy is written
+ * back lean; the marker means a 30 somebody sets after that stays.
+ */
+const GLOW_10_KEY = 'debaser.site.backdrop.starfieldplus.afterglow10.v1';
+
+/** Marks this browser as past the change the first time STARFIELD is read here, stored copy or none. */
+function oldGlowDropped(def: BackdropDef, raw: unknown): boolean {
+  if (def.id !== 'starfieldplus' || window.localStorage.getItem(GLOW_10_KEY) !== null) return false;
+  window.localStorage.setItem(GLOW_10_KEY, '1');
+  if (typeof raw !== 'object' || raw === null) return false;
+  const held = raw as Record<string, unknown>;
+  if (held.afterglow !== 30) return false;
+  delete held.afterglow;
+  return true;
+}
+
 function readBrowser(def: BackdropDef): Scene {
   if (typeof window === 'undefined') return { values: def.defaults, extras: NO_EXTRAS };
   try {
     const stored = window.localStorage.getItem(browserKey(def.id));
+    const raw: unknown = stored === null ? null : JSON.parse(stored);
+    const dropped = oldGlowDropped(def, raw);
     if (stored === null) return { values: def.defaults, extras: NO_EXTRAS };
-    const scene = parseScene(def, JSON.parse(stored));
+    const scene = parseScene(def, raw);
+    if (dropped) writeBrowser(def.id, scene);
     // The default itself, when that is what was stored: "is it the default?" is then one comparison.
     return sameValues(def, scene.values, def.defaults) ? { ...scene, values: def.defaults } : scene;
   } catch {
@@ -178,9 +199,10 @@ function readBrowser(def: BackdropDef): Scene {
   }
 }
 
+/** This browser's copy, lean like the account's row (R1201-31): a default changed later reaches knobs nobody moved. */
 function writeBrowser(id: string, scene: Scene): void {
   try {
-    window.localStorage.setItem(browserKey(id), JSON.stringify(sceneObject(scene)));
+    window.localStorage.setItem(browserKey(id), JSON.stringify(sceneObject(scene, backdropDef(id) ?? undefined)));
   } catch {
     // Private windows and full storage: the background still follows for this visit.
   }

@@ -18,8 +18,9 @@ const DEFAULTS: Values = {
   spin: 0,
   time: 1,
   backwards: false,
-  // STARFIELDPLUS-3 step 5: whatever moves glows on behind it (a half-life of 0.36 s: a bright tail about 0.6 s, a faint one 0.2 s). 0: each drawing as it is, as before.
-  afterglow: 30,
+  // STARFIELDPLUS-3 step 5: whatever moves glows on behind it. 10 (R1201-31, Luke, 2026-12-01: "lets do 10 percent default"; it was 30):
+  // a half-life of 0.04 s, a bright tail about 0.07 s, a faint one a frame. 0: each drawing as it is, as before.
+  afterglow: 10,
   press: 'look',
   pull: 50,
   systems: 220,

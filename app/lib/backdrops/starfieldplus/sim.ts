@@ -2003,9 +2003,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
 }
 
 /**
- * AFTERGLOW (STARFIELDPLUS-3 step 5): the half-life of the glow, in seconds; 0: no glow at all. 30 (the default): 0.36 s,
- * so a bright planet's tail glows on for about 0.6 s and a faint star's for 0.2 s; 50: 1 s; 100: 4 s, a long exposure (a
- * bright tail 6 s).
+ * AFTERGLOW (STARFIELDPLUS-3 step 5): the half-life of the glow, in seconds; 0: no glow at all. 10 (the default since R1201-31):
+ * 0.04 s, a bright tail about 0.07 s; 30: 0.36 s, so a bright planet's tail glows on for about 0.6 s and a faint star's for
+ * 0.2 s; 50: 1 s; 100: 4 s, a long exposure (a bright tail 6 s).
  */
 export function afterglowHalf(values: Values): number {
   const part = num(values, 'afterglow') / 100;

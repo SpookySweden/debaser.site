@@ -2178,13 +2178,14 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 // Whatever moves glows on behind it (SPEC-backgrounds.md "STARFIELDPLUS-3, five more steps", step 5). AFTERGLOW 0 is the sky of
 // step 4 dot for dot IN MOTION: fingerprints of whole sequences of drawings (Temp/step5-prints.cjs on the step 4 code).
 {
-  // The knob: in FLIGHT under TIME and BACKWARDS, 0 to 100, 30 to start with, every look at 30.
+  // The knob: in FLIGHT under TIME and BACKWARDS, 0 to 100, 10 to start with, every look at 10 (R1201-31; 30 until 2026-12-01).
   const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'afterglow');
   assert.ok(knob && knob.kind === 'range' && knob.tab === 'flight' && knob.label === 'AFTERGLOW' && knob.min === 0 && knob.max === 100 && /0: NO GLOW, AS BEFORE/.test(knob.tip), 'an AFTERGLOW knob in FLIGHT, 0 to 100, explained');
-  assert.equal(SD.afterglow, 30, 'AFTERGLOW 30 to start with');
-  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.afterglow, 30, `look ${lk.id} has AFTERGLOW 30`);
+  assert.equal(SD.afterglow, 10, 'AFTERGLOW 10 to start with (R1201-31)');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.afterglow, 10, `look ${lk.id} has AFTERGLOW 10`);
   const order = STARFIELD_PLUS_DEF.knobs.filter((kn) => kn.tab === 'flight').map((kn) => kn.key);
   assert.deepEqual(order.slice(order.indexOf('time')), ['time', 'backwards', 'afterglow'], 'under TIME and BACKWARDS, last in FLIGHT');
+  close(ST.afterglowHalf(vals({ afterglow: 10 })), 0.04, 1e-9, 'a half-life of 0.04 s at 10, the default');
   close(ST.afterglowHalf(vals({ afterglow: 30 })), 0.36, 1e-9, 'a half-life of 0.36 s at 30');
   close(ST.afterglowHalf(vals({ afterglow: 50 })), 1, 1e-9, 'a half-life of 1 s at 50');
   close(ST.afterglowHalf(vals({ afterglow: 100 })), 4, 1e-9, 'a half-life of 4 s at 100');

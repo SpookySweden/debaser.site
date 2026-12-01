@@ -539,7 +539,7 @@ Step 5 (AFTERGLOW; card R1130-33):
   star or a comet leaves a line that dims away, a fly-by smears the sun past you, and a drag or a FOLLOW sweeps the far stars
   into short arcs. Turned up high it is a long exposure: following a planet, the stars wheel into circles. PHOTO saves what is
   on the screen, glow and all.
-- **The knob:** AFTERGLOW, in FLIGHT under TIME and BACKWARDS, 0 to 100, 30 to start with, every look at 30. How long the
+- **The knob:** AFTERGLOW, in FLIGHT under TIME and BACKWARDS, 0 to 100, 10 to start with since R1201-31 (below), every look at 10. How long the
   glow lasts: a bright planet’s tail about 0.6 s at 30, 1.6 s at 50, 6 s at 100; a faint star’s a third of that. **AFTERGLOW 0 brings back the old sky** dot for dot:
   each drawing is the picture as it was, nothing kept from the one before (proved by pixel prints of four moving scenes against
   step 4's compiled engine). Luke chose the start, 2026-12-01, to "STARFIELDPLUS, AFTERGLOW (step 5, being built: moving
@@ -547,6 +547,25 @@ Step 5 (AFTERGLOW; card R1130-33):
   (Recommended)" (the option: "Everyone's sky gets short glowing tails on planets and shooting stars straight away, if the
   lane's speed measurement on a machine like SERVER shows it costs little."). PHOTO saves the screen, so the glow is in
   the picture; RECORD POINTER records the pointer's path, not pixels, and its ghost replays into a sky that glows as usual.
+- **10 to start with (R1201-31, 2026-12-01):** Luke, about 17:33Z: "did we find out what was causing the blur and afterimages to
+  happen on the starfield backround because it seems to turn itself on randomly". Told it is AFTERGLOW, showing only on what
+  moves and dropped whenever two drawings are more than 0.25 s apart (so it seems to come and go), and asked what it should do
+  (Make it steady (Recommended) / Off unless I turn it up / Leave it as it is), he typed: "lets do 10 percent default". It
+  replaces his "On at 30". Asked again (about 18:40Z, the box: "your \"10 percent default\" is built as 10 on the slider,
+  which is close to off because the slider is squared. Is that what you want?", choices "10, close to off" / "A third of
+  before (17)"), he chose "10, close to off". The slider is squared: 10 is a half-life of 0.04 s, a bright tail about 0.07 s (four drawings), a
+  faint star's about one; the cut-out at 0.25 s stays (he did not pick the steady option). Who gets 10: everyone who never
+  moved AFTERGLOW and is signed in (the account's copy keeps only what differs from the defaults, and it is put on at every
+  sign-in), and every browser that never kept a copy. A browser's own copy used to keep every value, so one where a STARFIELD
+  knob was moved or someone signed in held the old 30; the coordinator's ruling (17:46Z): "Once per browser (a marker, so a 30
+  chosen AFTER it stays), AFTERGLOW only, STARFIELDPLUS only. No database change: an account's saved copy is not rewritten." So
+  the first time a browser reads STARFIELD after this, a kept 30 becomes 10 and a marker (`...starfieldplus.afterglow10.v1`)
+  says it is done; a 30 set after it stays 30, any other kept value is left alone. And the browser's copy is now saved lean like
+  the account's (only the knobs moved), so a default changed later reaches every knob nobody moved, signed in or out. Left as
+  it is: someone who chose exactly 30 before today, signed in, has nothing about it in their account row (30 was the default
+  then) and gets 10. Proof: `Temp/check-backdrops.cjs` (every background's moved knob comes back after a reload and after
+  signing in on another machine, the copy holds only it, a kept 30 reads 10 once, a later 30 stays, red first) and
+  `Temp/prove-r1201-31.cjs` (three mutants, each caught).
 - **How:** the engine keeps the last drawing; each new drawing keeps, for every dot and colour, the brighter of what is drawn
   now and the last drawing faded by the time passed (a half-life on the engine's own clock: 0.36 s at 30, 1 s at 50, 4 s at
   100, so a slow machine's glow lasts as long as a fast one's). Each colour fades toward a little below black and stops at
@@ -616,7 +635,10 @@ screen and a narrow one hand over at the same look (`app/lib/backdrops/starfield
 **Cost.** Counted, not timed (SERVER is shared): at the defaults a picture draws the same work with the stages on or off, 5840
 orbit dots and 73 bodies at 1920 x 1080, 5272 and 73 at 1366 x 768, because from the drifting camera every system is inside
 1100 already. With the camera backed 1500 out of the cloud, 2203 orbit dots and 699 bodies at 1920 (114 and 39 before, when
-nearly everything was gone): less than an ordinary view draws. Timed, alternating on and off: in the push's report.
+nearly everything was gone): less than an ordinary view draws. Timed alone on SERVER's turn (2026-12-01): 1920 x 1080 at the
+defaults, a step and a picture 4.21 ms with the stages off and 3.91 on (16:24Z), 60 steps a second at the lowest; the check's
+busy sandbox (five showers, a black hole, a nova, 640 x 360), five rounds alternating, 6.21 ms a frame off and 6.31 on (~18:10Z,
+within the rounds' own spread of 6.1 to 10.9). Its cost is AFTERGLOW's, not the stages': 4.26 ms at 0, 6.22 at 10, 6.50 at 30.
 
 **AFTERGLOW and reduced motion.**
 - **AFTERGLOW:** the far stages' cells are kept out of the glow. They are taken out of the drawing before the glow is laid
