@@ -388,6 +388,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   from SERVER (home network) got the picture, and `[ SETTINGS ]` showed ROUTE `ROUTER PORT: OPEN (54321)`. NOT PROVED,
   and not provable from inside the house: a connection from outside (his own try from a phone hotspot, owed). The site
   way: half built (the bullet above), hidden until picture, control and sound all work.
+- THE HEADLESS LOOK-AND-CONTROL TOOL (R1201-16 part B; SPEC-screens.md "The headless tool"): on `main` since 3b30a3ce
+  (2026-12-01 23:41Z), NOTHING LIVE. `scripts/remote-eye.cjs` lets a session on SERVER look at and, with leave, control a
+  screen through the PC's engine; `/api/screens/host` answers it only for a request made on SERVER itself that carries
+  the key, and reads the address headers through `app/lib/net/visitor-address.ts`. With no
+  `SCREENS_HEADLESS_KEY_SHA256` line in `G:\DEBASER-HOST\site.env` (Luke's own line to add, never a session's) the
+  tool's way in stays shut: everyone but the owner gets `{ available: false }`, as before. No key has been made. Proved locally by `Temp/check-remote-eye.cjs` and
+  `Temp/check-screens-headless.cjs` (both SERVER-only in the lane's list) and the local proof (GATE, c1/c2) on the
+  moved code. Owed, tool only: four robustness fixes from a second opinion (pointer channel awaited, watcher re-entry,
+  lock stealing, CRLF mid-text).
 
 ## Waiting on Luke
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
