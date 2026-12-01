@@ -288,7 +288,8 @@ export default function DockWindow({
       data-minimized={minimized ? 'true' : undefined}
       data-headroom={headroom}
     >
-      <div className={`frame bg-sun-pale flex ${managed ? 'h-full' : 'max-h-full'} flex-col`}>
+      {/* `data-surface`: a CONSTITUTION's whole-window material reaches it (`app/theme/constitution.css`). */}
+      <div data-surface="window" className={`frame bg-sun-pale flex ${managed ? 'h-full' : 'max-h-full'} flex-col`}>
         <div
           {...titleHandlers}
           className={`${WINDOW_TITLE_BAR} cursor-move touch-none select-none`}

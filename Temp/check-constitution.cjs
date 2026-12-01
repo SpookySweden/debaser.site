@@ -174,4 +174,52 @@ install();
   assert.match(fs.readFileSync('app/components/ThemeHost.tsx', 'utf8'), /initConstitution\(\)/, 'and the shell puts it on');
 }
 
+/* 5. the materials are safe to wear (step 2 on) */
+{
+  const c = require(path.join(OUT, 'lib/ui/constitution-slot.js'));
+  const css = fs.readFileSync('app/theme/constitution.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Innermost rules only: a selector list and its declarations (rules inside @supports and @media included).
+  const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+    .map((m) => ({ head: m[1].trim(), body: m[2] }))
+    .filter((rule) => !rule.head.startsWith('@'));
+  const styled = new Set();
+  for (const { head, body } of rules) {
+    const id = /^html\[data-constitution='([a-z-]+)'\]/.exec(head)?.[1];
+    if (id !== undefined && /[a-z-]+\s*:/.test(body)) styled.add(id);
+    // No backdrop blur in any material: over the site's moving backgrounds it is redrawn every frame (the gaming PC
+    // dragged ARCADE at 30 frames a second with the floating windows frosted, 15 with the page window too, 60 without,
+    // 2026-11-30), and on a surface itself it would also become the box every fixed menu inside it is placed in.
+    assert.doesNotMatch(body, /(^|[\s;])(-webkit-)?backdrop-filter\s*:\s*(?!none)/, `no material blurs the background (dragging a window slows to half): "${head}"`);
+    // The music bar is fixed already; any position here would take it out of its place at the foot of the screen.
+    if (/data-surface='shell'/.test(head) && !/::(before|after)/.test(head)) {
+      assert.doesNotMatch(body, /(^|[\s;])position\s*:/, 'nothing moves the music bar out of its place');
+    }
+    // A bracket key (`.key` without a fill) is words in brackets: a material never gives it a background, which would
+    // also beat its hover and focus colours (these rules are unlayered).
+    if (/\.key(?![-\w])/.test(head)) assert.doesNotMatch(body, /(^|[\s;])background(-color)?\s*:/, `no background on a bracket key: "${head}"`);
+  }
+  for (const { id } of c.CONSTITUTIONS) {
+    if (id !== 'original') assert.ok(styled.has(id), `${id} is offered and has a material of its own`);
+  }
+  // A material that takes the stripes off a filled key gives a disabled one its dotted outline back.
+  for (const id of styled) {
+    const strips = rules.some((r) => r.head.startsWith(`html[data-constitution='${id}']`) && /\.key-fill(?![-\w:])/.test(r.head) && /background-image\s*:\s*none/.test(r.body));
+    if (!strips) continue;
+    assert.ok(rules.some((r) => r.head.startsWith(`html[data-constitution='${id}']`) && /\.key-fill:disabled:not\(\.key-on\)/.test(r.head) && /background-image\s*:\s*revert-layer/.test(r.body)),
+      `${id}: a filled key that cannot be pressed keeps its dotted outline`);
+  }
+  // BROWSER's GLASS view stays clear under LIQUID GLASS.
+  if (styled.has('glass')) assert.match(css, /html\[data-constitution='glass'\]\[data-see-glass\] \[data-site-window='frame'\]\s*\{\s*background-color:\s*transparent/, "BROWSER's GLASS view is not filled over");
+  if (styled.has('glass')) assert.match(css, /prefers-reduced-transparency:\s*reduce/, 'and glass turns solid for a reader who asks for less see-through');
+  // The hooks the big surfaces are reached by.
+  const has = (file, re, what) => assert.match(fs.readFileSync(file, 'utf8'), re, what);
+  has('app/components/DockWindow.tsx', /data-surface="window" className=\{`frame /, 'a docked window is marked');
+  has('app/components/PopoutWindow.tsx', /data-surface="window"/, 'a pop-out window is marked');
+  has('app/components/SiteNav.tsx', /data-surface="band"/, 'the band of modules is marked');
+  const player = fs.readFileSync('app/components/MusicPlayer.tsx', 'utf8');
+  assert.match(player, /data-surface=\{look === null \? 'shell' : undefined\}/, "the room strip is marked only in the site's own look");
+  assert.match(player, /data-tour="music" data-surface="shell"/, 'and the music bar is marked');
+  console.log(`  materials  : ${rules.length} rule(s); no backdrop blur; the music bar stays put; ${[...styled].join(', ')} styled`);
+}
+
 console.log('constitution: ORIGINAL by default and no rule of its own; a choice is on <html>, remembered and synced; the setting is above THEME');

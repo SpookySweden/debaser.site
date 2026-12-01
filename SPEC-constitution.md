@@ -14,8 +14,9 @@ fields (their outline, depth, see-through, texture and corners). Any theme × an
 ## The eight styles (what you will see)
 1. **ORIGINAL** (the default). Today's site, exactly: flat paper surfaces, the notched 2px ink outline.
    Nothing changes by a pixel until someone picks another one.
-2. **LIQUID GLASS.** Windows, bars and menus turn to frosted glass in the theme's colours: the background shows through,
-   blurred and brightened. A thin light rim along the top edge, soft shadow under, rounded corners.
+2. **LIQUID GLASS.** Clear glass in the theme's colours: the page window and the music bar are see-through, so the
+   background shows faintly through them; floating windows are solid glass. A soft sheen across the top, a thin light
+   rim along the top edge, soft shadow under, rounded corners. (Built frosted first; changed in step 2, see Risks.)
 3. **DITHERED.** The chrome (title bars, the top band, the side panel, the music bar) is filled with a fine two-tone
    checker dither of the theme's own inks, like an old 1-bit screen; what you read on stays solid. Outlines crisp and
    square, a hard offset shadow under windows.
@@ -56,12 +57,13 @@ icon or picture (`.claude/rules/art.md`). Colours always come from the theme in 
   per surface; refraction is Chromium-only). No new dependency.
 
 ## Readability and speed (fixed for every style)
-- Text on a see-through surface keeps 4.5:1 against the worst case: see-through surfaces that carry text keep at least
-  70% of their fill, plus the blur, so a bright moving backdrop can't wash text out.
-- Blur only on windows and the shell, never on keys or rows (blur is costly on a slow machine); dragging a window or the
-  music bar must not get visibly slower on SERVER.
-- Calm fallback: where the browser lacks `backdrop-filter`, or the person asks for reduced transparency, LIQUID GLASS
-  becomes an opaque frosted fill; under reduced motion nothing in a material moves (none of them animate anyway).
+- Text on a see-through surface keeps 4.5:1 against the worst case: see-through surfaces that carry text keep 90% of
+  their fill (estimated per theme over a black background), so a bright moving backdrop can't wash text out.
+- No background blur (`backdrop-filter`) in any material (step 2, measured): dragging a window must not get visibly
+  slower. The browser drive holds every material to within a tenth of ORIGINAL's frames while ARCADE is dragged, on the
+  gaming PC's graphics card with the PC to itself.
+- Calm fallback: if the person asks for reduced transparency, LIQUID GLASS turns solid; under reduced motion nothing in
+  a material moves (none of them animate anyway).
 - Focus rings stay visible on every material.
 
 ## The five steps (one push each)
@@ -86,7 +88,13 @@ under two contrasting themes and one moving background; a contact sheet in
 - Corners: LIQUID GLASS and SOFT PLASTIC round them; the others keep the notched or square corner.
 
 ## Risks
-- Blur on many open windows can cost frames on SERVER: capped to windows and shell, measured once per step.
+- Blur: measured in step 2 on the gaming PC alone (frames a second, still / dragging ARCADE): ORIGINAL 60 / 60;
+  frosted floating windows and music bar 41 / 30 (a 6px blur no better); the page window frosted too 17 / 15; no blur
+  60 / 60. The site's backgrounds move, so a frosted surface re-blurs them every frame. So no material blurs (the
+  check refuses it). A frosted LIQUID GLASS could come back only over still backgrounds, if Luke wants it (not built).
+- Clear glass over other windows shows their words as ghost text (seen at 90% and 97%): floating windows are solid.
+- `backdrop-filter` on a surface would also make it the containing block of every fixed thing inside it (menus, the
+  comic zoom, a stream room's floating box): another reason no material uses it.
 - The SVG refraction of "real" liquid glass works in Chromium only and can't be feature-tested: left out; maybe a
   Chromium-only extra in step 5.
 - Software-rendered shots (no GPU) draw blur differently from a real graphics card: each proof says which machine made it.

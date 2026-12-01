@@ -361,6 +361,8 @@ function StreamStrip({ roomId, onHide, onSettings }: { roomId: string; onHide: (
       className={`fixed bottom-0 left-0 right-0 z-50 border-t-line px-2 py-1 font-mono ${look === null ? 'border-ink bg-sun-pale text-ink' : `${lookClass(look)} room-keyed border-room-lines bg-room-bar text-room-words`}`}
       data-stream-bar
       data-room-look={look ?? 'none'}
+      // The site's own bar takes a CONSTITUTION's material (`app/theme/constitution.css`); a room's look keeps its own.
+      data-surface={look === null ? 'shell' : undefined}
     >
       <div className="mx-auto flex max-w-[95vw] flex-wrap items-center gap-2">
         <span ref={keys} className="flex items-center gap-1">
@@ -707,7 +709,7 @@ function DockedBar({ roomId, onHide, onSettings }: BarControls) {
   }, [loop, playing, player]);
 
   return (
-    <div ref={strip} className="fixed bottom-0 left-0 right-0 z-50 border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music">
+    <div ref={strip} className="fixed bottom-0 left-0 right-0 z-50 border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell">
       <BarrNotice anchor={strip} />
       <div className="mx-auto flex max-w-[95vw] flex-wrap items-center gap-2">
           {/* The player's own name, and its fold, together: they are the same thing said twice - what

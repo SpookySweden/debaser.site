@@ -308,6 +308,8 @@ export default function SiteNav({ active, endKey }: { active?: NavKey; /** A key
   return (
     <nav
       aria-label="Modules"
+      // The band under the title: a CONSTITUTION's material reaches it (`app/theme/constitution.css`).
+      data-surface="band"
       // `hidden` below `md`: the profile picture in the title bar is the only door on a phone.
       className="hidden min-w-0 flex-wrap items-center gap-1 border-b-line border-ink bg-sun-pale px-2 py-0.75 md:flex"
     >

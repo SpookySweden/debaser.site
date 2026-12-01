@@ -7,8 +7,10 @@
    matches, so the site is today's to the pixel.
 
    - **The surfaces it reaches.** The `.frame` family (`app/globals.css`, `@layer components`: every window, panel,
-     field and key outline on the site) and the few shell pieces that draw their own edge, marked
-     `data-surface="shell"` (side panel, top bar, music bar, the page window).
+     field and key outline on the site) and the few big surfaces that draw their own fill: the page window
+     (`data-site-window="frame"`, its title `="title"`, its page `data-scroll-pane="page"`, its side panel
+     `data-side-panel`), the band of modules (`data-surface="band"`), docked and pop-out windows
+     (`data-surface="window"`) and the site's music bar (`data-surface="shell"`; a room's own bar look is left alone).
    - **Unlayered on purpose.** These rules are outside every `@layer`, so they win over the frame family and over a
      component's own `bg-*` utility: a window is `frame bg-sun-pale`, and a material has to be able to change that fill.
    - **Colours only from the theme.** Every colour here is a `var(--color-*)` the theme writes on `<html>` (or a house
@@ -17,3 +19,160 @@
      (blur radii, how see-through, grid sizes) are custom properties at the top of its block, named `--con-*`.
    - **Materials, not drawings** (`.claude/rules/art.md`): blur, gradients, dithers, scanlines, grids, grain, shadows.
    --------------------------------------------------------------------------------------------- */
+
+/* ============================================================ LIQUID GLASS (step 2)
+   Glass in the theme's colours: the page window, the floating windows and the music bar are see-through, so the
+   background shows faintly through them; a soft sheen across the top, a thin light rim along the top edge, a soft
+   shadow under, rounded corners.
+
+   - **No blur.** A frosted look (`backdrop-filter`) has to blur the background again on every frame it moves, and the
+     site's backgrounds move all the time: with the floating windows and the music bar frosted the page drew 41 frames
+     a second sitting still and 30 dragging ARCADE, with the page window frosted too 15, against 60 for ORIGINAL and 60
+     for this glass unblurred (gaming PC with its graphics card to itself, 2026-11-30; a lighter 6px blur was no
+     better). Luke's line is that dragging must not get visibly slower, so the glass is clear, not frosted.
+   - **Text keeps its contrast**: a surface that carries text keeps most of its fill (`--con-glass-fill`), and the page
+     you read on has a paper layer of its own over that. Inside the page window, the band, the page and the side panel
+     are the window's one glass, not four layers of it. */
+html[data-constitution='glass'] {
+  /* 90%: the theme's accent words (window titles, bracket keys on the band and the music bar) keep 4.5:1 over a black
+     background in every theme (estimated per theme, 2026-11-30; 78% let five themes fall to about 3). */
+  --con-glass-fill: 90%;
+  --con-glass-page: 72%;
+  --con-glass-radius: 12px;
+  --con-glass-radius-small: 6px;
+  --con-glass-rim: color-mix(in srgb, var(--dye-white) 45%, transparent);
+  --con-glass-sheen: color-mix(in srgb, var(--dye-white) 14%, transparent);
+  --con-glass-shadow: 0 8px 28px color-mix(in srgb, var(--dye-black) 30%, transparent);
+}
+
+/* Every notched outline becomes a thin glass edge with rounded corners: the four stripes go, the border is drawn, in
+   the element's own line colour (worked out where it is drawn, so a room's window keeps its own lines). */
+html[data-constitution='glass'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in) {
+  background-image: none;
+  border-color: color-mix(in srgb, var(--frame-line) 24%, transparent);
+  border-radius: var(--con-glass-radius-small);
+}
+
+/* A filled key: its fill is its edge, as before, rounded, with a light rim along the top. */
+html[data-constitution='glass'] .key-fill {
+  background-image: none;
+  border-color: var(--key-fill);
+  border-radius: var(--con-glass-radius-small);
+  box-shadow: inset 0 1px 0 var(--con-glass-rim);
+}
+
+/* A filled key that cannot be pressed keeps the house's dotted outline (`globals.css`), so "not now" still reads. */
+html[data-constitution='glass'] .key-fill:disabled:not(.key-on) {
+  background-image: revert-layer;
+  border-color: transparent;
+}
+
+/* A box drawn over the page (a menu, a card): rounded and lifted, its own fill kept. */
+html[data-constitution='glass'] .frame {
+  box-shadow: inset 0 1px 0 var(--con-glass-rim), var(--con-glass-shadow);
+}
+
+/* The big glass: the page window, docked and pop-out windows, the music bar. Each wears its see-through fill itself,
+   with the sheen over the top of it. */
+html[data-constitution='glass'] :is([data-site-window='frame'], [data-surface='window'], [data-surface='shell']) {
+  background-color: color-mix(in srgb, var(--color-sun-pale) var(--con-glass-fill), transparent);
+  background-image: linear-gradient(to bottom, var(--con-glass-sheen), transparent 40%);
+  box-shadow: inset 0 1px 0 var(--con-glass-rim), var(--con-glass-shadow);
+}
+
+html[data-constitution='glass'] :is([data-site-window='frame'], [data-surface='window']) {
+  border-radius: var(--con-glass-radius);
+}
+
+/* Floating windows stack over each other and over the page: see-through, the words of the window underneath showed
+   as ghost text (at 90%, and still at 97%; contact sheets, 2026-11-30). So they are solid, glass by their sheen, rim,
+   shadow and corners; only the page window and the music bar, with nothing but the background behind, are clear. */
+html[data-constitution='glass'] [data-surface='window'] {
+  background-color: var(--color-sun-pale);
+}
+
+/* Inside the page window, the band and the side panel are the window's glass; the page you read on keeps a paper
+   layer of its own over it, so its words sit on a surface nearly solid. */
+html[data-constitution='glass'] [data-site-window='frame'] :is([data-surface='band'], [data-side-panel]) {
+  background-color: transparent;
+}
+
+html[data-constitution='glass'] [data-site-window='frame'] [data-scroll-pane='page'] {
+  background-color: color-mix(in srgb, var(--color-paper) var(--con-glass-page), transparent);
+}
+
+/* BROWSER's GLASS view (`html[data-see-glass]`, globals.css) makes the page window clear where the page is: no glass
+   over it, no paper under the page's own words. */
+html[data-constitution='glass'][data-see-glass] [data-site-window='frame'] {
+  background-color: transparent;
+  background-image: none;
+}
+
+html[data-constitution='glass'][data-see-glass] [data-site-window='frame'] [data-scroll-pane='page'] {
+  background-color: transparent;
+}
+
+/* The reader asked for less see-through: the same glass, solid. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-constitution='glass'] :is([data-site-window='frame'], [data-surface='window'], [data-surface='shell']) {
+    background-color: var(--color-sun-pale);
+  }
+
+  html[data-constitution='glass'] [data-site-window='frame'] [data-scroll-pane='page'] {
+    background-color: var(--color-paper);
+  }
+}
+
+/* ============================================================ DITHERED (step 2)
+   A 1-bit screen: square solid outlines, a hard offset shadow, the rules either side of every window's title drawn as
+   bands of checker, and a faint checker over the shell (the band, the side panel, the music bar). The checker is the
+   house's own dither technique (`repeating-conic-gradient`, as `.desktop-tile`), in the theme's own inks.
+   - **Words keep their contrast.** Behind words the checker stays faint (`--con-dither-shell`: at 4% every theme keeps
+     4.5:1, estimated per theme 2026-11-30; a checker strong enough to read as 1-bit took two themes below it). The
+     strong checker is in the title rules, drawn in the words' own colour beside them, never behind them.
+   - What you read on (the page, a window's body, a field) stays solid. */
+html[data-constitution='dithered'] {
+  --con-dither-cell: 2px;
+  --con-dither-shell: 4%;
+  --con-dither-shadow: 3px;
+  --con-dither-rule: 0.5em;
+}
+
+html[data-constitution='dithered'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in) {
+  background-image: none;
+  border-color: var(--frame-line);
+}
+
+html[data-constitution='dithered'] .key-fill {
+  background-image: none;
+  border-color: var(--key-fill);
+}
+
+/* A filled key that cannot be pressed keeps the house's dotted outline (`globals.css`), so "not now" still reads. */
+html[data-constitution='dithered'] .key-fill:disabled:not(.key-on) {
+  background-image: revert-layer;
+  border-color: transparent;
+}
+
+/* Windows, menus and boxes: a hard offset shadow in the box's own line colour, as a 1-bit screen draws it. */
+html[data-constitution='dithered'] .frame {
+  box-shadow: var(--con-dither-shadow) var(--con-dither-shadow) 0 var(--frame-line);
+}
+
+/* A window's title: the two rules beside the name become bands of checker in the title's own colour. */
+html[data-constitution='dithered'] :is(.title-window, [data-site-window='title'])::before,
+html[data-constitution='dithered'] :is(.title-window, [data-site-window='title'])::after {
+  height: var(--con-dither-rule);
+  background-color: transparent;
+  background-image: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%);
+  background-size: var(--con-dither-cell) var(--con-dither-cell);
+}
+
+/* The shell: the band, the side panel and the music bar, a faint checker. */
+html[data-constitution='dithered'] :is([data-surface='shell'], [data-surface='band'], [data-side-panel]) {
+  background-image: repeating-conic-gradient(
+    color-mix(in srgb, var(--color-ink) var(--con-dither-shell), var(--color-sun-pale)) 0 25%,
+    var(--color-sun-pale) 0 50%
+  );
+  background-size: var(--con-dither-cell) var(--con-dither-cell);
+}

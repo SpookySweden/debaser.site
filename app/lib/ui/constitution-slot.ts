@@ -12,7 +12,7 @@
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
 import { createWindowSlot } from './window-slot';
 
-export type ConstitutionId = 'original';
+export type ConstitutionId = 'original' | 'glass' | 'dithered';
 
 export type Constitution = {
   id: ConstitutionId;
@@ -24,6 +24,8 @@ export type Constitution = {
 /** In the order the setting lists them. A style joins this list in the step that builds it (SPEC-constitution.md). */
 export const CONSTITUTIONS: readonly Constitution[] = [
   { id: 'original', label: 'ORIGINAL', note: 'THE SITE AS IT WAS MADE: FLAT PAPER SURFACES, THE NOTCHED INK OUTLINE' },
+  { id: 'glass', label: 'LIQUID GLASS', note: 'CLEAR GLASS: THE BACKGROUND SHOWS THROUGH FAINTLY; ROUNDED CORNERS, A SHEEN AND A LIGHT RIM' },
+  { id: 'dithered', label: 'DITHERED', note: 'A 1-BIT SCREEN: CHECKERED BARS, SQUARE OUTLINES, A HARD SHADOW; THE PAGE STAYS SOLID' },
 ];
 
 /** What a browser with no choice stored gets, and what an unknown stored id falls back to. */

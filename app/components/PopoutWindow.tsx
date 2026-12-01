@@ -113,6 +113,8 @@ export default function PopoutWindow({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        // A CONSTITUTION's whole-window material reaches it (`app/theme/constitution.css`).
+        data-surface="window"
         onMouseDown={(event) => event.stopPropagation()}
         style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
         className={`${centred ? 'my-auto' : 'mt-6'} w-full ${maxWidth} frame bg-sun-pale outline-none ${windowClassName}`}

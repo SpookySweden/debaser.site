@@ -1,0 +1,359 @@
+/*
+ * CONSTITUTION (SPEC-constitution.md): the setting in a real browser, and shots of each material. Local mock dev server only.
+ *   node scripts/drive-constitution.cjs --base http://localhost:<port> [--styles original,glass] [--themes default,dark]
+ *                                    [--backdrop fluid] [--shots Temp/<dir>] [--no-setting] [--drag] [--title "..."]
+ * Through heavy-step it runs on the gaming PC's own graphics card (the wide lane), against the builder's dev server: the
+ * blur of LIQUID GLASS is drawn there as a reader's browser draws it, not in software.
+ *
+ * 1. The setting (unless --no-setting): PREFERENCES opens from the side panel's SETTINGS list; CONSTITUTION is the section
+ *    directly above THEME; every option, pressed, writes `data-constitution` on <html> and fills its row; the choice is
+ *    still on after a reload (remembered); ORIGINAL pressed again puts it back.
+ * 2. Shots, for each theme x style: the board with ARCADE and PREFERENCES open and the SETTINGS list open (windows, a
+ *    menu, the band, the side panel, the music bar), and /media. Saved as <shots>/<style>-<theme>-<screen>.png.
+ *    Each also reads what the material does to the real page (computed styles: where the blur is, the music bar still
+ *    fixed at the foot, a full-screen box inside the page window still covering the screen, the SETTINGS list on top).
+ * 3. --drag: frames drawn while ARCADE is dragged for two seconds, per style (rAF count), on the first theme only.
+ * 4. A contact sheet of every shot, labelled, as <shots>/sheet.png (built from the shots in memory).
+ * Exit 1 when a step fails.
+ */
+const { chromium } = require('playwright-core');
+const { mkdirSync, writeFileSync } = require('node:fs');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const BASE = arg('--base', 'http://localhost:3341').replace(/\/$/, '');
+const STYLES = arg('--styles', 'original').split(',');
+const THEMES = arg('--themes', 'default,dark').split(',');
+const BACKDROP = arg('--backdrop', 'fluid');
+const SHOTS = arg('--shots', 'Temp/browse/constitution');
+const SETTING = !args.includes('--no-setting');
+const DRAG = args.includes('--drag');
+/** ORIGINAL's frames a second while ARCADE is dragged: the pace every other material is held to. */
+let originalDrag = null;
+const TITLE = arg('--title', `CONSTITUTION: ${STYLES.join(', ')} (${BACKDROP} background)`);
+/** Every shot taken, for the contact sheet: { label, png }. */
+const taken = [];
+async function shoot(page, name) {
+  const png = await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  taken.push({ label: name, png });
+}
+mkdirSync(SHOTS, { recursive: true });
+
+const seed = (look) => `(() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
+    if (!kept.sessionUserId) {
+      const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
+      localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...kept, users: [...(kept.users ?? []).filter((held) => held.id !== user.id), user], sessionUserId: user.id }));
+    }
+    sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
+    localStorage.setItem('debaser.tour.v2', 'done');
+    ${look === null ? '' : `if (!sessionStorage.getItem('drive.look')) {
+      sessionStorage.setItem('drive.look', '1');
+      localStorage.setItem('debaser.site.theme.v2', ${JSON.stringify(look.theme)});
+      localStorage.setItem('debaser.site.backdrop.v2', ${JSON.stringify(BACKDROP)});
+      localStorage.setItem('debaser.site.constitution.v1', ${JSON.stringify(look.style)});
+    }`}
+  } catch {}
+})()`;
+
+async function newPage(browser, look) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.route(/supabase\.co/, (route) => route.abort());
+  await context.addInitScript(seed(look));
+  const page = await context.newPage();
+  page.on('pageerror', (error) => console.log(`  page error: ${error.message}`));
+  return { context, page };
+}
+
+async function openPreferences(page) {
+  await page.waitForSelector('button[aria-label="Profile settings"]', { timeout: 120000 });
+  await page.click('button[aria-label="Profile settings"]', { force: true });
+  await page.waitForSelector('[role="menu"][aria-label="Profile settings"]', { timeout: 10000 });
+  await page.click('[role="menu"][aria-label="Profile settings"] button:has-text("PREFERENCES")', { force: true });
+  await page.waitForSelector('[data-constitution-section]', { timeout: 20000 });
+}
+
+const failures = [];
+const step = (ok, text) => {
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${text}`);
+  if (!ok) failures.push(text);
+};
+
+async function setting(browser) {
+  console.log('the setting');
+  const { context, page } = await newPage(browser, null);
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await openPreferences(page);
+  const order = await page.evaluate(() => {
+    const c = document.querySelector('[data-constitution-section]');
+    const t = document.querySelector('[data-theme-section]');
+    const next = c?.nextElementSibling;
+    return {
+      title: c?.querySelector('span')?.textContent ?? null,
+      directlyAbove: next !== null && next === t,
+      themeTitle: t?.querySelector('span')?.textContent ?? null,
+      options: [...(c?.querySelectorAll('[data-constitution-option]') ?? [])].map((b) => b.getAttribute('data-constitution-option')),
+      root: document.documentElement.getAttribute('data-constitution'),
+    };
+  });
+  step(order.title === 'CONSTITUTION', `the section is titled CONSTITUTION (${order.title})`);
+  step(order.directlyAbove && order.themeTitle === 'THEME', 'it sits directly above THEME');
+  step(order.root === 'original', `a new browser is ORIGINAL on <html> (${order.root})`);
+  step(order.options[0] === 'original', `ORIGINAL is the first option (${order.options.join(', ')})`);
+  for (const id of [...order.options.slice(1), 'original']) {
+    await page.click(`[data-constitution-option="${id}"]`);
+    await page.waitForTimeout(200);
+    const now = await page.evaluate((want) => ({
+      root: document.documentElement.getAttribute('data-constitution'),
+      pressed: document.querySelector(`[data-constitution-option="${want}"]`)?.getAttribute('aria-pressed'),
+    }), id);
+    step(now.root === id && now.pressed === 'true', `pressing ${id} puts it on <html> and fills its row`);
+  }
+  const last = order.options[order.options.length - 1];
+  await page.click(`[data-constitution-option="${last}"]`);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(800);
+  const kept = await page.evaluate(() => document.documentElement.getAttribute('data-constitution'));
+  step(kept === last, `after a reload it is still ${last} (remembered; painted by the boot script: ${kept})`);
+  await context.close();
+}
+
+/** One screen pixel as drawn (the screenshot read back through a canvas): [r, g, b]. */
+async function pixel(page, x, y) {
+  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const g = canvas.getContext('2d');
+    g.drawImage(img, 0, 0);
+    return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, png.toString('base64'));
+}
+
+/** How far the page window's own colour is from what is drawn just inside its title, by the window's top-left. */
+async function windowPixel(page) {
+  const where = await page.evaluate(() => {
+    const el = document.querySelector('[data-site-window="frame"]');
+    const frame = el.getBoundingClientRect();
+    // Along the window's top edge, the first spot where nothing else (a docked window, a menu) lies over it.
+    let x = frame.x + 24;
+    for (let at = frame.x + 24; at < frame.right - 24; at += 16) {
+      const hit = document.elementFromPoint(at, frame.y + 5);
+      if (hit !== null && el.contains(hit) && hit.closest('button, a, input, img, svg, canvas') === null) { x = at; break; }
+    }
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;background:var(--color-sun-pale)';
+    document.body.appendChild(probe);
+    const own = getComputedStyle(probe).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number);
+    probe.remove();
+    return { x: Math.round(x), y: Math.round(frame.y + 5), own };
+  });
+  const seen = await pixel(page, where.x, where.y);
+  return { seen, own: where.own, distance: Math.hypot(...seen.map((v, i) => v - where.own[i])) };
+}
+
+/** What each material does to the real page, read from computed styles (not from the stylesheet's text). */
+async function material(page, style, theme) {
+  const seen = await page.evaluate(() => {
+    const css = (el, pseudo) => (el === null ? null : getComputedStyle(el, pseudo ?? null));
+    const frame = document.querySelector('[data-site-window="frame"]');
+    const win = document.querySelector('aside[aria-label="ARCADE"] [data-surface="window"]');
+    const bar = document.querySelector('[data-surface="shell"]');
+    const title = document.querySelector('[data-site-window="title"]');
+    const pane = document.querySelector('[data-scroll-pane="page"]');
+    // A full-screen box placed inside the page window, as the comic zoom or a menu is: it must still cover the screen.
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+    frame?.appendChild(probe);
+    const box = probe.getBoundingClientRect();
+    probe.remove();
+    const menu = document.querySelector('[role="menu"][aria-label="Profile settings"]');
+    let menuOnTop = null;
+    if (menu !== null) {
+      const r = menu.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(12, r.height / 2));
+      menuOnTop = hit !== null && menu.contains(hit);
+    }
+    return {
+      frameBlur: css(frame)?.backdropFilter, frameBeforeBlur: css(frame, '::before')?.backdropFilter, frameRadius: css(frame)?.borderTopLeftRadius,
+      frameImage: css(frame)?.backgroundImage, frameColour: css(frame)?.backgroundColor,
+      winBlur: css(win)?.backdropFilter, winBeforeBlur: css(win, '::before')?.backdropFilter, winColour: css(win)?.backgroundColor, winImage: css(win)?.backgroundImage,
+      barBlur: css(bar)?.backdropFilter, barBeforeBlur: css(bar, '::before')?.backdropFilter, barPosition: css(bar)?.position,
+      barColour: css(bar)?.backgroundColor,
+      barBottom: bar === null ? null : Math.round(innerHeight - bar.getBoundingClientRect().bottom),
+      titleImage: css(title, '::before')?.backgroundImage, paneImage: css(pane)?.backgroundImage, paneColour: css(pane)?.backgroundColor,
+      probe: { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) }, vw: innerWidth, vh: innerHeight,
+      menuOnTop,
+    };
+  });
+  const tag = `${style} x ${theme}`;
+  step(seen.probe.x === 0 && seen.probe.y === 0 && seen.probe.w === seen.vw && seen.probe.h === seen.vh,
+    `${tag}: a full-screen box inside the page window still covers the screen (${JSON.stringify(seen.probe)})`);
+  step(seen.barPosition === 'fixed' && seen.barBottom === 0, `${tag}: the music bar stays fixed at the foot (${seen.barPosition}, ${seen.barBottom}px off)`);
+  if (seen.menuOnTop !== null) step(seen.menuOnTop, `${tag}: the SETTINGS list is on top of ARCADE`);
+  if (style === 'original') {
+    step(/gradient/.test(seen.frameImage ?? ''), `${tag}: the notched outline is drawn as it was`);
+    step(seen.frameBeforeBlur === 'none' || seen.frameBeforeBlur === undefined, `${tag}: no glass layer`);
+    const px = await windowPixel(page);
+    step(px.distance <= 2, `${tag}: the page window is drawn in its own solid colour (${px.seen} vs ${px.own})`);
+  }
+  if (style === 'glass') {
+    // Clear glass, no blur anywhere (a blur over the moving backgrounds halved the frame rate): the page window and the
+    // music bar wear a see-through fill; ARCADE, which stacks over other windows, is solid with the glass's sheen.
+    const clear = (name, colour, blur, before) => {
+      const a = alphaOf(colour);
+      step(blur === 'none' && (before === 'none' || before === undefined) && a > 0.5 && a < 1,
+        `${tag}: ${name} is see-through with no blur (${colour}; ${blur} / ${before})`);
+    };
+    clear('the page window', seen.frameColour, seen.frameBlur, seen.frameBeforeBlur);
+    step(seen.winBlur === 'none' && (seen.winBeforeBlur === 'none' || seen.winBeforeBlur === undefined) && alphaOf(seen.winColour) === 1 && /gradient/.test(seen.winImage ?? ''),
+      `${tag}: ARCADE is solid glass, no blur, with the sheen (${seen.winColour}; ${seen.winImage})`);
+    clear('the music bar', seen.barColour, seen.barBlur, seen.barBeforeBlur);
+    step(seen.frameRadius !== '0px', `${tag}: rounded corners (${seen.frameRadius})`);
+    // Painted, not only declared: with its fill the window reads as nearly its own colour; with the fill taken off,
+    // what is drawn there is the background itself (which a dark theme's background may happen to match).
+    const px = await windowPixel(page);
+    await page.addStyleTag({ content: `${FRAME} { background-color: transparent !important; }` }).then((el) => el.evaluate((n) => { n.id = 'no-fill'; }));
+    await page.waitForTimeout(100);
+    const bare = await windowPixel(page);
+    await page.evaluate(() => document.getElementById('no-fill')?.remove());
+    step(px.distance < 60, `${tag}: the glass is painted over the background (${px.seen}, ${px.distance.toFixed(1)} from its own ${px.own}; without the fill ${bare.seen}, ${bare.distance.toFixed(1)} away)`);
+    step(alphaOf(seen.paneColour) > 0.5, `${tag}: the page keeps a paper layer (${seen.paneColour})`);
+    // Over the TILE background (the desk paints its own pattern) the window is the same see-through fill.
+    const tile = await page.evaluate(() => {
+      const html = document.documentElement;
+      const was = html.getAttribute('data-backdrop');
+      html.setAttribute('data-backdrop', 'tile');
+      const colour = getComputedStyle(document.querySelector('[data-site-window="frame"]')).backgroundColor;
+      if (was === null) html.removeAttribute('data-backdrop');
+      else html.setAttribute('data-backdrop', was);
+      return colour;
+    });
+    step(alphaOf(tile) > 0.5, `${tag}: over TILE the window keeps its fill (${tile})`);
+  }
+  if (style === 'dithered') {
+    step(/conic/.test(seen.titleImage ?? ''), `${tag}: the rules beside the window's title are checkered`);
+    step(seen.paneImage === 'none', `${tag}: the page you read on stays solid`);
+  }
+}
+
+const PERF = args.includes('--perf');
+const FRAME = "html[data-constitution='glass'] [data-site-window='frame']";
+/** `rgba(r, g, b, a)` or `color(srgb r g b / a)`: the alpha (1 for a plain `rgb()`, 0 for nothing). */
+function alphaOf(colour) {
+  // Plain rgb(r, g, b), and color(srgb r g b) with no "/ a", are opaque: the last number is blue, not an alpha.
+  const c = colour ?? '';
+  if (/^rgb\(/.test(c) || (/^color\(/.test(c) && !c.includes('/'))) return 1;
+  const a = /(?:,|\/)\s*([\d.]+)\)$/.exec(c)?.[1];
+  return a !== undefined ? Number(a) : 0;
+}
+const GLASS_VARIANTS = [
+  ['as built', ''],
+  // For the record: the same glass frosted, as the first builds were (ARCADE and the music bar; then the page window too).
+  ['frosted windows and music bar', "html[data-constitution='glass'] :is([data-surface='window'], [data-surface='shell']) { -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }"],
+  ['frosted everywhere', `html[data-constitution='glass'] :is([data-surface='window'], [data-surface='shell'], ${FRAME.replace("html[data-constitution='glass'] ", '')}) { -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }`],
+];
+
+/** Frames drawn while the page sits still for 1.5 s, then while ARCADE is dragged (60 small moves). */
+async function measure(page) {
+  const count = () => page.evaluate(() => { window.__frames = 0; const tick = () => { window.__frames += 1; window.__raf = requestAnimationFrame(tick); }; window.__raf = requestAnimationFrame(tick); });
+  const stop = () => page.evaluate(() => { cancelAnimationFrame(window.__raf); return window.__frames; });
+  await count();
+  let started = Date.now();
+  await page.waitForTimeout(1500);
+  const idle = (await stop()) / ((Date.now() - started) / 1000);
+  const bar = await page.$eval('aside[aria-label="ARCADE"] [class*="cursor-move"]', (el) => { const b = el.getBoundingClientRect(); return { x: b.x + 40, y: b.y + b.height / 2 }; });
+  // Back and forth around where it stands, so each measure starts from the same place.
+  const path = [];
+  for (let i = 0; i < 30; i += 1) path.push([bar.x - i * 6, bar.y + i * 2]);
+  for (let i = 30; i > 0; i -= 1) path.push([bar.x - i * 6, bar.y + i * 2]);
+  await count();
+  await page.mouse.move(bar.x, bar.y);
+  await page.mouse.down();
+  started = Date.now();
+  for (const [x, y] of path) { await page.mouse.move(x, y); await page.waitForTimeout(25); }
+  await page.mouse.up();
+  const seconds = (Date.now() - started) / 1000;
+  const drag = (await stop()) / seconds;
+  return `still ${idle.toFixed(1)} fps; dragging ${drag.toFixed(1)} fps (60 moves took ${seconds.toFixed(1)} s)`;
+}
+
+async function shots(browser) {
+  for (const theme of THEMES) {
+    for (const style of STYLES) {
+      const { context, page } = await newPage(browser, { theme, style });
+      await page.goto(`${BASE}/forum?arcade=1`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('aside[aria-label="ARCADE"]', { timeout: 120000 });
+      await openPreferences(page);
+      await page.click('button[aria-label="Profile settings"]', { force: true }).catch(() => {});
+      await page.waitForTimeout(400);
+      // The SETTINGS list open again (opening PREFERENCES folded it).
+      if ((await page.$('[role="menu"][aria-label="Profile settings"]')) === null) await page.click('button[aria-label="Profile settings"]', { force: true });
+      await page.waitForTimeout(1500);
+      const root = await page.evaluate(() => [document.documentElement.getAttribute('data-constitution'), document.documentElement.getAttribute('data-theme')]);
+      step(root[0] === style, `${style} x ${theme}: <html> carries it (${root[0]})`);
+      await material(page, style, theme);
+      await shoot(page, `${style}-${theme}-desktop`);
+      await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(4000);
+      await shoot(page, `${style}-${theme}-media`);
+      console.log(`  shot  ${style} x ${theme} (html: ${root.join(' / ')})`);
+      if (DRAG && theme === THEMES[0]) {
+        await page.goto(`${BASE}/forum?arcade=1`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('aside[aria-label="ARCADE"] [class*="cursor-move"]', { timeout: 120000 });
+        await page.waitForTimeout(2500);
+        const speed = await measure(page);
+        console.log(`  drag  ${style}: ${speed}`);
+        // Luke: dragging a window must not get visibly slower. Each material within a tenth of ORIGINAL's frames.
+        const fps = Number(/dragging ([\d.]+) fps/.exec(speed)?.[1] ?? 0);
+        if (style === 'original') originalDrag = fps;
+        else if (originalDrag !== null) step(fps >= originalDrag * 0.9, `${style}: dragging ARCADE keeps ORIGINAL's pace (${fps.toFixed(1)} vs ${originalDrag.toFixed(1)} fps)`);
+        // --perf: what LIQUID GLASS costs, piece by piece (a stylesheet laid over the material, then taken off).
+        if (PERF && style === 'glass') {
+          for (const [name, css] of GLASS_VARIANTS) {
+            await page.evaluate((text) => { const tag = document.createElement('style'); tag.id = 'perf-variant'; tag.textContent = text; document.head.appendChild(tag); }, css);
+            await page.waitForTimeout(800);
+            console.log(`  perf  glass, ${name}: ${await measure(page)}`);
+            await page.evaluate(() => document.getElementById('perf-variant')?.remove());
+          }
+        }
+      }
+      await context.close();
+    }
+  }
+}
+
+/** The contact sheet: every shot in a labelled grid, two screens per theme across, one style per row. */
+async function sheet(browser) {
+  const columns = THEMES.length * 2;
+  const figures = taken.map((shot) => `<figure><figcaption>${shot.label}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`).join('');
+  const page = await browser.newPage({ viewport: { width: 32 + columns * 490, height: 800 } });
+  // Plain CSS for a working picture, not the site: no tokens here.
+  await page.setContent(`<!doctype html><style>body{margin:0;padding:16px;background:#222;color:#eee;font:14px monospace}h1{font-size:18px;margin:0 0 12px}.g{display:grid;grid-template-columns:repeat(${columns},480px);gap:10px}figure{margin:0}figcaption{padding:2px 0 4px}img{width:480px;display:block;border:1px solid #555}</style><h1>${TITLE}</h1><div class="g">${figures}</div>`, { waitUntil: 'load' });
+  const png = await page.screenshot({ fullPage: true });
+  writeFileSync(`${SHOTS}/sheet.png`, png);
+  await page.close();
+  console.log(`  sheet ${SHOTS}/sheet.png (${taken.length} shots)`);
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  try {
+    if (SETTING) await setting(browser);
+    if (STYLES.length > 0 && SHOTS !== 'none') await shots(browser);
+    if (taken.length > 0) await sheet(browser);
+  } finally {
+    await browser.close();
+  }
+  console.log(failures.length === 0 ? 'DRIVE PASSED' : `DRIVE FAILED: ${failures.length}`);
+  process.exitCode = failures.length === 0 ? 0 : 1;
+})().catch((error) => {
+  console.error('DRIVE ERROR', error.message);
+  process.exit(2);
+});
