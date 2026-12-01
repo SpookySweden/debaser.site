@@ -1,7 +1,7 @@
 import type { TagMatchMode } from './board-query';
 
 /**
- * Where a reader stands on the board: which of its three tabs, and which tags narrow it (SPEC-forum-v2.md, Luke's 1A and
+ * Where a reader stands on the board: which of its tabs, and which tags narrow it (SPEC-forum-v2.md, Luke's 1A and
  * 2A, 2026-11-17). Kept in the address (`/forum?view=gallery&tags=user%3Alore`) so a copied link opens the same board,
  * remembered in this browser so a reload or a later visit comes back to it, and stepped through by Back and Forward.
  * FEED, no tags and ANY are the defaults and are never written, so a plain `/forum` is the plain board.
@@ -9,10 +9,13 @@ import type { TagMatchMode } from './board-query';
  * Pure, like the sort's own `board-sort.ts`, so the address can be checked without a browser.
  */
 
-/** The board's three tabs: one row, exactly one lit. STREAMS is the list of stream records (Luke's 1A). */
-export type BoardView = 'feed' | 'gallery' | 'streams';
+/**
+ * The board's four tabs: one row, exactly one lit. STREAMS is the list of stream records (Luke's 1A); ACTIVITY is the rows
+ * the site files by itself, MADE and COMMENTS ON (Luke, 2026-11-30: "A new ACTIVITY tab").
+ */
+export type BoardView = 'feed' | 'gallery' | 'streams' | 'activity';
 
-export const BOARD_VIEWS: readonly BoardView[] = ['feed', 'gallery', 'streams'];
+export const BOARD_VIEWS: readonly BoardView[] = ['feed', 'gallery', 'streams', 'activity'];
 
 export type BoardPlace = { view: BoardView; tags: string[]; match: TagMatchMode };
 

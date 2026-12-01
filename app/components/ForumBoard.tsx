@@ -3,7 +3,7 @@
 import { BannedNotice } from './ModerationStanding';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { commentDomId, findBoardPost, readBoardAddress, threadDomId, type BoardAddress } from '../lib/forum/anchors';
-import { onMainBoard, selectBoardThreads, type SortMode, type SourceFilter, type TagMatchMode } from '../lib/forum/board-query';
+import { isActivityThread, onMainBoard, selectBoardThreads, type SortMode, type SourceFilter, type TagMatchMode } from '../lib/forum/board-query';
 import {
   BOARD_STORAGE_KEY,
   DEFAULT_PLACE,
@@ -53,7 +53,7 @@ import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/
 import { NOTE, explain, explainFrom, type Explanation } from '../lib/ui/explain';
 
 /**
- * How the board is read: one row of three tabs, exactly one lit (SPEC-forum-v2.md, Luke's 1A).
+ * How the board is read: one row of four tabs, exactly one lit (SPEC-forum-v2.md, Luke's 1A; ACTIVITY added R1130-62).
  *
  * `feed` is the board as it has always been: one row per post, collapsed, opened one at a time.
  * `gallery` is the same list read as a wall of pictures - Explorer's large-icons view - filtered to
@@ -61,11 +61,15 @@ import { NOTE, explain, explainFrom, type Explanation } from '../lib/ui/explain'
  * nothing on a tile has to be pressed before it can be read.
  * `streams` is the records of past streams (`STREAM :: <host> :: <day>`), which wait off the main board until somebody
  * replies to one (Luke's 4A). Tags and the source are set aside there, not cleared: records carry none (12A).
+ * `activity` is the rows the site files by itself: who made something today (`[ MADE ]`) and the COMMENTS ON threads a
+ * comment on a lore page, a song or a profile opens. FEED is only posts people wrote (Luke, 2026-11-30: "A new ACTIVITY
+ * tab"). The filters are set aside there as on STREAMS. GALLERY still shows their pictures (the coordinator, R1130-62).
  */
 const VIEWS: { value: BoardView; label: string; title?: string }[] = [
   { value: 'feed', label: '[ FEED ]' },
   { value: 'gallery', label: '[ GALLERY ]' },
   { value: 'streams', label: '[ STREAMS ]', title: 'The records of past streams. One with a reply is on the feed too.' },
+  { value: 'activity', label: '[ ACTIVITY ]', title: 'What the site files by itself: who made something today, and the comments on pages, songs and profiles.' },
 ];
 
 const SOURCE_FILTERS: { value: SourceFilter; label: string }[] = [
@@ -99,6 +103,10 @@ const VIEW_WORDS: Record<BoardView, Explanation> = {
     what: 'Shows the records of past streams, which stay off the feed until somebody replies to one.',
     why: "Tags and the source filter are set aside here, not cleared: they apply again on FEED or GALLERY.",
   },
+  activity: {
+    what: 'Shows what the site files by itself: who made something today, and the comments left on lore pages, songs and profiles.',
+    why: 'FEED keeps only the posts people wrote. Tags and the source filter are set aside here, not cleared.',
+  },
 };
 
 /** What each of an empty board's keys says while [ EXPLAIN ] is on. */
@@ -107,6 +115,7 @@ const EMPTY_CLEAR_WORDS: Record<EmptyClear, string> = {
   source: 'Sets the source filter back to all sources.',
   music: 'Switches the music filter off, and its music tags with it.',
   feed: "Goes back to the FEED tab, the board's ordinary list of posts.",
+  activity: 'Opens the ACTIVITY tab: what people made today and the comments on pages, songs and profiles.',
 };
 
 /** The keys an empty board offers (`./lib/forum/board-empty.ts`). */
@@ -115,13 +124,11 @@ const EMPTY_CLEAR_LABELS: Record<EmptyClear, string> = {
   source: '[ ALL SOURCES ]',
   music: '[ MUSIC OFF ]',
   feed: '[ FEED ]',
+  activity: '[ ACTIVITY ]',
 };
 
 /** Posts-per-page choices, offered at the board's foot beside the page arrows. */
 const PAGE_SIZES = [5, 10, 20, 50];
-
-/** Where HIDE MADE is remembered (SPEC-forum-v3.md, M3A); it follows the account as `hideMade` (settings-bus.ts). */
-const HIDE_MADE_KEY = 'debaser.forum.hide-made.v1';
 
 /** The gallery's own choices: four tiles a row, so whole rows (SPEC-forum-v2.md, Luke's 6A). */
 const GALLERY_PAGE_SIZES = [8, 12, 24, 48];
@@ -198,8 +205,7 @@ export default function ForumBoard() {
   /** The board's music half: the switch, the sounds, and whether the whole index is open. */
   const [musicOnly, setMusicOnly] = useState(false);
   const [musicTagKeys, setMusicTagKeys] = useState<string[]>([]);
-  /** HIDE MADE (SPEC-forum-v3.md, M3A): remembered with the other filters, and it follows the account (F1B). */
-  const [hideMade, setHideMade] = useState(false);
+  // HIDE MADE is gone (R1130-62): MADE rows live under ACTIVITY. A saved `hideMade` (settings-bus.ts) is still carried, and ignored.
   const [tagWindowOpen, setTagWindowOpen] = useState(false);
   /** Which of the row's two panels is open, if either: the board opens with both folded away. */
   const [menu, setMenu] = useState<BoardMenu | null>(null);
@@ -238,9 +244,11 @@ export default function ForumBoard() {
 
   /**
    * On STREAMS the tags, the source and the music filters are set aside, not cleared (Luke's 12A): records carry none,
-   * so they would only empty the list. They apply again on FEED or GALLERY.
+   * so they would only empty the list. They apply again on FEED or GALLERY. ACTIVITY sets them aside the same way.
    */
-  const setAside = view === 'streams';
+  const setAside = view === 'streams' || view === 'activity';
+  /** The tab's name, for the set-aside notes. */
+  const setAsideName = view === 'activity' ? 'ACTIVITY' : 'STREAMS';
   const visibleThreads = useMemo(
     () =>
       // A pinned post leads whatever the filters say: the point of a pin is that it is seen, and
@@ -249,7 +257,7 @@ export default function ForumBoard() {
       sortThreadsPinnedFirst(
         selectBoardThreads(forum.threads, {
           query: '',
-          sourceFilter: setAside ? 'stream' : sourceFilter,
+          sourceFilter: view === 'streams' ? 'stream' : view === 'activity' ? 'activity' : sourceFilter,
           tagKeys: setAside ? [] : tagFilters,
           tagMatchMode,
           sortMode,
@@ -259,11 +267,18 @@ export default function ForumBoard() {
           // The gallery is a *reading* of the board, not a second board: the same filter, sort and
           // paging, narrowed to the posts that carry a picture of their own.
           imageOnly: view === 'gallery',
-          hideMade,
+          // FEED is only posts people wrote; GALLERY keeps every picture it showed before (R1130-62).
+          postsOnly: view === 'feed',
         }),
         forum.pins,
       ),
-    [forum.threads, forum.pins, sourceFilter, tagFilters, tagMatchMode, sortMode, topFrame, musicOnly, musicTagKeys, view, setAside, hideMade],
+    [forum.threads, forum.pins, sourceFilter, tagFilters, tagMatchMode, sortMode, topFrame, musicOnly, musicTagKeys, view, setAside],
+  );
+
+  /** How many rows ACTIVITY holds: an empty FEED names the tab with this (R1130-62). */
+  const activityCount = useMemo(
+    () => selectBoardThreads(forum.threads, { query: '', sourceFilter: 'activity', tagKeys: [], tagMatchMode: 'any', sortMode: 'new' }).length,
+    [forum.threads],
   );
 
   /** What the FEED tab says is new since this reader last looked (Luke's 9B): marks are this browser's, so none on the server. */
@@ -278,10 +293,11 @@ export default function ForumBoard() {
     sourceLabel: sourceFilter === 'all' ? null : (SOURCE_FILTERS.find((option) => option.value === sourceFilter)?.label ?? null),
     musicOnly,
     musicTagCount: musicTagKeys.length,
+    activityCount,
   });
 
   /** How many filters narrow the board, said on the FILTER key: each tag, the source, the music switch and its sounds. */
-  const filtersOn = tagFilters.length + (sourceFilter === 'all' ? 0 : 1) + (musicOnly ? 1 : 0) + musicTagKeys.length + (hideMade ? 1 : 0);
+  const filtersOn = tagFilters.length + (sourceFilter === 'all' ? 0 : 1) + (musicOnly ? 1 : 0) + musicTagKeys.length;
 
   /** BY TAG with no tags picked reads as HOT (board-query does the same), so the key names what is shown. */
   const shownSort: SortMode = sortMode === 'tags' && tagFilters.length === 0 ? DEFAULT_SORT : sortMode;
@@ -403,37 +419,6 @@ export default function ForumBoard() {
     }
     noteSettingChanged('forumSort');
     writeSortToAddress(choice);
-  }, []);
-
-  // HIDE MADE, as this browser (or, signed in, the account) remembers it. Read after the first draw, like the place.
-  useEffect(() => {
-    const read = () => {
-      try {
-        setHideMade(window.localStorage.getItem(HIDE_MADE_KEY) === '1');
-      } catch {
-        // No storage: MADE rows show, and the switch still works for this visit.
-      }
-    };
-    const frame = window.requestAnimationFrame(read);
-    const unsubscribe = subscribeToAccountSettings(read);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      unsubscribe();
-    };
-  }, []);
-
-  const toggleHideMade = useCallback(() => {
-    setHideMade((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem(HIDE_MADE_KEY, next ? '1' : '0');
-      } catch {
-        // Kept for this visit only.
-      }
-      return next;
-    });
-    noteSettingChanged('hideMade');
-    setPage(1);
   }, []);
 
   // Signed in, the account's place and sort are written into storage on sign-in (SPEC-forum-v3.md, F2A): the board takes
@@ -632,22 +617,28 @@ export default function ForumBoard() {
   const jumpToPost = useCallback(
     (thread: ForumThread, commentId?: string) => {
       // The tab that holds it: a stream record nobody has replied to lives under STREAMS, not on the feed; an answered
-      // one is in both, so a reader already on STREAMS stays there.
-      const target: BoardView = !onMainBoard(thread) || (view === 'streams' && isStreamThread(thread)) ? 'streams' : 'feed';
-      const onStreams = target === 'streams';
+      // one is in both, so a reader already on STREAMS stays there. A MADE row or an item's COMMENTS ON thread is under
+      // ACTIVITY (R1130-62), so an old address, a newswire line or a gallery tile naming one opens it there.
+      const target: BoardView = !onMainBoard(thread) || (view === 'streams' && isStreamThread(thread))
+        ? 'streams'
+        : isActivityThread(thread)
+          ? 'activity'
+          : 'feed';
+      const setsAside = target === 'streams' || target === 'activity';
       setView(target);
 
       const shown = selectBoardThreads([thread], {
         query: '',
-        sourceFilter: onStreams ? 'stream' : sourceFilter,
-        tagKeys: onStreams ? [] : tagFilters,
+        sourceFilter: target === 'streams' ? 'stream' : target === 'activity' ? 'activity' : sourceFilter,
+        postsOnly: target === 'feed',
+        tagKeys: setsAside ? [] : tagFilters,
         tagMatchMode,
         sortMode,
         topFrame,
-        musicOnly: onStreams ? false : musicOnly,
-        musicTagKeys: onStreams ? [] : musicTagKeys,
+        musicOnly: setsAside ? false : musicOnly,
+        musicTagKeys: setsAside ? [] : musicTagKeys,
       });
-      if (shown.length === 0 && !onStreams) {
+      if (shown.length === 0 && !setsAside) {
         setSourceFilter('all');
         setTagFilters([]);
         setMusicOnly(false);
@@ -790,7 +781,7 @@ export default function ForumBoard() {
         setSourceFilter('all');
         setPage(1);
       } else if (clear === 'music') handleMusicOnly(false);
-      else handleView('feed');
+      else handleView(clear === 'activity' ? 'activity' : 'feed');
     },
     [clearTagFilters, handleMusicOnly, handleView],
   );
@@ -903,10 +894,11 @@ export default function ForumBoard() {
           (SPEC-efficiency.md), so that on a phone the first post is on the first screen. The row wraps
           at phone width; `ml-auto` keeps `+ NEW POST` at the right end of whichever line it lands on. */}
       <div ref={controlsRef} className="relative flex flex-wrap items-center gap-2 text-label text-ink">
-        {/* How the board is read: three tabs, and the one you are standing on is pressed in (`PLATE_PRESSED`), which is
+        {/* How the board is read: four tabs, and the one you are standing on is pressed in (`PLATE_PRESSED`), which is
             the same way every other switch on the site says "on". Exactly one is lit (Luke's 1A). Marked for the top
-            bar's undo arrows, as MEDIA's VIEW is (app/lib/ui/undo-trail.ts): a tab only changes what is shown. */}
-        <span role="group" aria-label="Board view" className="flex items-center gap-1" data-undo-picks="VIEW">
+            bar's undo arrows, as MEDIA's VIEW is (app/lib/ui/undo-trail.ts): a tab only changes what is shown. Four tabs
+            are wider than a phone: a whole key goes to the next line, its words never broken (R1130-62). */}
+        <span role="group" aria-label="Board view" className="flex flex-wrap items-center gap-1" data-undo-picks="VIEW">
           {VIEWS.map((option) => (
             <button
               key={option.value}
@@ -915,7 +907,7 @@ export default function ForumBoard() {
               aria-pressed={view === option.value}
               title={option.title}
               {...explainFrom(VIEW_WORDS[option.value])}
-              className={view === option.value ? PLATE_PRESSED : PLATE}
+              className={`${view === option.value ? PLATE_PRESSED : PLATE} whitespace-nowrap`}
               // A steady name up to the full stop: the undo arrows know a key by it (app/lib/ui/undo-trail.ts `pickName`),
               // so the count changing as posts are read is not taken for a change of tab.
               aria-label={`${option.value.toUpperCase()}${option.value === 'feed' && newOnFeed !== '' ? `. ${newOnFeed}` : ''}`}
@@ -948,7 +940,7 @@ export default function ForumBoard() {
             count. Under it, where posts come from. */}
         {menu === 'tags' ? (
           <div id="board-tags-panel" className={MENU_PANEL} data-escape-first>
-            {setAside ? <p className="mb-2 text-label font-bold text-ink">TAGS AND SOURCES DON&apos;T APPLY TO STREAMS.</p> : null}
+            {setAside ? <p className="mb-2 text-label font-bold text-ink">TAGS AND SOURCES DON&apos;T APPLY TO {setAsideName}.</p> : null}
             {/* The wall scrolls inside the panel, so a hundred chips never make the panel taller
                 than the screen it opened on. */}
             <div className="flex max-h-72 flex-wrap gap-x-3 gap-y-0.75 overflow-y-auto" data-undo-picks="TAGS">
@@ -1054,26 +1046,7 @@ export default function ForumBoard() {
                 ))}
               </select>
             </div>
-
-            {/* The day's `[ MADE ]` rows, out of the way for whoever would rather not see them (SPEC-forum-v3.md, M3A). */}
-            <div className="mt-3">
-              <button
-                type="button"
-                onClick={toggleHideMade}
-                aria-pressed={hideMade}
-                className={hideMade ? PLATE_PRESSED : PLATE}
-                title="Leave out the rows that say what people made today"
-                data-hide-made
-                {...explain(
-                  hideMade
-                    ? 'Brings back the rows that say what people made today.'
-                    : 'Leaves out the rows that say what people made today.',
-                  'Remembered for your next visit, and on your account when signed in.',
-                )}
-              >
-                [ HIDE MADE ]
-              </button>
-            </div>
+            {/* HIDE MADE was here (SPEC-forum-v3.md, M3A); MADE rows are the ACTIVITY tab's now (R1130-62). */}
           </div>
         ) : null}
 
@@ -1210,7 +1183,7 @@ export default function ForumBoard() {
                 className={setAside ? `${PLATE} [--key-ink:var(--color-ink-quiet)]` : PLATE}
                 {...explain(
                   'Takes this tag off the filter, widening the board again.',
-                  'On STREAMS the picked tags are greyed: kept, and set aside until FEED or GALLERY.',
+                  'On STREAMS and ACTIVITY the picked tags are greyed: kept, and set aside until FEED or GALLERY.',
                 )}
               >
                 [ {label} × ]
@@ -1218,8 +1191,8 @@ export default function ForumBoard() {
             );
           })}
 
-          {/* On STREAMS they are kept, greyed, and apply again on FEED or GALLERY (Luke's 12A). */}
-          {setAside ? <span>TAGS DON&apos;T APPLY TO STREAMS</span> : null}
+          {/* On STREAMS and ACTIVITY they are kept, greyed, and apply again on FEED or GALLERY (Luke's 12A). */}
+          {setAside ? <span>TAGS DON&apos;T APPLY TO {setAsideName}</span> : null}
 
           {musicOnly ? (
             <span className="border border-ink-plate bg-ena px-1 text-label font-bold text-ink-bar">MUSIC ONLY</span>

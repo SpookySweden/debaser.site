@@ -18,6 +18,7 @@ export const SYNCED_KEYS = {
   forumPlace: 'debaser.forum.board.v1',
   forumSort: 'debaser.forum.sort',
   wirePaused: 'debaser.forum.wire-paused.v1',
+  // HIDE MADE's old switch (removed, R1130-62): still carried so an account's saved value loads and saves untouched; nothing reads it.
   hideMade: 'debaser.forum.hide-made.v1',
   mediaFolds: 'debaser.media.filter-folds.v1',
   mediaView: 'debaser.media.view.v1',

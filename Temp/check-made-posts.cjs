@@ -1,9 +1,10 @@
 /*
- * SPEC-forum-v3.md part 2, step 7 (M1A to M4A): MADE rows on the board, the switches, HIDE MADE and DRAWINGS in the search.
- *   npx tsc app/lib/forum/made.ts app/lib/forum/board-query.ts app/lib/forum/site-author.ts --rootDir app --outDir Temp/made-posts-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ * SPEC-forum-v3.md part 2, step 7 (M1A to M4A): MADE rows on the board, the switches and DRAWINGS in the search.
+ * R1130-62: MADE and COMMENTS ON rows are the ACTIVITY tab; FEED is only posts people wrote; HIDE MADE is gone.
+ *   npx tsc app/lib/forum/made.ts app/lib/forum/board-query.ts app/lib/forum/site-author.ts app/lib/forum/board-search.ts --rootDir app --outDir Temp/made-posts-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-made-posts.cjs
  *
- * The rules here; filing on a make, the row growing and HIDE MADE are driven in a browser: scripts/drive-forum-v3-part2.cjs.
+ * The rules here; filing on a make, the row growing and the row under ACTIVITY are driven in a browser: scripts/drive-forum-v3-part2.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,8 @@ const path = require('node:path');
 const OUT = path.join(__dirname, 'made-posts-out');
 const ROOT = path.join(__dirname, '..');
 const made = require(path.join(OUT, 'lib/forum/made.js'));
-const { selectBoardThreads } = require(path.join(OUT, 'lib/forum/board-query.js'));
+const { selectBoardThreads, isActivityThread, onFeed } = require(path.join(OUT, 'lib/forum/board-query.js'));
+const { parseSearch, searchBoard } = require(path.join(OUT, 'lib/forum/board-search.js'));
 const { displayTitle, postCredit } = require(path.join(OUT, 'lib/forum/site-author.js'));
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -51,8 +53,45 @@ assert.deepEqual(kept.map((one) => one.id).sort(), ['made-1', 'post'], 'two tabs
 assert.ok(made.dropDuplicateMade([row, answered]).some((one) => one.id === 'made-3'), 'a duplicate somebody replied to stays');
 
 const query = { query: '', sourceFilter: 'all', tagKeys: [], tagMatchMode: 'any', sortMode: 'new' };
-assert.deepEqual(selectBoardThreads([row, racer, board('post', 40)], query).map((one) => one.id), ['made-1', 'post'], 'on FEED as one row (M3A)');
-assert.deepEqual(selectBoardThreads([row, board('post', 40)], { ...query, hideMade: true }).map((one) => one.id), ['post'], 'HIDE MADE leaves it out');
+const ids = (list) => list.map((one) => one.id).sort();
+assert.deepEqual(ids(selectBoardThreads([row, racer, board('post', 40)], { ...query, sourceFilter: 'activity' })), ['made-1'], 'under ACTIVITY as one row (M4A still holds)');
+assert.deepEqual(ids(selectBoardThreads([row, board('post', 40)], { ...query, postsOnly: true })), ['post'], 'not on FEED (R1130-62)');
+// A saved HIDE MADE means nothing now: the query has no such field, so an old value passed in changes nothing.
+assert.deepEqual(ids(selectBoardThreads([row, board('post', 40)], { ...query, sourceFilter: 'activity', hideMade: true })), ['made-1'], 'a saved HIDE MADE still sees the row under ACTIVITY');
+
+/* ACTIVITY (R1130-62): an item's own COMMENTS ON thread vs a person's post FILED UNDER the same item ---------------- */
+// The item's own thread is made by the site with the auto-filed body (empty, or the old placeholder line), and the
+// comment goes in as its first reply. A person's post is never sent with a body under four letters (NewPostForm).
+const reply = (threadId, id, minutes, extra = {}) => ({ id, threadId, body: 'a comment', author: { id: 'x', displayName: 'X' }, createdAt: at(minutes), tags: [], ...extra });
+const places = {
+  lore: { kind: 'asset', id: 'lore-gate', label: 'THE GATE' },
+  song: { kind: 'track', id: 'track-1', label: 'SONG ONE' },
+  profile: { kind: 'profile', id: 'profile:abc', label: 'SWEDEN' },
+};
+const filedUnder = (key) => thread(`filed-${key}`, places[key], 15, { title: `My post on ${key}`, body: 'Words a person wrote and filed under it.' });
+const itemOwn = (key, body = '') => thread(`own-${key}`, places[key], 12, { title: `COMMENTS ON ${places[key].label}`, body, comments: [reply(`own-${key}`, `c-${key}`, 11)] });
+const mixed2 = [
+  board('post', 40), row,
+  filedUnder('lore'), filedUnder('song'), filedUnder('profile'),
+  itemOwn('lore'), itemOwn('song', 'Auto-filed from a site comment box.'), itemOwn('profile'),
+];
+for (const key of Object.keys(places)) {
+  assert.equal(isActivityThread(filedUnder(key)), false, `a person's post FILED UNDER a ${key} is not ACTIVITY`);
+  assert.equal(onFeed(filedUnder(key)), true, `a person's post FILED UNDER a ${key} stays on FEED`);
+}
+assert.equal(isActivityThread(itemOwn('song', 'Auto-filed from a site comment box.')), true, 'an old placeholder-body COMMENTS ON thread is ACTIVITY too');
+const feed = { ...query, postsOnly: true };
+assert.deepEqual(ids(selectBoardThreads(mixed2, feed)), ['filed-lore', 'filed-profile', 'filed-song', 'post'], 'FEED: only posts people wrote, FILED UNDER posts included');
+assert.deepEqual(ids(selectBoardThreads(mixed2, { ...query, sourceFilter: 'activity' })), ['made-1', 'own-lore', 'own-profile', 'own-song'], 'ACTIVITY: the MADE row and each item\'s COMMENTS ON thread');
+assert.deepEqual(ids(selectBoardThreads(mixed2, { ...feed, sourceFilter: 'asset' })), ['filed-lore'], 'a source on FEED (ASSET) shows people\'s posts of that kind only');
+assert.deepEqual(ids(selectBoardThreads(mixed2, { ...feed, sourceFilter: 'track' })), ['filed-song'], 'TRACK THREADS on FEED: the person\'s post, not the song\'s own thread');
+assert.deepEqual(ids(selectBoardThreads(mixed2, { ...feed, sourceFilter: 'profile' })), ['filed-profile'], 'PROFILE COMMENTS on FEED: the same');
+// GALLERY reads without postsOnly: a COMMENTS ON thread with a picture in a reply keeps its tile (the coordinator: take nothing away).
+const pictured = { ...itemOwn('lore'), id: 'own-pic', comments: [reply('own-pic', 'c-pic', 9, { media: { kind: 'image', src: '/x.png', alt: 'x' } })] };
+assert.deepEqual(ids(selectBoardThreads([pictured, board('post', 40)], { ...query, imageOnly: true })), ['own-pic'], 'GALLERY still shows a COMMENTS ON thread\'s picture');
+// Search's IN list has ACTIVITY (the coordinator's (c)).
+const inActivity = searchBoard(mixed2, parseSearch('in:activity'));
+assert.deepEqual([...new Set(inActivity.map((hit) => hit.thread.id))].sort(), ['made-1', 'own-lore', 'own-profile', 'own-song'], 'in:activity finds the ACTIVITY rows only');
 
 /* Filing (M1A) ---------------------------------------------------------------------------------------------------- */
 assert.equal(made.shouldFileMade({ person: PERSON, switchOn: true, day: today, threads: [] }), true, 'the first thing of the day files a row');
@@ -83,7 +122,11 @@ const privacy = read('app/components/PrivacySwitches.tsx');
 assert.ok(privacy.includes('POST WHAT I MAKE TO THE BOARD') && privacy.includes('MADE_KINDS.map'), 'PRIVACY has the five switches under POST WHAT I MAKE TO THE BOARD');
 const rules = read('app/lib/settings/settings-rules.ts');
 for (const label of ['DRAWINGS', 'CHARACTERS', 'FILES', 'TRACKS', 'PUBLIC LETTERS']) assert.ok(rules.includes(`label: '${label}'`), `the ${label} switch`);
-assert.ok(read('app/components/ForumBoard.tsx').includes('[ HIDE MADE ]'), 'HIDE MADE is in FILTER');
+const forumBoard = read('app/components/ForumBoard.tsx');
+assert.ok(!forumBoard.includes('[ HIDE MADE ]') && !forumBoard.includes('data-hide-made'), 'HIDE MADE is gone from FILTER (R1130-62)');
+assert.ok(forumBoard.includes("{ value: 'activity', label: '[ ACTIVITY ]'"), 'the board has the ACTIVITY tab');
+assert.ok(/postsOnly: view === 'feed'/.test(forumBoard), 'FEED reads posts only; GALLERY does not');
+assert.ok(/isActivityThread\(thread\)\s*\?\s*'activity'/.test(forumBoard), 'opening a MADE or COMMENTS ON row (an old address, a wire line, a tile) lands on ACTIVITY');
 assert.ok(read('app/components/ForumThreadCard.tsx').includes('<MadeMarker />'), 'the row wears [ MADE ]');
 assert.ok(read('app/components/SearchWindow.tsx').includes('title="DRAWINGS"'), 'SEARCH has a DRAWINGS group');
 const filed = [

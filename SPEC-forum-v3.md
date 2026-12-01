@@ -28,6 +28,16 @@ Nothing here is built yet.
 - M2B. Kinds: stream-art drawings, characters shown on a profile, files on /files, music tracks, and letters made public.
 - M3A. On FEED as `[ MADE ]` rows, the picture or player shown when opened, with `HIDE MADE` in `[ FILTER ▾ ]`.
 - M4A. One row per person per day that grows: `SWEDEN MADE 3 THINGS TODAY`, opening to each one.
+- Changed 2026-12-01 (R1130-62; Luke, 2026-11-30, asked what a logged-out visitor should see in the feed: "A new ACTIVITY
+  tab", the option reading "MADE and COMMENTS ON rows move to their own tab for everyone; the main feed is only posts people
+  wrote"): the board has a fourth tab, `[ ACTIVITY ]`, holding the MADE rows and every item's own COMMENTS ON thread (a lore
+  page's, a song's, a profile's). FEED is only posts people wrote, a post FILED UNDER an item included; its NEW count counts
+  posts only. `HIDE MADE` is gone from FILTER (a saved value is carried and ignored). The tags, source and music filters are
+  set aside on ACTIVITY as on STREAMS; search's IN list has ACTIVITY. GALLERY and the newswire are unchanged for now (the
+  coordinator: nothing taken away from them in this card); opening one of their ACTIVITY rows, or an old address to one,
+  lands on ACTIVITY with it open. An empty FEED with ACTIVITY rows says `NO POSTS YET. ACTIVITY HAS n.` with an
+  `[ ACTIVITY ]` key. How the two kinds are told apart: an item's own thread is made with the auto-filed body and the
+  comment as its first reply; a person's post cannot be sent with a body under four letters.
 
 **YOUR DESK**
 - D1A+. A DESK window over the forum, from a `[ DESK ]` key on the top bar and the Start menu, and it opens by itself on

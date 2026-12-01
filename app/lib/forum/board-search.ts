@@ -1,4 +1,5 @@
 import { mentionTokens } from './mentions';
+import { isActivityThread } from './board-query';
 import { pinForThread } from './pins';
 import { displayTitle, postCredit } from './site-author';
 import { tagKey } from './tag-vocabulary';
@@ -60,7 +61,7 @@ export const HAS_VALUES: { value: HasValue; note: string }[] = [
 ];
 
 /** `media`: threads on an item on the MEDIA page, whose anchor kind is still `web` (it was WEB, then ARCHIVE, until 2026-11-04). */
-export type InPlace = ForumAnchorKind | 'streams' | 'media';
+export type InPlace = ForumAnchorKind | 'streams' | 'activity' | 'media';
 
 export const IN_PLACES: { value: InPlace; label: string }[] = [
   { value: 'board', label: 'BOARD THREADS' },
@@ -70,6 +71,8 @@ export const IN_PLACES: { value: InPlace; label: string }[] = [
   { value: 'track', label: 'TRACK THREADS' },
   { value: 'media', label: 'MEDIA THREADS' },
   { value: 'streams', label: 'STREAMS' },
+  // The ACTIVITY tab's rows: MADE and COMMENTS ON (R1130-62).
+  { value: 'activity', label: 'ACTIVITY' },
 ];
 
 export const PINNED_VALUES = ['true', 'false'] as const;
@@ -272,6 +275,8 @@ function matchesFilter(unit: Unit, filter: SearchFilter, context: SearchContext)
     case 'in':
       // A stream's record is filed on the board, but it is in:streams, not in:board.
       if (value === 'streams') return isStreamThread(unit.thread);
+      // The rows the site filed by itself (MADE, COMMENTS ON): the ACTIVITY tab's.
+      if (value === 'activity') return isActivityThread(unit.thread);
       // A MEDIA item's thread is a `web` anchor; in:archive, written before the rename, finds them here, and in:web below.
       if (value === 'media' || value === 'archive') return unit.thread.anchor.kind === 'web';
       return unit.thread.anchor.kind === value && !(value === 'board' && isStreamThread(unit.thread));

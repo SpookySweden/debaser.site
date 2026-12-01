@@ -1,4 +1,4 @@
-import { onMainBoard } from './board-query';
+import { onFeed } from './board-query';
 import { accountOf, instantOf, postIsRead, replyIsRead, type ReadMarks } from './read-state';
 import type { ForumThread } from './types';
 
@@ -27,7 +27,8 @@ export function countNewPosts(threads: ForumThread[], marks: ReadMarks, readerAc
 
   let count = 0;
   for (const thread of threads) {
-    if (!onMainBoard(thread)) continue;
+    // Posts only: the ACTIVITY rows (MADE, COMMENTS ON) are not counted on FEED's tab (R1130-62).
+    if (!onFeed(thread)) continue;
     const unseenPost = !postIsRead(marks, thread.id) && !mine(thread.author) && recent(thread.createdAt);
     const unseenReply = thread.comments.some(
       (comment) => !mine(comment.author) && recent(comment.createdAt) && !replyIsRead(marks, thread.id, comment.createdAt),

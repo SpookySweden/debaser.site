@@ -200,6 +200,8 @@ async function marksPart(browser, totals) {
  * window. The mock's letters live in the page's memory, so the letter window is opened without a reload.
  */
 async function makeLetterPublic(page, name) {
+  // The post the letter is made from is a post people wrote: on FEED (R1130-62).
+  await toTab(page, 'FEED');
   await page.getByRole('button', { name: 'Add "Marmalade sketches" to a letter' }).first().click();
   await page.getByLabel("New letter's name").fill(name);
   await page.getByRole('button', { name: '[ + NEW LETTER ]' }).click();
@@ -218,22 +220,35 @@ async function makeLetterPublic(page, name) {
 }
 
 const madeRows = (page) => page.locator('article:has([data-made-tag])');
+/** One of the board's tabs (R1130-62: MADE rows are under ACTIVITY, FEED is only posts people wrote). */
+async function toTab(page, name) {
+  await page.locator('[aria-label="Board view"] button').filter({ hasText: new RegExp(`^\\[ ${name}`) }).first().click();
+  await sleep(600);
+}
 
 async function madePart(browser, totals) {
   console.log('7. MADE ROWS (M1A to M4A)');
-  const maker = await newContext(browser, { signedIn: true });
+  // An account that saved HIDE MADE on (the switch is gone, R1130-62): the saved value is carried, ignored, never rewritten.
+  const maker = await newContext(browser, {
+    signedIn: true,
+    browser: { 'debaser.forum.hide-made.v1': '1' },
+    row: JSON.stringify({ [ME.id]: { settings: { keys: { hideMade: '1' } }, read_marks: {} } }),
+  });
   let page = maker.page;
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await forumReady(page);
+  await toTab(page, 'ACTIVITY');
   check((await madeRows(page).count()) === 0, 'no MADE row before anything is made');
   // The newswire's crawl moves names under the pointer: stopped, so a link can be pressed.
   await page.locator('[data-wire-pause]').click();
   await makeLetterPublic(page, 'Zine one');
-  check((await madeRows(page).count()) === 1, 'making a letter public files one MADE row on the board');
+  await toTab(page, 'ACTIVITY');
+  check((await madeRows(page).count()) === 1, 'making a letter public files one MADE row, under ACTIVITY, though HIDE MADE was saved on');
   const title = async () => ((await madeRows(page).first().locator('summary').textContent()) ?? '').replace(/\s+/g, ' ');
   await page.waitForFunction(() => /MADE 1 THING TODAY/.test(document.querySelector('article:has([data-made-tag]) summary')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => null);
   check(/SYNCREADER MADE 1 THING TODAY/.test(await title()), 'it reads SYNCREADER MADE 1 THING TODAY, with the [ MADE ] tag', (await title()).slice(0, 90));
   await makeLetterPublic(page, 'Zine two');
+  await toTab(page, 'ACTIVITY');
   check((await madeRows(page).count()) === 1, 'a second thing the same day files no second row');
   await page.waitForFunction(() => /MADE 2 THINGS TODAY/.test(document.querySelector('article:has([data-made-tag]) summary')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => null);
   check(/MADE 2 THINGS TODAY/.test(await title()), 'the row grows: MADE 2 THINGS TODAY', (await title()).slice(0, 90));
@@ -243,14 +258,17 @@ async function madePart(browser, totals) {
   check(/PUBLIC LETTER:\s?Zine two/.test(listed) && /PUBLIC LETTER:\s?Zine one/.test(listed), 'opened, it lists each thing with a link to it', listed.slice(0, 100));
   check(await page.locator('[data-made-record] a').first().getAttribute('href').then((href) => /letter=mock-/.test(href ?? '')).catch(() => false), 'and a line opens the letter');
   await page.screenshot({ path: join(OUT, 'made-row.png') });
+  await toTab(page, 'FEED');
+  check((await madeRows(page).count()) === 0, 'FEED is only posts people wrote: the MADE row is not on it (R1130-62)');
+  check((await page.locator('#forum-thread-list article').count()) > 0, 'and FEED still has the posts');
   await page.getByRole('button', { name: /FILTER/ }).first().click();
-  await page.locator('[data-hide-made]').click();
-  await sleep(500);
-  check((await madeRows(page).count()) === 0, 'HIDE MADE in FILTER takes the row off the board');
-  check(await page.locator('[data-hide-made]').getAttribute('aria-pressed') === 'true', 'and the key says it is on');
+  await sleep(300);
+  check((await page.locator('[data-hide-made]').count()) === 0 && !(await page.getByText('[ HIDE MADE ]').count()), 'FILTER has no HIDE MADE any more');
+  await page.keyboard.press('Escape');
   await sleep(1500);
   const row = (await readRow(page))[ME.id];
-  check(row?.settings?.keys?.hideMade === '1', 'HIDE MADE is remembered with the other settings (and follows the account)', String(row?.settings?.keys?.hideMade));
+  check(row?.settings?.keys?.hideMade === '1', 'the saved HIDE MADE is left as it was on the account (read, ignored, not rewritten)', String(row?.settings?.keys?.hideMade));
+  check(await page.evaluate(() => window.localStorage.getItem('debaser.forum.hide-made.v1')) === '1', 'and in this browser');
 
   // PRIVACY: the five switches, each on by default; a press saves to the account.
   await page.goto(`${BASE}/account`, { waitUntil: 'domcontentloaded' });
@@ -284,6 +302,7 @@ async function madePart(browser, totals) {
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await forumReady(page);
   await makeLetterPublic(page, 'Quiet zine');
+  await toTab(page, 'ACTIVITY');
   check((await madeRows(page).count()) === 0, 'with PUBLIC LETTERS switched off in PRIVACY, making one public files no row');
   totals.live += off.liveHits();
   await off.context.close();

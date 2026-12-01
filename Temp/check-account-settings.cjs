@@ -175,7 +175,6 @@ function loadSync() {
     mediaFolds: 'app/components/WebStream.tsx',
     mediaView: 'app/lib/web/media-view.ts',
     playerBar: 'app/components/MusicPlayer.tsx',
-    hideMade: 'app/components/ForumBoard.tsx',
     // FIRSTVISIT (2026-11-20): the desktop tour seen, skipped or owed.
     tour2: 'app/lib/ui/first-visit-tour.ts',
     // COMIC (2026-11-20, SPEC-comic.md): where a reader stopped, for CONTINUE.
@@ -190,7 +189,13 @@ function loadSync() {
     upNextAutoplay: 'app/lib/watch/use-up-next-auto.ts',
   };
   const usedBy = { forumPlace: 'app/components/ForumBoard.tsx', forumSort: 'app/components/ForumBoard.tsx' };
-  assert.deepEqual(Object.keys(owners).sort(), Object.keys(SYNCED_KEYS).sort(), 'every synced setting has an owner here');
+  // Retired switches: still carried (an account's saved value loads and saves untouched), read by nothing.
+  // HIDE MADE went with R1130-62 (MADE rows are the ACTIVITY tab's).
+  const retired = ['hideMade'];
+  assert.deepEqual([...Object.keys(owners), ...retired].sort(), Object.keys(SYNCED_KEYS).sort(), 'every synced setting has an owner here, or is retired');
+  for (const name of retired) {
+    assert.ok(!fs.readFileSync(path.join(ROOT, 'app/components/ForumBoard.tsx'), 'utf8').includes(SYNCED_KEYS[name]), `${name}: retired, nothing reads it`);
+  }
   for (const [name, file] of Object.entries(owners)) {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
     assert.ok(source.includes(`'${SYNCED_KEYS[name]}'`), `${name}: ${file} keeps the key the sync reads (${SYNCED_KEYS[name]})`);

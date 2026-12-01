@@ -104,6 +104,12 @@ assert.deepEqual(empty({ view: 'gallery', sourceLabel: 'PROFILE COMMENTS' }), {
 assert.deepEqual(empty({ musicOnly: true }), { line: 'NOTHING WITH MUSIC.', clears: ['music'] });
 assert.deepEqual(empty({ view: 'gallery' }), { line: 'NO PICTURES ON THE BOARD YET.', clears: ['feed'] });
 assert.deepEqual(empty({ view: 'streams', tagLabels: ['LORE'] }), { line: 'NO STREAMS ON RECORD.', clears: [] }, 'tags are set aside on STREAMS (12A)');
+// R1130-62: ACTIVITY sets filters aside too; an empty FEED with ACTIVITY rows names the tab instead of reading as dead.
+assert.deepEqual(empty({ view: 'activity', tagLabels: ['LORE'] }), { line: 'NO ACTIVITY YET.', clears: [] }, 'tags are set aside on ACTIVITY');
+assert.deepEqual(empty({ activityCount: 4 }), { line: 'NO POSTS YET. ACTIVITY HAS 4.', clears: ['activity'] }, 'no posts, but ACTIVITY has rows: it says so and offers the tab');
+assert.deepEqual(empty({ activityCount: 4, tagLabels: ['LORE'] }), { line: 'NOTHING TAGGED LORE.', clears: ['tags'] }, 'a filter emptied it: the filter is named, as before');
+assert.deepEqual(empty({ view: 'gallery', activityCount: 4 }), { line: 'NO PICTURES ON THE BOARD YET.', clears: ['feed'] }, 'GALLERY is not FEED');
+assert.deepEqual(empty({ activityCount: 0 }), { line: 'NO THREADS MATCH.', clears: [] });
 
 /* 9B: the NEW count ----------------------------------------------------------------------------- */
 const me = 'reader-1';
@@ -115,13 +121,15 @@ const threads = [
   post('read-new-reply', 100, { comments: [reply('read-new-reply', 'n1', 5)] }),
   post('read-my-reply', 100, { comments: [reply('read-my-reply', 'm1', 5, me)] }),
   record('unanswered-record', 3),
+  // R1130-62: an item's own COMMENTS ON thread (auto-filed, empty body) is ACTIVITY: FEED's NEW count is posts only.
+  post('item-own', 15, { body: '', title: 'COMMENTS ON THE GATE', anchor: { kind: 'asset', id: 'lore-gate', label: 'THE GATE' }, comments: [reply('item-own', 'io1', 4)] }),
 ];
 const marks = { 'read-quiet': at(50), 'read-new-reply': at(50), 'read-my-reply': at(50) };
 assert.equal(countNewPosts(threads, {}, me, NOW), 0, 'a reader with nothing read gets no count');
 assert.equal(
   countNewPosts(threads, marks, me, NOW),
   2,
-  'an unopened post this week, and an opened one with a reply since; not old, not mine, not my reply, not a hidden record',
+  'an unopened post this week, and an opened one with a reply since; not old, not mine, not my reply, not a hidden record, not an ACTIVITY row',
 );
 assert.equal(newLabel(0), '');
 assert.equal(newLabel(3), '3 NEW');

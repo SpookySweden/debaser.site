@@ -1,5 +1,5 @@
 import { tagKey } from './tag-vocabulary';
-import { displayTitle, postCredit } from './site-author';
+import { displayTitle, isItemOwnedThread, postCredit } from './site-author';
 import type { ForumAnchorKind, ForumComment, ForumTag, ForumThread, ForumTrack } from './types';
 import { isStreamThread } from '../watch/rules';
 import { sortBoard, type BoardSort, type TopFrame } from './board-sort';
@@ -31,8 +31,11 @@ import { dropDuplicateMade, isMadeThread } from './made';
 
 /** The board's sorts live in ./board-sort.ts (HOT, NEW, TOP, MOST REPLIES, TITLE A-Z, BY TAG). */
 export type SortMode = BoardSort;
-/** `stream`: the records of watch-together streams (board posts whose anchor names a room). */
-export type SourceFilter = 'all' | ForumAnchorKind | 'stream';
+/**
+ * `stream`: the records of watch-together streams (board posts whose anchor names a room).
+ * `activity`: the rows the site files by itself, MADE and COMMENTS ON (`isActivityThread`), the ACTIVITY tab.
+ */
+export type SourceFilter = 'all' | ForumAnchorKind | 'stream' | 'activity';
 export type TagMatchMode = 'any' | 'all';
 
 export type BoardQuery = {
@@ -74,8 +77,11 @@ export type BoardQuery = {
    * sits on a track, so choosing one asks a question about the music rather than about the writing.
    */
   musicTagKeys?: string[];
-  /** HIDE MADE in `[ FILTER ▾ ]` (SPEC-forum-v3.md, M3A): leave out the `[ MADE ]` rows. */
-  hideMade?: boolean;
+  /**
+   * Posts people wrote only: leave out the MADE and COMMENTS ON rows, which live under ACTIVITY (Luke, 2026-11-30: "the
+   * main feed is only posts people wrote"). FEED sets it; GALLERY does not, so its tiles are as they were.
+   */
+  postsOnly?: boolean;
 };
 
 /** Canonical keys of the tags on the post itself. */
@@ -235,13 +241,34 @@ export function onMainBoard(thread: ForumThread): boolean {
   return !isStreamThread(thread) || thread.comments.length > 0;
 }
 
+/**
+ * A row the site filed by itself rather than a post somebody wrote: a `[ MADE ]` row, or an item's own COMMENTS ON
+ * thread (the thread a comment on a lore page, a song or a profile opens). These are the ACTIVITY tab (Luke,
+ * 2026-11-30: "A new ACTIVITY tab").
+ *
+ * How an item's own thread is told from a person's post FILED UNDER the same item (`isItemOwnedThread`): the site makes
+ * it with the auto-filed body (empty, or the old placeholder line) and puts the person's words in its first reply, while
+ * a person's post cannot be sent with a body under four letters (NewPostForm). So the body tells them apart, not the
+ * anchor or the title.
+ */
+export function isActivityThread(thread: ForumThread): boolean {
+  return isMadeThread(thread) || isItemOwnedThread(thread);
+}
+
+/** Whether a row is on FEED: on the main board, and a post somebody wrote (not an ACTIVITY row). */
+export function onFeed(thread: ForumThread): boolean {
+  return onMainBoard(thread) && !isActivityThread(thread);
+}
+
 export function selectBoardThreads(threads: ForumThread[], options: BoardQuery): ForumThread[] {
   const needle = options.query.trim().toLowerCase();
 
   // One MADE row a person a day, however many racing tabs filed (SPEC-forum-v3.md, M4A).
   const filtered = dropDuplicateMade(threads).filter((thread) => {
-    if (options.hideMade === true && isMadeThread(thread)) return false;
-    if (options.sourceFilter === 'stream') {
+    if (options.postsOnly === true && isActivityThread(thread)) return false;
+    if (options.sourceFilter === 'activity') {
+      if (!isActivityThread(thread)) return false;
+    } else if (options.sourceFilter === 'stream') {
       if (!isStreamThread(thread)) return false;
     } else if (options.sourceFilter === 'all') {
       if (!onMainBoard(thread)) return false;
