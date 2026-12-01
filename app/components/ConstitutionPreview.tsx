@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ConstitutionId } from '../lib/ui/constitution-slot';
 
 /**
- * A small live preview of one constitution, beside its row in PREFERENCES (SPEC-constitution.md, step 5): a tiny window
+ * A small live preview of one constitution, under the keys in PREFERENCES (SPEC-constitution.md, step 5; one shown at a
+ * time since R1201-09, the one pointed at or on): a tiny window
  * (title line, a key, a filled key) over the desk's tile, made of that material, in the theme that is on now.
  *
  * Why a frame of its own: every material's rules sit on `<html>` (`app/theme/constitution.css`), so a preview drawn in the
@@ -89,9 +90,9 @@ export default function ConstitutionPreview({ id, label }: { id: ConstitutionId;
   }, [source, wide, id]);
 
   return (
-    // Drawn at twice the size and shown at half, so outlines, corners and patterns keep their real proportions in a box
-    // the height of the row.
-    <span aria-hidden="true" className="block h-10 w-30 shrink-0 overflow-hidden max-sm:hidden" data-constitution-preview={id}>
+    // Drawn at twice the size and shown at half, so outlines, corners and patterns keep their real proportions in a strip
+    // as wide as the keys above it and the height of one of them.
+    <span aria-hidden="true" className="block h-8 w-80 max-w-full shrink-0 overflow-hidden max-sm:hidden" data-constitution-preview={id}>
       {source === null || !wide ? null : (
         <iframe
           ref={frame}
@@ -99,7 +100,7 @@ export default function ConstitutionPreview({ id, label }: { id: ConstitutionId;
           sandbox="allow-same-origin"
           tabIndex={-1}
           title={`${label} preview`}
-          className={`pointer-events-none block h-20 w-60 origin-top-left scale-50 border-0 ${ready ? '' : 'invisible'}`}
+          className={`pointer-events-none block h-16 w-160 origin-top-left scale-50 border-0 ${ready ? '' : 'invisible'}`}
         />
       )}
     </span>

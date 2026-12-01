@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { clearMainKeys } from '../lib/ui/clear-main-keys';
 import { KEY_FOCUS, PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { OUTSIDE_MODES, outsidePicturesServerState, outsidePicturesState, setOutsideMode, subscribeToOutsidePictures } from '../lib/watch/outside-pictures';
@@ -43,6 +43,7 @@ import {
   setConstitution,
   subscribeToConstitution,
   subscribeToConstitutionFallback,
+  type ConstitutionId,
 } from '../lib/ui/constitution-slot';
 import ConstitutionPreview from './ConstitutionPreview';
 import CompanionPreferences from './CompanionPreferences';
@@ -254,49 +255,74 @@ function OutsidePicturesChoice() {
 
 /**
  * CONSTITUTION, directly above THEME (SPEC-constitution.md; Luke, 2026-11-30: "New setting in preferences above themes"):
- * what the surfaces are made of, one row each, the theme row's key, the chosen one filled. The theme and the background
- * still apply on top of whichever is on. Saved to the account, like the theme.
+ * what the surfaces are made of, the theme row's key, the chosen one filled. The theme and the background still apply on
+ * top of whichever is on. Saved to the account, like the theme.
+ *
+ * Compact (R1201-09): the eight keys in two columns, read across then down, and ONE preview under them, so THEME shows
+ * whole on a 1366 x 768 screen and BACKGROUND too on 1920 x 1080 (eight rows with a preview each pushed THEME under the
+ * window's foot). The preview shows the key under the pointer, else the key the keyboard is on, else the one that is on;
+ * touch has no pointing, so there it shows the one that is on and changes as you pick.
  */
 function ConstitutionChoice() {
   const { id } = useSyncExternalStore(subscribeToConstitution, constitutionState, constitutionState);
   // A browser that can't wear one wears ORIGINAL and says why here (step 5); the choice is kept for one that can.
   const fallback = useSyncExternalStore(subscribeToConstitutionFallback, constitutionFallback, () => null);
+  const [pointed, setPointed] = useState<ConstitutionId | null>(null);
+  const [focused, setFocused] = useState<ConstitutionId | null>(null);
+  const shown = pointed ?? focused ?? id;
   return (
     <section className="mt-2" data-constitution-section>
       <div className={TITLE_BAR_INACTIVE}>
         <span>CONSTITUTION</span>
       </div>
 
-      <div className="space-y-1 p-2" role="group" aria-label="Constitution" data-constitution-choice={id}>
+      <div className="p-2">
         {fallback === null ? null : (
-          <p className="text-label text-ink-quiet" data-constitution-fallback={fallback}>
+          <p className="mb-1 text-label text-ink-quiet" data-constitution-fallback={fallback}>
             {fallback === 'contrast'
               ? "YOUR SYSTEM'S HIGH-CONTRAST COLOURS ARE ON, SO THE SITE SHOWS ORIGINAL. YOUR CHOICE COMES BACK WHEN THEY ARE OFF."
               : "THIS BROWSER CAN'T MIX THE COLOURS THE MATERIALS ARE MADE OF, SO THE SITE SHOWS ORIGINAL HERE. YOUR CHOICE STAYS SAVED."}
           </p>
         )}
-        {CONSTITUTIONS.map((constitution) => (
-          <div key={constitution.id} className="flex items-stretch gap-1">
+        <div className="grid grid-cols-2 gap-1" role="group" aria-label="Constitution" data-constitution-choice={id}>
+          {CONSTITUTIONS.map((constitution) => (
             <button
+              key={constitution.id}
               type="button"
               onClick={() => setConstitution(constitution.id)}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'touch') setPointed(constitution.id);
+              }}
+              onPointerLeave={() => setPointed((now) => (now === constitution.id ? null : now))}
+              onFocus={() => setFocused(constitution.id)}
+              onBlur={() => setFocused((now) => (now === constitution.id ? null : now))}
               aria-pressed={constitution.id === id}
               title={constitution.note}
               data-constitution-option={constitution.id}
               {...explain(
                 `Makes the site's surfaces ${constitution.label}: ${constitution.note.toLowerCase()}.`,
-                'What the windows, bars, menus and keys are made of. The theme still picks the colours and the background still shows behind. The filled row is the one on. Saved to your account.',
+                'What the windows, bars, menus and keys are made of. The theme still picks the colours and the background still shows behind. The filled key is the one on; the picture under the keys shows the one you point at. Saved to your account.',
               )}
-              className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 py-1 text-left text-label ${KEY_FOCUS} max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
+              className={`flex min-w-0 cursor-pointer items-center px-2 py-0.5 text-left text-label ${KEY_FOCUS} max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
                 constitution.id === id ? 'key key-fill [--key-fill:var(--color-ink)] text-paper' : 'key'
               }`}
             >
               <span className="min-w-0 flex-1 truncate">[ {constitution.label} ]</span>
             </button>
-            {/* What it looks like, in the theme that is on (step 5); none where the browser shows ORIGINAL anyway. */}
-            {fallback === null ? <ConstitutionPreview id={constitution.id} label={constitution.label} /> : null}
+          ))}
+        </div>
+        {/* What it looks like, in the theme that is on (step 5); none where the browser shows ORIGINAL anyway. All eight
+            are built (in an idle moment, as before) and only the one shown is displayed, so moving along the keys swaps
+            the picture at once instead of loading a new one. */}
+        {fallback === null ? (
+          <div className="mt-1 max-sm:hidden" data-constitution-shown={shown}>
+            {CONSTITUTIONS.map((constitution) => (
+              <div key={constitution.id} className={constitution.id === shown ? undefined : 'hidden'}>
+                <ConstitutionPreview id={constitution.id} label={constitution.label} />
+              </div>
+            ))}
           </div>
-        ))}
+        ) : null}
       </div>
     </section>
   );

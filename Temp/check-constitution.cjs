@@ -350,7 +350,13 @@ install();
   const prefs = fs.readFileSync('app/components/PreferencesWindow.tsx', 'utf8');
   assert.match(prefs, /data-constitution-fallback={fallback}/, 'PREFERENCES says why ORIGINAL is showing');
   // The previews: one per row, a frame that runs no script and is out of the keyboard's and the reader's way.
-  assert.match(prefs, /<ConstitutionPreview id={constitution.id}/, 'every row has its preview');
+  assert.match(prefs, /<ConstitutionPreview id={constitution.id}/, 'every constitution has its preview');
+  // Compact (R1201-09): two columns of keys, one preview shown: the pointed key, else the focused one, else the one on.
+  assert.match(prefs, /grid grid-cols-2 gap-1" role="group" aria-label="Constitution"/, 'the keys sit in two columns');
+  assert.match(prefs, /const shown = pointed \?\? focused \?\? id;/, 'the preview shown: pointed, else focused, else on');
+  assert.match(prefs, /event\.pointerType !== 'touch'/, 'touch is not pointing');
+  assert.match(prefs, /onFocus=\{\(\) => setFocused\(constitution\.id\)\}/, 'the keyboard previews too');
+  assert.match(prefs, /constitution\.id === shown \? undefined : 'hidden'/, 'only the shown preview is displayed');
   // Read without its commentary, which talks about what the frame is not allowed.
   const preview = fs
     .readFileSync('app/components/ConstitutionPreview.tsx', 'utf8')

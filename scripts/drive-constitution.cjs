@@ -213,9 +213,41 @@ async function previews(browser) {
   step(now.frames.every((frame) => frame.worn === frame.id), `each preview is made of its own material (${now.frames.map((frame) => frame.worn).join(', ')})`);
   step(now.frames.every((frame) => frame.style === now.style), 'each is in the theme that is on (the page\'s colours copied across)');
   step(now.frames.every((frame) => frame.hidden === 'true' && frame.tab === -1 && frame.sandbox === 'allow-same-origin'), 'out of the keyboard\'s and screen reader\'s way, no script inside');
+  // One preview shown at a time (R1201-09): the key under the pointer, else the keyboard's, else the one that is on.
+  const shownNow = () => page.evaluate(() => document.querySelector('[data-constitution-shown]')?.getAttribute('data-constitution-shown') ?? null);
+  const onNow = () => page.evaluate(() => document.querySelector('[data-constitution-choice]')?.getAttribute('data-constitution-choice') ?? null);
+  const shownBox = '[data-constitution-shown] > div:not(.hidden) [data-constitution-preview]';
+  await page.mouse.move(5, 895);
+  await page.waitForTimeout(150);
+  const resting = await shownNow();
+  const restingOn = await onNow();
+  const showing = (await page.$$(shownBox)).length;
+  step(resting === restingOn && showing === 1, `pointing at nothing, the one preview shown is the one that is on (${resting}, on ${restingOn}, ${showing} shown)`);
+  const ids = await page.evaluate(() => [...document.querySelectorAll('[data-constitution-option]')].map((b) => b.getAttribute('data-constitution-option')));
   const pictures = [];
-  for (const box of await page.$$('[data-constitution-preview]')) pictures.push((await box.screenshot()).toString('base64'));
+  const followed = [];
+  for (const id of ids) {
+    await page.hover(`[data-constitution-option="${id}"]`);
+    await page.waitForTimeout(150);
+    followed.push((await shownNow()) === id && (await page.getAttribute(shownBox, 'data-constitution-preview')) === id);
+    pictures.push((await page.locator(shownBox).screenshot()).toString('base64'));
+  }
+  step(followed.every(Boolean), `pointing at each key shows its preview (${followed.filter(Boolean).length} of ${ids.length})`);
   step(new Set(pictures).size === 8, `the eight previews look different from each other (${new Set(pictures).size} distinct)`);
+  await page.mouse.move(5, 895);
+  await page.waitForTimeout(150);
+  step((await shownNow()) === (await onNow()), `the pointer gone, it shows the one that is on again (${await shownNow()})`);
+  await page.focus(`[data-constitution-option="${ids[3]}"]`);
+  await page.waitForTimeout(150);
+  step((await shownNow()) === ids[3], `the keyboard on a key shows its preview, no mouse needed (${await shownNow()})`);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(150);
+  step((await shownNow()) === (await onNow()), 'and back to the one that is on when the keyboard leaves');
+  const layout = await page.evaluate(() => {
+    const keys = [...document.querySelectorAll('[data-constitution-option]')].map((b) => b.getBoundingClientRect());
+    return { tops: [...new Set(keys.map((r) => Math.round(r.top)))].length, lefts: [...new Set(keys.map((r) => Math.round(r.left)))].length };
+  });
+  step(layout.tops === 4 && layout.lefts === 2, `the eight keys sit in two columns of four (${layout.lefts} columns, ${layout.tops} rows)`);
   await shoot(page.locator('[data-constitution-section]'), `previews-${THEMES[0]}`);
 
   // A theme press recolours them all.
