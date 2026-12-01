@@ -1,5 +1,6 @@
 package debaser.shell
 
+import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -201,11 +202,10 @@ class Bridge(private val web: WebView, private val origin: String, private val h
     fun send(kind: String, data: JSONObject? = null, hold: Boolean = false, waitMs: Long = 0, onAnswer: ((Boolean) -> Unit)? = null) {
         val out = JSONObject().put("v", VERSION).put("kind", kind)
         if (data != null) out.put("data", data)
-        val proxy = reply
-        val listening = ready && proxy != null
+        val proxy = if (ready) reply else null
 
         if (onAnswer != null) {
-            if (!listening) {
+            if (proxy == null) {
                 main.post { onAnswer(false) }
                 return
             }
@@ -217,7 +217,7 @@ class Bridge(private val web: WebView, private val origin: String, private val h
 
         val text = out.toString()
         when {
-            listening && proxy != null -> post(proxy, text)
+            proxy != null -> post(proxy, text)
             !hold -> Unit
             kind == "state" -> heldState = text
             else -> {
@@ -251,6 +251,8 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         post(proxy, out.toString())
     }
 
+    // A reply proxy only ever comes from the listener, which install() sets up only when the phone has the feature.
+    @SuppressLint("RequiresFeature")
     private fun post(proxy: JavaScriptReplyProxy, text: String) {
         try {
             proxy.postMessage(text)

@@ -16,7 +16,7 @@
 <body>
 <!--
   Packed into the TEST build only (app/src/debug). It speaks to the shell's bridge the way the site's page will,
-  and says what came back, so the shell's half is proved on the PC with no site running.
+  and says what came back, so the shell's half is proved with no site running (on Luke's phone: STAGE-1.md 6.2).
   Every line also goes to the phone's log as "SELFTEST <name> PASS|FAIL", which is what a proof run reads.
   The contract it tests: docs/android/BRIDGE.md.
 -->
@@ -29,6 +29,7 @@
   <a id="out-link" href="https://example.com/">an outside link (opens the browser)</a>
 </p>
 <p>
+  <button id="b-tone">play a quiet tone (the screen-off test)</button>
   <button id="b-play">say: playing</button>
   <button id="b-pause">say: paused</button>
   <button id="b-none">say: nothing loaded</button>
@@ -97,6 +98,11 @@
       return;
     }
     say('got ' + m.kind + ' ' + JSON.stringify(m.data === undefined ? null : m.data));
+    if (m.kind === 'key' && m.data && tone.ctx) {
+      // The lock screen's keys reach the page: the tone stops and starts, and the shell is told.
+      if (m.data.do === 'pause') toneOn(false);
+      if (m.data.do === 'play') toneOn(true);
+    }
     if (m.kind === 'back' && m.id) {
       var closing = sheets > 0;
       if (closing) sheets -= 1;
@@ -202,6 +208,30 @@
   function press(id, fn) { document.getElementById(id).addEventListener('click', fn); }
   function show(name) { return function (a) { say(name + ': ' + JSON.stringify(a)); }; }
 
+  // A real sound for the screen-off test: one quiet sine tone made by the page (no file, nothing fetched).
+  // It counts the seconds it has played, so "did it keep going with the screen off" is read off the page after.
+  var tone = { ctx: null, gain: null, on: false, since: 0, total: 0 };
+  function toneOn(on) {
+    if (!tone.ctx) {
+      tone.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = tone.ctx.createOscillator();
+      osc.frequency.value = 330;
+      tone.gain = tone.ctx.createGain();
+      tone.gain.gain.value = 0;
+      osc.connect(tone.gain).connect(tone.ctx.destination);
+      osc.start();
+    }
+    if (on === tone.on) return;
+    var now = tone.ctx.currentTime;
+    if (on) { tone.ctx.resume(); tone.since = now; }
+    else tone.total += now - tone.since;
+    tone.on = on;
+    tone.gain.gain.value = on ? 0.05 : 0;
+    var heard = Math.round(tone.total);
+    ask('playing', { title: 'TEST TONE', by: 'THE SELF-TEST', seconds: heard, length: 3600, playing: on, can: [] })
+      .then(show('tone ' + (on ? 'on' : 'off') + ', ' + heard + ' s played so far'));
+  }
+  press('b-tone', function () { toneOn(!tone.on); });
   press('b-play', function () { ask('playing', song(true)).then(show('playing')); });
   press('b-pause', function () { ask('playing', song(false)).then(show('paused')); });
   press('b-none', function () { ask('playing', null).then(show('nothing')); });

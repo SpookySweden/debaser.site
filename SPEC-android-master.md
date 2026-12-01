@@ -316,6 +316,27 @@ the PC if the emulator needs one (it does: `docs/android/STAGE-1.md` section 2);
 Cloud console; a signing key (Q5); the app id (Q14); anything on his phone. The plan built on these answers is
 `docs/android/STAGE-1.md`; nothing is downloaded until the coordinator has read it.
 
+**ANSWERED SINCE, 2026-12-01, each through the coordinator's question box, his words as typed or chosen:**
+- To "Android tools: may a session accept Google's SDK licence terms for you on the gaming PC?" ("Yes, accept it" /
+  "I'll accept it myself"): **"Yes, accept it"**. The coordinator's reading: it covers fetching the command-line tools
+  and answering `sdkmanager`'s licence prompt once; not a preview licence, another vendor's terms, any account or
+  sign-in, a Google Play or developer agreement, the Windows feature, Q5 or Q14. Done: `STAGE-1.md` section 11.
+- To "ANDROID app: the pretend phone on the gaming PC needs the Windows feature "Windows Hypervisor Platform" switched
+  on (your own tick and a restart). What do you want to do?" ("I'll switch it on (Recommended)" / "Use my phone over
+  Wi-Fi" / "Not yet"): **"Use my phone over Wi-Fi"**. Its words as he saw them: "No Windows change. The app is tried
+  on your Honor instead, so you install each test build by your own tap and nothing is seen running before that.
+  Skips 2.2 GB of downloads." **This replaces Q3.** No emulator, nobody touches a Windows feature, and he is not asked
+  again; `STAGE-1.md` is rewritten for it.
+- Q14, to "ANDROID app: what should its permanent id be? …" ("site.debaser.app (Recommended)" / "site.debaser" /
+  "site.debaser.os"): **"site.debaser.os"**. In `android-app/app/build.gradle.kts`; the test build is
+  `site.debaser.os.debug`.
+- Q5, to "ANDROID app: where should its signing key live? ... You type its two passwords yourself." ("New folder on
+  SERVER (Recommended)" / "On the gaming PC only"): **"New folder on SERVER (Recommended)"**. As described to him:
+  `I:\DEBASER\keys\`, beside the backups and outside the repo, plus a copy on a USB stick; he makes it with one
+  command when the first file meant for his phone needs it; no session makes the key, types a password, or reads the
+  key file. `STAGE-1.md` 6.4 says when (the start of 1b, since the first file on his phone is now a test build) and
+  the exact command.
+
 **Q1. Header: `Kind of app`.** Which kind of Android app should DEBASER become?
 - **A real app, grown in steps (Recommended)**: you install DEBASER and it opens the phone layout as now; over the
   following steps it gains music that survives a locked screen, a DEBASER entry in every share menu, its own BROWSER

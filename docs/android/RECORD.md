@@ -296,3 +296,66 @@ The full model for the code and the security decisions. The gaming PC for the tw
 for the one `npm run verify`, through the heavy lane. Tailwind's own scanner and the typecheck's own file list,
 asked directly in a few seconds, instead of a second build to compare. No agent, no free model (the code is the
 security boundary, read line by line here), no site check beyond the one verify.
+
+## Stretch 6, 2026-12-01: Luke's three answers, the Android tools, the first builds, the phone-only plan
+
+### The go, and whose words
+LUKE, 2026-12-01, through the coordinator's question box (word for word in `SPEC-android-master.md` section 8):
+"Yes, accept it" (Google's SDK licence; the session answers the prompt once, quoting him); "Use my phone over Wi-Fi"
+(no Windows feature, no emulator; replaces Q3); "site.debaser.os" (Q14, the permanent id); "New folder on SERVER
+(Recommended)" (Q5, where the key lives). The coordinator's words: "Rows 3 to 6 and the first build may now follow
+step 1, under my twelve conditions", and it asked for this revised `STAGE-1.md` "before anything reaches his phone".
+
+### What was discovered
+- Only one licence was asked for on the stable channel: `android-sdk-license` (hash in `sdk\licenses`:
+  `24333f8a63b6825ea9c5514f83c2829b004d1fee`). No preview licence.
+- The code compiled after two small fixes; Android's checker found two real points (STAGE-1 section 11).
+- The app ships 36 libraries, all Apache-2.0. The build tools pulled in 240 modules in all; a handful carry MPL,
+  EPL or LGPL/Apache licences, none of which is in the app (listed in STAGE-1 section 11 for the coordinator).
+- **A check that did not bite:** listing the libraries with one wrong checksum still passed, because listing does
+  not open the files. The real build fails on it. Recorded so nobody trusts the listing as a check.
+- On Android 12 and newer, "no backup" alone does not stop a phone-to-phone transfer: a rule file was added so the
+  sign-in kept in the web view never travels to a new phone.
+- SERVER has no Java, so the key cannot be made there until a copy of the checked Java kit is placed there (his yes).
+- The gaming PC's free memory swings from 1 to 5 GB with its local AI model; the build waits its turn by the rule.
+
+### What was implemented
+- On the PC: downloads 3 to 6, checked, in `G:\debaser-android\sdk`; five builds; a readback script; a red-first
+  check of the checksum list.
+- In `android-app/`: the id `site.debaser.os` (test build `site.debaser.os.debug`); the release build comes out
+  unsigned; the checker's fixes; `res/xml/no_backup.xml`; a "play a quiet tone" key on the self-test page for the
+  screen-off music test (a generated tone, no file); `gradle/verification-metadata.xml`.
+- `STAGE-1.md` rewritten for testing on his phone: what the PC alone proves, two test installs and a short list for
+  him, three routes to the phone with what each opens and how it is undone, the test build first, the real key at
+  the start of 1b with the exact command.
+
+### What was changed
+`android-app/` (above), `STAGE-1.md`, `SPEC-android-master.md` section 8 (his answers), this record, the README, the
+STATE line. No site code; nothing in another lane's file; nothing on any phone.
+
+### What remains incomplete
+- Nothing has run anywhere. The phone proofs wait on his route choice and his yes for each install.
+- Proposed, not built: SEND LOG (the test build's log back through the share menu); PC-side tests of the bridge's
+  rules (JUnit's EPL licence is a question).
+- 1b: the Java kit and `apksigner` on SERVER, his key, the Google Cloud entry, sign-in through the account sheet.
+- The page's half of the bridge (`app/lib/shell/`) and its two hook-ups in other lanes.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| The first file on his phone is the test build, not the real one | It is a separate app beside the real one and touches nothing permanent, so his key and Google Cloud entry wait until they are needed |
+| The release build is never signed on the PC | His key lives on SERVER (his answer) and no key ever goes to the PC (the PC's rule) |
+| Recommended route to his phone: the existing Termux link and his Downloads folder | No Developer options, and every install is his own tap; adb over Wi-Fi would let a paired machine install without his tap |
+| The key file is PKCS12, one password | The current standard for Android keys; the earlier "two passwords" was the old format |
+| The two deliberate exceptions to the checker are marked in the code with their reason | So the next reader knows they were chosen, not missed |
+
+### How to run and test the application
+On SERVER: `sh <scratchpad>/pc/send-build.sh <run> selftest "assembleDebug assembleRelease lintDebug"` (stages the
+folder, sends it, builds on the PC under the three tests; exit 22 means not enough memory yet). Then
+`readback.ps1` on the PC for what the files ask for. On his phone, only after his yes: `STAGE-1.md` 6.2.
+
+### What was used
+The full model for the security reading and the plan. The gaming PC for every download and build (five builds,
+about five minutes of work in all), waiting its turn on the memory rule twice. Android's own tools for every proof
+(aapt2, apksigner, lint, Gradle's checksum check). No agent, no free model (the code and the licences are read line
+by line here), no site check: nothing the site builds changed.

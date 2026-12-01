@@ -4,11 +4,9 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// THE APP'S PERMANENT ID IS LUKE'S TO CHOOSE (SPEC-android-master.md, question 14) and is not written here.
-// It arrives as a build setting (-PdebaserAppId=...) once he has answered. Until then only the TEST build can be
-// made, under a throwaway id that ends in ".debug", so nothing built before his answer can ever be mistaken for,
-// or get in the way of, the real app.
-val chosenAppId: String? = providers.gradleProperty("debaserAppId").orNull
+// THE APP'S PERMANENT ID, Luke's choice (2026-12-01, question 14: "site.debaser.os"). It can never change once
+// anyone has installed the real app. The TEST build adds ".debug", so it is a different app that sits beside it.
+val appId = "site.debaser.os"
 val testTarget: String = providers.gradleProperty("debaserTarget").orNull ?: "local"
 
 val liveOrigin = "https://debaser.site"
@@ -24,7 +22,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = chosenAppId ?: "site.debaser.unnamed"
+        applicationId = appId
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -49,7 +47,8 @@ android {
             buildConfigField("boolean", "SELF_TEST", (testTarget == "selftest").toString())
         }
         release {
-            // No signing is set up: the real key is Luke's (question 5) and no file here knows where it lives.
+            // Never signed here. The real key is Luke's and stays on SERVER (question 5, 2026-12-01); no key ever goes
+            // to the build machine, so the real build comes out unsigned and is signed on SERVER by his own hand.
             isMinifyEnabled = false
         }
     }
@@ -57,13 +56,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-}
-
-// A real build without his chosen id is a mistake, not a default.
-gradle.taskGraph.whenReady {
-    if (chosenAppId == null && allTasks.any { it.path.contains("Release") }) {
-        throw GradleException("The real build needs the app's permanent id (question 14): pass -PdebaserAppId=<id>.")
     }
 }
 

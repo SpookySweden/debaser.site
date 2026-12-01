@@ -1,31 +1,36 @@
 # Stage 1: a shell that stands up. The plan (R1201-21)
 
-Written 2026-12-01 after Luke's round 1 answers (`SPEC-android-master.md` section 8: "1A 2A 3A 4A"). **A plan. Step 1
-of section 8 is done (section 10): the folder, the Java kit and Gradle, and the app's code written but never
-compiled. Everything after it still waits.** Everything in section 2 was read on
-2026-12-01, read-only, from the gaming PC and from each publisher's own listing.
+Written 2026-12-01 after Luke's round 1 answers (`SPEC-android-master.md` section 8: "1A 2A 3A 4A"). **Revised the
+same day for his later answers: no pretend phone ("Use my phone over Wi-Fi"), the id `site.debaser.os`, the key in a
+new folder on SERVER.** Steps 1 and 2 of section 8 are done (sections 10 and 11): the tools are in their folder on the
+gaming PC and the app builds there. **Nothing has reached his phone. Nothing will before the coordinator has read
+this file and Luke has said yes to that step (section 7).** Everything in section 2 was read on 2026-12-01, read-only.
 
 ## 1. In one paragraph
 
-Stage 1 comes in two halves. **1a, on the emulator, sessions only:** the build tools go into one folder on the gaming
-PC, a small Kotlin app is written in `android-app/`, and it is proved on a pretend phone by doing real things in it.
-Luke sees nothing on his own phone in 1a; he gets a written account of what was done and seen. **1b, on his phone:**
-the same app with its permanent id and its real key, installed by his own tap, Google sign-in through the phone's
-account sheet, and the screen-off music test on the Honor that has been open since 2026-11-30. 1a needs no key of
-his, no id of his and no account; 1b needs all three, and they are listed in section 7 with the latest moment for each.
+Stage 1 comes in two halves. **1a, the test app:** the build tools sit in one folder on the gaming PC, a small Kotlin
+app lives in `android-app/`, and the sessions prove on the PC everything that can be proved without a phone (it
+builds, Android's own checker passes it, and the finished install file is read back to show what it asks for and
+what it can do). Then a **test copy** of the app, with its own throwaway name and key, goes to **his phone**, which he
+installs with his own tap and tries by following a short list; he says what he sees. **1b, the real app:** the
+permanent id `site.debaser.os` and his own key, Google sign-in through the phone's account sheet, and the real
+install. 1a needs no key of his and no account; 1b needs both, listed in section 7 with the latest moment for each.
+
+**What changed with "Use my phone over Wi-Fi", said plainly:** there is no pretend phone, so **nothing is seen
+running before his own tap**. Each round of fixes costs him a tap and a few minutes; a crash is found by him, not
+by a session; and what the app saw comes back only through him (section 6.3). In exchange: no Windows change, and
+2.2 GB not downloaded. The pretend phone stays a later option if he ever ticks the feature; nobody asks for it again.
 
 ## 2. What the gaming PC is today (read-only look, 2026-12-01)
 
 | Read | Value | What follows |
 |---|---|---|
-| Disks | `C:` 16.6 GB free of 210; `G:` 103.0 GB free of 255; both are parts of the same fast disk (Samsung 970). `D:` and `E:` have room but are old spinning disks | **The folder is `G:\debaser-android\`, not `C:\debaser-android\`.** The work needs about 3 GB of downloads and, unpacked with the pretend phone's own storage and the build's caches, an estimated 10 to 14 GB (UNVERIFIED until measured). That would nearly fill `C:`, the Windows drive; `G:` has six times the room at the same speed |
-| Memory | 15.9 GB, 4.9 GB free at the time | The build wants about 2 GB and the emulator 3 to 4 GB: one at a time beside the worker lane, under its own free-memory rule |
-| Processor | AMD Ryzen 5 3600 (6 cores, 12 threads); virtualisation is **on** in the firmware; a hypervisor is already running (Windows' "Virtual Machine Platform" and the Linux subsystem are on) | Good: the hard part is there |
-| **The Windows feature "Windows Hypervisor Platform"** | **Off** | **The emulator cannot run at a usable speed until it is on.** Google's page: on Windows "we recommend using the Microsoft-supplied Windows Hypervisor Platform (WHPX)". The other way (Google's own driver, AEHD) needs the hypervisor that is already running to be switched off, which would break the Linux subsystem. Switching the feature on is one tick and a restart, and it is **Luke's** (section 7, item 2) |
-| Java | Oracle Java 17.0.2 is on the PC (`java` and `javac` answer; `keytool` does not) | Not used. It is from 2022 and belongs to whatever installed it. The plan's own Java goes in the folder and touches nothing else. (Correction: the report said `javac` was not on the path; it is.) |
-| Android tools | None. No `adb`, no Gradle, no Android folder | A clean start |
-| A League match | None at the time of the look; the client was closed | The rule in section 5 is read again before every step |
-| `curl`, `tar`, `git`, `node`, `certutil` | All present | Nothing else is needed to fetch, check and unpack |
+| Disks | `C:` 16.6 GB free of 210; `G:` 103.0 GB free of 255; both are parts of the same fast disk (Samsung 970) | **The folder is `G:\debaser-android\`.** Measured after the first builds: 1.9 GB in all (section 11) |
+| Memory | 15.9 GB; free memory varies a lot (4.6 GB at one build, 1.0 GB an hour later with the local AI model loaded) | A build needs 2 GB plus 2 GB left free; the build script reads it first and stops when there is not enough |
+| Processor | AMD Ryzen 5 3600, virtualisation on | Only mattered for the pretend phone |
+| The Windows feature "Windows Hypervisor Platform" | Off, and **stays off** (Luke, 2026-12-01: "Use my phone over Wi-Fi") | No pretend phone |
+| Java | Oracle Java 17.0.2 is on the PC | Not used: the plan's own Java is in the folder |
+| A League match | Read again before every step | Section 5 |
 
 ## 3. The folder: everything in one place, nothing outside it
 
@@ -36,150 +41,166 @@ no firewall rule, no installer run (every download is a zip that is unpacked). R
 |---|---|
 | `dl\` | each downloaded file, kept beside the checksum it was checked against |
 | `jdk\`, `gradle\`, `sdk\` | the unpacked Java kit, build runner and Android kit |
-| `gradle-home\`, `android-home\`, `avd\`, `tmp\` | what the tools would otherwise write into Luke's own user folder (their caches, the throwaway test key, the pretend phone, temporary files). One small file, `env.ps1`, points the tools here **for that one command only** |
-| `src\` | a copy of `android-app/` at one named commit, sent from SERVER |
-| `out\` | the install file, logs, and pictures of the pretend phone's screen |
+| `gradle-home\`, `android-home\`, `tmp\` | what the tools would otherwise write into Luke's own user folder (their caches, the throwaway test key, temporary files). `env.ps1` points the tools here **for that one command only** |
+| `src\` | a copy of `android-app/` as staged on SERVER |
+| `out\` | logs and readbacks. The install files are made in `src\app\build\outputs\apk\` |
 
-To be checked after the first run and reported: that nothing landed in `C:\Users\<him>\.android` (it already exists,
-from something older, and is not touched) or anywhere else outside the folder.
+Checked after every run: nothing new in his user folder's `.android`, `.gradle`, `.kotlin` or `.m2`, PATH and the
+environment unchanged (sections 10 and 11).
 
-## 4. The downloads, in order
+## 4. The downloads
 
-Names and sizes re-read from the publishers on 2026-12-01. **Every file is checked before it is unpacked**; where each
-checksum is read from is the last column. A file whose checksum does not match is deleted and reported, never opened.
-
-| # | File | From | Size | Checked against |
-|---|---|---|---|---|
-| 1 | `OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip` (Eclipse Temurin JDK 17.0.21.1+2) | Adoptium's own release store (adoptium.net's download button leads to `github.com/adoptium/temurin17-binaries`) | 182.3 MB | SHA-256 `eafba094…f08c87`, from Adoptium's own listing (`api.adoptium.net`) and the `.sha256.txt` beside the file |
-| 2 | `gradle-9.6.0-bin.zip` | `services.gradle.org/distributions` | 134.2 MB | SHA-256 `bbaeb2fe…529a01`, from `gradle-9.6.0-bin.zip.sha256` on the same site |
-| | **Stop here until Luke has answered the licence question (section 7, item 1).** | | | |
-| 3 | `commandlinetools-win-15859902_latest.zip` (Android command-line tools) | `dl.google.com`, the link on `developer.android.com/studio` | 148.4 MB | SHA-256 `90ae805d…fb04a`, printed beside the link on that page |
-| 4 | `platform-tools_r37.0.3-win.zip` | Google's package list, fetched by the tool from #3 (`sdkmanager`) | 7.8 MB | SHA-1 `7fea85bc…`, from Google's package list (`dl.google.com/android/repository/repository2-3.xml`). The tool makes this check itself before unpacking; the value it used is compared with the one read today |
-| 5 | `platform-36_r02.zip` (Android platform 36) | same | 62.8 MB | SHA-1 `2c1a80dd…`, same list |
-| 6 | `build-tools_r36_windows.zip` (build-tools 36.0.0) | same | 56.0 MB | SHA-1 `f16ccffd…`, same list |
-| 7 | The app's libraries: the Android build plugin, Kotlin, Jetpack Webkit 1.18.0, Media3 1.11.1 and what they need (all Apache-2.0) | Google's Maven store and Maven Central **only** (the build names no other store), fetched by Gradle at the first build | UNVERIFIED before that build; measured and reported after it. **If it passes 1.5 GB the build is stopped and the coordinator told** | Each file's SHA-256 is written to a list in the repo at the first fetch and every later fetch must match it. Said plainly: the very first fetch is trusted because it comes over a secure connection from those two stores; there is no earlier list to check it against |
-| | **Stop here until the Windows feature is on (section 7, item 2).** | | | |
-| 8 | `emulator-windows_x64-16970787.zip` (emulator 37.3.10, the stable one) | Google's package list, by `sdkmanager` | 435.5 MB | SHA-1 `75992932…`, same list |
-| 9 | `x86_64-36_r07.zip` (the Android 36 image with Google's services, `google_apis`, x86_64) | Google's system-image list, by `sdkmanager` | 1,807.6 MB | SHA-1 `c6bf44bd…`, from `dl.google.com/android/repository/sys-img/google_apis/sys-img2-3.xml` |
-
-Totals: rows 1 to 6 are 592 MB, as he approved; rows 8 and 9 are 2,243 MB.
-
-**Three things that differ from what he was shown, each small, each for the coordinator to weigh:**
-1. **The emulator is 435.5 MB, not 431.** The 431 MB file is Google's "dev" preview and comes under a second,
-   preview licence. The stable one is 4.8 MB larger and under the ordinary licence. The plan takes the stable one.
-2. **The command-line tools sit behind the licence too.** Google's page shows its terms before the download link, so
-   row 3 waits for his licence answer, not only the `sdkmanager` prompt. Rows 1 and 2 are not Google's and can go first.
-3. **The Java kit's licence is GPL version 2 with the Classpath Exception** (every OpenJDK build is). The house rule
-   sends GPL to Luke first. It is a tool that runs the build: nothing of it goes into the app or the site, and his yes
-   named this file. Said here so it is his with open eyes rather than assumed.
+| # | File | Size | State |
+|---|---|---|---|
+| 1 | Temurin JDK 17.0.21.1+2 | 182.3 MB | Done, checked (section 10) |
+| 2 | Gradle 9.6.0 | 134.2 MB | Done, checked (section 10) |
+| 3 | Android command-line tools 15859902 | 148.4 MB | Done, checked (section 11) |
+| 4 to 6 | platform-tools 37.0.3, Android platform 36, build-tools 36.0.0 | 126.6 MB | Done (section 11) |
+| 7 | The app's libraries, fetched by the first build | 833 MB with the build's caches | Done; every file's SHA-256 written to `android-app/gradle/verification-metadata.xml`; licences in section 11 |
+| ~~8, 9~~ | ~~The emulator and the Android 36 phone image~~ | ~~2,243 MB~~ | **Not downloaded, by Luke's choice.** Only if he ever ticks the Windows feature |
 
 ## 5. How the PC is reached, and the PC's rules
 
-- **By this session's own ssh steps from SERVER** (`ssh gaming-pc`, the heavy lane's existing key; it worked for the
-  read-only look). Recommended over a second Claude session on the PC: this session holds the whole design and the
-  notes, every step is a short scripted command, and a second session would have to be told all of it again.
-- Code goes over as a copy of `android-app/` at a named commit, piped through that same ssh connection into
-  `G:\debaser-android\src\`. No `.env*`, key or token goes to the PC, and the app needs none to build.
-- **Before every download, build or emulator run:** the same test the worker lane uses (`G:\debaser-worker\worker-slots.cjs`,
-  read only): no `League of Legends.exe`; no job in its `slots\` folder (the worker lane has first claim); memory
-  free for the step plus 2 GB. One step at a time. A step already running when a match starts may finish; nothing new
-  starts. When TOOLING's `pc-step.cjs` is live, steps go through it instead.
-- The emulator runs with no window (an ssh session has no desktop) and is closed at the end of every test run.
+- By this session's own ssh steps from SERVER (`ssh gaming-pc`). Sources go over as a tar of the staged folder; no
+  `.env*`, key or token goes to the PC, and the app needs none to build.
+- **Before every download or build** the script reads: no `League of Legends.exe`; no job in
+  `G:\debaser-worker\slots\`; memory free for the step plus 2 GB. If any fails it stops and says which. One step at a
+  time. When TOOLING's `pc-step.cjs` is live, steps go through it instead.
 - Never touched: `G:\debaser-worker`, `C:\debaser-sessions\`, anything outside `G:\debaser-android\`.
 
-## 6. What is built in 1a, and how it is proved on the emulator
+## 6. How 1a is proved without a pretend phone
 
-**Built** (in `android-app/`, this card's folder; Kotlin, one screen):
-- A web view that shows the site's phone layout `/m`, signed-in state kept between launches.
-- The "DEBASER_OS IS ASLEEP" screen when the site cannot be reached, with a key to try again, wearing the `field`
-  and `plate` roles of `THEMES.md` from a copy of the theme colours.
-- The back key: back through the app's own pages, out of the app only from its first page.
-- The bridge of `BRIDGE.md`, stage-1 kinds only, locked to the site's exact address.
-- Share-in: DEBASER appears in Android's share menu for text and links, and hands what was shared to the page.
-- Links: a site address opens inside; any other address opens in the phone's browser.
-- The sound keeper: Android's own media notification and lock-screen keys, mirroring what the page says is playing.
-- The icon: Luke's own yellow text icon, the files already in `public/` (`app-icon-*.png`). Nothing is drawn.
+**Built** (in `android-app/`; Kotlin, one screen): a web view showing `/m`, signed-in state kept between launches;
+the "DEBASER_OS IS ASLEEP" screen with a key to try again, in the `field` and `plate` roles of `THEMES.md`; the back
+key (the page first, then back a page, out only from the first page); the bridge of `BRIDGE.md`, locked to one exact
+address; share-in; site links inside, outside links to the phone's browser; the sound keeper (Android's own media
+notification and lock-screen keys); Luke's yellow text icon from `public/`. Nothing is drawn.
 
-**The test build talks to a local copy of the site with mock data, not to the live site** (the house rule: test
-locally). A dev server runs on SERVER under the heavy-step turn; the emulator reaches it through the ssh connection
-already in use (no firewall or network change). The test build carries a different id from the real app (it ends in
-`.debug`), so it can never be mistaken for it or block it.
+### 6.1 Proved by sessions alone, on the PC (no phone)
 
-**Proof: things done in it, each with what was seen** (read from the pretend phone's screen and from the page itself):
-1. Install it, open it: the phone layout appears. Sign in with a mock account through the site's own form.
-2. Close the app completely, open it again: still signed in, same place.
-3. Walk three pages in, press back three times: back at the start; once more: out of the app.
-4. Stop the local site: the ASLEEP screen. Start it: the key brings the site back.
-5. Share a link from another app on the pretend phone: DEBASER is in the menu, opens, and the page receives the link.
-6. Tap a site link and an outside link: the first stays inside, the second opens the browser.
-7. Tell the shell a song is playing: the notification and lock-screen keys appear; PAUSE on the lock screen reaches the page.
-8. The bridge refuses: a message from an embedded frame, a message from another address, and an oversized message.
-9. One short look at the real `https://debaser.site/m`: **the test build pointed at the live address**
-   (`-PdebaserTarget=live`), because 1a has no release build (no real key and no real id exist). One look, no
-   sign-in, nothing typed; it counts as a live look (one at a time, ten minutes apart). It opens, or ASLEEP shows if
-   the house is off. A true release build belongs to 1b.
+| Proof | How | What it shows |
+|---|---|---|
+| It builds | Gradle on the PC, both the test build and the real (unsigned) build | The code compiles with no errors and no compiler warnings |
+| Android's own checker passes it | `lintDebug`, errors fail the build | Back-key handling, the manifest, the permissions, the exported parts, old/new Android versions |
+| What the install file asks for and can do | `aapt2` and `apksigner` from the build tools read the finished file back (section 11) | The id, the version, the six permissions and nothing else, which parts other apps can reach, that the test build alone allows plain `http` (to `localhost` only) and is marked debuggable, that the real build is neither, what is packed inside (the self-test page only in the test build), and which key signed it |
+| The bridge's rules and the back-key decision, on the PC's Java | **Proposed, not built.** The rules that do not need a phone (which addresses are refused, field lengths, the rate limits, "the page said no, so go back a page") move into one file with no Android parts, checked by small tests that run on the PC | A wrong change to a refusal is caught before it reaches his phone. **Needs a yes first:** JUnit 4, the usual tool for this, is under the Eclipse Public Licence 1.0, which the house rule sends to the coordinator. It is a testing tool only and never ships in the app. Without it: a plain check program with no test library, a little more code to keep |
 
-**Where each proof runs** (SERVER's queue is long, so as little as possible needs the site): proofs 3, 5, 6, 7 and 8
-run against a **self-test page packed inside the test build** (`-PdebaserTarget=selftest`,
-`android-app/app/src/debug/assets/selftest/`), on the PC alone with no site running. Proofs 1, 2 and 4 need the
-local mock copy of the site and run in one heavy-step turn on SERVER. Proof 9 is the live look.
+What the PC cannot prove, and so moves to his phone: that it opens and shows the site; the web view's own frame and
+address filtering (that is the phone's browser engine at work); the media notification and lock screen; the share
+menu; links; ASLEEP; the back gesture; sound with the screen off and the Honor's battery manager.
 
-**What 1a cannot prove, said now:**
-- **Google sign-in.** The pretend phone has no Google account, and putting one on it means someone's password: not a
-  session's to do. The account sheet is proved on his phone in 1b.
-- **The page's half of the bridge.** The shell's half is proved by speaking to it from the test tools. For the site
-  to send "this is playing" and receive a shared link by itself, small pieces of site code are needed in other lanes'
-  files (the music bar, the phone layout). **Asked of the coordinator: one new folder `app/lib/shell/` for this card
-  (the page's half of the bridge), and cards for the two hook-ups in their own lanes.**
-- **Sound with the screen off on a real phone**, and how the Honor's battery manager treats it: 1b.
+### 6.2 Proved on his phone, by him, from a short list
 
-**"Stage 1 done" in what Luke sees:** DEBASER on his phone's home screen with his icon; one tap opens the phone
-layout; a Google account sheet slides up and one tap signs him in; music keeps playing with the screen off and can be
-paused from the lock screen; DEBASER is in his share menu; a `debaser.site` link in a message opens in the app; with
-SERVER off he sees ASLEEP, not a browser error. 1a is all of that on the pretend phone except the two things above.
+Two test installs, each his own tap. **Install A** opens the self-test page packed inside the app; **install B**
+opens `https://debaser.site/m` and installs over A (the same test app, updated). Neither is the real app.
 
-## 7. FOR LUKE, with the latest moment for each
+With **install A** (no site needed, works with SERVER off):
+1. Open it: the page reads `SHELL SELF-TEST` and, after a second, its count, `N passed, 0 failed` (22 checks are written; any FAIL line says which). This is
+   the bridge's half: refusals of other addresses, embedded frames, oversized and malformed messages, floods.
+2. Tap "open a pretend sheet", then press back: the sheet closes (the page answered). Back again: out of the app.
+3. Tap the site link, then back; tap the outside link: the phone's browser opens.
+4. Share a link from Chrome: DEBASER is in the share menu and the page lists what arrived.
+5. **The screen-off music test** (open since 2026-11-30): tap "play a quiet tone"; the media notification appears;
+   lock the phone for five minutes; pause and play from the lock screen; unlock. The page says how many seconds the
+   tone played: about 300 means the Honor let it run.
 
-| # | What | Latest moment it can wait until | What waits on it |
+With **install B** (the live site; one look, nothing typed):
+6. Open it: the phone layout appears. Close it fully, open again: the same place.
+7. Airplane mode on, pull to reload or reopen: ASLEEP. Airplane mode off, TRY AGAIN: the site is back.
+
+**Not on the list, and why:** signing in (Google refuses sign-in inside an app's web view; the account sheet is 1b);
+the local mock copy of the site (his phone cannot reach SERVER's `localhost`, and opening a listener to the network is
+forbidden); "this song is playing" from the real music bar (the page's half needs the hook-ups in other lanes).
+
+### 6.3 How a build reaches his phone, and how we see it there
+
+| Route | What he does | What it opens | How it is undone | |
+|---|---|---|---|---|
+| **1. The phone link that already exists (Termux, the worker swarm's `phone`)** | Once: allow Termux into his phone's shared folders (a session runs `termux-setup-storage` over ssh; Android shows "Allow Termux to access files?" and he taps Allow). Then for each build: a session copies the file into his Downloads folder; he opens Files, Downloads, taps it. The first time, Android asks to let Files install apps ("Install unknown apps"): his toggle. Play Protect may warn about an unknown developer: "Install anyway" | Anything that runs in Termux, which includes worker-swarm jobs, can read and write his shared folders (photos, downloads) | Settings, Apps, Termux, Permissions, Files: Don't allow. Settings, Apps, Special access, Install unknown apps, Files: off | **Recommended** |
+| 2. The same link without the shared folders | A session puts the file in Termux's own folder and asks Android to open it (`termux-open`); the install screen appears on his phone while he holds it; he taps Install | Termux may ask Android to install apps (each one still needs his tap) | Settings, Special access, Install unknown apps, Termux: off | If he would rather not open his folders to Termux |
+| 3. adb over Wi-Fi | Developer options on (tap Build number seven times), Wireless debugging on, a six-digit pairing code from the phone typed on the PC | Any paired machine on his Wi-Fi can install apps without his tap, read the phone's logs, take screenshots and run commands as the phone's debug user, until revoked. It also breaks "installed by his own tap" unless sessions only read logs | Wireless debugging off; "Revoke USB debugging authorisations"; Developer options off | Not recommended now. Worth it only if many fix rounds pile up |
+
+Not considered: putting the file on the site (anyone could fetch it, and the site's build would carry it); a link
+over Tailscale or a new listener (a tunnel and listener change, forbidden).
+
+**How we see it there, without adb:** he reads the list's results aloud to the coordinator (the self-test page puts
+its count on screen). The test build also writes what it saw (the self-test lines, page errors, crashes it can catch)
+to a small log, and a **SEND LOG** key on the self-test page opens Android's share menu with it as text; he shares it
+to Termux, and a session reads it over ssh. That needs one small script in Termux's own folder (Termux's standard
+hook for shared files), his yes like the rest. **SEND LOG is proposed, not built.** Until it is, his words are the record.
+
+Read 2026-12-01: the phone did not answer over ssh at the time (connection timed out), so whether Termux already has
+its shared folders is UNVERIFIED.
+
+### 6.4 Which build goes to his phone first
+
+**The test build, `site.debaser.os.debug`, signed with the build tools' throwaway key.** The earlier plan said
+anything reaching his phone must carry the real id and key; **that no longer holds for the test build**, because:
+- it is a separate app beside the real one (its own id), so it never blocks or replaces it, and uninstalling it removes
+  every trace;
+- it touches nothing permanent: no Google Cloud entry, no file on the site, no key of his.
+
+It still holds for everything that **is** permanent: the Google Cloud "Android" entry, the site's link file
+(`assetlinks.json`, the phone-layout session's file) and the real install carry the real id and the real key, so
+nothing has to be done twice. One wrinkle: if the PC's folder is ever deleted, a new throwaway key is made and the
+next test build will not install over the old one; he uninstalls the old test app first.
+
+**When he must make the key:** at the start of 1b, before the first real build and before the Google Cloud entry
+(the entry needs the key's fingerprint). Not before.
+
+**SERVER has no Java** (read 2026-12-01: `keytool` and `java` are not on it), and the key may not be made on the PC
+(no key ever goes there). So 1b first needs **a copy of the checked Java kit and of `apksigner` from build-tools 36 in
+one folder on SERVER** (about 320 MB, copied from the PC, not downloaded again; no PATH change). That is a question
+for him (section 7, item 4). Then the one command, which he runs himself in PowerShell on SERVER:
+
+```powershell
+& "C:\debaser-sign\jdk\bin\keytool.exe" -genkeypair -v -storetype PKCS12 -keystore "I:\DEBASER\keys\debaser-os-release.p12" -alias debaser-os -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=DEBASER"
+```
+
+It asks for **one password, twice** (this kind of key file has one password for the file and the key, not two as
+first said). The key lasts about 27 years. He then copies `I:\DEBASER\keys\debaser-os-release.p12` to a USB stick.
+**If the key is lost, the installed app can never be updated in place**: it would have to be uninstalled and its
+data lost. No session makes it, types the password, or reads the file.
+
+Each real build after that: the PC makes the unsigned file, a session copies it to SERVER, and he signs it with one
+command (`apksigner sign`, the password typed by him). The key's fingerprint, which is not secret, is read from the
+signed file without the password and goes into the Google Cloud entry (`SIGN-IN.md`).
+
+## 7. FOR LUKE, through the coordinator, each its own yes
+
+| # | What | When | What waits on it |
 |---|---|---|---|
-| 1 | **Google's Android SDK licence terms** (the coordinator is asking). Either he types `y` himself in one command on the PC, or he says yes and the session answers the prompt once, quoting him | Before row 3 of the downloads. Rows 1 and 2 and writing the app's code can go first | Every Android download and every build |
-| 2 | **Switch on "Windows Hypervisor Platform" on the gaming PC**: Start, type "Turn Windows features on or off", tick that line, OK, restart. A hypervisor already runs on the PC for the Linux subsystem, so this adds a doorway to it, not a new layer; whether League's anti-cheat minds is UNVERIFIED (unticking it and restarting undoes it). If he would rather not: his Q3 choice "My phone over Wi-Fi" is the fallback | Before rows 8 and 9 (2.2 GB that is useless without it) | Seeing the app run at all before it reaches his phone |
-| 3 | **Q14, the app's permanent id** (`site.debaser.app` recommended) | Before his Google Cloud entry, before the site's link file names the app, before any file meant for his phone. 1a does not need it: the test build has its own throwaway id ending in `.debug`, in one line, and nothing made with it has to be undone | 1b |
-| 4 | **Q5, the signing key** and where it lives; he types its two passwords himself | The same moment as item 3. 1a does not need it: the build tools make their own throwaway test key in the folder (no secret; its password is public knowledge by design; it never leaves the PC and signs only the test build) | 1b |
-| 5 | **The "Android" entry in his Google Cloud console** (`SIGN-IN.md`: ten minutes; it needs the id from item 3 and the fingerprint of the key from item 4) | Before the first Google sign-in on his phone | The account sheet |
-| 6 | **Installing on his phone**: his yes, then his own tap on the file | When 1a is proved | 1b |
-| 7 | **The screen-off music test on the Honor** | With item 6 | Knowing whether the sound keeper beats the phone's battery manager |
+| 1 | ~~Google's licence~~ | **Answered** 2026-12-01: "Yes, accept it" | |
+| 2 | ~~The Windows feature~~ | **Answered** 2026-12-01: "Use my phone over Wi-Fi" | |
+| 3 | ~~Q14, the id~~ / ~~Q5, where the key lives~~ | **Answered** 2026-12-01: "site.debaser.os"; "New folder on SERVER (Recommended)" | |
+| 4 | **The route to his phone** (6.3): route 1, 2 or 3 | Before install A | Every test on his phone |
+| 5 | **Install A, then install B**: his yes for each, then his own tap. The screen-off music test rides along with A | When the coordinator has read this file | 1a's phone proofs |
+| 6 | **JUnit 4 (EPL-1.0) for the PC-side tests**, or the plain check program (6.1) | Any time; nothing waits | The PC-side guard |
+| 7 | **SEND LOG and its Termux script** (6.3) | Before install A if he wants logs back; otherwise his words are the record | Logs from his phone |
+| 8 | **The Java kit and `apksigner` copied to a folder on SERVER** (6.4) | Start of 1b | Making the key, signing |
+| 9 | **Making the key** (the one command, his hands), then the USB copy | Start of 1b | The real app |
+| 10 | **The Google Cloud "Android" entry** (`SIGN-IN.md`: `site.debaser.os` and the key's fingerprint) | After item 9 | Sign-in on his phone |
 
-Items 3 and 4 asked now cost him two taps and remove a wait later; nothing in 1a is held up if he answers later.
+## 8. Order of work
 
-**Can a throwaway key and a provisional id carry stage 1 without anything to undo? Yes for 1a, by construction:** the
-test build is a different app from the real one (its own id, its own key), exists only on the pretend phone, and is
-deleted with the folder. **No for 1b:** anything that reaches his phone, his Google Cloud console or the site's link
-file must carry the real id and the real key, or it would have to be done twice.
-
-## 8. Order of work once the coordinator says go
-
-1. **DONE 2026-12-01 (section 10).** Make the folder; downloads 1 and 2, checked and unpacked. Write the app's code in
-   `android-app/` (no download).
-2. On his licence answer: downloads 3 to 6; the first build (download 7), its size reported.
-3. On the Windows feature being on (read again, then `emulator -accel-check`): downloads 8 and 9; the pretend phone.
-4. The nine proofs of section 6, one test run at a time, the emulator closed after each.
-5. Report: what was done and seen, what was not, sizes on disk, anything that landed outside the folder.
+1. **DONE (section 10).** The folder; downloads 1 and 2; the app's code written.
+2. **DONE (section 11).** Downloads 3 to 6 under his licence yes; the first builds (download 7); lint clean; readback.
+3. Now: this file to the coordinator. Optionally, items 6 and 7 of section 7.
+4. On items 4 and 5: install A to his phone by the route he chose; he runs 6.2's list 1 to 5; then install B, 6 and 7.
+5. Fix what he finds; each new test build is a new yes and a new tap.
+6. 1b: items 8 to 10, the account sheet, the real build signed on SERVER, the real install.
 
 ## 9. Not verified
 
-The space the folder will take once unpacked (an estimate). The size of the libraries. Whether the emulator's image
-boots in reasonable time on this PC even with the feature on. Whether the site's dev server and the web view agree
-through the ssh connection (the design is sound on paper; first try will tell). Whether enabling the Windows feature
-affects League. Whether the tools keep to the folder as told (checked after the first run). The versions of the
-Android build plugin and Kotlin that pair with Gradle 9.6.0 are re-read on the day of the first build.
+Whether the Honor's own security layer (MagicOS) adds warnings beyond Android's when installing a file from outside
+the Play store. Whether Termux already has its shared folders. Whether the app runs at all on his phone: nothing has
+run anywhere yet. The tone test's count is the page's own clock; if the web view is frozen with the screen off, the
+count stops, which is the point, but it has not been tried. The plan for the PC-side tests is unbuilt.
 
 ## 10. Step 1, as done (2026-12-01)
 
-The coordinator's go covered exactly this step. Its rulings, in short: the folder on `G:`; rows 3 to 6 and every
-build wait for Luke's licence answer (fetching the command-line tools by a direct link would itself accept the
-terms, so nobody does it first); rows 8 and 9 wait for the Windows feature, which is Luke's own tick; the stable
-emulator file is inside his yes; no wrapper binary, no key and no build output in the repo.
+The coordinator's go covered exactly this step: the folder on `G:`; rows 3 to 6 and every build waited for Luke's
+licence answer; no wrapper binary, no key and no build output in the repo.
 
 **On the gaming PC, in `G:\debaser-android\` and nowhere else:**
 
@@ -188,35 +209,112 @@ emulator file is inside his yes; no wrapper binary, no key and no build output i
 | Temurin JDK 17.0.21.1+2 (the Java kit; a build tool, nothing of it ships in the app) | 191,150,540 bytes: the publisher's figure | sha256 `eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87`: MATCH | 303.3 MB, 492 files; answers `openjdk version "17.0.21.1"` |
 | Gradle 9.6.0 | 140,681,093 bytes: the publisher's figure | sha256 `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01`: MATCH | 149.2 MB, 701 files; answers `Gradle 9.6.0` |
 
-Each file was checked BEFORE it was unpacked. The whole folder: 769.3 MB (the two downloads kept, 316.5 MB; the two
-unpacked; 0.3 MB Gradle wrote into the folder's own home when asked its version). `G:` had 102.2 GB free after.
-Before any download the three tests read: no League match, no worker job, 4.3 GB of memory free.
+Each file was checked BEFORE it was unpacked. `G:` had 102.2 GB free after. Before any download the three tests read:
+no League match, no worker job, 4.3 GB of memory free.
 
 **Nothing new outside the folder**, by a listing taken before and after
-(`G:\debaser-android\out\outside-before-step1.txt` and `outside-after-step1.txt`): his user folder's old
-`.android` unchanged (7 files, 6,495 bytes, last written 2021); no `.gradle`, `.kotlin` or `.m2` made; the
-machine's and his own PATH unchanged (33 and 13 entries, the same fingerprints); no JAVA, ANDROID or GRADLE setting
-anywhere; no service, task or firewall rule. **One difference, said plainly:** his Temp folder went from 53,285 to
-53,286 files with the same total size, that is one new empty file, made by something during those minutes; the Java
-kit and Gradle were both told to use the folder's own temp. Which program made it is NOT identified.
-
-**In the repo, `android-app/`** (written, never compiled: no build tool for Android may be fetched yet): the Gradle
-files, the manifest, five Kotlin files (the screen, the bridge, the sound keeper, ASLEEP, the address rules), a
-self-test page for the test build, and `tools/stage.mjs`, which gathers the folder plus `themes.json` (made from the
-site's own `themes.ts`: 19 themes, 42 colours each) and Luke's icon into one folder outside the repo, ready to send
-to the PC. `android-app/README.md` says what each part does and what is not built.
+(`G:\debaser-android\out\outside-before-step1.txt` and `outside-after-step1.txt`): his user folder's old `.android`
+unchanged (7 files, 6,495 bytes, last written 2021); no `.gradle`, `.kotlin` or `.m2` made; PATH unchanged; no JAVA,
+ANDROID or GRADLE setting anywhere; no service, task or firewall rule. **One difference, said plainly:** his Temp
+folder went from 53,285 to 53,286 files with the same total size (one new empty file, made by something during those
+minutes; which program is NOT identified).
 
 **The wrapper:** no Gradle wrapper jar is committed. The build runs the Gradle that was downloaded and checked;
 `gradle/wrapper/gradle-wrapper.properties` pins the same SHA-256 for anyone who generates a wrapper later.
 
-**The libraries named** (none fetched yet; row 7 waits with the first build), each Apache-2.0 by its publisher:
-the Android Gradle plugin 9.5.3 (a build tool), `androidx.webkit` 1.18.0, `androidx.media3` `media3-common` and
-`media3-session` 1.11.1. What they pull in is listed, with each licence, after the first build; anything that is
-not Apache-2.0, MIT or BSD goes to the coordinator before it is used.
-
 **The site's own steps do not pick the folder up** (measured 2026-12-01 with the folder in place): the typecheck's
-file list has 1,413 files and none from `android-app/` (its patterns are `.ts`, `.tsx`, `.mts`); lint passes on the
-folder (it reads one file there, `tools/stage.mjs`); the token check and the Next build read `app/` only; and
-Tailwind's own scanner, run over the folder, finds 188 words the site does not already use, none of which is a
-style name, so the site's stylesheet does not change by a byte. The one `npm run verify` with the folder in place
-is recorded in `RECORD.md`, stretch 5.
+file list has none from `android-app/`; lint reads one file there (`tools/stage.mjs`) and passes; the token check
+and the Next build read `app/` only; Tailwind's scanner finds no new style name in the folder. The one
+`npm run verify` with the folder in place is recorded in `RECORD.md`, stretch 5.
+
+## 11. Step 2, as done (2026-12-01)
+
+Under Luke's licence answer ("Yes, accept it", `SPEC-android-master.md` section 8) and the coordinator's "Rows 3 to 6
+and the first build may now follow step 1, under my twelve conditions".
+
+**Downloads 3 to 6, on the gaming PC, inside the folder.**
+
+| What | Size | Check | Where |
+|---|---|---|---|
+| Command-line tools 15859902 | 155,655,386 bytes | sha256 `90ae805d…01fb04a` and sha1 `b9862337…bd59f6`, both against Google's own figures: MATCH, before unpacking | `sdk\cmdline-tools\latest` |
+| platform-tools 37.0.3, platforms;android-36 (revision 2), build-tools;36.0.0 | 126.6 MB of downloads | `sdkmanager` checks each against Google's package list before unpacking (its own check; it does not print the values, so they were not compared by hand) | `sdk\` |
+
+**The licence prompt, as it happened:** `sdkmanager --channel=0` (the stable channel only) was first run with an
+empty answer, so it showed what it would ask and installed nothing: one licence, `android-sdk-license`, and no
+other (no preview licence). It was then run again and answered `y` once, quoting Luke. Android records the
+acceptance as `sdk\licenses\android-sdk-license`, holding the hash `24333f8a63b6825ea9c5514f83c2829b004d1fee`.
+Logs: `G:\debaser-android\out\sdkmanager-licence-question.txt`, `sdkmanager-install.txt`. `sdkmanager` now prints a
+notice that Google prefers a newer tool ("Android CLI"); the one used still works.
+
+**The builds** (sources staged on SERVER by `tools/stage.mjs`, sent as one file, built in `src\`):
+
+| Run | Result | Fixed after it |
+|---|---|---|
+| 1 | Two compile errors in `Asleep.kt` (`field` is a word Kotlin reserves inside a getter) | Renamed to `ground` |
+| 2 | Compiles; one compiler warning in `Bridge.kt` (a test that was always true) | Simplified |
+| 3 | Compiles clean; Android's checker: **2 errors**, 11 warnings | The back key on Android 12 and older marked as the old path on purpose (13 and newer already use the new one); the SDK path written the way the properties format wants |
+| 4 | **Builds, checker 0 errors**, 7 warnings; the checksum list written | Four cheap warnings fixed (a link filter told it is not auto-verified, an unused word removed, the two deliberate exceptions marked with their reason) |
+| 5 | **Builds, checker 0 errors, 7 warnings, every library checked against the list** | Nothing of the app goes into cloud backups or phone-to-phone transfers (Android 12 and newer), so a new phone signs in again rather than inheriting the sign-in |
+
+The seven warnings left, each a choice: Android 37 exists (36 is the newest the downloaded tools carry; moving is a
+new download); a back-key setting that older phones ignore; a backup setting older phones do not need (on them "no
+backup" already turns it all off); the lock-screen keys' list does not name every command (the others do nothing,
+on purpose); the icon fills its square (it is Luke's yellow text icon, unchanged); the ASLEEP screen has no
+constructor for Android's layout editor (it is built in code).
+
+**The install files (build 5):**
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `app-debug.apk`, the test build, `site.debaser.os.debug` | 4,472,679 | `87025e1e6ccc7f48b094e4c866d5ee9eb92cecbe38cc1bd708b8369a84d7734a` |
+| `app-release-unsigned.apk`, the real build, `site.debaser.os`, not signed | 3,297,895 | `cbdaf36160c26bd9d7efe0f4a0008f937b78e00b7396a4ed5aac0065be3b2033` |
+
+**Read back with the build tools** (build 4's files; build 5 differs only by the backup rule):
+- Both ask for exactly INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK and
+  POST_NOTIFICATIONS, plus one permission Android's own library adds to keep its internal messages private to this
+  app. No camera, microphone, location, contacts or storage.
+- **The test build only** is marked debuggable and carries the network rule that allows plain `http` to `localhost`
+  alone; the real build has neither. The self-test pages are packed in the test build only.
+- Parts other apps can reach: the screen (it has to be, to be opened, shared to and linked to); the sound keeper
+  (the lock screen must reach it; the Guard turns callers away); and two parts the libraries add themselves:
+  Media3's Bluetooth check screen and Android's profile installer (Google's own parts, kept as they ship).
+- The test build is signed by the build tools' throwaway key (`CN=Android Debug`, SHA-256 `3f987f01…836ad5`). The
+  real build is unsigned, and the tools say so ("DOES NOT VERIFY": no signature), which is what is intended.
+
+**The libraries.** The build fetched 240 modules (833.3 MB with its caches, under the 1.5 GB stop), from Google's
+store and Maven Central only. Every file's SHA-256 is in `android-app/gradle/verification-metadata.xml` (237
+entries, 109,142 bytes), committed. **Proved red first:** with one wrong checksum written in (webkit's library file)
+the build fails ("Dependency verification failed … webkit-1.18.0.aar"); with the true list put back it passes, and
+the list on the PC is byte for byte the committed one. A first try with a command that only lists the libraries
+did NOT fail, because listing does not open the files; the proof was redone with the real build.
+
+**What ships inside the app** (the real build's runtime list, 36 modules): AndroidX (annotation, arch core,
+collection, concurrent-futures, core, exifinterface, lifecycle, media, profileinstaller, startup, tracing,
+versionedparcelable, webkit 1.18.0), Media3 1.11.1 (common, database, datasource, session), Guava 33.3.1-android with
+failureaccess and listenablefuture, the Kotlin standard library 2.2.10, kotlinx-coroutines 1.7.3, JetBrains
+annotations 23.0.0 and jspecify 1.0.0. **All 36 are Apache-2.0** by their own published files.
+
+**Fetched for the build tools only, never in the app**, and not Apache, MIT or BSD (for the coordinator, ruling 11):
+
+| Module | Licence | What it is for |
+|---|---|---|
+| `com.googlecode.juniversalchardet` 1.0.3 | MPL 1.1 | Android's checker (reads text files' encodings) |
+| `org.junit.platform` commons, engine, launcher 1.13.3 (and JUnit's version lists) | EPL 2.0 | The build plugin's test runner, unused by this app |
+| `net.java.dev.jna` jna, jna-platform 5.6.0 | LGPL 2.1 or Apache 2.0, the user's choice | The build tools talking to Windows |
+| `org.eclipse.ee4j:project` 1.0.2, 1.0.5 | EPL 2.0 or GPL 2 with the Classpath Exception | Only a parent file of the XML libraries below |
+
+Also in the build tools, and in practice BSD or MIT under other names: the XML libraries (`jaxb`, `istack`,
+`stax-ex`, `jakarta.activation`, Eclipse Distribution Licence 1.0, which is the BSD 3-clause text), Bouncy Castle
+(its own MIT-style licence; it signs install files), `kxml2` (BSD and public domain), `jdom2` (Apache-style). Four
+files state no licence: two Sonatype parent files and two JAXB version lists, which hold no code. **Said plainly:**
+these ran during the first build before they were listed, because Gradle fetches and runs the build plugin's own
+needs in one go; none of them is in the install file. If any is not acceptable, the answer is a different build
+plugin version, not a change to the app.
+
+**Sizes on disk now:** `gradle-home` 833.3 MB (6,579 files), `sdk` 426.5 MB, `dl` 464.9 MB, `android-home` 3.5 MB.
+`G:` 98.4 GB free. **Outside the folder:** unchanged after every run (his user folder's `.android`, `.gradle`,
+`.kotlin`, `.m2`; PATH; the environment), by the build script's own before-and-after listing.
+
+**The PC's rules held:** before each run the script read no League match, no worker job, and enough memory. Twice
+it stopped itself (1.0 and 1.1 GB free while the PC's local AI model was loaded) and the build waited until 4.6 GB
+were free. Build times: 95, 30, 60, 41 seconds and about a minute.

@@ -63,7 +63,7 @@ class MainActivity : Activity(), Bridge.Host {
         asleep = AsleepView(this, look) { retry() }
         asleep.hide()
         root = FrameLayout(this)
-        root.setBackgroundColor(look.field)
+        root.setBackgroundColor(look.ground)
         root.addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         root.addView(asleep, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
@@ -189,7 +189,7 @@ class MainActivity : Activity(), Bridge.Host {
             WindowInsets.CONSUMED
         }
         val lightIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (look.lightField) lightIcons else 0, lightIcons)
+        window.insetsController?.setSystemBarsAppearance(if (look.lightGround) lightIcons else 0, lightIcons)
     }
 
     // ---------------------------------------------------------------- what other apps hand in
@@ -276,7 +276,11 @@ class MainActivity : Activity(), Bridge.Host {
         backCallback = callback
     }
 
-    /** Android 12 and older call this; newer ones call the callback above. */
+    /**
+     * Android 12 and older call this; 13 and newer call the callback above instead (lint's warning about back
+     * gestures is about phones where only this exists, which is why the callback is there).
+     */
+    @SuppressLint("GestureBackNavigation")
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onBackPressed() = back()
 

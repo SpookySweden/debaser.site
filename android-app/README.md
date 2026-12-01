@@ -48,16 +48,31 @@ Eleven bridge kinds are in the contract for stage 1. This build answers `hello`,
 | `live` | `https://debaser.site/m` | ONE look at the real site. No sign-in, nothing typed. It counts as a live look |
 
 The **test build** has an id ending in `.debug` and is signed by the build tools' own throwaway test key; it is a
-different app from the real one. There is **no real build yet**: that needs the app's permanent id (Q14) and Luke's
-key (Q5), and the build stops with a plain message if asked for one without `-PdebaserAppId=`.
+different app from the real one. The **real build** has Luke's permanent id `site.debaser.os` (his choice,
+2026-12-01) and always opens `https://debaser.site/m`. It comes out **unsigned** (`app-release-unsigned.apk`): his key
+lives on SERVER (`I:\DEBASER\keys\`, his choice) and never goes to the build machine, so he signs each real build there
+himself (`docs/android/STAGE-1.md` 6.4).
 
-## How it will be built (on the gaming PC, in `G:\debaser-android\`; nothing here has been run)
+There is no pretend phone (his choice, 2026-12-01: "Use my phone over Wi-Fi"): the sessions prove what can be proved
+on the PC (the build, Android's checker `lintDebug`, the finished file read back), and the test build is then tried on
+his phone, installed by his own tap. The self-test page has a "play a quiet tone" key for the screen-off music test.
+
+## How it is built (on the gaming PC, in `G:\debaser-android\`)
 
 1. On SERVER, gather the files: `node android-app/tools/stage.mjs <a folder outside the repo>`. That copies this
    folder as git knows it, makes `themes.json` from `app/lib/ui/themes.ts` and copies Luke's icon from `public/`.
 2. Send that folder to `G:\debaser-android\src` on the PC.
 3. On the PC, with the folder's own tools only (`. G:\debaser-android\env.ps1` sets them for that one window and
-   changes nothing on the PC): `gradle --no-daemon assembleDebug` in `G:\debaser-android\src`.
+   changes nothing on the PC): `gradle --no-daemon -PdebaserTarget=selftest assembleDebug assembleRelease lintDebug`
+   in `G:\debaser-android\src`. The test build lands in `app\build\outputs\apk\debug\`, the unsigned real one in
+   `app\build\outputs\apk\release\`.
+
+All of that in one command from SERVER: `sh android-app/tools/pc/send-build.sh <run> selftest "assembleDebug
+assembleRelease lintDebug"`. Also in `tools/pc/`: `build.ps1` (runs on the PC; stops itself during a League match,
+while the worker lane has a job, or with too little free memory, and lists anything changed outside the folder),
+`readback.ps1` (what the finished files ask for, which key signed them, every library's licence), `redfirst.ps1`
+(proves the checksum list is enforced: one wrong checksum must fail the build), and `fetch-step1.ps1`,
+`fetch-step2.ps1` (the downloads as they were done, each checked before unpacking).
 
 No Gradle wrapper jar is committed (it is a binary nobody can read): the build uses the Gradle that was downloaded
 and checked against its publisher's checksum, and `gradle/wrapper/gradle-wrapper.properties` pins that same

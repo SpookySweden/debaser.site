@@ -16,9 +16,9 @@ import org.json.JSONObject
  * made from the site's themes when the app is built (docs/android/THEMES.md), by ROLE, never by picking a colour.
  * If the file is missing or unreadable the screen is Android's own black and white, nothing invented.
  */
-class Look(val field: Int, val ink: Int, val quiet: Int, val plate: Int, val plateInk: Int) {
-    /** True when the field is a light colour, so the phone's own clock and icons above it must be dark. */
-    val lightField: Boolean get() = Color.luminance(field) > 0.5f
+class Look(val ground: Int, val ink: Int, val quiet: Int, val plate: Int, val plateInk: Int) {
+    /** True when the ground (the field role's surface) is a light colour, so the phone's own clock and icons above it must be dark. */
+    val lightGround: Boolean get() = Color.luminance(ground) > 0.5f
 
     companion object {
         private val PLAIN = Look(Color.BLACK, Color.WHITE, Color.LTGRAY, Color.WHITE, Color.BLACK)
@@ -37,7 +37,7 @@ class Look(val field: Int, val ink: Int, val quiet: Int, val plate: Int, val pla
                 val roles = file.getJSONObject("roles")
                 fun colour(role: String, part: String): Int = Color.parseColor(t.getString(roles.getJSONObject(role).getString(part)))
                 return Look(
-                    field = colour("field", "surface"),
+                    ground = colour("field", "surface"),
                     ink = colour("field", "ink"),
                     quiet = colour("field", "quiet"),
                     plate = colour("plate", "surface"),
@@ -60,7 +60,7 @@ class AsleepView(context: Context, look: Look, onRetry: () -> Unit) : LinearLayo
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
-        setBackgroundColor(look.field)
+        setBackgroundColor(look.ground)
         val pad = dp(24)
         setPadding(pad, pad, pad, pad)
         // The screen behind must not take presses meant for this one.

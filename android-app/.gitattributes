@@ -1,0 +1,2 @@
+# Shell scripts keep Unix line endings on every checkout, or `sh` reads a stray carriage return on each line.
+*.sh text eol=lf
