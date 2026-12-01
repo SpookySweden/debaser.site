@@ -145,7 +145,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   2026-11-30) is BOOKS' third source: its own rows beside the Open Library row for the same book (a default Luke hasn't
   answered: `STANDARD_EBOOKS_DUPLICATES` in `search/providers/books.ts`), read in the reader from standardebooks.org by
   the browser, the epub route as fallback; the list is `app/lib/books/standard-ebooks-data.ts`, re-made by
-  `node scripts/standard-ebooks-list.cjs` (by hand; new books only appear after a re-run). MEDIA IN ORDINARY TABS (step 8) is live (2026-12-01, extension 0.9.5, dff56ef4): OFF until switched on in two presses on the extension's own page; then a video or song played 30 s or more in an ordinary tab of a media site is noted (title and address, nothing after a ?, never a page's words or anything typed) into table `tab_watches` (owner only) and leans UP NEXT like BROWSER's pages (drive `scripts/drive-see-tabwatch.cjs`). Step 9 (YOUR YOUTUBE from youtube.com on a press) comes in 0.9.6. None of AUTOPLAY, thumbs,
+  `node scripts/standard-ebooks-list.cjs` (by hand; new books only appear after a re-run). MEDIA IN ORDINARY TABS (step 8) is live (2026-12-01, extension 0.9.5, dff56ef4): OFF until switched on in two presses on the extension's own page; then a video or song played 30 s or more in an ordinary tab of a media site is noted (title and address, nothing after a ?, never a page's words or anything typed) into table `tab_watches` (owner only) and leans UP NEXT like BROWSER's pages (drive `scripts/drive-see-tabwatch.cjs`). Step 9 is live (2026-12-01, extension 0.9.6, 44a0618a): YOUR YOUTUBE's READ key asks the extension, which, once it is let read youtube.com by its own press on its SITES page (LET IT READ YOUTUBE.COM), reads Watch Later and history as you are signed in there and keeps nothing; a page it can't read says so, never an empty list (drive `scripts/drive-see-youtube.cjs`; not yet tried against the real youtube.com). None of AUTOPLAY, thumbs,
   the algorithm or the reader has been tried with Luke's own account.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
@@ -158,8 +158,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   tray's line says and the key says what happened ("IN YOUR QUEUE ✓"). Only a find the tray holds is sent, only after a press in
   the page, and only so often (one a second, six in 20 s: a page's scripts can say "pressed" too). The tray says the keys are on, with NONE ON THIS SITE / PUT THEM BACK (remembered per site, on this device). Proved
   on a local mock server (`drive-see.cjs` roomkeys phase); not seen by Luke yet. OWN EYE's half: the site's side is built (it asks
-  the extension for the keys and answers a press through the same limit and tray), gated on 0.9.6, which draws them (UP NEXT;
-  the contract is `I:\DEBASER\sessions\handovers\browser-stage3-extension-ask.md`); until 0.9.6 is in, OWN EYE shows no key. Stages 4-5 (FROM YOUR BROWSING, the ADHD
+  the extension for the keys and answers a press through the same limit and tray), drawn by extension 0.9.6 (live 2026-12-01,
+  44a0618a; drive `scripts/drive-see-roomkey.cjs`): in the frame BROWSER made only, a press by the reader only; OWN EYE shows them once Luke's copy is 0.9.6. Stages 4-5 (FROM YOUR BROWSING, the ADHD
   pass) to come.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
@@ -200,12 +200,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   original does and goes on sign-out there; a site's leave taken away in the browser's own settings leaves its copies (the browser
   refuses the extension that site's cookies, measured) until their originals' own end, or until it may act there again.
   YouTube's copies made YouTube's loader answer a sign-in page on SERVER (R1130-34, 2026-11-30): UP NEXT's fix is live in 0.9.5
-  (NEVER MAKE IT WORSE: a site that goes silent on copies within 12 s keeps its own sign-in from then on), so copying can go back on in Luke's Edge once 0.9.5 is in his folder; the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
+  (NEVER MAKE IT WORSE: a site that goes silent on copies within 12 s keeps its own sign-in from then on), so copying can go back on in Luke's Edge once 0.9.5 is in his folder; 0.9.6 (2026-12-01) adds the one host leave for debaser.site itself (Luke: "go ahead"), so the rule keeping debaser.site's own requests free of copies works without EVERY SITE (store copies ask again on that update); the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
   script is loaded by the file `/api/watch/youtube-widget` names; drive `scripts/drive-yt-fallback.cjs`, red then green; b6e0f61d, the review's three points: a player file that makes no
   player gives up in 3 s, a dropped file falls back to the known one, the route remembers a failure a minute). HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
-  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.5 (live dff56ef4) and takes one look at
+  page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.6 (live 44a0618a) and takes one look at
   openfront.io; Luke uploads the Edge store zip himself (docs/extension-store/README.md); Firefox submit when the coordinator relays
   that the Mozilla key is in .env.local. REAL PAGE (extension 0.9.0, decision 81):
   a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
