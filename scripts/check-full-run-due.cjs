@@ -86,6 +86,21 @@ try {
   assert.match(due(fullRun(4, 'check-themes.cjs')), /check-themes\.cjs/, "a named failure of the folder's own still stands under a newer night");
   rmSync(nightFile, { force: true });
 
+  // (f) A worker (the laptop, the PC) runs its half in a copy that has no stamps of its own: the lane sends SERVER's
+  // newest night stamp along as Temp/.night-last-full.json (R1201-08, 2026-12-01: the laptop's half said "none on this
+  // machine yet" on a day the night run was 301/302). It counts like the night's own.
+  const sentNight = join(root, 'Temp', '.night-last-full.json');
+  writeFileSync(sentNight, JSON.stringify(fullRun(1, KNOWN)));
+  assert.equal(due(null), '', 'a night stamp sent along with the copy counts where the copy has none of its own');
+  writeFileSync(sentNight, JSON.stringify(fullRun(1, KNOWN, 'check-themes.cjs')));
+  assert.match(due(null), /check-themes\.cjs/, "the sent night's other failure is still owed");
+  writeFileSync(sentNight, JSON.stringify(fullRun(8, KNOWN)));
+  assert.match(due(null), /FULL RUN DUE.*8 day\(s\) ago/, 'a sent night stamp a week old still makes a full run due');
+  night(fullRun(1, KNOWN));
+  assert.equal(due(null), '', "of the copy's own night stamp and the one sent along, the newer counts");
+  rmSync(nightFile, { force: true });
+  rmSync(sentNight, { force: true });
+
   // The writing side: a full run records which checks failed, and checks:changed reads that back.
   const pretend = (name) => writeFileSync(join(root, 'Temp', name), "throw new Error('pretend failure');\n");
   pretend(KNOWN);

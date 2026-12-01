@@ -33,6 +33,13 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
+// For the heavy-step lane (R1201-04, 2026-12-01): every address on this PC with one of these ports is test data for the
+// address rules, never asked; this check only talks to servers it starts itself on a free port (`listen(0)`). Proved
+// with every connection of a real run written down: 20 to its own high ports, none to these. A new port here that the
+// check really reaches must NOT be added (the lane would then send the run to a machine without that server).
+const LANE_PORTS_ARE_DATA = ['8478', '8479', '8481', '8499', '9001', '3391', '3000'];
+void LANE_PORTS_ARE_DATA;
+
 // Failing until the last line says otherwise: an early exit is a failure, never a silent pass.
 process.exitCode = 1;
 let passed = 0;

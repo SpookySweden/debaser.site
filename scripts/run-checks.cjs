@@ -108,7 +108,8 @@ if (CHANGED) {
 
   const state = fullRunDue({
     own: newestStamp([LAST_FULL_RUN]),
-    night: newestStamp(process.env.DEBASER_NIGHT_STAMP ? [process.env.DEBASER_NIGHT_STAMP] : NIGHT_STAMPS),
+    // Temp/.night-last-full.json: SERVER's newest night stamp, sent along when the lane runs this on a worker (R1201-08).
+    night: newestStamp([...(process.env.DEBASER_NIGHT_STAMP ? [process.env.DEBASER_NIGHT_STAMP] : NIGHT_STAMPS), join(ROOT, 'Temp', '.night-last-full.json')]),
     knownRed: KNOWN_RED.map(({ check }) => check),
   });
   if (state !== null) console.log(`*** FULL RUN DUE: npm run checks (last: ${state}) ***`);
