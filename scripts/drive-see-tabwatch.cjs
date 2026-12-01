@@ -96,7 +96,9 @@ function silence(seconds) {
     fs.rmSync(extension, { recursive: true, force: true });
     fs.cpSync(path.join(__dirname, '..', 'extension'), extension, { recursive: true });
     const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8'));
-    if (given) manifest.host_permissions = MEDIA_ORIGINS;
+    // debaser.site's own leave (0.9.6) points at the pretend site, as everything else here does.
+    const own = (manifest.host_permissions ?? []).map((origin) => origin.replace('https://debaser.site/', 'https://www.machinesite.test/'));
+    manifest.host_permissions = given ? [...MEDIA_ORIGINS, ...own] : own;
     manifest.externally_connectable.matches = ['https://www.machinesite.test/*'];
     fs.writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
     for (const file of ['sites.js', 'frame.js', 'act.js', 'worker.js', 'signin.js']) {
@@ -111,8 +113,8 @@ function silence(seconds) {
         mutate("'https://www.youtube.com/watch?v=' + id : null;", "'https://www.youtube.com/watch?v=' + id : url.href;");
       }
       if (file === 'sites.js' && MUTANT === 'unnamed') {
-        mutate('    if (apart.includes(origin)) continue;\n', '');
-        mutate('  if (apart.length === 0 || (await everySite())) return true;', '  return true;');
+        mutate('    if (apart.includes(origin) || OWN_ORIGINS.includes(origin)) continue;\n', '');
+        mutate('  if (await everySite()) return true;', '  return true;');
       }
       fs.writeFileSync(path.join(extension, file), text);
     }
@@ -217,7 +219,8 @@ function silence(seconds) {
     ok(/NOT ADDED: youtube\.com/.test(await machine.locator('#status').innerText()), `OWN EYE says it is not added (${await machine.locator('#status').innerText()})`);
     await machine.close();
     sites = await sitesPage();
-    ok(/NO SITE ADDED BY NAME/.test(await sites.locator('#beside').innerText()), 'not on the SITES list');
+    const listed = await sites.locator('#beside').innerText();
+    ok(/NO SITE ADDED BY NAME/.test(listed), `not on the SITES list (${listed.slice(0, 160).replace(/\s+/g, ' ')})`);
     ok(/MEDIA IN ORDINARY TABS: ON/.test(await sites.locator('#tabwatch').innerText()), 'and the SITES page says it is on');
     await sites.close();
 

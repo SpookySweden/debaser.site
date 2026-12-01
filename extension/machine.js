@@ -3,9 +3,10 @@
  * because this page is the extension's and has leave for that site. The frame can't move this page (no allow-top-navigation). Signing in is
  * always done in an ordinary tab: a sign-in page is never framed.
  */
-import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, TAB_WATCH_WORDS, toRoom, toServerEye, wear } from './act.js';
+import { COPY_WORDS, findMedia, findWatchers, KEEP_WORDS, KEY_WORDS, LENS_WORDS, LENSES, list, NAMED_COST, putLens, settings, TAB_WATCH_WORDS, toRoom, toServerEye, wear, YOUTUBE_WORDS } from './act.js';
 import { allowedSites, EVERY_SITE, everySite, groupOf, inATab, isAllowed, isNamed, MEDIA_HOSTS, MEDIA_NAMES, MEDIA_ORIGINS, nameSites, neverFramed, originsOf, originsOfAll, readAddress, SIGN_IN_GROUPS, siteOf, unnamedSites } from './sites.js';
 import { grantedMedia, tabWatchState } from './tabwatch.js';
+import { READ, YOUTUBE_ORIGINS, markYouTube, mayReadYouTube } from './youtube.js';
 
 const at = (id) => document.getElementById(id);
 const frame = at('page');
@@ -270,7 +271,41 @@ async function open(which) {
         }),
       );
     }
-    into.prepend(all, cost, kept, copy, watch);
+    // READ WATCH LATER AND HISTORY (0.9.6; SPEC-up-next.md step 9): the leave to read youtube.com, asked for by its own press and kept apart
+    // like the row above. The reading itself happens only on a press on debaser.site.
+    const reading = document.createElement('div');
+    reading.className = 'row';
+    reading.id = 'youtube';
+    const readingSaid = document.createElement('span');
+    const mayRead = await mayReadYouTube();
+    const youtubeApart = unnamed['youtube.com'];
+    const forReading = (youtubeApart?.for ?? []).includes(READ);
+    const youtubeMarked = await markYouTube();
+    const setReading = async (set) => {
+      await chrome.runtime.sendMessage({ see: 'youtube-read-set', set });
+      await open('sites');
+    };
+    if (mayRead && forReading) {
+      readingSaid.textContent = YOUTUBE_WORDS.on;
+      reading.append(readingSaid, keyFor('[ STOP READING YOUTUBE.COM ]', KEY_WORDS.youtubeStop, () => setReading('off')));
+    } else if (mayRead && youtubeApart === undefined) {
+      readingSaid.textContent = YOUTUBE_WORDS.named;
+      reading.append(readingSaid);
+    } else {
+      readingSaid.textContent = YOUTUBE_WORDS.off;
+      reading.append(
+        readingSaid,
+        keyFor('[ LET IT READ YOUTUBE.COM ]', KEY_WORDS.youtubeRead, () => {
+          // The browser's box needs this press, so nothing is awaited first: youtube.com marked apart as it asks.
+          void chrome.storage.local.set({ unnamed: youtubeMarked });
+          void chrome.permissions.request({ origins: YOUTUBE_ORIGINS }).then(
+            (yes) => (yes ? open('sites') : setReading('refused')),
+            () => setReading('refused'),
+          );
+        }),
+      );
+    }
+    into.prepend(all, cost, kept, copy, watch, reading);
     // Sign-ins, each a whole company's sites in one press; and IMPORT, the sites this browser has been to.
     const offers = document.createElement('div');
     const heading = document.createElement('h2');
@@ -389,6 +424,11 @@ const ready = () => new Promise((done) => {
 await ready();
 await wear();
 if (location.hash === '#sites') await open('sites');
+// From YOUR YOUTUBE on debaser.site, when the extension may not read youtube.com yet: the SITES page, at that row.
+if (location.hash === '#youtube') {
+  await open('sites');
+  document.getElementById('youtube')?.scrollIntoView({ block: 'center' });
+}
 const brought = /^#see=(.+)$/.exec(location.hash)?.[1];
 if (brought !== undefined) {
   // An address brought by a link opens by itself only for a site already added; show() asks first for any other.

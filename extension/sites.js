@@ -245,11 +245,18 @@ export async function nameSites(sites) {
   if (Object.keys(left).length !== Object.keys(unnamed).length) await chrome.storage.local.set({ unnamed: left });
 }
 
+/**
+ * debaser.site's own leave (0.9.6; Luke, 2026-12-01: "go ahead"), given at install: the browser applies SIGN-IN COPY's request rule (34001,
+ * signin.js) only where the extension has leave for the page making the request too, so the room is kept from copies from the first second.
+ * Never a site added, shown, framed or copied by it: it never counts as allowed or named.
+ */
+export const OWN_ORIGINS = [SITE + '/*'];
+
 export async function allowedSites() {
   const [all, apart] = await Promise.all([chrome.permissions.getAll(), unnamedOrigins()]);
   const sites = new Set();
   for (const origin of all.origins ?? []) {
-    if (apart.includes(origin)) continue;
+    if (apart.includes(origin) || OWN_ORIGINS.includes(origin)) continue;
     const host = /^https:\/\/(?:\*\.)?([^/*]+)\//.exec(origin)?.[1];
     if (host !== undefined) sites.add(siteOf(host));
   }
@@ -260,8 +267,8 @@ export async function allowedSites() {
 export const isAllowed = async (address) => {
   const site = siteOf(new URL(address).hostname);
   if (!(await chrome.permissions.contains({ origins: ['https://' + site + '/*'] }))) return false;
-  const apart = await unnamedOrigins();
-  if (apart.length === 0 || (await everySite())) return true;
+  const apart = [...(await unnamedOrigins()), ...OWN_ORIGINS];
+  if (await everySite()) return true;
   return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));
 };
 

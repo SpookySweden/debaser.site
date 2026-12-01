@@ -29,11 +29,13 @@ const files = fs.readdirSync(path.join(ROOT, 'extension'));
 const manifest = JSON.parse(read('manifest.json'));
 
 assert.equal(manifest.manifest_version, 3);
+const OWN_ORIGINS_OF = (sites) => [(/export const SITE = '([^']+)';/.exec(sites)?.[1] ?? '?') + '/*'];
 // (0.9.2, SIGN-IN COPY; Luke, 2026-11-29: "the sign in copy but mass automated by default") cookies, to copy a site's sign-in for debaser.site alone.
 // (0.9.3, HEAR; Luke, 2026-11-30: "Yes, build it now") offscreen, the hidden page that listens to a tab once the reader lets it (no warning).
 assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'offscreen', 'scripting', 'sidePanel', 'storage'], 'nothing that reads history, other tabs or requests; cookies only for the sign-in copy; offscreen only for HEAR');
 assert.equal(manifest.minimum_chrome_version, '119', 'a browser that keeps a cookie apart for debaser.site (partitionKey), so a copy can never land on the original');
-assert.equal(manifest.host_permissions, undefined, 'no site until it is added');
+// (0.9.6; Luke, 2026-12-01: "go ahead") debaser.site's own leave, so SIGN-IN COPY's request rule keeps the room from the first second.
+assert.deepEqual(manifest.host_permissions, ['https://debaser.site/*'], 'no site until it is added, but debaser.site itself');
 // (2026-11-27) IMPORT FROM THIS BROWSER reads the browser's history once, on a press, and gives the leave back at once.
 // (0.9.3) HEAR: a tab's sound, asked for on the reader's own press of the toolbar key, never at install.
 assert.deepEqual(manifest.optional_permissions, ['history', 'tabCapture'], 'nothing else to ask for later');
@@ -115,7 +117,7 @@ assert.ok(read('README.md').includes(id));
   const { firefoxManifest, GECKO_ID } = require('../scripts/build-firefox-extension.cjs');
   const fox = firefoxManifest(manifest);
   assert.deepEqual([...fox.permissions].sort(), ['activeTab', 'cookies', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage'], 'Firefox: the same permissions but the side panel it has no such thing as');
-  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [undefined, ['history'], manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later (but HEAR\'s, which Firefox has no such thing as)');
+  assert.deepEqual([fox.host_permissions, fox.optional_permissions, fox.optional_host_permissions, fox.externally_connectable, fox.key], [['https://debaser.site/*'], ['history'], manifest.optional_host_permissions, undefined, undefined], 'no site at install but debaser.site for the bridge; the same leave asked for later (but HEAR\'s, which Firefox has no such thing as)');
   assert.deepEqual(fox.content_scripts, [{ matches: ['https://debaser.site/*'], js: ['bridge.js'], run_at: 'document_start', all_frames: false }], 'the bridge on debaser.site, top frame only, and nothing else on any page at install');
   assert.deepEqual(fox.browser_specific_settings, { gecko: { id: GECKO_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] } } }, 'what it sends, said at install');
   assert.equal(GECKO_ID, 'seeing-machine@debaser.site');
@@ -133,12 +135,13 @@ assert.ok(read('README.md').includes(id));
   assert.ok(w.includes("if (sender.origin !== 'https://debaser.site') return;\n  return fromSite(message, sender, answer);"), 'the direct line as before');
 }
 
+const YOUTUBE_FETCH = "answer = await fetch(address, { credentials: 'include', redirect: 'manual', cache: 'no-store', headers: { Accept: 'text/html' } });";
 for (const file of files) {
   if (file.endsWith('.png')) continue;
   const text = read(file);
   assert.ok(!/BEGIN [A-Z ]*PRIVATE KEY/.test(text), file);
   if (!/\.(?:js|html)$/.test(file)) continue;
-  assert.ok(!/document\.cookie|chrome\.cookies|type=["']?password|\.value\b.*password|innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts|XMLHttpRequest|\bfetch\(|WebSocket/i.test(file === 'signin.js' ? text.replace(/chrome\.cookies/g, '') : text), `${file}: no cookies (but SIGN-IN COPY's, in signin.js alone, pinned below), passwords, markup from words, remote code or requests of its own`);
+  assert.ok(!/document\.cookie|chrome\.cookies|type=["']?password|\.value\b.*password|innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts|XMLHttpRequest|\bfetch\(|WebSocket/i.test(file === 'signin.js' ? text.replace(/chrome\.cookies/g, '') : file === 'youtube.js' ? text.replace(YOUTUBE_FETCH, '') : text), `${file}: no cookies (but SIGN-IN COPY's, in signin.js alone, pinned below), passwords, markup from words, remote code or requests of its own (but READ WATCH LATER AND HISTORY's one, in youtube.js alone, pinned below)`);
   for (const src of text.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(!/^https?:|^\/\//.test(src[1]), file);
 }
 const worker = read('worker.js');
@@ -235,6 +238,42 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.deepEqual([(off.match(/sendMessage\(/g) ?? []).length, off.includes("chrome.runtime.sendMessage({ see: 'hear-levels', levels: Array.from(bytes) })")], [2, true], 'off.js says the levels, and that the sound ended, to the worker alone');
   assert.ok(read('off.html').includes('<script src="off.js"></script>'));
 }
+// + ROOM in OWN EYE (0.9.6; BROWSER HOOKED IN stage 3; Luke, 2026-11-30: "the media button is basically hidden and obscured ... easily adding
+// to a room or queue"): keys only in the frame BROWSER made in that tab, never a never-list page; a trusted press only; the address to that
+// tab's BROWSER port alone. (What it does, in a real browser: scripts/drive-see-roomkey.cjs, with its mutants untrusted, anyframe, anytab.)
+{
+  const rk = read('roomkey.js');
+  assert.ok(files.includes('roomkey.js'), 'roomkey.js is served with the rest');
+  assert.ok(rk.includes("if (!event.isTrusted || (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ')) return;") && (rk.match(/sendMessage\(/g) ?? []).length === 1 && rk.includes("chrome.runtime.sendMessage({ see: 'room-key', address })"), 'a press the browser itself reports, saying only the address');
+  assert.ok(rk.includes('held.address.set(key, address);') && !/dataset\.address|getAttribute\('data-address'\)/.test(rk), "the address kept out of the page's reach");
+  assert.ok(!/innerText|innerHTML|getSelection|\.value\b|document\.cookie|chrome\.cookies|localStorage|sessionStorage|indexedDB|chrome\.storage/.test(rk), 'it reads no words, nothing typed, no storage');
+  assert.ok(worker.includes('const [at] = await chrome.scripting.executeScript({ target, func: () => (window !== window.top && window.parent === window.top ? location.href : null) });\n  return typeof at?.result !== \'string\' || neverFramed(at.result) ? null : { target, host: new URL(at.result).host };') && worker.includes('if (frame !== null) await chrome.scripting.executeScript({ target: frame.target, func: roomKeysPage, args: [look, frame.host] });') && rk.includes('export function roomKeysPage(look, host) {\n  // Still the site the worker checked against the never-list a moment ago, or nothing.\n  if (location.host !== host) return false;') && (worker.match(/func: roomKeysPage/g) ?? []).length === 1, "drawn only in that tab's OWN EYE frame, never on a never-list page");
+  assert.ok(worker.includes("if (framed === null || framed.frameId !== sender.frameId || kept[roomKeysKey(tab)]?.on !== true) return;") && worker.includes("for (const [port, held] of browsers) if (held === tab) port.postMessage({ see: 'room-key', address: message.address, href: framed.href });") && (worker.match(/see: 'room-key'/g) ?? []).length === 1, "a press from that frame alone, while its keys are on, to that tab's BROWSER page alone");
+  assert.ok(rk.includes("if (!['play', 'queue'].includes(message.place) || !COLOUR.test(message.ink ?? '') || !COLOUR.test(message.paper ?? '')) return null;") && rk.includes('words: message.words.replace(/\\s+/g, \' \').trim().slice(0, WORDS_MOST)'), 'what BROWSER sends is checked before it reaches a page: two colours, where a press goes, short words');
+}
+// READ WATCH LATER AND HISTORY (0.9.6; SPEC-up-next.md step 9; Luke, 2026-11-30: "Build both (Recommended)"): only on YOUR YOUTUBE's press on
+// debaser.site's own top frame; two youtube.com pages, read as the reader is signed in there, and nothing else; nothing kept by the
+// extension; the leave asked for youtube.com by its own press on the SITES page and kept apart. (What it does, in a real browser:
+// scripts/drive-see-youtube.cjs, with its mutant `guess`.)
+{
+  const yt = read('youtube.js');
+  const machine = read('machine.js');
+  assert.ok(files.includes('youtube.js'), 'youtube.js is served with the rest');
+  assert.equal((yt.match(/\bfetch\(/g) ?? []).length, 1, 'one request in youtube.js');
+  assert.ok(yt.includes(YOUTUBE_FETCH), 'as the reader is signed in on youtube.com (credentials), never a stored answer');
+  assert.ok(yt.includes("const PAGES = { watchLater: 'https://www.youtube.com/playlist?list=WL', history: 'https://www.youtube.com/feed/history' };") && yt.includes('await Promise.all([readPage(PAGES.watchLater), readPage(PAGES.history)])') && (yt.match(/readPage\(/g) ?? []).length === 3, 'two pages only: Watch Later and history');
+  assert.ok(yt.includes("if (answer.type === 'opaqueredirect') return { why: 'signed-out' };") && yt.includes("if (landed === 'accounts.google.com') return { why: 'signed-out' };") && yt.includes("if (!answer.ok || landed !== 'www.youtube.com') return { why: 'unread' };"), 'a page that went anywhere but youtube.com is not read');
+  assert.ok(yt.includes("if (videos.length === 0 && (seen > 0 || !empty)) return { why: 'unread' };") && yt.includes("if (who === null || data === null) return { why: 'unread' };"), 'a page it cannot read says so; a list is empty only when youtube.com says it is');
+  assert.ok(yt.includes("if (!(await mayReadYouTube()) || (apart !== undefined && !(apart.for ?? []).includes(READ))) {"), 'read only after its own press: leave kept apart for noting media never reads the lists');
+  assert.ok(yt.includes("videos.push({ id, title: name, channel: clean(channel, 100), seconds: secondsOf(seconds) });"), 'each video: its id, title, channel and length, nothing more');
+  assert.ok(!/chrome\.storage\.(?:session|sync)|localStorage|sessionStorage|indexedDB/.test(yt) && (yt.match(/chrome\.storage\.local\.set\(/g) ?? []).length === 1 && yt.includes('await chrome.storage.local.set({ unnamed: left });'), 'the extension keeps none of it: its one write is the leave kept apart');
+  const asks = worker.slice(worker.indexOf('chrome.runtime.onMessageExternal'), worker.indexOf('chrome.runtime.onMessage.addListener'));
+  assert.ok(asks.includes("} else if (message.see === 'youtube-lists') {") && asks.includes("if (sender.frameId !== 0) return answer({ see: 'youtube-lists', ok: false, why: 'unread' });") && (worker.match(/readYouTubeLists\(\)/g) ?? []).length === 1, "asked for only by debaser.site, its top frame");
+  assert.ok(worker.includes("else if (message.see === 'youtube-read-set' && ['refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true)"), 'the SITES page can give the leave back, nothing else');
+  assert.ok(machine.includes("keyFor('[ LET IT READ YOUTUBE.COM ]', KEY_WORDS.youtubeRead, () => {") && machine.includes("void chrome.storage.local.set({ unnamed: youtubeMarked });\n          void chrome.permissions.request({ origins: YOUTUBE_ORIGINS }).then("), 'the leave: asked by its own press, youtube.com marked apart in the same press');
+  assert.ok(yt.includes("export const YOUTUBE_ORIGINS = ['https://www.youtube.com/*'];") && yt.indexOf('await takeCopies(SITE)') < yt.indexOf('await chrome.permissions.remove('), 'www.youtube.com alone; its copies taken before its leave is given back');
+  assert.deepEqual(files.filter((file) => file.endsWith('.js') && /feed\/history|list=WL/.test(read(file))), ['youtube.js'], 'only youtube.js knows those pages');
+}
 // MEDIA IN ORDINARY TABS (0.9.5; SPEC-up-next.md step 8; Luke, 2026-11-30: "Build both (Recommended)"): off until two presses on the SITES
 // page; the site reads it or switches it OFF; on media sites alone, top frame, seconds and nothing of a page but its address and title; the
 // leave asked for those sites never counts as a site added by name. (What it does, in a real browser: scripts/drive-up-next-tabs.cjs
@@ -262,7 +301,8 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.ok(watchJs.includes('if (!event.isTrusted || !(player instanceof HTMLMediaElement)) return;') && watchJs.includes("if (window !== window.top || globalThis.debaserWatch !== undefined) return;"), 'from the browser\'s own events, top frame only');
   assert.equal(manifest.incognito, 'not_allowed', 'never in a private window');
   // BROWSER's condition (a), 2026-11-30: leave kept apart for this is never "allowed" or "added by name".
-  assert.ok(sites.includes('if (apart.includes(origin)) continue;') && sites.includes("return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));"), 'leave kept apart never counts as allowed or named');
+  assert.ok(sites.includes('if (apart.includes(origin) || OWN_ORIGINS.includes(origin)) continue;') && sites.includes('const apart = [...(await unnamedOrigins()), ...OWN_ORIGINS];') && sites.includes("return ((await chrome.permissions.getAll()).origins ?? []).some((origin) => !apart.includes(origin) && covers(origin, site));"), 'leave kept apart, and debaser.site\'s own (0.9.6), never counts as allowed or named');
+  assert.ok(sites.includes("export const OWN_ORIGINS = [SITE + '/*'];") && JSON.stringify(manifest.host_permissions) === JSON.stringify(OWN_ORIGINS_OF(sites)), 'debaser.site\'s own leave is the one kept out');
   assert.ok(worker.includes("if (typeof href === 'string' && /^https?:\\/\\//.test(href) && new URL(href).origin !== SITE && !(await isAllowed(href).catch(() => false))) href = undefined;"), 'nor carries REAL PAGE\'s bar');
   for (const [file, adds] of [['machine.js', 3], ['panel.js', 1]]) assert.equal((read(file).match(/await nameSites\(/g) ?? []).length, adds, `${file}: a site added by name, by any key, is no longer kept apart`);
 }

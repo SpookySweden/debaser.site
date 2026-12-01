@@ -19,9 +19,9 @@
  *   S9  (0.9.4) at the next start, copies the extension may no longer keep (copying off) are taken away.
  *   S10 (R1130-34) a site's copies are one whole set: an original that changes in a tab follows with its own new end;
  *       the update that brings whole sets takes every older copy away with no press (remembered or not), and the next show copies a new set;
- *   S11 (R1130-34) the request rule that strips cookies from debaser.site's own requests is in place for the copied site; what a script tag
- *       carried is recorded (the browser applies the rule only where the extension has leave for debaser.site too, measured 2026-12-01: here,
- *       as in a real browser without EVERY SITE, it doesn't); a frame BROWSER shows still gets its copies.
+ *   S11 (R1130-34) the request rule that strips cookies from debaser.site's own requests is in place for the copied site, and (0.9.6, with
+ *       debaser.site's own leave, which the browser needs before it applies the rule, measured 2026-12-01) a script tag on its page carries
+ *       none of the copies; a frame BROWSER shows still gets its copies.
  *   S12 (R1130-34, NEVER MAKE IT WORSE) a pretend Google: signed in inside the frame by the browser's own SameSite=None cookie with no copy,
  *       and refusing (its "cookie mismatch", which no frame may show) when a copy of its first-party piece rides along. The refused copy is
  *       taken away by itself, BROWSER's tab shown again, the site shown with the browser's own sign-in (signed in) and that remembered; a site
@@ -41,6 +41,7 @@
  *   node scripts/drive-see-signin.cjs --mutant forget         the refusal not remembered, so the copy is made again (must FAIL)
  *   node scripts/drive-see-signin.cjs --mutant month          the memory forgotten after 30 days (must FAIL)
  *   node scripts/drive-see-signin.cjs --mutant leftbehind     a reader who left BROWSER within the wait still gets a verdict (must FAIL)
+ *   node scripts/drive-see-signin.cjs --mutant noleave        no leave for debaser.site itself, as 0.9.5 had (must FAIL)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -118,7 +119,8 @@ const SHOP = 'https://www.shoptrial.test/';
   const extension = path.join(dir, 'extension');
   fs.cpSync(path.join(__dirname, '..', 'extension'), extension, { recursive: true });
   const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8'));
-  manifest.host_permissions = LEAVE;
+  // debaser.site's own leave (0.9.6), as the pretend debaser.site: the request rule applies only with it (S11; mutant `noleave` drops it).
+  manifest.host_permissions = [...LEAVE, ...(MUTANT === 'noleave' ? [] : (manifest.host_permissions ?? []).map((origin) => origin.replace('https://debaser.site/', 'https://www.machinesite.test/')))];
   manifest.externally_connectable.matches = ['https://www.machinesite.test/*'];
   fs.writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
   for (const file of ['sites.js', 'frame.js', 'act.js', 'worker.js', 'signin.js']) {
@@ -319,7 +321,7 @@ const SHOP = 'https://www.shoptrial.test/';
       script.onload = script.onerror = () => done();
       document.head.append(script);
     }), 'https://www.shoptrial.test/script.js?' + Math.random());
-    note(`a script tag on the page, to the copied site, with no leave for debaser.site itself: it carried ${scriptCookie === 'none' ? 'no cookie' : 'the copies (the browser applies the rule only with leave for the page too)'}`);
+    ok(scriptCookie === 'none', `a script tag on the page, to the copied site, carries none of the copies (debaser.site's own leave, 0.9.6): it carried ${scriptCookie}`);
     seen = await framed();
     ok(seen.state === 'SIGNED IN' && seen.cookie.includes('LONG-VALUE-2'), `the frame BROWSER shows still gets its copies (${seen.cookie})`);
 

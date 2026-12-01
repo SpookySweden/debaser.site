@@ -9,6 +9,8 @@ import { findMedia, findWatchers, putLens } from './act.js';
 import { copySignIn, followOriginals, forgetLanding, frameLanded, guardOwnRequests, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
+import { readYouTubeLists, stopReadingYouTube } from './youtube.js';
+import { keyAddress, roomKeysKey, roomKeysLook, roomKeysPage, roomSaid, roomSaidPage } from './roomkey.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
 
 const RULE = 1;
@@ -102,6 +104,9 @@ function holdBrowser(port, tab) {
   // A lens BROWSER's page asks for, put on the page framed in its tab and worn again on each page it goes to: the reader stays signed in, since
   // the page is the site's own, in their own browser; the lens only changes how it looks.
   port.onMessage.addListener((message) => {
+    // (0.9.6) + ROOM in OWN EYE (roomkey.js): the keys' look for this tab's frame, and what a press made happen, written on its key.
+    if (message?.see === 'room-keys') return void roomKeysFor(tab, message).catch(() => undefined);
+    if (message?.see === 'room-said') return void roomSaidFor(tab, message).catch(() => undefined);
     if (message?.see !== 'lens' || !LENS_IDS.includes(message.lens)) return;
     lensOf.set(tab, message.lens);
     void wearIn(tab);
@@ -113,11 +118,46 @@ function holdBrowser(port, tab) {
       framedIn.delete(tab);
       framedHref.delete(tab);
       forgetLanding(tab);
-      void chrome.storage.session.remove(framedKey(tab));
+      void chrome.storage.session.remove([framedKey(tab), roomKeysKey(tab)]);
     }
     void again();
   });
   void again().then(() => port.postMessage({ see: 'ready' })).catch(() => undefined);
+}
+
+/*
+ * + ROOM in OWN EYE (0.9.6; BROWSER HOOKED IN stage 3; Luke, 2026-11-30: "the media button is basically hidden and obscured ... easily adding to
+ * a room or queue"). Drawn only in the one frame BROWSER made in that tab, as its tools are (toolFor), never on a never-list page; kept per tab
+ * and put again on each page the frame goes to.
+ */
+async function roomKeysFor(tab, message) {
+  const look = roomKeysLook(message);
+  if (look === null) return;
+  await chrome.storage.session.set({ [roomKeysKey(tab)]: look });
+  await putRoomKeys(tab);
+}
+/**
+ * That tab's frame and the site it is on NOW (asked of the frame itself), or null: no frame, or a page on the never-list. What is drawn
+ * there next is given that site and draws nothing if the frame has gone on to another meanwhile.
+ */
+async function ownEyeFrame(tab) {
+  const framed = await framedOf(tab);
+  if (framed === null) return null;
+  const target = { tabId: tab, frameIds: [framed.frameId] };
+  const [at] = await chrome.scripting.executeScript({ target, func: () => (window !== window.top && window.parent === window.top ? location.href : null) });
+  return typeof at?.result !== 'string' || neverFramed(at.result) ? null : { target, host: new URL(at.result).host };
+}
+async function putRoomKeys(tab) {
+  const look = (await chrome.storage.session.get(roomKeysKey(tab)))[roomKeysKey(tab)];
+  if (look === undefined || ![...browsers.values()].includes(tab)) return;
+  const frame = await ownEyeFrame(tab);
+  if (frame !== null) await chrome.scripting.executeScript({ target: frame.target, func: roomKeysPage, args: [look, frame.host] });
+}
+async function roomSaidFor(tab, message) {
+  const said = roomSaid(message);
+  if (said === null) return;
+  const frame = await ownEyeFrame(tab);
+  if (frame !== null) await chrome.scripting.executeScript({ target: frame.target, func: roomSaidPage, args: [said, frame.host] });
 }
 
 /**
@@ -707,6 +747,13 @@ function fromSite(message, sender, answer) {
       .catch(() => ({ see: 'tab-watches', lines: [] }))
       .then(answer);
     return true;
+  } else if (message.see === 'youtube-lists') {
+    // READ WATCH LATER AND HISTORY (0.9.6): YOUR YOUTUBE's press on debaser.site's own top frame. The two lists, or why not.
+    if (sender.frameId !== 0) return answer({ see: 'youtube-lists', ok: false, why: 'unread' });
+    void readYouTubeLists()
+      .catch(() => ({ see: 'youtube-lists', ok: false, why: 'unread' }))
+      .then(answer);
+    return true;
   } else if (message.see === 'tab-watches-taken' && typeof message.mark === 'string') {
     if (sender.frameId !== 0) return answer({ ok: false });
     void handedOver(message.mark)
@@ -744,7 +791,16 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
       frameLanded(sender.tab.id, message.href);
       void chrome.storage.session.set({ [framedKey(sender.tab.id)]: { frameId: sender.frameId, href: message.href } });
       void wearIn(sender.tab.id);
+      void putRoomKeys(sender.tab.id).catch(() => undefined);
     }
+    return;
+  } else if (message.see === 'room-key' && sender.tab?.id !== undefined && keyAddress(message.address)) {
+    // (0.9.6) + ROOM's press, from the one frame BROWSER made in that tab while its keys are on: the address, to that tab's BROWSER page alone.
+    const tab = sender.tab.id;
+    void Promise.all([framedOf(tab), chrome.storage.session.get(roomKeysKey(tab))]).then(([framed, kept]) => {
+      if (framed === null || framed.frameId !== sender.frameId || kept[roomKeysKey(tab)]?.on !== true) return;
+      for (const [port, held] of browsers) if (held === tab) port.postMessage({ see: 'room-key', address: message.address, href: framed.href });
+    });
     return;
   } else if (message.see === 'erased' && sender.tab?.id !== undefined && isSelector(message.selector)) {
     // ERASE's press, from the one frame BROWSER made in that tab: which part, to that tab's BROWSER page alone, which keeps the list.
@@ -759,6 +815,7 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
   else if (message.see === 'uncopy' && (message.site === null || typeof message.site === 'string') && sender.url?.startsWith(chrome.runtime.getURL('')) === true) void takeCopies(message.site).catch(() => undefined).then(() => answer({ ok: true }));
   // MEDIA IN ORDINARY TABS' switch, from the SITES page alone: on (the browser's box said yes), refused, or off.
   else if (message.see === 'tab-watch-set' && ['on', 'refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true) void (message.set === 'on' ? startTabWatch() : message.set === 'off' ? stopTabWatch() : refusedTabWatch()).catch(() => undefined).then(() => answer({ ok: true }));
+  else if (message.see === 'youtube-read-set' && ['refused', 'off'].includes(message.set) && sender.tab?.id !== undefined && sender.url?.startsWith(chrome.runtime.getURL('machine.html')) === true) void stopReadingYouTube().catch(() => undefined).then(() => answer({ ok: true }));
   else if (BAR_SAYS.includes(message.see) && fromBar(sender)) void barSaid(sender.tab.id, message).catch(() => ({ gone: true })).then(answer);
   else return;
   return true;

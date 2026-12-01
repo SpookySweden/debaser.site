@@ -73,6 +73,13 @@ export const TAB_WATCH_WORDS = {
   gone: 'MEDIA IN ORDINARY TABS: ON, BUT THE EXTENSION NO LONGER HAS YOUR BROWSER\'S LEAVE FOR SOME OF THOSE SITES (TAKEN BACK IN THE BROWSER\'S SETTINGS, OR WITH A SITE REMOVED HERE), SO NOTHING IS NOTED ON THEM. [ ASK AGAIN ] ASKS FOR THEM ONCE MORE.',
 };
 
+/** READ WATCH LATER AND HISTORY (0.9.6; SPEC-up-next.md step 9), as the SITES page says it. */
+export const YOUTUBE_WORDS = {
+  off: 'YOUTUBE.COM: NOT READ. YOUR YOUTUBE ON DEBASER.SITE CAN LIST YOUR WATCH LATER AND HISTORY ONCE THE EXTENSION MAY READ YOUTUBE.COM.',
+  on: 'YOUTUBE.COM: READ ONLY WHEN YOU PRESS [ READ WATCH LATER AND HISTORY ] ON DEBASER.SITE: THOSE TWO PAGES, AS YOU ARE SIGNED IN THERE, HANDED TO THAT PAGE AND KEPT IN THIS BROWSER FOR A WEEK, NEVER ON DEBASER.SITE\'S SERVER.',
+  named: 'YOUTUBE.COM: THE EXTENSION MAY READ IT ALREADY (ADDED BY NAME, OR EVERY SITE IS ON). IT READS WATCH LATER AND HISTORY ONLY WHEN YOU PRESS FOR THEM ON DEBASER.SITE.',
+};
+
 export const KEY_WORDS = {
   serverEye: 'Opens this page in BROWSER on debaser.site through the SERVER EYE: fetched by the house, never signed in, rebuilt through the lenses. The site sees the house, not you. The site name and the time are written down there.',
   tab: 'Opens this page in an ordinary tab of your browser, where every site works as usual. The lenses are in the side panel there.',
@@ -91,6 +98,8 @@ export const KEY_WORDS = {
   tabWatch: 'MEDIA IN ORDINARY TABS: notes what you play for 30 seconds or more on a few media sites in ordinary tabs (address, title, seconds), for your own suggestions on debaser.site. Off until you turn it on here, in two presses. The next press shows exactly what is noted; nothing happens until you say yes.',
   tabWatchYes: 'Turns it on, in this browser only. Your browser asks you, in its own box, for leave on those media sites alone. Never the words of a page, never what you type, never cookies, never a private window.',
   tabWatchNo: 'Leaves it off. Nothing is noted.',
+  youtubeRead: "Lets the extension read youtube.com, so that YOUR YOUTUBE on debaser.site can list your Watch Later and watch history. Your browser asks you, in its own box, for youtube.com alone; it is not added to the list, never shown inside BROWSER and never given a sign-in copy by this. The two pages are read only when you press for them on debaser.site, as you are signed in on youtube.com, and only each video's name, channel and length go to that page.",
+  youtubeStop: 'Stops it: the leave asked for youtube.com alone is given back (unless MEDIA IN ORDINARY TABS still uses it). Lists already kept in this browser stay until their week is up or you press FORGET THEM on debaser.site.',
   tabWatchStop: 'Stops noting, at once, and forgets what was noted here and not yet handed to debaser.site. The leave asked for those sites alone is given back. Lines already on debaser.site stay until you CLEAR them on its PRIVACY tab.',
 };
 
