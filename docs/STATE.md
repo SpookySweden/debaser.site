@@ -124,7 +124,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (first back, item finishes); `[ PIN ]` one minute to compare; `[ COMPARE WITH TOP PLAYERS ]` reads OP.GG's leaderboard
   players' games on a press (labelled with the real count; a site-wide ceiling; OP.GG's usual build when refused). The
   coordinator's defaults, Luke not asked yet (SPEC "Defaults taken"). Proved on a local mock server (drive
-  `scripts/drive-leaguebot-time.cjs`) and one real-source ask. Steps 2 (friendlier, ADHD-friendly) and 3 to come.
+  `scripts/drive-leaguebot-time.cjs`) and one real-source ask. Step 2 is live (2026-12-01, ca5406e2): LEAGUEBOT
+  remembers the last player, server, tab and minute and lists LOOKED UP HERE (this browser only); not found offers
+  `[ TRY EUNE ]`-style keys, no tag offers the server's usual tag, a failure or a source down offers `[ TRY AGAIN ]`; each
+  tab says WHAT'S HERE; with nobody looked up, NO RIOT ID? A CHAMPION ON ITS OWN shows a server's top players on any
+  champion and lane by the minute. Step 3 (the data refined, headline first) to come.
 - UP NEXT and YOUR YOUTUBE: `SPEC-up-next.md` (d152f610; Luke's 8 answers of 2026-11-28 in it). 9 steps, one push each. Step 1
   is live (2026-11-28): a `[ YOUR YOUTUBE ]` source in a room's queue search lists likes, followed channels' new videos and
   playlists' videos from the YouTube link; typing narrows; no database. Proved on a local mock server only: not yet tried with
