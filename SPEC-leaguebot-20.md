@@ -414,6 +414,33 @@ largest is about 130 MB at the very most, and only if 800 different players were
 times the asks is three times the chance one of them turns that address away for a while; the backoff is what keeps a
 refusal from becoming a hammering. The way back is one constant each.
 
+## Rune pages (R1201-36; the rules and the saving are built, the page on BUILD is not yet)
+LUKE, 2026-12-01: "under build now include a rune page, where you can set rune pages that are saveable and nameable
+like in the game". The brief: `I:\DEBASER\sessions\briefs\leaguebot-runes-brief.md`; the scout and the six questions
+that wait on him: `I:\DEBASER\sessions\handovers\leaguebot-runes-scout.md`. Nothing below depends on an answer.
+
+- **The paths are Riot's own.** `static-data.ts` now keeps Data Dragon's `runesReforged.json` in its shape
+  (`StaticData.runePaths`: a path, its keystones, three rows below them), beside the id-to-name map it always kept. A
+  path that is not whole (a row missing or empty) is not offered. No new host: that file was already read.
+- **The rules are the game's** (`app/lib/leaguebot/runes/rune-page.ts`, pure): one keystone and one rune from each of
+  the three rows of a first path; two runes from two different rows of a second, different path; three stat shards,
+  one a row. Choosing a rune puts it in the one place the game has for it; in the second path a rune in a used row
+  takes that row's place and a third choice takes the earlier one's place. A page that breaks a rule cannot be saved,
+  and every reason is a sentence (`pageProblems`), in the order the page is filled.
+- **The stat shards are ten hand-kept lines** (the coordinator's ruling, 2026-12-01: no new host): the patch they were
+  last set out in (`SHARDS_PATCH`, 14.10) and nine places. Names only; what a shard gives in numbers is R1201-38's.
+  **Not checked against today's game in this session** (no source that is read today lists them): if Riot has moved a
+  shard since, those ten lines are the whole change.
+- **Saved in this browser only** (`runes/rune-store.ts`, key `debaser.leaguebot.runepages.v1`; the mock site has its
+  own key): up to 20 pages, each with a place of its own, so a page can be renamed, copied (`NAME (2)`) and removed.
+  What comes back from storage is a whole page or nothing; a page kept from an older patch is read by the same
+  rules, so a rune Riot has since moved or removed is said in words, never drawn as a number.
+- **Proof:** `Temp/check-leaguebot-20-runes.cjs` (24 parts), red first on 14 broken behaviours.
+- **Defaults taken (mine):** 20 pages; no two pages of one name (the list stays unambiguous for a keyboard and a
+  screen reader; the game itself allows it); choosing a first path that is the second one empties the second path.
+- **Left:** the RUNE PAGES section on BUILD (Riot's icons through `LeagueIcon`, every key by keyboard, remove in two
+  presses), its render check and drive step; then item sets (R1201-37) on the same saving.
+
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is
   calmer than twelve sections on one.

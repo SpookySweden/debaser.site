@@ -10,6 +10,7 @@ export const CDRAGON_HOST = 'raw.communitydragon.org';
 const DDRAGON = `https://${DDRAGON_HOST}`;
 
 import { parseItemStats, type ChampionBaseStats, type ItemStats } from './champion-stats';
+import type { RunePath } from './runes/rune-page';
 import type { ItemBook } from './timescale';
 
 export type Named = { name: string; icon: string };
@@ -41,6 +42,8 @@ export type StaticData = {
   items: Map<number, ItemEntry>;
   spells: Map<number, Named>;
   runes: Map<number, Named>;
+  /** The rune paths in Riot's own order and shape, for BUILD's rune pages: a path, its rows, the runes of each row. */
+  runePaths: RunePath[];
 };
 
 const LANG = 'en_GB';
@@ -110,15 +113,27 @@ export function buildStaticData(patch: string, champion: Json, item: Json, summo
     if (typeof entry.name === 'string' && typeof image === 'string') spells.set(Number(entry.key), { name: entry.name, icon: `${DDRAGON}/cdn/${patch}/img/spell/${image}` });
   }
   const runes = new Map<number, Named>();
+  const runePaths: RunePath[] = [];
   for (const tree of runesReforged) {
     if (typeof tree.id === 'number' && typeof tree.name === 'string') runes.set(tree.id, { name: tree.name, icon: `${DDRAGON}/cdn/img/${String(tree.icon)}` });
+    const rows: RunePath['rows'] = [];
     for (const slot of (tree.slots ?? []) as Json[]) {
+      const row: RunePath['rows'][number] = [];
       for (const rune of (slot.runes ?? []) as Json[]) {
-        if (typeof rune.id === 'number' && typeof rune.name === 'string') runes.set(rune.id, { name: rune.name, icon: `${DDRAGON}/cdn/img/${String(rune.icon)}` });
+        if (typeof rune.id === 'number' && typeof rune.name === 'string') {
+          const named = { name: rune.name, icon: `${DDRAGON}/cdn/img/${String(rune.icon)}` };
+          runes.set(rune.id, named);
+          row.push({ id: rune.id, ...named });
+        }
       }
+      rows.push(row);
+    }
+    // A path is only offered whole: its keystones and three rows below them, none of them empty.
+    if (typeof tree.id === 'number' && typeof tree.name === 'string' && rows.length === 4 && rows.every((row) => row.length > 0)) {
+      runePaths.push({ id: tree.id, name: tree.name, icon: `${DDRAGON}/cdn/img/${String(tree.icon)}`, rows });
     }
   }
-  return { patch, champions, items, spells, runes };
+  return { patch, champions, items, spells, runes, runePaths };
 }
 
 const BASE_KEYS = ['hp', 'hpperlevel', 'mp', 'mpperlevel', 'movespeed', 'armor', 'armorperlevel', 'spellblock', 'spellblockperlevel', 'attackdamage', 'attackdamageperlevel', 'attackspeed', 'attackspeedperlevel'] as const;
