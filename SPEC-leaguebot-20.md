@@ -414,6 +414,32 @@ largest is about 130 MB at the very most, and only if 800 different players were
 times the asks is three times the chance one of them turns that address away for a while; the backoff is what keeps a
 refusal from becoming a hammering. The way back is one constant each.
 
+## Luke's answers for the runes cards (R1201-35 to -38; the question box through the coordinator, 2026-12-01 ~22:44Z)
+Word for word, then what each means for the build:
+- LUKE, 2026-12-01, IMPROVE "much more user friendly", which change: **"Keys, not typing (Recommended),One card
+  first,Three numbered steps"** (all three). Means (R1201-35): one card on top saying the next thing to do; the tab's
+  sections set out as three numbered steps in that order; ready-made keys wherever IMPROVE asks for typing today.
+  The coordinator's ruling: where the three pull against each other, say where in the push lines, never choose
+  silently.
+- LUKE, 2026-12-01, what a saved item set is: **"Both"**. Means (R1201-37): the game's shape (named blocks such as
+  STARTING, CORE, SITUATIONAL, free of any champion; APPLY TO a champion fills the planner's six places from the
+  ticked blocks) AND plain named six-item sets for any champion.
+- LUKE, 2026-12-01, where a set is applied from: **"Also from LIVE"**. Means (R1201-37): from BUILD's planner and from
+  LIVE.
+- LUKE, 2026-12-01, which runes get numbers first: **"Every rune that can be a number, about 45"**. Means (R1201-38),
+  with the coordinator's ruling: one hand-kept table in one file, every number with the patch written on it, a check
+  that FAILS when Data Dragon's patch is newer than the table's (staleness seen, not silent), NOT COUNTED where a rune
+  has no number. This is the upkeep risk Luke chose: each patch may move a few of the 45.
+- LUKE, 2026-12-01, a varying rune's hand control: **"Steps in its own words (Recommended)"**. Means (R1201-38): e.g.
+  CONQUEROR STACKS 6 OF 12 [ - ] [ + ] [ NONE ] [ FULL ].
+- LUKE, 2026-12-01, Gathering Storm in the planner: **"A game minute control (Recommended)"**. Means (R1201-38): a
+  GAME MINUTE control from 0 to 60 in steps of 5 that every time-based rune follows, with a small table at minutes
+  10, 20, 30 and 40 beside it.
+- From the measure (2026-12-01 22:20Z, one live game, shape only): in LIVE, U.GG gives every player the keystone and
+  both paths: REAL; the other five runes and the three shards are ASSUMED and marked with their source. An opened
+  game carries the looked-up player's three shards: REAL in REVIEW and TIME games; the 100-game list: shards unknown.
+- None of these answers is an OK for a database change, a route, a host or a package.
+
 ## Rune pages (R1201-36; the rules and the saving are built, the page on BUILD is not yet)
 LUKE, 2026-12-01: "under build now include a rune page, where you can set rune pages that are saveable and nameable
 like in the game". The brief: `I:\DEBASER\sessions\briefs\leaguebot-runes-brief.md`; the scout and the six questions
