@@ -1,0 +1,14 @@
+/* The phone layout's styles (SPEC-android-app.md). Only addresses under /m load this file. Token names only: no raw
+   colours or sizes (`npm run tokens`). */
+
+.phone-root {
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: clip;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.phone-screen {
+  padding: calc(var(--spacing) * 3);
+}

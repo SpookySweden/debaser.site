@@ -52,6 +52,7 @@ import BackdropSettingsWindow, { BackdropKey } from './components/BackdropSettin
 import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
 import CornerShelf from './components/CornerShelf';
+import DesktopOnly from './components/phone/DesktopOnly';
 import { themeBootScript } from './lib/ui/theme-slot';
 import { FACE_VARIABLES } from './theme/fonts';
 import './globals.css';
@@ -133,6 +134,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                         account* and a guest has none. */}
                     <MusicLibraryProvider>
                       {children}
+                      {/* The desktop's furniture, left out on the phone's own screens under /m (SPEC-android-app.md, S1). */}
+                      <DesktopOnly>
                       {/* Any page: a message that arrives pops up (desktop) or opens comms (mobile). */}
                       <CommsNotifier />
                       {/* ...and a notification that arrives pops up as a balloon at the bottom right (SPEC-notifications.md). */}
@@ -143,6 +146,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <CornerShelf />
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}
                       <Companion />
+                      </DesktopOnly>
                       {/* A music broadcast is a room now (SPEC-music-queues.md): the room window keeps it
                           going, and this opens yours again after a reload while it is public. PLAY FOR YOU
                           keeps topping up up-next from the shell, whatever window is open. */}
@@ -162,6 +166,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       {/* Where the docked windows sit on a desktop - read from the account (or this browser,
                           for a guest), saved back, and kept on screen. Draws nothing; it comes before
                           the windows so the screen is measured before an address opens one. */}
+                      <DesktopOnly>
                       <WindowLayoutHost />
                       {/* EXPLAIN (Luke, 2026-11-27): the one box that explains a key on hover or focus, while the reader's switch is on. */}
                       <ExplainLayer />
@@ -217,13 +222,16 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       {/* The one video playing (SPEC-floating-player.md): above every page, so it never reloads as
                           the reader walks the site. It sits over its row's box, or floats in a corner. */}
                       <FloatingPlayer />
+                      </DesktopOnly>
                       {/* Your place on each page, for the arrows in the nav. Draws nothing. */}
                       <SiteHistoryKeeper />
                       {/* Settings that follow the account (SPEC-forum-v3.md, F1B): tells the sync who is signed in. Draws nothing. */}
                       <AccountSettingsKeeper />
                       {/* Moderation's two windows (SPEC-moderation.md): REPORT (anybody signed in) and REPORTS (moderators). */}
+                      <DesktopOnly>
                       <ReportWindow />
                       <ReportsWindow />
+                      </DesktopOnly>
                     </MusicLibraryProvider>
                   </MusicPlayerProvider>
                 </NotificationsProvider>
