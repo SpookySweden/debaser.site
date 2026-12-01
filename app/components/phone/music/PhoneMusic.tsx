@@ -20,7 +20,15 @@ import PhoneQueue from './PhoneQueue';
  */
 export default function PhoneMusic() {
   const params = useSearchParams();
-  const [tab, setTab] = useState<MusicTab>(() => parseMusicTab(params.get('tab')));
+  const fromAddress = parseMusicTab(params.get('tab'));
+  const [tab, setTab] = useState<MusicTab>(fromAddress);
+  // A move to another /m/music address keeps this screen mounted (the music bar's title from QUEUE, a link to FILES
+  // AUDIO): the tab follows the address it lands on, not the one it was opened at.
+  const [addressSeen, setAddressSeen] = useState<MusicTab>(fromAddress);
+  if (addressSeen !== fromAddress) {
+    setAddressSeen(fromAddress);
+    setTab(fromAddress);
+  }
 
   const show = (next: MusicTab) => {
     setTab(next);

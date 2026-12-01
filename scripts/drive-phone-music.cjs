@@ -215,6 +215,12 @@ async function mainRun() {
     // The music bar's title leads to MY MUSIC.
     const barHref = await page.getAttribute('.phone-mini-title', 'href').catch(() => null);
     ok('the music bar\'s title leads to MY MUSIC', barHref === '/m/music', String(barHref));
+    // ...and pressed from the QUEUE tab (the screen stays mounted), it lands on NOW PLAYING, not the tab it left
+    // (Gemini's find, 2026-12-01: the tab was read from the address only once).
+    await page.click('.phone-mini-title');
+    await waitFor(() => page.evaluate(() => document.querySelector('[data-music-tab="now"]')?.getAttribute('aria-selected') === 'true'), 6000);
+    const landed = await page.evaluate(() => ({ now: document.querySelector('[data-music-tab="now"]')?.getAttribute('aria-selected'), body: document.querySelector('[data-music-body]')?.getAttribute('data-music-body'), path: location.pathname + location.search }));
+    ok('the music bar\'s title from QUEUE lands on NOW PLAYING', landed.now === 'true' && landed.body === 'now' && landed.path === '/m/music', JSON.stringify(landed));
   } catch (error) {
     ok('MY MUSIC: the run reached its end', false, String(error.message).split('\n')[0]);
     await session.page.screenshot({ path: path.join(outDir, 'main-failed.png') }).catch(() => {});
