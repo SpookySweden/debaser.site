@@ -189,6 +189,10 @@ no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-
 Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
 ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
 stuck one (3 minutes) is passed over. The tool as it was: `heavy-step.before-fifo.cjs`.
+**The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
+of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, the night shift's included, against
+the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
+`worker-files\` holds the master copies of what the workers run.
 **Several jobs per worker, ask again, alone (2026-11-30, card R1130-36; Luke: "cpu utilization is low, look into a way to
 fix this and implement it on every device"):** a worker (the gaming PC; later the laptop) takes up to 3 jobs at once, one per
 copy (the clean clone, each group's lane copy), one browser drive on the graphics card at a time, never in a League match.
