@@ -473,7 +473,31 @@ that wait on him: `I:\DEBASER\sessions\handovers\leaguebot-runes-scout.md`. Noth
 - **Defaults taken (mine):** 20 pages; no two pages of one name (the list stays unambiguous for a keyboard and a
   screen reader; the game itself allows it); choosing a first path that is the second one empties the second path;
   RUNE PAGES sits last on BUILD, below what the planner already showed.
-- **Left:** item sets (R1201-37) on the same saving.
+- **Left:** nothing for R1201-36.
+
+## Item sets (R1201-37; built)
+LUKE, 2026-12-01: "allow the same for saving item sets and applying them to characters". His answers: "Both" (the
+game's shape and plain six-item sets) and "Also from LIVE".
+- **Two shapes, one shelf** (`app/lib/leaguebot/items/item-sets.ts`, pure). A SET OF BLOCKS is the game's own shape:
+  it starts with STARTING, CORE and SITUATIONAL, free of any champion; blocks can be renamed, added (six at most) and
+  removed (one always stays); a block holds ten items, each once, only from the Summoner's Rift shop. A SIX-ITEM SET
+  is the planner's items as they stand, with a name. Every refusal and everything that stops a save is a sentence.
+- **Applying** keeps the planner's champion and level and makes its items as many of the set's as the build's rules
+  take, in order: from the ticked blocks only, six places, one pair of boots, nothing twice, nothing the patch no
+  longer sells. What did not fit is said in numbers ("3 more did not fit").
+- **Where:** ITEM SETS is the last section of BUILD (`LeagueItemSets.tsx`): the shelf with APPLY TO <the planner's
+  champion>, EDIT, COPY, REMOVE (two presses) and a tick box for each block; NEW SET OF BLOCKS; NEW SIX-ITEM SET FROM
+  THE PLANNER; the set being made, with a finder that puts items in the block chosen by ADD ITEMS HERE, or the
+  planner's items at one press. On LIVE, ITEM SETS (`LeagueLiveSets.tsx`, shown when you are in the game) lists the
+  same sets with APPLY TO <your champion in the game>, which writes the planner's build, and a key to open it.
+- **Kept in this browser only** (key `debaser.leaguebot.itemsets.v1`; the mock site its own): up to 20 sets, each with
+  its own place; a tick is kept, so LIVE applies the blocks last ticked on BUILD. What comes back from storage is a
+  whole set or nothing.
+- **Proof:** `Temp/check-leaguebot-20-sets.cjs` (12 parts), red first on 16 broken behaviours; drive step 4g makes,
+  refuses, saves and applies a set on BUILD and applies it from LIVE, by keyboard alone.
+- **Defaults taken (mine):** 20 sets; six blocks of ten items; no two sets or two blocks of one name; a new block is
+  `BLOCK n`; ITEM SETS sits last on BUILD and below MET BEFORE on LIVE; applying from LIVE does not leave LIVE until
+  the key to open the planner is pressed.
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is

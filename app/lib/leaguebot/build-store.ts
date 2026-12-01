@@ -9,6 +9,10 @@ import type { KeyValue } from './review-store';
 
 export const BUILDS_KEPT = 12;
 export const BUILDS_KEY = 'debaser.leaguebot.builds.v1';
+/** The build on the planner as it was last left (LIVE's APPLY writes it too, R1201-37). */
+export const BUILD_DRAFT_KEY = 'debaser.leaguebot.build.draft.v1';
+/** The level a new build starts at. */
+export const BUILD_START_LEVEL = 11;
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 

@@ -32,6 +32,9 @@
  *      two runes of one row in the second path take each other's place, SAVE refuses a page with a place left empty
  *      and says which, then saves it; after a reload it is there; COPY names the copy; REMOVE takes two presses and
  *      gives the keyboard to NEW PAGE;
+ *   4g. ITEM SETS (R1201-37), by keyboard alone: a set of blocks named, CORE chosen, two items found and put in, the
+ *      same one refused in words, saved, applied to the planner; then on LIVE the set applied to the champion in the
+ *      game and the planner opened with it;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -597,7 +600,7 @@ async function drive() {
     const opened = await buildLine();
     check(/^.+ at level 11 with no items yet: pick up to 6\.$/.test(opened), `BUILD opens with one sentence: "${opened}"`);
     const buildChunks = await page.locator('[data-leaguebot-build] [data-chunk]').evaluateAll((list) => list.map((el) => el.getAttribute('data-chunk')));
-    check(buildChunks.join(' ') === 'build:plan build:spikes build:versus build:worth build:runes', `five sections, the planner open: ${buildChunks.join(' ')}`);
+    check(buildChunks.join(' ') === 'build:plan build:spikes build:versus build:worth build:runes build:sets', `six sections, the planner open: ${buildChunks.join(' ')}`);
     check((await page.locator('[data-build-slot="empty"]').count()) === 6, 'six places, all EMPTY');
 
     // Focus is on the BUILD tab's key (clicked above): from here, Tab and the keyboard alone.
@@ -966,6 +969,61 @@ async function drive() {
     check(await runesOn('[data-runes-new]'), 'and the keyboard is on [ NEW PAGE ], not at the top of the page');
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with RUNE PAGES open');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-runes-dark-1366.png'), fullPage: true });
+
+    console.log('4g. ITEM SETS on BUILD and LIVE (R1201-37), by keyboard');
+    await page.evaluate(() => {
+      localStorage.removeItem('debaser.leaguebot.itemsets.mock.v1');
+      localStorage.removeItem('debaser.leaguebot.build.draft.v1');
+    });
+    await openPlayer(page);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    const setsSaid = () => oneLine('[data-sets-said]');
+    const setsOn = (selector) => page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
+    check((await openByKey('#lb-build-sets-key', 500)) > 0 && (await page.locator('[data-item-sets]').isVisible()), 'BUILD: Tab reaches ITEM SETS, the last section, and Enter opens it');
+    check(/NONE YET/.test(await oneLine('[data-sets-saved]')), 'no set is saved yet');
+    check((await tabTo(page, '[data-sets-new-blocks]', 40)) > 0, 'Tab reaches [ NEW SET OF BLOCKS ]');
+    await page.keyboard.press('Enter');
+    check((await setsOn('[data-sets-name]')) && (await page.locator('[data-sets-block]').count()) === 3, 'Enter opens a set with the game\'s three blocks and puts the keyboard in its NAME field');
+    await page.keyboard.type('Drive set');
+    check((await tabTo(page, '[data-sets-target="1"]', 12)) > 0, 'Tab reaches block 2\'s [ ADD ITEMS HERE ]');
+    await page.keyboard.press('Enter');
+    check((await setsSaid()) === 'Items found below now go into CORE.', `Enter makes CORE the block items go into: "${await setsSaid()}"`);
+    const addFound = async (words) => {
+      await tabTo(page, '[data-sets-find]', 40);
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type(words);
+      await page.locator('[data-sets-found-item]').first().waitFor({ timeout: 10000 }).catch(() => {});
+      const reached = (await tabTo(page, '[data-sets-found-item]', 4)) > 0;
+      await page.keyboard.press('Enter');
+      return reached;
+    };
+    check((await addFound('Long Sword')) && / put in CORE\.$/.test(await setsSaid()), `typing an item's name and Enter on its key puts it in CORE: "${await setsSaid()}"`);
+    check((await addFound('Boots')) && (await page.locator('[data-sets-block="1"] [data-sets-take-out]').count()) === 2, 'a second item goes in after it');
+    await page.keyboard.press('Enter');
+    check(/is already in CORE\.$/.test(await setsSaid()) && (await page.locator('[data-sets-block="1"] [data-sets-take-out]').count()) === 2, `the same key again refuses in words: "${await setsSaid()}"`);
+    check((await tabTo(page, '[data-sets-save]', 30)) > 0, 'Tab goes on to [ SAVE ]');
+    await page.keyboard.press('Enter');
+    check(/^Saved as Drive set: 1 of 20 sets kept in this browser\.$/.test(await setsSaid()) && (await page.locator('[data-sets-set="s1"]').count()) === 1, `Enter on SAVE keeps it: "${await setsSaid()}"`);
+    check((await backTo(page, '[data-sets-apply="s1"]', 80)) > 0, 'Shift+Tab goes back to its [ APPLY TO ... ]');
+    await page.keyboard.press('Enter');
+    const plannerItems = () => page.locator('[data-build-take-out]').count();
+    check(/^Drive set applied to .+: 2 of 6 places filled\. It is in BUILD PLANNER above\.$/.test(await setsSaid()) && (await plannerItems()) === 2, `Enter applies it: the planner holds its two items: "${await setsSaid()}"`);
+    check(await setsOn('[data-sets-apply="s1"]'), 'the keyboard stays on the key it pressed');
+
+    await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.build.draft.v1'));
+    await openTab(page, 'live', '[data-chunk="live:sets"]');
+    check((await openByKey('#lb-live-sets-key', 300)) > 0 && (await page.locator('[data-live-set="s1"]').count()) === 1, 'LIVE: Tab reaches ITEM SETS, Enter opens it, and the saved set is there');
+    check((await tabTo(page, '[data-live-sets-apply="s1"]', 10)) > 0, 'Tab reaches its [ APPLY TO ... ]');
+    await page.keyboard.press('Enter');
+    const liveSaid = await oneLine('[data-live-sets-said]');
+    const written = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.build.draft.v1') ?? 'null'));
+    check(/applied to .+: 2 of 6 places filled\. It is in BUILD PLANNER on BUILD\.$/.test(liveSaid) && written?.items?.length === 2, `Enter applies it to the champion in the game and keeps it for the planner: "${liveSaid}"`);
+    check((await tabTo(page, '[data-live-sets-go]', 4)) > 0 && /OPEN THE PLANNER/.test(await oneLine('[data-live-sets-go]')), 'Tab reaches [ OPEN THE PLANNER ON BUILD ]');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-leaguebot-build]').waitFor({ timeout: 20000 }).catch(() => {});
+    check((await plannerItems()) === 2 && (await page.locator('[data-chunk="build:plan"] [data-build-take-out]').first().isVisible()), 'Enter opens BUILD with the set in the planner');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with ITEM SETS');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-sets-dark-1366.png'), fullPage: true });
 
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });

@@ -38,7 +38,7 @@ import {
   type Build,
   type GoldCurve,
 } from '../lib/leaguebot/build';
-import { BUILDS_KEPT, deleteBuild, saveBuild, savedBuilds } from '../lib/leaguebot/build-store';
+import { BUILD_DRAFT_KEY, BUILD_START_LEVEL, BUILDS_KEPT, deleteBuild, saveBuild, savedBuilds } from '../lib/leaguebot/build-store';
 import { PANEL_NOTE, type ItemStatKey } from '../lib/leaguebot/champion-stats';
 import { lookUpTimeGames, lookUpTopPlayers } from '../lib/leaguebot/client';
 import { summarisePlayerChamp } from '../lib/leaguebot/player-champ';
@@ -52,13 +52,14 @@ import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
 import { AllKey, Chunk, useChunks } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueItemSets from './LeagueItemSets';
 import LeagueRunePages from './LeagueRunePages';
 import StatLabel from './LeagueStat';
 
-const DRAFT_KEY = 'debaser.leaguebot.build.draft.v1';
+const DRAFT_KEY = BUILD_DRAFT_KEY;
 /** How many found items are listed before MORE. */
 const SHOWN = 8;
-const START_LEVEL = 11;
+const START_LEVEL = BUILD_START_LEVEL;
 
 const thousands = (value: number) => Math.round(value).toLocaleString('en-GB');
 
@@ -103,7 +104,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   const [sideA, setSideA] = useState('');
   const [sideB, setSideB] = useState<string | null>(null);
   const [worthId, setWorthId] = useState<number | null>(null);
-  const chunks = useChunks('build', who, [{ id: 'plan' }, { id: 'spikes' }, { id: 'versus', mark: String(saved.length) }, { id: 'worth' }, { id: 'runes' }], ['plan']);
+  const chunks = useChunks('build', who, [{ id: 'plan' }, { id: 'spikes' }, { id: 'versus', mark: String(saved.length) }, { id: 'worth' }, { id: 'runes' }, { id: 'sets' }], ['plan']);
   const book = useMemo(() => (data ? itemBook(data) : null), [data]);
   const rates = useMemo(() => (data ? statRates(data) : null), [data]);
   // A press that changes which keys a row has (an item moved or taken out, a saved build deleted) says here where the
@@ -683,6 +684,10 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
 
       <Chunk tab="build" id="runes" title="RUNE PAGES" note="made, named and saved like in the game, in this browser only" chunks={chunks}>
         <LeagueRunePages paths={data.runePaths} />
+      </Chunk>
+
+      <Chunk tab="build" id="sets" title="ITEM SETS" note="blocks like the game's, or six items; applied to the planner here or from LIVE" chunks={chunks}>
+        <LeagueItemSets data={data} build={now} champion={champText} onApply={(next, words) => change(next, words)} />
       </Chunk>
     </div>
   );

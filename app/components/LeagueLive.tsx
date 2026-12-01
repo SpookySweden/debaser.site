@@ -25,6 +25,7 @@ import LeagueChampion from './LeagueChampion';
 import LeagueAdvice from './LeagueAdvice';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueLiveSets from './LeagueLiveSets';
 import LeagueMet from './LeagueMet';
 import LeagueNotebookNote from './LeagueNotebookNote';
 import StatLabel, { StatIcon } from './LeagueStat';
@@ -193,7 +194,7 @@ export default function LeagueLive({
   /** The looked-up player (`EUW:name#tag`), so what was seen is kept per player. */
   who?: string;
   /** Opens a chunk on another tab (the owner of a number shown here). */
-  onGo?: (tab: 'stats', chunk: string) => void;
+  onGo?: (tab: 'stats' | 'build', chunk: string) => void;
 }) {
   const visible = useVisible();
   const [answer, setAnswer] = useState<LiveAnswer | null>(null);
@@ -298,6 +299,7 @@ export default function LeagueLive({
       { id: 'lane', mark: `${me?.championId ?? ''}:${opponent?.championId ?? ''}` },
       { id: 'advice', mark: data ? advice.map((a) => a.text).join('|') : undefined },
       ...(me && matches && matches.length > 0 ? [{ id: 'met' }] : []),
+      ...(me ? [{ id: 'sets' }] : []),
       ...(rift ? [{ id: 'clock' }] : []),
       ...(game && game.bans.length > 0 ? [{ id: 'bans', mark: String(game.bans.length) }] : []),
     ],
@@ -496,6 +498,12 @@ export default function LeagueLive({
           {me && matches && matches.length > 0 ? (
             <Section title="MET BEFORE" id="met" note="from your own last games: nobody is asked" chunks={chunks}>
               <LeagueMet history={matches} me={id} players={game.players} myTeam={me.team} data={data} />
+            </Section>
+          ) : null}
+
+          {me ? (
+            <Section title="ITEM SETS" id="sets" note={`your saved sets, applied to ${name(me.championId)} in BUILD PLANNER`} chunks={chunks}>
+              <LeagueLiveSets data={data} championId={me.championId} champion={name(me.championId)} onGo={onGo} />
             </Section>
           ) : null}
 

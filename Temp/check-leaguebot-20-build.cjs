@@ -264,8 +264,9 @@ const shelf = (limit = Infinity) => {
   const fresh = draw();
   assert.equal(headline(fresh, 'build'), 'Testa at level 11 with no items yet: pick up to 6.');
   assert.ok(fresh.indexOf('data-headline="build"') < fresh.indexOf('data-chunk='), 'the one sentence comes before every section');
-  for (const id of ['plan', 'spikes', 'versus', 'worth', 'runes']) assert.ok(fresh.includes(`data-chunk="build:${id}"`), `the ${id} section`);
-  assert.deepEqual((fresh.match(/data-chunk="build:[a-z]+"/g) || []).map((m) => m.slice(18, -1)), ['plan', 'spikes', 'versus', 'worth', 'runes'], 'RUNE PAGES is the last section: the four before it keep their places');
+  for (const id of ['plan', 'spikes', 'versus', 'worth', 'runes', 'sets']) assert.ok(fresh.includes(`data-chunk="build:${id}"`), `the ${id} section`);
+  assert.deepEqual((fresh.match(/data-chunk="build:[a-z]+"/g) || []).map((m) => m.slice(18, -1)), ['plan', 'spikes', 'versus', 'worth', 'runes', 'sets'], 'RUNE PAGES then ITEM SETS come last: the four before them keep their places');
+  assert.ok(/data-item-sets/.test(fresh) && /SAVED SETS: 0 OF 20/.test(fresh), 'ITEM SETS is on BUILD with its shelf');
   assert.ok(/data-runes-waiting/.test(fresh), 'no rune paths in this made-up patch: RUNE PAGES says so and offers nothing to press');
   assert.deepEqual((fresh.match(/data-build-result="\d+"/g) || []).map((m) => Number(m.slice(19, -1))), [3000, 1001, 3006, 3002, 3001], 'the list opens on finished items and boots, by name');
   assert.ok(!/data-build-more/.test(fresh), 'five found, eight shown at a time: no MORE key');
