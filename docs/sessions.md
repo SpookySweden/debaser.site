@@ -223,8 +223,8 @@ below-normal back), never gets keys or `.env*` (so `verify:clean`, own-folder `v
 SERVER, never the database checks), never drives or shots (no graphics card), and `C:\debaser-worker\worker.off` stops
 it. With 5.9 GB of memory it runs one job at a time (a whole verify with the build: about 250 s). Sessions still never
 run on the laptop.
-**The phone as a worker (2026-11-30, R1130-70; on the list since 23:05Z, takes jobs once the split swap puts
-`remote-lane-many.cjs` live):** Luke's Honor phone runs Termux with its SSH server on port 8022 (SERVER's key only) and
+**The phone as a worker (2026-11-30, R1130-70; on the list since 23:05Z, taking jobs since the split swap at
+2026-12-01 00:33:09Z):** Luke's Honor phone runs Termux with its SSH server on port 8022 (SERVER's key only) and
 `~/debaser-worker` with the same worker scripts. Luke: "enable unless its below 15% charge, ill plug it in now" and "okay
 i think you can ramp up its priority and usage as well, its stronger than the laptop and i wont be using it while termux
 is open", then "Allow the phone to get to 50c". So: normal priority, up to 3 jobs at once (memory decides the second and
@@ -248,6 +248,15 @@ self-contained drives that use openssl (the PC has it). A step the lane cannot m
 `node <notes>\pc-slots.cjs` (beside heavy-step.cjs) shows every worker's slots, memory, League and the clean clone,
 read only. When a speed-measuring (`--alone`) step is refused because jobs run, the worker starts no new job until it
 has run (the drain rule, 5 minutes fresh).
+**The split and wrappers (live 2026-12-01 00:33:09Z, R1130-36):** a bare `npm run checks:changed` is split: the checks
+that need SERVER (database, secrets, the server, the build) run in your SERVER turn as `checks:changed -- --names ...`,
+the rest on a free worker at the same time, and the two outputs come back as one (proved: 32 checks, the same 32
+results either way; SERVER's part took 2,348 s against 2,821 s for all 32). heavy-step also looks inside a wrapper:
+`bash -c "..."`/`sh -c "..."` or a short `.sh` file (40 lines at most). One real step inside is treated as that step
+(`seen through <wrapper>: <step>`). Several steps that could each go to a worker are NOT RUN, nothing queued, with the
+hint to ask them as separate heavy-step calls; add `--server` before the `--` to run the wrapper on SERVER as one step
+anyway. A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
+steps could have moved. The files as they were: `heavy-step.before-split-swap.cjs`, `remote-lane.before-split-swap.cjs`.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
