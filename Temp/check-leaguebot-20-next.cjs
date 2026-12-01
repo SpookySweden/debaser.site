@@ -128,6 +128,8 @@ check('19: his own goal comes first, in ONE sentence with the numbers it rests o
 check('19: a goal with under three games, ticked last game, or ticked half the time is not picked: the habit is', () => {
   const habit = 'Next game, go back and spend before a fight when you hold over 1,000 gold: in 8 of your 17 deaths over your last 6 opened games you were carrying that much, about.';
   assert.equal(O.pickThing([progress(deathsGoal, since.slice(0, 2))], usual).sentence, habit);
+  // Two games, NEITHER ticked (7 and 8 deaths): only the floor of three games keeps this goal from being picked.
+  assert.equal(O.pickThing([progress(deathsGoal, [since[0], since[2]])], usual).sentence, habit, 'two games are too few to pick a goal from');
   assert.equal(O.pickThing([progress(deathsGoal, since.slice(1))], usual).sentence, habit); // the newest (4 deaths) ticked it
   assert.equal(O.pickThing([progress({ ...deathsGoal, target: 7 }, [F.match('B1', T0 - HOUR, { deaths: 8 }), ...since.slice(0, 3)])], usual).sentence, habit); // 7, 4 tick; 8, 8 don't: half
   assert.equal(O.pickThing([], usual).sentence, habit);

@@ -155,6 +155,10 @@ check('19: once kept, the same sentence with whether it happened in words, and t
   assert.equal(inside(did, 'data-one-thing-verdict="happened"'), '# IT HAPPENED: NO DEATH WITH OVER 1,000 GOLD UNSPENT');
   assert.ok(/role="status"/.test(did));
   for (const page of [waiting, unread, not, did]) assert.equal(count(page, /<button/g), 1);
+  // What was kept stays on screen even when today's numbers would pick something else (here: the habit above).
+  const older = { from: 'habit', key: 'firstWard', sec: 180, sentence: 'Next game, place your first ward before 3:00: it usually goes down at 4:00 over your last 6 opened games.' };
+  const still = draw(el(OneThing, props({ store: things({ who: WHO, setAt: T0, thing: older }) })));
+  assert.equal(inside(still, 'data-one-thing-sentence'), older.sentence, 'the kept sentence, not a fresh pick');
 });
 
 check("19: another player's kept thing is not shown: the window offers this player's own", () => {

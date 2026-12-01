@@ -144,7 +144,8 @@ check('today: one sentence, a line each game newest first, and the LP change wit
   const page = draw(el(Bests, { games: bestGames, nameOf, lp, now: NOW }));
   assert.equal(inside(page, 'data-today-headline'), 'Today: 2 games, 1 won, 1 lost.');
   assert.equal(inside(page, 'data-today-lp'), '▲ +21 LP TODAY');
-  assert.deepEqual(page.match(/<li[^>]*>.*?<\/li>/g).map(text), ['WON · AHRI · 14/4/10 · 7.0 CS A MINUTE · 30:00', 'LOST · ZED · 4/6/5 · 6.0 CS A MINUTE · 30:00']);
+  // `<li` followed by a space or `>`: React puts a `<link rel="preload">` for the stat icons at the top of the markup.
+  assert.deepEqual(page.match(/<li(?:\s[^>]*)?>.*?<\/li>/g).map(text),['WON · AHRI · 14/4/10 · 7.0 CS A MINUTE · 30:00', 'LOST · ZED · 4/6/5 · 6.0 CS A MINUTE · 30:00']);
   const quiet = draw(el(Bests, { games: bestGames.slice(2), nameOf, now: NOW }));
   assert.equal(inside(quiet, 'data-today-headline'), 'No ranked game today yet.');
   assert.equal(count(quiet, /data-today-lp/g), 0);
