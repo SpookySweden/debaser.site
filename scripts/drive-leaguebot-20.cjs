@@ -24,6 +24,10 @@
  *      the keyboard, SAVE gives it back to the note's key), MET BEFORE opened (two sentences, nothing above moves);
  *      an opened REVIEW game has both; after a reload the note is in STATS' MATCHUP NOTEBOOK and back on LIVE; DELETE
  *      takes two presses;
+ *   4e. COMPARE WITH ANOTHER PLAYER (feature 16), by keyboard alone: the section on STATS, nothing asked before a
+ *      press, an empty box and a player nobody has heard of each end in words, a second player sets the two side by
+ *      side (one sentence first, the keyboard stays in the box, nothing above moves), SWAP, and nothing of the second
+ *      player is kept in the browser;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -812,11 +816,23 @@ async function drive() {
     check((await oneLine(`${laneNote} [data-note-text]`)) === 'respect level six', 'Enter saves it: the note is on the page');
     check(/SAVED IN THIS BROWSER\./.test(await oneLine(`${laneNote} [data-note-said]`)), 'and it says where it was saved');
     check(await page.evaluate(() => document.activeElement?.matches('[data-note-write]') ?? false), 'the keyboard is back on the note\'s key, not at the top of the page');
-    const laneTop = await page.locator('#lb-live-lane-key').evaluate((key) => Math.round(key.getBoundingClientRect().top + window.scrollY));
-    check((await openByKey('#lb-live-met-key')) > 0 && (await page.locator('[data-chunk="live:met"] [data-leaguebot-met]').isVisible()), 'Tab goes on to MET BEFORE and Enter opens it');
+    // Where YOUR LANE's key is, measured three times (as it is, not rounded): before the keyboard leaves the note, with
+    // the keyboard on MET BEFORE's key, and with MET BEFORE open. The first pair says whether anything moved BY ITSELF
+    // (the game's clock counts above), the second whether the press moved anything above it. Under a pixel is no move.
+    // Measured from LIVE's headline, not from the page: LEAGUEBOT scrolls inside its window, so a place on the page
+    // changes whenever the keyboard scrolls the window (the first run of this step called that a move: it was not).
+    const laneTopNow = () => page.locator('#lb-live-lane-key').evaluate((key) => key.getBoundingClientRect().top - (document.querySelector('[data-headline="live"]')?.getBoundingClientRect().top ?? 0));
+    const still = (a, b) => Math.abs(a - b) < 0.75;
+    const laneTop = await laneTopNow();
+    const metPresses = await tabTo(page, '#lb-live-met-key', 120);
+    const laneTopAtKey = await laneTopNow();
+    if (metPresses > 0 && (await page.locator('#lb-live-met-key').getAttribute('aria-expanded')) === 'false') await page.keyboard.press('Enter');
+    check(metPresses > 0 && (await page.locator('[data-chunk="live:met"] [data-leaguebot-met]').isVisible()), 'Tab goes on to MET BEFORE and Enter opens it');
+    check(still(laneTop, laneTopAtKey), `nothing moved by itself while the keyboard went from the note to MET BEFORE (YOUR LANE at ${laneTop.toFixed(1)}, then ${laneTopAtKey.toFixed(1)})`);
     const metLines = await page.locator('[data-chunk="live:met"] [data-met-headline]').allInnerTexts();
     check(metLines.length === 2 && metLines.every((line) => line.trim().length > 20), `one sentence each for the champions and the players: "${metLines.map((line) => line.replace(/\s+/g, ' ').trim()).join('" / "')}"`);
-    check((await page.locator('#lb-live-lane-key').evaluate((key) => Math.round(key.getBoundingClientRect().top + window.scrollY))) === laneTop, 'nothing above MET BEFORE moved when it opened');
+    const laneTopOpen = await laneTopNow();
+    check(still(laneTopAtKey, laneTopOpen), `nothing above MET BEFORE moved when it opened (YOUR LANE at ${laneTopAtKey.toFixed(1)}, then ${laneTopOpen.toFixed(1)})`);
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with MET BEFORE open');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-met-dark-1366.png'), fullPage: true });
     await openGame(page);
@@ -824,6 +840,8 @@ async function drive() {
     check((await page.locator('[data-chunk="review:lane"]').count()) === 0 || (await page.locator('[data-chunk="review:lane"] [data-note]').count()) === 1, 'and your note against that game\'s lane opponent, in the lane section');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-met-dark-1366.png'), fullPage: true });
     await openPlayer(page);
+    // The window comes back on the tab it was left on (REVIEW, from the opened game): STATS is asked for.
+    await openTab(page, 'stats', '[data-leaguebot-stats]');
     check((await openByKey('#lb-stats-notebook-key', 400)) > 0 && (await page.locator('[data-notebook]').isVisible()), 'STATS: Tab reaches MATCHUP NOTEBOOK, the last section, and Enter opens it');
     check(/respect level six/.test(await oneLine('[data-notebook]')), 'after a reload the note is in the notebook: it is kept in this browser');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-notebook-dark-1366.png'), fullPage: true });
@@ -836,6 +854,49 @@ async function drive() {
     await page.keyboard.press('Enter');
     check(/NONE YET\./.test(await oneLine(`${laneNote} [data-note-text]`)), 'the second press deletes it');
     check(await page.evaluate(() => document.activeElement?.matches('[data-note-write]') ?? false), 'and the keyboard is on [ WRITE A NOTE ], not at the top of the page');
+
+    console.log('4e. COMPARE WITH ANOTHER PLAYER (feature 16), by keyboard');
+    await openPlayer(page);
+    // The window comes back on the tab it was left on (LIVE, from 4d): STATS is asked for.
+    await openTab(page, 'stats', '[data-leaguebot-stats]');
+    check((await openByKey('#lb-stats-duo-key', 400)) > 0 && (await page.locator('[data-leaguebot-duo]').isVisible()), 'STATS: Tab reaches COMPARE WITH ANOTHER PLAYER and Enter opens it');
+    check((await page.locator('[data-two-players]').count()) === 0 && /KEPT NOWHERE/.test(await oneLine('[data-duo-status]')), 'before a press there is no table, and it says when the games are asked for');
+    // From STATS' headline, not from the page (the window scrolls inside itself).
+    const duoKeyTop = () => page.locator('#lb-stats-duo-key').evaluate((key) => Math.round(key.getBoundingClientRect().top - (document.querySelector('[data-headline="stats"]')?.getBoundingClientRect().top ?? 0)));
+    const duoTop = await duoKeyTop();
+    check((await tabTo(page, '[data-duo-id]', 10)) > 0, 'Tab reaches the box for the other Riot ID');
+    await page.keyboard.press('Enter');
+    check(/TYPE A RIOT ID FIRST/.test(await oneLine('[data-duo-status]')), 'Enter with nothing typed asks nobody and says what to type');
+    await page.keyboard.type('nobody here#EUW');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /NOBODY CALLED/.test(document.querySelector('[data-duo-status]')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
+    check(/NOBODY CALLED nobody here#EUW PLAYS ON EUW/.test(await oneLine('[data-duo-status]')) && (await page.locator('[data-two-players]').count()) === 0, 'a player nobody has heard of ends in words, not a table');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('Second Player#EUW');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-two-players]').waitFor({ timeout: 30000 }).catch(() => {});
+    check(await page.locator('[data-two-players] [data-duo-table]').isVisible(), 'a second player: Enter in the box sets the two side by side');
+    const duoLine = await oneLine('[data-duo-headline]');
+    check(duoLine.length > 30 && /Second Player#EUW/.test(duoLine), `one sentence first: "${duoLine}"`);
+    check(/SET BESIDE YOURS BELOW/.test(await oneLine('[data-duo-status]')), 'the line says whose games came and how many');
+    check(await page.evaluate(() => document.activeElement?.matches('[data-duo-id]') ?? false), 'the keyboard is still in the box: nothing took it');
+    check((await duoKeyTop()) === duoTop, 'nothing above the table moved when it arrived');
+    check((await tabTo(page, '[data-duo-pick]', 6)) > 0 && (await tabTo(page, '[data-duo-swap]', 3)) > 0, 'Tab goes on to the list of tables and to [ SWAP ]');
+    await page.keyboard.press('Enter');
+    check(/^A: SECOND PLAYER#EUW/.test(await oneLine('[data-duo-table] thead th:nth-child(2)')), 'Enter on [ SWAP ] makes the second player A');
+    check(await page.evaluate(() => [localStorage, sessionStorage].every((store) => Object.keys(store).every((key) => !(store.getItem(key) ?? '').includes('Second Player')))), 'the second player is kept nowhere in this browser');
+    check((await backTo(page, '[data-duo-id]', 6)) > 0, 'Shift+Tab goes back to the box');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('nobody there#EUW');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /NOBODY CALLED/.test(document.querySelector('[data-duo-status]')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
+    check(/NOBODY CALLED nobody there#EUW/.test(await oneLine('[data-duo-status]')) && (await page.locator('[data-two-players]').count()) === 0, 'a later press that fails takes the earlier table away: the line and the table never speak of two players');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('Second Player#EUW');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-two-players]').waitFor({ timeout: 30000 }).catch(() => {});
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with the two players side by side');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-duo-dark-1366.png'), fullPage: true });
 
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });

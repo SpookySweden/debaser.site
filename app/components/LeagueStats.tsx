@@ -7,10 +7,12 @@
  * lanes and the lane opponents they lose to. Every number says what it is and how many games it comes from.
  */
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { LANE_WORDS, statsAdvice } from '../lib/leaguebot/advice';
 import { ladderText, ladderValue } from '../lib/leaguebot/ladder';
 import { lpCaption, lpEmpty } from '../lib/leaguebot/lp-view';
+import type { RegionId } from '../lib/leaguebot/regions';
+import type { RiotId } from '../lib/leaguebot/riot-id';
 import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { computeStats, type Line } from '../lib/leaguebot/stats';
@@ -19,6 +21,7 @@ import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
+import LeagueDuo from './LeagueDuo';
 import { AllKey, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueNotebook from './LeagueNotebook';
@@ -111,6 +114,8 @@ export default function LeagueStats({
   matchesSource,
   data,
   who = '',
+  id,
+  region,
 }: {
   profile: Profile | null;
   matches: MatchSummary[];
@@ -118,9 +123,15 @@ export default function LeagueStats({
   data: StaticData | null;
   /** The looked-up player (`EUW:name#tag`), so what was seen is kept per player. */
   who?: string;
+  /** The looked-up player and their server: with both, COMPARE WITH ANOTHER PLAYER is offered (feature 16). */
+  id?: RiotId;
+  region?: RegionId;
 }) {
   const stats = useMemo(() => computeStats(matches), [matches]);
   const name = (id: number) => championName(data, id);
+  // The side-by-side panel works its table out again when these change: they hold still between draws.
+  const duoName = useCallback((champion: number) => championName(data, champion), [data]);
+  const duoIcon = useCallback((champion: number) => data?.champions.get(champion)?.icon ?? null, [data]);
   const advice = useMemo(() => statsAdvice(stats, (id) => championName(data, id)), [stats, data]);
   const icon = (id: number) => data?.champions.get(id)?.icon ?? null;
   // The notebook's picker: every champion Riot's data names (none until it has loaded; kept notes still list by number).
@@ -174,6 +185,7 @@ export default function LeagueStats({
     { id: 'champions', mark: String(stats.champions.length) },
     { id: 'lanes', mark: String(stats.lanes.length) },
     ...(stats.opponents.length > 0 ? [{ id: 'opponents', mark: String(stats.opponents.length) }] : []),
+    ...(id && region ? [{ id: 'duo' }] : []),
     { id: 'notebook' },
   ];
   const chunks = useChunks('stats', who, plan, ['advice']);
@@ -447,6 +459,13 @@ export default function LeagueStats({
                   </tbody>
                 </table>
               </div>
+            </Section>
+          ) : null}
+
+          {/* Feature 16: another player's games beside these, asked for on a press and kept nowhere. */}
+          {id && region ? (
+            <Section title="COMPARE WITH ANOTHER PLAYER" id="duo" note="their games are asked for when you press COMPARE, and kept nowhere" chunks={chunks}>
+              <LeagueDuo me={id} region={region} stats={stats} nameOf={duoName} iconOf={duoIcon} />
             </Section>
           ) : null}
 

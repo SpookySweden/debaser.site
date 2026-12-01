@@ -107,6 +107,20 @@ assert.match(text(notebookHtml), /MATCHUP NOTEBOOK/);
 assert.match(text(notebookHtml), /your own notes, kept in this browser only/i, 'the key says where the notes are kept');
 assert.equal((notebookHtml.match(/data-notebook="true"/g) ?? []).length, 1, 'the notebook itself is inside');
 assert.match(text(notebookHtml), /PICK A CHAMPION AHRI/, "the list of champions to write about comes from Riot's data");
+// COMPARE WITH ANOTHER PLAYER (feature 16): offered only when the window says who is looked at and on which server; the
+// chunk just before the notebook, closed; a box and a key inside, and no table before a press.
+assert.ok(!statsChunks.includes('duo'), 'no player named, nothing to compare with');
+const withDuo = html(el(LeagueStats, { profile, matches, matchesSource: 'U.GG', data, id: ME, region: 'EUW' }));
+const duoChunks = (withDuo.match(/data-chunk="stats:[a-z-]+"/g) ?? []).map((chunk) => chunk.slice('data-chunk="stats:'.length, -1));
+assert.deepEqual(duoChunks.slice(-2), ['duo', 'notebook'], 'COMPARE sits just before the notebook, which stays last');
+assert.deepEqual(duoChunks.filter((chunk) => chunk !== 'duo'), statsChunks, 'no other chunk is added, lost or moved');
+const duoHtml = withDuo.slice(withDuo.indexOf('data-chunk="stats:duo"'), withDuo.indexOf('data-chunk="stats:notebook"'));
+assert.match(duoHtml, /id="lb-stats-duo-key" aria-expanded="false"/, 'it starts closed');
+assert.match(text(duoHtml), /COMPARE WITH ANOTHER PLAYER/);
+assert.match(text(duoHtml), /their games are asked for when you press COMPARE, and kept nowhere/i, 'the key says when the games are asked for');
+assert.equal((duoHtml.match(/data-duo-id="true"/g) ?? []).length, 1, 'one box for the other Riot ID');
+assert.equal((duoHtml.match(/data-duo-compare="true"/g) ?? []).length, 1, 'one COMPARE key');
+assert.ok(!/<table|data-two-players/.test(duoHtml), 'no table before a press');
 
 // LIVE, first draw.
 const live = text(html(el(LeagueLive, { id: ME, region: 'EUW', data })));

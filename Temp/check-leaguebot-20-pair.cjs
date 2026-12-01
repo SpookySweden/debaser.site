@@ -1,8 +1,7 @@
 /*
- * (16 TWO PLAYERS SIDE BY SIDE is held back until the push that mounts it: its parts of this check come back with it.)
  * LEAGUEBOT 20, features 14 and 16 (SPEC-leaguebot-20.md, push 4): YOU HAVE MET BEFORE and TWO PLAYERS SIDE BY SIDE,
  * offline, against numbers worked out by hand. No real person's name, Riot ID or player id: all made here.
- *   npx tsc app/lib/leaguebot/met/met-before.ts app/lib/leaguebot/stats.ts --rootDir app/lib --outDir Temp/leaguebot-20-pair-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strict
+ *   npx tsc app/lib/leaguebot/met/met-before.ts app/lib/leaguebot/compare/two-players.ts app/lib/leaguebot/stats.ts --rootDir app/lib --outDir Temp/leaguebot-20-pair-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strict
  *   node Temp/check-leaguebot-20-pair.cjs
  *
  * - 14 the champions: games, wins, losses against each enemy champion; a sign with words and a whole per cent from five
@@ -21,6 +20,7 @@ const path = require('node:path');
 
 const out = path.join(__dirname, 'leaguebot-20-pair-out', 'leaguebot');
 const M = require(path.join(out, 'met', 'met-before.js'));
+const D = require(path.join(out, 'compare', 'two-players.js'));
 const S = require(path.join(out, 'stats.js'));
 
 let passed = 0;
@@ -177,6 +177,83 @@ check('14 players: most games together first', () => {
   const r = M.metPlayers(history, ME, [live('Moss Kettle', 'ZZZ9', 86, 200), live('Moss Kettle', 'TEA1', 99, 200)], nameOf, NOW);
   assert.deepEqual(r.lines.map((l) => l.player.tag), ['TEA1', 'ZZZ9']);
   assert.equal(r.headline, '2 players in this game were in your last 18 games.');
+});
+
+// --- 16 TWO PLAYERS SIDE BY SIDE ---
+let serial = 0;
+const plain = (over = {}) => ({
+  id: `S${++serial}`, version: '16_23', at: T0 - serial * 3600000, durationSec: 1800, win: true, championId: 103, lane: 'MID',
+  kills: 8, deaths: 3, assists: 10, cs: 210, gold: 12000, damage: 24000, vision: 30, killParticipation: 60,
+  items: [], spells: [], runes: [], primaryStyle: null, subStyle: null, team: 100, players: [], ...over,
+});
+const many = (n, over, wins = n) => Array.from({ length: n }, (_, i) => plain({ ...over, win: i < wins }));
+// A: 10 Ahri mid (8 kills, 3 deaths, 7 CS a minute, 6 wins), 6 Leona support (3 wins), 2 Zed mid.
+const gamesA = [...many(10, {}, 6), ...many(6, { championId: 89, lane: 'SUPPORT', kills: 1, deaths: 5, cs: 30 }, 3), ...many(2, { championId: 238 })];
+// B: 8 Ahri mid (5 kills, 6 deaths, 6 CS a minute, 4 wins), 3 Leona support, 5 Garen top; no vision score anywhere.
+const gamesB = [
+  ...many(8, { kills: 5, deaths: 6, cs: 180, vision: null }, 4),
+  ...many(3, { championId: 89, lane: 'SUPPORT', vision: null }),
+  ...many(5, { championId: 86, lane: 'TOP', vision: null }),
+];
+const A = { label: 'Tin Whistle#OAK', stats: S.computeStats(gamesA) };
+const B = { label: 'Brass Button#ELM', stats: S.computeStats(gamesB) };
+const duo = D.sideBySide(A, B, nameOf);
+const row = (block, key) => block.rows.find((r) => r.key === key);
+const blockOf = (result, key) => D.duoBlocks(result).find((b) => b.key === key);
+
+check('16: the champions both play are lined up, the thinner side deciding the order; the rest are named, not compared', () => {
+  assert.deepEqual(duo.champions.map((b) => [b.key, b.title, b.gamesA, b.gamesB]), [['champion:103', 'AHRI', 10, 8], ['champion:89', 'LEONA', 6, 3]]);
+  assert.deepEqual([duo.onlyA, duo.onlyB], [[238], [86]]);
+  assert.deepEqual(duo.lanes.map((b) => [b.key, b.title, b.gamesA, b.gamesB]), [['lane:MID', 'MID LANE', 12, 8], ['lane:SUPPORT', 'SUPPORT LANE', 6, 3]]);
+  assert.deepEqual(D.duoBlocks(duo).map((b) => b.key), ['all', 'champion:103', 'champion:89', 'lane:MID', 'lane:SUPPORT']);
+});
+
+check('16: stat by stat, both numbers, a sign AND the word MORE / LESS / = SAME', () => {
+  const ahri = blockOf(duo, 'champion:103');
+  assert.equal(ahri.few, false);
+  assert.deepEqual([row(ahri, 'kills').a, row(ahri, 'kills').b, row(ahri, 'kills').word], ['8.0', '5.0', '▲ +3.0 MORE']);
+  assert.deepEqual([row(ahri, 'deaths').a, row(ahri, 'deaths').b, row(ahri, 'deaths').word], ['3.0', '6.0', '▼ -3.0 LESS']);
+  assert.deepEqual([row(ahri, 'cs').a, row(ahri, 'cs').b, row(ahri, 'cs').word], ['7.0', '6.0', '▲ +1.0 MORE']);
+  assert.deepEqual([row(ahri, 'winRate').a, row(ahri, 'winRate').b, row(ahri, 'winRate').word], ['60%', '50%', '▲ +10% MORE']);
+  assert.deepEqual([row(ahri, 'assists').word, row(ahri, 'gold').word, row(ahri, 'minutes').word], ['= SAME', '= SAME', '= SAME']);
+  for (const r of ahri.rows) assert.ok(/^(▲ \+\S+ MORE|▼ -\S+ LESS|= SAME|NO NUMBER)$/.test(r.word.replace(' MIN', '')), r.word);
+});
+
+check('16: a side with no number says NO NUMBER; a thin side makes the whole block FEW GAMES with no sign', () => {
+  const ahri = blockOf(duo, 'champion:103');
+  assert.deepEqual([row(ahri, 'vision').a, row(ahri, 'vision').b, row(ahri, 'vision').diff, row(ahri, 'vision').word], ['1.00', '-', null, 'NO NUMBER']);
+  const leona = blockOf(duo, 'champion:89');
+  assert.equal(leona.few, true);
+  for (const r of leona.rows) assert.deepEqual([r.word, r.diff, r.few], ['FEW GAMES', null, true]);
+  assert.deepEqual([row(leona, 'kills').a, row(leona, 'kills').b], ['1.0', '8.0']); // the numbers still stand, unsigned
+});
+
+check('16: a comparison, not a ranking: no BETTER, WORSE, score or verdict anywhere', () => {
+  const everything = JSON.stringify(duo);
+  assert.ok(!/BETTER|WORSE|SCORE|RATING|STRONGER|WEAKER|WINS THE|BEATS/i.test(everything));
+  assert.equal(duo.headline, 'Tin Whistle#OAK (18 games) and Brass Button#ELM (16 games) have 2 champions and 2 lanes in common. Most games on both sides: Ahri, 10 and 8.');
+  assert.deepEqual(Object.keys(duo).sort(), ['a', 'all', 'b', 'champions', 'headline', 'lanes', 'onlyA', 'onlyB']);
+});
+
+check('16: swapping the sides turns every sign round and nothing else', () => {
+  const back = D.sideBySide(B, A, nameOf);
+  const ahri = blockOf(back, 'champion:103');
+  assert.deepEqual([row(ahri, 'kills').a, row(ahri, 'kills').b, row(ahri, 'kills').word], ['5.0', '8.0', '▼ -3.0 LESS']);
+  assert.equal(row(ahri, 'deaths').word, '▲ +3.0 MORE');
+  assert.deepEqual([back.onlyA, back.onlyB], [[86], [238]]);
+});
+
+check('16: nothing in common, and a side with no games, are said plainly', () => {
+  const lone = { label: 'Quiet Harbour#SEA', stats: S.computeStats(many(6, { championId: 22, lane: 'BOTTOM' })) };
+  const none = D.sideBySide(A, lone, nameOf);
+  assert.deepEqual([none.champions.length, none.lanes.length], [0, 0]);
+  assert.equal(none.headline, 'Tin Whistle#OAK (18 games) and Quiet Harbour#SEA (6 games) have 0 champions and 0 lanes in common.');
+  assert.equal(none.all.few, false);
+  const empty = D.sideBySide(A, { label: 'Nobody#NIL', stats: S.computeStats([]) }, nameOf);
+  assert.equal(empty.headline, 'No games read for Nobody#NIL yet, so there is nothing to set side by side.');
+  assert.equal(empty.all.few, true);
+  const thin = D.sideBySide(A, { label: 'Thin Ice#ICE', stats: S.computeStats(many(3, {})) }, nameOf);
+  assert.ok(thin.headline.endsWith('Few games: a side needs 5 before the two are set against each other.'));
 });
 
 console.log(`${passed} checks passed: LEAGUEBOT 20, features 14 and 16 (met before, two players side by side).`);

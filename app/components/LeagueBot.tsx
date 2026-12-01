@@ -468,7 +468,7 @@ export default function LeagueBot() {
             </p>
             {tab === 'stats' ? (
               answer.matches ? (
-                <LeagueStats key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} profile={profile} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />
+                <LeagueStats key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} profile={profile} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />
               ) : (
                 <p className="p-2 text-label text-ink">THE MATCH HISTORY DIDN&apos;T LOAD. TRY [ REFRESH ] IN A MINUTE.</p>
               )

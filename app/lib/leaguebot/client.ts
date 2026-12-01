@@ -183,6 +183,18 @@ export function wantsBrowserFill(answer: PlayerAnswer): boolean {
 }
 
 /**
+ * The game list ALONE filled out by this browser: no LP over time. For a second player set beside the first (COMPARE WITH
+ * ANOTHER PLAYER), whose LP is never shown, so OP.GG is not asked for it.
+ */
+export async function fillGames(answer: PlayerAnswer, id: RiotId, region: RegionId): Promise<PlayerAnswer> {
+  if (LEAGUEBOT_DATA_SOURCE === 'mock') {
+    const { mockBrowserHistory } = await import('./fixtures/mock-answers');
+    return withBrowserHistory(answer, () => mockBrowserHistory(id));
+  }
+  return withBrowserHistory(answer, () => browserOpggHistory(id, region));
+}
+
+/**
  * The game list filled out to 100, and LP over time filled from OP.GG's point a day, by this browser. The window shows the
  * server's answer first and swaps this in when it arrives (five pages of games take several seconds).
  */

@@ -118,7 +118,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
 | 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
-| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16: panel written, not on the page yet (branch `leaguebot-20-mount2`) · 15 planned |
+| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16 built, on STATS (COMPARE WITH ANOTHER PLAYER) · 15 planned |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
 ### Push 1 · THE WHOLE GAME (REVIEW)
@@ -309,6 +309,22 @@ history the window already holds: nobody is asked, nothing is kept. 16's panel a
 where it sits), `check-leaguebot-render` (the notebook's place on STATS), `check-leaguebot-20-self*` and `-pair*`
 (the panels), and step 4d of `scripts/drive-leaguebot-20.cjs` for the keys.
 
+**As built, 16 (2026-12-01): COMPARE WITH ANOTHER PLAYER is a section of STATS, just before the notebook, closed to
+begin with.** Inside: a box for the other player's Riot ID, one `[ COMPARE ]` key and one line that says where things
+stand (`app/components/LeagueDuo.tsx`). Nothing is asked before the press. On the press (or Enter in the box) what
+was typed is read first: nothing typed, not a Riot ID, and the player already here are each refused in words and
+nobody is asked. Then ONE look-up, the same one the search box makes (`lookUpPlayer`, so inside its ceilings; the
+game list is filled out from the browser only when that look-up says it is short), on the SAME server as the player
+already here. Nobody found, no ranked solo games, the look-up's own refusal and anything unexpected each end in
+words, never a table (`app/lib/leaguebot/compare/duo-ask.ts`). When the games come, the gaming PC session's panel
+(`LeagueTwoPlayers.tsx`) is drawn under the line: one sentence first, one table at a time picked from a list (all
+games, each champion both play, each lane both play), `[ SWAP ]`, and the words that it is not a ranking. The other
+player's games are held while the section is on the page and kept nowhere: not in the browser's storage, not in the
+list of players looked up, and gone on a reload. **Proof:** `check-leaguebot-20-mount` (the reading, the asking with
+a pretend look-up, the form before a press), `check-leaguebot-render` (its place on STATS, and that it is offered
+only when the window names a player and a server), `check-leaguebot-20-pair*` (the table), and step 4e of the drive
+for the keys. That the window hands STATS the player and the server is seen only by the drive.
+
 ### Push 5 · IMPROVE (a new tab)
 17. **HABITS.** From your last games (read on one press, with a count as it goes): when in a game you die most, where
     (in words), your usual first back, first ward, CS at 10, how often you die with over 1,000 gold unspent. Headline:
@@ -410,6 +426,8 @@ refusal from becoming a hammering. The way back is one constant each.
   the last games: it asks nobody. It says FEW GAMES under five. "Unspent" is 1,000 gold or more in the pocket at a
   death (`UNSPENT_GOLD`, `app/lib/leaguebot/improve/habits.ts`).
 - **ONE THING is kept only on a press**, one at a time in this browser; nothing is kept by looking.
+- **The second player of COMPARE is looked up on the same server as the first** (16): one box, no second server
+  list. A player on another server is not found, and the line says which server was asked.
 - **REVIEW asks U.GG in full; TIME keeps its light ask.**
 - **Feature 19's sentence is picked by a fixed rule, not a model**: the same games always give the same advice.
 

@@ -1,9 +1,8 @@
 /*
- * (16 TWO PLAYERS SIDE BY SIDE is held back until the push that mounts it: its parts of this check come back with it.)
  * LEAGUEBOT 20 on screen, features 14 and 16 (SPEC-leaguebot-20.md, push 4): each panel drawn to markup from made-up
  * games and people, and read. (The arithmetic is Temp/check-leaguebot-20-pair.cjs. Pressing SWAP, changing the list and
  * the keyboard need a real browser: the drive, once the panels are mounted.)
- *   npx tsc app/components/LeagueMetChampions.tsx app/components/LeagueMetPlayers.tsx app/lib/leaguebot/stats.ts --rootDir app --outDir Temp/leaguebot-20-pair-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule --strict
+ *   npx tsc app/components/LeagueMetChampions.tsx app/components/LeagueMetPlayers.tsx app/components/LeagueTwoPlayers.tsx app/lib/leaguebot/stats.ts --rootDir app --outDir Temp/leaguebot-20-pair-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule --strict
  *   node Temp/check-leaguebot-20-pair-render.cjs
  *
  * - 14 the champions: one sentence first; a row an ENEMY champion (never his own team's); the sign with its words; FEW
@@ -25,6 +24,7 @@ const OUT = path.join(__dirname, 'leaguebot-20-pair-render-out');
 const C = (name) => require(path.join(OUT, 'components', `${name}.js`)).default;
 const MetChampions = C('LeagueMetChampions');
 const MetPlayers = C('LeagueMetPlayers');
+const TwoPlayers = C('LeagueTwoPlayers');
 const S = require(path.join(OUT, 'lib', 'leaguebot', 'stats.js'));
 
 let passed = 0;
@@ -136,6 +136,65 @@ check('14 players: nobody met draws the sentence and no list; the reviewed game 
   assert.equal(count(none, /<ul|<li /g), 0);
   const review = draw(el(MetPlayers, { history, me: ME, players: [players[2]], nameOf, exceptGameId: 'G1', now: T0 }));
   assert.ok(text(review).includes('Moss Kettle#TEA1 (Zed): WITH YOU 1 GAME (YOU WON 1, LOST 0) · LAST TIME 7 DAYS AGO: WITH YOU ON ASHE, YOU WON'));
+});
+
+// --- 16 TWO PLAYERS SIDE BY SIDE ---
+let serial = 0;
+const plain = (over = {}) => ({
+  id: `S${++serial}`, version: '16_23', at: T0 - serial * 3600000, durationSec: 1800, win: true, championId: 103, lane: 'MID',
+  kills: 8, deaths: 3, assists: 10, cs: 210, gold: 12000, damage: 24000, vision: 30, killParticipation: 60,
+  items: [], spells: [], runes: [], primaryStyle: null, subStyle: null, team: 100, players: [], ...over,
+});
+const many = (n, over, wins = n) => Array.from({ length: n }, (_, i) => plain({ ...over, win: i < wins }));
+const A = { label: 'Tin Whistle#OAK', stats: S.computeStats([...many(10, {}, 6), ...many(6, { championId: 89, lane: 'SUPPORT' }, 3), ...many(2, { championId: 238 })]) };
+const B = { label: 'Brass Button#ELM', stats: S.computeStats([...many(8, { kills: 5, deaths: 6, cs: 180, vision: null }, 4), ...many(3, { championId: 89, lane: 'SUPPORT', vision: null }), ...many(5, { championId: 86, lane: 'TOP', vision: null })]) };
+const duo = draw(el(TwoPlayers, { a: A, b: B, nameOf, iconOf }));
+
+check('16: one sentence first, then ONE table, starting on ALL GAMES; the list offers every shared champion and lane', () => {
+  assert.equal(inside(duo, 'data-duo-headline'), 'Tin Whistle#OAK (18 games) and Brass Button#ELM (16 games) have 2 champions and 2 lanes in common. Most games on both sides: Ahri, 10 and 8.');
+  assert.ok(duo.indexOf('data-duo-headline') < duo.indexOf('<table'));
+  assert.equal(count(duo, /<table/g), 1);
+  assert.ok(duo.includes('data-duo-table="all"'));
+  assert.deepEqual([...duo.matchAll(/<option value="([^"]+)"[^>]*>(.*?)<\/option>/g)].map((m) => [m[1], text(m[2])]), [
+    ['all', 'ALL GAMES (18 AND 16)'],
+    ['champion:103', 'AHRI (10 AND 8)'],
+    ['champion:89', 'LEONA (6 AND 3)'],
+    ['lane:MID', 'MID LANE (12 AND 8)'],
+    ['lane:SUPPORT', 'SUPPORT LANE (6 AND 3)'],
+  ]);
+  assert.ok(/<option[^>]*value="all"[^>]*selected/.test(duo));
+});
+
+check('16: both players named in the head with their games; every row has both numbers and a sign with a word', () => {
+  const head = text(/<thead>(.*?)<\/thead>/.exec(duo)[1]);
+  assert.equal(head, 'STAT A: TIN WHISTLE#OAK · 18 GAMES B: BRASS BUTTON#ELM · 16 GAMES A HAS');
+  assert.equal(count(duo, /data-duo-row=/g), 10);
+  assert.equal(rowOf(duo, 'data-duo-row', 'deaths'), 'DEATHS 3.0 4.5 ▼ -1.5 LESS');
+  assert.equal(rowOf(duo, 'data-duo-row', 'vision'), 'VISION A MINUTE 1.00 - NO NUMBER');
+  assert.equal(rowOf(duo, 'data-duo-row', 'assists'), 'ASSISTS 10.0 10.0 = SAME');
+  for (const m of duo.matchAll(/<td[^>]*data-duo-word[^>]*>(.*?)<\/td>/g)) assert.ok(/^(▲ \+\S+( MIN)? MORE|▼ -\S+( MIN)? LESS|= SAME|NO NUMBER)$/.test(text(m[1])), text(m[1]));
+});
+
+check('16: stat words go through the one seam; champions only one plays are named; the words NOT A RANKING', () => {
+  // Main's LeagueStat: Riot's icon before kills, KDA, CS, gold and vision; the five Riot has no icon for keep their word alone.
+  assert.equal(count(duo, /data-stat-icon="shown"/g), 5);
+  assert.match(duo, /<tr[^>]*data-duo-row="kills"[^>]*><th[^>]*><span[^>]*data-stat-icon="shown"[^>]*><img [^>]*kills\.png"[^>]*alt=""/);
+  assert.match(duo, /<tr[^>]*data-duo-row="deaths"[^>]*><th[^>]*>DEATHS<\/th>/);
+  assert.equal(inside(duo, 'data-duo-only="a"'), 'ONLY TIN WHISTLE#OAK PLAYS: ZED');
+  assert.equal(inside(duo, 'data-duo-only="b"'), 'ONLY BRASS BUTTON#ELM PLAYS: GAREN');
+  assert.ok(text(duo).includes('NOT A RANKING OF TWO PLAYERS'));
+  assert.ok(!/BETTER|WORSE|SCORE|RATING/.test(text(duo)));
+});
+
+check('16: a thin side is FEW GAMES on every row with no sign on screen; a side with no games draws the sentence alone', () => {
+  const thin = draw(el(TwoPlayers, { a: A, b: { label: 'Thin Ice#ICE', stats: S.computeStats(many(3, { kills: 1 })) }, nameOf }));
+  const words = [...thin.matchAll(/<td[^>]*data-duo-word[^>]*>(.*?)<\/td>/g)].map((m) => text(m[1]));
+  assert.deepEqual(words, Array(10).fill('FEW GAMES'));
+  assert.ok(!/[▲▼]/.test(thin));
+  assert.ok(inside(thin, 'data-duo-headline').endsWith('Few games: a side needs 5 before the two are set against each other.'));
+  const empty = draw(el(TwoPlayers, { a: A, b: { label: 'Nobody#NIL', stats: S.computeStats([]) }, nameOf }));
+  assert.equal(inside(empty, 'data-duo-headline'), 'No games read for Nobody#NIL yet, so there is nothing to set side by side.');
+  assert.equal(count(empty, /<table|<select|<button/g), 0);
 });
 
 // --- every panel ---
