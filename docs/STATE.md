@@ -106,14 +106,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the install file (step 7) waits for Luke.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
-  GLASS, 96% filled so words keep 4.5:1; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
+  GLASS, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
+  halo on glass alone, R1201-13 live a3139bff; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
   background on each, read for contrast across all 8 x 19 (`npm run contrast -- --constitution all`); `/specimen` has a
   CONSTITUTIONS section to try one on. The eight are keys in two columns with one small live preview under them, in the
   theme and background that are on: the key pointed at, else the one the keyboard is on, else the one on (R1201-09, live
   aaed6605; THEME whole at 1366x768, BACKGROUND too at 1920x1080);
   with Windows high-contrast colours on, or a browser that can't mix colours, the site wears ORIGINAL and keeps the
   choice (`docs/theming.md`). BEVEL, RISOGRAPH and SOFT PLASTIC were made to read as their own look at a glance
-  (R1201-06, live ed5357c0). Open: Luke's answer on how clear LIQUID GLASS may be (asked 2026-12-01).
+  (R1201-06, live ed5357c0). LIQUID GLASS's clearness is Luke's "Clear per theme" (2026-12-01); the halo is the
+  coordinator's reversible default (one rule in `constitution.css`).
 - FORUM ACTIVITY (R1130-62, live 4b551846 + e8fe04d, 2026-12-01; `SPEC-forum-v3.md` M-answers): a fourth board tab
   `[ ACTIVITY ]` holds the MADE rows and every item's own COMMENTS ON thread; FEED is only posts people wrote (a post
   FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
