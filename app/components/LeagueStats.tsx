@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { LANE_WORDS, statsAdvice } from '../lib/leaguebot/advice';
 import { ladderText, ladderValue } from '../lib/leaguebot/ladder';
 import { lpCaption, lpEmpty } from '../lib/leaguebot/lp-view';
+import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { computeStats, type Line } from '../lib/leaguebot/stats';
 import { rankText, type MatchSummary, type Profile, type SourceName } from '../lib/leaguebot/types';
@@ -20,6 +21,7 @@ import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueNotebook from './LeagueNotebook';
 import LeagueSpans, { spanPlan } from './LeagueSpans';
 import StatLabel from './LeagueStat';
 
@@ -121,6 +123,8 @@ export default function LeagueStats({
   const name = (id: number) => championName(data, id);
   const advice = useMemo(() => statsAdvice(stats, (id) => championName(data, id)), [stats, data]);
   const icon = (id: number) => data?.champions.get(id)?.icon ?? null;
+  // The notebook's picker: every champion Riot's data names (none until it has loaded; kept notes still list by number).
+  const noteChampions = useMemo(() => (data ? [...data.champions].map(([id, c]) => ({ id, name: c.name, icon: c.icon })) : []), [data]);
   const { all, recent, before } = stats;
   const sample = `last ${all.games} ranked solo games${matchesSource ? `, from ${matchesSource}` : ''}`;
   // With 20 games or fewer the totals are the same games as the top numbers, so OVERVIEW leaves those four to them.
@@ -170,6 +174,7 @@ export default function LeagueStats({
     { id: 'champions', mark: String(stats.champions.length) },
     { id: 'lanes', mark: String(stats.lanes.length) },
     ...(stats.opponents.length > 0 ? [{ id: 'opponents', mark: String(stats.opponents.length) }] : []),
+    { id: 'notebook' },
   ];
   const chunks = useChunks('stats', who, plan, ['advice']);
 
@@ -444,6 +449,11 @@ export default function LeagueStats({
               </div>
             </Section>
           ) : null}
+
+          {/* Feature 13: every note the visitor has written against a champion, kept in this browser. */}
+          <Section title="MATCHUP NOTEBOOK" id="notebook" note="your own notes, kept in this browser only" chunks={chunks}>
+            <LeagueNotebook source={LEAGUEBOT_DATA_SOURCE} champions={noteChampions} />
+          </Section>
         </div>
       </div>
     </div>

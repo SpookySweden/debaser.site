@@ -480,7 +480,7 @@ export default function LeagueBot() {
                 <p className="p-2 text-label text-ink">THE MATCH HISTORY DIDN&apos;T LOAD. TRY [ REFRESH ] IN A MINUTE.</p>
               )
             ) : null}
-            {tab === 'live' ? <LeagueLive key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} onGo={goTo} id={looked.id} region={looked.region} data={data} /> : null}
+            {tab === 'live' ? <LeagueLive key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} onGo={goTo} id={looked.id} region={looked.region} data={data} matches={answer.matches} /> : null}
             {tab === 'time' ? <LeagueTime key={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} matches={answer.matches} data={data} /> : null}
             {tab === 'build' ? <LeagueBuild key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} matches={answer.matches} data={data} /> : null}
             {tab === 'improve' ? (

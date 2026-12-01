@@ -97,6 +97,16 @@ assert.match(statsText, /RANKED SOLO, LAST \d+ DAYS?, A POINT A DAY, FROM OP\.GG
 const emptyLp = text(html(el(LeagueStats, { profile: { ...profile, lpHistory: [], lpFrom: null }, matches, matchesSource: 'U.GG', data })));
 assert.ok(emptyLp.includes('LP OVER TIME'), 'the section stays with no points');
 assert.match(emptyLp, /No LP history for this player yet/, 'and says why');
+// MATCHUP NOTEBOOK (SPEC-leaguebot-20.md, feature 13): the last chunk of STATS, closed to begin with, the notebook inside.
+const statsChunks = (stats.match(/data-chunk="stats:[a-z-]+"/g) ?? []).map((chunk) => chunk.slice('data-chunk="stats:'.length, -1));
+assert.equal(statsChunks[statsChunks.length - 1], 'notebook', 'the notebook is the last chunk: nothing above it moves down');
+assert.equal(statsChunks.filter((chunk) => chunk === 'notebook').length, 1, 'one notebook');
+const notebookHtml = stats.slice(stats.indexOf('data-chunk="stats:notebook"'));
+assert.match(notebookHtml, /id="lb-stats-notebook-key" aria-expanded="false"/, 'it starts closed');
+assert.match(text(notebookHtml), /MATCHUP NOTEBOOK/);
+assert.match(text(notebookHtml), /your own notes, kept in this browser only/i, 'the key says where the notes are kept');
+assert.equal((notebookHtml.match(/data-notebook="true"/g) ?? []).length, 1, 'the notebook itself is inside');
+assert.match(text(notebookHtml), /PICK A CHAMPION AHRI/, "the list of champions to write about comes from Riot's data");
 
 // LIVE, first draw.
 const live = text(html(el(LeagueLive, { id: ME, region: 'EUW', data })));

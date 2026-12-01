@@ -8,6 +8,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { browserKeep } from '../lib/leaguebot/improve/goals';
 import { createNotebook, NOTE_LENGTH, notesKey, roomLeft, type Notebook } from '../lib/leaguebot/notebook/notes';
 import { FIELD_TIGHT, PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -15,7 +16,9 @@ import LeagueIcon from './LeagueIcon';
 
 /** This browser's notebook (null while there is no browser: the server's first draw). */
 export function browserNotebook(source: 'mock' | 'supabase'): Notebook | null {
-  return typeof window === 'undefined' ? null : createNotebook(window.localStorage, notesKey(source));
+  // `browserKeep` is null where the browser refuses storage (reading it can throw): no notebook then, not a crash.
+  const storage = browserKeep();
+  return storage ? createNotebook(storage, notesKey(source)) : null;
 }
 
 export default function LeagueNotebookNote({

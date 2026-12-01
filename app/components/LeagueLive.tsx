@@ -18,12 +18,15 @@ import type { RegionId } from '../lib/leaguebot/regions';
 import type { RiotId } from '../lib/leaguebot/riot-id';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { FAULT } from '../lib/leaguebot/look';
-import { rankText } from '../lib/leaguebot/types';
+import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
+import { rankText, type MatchSummary } from '../lib/leaguebot/types';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import LeagueChampion from './LeagueChampion';
 import LeagueAdvice from './LeagueAdvice';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueMet from './LeagueMet';
+import LeagueNotebookNote from './LeagueNotebookNote';
 import StatLabel, { StatIcon } from './LeagueStat';
 import { explain } from '../lib/ui/explain';
 
@@ -180,10 +183,13 @@ export default function LeagueLive({
   data,
   who = '',
   onGo,
+  matches = null,
 }: {
   id: RiotId;
   region: RegionId;
   data: StaticData | null;
+  /** The match history the window already holds for this player (null: it didn't load). MET BEFORE reads it; nothing is asked for. */
+  matches?: readonly MatchSummary[] | null;
   /** The looked-up player (`EUW:name#tag`), so what was seen is kept per player. */
   who?: string;
   /** Opens a chunk on another tab (the owner of a number shown here). */
@@ -291,6 +297,7 @@ export default function LeagueLive({
     [
       { id: 'lane', mark: `${me?.championId ?? ''}:${opponent?.championId ?? ''}` },
       { id: 'advice', mark: data ? advice.map((a) => a.text).join('|') : undefined },
+      ...(me && matches && matches.length > 0 ? [{ id: 'met' }] : []),
       ...(rift ? [{ id: 'clock' }] : []),
       ...(game && game.bans.length > 0 ? [{ id: 'bans', mark: String(game.bans.length) }] : []),
     ],
@@ -470,6 +477,10 @@ export default function LeagueLive({
             ) : (
               <p className={guideError ? `${FAULT} mx-2` : 'px-2 py-1 text-label text-ink'}>{guideError ? `! ${guideError}` : 'READING THE MATCHUP GUIDE...'}</p>
             )}
+            {/* Feature 13: the visitor's own note against this champion, kept in this browser, comes back by itself. */}
+            <div className="px-2 pt-2">
+              <LeagueNotebookNote key={opponent.championId} championId={opponent.championId} championName={name(opponent.championId)} icon={data?.champions.get(opponent.championId)?.icon} source={LEAGUEBOT_DATA_SOURCE} />
+            </div>
           </Section>
         ) : (
           <Section title="YOUR LANE" id="lane" chunks={chunks}>
@@ -481,6 +492,12 @@ export default function LeagueLive({
           <Section title="ADVICE" id="advice" count={advice.length} note="from the ten players' public records" chunks={chunks}>
             <LeagueAdvice lines={advice} empty="NOTHING STANDS OUT ABOUT THE ENEMY TEAM." />
           </Section>
+
+          {me && matches && matches.length > 0 ? (
+            <Section title="MET BEFORE" id="met" note="from your own last games: nobody is asked" chunks={chunks}>
+              <LeagueMet history={matches} me={id} players={game.players} myTeam={me.team} data={data} />
+            </Section>
+          ) : null}
 
           {rift ? (
             <Section title="MATCH CLOCK" id="clock" count={RIFT_SPAWNS.length} note="spawn times, patch 26.1 on" chunks={chunks}>

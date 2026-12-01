@@ -16,6 +16,7 @@ import type { RegionId } from '../lib/leaguebot/regions';
 import type { MatchReview, ReviewPlayer } from '../lib/leaguebot/review-types';
 import { reviewAdvice } from '../lib/leaguebot/review-advice';
 import { sameRiotId, type RiotId } from '../lib/leaguebot/riot-id';
+import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { line } from '../lib/leaguebot/stats';
 import { FAULT } from '../lib/leaguebot/look';
@@ -26,6 +27,8 @@ import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueLaneRace, { racePlan } from './LeagueLaneRace';
+import LeagueMet from './LeagueMet';
+import LeagueNotebookNote from './LeagueNotebookNote';
 import StatLabel from './LeagueStat';
 import LeagueWholeGame, { wholePlan } from './LeagueWholeGame';
 import { explain } from '../lib/ui/explain';
@@ -124,8 +127,13 @@ function Detail({
   usualOf,
   who,
   onGo,
+  id,
+  matches,
 }: {
   review: MatchReview;
+  /** The looked-up player and the match history the window already holds: MET BEFORE reads them, and asks nobody. */
+  id: RiotId;
+  matches: readonly MatchSummary[];
   data: StaticData | null;
   usualOf: (championId: number) => ReturnType<typeof line> | null;
   who: string;
@@ -157,6 +165,7 @@ function Detail({
       ...(showLane ? [{ id: 'lane', mark: String(marks.length) }] : []),
       { id: 'build', mark: String(later.length) },
       { id: 'timeline', mark: String(review.events.length) },
+      { id: 'met' },
       ...racePlan(review),
       ...wholePlan(review),
     ],
@@ -286,6 +295,10 @@ function Detail({
                 xText={(x) => `${x}:00`}
                 zero
               />
+              {/* Feature 13: the visitor's own note against this champion, kept in this browser. */}
+              <div className="px-2 pt-2">
+                <LeagueNotebookNote key={opponent.championId} championId={opponent.championId} championName={name(opponent.championId)} icon={data?.champions.get(opponent.championId)?.icon} source={LEAGUEBOT_DATA_SOURCE} />
+              </div>
             </Section>
           ) : null}
 
@@ -337,6 +350,9 @@ function Detail({
         </div>
 
         <div className="min-w-0 space-y-3">
+          <Section title="MET BEFORE" id="met" note="from your own last games, this one left out" chunks={chunks}>
+            <LeagueMet history={matches} me={id} players={review.players} myTeam={me.team} data={data} exceptGameId={review.id} />
+          </Section>
           <Scoreboard title="YOUR TEAM" id="lb-review-allies" players={allies} me={me} data={data} />
           <Scoreboard title="ENEMY TEAM" id="lb-review-enemies" players={enemies} me={me} data={data} />
         </div>
@@ -430,7 +446,7 @@ export default function LeagueReview({
         <div role="status" aria-live="polite">
           {review ? null : error ? <p className={`${FAULT} mx-2`}>! {error}</p> : <p className="px-2 text-label text-ink">READING THE GAME FROM U.GG...</p>}
         </div>
-        {review ? <Detail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} /> : null}
+        {review ? <Detail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} id={id} matches={matches} /> : null}
       </div>
     );
   }
