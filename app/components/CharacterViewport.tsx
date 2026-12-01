@@ -28,6 +28,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { VIEW_BASIS, screenBox, type ViewportKind } from '../lib/character/drag';
 import {
   findShape,
+  fingerprint,
   MAX_NAME_LENGTH,
   MAX_NODES,
   MAX_SHAPES,
@@ -45,6 +46,9 @@ import { placingBlock, TOOL_IDS, useCharacterStore, type SectionId, type ToolId 
 import { brokenShapes } from '../lib/character/structure';
 import { TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { MASS_SHAPE_GLYPHS, TOOL_GLYPHS } from '../lib/ui/icons';
+import { readLibrary } from '../lib/character/library';
+import { useShownCharacter } from '../lib/character/use-shown-character';
+import { useOptionalAuth } from './AuthProvider';
 import CharacterPresetPicker from './CharacterPresetPicker';
 import CharacterScene, { toPane } from './CharacterScene';
 import { explain, explainFrom, NOTE, type Explanation } from '../lib/ui/explain';
@@ -163,9 +167,30 @@ function useBakeProofHook() {
   }, []);
 }
 
+/**
+ * The starters first (R1130-55, the visitor test's item 22: "starters behind [ NEW FIGURE... ]"): someone with nothing
+ * saved and nothing on their profile finds the starter picker already open when the workbench opens. Once each time it
+ * opens, and only over a bench nobody has touched, so it never covers work; NEW opens it again any time.
+ */
+function useStartersFirst() {
+  const auth = useOptionalAuth();
+  const status = auth?.status ?? 'anonymous';
+  const user = auth?.user ?? null;
+  const person = status === 'signed-in' && user !== null ? user.id : null;
+  const shown = useShownCharacter(person);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || status === 'loading' || shown === undefined) return;
+    asked.current = true;
+    const bench = useCharacterStore.getState();
+    if (shown === null && readLibrary().length === 0 && fingerprint(bench.figure) === bench.keptFigure) bench.setPresetPicker(true);
+  }, [status, shown]);
+}
+
 export default function CharacterViewport() {
   useUndoKeys();
   useBakeProofHook();
+  useStartersFirst();
   const bench = useRef<HTMLDivElement>(null);
   usePlacingKeys(bench);
   const placing = useCharacterStore((state) => state.placing !== null);

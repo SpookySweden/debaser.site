@@ -88,7 +88,7 @@ export default function CharacterBrowserWindow() {
   }, [person, status]);
   const [name, setName] = useState('');
   /** Re-baking the profile's character after the one on show was re-saved. */
-  const [profileBake, setProfileBake] = useState<'idle' | 'baking' | 'failed'>('idle');
+  const [profileBake, setProfileBake] = useState<'idle' | 'baking' | 'failed' | 'worn'>('idle');
   /**
    * The bench as it was when SAVE was pressed and refused. The reason shows only while the bench is still exactly that
    * - the next edit takes it away (it may no longer be true), and so does shutting the shelf - so it never comes back
@@ -112,7 +112,8 @@ export default function CharacterBrowserWindow() {
     persistLibrary(next);
   }, []);
 
-  function keep() {
+  /** SAVE; or, with `wear`, SAVE AND WEAR (R1130-55): the same save, then put on the profile in the same press. */
+  function keep(wear = false) {
     // Nothing broken is ever kept: a node with no shape round it, a shape touching nothing, a placement half done.
     if (refusal !== null) {
       setRefusedAt({ figure, placing });
@@ -122,16 +123,18 @@ export default function CharacterBrowserWindow() {
     const next = saveCharacter(shelf, { name, presetId, figure });
     update(next);
     setName('');
-    // The bench was loaded from the character on the profile: the new save takes its place there, baked afresh.
+    // The bench was loaded from the character on the profile: the new save takes its place there, baked afresh. SAVE AND
+    // WEAR does the same for any save, in the mood on show (CALM, the picker's own first mood, when nothing is).
     const loaded = loadedCharacter();
-    if (person !== null && loaded !== null && loaded === shownOnProfile?.characterId) {
+    const replacesShown = loaded !== null && loaded === shownOnProfile?.characterId;
+    if (person !== null && (wear || replacesShown)) {
       const saved = next[0];
       setProfileBake('baking');
-      showOnProfile(person, saved, shownOnProfile.mood)
+      showOnProfile(person, saved, shownOnProfile?.mood ?? 'calm')
         .then(() => {
           // Only now does the new save stand for the one on show: a failed bake leaves the old link, so the next save tries again.
           noteLoadedCharacter(saved.id);
-          setProfileBake('idle');
+          setProfileBake(wear ? 'worn' : 'idle');
         })
         .catch(() => setProfileBake('failed'));
     }
@@ -160,6 +163,10 @@ export default function CharacterBrowserWindow() {
         <p role="status" className="w-fit px-1 text-label font-bold text-ink">
           UPDATING THE CHARACTER ON YOUR PROFILE...
         </p>
+      ) : profileBake === 'worn' ? (
+        <p role="status" className="w-fit px-1 text-label font-bold text-ink">
+          ON YOUR PROFILE NOW.
+        </p>
       ) : profileBake === 'failed' ? (
         <p role="alert" className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">
           COULD NOT UPDATE THE CHARACTER ON YOUR PROFILE. PICK IT AGAIN UNDER ON YOUR PROFILE.
@@ -187,9 +194,16 @@ export default function CharacterBrowserWindow() {
               />
             </label>
 
-            <button type="button" onClick={keep} className={PLATE_LARGE} {...explain('Saves the figure on the bench to this shelf, under the name typed beside the key.', 'Kept in this browser, and on your account when signed in. A figure with something loose or half placed is refused, with the reason.')}>
+            <button type="button" onClick={() => keep()} className={PLATE_LARGE} {...explain('Saves the figure on the bench to this shelf, under the name typed beside the key.', 'Kept in this browser, and on your account when signed in. A figure with something loose or half placed is refused, with the reason.')}>
               [ SAVE ]
             </button>
+
+            {/* Wearing needs an account, so the key is there only when signed in (SAVE still keeps a figure in the browser). */}
+            {person !== null ? (
+              <button type="button" onClick={() => keep(true)} disabled={profileBake === 'baking'} className={PLATE_LARGE} {...explain('Saves the figure on the bench and puts it on your profile, in one press.', 'The same save as SAVE, then baked for your profile in the mood it shows (CALM if none). ON YOUR PROFILE in the CHAR tab changes it later.')}>
+                [ SAVE AND WEAR ]
+              </button>
+            ) : null}
           </div>
 
           {refused && refusal !== null ? (

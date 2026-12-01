@@ -37,7 +37,10 @@ are preset, and are baked the Dead Cells way: animated in 3D, then shown as pixe
    - Characters built on a preset inherit its motions. Shapes added beyond the preset follow the joint they're pinned to.
      Sag (`sag.ts`) still applies when drawing each frame.
 2. **One character per profile.** The owner marks one of their characters SHOWN (in the customiser's `[ CHAR ]` tab). Only
-   that one becomes readable by others.
+   that one becomes readable by others. SHOWN stays a separate mark, and one press can now do both: `[ SAVE AND WEAR ]`
+   beside `[ SAVE ]` in SAVED CHARACTERS keeps the bench and marks it SHOWN (signed in only). Someone with nothing saved and
+   nothing shown finds the starter picker already open when the workbench opens (R1130-55, the visitor test's item 22;
+   the coordinator's default, 2026-12-01, reversible).
 3. **What it does on the profile:**
    - Walks the empty space: strolls back and forth in the empty parts of the page, stops, idles. It walks only where
      nothing is (the gaps under the columns, along the bottom). It never covers text or keys, and never blocks a click on
