@@ -347,7 +347,7 @@ and sparse between systems, with nothing ever happening there; `app/lib/backdrop
 As built, step 3 (CLOSE UP; picked because step 2's zoomed-in shot showed the sun as a flat white disc with a ring of dither, and
 a planet's ring as a dark scratch across it; `app/lib/backdrops/starfieldplus/closeup.ts`):
 - **What you see, only when a body is big on the screen** (a sun more than 8 cells in radius, a planet more than 5; far views are
-  untouched): the sun has a surface. Its heat colour deepens toward the edge in dithered rings (the middle is bright), granulation
+  untouched): the sun has a surface (the sun's surface since R1201-27: see "A close star's surface" below). Its heat colour deepens toward the edge in dithered rings (the middle is bright), granulation
   mottles it, a few dark sunspots sit on it, and all of it turns slowly with the sun's spin. Round it a corona: streamers of dithered
   haze reaching out into the dark, turning slowly (GLOW still sets how far; GLOW 0 takes the corona away). Big planets: gas giants
   are striped, bands tipped at their own angle with dithered edges; rocky ones have dark patches that turn slowly, like seas and
@@ -662,6 +662,44 @@ is painted (black, or a theme's tinted desk; CanvasBackdrop tells the engine, `e
 distant star stays in sight on a tinted ground: faded toward black it sank to 5 off SHERBET's plum ground, now at least 20 off
 in every light theme family (`Temp/r1201-11-look.cjs`: DEBASER, SHERBET, MARMALADE, TIGERBREAD and CLEMENTINE; never brighter
 than a near sun, never an ink outside the heat inks).
+
+### A close star's surface (R1201-27, 2026-12-01)
+Luke, 2026-12-01: "im not a huge fan of the texture on the stars when up close", and "the rest of the aesthetic is coming
+together very nicelyt". He named two games for the manner he means: clean flat shapes, few tones, hard edges. The manner only:
+nothing of either game is copied, named in the site or used, and the surface is made by code (the art rule's simulated
+background, as it stands).
+- **What you see** (only when a sun is big on the screen, as before: radius over 8 cells; far views, planets, dust and fly-bys
+  untouched): instead of dithered grain, the sun is a few big flat shapes in its own tones (five in all: its hot middle, its colour
+  lifted, its colour, two deeper). The heat deepens toward the edge in two hard steps, a bright hard rim runs round the edge,
+  two or three big dark spots sit on it, and all of it turns with the sun's spin. Round it a flat collar of three rings with
+  chunky streamer wedges, and beyond that the haze thinning into the dark in a dither (the only dither left). The collar is
+  lit: faint dust and far stars behind it are covered, so it has no holes; planets and anything brighter stay on top.
+- **The cells** (`makeSunMap()` in `closeup.ts`): 48 convection cells with a thin darker seam between them. Two looks were
+  shot side by side (A, these cells with seams; B, fewer, broader cells and no seams; today's surface beside them, in DEBASER and
+  DARK). LUKE, 2026-12-01, to "STARFIELD close-up star: which surface do you want?": "A, with seams". As shot, no tweaks; B is
+  deleted.
+- **Growing in:** from radius 8 to 16 the shapes come in with fewer steps and no seams, and the rim from 10, so a sun growing on
+  the screen does not jump from the plain disc. Seams only from radius 40, where one is a whole cell wide and never breaks into
+  dots.
+- **Turning:** the shapes slide across as whole panels (the map is 512 across, so an edge steps about 2 px at a close sun's
+  size); two frames 2 s apart show no crawl at the edges (`Temp/r1201-27-look.cjs`).
+- **Text over it:** body text over LIQUID GLASS over the brightest tone at close range reads 15.19:1 in DARK (the clearest
+  glass, 70%), against 12.05:1 today; 13.18:1 in DEBASER against 14.62:1 (both far over 4.5:1).
+- **Proof:** the close-up rules in `Temp/check-starfieldplus.cjs` (section 9): the middle brighter than the ring near
+  the edge, the rim brighter than inside it, 3 to 5 tones on the disc, under 1% speckled cells inside (no grain or dither) and
+  under 2% in the collar; A's seams over 1% of the middle of the disc (inside 0.7 of the radius, where the limb's steps make no
+  thin bands of their own). Red on today's surface first (6 tones, 24.78% speckled, the halo 58.71% speckled, no
+  rim). `Temp/prove-r1201-27.cjs` breaks the sun six ways (no rim, grain in the shapes, the collar dithered, no limb steps, many
+  tones, seams never drawn) and each is caught. Three pinned pictures of the sky in later sections (MUSIC, BLACK HOLES, DRIFT,
+  DUST LIGHT) had a close sun in view and were re-taken: they moved the same way in every rule, only the sun's cells changed. So were
+  AFTERGLOW 0's four motion prints (every drawing of a DRIFT, RUSH, POP and FOLLOW sequence): the compiled engine differs from
+  main's only in `sunClose()`, drawn only for a sun over 8 cells, and main's code still gives the old prints.
+- **Cost** (`Temp/r1201-27-cost.cjs`, run alone on SERVER's turn, 2026-12-01 ~17:45Z, a 640x360 sky, GLOW 1): a close sun draws
+  in less time than today's at every size: radius 12, 0.22 ms today, 0.11 A (0.11 B); radius 60, 1.84 / 1.59 (1.65);
+  radius 200, 7.60 / 5.93 (5.78) (no grain to work out per cell, one map read). (An earlier run at 16:47Z was on a saturated machine and is
+  not used.)
+- **Every view of a close sun** goes through `sunClose()`: the one caller is `renderStars` in `sim.ts`, so THE GATE's fly-in
+  and the idle tour (R1201-14) draw it the same way.
 
 ### STARFIELDPLUS-4 (R1201-14, 2026-12-01): decisions
 Luke, 2026-12-01: "currently when zooming out too far in starfield you loose track of and despawn the star you were looking at,

@@ -1244,11 +1244,43 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     });
     return sum / count;
   };
-  const [middle, rim] = [meanShine(a, 0, 0.4), meanShine(a, 0.85, 0.98)];
-  assert.ok(middle > rim * 1.25, `limb darkening: the middle is brighter than the edge (${middle.toFixed(0)} against ${rim.toFixed(0)})`);
-  const tones = new Set();
-  cells(0, 0.9, (i) => tones.add(a[i]));
-  assert.ok(tones.size >= 5 && tones.size <= 12, `the disc is not flat, and holds only the sun's own tones, no orbit dots (${tones.size} tones)`);
+  // R1201-27 (Luke, 2026-12-01: "im not a huge fan of the texture on the stars when up close"): a close sun is a few big flat
+  // shapes in a few tones with stepped edges, a bright hard rim and a clean stepped halo: no grain, no dither inside a shape.
+  /** Cells that differ from all four neighbours: dither and grain make many, flat shapes almost none. */
+  const speckle = (px, from, to) => {
+    let [odd, count] = [0, 0];
+    cells(from, to, (i) => {
+      count += 1;
+      const p = px[i];
+      if (p !== px[i - 1] && p !== px[i + 1] && p !== px[i - CW] && p !== px[i + CW]) odd += 1;
+    });
+    return odd / count;
+  };
+  {
+    const look = 'cells with seams';
+    const s = draw();
+    const [middle, ring, edge] = [meanShine(s, 0, 0.4), meanShine(s, 0.8, 0.92), meanShine(s, 0.955, 0.995)];
+    assert.ok(middle > ring * 1.15, `${look}: limb darkening, the middle brighter than the ring near the edge (${middle.toFixed(0)} against ${ring.toFixed(0)})`);
+    assert.ok(edge > ring * 1.15, `${look}: a bright hard rim at the edge (${edge.toFixed(0)} against ${ring.toFixed(0)} inside it)`);
+    const tones = new Set();
+    cells(0, 0.9, (i) => tones.add(s[i]));
+    assert.ok(tones.size >= 3 && tones.size <= 5, `${look}: the disc is a few tones, the sun's own, no orbit dots (${tones.size} tones)`);
+    const grain = speckle(s, 0, 0.9);
+    assert.ok(grain < 0.01, `${look}: no grain or dither inside the shapes (${(grain * 100).toFixed(2)}% speckled cells)`);
+    const halo = speckle(s, 1.03, 1.2);
+    assert.ok(halo < 0.02, `${look}: the halo near the disc is stepped, not dithered (${(halo * 100).toFixed(2)}% speckled)`);
+    // A seam is a thin dark line: a cell darker than the cells 3 to either side of it (across or down). The cells have them
+    // wherever two cells meet (once the sun is 40 cells round). Measured inside 0.7 of
+    // the radius: nearer the edge the limb's steps and the shapes squashed toward it make thin dark bands of their own.
+    let [thin, all] = [0, 0];
+    cells(0, 0.7, (i) => {
+      all += 1;
+      const p = shine(s[i]);
+      if ((p < shine(s[i - 3]) && p < shine(s[i + 3])) || (p < shine(s[i - 3 * CW]) && p < shine(s[i + 3 * CW]))) thin += 1;
+    });
+    const share = thin / all;
+    assert.ok(r < 40 || share > 0.01, `${look}: dark seams between the cells (${(share * 100).toFixed(2)}% of the middle of the disc, radius ${r.toFixed(0)})`);
+  }
 
   // It turns: later the surface is not the same (the sun's spin runs on the forward clock, TIME or not).
   state.clock += 20;
@@ -1487,7 +1519,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const P = require(path.join(OUT, 'starfieldplus/photo.js'));
   const fixed = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
   // Step 5's sky (commit 6d5de12) after fifteen seconds: taken from that code, before MUSIC.
-  const STEP5 = ['14e9a6cef7df0d1c', '5b2776535f9ab00d', '888e5f4d9ea886fc'];
+  // (R1201-27, 2026-12-01: re-taken where a close sun is in the view: its new surface. Every rule's sky moved the same way.)
+  const STEP5 = ['6354b1c3fba9d89a', '5b2776535f9ab00d', 'f3f284687b4277cc'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const run = (changes, heard, steps = 900) => {
     M.loudness.current = typeof heard === 'function' ? heard : () => heard;
@@ -1613,7 +1646,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     ST.renderStars(st, v, px, palette);
     return { px, st };
   };
-  const OLD15 = ['14e9a6cef7df0d1c', '5b2776535f9ab00d', '888e5f4d9ea886fc'];
+  // (R1201-27, 2026-12-01: re-taken where a close sun is in the view: its new surface. Every rule's sky moved the same way.)
+  const OLD15 = ['6354b1c3fba9d89a', '5b2776535f9ab00d', 'f3f284687b4277cc'];
   const OLD_SCENES = ['963cf0eb457ccc55', 'a0f67d38b023c5ac', '0c4964f53f78d95f'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   assert.deepEqual(stagesOff(() => cases.map((c) => print15({ ...c, holes: 0, flybys: 0 }))), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
@@ -1801,7 +1835,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const now = stagesOff(() => rushes({}));
   for (let n = 0; n < 3; n += 1) assert.notEqual(now[n], OLD_RUSH[n], `FLY-BYS 50 changes rush ${n}`);
   assert.equal(now[3], OLD_RUSH[3], 'STEER with the pointer out wins over FLY-BYS');
-  assert.equal(stagesOff(() => print({ holes: 0, flybys: 100 }, 900)), '14e9a6cef7df0d1c', 'DRIFT is untouched, even at FLY-BYS 100');
+  assert.equal(stagesOff(() => print({ holes: 0, flybys: 100 }, 900)), '6354b1c3fba9d89a', 'DRIFT is untouched, even at FLY-BYS 100');
 
   // A minute of rush: how many systems it passes close by, how near it comes to a sun, and how slow it goes at a pass.
   const minute = (changes) => {
@@ -1947,7 +1981,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     print({ ...STARFIELD_PLUS_DEF.looks.find((l) => l.id === 'rush').values, ...changes }, 1500),
     print({ holes: 0, ...changes }, 900),
   ];
-  const OLD_SKY = ['a1c9d55a63f82314', '83a415836109e02b', '744d9d2cc432250f', '2794d3a7b05d0e1c'];
+  // (R1201-27, 2026-12-01: re-taken where a close sun is in the view: its new surface. Every rule's sky moved the same way.)
+  const OLD_SKY = ['a1c9d55a63f82314', '83a415836109e02b', '744d9d2cc432250f', 'e988956e2d0ecb35'];
   assert.deepEqual(stagesOff(() => skies({ dustlight: 0 })), OLD_SKY, 'DUST LIGHT 0: the sky as before, dot for dot');
   assert.notEqual(stagesOff(() => skies({}))[0], OLD_SKY[0], 'DUST LIGHT 50 changes the sky at a pass');
 
@@ -2193,7 +2228,9 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   // AFTERGLOW 0: every drawing of four sequences (DRIFT, RUSH drawn every 3rd step, POP, a FOLLOW) as step 4 drew it.
   const { spawnSync } = require('node:child_process');
   const prints = (glow) => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, 'step5-prints.cjs'), OUT, String(glow), ...(SG.STAGES.on ? [] : ['--stages-off'])], { encoding: 'utf8' }).stdout);
-  const OLD_MOTION = ['8538cf62543aaa86', '0dff17f22a66d0ab', '5fc42495f44cb773', '323fa8dfacaf882b'];
+  // (R1201-27, 2026-12-01: re-taken for the close sun's new surface. The compiled engine differs from step 4's only in sunClose(),
+  // drawn only for a sun over CLOSE.sun cells: all four sequences pass one. Main's code still gives the old four.)
+  const OLD_MOTION = ['789582595621fac8', '4e9cdd04a789216d', '92a7a2d3a1590a27', '9eaf23e880232844'];
   assert.deepEqual(stagesOff(() => prints(0)), OLD_MOTION, 'AFTERGLOW 0: every drawing in motion as before, dot for dot');
   const at30 = stagesOff(() => prints(30));
   for (let n = 0; n < OLD_MOTION.length; n += 1) assert.notEqual(at30[n], OLD_MOTION[n], `AFTERGLOW 30 changes sequence ${n + 1}`);
