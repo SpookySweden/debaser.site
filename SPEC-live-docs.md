@@ -51,6 +51,12 @@ their mouse moving.
      lines.
    - Every document has a `[ COMMENT ]` key that opens its own forum thread (a new anchor kind, `doc`). This is separate
      from margin comments, which stay inside the document.
+9. **Who starts a lore page** (Luke, 2026-11-30, card R1130-63, to "LORE: who may create a new lore page? Today any
+   signed-in account can (the visitor's brand-new account got the NEW LORE PAGE naming form).": "Me and moderators
+   (Recommended)"):
+   - Only Luke and moderators see `[ + NEW LORE PAGE ]` or can move a document into LORE.
+   - Editing an existing lore page stays open to members, as before.
+   - The database refuses everyone else (migration `20261130221032_lore_pages_by_moderators.sql`).
 
 ## Realtime cost (say it again at build time)
 Supabase's free plan allows roughly 2 million realtime messages a month and 200 connections at once. Check today's

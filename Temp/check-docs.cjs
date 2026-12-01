@@ -26,6 +26,7 @@ const { DOC_FIELD, LORE_FOLDER_ID } = require('./docs-out/docs/types.js');
 const { createDocSession, bytesToBase64, base64ToBytes } = require('./docs-out/docs/session.js');
 const { getMockDocsRepository, documentStateFromText } = require('./docs-out/docs/mock-docs-repository.js');
 const { docAnchor, docAnnouncement, docLinkIn } = require('./docs-out/docs/forum.js');
+const { SITE_ACCOUNT_ID } = require('./docs-out/auth/builtin-account.js');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -243,7 +244,18 @@ void (async () => {
   await store.updateDoc(secret.id, { title: 'renamed' });
   assert.equal((await store.getDoc(secret.id)).title, 'RENAMED', 'an editor may rename it');
 
-  await assert.rejects(() => store.createDoc({ title: 'x', summary: '', folderId: LORE_FOLDER_ID, access: 'public', slug: 'hexham-grid', viewer: B }), /TAKEN/);
+  // Only Luke and moderators start lore pages (Luke, 2026-11-30, R1130-63): B is refused a new one and a move into LORE; the site
+  // account (a moderator in the mock store) is not, and still meets the taken address. Editing a lore page stays open (above).
+  await assert.rejects(() => store.createDoc({ title: 'x', summary: '', folderId: LORE_FOLDER_ID, access: 'public', slug: 'b-lore', viewer: B }), /ONLY LUKE AND MODERATORS/, 'B cannot start a lore page');
+  const bOwn = await store.createDoc({ title: 'b own', summary: '', folderId: null, access: 'public', viewer: B });
+  await assert.rejects(() => store.updateDoc(bOwn.id, { folderId: LORE_FOLDER_ID }), /ONLY LUKE AND MODERATORS/, 'nor move a document into LORE');
+  await store.updateDoc(bOwn.id, { title: 'b own renamed' });
+  const SITE = { id: SITE_ACCOUNT_ID, name: 'DEBASER' };
+  store.setViewer(SITE.id);
+  await assert.rejects(() => store.createDoc({ title: 'x', summary: '', folderId: LORE_FOLDER_ID, access: 'public', slug: 'hexham-grid', viewer: SITE }), /TAKEN/);
+  const siteLore = await store.createDoc({ title: 'new lore', summary: '', folderId: LORE_FOLDER_ID, access: 'public', slug: 'new-lore', viewer: SITE });
+  assert.equal(siteLore.folderId, LORE_FOLDER_ID, 'a moderator starts a lore page');
+  store.setViewer(B.id);
 
   const kept = await store.keepVersion({ docId: secret.id, state: 'AA==', snippet: 'one', name: null, viewer: B });
   assert.ok(kept !== null, 'the first hourly copy is kept');

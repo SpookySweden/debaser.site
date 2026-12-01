@@ -87,6 +87,11 @@ function isModerator(state: MockState, person: string): boolean {
   return state.moderators.some((row) => row.id === person);
 }
 
+/** Whether a person is a moderator in the mock store (the mock documents ask it: only Luke and moderators start lore pages). */
+export function isMockModerator(person: string | null): boolean {
+  return person !== null && isModerator(readState(), person);
+}
+
 function mustModerate(state: MockState, me: string): void {
   if (!isModerator(state, me)) throw new Error('ONLY A MODERATOR CAN DO THAT.');
 }

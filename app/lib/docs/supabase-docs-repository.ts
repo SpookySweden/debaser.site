@@ -1,6 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { isDocAccess, isDocSlug, PICTURE_BUCKET, PICTURE_MAX_BYTES, PICTURE_TYPES, sortByUpdated } from './rules';
+import { LORE_STARTERS_ONLY } from './types';
 import type {
   CreateDocInput,
   CreateFolderInput,
@@ -155,6 +156,7 @@ function plain(error: { message: string; code?: string }, fallback: string): Err
   if (message.includes('less than an hour')) return new Error('A COPY WAS KEPT LESS THAN AN HOUR AGO.');
   if (message.includes('named versions')) return new Error('THAT IS 20 NAMED VERSIONS - REMOVE ONE FIRST.');
   if (message.includes('stays in lore')) return new Error('A LORE PAGE STAYS IN LORE.');
+  if (message.includes('start lore pages')) return new Error(LORE_STARTERS_ONLY);
 
   return new Error(fallback);
 }

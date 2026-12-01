@@ -1,10 +1,12 @@
 import * as Y from 'yjs';
 import { createLocalId } from '../forum/ids';
+import { isMockModerator } from '../moderation/mock-moderation-repository';
 import { docRoleFor, isDocSlug, sortByUpdated } from './rules';
 import { bytesToBase64 } from './session';
 import {
   DOC_FIELD,
   LORE_FOLDER_ID,
+  LORE_STARTERS_ONLY,
   type CreateDocInput,
   type CreateFolderInput,
   type DocChannelMessage,
@@ -282,6 +284,7 @@ class MockDocsRepository implements DocsRepository {
     const store = load();
     const title = input.title.trim().toUpperCase();
     if (title.length === 0) throw new Error('A DOCUMENT NEEDS A TITLE.');
+    if (input.folderId === LORE_FOLDER_ID && !isMockModerator(input.viewer.id)) throw new Error(LORE_STARTERS_ONLY);
 
     if (input.slug !== undefined) {
       if (!isDocSlug(input.slug)) throw new Error('TITLE NEEDS A LETTER OR DIGIT.');
@@ -333,6 +336,7 @@ class MockDocsRepository implements DocsRepository {
     if (role !== 'owner' && (patch.access !== undefined || patch.folderId !== undefined || patch.boardThreadId !== undefined)) {
       throw new Error('ONLY THE OWNER CHANGES THAT.');
     }
+    if (patch.folderId === LORE_FOLDER_ID && doc.folderId !== LORE_FOLDER_ID && !isMockModerator(currentViewer)) throw new Error(LORE_STARTERS_ONLY);
 
     if (patch.title !== undefined) doc.title = patch.title.trim().toUpperCase().slice(0, 120) || doc.title;
     if (patch.summary !== undefined) doc.summary = patch.summary.trim().slice(0, 300);

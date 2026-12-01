@@ -9,6 +9,7 @@ import { LORE_FOLDER_ID, type DocAccess, type DocFolder, type DocSummary, type D
 import { DOC_BAR_KEY, DOC_BAR_KEY_MAIN, DOC_BAR_KEY_ON, DOC_FAULT, DOC_KEY, DOC_KEY_ON } from '../lib/docs/ui';
 import { FIELD_TIGHT, TITLE_BAR } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
+import { useModeration } from './ModerationProvider';
 import DocMoveWindow from './DocMoveWindow';
 import { DocRow, FolderRow } from './DocRows';
 import DocsScale, { DocsSizeKeys } from './DocsScale';
@@ -49,6 +50,8 @@ function placeHref(place: Place): string {
  */
 export default function DocsBrowser() {
   const { user, status } = useAuth();
+  // Only Luke and moderators start lore pages or file documents into LORE (Luke, 2026-11-30: "Me and moderators (Recommended)").
+  const { role } = useModeration();
   const router = useRouter();
   const params = useSearchParams();
   const viewer = useMemo<DocViewer | null>(() => (user === null ? null : { id: user.id, name: user.displayName }), [user]);
@@ -160,7 +163,9 @@ export default function DocsBrowser() {
           : { href: placeHref('mine'), label: 'MY DOCUMENTS' };
 
   // Where a document can be moved by its owner: MY DOCUMENTS, their own folders, any shared folder.
-  const moveTargets = folders.filter((candidate) => candidate.kind === 'shared' || candidate.ownerId === viewer?.id);
+  const moveTargets = folders.filter(
+    (candidate) => (candidate.kind === 'shared' || candidate.ownerId === viewer?.id) && (candidate.id !== LORE_FOLDER_ID || role.moderator),
+  );
 
   // A new document is filed where the reader is standing when that is a folder, and in MY DOCUMENTS otherwise.
   const canMakeFolder = signedIn && (place === 'mine' || place === 'shared' || folder !== null);
@@ -184,7 +189,7 @@ export default function DocsBrowser() {
           "A: shorter words"): NEW, the places to look, then TEXT SIZE at the far end, in the line's smaller keys. A bigger
           TEXT SIZE step makes them bigger, and then the line wraps again. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 pb-3">
-        {signedIn ? (
+        {signedIn && lore && !role.moderator ? null : signedIn ? (
           <button type="button" {...explain(lore ? 'Opens a small window to name and make a new lore page.' : 'Opens a small window to name and make a new document.', lore ? 'The page is open for everyone to read.' : 'It is filed in the folder you are in, or in your own documents.')} className={DOC_BAR_KEY_MAIN} onClick={() => setMaking('doc')} aria-label={lore ? undefined : 'New document'} title={lore ? undefined : 'New document'}>
             {lore ? '[ + NEW LORE PAGE ]' : '[ + NEW ]'}
           </button>

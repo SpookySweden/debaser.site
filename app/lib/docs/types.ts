@@ -21,6 +21,12 @@ export type DocRole = 'owner' | 'edit' | 'read';
 export const LORE_FOLDER_ID = '00000000-0000-4000-8000-00000000d0c1';
 
 /**
+ * Only Luke and moderators start a lore page or move a document into LORE (Luke, 2026-11-30: "Me and moderators
+ * (Recommended)"); editing a page already there stays open to members. The database refuses everyone else; this is the words.
+ */
+export const LORE_STARTERS_ONLY = 'ONLY LUKE AND MODERATORS START LORE PAGES.';
+
+/**
  * The field a document's text is kept under inside the Yjs document.
  *
  * `body`, the same name the lore pages used, so a lore page copied into DOCS opens with its writing in it.
