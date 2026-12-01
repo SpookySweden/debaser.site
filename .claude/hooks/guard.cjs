@@ -8,6 +8,7 @@
  *   node guard.cjs stop   Stop: runs the typecheck once per turn and sends Claude back to
  *                         fix errors in files that session touched (only once in a row, so it
  *                         cannot loop). Errors elsewhere are other sessions' work in progress.
+ *                         Only when the turn itself touched code, and incrementally (Luke, 2026-12-01).
  *
  * The hook reads its request as JSON on stdin and answers with JSON on stdout.
  * Secret values are compared here and never printed.
@@ -151,7 +152,62 @@ function pre(input) {
 // And a typecheck is not run again while no source has changed since the last one (it takes about 15 seconds):
 // the last answer is kept per folder in the system temp folder, for every session's turn ends.
 
-const TYPECHECK_CACHE = path.join(os.tmpdir(), 'debaser-typecheck', `${crypto.createHash('sha1').update(ROOT).digest('hex')}.json`);
+//
+// SKIP + REUSE (Luke, 2026-12-01 ~18:35Z, the question box, "Skip + reuse (Recommended)": "Run it only when the turn
+// itself touched code, and let it reuse its last result so it takes seconds instead of minutes."):
+// - Skip: the typecheck runs only when this turn (the tool calls since the last prompt) touched code: an Edit/Write naming
+//   a .ts/.tsx/.mts/.cts file, tsconfig.json or a package file; a command naming one, or one that swaps files (git
+//   checkout/switch/restore/pull/merge/rebase/reset/stash/apply/cherry-pick/am/revert, npm install/ci/uninstall/update);
+//   any subagent (Agent/Task: it may edit anything). Not readable, or a second stop in a row: it runs, as before.
+// - Reuse: tsc runs incrementally with its own build-info file per folder in the system temp folder, never in the repo
+//   (tsconfig's default file sits in the repo root and verify's typecheck rewrites it). A missing or unreadable file
+//   means a full run; a run that fails with no error line is retried once from scratch, never taken as a pass.
+
+const FOLDER_KEY = crypto.createHash('sha1').update(ROOT).digest('hex');
+const TYPECHECK_CACHE = path.join(os.tmpdir(), 'debaser-typecheck', `${FOLDER_KEY}.json`);
+const TS_BUILD_INFO = path.join(os.tmpdir(), 'debaser-typecheck', `${FOLDER_KEY}.tsbuildinfo`);
+const CODE_NAME = /\.(ts|tsx|mts|cts)\b|\b(tsconfig|package|package-lock)\.json\b/i;
+const CODE_COMMAND = /\bgit\s+(?:-C\s+\S+\s+)?(checkout|switch|restore|pull|merge|rebase|reset|stash|apply|cherry-pick|am|revert)\b|\bnpm\s+(i|install|ci|uninstall|un|remove|rm|update|up|add)\b/i;
+
+// Did this turn touch code? true / false; null when the transcript cannot be read (then the typecheck runs).
+// A turn is the tool calls after the last prompt (a user entry with text and no tool result; meta entries and the
+// summary written when a conversation is shrunk do not count as prompts).
+function turnTouchedCode(transcriptPath) {
+  let text;
+  try {
+    text = fs.readFileSync(transcriptPath, 'utf8');
+  } catch {
+    return null;
+  }
+  let calls = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const content = entry && entry.message && entry.message.content;
+    if (entry.type === 'user' && !entry.isMeta && !entry.isCompactSummary) {
+      const blocks = Array.isArray(content) ? content : [];
+      const prompt = (typeof content === 'string' && content.trim() !== '') || (blocks.some((b) => b && b.type === 'text') && !blocks.some((b) => b && b.type === 'tool_result'));
+      if (prompt) calls = [];
+      continue;
+    }
+    if (entry.type === 'assistant' && Array.isArray(content)) {
+      for (const block of content) if (block && block.type === 'tool_use') calls.push(block);
+    }
+  }
+  return calls.some((call) => {
+    const name = call.name;
+    const input = call.input || {};
+    if (name === 'Agent' || name === 'Task') return true;
+    if (name === 'Bash' || name === 'PowerShell') return CODE_NAME.test(String(input.command || '')) || CODE_COMMAND.test(String(input.command || ''));
+    if (CHANGING_TOOLS.has(name)) return CODE_NAME.test(JSON.stringify(input)); // a Write's content counts: a script that edits .ts names it
+    return false;
+  });
+}
 // Tools that can change a file. Read, Grep and the rest only look, so a file a session only read is not "touched".
 const CHANGING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell', 'Agent', 'Task']);
 
@@ -192,13 +248,31 @@ function sourceStamp() {
 
 function typecheck() {
   const tsc = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
-  try {
-    // Same as `npm run typecheck`; called through node because this machine cannot spawn .cmd shims.
-    execFileSync(process.execPath, [tsc, '--noEmit'], { cwd: ROOT, stdio: 'pipe', timeout: 170000 });
-    return { ok: true, out: '' };
-  } catch (err) {
-    return { ok: false, out: `${err.stdout || ''}${err.stderr || ''}`.trim() };
+  const once = () => {
+    try {
+      // Same as `npm run typecheck`, incremental from this folder's own build-info file in the system temp folder;
+      // called through node because this machine cannot spawn .cmd shims.
+      fs.mkdirSync(path.dirname(TS_BUILD_INFO), { recursive: true });
+      execFileSync(process.execPath, [tsc, '--noEmit', '--incremental', '--tsBuildInfoFile', TS_BUILD_INFO], { cwd: ROOT, stdio: 'pipe', timeout: 170000 });
+      return { ok: true, out: '' };
+    } catch (err) {
+      // Ended at the time limit (or killed): not a run that exited by itself.
+      const cutOff = err.code === 'ETIMEDOUT' || (err.signal !== null && err.signal !== undefined);
+      return { ok: false, out: `${err.stdout || ''}${err.stderr || ''}`.trim(), cutOff };
+    }
+  };
+  let result = once();
+  // Exited by itself with no error line (a damaged build-info file, a crash): once more from scratch, never a pass.
+  // Never after the time limit: a busy SERVER would only wait the whole limit a second time.
+  if (!result.ok && !result.cutOff && errorsIn(result.out).length === 0 && !/error TS\d+:/.test(result.out)) {
+    try {
+      fs.rmSync(TS_BUILD_INFO, { force: true });
+    } catch {
+      // the full run below still decides
+    }
+    result = once();
   }
+  return result;
 }
 
 // tsc's errors, each with its file: `app/x.ts(4,28): error TS2307: ...`, then any indented lines that belong to it.
@@ -257,6 +331,8 @@ function dirtyFiles() {
 }
 
 function stop(input) {
+  // Skip: a turn that touched no code runs no typecheck (a second stop in a row always runs, so a turn sent back stays honest).
+  if (!input.stop_hook_active && turnTouchedCode(input.transcript_path) === false) process.exit(0);
   const stamp = sourceStamp();
   let result = null;
   try {

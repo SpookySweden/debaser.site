@@ -370,6 +370,19 @@ does what" below.
    windows and Windows' scheduled tasks don't find it under the path the session sees (Luke's PowerShell said a program a
    session had installed did not exist). Anything Luke or a task must reach goes in a real folder (`I:\`, `G:\`, the
    repo): give them that path.
+10. The typecheck when a turn ends (`.claude/hooks/guard.cjs`; Luke, 2026-12-01 ~18:35Z, "Skip + reuse (Recommended)",
+   put to him as "Run it only when the turn itself touched code, and let it reuse its last result so it takes seconds
+   instead of minutes"). It runs only when the turn since your last prompt touched code: an edit or write of a `.ts`,
+   `.tsx`, `tsconfig.json`, `package.json` or `package-lock.json`, a command naming one, a command that swaps files
+   (`git checkout`, `switch`, `restore`, `pull`, `merge`, `rebase`, `reset`, `stash`, `apply`, `cherry-pick`, `npm
+   install`/`ci`/`update`...), or a subagent. A turn of reading, messages or docs ends at once. A second stop in a row,
+   or a transcript it can't read, runs it anyway. It keeps its incremental file in the system temp, one per folder
+   (`%TEMP%\debaser-typecheck\<sha1 of the folder>.tsbuildinfo`, beside its result cache), never in the repo; a missing
+   or damaged one means a full run, never a pass; a run that hits the time limit is not run again. Each worktree runs
+   ITS OWN copy of `guard.cjs`, so a session gets this only once its worktree is rebased onto main. It still sends you
+   back only for errors in files you touched or in
+   committed files: an error in a committed file that comes from the machine (a missing package on a clone) still
+   sends back a turn that touched code, so fix the machine, not the file.
 
 ## Which machine does what (Luke, 2026-11-27, typed to the coordinator: "splitting the workload intelligently between my active devices … utilise the thing we set up that allows the devices to communicate … make sure this also works when prompting on my laptop"; his choices the same day: "Tailscale", "On SERVER", "Heavy lane", "Only for reading work")
 - **SERVER runs every session**, whichever device Luke prompts from. It alone has the code with its notes, the
