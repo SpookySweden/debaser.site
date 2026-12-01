@@ -1,7 +1,7 @@
 /*
  * BROWSER's attack list (SPEC-seeing-machine.md, "How each phase is proved"; Luke 2026-11-23): everything the server's eye must refuse,
  * offline, with a made-up resolver and a made-up internet. (The same list is walked once for real on SERVER: scripts/see-attack-live.cjs.)
- *   npx tsc app/lib/web/safe-fetch.ts app/lib/web/public-address.ts app/lib/seeing/server/assets.ts app/lib/seeing/server/limits.ts app/lib/seeing/server/gate.ts app/lib/seeing/server/way-out.ts app/lib/seeing/server/keep.ts --rootDir app --outDir Temp/see-attack-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/web/safe-fetch.ts app/lib/web/public-address.ts app/lib/seeing/server/assets.ts app/lib/seeing/server/limits.ts app/lib/seeing/server/gate.ts app/lib/seeing/server/way-out.ts app/lib/seeing/server/keep.ts app/lib/seeing/room-key-limit.ts --rootDir app --outDir Temp/see-attack-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-see-attack.cjs
  *
  * Every case is also watched failing: the MUTANTS at the foot take one guard out of the compiled code, and the case named must then fail.
@@ -36,7 +36,7 @@ function load(mutant) {
     return module.exports;
   };
   const at = (name) => take(path.join(OUT, `${name}.js`));
-  return { keep: at('lib/seeing/server/keep'), visits: at('lib/seeing/server/visits'), cache: at('lib/seeing/server/cache'), address: at('lib/web/public-address'), fetching: at('lib/web/safe-fetch'), assets: at('lib/seeing/server/assets'), limits: at('lib/seeing/server/limits'), gate: at('lib/seeing/server/gate'), way: at('lib/seeing/server/way-out'), rewrite: at('lib/seeing/server/rewrite') };
+  return { keep: at('lib/seeing/server/keep'), visits: at('lib/seeing/server/visits'), cache: at('lib/seeing/server/cache'), address: at('lib/web/public-address'), fetching: at('lib/web/safe-fetch'), assets: at('lib/seeing/server/assets'), limits: at('lib/seeing/server/limits'), gate: at('lib/seeing/server/gate'), way: at('lib/seeing/server/way-out'), rewrite: at('lib/seeing/server/rewrite'), roomLimit: at('lib/seeing/room-key-limit') };
 }
 
 const HOME = '81.2.69.142';
@@ -419,6 +419,27 @@ const CASES = {
     const found = M.rewrite.rewritePage('<iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ" width="640" height="360"></iframe>', 'https://page.org/', sign, false);
     assert.ok(found.html.includes('data-see-player="https://www.youtube.com/embed/aqz-KE-bpKQ"'), 'a player the house found has its key');
   },
+  // The coordinator's review of da572f60: a press anywhere in a page counts for some seconds, and the page's scripts can say its + ROOM
+  // key was pressed, so one real press must not become a send for every find, again and again.
+  async 'a + ROOM key sends only so often'(M) {
+    const limit = M.roomLimit.roomKeyLimiter();
+    const flood = Array.from({ length: 30 }, (_, at) => limit.may(at % 2 ? 'https://a.org/1' : 'https://a.org/2', 1000));
+    assert.ok(flood.filter((each) => each === 'send').length === 1, `thirty at once send one (${flood.join(' ')})`);
+    assert.ok(limit.may('https://a.org/2', 5000) === 'sending', 'a find still unanswered is not sent again, however long it waits');
+    const later = [];
+    for (let at = 0; at < 300; at += 1) {
+      const now = 2000 + at * 100;
+      const verdict = limit.may(`https://b.org/${at}`, now);
+      if (verdict === 'send') (later.push(now), limit.answered(`https://b.org/${at}`));
+    }
+    assert.ok(later.every((now, at) => at === 0 || now - later[at - 1] >= 1000), `one a second at most (${later.join(' ')})`);
+    assert.ok(later.filter((now) => now <= 2000 + 20_000).length <= 6, `and a few in a while (${later.length} in 30 s)`);
+    assert.ok(later.length > 0 && later.length <= 12, `but not none (${later.length})`);
+    let sends = 0;
+    const either = M.roomLimit.roomKeyLimiter();
+    await Promise.all(Array.from({ length: 30 }, (_, at) => M.roomLimit.sendLimited(at % 2 ? 'https://c.org/1' : 'https://c.org/2', async () => ((sends += 1), { words: 'SENT', fault: false }), either, 1000)));
+    assert.equal(sends, 1, 'and a press from either eye goes through the same count');
+  },
 };
 
 const A = 'lib/web/public-address.js';
@@ -429,6 +450,7 @@ const G = 'lib/seeing/server/gate.js';
 const L = 'lib/seeing/server/limits.js';
 const W = 'lib/seeing/server/way-out.js';
 const K = 'lib/seeing/server/keep.js';
+const RL = 'lib/seeing/room-key-limit.js';
 /** One guard out at a time. `caught` is the case that must then fail. */
 const MUTANTS = [
   { name: 'loopback', file: A, find: "['127.0.0.0', 8],", put: '', caught: 'this machine, in every spelling' },
@@ -498,6 +520,10 @@ const MUTANTS = [
   { name: "a watcher's picture in the tray", file: R, find: "!== null ? null : sign(url.href, 'picture')", put: "=== undefined ? null : sign(url.href, 'picture')", caught: "a find's picture is never a watcher's" },
   { name: "a page's own player", file: R, find: "'data-see-player', ", put: '', caught: 'a + ROOM key only on a player the house found' },
   { name: "a watcher's frame as a player", file: R, find: 'if (watched || AD_BOX.test(', put: 'if (AD_BOX.test(', caught: 'a + ROOM key only on a player the house found' },
+  { name: 'a + ROOM key unanswered', file: RL, find: 'if (waiting.has(address))', put: 'if (false)', caught: 'a + ROOM key sends only so often' },
+  { name: 'a + ROOM key a second', file: RL, find: 'now - sent[sent.length - 1] < limit.gapMs', put: 'false', caught: 'a + ROOM key sends only so often' },
+  { name: 'a + ROOM key past the count', file: RL, find: "if (verdict !== 'send')", put: 'if (false)', caught: 'a + ROOM key sends only so often' },
+  { name: 'a + ROOM key a while', file: RL, find: 'if (sent.length >= limit.most)', put: 'if (false)', caught: 'a + ROOM key sends only so often' },
 ];
 
 // Timeouts don't hold the process open by themselves: without this, a case left hanging would end the run quietly, as if it had passed.

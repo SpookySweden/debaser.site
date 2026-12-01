@@ -160,6 +160,9 @@ export const COPY_FROM = '0.9.2';
 /** The first extension that lets the sound graph hear this tab after a press on its toolbar key (HEAR, decision 85). */
 export const HEAR_FROM = '0.9.3';
 
+/** The first extension that draws the `+ ROOM` keys in OWN EYE's frame (SPEC-browser-hooked-in.md, stage 3; UP NEXT's 0.9.6): an older copy is never asked, so it shows no dead key. */
+export const ROOM_KEYS_FROM = '0.9.6';
+
 const atLeast = (version: string, from: string): boolean => {
   const [a, b] = [version.split('.').map(Number), from.split('.').map(Number)];
   for (let at = 0; at < Math.max(a.length, b.length); at += 1) if ((a[at] ?? 0) !== (b[at] ?? 0)) return (a[at] ?? 0) > (b[at] ?? 0);
@@ -330,7 +333,11 @@ export const OWN_EYE_LENS: Record<string, 'standard' | 'reader' | 'xray' | 'lowf
 
 /** `worn`: the extension wears it; `house`: a lens only the house has (the page is left plain); `unheard`: the extension isn't answering. */
 export type OwnEyeWorn = 'worn' | 'house' | 'unheard';
-export type OwnEyeHold = { lens: (id: string) => OwnEyeWorn; release: () => void };
+/** What the `+ ROOM` keys in OWN EYE's frame look like and do; `on: false` takes them away. Colours as `#rrggbb`. */
+export type OwnEyeRoomKeys = { on: boolean; place: 'play' | 'queue'; ink: string; paper: string };
+export type OwnEyeHold = { lens: (id: string) => OwnEyeWorn; roomKeys: (look: OwnEyeRoomKeys) => void; release: () => void };
+/** A `+ ROOM` key pressed in the framed page (by the reader: the extension passes on only a trusted press there), and the words for it. */
+export type OwnEyeRoomKey = (href: string, address: string) => Promise<{ words: string; fault: boolean }>;
 
 type HeldPort = { onMessage: { addListener: (hear: (value: unknown) => void) => void }; onDisconnect: { addListener: (hear: () => void) => void }; postMessage: (message: unknown) => void; disconnect: () => void };
 /** Held again after the extension's worker restarts or updates (it forgets every hold then), at most this often and this many times running. */
@@ -338,9 +345,9 @@ const HELD_AGAIN_MS = 1500;
 const HELD_AGAIN_MOST = 5;
 
 /** BROWSER's page, held open to the extension while it is drawn: an added site may then be framed in its tabs. What a framed page says is a stranger's. */
-export function holdOwnEye(onAt: (href: string, title: string) => void, onErased: (href: string, selector: string) => void = () => undefined): OwnEyeHold {
+export function holdOwnEye(onAt: (href: string, title: string) => void, onErased: (href: string, selector: string) => void = () => undefined, onRoomKey: OwnEyeRoomKey | null = null): OwnEyeHold {
   const own = (globalThis as typeof globalThis & { chrome?: { runtime?: { connect?: (id: string, info: { name: string }) => HeldPort } } }).chrome?.runtime;
-  if (own?.connect === undefined && !isFirefox()) return { lens: () => 'unheard', release: () => undefined };
+  if (own?.connect === undefined && !isFirefox()) return { lens: () => 'unheard', roomKeys: () => undefined, release: () => undefined };
   const connect: (id: string, info: { name: string }) => HeldPort = own?.connect ?? (() => lineOverBridge());
   let port: HeldPort | null = null;
   let released = false;
@@ -348,6 +355,8 @@ export function holdOwnEye(onAt: (href: string, title: string) => void, onErased
   let again: ReturnType<typeof setTimeout> | null = null;
   // What the extension was last asked to wear: asked again once it is held again.
   let wearing: string | null = null;
+  // And the + ROOM keys it was last asked for.
+  let keys: OwnEyeRoomKeys | null = null;
   const hold = () => {
     again = null;
     try {
@@ -356,6 +365,21 @@ export function holdOwnEye(onAt: (href: string, title: string) => void, onErased
         if (field(value, 'see') === 'ready') {
           tries = 0;
           if (wearing !== null) held.postMessage({ see: 'lens', lens: wearing });
+          if (keys !== null) held.postMessage({ see: 'room-keys', ...keys });
+          return;
+        }
+        // A + ROOM key pressed on the framed page: only an address, and only a find BROWSER's tray holds is sent (the caller looks).
+        const address = field(value, 'address');
+        if (field(value, 'see') === 'room-key' && onRoomKey !== null) {
+          const at = field(value, 'href');
+          if (typeof address !== 'string' || !/^https?:\/\//i.test(address) || address.length > 4000 || typeof at !== 'string' || !/^https?:\/\//i.test(at) || at.length > 4000) return;
+          void onRoomKey(at, address).then((said) => {
+            try {
+              if (port === held) held.postMessage({ see: 'room-said', address, words: said.words.slice(0, 120), fault: said.fault });
+            } catch {
+              // Gone since: the key keeps saying SENDING..., and a press again asks again.
+            }
+          });
           return;
         }
         const href = field(value, 'href');
@@ -389,6 +413,14 @@ export function holdOwnEye(onAt: (href: string, title: string) => void, onErased
         return 'unheard';
       }
       return OWN_EYE_LENS[id] === undefined ? 'house' : 'worn';
+    },
+    roomKeys: (look) => {
+      keys = look;
+      try {
+        port?.postMessage({ see: 'room-keys', ...look });
+      } catch {
+        // Asked again once it is held again.
+      }
     },
     release: () => {
       released = true;

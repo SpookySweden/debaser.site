@@ -6,6 +6,7 @@ import { FRAME_SANDBOX, frameDocument, isSelector, readFrameMessage, type FrameA
 import type { Lens, LensSettings } from '../../lib/seeing/lenses/lens';
 import { reach, sealFiles } from '../../lib/seeing/server-engine';
 import { billboards, openBillboard } from '../../lib/seeing/billboards';
+import { sendLimited } from '../../lib/seeing/room-key-limit';
 import { subscribeToTheme, themeState } from '../../lib/ui/theme-slot';
 import { themeById } from '../../lib/ui/themes';
 
@@ -136,12 +137,16 @@ export default function SeeingViewport({ document: page, lens, settings, tools, 
           calls.current.onNotice('FORMS THAT SEND ARE NOT SENT FROM HERE: OPEN THE SOURCE');
           return;
         case 'room-key': {
-          // Only as the reader's own press: a page can say it too. And only what the tray already holds is sent (the caller looks).
+          // Only after a press in the page, and the page can say it too: a press anywhere in it counts for some seconds, so sends are
+          // limited as pages opened are (room-key-limit.ts). And only what the tray already holds is sent (the caller looks).
           const send = calls.current.onRoomKey;
           if (send === undefined) return;
           const { address } = message;
-          if (!justPressed(frame.current)) tell({ see: 'room-said', address, words: 'PRESS THE KEY ITSELF.', fault: true });
-          else void send(address).then((said) => tell({ see: 'room-said', address, ...said }));
+          if (!justPressed(frame.current)) {
+            tell({ see: 'room-said', address, words: 'PRESS THE KEY ITSELF.', fault: true });
+            return;
+          }
+          void sendLimited(address, () => send(address)).then((said) => tell({ see: 'room-said', address, ...said }));
           return;
         }
         case 'art':

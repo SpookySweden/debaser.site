@@ -1,7 +1,7 @@
 /*
  * BROWSER, the DEBASER SEEING MACHINE, Phase 1 (SPEC-seeing-machine.md, Luke 2026-11-23): the pure parts of the shell.
  * (scripts/drive-see.cjs drives the page itself in a browser, on every theme.)
- *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/doors.ts app/lib/seeing/room-keys.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/doors.ts app/lib/seeing/room-keys.ts app/lib/seeing/room-key-limit.ts app/lib/seeing/own-eye.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-seeing.cjs
  *
  * - an address: http and https only, no user names or passwords, no control characters, bare names get https, words are refused
@@ -434,6 +434,60 @@ assert.equal(takeAsked(), null, 'once');
   assert.match(viewport, /case 'room-key':[^]{0,500}justPressed\(frame\.current\)/, 'the site hears a key only as the reader\'s own press');
   assert.match(fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8'), /trayItemAt\(tray, at\)/, 'and sends only what the tray holds');
 }
+
+// The same key in OWN EYE's frame (the extension draws it from 0.9.6; the coordinator's review of da572f60): the site asks for the keys
+// on its held line and asks again once held again; a press comes back as only a web address from a web page, is answered on that line
+// in at most 120 characters, and an older copy is never asked. Both eyes share one limit: thirty presses at once send one.
+(async () => {
+  const OE = require(`${OUT}own-eye.js`);
+  const RL = require(`${OUT}room-key-limit.js`);
+  const WAY = require(`${OUT}way.js`);
+  assert.equal(OE.ROOM_KEYS_FROM, '0.9.6');
+  assert.equal(WAY.versionAtLeast('0.9.5', OE.ROOM_KEYS_FROM), false, '0.9.5 has no keys to draw');
+  assert.equal(WAY.versionAtLeast('0.9.6', OE.ROOM_KEYS_FROM), true);
+  const posted = [];
+  let hear = null;
+  globalThis.chrome = { runtime: { connect: () => ({ onMessage: { addListener: (heard) => (hear = heard) }, onDisconnect: { addListener: () => undefined }, postMessage: (message) => posted.push(message), disconnect: () => undefined }) } };
+  const presses = [];
+  const hold = OE.holdOwnEye(() => undefined, () => undefined, async (href, address) => (presses.push([href, address]), { words: 'IN YOUR QUEUE ✓'.padEnd(200, '!'), fault: false }));
+  hold.roomKeys({ on: true, place: 'queue', ink: '#111111', paper: '#eeeeee' });
+  assert.deepEqual(posted.pop(), { see: 'room-keys', on: true, place: 'queue', ink: '#111111', paper: '#eeeeee' }, 'the keys asked for on the held line');
+  hear({ see: 'ready' });
+  assert.deepEqual(posted.filter((message) => message.see === 'room-keys').length, 1, 'and asked again once the extension is held again');
+  posted.length = 0;
+  for (const bad of [{ see: 'room-key', address: 'javascript:alert(1)', href: 'https://p.org/' }, { see: 'room-key', address: `https://y.org/${'x'.repeat(5000)}`, href: 'https://p.org/' }, { see: 'room-key', address: 'https://y.org/a.mp4' }, { see: 'room-key', address: 5, href: 'https://p.org/' }, { see: 'room-key', address: 'https://y.org/a.mp4', href: 'see:kept/1' }]) hear(bad);
+  hear({ see: 'room-key', address: 'https://www.youtube.com/embed/aqz-KE-bpKQ', href: 'https://p.org/' });
+  await new Promise((done) => setTimeout(done, 0));
+  assert.deepEqual(presses, [['https://p.org/', 'https://www.youtube.com/embed/aqz-KE-bpKQ']], `only a web address from a web page is a press (${JSON.stringify(presses).slice(0, 200)})`);
+  assert.equal(posted.length, 1, 'answered once');
+  assert.equal(posted[0].see, 'room-said');
+  assert.equal(posted[0].address, 'https://www.youtube.com/embed/aqz-KE-bpKQ');
+  assert.ok(posted[0].words.length === 120 && posted[0].fault === false, 'in at most 120 characters');
+  hold.release();
+  posted.length = 0;
+  const older = OE.holdOwnEye(() => undefined, () => undefined, null);
+  hear({ see: 'room-key', address: 'https://www.youtube.com/embed/aqz-KE-bpKQ', href: 'https://p.org/' });
+  await new Promise((done) => setTimeout(done, 0));
+  assert.ok(presses.length === 1 && posted.length === 0, 'with no answerer (an older copy) a press is nothing');
+  older.release();
+  delete globalThis.chrome;
+
+  const limiter = RL.roomKeyLimiter();
+  let sends = 0;
+  const answers = await Promise.all(Array.from({ length: 30 }, (_, at) => RL.sendLimited(at % 2 ? 'https://a.org/1' : 'https://a.org/2', async () => ((sends += 1), { words: 'SENT', fault: false }), limiter, 1000)));
+  assert.equal(sends, 1, 'thirty presses at once send one');
+  assert.ok(answers.filter((each) => each.fault && Object.values(RL.ROOM_KEY_HELD).includes(each.words)).length === 29, 'the rest say why not');
+  const failing = await RL.sendLimited('https://a.org/3', async () => { throw new Error('gone'); }, limiter, 5000).catch(() => 'threw');
+  assert.equal(failing, 'threw');
+  assert.notEqual(limiter.may('https://a.org/3', 9000), 'sending', 'a send that failed holds its find no longer');
+  const viewportSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingViewport.tsx'), 'utf8');
+  const machineSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8');
+  assert.ok(/sendLimited\(address, /.test(viewportSource) && /sendLimited\(at, /.test(machineSource) && !/roomKeyLimiter\(/.test(viewportSource + machineSource), 'both eyes go through the one shared count');
+  assert.match(machineSource, /ownKeysFit = extension === 'current' && versionAtLeast\(extensionHas\.version, ROOM_KEYS_FROM\)/, 'the keys asked of the extension only from 0.9.6');
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
 
 /* ------------------------------------------------------------------ Phase 5: history and TRAIL */
 const NOW = 1_800_000_000_000;

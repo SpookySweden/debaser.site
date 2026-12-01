@@ -30,6 +30,8 @@ import { shortName } from '../../lib/seeing/address';
 import { trayItemAt, trayOf } from '../../lib/seeing/media';
 import { hostOfAddress, roomKeysOff, roomKeysOffOnServer, roomKeysOn, subscribeToRoomKeys } from '../../lib/seeing/room-keys';
 import { sendFind } from '../../lib/seeing/send-find';
+import { sendLimited } from '../../lib/seeing/room-key-limit';
+import { themeById } from '../../lib/ui/themes';
 import { subscribeToTrayPlace, trayPlace, trayPlaceOnServer } from '../../lib/seeing/tray-place';
 import { dialOf, dialTo } from '../../lib/seeing/time';
 import { addTab, canGoBack, canGoForward, closeTab, frontTab, showTab, step, stopOf, TABS_MOST, visit, withDraft, withAddress, withLens, withTitle, type Tabs } from '../../lib/seeing/tabs';
@@ -43,7 +45,7 @@ import { keptPage, keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKep
 import { partOf, type FrameScroll } from '../../lib/seeing/frame';
 import { engineFor } from '../../lib/seeing/engines';
 import { extensionState, extensionStateOnServer, lookForExtension, subscribeToExtension } from '../../lib/seeing/extension-store';
-import { COPY_FROM, holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeBack, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeReal, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold, type RealTrip } from '../../lib/seeing/own-eye';
+import { COPY_FROM, ROOM_KEYS_FROM, holdOwnEye, openInOwnEye, openOwnEyeSites, ownEyeBack, ownEyeErase, ownEyeHas, ownEyeKeep, ownEyeMedia, ownEyeReal, ownEyeSelection, ownEyeWatchers, ownEyeWords, tellOwnEyeTheme, type OwnEyeHold, type RealTrip } from '../../lib/seeing/own-eye';
 import { chooseNewPages, lensForPage, newPagesChoice, newPagesOnServer, subscribeToNewPages } from '../../lib/seeing/new-pages';
 import { dontAskAgain, notAskedAgain, notAskedAgainOnServer, offerFor, subscribeToEyeChoice } from '../../lib/seeing/eye-choice';
 import { houseIsShut, pickWay, REAL_FROM, subscribeToWays, versionAtLeast, wayFor, wayMemory, wayMemoryOnServer, wayPicked, type WayPick } from '../../lib/seeing/way';
@@ -675,16 +677,19 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   // While OWN EYE shows pages here: held open to the extension, which says where a framed page got to.
   const [framedAt, setFramedAt] = useState<{ key: string; href: string; title: string } | null>(null);
   const holdRef = useRef<OwnEyeHold | null>(null);
+  // The + ROOM keys in OWN EYE's frame need the extension's 0.9.6: an older copy is never asked for them, so it shows no dead key.
+  const ownKeysFit = extension === 'current' && versionAtLeast(extensionHas.version, ROOM_KEYS_FROM);
+  const ownRoomKey = useRef<(address: string) => Promise<{ words: string; fault: boolean }>>(async () => ({ words: 'NOT READY YET.', fault: true }));
   useEffect(() => {
     if (!(ownAsked && extension === 'current')) return;
-    // (ERASE's press on the framed page comes back the same way: BROWSER keeps the list, as for a page from the house.)
-    const hold = holdOwnEye((href, title) => setFramedAt({ key, href, title }), erase);
+    // (ERASE's press on the framed page comes back the same way: BROWSER keeps the list, as for a page from the house; and a + ROOM key's.)
+    const hold = holdOwnEye((href, title) => setFramedAt({ key, href, title }), erase, ownKeysFit ? (href, address) => ownRoomKey.current(address) : null);
     holdRef.current = hold;
     return () => {
       holdRef.current = null;
       hold.release();
     };
-  }, [ownAsked, extension, key]);
+  }, [ownAsked, extension, key, ownKeysFit]);
   // Where the page OWN EYE shows here got to, by a link followed inside it: the address box follows it (the frame is not reloaded; GO there
   // makes it a stop of the tab's own).
   const followed = now.state === 'elsewhere' && framedAt !== null && framedAt.key === key ? boxAddress(framedAt.href) : null;
@@ -794,6 +799,22 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
     const item = trayItemAt(tray, at);
     return item === null ? { words: "NOT IN THIS PAGE'S MEDIA.", fault: true } : sendFind(item, trayPlace() ?? 'queue', userId);
   }, [tray, userId]);
+  // The same keys in OWN EYE's frame (the extension draws them, 0.9.6): the same place, colours and per-site switch, and a press there
+  // goes through the same limit and the same tray look-up. The tray is asked of the extension at the press, open or not.
+  useEffect(() => {
+    ownRoomKey.current = (at) =>
+      sendLimited(at, async () => {
+        const found = await ownEyeMedia();
+        const item = found === null ? null : trayItemAt(trayOf([...sent, ...found.map((each) => ({ address: each.address, title: each.title, from: 'link' as const, seconds: null }))]), at);
+        return item === null ? { words: "NOT IN THIS PAGE'S MEDIA.", fault: true } : sendFind(item, trayPlace() ?? 'queue', userId);
+      });
+  }, [sent, userId]);
+  const ownKeysSite = ownHref === null ? null : hostOfAddress(ownHref);
+  const ownKeysOn = ownKeysSite !== null && roomKeysOn(keysOff, ownKeysSite);
+  const { ink: keysInk, paper: keysPaper } = themeById(themeId).tokens;
+  useEffect(() => {
+    if (ownKeysFit && ownKeysSite !== null) holdRef.current?.roomKeys({ on: ownKeysOn, place: placeNow, ink: keysInk, paper: keysPaper });
+  }, [ownKeysFit, ownKeysSite, ownKeysOn, placeNow, keysInk, keysPaper, key]);
   const ownWatching = now.state === 'elsewhere' && tab.lens === 'watchers';
   const [ownWatchers, setOwnWatchers] = useState<{ at: string; hosts: { host: string; count: number }[] | null } | null>(null);
   useEffect(() => {
@@ -1318,7 +1339,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         ) : null}
         {keeping && outside && seen !== null ? <SeeingKeep key={`keep ${key}`} address={address} owner={owner} selected={selected.key === key ? selected.text : ''} onOpen={go} onClose={() => setKeeping(false)} /> : null}
         {/* (The start, the refusal and the busy view each fill what the tray leaves, so it needs no spacer.) */}
-        {trayOpen && (seen !== null || sent.length > 0 || ownHref !== null) ? <SeeingTray items={ownTray} keysSite={ownHref === null ? keysHost : null} /> : null}
+        {trayOpen && (seen !== null || sent.length > 0 || ownHref !== null) ? <SeeingTray items={ownTray} keysSite={ownHref === null ? keysHost : ownKeysFit ? ownKeysSite : null} /> : null}
       </div>
 
       <p role="status" className={`my-1 max-w-full truncate tabular-nums ${fault ? FAULT : 'text-label text-ink'}`} data-seeing-status>

@@ -31,7 +31,7 @@ export const HOOK = String.raw`(function (config) {
     else if (data.see === 'find' && typeof data.index === 'number') { mark(Array.isArray(tools.marks) ? tools.marks : []); if (marked[data.index]) find_(marked[data.index]); event.stopImmediatePropagation(); }
     else if (data.see === 'scrollTo' && typeof data.y === 'number') { scrollTo_(data); event.stopImmediatePropagation(); }
     else if (data.see === 'art' && Array.isArray(data.pieces)) { hang(data.pieces); event.stopImmediatePropagation(); }
-    else if (data.see === 'room-said' && typeof data.address === 'string' && typeof data.words === 'string') { roomSaid[data.address] = { words: data.words.slice(0, 120), fault: data.fault === true }; roomKeys.forEach(function (key) { if (key.getAttribute('data-address') === data.address) dressKey(key); }); event.stopImmediatePropagation(); }
+    else if (data.see === 'room-said' && typeof data.address === 'string' && typeof data.words === 'string') { event.stopImmediatePropagation(); roomSaid[data.address] = { words: data.words.slice(0, 120), fault: data.fault === true }; roomKeys.forEach(function (key) { if (key.getAttribute('data-address') === data.address) dressKey(key); }); }
   }, true);
 
   /* --- lens tools ---------------------------------------------------------------------------------------------------
@@ -391,7 +391,8 @@ export const HOOK = String.raw`(function (config) {
   /* --- + ROOM ------------------------------------------------------------------------------------------------------
      A key on the corner of each big video or player the house drew (SPEC-browser-hooked-in.md, stage 3): always shown, one press sends that
      find where the MEDIA tray's line says. Ours, put outside the page's body, so no lens, GLASS or X-RAY takes it for the page's. What a
-     press sends is only an address: the site sends a find only if its tray already holds it, and only on the reader's press. */
+     press sends is only an address: the site sends a find only if its tray already holds it, only after a press in the page (the page's
+     scripts share this world and can say it too), and only so often (room-key-limit.ts). */
   // The site's own colours and face, as it sends them: anything else is not written into a style.
   var roomKeys = [], roomSaid = {}, roomTimers = [], COLOUR = /^#[0-9a-f]{6}$/i, FACE = /^[\w\s"',.-]{1,200}$/;
   function mediaAddress(element) {
@@ -402,6 +403,8 @@ export const HOOK = String.raw`(function (config) {
   }
   function dressKey(key) {
     var look = tools.roomKeys, address = key.getAttribute('data-address'), said = roomSaid[address] || null;
+    // Switched off, and the keys not yet taken away: an answer arriving then changes nothing.
+    if (!look) return;
     var ink = COLOUR.test(look.ink) ? look.ink : 'CanvasText', paper = COLOUR.test(look.paper) ? look.paper : 'Canvas';
     var fault = said !== null && said.fault, right = Number(key.getAttribute('data-right')), wide = Number(key.getAttribute('data-wide'));
     key.textContent = said !== null ? said.words : '+ ROOM';

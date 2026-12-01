@@ -83,8 +83,17 @@ suggestion (the top find is shown first and big; the rest are a list).
 - In BROWSER's own copy of a page (the house rendering), a small `+ ROOM` key sits on the corner of each big video or
   player (wider than about 200 px), always visible, not only on hover (rules 8, 11). It presses the same remembered
   place as the tray. Small media get none (the tray has them).
+- What holds (the coordinator's review of da572f60, 2026-12-01): a key sends only a find the tray already holds, only after
+  a press in the page (a press anywhere in it counts for a few seconds, and the page's own scripts can say "pressed" too, so
+  this is not "only a press on the key"), and only so often: one send per find while its first is unanswered, one a second,
+  six in 20 s for everything the tab shows (`app/lib/seeing/room-key-limit.ts`); over it the key says so and nothing goes.
+  Known risk, told to Luke by the coordinator: with the tray's line on PLAY, one press anywhere in a page lets that page put
+  one video of its own tray on in the room.
 - In the extension's reader the same key needs the extension: the exact change is sent to the coordinator for UP NEXT's
-  lane.
+  lane (`I:\DEBASER\sessions\handovers\browser-stage3-extension-ask.md`; it ships in 0.9.6). The site's side asks for the
+  keys on its held line (`room-keys`: on, place, ink, paper), answers a press (`room-key`) with `room-said` through the
+  same limit and the same tray look-up as the house's key (the tray asked of the extension at the press), and asks
+  nothing of a copy older than 0.9.6 (`ROOM_KEYS_FROM`), so an older one shows no dead key.
 
 ### Stage 4: BROWSER's finds in the MEDIA feed and UP NEXT
 - In MEDIA (and FOR YOU), a lane `FROM YOUR BROWSING` for the signed-in person only, while their switch is on: videos and

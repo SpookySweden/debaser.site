@@ -1097,6 +1097,29 @@ async function roomkeys(browser) {
     ok(/QUEUE ✓|ON YOUR LIST/.test(answered), `one press on the key queues it, and the key says so (${answered})`);
     ok((await page.locator('[data-seeing-address]').inputValue()).includes('/players'), 'the press is the key\'s, not the player\'s link under it');
 
+    // One real press anywhere in the page counts for some seconds, and the page's scripts can say "pressed" themselves: thirty of
+    // them, for both finds, send at most the limit's few (room-key-limit.ts). Every answer is written on its key once, so the words
+    // written are counted there (the house's script stops each answer before the page's own listeners).
+    await page.waitForTimeout(1200);
+    const flooder = await frameOf(page);
+    await flooder.evaluate(() => {
+      window.__said = [];
+      new MutationObserver((changes) => {
+        for (const change of changes) {
+          if (change.target.localName === 'see-room-key' && change.addedNodes.length > 0) window.__said.push({ words: change.addedNodes[0].textContent });
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    await inside(page).locator('body').click({ position: { x: 4, y: 4 } });
+    await flooder.evaluate((site) => {
+      for (let at = 0; at < 30; at += 1) parent.parent.postMessage({ see: 'room-key', address: at % 2 ? `${site}/clip.mp4` : 'https://www.youtube.com/embed/aqz-KE-bpKQ' }, '*');
+    }, site);
+    for (let i = 0; i < 48 && (await flooder.evaluate(() => window.__said.length)) < 30; i += 1) await page.waitForTimeout(250);
+    const flood = await flooder.evaluate(() => window.__said.map((each) => each.words));
+    const held = flood.filter((words) => /STILL SENDING|TOO MANY AT ONCE/.test(words)).length;
+    const sentInFlood = flood.filter((words) => !/PRESS THE KEY ITSELF|STILL SENDING|TOO MANY AT ONCE/.test(words)).length;
+    ok(held >= 24 && sentInFlood >= 1 && sentInFlood <= 6, `one press in the page and thirty said by its scripts: ${sentInFlood} sent, ${held} held (at most 6 sent; ${JSON.stringify([...new Set(flood)])})`);
+
     // The tray says what the keys do, and takes them off this site.
     await page.locator('[data-seeing-media-key]').click();
     const line = page.locator('[data-tray-room-keys]');
