@@ -87,6 +87,9 @@ suggestion (the top find is shown first and big; the rest are a list).
   a press in the page (a press anywhere in it counts for a few seconds, and the page's own scripts can say "pressed" too, so
   this is not "only a press on the key"), and only so often: one send per find while its first is unanswered, one a second,
   six in 20 s for everything the tab shows (`app/lib/seeing/room-key-limit.ts`); over it the key says so and nothing goes.
+  Known (2026-12-01, the coordinator's question on stage 5): a send unanswered after 15 s frees its find and the key says PRESS
+  AGAIN; if the first send then lands late, the second press adds the same find again. Nothing refuses it (the queue takes what
+  it is given), so it can be in the room or queue twice; rare (an answer later than 15 s), and taken out by hand.
   Known risk, told to Luke by the coordinator: with the tray's line on PLAY, one press anywhere in a page lets that page put
   one video of its own tray on in the room.
 - In the extension's reader the same key needs the extension: the exact change is sent to the coordinator for UP NEXT's
