@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { isLoopbackAddress } from './wire';
+import { TUNNEL_HEADERS, cameThroughTunnel, forwardedForAsSent } from '../net/visitor-address';
 
 /**
  * SCREENS on the site's server (SPEC-screens.md, phase 3, first slice): the owner's PC screen in his own room.
@@ -217,7 +218,7 @@ export async function ownerIsAsking(request: Request, deps: ScreensDeps): Promis
  */
 export const HEADLESS_KEY_HEADER = 'x-debaser-remote-key';
 /** Headers Cloudflare adds to every request through the tunnel; any one of them means "from outside". */
-export const CLOUDFLARE_HEADERS = ['cf-connecting-ip', 'cf-connecting-ipv6', 'cf-ray', 'cf-ipcountry', 'cf-visitor', 'cf-warp-tag-id', 'cf-pseudo-ipv4', 'cdn-loop'];
+export const CLOUDFLARE_HEADERS = TUNNEL_HEADERS;
 /** Longer than any key this tool makes (43 or 64 letters); a longer header is refused before it is hashed. */
 const MOST_KEY_LETTERS = 256;
 
@@ -243,10 +244,10 @@ export function headlessIsAsking(request: Request, env: ScreensEnv): boolean {
   const hash = headlessKeyHash(env);
   if (hash === null) return false;
   const headers = request.headers;
-  if (CLOUDFLARE_HEADERS.some((name) => headers.has(name))) return false;
+  if (cameThroughTunnel(headers)) return false;
   if (headers.has('sec-fetch-site')) return false;
   if (!isLoopbackHost(hostNameOf(headers.get('host') ?? ''))) return false;
-  if (!isLoopbackAddress(headers.get('x-forwarded-for') ?? '')) return false;
+  if (!isLoopbackAddress(forwardedForAsSent(headers))) return false;
   const given = headers.get(HEADLESS_KEY_HEADER) ?? '';
   if (given.length === 0 || given.length > MOST_KEY_LETTERS) return false;
   return timingSafeEqual(createHash('sha256').update(given, 'utf8').digest(), hash);
