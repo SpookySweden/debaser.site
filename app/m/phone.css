@@ -702,3 +702,150 @@ a.phone-choice {
   overflow-y: auto;
   white-space: pre-line;
 }
+
+/* MY MUSIC (step 5): the tabs strip, NOW PLAYING, the QUEUE with its handles, FILES AUDIO. */
+.phone-music-tabs {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-music-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.phone-music-line {
+  margin-bottom: calc(var(--spacing) * 3);
+  font-size: var(--text-label);
+}
+
+.phone-music-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-now-art {
+  display: flex;
+  justify-content: center;
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-now-title {
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  color: var(--color-accent-ink);
+  text-align: center;
+}
+
+.phone-now-credit {
+  margin-bottom: calc(var(--spacing) * 3);
+  font-size: var(--text-base);
+  text-align: center;
+}
+
+.phone-now-seek {
+  width: 100%;
+  min-height: var(--spacing-tap);
+  accent-color: var(--color-accent-ink);
+}
+
+.phone-now-clock {
+  margin-bottom: calc(var(--spacing) * 3);
+  font-size: var(--text-label);
+  text-align: center;
+}
+
+.phone-now-transport {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-now-play {
+  color: var(--color-ink-plate);
+  background: var(--color-sun);
+}
+
+.phone-queue-now {
+  margin-bottom: calc(var(--spacing) * 2);
+  font-size: var(--text-label);
+  font-weight: bold;
+}
+
+.phone-queue-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  min-height: var(--spacing-tap);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+  border-top: var(--border-width-line) solid transparent;
+}
+
+/* The dragged row stays where it was, faint; a line shows where it will land. */
+.phone-queue-row[data-queue-moving] {
+  opacity: 0.4;
+}
+
+.phone-queue-row[data-queue-drop='above'] {
+  border-top-color: var(--color-accent-ink);
+}
+
+.phone-queue-drop-end {
+  border-top: var(--border-width-line) solid var(--color-accent-ink);
+}
+
+.phone-queue-handle {
+  flex-shrink: 0;
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  font-size: var(--text-heading);
+  color: var(--color-ink);
+  touch-action: none;
+  cursor: grab;
+}
+
+.phone-queue-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+}
+
+.phone-queue-keys {
+  display: flex;
+  flex-shrink: 0;
+  gap: calc(var(--spacing) * 1);
+}
+
+.phone-files-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 1) 0;
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-files-row[data-playing] .phone-files-title {
+  color: var(--color-accent-ink);
+}
+
+.phone-files-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.phone-files-title {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.phone-files-credit,
+.phone-files-said {
+  font-size: var(--text-label);
+}

@@ -23,7 +23,7 @@ function stub(path, exports) {
 /* --- the fakes, changed per test ------------------------------------------------------------------- */
 let pathname = '/m';
 let auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
-let player = { track: undefined, playing: false, queue: [], index: 0 };
+let player = { track: undefined, playing: false, queue: [], index: 0, upNext: [] };
 let profile = { read: true, profile: { privacySeen: false, visibility: { bio: true, music: false } } };
 let unread = 0;
 const PRIVACY_SWITCHES = [
@@ -88,7 +88,9 @@ const test = (name, fn) => {
 test('shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME marked here on /m', () => {
   pathname = '/m';
   const html = draw(el(PhoneShell, null, el('p', { id: 'inside' }, 'INSIDE')));
-  assert.match(html, /href="\/forum\?music=1"[^>]*>MY MUSIC</,'a key for a place not built yet goes to its desktop page');
+  assert.match(html, /href="\/stream"[^>]*>STREAM</, 'a key for a place not built yet goes to its desktop page');
+  // Step 5: MY MUSIC is built, so its key opens the phone screen.
+  assert.match(html, /href="\/m\/music"[^>]*>MY MUSIC</, 'MY MUSIC goes to its phone screen');
   assert.deepEqual(texts(html, 'phone-thumb-key'), ['HOME', 'MEDIA', 'STREAM', 'MY MUSIC', 'FORUM']);
   assert.match(html, /aria-current="page"[^>]*>HOME</);
   assert.match(html, /id="inside"/, 'the screen is drawn inside the shell');
@@ -123,15 +125,19 @@ test('shell: signed out, the top line says SIGN IN; signed in, it names the acco
 });
 
 test('mini-player: nothing with no song; with one, its title and PLAY, and the keys carry words', () => {
-  player = { track: undefined, playing: false, queue: [], index: 0 };
+  player = { track: undefined, playing: false, queue: [], index: 0, upNext: [] };
   assert.equal(draw(el(MiniPlayer)), '');
   const track = { title: 'A SONG', credit: 'SOMEONE', src: 'x' };
-  player = { track, playing: false, queue: [track, track], index: 0 };
+  player = { track, playing: false, queue: [track], index: 0, upNext: [] };
   const html = draw(el(MiniPlayer));
   assert.match(html, /A SONG/);
   assert.match(html, />PLAY</);
   assert.equal(allExplained(html, 'mini-player'), 2);
-  player = { track: undefined, playing: false, queue: [], index: 0 };
+  // NEXT: still with nothing after this song; free while the queue (UP NEXT) holds one, not only the shelf.
+  assert.match(html, /aria-label="Next"[^>]*disabled/);
+  player = { track, playing: false, queue: [track], index: 0, upNext: [{ key: 'q1' }] };
+  assert.doesNotMatch(draw(el(MiniPlayer)), /aria-label="Next"[^>]*disabled/);
+  player = { track: undefined, playing: false, queue: [], index: 0, upNext: [] };
 });
 
 /* --- PRIVACY ------------------------------------------------------------------------------------------ */

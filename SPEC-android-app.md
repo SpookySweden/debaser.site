@@ -107,6 +107,9 @@ What it means on the site (the rule: `app/lib/phone/forward.ts`, `layout-choice.
   2026-12-01: it shows at every width and moves only rows already past the fold), its sentences in each key's EXPLAIN
   words; the full sentences on the phone's SETTINGS. Its keys read `[ AUTO ] [ PHONE ] [ DESKTOP ]`, named in full for a
   screen reader: the full three wrapped in the 384px window (default, Luke may change).
+- R8 MY MUSIC on the phone (step 5) is for listening: FILES AUDIO plays and queues the site's songs; uploading and
+  folders stay on the desktop FILES page. PLAYLISTS, RADI-OH, HISTORY and MY MUSIC are the desktop windows' own insides,
+  at the desktop's key size, so they never drift apart (a phone-sized redraw is a later polish).
 
 ## FEATURE INVENTORY: where every desktop feature stands on the phone (kept current; "feature complete" is judged here)
 The 43 features of the scout's inventory (`I:\DEBASER\sessions\scouts\R1130-71-inventory.md`; the desktop drawing to
@@ -123,9 +126,9 @@ Last updated 2026-12-01 (R1201-18).
 | 4 | Letters | desktop page for now; step 8 |
 | 5 | Notifications and presence | on the phone: the bell's count. Phone pings: NEEDS LUKE (a new database table, D3) |
 | 6 | Moderation | desktop page for now; step 8 |
-| 7 | Player bar, the one audio element | on the phone: the mini-player. The full player: NEXT, step 5 |
-| 8 | MY MUSIC, library, FILES audio | NEXT, step 5 |
-| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | the queue sheet from MEDIA's QUEUE key; the rest NEXT, step 5 |
+| 7 | Player bar, the one audio element | DONE (step 5): the mini-player, and NOW PLAYING on `/m/music` (scrub, back, play/pause, skip, LOOP, the heart, UP NEXT) |
+| 8 | MY MUSIC, library, FILES audio | DONE (step 5): the MY MUSIC and FILES AUDIO tabs; uploading stays on the desktop (R8) |
+| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | DONE (step 5): tabs of `/m/music`; QUEUE reorders by handles, ▲ ▼ and ×. HISTORY's PLAY on a video waits for ROOMS (step 6) |
 | 10 | Stream rooms, watch together | NEXT, step 6 |
 | 11 | STREAM page | NEXT, step 6 |
 | 12 | SCREENS / REMOTE | NEXT, step 6 (sharing a phone's screen may stay desktop-only: said there) |

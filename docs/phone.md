@@ -117,9 +117,9 @@ router) and tests what it draws, including that every key carries its words for 
 | 4 | Letters | 8 | none yet | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
 | 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
 | 6 | Moderation | 8 | none yet | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
-| 7 | Player bar, the one audio element | 5 | mini-player | `MusicPlayer.tsx`, `CompactBar` |
-| 8 | MY MUSIC, library, FILES audio | 5 | card | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
-| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | 5 | card | `QueueWindow.tsx`, `QueueHalf`, `QueuePlaylists` |
+| 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
+| 8 | MY MUSIC, library, FILES audio | 5 | `/m/music`: MY MUSIC and FILES AUDIO tabs (step 5); uploading stays on the desktop | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
+| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | 5 | `/m/music` tabs; QUEUE reorders by handles (step 5) | `QueueWindow.tsx`, `QueueHalf`, `QueuePlaylists` |
 | 10 | Stream rooms, watch together | 6 | none yet | `WatchWindow.tsx`, `WatchRoom.tsx`, `RoomScreen`, `RoomCanvas` |
 | 11 | STREAM page | 6 | card | `CytubePage.tsx`, `CytubeLayout`, `CytubeLiveStreams` |
 | 12 | SCREENS / REMOTE | 6 | none yet | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
@@ -231,6 +231,24 @@ router) and tests what it draws, including that every key carries its words for 
   any of those desktop lines change, carry the change over. `scripts/drive-phone-media.cjs` holds the copy to the
   desktop: both pages, the same recorded answers, the first dozen ids in the same order.
 
+## MY MUSIC (step 5, `/m/music`)
+- **One screen, seven tabs**, the tab in the address (`?tab=queue`; `app/lib/phone/music/tabs.ts`): NOW PLAYING (the
+  bare address), QUEUE, PLAYLISTS, RADI-OH, HISTORY, MY MUSIC, FILES AUDIO. The HOME tiles MY MUSIC and QUEUE, the
+  thumb bar's MY MUSIC and the music bar's title all open it; `/m/queue` opens the QUEUE tab.
+- **Drawn for the phone:** NOW PLAYING (`PhoneNowPlaying.tsx`: a slot for Luke's drawing, title, credit, where it was
+  heard, a scrub bar, ◀◀ PLAY/PAUSE ▶▶, LOOP, the heart where the desktop bar draws one, UP NEXT: n), QUEUE
+  (`PhoneQueue.tsx`) and FILES AUDIO (`PhoneFilesAudio.tsx`: the catalogue's songs, PLAY and QUEUE, thirty a screen).
+- **The desktop's own insides** (no window frame; they already lay out for a narrow screen): PLAYLISTS is
+  `QueuePlaylists`, RADI-OH `RadioLoops`, HISTORY `HistoryLog` (from `HistoryWindow.tsx`), MY MUSIC `PersonalLibrary`.
+  Not edited from this lane. Their keys are the desktop's size, smaller than the phone's 44 px; HISTORY's PLAY on a
+  video puts it in your room, which the phone draws from step 6 (until then nothing shows on the phone for it).
+- **QUEUE** is your own room's queue, the same copy the desktop's QUEUE window and the music bar read; in a live room,
+  that room's. Each row still to play has a handle (≡: hold and drag; the arrow keys with a keyboard), ▲ ▼ and ×; the
+  moves are the desktop's (`placeInQueue`, `moveInQueue`, the room's repository). A series that has started keeps
+  its next episodes on top, as on the desktop. Signed out it is kept in this browser, with LOG IN.
+- **The music bar** (`MiniPlayer.tsx`): its NEXT works while your queue has something next, not only the shelf.
+- **Not on the phone yet:** uploading and folders in FILES (the desktop page; default, Luke may change: SPEC R8).
+
 ## Drawings Luke makes (placeholders now; no art drawn by code)
 Each slot shows an empty dithered square until its file exists (`PhoneArtSlot.tsx`, which asks for the file only once
 `next.config.ts` has seen it on disk, so a missing drawing costs no failed load). Draw at the size below; the screen
@@ -240,9 +258,9 @@ shows it smaller.
 |---|---|---|---|
 | `assets/phone/tile-<key>.png` | a HOME tile's picture, one per destination (keys in `destinations.ts`: `forum`, `web`, `cytube`, `mymusic`, `queue`, `comms`, `search`, `desk`, `files`, `users`, `arcade`, `account`, `settings` and the other modules) | 144x144 | 48x48 |
 | `assets/phone/desktop-only.png` | the picture on the "desktop only for now" card | 480x480 | 160x160 |
+| `assets/phone/now-playing.png` | the picture over the song's name on NOW PLAYING (MY MUSIC) | 480x480 | 160x160 |
 
-Not yet wired (their screens come later): the word mark at the top of HOME (720x160), the stand-in cover when a track
-has none (600x600), and the app icon, its layers and the splash for the install file (step 7).
+Not yet wired (their screens come later): the word mark at the top of HOME (720x160), and the app icon, its layers and the splash for the install file (step 7).
 
 Not done on purpose: the slots are not in the shared art list (`ART_SLOTS` in `app/lib/ui/art/slots.ts`, seam S5).
 That file is shared by every lane, and the phone's slots work without it; adding them is a one-line change per slot
@@ -288,5 +306,14 @@ whenever the art registry should list them.
   card of each kind and the sheets in `Temp/check-phone-media-render.cjs`, a server render with the feed faked (red
   first: the KINO filter undone was caught). MEDIA wears the phone's frame like every phone screen: `PhoneScreen` with
   `fill` (the screen fills the room between the bars and only the cards scroll).
+- Step 5 (2026-12-01, mock server, `scripts/drive-phone-music.cjs`, 57 of 57): in a touch browser at 390 and 360 wide,
+  every tab of `/m/music` draws, with no sideways scroll and every phone key at least 44 px; FILES AUDIO lists the four
+  drive songs, PLAY plays one (NOW PLAYING and the music bar name it), QUEUE three lands them in that order on the QUEUE
+  tab; a row dragged by its handle above the first lands first (a line shows where), the order survives a reload, ▼ and ×
+  work; the music bar's NEXT plays the queue's first and the queue moves up (red first: the first QUEUE key queued by
+  file id and NEXT passed the song over); `/m/queue` forwards to the QUEUE tab; the music bar's title and the thumb
+  bar's MY MUSIC open the screen. `Temp/check-phone-music-render.cjs` holds the screen in a server render (16 tests).
+  The art slots: `Temp/check-phone-art.cjs` (red first) proves a picture placed at `assets/phone/tile-<key>.png`, the
+  NOW PLAYING and DESKTOP ONLY files turns its slot on, from the keys `next.config.ts` watches (they must match HOME's).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

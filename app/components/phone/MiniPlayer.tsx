@@ -11,7 +11,7 @@ import { destination, placeHref } from '../../lib/phone/destinations';
  * PLAYING and the queue live (step 5).
  */
 export default function MiniPlayer() {
-  const { track, playing, toggle, next, queue, index } = useMusicPlayer();
+  const { track, playing, toggle, next, queue, index, upNext } = useMusicPlayer();
   if (track === undefined) return null;
   const music = destination('mymusic');
 
@@ -24,7 +24,7 @@ export default function MiniPlayer() {
       <button type="button" className="phone-mini-key" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} data-explain="Pauses the song that is playing, or carries on playing it from where it stopped.">
         {playing ? 'PAUSE' : 'PLAY'}
       </button>
-      <button type="button" className="phone-mini-key" onClick={next} aria-label="Next" data-explain="Skips to the next song in your queue." disabled={index >= queue.length - 1}>
+      <button type="button" className="phone-mini-key" onClick={next} aria-label="Next" data-explain="Skips to the next song in your queue." disabled={upNext.length === 0 && index >= queue.length - 1}>
         NEXT
       </button>
     </section>

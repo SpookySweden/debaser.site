@@ -71,7 +71,7 @@ const WINDOWS = {
   queue: 'queue',
   desk: 'desk',
   arcade: 'arcade',
-  history: 'later: MUSIC (step 5, HISTORY tab)',
+  history: 'mymusic',
   watch: 'later: ROOMS (step 6)',
   letter: 'later: SOCIAL (step 8, LETTERS)',
   'new-letter': 'later: SOCIAL (step 8, LETTERS)',
