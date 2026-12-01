@@ -38,6 +38,7 @@ import ProfileCommentPin from './ProfileCommentPin';
 import ProfileCommentWindow from './ProfileCommentWindow';
 import ProfileCustomiserWindow from './ProfileCustomiserWindow';
 import ProfileLetters from './ProfileLetters';
+import ProfilePlaylists from './ProfilePlaylists';
 import ProfileName from './ProfileName';
 import ProfileRoom from './ProfileRoom';
 import ProfileStatusBar from './ProfileStatusBar';
@@ -340,6 +341,7 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
 
       {/* Letters (SPEC-letters.md): all of the owner's for the owner, the public ones for anyone else. */}
       <ProfileLetters userId={userId} owner={owner} />
+      <ProfilePlaylists owner={owner} />
 
       <CommentsSection
         owner={owner}

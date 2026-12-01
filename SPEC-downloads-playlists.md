@@ -224,7 +224,13 @@ Reused: the window-state slot (`app/lib/ui/window-slot.ts`, as `app/lib/history/
 (`DockWindow.tsx`), Ctrl+K's handler in `SearchWindow.tsx` (the pattern for Ctrl+J), the mount beside `<HistoryWindow />`
 in `app/layout.tsx`, `ConfirmKey.tsx` for CLEAR ALL. New: `app/lib/downloads/downloads-window.ts`,
 `app/lib/downloads/download-log.ts` (the browser list), `app/components/DownloadsWindow.tsx`. Shared (FRONTEND's lane:
-the coordinator clears them): `SiteNav.tsx`, `DesktopSidebar.tsx`, `app/lib/ui/icons.ts`, `app/layout.tsx`.
+the coordinator clears them): `SiteNav.tsx`, `DesktopSidebar.tsx`, `app/lib/ui/icons.ts`, `app/layout.tsx` (all four
+cleared by FRONTEND, 2026-12-01 23:05Z; `app/layout.tsx` gets one FRONTEND comment line above `<CornerShelf />` within the
+hour: rebase over it if it is in first).
+
+Kept clear (FRONTEND, 2026-12-01 23:05Z): the DOWNLOADS window leaves no fixed tile near the bottom centre, where the
+corner shelf (the room and window keys) stands 8px above the player bar, or 8px up from the bottom edge when the player
+is folded. A job's progress shows in the window and on the shelf key, never as a toast or tile there.
 
 ## Build order (one push each; every shared file named for the coordinator's clash check)
 1. PLAYLISTS shelf (owner's view, then PUBLIC/PRIVATE once the migration is live). New: `ProfilePlaylists.tsx`,
