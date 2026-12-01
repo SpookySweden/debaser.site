@@ -18,8 +18,9 @@
  * AppData: the Claude app redirects that into its own package folder, so a terminal outside the app would see
  * another place. One session at a time: a lock file next to the copy names who holds it, and the next one waits.
  *
- * What it proves: the committed code passes verify on its own. What it does not: anything uncommitted, the scratch
- * checks in Temp/ (`npm run checks` still runs in this folder), a capture, or the deployed site.
+ * What it proves: the committed code passes verify on its own, and the build it made keeps its file lists right
+ * (check-build-trace, since 2026-12-01, R1201-08). What it does not: anything uncommitted, the other scratch checks in
+ * Temp/ (`npm run checks` still runs in this folder), a capture, or the deployed site.
  *
  * Exit codes: 0 verify passed, 1 verify failed, 2 the copy could not be set up, 3 the copy stayed busy.
  */
@@ -52,9 +53,9 @@ function git(...gitArgs) {
 }
 
 /** Through the shell, because Node 24 on Windows will not spawn npm's .cmd shim directly. */
-function run(command) {
+function run(command, env = process.env) {
   const started = Date.now();
-  execSync(command, { cwd: COPY, stdio: 'inherit' });
+  execSync(command, { cwd: COPY, stdio: 'inherit', env });
   return Math.round((Date.now() - started) / 1000);
 }
 
@@ -152,7 +153,16 @@ async function main() {
   } catch {
     passed = false;
   }
-  const steps = `install ${took.install === undefined ? 'skipped (packages unchanged)' : `${took.install}s`}, typegen ${took.typegen}s, verify ${took.verify ?? 'failed'}${took.verify === undefined ? '' : 's'}`;
+  // R1201-08 (coordinator, 2026-12-01): the build just made is judged here, once per pushed commit, in a copy with no
+  // stray files: the build's file lists (check-build-trace), where a stale or missing build is a failure, not "not judged".
+  if (passed) {
+    try {
+      took.trace = run('node scripts/run-checks.cjs --only check-build-trace', { ...process.env, DEBASER_JUST_BUILT: '1' });
+    } catch {
+      passed = false;
+    }
+  }
+  const steps = `install ${took.install === undefined ? 'skipped (packages unchanged)' : `${took.install}s`}, typegen ${took.typegen}s, verify ${took.verify ?? 'failed'}${took.verify === undefined ? '' : 's'}${took.verify === undefined ? '' : `, build trace ${took.trace === undefined ? 'failed' : `${took.trace}s`}`}`;
   const total = Math.round((Date.now() - started) / 1000);
   if (passed) finish(0, `CLEAN VERIFY PASSED: ${sha.slice(0, 7)} in ${total}s (${steps}). Push it from this folder.`);
   finish(1, `CLEAN VERIFY FAILED: ${sha.slice(0, 7)} after ${total}s (${steps}). Only committed code is in the copy, so a lint, typecheck, check or build failure above is in the commit, not another session's files.`);

@@ -61,9 +61,11 @@ export function readRun(log) {
   const total = /^(\d+)\/(\d+) checks passed/m.exec(log);
   if (!total) return null;
   const failed = [...log.matchAll(/^FAIL (check-[\w.-]+\.cjs)[ \t]*(.*)$/gm)].map((m) => ({ name: m[1], said: m[2].trim().slice(0, 500) }));
+  // Ran but could not judge (run-checks' "n/j" lines: a stale build, R1201-08): their own count, never passed or failed.
+  const notJudged = [...log.matchAll(/^n\/j {2}(check-[\w.-]+\.cjs)[ \t]*(.*)$/gm)].map((m) => ({ name: m[1], said: m[2].trim().slice(0, 500) }));
   // "(gaming PC)" before 2026-12-01, "(the gaming PC)" since the lane took several workers; the last line as a fallback.
   const commit = /^worker \((?:the )?gaming PC\) at ([0-9a-f]{7,40})/im.exec(log)?.[1] ?? /^CHECKS \w+ on the gaming PC at ([0-9a-f]{7,40})/im.exec(log)?.[1] ?? '';
-  return { passed: Number(total[1]), total: Number(total[2]), failed, commit };
+  return { passed: Number(total[1]), total: Number(total[2]), failed, notJudged, commit };
 }
 
 const git = (root, ...args) => {
@@ -183,7 +185,7 @@ export async function report({ board, root, sessions, text, now, started, knownR
   const failed = [];
   for (const [at, failure] of real.entries()) failed.push({ ...failure, why: at < MOST_EXPLAINED ? await explainOne(board, root, failure) : '' });
   const red = run.failed.filter((f) => knownRed.includes(f.name)).map((f) => f.name);
-  writeJson(join(dir, `${date}.json`), { date, at: now.toISOString(), finished: true, commit: run.commit, passed: run.passed, total: run.total, minutes, failed, knownRed: red });
+  writeJson(join(dir, `${date}.json`), { date, at: now.toISOString(), finished: true, commit: run.commit, passed: run.passed, total: run.total, minutes, failed, knownRed: red, notJudged: run.notJudged });
   const stamp = { at: now.toISOString(), commit: run.commit, total: run.total, failed: run.failed.length, failedChecks: run.failed.map((f) => f.name) };
   writeJson(join(dir, 'last-full.json'), stamp);
   await pc.nightStamp(stamp);

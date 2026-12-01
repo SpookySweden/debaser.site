@@ -45,7 +45,10 @@ const ok = (value, what) => same(Boolean(value), true, what);
     '1/3 checks passed',
     'CHECKS FAILED on the gaming PC at abc1234 in 10s.',
   ].join('\n');
-  same(night.readRun(log), { passed: 1, total: 3, commit: 'abc1234', failed: [{ name: 'check-red.cjs', said: 'AssertionError: locked' }, { name: 'check-b.cjs', said: 'AssertionError: the key is missing' }] }, 'the pass and fail lines');
+  same(night.readRun(log), { passed: 1, total: 3, commit: 'abc1234', failed: [{ name: 'check-red.cjs', said: 'AssertionError: locked' }, { name: 'check-b.cjs', said: 'AssertionError: the key is missing' }], notJudged: [] }, 'the pass and fail lines');
+  // R1201-08: a check that could not judge (a stale build) is its own count, never a pass or a failure.
+  const stale = night.readRun('ok   check-a.cjs  fine\nn/j  check-build-trace.cjs  NOT JUDGED: stale build: next.config.ts is newer than the build\n\n1/2 checks passed; 1 not judged: check-build-trace.cjs (stale build)\n');
+  same([stale.passed, stale.total, stale.failed, stale.notJudged.map((n) => n.name)], [1, 2, [], ['check-build-trace.cjs']], 'a not-judged line is counted apart');
   same(night.readRun('ssh: connection reset'), null, 'a run that never reached its total is not a result');
   // Since the lane took several workers (2026-12-01 00:33Z) it prints "(the gaming PC)"; the first real night's stamp lost its commit to that.
   same(night.readRun('worker (the gaming PC) at 4067595: STATE: x\n\n302/302 checks passed\n').commit, '4067595', 'the commit, with the lane label of several workers');

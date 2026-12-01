@@ -165,6 +165,7 @@ function Night({ data }: { data: OpsData }) {
         ))}
       </ul>
       {night.knownRed.length === 0 ? null : <p className="break-words p-2 text-label text-ink">RED ON PURPOSE: {night.knownRed.join(', ')}</p>}
+      {night.notJudged.length === 0 ? null : <p className="break-words p-2 text-label text-ink">NOT JUDGED (STALE BUILD): {night.notJudged.join(', ')}</p>}
     </>
   );
 }

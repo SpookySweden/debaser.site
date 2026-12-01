@@ -288,6 +288,12 @@ minutes, is stale and gets taken over. The full `checks` on the PC holds the loc
 run (`free-models/night-run.cjs`): it waits while SERVER runs the checks, and after 40 minutes it skips that night. The files as they were:
 `heavy-step.before-whole.cjs` and `remote-lane.before-whole.cjs` beside heavy-step.cjs, and
 `G:\debaser-worker\run-job-many.before-changed.cjs` on the PC. The tests: `whole/` in the lane tests.
+**A change to the check runner itself (2026-12-01, R1201-15, the coordinator's ruling):** a change to
+`scripts/run-checks.cjs`, `scripts/checks-changed.cjs` or anything else that makes `checks:changed` run every check holds
+SERVER's turn about 27 minutes (five such runs were 30% of SERVER's turn on 2026-12-01). Prove such a change with the
+runner's own tests instead (`npm run checks -- --only check-not-judged` and the other checks of the runner, one name at a
+time, and the lane tests when the lane is touched), and send the full suite to the PC (`npm run checks`, which goes there)
+or leave it to the night run; say which in the report. Never a bare `checks:changed` for a runner change.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
 gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a

@@ -22,7 +22,7 @@ export type OpsDay = { date: string; asked: number; answered: number; seconds: n
 export type OpsCardDay = { date: string; busy: number; idle: number; game: number; away: number };
 export type OpsList = { date: string; lines: string[] };
 export type OpsFailure = { name: string; why: string; said: string };
-export type OpsNight = { date: string; finished: boolean; stopped: string; commit: string; passed: number; total: number; minutes: number; failed: OpsFailure[]; knownRed: string[] };
+export type OpsNight = { date: string; finished: boolean; stopped: string; commit: string; passed: number; total: number; minutes: number; failed: OpsFailure[]; knownRed: string[]; notJudged: string[] };
 
 export type OpsData = {
   board: OpsCard[];
@@ -166,7 +166,9 @@ export function nightFrom(date: string, raw: unknown): OpsNight | null {
     return name === '' ? [] : [{ name, why: text(failure?.why, 400), said: text(failure?.said, 500) }];
   });
   const knownRed = (Array.isArray(night.knownRed) ? night.knownRed : []).map((name) => text(name, 80)).filter(Boolean);
-  return { date, finished: night.finished, stopped: text(night.stopped, 80), commit: text(night.commit, 40).slice(0, 8), passed: count(night.passed), total: count(night.total), minutes: count(night.minutes), failed: failed.slice(0, 60), knownRed: knownRed.slice(0, 20) };
+  // Checks that ran but could not judge (a stale build, R1201-08): named apart, never passed or failed.
+  const notJudged = (Array.isArray(night.notJudged) ? night.notJudged : []).map((entry) => text(record(entry)?.name, 80)).filter(Boolean);
+  return { date, finished: night.finished, stopped: text(night.stopped, 80), commit: text(night.commit, 40).slice(0, 8), passed: count(night.passed), total: count(night.total), minutes: count(night.minutes), failed: failed.slice(0, 60), knownRed: knownRed.slice(0, 20), notJudged: notJudged.slice(0, 20) };
 }
 
 /** 125 minutes reads "2 h 05", 45 reads "45 min". */

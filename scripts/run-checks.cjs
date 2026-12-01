@@ -160,6 +160,8 @@ if (!existsSync(join(ROOT, '.env.local'))) {
 }
 
 const failures = [];
+/** Checks that ran but could not judge (exit 3 with their own NOT JUDGED line): { name, why }; never counted as passed. */
+const notJudged = [];
 
 /**
  * The `npx tsc ...` lines a check needs, read from its own header comment.
@@ -293,6 +295,13 @@ async function runOne({ dir, name, steps }) {
     const output = (await run(`node "${join(dir, name)}"`)).split('\n')[0];
     return { name, line: `ok   ${name.padEnd(34)} ${output.trim()}`, ok: true };
   } catch (error) {
+    // NOT JUDGED (R1201-08, coordinator 2026-12-01): exit 3 AND the check's own "NOT JUDGED:" line (a check that merely
+    // crashes with 3 is still a failure), never in a run that has just built (DEBASER_JUST_BUILT=1: there it fails).
+    const marker = String(error.stdout ?? '').split('\n').find((line) => line.startsWith('NOT JUDGED:'));
+    if (error.code === 3 && marker && process.env.DEBASER_JUST_BUILT !== '1') {
+      const why = marker.slice('NOT JUDGED:'.length).trim().split(':')[0].trim() || 'not judged';
+      return { name, line: `n/j  ${name.padEnd(34)} ${marker.trim()}`, ok: true, notJudged: why };
+    }
     // A check that throws says why on stderr; without it a failure printed an empty line.
     const said = `${error.stderr ?? ''}\n${error.stdout ?? error.message}`.split('\n');
     const reason = said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
@@ -310,6 +319,7 @@ async function runOne({ dir, name, steps }) {
       const result = await runOne({ dir, name, steps });
       console.log(result.line);
       if (!result.ok) failures.push(result.name);
+      if (result.notJudged) notJudged.push({ name: result.name, why: result.notJudged });
     }
     return finishRun();
   }
@@ -330,6 +340,7 @@ async function runOne({ dir, name, steps }) {
       const result = results.get(list[printed].name);
       console.log(result.line);
       if (!result.ok) failures.push(result.name);
+      if (result.notJudged) notJudged.push({ name: result.name, why: result.notJudged });
       printed += 1;
     }
   };
@@ -354,18 +365,20 @@ async function runOne({ dir, name, steps }) {
 
 function finishRun() {
   if (WHOLE) {
-    const stamp ={ at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, jobs: JOBS };
+    const stamp ={ at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, notJudged: notJudged.map((n) => n.name), jobs: JOBS };
     writeFileSync(LAST_FULL_RUN, JSON.stringify(stamp));
   }
   // Every run, whole or not, leaves its failed names in Temp/.last-checks-run.json and on its last line, so a 27-minute
   // checks:changed whose log was cut short is never run again only to learn two names (R1201-01, 2026-12-01).
   try {
     const kind = WHOLE ? 'whole' : CHANGED ? 'changed' : BY_NAME ? 'by name' : 'only';
-    writeFileSync(LAST_RUN, JSON.stringify({ at: new Date().toISOString(), kind, args: process.argv.slice(2), total: files.length, failed: failures.length, failedChecks: failures }));
+    writeFileSync(LAST_RUN, JSON.stringify({ at: new Date().toISOString(), kind, args: process.argv.slice(2), total: files.length, failed: failures.length, failedChecks: failures, notJudged: notJudged.map((n) => n.name) }));
   } catch {
     // no Temp folder to write in: the last line below still names them
   }
 
-  console.log(`\n${files.length - failures.length}/${files.length} checks passed${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
+  // A not-judged check is named on the last line every time, never folded into passed (R1201-08).
+  const unjudged = notJudged.length ? `; ${notJudged.length} not judged: ${notJudged.map((n) => `${n.name} (${n.why})`).join(', ')}` : '';
+  console.log(`\n${files.length - failures.length - notJudged.length}/${files.length} checks passed${unjudged}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
   if (failures.length > 0) process.exitCode = 1;
 }
