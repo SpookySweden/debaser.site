@@ -10,6 +10,7 @@ const { createHash } = require('node:crypto');
 const { tmpdir } = require('node:os');
 const { join, dirname } = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { spawn } = require('node:child_process');
 
 const ROOT = join(__dirname, '..');
 const { env: ownVars, execPath } = process;
@@ -56,7 +57,9 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   let signature = { status: 'Valid', subject: 'CN=Google LLC, O=Google LLC, L=Mountain View, C=US' };
   let version = '9.9.9';
   const touched = [];
+  let helpers = 0;
   const facts = {
+    sidecar: () => helpers,
     sha256: () => fingerprint,
     signature: () => (touched.push('signature'), signature),
     version: () => (touched.push('version'), version),
@@ -69,7 +72,9 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   // Built at run time, so this file holds nothing a scanner would stop at.
   const madeUpKey = ['sk', 'ant', 'api03', 'Zq9'.repeat(12)].join('-');
   const envSecret = `v-${'k3y'.repeat(6)}`;
-  const from = { SystemRoot: ownVars.SystemRoot, USERPROFILE: home, LOCALAPPDATA: join(home, 'local'), TEMP: tmpdir(), PATH: 'somewhere-else', SUPABASE_SERVICE_ROLE_KEY: envSecret, GEMINI_API_KEY: envSecret, GOOGLE_APPLICATION_CREDENTIALS: 'x', DATABASE_URL: envSecret };
+  // Every variable Google documents for billing through a key or a Cloud project, all set.
+  const billing = ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GEMINI_BASE_URL', 'AGY_ADC_AUTH', 'GOOGLE_APPLICATION_CREDENTIALS', 'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_QUOTA_PROJECT', 'GOOGLE_CLOUD_LOCATION', 'GOOGLE_GENAI_USE_VERTEXAI'];
+  const from = { ...Object.fromEntries(billing.map((name) => [name, 'x'])), SystemRoot: ownVars.SystemRoot, USERPROFILE: home, LOCALAPPDATA: join(home, 'local'), TEMP: tmpdir(), PATH: 'somewhere-else', SUPABASE_SERVICE_ROLE_KEY: envSecret, GEMINI_API_KEY: envSecret, DATABASE_URL: envSecret };
   const make = (more = {}) => agy.agyProvider({ stateDir, secrets: [envSecret], proved, host: 'SERVER', from, exe, geminiHome, facts, run, ...more });
   const request = { system: 'be a reviewer', prompt: 'diff --git a/app/x.ts', maxMs: 60_000 };
   /** Why the ask was passed over ('' when it answered), and whether the program was run. */
@@ -98,6 +103,8 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   ok('never added folders, skipped permissions, remote control, microphone or one-off settings', !spec.args.some((a) => /add-dir|dangerously|remote|mic-serve|^--settings$|^--mode$|^-c$|^-r$|continue|resume|conversation/.test(a)), spec.args.join(' '));
   ok('run in the empty room', spec.cwd === room && spec.command === exe);
   ok('self-update held for the run', given.AGY_CLI_DISABLE_AUTO_UPDATE === 'true');
+  ok('no way to bill reaches it: none of the key or Cloud project variables', billing.every((name) => !(name in given)), billing.filter((name) => name in given).join());
+  ok('and no switch names a project', !spec.args.some((a) => /project|gcp|location|vertex|api-?key/i.test(a)), spec.args.join(' '));
   ok('no secret and no stray variable in its environment', !Object.values(given).includes(envSecret) && !('GEMINI_API_KEY' in given) && !('GOOGLE_APPLICATION_CREDENTIALS' in given) && !('DATABASE_URL' in given) && !given.PATH.includes('somewhere') && given.USERPROFILE === home, Object.keys(given).join());
   ok('the real fingerprint kept is a SHA256 and the version a number', /^[0-9A-F]{64}$/.test(agy.PROVED.sha256) && /^\d+\.\d+\.\d+$/.test(agy.PROVED.version) && /^gemini-/.test(agy.PROVED.model));
   ok('it is never switched on without proved settings', !agy.AGY_ROUTE || /^[0-9A-F]{64}$/.test(agy.PROVED.settingsSha256 ?? ''));
@@ -137,6 +144,9 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
     ['auto mode', (s) => (s.agentMode = 'auto'), /mode "auto"/],
     ['an allow rule', (s) => s.permissions.allow.push('read_file(*)'), /allow/],
     ['a model provider', (s) => (s.modelProvider = 'gemini'), /bill/],
+    ['a Google Cloud project sign-in', (s) => (s.gcp = { project: 'p', location: 'global' }), /Cloud project.*"gcp"/],
+    ['models of its own', (s) => (s.customModelsConfig = {}), /Cloud project.*"customModelsConfig"/],
+    ['another sign-in type', (s) => (s.auth = { type: 'gcp' }), /Cloud project.*"auth"/],
   ]) {
     const value = locked();
     change(value);
@@ -181,6 +191,7 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
     ['an MCP server appears', 'mcp_config.json', { mcpServers: { x: { command: 'node' } } }, /MCP servers/],
     ['its config gains another plugin', 'config.json', { plugins: { swarm: { enabled: true }, other: { enabled: true } } }, /holds more/],
     ['its config gains permissions', 'config.json', { permissions: { allow: ['command(*)'] } }, /holds more/],
+    ["its config turns on Google Cloud's own sign-in", 'config.json', { enableAdc: true }, /holds more/],
     ['the project is given a folder', 'projects/default-cli-project.json', { id: 'x', projectResources: { folders: ['somewhere'] } }, /gives the project/],
     ['the project gains grants', 'projects/other.json', { id: 'x', permissionGrants: {} }, /gives the project/],
   ]) {
@@ -197,6 +208,44 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
     if (was === null) drop(path);
     else put(path, was);
   }
+
+  // Its helper, "restart always".
+  helpers = 1;
+  await refuses("its 'swarm' helper is running", /helper is running/);
+  helpers = null;
+  await refuses('the processes could not be listed', /could not be checked/);
+  helpers = 0;
+  reply = () => {
+    helpers = 1;
+    return { code: 0, out: answerOf({ status: 'SUCCESS', response: 'x' }), err: '', timedOut: false };
+  };
+  const after = await asked();
+  ok('the helper started during the run: the answer is thrown away', /thrown away.*helper/.test(after.why), after.why);
+  helpers = 0;
+  reply = () => ({ code: 0, out: answerOf({ status: 'SUCCESS', response: 'nothing found' }), err: '', timedOut: false });
+
+  // The real look at the processes, with Node standing in for the helper.
+  const realEnv = agy.strippedEnv(ownVars);
+  const helperHome = join(base, 'helper');
+  put(join(helperHome, 'main.mjs'), 'setTimeout(() => {}, 90_000);');
+  const quiet = agy.exeFacts.sidecar(realEnv);
+  ok('the processes can be listed with the stripped environment', Number.isInteger(quiet), String(quiet));
+  const stand1 = spawn(execPath, ['main.mjs'], { cwd: helperHome, stdio: 'ignore' });
+  const stand2 = spawn(execPath, [join(helperHome, 'main.mjs')], { cwd: helperHome, stdio: 'ignore' });
+  try {
+    await new Promise((done) => setTimeout(done, 1500));
+    const seenNow = agy.exeFacts.sidecar(realEnv);
+    ok('a bare "node main.mjs" is seen, another program\'s main.mjs by its full path is not', seenNow === quiet + 1, `${quiet} then ${seenNow}`);
+  } finally {
+    stand1.kill();
+    stand2.kill();
+  }
+
+  // Where it looks for the program: a real folder beside its room, never AppData.
+  const bare = { stateDir: join(base, 'elsewhere'), host: 'SERVER', from, geminiHome, facts, run };
+  ok('with nothing in its folder it is not installed, whatever AppData holds', /not installed/.test(agy.agyProvider(bare).available() ?? ''));
+  put(join(base, 'elsewhere', 'agy', 'bin', 'agy.exe'), 'x');
+  ok('the program is looked for under the free models\' own folder', agy.agyProvider(bare).available() === null);
 
   // The room.
   put(join(room, 'AGENTS.md'), 'x');

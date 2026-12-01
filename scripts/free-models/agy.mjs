@@ -63,6 +63,9 @@ export function settingsRefusal(file, proved = PROVED) {
   if (settings.agentMode !== undefined && settings.agentMode !== '') return `its settings set the mode "${settings.agentMode}"`;
   if (settings.useG1Credits !== undefined && settings.useG1Credits !== false) return 'AI credits are switched on';
   if (settings.modelProvider !== undefined) return 'its settings name a model provider (that can bill)';
+  // `gcp` is what its "Use a Google Cloud project" sign-in writes (project and region).
+  const cloud = ['gcp', 'customModelsConfig', 'auth'].find((key) => settings[key] !== undefined);
+  if (cloud) return `its settings name a Google Cloud project or another way to bill ("${cloud}")`;
   if (proved.settingsSha256 && createHash('sha256').update(bytes).digest('hex').toUpperCase() !== proved.settingsSha256) return 'its settings file is not the proved one';
   return null;
 }
@@ -123,12 +126,25 @@ export function roomRefusal(room) {
   }
 }
 
+const powershell = (script, env) => spawnSync(join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { env, encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+
+/**
+ * Google ships a "swarm" plugin inside the program, switched on by itself: a small web board for watching several agents,
+ * run as `node main.mjs` and restarted whenever it stops. These are the processes that look like it (never this query).
+ */
+const SIDECAR_QUERY = `$ErrorActionPreference = 'Stop'; $n = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -eq 'node.exe' -and $_.CommandLine -match 'swarm_board|\\s"?main\\.mjs"?\\s*$' }).Count; "found $n"`;
+
 /** The program itself: the proved file first (nothing else is ever run), then Google's signature, then its version. */
 export const exeFacts = {
   sha256: (exe) => createHash('sha256').update(readFileSync(exe)).digest('hex').toUpperCase(),
+  /** How many helper processes are running, or null when the list could not be read. */
+  sidecar(env) {
+    const found = /^found (\d+)/m.exec(String(powershell(SIDECAR_QUERY, env).stdout ?? ''));
+    return found ? Number(found[1]) : null;
+  },
   signature(exe, env) {
     const script = '$s = Get-AuthenticodeSignature -LiteralPath $env:AGY_EXE; "$($s.Status)"; "$($s.SignerCertificate.Subject)"';
-    const out = spawnSync(join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...env, AGY_EXE: exe }, encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+    const out = powershell(script, { ...env, AGY_EXE: exe });
     const [status = '', subject = ''] = String(out.stdout ?? '').trim().split(/\r?\n/);
     return { status, subject };
   },
@@ -145,6 +161,12 @@ export function exeRefusal(exe, { env, cwd, proved = PROVED, facts = exeFacts })
   const version = facts.version(exe, env, cwd);
   if (version !== proved.version) return `the program's version is ${version || 'unknown'}, not the proved ${proved.version}`;
   return null;
+}
+
+export function sidecarRefusal(env, facts = exeFacts) {
+  const running = facts.sidecar(env);
+  if (running === null) return "whether its 'swarm' helper is running could not be checked";
+  return running > 0 ? "its 'swarm' helper is running" : null;
 }
 
 const killTree = (child, env) => {
@@ -225,14 +247,16 @@ export function agyProvider({
   proved = PROVED,
   host = hostname(),
   from = process.env,
-  exe = join(from.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe'),
+  // A real folder: what a Claude session writes under AppData lands in the Claude app's private box, where Luke's own
+  // windows and Windows' scheduled tasks do not see it.
+  exe = join(stateDir, 'agy', 'bin', 'agy.exe'),
   geminiHome = join(from.USERPROFILE ?? homedir(), '.gemini'),
   room = join(stateDir, 'agy-room'),
   facts = exeFacts,
   run = runAgy,
 } = {}) {
   const settings = join(geminiHome, 'antigravity-cli', 'settings.json');
-  const refusal = (env) => settingsRefusal(settings, proved) ?? loadedRefusal(geminiHome) ?? roomRefusal(room) ?? exeRefusal(exe, { env, cwd: room, proved, facts });
+  const refusal = (env) => settingsRefusal(settings, proved) ?? loadedRefusal(geminiHome) ?? roomRefusal(room) ?? exeRefusal(exe, { env, cwd: room, proved, facts }) ?? sidecarRefusal(env, facts);
   return {
     name: 'agy',
     outside: true,
@@ -255,7 +279,7 @@ export function agyProvider({
       const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--model', proved.model, '--disable-slash-commands', '--print-timeout', `${Math.ceil(limit / 1000)}s`];
       const ran = await run({ command: exe, args, input: `${JSON.stringify({ event: 'user', message: { content: words } })}\n`, env, cwd: room, maxMs: limit, signal, stopOn: SIGN_IN_ASKED });
       // The program rewrites its settings when it starts: an answer given under a lost lock is not taken.
-      const since = settingsRefusal(settings, { ...proved, settingsSha256: null }) ?? roomRefusal(room);
+      const since = settingsRefusal(settings, { ...proved, settingsSha256: null }) ?? roomRefusal(room) ?? sidecarRefusal(env, facts);
       if (since) throw new Skip(`its answer was thrown away: after the run ${since}`);
       const { result, tools } = readStream(ran.out);
       // Read from its own messages only, never from the answer: a diff may well say "authentication required".
