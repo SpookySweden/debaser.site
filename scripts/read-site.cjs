@@ -14,9 +14,10 @@
  *   npm run read -- --ua phone --url https://debaser.site/media "text"   ask as a phone (or `--ua desktop`)
  *
  * `--ua phone|desktop` (R1201-22) sends that kind of browser's User-Agent and `Sec-CH-UA-Mobile` (`?1` phone, `?0`
- * desktop), and says which address it was served. The site's phone rule (`proxy.ts`) reads the User-Agent. Only the
- * addresses it forwards differ (`app/lib/phone/forward.ts`); the default `/forum` is not one, so give `--url` and the
- * text you expect. Without the flag nothing is sent or printed that wasn't before.
+ * desktop), and says which address it was served. The site's phone rule (`proxy.ts`) reads `Sec-CH-UA-Mobile` first
+ * and the User-Agent without it (R1201-18). Only the addresses it forwards differ (`app/lib/phone/forward.ts`); the
+ * default `/forum` is not one, so give `--url` and the text you expect. Without the flag nothing is sent or printed that
+ * wasn't before.
  *
  * Why a script rather than a grep, and why it is not a matter of taste: **React wraps dynamic text in
  * HTML comments.** The player's music key is served as

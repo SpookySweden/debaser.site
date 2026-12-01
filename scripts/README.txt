@@ -90,8 +90,9 @@ read-site.cjs
     npm run read -- --ua phone --url <address> <text>
                                         ask as a phone (or --ua desktop): that browser's User-Agent and
                                         Sec-CH-UA-Mobile are sent, and the address served is printed. The
-                                        phone rule (proxy.ts) reads the User-Agent and forwards only /,
-                                        /account and /media. Without --ua, nothing changes.
+                                        phone rule (proxy.ts) reads Sec-CH-UA-Mobile first, else the
+                                        User-Agent, and forwards only /, /account and /media. Without
+                                        --ua, nothing changes.
 
 **This is the agent's eyes for the *bytes*.** It reads the HTML a visitor's browser gets and reports
 whether the text the caller names is present or absent - and it is not the only instrument now: a
