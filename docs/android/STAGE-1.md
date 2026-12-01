@@ -130,8 +130,8 @@ over Tailscale or a new listener (a tunnel and listener change, forbidden).
 its count on screen). The test build also writes what it saw (the self-test lines, page errors, crashes it can catch)
 to a small log, and a **SEND LOG** key on the self-test page opens Android's share menu with it as text; he shares it
 to Termux, and a session reads it over ssh. That needs one small script in Termux's own folder (Termux's standard
-hook for shared files), his yes like the rest. **The app's half of SEND LOG is built (section 12); the Termux script
-is not, and waits for his yes.** Until it exists, his words are the record.
+hook for shared files), his yes like the rest. **Both halves are built: the app's (section 12) and, on his yes, the
+Termux script (section 13).**
 
 Read 2026-12-01: the phone did not answer over ssh at the time (connection timed out), so whether Termux already has
 its shared folders is UNVERIFIED.
@@ -158,7 +158,7 @@ one folder on SERVER** (about 320 MB, copied from the PC, not downloaded again; 
 for him (section 7, item 4). Then the one command, which he runs himself in PowerShell on SERVER:
 
 ```powershell
-& "C:\debaser-sign\jdk\bin\keytool.exe" -genkeypair -v -storetype PKCS12 -keystore "I:\DEBASER\keys\debaser-os-release.p12" -alias debaser-os -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=DEBASER"
+New-Item -ItemType Directory -Force "I:\DEBASER\keys" | Out-Null; & "C:\debaser-sign\jdk\bin\keytool.exe" -genkeypair -v -storetype PKCS12 -keystore "I:\DEBASER\keys\debaser-os-release.p12" -alias debaser-os -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=DEBASER"
 ```
 
 It asks for **one password, twice** (this kind of key file has one password for the file and the key, not two as
@@ -167,7 +167,7 @@ first said). The key lasts about 27 years. He then copies `I:\DEBASER\keys\debas
 data lost. No session makes it, types the password, or reads the file.
 
 Each real build after that: the PC makes the unsigned file, a session copies it to SERVER, and he signs it with one
-command (`apksigner sign`, the password typed by him). The key's fingerprint, which is not secret, is read from the
+command (`apksigner sign`, the password typed by him; the exact line is in section 13, since the tools are copied). The key's fingerprint, which is not secret, is read from the
 signed file without the password and goes into the Google Cloud entry (`SIGN-IN.md`).
 
 ## 7. FOR LUKE, through the coordinator, each its own yes
@@ -177,11 +177,11 @@ signed file without the password and goes into the Google Cloud entry (`SIGN-IN.
 | 1 | ~~Google's licence~~ | **Answered** 2026-12-01: "Yes, accept it" | |
 | 2 | ~~The Windows feature~~ | **Answered** 2026-12-01: "Use my phone over Wi-Fi" | |
 | 3 | ~~Q14, the id~~ / ~~Q5, where the key lives~~ | **Answered** 2026-12-01: "site.debaser.os"; "New folder on SERVER (Recommended)" | |
-| 4 | **The route to his phone** (6.3): route 1, 2 or 3 | Before install A | Every test on his phone |
-| 5 | **Install A, then install B**: his yes for each, then his own tap. The screen-off music test rides along with A | When the coordinator has read this file | 1a's phone proofs |
+| 4 | ~~The route to his phone~~ | **Answered** 2026-12-01: route 1, with "Yes, send it" (section 12) | |
+| 5 | ~~Install A, then install B~~ | **Answered** 2026-12-01: "Yes, send it", "Yes, send B too"; both in his Downloads (section 12). His taps and the checklist's results to come | 1a's phone proofs |
 | 6 | ~~JUnit 4 or the plain check program~~ | **Ruled by the coordinator** 2026-12-01: "NO JUnit. The plain check program with no test library." Built (section 12) | |
-| 7 | **The Termux script for SEND LOG** (6.3). The app's half is built (section 12), inert without the script | Before install A if he wants logs back; otherwise his words are the record | Logs from his phone |
-| 8 | **The Java kit and `apksigner` copied to a folder on SERVER** (6.4) | Start of 1b | Making the key, signing |
+| 7 | ~~The Termux script for SEND LOG~~ | **Answered** 2026-12-01: "Yes, add it (Recommended)"; placed (section 13) | |
+| 8 | ~~The Java kit and `apksigner` copied to a folder on SERVER~~ | **Answered** 2026-12-01: "Yes, copy them (Recommended)" (section 13) | |
 | 9 | **Making the key** (the one command, his hands), then the USB copy | Start of 1b | The real app |
 | 10 | **The Google Cloud "Android" entry** (`SIGN-IN.md`: `site.debaser.os` and the key's fingerprint) | After item 9 | Sign-in on his phone |
 
@@ -394,3 +394,57 @@ Android's back key through the browser's history, so the page needs no `back` co
   first. Run 10 (the first build through the gate) made its own debug copy inside the build folder only (sha256
   `0d6c03cc…`: two builds of the same app code gave different hashes, so a hash names one build, not the code) and
   did not touch `out\`.
+
+## 13. Items 7 and 8 on his yes (2026-12-01)
+
+**His words, relayed by the coordinator at 18:45Z:**
+- ~18:35Z, to "ANDROID test app: its SEND LOG key shares a text log of what the app did. May one small script be put in
+  Termux's own folder on your Honor so the log lands where a session can read it?": "Yes, add it (Recommended)".
+  Covers that one script in Termux's own folder; not any package install, Developer options, wireless debugging or
+  anything outside Termux's folder.
+- ~18:40Z, to "ANDROID signing: ... May the already-downloaded, checksum-checked copies be copied from the gaming PC
+  into C:\debaser-sign\ on SERVER (about 320 MB, nothing installed, no PATH change)?": "Yes, copy them
+  (Recommended)". A plain folder copy, hashes checked again on SERVER, nothing else in that folder. The key itself
+  stays item 9, his own command; `I:\DEBASER\keys\` is not created or touched by a session.
+
+**Item 7, the Termux script (done 18:45Z):**
+- Found first, by reading Termux's own code (`FileReceiverActivity.java`, termux-app on GitHub): text shared to Termux
+  is always saved by Termux itself, as `~/downloads/<the share's subject>.txt`, after a box with EDIT and OPEN
+  DIRECTORY. EDIT then runs `~/bin/termux-file-editor <the file>`, which did not exist. So the one script is that hook.
+- The script: `android-app/tools/phone/termux-file-editor.sh` in the repo, on the phone as
+  `~/bin/termux-file-editor` (1,396 bytes, sha256 `7f346809…c1c039`, the same on both, read back with its text). It
+  acts only on a file named `DEBASER TEST LOG*.txt` whose real folder is `~/downloads`, up to 1 MB: it copies it to
+  `~/debaser-logs/log-<UTC time>.txt` and keeps the newest 20. Anything else is left where Termux saved it. It never
+  runs, opens or sends what it is given.
+- Proved: four cases on SERVER with a pretend home folder (a log filed; another file left alone; a log outside
+  `~/downloads` refused, by name and by a `..` path; 25 old logs trimmed to 20), then one run on the phone with a
+  test file ("log kept", exit 0), whose traces were removed (only `~/bin/termux-file-editor` stays; `~/bin` was new).
+- Not proved: Termux in the phone's share menu and its box, until he does step 7 (PHONE-CHECKLIST.md, changed for it).
+- Undo: `rm -f ~/bin/termux-file-editor` (and `rm -rf ~/debaser-logs`).
+- The coordinator read it on the phone at 18:56Z and ACCEPTED it ("Inside Luke's 'Yes, add it (Recommended)'"). It
+  had asked to see the text before it went on; it was placed first. From now on, anything further for his phone is
+  written to a file in `I:\DEBASER\sessions\handovers\` and waits for the coordinator's one-line OK there.
+
+**Item 8, the signing tools on SERVER (done after the League match on the PC ended; the PC's part ran through
+pc-step):**
+- `C:\debaser-sign\` holds exactly two folders and nothing else: `jdk\` (the Temurin JDK 17.0.21.1+2 checked at its
+  download, section 10: 492 files, 303.3 MB) and `apksigner\` (from build-tools 36.0.0: `lib\apksigner.jar`, its
+  launcher `apksigner.bat`, `NOTICE.txt` (its licences) and `source.properties`: 4 files, 2.1 MB).
+- Checked: every file's sha256 listed on the PC before packing and again on SERVER after unpacking
+  (`android-app/tools/pc/hash-tree.ps1`): 496 of 496 the same. `apksigner.jar` sha256 `3716d931…163dec`.
+- They run: `jdk\bin\java.exe -version` answers `17.0.21.1` (Temurin); `keytool` starts; apksigner answers `0.9`.
+- Not changed: PATH (no `java` or `keytool` on it), JAVA_HOME, nothing installed. The packs were deleted on both
+  machines. `I:\DEBASER\keys\` was not created or touched.
+- apksigner's own launcher looks for Java through JAVA_HOME or PATH, which stay unset, so it is run through the
+  copied Java directly. Each real build, his own command in PowerShell on SERVER, typing the password himself:
+
+```powershell
+& "C:\debaser-sign\jdk\bin\java.exe" -jar "C:\debaser-sign\apksigner\lib\apksigner.jar" sign --ks "I:\DEBASER\keys\debaser-os-release.p12" --ks-key-alias debaser-os --out "<signed>.apk" "<unsigned>.apk"
+```
+
+  The unsigned real build from the PC is already aligned by the build (Android's packager does it), so no
+  `zipalign` is copied; that is checked on the PC for each real build (`zipalign -c -P 16 4`, from the same
+  build-tools) before the file comes to SERVER, not assumed.
+- Next for him: item 9, the key (the one command in 6.4), then item 10. Found while doing this: `keytool` does not
+  make a missing folder and `I:\DEBASER\keys\` does not exist (sessions may not make it), so his one command in 6.4
+  now starts by making that folder itself. Not run by anyone yet.

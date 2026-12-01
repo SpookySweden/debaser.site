@@ -472,3 +472,50 @@ itself). The site half: `npm run checks -- --only check-shell-bridge`.
 The full model for the bridge code and its check. The shared lane for the site steps: the laptop and the gaming PC
 ran the new check, the gaming PC ran verify (160 s) and the build. No agent, no free model (security code: every
 arriving message is a stranger's).
+
+## Stretch 9, 2026-12-01: the SEND LOG catcher on his phone, the signing tools on SERVER
+
+### The go, and whose words
+Luke, relayed by the coordinator at 18:45Z: "Yes, add it (Recommended)" (one small script in Termux's own folder for
+SEND LOG) and "Yes, copy them (Recommended)" (the checked Java kit and apksigner from the gaming PC into
+`C:\debaser-sign\` on SERVER, no install, no PATH change). The coordinator accepted the script at 18:57Z after
+reading it on the phone.
+
+### What was discovered
+- Termux saves text shared to it by itself (`~/downloads/<subject>.txt`, after a box with EDIT and OPEN DIRECTORY);
+  EDIT runs `~/bin/termux-file-editor`. So the "one small script" is that hook, and the log is never lost even
+  without it (read in Termux's own code).
+- apksigner's launcher needs JAVA_HOME or PATH; both stay untouched, so it runs through the copied Java.
+- `keytool` does not make a missing folder, and `I:\DEBASER\keys\` does not exist: his key command now makes it first.
+- Started with `-File`, PowerShell hands a comma list to a script as one string (the first packing failed on it).
+
+### What was implemented
+- `~/bin/termux-file-editor` on his phone (`android-app/tools/phone/termux-file-editor.sh`): files only
+  `DEBASER TEST LOG*.txt` from `~/downloads` into `~/debaser-logs`, newest 20. Tested on SERVER (four cases) and once
+  on the phone; test traces removed. Checklist step 7 now says: SEND LOG, pick Termux, tap EDIT.
+- `C:\debaser-sign\jdk` and `C:\debaser-sign\apksigner`: 496 files, every sha256 the same on the PC and on SERVER;
+  java, keytool and apksigner run. The PC's part ran through pc-step after his League match.
+
+### What was changed
+`android-app/tools/phone/` (new), `android-app/tools/pc/hash-tree.ps1` and `pack-sign.cmd` (new), `docs/android/`
+(STAGE-1 6.3, 6.4, 7, 13; PHONE-CHECKLIST step 7; this record), the STATE line. On the phone: `~/bin/` with one file.
+On SERVER: `C:\debaser-sign\`. Nothing else on either.
+
+### What remains incomplete
+- His taps and the checklist's results (relayed by the coordinator), then the first log read from `~/debaser-logs`.
+- Item 9 (his key, his command), item 10 (the Google Cloud entry), then the first signed real build.
+- `app/lib/shell` lands with the first hook-up (stretch 8).
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| The hook files only a file by its exact name and real folder | A shared file from anywhere else must not be moved or touched |
+| Only `apksigner.jar` and its three small companions copied, not all of build-tools | His yes named the Java kit and apksigner, and "nothing else in that folder" |
+| No `zipalign` on SERVER; alignment checked on the PC for each real build | Same reason; the build already aligns, and the check stays where the tool is |
+
+### How to run and test the application
+As stretch 8. After he shares a log: `ssh phone 'ls -t ~/debaser-logs | head -1'`, then read that file.
+
+### What was used
+The full model for both (each touches his phone or his signing). The gaming PC through pc-step for the packing (it
+waited out his match and about an hour for memory). No agent, no free model.

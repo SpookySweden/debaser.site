@@ -127,7 +127,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   list for him (`docs/android/PHONE-CHECKLIST.md`). The site's half of the bridge (`app/lib/shell/`) is built and checked
   but not on `main`: the structure check refuses an unused module, so it lands with the first of the two hook-ups
   (music bar, phone layout) as a patch (`docs/android/HOOKUP.md` section 7). On his yes both test installs are in his phone's Downloads (2026-12-01, copied by the
-  coordinator, checksums read back), for his own tap. **The app has not run anywhere yet.** Waits on
+  coordinator, checksums read back), for his own tap; the SEND LOG catcher is in Termux's own folder on his phone,
+  and the signing tools are in `C:\debaser-sign\` on SERVER (no PATH change). **The app has not run anywhere yet.** Waits on
   Luke (STAGE-1.md section 7): his taps and the 12-line checklist's results, then for the real
   app his key (one command on SERVER) and one Google Cloud entry.
   The record: `docs/android/RECORD.md`.
