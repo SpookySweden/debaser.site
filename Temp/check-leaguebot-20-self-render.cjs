@@ -1,7 +1,8 @@
 /*
+ * (13 MATCHUP NOTEBOOK is held back until the push that mounts it: its parts of this check come back with it.)
  * LEAGUEBOT 20 on screen, the parts that need only the games already loaded (SPEC-leaguebot-20.md, features 13, 18, 20): each panel drawn to markup from made-up games and read. (The arithmetic is Temp/check-leaguebot-20-self.cjs.
  * Pressing, typing, the browser's own storage and the keyboard need a real browser: the drive, once they are wired in.)
- *   npx tsc app/components/LeagueNotebook.tsx app/components/LeagueGoals.tsx app/components/LeagueBests.tsx --rootDir app --outDir Temp/leaguebot-20-self-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule --strict
+ *   npx tsc app/components/LeagueGoals.tsx app/components/LeagueBests.tsx --rootDir app --outDir Temp/leaguebot-20-self-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule --strict
  *   node Temp/check-leaguebot-20-self-render.cjs
  *
  * - 13 MATCHUP NOTEBOOK: a kept note comes back by itself for its champion (the small panel LIVE and REVIEW will mount);
@@ -20,11 +21,8 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const el = React.createElement;
 const OUT = path.join(__dirname, 'leaguebot-20-self-render-out');
 const C = (name) => require(path.join(OUT, 'components', `${name}.js`)).default;
-const Notebook = C('LeagueNotebook');
-const Note = C('LeagueNotebookNote');
 const Goals = C('LeagueGoals');
 const Bests = C('LeagueBests');
-const N = require(path.join(OUT, 'lib', 'leaguebot', 'notebook', 'notes.js'));
 const G = require(path.join(OUT, 'lib', 'leaguebot', 'improve', 'goals.js'));
 
 let passed = 0;
@@ -61,40 +59,6 @@ const draw = (node) => {
   pages.push(markup);
   return markup;
 };
-
-// --- 13 ---
-const noteStore = () => {
-  const book = N.createNotebook(memory(), 'k');
-  book.save(238, 'respect level 6', 1000);
-  book.save(89, 'do not walk up at level 2', 2000);
-  return book;
-};
-check('notebook: a kept note comes back by itself for its champion; the champion with none says so and offers WRITE', () => {
-  const zed = draw(el(Note, { championId: 238, championName: 'Zed', icon: 'https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/Zed.png', source: 'mock', notebook: noteStore() }));
-  assert.match(text(zed), /YOUR NOTE AGAINST ZED: respect level 6/);
-  assert.match(zed, /role="group" aria-label="Your note against Zed"/);
-  assert.match(zed, /\[ CHANGE \]/);
-  assert.match(zed, /\[ DELETE \]/);
-  assert.match(zed, /<img src="https:\/\/ddragon\.leagueoflegends\.com\/cdn\/16\.23\.1\/img\/champion\/Zed\.png"/);
-  const ahri = draw(el(Note, { championId: 103, championName: 'Ahri', source: 'mock', notebook: noteStore() }));
-  assert.match(text(ahri), /YOUR NOTE AGAINST AHRI: NONE YET\./);
-  assert.match(ahri, /\[ WRITE A NOTE \]/);
-  assert.ok(!/\[ DELETE \]/.test(ahri), 'nothing to delete');
-  assert.equal(count(ahri, /<textarea/g), 0, 'the box opens on a press, not by itself');
-});
-check('notebook: the whole notebook, one sentence first, every note newest first, a labelled champion list and COPY ALL', () => {
-  const champions = [{ id: 238, name: 'Zed' }, { id: 103, name: 'Ahri' }, { id: 89, name: 'Leona' }];
-  const page = draw(el(Notebook, { source: 'mock', champions, notebook: noteStore() }));
-  assert.equal(inside(page, 'data-notebook-headline'), '2 notes in your notebook. The newest is against Leona.');
-  assert.deepEqual(page.match(/data-note="\d+"/g), ['data-note="89"', 'data-note="238"']);
-  assert.match(page, /<label for="lb-notebook-add"[^>]*>WRITE A NOTE AGAINST<select id="lb-notebook-add"/);
-  assert.deepEqual(page.match(/<option value="\d+">[A-Z]+<\/option>/g).map((o) => text(o)), ['AHRI', 'LEONA', 'ZED']);
-  assert.match(page, /\[ COPY ALL AS TEXT \]/);
-  assert.match(text(page), /KEPT IN THIS BROWSER ONLY/);
-  const empty = draw(el(Notebook, { source: 'mock', champions, notebook: N.createNotebook(memory(), 'k') }));
-  assert.match(inside(empty, 'data-notebook-headline'), /^No notes yet\./);
-  assert.equal(count(empty, /data-note=/g), 0);
-});
 
 // --- 18 ---
 const goalGames = [game(0, { deaths: 2 }), game(1, { deaths: 5 }), game(2, { deaths: 7 }), game(3, { deaths: 4 }), game(4, { deaths: 9 }), game(5, { deaths: 1 })];
@@ -171,7 +135,7 @@ check('bests: the table starts on the newest game\'s champion, with NEW BEST in 
 
 // --- every panel ---
 check(`all ${'panels'}: no drawing by code, every key a real button, every field labelled`, () => {
-  assert.ok(pages.length >= 9);
+  assert.ok(pages.length >= 7);
   for (const page of pages) {
     assert.ok(!/<svg|<canvas|style="|<path|background-image/.test(page), 'no drawing by code');
     assert.ok(!/(text|bg|border)-(red|green|blue|yellow|black|white|gray|slate)-?\d*/.test(page), 'no colour outside the tokens');

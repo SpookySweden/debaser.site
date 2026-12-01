@@ -118,7 +118,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
 | 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
-| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | planned |
+| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13, 14, 16: panels written by the gaming PC session, not on the page yet, so their files wait on the branch `leaguebot-20-mount2` until the push that shows them (the structure check refuses a panel nothing shows) · 15 planned |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
 ### Push 1 · THE WHOLE GAME (REVIEW)
