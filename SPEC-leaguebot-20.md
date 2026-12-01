@@ -499,6 +499,25 @@ game's shape and plain six-item sets) and "Also from LIVE".
   `BLOCK n`; ITEM SETS sits last on BUILD and below MET BEFORE on LIVE; applying from LIVE does not leave LIVE until
   the key to open the planner is pressed.
 
+## IMPROVE made friendlier (R1201-35; built)
+LUKE, 2026-12-01: "make the improve ui much more user friendly with more ability to interact clearly". His answer, all
+three ticked: "Keys, not typing (Recommended),One card first,Three numbered steps".
+- **Keys, not typing.** GOALS: a key for each kind of goal (the one chosen is pressed) and `[ - ]` HOW MANY `[ + ]`,
+  one step a press, saying "N IS THE MOST." at an end instead of going past it. PERSONAL BESTS: a key for each champion
+  played, in place of the drop-down. Nothing on IMPROVE is a field or a list now.
+- **One card first.** Under the tab's sentence, one card says the next thing to do. When ONE THING FOR THE NEXT GAME
+  has a sentence, it is that card; otherwise the card names the next step ("Start with step 1: pick one goal for your
+  next games.") with `[ GO TO STEP n ]`, which opens that step and puts the keyboard on it.
+- **Three numbered steps.** The sections are in the order they are used: STEP 1 · GOALS (open to begin with), STEP 2 ·
+  HABITS (play, then open the game in REVIEW), STEP 3 · TODAY AND PERSONAL BESTS. TODAY used to come before HABITS.
+- **Where the three meet (the coordinator asked to be told, not to have it chosen silently):** "One card first" and
+  ONE THING both want the place on top. ONE THING keeps it when it has a sentence, since it is already the next thing
+  to try in a game; the step card only fills the place when ONE THING has none. So on a player with five games opened
+  in REVIEW (the mock site's drive), the step card is never seen: only the check draws it.
+- **Proof:** `Temp/check-leaguebot-20-improve.cjs` (15 parts) and `Temp/check-leaguebot-20-self-render.cjs` (7),
+  red first on 9 broken behaviours; drive step 4c sets a goal with keys (`[ + ]` one step), opens the steps in order
+  and shows another champion's records by its key, by keyboard alone.
+
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is
   calmer than twelve sections on one.

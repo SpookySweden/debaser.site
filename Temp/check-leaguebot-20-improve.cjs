@@ -7,8 +7,9 @@
  *   node Temp/check-leaguebot-20-improve.cjs
  *
  * - one sentence first, as the heading, saying how many games it rests on and how many of them were opened in REVIEW
- * - ONE THING FOR THE NEXT GAME comes before the sections, only when the opened games give one; then GOALS (open),
- *   TODAY AND PERSONAL BESTS and HABITS (both folded), in that order, with one key that opens them all
+ * - one card before the sections (R1201-35): ONE THING FOR THE NEXT GAME when the opened games give one, otherwise the
+ *   next step with a key to it; then three numbered steps, STEP 1 GOALS (open), STEP 2 HABITS and STEP 3 TODAY AND
+ *   PERSONAL BESTS (both folded), in that order, with one key that opens them all; nothing typed, every choice a key
  * - the opened games are read from this browser's own review store, for this player only: another player's opened
  *   games are not his habits
  * - no games: the one sentence and nothing else
@@ -110,15 +111,17 @@ check('ONE THING comes before the sections, from the games opened in REVIEW in t
   assert.ok(opened.indexOf('data-one-thing=') < opened.indexOf('<section'));
 });
 
-check('then GOALS, TODAY AND PERSONAL BESTS and HABITS, in that order, each panel inside its own section', () => {
-  assert.ok(rising(order(opened, ['data-chunk="improve:goals"', 'data-chunk="improve:today"', 'data-chunk="improve:habits"'])));
+check('then three numbered steps: GOALS, HABITS, TODAY AND PERSONAL BESTS, in that order, each panel inside its own section', () => {
+  assert.ok(rising(order(opened, ['data-chunk="improve:goals"', 'data-chunk="improve:habits"', 'data-chunk="improve:today"'])));
   assert.equal(count(opened, /<section[^>]*data-chunk="improve:/g), 3);
   assert.ok(/ data-goals="true"/.test(section(opened, 'goals')));
   assert.ok(/ data-bests="true"/.test(section(opened, 'today')));
   assert.ok(/ data-habits="true"/.test(section(opened, 'habits')));
   for (const panel of ['goals', 'bests', 'habits']) assert.equal(count(opened, new RegExp(` data-${panel}="true"`, 'g')), 1, `${panel} is drawn once`);
   const titles = [...opened.matchAll(/<button[^>]*aria-controls="lb-improve-(\w+)-body"[^>]*>(.*?)<\/button>/g)].map((m) => text(m[2]).replace(/ · NEW$/, ''));
-  assert.deepEqual(titles, ['[-] GOALS', '[+] TODAY AND PERSONAL BESTS', '[+] HABITS (6)']);
+  assert.deepEqual(titles, ['[-] STEP 1 · GOALS', '[+] STEP 2 · HABITS (6)', '[+] STEP 3 · TODAY AND PERSONAL BESTS']);
+  assert.equal(count(opened, /data-improve-next=/g), 0, 'ONE THING is the one card: no second card beside it');
+  assert.equal(count(opened, /<select|<input[^>]*type="(number|text|search)"/g), 0, 'nothing on the tab is typed or picked from a list: every choice is a key');
   assert.equal(inside(section(opened, 'habits'), 'data-habits-headline'), 'The habit that stands out: in 8 of your 17 deaths (47%) you were carrying over 1,000 gold, about, over your last 6 opened games.');
 });
 
@@ -131,15 +134,26 @@ check('GOALS is open to begin with; the other two are folded, with one key that 
   assert.deepEqual(state('today'), { key: 'false', hidden: true });
   assert.deepEqual(state('habits'), { key: 'false', hidden: true });
   assert.ok(/<button[^>]*data-chunk-all="improve"[^>]*>\[ OPEN ALL \]<\/button>/.test(opened));
-  assert.ok(text(opened).includes('UP TO THREE, KEPT IN THIS BROWSER ONLY'));
-  assert.ok(text(opened).includes('YOUR OWN RECORDS ONLY: NOT A LADDER'));
-  assert.ok(text(opened).includes('FROM THE GAMES YOU HAVE OPENED IN REVIEW'));
+  assert.ok(text(opened).includes('PICK UP TO THREE FOR YOUR NEXT GAMES, KEPT IN THIS BROWSER ONLY'));
+  assert.ok(text(opened).includes('HOW IT WENT, AGAINST YOUR OWN RECORDS ONLY: NOT A LADDER'));
+  assert.ok(text(opened).includes('PLAY, THEN OPEN THE GAME IN REVIEW: YOUR HABITS ARE READ FROM IT'));
+});
+
+check('the next step: a goal first, then a game opened in REVIEW, then today and records', () => {
+  assert.deepEqual(Improve.nextStep(0, 0), { step: 1, chunk: 'goals', sentence: 'Start with step 1: pick one goal for your next games.' });
+  assert.deepEqual(Improve.nextStep(0, 6), { step: 1, chunk: 'goals', sentence: 'Start with step 1: pick one goal for your next games.' });
+  assert.deepEqual(Improve.nextStep(2, 0), { step: 2, chunk: 'habits', sentence: 'Next is step 2: after your next game, open it in REVIEW and your habits are read from it.' });
+  assert.deepEqual(Improve.nextStep(1, 3), { step: 3, chunk: 'today', sentence: 'Step 3: see how today went, against your own records.' });
 });
 
 check('nothing opened in REVIEW yet: no ONE THING, and HABITS says how to fill it', () => {
   const none = draw({}, null);
   assert.equal(inside(none, 'data-headline="improve"'), 'From your last 8 ranked solo games: your goals, today and your records. Open a game in REVIEW and your habits are read from it too.');
   assert.equal(count(none, /data-one-thing/g), 0);
+  assert.equal(count(none, /data-improve-next="1"/g), 1, 'with no ONE THING, the one card names the next step');
+  assert.equal(inside(none, 'data-improve-next-sentence'), 'Start with step 1: pick one goal for your next games.');
+  assert.ok(/<button[^>]*data-improve-next-go[^>]*data-explain="[^"]+"[^>]*>\[ GO TO STEP 1 \]<\/button>/.test(none), 'with a key to that step, which says what it does');
+  assert.ok(none.indexOf('data-improve-next=') < none.indexOf('data-chunk="improve:goals"'), 'the card comes before the steps');
   assert.equal(count(none, /<section[^>]*data-chunk="improve:/g), 3);
   assert.ok(/HABITS \(0\)/.test(text(none)));
   assert.equal(inside(section(none, 'habits'), 'data-habits-headline'), 'No opened games yet: each game you open in REVIEW is read here for your habits.');

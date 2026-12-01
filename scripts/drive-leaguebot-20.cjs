@@ -18,8 +18,10 @@
  *      LOAD, SPIKES on your usual gold, START FROM, moving an item (the keyboard follows it), the two-press DELETE;
  *      nothing below the build moves when an item is added;
  *   4c. IMPROVE (push 5), by keyboard alone, after five games were opened in REVIEW: six tabs on one row, the arrows
- *      round to the new tab, its one sentence, ONE THING kept and let go, a goal set and removed (two presses), both
- *      still there after a reload, TODAY and HABITS opened; nothing below ONE THING moves when it is kept;
+ *      round to the new tab, its one sentence, three numbered steps (GOALS, HABITS, TODAY), nothing typed or picked
+ *      from a list (R1201-35), ONE THING kept and let go, a goal made with keys ([ + ] one step) and removed (two
+ *      presses), both still there after a reload, HABITS and TODAY opened, another champion's records by its key;
+ *      nothing below ONE THING moves when it is kept;
  *   4d. NOTEBOOK and MET BEFORE (push 4a), by keyboard alone: on LIVE a note written under YOUR LANE (the box takes
  *      the keyboard, SAVE gives it back to the note's key), MET BEFORE opened (two sentences, nothing above moves);
  *      an opened REVIEW game has both; after a reload the note is in STATS' MATCHUP NOTEBOOK and back on LIVE; DELETE
@@ -756,7 +758,11 @@ async function drive() {
     const improveLine = await oneLine('[data-headline="improve"]');
     check(/^From your last \d+ ranked solo games, 5 of them opened in REVIEW: one thing for your next game, your goals, today, your records and your habits\.$/.test(improveLine), `IMPROVE opens with one sentence: "${improveLine}"`);
     const improveChunks = await page.locator('[data-leaguebot-improve] [data-chunk]').evaluateAll((list) => list.map((el) => `${el.getAttribute('data-chunk')}${el.querySelector('[aria-expanded="true"]') ? ' open' : ''}`));
-    check(improveChunks.join(', ') === 'improve:goals open, improve:today, improve:habits', `three sections, GOALS open: ${improveChunks.join(', ')}`);
+    check(improveChunks.join(', ') === 'improve:goals open, improve:habits, improve:today', `three numbered steps, STEP 1 GOALS open: ${improveChunks.join(', ')}`);
+    // R1201-35, "Keys, not typing": nothing on IMPROVE is a field or a list. "One card first": ONE THING is offered on the
+    // mock games, so it is the one card and the next-step card is not drawn beside it (the check draws that card).
+    check((await page.locator('[data-leaguebot-improve] select, [data-leaguebot-improve] input, [data-leaguebot-improve] textarea').count()) === 0, 'nothing on IMPROVE is typed or picked from a list');
+    check((await page.locator('[data-improve-next]').count()) === 0, 'one card on top: ONE THING, with no step card beside it');
     const thingLine = () => oneLine('[data-one-thing-sentence]');
     const offered = await thingLine();
     check((await page.locator('[data-one-thing="offered"]').count()) === 1 && /^Next game, .+5 opened games/.test(offered), `ONE THING is offered, one sentence: "${offered}"`);
@@ -768,8 +774,13 @@ async function drive() {
     const keptWords = await oneLine('[data-one-thing-verdict]');
     check((await thingLine()) === offered && keptWords === 'KEPT FOR YOUR NEXT GAME.', `Enter keeps it: the same sentence, and "${keptWords}"`);
     check((await topIn('[data-chunk="improve:goals"]')) === goalsAt, `nothing below it moved (GOALS still ${goalsAt} from the top of IMPROVE)`);
-    check((await tabTo(page, '[data-goal-kind]', 40)) > 0, 'Tab goes on to the goal picker');
-    check((await tabTo(page, '[data-goal-target]', 10)) > 0 && (await tabTo(page, '[data-goal-set]', 10)) > 0, 'then HOW MANY, then SET THIS GOAL');
+    check((await tabTo(page, '[data-goal-kind="csMin"]', 40)) > 0, 'Tab goes on to the goal keys, and on to CS A MINUTE');
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-goal-kind="csMin"][aria-pressed="true"]').count()) === 1 && (await oneLine('[data-goal-target]')) === '6.5 CS A MINUTE OR MORE', `Enter presses it: HOW MANY starts at "${await oneLine('[data-goal-target]')}"`);
+    check((await tabTo(page, '[data-goal-more]', 10)) > 0, 'Tab reaches [ + ]');
+    await page.keyboard.press('Enter');
+    check((await oneLine('[data-goal-target]')) === '7 CS A MINUTE OR MORE' && (await onKey('[data-goal-more]')), `Enter raises it by one step ("${await oneLine('[data-goal-target]')}") and the keyboard stays on [ + ]`);
+    check((await tabTo(page, '[data-goal-set]', 10)) > 0, 'then SET THIS GOAL');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(300);
     const goalSaid = await oneLine('[data-goals-said]');
@@ -790,13 +801,22 @@ async function drive() {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(300);
     check((await page.locator('[data-goal]').count()) === 0 && /^GOAL REMOVED/.test(await oneLine('[data-goals-said]')) && (await onKey('[data-goal-kind]')), `the second press removes it ("${await oneLine('[data-goals-said]')}") and the keyboard moves to the goal picker, not off the page`);
-    check((await tabTo(page, '#lb-improve-today-key', 40)) > 0, 'Tab goes on to TODAY AND PERSONAL BESTS');
-    await page.keyboard.press('Enter');
-    check(await page.locator('[data-bests]').isVisible(), 'Enter opens it');
-    check((await tabTo(page, '#lb-improve-habits-key', 60)) > 0, 'Tab goes on to HABITS');
+    check((await tabTo(page, '#lb-improve-habits-key', 60)) > 0, 'Tab goes on to STEP 2, HABITS');
     await page.keyboard.press('Enter');
     const habitsLine = await oneLine('[data-habits-headline]');
     check((await page.locator('[data-habits]').isVisible()) && /5 opened games/.test(habitsLine), `Enter opens it, one sentence first: "${habitsLine}"`);
+    check((await tabTo(page, '#lb-improve-today-key', 60)) > 0, 'Tab goes on to STEP 3, TODAY AND PERSONAL BESTS');
+    await page.keyboard.press('Enter');
+    check(await page.locator('[data-bests]').isVisible(), 'Enter opens it');
+    const bestsKeys = await page.locator('[data-bests-pick]').count();
+    if (bestsKeys > 1) {
+      const other = await page.locator('[data-bests-pick][aria-pressed="false"]').first().getAttribute('data-bests-pick');
+      check((await tabTo(page, `[data-bests-pick="${other}"]`, 40)) > 0, 'Tab reaches another champion\'s key under YOUR RECORDS ON');
+      await page.keyboard.press('Enter');
+      check((await page.locator(`[data-bests-pick="${other}"][aria-pressed="true"]`).count()) === 1 && (await page.locator('[data-bests-pick][aria-pressed="true"]').count()) === 1, 'Enter shows that champion\'s records: its key is the one pressed');
+    } else {
+      check(bestsKeys === 1, 'one champion played: one records key, pressed');
+    }
     const improveIcons = await iconsIn(page, '[data-leaguebot-improve]');
     check(improveIcons.drawn === improveIcons.boxes && improveIcons.wrong.length === 0, `IMPROVE: ${improveIcons.drawn} of ${improveIcons.boxes} stat icons drawn${improveIcons.wrong.length ? `: ${improveIcons.wrong.join('; ')}` : ''}`);
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with every IMPROVE section open');

@@ -12,7 +12,8 @@ import { useMemo, useState } from 'react';
 import { allBests, bestsHeadline, dayBounds, minuteBests, today } from '../lib/leaguebot/improve/bests';
 import type { TimeGame } from '../lib/leaguebot/timescale';
 import type { LpPoint, MatchSummary } from '../lib/leaguebot/types';
-import { FIELD_TIGHT } from '../lib/ui/controls';
+import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
+import { explain } from '../lib/ui/explain';
 import LeagueStat from './LeagueStat';
 
 const dateWord = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
@@ -66,16 +67,19 @@ export default function LeagueBests({
         </p>
         {shown ? (
           <>
-            <label htmlFor="lb-bests-champion" className="flex flex-col text-label text-ink sm:max-w-sm">
-              YOUR RECORDS ON
-              <select id="lb-bests-champion" value={shown.championId} onChange={(event) => setPicked(Number(event.target.value))} className={`${FIELD_TIGHT} mt-1`} data-bests-pick>
+            {/* R1201-35, "Keys, not typing": a key for each champion played, never a drop-down list. */}
+            <div className="space-y-1" role="group" aria-labelledby="lb-bests-champion">
+              <p id="lb-bests-champion" className="text-label text-ink">
+                YOUR RECORDS ON
+              </p>
+              <div className="flex flex-wrap gap-2">
                 {all.map((c) => (
-                  <option key={c.championId} value={c.championId}>
+                  <button key={c.championId} type="button" className={c.championId === shown.championId ? PLATE_PRESSED : PLATE} aria-pressed={c.championId === shown.championId} onClick={() => setPicked(c.championId)} data-bests-pick={c.championId} {...explain(`Shows your own records on ${nameOf(c.championId)}.`, `From your ${c.games} ${c.games === 1 ? 'game' : 'games'} on that champion read here.`)}>
                     {nameOf(c.championId).toUpperCase()} ({c.games}){c.newBests > 0 ? ' · NEW BEST' : ''}
-                  </option>
+                  </button>
                 ))}
-              </select>
-            </label>
+              </div>
+            </div>
             <table className="w-full text-label text-ink" data-bests-rows>
               <caption className="text-left">
                 YOUR OWN RECORDS ON {nameOf(shown.championId).toUpperCase()}, FROM {shown.games} {shown.games === 1 ? 'GAME' : 'GAMES'} READ HERE

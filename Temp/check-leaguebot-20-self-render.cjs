@@ -116,16 +116,24 @@ check('goals: one sentence first; a goal with kind words, the text bar, and the 
   assert.ok(!/(?<!active:)animate-|transition|marquee|autoplay/.test(page), 'nothing moves by itself');
   assert.match(page, /\[ REMOVE \]/);
 });
-check('goals: three set says so in words on the key; no goal yet draws no list; the form is labelled', () => {
+check('goals: three set says so in words on the key; no goal yet draws no list; the kind is a key, the number has [ - ] and [ + ]', () => {
   const full = draw(el(Goals, { games: goalGames, source: 'mock', store: goalStore([['csMin', 7], ['kdaMin', 3], ['kpMin', 50]]) }));
   assert.equal(count(full, /data-goal="/g), 3);
   assert.match(full, /aria-disabled="true"[^>]*data-goal-set[^>]*>\[ SET THIS GOAL \] · THREE ARE SET</);
   const none = draw(el(Goals, { games: goalGames, source: 'mock', store: G.createGoalStore(memory(), 'k') }));
   assert.match(inside(none, 'data-goals-headline'), /^No goals yet\. Set up to 3/);
   assert.equal(count(none, /data-goals-list/g), 0);
-  assert.match(none, /<label for="lb-goal-kind"[^>]*>A GOAL FOR YOUR NEXT GAMES<select id="lb-goal-kind"/);
-  assert.match(none, /<label for="lb-goal-target"[^>]*>HOW MANY \(0 TO 12\)<input id="lb-goal-target" type="number"/);
-  assert.equal(count(none, /<option value="(deathsMax|csMin|visionMin|kpMin|kdaMin)"/g), 5);
+  // R1201-35, "Keys, not typing": a key for each kind, the first pressed; [ - ] and [ + ] around the number; no field.
+  assert.match(none, /role="group" aria-labelledby="lb-goal-kind-words"/);
+  assert.match(none, /<p id="lb-goal-kind-words"[^>]*>A GOAL FOR YOUR NEXT GAMES<\/p>/);
+  assert.equal(count(none, /data-goal-kind="(deathsMax|csMin|visionMin|kpMin|kdaMin)"/g), 5);
+  assert.equal(count(none, /aria-pressed="true"[^>]*data-goal-kind="deathsMax"/g), 1, 'DEATHS is the one pressed to begin with');
+  assert.equal(count(none, /aria-pressed="true"[^>]*data-goal-kind=/g), 1);
+  assert.match(text(none), /HOW MANY \(0 TO 12\): \[ - \] /);
+  assert.equal(inside(none.replace(/<span([^>]*data-goal-target[^>]*)>(.*?)<\/span>/, '<p$1>$2</p>'), 'data-goal-target'), G.goalKind('deathsMax').say(G.goalKind('deathsMax').start).toUpperCase());
+  assert.match(none, /data-goal-less[^>]*>\[ - \]<\/button>/);
+  assert.match(none, /data-goal-more[^>]*>\[ \+ \]<\/button>/);
+  assert.equal(count(none, /<select|<input/g), 0, 'nothing typed, nothing picked from a list');
   assert.match(text(none), /A CONTROL WARD BEFORE 10 MINUTES CAN'T BE A GOAL YET/);
 });
 
@@ -153,8 +161,11 @@ check('today: one sentence, a line each game newest first, and the LP change wit
 check('bests: the table starts on the newest game\'s champion, with NEW BEST in words; minute records only from opened games', () => {
   const page = draw(el(Bests, { games: bestGames, nameOf, now: NOW }));
   assert.equal(inside(page, 'data-bests-headline'), 'New best on Ahri in your last game: MOST KILLS (14).');
-  assert.match(page, /<option value="103" selected="">AHRI \(3\) · NEW BEST<\/option>/);
-  assert.match(page, /<option value="238">ZED \(1\)<\/option>/);
+  // R1201-35: a key for each champion played, the shown one pressed, never a drop-down list.
+  assert.match(page, /aria-pressed="true"[^>]*data-bests-pick="103"[^>]*>AHRI \(3\) · NEW BEST<\/button>/);
+  assert.match(page, /aria-pressed="false"[^>]*data-bests-pick="238"[^>]*>ZED \(1\)<\/button>/);
+  assert.match(page, /role="group" aria-labelledby="lb-bests-champion"/);
+  assert.equal(count(page, /<select|<option/g), 0);
   assert.match(rowOf(page, 'kills'), /^KILLS MOST KILLS 14 · NEW BEST \d+ NOV 2026 IN 3 GAMES$/);
   assert.match(rowOf(page, 'deaths'), /^DEATHS FEWEST DEATHS 1 \d+ NOV 2026 IN 3 GAMES$/);
   assert.equal(count(page, /data-best-new/g), 1);

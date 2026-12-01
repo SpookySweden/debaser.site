@@ -15,7 +15,7 @@
  * the same browser store GOALS writes. `goalStore`, `store` and `now` are handed in by the checks.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { browserKeep, createGoalStore, goalProgress, goalsKey, type GoalStore } from '../lib/leaguebot/improve/goals';
 import { habits, type HabitGame } from '../lib/leaguebot/improve/habits';
 import { createThingStore, pickThing, thingKey, thingVerdict, type ThingStore } from '../lib/leaguebot/improve/one-thing';
@@ -34,6 +34,7 @@ export default function LeagueOneThing({
   store,
   now,
   focusAfter,
+  fallback,
 }: {
   who: string;
   source: 'mock' | 'supabase';
@@ -45,6 +46,8 @@ export default function LeagueOneThing({
   now?: () => number;
   /** The id of a key that is always on the page: where the keyboard goes when this panel has nothing left to draw. */
   focusAfter?: string;
+  /** Drawn in this panel's place when it has nothing to say (IMPROVE's next-step card, R1201-35). */
+  fallback?: ReactNode;
 }) {
   // The goals read are this player's own (the key GOALS writes); a browser that refuses storage gives no store, not a crash.
   const goals = useMemo(() => {
@@ -70,7 +73,7 @@ export default function LeagueOneThing({
   );
   const verdict = useMemo(() => (kept ? thingVerdict(kept, matches, opened, book) : null), [kept, matches, opened, book]);
 
-  if (!kept && !picked) return null;
+  if (!kept && !picked) return fallback ?? null;
   const keep = () => {
     if (picked && things?.keep(who, picked, now ? now() : Date.now())) setTurn((n) => n + 1);
   };
