@@ -102,8 +102,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   PRIVACY first look and SETTINGS (themes, DESKTOP VIEW). Step 3 (2026-12-01): a phone opening debaser.site lands on
   it (`proxy.ts`; only `/`, and `/account` once PHONE VIEW is chosen, until Luke has tried Google sign-in that way);
   `/forum` and every other address stays the desktop page; tiles for places not built yet (DESKTOP tag) open the desktop
-  page in one tap; a touch screen gets [ PHONE VIEW ] in the desktop's title bar. Then MEDIA, MUSIC, ROOMS (steps 4-6);
-  the install file (step 7) waits for Luke.
+  page in one tap; a touch screen gets [ PHONE VIEW ] in the desktop's title bar. Step 4a (2026-12-01): MEDIA on the
+  phone, `/m/media`: a pinned search box, chips, the feed as cards with PLAY, QUEUE and the desktop's NOT FOR ME / MORE
+  LIKE THIS presses; a video plays in its card and moves to a small tile above the music bar when scrolled away; a phone
+  opening `/media` (or a search) lands there, any other `/media?...` link stays the desktop page. KINO and media server
+  titles are still the desktop's (a line says so, with the desktop page), and the phone screens don't wear the
+  constitution yet (readable in all eight). Then 4b (KINO, servers, FROM YOUR BROWSING), MUSIC, ROOMS (steps 5-6); the
+  install file (step 7) waits for Luke.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
   GLASS, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
