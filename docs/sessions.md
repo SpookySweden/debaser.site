@@ -269,7 +269,9 @@ results either way; SERVER's part took 2,348 s against 2,821 s for all 32). heav
 `bash -c "..."`/`sh -c "..."` or a short `.sh` file (40 lines at most). One real step inside is treated as that step
 (`seen through <wrapper>: <step>`). Several steps that could each go to a worker are NOT RUN, nothing queued, with the
 hint to ask them as separate heavy-step calls; add `--server` before the `--` to run the wrapper on SERVER as one step
-anyway. A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
+anyway. `--server` binds only such a wrapper: a single movable step (`npm run verify:clean`, the full `checks`), alone or
+in a wrapper that holds just it, still goes to a worker; `node scripts/verify-clean.cjs <sha>` is not recognised as movable
+and runs on SERVER (2026-12-01). A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
 steps could have moved. The files as they were: `heavy-step.before-split-swap.cjs`, `remote-lane.before-split-swap.cjs`.
 **Whole runs and the database-checks lock (live 2026-12-01 05:55:40Z, R1201-04):** when SERVER's queue is deep (2 or
 more steps ahead) and no verify:clean waits, a bare `npm run checks:changed` goes WHOLE to the gaming PC, which has the
