@@ -448,7 +448,7 @@ All documents or site-side design; no database change, download, install, accoun
 2. `docs/android/DEVICES.md`: the device words `now`, `take`, `cmd`, `ack` on the account line; the controller-only
    role; who is the authority; what happens when two devices press at once; what is never sent.
 3. `docs/android/SEEING.md`: the seeing-machine message list as a typed contract, and what a third carrier must do.
-4. `docs/android/THEMES.md`: the `themes.json` shape with its ink-on-surface roles.
+4. `docs/android/THEMES.md`: the `themes.json` shape with its ink-on-surface roles (measured in all 19 themes).
 5. `docs/android/LINKS.md`: the table of addresses an alert, a share or a link can land on, and the ones missing.
 6. Follow-up cards for the coordinator to file in their own lanes (not built by this session): full lock-screen keys;
    `/comms?thread=`; byte ranges on `/assets`; the paged forum load; the open upload route; TEXT SIZE.

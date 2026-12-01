@@ -116,7 +116,8 @@ New: `docs/android/DEVICES.md`, `BRIDGE.md`, `SEEING.md`, `THEMES.md`, `LINKS.md
 - Luke's answers (SPEC section 8). Nothing further can be built by this card without question 1 and question 2.
 - The web-track work the designs describe (device words, addresses, lock-screen keys) is in other lanes' files: cards
   for the coordinator, listed in SPEC section 9 item 6.
-- The role pairs in `THEMES.md` section 3 are a proposal, not yet measured for contrast in all 19 themes.
+- The role pairs in `THEMES.md` section 3 were a proposal, not yet measured for contrast in all 19 themes (measured
+  in stretch 3, and one was wrong).
 
 ### Decisions made, and why
 | Decision | Why |
@@ -131,3 +132,50 @@ New: `docs/android/DEVICES.md`, `BRIDGE.md`, `SEEING.md`, `THEMES.md`, `LINKS.md
 ### What was used
 The full model, reading the source files directly (about a dozen targeted reads); one documentation lookup through
 Context7 (library name and topic only), which produced the sign-in correction. No agent, no heavy step.
+
+---
+
+## Stretch 3, 2026-12-01: the theme roles measured, and one more question
+
+### What was discovered
+- **One of the role pairs proposed in stretch 2 was unreadable.** `THEMES.md` had put `ink` on `chrome`; measured, that
+  is 1.14:1 to 1.18:1 in all nine light themes. The right ink there is `ink-bar` (15.20:1 at worst).
+- **The site already holds the right list.** `Temp/check-themes.cjs` :136-170 names 23 ink-on-surface pairs, each one
+  used in the markup, each required to clear 4.5:1 in every theme. The roles are now exactly those pairs, grouped
+  and named; measured here, all clear 4.5:1 in all 19 themes (thinnest: `fault` 4.70, accent ink on a pointed row
+  4.71, `bar` 4.77).
+- **No ink is readable on the desktop colour in every theme** (down to 2.50:1). A native part never sets words
+  straight on the desk; it puts a field, a panel or a plate there first, as the site's windows do.
+- `accent`, `bubble` and `ice` are not surfaces for words: readable only with an ink picked per scheme, and the site
+  has no such pair.
+
+### What was implemented
+Nothing. One read-only measuring script, kept outside the repo in the session's scratch folder.
+
+### What was changed
+`docs/android/THEMES.md` section 3 (the role table replaced, 3.1 where it comes from, 3.2 the measurements and the
+surfaces that must not carry words), section 4 (which native part wears which role), section 7. Earlier the same day,
+commit `3c572e8f`: question 14 (`App id`, the package name) added to `SPEC-android-master.md` round 2, and the code
+folder `android-app/` named.
+
+### What remains incomplete
+- Luke's answers: round 1 (questions 1 to 4) was carried to him by the coordinator and asked twice; none has come
+  back. Nothing is approved: no download, install, database change, signing key, service worker or outside account.
+- The roles and the site's check still live in two places (a document and `Temp/check-themes.cjs`). Making them one
+  list read by both is a small change in the frontend lane's files: a card for the coordinator.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| The roles are the site's own checked pairs, not a list this card invents | A second list would be the "parallel implementation" his section 4 forbids, and the first attempt at one was wrong within a day |
+| `desk` is a role with no ink | The measurement says no single ink is safe there; leaving the ink out makes the mistake impossible to ask for |
+| `accent` stays a colour for marks and Android's own tint, not a role | The site never sets words on it, so nothing checks it |
+| The package name is put to Luke as its own question, and no file fixes one before he answers | It can never change after the first install without becoming a different app on every phone |
+
+One answer of Luke's from this stretch that touches how this card works, word for word (2026-12-01, to the
+coordinator's "While you play League on SERVER, should SERVER's heavy work pause"): "Keep as is". So heavy steps are
+not paused while he plays; this card has needed none so far.
+
+### What was used
+The full model; one small script run five times against `themes.ts` (seconds each, no build); one read of the site's
+existing check, which is what turned a new list into a reused one. No agent, no heavy step, no outside call.
