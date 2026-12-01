@@ -165,6 +165,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   "Yes, add it"), shown at once with UPDATING... until the fresh one comes; cleared on sign-out (also from another tab);
   a browser that refuses the store loads as before. MEDIA's history (R1130-64) reuses the same store. Drive
   `scripts/drive-kept-board.cjs`, check `Temp/check-kept.cjs`.
+- LEAGUEBOT 20 (R1201-20, `SPEC-leaguebot-20.md`): twenty features in small pushes. Pushes 0, 1 and 2 are live
+  (2026-12-01 19:29Z, 6451b7f1). Push 0: every stat word carries Riot's own small icon, loaded from Community Dragon
+  (a stat Riot has no icon for keeps its word alone; a failed icon leaves its space empty). Push 1: REVIEW has THE
+  WHOLE GAME (all ten players by minute on a scale, every death with where and who, wards, fights), read from U.GG once
+  and kept in the visitor's browser. Push 2: a fifth tab `[ BUILD ]`: a planner (champion, level, six fixed item
+  places, the stat panel and gold following every change, START FROM your usual or top players' build, 12 named builds
+  kept in this browser), SPIKES BY MINUTE, TWO BUILDS SIDE BY SIDE, WHAT AN ITEM IS WORTH. Proved on a local mock
+  server by keyboard (`scripts/drive-leaguebot-20.cjs`), checks `Temp/check-leaguebot-20-*.cjs`. Known: Riot's file
+  for patch 16.23.1 gives every champion 0 attack damage a level, so ATTACK DAMAGE does not grow with level on TIME's
+  and BUILD's panels. Next: push 3a (LANE RACE, WINS AGAINST LOSSES, YOU AGAINST YOURSELF), then the rest; some
+  features are built on the gaming PC's branch and mounted from here.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against

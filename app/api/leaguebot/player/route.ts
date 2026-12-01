@@ -10,7 +10,7 @@ import { keeper, visitorOf, json } from '../../../lib/leaguebot/route-helpers';
 /**
  * LEAGUEBOT's STATS tab (SPEC-leaguebot.md):
  *
- *   GET /api/leaguebot/player?region=EUW&name=Posty&tag=Herta[&refresh=1]  ->  PlayerAnswer
+ *   GET /api/leaguebot/player?region=EUW&name=NAME&tag=TAG[&refresh=1]  ->  PlayerAnswer
  *
  * A player's rank, LP history and last 100 ranked solo games, read live from OP.GG's app server and U.GG's site API (each
  * the other's fallback) and kept in this server's memory for ten minutes. Open to everyone, signed in or not (Luke's 2A).

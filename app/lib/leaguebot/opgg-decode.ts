@@ -5,10 +5,10 @@
  *   class Data: summoner
  *   class Summoner: game_name,tagline,level
  *
- *   Profile(Data(Summoner("Posty","Herta",619)))
+ *   Profile(Data(Summoner("Name","TAG",619)))
  *
  * The `class` lines name each constructor's fields in order; the last line builds the value. This reads it back into plain
- * objects (`{ data: { summoner: { game_name: 'Posty', ... } } }`). Strings are JSON strings; numbers, true, false, null and
+ * objects (`{ data: { summoner: { game_name: 'Name', ... } } }`). Strings are JSON strings; numbers, true, false, null and
  * [lists] as in JSON. Anything it can't read throws, and the caller falls back to another source. Pure.
  */
 

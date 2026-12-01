@@ -8,7 +8,7 @@ import { uggReview } from '../../../lib/leaguebot/sources/review';
 /**
  * LEAGUEBOT's REVIEW tab (SPEC-leaguebot.md, phase 3):
  *
- *   GET /api/leaguebot/match?region=EUW&name=Posty&tag=Herta&match=8048667571&version=16_22  ->  MatchReview
+ *   GET /api/leaguebot/match?region=EUW&name=NAME&tag=TAG&match=2000000001&version=16_22  ->  MatchReview
  *
  * One finished game from U.GG, minute by minute against the lane opponent. A finished game never changes, so it is kept a
  * day. Nothing is stored.

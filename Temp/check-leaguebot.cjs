@@ -184,7 +184,7 @@ const ME = { name: 'MOCK PLAYER', tag: 'EUW' };
   assert.ok(keeper.mayRefresh('p'));
 
   // --- Riot IDs and the ladder ---
-  assert.deepEqual(parseRiotId('Posty#Herta'), { name: 'Posty', tag: 'Herta' });
+  assert.deepEqual(parseRiotId('Name#Tag12'), { name: 'Name', tag: 'Tag12' });
   assert.deepEqual(parseRiotId('  A 99 mid laner #EUW '), { name: 'A 99 mid laner', tag: 'EUW' });
   assert.deepEqual(parseRiotId('Faker-KR1'), { name: 'Faker', tag: 'KR1' });
   assert.deepEqual(parseRiotId('강인할 기#氣魄'), { name: '강인할 기', tag: '氣魄' });
@@ -212,7 +212,21 @@ const ME = { name: 'MOCK PLAYER', tag: 'EUW' };
   assert.match(read('app/lib/ui/modules.ts'), /key: 'leaguebot'[^\n]*startsOn: false[^\n]*wip: true/, 'LEAGUEBOT is off until ticked, WIP');
   assert.match(read('app/components/DesktopSidebar.tsx'), /href="\/leaguebot"/, 'the shelf key');
   assert.match(read('app/components/LeagueBot.tsx'), /isn&apos;t endorsed by Riot Games/, "Riot's notice");
-  assert.ok(!/Posty|Herta/.test(fs.readdirSync(fixtures).map((f) => fs.readFileSync(path.join(fixtures, f), 'utf8')).join('')), 'fixtures carry no real Riot ID');
+  // Every player a recorded game names is a made-up one (MOCK PLAYER, PLAYER 1...), tag EUW, and every game id is made up
+  // (2000000001 onwards, or the whole game's 1000000001): no real Riot ID or match id is written here or in the fixtures.
+  for (const file of ['match-review.json', 'match-review-whole.json', 'live-game.json', 'player-matches.json', 'ugg-match-whole.json']) {
+    const text = fs.readFileSync(path.join(fixtures, file), 'utf8');
+    const names = [...text.matchAll(/"(?:name|riotUserName)":\s*"([^"]*)"/g)].map((m) => m[1]);
+    assert.ok(names.length >= 10, `${file}: its players are named`);
+    assert.deepEqual([...new Set(names.filter((name) => !/^(MOCK PLAYER|PLAYER \d{1,3})$/.test(name)))], [], `${file}: only made-up names`);
+    const tags = [...text.matchAll(/"(?:tag|riotTagLine)":\s*"([^"]*)"/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(tags)], ['EUW'], `${file}: only the made-up tag`);
+  }
+  for (const file of ['match-review.json', 'match-review-whole.json', 'player-matches.json']) {
+    const ids = [...fs.readFileSync(path.join(fixtures, file), 'utf8').matchAll(/"id":\s*"(\d{6,})"/g)].map((m) => m[1]);
+    assert.ok(ids.length >= 1, `${file}: its games have ids`);
+    assert.deepEqual(ids.filter((id) => !/^[12]0000\d{5}$/.test(id)), [], `${file}: only made-up game ids`);
+  }
   const sql = read('supabase/migrations/20261117060000_user_league.sql');
   assert.match(sql, /enable row level security/);
   assert.ok(!/to anon|grant[^;]*anon/i.test(sql.replace(/revoke all[^;]*;/g, '')), 'no grant to visitors');

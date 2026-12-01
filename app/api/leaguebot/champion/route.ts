@@ -10,7 +10,7 @@ import type { ChampionGamesAnswer } from '../../../lib/leaguebot/types';
 /**
  * LEAGUEBOT's CHAMPION panel (SPEC-leaguebot-live-champs.md): one player's recent games on one champion.
  *
- *   GET /api/leaguebot/champion?region=EUW&name=Posty&tag=Herta&champion=28  ->  ChampionGamesAnswer
+ *   GET /api/leaguebot/champion?region=EUW&name=NAME&tag=TAG&champion=28  ->  ChampionGamesAnswer
  *
  * Their last 20 Summoner's Rift games on it from U.GG, which filters by champion itself. When U.GG turns the server away,
  * the answer says why and the window reads OP.GG from the visitor's own browser instead. Asked only when someone picks that

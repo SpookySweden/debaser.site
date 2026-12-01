@@ -9,7 +9,7 @@ import { opggLive, uggLive } from '../../../lib/leaguebot/sources/live';
 /**
  * LEAGUEBOT's LIVE tab (SPEC-leaguebot.md, phase 2):
  *
- *   GET /api/leaguebot/live?region=EUW&name=Posty&tag=Herta  ->  LiveAnswer
+ *   GET /api/leaguebot/live?region=EUW&name=NAME&tag=TAG  ->  LiveAnswer
  *
  * Whether the player is in a game that has loaded, and if so its ten players as the loading screen shows them, from U.GG
  * (OP.GG's site as the fallback). Kept in memory for a minute: the window asks once a minute while LIVE is open. Nothing
