@@ -518,6 +518,60 @@ three ticked: "Keys, not typing (Recommended),One card first,Three numbered step
   red first on 9 broken behaviours; drive step 4c sets a goal with keys (`[ + ]` one step), opens the steps in order
   and shows another champion's records by its key, by keyboard alone.
 
+## Runes in the stats (R1201-38; SPEC first, not built yet)
+LUKE, 2026-12-01: "find a way to in another step, have assumed runes for enemy combatants in live games, and to be able
+to consider runes in the timeline, own runes and the runes of other players champ timelines, find a way to get real
+rune selection data, and properly incorporate runes into the stats in the timeline and in the build planner, with it
+clearly marked and switchable, and with runes that vary in what they give, hand controls for stats etc, for gathering
+storm for example a timeline is needed in the build planner." His three answers for it are quoted above. REUSE CARD:
+`docs/catalogue/cards/R1201-38.md` (no new package, host or route; the stat sum, the rune page store and the keys are
+reused).
+
+**What Luke will see**
+- **BUILD PLANNER:** under the stat panel, RUNES IN THE STATS: a key for each saved rune page (the one counted is
+  pressed; NO PAGE to begin with) and `[ RUNES COUNTED: ON ]` / `[ RUNES COUNTED: OFF ]`. With runes counted, the
+  stat panel gets a FROM RUNES column: each amount with the rune's name in words beside it ("+18 AD · CONQUEROR"), and
+  the total includes it; OFF hides the column and the totals go back to level and items only. Never mixed in unmarked.
+- **Runes that vary, in their own words** (his "Steps in its own words"): a line per such rune on the page counted,
+  for example `CONQUEROR STACKS 6 OF 12 [ - ] [ + ] [ NONE ] [ FULL ]`. Each starts at NONE, so a number is never
+  shown that the visitor did not ask for. Level-based amounts (the shards, for one) follow the planner's level.
+- **Game minute** (his "A game minute control"): `GAME MINUTE 20 [ - ] [ + ]`, 0 to 60 in steps of 5, starting at 20;
+  every time-based rune (Gathering Storm and its like) follows it, with a small table beside it of what each gives at
+  minutes 10, 20, 30 and 40.
+- **NOT COUNTED:** a rune with no line in the table says NOT COUNTED in words where its amount would be. A rune that
+  deals damage or heals rather than giving a stat is listed under the panel with its number for the planner's level
+  (for example, damage at level 11), not added to a stat.
+- **TIME (the champion timelines):** your own runes from the opened game are REAL (all nine, shards included); other
+  players' runes in an opened game are REAL as well (the game's own record holds every player's page). Time-based
+  runes follow the timeline's minute; stack runes use the same steps keys, starting at NONE. The same ON/OFF key.
+- **LIVE:** every player's keystone and both paths are REAL (the live answer carries them: the U.GG measure); their
+  other runes and the shards are ASSUMED, each marked with where the guess comes from. The first source of the guess
+  is the most common choice for that keystone and path held in the table file (hand-kept, patch written on); asking a
+  site for each champion's most-picked page would be a new kind of ask and waits on the coordinator's word.
+
+**How it is built**
+- `app/lib/leaguebot/runes/rune-numbers.ts`: ONE hand-kept table, about 45 runes (Luke's "Every rune that can be a
+  number, about 45"), each line: the rune's id, what it gives (flat, by level, by step or by game minute), its steps
+  where it has them, and the patch the number was read on. The shards' amounts join the ten shard lines that are kept
+  already (`SHARDS_PATCH`).
+- `app/lib/leaguebot/runes/rune-stats.ts` (pure): a rune page + the steps + the game minute + the level -> marked
+  rows (amount, stat, which rune), plus the NOT COUNTED and damage lines. `champion-stats.ts` gains the FROM RUNES
+  layer beside its sum; `PANEL_NOTE` changes only where runes are counted.
+- The steps and the game minute are kept in this browser with the planner's draft; the ON/OFF key per tab likewise.
+- A check FAILS when Data Dragon's patch is newer than the table's (the coordinator's ruling): staleness is seen, not
+  silent. Its message names the patch to read the numbers again on.
+- Proof: a check of the table and the layer (every rune on Data Dragon's list either has a line or is NOT COUNTED;
+  the steps never pass their ends; the minute table at 10/20/30/40; OFF gives exactly the stats without runes), red
+  first; a drive step on BUILD by keyboard alone (count a page, raise a stack, move the minute, switch OFF); TIME and
+  LIVE marked REAL / ASSUMED in their checks.
+
+**Defaults taken (mine, each a small switch)** GAME MINUTE starts at 20; stack runes start at NONE; RUNES COUNTED is
+ON once a page is picked; damage and healing runes are listed, not summed; the assumed minor runes in LIVE come from
+the hand-kept table, not from a new ask.
+
+**Not settled here (to the coordinator, not Luke):** whether a per-champion "most picked page" ask for LIVE's guesses
+is wanted (a new kind of ask within the look-up budget); without it, the guess is the table's common choice.
+
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is
   calmer than twelve sections on one.
