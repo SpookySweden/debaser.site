@@ -47,8 +47,8 @@ const DEFAULTS: Values = {
 const BASE: BackdropDef = {
   id: 'starfieldplus',
   label: 'STARFIELDPLUS',
-  // The head over the settings sheet: [ THEME ], then its four meters, then STEPS A SECOND (sheet.ts counts one line).
-  headLines: 3,
+  // Five meters: on the settings window's title line as numbers only, and [ THEME ] atop the first column (R1201-10).
+  numbersOnTitle: true,
   tabs: [
     { id: 'flight', label: 'FLIGHT' },
     { id: 'universe', label: 'UNIVERSE' },

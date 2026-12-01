@@ -78,11 +78,11 @@ export type BackdropDef = {
   /** PARTY's last word: a few knobs put back to nothing as often as not, so two parties don't look alike. */
   partyRests?: readonly { key: string; chance: number }[];
   /**
-   * How many lines the head above the settings sheet takes ([ THEME ], the theme's name and the meters as the background
-   * runs), where the sheet counts one (a three-column window; a two-column one has the meters on a line of their own as well).
-   * 1 when left out. Written by hand beside the meters: `scripts/drive-settings-sheet.cjs` measures it, both ways.
+   * Its meters are too many for the window's title line with their graphs and [ THEME ] beside them (STARFIELDPLUS's five).
+   * The title line shows them as numbers only, and [ THEME ] heads the sheet's first column instead (Luke, 2026-12-01, card
+   * R1201-10: "Numbers on title line"). Left out, the title line holds [ THEME ], the theme's name and the meters with graphs.
    */
-  headLines?: number;
+  numbersOnTitle?: true;
 };
 
 /** A number held to a knob's range and snapped to its step (so a stored 2.37x is read back as 2.25x). */

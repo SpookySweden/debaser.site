@@ -25,6 +25,15 @@ of themes for the background, add 2 more for now."
    settings") the window has no tabs: every knob is on one sheet, each old tab a titled section and the looks a LOOKS section,
    in two or three columns, one aligned line per knob (name, control, value, `~ ? =`), `[ THEME ]` at its head. It opens as
    big as its sheet, which fits a 1366 x 768 screen whole (`app/lib/backdrops/sheet.ts`, `scripts/drive-settings-sheet.cjs`).
+   Since 2026-12-01 (card R1201-10; Luke, to "SETTINGS windows on a 1366x768 laptop: STARFIELDPLUS is the one window that
+   still doesn't fit once THEME and the live meters move up beside [ 50% ]. How should it fit?": "Numbers on title line
+   (Recommended)", put to him as "The meters show as numbers only on the title line, and THEME sits on top of the first
+   column. Nothing is removed.") the head is on each window's title line on a computer: `[ THEME ]`, the theme's name and the
+   live meters with their graphs, beside `[ 50% ]` (that `[ THEME ]` goes on the title line too was the coordinator's
+   reading, reversible). STARFIELDPLUS's five meters are numbers only there, with `[ THEME ]` atop its first column. Every
+   window is three columns wide, since only a three-column title line holds the head beside a long theme name (FLUID,
+   STARFIELD and MYSTIFY were two). The guest strip stays two rows. Every window now fits a guest's 1366 x 768 whole; on a
+   phone the head stays over the sheet.
 4. **The windows get stranger controls** than plain sliders (below), the AQUARIUM's included.
 
 ## The new controls (all backgrounds)
@@ -519,7 +528,8 @@ Step 4 (THE NEAR DUST; card R1130-33):
 - **The settings window (found with DUST LIGHT in):** at 1920 x 1080 the window cut the foot of [ PHOTO ] by about 4 px.
   sheet.ts counted the head over a three-column sheet as one line, but STARFIELDPLUS's head is three ([ THEME ], its four
   meters, then STEPS A SECOND); a column estimate that ran 34 px high had hidden it. Now a background says how many lines its
-  head takes (`headLines` in its def, 1 when left out; STARFIELDPLUS 3) and the window is 25 px taller for each line more:
+  head takes (`headLines` in its def, 1 when left out; STARFIELDPLUS 3; gone since R1201-10, the head being on the title
+  line) and the window is 25 px taller for each line more:
   STARFIELDPLUS 574.5 -> 624.5 px; AQUARIUM, SAND (one-line heads, three columns) and the two-column windows are unchanged
   to the pixel. drive-settings-sheet now drives STARFIELDPLUS too, holds the last key of every column whole inside the window
   at 1366 x 768 and 1920 x 1080, and holds each head to its headLines both ways (no more, and not a line less), so a wrong

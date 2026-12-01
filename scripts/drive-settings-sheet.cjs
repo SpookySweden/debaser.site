@@ -7,9 +7,11 @@
  *   1. Each background's settings window (AQUARIUM, SAND, FLUID, STARFIELD, STARFIELDPLUS, MYSTIFY), opened from its key on the
  *      background, on a 1366 x 768 and a 1920 x 1080 screen: nothing in it scrolls ("ideally i dont want any scrolling to be
  *      necessary to see all the settings"), every section is inside the window, the last key of every column sits whole inside
- *      it (2026-12-01: a 4px cut of [ PHOTO ] got past the section rule), the head over the sheet takes the lines its
- *      `headLines` says, no more and none fewer (sheet.ts sizes the window by it), the window is on the screen and clear of the
- *      music bar, and no words in it are under 13px.
+ *      it (2026-12-01: a 4px cut of [ PHOTO ] got past the section rule), the head is on the window's title line beside
+ *      [ 50% ] and nothing is over the sheet (R1201-10, Luke: "Numbers on title line"): the title line stays one line, nothing
+ *      on it runs out of the window, the window's name is not cut, and [ THEME ] is there, or (STARFIELDPLUS, `numbersOnTitle`)
+ *      atop the first column with the meters as numbers only. The window is on the screen and clear of the music bar, and no
+ *      words in it are under 13px.
  *   2. PREFERENCES, reopened from a layout saved under its old name at the old 384 x 620: it opens taller ("make sure the
  *      prefereances window that shows the site themes ect is taller by default"), within the screen and above the music bar,
  *      and its THEME list shows whole without scrolling (on 1920 x 1080 its BACKGROUND list too).
@@ -17,8 +19,9 @@
  *      reset button resets according to wether theme is on or off"), each background, under OVERDRIVE EMBER (a theme that
  *      sets and nudges knobs): with THEME on, knobs moved then RESET give back the theme's tuned look and THEME stays on;
  *      with THEME off, knobs moved then RESET give back the plain defaults and THEME stays off.
- *   `--only resets` runs just 3. 1 measures each window after its meters have filled (their strips widen over the first
- *   half-minute, and a head can wrap onto more lines as they do), three windows at a time; `--settle 600` measures at once.
+ *   `--only resets` runs just 3, `--only windows` just 1 and 2 (for a second theme: `--theme marmalade-nectarine`, the longest
+ *   name on the title line). 1 measures each window after its meters have filled (their strips widen over the first
+ *   half-minute, so the title line is fullest then), three windows at a time; `--settle 600` measures at once.
  * A picture of each in --out, for reading.
  */
 const assert = require('node:assert/strict');
@@ -33,7 +36,7 @@ const BASE = opt('--base', 'http://localhost:3330');
 const OUT = opt('--out', join('Temp', 'browse', 'settings-sheet'));
 const THEME = opt('--theme', 'dark');
 // How long to let a background run before measuring: its meters' strips widen as they fill (about half a minute), and the
-// head takes its most lines only then (2026-12-01: STARFIELDPLUS's went from one line at 600 ms to three).
+// title line is at its fullest only then.
 const SETTLE = Number(opt('--settle', '33000'));
 // How many settings windows are open and settling at once (each in its own browser tab).
 const AT_ONCE = 3;
@@ -44,17 +47,17 @@ const SCREENS = [
   { w: 1920, h: 1080 },
 ];
 const BACKGROUNDS = ['aquarium', 'sand', 'fluid', 'starfield', 'starfieldplus', 'mystify'];
-// Each background's `headLines` (knobs.ts), read from its def as written: a def file that says `headLines: N` names its
-// background by its first `id: '...'`. Left out, 1. The head may take up to that many lines and must take more than one fewer.
-const HEAD_LINES = (() => {
+// The backgrounds whose meters are numbers only on the title line, with [ THEME ] atop the first column (`numbersOnTitle`
+// in knobs.ts), read from their defs as written: a def file that says `numbersOnTitle: true` names its background by its
+// first `id: '...'`.
+const NUMBERS = (() => {
   const { readdirSync, readFileSync } = require('node:fs');
-  const found = {};
+  const found = new Set();
   const dir = join(__dirname, '..', 'app', 'lib', 'backdrops');
   for (const file of readdirSync(dir, { recursive: true }).filter((name) => String(name).endsWith('.ts'))) {
     const text = readFileSync(join(dir, String(file)), 'utf8');
-    const lines = /^\s*headLines:\s*(\d+)/m.exec(text);
     const id = /^\s*id:\s*'([a-z]+)'/m.exec(text);
-    if (lines !== null && id !== null) found[id[1]] = Number(lines[1]);
+    if (/^\s*numbersOnTitle:\s*true/m.test(text) && id !== null) found.add(id[1]);
   }
   return found;
 })();
@@ -68,9 +71,8 @@ const CHECK = (() => {
   const short = Object.fromEntries([...list[1].matchAll(/([a-z]+):\s*(\d+(?:\.\d+)?)/g)].map((m) => [m[1], Number(m[2])]));
   return { top: Number(top[1]), short };
 })();
-const HEAD_LINE = 25;
-/** The most the head may take: one line in a three-column window, two in a two-column one, and HEAD_LINE for each more. */
-const headRoom = (id, columns) => (columns < 3 ? 66 : 40) + ((HEAD_LINES[id] ?? 1) - 1) * HEAD_LINE;
+/** A window's title line on one line, as measured with only its name and keys on it (31px at the default type, 2026-12-01). */
+const TITLE_ONE_LINE = 36;
 let passed = 0;
 let live = 0;
 const pass = (what) => {
@@ -114,8 +116,27 @@ const measure = (page, selector) =>
       clientH: body.clientHeight,
       musicTop: innerHeight - (Number.isFinite(reach) ? reach : 0),
       sections: [...win.querySelectorAll('section')].map((s) => ({ name: s.getAttribute('aria-label') ?? s.querySelector('span')?.textContent ?? '?', ...box(s) })),
-      // The head line over the sheet ([ THEME ], the theme's name, the meters): one line, or the sheet is pushed down.
-      head: (() => { const sheet = win.querySelector('[data-backdrop-sheet]'); return sheet === null ? 0 : sheet.previousElementSibling.getBoundingClientRect().height; })(),
+      // The head ([ THEME ], the theme's name, the meters) on the title line (R1201-10), and nothing over the sheet.
+      title: (() => {
+        const head = win.querySelector('[data-backdrop-head="title"]');
+        const line = head?.closest('.title-window') ?? null;
+        const name = line?.querySelector(':scope > span.truncate') ?? null;
+        const meters = [...(head?.querySelectorAll('[data-backdrop-meters] > span') ?? [])];
+        return {
+          head: head !== null,
+          height: line === null ? 0 : line.getBoundingClientRect().height,
+          overflows: line === null ? false : line.scrollWidth > line.clientWidth + 1 || head.getBoundingClientRect().right > win.getBoundingClientRect().right,
+          nameCut: name === null ? true : name.scrollWidth > name.clientWidth + 1,
+          name: name?.textContent ?? '',
+          theme: head?.querySelector('[data-backdrop-knob="theme"]') !== null && head !== null,
+          meters: meters.length,
+          graphs: meters.filter((meter) => meter.children.length > 2).length,
+          text: (head?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        };
+      })(),
+      overSheet: win.querySelector('[data-backdrop-head="sheet"]') !== null,
+      firstOfColumnOne: win.querySelector('[data-backdrop-column] > *')?.getAttribute('data-backdrop-section') ?? null,
+      sheetTheme: win.querySelector('[data-backdrop-sheet] [data-backdrop-knob="theme"]') !== null,
       columns: Number(win.querySelector('[data-backdrop-sheet]')?.dataset.backdropSheet ?? 0),
       // The foot of the last key in every column, and the window's inner foot (its body, inside its frame).
       lastKeys: [...win.querySelectorAll('[data-backdrop-column]')].map((column) => {
@@ -177,10 +198,22 @@ async function settings(browser, screen, id) {
   assert.ok(m.win.left >= 0 && m.win.right <= screen.w && m.win.top >= 0, `${where}: the window is on the screen ${JSON.stringify(m.win)}`);
   assert.ok(m.win.bottom <= m.musicTop, `${where}: its foot (${m.win.bottom}) clear of the music bar (${m.musicTop})`);
   assert.ok(m.sections.length >= 3, `${where}: its sections are on one sheet (${m.sections.length})`);
-  // The head takes what its headLines says (sheet.ts counts it): no more, and not a line less (an empty band of 25px).
-  const room = headRoom(id, m.columns);
-  assert.ok(m.head <= room, `${where}: the head keeps to the ${room}px its headLines (${HEAD_LINES[id] ?? 1}) gives (${m.head}px)`);
-  assert.ok(m.head > room - HEAD_LINE, `${where}: the head fills the ${room}px its headLines (${HEAD_LINES[id] ?? 1}) gives, with no empty line (${m.head}px)`);
+  // The head on the title line (R1201-10): one line, inside the window, the window's name whole; nothing over the sheet.
+  const t = m.title;
+  assert.ok(t.head, `${where}: the head is on the title line`);
+  assert.ok(!m.overSheet, `${where}: and nothing is over the sheet`);
+  assert.ok(t.height <= TITLE_ONE_LINE, `${where}: the title line stays one line (${t.height}px; ${t.text})`);
+  assert.ok(!t.overflows, `${where}: nothing on the title line runs out of the window (${t.text})`);
+  assert.ok(!t.nameCut, `${where}: the window's name "${t.name}" is whole on the title line`);
+  assert.ok(t.meters > 0, `${where}: the meters are on the title line (${t.text})`);
+  if (NUMBERS.has(id)) {
+    assert.equal(t.graphs, 0, `${where}: its meters are numbers only (${t.graphs} with graphs)`);
+    assert.ok(!t.theme && m.sheetTheme && m.firstOfColumnOne === 'theme', `${where}: [ THEME ] atop the first column, not on the title line (first: ${m.firstOfColumnOne})`);
+  } else {
+    assert.equal(t.graphs, t.meters, `${where}: each meter with its graph (${t.graphs} of ${t.meters})`);
+    assert.ok(t.theme && !m.sheetTheme, `${where}: [ THEME ] on the title line, beside [ 50% ]`);
+  }
+  console.log(`  ..  ${where}: title line ${Math.round(t.height)}px: ${t.name} | ${t.text}`);
   assert.ok(m.smallest >= 13, `${where}: no words under 13px (smallest ${m.smallest}px)`);
   // A known short window's lower sections run past its foot: that is the shortness its own line names, not a pass or a fail.
   for (const s of m.sections) if (listed === undefined || s.right > m.body.right + 1) assert.ok(s.bottom <= m.body.bottom + 1 && s.right <= m.body.right + 1, `${where}: ${s.name} is inside the window`);
@@ -274,8 +307,13 @@ async function resets(browser, id) {
   await themeKey(page).click();
   await sleep(200);
   assert.equal((await themeKey(page).textContent()).trim(), '[ THEME: OFF ]', `${where}: THEME switched off says so`);
-  const [head, columns] = await page.evaluate(() => { const sheet = document.querySelector('[data-backdrop-sheet]'); return [sheet.previousElementSibling.getBoundingClientRect().height, Number(sheet.dataset.backdropSheet)]; });
-  assert.ok(head <= headRoom(id, columns), `${where}: with THEME off the head still keeps to the ${headRoom(id, columns)}px its headLines gives (${head}px)`);
+  // THEME off says YOUR OWN SETTINGS where the theme's name was: the title line still one line, the window's name whole.
+  const line = await page.evaluate(() => {
+    const title = document.querySelector('[data-dock-window="aquarium"] .title-window');
+    const name = title?.querySelector(':scope > span.truncate');
+    return { height: title?.getBoundingClientRect().height ?? 0, cut: name === null || name === undefined || name.scrollWidth > name.clientWidth + 1, over: title === null || title.scrollWidth > title.clientWidth + 1 };
+  });
+  assert.ok(line.height <= TITLE_ONE_LINE && !line.cut && !line.over, `${where}: with THEME off the title line is still one line, the name whole (${JSON.stringify(line)})`);
   const plain = await knobState(page);
   await moveKnobs(page);
   assert.notDeepEqual(await knobState(page), plain, `${where}: the knobs moved again`);
@@ -300,7 +338,7 @@ async function resets(browser, id) {
     }
   };
   const only = opt('--only', '');
-  console.log(`headLines as the defs say (others 1): ${JSON.stringify(HEAD_LINES)}`);
+  console.log(`numbers only on the title line, as the defs say: ${JSON.stringify([...NUMBERS])}`);
   if (only !== 'resets') {
     for (const screen of SCREENS) {
       console.log(`${screen.w} x ${screen.h}, ${THEME}`);
@@ -310,8 +348,10 @@ async function resets(browser, id) {
       await run(`preferences ${screen.w}`, () => preferences(browser, screen));
     }
   }
-  console.log('RESET apart from THEME, under OVERDRIVE EMBER');
-  for (const id of BACKGROUNDS) await run(`${id} reset`, () => resets(browser, id));
+  if (only !== 'windows') {
+    console.log('RESET apart from THEME, under OVERDRIVE EMBER');
+    for (const id of BACKGROUNDS) await run(`${id} reset`, () => resets(browser, id));
+  }
   await browser.close();
   if (live > 0) {
     console.log(`  FAIL the live database was asked ${live} times`);

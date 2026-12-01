@@ -43,22 +43,25 @@ const SMALL = { w: 1366, h: 768 };
 const TOP = 73;
 /**
  * Windows known not to fit a guest's 1366 x 768 whole, each with its exact height today (a window that grows past it fails),
- * and its card. All three: card R1201-10, the shared head's redesign, which ends with this list empty. AQUARIUM and STARFIELD
- * joined when TOP became the page's 73 (coordinator's ruling, 2026-12-01). scripts/drive-settings-sheet.cjs reads this list.
+ * and its card. Empty since R1201-10 (Luke, 2026-12-01: "Numbers on title line"): the head went onto each window's title line,
+ * so AQUARIUM (590), STARFIELD (579) and STARFIELDPLUS (624.5) fit whole now. A window that goes short again goes here with its
+ * card, never quietly. scripts/drive-settings-sheet.cjs reads this list.
  */
-const SHORT_ON_SMALL = { aquarium: 590, starfield: 579, starfieldplus: 624.5 };
+const SHORT_ON_SMALL = {};
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
 for (const def of BACKDROP_DEFS) {
   const { columns, size } = sheet.sheetLayout(def);
   const sections = columns.flat();
-  assert.ok(columns.length === 2 || columns.length === 3, `${def.label}: two or three columns (${columns.length})`);
+  // Three columns since R1201-10: only a three-column window's title line has room for [ THEME ] and the meters.
+  assert.equal(columns.length, 3, `${def.label}: three columns (${columns.length})`);
   assert.deepEqual(
     sections.map((s) => s.id).sort(),
-    [...def.tabs.map((tab) => tab.id), sheet.LOOKS_SECTION].sort(),
-    `${def.label}: each tab is a section, once, and LOOKS`,
+    [...(def.numbersOnTitle ? [sheet.THEME_SECTION] : []), ...def.tabs.map((tab) => tab.id), sheet.LOOKS_SECTION].sort(),
+    `${def.label}: each tab is a section, once, and LOOKS${def.numbersOnTitle ? ', and [ THEME ]' : ''}`,
   );
+  if (def.numbersOnTitle) assert.equal(columns[0][0].id, sheet.THEME_SECTION, `${def.label}: [ THEME ] atop the first column`);
   const html = renderToString(React.createElement(BackdropKnobs, { id: def.id })).replace(/<!-- -->/g, '');
   assert.doesNotMatch(html, /data-backdrop-tab=/, `${def.label}: no tabs`);
   assert.equal((html.match(/data-backdrop-section="/g) ?? []).length, sections.length, `${def.label}: every section drawn`);
@@ -71,7 +74,14 @@ for (const def of BACKDROP_DEFS) {
   }
   for (const widget of def.widgets) assert.ok(html.includes(widget.kind === 'pad' ? `data-backdrop-pad="${widget.id}"` : `data-backdrop-band="${widget.id}"`), `${def.label}: ${widget.label} drawn`);
   for (const action of def.actions) assert.ok(html.includes(`data-backdrop-knob="${action.id}"`), `${def.label}: ${action.label} drawn`);
-  assert.ok(html.indexOf('data-backdrop-knob="theme"') < html.indexOf('data-backdrop-sheet='), `${def.label}: [ THEME ] heads the sheet`);
+  // Drawn without the window (as on a phone): [ THEME ] heads the sheet, over it or (numbersOnTitle) atop its first column.
+  // On a computer the window puts the head on its title line instead: scripts/drive-settings-sheet.cjs holds that.
+  const firstSection = html.indexOf('data-backdrop-section=');
+  assert.ok(html.indexOf('data-backdrop-knob="theme"') < (def.numbersOnTitle ? html.indexOf('data-backdrop-section=', firstSection + 1) : html.indexOf('data-backdrop-sheet=')), `${def.label}: [ THEME ] heads the sheet`);
+  assert.equal((html.match(/data-backdrop-knob="theme"/g) ?? []).length, 1, `${def.label}: one [ THEME ]`);
+  const titled = renderToString(React.createElement(BackdropKnobs, { id: def.id, head: false }));
+  assert.equal((titled.match(/data-backdrop-knob="theme"/g) ?? []).length, def.numbersOnTitle ? 1 : 0, `${def.label}: with the head on the title line, the sheet has ${def.numbersOnTitle ? 'its own' : 'no'} [ THEME ]`);
+  assert.doesNotMatch(titled, /data-backdrop-head=/, `${def.label}: and no head over it`);
 
   /* ---------------------------------------------------------------- 2. it fits a 1366 x 768 screen whole */
   const spec = { min: { w: 300, h: 240 }, size, dock: 'top', tall: true };

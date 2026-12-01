@@ -47,14 +47,15 @@ const KEY_EXTRA = 12;
 /** What is left of a column for a choice's keys, beside its name and its two row keys. */
 const CHOICE_ROOM = COLUMN_W - 96 - 52 - 12;
 /**
- * The window round the sheet (its title line, frame and padding), and the head above the columns: one line in a three-column
- * window; two in a two-column one, where the meters go under `[ THEME ]` (their strips widen as they fill); and `HEAD_LINE`
- * for each line more that a background says its head takes (`headLines`: STARFIELDPLUS's meters take three, 2026-12-01).
+ * The window round the sheet (its title line, frame and padding). There is no head above the columns on a computer any more
+ * (Luke, 2026-12-01, card R1201-10: "Numbers on title line"): `[ THEME ]`, the theme's name and the meters sit on the
+ * window's title line beside `[ 50% ]`, so the sheet starts right under it. A background with `numbersOnTitle` has its meters
+ * there as numbers only and `[ THEME ]` atop its first column, a section of its own (`THEME_SECTION`) one line of keys tall.
  */
 const CHROME = 56;
-const HEAD = 36;
-const HEAD_TWO = 61;
-const HEAD_LINE = 25;
+
+/** `[ THEME ]` atop the first column, for a background whose title line has no room for it (`numbersOnTitle`). */
+export const THEME_SECTION = 'theme';
 
 /** How tall a run of bracket keys is when it wraps in `room` pixels. */
 const keysHeight = (labels: readonly string[], room: number) => KEYS + (keyLines(labels, room) - 1) * KEYS_MORE;
@@ -171,9 +172,10 @@ export function looksHeight(def: BackdropDef): number {
   return TITLE + KEYS + (lines - 1) * KEYS_MORE + (def.looks.length > 0 ? KEYS : 0) + KEYS;
 }
 
-/** Every section of a background's sheet, in order: its tabs, then LOOKS. */
+/** Every section of a background's sheet, in order: `[ THEME ]` when it heads the sheet, its tabs, then LOOKS. */
 export function sheetSections(def: BackdropDef): SheetSection[] {
-  return [...def.tabs.map((tab) => ({ id: tab.id, label: tab.label, height: sectionHeight(def, tab.id) })), { id: LOOKS_SECTION, label: 'LOOKS', height: looksHeight(def) }];
+  const theme = def.numbersOnTitle === true ? [{ id: THEME_SECTION, label: 'THEME', height: KEYS }] : [];
+  return [...theme, ...def.tabs.map((tab) => ({ id: tab.id, label: tab.label, height: sectionHeight(def, tab.id) })), { id: LOOKS_SECTION, label: 'LOOKS', height: looksHeight(def) }];
 }
 
 const columnHeight = (column: readonly SheetSection[]) => column.reduce((sum, section, index) => sum + section.height + (index > 0 ? SECTION_GAP : 0), 0);
@@ -214,17 +216,18 @@ export function shareColumns(sections: readonly SheetSection[], count: number): 
   return near[0].columns;
 }
 
-/** Below this the sheet is short enough in two columns; above it, three. */
-const TWO_COLUMNS_UP_TO = 480;
-
-/** The sheet for a background: its columns, and the size its window opens at. */
+/**
+ * The sheet for a background: its columns, and the size its window opens at. Three columns (two when it has only two
+ * sections): the window's title line holds `[ THEME ]`, the theme's name and the meters beside `[ 50% ]`, and only a
+ * three-column window's title has room for them with a long theme name (R1201-10; FLUID, STARFIELD and MYSTIFY were two
+ * columns, 696 wide, until then). Shorter too: every background then fits a guest's 1366 x 768 whole.
+ */
 export function sheetLayout(def: BackdropDef): SheetLayout {
   const sections = sheetSections(def);
-  const two = shareColumns(sections, Math.min(2, sections.length));
-  const columns = Math.max(...two.map(columnHeight)) <= TWO_COLUMNS_UP_TO || sections.length < 3 ? two : shareColumns(sections, 3);
+  const columns = shareColumns(sections, Math.min(3, sections.length));
   const tallest = Math.max(...columns.map(columnHeight));
   return {
     columns,
-    size: { w: columns.length * COLUMN_W + (columns.length - 1) * COLUMN_GAP + 24, h: CHROME + (columns.length < 3 ? HEAD_TWO : HEAD) + ((def.headLines ?? 1) - 1) * HEAD_LINE + tallest },
+    size: { w: columns.length * COLUMN_W + (columns.length - 1) * COLUMN_GAP + 24, h: CHROME + tallest },
   };
 }

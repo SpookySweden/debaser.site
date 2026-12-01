@@ -19,7 +19,7 @@ import {
   type Widget,
 } from '../lib/backdrops/knobs';
 import { backdropDef } from '../lib/backdrops/registry';
-import { COLUMN_W, LOOKS_SECTION, choiceLayout, evenRows, looksKeys, sheetLayout } from '../lib/backdrops/sheet';
+import { COLUMN_W, LOOKS_SECTION, THEME_SECTION, choiceLayout, evenRows, looksKeys, sheetLayout } from '../lib/backdrops/sheet';
 import {
   GHOST_SECONDS,
   activeActions,
@@ -81,6 +81,17 @@ function subscribeToReducedMotion(listener: () => void) {
 }
 
 const reducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
+
+/** A computer's width (Tailwind's `sm`): the head goes on the window's title line. On a phone it stays over the sheet. */
+const WIDE = '(min-width: 640px)';
+
+function subscribeToWide(listener: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+
+const wideScreen = () => window.matchMedia(WIDE).matches;
 
 const NOTE = 'w-fit bg-bubble-pale px-1 text-label text-ink-bar';
 
@@ -317,17 +328,19 @@ const THEME_TIP = "THE BACKGROUND MATCHED TO THE SITE'S THEME: ITS COLOURS, LIGH
 
 /**
  * `[ THEME ]` (Luke, 2026-11-16): at the top of every background's window, on as it comes. While it is on the background wears the
- * site theme (`../lib/backdrops/theme.ts`). It heads the sheet, first thing in its top-left corner, with the theme's name beside it in
- * the heavier weight and nothing more, so the head stays one line beside the meters. Which knobs it sets each say so in their own row
- * (THEME where their keys were), and a value it nudges reads `35%→50%`, its hover tip saying what the arrow is.
+ * site theme (`../lib/backdrops/theme.ts`). On a computer it sits on the window's title line beside `[ 50% ]` (R1201-10), or atop
+ * the first column where the title has no room (`numbersOnTitle`); on a phone it heads the sheet. The theme's name is beside it in
+ * the heavier weight and nothing more. Which knobs it sets each say so in their own row (THEME where their keys were), and a value
+ * it nudges reads `35%→50%`, its hover tip saying what the arrow is.
  */
-function ThemeRow({ panel, theme }: { panel: Panel; theme: string }) {
-  const on = panel.values[THEME_KEY] === true;
+function ThemeRow({ def, values, theme }: { def: BackdropDef; values: Values; theme: string }) {
+  const on = values[THEME_KEY] === true;
   const shown = themeById(theme);
   const name = shown.family === undefined ? shown.label : `${shown.family.label} ${shown.label}`;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-label text-ink" data-backdrop-theme={on ? 'on' : 'off'}>
-      <button type="button" aria-pressed={on} title={THEME_TIP} onClick={() => change(panel, THEME_KEY, !on)} className={on ? PLATE_PRESSED : PLATE} data-backdrop-knob={THEME_KEY} {...explain(on ? 'Turns THEME off: the background goes back to your own settings for it.' : "Turns THEME on: the background takes the site theme's colours, light and mood, and follows the theme when it changes.", 'While THEME is on, the knobs it sets are greyed; RESET, PARTY and the looks leave it as it is.')}>
+      {/* Stops the press reaching the title line, where a press starts a drag of the window. */}
+      <button type="button" aria-pressed={on} title={THEME_TIP} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onClick={() => setBackdropValues(def.id, withValue(def, values, THEME_KEY, !on))} className={on ? PLATE_PRESSED : PLATE} data-backdrop-knob={THEME_KEY} {...explain(on ? 'Turns THEME off: the background goes back to your own settings for it.' : "Turns THEME on: the background takes the site theme's colours, light and mood, and follows the theme when it changes.", 'While THEME is on, the knobs it sets are greyed; RESET, PARTY and the looks leave it as it is.')}>
         {/* It says which way it is, as a toggle (Luke, 2026-11-17: "a toggle separate to the "reset" button"). */}
         [ THEME: {on ? 'ON' : 'OFF'} ]
       </button>
@@ -466,20 +479,59 @@ function KnobList({ tab, panel }: { tab: string; panel: Panel }) {
   return <>{rows}</>;
 }
 
-/** What the background says about itself as it runs: each number with its last half-minute beside it. */
-function Meters({ ownLine }: { ownLine: boolean }) {
+/**
+ * What the background says about itself as it runs: each number with its last half-minute beside it, or the numbers alone
+ * (`numbers`: STARFIELDPLUS's five on the title line, R1201-10). On the title line they keep to one line; over a phone's sheet
+ * they wrap at the right.
+ */
+const TITLE_READINGS = 24;
+
+function Meters({ inTitle, numbers }: { inTitle: boolean; numbers: boolean }) {
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   if (meters.length === 0) return null;
   return (
-    <div className={`ml-auto flex flex-wrap items-end justify-end gap-x-4 gap-y-1 text-label text-ink${ownLine ? " w-full" : ""}`} data-backdrop-meters="">
+    <span className={`flex items-end gap-x-4 text-label text-ink${inTitle ? '' : ' ml-auto w-full flex-wrap justify-end gap-y-1'}`} data-backdrop-meters="">
       {meters.map((meter) => (
         <span key={meter.id} className="flex items-end gap-1.5" title={`${meter.label}, AS IT IS NOW`}>
           <span>{meter.label}</span>
-          <Sparkline readings={meter.history} most={meter.most} />
+          {/* On the title line each graph keeps its newest half (TITLE_READINGS): three full graphs beside [ THEME ] and a long
+              theme's name ("MARMALADE NECTARINE") squeezed the window's own name to nothing (FLUID) or "STARF…". */}
+          {numbers ? null : <Sparkline readings={inTitle ? meter.history.slice(-TITLE_READINGS) : meter.history} most={meter.most} />}
           <span className="text-key font-strong">{Math.round(meter.value)}</span>
         </span>
       ))}
-    </div>
+    </span>
+  );
+}
+
+/**
+ * The head (R1201-10, Luke, 2026-12-01: "Numbers on title line"): `[ THEME ]` and the theme's name, then what the background
+ * says about itself as it runs, or, when another background is on (TILE, which has no settings), the key that puts this one on.
+ * On a computer it is drawn on the window's title line, beside `[ 50% ]`, so the sheet starts right under the title and every
+ * window fits a guest's 1366 x 768 whole; on a phone, over the sheet. A background with `numbersOnTitle` shows its meters as
+ * numbers only and has `[ THEME ]` atop its first column instead (`THEME_SECTION`).
+ */
+function BackdropHead({ id, inTitle }: { id: string; inTitle: boolean }) {
+  const def = backdropDef(id);
+  const values = useSyncExternalStore(subscribeToBackdropScenes, () => backdropValues(id), () => def?.defaults ?? null);
+  const { id: backdrop } = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState);
+  const theme = useSyncExternalStore(subscribeToTheme, currentThemeId, currentThemeId);
+  if (def === null || values === null) return null;
+  const numbers = def.numbersOnTitle === true;
+  return (
+    <span className={inTitle ? 'flex items-center gap-x-4' : 'flex flex-wrap items-center gap-x-4 gap-y-1 pb-2'} data-backdrop-head={inTitle ? 'title' : 'sheet'}>
+      {numbers ? null : <ThemeRow def={def} values={values} theme={theme} />}
+      {backdrop === id ? (
+        <Meters inTitle={inTitle} numbers={numbers && inTitle} />
+      ) : (
+        <span className={`flex items-center gap-2 text-label text-ink${inTitle ? '' : ' ml-auto w-full flex-wrap justify-end'}`}>
+          <span>THE BACKGROUND IS ON {BACKDROPS.find((each) => each.id === backdrop)?.label ?? 'SOMETHING ELSE'}.</span>
+          <button type="button" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onClick={() => setBackdrop(BACKDROPS.find((each) => each.id === id)?.id ?? DEFAULT_BACKDROP)} className={PLATE} {...explain(`Puts the ${def.label} on as the site's background.`, 'Another background is on now, so these knobs change nothing you can see until this one is showing.')}>
+            [ SHOW THE {def.label} ]
+          </button>
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -558,8 +610,11 @@ function Ghost() {
   );
 }
 
-/** What the window holds, for one background. Exported so a check can draw it without the window's frame round it. */
-export function BackdropKnobs({ id }: { id: string }) {
+/**
+ * What the window holds, for one background. Exported so a check can draw it without the window's frame round it. `head`: the
+ * head over the sheet, as on a phone; on a computer the window draws it on its title line instead.
+ */
+export function BackdropKnobs({ id, head = true }: { id: string; head?: boolean }) {
   const def = backdropDef(id);
   // Subscribed to the stored settings and to the live ones: the first for the keys, the second so swaying sliders move.
   const values = useSyncExternalStore(subscribeToBackdropScenes, () => backdropValues(id), () => def?.defaults ?? null);
@@ -567,7 +622,6 @@ export function BackdropKnobs({ id }: { id: string }) {
   const live = useSyncExternalStore(subscribeToLiveValues, () => liveValues(id), () => def?.defaults ?? null);
   const failed = useSyncExternalStore(subscribeToBackdropSaveFailed, backdropSaveFailed, serverBackdropSaveFailed);
   const active = useSyncExternalStore(subscribeToActiveActions, activeActions, activeActions);
-  const { id: backdrop } = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState);
   const still = useSyncExternalStore(subscribeToReducedMotion, reducedMotion, () => false);
   const theme = useSyncExternalStore(subscribeToTheme, currentThemeId, currentThemeId);
   useEffect(() => watchLiveValues(id), [id]);
@@ -593,23 +647,8 @@ export function BackdropKnobs({ id }: { id: string }) {
       ) : null}
       {still ? <p className={`${NOTE} mb-1`}>YOUR COMPUTER ASKS FOR LESS MOTION, SO WHAT MOVES IS RESTING. THE KNOBS THAT DON&apos;T MOVE ANYTHING STILL WORK.</p> : null}
 
-      {/* The head: [ THEME ] first, in the top-left corner, and on the right what the background says about itself as it runs,
-          or, when another background is on (TILE, which has no settings), the key that puts this one on. In a two-column window
-          that goes on a line of its own: the meters' strips widen as they fill, and would wrap onto a second line later anyway,
-          pushing the sheet down into a scroll (`sheet.ts` counts the line). */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2">
-        <ThemeRow panel={panel} theme={theme} />
-        {backdrop === id ? (
-          <Meters ownLine={sheet.columns.length < 3} />
-        ) : (
-          <p className={`ml-auto flex flex-wrap items-center justify-end gap-2 text-label text-ink${sheet.columns.length < 3 ? " w-full" : ""}`}>
-            <span>THE BACKGROUND IS ON {BACKDROPS.find((each) => each.id === backdrop)?.label ?? 'SOMETHING ELSE'}.</span>
-            <button type="button" onClick={() => setBackdrop(BACKDROPS.find((each) => each.id === id)?.id ?? DEFAULT_BACKDROP)} className={PLATE} {...explain(`Puts the ${def.label} on as the site's background.`, 'Another background is on now, so these knobs change nothing you can see until this one is showing.')}>
-              [ SHOW THE {def.label} ]
-            </button>
-          </p>
-        )}
-      </div>
+      {/* The head over the sheet, on a phone only: on a computer it is on the window's title line (`BackdropHead`). */}
+      {head ? <BackdropHead id={id} inTitle={false} /> : null}
 
       {/* The sheet: every section in sight at once, shared out between two or three columns (`../lib/backdrops/sheet.ts`); one
           above another in a phone's bottom sheet, where there is no room for columns. */}
@@ -617,7 +656,12 @@ export function BackdropKnobs({ id }: { id: string }) {
         {sheet.columns.map((column) => (
           <div key={column[0].id} className="flex min-w-0 flex-1 flex-col gap-2" data-backdrop-column="">
             {column.map((part) =>
-              part.id === LOOKS_SECTION ? (
+              part.id === THEME_SECTION ? (
+                // `[ THEME ]` atop the first column, where the title line has no room for it (`numbersOnTitle`, R1201-10).
+                <section key={part.id} className="flex" aria-label={part.label} data-backdrop-section={part.id}>
+                  <ThemeRow def={def} values={values} theme={theme} />
+                </section>
+              ) : part.id === LOOKS_SECTION ? (
                 <Section key={part.id} id={part.id} label={part.label}>
                   {looks}
                 </Section>
@@ -745,6 +789,8 @@ export default function BackdropSettingsWindow() {
   const { id: backdrop } = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState);
   const { user, status } = useAuth();
   const person = status === 'signed-in' && user !== null ? user.id : null;
+  // On a computer the head goes on the title line, beside [ 50% ] (R1201-10); on a phone it stays over the sheet.
+  const wide = useSyncExternalStore(subscribeToWide, wideScreen, () => true);
 
   useEffect(() => {
     if (status !== 'loading') void setBackdropAccount(person);
@@ -769,6 +815,8 @@ export default function BackdropSettingsWindow() {
       minSize={{ w: 300, h: 240 }}
       seeThrough={seeThrough}
       titleKeys={
+        <>
+        {wide ? <BackdropHead key={scene} id={scene} inTitle /> : null}
         <button
           type="button"
           onPointerDown={(event) => event.stopPropagation()}
@@ -783,9 +831,10 @@ export default function BackdropSettingsWindow() {
         >
           [ 50% ]
         </button>
+        </>
       }
     >
-      <BackdropKnobs key={scene} id={scene} />
+      <BackdropKnobs key={scene} id={scene} head={!wide} />
     </DockWindow>
   );
 }
