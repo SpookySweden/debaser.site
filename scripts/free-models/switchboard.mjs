@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AGY_MS, AGY_ROUTE, agyProvider } from './agy.mjs';
 import { envFiles, inspect, knownSecrets, Refused, secretIn } from './guard.mjs';
 import { geminiProvider, groqProvider, openRouterProvider, REVIEW_MODELS } from './hosted.mjs';
 import { localProvider, ollamaCloudProvider, Skip } from './providers.mjs';
@@ -136,7 +137,7 @@ export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets 
 const estimateTokens = (text) => Math.ceil(text.length / 3.5);
 const numbered = (content) => content.split('\n').map((line, i) => `${i + 1}\t${line}`).join('\n');
 
-export function makeSwitchboard({ root = ROOT, state = makeState(), providers, secrets } = {}) {
+export function makeSwitchboard({ root = ROOT, state = makeState(), providers, secrets, agyRoute = AGY_ROUTE } = {}) {
   const all = providers ?? [
     localProvider({ stateDir: state.dir }),
     ollamaCloudProvider({ key: envValue('OLLAMA_API_KEY', root), stateDir: state.dir }),
@@ -147,11 +148,15 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
   const byName = new Map(all.map((provider) => [provider.name, provider]));
   // `review` asks its own list of Gemini models; the same key, day's ceiling, billing hold and benches.
   const reviewer = providers ? byName.get('gemini') : geminiProvider({ key: envValue('GEMINI_API_KEY', root), stateDir: state.dir, models: REVIEW_MODELS });
-  const reviewsToday = () => {
+  /** Counted per route: the free key's share protects the code map; Google's tool spends Luke's AI Pro allowance. */
+  const reviewsToday = (name) => {
     const day = new Date().toISOString().slice(0, 10);
-    return state.ledger().filter((line) => line.kind === 'review' && line.provider && String(line.at).startsWith(day)).length;
+    return state.ledger().filter((line) => line.kind === 'review' && line.provider === name && String(line.at).startsWith(day)).length;
   };
   const known = secrets ?? knownSecrets(envFiles(root, mainRoot(root)));
+  // Step B: Google's own tool first, the free key (step A) behind it. Switched on in agy.mjs once its canary has held.
+  const agy = !agyRoute ? null : providers ? byName.get('agy') : agyProvider({ stateDir: state.dir, secrets: known });
+  const reviewChain = agy ? ['agy', ...REVIEW_CHAIN] : REVIEW_CHAIN;
   const caller = process.env.FM_CALLER ?? '';
 
   return {
@@ -161,8 +166,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
      * Throws `Refused` when the guard will not have it given to any model.
      */
-    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = 240_000, race = false, plan = false } = {}) {
-      const chain = kind === 'review' ? REVIEW_CHAIN : CHAINS[kind];
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = kind === 'review' && agy ? AGY_MS + REVIEW_MS : 240_000, race = false, plan = false } = {}) {
+      const chain = kind === 'review' ? reviewChain : CHAINS[kind];
       if (!chain) throw new Error(`unknown kind "${kind}" (${Object.keys(CHAINS).join(', ')})`);
       let seen;
       try {
@@ -179,12 +184,12 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const started = Date.now();
       const tried = [];
 
-      const order = estTokens > LONG_TOKENS ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
+      const order = estTokens > LONG_TOKENS && kind !== 'review' ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
       /** The provider if it may be asked now; else null, with the reason put in `tried`. */
       const usable = (name) => {
-        const provider = kind === 'review' && name === 'gemini' ? reviewer : byName.get(name);
+        const provider = kind === 'review' && name === 'gemini' ? reviewer : name === 'agy' ? agy : byName.get(name);
         if (!provider) return null;
-        if (kind === 'review' && reviewsToday() >= REVIEW_DAY) {
+        if (kind === 'review' && reviewsToday(name) >= REVIEW_DAY) {
           tried.push({ provider: name, why: `reviews have used their share of the day (${REVIEW_DAY}); the rest of Gemini's day is the code map's and other sessions'` });
           return null;
         }
@@ -215,7 +220,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
         const at = Date.now();
         const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
         try {
-          const budget = Math.min(maxMs ?? (kind === 'review' ? REVIEW_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
+          const budget = Math.min(maxMs ?? (name === 'agy' ? AGY_MS : kind === 'review' ? REVIEW_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
           const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens, signal });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
           if (!claim()) throw new Skip('called off: the other answered first');
@@ -224,11 +229,13 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           // A review is extra work, not work Claude was spared.
           const saved = caller === 'filler' || kind === 'review' ? 0 : kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
           state.record({ ...entry, model: answer.model, ok: true, seconds, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut, savedClaudeTokens: saved });
-          return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy };
+          // A review also says who was passed over before this answer, and why.
+          return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy, ...(kind === 'review' ? { tried } : {}) };
         } catch (error) {
           const why = error instanceof Skip ? error.message : `failed (${error?.name ?? 'error'})`;
           // Not for a review: its models are its own, and their limit must not take Gemini from the code map.
-          if (error instanceof Skip && error.forSeconds > 0 && kind !== 'review') state.block(name, error.forSeconds, why);
+          // Google's own tool is a name of its own: signed out, it is left alone for a while.
+          if (error instanceof Skip && error.forSeconds > 0 && (kind !== 'review' || name === 'agy')) state.block(name, error.forSeconds, why);
           state.record({ ...entry, ok: false, seconds: Math.round((Date.now() - at) / 100) / 10, why });
           tried.push({ provider: name, why });
           return null;

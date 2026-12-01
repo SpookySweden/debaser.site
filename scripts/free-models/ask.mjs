@@ -10,7 +10,9 @@
  *   npm run ask -- review HEAD~2..HEAD     Gemini's second opinion on a commit or range (program code only), or on a
  *   npm run ask -- review plan.md          plan written with no names, addresses, quoted words or database content.
  *                                          A draft: nothing is applied. Never blocks anything (R1201-17). Can take 4
- *                                          minutes: run it in the background, or give the command that long.
+ *                                          minutes: run it in the background, or give the command that long. With
+ *                                          Google's own tool switched on (agy.mjs AGY_ROUTE, SERVER only) it is asked
+ *                                          first and the whole can take 7.
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */
@@ -72,7 +74,8 @@ async function review(board) {
     process.exitCode = 3;
     return;
   }
-  console.log(`DRAFT second opinion from ${answer.model}: nothing was changed, and nothing here is checked. Reproduce a point before acting on it.`);
+  console.log(`DRAFT second opinion from ${answer.model}${answer.provider === 'agy' ? " (Google's tool, on the AI Pro plan)" : ''}: nothing was changed, and nothing here is checked. Reproduce a point before acting on it.`);
+  for (const t of answer.tried) console.log(`Passed over: ${t.provider === 'agy' ? "Google's tool" : t.provider}: ${t.why}`);
   console.log(input.what === 'plan' ? `Sent: the plan (${input.text.length} characters).` : `Sent: the diff of ${input.files.length} file(s): ${input.files.join(', ')}${input.left.length ? `. Left out: ${input.left.length} file(s).` : ''}`);
   console.log(`\n${answer.text}\n\n[free model: ${answer.provider} ${answer.model}, ${answer.seconds} s]`);
 }
