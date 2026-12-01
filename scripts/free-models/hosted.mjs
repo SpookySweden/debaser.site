@@ -19,6 +19,11 @@ const MODELS = {
   groq: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'],
   openrouter: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-26b-a4b-it:free'],
 };
+/**
+ * `review` (R1201-17), the second opinion, asks these in turn, the newest free one first. gemini-4-hydrogen is on the
+ * key's own model list and on Google's free list (2026-12-01); the paid Gemini 4 models are never named here.
+ */
+export const REVIEW_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
 const GROQ_MOST = 7500;
 const ANSWER_ROOM = 2000;
 export const GEMINI_DAY = { requests: 60, tokensIn: 400_000 };

@@ -7,11 +7,14 @@
  *   npm run ask -- status      who can answer now
  *   npm run ask -- ledger      what has been asked, and roughly what it saved
  *   npm run ask -- cloud-models    which of Ollama's hosted models the free plan answers (one tiny request each)
+ *   npm run ask -- review HEAD~2..HEAD     Gemini's second opinion on a commit or range (program code only), or on a
+ *   npm run ask -- review plan.md          plan written with no names, addresses, quoted words or database content.
+ *                                          A draft: nothing is applied. Never blocks anything (R1201-17).
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */
 import { existsSync, statSync } from 'node:fs';
-import { CHAINS, makeSwitchboard, Refused } from './switchboard.mjs';
+import { CHAINS, makeSwitchboard, Refused, reviewInput } from './switchboard.mjs';
 
 const args = process.argv.slice(2);
 const kind = args.shift();
@@ -47,8 +50,35 @@ function status(board) {
   }
 }
 
+async function review(board) {
+  const target = args.shift();
+  if (!target) {
+    console.log('Say what to review: a commit, a range (main..HEAD) or a plan file (.md or .txt).');
+    process.exitCode = 1;
+    return;
+  }
+  let input;
+  try {
+    input = reviewInput({ target });
+  } catch (error) {
+    if (error instanceof Refused) board.state.record({ kind: 'review', caller: process.env.FM_CALLER ?? '', ok: false, why: 'refused by the guard' });
+    throw error;
+  }
+  const answer = await board.ask('review', { question: args.join(' '), text: input.text, privacy: 'outside-ok', plan: input.what === 'plan' });
+  if (!answer.ok) {
+    console.log('No second opinion: no free model available; carry on without it.');
+    for (const t of answer.tried) console.log(`  ${t.provider}: ${t.why}`);
+    process.exitCode = 3;
+    return;
+  }
+  console.log(`DRAFT second opinion from ${answer.model}: nothing was changed, and nothing here is checked. Reproduce a point before acting on it.`);
+  console.log(input.what === 'plan' ? `Sent: the plan (${input.text.length} characters).` : `Sent: the diff of ${input.files.length} file(s): ${input.files.join(', ')}${input.left.length ? `. Left out: ${input.left.length} file(s).` : ''}`);
+  console.log(`\n${answer.text}\n\n[free model: ${answer.provider} ${answer.model}, ${answer.seconds} s]`);
+}
+
 async function main() {
   const board = makeSwitchboard();
+  if (kind === 'review') return review(board);
   if (kind === 'status') return status(board);
   if (kind === 'ledger') return ledger(board);
   if (kind === 'cloud-models') {
@@ -58,7 +88,7 @@ async function main() {
     return;
   }
   if (!CHAINS[kind]) {
-    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
+    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review <commit, range or plan file>, status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
     process.exitCode = 1;
     return;
   }
