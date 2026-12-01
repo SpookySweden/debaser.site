@@ -246,7 +246,7 @@ export type Figure = { label: string; value: string; sample: string; versus?: Ve
 /** Up to four big numbers, each with its sample and its comparison. `id` lets an owner key elsewhere bring the focus here. */
 export function Figures({ id, cells }: { id: string; cells: Figure[] }) {
   return (
-    <dl id={id} tabIndex={-1} className="grid grid-cols-2 gap-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:grid-cols-4" data-figures={id}>
+    <dl id={id} tabIndex={-1} className="grid grid-cols-2 gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:grid-cols-4" data-figures={id}>
       {cells.slice(0, 4).map((cell) => {
         const vs = cell.versus ? versusWords(cell.versus) : null;
         return (

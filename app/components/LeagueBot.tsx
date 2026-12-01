@@ -454,7 +454,7 @@ export default function LeagueBot() {
             ))}
           </div>
 
-          <div role="tabpanel" id={`lb-panel-${tab}`} aria-labelledby={`lb-tab-${tab}`} tabIndex={0} className="outline-none focus-visible:outline-2 focus-visible:outline-bubble">
+          <div role="tabpanel" id={`lb-panel-${tab}`} aria-labelledby={`lb-tab-${tab}`} tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-bubble">
             <p className="px-2 pt-2 text-label text-ink" data-leaguebot-whats-here>
               WHAT&apos;S HERE: {TAB_WORDS[tab].what.toUpperCase()}
             </p>

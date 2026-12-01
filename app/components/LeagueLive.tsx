@@ -97,7 +97,7 @@ function Team({ title, id, players, me, data, picked, onPick }: { title: string;
   return (
     <section aria-labelledby={id} className="min-w-0">
       {/* Focusable from the [ BOTH TEAMS ] key under the numbers at the top. */}
-      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} outline-none focus-visible:outline-2 focus-visible:outline-current`}>
+      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} focus-visible:outline-2 focus-visible:outline-current`}>
         {title}
       </h3>
       <p className="px-2 pt-1 text-label text-ink">PICK A CHAMPION TO READ IT BELOW</p>

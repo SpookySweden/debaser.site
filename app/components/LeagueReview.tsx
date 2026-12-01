@@ -55,7 +55,7 @@ function Scoreboard({ title, id, players, me, data }: { title: string; id: strin
   return (
     <section aria-labelledby={id} className="min-w-0">
       {/* Focusable from the [ BOTH SCOREBOARDS ] key under the numbers at the top. */}
-      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} outline-none focus-visible:outline-2 focus-visible:outline-current`}>
+      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} focus-visible:outline-2 focus-visible:outline-current`}>
         {title}
       </h3>
       <div className="overflow-x-auto">

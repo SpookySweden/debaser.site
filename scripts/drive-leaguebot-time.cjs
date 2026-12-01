@@ -121,6 +121,15 @@ async function openStats(page, fresh = true) {
   await page.locator('[data-leaguebot-stats]').waitFor({ timeout: 20000 });
 }
 
+/** What a keyboard user sees on `selector` now: whether it has the keyboard focus, and its ring's style and width. */
+const ringOf = (page, selector) =>
+  page.locator(selector).evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { focus: el.matches(':focus-visible'), style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+  });
+const ringShows = (ring) => ring.focus && ring.style !== 'none' && ring.width >= 2;
+const ringText = (ring) => `focus-visible ${ring.focus}, outline ${ring.style} ${ring.width}px`;
+
 /** The chunks open on a tab, in their order. */
 const expandedOn = (page, tab) =>
   page.locator(`[data-chunk^="${tab}:"] h3 button[aria-expanded="true"]`).evaluateAll((keys) => keys.map((key) => key.closest('[data-chunk]').dataset.chunk.split(':')[1]));
@@ -397,8 +406,17 @@ async function fits(page, label) {
     await allKey.click();
     const plan = await page.locator('[data-chunk^="stats:"]').count();
     check((await expandedOn(page, 'stats')).length === plan && (await allKey.innerText()) === '[ CLOSE ALL ]', `OPEN ALL opens all ${plan} chunks and becomes CLOSE ALL`);
-    await page.locator('[data-chunk="stats:lately"] button', { hasText: 'AT THE TOP' }).click();
+    // By keyboard, as a keyboard user reaches it: the focus lands on the numbers and their ring shows.
+    await page.locator('[data-chunk="stats:lately"] button', { hasText: 'AT THE TOP' }).focus();
+    await page.keyboard.press('Enter');
     check((await page.evaluate(() => document.activeElement?.id)) === 'lb-stats-numbers', "LATELY's key goes to the four numbers at the top");
+    const numbersRing = await ringOf(page, '#lb-stats-numbers');
+    check(ringShows(numbersRing), `the four numbers show the keyboard ring after AT THE TOP by keyboard (${ringText(numbersRing)})`);
+    // The tab's panel (older than step 3): Tab from the tab key reaches it, and its ring shows.
+    await page.locator('#lb-tab-stats').focus();
+    await page.keyboard.press('Tab');
+    const panelRing = await ringOf(page, '#lb-panel-stats');
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-panel-stats' && ringShows(panelRing), `Tab from the STATS tab key reaches its panel and the ring shows (${ringText(panelRing)})`);
     await allKey.click();
     check((await expandedOn(page, 'stats')).length === 0 && (await allKey.innerText()) === '[ OPEN ALL ]', 'CLOSE ALL closes them all and becomes OPEN ALL');
     await allKey.click();
@@ -459,8 +477,10 @@ async function fits(page, label) {
     check((await expandedOn(page, 'review')).join() === 'advice', `REVIEW: only ADVICE starts open (${(await expandedOn(page, 'review')).join() || 'none'})`);
     const reviewCells = await page.locator('[data-figures="lb-review-numbers"] > div').allInnerTexts();
     check(reviewCells.length === 4 && reviewCells.every((c) => /GAME|SAMPLE|THIS GAME|YOUR USUAL|OPPONENT/.test(c)), `four numbers with samples: ${reviewCells.map((c) => c.replace(/\s+/g, ' ')).join(' | ')}`);
-    await page.locator('[data-go="review:scoreboards"]').click();
-    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-review-allies', '[ BOTH SCOREBOARDS ] goes to the scoreboards');
+    await page.locator('[data-go="review:scoreboards"]').focus();
+    await page.keyboard.press('Enter');
+    const scoreRing = await ringOf(page, '#lb-review-allies');
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-review-allies' && ringShows(scoreRing), `[ BOTH SCOREBOARDS ] by keyboard goes to the scoreboards and the ring shows (${ringText(scoreRing)})`);
     await page.locator('[data-go="stats:champions"]').first().click();
     await page.locator('[data-leaguebot-stats]').waitFor({ timeout: 20000 });
     await page.waitForTimeout(200);
@@ -482,8 +502,10 @@ async function fits(page, label) {
       (await page.locator('#lb-live-clock-key').getAttribute('aria-expanded')) === 'true' && (await page.evaluate(() => document.activeElement?.id)) === 'lb-live-clock-key',
       '[ ALL SPAWNS ] opens MATCH CLOCK with the focus on its header',
     );
-    await page.locator('[data-go="live:teams"]').click();
-    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-allies', '[ BOTH TEAMS ] goes to the team tables');
+    await page.locator('[data-go="live:teams"]').focus();
+    await page.keyboard.press('Enter');
+    const teamsRing = await ringOf(page, '#lb-allies');
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-allies' && ringShows(teamsRing), `[ BOTH TEAMS ] by keyboard goes to the team tables and the ring shows (${ringText(teamsRing)})`);
 
     // TIME's suggestion (rule 14): shown when the numbers hold it up, absent when they don't.
     await openTime(page, 'slowpoke#EUW');
