@@ -16,11 +16,11 @@ export const KEEP = {
 } as const;
 
 /** Fresh (not kept) look-ups one visitor may cause in a minute. */
-export const LOOKUPS_PER_MINUTE = 20;
+export const LOOKUPS_PER_MINUTE = 60;
 /** How often one Riot ID may ask a source to re-read its games from Riot. */
-export const REFRESH_EVERY_MS = 2 * 60 * 1000;
-/** A player's answer holds 100 games of ten players: a few hundred kept answers is plenty for one server. */
-const MAX_ENTRIES = 400;
+export const REFRESH_EVERY_MS = 60 * 1000;
+/** The largest kept answer, a player's 100 games of ten players, is about 165 KB in memory (measured 2026-12-01): 800 of those is about 130 MB at the very most. */
+export const MAX_ENTRIES = 800;
 const MAX_VISITORS = 2000;
 
 type Entry<T> = { until: number; value: Promise<T> };

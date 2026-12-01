@@ -255,7 +255,7 @@ check('the site-wide ceiling: so many fresh champions an hour, then none until t
   t = 60 * 60_000 + 1;
   assert.equal(c.take(), true, 'the first has aged out');
   assert.equal(c.take(), false);
-  assert.ok(TP.TOP_PLAYER_CHAMPIONS_PER_HOUR >= 1 && TP.TOP_PLAYER_CHAMPIONS_PER_HOUR <= 12, 'a small number');
+  assert.ok(TP.TOP_PLAYER_CHAMPIONS_PER_HOUR >= 1 && TP.TOP_PLAYER_CHAMPIONS_PER_HOUR <= 24, 'a small number (18 since R1201-28: about 290 asks of the sources an hour at the very most)');
 });
 
 check('a source that refuses makes the sample fail, so the route answers the fallback', () => {

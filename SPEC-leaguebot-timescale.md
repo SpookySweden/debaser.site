@@ -44,7 +44,7 @@ is built as a small change that can be switched later.
   - Only on a press; kept for the patch in the server's memory keeper (`cache.ts`), no database change (if it ever
     needed a table, that is one question to the coordinator first); nothing fetched that isn't shown.
   - A ceiling across the whole site: `TOP_PLAYER_CHAMPIONS_PER_HOUR` (one constant, small) fresh champions an hour, the
-    requests spaced, inside the existing 20-a-minute visitor limit.
+    requests spaced, inside the visitor limit (20 a minute then; 60 since R1201-28).
   - When a source refuses, is slow or changes shape, the panel falls back to **B**, the player's own games plus OP.GG's
     usual build order (no times), and says so plainly. B is therefore built too.
   - The risk, said once: OP.GG's leaderboard and U.GG's match data are unofficial and may block or change shape.
@@ -88,7 +88,7 @@ shown.
 from the full list (Q1 A), or says what it needs.
 
 **Being a good guest:** the player's games load once per champion picked, never all champions; each game is kept a day
-(finished games don't change); the top players' sample is kept for the patch; the per-visitor limit (20 a minute) stays.
+(finished games don't change); the top players' sample is kept for the patch; the per-visitor limit (20 a minute then; 60 since R1201-28) stays.
 
 ## Step 2: a friendlier LEAGUEBOT
 - **Easier to start:** the first screen asks for one thing (`Riot ID`) with the server guessed from the last one used.
@@ -169,7 +169,7 @@ Pin and compare; stops at the spikes (`[LVL 6]`, `[1ST ITEM]`); number keys as s
 - `VS TOP PLAYERS` (Q1 A, with B under it), as built: `GET /api/leaguebot/top-players?region&champion&lane&patch`
   (`app/api/leaguebot/top-players/route.ts`) over `app/lib/leaguebot/sources/top-players.ts`: OP.GG's leaderboard (first
   5 players with a Riot ID), 2 recent games each from U.GG, read one request at a time 300 ms apart; kept a day per patch
-  in the keeper; `TOP_PLAYER_CHAMPIONS_PER_HOUR = 6` across the site; over 45 seconds, a refusal, a changed shape or the
+  in the keeper; `TOP_PLAYER_CHAMPIONS_PER_HOUR = 6` across the site (18 since R1201-28); over 45 seconds, a refusal, a changed shape or the
   ceiling used up answers B (OP.GG's usual starter, core, boots and skill order for the champion and the player's usual
   lane, kept 6 hours) with the reason. The panel (`VsTopPlayers` in `LeagueTime.tsx`) asks only on its press and sets
   level, gold and CS at the scale's minute beside the player's, with the gap and the items they hold. Mock: a name ending

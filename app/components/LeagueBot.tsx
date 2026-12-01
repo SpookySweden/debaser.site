@@ -386,7 +386,7 @@ export default function LeagueBot() {
             <span>
               {answer.profileSource ? `RANK FROM ${answer.profileSource}` : 'NO RANK'} · {answer.matchesSource ? `GAMES FROM ${answer.matchesSource}` : 'NO GAMES'}
             </span>
-            <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} {...explain('Asks for this player again instead of showing the answer kept from before.', 'After a game has just finished.', 'THE SITE ASKS AFRESH AT MOST ONCE EVERY TWO MINUTES FOR ONE PLAYER.')}>
+            <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} {...explain('Asks for this player again instead of showing the answer kept from before.', 'After a game has just finished.', 'THE SITE ASKS AFRESH AT MOST ONCE A MINUTE FOR ONE PLAYER.')}>
               [ REFRESH ]
             </button>
             {isMine ? (
@@ -420,7 +420,7 @@ export default function LeagueBot() {
               {dataFailed ? <li className={FAULT}>! Riot&apos;s champion names didn&apos;t load: champions show as numbers.</li> : null}
               {filling !== 'games' && answer.notes.length > 0 ? (
                 <li>
-                  <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} data-leaguebot-notes-again {...explain('Asks the sources again for this player.', 'What is shown now stays until the new answer comes.', 'THE SITE ASKS AFRESH AT MOST ONCE EVERY TWO MINUTES FOR ONE PLAYER.')}>
+                  <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} data-leaguebot-notes-again {...explain('Asks the sources again for this player.', 'What is shown now stays until the new answer comes.', 'THE SITE ASKS AFRESH AT MOST ONCE A MINUTE FOR ONE PLAYER.')}>
                     [ TRY AGAIN ]
                   </button>
                 </li>

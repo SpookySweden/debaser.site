@@ -9,6 +9,7 @@
  */
 
 import { safeFetchJson, type FetchLike } from '../../web/safe-fetch';
+import { askSource, sourceBackoff, type Backoff } from '../backoff';
 import type { Region } from '../regions';
 import type { RiotId } from '../riot-id';
 import type { Lane, LpPoint, MatchPlayer, MatchSummary, PastSeason, RankEntry } from '../types';
@@ -25,8 +26,9 @@ export class UggError extends Error {
 
 type Json = Record<string, unknown>;
 
-export async function uggQuery(query: string, variables: Json, fetchImpl?: FetchLike): Promise<Json> {
-  const answer = (await safeFetchJson(ENDPOINT, { allowedHosts: [UGG_HOST], postJson: { query, variables }, fetchImpl, maxBytes: 4 * 1024 * 1024 })) as Json;
+/** One ask of U.GG. It goes through the backoff: after a 429 or 403 U.GG is left alone for a while (`../backoff.ts`). */
+export async function uggQuery(query: string, variables: Json, fetchImpl?: FetchLike, backoff: Backoff = sourceBackoff): Promise<Json> {
+  const answer = (await askSource(UGG_HOST, () => safeFetchJson(ENDPOINT, { allowedHosts: [UGG_HOST], postJson: { query, variables }, fetchImpl, maxBytes: 4 * 1024 * 1024 }), backoff)) as Json;
   const errors = Array.isArray(answer.errors) ? (answer.errors as Json[]) : [];
   if (errors.length > 0 && (answer.data === undefined || answer.data === null)) throw new UggError(String(errors[0]?.message ?? 'query refused'));
   return (answer.data ?? {}) as Json;

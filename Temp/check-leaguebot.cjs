@@ -179,8 +179,10 @@ const ME = { name: 'MOCK PLAYER', tag: 'EUW' };
   now += 61_000;
   assert.ok(keeper.allow('v'), 'a minute later it opens again');
   assert.ok(keeper.mayRefresh('p'));
-  assert.equal(keeper.mayRefresh('p'), false, 'one refresh per two minutes');
-  now += 121_000;
+  assert.equal(keeper.mayRefresh('p'), false, 'one refresh a minute');
+  now += 59_000;
+  assert.equal(keeper.mayRefresh('p'), false, 'still inside the minute');
+  now += 2_000;
   assert.ok(keeper.mayRefresh('p'));
 
   // --- Riot IDs and the ladder ---

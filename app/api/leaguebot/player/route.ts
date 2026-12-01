@@ -14,7 +14,7 @@ import { keeper, visitorOf, json } from '../../../lib/leaguebot/route-helpers';
  *
  * A player's rank, LP history and last 100 ranked solo games, read live from OP.GG's app server and U.GG's site API (each
  * the other's fallback) and kept in this server's memory for ten minutes. Open to everyone, signed in or not (Luke's 2A).
- * Nothing is stored. `refresh=1` first asks U.GG to re-read the player's games from Riot, at most every two minutes per
+ * Nothing is stored. `refresh=1` first asks U.GG to re-read the player's games from Riot, at most once a minute per
  * Riot ID. Errors are plain words.
  */
 
@@ -63,7 +63,7 @@ export async function GET(request: Request): Promise<Response> {
       // An answer that only says both sources broke is not kept: the next look-up asks again.
       (kept) => kept.notFound || kept.profile !== null || kept.matches !== null,
     );
-    return json(200, refreshRefused ? { ...answer, notes: [...answer.notes, 'Refreshed less than two minutes ago: showing that answer.'] } : answer);
+    return json(200, refreshRefused ? { ...answer, notes: [...answer.notes, 'Refreshed less than a minute ago: showing that answer.'] } : answer);
   } catch {
     return json(502, { error: "The stats sites didn't answer. Try again in a minute." });
   }

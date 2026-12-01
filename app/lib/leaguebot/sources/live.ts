@@ -7,6 +7,7 @@
  */
 
 import { safeFetchJson, type FetchLike } from '../../web/safe-fetch';
+import { askSource, sourceBackoff, type Backoff } from '../backoff';
 import type { LiveGame, LivePlayer } from '../live-types';
 import type { Region } from '../regions';
 import type { RiotId } from '../riot-id';
@@ -98,12 +99,13 @@ export async function uggLive(id: RiotId, region: Region, fetchImpl?: FetchLike,
 // The OP.GG shaping is shared with the browser fallback (../opgg-site.ts).
 export { toOpggLive };
 
-export async function opggLive(id: RiotId, region: Region, fetchImpl?: FetchLike, now = Date.now()): Promise<LiveGame | null> {
-  const lookup = await safeFetchJson(opggSummonerUrl(region, id), { allowedHosts: [OPGG_SITE_HOST], fetchImpl });
+/** OP.GG's site, asked through the backoff: after a 429 or 403 it is left alone for a while (`../backoff.ts`). */
+export async function opggLive(id: RiotId, region: Region, fetchImpl?: FetchLike, now = Date.now(), backoff: Backoff = sourceBackoff): Promise<LiveGame | null> {
+  const lookup = await askSource(OPGG_SITE_HOST, () => safeFetchJson(opggSummonerUrl(region, id), { allowedHosts: [OPGG_SITE_HOST], fetchImpl }), backoff);
   const summonerId = summonerIdOf(lookup);
   if (summonerId === null) throw new Error('not found');
   try {
-    const data = (await safeFetchJson(opggSpectateUrl(region, summonerId), { allowedHosts: [OPGG_SITE_HOST], fetchImpl, maxBytes: 3 * 1024 * 1024 })) as Json;
+    const data = (await askSource(OPGG_SITE_HOST, () => safeFetchJson(opggSpectateUrl(region, summonerId), { allowedHosts: [OPGG_SITE_HOST], fetchImpl, maxBytes: 3 * 1024 * 1024 }), backoff)) as Json;
     return toOpggLive(data, now);
   } catch (error) {
     // OP.GG answers 404 "data not found" when the player isn't in a game.

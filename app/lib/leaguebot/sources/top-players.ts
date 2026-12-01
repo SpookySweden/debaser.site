@@ -21,7 +21,7 @@ import { uggChampionMatches } from './ugg';
 export const TOP_PLAYERS = 5;
 export const GAMES_PER_TOP_PLAYER = 2;
 /** Fresh champions the whole site may sample in an hour (one constant; each costs about 16 requests to the sources). */
-export const TOP_PLAYER_CHAMPIONS_PER_HOUR = 6;
+export const TOP_PLAYER_CHAMPIONS_PER_HOUR = 18;
 /** The gap between two requests to the sources while sampling. */
 export const SPACING_MS = 300;
 

@@ -7,6 +7,7 @@
  */
 
 import { safeFetchText, type FetchLike } from '../../web/safe-fetch';
+import { askSource, sourceBackoff, type Backoff } from '../backoff';
 import { decodeOpggText, type Decoded } from '../opgg-decode';
 import type { Region } from '../regions';
 import type { RiotId } from '../riot-id';
@@ -32,15 +33,20 @@ const str = (value: Decoded | undefined): string => (typeof value === 'string' ?
 
 let nextId = 1;
 
-/** Calls one tool and returns its first text answer, decoded. */
-export async function opggTool(name: string, args: Record<string, unknown>, fetchImpl?: FetchLike): Promise<Decoded> {
-  const text = await safeFetchText(ENDPOINT, {
-    allowedHosts: [OPGG_MCP_HOST],
-    accept: 'application/json, text/event-stream',
-    postJson: { jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name, arguments: { client_app: CLIENT_APP, ...args } } },
-    fetchImpl,
-    maxBytes: 4 * 1024 * 1024,
-  });
+/**
+ * Calls one tool and returns its first text answer, decoded. It goes through the backoff: after a 429 or 403 OP.GG's app
+ * server is left alone for a while (`../backoff.ts`).
+ */
+export async function opggTool(name: string, args: Record<string, unknown>, fetchImpl?: FetchLike, backoff: Backoff = sourceBackoff): Promise<Decoded> {
+  const ask = () =>
+    safeFetchText(ENDPOINT, {
+      allowedHosts: [OPGG_MCP_HOST],
+      accept: 'application/json, text/event-stream',
+      postJson: { jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name, arguments: { client_app: CLIENT_APP, ...args } } },
+      fetchImpl,
+      maxBytes: 4 * 1024 * 1024,
+    });
+  const text = await askSource(OPGG_MCP_HOST, ask, backoff);
   // A streamed answer arrives as `data: {...}` lines; a plain one as the JSON itself.
   const body = text.trimStart().startsWith('{')
     ? text

@@ -57,8 +57,10 @@ requests come from his home connection.
 
 **Being a good guest:** answers are kept in the server's memory for a short while (a live-game check 60 seconds, a
 profile 10 minutes, a finished match a day, Riot's files a patch), so ten people looking at one Riot ID make one request.
-A source's own "update this profile" is asked only from a [ REFRESH ] key, at most once every two minutes per Riot ID.
-Each visitor may make at most 20 lookups a minute. Nothing from these sources is saved to the database.
+A source's own "update this profile" is asked only from a [ REFRESH ] key, at most once a minute per Riot ID.
+Each visitor may make at most 60 lookups a minute (20 a minute and a refresh every two minutes until 2026-12-01; the
+figures, the backoff when a source says "slow down" and Luke's words are in `SPEC-leaguebot-20.md`, "The look-up
+limits"). Nothing from these sources is saved to the database.
 
 ## Riot's rules (the line we stay inside)
 - No champ select scouting (names are hidden there; Riot's policies forbid uncovering them).

@@ -316,8 +316,40 @@ the name in its lines and here):
 |---|---|---|
 | 14 YOU HAVE MET BEFORE | nothing new: it reads the visitor's own game list, already in the tab | none needed |
 | 15 HOW THEY PLAY THE FIRST 15 | a few of one enemy's games, on a press, only while LIVE shows a game that has started | a per-hour count across the whole site, made with `createCeiling` as `TOP_PLAYER_CHAMPIONS_PER_HOUR` is (`app/lib/leaguebot/sources/top-players.ts`), in the feature's own source file; inside `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`) |
-| 16 TWO PLAYERS SIDE BY SIDE | one more profile, on a press, the same ask the search box makes | `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`), the visitor's 20 a minute |
+| 16 TWO PLAYERS SIDE BY SIDE | one more profile, on a press, the same ask the search box makes | `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`), the visitor's 60 a minute (20 until R1201-28) |
 | 17 HABITS | the visitor's own last games minute by minute, on a press, three at a time | a named count beside `TIME_GAMES` (`app/lib/leaguebot/client.ts`); inside `LOOKUPS_PER_MINUTE` |
+
+## The look-up limits (R1201-28, 2026-12-01)
+LUKE, 2026-12-01, to the coordinator: "increase leaguebots site limit look up". The coordinator's reading (its default,
+not his words): each ceiling about three times higher, and a backoff when a source says "slow down".
+
+| Limit | Where | Was | Is | What a person sees when it is hit |
+|---|---|---|---|---|
+| Fresh look-ups one visitor may cause in a minute | `LOOKUPS_PER_MINUTE`, `app/lib/leaguebot/cache.ts` | 20 | 60 | "Too many look-ups in a minute. Wait a moment and try again." |
+| One Riot ID's [ REFRESH ] | `REFRESH_EVERY_MS`, the same file | every 2 minutes | every minute | the answer already kept, with "Refreshed less than a minute ago: showing that answer." |
+| Champions whose top players' games are read in an hour, across the whole site | `TOP_PLAYER_CHAMPIONS_PER_HOUR`, `app/lib/leaguebot/sources/top-players.ts` | 6 | 18 | OP.GG's usual build instead, with "LEAGUEBOT reads top players' games for 18 champions an hour across the whole site, and that's used up. Try again later." |
+| Answers kept in the server's memory | `MAX_ENTRIES`, `cache.ts` | 400 | 800 | nothing: the oldest kept answer is simply asked for again |
+
+Unchanged: how long each answer is kept (`KEEP`: a profile 10 minutes, a live check 60 seconds, a finished game a day,
+a guide 6 hours) and how deep one look-up reads (100 games on STATS, 20 for a champion, 10 on TIME, 5 top players with 2
+games each).
+
+**Backing off (new with this card; there was none before).** When U.GG, OP.GG's app server or OP.GG's site answers
+LEAGUEBOT's server "too many asks" (HTTP 429) or refuses it (403), that source is not asked again for 2 minutes; if it
+refuses again once the wait is over the wait doubles (4, 8, 16) up to 30 minutes, and one good answer clears it
+(`app/lib/leaguebot/backoff.ts`, used by the three readers every route goes through). A good answer to an ask that was
+already in the air when the source refused another clears nothing: asks sent just before a limit trips still come back
+good, and would otherwise wipe out the wait at once. Meanwhile the other source answers
+with the same lines as when a source is down today ("Only your last 20 games: U.GG isn't answering LEAGUEBOT's server
+right now."), and the window's own browser still fills the list from OP.GG. Kept in memory only: a restart forgets it.
+
+**Memory, measured (2026-12-01, on the mock answers, which have the real shapes):** a player's answer (100 games of ten
+players) is about 165 KB once held, a whole game for REVIEW about 60 KB, a top-players sample about 55 KB. 800 of the
+largest is about 130 MB at the very most, and only if 800 different players were looked up before any was dropped.
+
+**The risk, said once:** U.GG and OP.GG are unofficial and asked without a key, all from SERVER's one address. Three
+times the asks is three times the chance one of them turns that address away for a while; the backoff is what keeps a
+refusal from becoming a hammering. The way back is one constant each.
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is
