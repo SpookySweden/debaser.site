@@ -454,17 +454,11 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   nothing. To come (its own commit after R1201-27): when the check's 1920 picture is over 1.5x its quiet 3.91 ms, the 8 ms
   rule says NOT JUDGED with the reason, and stages on against off (middle of five, within 15%) is judged instead. The absolute
   figure is re-judged at a quiet moment, never while Hearthstone.exe runs.
-- `scripts/drive-settings-sheet.cjs` (a drive, not in the runner's list), 2026-12-01: red at 1366 x 768 with the meters
-  filled for STARFIELDPLUS (cut against the window's 654: [ RECORD POINTER ] 32 px (foot 686), [ PHOTO ] 7 (661, new with
-  STARFIELDPLUS-3 step 4's DUST LIGHT row) and, from step 5's AFTERGLOW row, the BLACK HOLES slider row about 4.5 (658.5;
-  the drive names only keys, so it is measured by `Temp/step5-press.cjs`: 2.5 against the body's 656; BLACK HOLES and
-  [ PHOTO ] still answer a press there), AQUARIUM (scrolls, 548 in 540) and both
-  PREFERENCES rules; `check-settings-sheet` passes, naming STARFIELDPLUS KNOWN SHORT at 1366 (602 of 624.5). The shared
-  head's redesign is card R1201-10 (measurements in `starfieldplus-3-handover.md`). Since R1201-09 (live 158f4d05) both
-  measure a guest's true room (the guest strip ends at 73px, so a tall window gets 575; signed in, 648): the drive passes
-  18/0, and AQUARIUM (590), STARFIELD (579) and STARFIELDPLUS (624.5) each print "KNOWN SHORT ON 1366 FOR GUESTS
-  (R1201-10)" instead of passing, failing if one grows past its listed height. R1201-10 ends with that list empty (plan in
-  the coordinator's notes, R1201-10-plan.md).
+- `scripts/drive-settings-sheet.cjs` (a drive, not in the runner's list): since R1201-10 (live 5f93f83, 2026-12-01) [ THEME ]
+  and the meters sit on each settings window's title line (STARFIELDPLUS as numbers only, THEME atop its first column), every
+  window is three columns, and the KNOWN SHORT list is empty: 21/0 in NIGROSINE, and every window's title line whole (31-33px)
+  under MARMALADE NECTARINE and TIGERBREAD CRUMB. Still red in those two themes: PREFERENCES (the worn theme's family rows
+  open: 751 of 654 at 1366 in CRUMB). Fixed inside R1201-34, which makes CRUMB everyone's starting look.
 - The whole suite, 2026-11-30 (27fd3eca, run on SERVER): 297/298, only `check-hidden-accounts`.
 - The whole suite on SERVER, 2026-11-27 (475d48d): 268/269, only `check-hidden-accounts`. Earlier that day: 261/264, then the two that were the coordinator's own change fixed (check-backdrops,
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,
