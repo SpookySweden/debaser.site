@@ -150,7 +150,13 @@ assert.match(stream, /<ThumbInfo ref=\{infoKey\} label=\{`Details of "\$\{item\.
 assert.ok(!stream.includes('<ThumbOpen'), "... in place of the corner's ↗");
 assert.match(stream, /<a href=\{link\} target="_blank" rel="noopener noreferrer nofollow" aria-label=\{`Open "\$\{item\.title\}" on \$\{goName\} \(new tab\)`\} className=\{PLATE_LINK\} data-details-go(?: \{\.\.\.explain\(.*\)\})?>/, 'DETAILS: GO TO, on the checked address, in a new tab');
 assert.match(stream, /<PopoutWindow title="DETAILS" onClose=\{onClose\}/, "DETAILS is the site's one pop-up window (X, Escape, a click outside)");
-assert.ok(!/data-why>/.test(stream) && /data-details-why>/.test(stream), 'the why-line left the card for DETAILS');
+// Updated on purpose 2026-12-01 (R1201-19): the browsed and kept cards folded into the feed (FoldedCard) say in words why they are
+// there (SPEC-browser-hooked-in.md stage 4, "each card says why": the mark that tells his own browsing from the feed; drive-see's
+// browsing phase reads it). Every other card in the stream keeps its why in DETAILS, as before.
+const foldedAt = stream.indexOf('function FoldedCard(');
+const folded = foldedAt < 0 ? '' : stream.slice(foldedAt, stream.indexOf('\nfunction ', foldedAt + 1));
+assert.ok(folded.length > 0 && !/data-why>/.test(stream.replace(folded, '')) && /data-details-why>/.test(stream), "the why-line left the feed's own cards for DETAILS");
+assert.ok(/data-why>/.test(folded) && /data-browsed-card=/.test(folded), '... the browsed and kept cards keep theirs, the mark that they come from his browsing');
 assert.ok(!stream.includes('[ OPEN ↗ ]'), 'no OPEN key among the keys');
 assert.match(mediaRow, /<ThumbOpen href=\{addresses\.link\}/, 'a KINO card too (its TMDB page)');
 
