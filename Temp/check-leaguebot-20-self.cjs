@@ -1,7 +1,6 @@
 /*
- * (13 MATCHUP NOTEBOOK is held back until the push that mounts it: its parts of this check come back with it.)
  * LEAGUEBOT 20, the parts that need only the games LEAGUEBOT already loads (SPEC-leaguebot-20.md, features 13, 18, 20), offline, against numbers worked out by hand. No real person's name or Riot ID: the games are made here.
- *   npx tsc app/lib/leaguebot/improve/goals.ts app/lib/leaguebot/improve/bests.ts --rootDir app/lib --outDir Temp/leaguebot-20-self-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strict
+ *   npx tsc app/lib/leaguebot/notebook/notes.ts app/lib/leaguebot/improve/goals.ts app/lib/leaguebot/improve/bests.ts --rootDir app/lib --outDir Temp/leaguebot-20-self-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strict
  *   node Temp/check-leaguebot-20-self.cjs
  *
  * - 13 MATCHUP NOTEBOOK: a note survives a reload; one a champion; trimmed to 280; a corrupt stored value and a bad entry
@@ -15,6 +14,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const out = path.join(__dirname, 'leaguebot-20-self-out', 'leaguebot');
+const N = require(path.join(out, 'notebook', 'notes.js'));
 const G = require(path.join(out, 'improve', 'goals.js'));
 const B = require(path.join(out, 'improve', 'bests.js'));
 
@@ -42,6 +42,49 @@ const memory = () => {
   const kept = new Map();
   return { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k), kept };
 };
+
+// --- 13 MATCHUP NOTEBOOK ---
+check('notebook: a note survives a reload; one a champion; newest first; the mock site has its own', () => {
+  const storage = memory();
+  const book = N.createNotebook(storage, N.notesKey('supabase'));
+  assert.equal(book.save(238, '  respect   level 6\n and his   shadow ', 1000), true);
+  assert.equal(book.save(89, 'do not walk up at level 2', 2000), true);
+  assert.equal(book.save(238, 'respect level 6', 3000), true);
+  const again = N.createNotebook(storage, N.notesKey('supabase'));
+  assert.deepEqual(again.list(), [{ championId: 238, text: 'respect level 6', savedAt: 3000 }, { championId: 89, text: 'do not walk up at level 2', savedAt: 2000 }]);
+  assert.equal(again.get(89).text, 'do not walk up at level 2');
+  assert.equal(again.get(103), null);
+  assert.deepEqual(N.createNotebook(storage, N.notesKey('mock')).list(), []);
+  assert.notEqual(N.notesKey('mock'), N.notesKey('supabase'));
+});
+check('notebook: spaces tidied, cut at 280 letters, an empty note refused, remove', () => {
+  const storage = memory();
+  const book = N.createNotebook(storage, 'k');
+  assert.equal(N.cleanNote('  a \n\n b  '), 'a b');
+  assert.equal(book.save(103, 'x'.repeat(400), 1), true);
+  assert.equal(book.get(103).text.length, 280);
+  assert.equal(book.save(89, '   ', 2), false);
+  assert.equal(book.save(0, 'no champion', 2), false);
+  assert.equal(book.remove(89), false);
+  assert.equal(book.remove(103), true);
+  assert.deepEqual(book.list(), []);
+  assert.equal(N.roomLeft('respect level 6'), '265 OF 280 LETTERS LEFT');
+  assert.equal(N.roomLeft('x'.repeat(290)), '10 LETTERS OVER: THE END WILL BE CUT OFF');
+});
+check('notebook: a corrupt stored value is nothing; a bad entry in a good list is dropped', () => {
+  const storage = memory();
+  for (const bad of ['{not json', '"a string"', '{"championId":103,"text":"an object, not a list"}', 'null', '42']) {
+    storage.setItem('k', bad);
+    assert.deepEqual(N.createNotebook(storage, 'k').list(), [], bad);
+  }
+  storage.setItem('k', JSON.stringify([{ championId: 103, text: 'kept', savedAt: 5 }, { championId: 'Zed', text: 'bad id' }, { championId: 89 }, null, 7, { championId: 238, text: 12 }]));
+  assert.deepEqual(N.createNotebook(storage, 'k').list(), [{ championId: 103, text: 'kept', savedAt: 5 }]);
+});
+check('notebook: copy all as text, champions by name', () => {
+  const notes = [{ championId: 238, text: 'respect level 6', savedAt: 3 }, { championId: 103, text: 'dodge the charm', savedAt: 1 }];
+  assert.equal(N.notesAsText(notes, nameOf), 'MATCHUP NOTEBOOK (2 notes)\nAGAINST AHRI: dodge the charm\nAGAINST ZED: respect level 6');
+  assert.equal(N.notesAsText([], nameOf), 'MATCHUP NOTEBOOK: no notes yet.');
+});
 
 // --- 18 GOALS ---
 // Set at T0 - 4.5 hours: the games 4, 3, 2, 1 and 0 hours ago count (five), the ones before don't.
