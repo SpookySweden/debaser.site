@@ -487,7 +487,8 @@ assert.equal(takeAsked(), null, 'once');
   assert.equal(RL.ROOM_KEY_WAIT_MS, 15000, 'the wait is 15 s');
   // Note A: FROM YOUR BROWSING's own room key waits the same way.
   assert.deepEqual(await RL.answerWithin(() => new Promise(() => undefined), 30), { words: RL.ROOM_KEY_SLOW, fault: true }, 'the lane\'s wait too');
-  const laneSource = fs.readFileSync(path.join(ROOT, 'app/components/BrowsedLane.tsx'), 'utf8');
+  // R1201-19: the lane's read and keys live in use-browsed.ts, shared by FOR YOU's row and the cards among MEDIA's feed.
+  const laneSource = fs.readFileSync(path.join(ROOT, 'app/components/use-browsed.ts'), 'utf8');
   assert.match(laneSource, /answerWithin\(\(\) => sendFind\(/, 'FROM YOUR BROWSING\'s room key goes through the same wait');
   const viewportSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingViewport.tsx'), 'utf8');
   const machineSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8');
@@ -579,9 +580,16 @@ assert.deepEqual(trailOf([]), { places: [], steps: [] });
   // The lane reads it only through the switch, and draws only for the signed-in person.
   const reader = fs.readFileSync(path.join(__dirname, '..', 'app/lib/seeing/browsed-read.ts'), 'utf8');
   assert.ok(/if \(!\(await readBrowserSuggests\(\)\)\) return \{ on: false, rows: \[\] \};/.test(reader), 'the switch first: off, nothing is read');
-  const lane = fs.readFileSync(path.join(__dirname, '..', 'app/components/BrowsedLane.tsx'), 'utf8');
-  assert.ok(/if \(me === null \|\| read === null \|\| picks\.length === 0\) return null;/.test(lane) &&/!read\.on\) return \[\]/.test(lane), 'signed out or switched off, no lane');
-  assert.ok(!/target=|_blank|window\.open/.test(lane) && /openInside\(/.test(lane), 'it opens only inside the site');
+  // R1201-19: the read and keys are use-browsed.ts; FOR YOU's row (BrowsedLane.tsx) and MEDIA's feed cards (WebStream.tsx's
+  // FoldedCard) only draw them. MEDIA has no row above the feed any more: the cards are folded among it (feed-fold.ts).
+  const lane = fs.readFileSync(path.join(__dirname, '..', 'app/components/use-browsed.ts'), 'utf8');
+  const laneRow = fs.readFileSync(path.join(__dirname, '..', 'app/components/BrowsedLane.tsx'), 'utf8');
+  const stream = fs.readFileSync(path.join(__dirname, '..', 'app/components/WebStream.tsx'), 'utf8');
+  const foldedCard = stream.slice(stream.indexOf('function browsedFold('), stream.indexOf("/** Where the bar's globe sends"));
+  assert.ok(foldedCard.includes('function FoldedCard('), 'the folded card is found');
+  assert.ok(/if \(me === null\) return \[\];/.test(lane) && /if \(!read\.on\) return \[\];/.test(lane) && /if \(me === null \|\| cards === null \|\| picks\.length === 0\) return null;/.test(laneRow), 'signed out or switched off, no cards');
+  assert.ok(!/<BrowsedLane/.test(stream) && /foldFeed\(feedRows, browsedLane, keptLane\)/.test(stream) && /useBrowsed\(\)/.test(stream), "MEDIA's feed folds them in, with no row above it");
+  assert.ok(![lane, laneRow, foldedCard].some((text) => /target=|_blank|window\.open/.test(text)) && /openInside\(/.test(lane) && /keys\.open\(card\)/.test(foldedCard), 'it opens only inside the site');
   assert.ok(/sendFind\(item, place, me\)/.test(lane), "the room key is BROWSER's own send");
   // Note C: a hidden list that can't be read draws no lane (fail closed), as the switch off does.
   assert.ok(!B.laneFrom({ on: true, rows }, null).on && B.laneFrom({ on: true, rows }, new Set()).on && /readHistory\(\)\.then\(hiddenKeys, \(\) => null\)/.test(lane) && /setRead\(laneFrom\(/.test(lane), 'hidden list unreadable: no lane');

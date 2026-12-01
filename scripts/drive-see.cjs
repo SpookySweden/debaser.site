@@ -2636,7 +2636,8 @@ async function browsing(browser) {
   const rows = [[VIDEO, 'Big Buck Bunny - YouTube'], ['https://www.youtube.com/results?search_query=fog', 'fog - YouTube'], ['https://en.wikipedia.org/wiki/Comics', 'Comics']].map(([address, title], i) => ({ address, title, at: at - i * 60000, from: null }));
   const storage = { [`debaser-seeing-history-v1:${ANN.id}`]: JSON.stringify(rows) };
   const still = (context) => context.route(/^https:\/\/i\.ytimg\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGM4IScnd0KOQQ5MAwAcfgQRJw0IOAAAAABJRU5ErkJggg==', 'base64') }));
-  const lane = (page) => page.locator('[data-browsed-lane]');
+  // R1201-19: on MEDIA they are cards among the feed (data-feed-lane="browsed"), not a row above it.
+  const lane = (page) => page.locator('[data-feed-lane="browsed"]');
   const none = async (page, where) => {
     await page.locator('[data-top-row]').waitFor({ timeout: 60000 });
     await page.waitForTimeout(2500);
@@ -2651,7 +2652,10 @@ async function browsing(browser) {
   ok((await cards.count()) === 1 && (await cards.first().getAttribute('data-browsed-card')) === 'video', `MEDIA has FROM YOUR BROWSING, with the one video the room plays: not the search page, not the ordinary page (${await cards.count()})`);
   const card = cards.first();
   ok(/^Big Buck Bunny$/m.test(await card.innerText()), "its title, without the site's name");
-  ok(/YOU WATCHED THIS ON \d{1,2} [A-Z]{3}/.test(await card.locator('[data-why]').innerText()), `and says why it is there (${await card.locator('[data-why]').innerText()})`);
+  // On MEDIA the why stands where a feed card's maker stands; the card carries it too.
+  const why = await card.locator('[data-why]').innerText();
+  ok(why === (await card.getAttribute('data-feed-why')), 'the why drawn is the why carried');
+  ok(/YOU WATCHED THIS ON \d{1,2} [A-Z]{3}/.test(why) && /FROM YOUR BROWSING/.test(await card.locator('[data-fold-mark]').innerText()), `and says why it is there, marked in words (${why})`);
   ok(/^https:\/\/i\.ytimg\.com\/vi\/aqz-KE-bpKQ\//.test((await card.locator('img').getAttribute('src')) ?? ''), 'with its picture');
   const room = card.locator('[data-browsed-room]');
   ok((await room.innerText()).trim() === '[ + QUEUE ]', 'the room key starts on + QUEUE, as the tray does');
@@ -2664,7 +2668,7 @@ async function browsing(browser) {
   await card.getByRole('button', { name: /^Picks: more or less like/ }).click();
   await page.getByRole('menuitemcheckbox', { name: /NOT FOR ME/ }).click();
   await lane(page).waitFor({ state: 'detached', timeout: 10000 });
-  ok(true, 'NOT FOR ME takes the card away (and the empty lane with it)');
+  ok(true, 'NOT FOR ME takes the card away');
   await page.reload();
   ok(await none(page, 'media'), 'and it is still away after a reload');
   await context.close();

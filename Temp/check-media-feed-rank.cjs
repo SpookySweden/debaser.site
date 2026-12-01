@@ -1,6 +1,6 @@
 /*
  * MEDIA's default feed, version 2 (SPEC-media-feed-v2.md; Luke, 2026-11-17: "All A"): the profile and the ranker.
- *   npx tsc app/lib/web/feed-rank.ts app/lib/web/feed-profile.ts app/lib/web/title-words.ts app/lib/web/feed-mix.ts --outDir Temp/out-media-feed-rank --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --strictNullChecks
+ *   npx tsc app/lib/web/feed-rank.ts app/lib/web/feed-profile.ts app/lib/web/title-words.ts app/lib/web/feed-mix.ts app/lib/web/feed-fold.ts --outDir Temp/out-media-feed-rank --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --strictNullChecks
  *
  * Runs on a saved copy of the real stream (scripts/fixtures/web/feed-v2/stream-2026-11-17.json, public metadata only) with
  * a seeded person like Luke (invented rows in the spirit of his: science explainers played on YouTube, LibriVox, Blender, a
@@ -294,8 +294,60 @@ ok(blocks(feed).slice(0, -1).every((rows, b) => rows.every((row) => row.block ==
 const tomorrow = rankFeed(input({ now: NOW + DAY, profile: buildProfile({ ...SIGNALS, now: NOW + DAY }) }));
 ok(JSON.stringify(ids(tomorrow.slice(0, 12))) !== JSON.stringify(ids(first)), 'tomorrow is a different list');
 
+/* ------------------------------------------------------------------ BROWSER folded in (R1201-19, feed-fold.ts) */
+{
+  const Fd = require(join(OUT, 'feed-fold.js'));
+  const rowsOf = (blocks, size = 12) => Array.from({ length: blocks * size }, (_, i) => ({ id: `r${i}`, block: Math.floor(i / size) }));
+  const lane = (n, prefix, fromBlock = 0) => ({ cards: Array.from({ length: n }, (_, i) => `${prefix}${i}`), fromBlock });
+  const shape = (folded) => folded.map((entry) => (entry.kind === 'feed' ? '.' : entry.kind === 'browsed' ? 'B' : 'K')).join('');
+  const screens = (folded) => {
+    const out = [];
+    for (const entry of folded) {
+      const block = entry.kind === 'feed' ? entry.row.block : entry.block;
+      (out[block] ??= []).push(entry);
+    }
+    return out;
+  };
+  const rows = rowsOf(4);
+  const folded = Fd.foldFeed(rows, lane(8, 'b'), lane(8, 'k'));
+  // 1. The places: the feed's own five, a browsed card 6th, a kept page 10th, the second browsed 13th; the first two always the feed's.
+  same(shape(screens(folded)[0]), '.....B...K..B..', 'a screen: browsed 6th and 13th, kept 10th');
+  // 2. At most 2 browsed and 1 kept a screen, never two browsed side by side.
+  ok(screens(folded).every((screen) => screen.filter((e) => e.kind === 'browsed').length <= Fd.BROWSED_A_SCREEN && screen.filter((e) => e.kind === 'kept').length <= 1), 'at most 2 browsed and 1 kept a screen');
+  ok(!/BB/.test(shape(folded)), 'never two browsed cards side by side');
+  // 3. At most 6 of each in all, newest (first given) first.
+  same(folded.filter((e) => e.kind === 'browsed').map((e) => e.card), ['b0', 'b1', 'b2', 'b3', 'b4', 'b5'], 'six browsed cards in all, in their order');
+  ok(rowsOf(8).length > 0 && Fd.foldFeed(rowsOf(8), lane(9, 'b'), lane(9, 'k')).filter((e) => e.kind === 'kept').length === Fd.KEPT_IN_ALL, 'six kept pages in all');
+  // 4. Every feed row is there once, in the ranker's order.
+  same(folded.filter((e) => e.kind === 'feed').map((e) => e.row.id), rows.map((r) => r.id), 'the feed keeps its own rows and order');
+  // 5. Holds still: a lane that answers late joins from the screen after the last drawn; what is drawn does not move.
+  const before = Fd.foldFeed(rows, null, null);
+  const late = Fd.foldFeed(rows, lane(4, 'b', 2), null);
+  same(late.slice(0, 24), before.slice(0, 24), 'a late lane leaves the screens already drawn as they were');
+  ok(screens(late)[2].some((e) => e.kind === 'browsed'), 'and joins on the next screen');
+  // 6. A short feed still shows them, at the end of its last screen.
+  same(shape(Fd.foldFeed(rowsOf(1, 3), lane(3, 'b'), lane(2, 'k'))), '...BKB', 'a feed of three rows: its owed cards after them, in their order (never two browsed side by side)');
+  same(shape(Fd.foldFeed(rowsOf(1, 7), lane(3, 'b'), lane(2, 'k'))), '.....B..KB', 'a feed of seven: the kept page and the second browsed card at its end');
+  same(shape(Fd.foldFeed([], lane(3, 'b'), lane(2, 'k'))), '', 'no feed, nothing folded');
+  // 7. Not twice: a card already in the feed (the same link, or the same video by its own id) is left out.
+  const keys = Fd.feedKeys([{ url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3', platform: 'youtube', externalId: 'aqz-KE-bpKQ' }, { url: 'https://Example.org/a/', platform: 'reading', externalId: 'x' }]);
+  same(
+    Fd.notInFeed(['https://youtu.be/aqz-KE-bpKQ', 'https://m.youtube.com/shorts/aqz-KE-bpKQ', 'http://example.org/a#top', 'https://example.org/b', 'https://youtu.be/zzzzzzzzzzz'], keys, (link) => [link]),
+    ['https://example.org/b', 'https://youtu.be/zzzzzzzzzzz'],
+    'the same video or link is not folded in twice',
+  );
+  same(['https://vimeo.com/76979871', 'https://www.youtube.com/live/aqz-KE-bpKQ', 'https://example.org/v=aqz-KE-bpKQ', 'nonsense'].map(Fd.videoKey), ['vimeo:76979871', 'youtube:aqz-KE-bpKQ', null, null], 'a video is known by its own id');
+}
+
 /* ------------------------------------------------------------------ the page */
 {
+  {
+    // R1201-19: no row of BROWSER above the feed; its cards are folded among it, marked in words.
+    const page = readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8');
+    ok(!/<BrowsedLane/.test(page) && /foldFeed\(feedRows, browsedLane, keptLane\)/.test(page), 'MEDIA folds BROWSER into the feed, with no row above it');
+    ok(/<KeptPagesLane key=\{shown\.query\} search=\{shown\.query\} \/>/.test(page) && /\{shown\.kind === 'search' && shown\.filters\.live !== true/.test(page), 'kept pages a search finds stay under the search');
+    ok(/mark: 'FROM YOUR BROWSING'/.test(page) && /mark: 'KEPT IN BROWSER'/.test(page) && /data-fold-mark/.test(page), 'each folded card says in words where it is from');
+  }
   const page = readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8');
   const call = page.match(/rankFeed<WebStreamItem>\(\{[\s\S]*?\r?\n {4}\}\);[\s\S]{0,400}?\r?\n {2}\}, \[([^\]]*)\]\);/);
   ok(call !== null, 'the page ranks the default feed with rankFeed');

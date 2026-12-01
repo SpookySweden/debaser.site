@@ -120,6 +120,21 @@ suggestion (the top find is shown first and big; the rest are a list).
   key is the tray's own send (`sendFind`) to the tray's remembered place (+ QUEUE to begin with), answered on the card.
   NOT FOR ME is FOR YOU's own (`media:<link>`, written to the existing history), with no SHOW LESS FROM THIS CHANNEL (a
   site is not a channel). Nothing is drawn while it reads, signed out, or with the switch off. No table, column or policy.
+- Moved into the feed (R1201-19; LUKE, 2026-12-01: "the media tab needs its default feed fixed, the browser recents take up
+  way too much space and impede from the results, they should be included amongst the feed to a reasonable degree, and the
+  feed itself needs to be brushed up and better curated."). On MEDIA the row above the feed is gone: the same cards are laid
+  among the feed's own (`app/lib/web/feed-fold.ts`, drawn by `FoldedCard` in `WebStream.tsx`), and the read and keys moved to
+  `app/components/use-browsed.ts`, shared with FOR YOU's row (still a row there, unchanged). Defaults the coordinator took,
+  not Luke's words: up to 2 browsed cards in a screen of 12 (the 6th and 13th places, so the first five are always the
+  feed's own and two are never side by side), 6 in all, newest first; the newest pages people kept in BROWSER fold in the
+  same way, up to 1 a screen (the 10th place), 6 in all, gone from the plain feed and kept as a list under a search. A card
+  already in the feed (the same link, or the same YouTube or Vimeo video by its id) is not folded in twice; a page of your
+  own browsing is not shown again as a kept page. A feed shorter than a screen takes its owed cards at its end. Late
+  answers join from the screen after the last drawn, so nothing on screen moves. Each card says where it is from in words
+  on its facts line (`FROM YOUR BROWSING`, `KEPT IN BROWSER`), never by colour alone; its keys (`[ OPEN ]`, the room key,
+  the picks key with NOT FOR ME) are the plates its neighbours use, with their ring. Its why-line stands where a feed
+  card's maker stands (`YOU WATCHED THIS ON 30 NOV`, `KEPT BY ANN`; the site in its tip), as this stage asks, though a
+  feed card's own why is behind its `i` (MEDIADETAILS). Live rooms stay above the feed. In NEWEST order, or under a filter, the feed is not mixed and no card is folded in.
 
 ### Stage 5: the ADHD-friendly pass over all of BROWSER
 - BROWSER's 12 tool keys grouped into named ways in with counts (`PAGE (4)` · `MEDIA (n)` · `MINE (3)`), two levels at

@@ -1,0 +1,93 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { hiddenKeys } from '../lib/recommender/engine';
+import { notForMe, readHistory, subscribeHistory } from '../lib/recommender/history';
+import { browserHref } from '../lib/seeing/address';
+import { askToSee } from '../lib/seeing/ask';
+import { browsedCards, laneFrom, type BrowsedCard, type BrowsedRead } from '../lib/seeing/browsed';
+import { readBrowsed } from '../lib/seeing/browsed-read';
+import { openInside } from '../lib/seeing/doors';
+import { answerWithin } from '../lib/seeing/room-key-limit';
+import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
+import { sendFind, type SentWords } from '../lib/seeing/send-find';
+import { subscribeToTrayPlace, trayPlace, trayPlaceOnServer } from '../lib/seeing/tray-place';
+import { wordsIn } from './ForYouParts';
+import { useAuth } from './AuthProvider';
+
+export type Browsed = {
+  /** The signed-in person, or null (no cards: FROM YOUR BROWSING is theirs alone). */
+  me: string | null;
+  /** The cards, newest first; null until the read has answered (a signed-out reader has none at once: `[]`). */
+  cards: readonly BrowsedCard[] | null;
+  /** Where the room key sends (the place BROWSER's MEDIA tray last went: QUEUE to begin with). */
+  place: 'play' | 'queue';
+  said: Readonly<Record<string, SentWords | 'sending'>>;
+  open: (card: BrowsedCard) => void;
+  send: (card: BrowsedCard) => void;
+  hide: (card: BrowsedCard) => void;
+};
+
+/**
+ * FROM YOUR BROWSING's read and keys (SPEC-browser-hooked-in.md, stage 4), in one place for both ways it is drawn: FOR YOU's row
+ * (BrowsedLane.tsx) and the cards among MEDIA's default feed (WebStream.tsx, R1201-19). What the signed-in person watched or
+ * listened to in BROWSER, and the pages they kept, for them alone and only while their switch is on (HISTORY's "BROWSER's pages
+ * feed your suggestions"). Opening goes into BROWSER, inside the site; the room key sends it as BROWSER's MEDIA tray does, within
+ * the same 15 s; NOT FOR ME hides it, as on FOR YOU's cards. A hidden list that can't be read draws nothing (fail closed).
+ */
+export function useBrowsed(): Browsed {
+  const { user } = useAuth();
+  const me = user?.id ?? null;
+  const router = useRouter();
+  const kept = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
+  const place = useSyncExternalStore(subscribeToTrayPlace, trayPlace, trayPlaceOnServer) ?? 'queue';
+  const [read, setRead] = useState<BrowsedRead | null>(null);
+  /** Hidden at the press, before the history says so (or when it is paused and keeps nothing). */
+  const [hiddenHere, setHiddenHere] = useState<ReadonlySet<string>>(new Set());
+  const [said, setSaid] = useState<Record<string, SentWords | 'sending'>>({});
+
+  useEffect(() => {
+    if (me === null) return;
+    void openKeptPagesOf(me);
+    let live = true;
+    const load = () =>
+      void Promise.all([readBrowsed(me).catch(() => ({ on: false, rows: [] })), readHistory().then(hiddenKeys, () => null)]).then(([browsed, hidden]) => {
+        if (live) setRead(laneFrom(browsed, hidden));
+      });
+    load();
+    // The switch, NOT FOR ME and ERASE MY HISTORY all tell the history's listeners: the cards follow at once.
+    const stop = subscribeHistory(load);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [me]);
+
+  const cards = useMemo((): readonly BrowsedCard[] | null => {
+    if (me === null) return [];
+    if (read === null) return null;
+    if (!read.on) return [];
+    const hidden = new Set([...read.hidden, ...hiddenHere]);
+    return browsedCards(read.rows, kept, me, hidden);
+  }, [me, read, kept, hiddenHere]);
+
+  const send = (card: BrowsedCard) => {
+    if (me === null || card.item === null || said[card.key] === 'sending') return;
+    setSaid((now) => ({ ...now, [card.key]: 'sending' }));
+    const item = card.item;
+    // The same 15 s as BROWSER's keys: an answer that never comes frees the card and says so.
+    void answerWithin(() => sendFind(item, place, me)).then((answer) => setSaid((now) => ({ ...now, [card.key]: answer })));
+  };
+  const open = (card: BrowsedCard) => {
+    if (card.copy) {
+      askToSee(card.open);
+      router.push(browserHref(null));
+    } else openInside(card.open, (href) => router.push(href));
+  };
+  const hide = (card: BrowsedCard) => {
+    setHiddenHere((now) => new Set([...now, card.key]));
+    void notForMe({ kind: 'media', ref: card.ref, title: card.title, maker: '', words: wordsIn(card.title) });
+  };
+  return { me, cards, place, said, open, send, hide };
+}

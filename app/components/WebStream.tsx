@@ -116,14 +116,23 @@ import WebPickedList from './WebPickedList';
 import AudioSubsFlags from './AudioSubsFlags';
 import WebMediaRow, { isKinoRow, isMediaRow, KinoRow } from './WebMediaRow';
 import WebCatalogueFinds, { CatalogueLine, useCatalogueFinds } from './WebCatalogueFinds';
-import BrowsedLane from './BrowsedLane';
 import KeptPagesLane from './KeptPagesLane';
+import { useBrowsed } from './use-browsed';
+import { BROWSED_IN_ALL, feedKeys, foldFeed, linkKey, notInFeed, type FoldLane } from '../lib/web/feed-fold';
+import type { BrowsedCard } from '../lib/seeing/browsed';
+import { keptAddress, type SeenPage } from '../lib/seeing/pages';
+import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
+import { askToSee } from '../lib/seeing/ask';
+import { browserHref } from '../lib/seeing/address';
+import type { SentWords } from '../lib/seeing/send-find';
+import type { FeedbackItem } from './FeedbackKey';
+import { wordsIn } from './ForYouParts';
 import WebSiteFiles from './WebSiteFiles';
 import WebLiveRooms from './WebLiveRooms';
 import StreamArtShelf from './StreamArtShelf';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { canWatch, WebDiscussKey } from './WebBridgeKeys';
-import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
+import MediaKindMark, { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import SeeKey from './SeeKey';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
 
@@ -1207,6 +1216,33 @@ export default function WebStream() {
     if (mixLanes.live === undefined && liveLane !== null) arrivals.live = { rows: liveLane.map((item) => ({ ...item, alsoOn: [] })), fromBlock: from };
     if (Object.keys(arrivals).length > 0) setMixLanes({ ...mixLanes, ...arrivals });
   }
+  // BROWSER among the feed (R1201-19, feed-fold.ts): what you watched, heard and kept there (FROM YOUR BROWSING, yours alone),
+  // and the pages people kept there (KEPT IN BROWSER), laid among the feed's own cards rather than as rows above it. Each joins,
+  // as the sources above do, from the screen after the last one drawn, so nothing on screen moves when it answers.
+  const fromBrowsing = useBrowsed();
+  const keptAll = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
+  const me = user?.id ?? null;
+  useEffect(() => {
+    if (mixOn && authStatus !== 'loading') void openKeptPagesOf(me);
+  }, [mixOn, authStatus, me]);
+  const [foldFrom, setFoldFrom] = useState<{ browsed?: number; kept?: number }>({});
+  if (mixOn) {
+    const browsedReady = foldFrom.browsed === undefined && authStatus !== 'loading' && fromBrowsing.cards !== null;
+    const keptReady = foldFrom.kept === undefined && keptAll.some((page) => !page.private);
+    if (browsedReady || keptReady) setFoldFrom({ ...foldFrom, ...(browsedReady ? { browsed: drawnBlocks } : {}), ...(keptReady ? { kept: drawnBlocks } : {}) });
+  }
+  const folded = useMemo(() => {
+    if (feedRows === null) return null;
+    const keys = feedKeys((mixed ?? []).map(({ item }) => item));
+    const browsedCards = foldFrom.browsed === undefined || fromBrowsing.cards === null ? [] : notInFeed(fromBrowsing.cards, keys, (card) => [card.ref, card.open]);
+    // A page that is already one of your own browsed cards is not shown twice: only the ones the fold can show count (a kept
+    // page of yours further down your browsing than its first BROWSED_IN_ALL still comes in as KEPT IN BROWSER).
+    const shownKeys = new Set([...keys, ...browsedCards.slice(0, BROWSED_IN_ALL).map((card) => linkKey(card.open))]);
+    const keptCards = foldFrom.kept === undefined ? [] : notInFeed(keptAll.filter((page) => !page.private), shownKeys, (page) => [page.address, keptAddress(page.id)]);
+    const browsedLane: FoldLane<BrowsedCard> | null = foldFrom.browsed === undefined ? null : { cards: browsedCards, fromBlock: foldFrom.browsed };
+    const keptLane: FoldLane<SeenPage> | null = foldFrom.kept === undefined ? null : { cards: keptCards, fromBlock: foldFrom.kept };
+    return foldFeed(feedRows, browsedLane, keptLane);
+  }, [feedRows, mixed, foldFrom, fromBrowsing.cards, keptAll]);
   // Today's first block, noted once a visit in this browser: three days of being passed over rests a row for a week.
   const notedFirstBlock = useRef(false);
   useEffect(() => {
@@ -1551,11 +1587,10 @@ export default function WebStream() {
         <WebLiveRooms key={searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })} query={shown.kind === 'search' ? shown.query : ''} />
       ) : null}
       {shown.kind === 'search' && shown.filters.live !== true ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
-      {/* FROM YOUR BROWSING: what you watched, heard and kept in BROWSER, for you alone, on the plain front feed (SPEC-browser-hooked-in.md stage 4). */}
-      {shown.kind === 'stream' && plainFilters(shown.filters) ? <BrowsedLane /> : null}
-      {/* Pages people kept in BROWSER: those a search finds, or the newest (SPEC-seeing-machine.md, answer 13). */}
-      {(shown.kind === 'search' || (shown.kind === 'stream' && mixOn)) && shown.filters.live !== true && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'text') && authorsOf(shown.filters).length === 0 ? (
-        <KeptPagesLane key={shown.kind === 'search' ? shown.query : ''} search={shown.kind === 'search' ? shown.query : null} />
+      {/* FROM YOUR BROWSING and the newest kept pages are cards among the feed now (R1201-19, `folded` above). */}
+      {/* Pages people kept in BROWSER that a search finds (SPEC-seeing-machine.md, answer 13). */}
+      {shown.kind === 'search' && shown.filters.live !== true && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'text') && authorsOf(shown.filters).length === 0 ? (
+        <KeptPagesLane key={shown.query} search={shown.query} />
       ) : null}
 
       {emptyLine !== null ? (
@@ -1626,7 +1661,17 @@ export default function WebStream() {
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>
-          {feedRows !== null ? feedRows.map(({ item, lane, why, people, block }) => renderRow(item, lane, { why, people: people ?? [], block })) : drawn.map((item) => renderRow(item))}
+          {folded !== null
+            ? folded.map((entry) =>
+                entry.kind === 'feed' ? (
+                  renderRow(entry.row.item, entry.row.lane, { why: entry.row.why, people: entry.row.people ?? [], block: entry.row.block })
+                ) : entry.kind === 'browsed' ? (
+                  <FoldedCard key={`browsed:${entry.card.key}`} card={browsedFold(entry.card, entry.block, fromBrowsing)} />
+                ) : (
+                  <FoldedCard key={`kept:${entry.card.id}`} card={keptFold(entry.card, entry.block, (href) => router.push(href))} />
+                ),
+              )
+            : drawn.map((item) => renderRow(item))}
         </ul>
       )}
 
@@ -2394,6 +2439,145 @@ function AlsoOn({ item, id, open }: { item: WebStreamItem; id: string; open: boo
 /** GRID's dot between the facts: the face's own middle dot, which sits centred in its letter's width, with no more room round it. */
 function TightDot() {
   return <span aria-hidden="true">·</span>;
+}
+
+/** A card from BROWSER among the feed (R1201-19): what it shows and what its keys do, the same shape for both kinds. */
+type FoldCard = {
+  lane: 'browsed' | 'kept';
+  /** BROWSER's own word for it (video, music, page), for drives. */
+  kind: string;
+  /** Words, not colour alone: where it comes from, on its facts line. */
+  mark: 'FROM YOUR BROWSING' | 'KEPT IN BROWSER';
+  title: string;
+  site: string;
+  kindWord: string;
+  picture: string | null;
+  markKind: MediaMarkKind;
+  why: string;
+  block: number;
+  open: () => void;
+  openTip: string;
+  room: { place: 'play' | 'queue'; said: SentWords | 'sending' | undefined; send: () => void } | null;
+  feedback: { item: FeedbackItem; hide: () => void } | null;
+};
+
+/** FROM YOUR BROWSING's card: opens inside the site, the room key as BROWSER's MEDIA tray, NOT FOR ME as FOR YOU's (use-browsed.ts). */
+function browsedFold(card: BrowsedCard, block: number, keys: ReturnType<typeof useBrowsed>): FoldCard {
+  return {
+    lane: 'browsed',
+    kind: card.kind,
+    mark: 'FROM YOUR BROWSING',
+    title: card.title,
+    site: card.site,
+    kindWord: card.kind === 'page' ? 'PAGE' : card.kind === 'music' ? 'SONG' : 'VIDEO',
+    picture: card.picture,
+    markKind: card.kind === 'music' ? 'audio' : card.kind === 'page' ? 'text' : 'video',
+    why: card.why,
+    block,
+    open: () => keys.open(card),
+    openTip: card.copy ? 'Opens your kept copy of this page in BROWSER.' : 'Opens this in BROWSER, inside the site.',
+    room: card.item === null ? null : { place: keys.place, said: keys.said[card.key], send: () => keys.send(card) },
+    // A site is not a channel: no maker, so no SHOW LESS FROM THIS CHANNEL (it would quieten all of YouTube).
+    feedback: { item: { kind: 'media', ref: card.ref, title: card.title, maker: '', words: wordsIn(card.title) }, hide: () => keys.hide(card) },
+  };
+}
+
+/** A page someone kept in BROWSER (SPEC-seeing-machine.md, answer 13): its kept copy, or the page, opens in BROWSER. */
+function keptFold(page: SeenPage, block: number, go: (href: string) => void): FoldCard {
+  return {
+    lane: 'kept',
+    kind: 'page',
+    mark: 'KEPT IN BROWSER',
+    title: page.title,
+    site: page.site,
+    kindWord: 'PAGE',
+    picture: page.picture,
+    markKind: 'text',
+    why: `KEPT BY ${page.ownerLabel.toUpperCase()}`,
+    block,
+    open: () => {
+      askToSee(page.hasCopy ? keptAddress(page.id) : page.address);
+      go(browserHref(null));
+    },
+    openTip: page.hasCopy ? 'Opens the kept copy of this page in BROWSER.' : 'Opens this page in BROWSER.',
+    room: null,
+    feedback: null,
+  };
+}
+
+/** One card from BROWSER, drawn on the feed's own lines (GRID_SLOTS) in every view, with keys like its neighbours'. */
+function FoldedCard({ card }: { card: FoldCard }) {
+  const view = useMediaView();
+  const full = view !== 'compact';
+  const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
+  const [pictureFailed, setPictureFailed] = useState(false);
+  const said = card.room?.said;
+  return (
+    <li
+      className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`}
+      data-view={view}
+      data-feed-lane={card.lane}
+      data-feed-block={card.block}
+      data-feed-why={card.why}
+      data-browsed-card={card.lane === 'browsed' ? card.kind : undefined}
+      data-kept-card={card.lane === 'kept' ? '' : undefined}
+    >
+      <div className={ROW_LAYOUT[view]}>
+        <span className={`relative block ${THUMB_BOX[view]} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
+          {card.picture !== null && !pictureFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={card.picture} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setPictureFailed(true)} className="block h-full w-full object-cover" />
+          ) : (
+            <MediaKindMark kind={card.markKind} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
+          )}
+        </span>
+        <div className={view === 'grid' ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
+          <p className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${slot.title}`}>{card.title}</p>
+          {/* Why it is here, where a feed card's maker stands (SPEC-browser-hooked-in.md stage 4: each card says why); the site in its tip. */}
+          {full ? (
+            <p className={`text-label text-ink-quiet wrap-anywhere ${view === 'grid' ? CREATOR_ONE_LINE : ''} ${slot.creator}`} title={`${card.why} · ${card.site}`} data-why>
+              {card.why}
+            </p>
+          ) : null}
+          <div className={full && view !== 'grid' ? 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' : 'contents'}>
+            {full ? (
+              <p className={`flex flex-wrap items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full whitespace-nowrap' : 'gap-x-1.5'} ${slot.facts}`} data-row-facts>
+                <span>{card.kindWord}</span>
+                {view === 'grid' ? <TightDot /> : <span aria-hidden="true">·</span>}
+                <span className="font-bold text-ink" data-fold-mark>
+                  {card.mark}
+                </span>
+              </p>
+            ) : null}
+            <div className={`flex flex-wrap items-center gap-1 ${view === 'list' || view === 'large' ? 'ml-auto' : ''} ${slot.keys}`} data-row-keys>
+              <button type="button" onClick={card.open} aria-label={`Open "${card.title}" in BROWSER`} className={PLATE} {...explain(card.openTip, 'Where you saw it before: nothing opens in a new tab.')}>
+                [ OPEN ]
+              </button>
+              {card.room !== null ? (
+                <button
+                  type="button"
+                  onClick={card.room.send}
+                  disabled={said === 'sending'}
+                  aria-label={`${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`}
+                  className={PLATE}
+                  data-browsed-room={card.room.place}
+                  {...explain(card.room.place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', "The same as BROWSER's MEDIA key: it goes where that last sent things.", NOTE.others)}
+                >
+                  {card.room.place === 'play' ? '[ ▶ PLAY ]' : '[ + QUEUE ]'}
+                </button>
+              ) : null}
+              {card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} /> : null}
+            </div>
+          </div>
+          {said !== undefined && said !== 'sending' ? (
+            <p role="status" className={`${said.fault ? 'w-fit bg-bubble-pale px-1 text-label text-ink-bar' : 'px-1 text-label text-ink'} ${slot.more}`} data-browsed-said={card.room?.place}>
+              {said.words}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </li>
+  );
 }
 
 /** Where the bar's globe sends a listener back to, for a track started here: the archive (WEB until 2026-11-03). */
