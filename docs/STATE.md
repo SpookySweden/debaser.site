@@ -108,8 +108,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   background on each, read for contrast across all 8 x 19 (`npm run contrast -- --constitution all`); `/specimen` has a
   CONSTITUTIONS section to try one on. Each row shows a small live preview in the theme and background that are on;
   with Windows high-contrast colours on, or a browser that can't mix colours, the site wears ORIGINAL and keeps the
-  choice (`docs/theming.md`). Open: Luke's answer on how clear LIQUID GLASS may be (asked 2026-12-01); R1201-06 makes
-  BEVEL, RISOGRAPH and SOFT PLASTIC read as their own look at a glance.
+  choice (`docs/theming.md`). BEVEL, RISOGRAPH and SOFT PLASTIC were made to read as their own look at a glance
+  (R1201-06, live ed5357c0). Open: Luke's answer on how clear LIQUID GLASS may be (asked 2026-12-01).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
