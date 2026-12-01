@@ -98,8 +98,10 @@ suggestion (the top find is shown first and big; the rest are a list).
   site (a mock dev server answered as https://debaser.site): `scripts/drive-see-owneye-room.cjs`, 7 passed (2026-12-01): a
   real press in OWN EYE queues the player and the key says so, a second within a second is held, remembered as PLAY the
   press plays it; with OWN EYE's press skipping the shared count it fails at the hold. One count with the house's eye is
-  proved by the source (`check-seeing`: both eyes call the one shared `sendLimited`), not driven: in that rig, with the
-  extension loaded, the house's frame drew no page inside it (an open question, sent to the coordinator).
+  proved by the source (`check-seeing`: both eyes call the one shared `sendLimited`), not driven: in that rig the drive
+  can't reach the house's inner frame (Playwright never lists it). The coordinator's discriminating run (2026-12-01, the
+  same rig with the extension off, then on): identical both ways, and the screenshots show the house drawing the page with
+  both `+ ROOM` keys each time, so the extension does not empty the house's eye; the gap is the rig's reach only.
 
 ### Stage 4: BROWSER's finds in the MEDIA feed and UP NEXT
 - In MEDIA (and FOR YOU), a lane `FROM YOUR BROWSING` for the signed-in person only, while their switch is on: videos and
