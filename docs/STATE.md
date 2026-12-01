@@ -428,6 +428,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   local mock server only; the floating player's TV too (2026-11-30, `scripts/drive-player-tv.cjs --float`: a site file
   moving on the screen, YouTube stills, the character at the seat, gone when the float is closed; no fault found).
 - Google sign-in check on debaser.site from his own browser.
+- Two drawings for the keys above the player (R1201-33, 2026-12-01): `assets/icons/tv.png` (the room key, and the same TV
+  as the stream key at the bar's left, slot `mark-tv`) and `assets/icons/globe.png` (brings the hidden site window back,
+  slot `mark-globe`), each 48x48 shown at 24 (`assets/icons/README.txt`). Until each lands its key reads ROOM or WINDOW.
 - The gaming PC's security (Defender off, dead startup entries, old encrypted files in `C:\tmp`): his to change.
 - POPOUT on hold. Test-account rooms left after the R1130-29 delete (2026-11-30: 18 CANVAS rooms and 3 test lines gone): B's music room dcc13d48 and 13 companion-drive rooms of 2026-11-14 with board threads, not in his OK; the coordinator asks him.
 - Optional private GitHub backup of the game repo (needs his clear yes).

@@ -40,7 +40,7 @@ export default function FullWindowKey({ on }: { on: boolean }) {
 
 /**
  * HIDE WINDOW, just left of FILL WINDOW (Luke, 2026-11-16: "collapses the main site window, so more of the background shows"). It
- * puts the site window away; `[ ▲ WINDOW ]` above the player brings it back (CornerShelf.tsx). Remembered in this browser
+ * puts the site window away; the globe key above the player brings it back (CornerShelf.tsx). Remembered in this browser
  * (../lib/ui/site-hidden.ts). The window is gone while it is put away, so this key only ever reads one way.
  */
 export function HideWindowKey() {
@@ -53,7 +53,7 @@ export function HideWindowKey() {
       onClick={() => setSiteHidden(true)}
       {...explain(
         'Puts the site window away, so the whole moving background shows.',
-        'To look at or play with the background. The [ ▲ WINDOW ] key above the music bar brings the window back. Remembered in this browser.',
+        'To look at or play with the background. The globe key above the music bar (it reads WINDOW until its drawing lands) brings the window back. Remembered in this browser.',
       )}
       className={`key ${KEY_FOCUS} -my-2 hidden min-h-tap shrink-0 cursor-pointer items-center px-2 text-label font-bold leading-none whitespace-nowrap active:translate-y-press active:bg-bubble active:text-ink-plate md:inline-flex`}
     >

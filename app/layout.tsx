@@ -146,7 +146,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <NotificationBalloon />
                       {/* ...and the player's bar sits over every page, docked to the bottom. */}
                       <MusicPlayer />
-                      {/* The keys above it: [ ▲ ROOM ] and [ ▲ WINDOW ] (CornerShelf.tsx). */}
+                      {/* The keys above it: the room TV and the window globe (CornerShelf.tsx). */}
                       <CornerShelf />
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}
                       <Companion />

@@ -49,7 +49,7 @@ function art() {
     mark: (src) => renderToStaticMarkup(el(ArtMark, { src, size: 16, fallback: 'WORD' })),
     pixel: (src) => renderToStaticMarkup(el(PixelSlot, { name: 'x', size: 'icon', src, showEmpty: false })),
   };
-  const icons = ['tv', 'canvas', 'visualiser', 'pen', 'eraser', 'undo', 'save', 'send', 'up-wide', 'speaker', 'speaker-muted', 'crown', 'crown-filled', 'add-queue'];
+  const icons = ['tv', 'canvas', 'visualiser', 'pen', 'eraser', 'undo', 'save', 'send', 'up-wide', 'globe', 'speaker', 'speaker-muted', 'crown', 'crown-filled', 'add-queue'];
   const asked = [
     ...icons.map((name) => ['mark', `/assets/icons/${name}.png`]),
     ...['portal', 'profile', 'companion-book'].map((name) => ['sprite', `/assets/sprites/${name}.gif`]),

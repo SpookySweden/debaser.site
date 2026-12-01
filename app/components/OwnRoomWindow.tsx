@@ -121,7 +121,7 @@ export default function OwnRoomWindow({
   const title = videoOn ? screen.title : (song?.title ?? null);
   const waiting = readable ? upcoming(read.queue).length : 0;
 
-  // Folded (`[ _ ]`), the window tucks away and whatever is on plays on out of sight; `[ ▲ ROOM ]` above the player
+  // Folded (`[ _ ]`), the window tucks away and whatever is on plays on out of sight; the TV key above the player
   // brings it back (Luke, 2026-11-16: "goes to a small button above the player like before, not PIP"). `[ PIP ]` folds
   // it the same way with the video floating too. A folded room keeps its key whatever happens to what is playing.
 

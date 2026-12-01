@@ -21,3 +21,19 @@ Notes
   same box once it has loaded. On a phone the key keeps a 44px tap area around it.
 
 The path is set in app/lib/auth/google.ts (GOOGLE_ICON_SRC).
+
+THE KEYS ABOVE THE PLAYER (R1201-33, Luke, 2026-12-01: "room being a tv icon,
+window being a globe icon. matching the theme.")
+=============================================================================
+
+assets/icons/tv.png      the room key centred above the player (your room, or a
+                         folded stream beside its LIVE / PRIVATE / ENDED word);
+                         the same TV as the stream key at the music bar's left
+                         (slot mark-tv). Reads ROOM until it exists.
+assets/icons/globe.png   the key that brings back the site window after
+                         [ HIDE WINDOW ] (slot mark-globe). Reads WINDOW until
+                         it exists.
+
+Both square, transparent, drawn at 48x48 and shown at 24x24 (k=2), inside the
+key's own framed plate, so the theme's colours sit round them. Every slot's size
+and brief: app/lib/ui/art/slots.ts.

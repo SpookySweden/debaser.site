@@ -317,8 +317,8 @@ async function open(page, path) {
 
     console.log('THE POP-UP AND THE ROOM WINDOW (a song on)');
     await page.waitForSelector('[data-own-room-door="shut"]', { timeout: 10000 });
-    assert.equal((await page.locator('[data-own-room-door] button').innerText()).trim(), '[ ▲ ROOM ]', 'the pop-up says what it is in words');
-    pass('with something on, [ ▲ ROOM ] is above the bar');
+    assert.equal((await page.locator('[data-own-room-door] button').innerText()).trim(), 'ROOM', 'the pop-up is the TV key, ROOM until the TV is drawn (R1201-33)');
+    pass('with something on, the TV key (ROOM) is above the bar');
     await page.locator('[data-own-room-door] button').click();
     // Updated on purpose 2026-11-16 (list 3, SPEC-rooms-perpetual.md): a visitor's room opens in the live room's own
     // window, as an account's does; the old look-alike (OwnRoomWindow.tsx) is unused. Where chat would be it says JUST YOU

@@ -157,8 +157,8 @@ function setBarOpen(next: boolean): void {
 }
 
 /**
- * Whether the player is folded to its small tile: the corner keys above it stand in a column then, and in a row above the bar's
- * left key otherwise (CornerShelf.tsx). The same answer the player draws itself from.
+ * Whether the player is folded to its small tile: the corner keys above it stand centred on the bottom edge then, and centred just above the bar
+ * otherwise (CornerShelf.tsx). The same answer the player draws itself from.
  */
 export function usePlayerFolded(): boolean {
   const compact = useCompactViewport();
