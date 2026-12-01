@@ -154,7 +154,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 10997 |
+| `docs/STATE.md` | State of the site (the one current picture) | 11008 |
 | `docs/commands.md` | Commands | 3272 |
 | `docs/decisions.md` | Luke's standing decisions | 3710 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
@@ -166,10 +166,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-android-app.md` | DEBASER for Android (card R1130-71, lane android) | 9345 |
-| `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 10941 |
+| `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 11345 |
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 3602 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2785 |
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 4011 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 4087 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |

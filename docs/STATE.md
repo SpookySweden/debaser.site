@@ -105,7 +105,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
   DEBASER entry in the share menu, its own BROWSER, kept books, pings, a REMOTE pad) beside site work that needs no app
-  (devices that show what the others are doing, the phone as a remote). Waits on Luke: thirteen questions in its
+  (devices that show what the others are doing, the phone as a remote). Waits on Luke: fourteen questions in its
   section 8, four of them before any app code (the kind of app, the build-tools download, how sessions see it run, the
   Google sign-in way). The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):

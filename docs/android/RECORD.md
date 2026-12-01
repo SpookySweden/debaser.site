@@ -51,12 +51,13 @@ Documents only, all new:
 No site code, no database, no setting, no download, no install, nothing on a phone.
 
 ### What remains incomplete
-- Every answer in `SPEC-android-master.md` section 8 (thirteen questions; four are needed before any app code).
+- Every answer in `SPEC-android-master.md` section 8 (fourteen questions; four are needed before any app code).
 - The five contract documents of section 9 there (`BRIDGE.md`, `DEVICES.md`, `SEEING.md`, `THEMES.md`, `LINKS.md`).
 - Everything marked UNVERIFIED (SPEC section 11): above all how the Honor's battery manager treats background sound,
   and what the live sign-in server's Google settings are.
-- The name of the folder the app's code will live in, and the app's package name (a permanent choice): to agree with
-  the coordinator. `android/` is reserved by the phone-layout session.
+- Settled with the coordinator later the same day: the app's code will live in `android-app/` at the top level, made
+  only once his answer to question 1 needs it (`android/` stays the phone-layout session's). The package name, a
+  permanent choice, is Luke's: question 14.
 
 ### Decisions made, and why
 | Decision | Why |

@@ -252,7 +252,7 @@ provider's advertising". The app does not ship that. Where the line sits for BRO
 | Provider rules | YouTube, Twitch and TMDB each set terms (TMDB: non-commercial, logo, nothing kept over six months: themoviedb.org/api-terms-of-use) | Embedded players stay untouched; the TMDB key stays on the server, never in the app |
 | Pings when closed | Reliable delivery on Android means Google's service or a second always-on one | Question 9; "while open" costs nothing |
 | REMOTE from mobile data | One route is unproven from outside; the site route is 720p and capped; Tailscale addresses are refused today (`engineOrigin`) | Owner-only; the phone on Tailscale is a small change in the screens lane |
-| Two Android sessions | `/m`, `proxy.ts`, `SPEC-android-app.md`, the reserved `android/` folder and `assetlinks.json` belong to the other one | This card owns only its own files and one new folder agreed with the coordinator |
+| Two Android sessions | `/m`, `proxy.ts`, `SPEC-android-app.md`, the reserved `android/` folder and `assetlinks.json` belong to the other one | This card owns only its own files and one new folder, `android-app/` (agreed with the coordinator 2026-12-01; made only if his answer to question 1 needs it) |
 | Things a web view may not do | Web MIDI, WebGL 2 (the visualiser), saving into a chosen folder, third-party sign-in inside a frame (his server's player) | Each UNVERIFIED until tried on the phone; each has a fallback of "open in Chrome" |
 
 Seen in passing and handed to the coordinator as follow-ups, not fixed here: `/api/music/upload` accepts files from
@@ -270,7 +270,7 @@ deletion or data export exists (only a store listing would require them).
 | Stage | What | Needs from Luke |
 |---|---|---|
 | 0. Groundwork (now) | The bridge contract, the device words, the seeing-machine message list, the theme export, written as documents and, where they touch only this card's files, as code. Follow-up cards for the web track | Nothing |
-| 1. A shell that stands up | Installs, opens `/m`, signs in, shows ASLEEP when the house is off, back key right, share-in, links open in it, sound keeper as a mirror. Proved on the emulator or his phone | Questions 1 to 5 |
+| 1. A shell that stands up | Installs, opens `/m`, signs in, shows ASLEEP when the house is off, back key right, share-in, links open in it, sound keeper as a mirror. Proved on the emulator or his phone | Questions 1 to 5 and 14 |
 | 2. Devices that know each other | CARRY ON HERE, the phone as a remote, full lock-screen keys. Mostly site work | Nothing for the web half |
 | 3. BROWSER | The in-app seeing machine | Question 11 |
 | 4. Keeping and telling | The kept shelf; pings | Questions 7, 8, 9 |
@@ -360,6 +360,19 @@ from you; lose it and the app can never be updated in place.)
   anyone but you; test builds use a throwaway key until then.
 - **On the gaming PC only**: next to the build tools. One place fewer; lost if that disk goes.
 - **Somewhere else you name.**
+
+**Q14. Header: `App id`.** (Added 2026-12-01 at the coordinator's request; asked beside Q5.) What should the app's
+permanent id (its "package name") be? Android tells apps apart by this id alone: an update that carries a different
+one is a different app, installed beside the old one with none of its sign-in or kept files, and the Google sign-in
+entry and the site's link file name it too. So it can never change after the first install anyone keeps. Nobody sees
+it except in Android's app settings.
+- **`site.debaser.app` (Recommended)**: the domain you own, written backwards as the custom is, plus `app`, which
+  leaves room for a second DEBASER app one day (`site.debaser.tv`, say) without a clash.
+- **`site.debaser`**: shorter; a later second app would need an unrelated-looking id.
+- **`site.debaser.os`**: after DEBASER_OS; the same room for others as the first.
+- **Another you name**: lower-case words joined by dots, starting with a domain you own.
+
+Until this is answered every document says "the package name" and no file fixes one.
 
 **Q6. Header: `Google rule`.** Google is making phones warn about apps from makers it does not know (everywhere in 2027
 by its own page). Should DEBASER be registered?
