@@ -2,7 +2,7 @@
  * Drives the small faults Luke's visitor test found (cards R1130-43 to -51), as a stranger would meet them. Not in
  * `npm run checks`: it needs a running site.
  *
- *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,replies,requests]
+ *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,replies,requests,lives]
  *
  * For a local dev server on mock data only: accounts, profiles and posts are seeded into this browser's own storage,
  * and the live hosts are blocked.
@@ -538,6 +538,42 @@ const STEPS = {
     assert.deepEqual([...refused].sort(), [], `refused or not found: ${[...refused].sort().join(', ')}`);
     // Not asserted: the mock accounts carry no token, so there is no account to remember the answer against.
     // That memory is proved with a token in Temp/check-doomed-requests.cjs.
+  },
+
+  /* R1130-66: the SEARCH window lists a live stream only when the typed words are in its title or game. The outside
+     answer is a stand-in, so no platform is asked. */
+  async lives(browser) {
+    const row = (id, title, game, live) => ({ id: `twitch:${id}`, platform: live ? 'twitch' : 'youtube', kind: 'video', url: `https://example.test/${id}`, title, creator: 'zebra_fan', publishedAt: new Date().toISOString(), ...(game ? { description: game } : {}), ...(live ? { live: true } : {}) });
+    const items = [
+      row('unrelated', 'LATE NIGHT RANKED', 'Chess', true),
+      row('bytitle', 'ZEBRA CAM FROM THE ZOO', 'Animals', true),
+      row('bygame', 'FIRST PLAYTHROUGH', 'Zebra Racing', true),
+      row('video', 'A FILM ABOUT SOMETHING ELSE', null, false),
+    ];
+    const { context, page } = await open(browser, '/forum');
+    try {
+      await page.route((url) => url.pathname === '/api/web/search', (route) => {
+        const link = new URL(route.request().url()).searchParams.get('q').startsWith('https://') ? 'found' : null;
+        return route.fulfill({ json: { items: link === null ? items : [items[0]], statuses: [], nextCursor: null, link } });
+      });
+      await page.locator('body').waitFor({ timeout: SLOW });
+      await sleep(4000);
+      await page.keyboard.press('Control+k');
+      const box = page.locator('#site-search-box');
+      await box.waitFor({ timeout: 60000 });
+      await box.fill('zebra');
+      await box.press('Enter');
+      await page.getByText('A FILM ABOUT SOMETHING ELSE').waitFor({ timeout: 60000 });
+      assert.equal(await page.getByText('ZEBRA CAM FROM THE ZOO').count(), 1, 'a live with the word in its title is listed');
+      assert.equal(await page.getByText('FIRST PLAYTHROUGH').count(), 1, 'a live with the word in its game is listed');
+      assert.equal(await page.getByText('LATE NIGHT RANKED').count(), 0, 'a live with the word in neither is not listed');
+      await box.fill('https://www.twitch.tv/zebra_fan');
+      await box.press('Enter');
+      await page.getByText('LATE NIGHT RANKED').waitFor({ timeout: 60000 });
+      console.log('  lives listed by title or game only; other results as before; a pasted link still shows its live');
+    } finally {
+      await context.close();
+    }
   },
 };
 

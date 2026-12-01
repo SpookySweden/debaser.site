@@ -236,7 +236,14 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     let live = true;
     const query = asked.trim();
     searchEverywhere(query, null)
-      .then((page) => live && setOutside({ for: query, items: page.items.slice(0, GROUP_LIMIT), failed: false }))
+      .then((page) => {
+        if (!live) return;
+        // MEDIA's search mixes live streams in; here one is listed only when the words are in its title or game (SPEC-live-streams.md,
+        // Decisions; a Twitch row's `description` is its game). A pasted link asked for that one thing, so it stays.
+        const typed = searchWords(query);
+        const shown = page.link === null ? page.items.filter((item) => item.live !== true || matchesWords(typed, item.title, item.description)) : page.items;
+        setOutside({ for: query, items: shown.slice(0, GROUP_LIMIT), failed: false });
+      })
       .catch(() => live && setOutside({ for: query, items: [], failed: true }));
     return () => {
       live = false;

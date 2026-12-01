@@ -170,6 +170,14 @@ YouTube upcoming broadcasts; Kick and other live sites; playing any raw stream o
 - A Twitch channel queues as the channel, a YouTube live as that one broadcast.
 - Lives are cached about a minute on the server; nothing about them is stored.
 
+## Decisions since
+
+- **2026-11-30, the SEARCH window (R1130-66).** Asked what the SEARCH window (Ctrl+K) should do when a typed word also lists
+  unrelated Twitch lives, Luke: "Only lives that match (Recommended)". The option read: "MEDIA keeps mixing lives in as
+  decided; the SEARCH window shows a live stream only when the typed word is in its title or game." So the SEARCH window's
+  OUTSIDE group drops a live whose title or game does not have every typed word (a streamer's name alone no longer lists
+  their live there; a pasted link still shows it). MEDIA's search and the forum's search boxes are unchanged.
+
 ## As built (2026-11-17)
 - **The key** is `[ ● LIVE ]` to the right of ORDER, pressed it reads `● LIVE`; typed `is:live` (`is:all` clears it); the
   address carries `?live=1`. With no words it lists the most-watched lives on Twitch now (`/api/web/live`); YouTube needs words.
