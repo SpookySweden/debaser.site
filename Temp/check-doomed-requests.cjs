@@ -1,7 +1,7 @@
 /*
  * R1130-48: pages stop making requests that are bound to fail. A drawing the build did not find is not asked for; a
  * signed-out reader's page does not read who played a recommendation; an account refused as "not the owner of the other
- * devices" is not asked about again for ten minutes in that tab.
+ * devices" is not asked about again for ten minutes by that browser.
  *   npx tsc app/lib/screens/devices.ts app/lib/recommendations/supabase-recommendations-repository.ts app/components/SpriteSlot.tsx app/components/ArtMark.tsx app/features/beatbox/ui/PixelSlot.tsx app/lib/ui/art/on-disk.ts node_modules/next/types/global.d.ts --rootDir app --outDir Temp/doomed-render --module commonjs --target es2020 --lib es2020,dom --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-doomed-requests.cjs
  */
@@ -114,6 +114,9 @@ async function devices() {
     assert.equal(calls, 1, 'the first page asks');
     await pageLoad();
     assert.equal(calls, 1, 'the next page in the tab does not ask again after a refusal');
+    global.window.sessionStorage = store();
+    await pageLoad();
+    assert.equal(calls, 1, 'nor does another tab of this browser (R1201-03)');
     account = 'someone-else';
     await pageLoad();
     assert.equal(calls, 2, 'another account is asked about');

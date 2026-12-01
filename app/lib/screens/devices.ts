@@ -58,7 +58,7 @@ function set(next: State): void {
   for (const listener of listeners) listener();
 }
 
-/** Where a refusal is remembered, for this tab only: whose it was and when. */
+/** Where a refusal is remembered, for every tab of this browser (R1201-03): whose it was and when. */
 const REFUSED_STORE = 'debaser.screens.refused.v1';
 /** For so long that account is not asked about again; then once more, so a passing fault on the site does not stick. */
 const REFUSED_FOR_MS = 10 * 60 * 1000;
@@ -76,7 +76,7 @@ function accountIn(headers: Record<string, string>): string {
 
 function refusedLately(account: string): boolean {
   try {
-    const [who, at] = (window.sessionStorage.getItem(REFUSED_STORE) ?? '').split(' ');
+    const [who, at] = (window.localStorage.getItem(REFUSED_STORE) ?? '').split(' ');
     return account !== '' && who === account && Date.now() - Number(at) < REFUSED_FOR_MS;
   } catch {
     return false;
@@ -85,7 +85,7 @@ function refusedLately(account: string): boolean {
 
 function noteRefused(account: string): void {
   try {
-    if (account !== '') window.sessionStorage.setItem(REFUSED_STORE, `${account} ${Date.now()}`);
+    if (account !== '') window.localStorage.setItem(REFUSED_STORE, `${account} ${Date.now()}`);
   } catch {
     // A browser that refuses to remember asks again on the next page.
   }
@@ -101,7 +101,7 @@ async function hereIAm(): Promise<void> {
     return;
   }
   const account = accountIn(headers);
-  // Refused a little while ago in this tab (not the owner): this page does not ask (R1130-48).
+  // Refused a little while ago in this browser (not the owner): this page does not ask (R1130-48, R1201-03).
   if (refusedLately(account)) {
     stopped = true;
     return;
