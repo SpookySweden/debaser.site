@@ -63,7 +63,7 @@ working sessions' status notes.
   (keys in `.env.local`, 2026-11-30); sessions plan to use them (core.md "Use everything"). Keys and `.env*` are
   refused; database things never leave the house; drafts only. `npm run ask -- review` (R1201-17, 2026-12-01) asks Gemini
   for an optional second opinion on program code or a plan; Google's own tool on Luke's AI Pro plan is installed on
-  SERVER for it, NOT yet switched on. Gemini: billing stays off (his choice 2026-11-30, "Keep
+  SERVER for it and asked first (switched on once a leak test held, 2026-12-01). Gemini: billing stays off (his choice 2026-11-30, "Keep
   billing off"); not visible from code, so its plan shown beside the key in AI Studio is the proof. The PC task "DEBASER
   free models guard" takes the model off the graphics card while a Steam or League game runs (proved 2026-11-30 with
   stand-ins, under 3 s). While it runs, `local-tagging` by hand refuses ("already running"): the filler lends it the

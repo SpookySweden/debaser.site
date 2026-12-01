@@ -4,8 +4,10 @@
  * same gate as step A (switchboard.mjs `reviewInput`); one fresh chat per ask; a draft; and whenever anything here is
  * not exactly as proved, it is passed over and step A (the free Gemini key) answers.
  *
- * AGY_ROUTE stays false until the canary (a made-up key it must not be able to read) has held on SERVER by hand.
- * To prove a new version or new settings: run the canary again, then set PROVED to what was proved.
+ * AGY_ROUTE is on because the canary (a made-up key it must not be able to read) held on SERVER by hand, 2026-12-01:
+ * read, shell and @ mention leaked it with reads allowed, and under these locks every tool was refused, subagents' too.
+ * Not covered by any rule: its web search and its timer. To prove a new version or new settings: run the canary again,
+ * then set PROVED to what was proved.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,12 +17,12 @@ import { dirname, join } from 'node:path';
 import { secretIn } from './guard.mjs';
 import { Skip } from './providers.mjs';
 
-export const AGY_ROUTE = false;
+export const AGY_ROUTE = true;
 export const PROVED = {
   version: '1.5.21',
   sha256: '937CB9AE141B4FF2E0488BBDFE348E534728F5A16FFF3241B162B6D23A4C74E4',
   /** Of settings.json as the program itself last wrote it. Set with AGY_ROUTE, never before the canary. */
-  settingsSha256: null,
+  settingsSha256: '2651C9E6B12A1127BC34BCD11A9BD048CD2CB681AEF17D49F0EAA32C1AF5CF5B',
   /** A Gemini model by name, so nothing else the plan offers can be the default. */
   model: 'gemini-4-hydrogen-medium',
 };

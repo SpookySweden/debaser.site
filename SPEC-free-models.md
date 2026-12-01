@@ -122,12 +122,15 @@ capable of coding etc". The command and its exit codes: `docs/commands.md`.
   `engine/`; no SQL, mocks or fixtures), or a plan file. An env file, a key or an address anywhere in it refuses the whole
   ask. The guard cannot know a person's name or a piece of lore: whoever writes a plan keeps them out.
 - **Two routes.** The free Gemini key (billing off), and Google's own tool (Antigravity CLI, `agy`) on SERVER, signed
-  in with Luke's AI Pro plan, asked first once `AGY_ROUTE` is on.
+  in with Luke's AI Pro plan, asked first (`AGY_ROUTE`, on since 2026-12-01). It is sent the same gated public code and
+  plans as the free key, and nothing else. Whether its telemetry is on cannot be read from SERVER: it is as Luke left it
+  on their own `/config` screen.
 - **Google's tool is held shut** (`scripts/free-models/agy.mjs`): it runs in an empty folder outside any repository with
   a stripped environment; its settings deny every read, write, command and address; never a Cloud project, an API key or
-  AI credits; it is not run when the program, its settings, its sign-in or that folder is not as proved. Its web search
-  and its timer are not covered by any rule. A new version or changed settings: run the leak test again
-  (`I:\DEBASER\sessions\handovers\quick-agy-canary.mjs`; a made-up key only, never a real key file), then update `PROVED`.
+  AI credits; it is not run when the program, its settings, its sign-in or that folder is not as proved. What no rule
+  covers: its web search and its timer. A new version, changed settings or any sign it could spend money: the wrapper
+  passes it over, and the coordinator is told before it is proved again (the leak test,
+  `I:\DEBASER\sessions\handovers\quick-agy-canary.mjs`, a made-up key only, never a real key file; then `PROVED`).
 - **Its swarm helper:** Google ships a `swarm` plugin inside the tool, switched on by itself: a small web board on the
   machine (`node main.mjs`) set to restart whenever it stops. The wrapper does not run while one is up, and throws an
   answer away if one started during the run. None has been seen running.
