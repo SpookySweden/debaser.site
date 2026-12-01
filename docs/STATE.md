@@ -131,7 +131,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
   GLASS, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
-  halo on glass alone, R1201-13 live a3139bff; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
+  halo on glass alone, R1201-13 live a3139bff, not on a document being edited (the lore editor), R1201-09 live 158f4d05; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
   background on each, read for contrast across all 8 x 19 (`npm run contrast -- --constitution all`); `/specimen` has a
   CONSTITUTIONS section to try one on. The eight are keys in two columns with one small live preview under them, in the
   theme and background that are on: the key pointed at, else the one the keyboard is on, else the one on (R1201-09, live
@@ -388,7 +388,11 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   the drive names only keys, so it is measured by `Temp/step5-press.cjs`: 2.5 against the body's 656; BLACK HOLES and
   [ PHOTO ] still answer a press there), AQUARIUM (scrolls, 548 in 540) and both
   PREFERENCES rules; `check-settings-sheet` passes, naming STARFIELDPLUS KNOWN SHORT at 1366 (602 of 624.5). The shared
-  head's redesign is card R1201-10 (measurements in `starfieldplus-3-handover.md`).
+  head's redesign is card R1201-10 (measurements in `starfieldplus-3-handover.md`). Since R1201-09 (live 158f4d05) both
+  measure a guest's true room (the guest strip ends at 73px, so a tall window gets 575; signed in, 648): the drive passes
+  18/0, and AQUARIUM (590), STARFIELD (579) and STARFIELDPLUS (624.5) each print "KNOWN SHORT ON 1366 FOR GUESTS
+  (R1201-10)" instead of passing, failing if one grows past its listed height. R1201-10 ends with that list empty (plan in
+  the coordinator's notes, R1201-10-plan.md).
 - The whole suite, 2026-11-30 (27fd3eca, run on SERVER): 297/298, only `check-hidden-accounts`.
 - The whole suite on SERVER, 2026-11-27 (475d48d): 268/269, only `check-hidden-accounts`. Earlier that day: 261/264, then the two that were the coordinator's own change fixed (check-backdrops,
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,
