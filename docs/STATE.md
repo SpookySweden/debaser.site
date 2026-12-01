@@ -138,7 +138,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   line says. Through the house's eye the pictures are signed by the house, never hotlinked. Proved on a local mock server
   (`scripts/drive-see.cjs` lenses phase); not seen by Luke yet. Stage 2 is live (25687a32, 2026-12-01; nothing to see): the doors
   in `app/lib/seeing/doors.ts`, `mediaOnPage()` (what BROWSER's open page holds) and `openInside(address, go)`, for stages 3-4.
-  Stage 3, the house's half, is pushed (2026-12-01): in a page seen FROM THE HOUSE, a YouTube or other video player is a box at its
+  Stage 3, the house's half, is live (da572f60, 2026-12-01): in a page seen FROM THE HOUSE, a YouTube or other video player is a box at its
   size with its picture, and every big player or video wears a `+ ROOM` key on its top right corner; one press sends it where the
   tray's line says and the key says what happened ("IN YOUR QUEUE ✓"). Only a real press counts, and only a find the tray holds
   is sent. The tray says the keys are on, with NONE ON THIS SITE / PUT THEM BACK (remembered per site, on this device). Proved
