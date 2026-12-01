@@ -281,6 +281,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   reads [ STANDARD ▾ ]. The address row stays one line at 1366 wide: the address box gives way (334 px with nothing on, 183 in the worst
   case, 120 with a +40 NEW mark too; the drive holds 150 and 110). The coordinator's default, Luke can reverse it. Proved on a local mock
   server (`drive-see.cjs` toolways phase, 59 + 471 passed); not seen by Luke yet. All five stages are live.
+  A ROOM KEY CAN'T SEND TWICE (R1201-25, live 4b8eeea3 + 3682d5bc, 2026-12-01): a room key whose send is still going after 15 s
+  says NO ANSWER YET: STILL SENDING., a second press says STILL SENDING THAT ONE. and sends nothing, the real answer is written on
+  the key when it lands, and after 2 minutes with none it says to look in the queue before pressing again. All three keys: + ROOM
+  in the house's frame, in OWN EYE, and FROM YOUR BROWSING's (MEDIA's feed cards, FOR YOU's row). Proved red first on a local mock
+  server with adding to a room slowed to 20 s (`drive-see.cjs --only slowroom` and `--only slowmedia`: the old keys put the find in
+  somebody else's live room twice, the fix once); not proved live or against Supabase's real timing; not seen by Luke yet.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in
