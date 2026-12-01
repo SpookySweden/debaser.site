@@ -119,7 +119,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
 | 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
 | 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | planned |
-| 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | planned |
+| 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
 ### Push 1 · THE WHOLE GAME (REVIEW)
 Four new sections under an opened game on REVIEW, each one sentence first and the rest behind its fold, with the
@@ -306,6 +306,35 @@ two games, the race's scale through every minute, the lead keys, a SEE MINUTE ke
 20. **TODAY, AND PERSONAL BESTS.** Today's games in one line each with the LP change, and your own records per champion
     with a NEW BEST word when a game sets one. Your own records only: not a ladder.
 
+**As built (2026-12-01).** A sixth tab, IMPROVE, after BUILD (`app/components/LeagueImprove.tsx` places the four
+panels; the panels and their arithmetic were built by the gaming PC session under `app/lib/leaguebot/improve/` and
+`app/components/LeagueHabits.tsx`, `LeagueGoals.tsx`, `LeagueOneThing.tsx`, `LeagueBests.tsx`). One sentence first:
+how many games it rests on and how many of them were opened in REVIEW. Then ONE THING FOR THE NEXT GAME when the
+numbers give one, then three sections that fold: GOALS (open to begin with), TODAY AND PERSONAL BESTS, HABITS.
+- **17 HABITS, as built, asks nobody.** It reads the games the visitor has already opened in REVIEW, which this browser
+  keeps (the last 6, push 1): no press-to-read, no new look-up, nothing new kept. Six rows: when he dies most
+  (five-minute bands), where (the place words of push 1), deaths with over 1,000 gold unspent (about: once-a-minute
+  samples), his usual first ward and first trip back (medians), CS at 10 (average); each with what it rests on. The
+  newest opened game against the usual with a sign AND a word. Under five opened games with the whole game: FEW GAMES
+  on every row, no sign, nothing stands out. The one that stands out is picked by a fixed rule: of the three counts
+  (unspent, when, where) the largest share with at least 5 deaths and 30% of them (a tie: unspent, then when, then
+  where); with none, a usual first ward later than 3:00; else "Nothing stands out". Without item prices the unspent
+  row says NO ITEM PRICES YET.
+- **18 GOALS, as built.** Five kinds (deaths, CS a minute, vision, kill participation, KDA), up to three at once, kept
+  in this browser (`debaser.leaguebot.goals.v1`). Only games played after a goal was set count. REMOVE takes two
+  presses, and the keyboard then moves to the goal picker.
+- **19 ONE THING, as built.** ONE sentence with the numbers it rests on, picked by a fixed rule, never by a model:
+  first a goal he set himself with at least three counted games since it was set, not ticked last game and ticked in
+  under half; else the habit that stands out; else nothing is drawn at all. One key, I'LL TRY THIS NEXT GAME: only then
+  is it kept, in this browser, for that player (`debaser.leaguebot.onething.v1`). After the next real game the same
+  place says "# IT HAPPENED: ..." or "- NOT THIS GAME: ..." with that game's number; a habit needs that game opened in
+  REVIEW first. A goal set while the tab is open is taken up the next time the tab is opened: nothing moves by itself.
+- **20 TODAY, AND PERSONAL BESTS, as built.** "Today" is worked out once when the tab opens. No score of ours.
+
+**Proof:** `npm run checks -- --only check-leaguebot-20-improve` (the tab), `check-leaguebot-20-self` and
+`check-leaguebot-20-next` with their `-render` twins (the panels), and `scripts/drive-leaguebot-20.cjs` step 4c (the
+keys, by keyboard alone, on the mock site).
+
 ## Other people's games (features 14, 15, 16; HABITS reads your own)
 What is read about another player is shown to the visitor who asked and kept nowhere but that visitor's own browser
 cache. Nothing about a third player is written to the database, a log or a file on SERVER. Every look-up is on a press,
@@ -317,7 +346,7 @@ the name in its lines and here):
 | 14 YOU HAVE MET BEFORE | nothing new: it reads the visitor's own game list, already in the tab | none needed |
 | 15 HOW THEY PLAY THE FIRST 15 | a few of one enemy's games, on a press, only while LIVE shows a game that has started | a per-hour count across the whole site, made with `createCeiling` as `TOP_PLAYER_CHAMPIONS_PER_HOUR` is (`app/lib/leaguebot/sources/top-players.ts`), in the feature's own source file; inside `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`) |
 | 16 TWO PLAYERS SIDE BY SIDE | one more profile, on a press, the same ask the search box makes | `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`), the visitor's 60 a minute (20 until R1201-28) |
-| 17 HABITS | the visitor's own last games minute by minute, on a press, three at a time | a named count beside `TIME_GAMES` (`app/lib/leaguebot/client.ts`); inside `LOOKUPS_PER_MINUTE` |
+| 17 HABITS | nothing new (as built): the visitor's own games already opened in REVIEW, read back from this browser | none needed |
 
 ## The look-up limits (R1201-28, 2026-12-01)
 LUKE, 2026-12-01, to the coordinator: "increase leaguebots site limit look up". The coordinator's reading (its default,
@@ -359,6 +388,10 @@ refusal from becoming a hammering. The way back is one constant each.
 - **Remembered in this browser only** (notes, builds, goals), with copy-as-text to carry them to another device (For
   Luke 4).
 - **No score, grade or tag of ours or theirs** shown anywhere, as in the first SPEC.
+- **HABITS speaks from the games already opened in REVIEW** (the last 6 this browser keeps), not from a fresh read of
+  the last games: it asks nobody. It says FEW GAMES under five. "Unspent" is 1,000 gold or more in the pocket at a
+  death (`UNSPENT_GOLD`, `app/lib/leaguebot/improve/habits.ts`).
+- **ONE THING is kept only on a press**, one at a time in this browser; nothing is kept by looking.
 - **REVIEW asks U.GG in full; TIME keeps its light ask.**
 - **Feature 19's sentence is picked by a fixed rule, not a model**: the same games always give the same advice.
 

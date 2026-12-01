@@ -22,6 +22,7 @@ import { useAuth } from './AuthProvider';
 import LeagueBuild from './LeagueBuild';
 import { goToChunk } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueImprove from './LeagueImprove';
 import LeagueLive from './LeagueLive';
 import LeagueReview from './LeagueReview';
 import LeagueStats from './LeagueStats';
@@ -29,13 +30,14 @@ import LeagueTime from './LeagueTime';
 import LeagueTimeAlone from './LeagueTimeAlone';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 
-type Tab = 'stats' | 'live' | 'review' | 'time' | 'build';
+type Tab = 'stats' | 'live' | 'review' | 'time' | 'build' | 'improve';
 const TABS: { tab: Tab; label: string }[] = [
   { tab: 'stats', label: 'STATS' },
   { tab: 'live', label: 'LIVE' },
   { tab: 'review', label: 'REVIEW' },
   { tab: 'time', label: 'TIME' },
   { tab: 'build', label: 'BUILD' },
+  { tab: 'improve', label: 'IMPROVE' },
 ];
 
 /** What each tab's key says it does (EXPLAIN). */
@@ -45,6 +47,7 @@ const TAB_WORDS: Record<Tab, Explanation> = {
   review: { what: "Lists this player's recent games to go through.", why: 'Any one of them, minute by minute against the lane opponent.' },
   time: { what: "Shows this player's average at any minute on one champion.", why: 'Level, gold, CS, items, stats and skills from their last 10 games on it; move the scale and everything follows.' },
   build: { what: 'Plans a build: a champion, a level and up to six items.', why: 'Its stats and gold as you go, the minute each item would be done, two builds side by side, and what an item is worth. Kept in this browser.' },
+  improve: { what: 'Shows one thing to try next game, and your goals.', why: 'Up to three goals ticked off game by game, today and your own records, and the habits read from the games you opened in REVIEW. Kept in this browser; never a score.' },
 };
 
 type Looked = { id: RiotId; region: RegionId; answer: PlayerAnswer };
@@ -82,6 +85,7 @@ const WHAT_IT_DOES: { tab: string; line: string }[] = [
   { tab: 'REVIEW', line: 'Any recent game, minute by minute against your lane opponent.' },
   { tab: 'TIME', line: 'Pick a champion and a minute: your usual level, gold, items and stats by then.' },
   { tab: 'BUILD', line: 'Plan a build of up to six items: its stats, its gold, and when each item would be done.' },
+  { tab: 'IMPROVE', line: 'One thing to try next game, up to three goals of your own, today and your records, and your habits.' },
 ];
 
 function readAddress(): { id: RiotId; region: RegionId } | null {
@@ -479,6 +483,13 @@ export default function LeagueBot() {
             {tab === 'live' ? <LeagueLive key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} onGo={goTo} id={looked.id} region={looked.region} data={data} /> : null}
             {tab === 'time' ? <LeagueTime key={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} matches={answer.matches} data={data} /> : null}
             {tab === 'build' ? <LeagueBuild key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} matches={answer.matches} data={data} /> : null}
+            {tab === 'improve' ? (
+              answer.matches ? (
+                <LeagueImprove key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} profile={profile} matches={answer.matches} data={data} />
+              ) : (
+                <p className="p-2 text-label text-ink">THE MATCH HISTORY DIDN&apos;T LOAD. TRY [ REFRESH ] IN A MINUTE.</p>
+              )
+            ) : null}
           </div>
         </>
       ) : null}

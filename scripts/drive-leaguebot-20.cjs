@@ -17,6 +17,9 @@
  *      and its refusal in words, SAVE, COPY AS TEXT, the build still there after a reload, WORTH, SIDE BY SIDE, TAKE OUT,
  *      LOAD, SPIKES on your usual gold, START FROM, moving an item (the keyboard follows it), the two-press DELETE;
  *      nothing below the build moves when an item is added;
+ *   4c. IMPROVE (push 5), by keyboard alone, after five games were opened in REVIEW: six tabs on one row, the arrows
+ *      round to the new tab, its one sentence, ONE THING kept and let go, a goal set and removed (two presses), both
+ *      still there after a reload, TODAY and HABITS opened; nothing below ONE THING moves when it is kept;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -707,6 +710,82 @@ async function drive() {
     await page.waitForTimeout(300);
     check((await said()) === 'Drive one deleted.' && (await page.locator('[data-build-saved-row]').count()) === 0 && (await onKey('[data-build-name]')), `the second press deletes: "${await said()}", and the keyboard goes to the name field`);
 
+    console.log('4c. IMPROVE (push 5), by keyboard');
+    await page.evaluate(() => {
+      for (const key of ['debaser.leaguebot.goals.mock.v1', 'debaser.leaguebot.onething.mock.v1']) localStorage.removeItem(key);
+    });
+    // Five games opened in REVIEW (REVIEW's own keys are steps 2 to 2d): HABITS and ONE THING speak from five or more.
+    await openPlayer(page);
+    for (let nth = 0; nth < 5; nth += 1) {
+      await openTab(page, 'review', '[data-review-game], [data-leaguebot-review-detail]');
+      if ((await page.locator('[data-leaguebot-review-detail]').count()) > 0) {
+        await page.getByRole('button', { name: /ALL GAMES/ }).first().click();
+        await page.locator('[data-review-game]').first().waitFor({ timeout: 30000 });
+      }
+      await page.locator('[data-review-game]').nth(nth).click();
+      await page.locator('[data-whole-game]').waitFor({ timeout: 30000 });
+    }
+    await openPlayer(page);
+    const tabTops = await page.locator('[role="tab"]').evaluateAll((keys) => keys.map((key) => Math.round(key.getBoundingClientRect().top)));
+    check(tabTops.length === 6 && new Set(tabTops).size === 1, `six tabs on one row at 1366 (tops ${[...new Set(tabTops)].join(', ')})`);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    await page.keyboard.press('ArrowRight');
+    await page.locator('[data-leaguebot-improve]').waitFor({ timeout: 30000 });
+    check(await onKey('#lb-tab-improve'), 'the right arrow from BUILD opens IMPROVE and the keyboard is on its key');
+    await page.keyboard.press('ArrowRight');
+    check(await onKey('#lb-tab-stats'), 'the right arrow again goes round to STATS');
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('[data-leaguebot-improve]').waitFor({ timeout: 30000 });
+    check(await onKey('#lb-tab-improve'), 'and the left arrow comes back to IMPROVE');
+    const improveLine = await oneLine('[data-headline="improve"]');
+    check(/^From your last \d+ ranked solo games, 5 of them opened in REVIEW: one thing for your next game, your goals, today, your records and your habits\.$/.test(improveLine), `IMPROVE opens with one sentence: "${improveLine}"`);
+    const improveChunks = await page.locator('[data-leaguebot-improve] [data-chunk]').evaluateAll((list) => list.map((el) => `${el.getAttribute('data-chunk')}${el.querySelector('[aria-expanded="true"]') ? ' open' : ''}`));
+    check(improveChunks.join(', ') === 'improve:goals open, improve:today, improve:habits', `three sections, GOALS open: ${improveChunks.join(', ')}`);
+    const thingLine = () => oneLine('[data-one-thing-sentence]');
+    const offered = await thingLine();
+    check((await page.locator('[data-one-thing="offered"]').count()) === 1 && /^Next game, .+5 opened games/.test(offered), `ONE THING is offered, one sentence: "${offered}"`);
+    const topIn = (selector) => page.locator(selector).first().evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-leaguebot-improve]').getBoundingClientRect().top));
+    const goalsAt = await topIn('[data-chunk="improve:goals"]');
+    check((await tabTo(page, '[data-one-thing-keep]', 40)) > 0, "Tab reaches [ I'LL TRY THIS NEXT GAME ]");
+    await page.keyboard.press('Enter');
+    await page.locator('[data-one-thing="kept"]').waitFor({ timeout: 10000 });
+    const keptWords = await oneLine('[data-one-thing-verdict]');
+    check((await thingLine()) === offered && keptWords === 'KEPT FOR YOUR NEXT GAME.', `Enter keeps it: the same sentence, and "${keptWords}"`);
+    check((await topIn('[data-chunk="improve:goals"]')) === goalsAt, `nothing below it moved (GOALS still ${goalsAt} from the top of IMPROVE)`);
+    check((await tabTo(page, '[data-goal-kind]', 40)) > 0, 'Tab goes on to the goal picker');
+    check((await tabTo(page, '[data-goal-target]', 10)) > 0 && (await tabTo(page, '[data-goal-set]', 10)) > 0, 'then HOW MANY, then SET THIS GOAL');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    const goalSaid = await oneLine('[data-goals-said]');
+    check((await page.locator('[data-goal]').count()) === 1 && goalSaid.length > 0 && (await onKey('[data-goal-set]')), `Enter sets one goal, said in words ("${goalSaid}"), and the keyboard stays on the key`);
+    const goalsLine = await oneLine('[data-goals-headline]');
+    check(goalsLine.length > 0 && !/^No goals yet/.test(goalsLine), `GOALS' own sentence follows: "${goalsLine}"`);
+    // Kept in this browser: both are still there after a reload, and the kept thing is the same sentence.
+    await openPlayer(page);
+    await openTab(page, 'improve', '[data-leaguebot-improve]');
+    check((await page.locator('[data-goal]').count()) === 1 && (await page.locator('[data-one-thing="kept"]').count()) === 1 && (await thingLine()) === offered, 'after a reload the goal and the kept thing are still there');
+    check((await tabTo(page, '[data-one-thing-next]', 40)) > 0, 'Tab reaches the kept thing\'s key');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-one-thing="offered"]').waitFor({ timeout: 10000 });
+    check((await page.locator('[data-one-thing-keep]').count()) === 1, 'Enter lets it go: one is offered again');
+    check((await tabTo(page, '[data-goal-remove]', 40)) > 0, 'Tab reaches REMOVE on the goal');
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-goal]').count()) === 1 && /PRESS AGAIN/.test(await oneLine('[data-goal-remove]')), 'one press only asks: the key now reads PRESS AGAIN TO REMOVE and the goal is still there');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    check((await page.locator('[data-goal]').count()) === 0 && /^GOAL REMOVED/.test(await oneLine('[data-goals-said]')) && (await onKey('[data-goal-kind]')), `the second press removes it ("${await oneLine('[data-goals-said]')}") and the keyboard moves to the goal picker, not off the page`);
+    check((await tabTo(page, '#lb-improve-today-key', 40)) > 0, 'Tab goes on to TODAY AND PERSONAL BESTS');
+    await page.keyboard.press('Enter');
+    check(await page.locator('[data-bests]').isVisible(), 'Enter opens it');
+    check((await tabTo(page, '#lb-improve-habits-key', 60)) > 0, 'Tab goes on to HABITS');
+    await page.keyboard.press('Enter');
+    const habitsLine = await oneLine('[data-habits-headline]');
+    check((await page.locator('[data-habits]').isVisible()) && /5 opened games/.test(habitsLine), `Enter opens it, one sentence first: "${habitsLine}"`);
+    const improveIcons = await iconsIn(page, '[data-leaguebot-improve]');
+    check(improveIcons.drawn === improveIcons.boxes && improveIcons.wrong.length === 0, `IMPROVE: ${improveIcons.drawn} of ${improveIcons.boxes} stat icons drawn${improveIcons.wrong.length ? `: ${improveIcons.wrong.join('; ')}` : ''}`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with every IMPROVE section open');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'improve-dark-1366.png'), fullPage: true });
+
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await blocked.route(ICON_FOLDERS, (route) => route.abort());
@@ -777,6 +856,7 @@ async function drive() {
       ['review', '[data-leaguebot-review]'],
       ['time', '[data-time-numbers]'],
       ['build', '[data-leaguebot-build]'],
+      ['improve', '[data-leaguebot-improve]'],
     ]) {
       await openTab(page, tab, ready);
       const across = await page.evaluate(() => document.documentElement.scrollWidth);

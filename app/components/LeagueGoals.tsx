@@ -53,6 +53,8 @@ export default function LeagueGoals({ games, source, store }: { games: readonly 
       return;
     }
     kept?.remove(id);
+    // The key just pressed goes away with its goal: the keyboard moves to the goal picker rather than being dropped.
+    document.getElementById('lb-goal-kind')?.focus();
     setSure(null);
     setSaid(`GOAL REMOVED: ${text.toUpperCase()}.`);
     setTurn((n) => n + 1);
