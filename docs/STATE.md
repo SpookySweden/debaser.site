@@ -34,6 +34,9 @@ working sessions' status notes.
   verify's parts only, up to 3 at once, 15% battery, refuses at 48 °C, stops at 50 °C), the laptop (since 21:00Z, plugged
   in only). Since 2026-12-01 00:33Z a plain `checks:changed` is split between SERVER and a worker, and heavy-step looks
   inside `bash -c`/`.sh` wrappers (`--server` to keep one on SERVER). All in `docs/sessions.md`, "The heavy-step turn".
+  Since 2026-12-01 03:00Z (R1201-01) a job holding SERVER's turn lends it to the queue while its speed step waits for a
+  worker and takes it back first in line; the lane's tests: `I:\DEBASER\sessions\tools\lane-tests\`. The night shift's
+  first real run (R1201-02, 2026-12-01 on the PC): 301 of 302, only the on-purpose red `check-hidden-accounts`.
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
   (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
