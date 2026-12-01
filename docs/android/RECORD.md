@@ -179,3 +179,52 @@ not paused while he plays; this card has needed none so far.
 ### What was used
 The full model; one small script run five times against `themes.ts` (seconds each, no build); one read of the site's
 existing check, which is what turned a new list into a reused one. No agent, no heavy step, no outside call.
+
+---
+
+## Stretch 4, 2026-12-01: Luke's round 1 answers, and the stage 1 plan
+
+### Luke's answers, word for word
+The coordinator asked him: "ANDROID app round 1: take my four recommended answers (1A 2A 3A 4A)?", having set out the
+four and told him the answer is also his yes to the two downloads on the gaming PC. LUKE, 2026-12-01, typed:
+"1A 2A 3A 4A". So: Q1 "A real app, grown in steps (Recommended)"; Q2 "Yes, on the gaming PC (Recommended)"; Q3 "An
+emulator on the gaming PC (Recommended)"; Q4 "The phone's own account sheet (Recommended)".
+
+### What was discovered (a read-only look at the gaming PC and at the publishers' listings)
+- **The Windows feature the emulator needs is off** ("Windows Hypervisor Platform"). The PC's virtualisation itself is
+  on and a hypervisor is already running. Switching the feature on is one tick and a restart, and it is Luke's.
+- **`C:` has 16.6 GB free; `G:`, on the same fast disk, has 103 GB.** The folder should be `G:\debaser-android\`.
+- The emulator file he was shown (431 MB) is Google's preview build under a second licence; the stable one is 435.5 MB.
+- Google's terms stand in front of the command-line tools download as well as the later prompt.
+- Every download has a published checksum, read and written into the plan.
+- The emulator cannot prove Google sign-in (it has no Google account, and adding one is a password).
+
+### What was implemented
+Nothing. No folder made on the PC, nothing downloaded, no app code.
+
+### What was changed
+New: `docs/android/STAGE-1.md` (the plan). `SPEC-android-master.md` section 8 (his answers), `ARCHITECTURE.md`
+section 8 (a correction: `javac` is on the PC's path), the line in `docs/STATE.md`.
+
+### What remains incomplete
+- The coordinator's OK on the plan, before the first download.
+- Luke: Google's licence terms; the Windows feature; then questions 14 and 5 before anything reaches his phone.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| Stage 1 is split into 1a (the emulator, sessions only) and 1b (his phone) | 1a needs no key, id or account of his, so it can start on his existing yes; 1b is where the permanent things are fixed, once |
+| The test build has its own id (ending `.debug`) and the tools' throwaway key | Nothing made in 1a can then collide with, or have to be undone for, the real app |
+| The test build talks to a local mock copy of the site, through the ssh connection already in use | The house rule (test locally, not on the live site), and no test account's password ever goes to the PC |
+| Everything the tools write is pointed into the one folder | His user folder name has a space, an older `.android` folder is already there, and "delete the folder" should be the whole undo |
+| This session's own ssh steps, not a second session on the PC | The design and notes are here; the steps are short scripted commands |
+
+### How to run and test the application
+Still no application. `STAGE-1.md` sections 6 and 8 are the first real answer to this heading: the nine things done on
+the pretend phone, and the order of work.
+
+### What was used
+The full model; two short read-only scripts on the gaming PC over the heavy lane's ssh (seconds each, no match on, no
+job disturbed); five small listing files read from the publishers (Adoptium, Gradle, Google's two package lists and
+two pages) with a plain client name and nothing of the site's in the request. No agent, no heavy step, no download of
+anything Luke's yes covers.

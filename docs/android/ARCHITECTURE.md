@@ -208,7 +208,8 @@ anything is promised.
 
 Looked at on 2026-12-01, read-only: SERVER has no Java, no Android tools, no Gradle. The gaming PC has
 `java 17.0.2` (Oracle) but no `javac`/`keytool` on its path and no Android tools; whether that Java is the full kit
-is UNVERIFIED.
+is UNVERIFIED. (Read again later the same day for `STAGE-1.md` section 2: `javac` does answer there, `keytool` does
+not; the PC's virtualisation is on, but the Windows feature the emulator needs is off. The plan uses its own Java.)
 
 Sizes below were read on 2026-12-01 from each publisher's own listing (the file's byte count divided by 1,048,576);
 nothing was downloaded. Google's and Adoptium's lists move: the exact file names are re-read on the day of his yes.

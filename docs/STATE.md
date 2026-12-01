@@ -105,9 +105,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
   DEBASER entry in the share menu, its own BROWSER, kept books, pings, a REMOTE pad) beside site work that needs no app
-  (devices that show what the others are doing, the phone as a remote). Waits on Luke: fourteen questions in its
-  section 8, four of them before any app code (the kind of app, the build-tools download, how sessions see it run, the
-  Google sign-in way). The record: `docs/android/RECORD.md`.
+  (devices that show what the others are doing, the phone as a remote). Luke answered the first four questions on
+  2026-12-01 ("1A 2A 3A 4A": a real app grown in steps, build tools and an emulator on the gaming PC, Google sign-in
+  through the phone's account sheet). The stage 1 plan is `docs/android/STAGE-1.md`; still nothing downloaded or built.
+  Waits on Luke: Google's SDK licence terms, one Windows feature to switch on at the gaming PC (the emulator needs
+  it), and ten later questions in section 8. The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the

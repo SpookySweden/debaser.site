@@ -302,6 +302,20 @@ wait until their stage.
 
 ### Round 1
 
+**ANSWERED, 2026-12-01.** The coordinator asked him: "ANDROID app round 1: take my four recommended answers (1A 2A 3A
+4A)?", having set out the four and told him the answer is also his yes to the two downloads on the gaming PC.
+LUKE, typed: **"1A 2A 3A 4A"**. Against the questions below, as written:
+- Q1: "A real app, grown in steps (Recommended)".
+- Q2: "Yes, on the gaming PC (Recommended)". His yes to exactly the seven rows of the table; a different file, version,
+  source, or a size well beyond those goes back to the coordinator first.
+- Q3: "An emulator on the gaming PC (Recommended)".
+- Q4: "The phone's own account sheet (Recommended)".
+
+Not covered by that answer, each still his: accepting Google's SDK licence terms; switching on a Windows feature on
+the PC if the emulator needs one (it does: `docs/android/STAGE-1.md` section 2); the "Android" entry in his Google
+Cloud console; a signing key (Q5); the app id (Q14); anything on his phone. The plan built on these answers is
+`docs/android/STAGE-1.md`; nothing is downloaded until the coordinator has read it.
+
 **Q1. Header: `Kind of app`.** Which kind of Android app should DEBASER become?
 - **A real app, grown in steps (Recommended)**: you install DEBASER and it opens the phone layout as now; over the
   following steps it gains music that survives a locked screen, a DEBASER entry in every share menu, its own BROWSER
@@ -471,8 +485,8 @@ Nothing was run, built or installed for this report, and no database read was ma
 sign-in server's settings; whether the Honor has Google's services and how its battery manager treats a web view;
 whether Web MIDI, WebGL 2 and third-party sign-in frames work inside an Android web view; whether a phone decodes
 REMOTE's through-the-site video; whether a doorway app gets a share-menu entry; the limited-distribution cap (20 or
-50); the size of the libraries Gradle fetches; whether the gaming PC's virtualisation is on and its Java is the full
-kit; every row rule and database function body (names were taken from the calls); whether every migration in the tree
+50); the size of the libraries Gradle fetches; whether the emulator runs on the gaming PC (its virtualisation is on, one Windows feature is off: `docs/android/STAGE-1.md`);
+every row rule and database function body (names were taken from the calls); whether every migration in the tree
 is applied to the live database. Each reader's own "Not checked" list is at the foot of its notes in
 `I:\DEBASER\sessions\scouts\android-master\`.
 
