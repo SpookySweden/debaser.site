@@ -110,7 +110,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-history.md` | HISTORY (what you played, how it reached you, and when; 2026-11-17) | 5294 |
 | `SPEC-letter-drag.md` | drag a letter onto a person (Luke, 2026-11-14) | 3132 |
 | `SPEC-letters.md` | letters (Luke, 2026-11-10) | 1377 |
-| `SPEC-live-docs.md` | live documents with a file browser (Luke, 2026-11-13) | 1592 |
+| `SPEC-live-docs.md` | live documents with a file browser (Luke, 2026-11-13) | 1720 |
 | `SPEC-moderation.md` | Moderation: report, block, hide | 2608 |
 | `SPEC-notifications.md` | notifications (NOTIFY, list 5, 2026-11-20) | 3469 |
 
@@ -130,7 +130,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
-| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 10368 |
+| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 12177 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
@@ -154,20 +154,21 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 7797 |
-| `docs/commands.md` | Commands | 2573 |
-| `docs/decisions.md` | Luke's standing decisions | 3035 |
+| `docs/STATE.md` | State of the site (the one current picture) | 8438 |
+| `docs/commands.md` | Commands | 2871 |
+| `docs/decisions.md` | Luke's standing decisions | 3249 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 7981 |
+| `docs/sessions.md` | How sessions are run | 10040 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 2662 |
-| `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 1890 |
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 3349 |
+| `SPEC-android-app.md` | DEBASER for Android (card R1130-71, lane android) | 8401 |
+| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 2814 |
+| `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2274 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 3483 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5472 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
