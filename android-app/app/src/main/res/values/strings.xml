@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every word the shell itself shows. Luke's to change. -->
+<resources>
+    <string name="app_name">DEBASER</string>
+    <string name="asleep_title">DEBASER_OS IS ASLEEP</string>
+    <string name="asleep_line">The house is off, or this phone is offline.</string>
+    <string name="asleep_retry">TRY AGAIN</string>
+    <string name="share_out_title">SHARE</string>
+    <string name="sound_nothing">Nothing playing</string>
+</resources>

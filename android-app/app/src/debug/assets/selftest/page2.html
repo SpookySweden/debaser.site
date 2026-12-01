@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-test page 2</title>
+<style>body { font-family: monospace; margin: 12px; } a { display: inline-block; padding: 10px; }</style>
+</head>
+<body>
+<!-- TEST build only. A second page, so the back key has somewhere to come back from. -->
+<h1>PAGE 2</h1>
+<p><a id="in" href="page3.html">on to page 3</a></p>
+<script>
+(function () {
+  var shell = window.debaserShell;
+  console.log('SELFTEST at page2');
+  if (!shell) return;
+  // This page never closes anything: it answers "no", so the shell goes back a page.
+  shell.onmessage = function (event) {
+    var m;
+    try { m = JSON.parse(event.data); } catch (e) { return; }
+    if (m.kind === 'back' && m.id) shell.postMessage(JSON.stringify({ v: 1, kind: 'answer', id: m.id, ok: false }));
+  };
+  shell.postMessage(JSON.stringify({ v: 1, kind: 'hello', id: 'p2', data: { page: 1 } }));
+})();
+</script>
+</body>
+</html>

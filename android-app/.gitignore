@@ -1,0 +1,24 @@
+# Build output and tool caches: never in the repo.
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.ap_
+captures/
+
+# Machine-only settings (the Android kit's path on one PC).
+local.properties
+
+# Keys: never in the repo, whatever they are called.
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+
+# Made by tools/stage.mjs from the site's own files, so they can never drift from the site:
+# the theme colours, and Luke's icon copied from public/.
+.staged/
+app/src/main/assets/themes.json
+app/src/main/res/mipmap-*/

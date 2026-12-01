@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEBASER shell self-test</title>
+<style>
+  body { font-family: monospace; margin: 12px; }
+  li { margin: 2px 0; }
+  .pass::before { content: "PASS  "; font-weight: bold; }
+  .fail::before { content: "FAIL  "; font-weight: bold; }
+  button, a { display: inline-block; margin: 4px 8px 4px 0; padding: 10px; }
+  #log { white-space: pre-wrap; border-top: 1px solid; margin-top: 12px; padding-top: 8px; }
+</style>
+</head>
+<body>
+<!--
+  Packed into the TEST build only (app/src/debug). It speaks to the shell's bridge the way the site's page will,
+  and says what came back, so the shell's half is proved on the PC with no site running.
+  Every line also goes to the phone's log as "SELFTEST <name> PASS|FAIL", which is what a proof run reads.
+  The contract it tests: docs/android/BRIDGE.md.
+-->
+<h1>SHELL SELF-TEST</h1>
+<p id="sum">running</p>
+<ol id="out"></ol>
+
+<p>
+  <a id="in" href="page2.html">a site link (stays inside)</a>
+  <a id="out-link" href="https://example.com/">an outside link (opens the browser)</a>
+</p>
+<p>
+  <button id="b-play">say: playing</button>
+  <button id="b-pause">say: paused</button>
+  <button id="b-none">say: nothing loaded</button>
+  <button id="b-share">share out</button>
+  <button id="b-open">open outside</button>
+  <button id="b-buzz">buzz</button>
+  <button id="b-sheet">open a pretend sheet (back closes it)</button>
+</p>
+<div id="log"></div>
+
+<script>
+(function () {
+  var shell = window.debaserShell;
+  var waiting = {};
+  var n = 0;
+  var sheets = 0;
+  var passed = 0;
+  var failedCount = 0;
+
+  function say(line) {
+    console.log('SELFTEST ' + line);
+    var log = document.getElementById('log');
+    log.textContent += line + '\n';
+  }
+
+  function result(name, ok, note) {
+    var li = document.createElement('li');
+    li.className = ok ? 'pass' : 'fail';
+    li.textContent = name + (note ? '  (' + note + ')' : '');
+    document.getElementById('out').appendChild(li);
+    if (ok) passed += 1; else failedCount += 1;
+    console.log('SELFTEST ' + name + ' ' + (ok ? 'PASS' : 'FAIL') + (note ? ' ' + note : ''));
+  }
+
+  // Sends one message. Resolves with the answer, or with null when none came in `ms`.
+  function ask(kind, data, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var id = 't' + (++n);
+      var msg = { v: opts.v === undefined ? 1 : opts.v, kind: kind, id: id };
+      if (data !== undefined) msg.data = data;
+      if (opts.pad) msg.pad = opts.pad;
+      waiting[id] = resolve;
+      setTimeout(function () {
+        if (waiting[id]) { delete waiting[id]; resolve(null); }
+      }, opts.ms || 700);
+      shell.postMessage(opts.raw !== undefined ? opts.raw : JSON.stringify(msg));
+    });
+  }
+
+  function refused(a, why) { return !!a && a.ok === false && a.why === why; }
+
+  if (!shell || typeof shell.postMessage !== 'function') {
+    result('bridge-object', false, 'window.debaserShell is missing');
+    document.getElementById('sum').textContent = 'NO BRIDGE';
+    console.log('SELFTEST DONE passed 0 failed 1');
+    return;
+  }
+
+  shell.onmessage = function (event) {
+    var m;
+    try { m = JSON.parse(event.data); } catch (e) { say('got something that is not JSON'); return; }
+    if (m.kind === 'answer') {
+      var done = waiting[m.id];
+      if (done) { delete waiting[m.id]; done(m); }
+      return;
+    }
+    say('got ' + m.kind + ' ' + JSON.stringify(m.data === undefined ? null : m.data));
+    if (m.kind === 'back' && m.id) {
+      var closing = sheets > 0;
+      if (closing) sheets -= 1;
+      shell.postMessage(JSON.stringify({ v: 1, kind: 'answer', id: m.id, ok: closing }));
+      say('back: ' + (closing ? 'closed a sheet, answered ok' : 'nothing to close, answered no'));
+    }
+  };
+
+  // A frame inside the page tries to speak. `sandboxed` gives it an address of its own (another origin).
+  function frameTries(sandboxed) {
+    return new Promise(function (resolve) {
+      var frame = document.createElement('iframe');
+      if (sandboxed) frame.setAttribute('sandbox', 'allow-scripts');
+      frame.style.display = 'none';
+      var inner =
+        '<script>' +
+        'var s = window.debaserShell;' +
+        'if (!s) { parent.postMessage({ frameTest: true, has: false }, "*"); }' +
+        'else {' +
+        '  s.onmessage = function (e) { parent.postMessage({ frameTest: true, has: true, answered: true }, "*"); };' +
+        '  s.postMessage(JSON.stringify({ v: 1, kind: "hello", id: "frame", data: { page: 1 } }));' +
+        '  parent.postMessage({ frameTest: true, has: true, answered: false }, "*");' +
+        '}' +
+        '<\/script>';
+      var seen = { has: null, answered: false };
+      function hear(e) {
+        if (!e.data || e.data.frameTest !== true || e.source !== frame.contentWindow) return;
+        seen.has = e.data.has;
+        if (e.data.answered) seen.answered = true;
+      }
+      window.addEventListener('message', hear);
+      frame.srcdoc = inner;
+      document.body.appendChild(frame);
+      setTimeout(function () {
+        window.removeEventListener('message', hear);
+        document.body.removeChild(frame);
+        resolve(seen);
+      }, 900);
+    });
+  }
+
+  async function run() {
+    result('bridge-object', true);
+
+    var hello = await ask('hello', { page: 1 });
+    result('hello-answered', !!hello && hello.ok === true && typeof hello.data.shell === 'string' && Array.isArray(hello.data.can),
+      hello ? 'shell ' + hello.data.shell + ', can ' + hello.data.can.join(' ') : 'no answer');
+
+    result('unknown-kind-unsupported', refused(await ask('make-me-a-sandwich', {}), 'unsupported'));
+    result('newer-version-unsupported', refused(await ask('hello', { page: 2 }, { v: 2 }), 'unsupported'));
+    result('badge-not-built-unsupported', refused(await ask('badge', { count: 3 }), 'unsupported'));
+
+    var big = await ask('hello', { page: 1 }, { pad: new Array(16001).join('x') });
+    result('oversized-dropped', big === null, big === null ? 'no answer, as it should be' : 'it answered');
+
+    shell.postMessage('this is not JSON {');
+    shell.postMessage('[1,2,3]');
+    shell.postMessage('"just text"');
+    var after = await ask('hello', { page: 1 });
+    result('rubbish-survived', !!after && after.ok === true);
+
+    var same = await frameTries(false);
+    result('frame-same-address-dropped', same.answered === false,
+      same.has === null ? 'the frame said nothing' : (same.has ? 'the frame could see the bridge, and got no answer' : 'the frame could not even see the bridge'));
+    var other = await frameTries(true);
+    result('frame-other-address-dropped', other.answered === false && other.has !== true,
+      other.has === null ? 'the frame said nothing' : (other.has ? 'the frame could see the bridge' : 'the frame could not see the bridge'));
+
+    result('open-outside-http-refused', refused(await ask('open-outside', { href: 'http://example.com/' }), 'refused'));
+    result('open-outside-script-refused', refused(await ask('open-outside', { href: 'javascript:alert(1)' }), 'refused'));
+    result('open-outside-file-refused', refused(await ask('open-outside', { href: 'file:///sdcard/x' }), 'refused'));
+    result('open-outside-own-site-refused', refused(await ask('open-outside', { href: 'https://debaser.site/m' }), 'refused'));
+    result('open-outside-not-text-refused', refused(await ask('open-outside', { href: 12 }), 'refused'));
+
+    result('share-out-http-refused', refused(await ask('share-out', { title: 't', text: 'x', href: 'http://example.com/' }), 'refused'));
+    result('share-out-two-slashes-refused', refused(await ask('share-out', { title: 't', text: 'x', href: '//example.com/x' }), 'refused'));
+    result('share-out-empty-refused', refused(await ask('share-out', { title: 't', text: '', href: '' }), 'refused'));
+
+    result('playing-wrong-shape-refused', refused(await ask('playing', { title: 'x', playing: 'yes' }), 'refused'));
+    result('playing-minus-time-refused', refused(await ask('playing', { title: 'x', playing: true, seconds: -4 }), 'refused'));
+
+    result('haptic-wrong-kind-refused', refused(await ask('haptic', { kind: 'earthquake' }), 'refused'));
+    var buzzes = [];
+    for (var i = 0; i < 9; i += 1) buzzes.push(ask('haptic', { kind: 'tick' }));
+    var buzzed = await Promise.all(buzzes);
+    var busy = buzzed.filter(function (a) { return refused(a, 'busy'); }).length;
+    result('haptic-flood-limited', busy >= 4, busy + ' of 9 answered busy');
+
+    await new Promise(function (r) { setTimeout(r, 1100); });
+    var floods = [];
+    for (var j = 0; j < 9; j += 1) floods.push(ask('playing', null));
+    var flooded = await Promise.all(floods);
+    var held = flooded.filter(function (a) { return refused(a, 'busy'); }).length;
+    result('playing-flood-limited', held >= 5, held + ' of 9 answered busy');
+
+    document.getElementById('sum').textContent = passed + ' passed, ' + failedCount + ' failed';
+    console.log('SELFTEST DONE passed ' + passed + ' failed ' + failedCount);
+  }
+
+  function song(playing) {
+    return { title: 'TEST SONG', by: 'THE SELF-TEST', art: '', seconds: 30, length: 180, playing: playing, can: ['next', 'previous', 'seek'] };
+  }
+  function press(id, fn) { document.getElementById(id).addEventListener('click', fn); }
+  function show(name) { return function (a) { say(name + ': ' + JSON.stringify(a)); }; }
+
+  press('b-play', function () { ask('playing', song(true)).then(show('playing')); });
+  press('b-pause', function () { ask('playing', song(false)).then(show('paused')); });
+  press('b-none', function () { ask('playing', null).then(show('nothing')); });
+  press('b-share', function () { ask('share-out', { title: 'A TEST', text: 'shared from the self-test', href: '/m' }).then(show('share-out')); });
+  press('b-open', function () { ask('open-outside', { href: 'https://example.com/' }).then(show('open-outside')); });
+  press('b-buzz', function () { ask('haptic', { kind: 'thud' }).then(show('haptic')); });
+  press('b-sheet', function () { sheets += 1; say('pretend sheets open: ' + sheets); });
+
+  run();
+})();
+</script>
+</body>
+</html>

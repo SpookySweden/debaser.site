@@ -228,3 +228,71 @@ The full model; two short read-only scripts on the gaming PC over the heavy lane
 job disturbed); five small listing files read from the publishers (Adoptium, Gradle, Google's two package lists and
 two pages) with a plain client name and nothing of the site's in the request. No agent, no heavy step, no download of
 anything Luke's yes covers.
+
+## Stretch 5, 2026-12-01: step 1 of stage 1 (the folder, two tools, and the app's code written)
+
+### The go, and whose words
+The coordinator read `STAGE-1.md` (`c837ed72`) and said: "GO for section 8 step 1 ONLY: the folder, downloads 1 and 2
+checked then unpacked, and writing the app's code in android-app/. Everything after waits as your plan says." The
+downloads rest on Luke's own answer of 2026-12-01 ("1A 2A 3A 4A"; Q2 named these files). The rulings that came with
+the go are the coordinator's, not Luke's words; they are summarised in `STAGE-1.md` section 10.
+
+### What was discovered
+- Both downloads matched their publishers' size and SHA-256 exactly, and both tools answer their version from inside
+  the folder with nothing installed on the PC.
+- The tools can be kept to the folder: a before-and-after listing shows nothing new in Luke's user folder, PATH or
+  settings. One new empty file appeared in his Temp folder in those minutes; its maker is not identified.
+- The site's own steps do not see `android-app/`: 0 of the typecheck's 1,413 files, lint clean, no new style rule
+  from Tailwind's scanner (measured; `STAGE-1.md` section 10).
+- The Android Gradle plugin 9.5.3 brings its own Kotlin, so the app names no separate Kotlin plugin and only three
+  libraries in all.
+- A lock-screen PLAY reaches the page as a message, not a press, so the web view is told that sound may start
+  without a press. That is a deliberate loosening, noted in the code.
+
+### What was implemented
+- On the gaming PC: `G:\debaser-android\` with the Java kit (Temurin 17.0.21.1+2), Gradle 9.6.0, and `env.ps1`,
+  which points every tool's home and temp into the folder for one window at a time.
+- In the repo: `android-app/`, the shell's code. **Written, never compiled, never run.** The screen, the bridge
+  (five page-to-shell kinds answered, five shell-to-page kinds sent), the sound keeper, ASLEEP, the address rules, a
+  self-test page, the staging tool. `android-app/README.md` lists the parts and the gaps.
+
+### What was changed
+New: everything under `android-app/`. Documents: `STAGE-1.md` (step 1 done, section 10; proof 9 says what it is in
+1a; which proofs need no site), `BRIDGE.md` (section 10: what the code decided), this record, the line in
+`docs/STATE.md`. No site code. Nothing in another lane's file.
+
+### What remains incomplete
+- **The code has not met a compiler.** The first build will find mistakes. It waits for Luke's licence answer.
+- The emulator waits for Luke switching on "Windows Hypervisor Platform" on the gaming PC (or his phone over Wi-Fi).
+- The page's half of the bridge (`app/lib/shell/`, this card's, site code under the whole site loop) and its two
+  hook-ups in other lanes' files. Until then the real page never says `hello`.
+- Not built in the shell: Google sign-in (1b), file upload, full-screen video, downloads, camera and microphone,
+  lock-screen picture, icon number, the person's own theme on ASLEEP. The lock-screen notification would wear the
+  media library's stock small icon until Luke draws one.
+- The nine proofs; the libraries' own checksum list and licences (written at the first build).
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| No Gradle wrapper jar in the repo; the checked Gradle on the PC runs the build | A wrapper jar is a binary nobody can read in review; the SHA-256 is pinned in the wrapper's properties all the same |
+| Libraries only from Google's and Maven Central's stores, and the build fails if a project names another | The coordinator's ruling; the plugin portal is not needed |
+| Plain Android screen class, three libraries, the phone's own JSON reader | Fewest things pulled in; every extra library is another licence and another download |
+| The test build can point at three places (`local`, `selftest`, `live`) | SERVER's queue is long: everything that needs no site is proved on the PC alone against a page packed in the test build |
+| No release build in 1a: asking for one without the permanent id stops with a plain message | No real id (Q14) and no real key (Q5) exist; nothing provisional can then leak into a real build |
+| The staging tool writes outside the repo and makes `themes.json` from `themes.ts` each time | The site's steps never see a second copy; the app's colours cannot drift from the site's |
+| Keys from the lock screen change nothing in the shell until the page says what happened | The page is the truth about what is playing; the shell is a mirror |
+| Other apps cannot connect to the sound keeper | An exported media service would otherwise let any app pause or skip |
+| The page is put to rest in the background only when nothing is loaded in the player | A paused thing must still hear PLAY from the lock screen |
+
+### How to run and test the application
+It cannot be run yet. When the tools are allowed: on SERVER `node android-app/tools/stage.mjs <folder outside the
+repo>`; send that folder to `G:\debaser-android\src`; on the PC `. G:\debaser-android\env.ps1` then
+`gradle --no-daemon assembleDebug -PdebaserTarget=selftest` (or `local`, or `live`). The self-test page prints one
+line per test, `SELFTEST <name> PASS` or `FAIL`, on the screen and in the phone's log. `android-app/README.md` has
+the same in full.
+
+### What was used
+The full model for the code and the security decisions. The gaming PC for the two downloads (7 seconds in all) and
+for the one `npm run verify`, through the heavy lane. Tailwind's own scanner and the typecheck's own file list,
+asked directly in a few seconds, instead of a second build to compare. No agent, no free model (the code is the
+security boundary, read line by line here), no site check beyond the one verify.

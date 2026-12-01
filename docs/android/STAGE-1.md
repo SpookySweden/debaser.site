@@ -1,7 +1,8 @@
 # Stage 1: a shell that stands up. The plan (R1201-21)
 
-Written 2026-12-01 after Luke's round 1 answers (`SPEC-android-master.md` section 8: "1A 2A 3A 4A"). **A plan: nothing
-is downloaded, built or made until the coordinator has read it and said so.** Everything in section 2 was read on
+Written 2026-12-01 after Luke's round 1 answers (`SPEC-android-master.md` section 8: "1A 2A 3A 4A"). **A plan. Step 1
+of section 8 is done (section 10): the folder, the Java kit and Gradle, and the app's code written but never
+compiled. Everything after it still waits.** Everything in section 2 was read on
 2026-12-01, read-only, from the gaming PC and from each publisher's own listing.
 
 ## 1. In one paragraph
@@ -113,7 +114,15 @@ already in use (no firewall or network change). The test build carries a differe
 6. Tap a site link and an outside link: the first stays inside, the second opens the browser.
 7. Tell the shell a song is playing: the notification and lock-screen keys appear; PAUSE on the lock screen reaches the page.
 8. The bridge refuses: a message from an embedded frame, a message from another address, and an oversized message.
-9. One short look at the real `https://debaser.site/m` in the release build (it opens; ASLEEP shows if the house is off).
+9. One short look at the real `https://debaser.site/m`: **the test build pointed at the live address**
+   (`-PdebaserTarget=live`), because 1a has no release build (no real key and no real id exist). One look, no
+   sign-in, nothing typed; it counts as a live look (one at a time, ten minutes apart). It opens, or ASLEEP shows if
+   the house is off. A true release build belongs to 1b.
+
+**Where each proof runs** (SERVER's queue is long, so as little as possible needs the site): proofs 3, 5, 6, 7 and 8
+run against a **self-test page packed inside the test build** (`-PdebaserTarget=selftest`,
+`android-app/app/src/debug/assets/selftest/`), on the PC alone with no site running. Proofs 1, 2 and 4 need the
+local mock copy of the site and run in one heavy-step turn on SERVER. Proof 9 is the live look.
 
 **What 1a cannot prove, said now:**
 - **Google sign-in.** The pretend phone has no Google account, and putting one on it means someone's password: not a
@@ -150,7 +159,8 @@ file must carry the real id and the real key, or it would have to be done twice.
 
 ## 8. Order of work once the coordinator says go
 
-1. Make the folder; downloads 1 and 2, checked and unpacked. Write the app's code in `android-app/` (no download).
+1. **DONE 2026-12-01 (section 10).** Make the folder; downloads 1 and 2, checked and unpacked. Write the app's code in
+   `android-app/` (no download).
 2. On his licence answer: downloads 3 to 6; the first build (download 7), its size reported.
 3. On the Windows feature being on (read again, then `emulator -accel-check`): downloads 8 and 9; the pretend phone.
 4. The nine proofs of section 6, one test run at a time, the emulator closed after each.
@@ -163,3 +173,50 @@ boots in reasonable time on this PC even with the feature on. Whether the site's
 through the ssh connection (the design is sound on paper; first try will tell). Whether enabling the Windows feature
 affects League. Whether the tools keep to the folder as told (checked after the first run). The versions of the
 Android build plugin and Kotlin that pair with Gradle 9.6.0 are re-read on the day of the first build.
+
+## 10. Step 1, as done (2026-12-01)
+
+The coordinator's go covered exactly this step. Its rulings, in short: the folder on `G:`; rows 3 to 6 and every
+build wait for Luke's licence answer (fetching the command-line tools by a direct link would itself accept the
+terms, so nobody does it first); rows 8 and 9 wait for the Windows feature, which is Luke's own tick; the stable
+emulator file is inside his yes; no wrapper binary, no key and no build output in the repo.
+
+**On the gaming PC, in `G:\debaser-android\` and nowhere else:**
+
+| What | Size as downloaded | Checksum, the publisher's against the file's own | Unpacked |
+|---|---|---|---|
+| Temurin JDK 17.0.21.1+2 (the Java kit; a build tool, nothing of it ships in the app) | 191,150,540 bytes: the publisher's figure | sha256 `eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87`: MATCH | 303.3 MB, 492 files; answers `openjdk version "17.0.21.1"` |
+| Gradle 9.6.0 | 140,681,093 bytes: the publisher's figure | sha256 `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01`: MATCH | 149.2 MB, 701 files; answers `Gradle 9.6.0` |
+
+Each file was checked BEFORE it was unpacked. The whole folder: 769.3 MB (the two downloads kept, 316.5 MB; the two
+unpacked; 0.3 MB Gradle wrote into the folder's own home when asked its version). `G:` had 102.2 GB free after.
+Before any download the three tests read: no League match, no worker job, 4.3 GB of memory free.
+
+**Nothing new outside the folder**, by a listing taken before and after
+(`G:\debaser-android\out\outside-before-step1.txt` and `outside-after-step1.txt`): his user folder's old
+`.android` unchanged (7 files, 6,495 bytes, last written 2021); no `.gradle`, `.kotlin` or `.m2` made; the
+machine's and his own PATH unchanged (33 and 13 entries, the same fingerprints); no JAVA, ANDROID or GRADLE setting
+anywhere; no service, task or firewall rule. **One difference, said plainly:** his Temp folder went from 53,285 to
+53,286 files with the same total size, that is one new empty file, made by something during those minutes; the Java
+kit and Gradle were both told to use the folder's own temp. Which program made it is NOT identified.
+
+**In the repo, `android-app/`** (written, never compiled: no build tool for Android may be fetched yet): the Gradle
+files, the manifest, five Kotlin files (the screen, the bridge, the sound keeper, ASLEEP, the address rules), a
+self-test page for the test build, and `tools/stage.mjs`, which gathers the folder plus `themes.json` (made from the
+site's own `themes.ts`: 19 themes, 42 colours each) and Luke's icon into one folder outside the repo, ready to send
+to the PC. `android-app/README.md` says what each part does and what is not built.
+
+**The wrapper:** no Gradle wrapper jar is committed. The build runs the Gradle that was downloaded and checked;
+`gradle/wrapper/gradle-wrapper.properties` pins the same SHA-256 for anyone who generates a wrapper later.
+
+**The libraries named** (none fetched yet; row 7 waits with the first build), each Apache-2.0 by its publisher:
+the Android Gradle plugin 9.5.3 (a build tool), `androidx.webkit` 1.18.0, `androidx.media3` `media3-common` and
+`media3-session` 1.11.1. What they pull in is listed, with each licence, after the first build; anything that is
+not Apache-2.0, MIT or BSD goes to the coordinator before it is used.
+
+**The site's own steps do not pick the folder up** (measured 2026-12-01 with the folder in place): the typecheck's
+file list has 1,413 files and none from `android-app/` (its patterns are `.ts`, `.tsx`, `.mts`); lint passes on the
+folder (it reads one file there, `tools/stage.mjs`); the token check and the Next build read `app/` only; and
+Tailwind's own scanner, run over the folder, finds 188 words the site does not already use, none of which is a
+style name, so the site's stylesheet does not change by a byte. The one `npm run verify` with the folder in place
+is recorded in `RECORD.md`, stretch 5.

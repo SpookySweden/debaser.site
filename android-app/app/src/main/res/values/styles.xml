@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shell holds no colours of its own (docs/android/THEMES.md): what it draws is coloured at run time from the
+     site's theme file. This style only removes Android's own title bar; the first frame uses Android's black. -->
+<resources>
+    <style name="Shell" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

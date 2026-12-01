@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TEST build only: it may speak plain http to "localhost" (a local copy of the site), nothing else.
+     The real build has no such allowance. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/test_network" />
+</manifest>

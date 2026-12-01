@@ -1,0 +1,17 @@
+# Every version in one place. Read from the publishers' own lists on 2026-12-01 (the newest stable of each).
+# The Android build plugin 9.5 needs Gradle 9.6.0, build-tools 36.0.0 and JDK 17 (developer.android.com/build/releases/gradle-plugin).
+# Kotlin comes with the build plugin ("built-in Kotlin"): no separate Kotlin plugin is named.
+# All Apache-2.0.
+
+[versions]
+agp = "9.5.3"
+webkit = "1.18.0"
+media3 = "1.11.1"
+
+[libraries]
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+androidx-media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
+androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

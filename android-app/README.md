@@ -1,0 +1,71 @@
+# android-app: the DEBASER Android shell (R1201-21)
+
+**State, 2026-12-01: written, NEVER COMPILED, never run.** The Android build tools cannot be fetched until Luke has
+answered Google's licence question (`docs/android/STAGE-1.md`, section 7), so every line here is from the
+publishers' documentation, not from a build. The first build will find mistakes; that is expected and is step 2 of
+the stage plan.
+
+The plan, the downloads, the proofs and what waits on Luke: `docs/android/STAGE-1.md`. The whole design:
+`SPEC-android-master.md` and `docs/android/`. This folder is the ANDROID APP card's alone; the phone layout's own
+files (`app/m/**`, `android/`) belong to another session.
+
+## What it is
+
+A small Android program (the **shell**) whose one screen is Android's own web view showing the real site at `/m`.
+The site stays the product; the shell adds only what a browser tab cannot do on a phone:
+
+| Part | File | What it does |
+|---|---|---|
+| The screen | `MainActivity.kt` | Shows the site and nothing else: any other address opens in the phone's browser. The back key asks the page first (it may have a sheet to close), then goes back a page, then leaves. Share-in and `debaser.site` links are handed to the page. |
+| The bridge | `Bridge.kt` | The short list of messages the page and the shell may exchange (`docs/android/BRIDGE.md`). Only the top page at the one exact address may speak; every field is checked; nothing on it can read a file, carry the sign-in, or load an address into the signed-in view. |
+| The sound keeper | `SoundKeeper.kt` | Mirrors what the page says is playing onto the lock screen and headset keys and keeps the app alive while it plays. The sound itself stays in the page. |
+| ASLEEP | `Asleep.kt` | Words and one key instead of a browser error when the house is off or the phone is offline. Its colours come from the site's themes by role; the shell has none of its own. |
+| What "the site" means | `Site.kt` | The one place that decides whether an address is the site, a site path, or something for outside. |
+
+Eleven bridge kinds are in the contract for stage 1. This build answers `hello`, `playing`, `share-out`,
+`open-outside` and `haptic`, and sends `key`, `shared-in`, `link`, `state` and `back`. `badge` is answered
+`unsupported` for now.
+
+## Not built yet (each is a known gap, not an oversight)
+
+- **Google sign-in** (stage 1b, Luke's choice Q4: the phone's own account sheet). Until then a sign-in press on the
+  live site would leave for the phone's browser, so the live site is only looked at, not signed into.
+- **The page's half of the bridge.** Until `app/lib/shell/` exists on the site and is hooked into the music bar and
+  the phone layout, the real page never says `hello`: share-in is received and kept but shown by nothing, the lock
+  screen shows nothing, and the back key simply goes back a page. The self-test page stands in for the site.
+- Choosing a file to upload, full-screen video, downloads, camera and microphone: the web view's defaults (nothing
+  happens). Each needs its own careful piece.
+- The picture on the lock screen (`art`), the number on the icon (`badge`), telling the shell which theme the person
+  wears (ASLEEP wears the site's fallback theme).
+- The lock-screen notification uses the media library's own stock small icon. A real one is Luke's to draw.
+
+## Three places the test build can point (`-PdebaserTarget=`)
+
+| Value | The test build opens | Used for |
+|---|---|---|
+| `local` (default) | `http://localhost:3000/m`: a local copy of the site with mock data, reached through the ssh connection | The proofs that need the site |
+| `selftest` | A test page packed inside the test build (`app/src/debug/assets/selftest/`) | The proofs that need no site: the bridge's refusals, the back key, the sound keeper. Each line goes to the phone's log as `SELFTEST <name> PASS` or `FAIL` |
+| `live` | `https://debaser.site/m` | ONE look at the real site. No sign-in, nothing typed. It counts as a live look |
+
+The **test build** has an id ending in `.debug` and is signed by the build tools' own throwaway test key; it is a
+different app from the real one. There is **no real build yet**: that needs the app's permanent id (Q14) and Luke's
+key (Q5), and the build stops with a plain message if asked for one without `-PdebaserAppId=`.
+
+## How it will be built (on the gaming PC, in `G:\debaser-android\`; nothing here has been run)
+
+1. On SERVER, gather the files: `node android-app/tools/stage.mjs <a folder outside the repo>`. That copies this
+   folder as git knows it, makes `themes.json` from `app/lib/ui/themes.ts` and copies Luke's icon from `public/`.
+2. Send that folder to `G:\debaser-android\src` on the PC.
+3. On the PC, with the folder's own tools only (`. G:\debaser-android\env.ps1` sets them for that one window and
+   changes nothing on the PC): `gradle --no-daemon assembleDebug` in `G:\debaser-android\src`.
+
+No Gradle wrapper jar is committed (it is a binary nobody can read): the build uses the Gradle that was downloaded
+and checked against its publisher's checksum, and `gradle/wrapper/gradle-wrapper.properties` pins that same
+checksum for anyone who makes a wrapper later. Libraries come only from Google's and Maven Central's stores
+(`settings.gradle.kts`); the list of their checksums (`gradle/verification-metadata.xml`) is written at the first
+build and committed.
+
+## Never in this folder
+
+Build output, a key or keystore, `local.properties`, a password, anything from `.env*` (`.gitignore` here). The app
+package holds no secret: the only addresses compiled in are the public ones above.

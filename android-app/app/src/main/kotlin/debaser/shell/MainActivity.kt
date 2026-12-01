@@ -1,0 +1,374 @@
+package debaser.shell
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+
+/**
+ * The one screen: the real site, shown in Android's own web view, with the bridge beside it.
+ *
+ * Not built in this stage, and said so in README.md: choosing a file to upload, full-screen video, downloads,
+ * camera and microphone, the picture on the lock screen, the number on the icon, and Google sign-in (stage 1b).
+ */
+class MainActivity : Activity(), Bridge.Host {
+    private lateinit var root: FrameLayout
+    private lateinit var web: WebView
+    private lateinit var asleep: AsleepView
+    private lateinit var bridge: Bridge
+
+    private var testPages: WebViewAssetLoader? = null
+    private var webGone = false
+    private var failed = false
+    private var lastAsked: String? = null
+    private var visible = false
+    private var online = true
+    private var network: ConnectivityManager.NetworkCallback? = null
+    // Kept as a plain object: its real type only exists on Android 13 and newer.
+    private var backCallback: Any? = null
+    private val keyHandler: (String, Double?) -> Unit = { what, seconds -> sendKey(what, seconds) }
+
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+
+        val look = Look.read(this)
+        web = WebView(this)
+        asleep = AsleepView(this, look) { retry() }
+        asleep.hide()
+        root = FrameLayout(this)
+        root.setBackgroundColor(look.field)
+        root.addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        root.addView(asleep, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        setContentView(root)
+        fitBars(look)
+
+        if (BuildConfig.SELF_TEST) {
+            testPages = WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+                .build()
+        }
+        setUpWeb()
+        bridge = Bridge(web, BuildConfig.SITE_ORIGIN, this)
+        if (!bridge.install()) Log.w(TAG, "This phone's web view has no message listener: the site runs as in a browser.")
+        SoundKeeper.onKey = keyHandler
+        hookBack()
+        watchNetwork()
+
+        if (saved == null || web.restoreState(saved) == null) {
+            val path = if (BuildConfig.SELF_TEST) null else linkPath(intent)
+            load(BuildConfig.SITE_ORIGIN + (path ?: BuildConfig.START_PATH))
+        }
+        if (saved == null) {
+            takeShare(intent)
+            if (BuildConfig.SELF_TEST) takeLink(intent)
+        }
+    }
+
+    // ---------------------------------------------------------------- the web view
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setUpWeb() {
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            // The page never reads the phone's files or other apps' content through the web view.
+            allowFileAccess = false
+            allowContentAccess = false
+            setSupportMultipleWindows(false)
+            javaScriptCanOpenWindowsAutomatically = false
+            setGeolocationEnabled(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            // A lock-screen PLAY or NEXT reaches the page as a message, not a press, and must still start sound.
+            mediaPlaybackRequiresUserGesture = false
+        }
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                // Frames the site itself embeds (a video player) load as they do in a browser; nothing but web addresses.
+                if (!request.isForMainFrame) return !isWeb(uri)
+                // The signed-in view only ever shows the site. Any other address opens outside it.
+                if (Site.sameOrigin(uri, BuildConfig.SITE_ORIGIN)) return false
+                if (isWeb(uri)) outside(uri)
+                return true
+            }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                testPages?.shouldInterceptRequest(request.url)
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                failed = false
+                bridge.pageGone()
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (!failed) asleep.hide()
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) sleep(request.url.toString())
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (request.isForMainFrame && response.statusCode >= 500) sleep(request.url.toString())
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                // The page's own process died (Android took its memory, or it crashed). This web view cannot be used
+                // again: drop it and start the screen afresh, rather than let Android close the whole app.
+                webGone = true
+                SoundKeeper.forget()
+                root.removeView(web)
+                web.destroy()
+                recreate()
+                return true
+            }
+        }
+
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (BuildConfig.DEBUG) Log.i(TAG, "page: ${message.message()}")
+                return true
+            }
+        }
+    }
+
+    private fun isWeb(uri: Uri): Boolean = uri.scheme.equals("https", true) || uri.scheme.equals("http", true)
+
+    private fun load(address: String) {
+        lastAsked = address
+        web.loadUrl(address)
+    }
+
+    private fun sleep(address: String) {
+        failed = true
+        lastAsked = address
+        asleep.show()
+    }
+
+    private fun retry() {
+        failed = false
+        web.loadUrl(lastAsked ?: (BuildConfig.SITE_ORIGIN + BuildConfig.START_PATH))
+    }
+
+    /** Android 15 draws an app under the clock and the gesture bar; this keeps the page clear of both and of the keyboard. */
+    private fun fitBars(look: Look) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime(),
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsets.CONSUMED
+        }
+        val lightIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (look.lightField) lightIcons else 0, lightIcons)
+    }
+
+    // ---------------------------------------------------------------- what other apps hand in
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeShare(intent)
+        takeLink(intent)
+    }
+
+    /** Something shared INTO the app. It is a stranger's text: cut to length here, shown and never acted on by the page. */
+    private fun takeShare(intent: Intent?) {
+        val i = intent ?: return
+        if (i.action != Intent.ACTION_SEND || i.type != "text/plain") return
+        val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(4000) ?: ""
+        val title = i.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.take(200) ?: ""
+        if (text.isEmpty() && title.isEmpty()) return
+        val href = LINK.find(text)?.value?.takeIf { Site.isOutsideAddress(it) } ?: ""
+        bridge.send("shared-in", JSONObject().put("title", title).put("text", text).put("href", href), hold = true)
+    }
+
+    private fun linkPath(intent: Intent?): String? =
+        if (intent?.action == Intent.ACTION_VIEW) Site.pathOfLiveLink(intent?.data) else null
+
+    /** A debaser.site link opened while the app is running: the page is asked to go there; if it does not answer, the shell loads it. */
+    private fun takeLink(intent: Intent?) {
+        val path = linkPath(intent) ?: return
+        val data = JSONObject().put("path", path)
+        if (BuildConfig.SELF_TEST) {
+            bridge.send("link", data, hold = true)
+            return
+        }
+        bridge.send("link", data, waitMs = 500) { went -> if (!went) load(BuildConfig.SITE_ORIGIN + path) }
+    }
+
+    // ---------------------------------------------------------------- what the page may ask for (already checked by the bridge)
+
+    override fun playing(now: Playing?) = SoundKeeper.set(this, now)
+
+    override fun shareOut(title: String, text: String, href: String): Boolean {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+        send.putExtra(Intent.EXTRA_TEXT, listOf(text, href).filter { it.isNotEmpty() }.joinToString("\n"))
+        if (title.isNotEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title)
+        // Android's own sheet is always shown: nothing is shared without the person choosing where.
+        val sheet = Intent.createChooser(send, getString(R.string.share_out_title))
+        sheet.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName))
+        return try {
+            startActivity(sheet)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    override fun openOutside(href: String): Boolean = outside(Uri.parse(href))
+
+    private fun outside(uri: Uri): Boolean {
+        val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            startActivity(view)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    override fun haptic(kind: String) {
+        web.performHapticFeedback(if (kind == "thud") HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    private fun sendKey(what: String, seconds: Double?) {
+        val data = JSONObject().put("do", what)
+        if (seconds != null) data.put("seconds", seconds)
+        bridge.send("key", data)
+    }
+
+    // ---------------------------------------------------------------- the back key
+
+    private fun hookBack() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val callback = OnBackInvokedCallback { back() }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        backCallback = callback
+    }
+
+    /** Android 12 and older call this; newer ones call the callback above. */
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() = back()
+
+    /** The page is asked first (it may have a sheet or window to close). If it says no, or does not answer: back a page, or out. */
+    private fun back() {
+        if (asleep.shown) {
+            leave()
+            return
+        }
+        bridge.send("back", waitMs = 400) { closed ->
+            if (!closed) {
+                if (web.canGoBack()) web.goBack() else leave()
+            }
+        }
+    }
+
+    /** Out of the app. While something plays the screen is only put away, so the page (and the sound) lives on. */
+    private fun leave() {
+        if (SoundKeeper.now != null) moveTaskToBack(true) else finish()
+    }
+
+    // ---------------------------------------------------------------- seen or not, online or not
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        web.onResume()
+        tellState()
+    }
+
+    override fun onStop() {
+        visible = false
+        tellState()
+        // The page is only put to rest when nothing is loaded in the player: a playing or paused thing must still
+        // hear the lock-screen keys.
+        if (SoundKeeper.now == null && !webGone) web.onPause()
+        super.onStop()
+    }
+
+    private fun watchNetwork() {
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        online = manager.activeNetwork != null
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = runOnUiThread { setOnline(true) }
+            override fun onLost(network: Network) = runOnUiThread { setOnline(manager.activeNetwork != null) }
+        }
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+            network = callback
+        } catch (_: RuntimeException) {
+            // Android has a limit on these; without one the page still has the browser's own online signal.
+        }
+    }
+
+    private fun setOnline(now: Boolean) {
+        if (now == online) return
+        online = now
+        tellState()
+        if (now && asleep.shown) retry()
+    }
+
+    private fun tellState() {
+        if (webGone) return
+        bridge.send("state", JSONObject().put("visible", visible).put("online", online), hold = true)
+    }
+
+    // ---------------------------------------------------------------- the end
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!webGone) web.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        network?.let { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        }
+        // The page dies with this screen, so nothing is playing any more; unless a newer screen has already taken over.
+        if (SoundKeeper.onKey === keyHandler) {
+            SoundKeeper.onKey = null
+            SoundKeeper.forget()
+        }
+        if (!webGone) {
+            root.removeView(web)
+            web.destroy()
+        }
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG = "DebaserShell"
+        val LINK = Regex("https://[^\\s<>\"]{1,1990}")
+    }
+}

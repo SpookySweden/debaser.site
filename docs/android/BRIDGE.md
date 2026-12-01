@@ -1,6 +1,7 @@
 # The bridge: what the site's page and the Android shell may say to each other (a design, R1201-21)
 
-Written 2026-12-01. **A design on paper: nothing here is built, and no shell exists.** It is written before any code
+Written 2026-12-01. **A design on paper. The shell's half is now written in `android-app/` (never compiled, never
+run: section 10); the page's half is not written.** It is written before any code
 on purpose, because it is the one place where a mistake becomes a security hole (`docs/android/ARCHITECTURE.md`
 section 2). It only matters if Luke chooses a real app (`SPEC-android-master.md`, question 1).
 
@@ -128,3 +129,28 @@ Everything about how Android behaves is from its documentation, read 2026-12-01 
 `docs/android/ARCHITECTURE.md` section 2), not from a run. Whether the Honor's web view is recent enough for the
 message listener and separate storage profiles (both ask the web view what it supports at run time): UNVERIFIED until
 a build runs on it.
+
+## 10. What the first written shell does with this contract (stage 1a; written 2026-12-01, never compiled)
+
+`android-app/app/src/main/kotlin/debaser/shell/Bridge.kt`. Where the code had to decide something the tables above
+leave open, it is written here first, as rule 2 asks:
+
+- **The allow-list is one exact address per build.** The real build: `https://debaser.site`. The TEST build (a
+  different app, id ending `.debug`) allows its one test address instead: `http://localhost:3000` (the local mock
+  copy of the site) or the address of the self-test page packed inside it. Never both, never a list.
+- **Answered in this build:** `hello`, `playing`, `share-out`, `open-outside`, `haptic`. `badge` is answered
+  `unsupported` like any unknown kind, and is not in `hello`'s `can` list. `playing`'s `art` is read by nothing
+  yet (the picture fetch is not built).
+- **`share-out`:** a site path (one leading slash) is shared as the LIVE site's address, whatever the build points
+  at. An empty `href` is allowed when there is text; nothing at all to share is `refused`.
+- **`open-outside`** also refuses the site's own address: opening it "outside" would only come back into the app.
+- **`playing`:** `playing` must be true or false; `seconds` from 0 and `length` above 0, both under 100 hours;
+  anything else is `refused`. Over the rate limit the answer is `busy` (as for `haptic`).
+- **A dropped message gets no answer at all** (not the top page, not the exact address, not text, over 16,000
+  characters, not JSON, no `kind`): the sender cannot tell a drop from silence.
+- **Shell to page:** the shell can only speak after the page has spoken once (that is how the carrier works).
+  `shared-in`, `state` and, in the self-test, `link` are kept until then (at most 20, and only the latest
+  `state`); `key` is not kept (a stale PAUSE is worse than none). `back` waits 400 ms and `link` 500 ms for an
+  answer; no answer means the shell does the plain thing itself (back a page; load the address).
+- **Who may press the lock-screen keys:** Android itself and what it trusts (the lock screen, Bluetooth, a watch),
+  and the app. Any other app that tries to connect to the sound keeper is refused.
