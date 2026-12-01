@@ -119,10 +119,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
-  PRIVACY first look and SETTINGS (themes, DESKTOP VIEW). Step 3 (2026-12-01): a phone opening debaser.site lands on
-  it (`proxy.ts`; only `/`, and `/account` once PHONE VIEW is chosen, until Luke has tried Google sign-in that way);
-  `/forum` and every other address stays the desktop page; tiles for places not built yet (DESKTOP tag) open the desktop
-  page in one tap; a touch screen gets [ PHONE VIEW ] in the desktop's title bar. Step 4a (2026-12-01): MEDIA on the
+  PRIVACY first look and SETTINGS (themes). Step 3 and R1201-18 (2026-12-01, live 2f8b8ffb): the phone view is the
+  default on phones (`proxy.ts` reads the browser's own phone report, never the width): `/`, `/account` and `/media`
+  forward to `/m`; `/forum` and every other address stays the desktop page; Chrome's "Desktop site" box gets the
+  desktop. A DESKTOP key on every phone screen's top line, LAYOUT (AUTOMATIC / PHONE VIEW / DESKTOP VIEW) in the
+  phone's SETTINGS, [ PHONE VIEW ] in the desktop's title bar; a sign-in that does not finish shows a screen with ways
+  on, never a dead end. The LAYOUT row in the desktop PREFERENCES (R1201-18 commit 3) is not built yet. The layout
+  presses forwarded to https://localhost:3000 on the live site until 4764bc7b (live and read 2026-12-01; the cookie was
+  written, the press landed on an error page). Tiles for places not built yet (DESKTOP tag) open the desktop
+  page in one tap. Step 4a (2026-12-01): MEDIA on the
   phone, `/m/media`: a pinned search box, chips, the feed as cards with PLAY, QUEUE and the desktop's NOT FOR ME / MORE
   LIKE THIS presses; a video plays in its card and moves to a small tile above the music bar when scrolled away; a phone
   opening `/media` (or a search) lands there, any other `/media?...` link stays the desktop page. KINO and media server
