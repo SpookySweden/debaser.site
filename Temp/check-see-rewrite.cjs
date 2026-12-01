@@ -71,6 +71,19 @@ assert.equal(p.title, 'A & B <i>');
 assert.equal(p.language, 'fr');
 p = write('<iframe src="https://player.video.org/embed/1" srcdoc="<script>x</script>" width=640 height=360><p>inside</p></iframe><p>after');
 assert.match(p.html, /^<a data-see-frame href="https:\/\/player\.video\.org\/embed\/1">\[ FRAME: player\.video\.org\/embed\/1 \]<\/a><p>after$/);
+// SPEC-browser-hooked-in.md stage 3: a video player is a box at its size with its still (signed like any picture), for the + ROOM key to
+// stand on; one with no still says where it goes; a page's own data-see-player is not ours and goes.
+p = write('<iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ?rel=0" width="560" height="315" data-see-player="https://evil.org/x.mp4"></iframe>');
+assert.match(p.html, /^<a data-see-frame data-see-player="https:\/\/www\.youtube\.com\/embed\/aqz-KE-bpKQ\?rel=0" href="https:\/\/www\.youtube\.com\/embed\/aqz-KE-bpKQ\?rel=0" style="[^"]*width:560px;max-width:100%;aspect-ratio:560 \/ 315[^"]*"><img src="https:\/\/see\.org\/api\/see\/asset\/picture-\d+" alt="\[ PLAYER: www\.youtube\.com\/embed\/aqz-KE-bpKQ \]"[^>]*><\/a>$/, p.html);
+has('picture', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg');
+assert.ok(!p.html.includes('evil.org'), "a page's own data-see-player goes");
+p = write('<iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" width="100%"></iframe>');
+assert.match(p.html, /width:100%;max-width:100%;aspect-ratio:16 \/ 9/, 'a player with no size of its own is the width of its place, 16 by 9');
+p = write('<iframe src="https://player.vimeo.com/video/76979871" width="640" height="360"></iframe>');
+assert.match(p.html, /^<a data-see-frame data-see-player="https:\/\/player\.vimeo\.com\/video\/76979871"[^>]*>\[ PLAYER: player\.vimeo\.com\/video\/76979871 \]<\/a>$/, p.html);
+assert.ok(!signed.some((each) => /vimeo/.test(each[1])), 'no still is made up for a player that has none');
+p = write('<div data-see-player="https://evil.org/x.mp4"><p>x</p></div>');
+assert.ok(!p.html.includes('data-see-player'), 'nor anywhere else on the page');
 // A frameset's frames are named by where they go, a line each, so the menu and the main page read apart.
 p = write('<frameset cols="200,*"><frame src="/menu" name="menu"><frame src="/main/' + 'x'.repeat(60) + '"></frameset>');
 assert.ok(p.html.includes('<a data-see-frame href="https://news.seeing.org/menu" style="display:block">[ FRAME: news.seeing.org/menu ]</a>'), p.html);

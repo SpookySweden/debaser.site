@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { SeenDocument } from '../../lib/seeing/engine';
-import { FRAME_SANDBOX, frameDocument, isSelector, readFrameMessage, type FrameAnswer, type FrameArt, type FrameDress, type FrameFind, type FrameMessage, type FrameScroll, type FrameTools } from '../../lib/seeing/frame';
+import { FRAME_SANDBOX, frameDocument, isSelector, readFrameMessage, type FrameAnswer, type FrameArt, type FrameDress, type FrameFind, type FrameMessage, type FrameRoomSaid, type FrameScroll, type FrameTools } from '../../lib/seeing/frame';
 import type { Lens, LensSettings } from '../../lib/seeing/lenses/lens';
 import { reach, sealFiles } from '../../lib/seeing/server-engine';
 import { billboards, openBillboard } from '../../lib/seeing/billboards';
@@ -29,6 +29,8 @@ type Props = {
   /** Something the page tried that isn't done here, for the status line. */
   onNotice: (words: string) => void;
   onRestricted: (count: number) => void;
+  /** A `+ ROOM` key pressed in the page (stage 3): what to send, and the words for the key. Absent: the press is not heard. */
+  onRoomKey?: (address: string) => Promise<{ words: string; fault: boolean }>;
 };
 
 export type Told = Extract<FrameMessage, { see: 'point' | 'census' | 'erase' | 'pointer' | 'scroll' | 'media' | 'select' }>;
@@ -62,7 +64,7 @@ function justPressed(frame: HTMLIFrameElement | null): boolean {
  * The frame a page is drawn in (`app/lib/seeing/frame.ts` says what it may do). Drawn anew for each page and each form of it; a change of
  * lens, theme or reader's settings only sends a new stylesheet in, so the page stays where it was scrolled to.
  */
-export default function SeeingViewport({ document: page, lens, settings, tools, erased, lit = null, bring = null, scrollerRef, onTold, onOpen, onNotice, onRestricted }: Props) {
+export default function SeeingViewport({ document: page, lens, settings, tools, erased, lit = null, bring = null, scrollerRef, onTold, onOpen, onNotice, onRestricted, onRoomKey }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   // Made once for this drawing of the page (the caller gives each its own key), so nothing that changes later reloads it.
   const [source] = useState(() => {
@@ -79,10 +81,10 @@ export default function SeeingViewport({ document: page, lens, settings, tools, 
   });
   const [ready, setReady] = useState(false);
   // What the page in front says is heard by one listener for as long as it is drawn: what it calls may change, what it asked for must not stop.
-  const calls = useRef({ onOpen, onNotice, onRestricted, onTold });
+  const calls = useRef({ onOpen, onNotice, onRestricted, onTold, onRoomKey });
   useEffect(() => {
-    calls.current = { onOpen, onNotice, onRestricted, onTold };
-  }, [onOpen, onNotice, onRestricted, onTold]);
+    calls.current = { onOpen, onNotice, onRestricted, onTold, onRoomKey };
+  }, [onOpen, onNotice, onRestricted, onTold, onRoomKey]);
   const theme = themeById(useSyncExternalStore(subscribeToTheme, themeState, themeState).id);
 
   useEffect(() => {
@@ -97,7 +99,7 @@ export default function SeeingViewport({ document: page, lens, settings, tools, 
       }
     };
     // The frame has no origin to name ('null'), so '*'. What is sent is the page's own: files it asked for, and colours.
-    const tell = (message: FrameAnswer | FrameArt, moved: Transferable[] = []) => {
+    const tell = (message: FrameAnswer | FrameArt | FrameRoomSaid, moved: Transferable[] = []) => {
       if (!leaving.signal.aborted) inner()?.postMessage(message, '*', moved);
     };
     const hear = (event: MessageEvent) => {
@@ -133,6 +135,15 @@ export default function SeeingViewport({ document: page, lens, settings, tools, 
         case 'form':
           calls.current.onNotice('FORMS THAT SEND ARE NOT SENT FROM HERE: OPEN THE SOURCE');
           return;
+        case 'room-key': {
+          // Only as the reader's own press: a page can say it too. And only what the tray already holds is sent (the caller looks).
+          const send = calls.current.onRoomKey;
+          if (send === undefined) return;
+          const { address } = message;
+          if (!justPressed(frame.current)) tell({ see: 'room-said', address, words: 'PRESS THE KEY ITSELF.', fault: true });
+          else void send(address).then((said) => tell({ see: 'room-said', address, ...said }));
+          return;
+        }
         case 'art':
           if (justPressed(frame.current)) void billboards().then((pieces) => openBillboard(pieces[message.index] ?? null));
           return;
@@ -190,7 +201,7 @@ export default function SeeingViewport({ document: page, lens, settings, tools, 
     const shown = lit === null || !isSelector(lit) ? '' : `\n${lit}{outline:3px solid ${theme.tokens.bubble}!important;outline-offset:-3px!important}`;
     const pointed = tools.erase ? `\n[data-see-pointed]{outline:3px solid ${theme.tokens['bubble-pale']}!important;outline-offset:-3px!important;cursor:crosshair!important}` : '';
     const marks = tools.marks === undefined ? '' : `\n::highlight(see-marks){background-color:${theme.tokens.bubble};color:${theme.tokens['ink-plate']}}`;
-    const dress: FrameDress = { see: 'dress', css: `${lens.css(look)}${gone}${shown}${pointed}${marks}`, tools: { ...lens.tools?.(look), ...tools, ...(bring !== null && isSelector(bring.at) ? { reach: bring } : {}) } };
+    const dress: FrameDress = { see: 'dress', css: `${lens.css(look)}${gone}${shown}${pointed}${marks}`, tools: { ...lens.tools?.(look), ...tools, ...(bring !== null && isSelector(bring.at) ? { reach: bring } : {}), ...(tools.roomKeys !== undefined ? { roomKeys: { ...tools.roomKeys, ink: theme.tokens.ink, paper: theme.tokens.paper, face } } : {}) } };
     try {
       frame.current?.contentWindow?.frames[0]?.postMessage(dress, '*');
     } catch {

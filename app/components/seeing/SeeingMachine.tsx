@@ -27,7 +27,10 @@ import { follow, joinTogether, lead, leadTo, stopLeading, subscribeToTogether, t
 import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
 import { subscribeToWatchWindow, watchWindowState } from '../../lib/watch/watch-window';
 import { shortName } from '../../lib/seeing/address';
-import { trayOf } from '../../lib/seeing/media';
+import { trayItemAt, trayOf } from '../../lib/seeing/media';
+import { hostOfAddress, roomKeysOff, roomKeysOffOnServer, roomKeysOn, subscribeToRoomKeys } from '../../lib/seeing/room-keys';
+import { sendFind } from '../../lib/seeing/send-find';
+import { subscribeToTrayPlace, trayPlace, trayPlaceOnServer } from '../../lib/seeing/tray-place';
 import { dialOf, dialTo } from '../../lib/seeing/time';
 import { addTab, canGoBack, canGoForward, closeTab, frontTab, showTab, step, stopOf, TABS_MOST, visit, withDraft, withAddress, withLens, withTitle, type Tabs } from '../../lib/seeing/tabs';
 import { changeTabs, freshId, letTabsGo, openTabsOf, seeingTabs, seeingTabsOnServer, subscribeToSeeingTabs } from '../../lib/seeing/tabs-store';
@@ -780,6 +783,17 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   // The door (`doors.ts`, mediaOnPage): the rest of the site reads this page's finds from there, never from this page.
   useEffect(() => tellMediaOnPage(mediaPage === '' ? null : mediaPage, ownTray), [mediaPage, ownTray]);
   useEffect(() => () => tellMediaOnPage(null, []), []);
+  // The + ROOM keys inside the house's copy (stage 3): a press sends the find where the tray's line says, unless the reader took the
+  // keys away on this site. Only a find this page's tray holds is ever sent, whatever address the page names.
+  const placeNow = useSyncExternalStore(subscribeToTrayPlace, trayPlace, trayPlaceOnServer) ?? 'queue';
+  const keysOff = useSyncExternalStore(subscribeToRoomKeys, roomKeysOff, roomKeysOffOnServer);
+  const keysHost = address === null ? null : hostOfAddress(address);
+  const roomKeysHere = keysHost !== null && roomKeysOn(keysOff, keysHost) ? placeNow : null;
+  const userId = owner.id;
+  const onRoomKey = useCallback(async (at: string) => {
+    const item = trayItemAt(tray, at);
+    return item === null ? { words: "NOT IN THIS PAGE'S MEDIA.", fault: true } : sendFind(item, trayPlace() ?? 'queue', userId);
+  }, [tray, userId]);
   const ownWatching = now.state === 'elsewhere' && tab.lens === 'watchers';
   const [ownWatchers, setOwnWatchers] = useState<{ at: string; hosts: { host: string; count: number }[] | null } | null>(null);
   useEffect(() => {
@@ -1235,7 +1249,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
           />
         ) : null}
         {seen !== null ? (
-          <SeeingStage key={key} drawing={key} part={partOf(address)} document={seen} lens={tab.lens} settings={settings} seam={seam} loupe={loupe} erasing={erasing} erased={erased} onErase={onErase} onOpen={go} onNotice={setNotice} onRestricted={onRestricted} onMedia={onMedia} onSelect={outside ? onSelect : null} onPlace={leading && outside ? onPlace : null} moverRef={moverRef} marks={marks} finderRef={finderRef} graffiti={page} drawn={drawing && outside} />
+          <SeeingStage key={key} drawing={key} part={partOf(address)} document={seen} lens={tab.lens} settings={settings} seam={seam} loupe={loupe} erasing={erasing} erased={erased} onErase={onErase} onOpen={go} onNotice={setNotice} onRestricted={onRestricted} onMedia={onMedia} onSelect={outside ? onSelect : null} onPlace={leading && outside ? onPlace : null} moverRef={moverRef} marks={marks} finderRef={finderRef} graffiti={page} drawn={drawing && outside} roomKeys={roomKeysHere} onRoomKey={onRoomKey} />
         ) : address === null ? (
           <SeeingStart good={memory.good} ownEye={extension === 'current'} onGo={go} />
         ) : now.state === 'elsewhere' ? (
@@ -1304,7 +1318,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         ) : null}
         {keeping && outside && seen !== null ? <SeeingKeep key={`keep ${key}`} address={address} owner={owner} selected={selected.key === key ? selected.text : ''} onOpen={go} onClose={() => setKeeping(false)} /> : null}
         {/* (The start, the refusal and the busy view each fill what the tray leaves, so it needs no spacer.) */}
-        {trayOpen && (seen !== null || sent.length > 0 || ownHref !== null) ? <SeeingTray items={ownTray} /> : null}
+        {trayOpen && (seen !== null || sent.length > 0 || ownHref !== null) ? <SeeingTray items={ownTray} keysSite={ownHref === null ? keysHost : null} /> : null}
       </div>
 
       <p role="status" className={`my-1 max-w-full truncate tabular-nums ${fault ? FAULT : 'text-label text-ink'}`} data-seeing-status>

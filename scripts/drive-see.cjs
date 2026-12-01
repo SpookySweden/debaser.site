@@ -706,6 +706,8 @@ function fixture() {
     '/hostile': ['text/html', HOSTILE],
     '/blank': ['text/html', '<!doctype html><title>Blank</title><div id="root"></div><script>import("/never.js")</script>'],
     '/void': ['text/html', ''],
+    // SPEC-browser-hooked-in.md stage 3: two big players for the + ROOM keys, and a small one that gets none.
+    '/players': ['text/html', '<title>Players</title><h1>Players</h1><iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ" width="640" height="360"></iframe><p>Between.</p><video src="/clip.mp4" poster="/a.png" width="640" height="360" controls></video><video src="/small.mp4" width="160" height="90"></video><p>End.</p>'],
     '/long': ['text/html', `<title>Long</title><h1>Top</h1>${'<p>filler</p>'.repeat(200)}<h2 id="end">End</h2>${'<p>after</p>'.repeat(40)}`],
     '/moment': ['text/html', '<title>Just a moment...</title><h1>Checking your browser before accessing the site</h1><p>This takes a few seconds.</p>'],
     '/quiet': ['text/html', '<title>Quiet</title><h1>Quiet</h1><noembed><link rel="preconnect" href="http://127.0.0.1:4568/"><input type=password id=a></noembed><noframes><link rel="preconnect" href="http://127.0.0.1:4568/"></noframes><svg><style><p><link rel=preconnect href="http://127.0.0.1:4568/"><input type=password id=b></style></svg><xmp><link rel=preconnect href="http://127.0.0.1:4568/"></xmp><svg><script><p><link rel=preconnect href="http://127.0.0.1:4568/"></script></svg><math><mtext><style><img src=x></style></mtext></math><noscript><link rel=preconnect href="http://127.0.0.1:4568/"></noscript><link rel=preconnect href="http://127.0.0.1:4568/">'],
@@ -1042,6 +1044,87 @@ async function eye(browser) {
     await go(page, `${SITE}/moment`);
     await page.locator('[data-seeing-botcheck]').waitFor({ timeout: 15000 });
     ok(/OWN EYE/.test(await page.locator('[data-seeing-botcheck]').innerText()), "a site's check that a person is asking is said to be one, with where it can be done");
+    await context.close();
+  } finally {
+    net.close();
+  }
+}
+
+/* --- BROWSER HOOKED IN, stage 3 (SPEC-browser-hooked-in.md): the + ROOM key on a page's own players ------------------- */
+async function roomkeys(browser) {
+  const net = await fixture();
+  try {
+    const { context, page } = await open(browser, { as: ANN, width: 1600, height: 1000 });
+    await context.route(/^https:\/\/i\.ytimg\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGM4IScnd0KOQQ5MAwAcfgQRJw0IOAAAAABJRU5ErkJggg==', 'base64') }));
+    await machine(page);
+    const site = `https://r${Date.now()}.seeing-fixture.org`;
+    await go(page, `${site}/players`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    const keys = inside(page).locator('see-room-key');
+    await page.waitForFunction(() => true);
+    const count = async (want) => {
+      for (let i = 0; i < 40 && (await keys.count()) !== want; i += 1) await page.waitForTimeout(250);
+      return keys.count();
+    };
+    ok((await count(2)) === 2, 'a + ROOM key on each big player the house drew, none on the small one');
+    const seen = await (await frameOf(page)).evaluate(() => {
+      const all = [...document.querySelectorAll('see-room-key')];
+      const player = document.querySelector('[data-see-player]').getBoundingClientRect();
+      const first = all[0].getBoundingClientRect();
+      return {
+        words: all.map((each) => each.textContent),
+        inBody: document.querySelectorAll('body see-room-key').length,
+        addresses: all.map((each) => each.getAttribute('data-address')),
+        onCorner: first.top >= player.top && first.top < player.top + 40 && first.right <= player.right && first.right > player.right - 40,
+        title: all[0].title,
+      };
+    });
+    ok(seen.words.every((each) => each === '+ ROOM') && seen.inBody === 0, `each says + ROOM, and stands outside the page's body (${JSON.stringify(seen.words)})`);
+    ok(seen.addresses[0] === 'https://www.youtube.com/embed/aqz-KE-bpKQ' && seen.addresses[1] === `${site}/clip.mp4`, `on the YouTube player and the page's own video (${seen.addresses})`);
+    ok(seen.onCorner, 'on the player\'s top right corner');
+    ok(/adds this to the queue/.test(seen.title), 'and says a press queues it, as the tray\'s line does to begin with');
+
+    // A page that says its key was pressed has not been: nothing is sent.
+    await (await frameOf(page)).evaluate(() => parent.parent.postMessage({ see: 'room-key', address: 'https://www.youtube.com/embed/aqz-KE-bpKQ' }, '*'));
+    await page.waitForFunction(() => true);
+    await inside(page).locator('see-room-key', { hasText: 'PRESS THE KEY ITSELF.' }).waitFor({ timeout: 10000 });
+    ok(true, 'a key the page says was pressed answers PRESS THE KEY ITSELF, and nothing goes');
+
+    // One real press: queued, said on the key, and the player's own link is not followed.
+    await keys.first().click();
+    await inside(page).locator('see-room-key', { hasText: /✓/ }).waitFor({ timeout: 15000 });
+    const answered = await keys.first().innerText();
+    ok(/QUEUE ✓|ON YOUR LIST/.test(answered), `one press on the key queues it, and the key says so (${answered})`);
+    ok((await page.locator('[data-seeing-address]').inputValue()).includes('/players'), 'the press is the key\'s, not the player\'s link under it');
+
+    // The tray says what the keys do, and takes them off this site.
+    await page.locator('[data-seeing-media-key]').click();
+    const line = page.locator('[data-tray-room-keys]');
+    ok((await line.getAttribute('data-tray-room-keys')) === 'on' && /\+ ROOM KEYS ON THE PAGE'S PLAYERS/.test(await line.innerText()), 'the MEDIA tray says the keys are on');
+    await page.locator('[data-tray-room-keys-switch]').click();
+    ok((await count(0)) === 0, 'NONE ON THIS SITE takes them away');
+    ok(new RegExp(`NO \\+ ROOM KEYS ON ${site.slice(8).toUpperCase().replace(/\./g, '\\.')}`).test(await line.innerText()), 'and the line says which site');
+    await page.reload();
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    await page.waitForTimeout(2000);
+    ok((await keys.count()) === 0, 'remembered after a reload');
+    await page.locator('[data-seeing-media-key]').click();
+    await page.locator('[data-tray-room-keys-switch]').click();
+    ok((await count(2)) === 2, 'PUT THEM BACK brings them back');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(OUT, 'room-keys-page.png') });
+    await page.locator('[data-tray-place-switch]').click();
+    await page.waitForTimeout(800);
+    ok(/plays this in your room now/.test(await keys.first().getAttribute('title')), 'and a key\'s words follow the tray\'s place');
+    await page.locator('[data-tray-place-switch]').click();
+    await page.locator('[data-seeing-media-key]').click();
+
+    // The built-in pages are not a site: no keys there.
+    await go(page, 'see:test');
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    await page.waitForTimeout(1500);
+    ok((await keys.count()) === 0, 'no keys on the built-in pages');
+    await page.screenshot({ path: join(OUT, 'room-keys.png') });
     await context.close();
   } finally {
     net.close();
@@ -2305,7 +2388,7 @@ async function fullpage(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['lenses', lenses], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['lenses', lenses], ['roomkeys', roomkeys], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && ONLY !== name) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);

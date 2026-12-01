@@ -31,6 +31,7 @@ export const HOOK = String.raw`(function (config) {
     else if (data.see === 'find' && typeof data.index === 'number') { mark(Array.isArray(tools.marks) ? tools.marks : []); if (marked[data.index]) find_(marked[data.index]); event.stopImmediatePropagation(); }
     else if (data.see === 'scrollTo' && typeof data.y === 'number') { scrollTo_(data); event.stopImmediatePropagation(); }
     else if (data.see === 'art' && Array.isArray(data.pieces)) { hang(data.pieces); event.stopImmediatePropagation(); }
+    else if (data.see === 'room-said' && typeof data.address === 'string' && typeof data.words === 'string') { roomSaid[data.address] = { words: data.words.slice(0, 120), fault: data.fault === true }; roomKeys.forEach(function (key) { if (key.getAttribute('data-address') === data.address) dressKey(key); }); event.stopImmediatePropagation(); }
   }, true);
 
   /* --- lens tools ---------------------------------------------------------------------------------------------------
@@ -196,7 +197,7 @@ export const HOOK = String.raw`(function (config) {
   }, true);
   document.documentElement.addEventListener('mouseleave', function () { if (tools.pointer) say({ see: 'pointer', x: -9000, y: -9000 }); });
   window.addEventListener('click', function (event) {
-    if (!tools.erase || !event.isTrusted || !(event.target instanceof Element)) return;
+    if (!tools.erase || !event.isTrusted || !(event.target instanceof Element) || event.target.closest('see-room-key')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     var selector = selectorOf(event.target);
@@ -278,6 +279,7 @@ export const HOOK = String.raw`(function (config) {
     undye(); undither(); unstrip();
     tools = next;
     if (reachTo !== null) bringIntoSight(reachTo);
+    placeKeysSoon([60, 1500, 4000]);
     clearTimeout(again);
     var run = function () {
       if (tools.dye) dyeAll(tools.dye.dyes.map(hexOf), hexOf(tools.dye.paper));
@@ -289,7 +291,7 @@ export const HOOK = String.raw`(function (config) {
   }
   // What a page puts in later is dressed too, in a while, not at once.
   new MutationObserver(function (changes) {
-    if (!(tools.dye || tools.strips || tools.pictures) || !changes.some(function (change) { return change.addedNodes.length > 0 && !(change.addedNodes[0] instanceof Element && change.addedNodes[0].localName === 'see-strip'); })) return;
+    if (!(tools.dye || tools.strips || tools.pictures) || !changes.some(function (change) { return change.addedNodes.length > 0 && !(change.addedNodes[0] instanceof Element && /^see-(?:strip|room-key)$/.test(change.addedNodes[0].localName)) && !(change.target instanceof Element && change.target.localName === 'see-room-key'); })) return;
     clearTimeout(again);
     again = setTimeout(function () {
       if (tools.dye) { undye(); dyeAll(tools.dye.dyes.map(hexOf), hexOf(tools.dye.paper)); }
@@ -385,6 +387,74 @@ export const HOOK = String.raw`(function (config) {
       used += 1;
     }
   }
+
+  /* --- + ROOM ------------------------------------------------------------------------------------------------------
+     A key on the corner of each big video or player the house drew (SPEC-browser-hooked-in.md, stage 3): always shown, one press sends that
+     find where the MEDIA tray's line says. Ours, put outside the page's body, so no lens, GLASS or X-RAY takes it for the page's. What a
+     press sends is only an address: the site sends a find only if its tray already holds it, and only on the reader's press. */
+  // The site's own colours and face, as it sends them: anything else is not written into a style.
+  var roomKeys = [], roomSaid = {}, roomTimers = [], COLOUR = /^#[0-9a-f]{6}$/i, FACE = /^[\w\s"',.-]{1,200}$/;
+  function mediaAddress(element) {
+    var own = element.getAttribute('data-see-player') || element.getAttribute('data-see-media');
+    if (own) return own;
+    var source = element.querySelector('source[data-see-media]');
+    return source ? source.getAttribute('data-see-media') || '' : '';
+  }
+  function dressKey(key) {
+    var look = tools.roomKeys, address = key.getAttribute('data-address'), said = roomSaid[address] || null;
+    var ink = COLOUR.test(look.ink) ? look.ink : 'CanvasText', paper = COLOUR.test(look.paper) ? look.paper : 'Canvas';
+    var fault = said !== null && said.fault, right = Number(key.getAttribute('data-right')), wide = Number(key.getAttribute('data-wide'));
+    key.textContent = said !== null ? said.words : '+ ROOM';
+    key.title = (look.place === 'play' ? 'A press plays this in your room now' : 'A press adds this to the queue, after what is waiting') + ': the MEDIA tray says which, and changes it.';
+    key.setAttribute('style', 'all:initial!important;position:absolute!important;z-index:2147483647!important;display:block!important;box-sizing:border-box!important;max-width:' + wide + 'px!important;padding:2px 6px!important;border:2px solid ' + ink + '!important;background:' + (fault ? ink : paper) + '!important;color:' + (fault ? paper : ink) + '!important;font-weight:bold!important;font-size:12px!important;line-height:1.4!important;' + (FACE.test(look.face) ? 'font-family:' + look.face + '!important;' : '') + 'white-space:normal!important;cursor:pointer!important;left:0!important;top:' + key.getAttribute('data-top') + 'px!important');
+    key.style.setProperty('left', Math.max(0, right - key.offsetWidth) + 'px', 'important');
+  }
+  function placeKeys() {
+    roomKeys.forEach(function (key) { key.remove(); });
+    roomKeys = [];
+    if (!tools.roomKeys || !document.body) return;
+    var found = document.querySelectorAll('video, audio, [data-see-player]');
+    for (var i = 0; i < found.length && roomKeys.length < 20; i += 1) {
+      var element = found[i], address = mediaAddress(element), box = element.getBoundingClientRect();
+      // Big ones only: a small player is the tray's, and a key on it would cover its own controls.
+      if (!/^https?:\/\//i.test(address) || box.width < 200 || box.height < 90) continue;
+      var key = document.createElement('see-room-key');
+      key.setAttribute('role', 'button');
+      key.setAttribute('tabindex', '0');
+      key.setAttribute('data-address', address);
+      key.setAttribute('data-right', String(Math.round(box.right + window.scrollX - 6)));
+      key.setAttribute('data-top', String(Math.round(box.top + window.scrollY + 6)));
+      key.setAttribute('data-wide', String(Math.round(box.width - 12)));
+      document.documentElement.appendChild(key);
+      dressKey(key);
+      roomKeys.push(key);
+    }
+  }
+  function placeKeysSoon(waits) {
+    roomTimers.forEach(clearTimeout);
+    roomTimers = waits.map(function (wait) { return setTimeout(placeKeys, wait); });
+  }
+  function pressKey(event) {
+    var key = event.target instanceof Element ? event.target.closest('see-room-key') : null;
+    if (!key || !event.isTrusted || (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var address = key.getAttribute('data-address');
+    roomSaid[address] = { words: 'SENDING...', fault: false };
+    dressKey(key);
+    say({ see: 'room-key', address: address });
+  }
+  window.addEventListener('click', pressKey, true);
+  window.addEventListener('keydown', pressKey, true);
+  window.addEventListener('resize', function () { if (tools.roomKeys) placeKeysSoon([150]); });
+  // A page that puts players in later, or moves them: placed again, in a while. Our own keys coming and going are not news. Once per while,
+  // not put off by each change, or a page that never stops changing would never have its keys.
+  var roomLater = 0;
+  new MutationObserver(function (changes) {
+    if (!tools.roomKeys || roomLater || changes.every(function (change) { return ownKey(change.target) || (Array.prototype.every.call(change.addedNodes, ownKey) && Array.prototype.every.call(change.removedNodes, ownKey)); })) return;
+    roomLater = setTimeout(function () { roomLater = 0; placeKeys(); }, 700);
+  }).observe(document, { childList: true, subtree: true });
+  function ownKey(node) { return node instanceof Element && node.localName === 'see-room-key'; }
 
   function ready() { say({ see: 'ready', ads: document.querySelectorAll('[data-see-ad]').length > 0 }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();

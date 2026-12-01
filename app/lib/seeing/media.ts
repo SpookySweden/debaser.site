@@ -29,6 +29,17 @@ export function lengthText(seconds: number): string {
   return hours > 0 ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`;
 }
 
+/**
+ * The tray's find at an address a page names (the `+ ROOM` key inside it, stage 3), read the way the tray read it; null when the tray
+ * has no such find, or only one that plays on its own page. A page can name any address: only what the tray already holds is sent.
+ */
+export function trayItemAt(items: readonly TrayItem[], address: string): (TrayItem & { rung: 1 | 2 }) | null {
+  const verdict = recognizeLink(address);
+  const key = verdict.ok ? verdict.link.url : address;
+  const item = items.find((each) => each.key === key);
+  return item !== undefined && item.rung !== 5 ? item : null;
+}
+
 export function trayOf(found: readonly FoundMedia[]): TrayItem[] {
   const items: TrayItem[] = [];
   const seen = new Set<string>();

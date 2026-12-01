@@ -82,12 +82,20 @@ export type FrameTools = {
   select?: true;
   /** X-RAY: a row pressed or reached by the keyboard brings its part into sight; `n` counts the presses, so a second press brings it back. */
   reach?: { at: string; n: number };
+  /**
+   * The `+ ROOM` key on each big video or player (SPEC-browser-hooked-in.md, stage 3): drawn in the theme's ink and paper (the drawing
+   * puts them in), saying where a press sends it (the tray's remembered place). Absent: no keys (the site's switch is off, or this drawing
+   * is a second one).
+   */
+  roomKeys?: { place: 'play' | 'queue'; ink?: string; paper?: string; face?: string };
 };
 export type FrameDress = { see: 'dress'; css: string; tools: FrameTools };
 export type FrameScroll = { see: 'scrollTo'; x: number; y: number; whole: number };
 /** A marked passage brought into sight. */
 export type FrameFind = { see: 'find'; index: number };
 export type FrameArt = { see: 'art'; pieces: { src: string; title: string }[] };
+/** What a `+ ROOM` press did, written on the key for that address. */
+export type FrameRoomSaid = { see: 'room-said'; address: string; words: string; fault: boolean };
 export type FrameAnswer =
   | { see: 'answer'; id: number; ok: true; addresses: (string | null)[] }
   | { see: 'answer'; id: number; ok: true; status: number; type: string; url: string; body: ArrayBuffer }
@@ -112,6 +120,8 @@ export type FrameMessage =
   | { see: 'select'; text: string }
   | { see: 'pointer'; x: number; y: number }
   | { see: 'scroll'; x: number; y: number; whole: number }
+  /** A `+ ROOM` key pressed: the address it stands on. Only a find the tray already holds is ever sent, and only on the reader's press. */
+  | { see: 'room-key'; address: string }
   | { see: 'ask'; id: number; address: string }
   | { see: 'seal'; id: number; files: { address: string; kind: string }[] };
 
@@ -208,6 +218,8 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
       return isPlace(x) && isPlace(y) ? { see, x, y } : null;
     case 'scroll':
       return isPlace(x) && isPlace(y) && isPlace(whole) ? { see, x, y, whole } : null;
+    case 'room-key':
+      return isAddress(address) && /^https?:\/\//i.test(address) ? { see, address } : null;
     case 'ask':
       return isCount(id) && isAddress(address) ? { see, id, address } : null;
     case 'seal': {

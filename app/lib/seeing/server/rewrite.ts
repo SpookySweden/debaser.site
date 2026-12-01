@@ -9,7 +9,7 @@ import type { FoundMedia, Watcher } from '../engine';
 import { rewriteCss } from './css';
 import { decodeEntities, escapeValue, tokensOf, valueOf, writeStart, type Attribute } from './html';
 import type { AssetKind } from './assets';
-import { createMediaFinder, isMediaLink } from './media';
+import { createMediaFinder, isMediaLink, youtubeStill } from './media';
 import { rewriteImports, rewriteLocation } from './modules';
 import { watcherAt } from './watchers-list';
 
@@ -35,7 +35,7 @@ export type Rewritten = {
 /** Elements that are taken out. */
 const GONE = new Set(['base', 'object', 'embed', 'applet', 'portal', 'fencedframe', 'param', 'frameset', 'noembed', 'noframes']);
 /** Attributes that do nothing here but reach out, or bind a file to its first bytes. */
-const DROPPED = new Set(['integrity', 'crossorigin', 'nonce', 'ping', 'srcdoc', 'manifest', 'autofocus', 'http-equiv', 'attributionsrc', 'fetchpriority', 'referrerpolicy', 'target', 'download', 'csp', 'is', 'formaction', 'formtarget', 'formmethod', 'background-src', 'lowsrc', 'dynsrc', 'codebase', 'archive', 'classid', 'data-see-ad', 'data-see-waiting', 'data-see-dead', 'data-see-frame', 'imagesrcset', 'imagesizes', 'profile', 'longdesc', 'cite', 'itemid']);
+const DROPPED = new Set(['integrity', 'crossorigin', 'nonce', 'ping', 'srcdoc', 'manifest', 'autofocus', 'http-equiv', 'attributionsrc', 'fetchpriority', 'referrerpolicy', 'target', 'download', 'csp', 'is', 'formaction', 'formtarget', 'formmethod', 'background-src', 'lowsrc', 'dynsrc', 'codebase', 'archive', 'classid', 'data-see-ad', 'data-see-waiting', 'data-see-dead', 'data-see-frame', 'data-see-player', 'imagesrcset', 'imagesizes', 'profile', 'longdesc', 'cite', 'itemid']);
 /** A drawing's animations, which can set any attribute of what they animate. */
 const SMIL = new Set(['animate', 'set', 'animatemotion', 'animatetransform', 'animatecolor']);
 const STYLESHEET =/(?:^|\s)stylesheet(?:\s|$)/i;
@@ -230,7 +230,19 @@ export function rewritePage(html: string, address: string, sign: Sign, scripts: 
       } else {
         // Named by where it goes, so a frameset's menu and main page read apart; a frameset's frames each take a line.
         const path = url.pathname === '/' ? '' : url.pathname.length > 40 ? `${url.pathname.slice(0, 39)}…` : url.pathname;
-        out += `<a data-see-frame href="${escapeValue(url.href)}"${name === 'frame' ? ' style="display:block"' : ''}>[ FRAME: ${escapeValue(url.hostname + path)} ]</a>`;
+        if (name === 'iframe' && isMediaLink(url.href)) {
+          // A video player (SPEC-browser-hooked-in.md, stage 3): a box at its size with its still, signed like any picture, for the + ROOM
+          // key to stand on. Pressed, it opens the player's page, as the FRAME link did.
+          const size = (text: string | null) => (text !== null && /^\d{1,4}$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null);
+          const [width, height] = [size(value('width')), size(value('height'))];
+          const still = youtubeStill(url.href);
+          const picture = still === null ? null : mediaPicture(still);
+          const words = `[ PLAYER: ${url.hostname + path} ]`;
+          const shape = `display:block;box-sizing:border-box;width:${width === null ? '100%' : `${width}px`};max-width:100%;aspect-ratio:${width !== null && height !== null ? `${width} / ${height}` : '16 / 9'};overflow:hidden`;
+          out += `<a data-see-frame data-see-player="${escapeValue(url.href)}" href="${escapeValue(url.href)}" style="${escapeValue(shape)}">`;
+          out += picture === null ? escapeValue(words) : `<img src="${escapeValue(picture)}" alt="${escapeValue(words)}" style="display:block;width:100%;height:100%;object-fit:cover">`;
+          out += '</a>';
+        } else out += `<a data-see-frame href="${escapeValue(url.href)}"${name === 'frame' ? ' style="display:block"' : ''}>[ FRAME: ${escapeValue(url.hostname + path)} ]</a>`;
       }
       continue;
     }

@@ -3,9 +3,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import { lengthText, type TrayItem } from '../../lib/seeing/media';
 import { setTrayPlace, subscribeToTrayPlace, trayPlace, trayPlaceOnServer, type TrayPlace } from '../../lib/seeing/tray-place';
-import { probeVideoLink } from '../../lib/watch/links';
-import { playInMainRoom } from '../../lib/watch/main-room-play';
-import { addToMyQueue, NO_ROOM_YET, queueIsALiveRoom } from '../../lib/watch/my-queue';
+import { roomKeySite, roomKeysOff, roomKeysOffOnServer, roomKeysOn, setRoomKeys, subscribeToRoomKeys } from '../../lib/seeing/room-keys';
+import { sendFind } from '../../lib/seeing/send-find';
 import { PLATE, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
 import { useAuth } from '../AuthProvider';
@@ -21,8 +20,10 @@ const FIRST_ROWS = 6;
  * kind's mark where there is none), and a press on the picture sends it where the last key pressed did: the place is remembered on
  * this device and said at the top. Titles are a page's words, drawn as words.
  */
-export default function SeeingTray({ items }: { items: readonly TrayItem[] }) {
+export default function SeeingTray({ items, keysSite = null }: { items: readonly TrayItem[]; keysSite?: string | null }) {
   const remembered = useSyncExternalStore(subscribeToTrayPlace, trayPlace, trayPlaceOnServer);
+  const keysOff = useSyncExternalStore(subscribeToRoomKeys, roomKeysOff, roomKeysOffOnServer);
+  const keysOn = keysSite !== null && roomKeysOn(keysOff, keysSite);
   const place: TrayPlace = remembered ?? 'queue';
   const [all, setAll] = useState(false);
   const [top, ...rest] = items;
@@ -48,6 +49,21 @@ export default function SeeingTray({ items }: { items: readonly TrayItem[] }) {
               {other === 'play' ? '▶ PLAY INSTEAD' : '+ QUEUE INSTEAD'}
             </button>
           </p>
+          {keysSite !== null ? (
+            // The + ROOM keys on the page's big players (stage 3) do what that line says; a site that should have none is switched here.
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" data-tray-room-keys={keysOn ? 'on' : 'off'}>
+              <span>{keysOn ? '+ ROOM KEYS ON THE PAGE\'S PLAYERS' : `NO + ROOM KEYS ON ${roomKeySite(keysSite).toUpperCase()}`}</span>
+              <button
+                type="button"
+                className={PLATE}
+                onClick={() => setRoomKeys(keysSite, !keysOn)}
+                data-tray-room-keys-switch
+                {...explain(keysOn ? 'Takes the + ROOM keys off the players on this site\'s pages.' : 'Puts the + ROOM keys back on the players on this site\'s pages.', 'For a site where a key would be in the way. Remembered on this device, for this site only.')}
+              >
+                {keysOn ? 'NONE ON THIS SITE' : 'PUT THEM BACK'}
+              </button>
+            </p>
+          ) : null}
           <ul>
             <TrayRow key={top.key} item={top} place={place} big />
             {shown.map((item) => (
@@ -106,39 +122,16 @@ function TrayRow({ item, place, big }: { item: TrayItem; place: TrayPlace; big: 
   /** Where the last press sent it: said on the answer, so what the press did can be read back. */
   const [went, setWent] = useState<TrayPlace | null>(null);
 
-  /** A file is proved in this browser first; a platform's own player needs no proof. */
-  const proved = async (): Promise<boolean> => {
-    if (item.rung !== 2 || item.link.kind === 'audio') return item.rung !== 5;
-    if (item.link.kind !== 'file') return true;
-    const refusal = await probeVideoLink(item.link.url);
-    if (refusal === null) return true;
-    setSaid({ words: refusal, fault: true });
-    return false;
-  };
-  const run = async (work: () => Promise<void> | void) => {
-    setBusy(true);
-    setSaid(null);
-    try {
-      if (await proved()) await work();
-    } catch (failure) {
-      setSaid({ words: failure instanceof Error ? failure.message : 'SOMETHING WENT WRONG.', fault: true });
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The same send as the + ROOM key inside a page (send-find.ts): a file proved first, then the room or the queue.
   const go = (to: TrayPlace, remember: boolean) => {
     if (item.rung === 5 || busy) return;
-    const link = item.link;
     if (remember) setTrayPlace(to);
     setWent(to);
-    void run(async () => {
-      if (to === 'play') {
-        const went = playInMainRoom({ link }, item.title);
-        setSaid(went === 'none' ? { words: NO_ROOM_YET, fault: true } : { words: went === 'ask' ? 'ASKED FIRST: YOU ARE IN SOMEBODY ELSE\'S ROOM.' : 'ON IN YOUR ROOM ✓', fault: false });
-        return;
-      }
-      const added = await addToMyQueue({ title: item.title, link }, user?.id ?? null);
-      setSaid({ words: added.as === 'listed' ? 'ON YOUR LIST IN THE ROOM ✓' : added.where === 'room' && queueIsALiveRoom() ? 'IN THE ROOM\'S QUEUE ✓' : 'IN YOUR QUEUE ✓', fault: false });
+    setBusy(true);
+    setSaid(null);
+    void sendFind(item, to, user?.id ?? null).then((answer) => {
+      setSaid(answer);
+      setBusy(false);
     });
   };
 

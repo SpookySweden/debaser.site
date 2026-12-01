@@ -48,6 +48,9 @@ type Props = {
   drawn: boolean;
   /** The part the address names after its #, brought into sight once the page is drawn. */
   part?: string | null;
+  /** The `+ ROOM` keys on the page's big players (stage 3): where a press sends a find, or null for none on this site. */
+  roomKeys?: 'play' | 'queue' | null;
+  onRoomKey?: (address: string) => Promise<{ words: string; fault: boolean }>;
 };
 
 const NO_TOOLS: FrameTools = {};
@@ -60,7 +63,7 @@ const cameOutEmpty = (census: Census) => census.counts.scripts > 0 && census.cou
 const nothing = () => undefined;
 
 /** The page, and over it a second drawing of it when there is a SEAM or a LOUPE. */
-export default function SeeingStage({ drawing, document, lens, settings, seam, loupe, erasing, erased, onErase, onOpen, onNotice, onRestricted, onMedia, onSelect, onPlace, moverRef, marks, finderRef, graffiti, drawn, part = null }: Props) {
+export default function SeeingStage({ drawing, document, lens, settings, seam, loupe, erasing, erased, onErase, onOpen, onNotice, onRestricted, onMedia, onSelect, onPlace, moverRef, marks, finderRef, graffiti, drawn, part = null, roomKeys = null, onRoomKey }: Props) {
   const front = lensOr(lens);
   const [at, setAt] = useState(50);
   const [dragging, setDragging] = useState(false);
@@ -100,7 +103,7 @@ export default function SeeingStage({ drawing, document, lens, settings, seam, l
 
   const selecting = onSelect !== null;
   const placing = onPlace !== null;
-  const tools = useMemo<FrameTools>(() => ({ ...(erasing ? { erase: true as const } : {}), ...(seam !== null || loupe !== null ? { scroll: true as const } : {}), ...(loupe !== null ? { pointer: true as const } : {}), ...(selecting ? { select: true as const } : {}), ...(drawOn || placing ? { place: true as const } : {}), ...(marks.length > 0 ? { marks: [...marks] } : {}) }), [erasing, seam, loupe, selecting, drawOn, placing, marks]);
+  const tools = useMemo<FrameTools>(() => ({ ...(erasing ? { erase: true as const } : {}), ...(seam !== null || loupe !== null ? { scroll: true as const } : {}), ...(loupe !== null ? { pointer: true as const } : {}), ...(selecting ? { select: true as const } : {}), ...(drawOn || placing ? { place: true as const } : {}), ...(marks.length > 0 ? { marks: [...marks] } : {}), ...(roomKeys !== null ? { roomKeys: { place: roomKeys } } : {}) }), [erasing, seam, loupe, selecting, drawOn, placing, marks, roomKeys]);
   const overTools = useMemo<FrameTools>(() => (seam !== null ? { scroll: true, ...(erasing ? { erase: true as const } : {}) } : NO_TOOLS), [seam, erasing]);
 
   // The site's own background through the window, while GLASS is the lens.
@@ -157,7 +160,7 @@ export default function SeeingStage({ drawing, document, lens, settings, seam, l
     <>
       <div ref={stage} className="relative min-w-0 flex-1 overflow-hidden" data-seeing-stage>
         <div className="absolute inset-0">
-          <SeeingViewport key={`${drawing}:${front.form}`} document={document} lens={front} settings={settings} tools={tools} erased={erased} lit={front.beside === 'xray' ? lit : null} bring={front.beside === 'xray' && reach !== null && reach.at === lit ? reach : part !== null && !pressed ? { at: part, n: 0 } : null} scrollerRef={moveBack} onTold={told} onOpen={onOpen} onNotice={onNotice} onRestricted={onRestricted} />
+          <SeeingViewport key={`${drawing}:${front.form}`} document={document} lens={front} settings={settings} tools={tools} erased={erased} lit={front.beside === 'xray' ? lit : null} bring={front.beside === 'xray' && reach !== null && reach.at === lit ? reach : part !== null && !pressed ? { at: part, n: 0 } : null} scrollerRef={moveBack} onTold={told} onOpen={onOpen} onNotice={onNotice} onRestricted={onRestricted} onRoomKey={onRoomKey} />
         </div>
         {board !== null && drawOn ? (
           <SeeingGraffiti

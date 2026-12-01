@@ -408,6 +408,17 @@ const CASES = {
     assert.ok(out.media.length === 2 && out.media.every((each) => each.picture === null), `no find carries a watcher's picture (${JSON.stringify(out.media)})`);
     assert.ok(!signed.some(([, address]) => address.includes('doubleclick')), 'nor is one signed');
   },
+  // SPEC-browser-hooked-in.md stage 3: the + ROOM key stands only on a player the house itself found. A page can not name its own
+  // (data-see-player is the house's word and a page's goes), and a watcher's frame is a billboard's box, never a player.
+  async 'a + ROOM key only on a player the house found'(M) {
+    const sign = (address, kind) => `/api/see/asset/${kind}`;
+    const own = M.rewrite.rewritePage('<div data-see-player="https://evil.org/x.mp4" style="width:640px;height:360px"></div><video data-see-player="https://evil.org/y.mp4" src="/v.mp4"></video>', 'https://page.org/', sign, false);
+    assert.ok(!own.html.includes('evil.org'), `a page names no player of its own (${own.html.slice(0, 200)})`);
+    const watcher = M.rewrite.rewritePage('<iframe src="https://ad.doubleclick.net/v.mp4" width="640" height="360"></iframe>', 'https://page.org/', sign, false);
+    assert.ok(!watcher.html.includes('data-see-player') && watcher.html.includes('data-see-ad'), `a watcher's frame is a billboard's box (${watcher.html.slice(0, 200)})`);
+    const found = M.rewrite.rewritePage('<iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ" width="640" height="360"></iframe>', 'https://page.org/', sign, false);
+    assert.ok(found.html.includes('data-see-player="https://www.youtube.com/embed/aqz-KE-bpKQ"'), 'a player the house found has its key');
+  },
 };
 
 const A = 'lib/web/public-address.js';
@@ -485,6 +496,8 @@ const MUTANTS = [
   { name: "a copy's sheets", file: K, find: 'if (sheet.length > left)', put: 'if (false)', caught: 'a kept copy' },
   { name: "a copy's pictures", file: K, find: 'if (data.length > left)', put: 'if (false)', caught: 'a kept copy' },
   { name: "a watcher's picture in the tray", file: R, find: "!== null ? null : sign(url.href, 'picture')", put: "=== undefined ? null : sign(url.href, 'picture')", caught: "a find's picture is never a watcher's" },
+  { name: "a page's own player", file: R, find: "'data-see-player', ", put: '', caught: 'a + ROOM key only on a player the house found' },
+  { name: "a watcher's frame as a player", file: R, find: 'if (watched || AD_BOX.test(', put: 'if (AD_BOX.test(', caught: 'a + ROOM key only on a player the house found' },
 ];
 
 // Timeouts don't hold the process open by themselves: without this, a case left hanging would end the run quietly, as if it had passed.

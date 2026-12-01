@@ -1,7 +1,7 @@
 /*
  * BROWSER, the DEBASER SEEING MACHINE, Phase 1 (SPEC-seeing-machine.md, Luke 2026-11-23): the pure parts of the shell.
  * (scripts/drive-see.cjs drives the page itself in a browser, on every theme.)
- *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/doors.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/doors.ts app/lib/seeing/room-keys.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-seeing.cjs
  *
  * - an address: http and https only, no user names or passwords, no control characters, bare names get https, words are refused
@@ -29,7 +29,8 @@ const { themeDyes } = require(`${OUT}lenses/dye.js`);
 const { PAPERS, TEXT_SIZES, PALETTES, BLOCKS, SETTINGS_AT_FIRST, recipeText, recipeFrom } = require(`${OUT}lenses/lens.js`);
 const { dialOf, dialTo } = require(`${OUT}time.js`);
 const { readerRef } = require(`${OUT}read-ref.js`);
-const { trayOf, lengthText } = require(`${OUT}media.js`);
+const { trayOf, trayItemAt, lengthText } = require(`${OUT}media.js`);
+const RK = require(`${OUT}room-keys.js`);
 const H = require(`${OUT}history.js`);
 const { trailOf } = require(`${OUT}trail.js`);
 const { askToSee, takeAsked } = require(`${OUT}ask.js`);
@@ -400,6 +401,38 @@ assert.equal(takeAsked(), null, 'once');
   }
   assert.equal(went.length, 1, 'nothing refused was opened');
   assert.equal(takeAsked(), null, 'nothing refused was asked for');
+}
+
+// SPEC-browser-hooked-in.md stage 3: the + ROOM key in the page. Its message carries only a web address; the site sends only a find its
+// tray already holds (the player's own address and its watch address are one find), never one the Room can not have; and a site's keys
+// can be taken away, www and case aside.
+{
+  assert.deepEqual(F.readFrameMessage({ see: 'room-key', address: 'https://www.youtube.com/embed/aqz-KE-bpKQ', extra: 1 }), { see: 'room-key', address: 'https://www.youtube.com/embed/aqz-KE-bpKQ' });
+  for (const data of [{ see: 'room-key' }, { see: 'room-key', address: 5 }, { see: 'room-key', address: '' }, { see: 'room-key', address: 'javascript:alert(1)' }, { see: 'room-key', address: 'data:video/mp4,x' }, { see: 'room-key', address: `https://a.example/${'x'.repeat(5000)}` }, { see: 'room-said', address: 'https://a.example/', words: 'x', fault: false }]) {
+    assert.equal(F.readFrameMessage(data), null, JSON.stringify(data).slice(0, 60));
+  }
+  assert.equal(trayItemAt(tray, 'https://www.youtube.com/embed/aqz-KE-bpKQ')?.title, 'Bunny', "a page's player is the tray's find for the same video");
+  assert.equal(trayItemAt(tray, 'https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=5')?.title, 'Bunny');
+  assert.equal(trayItemAt(tray, 'https://media.example.org/a.mp4')?.title, 'A');
+  assert.equal(trayItemAt(tray, 'https://www.youtube.com/embed/YE7VzlLtp-4'), null, 'a player the tray does not hold is not sent');
+  assert.equal(trayItemAt(tray, 'http://media.example.org/b.mp4'), null, 'nor one the Room can not have');
+  assert.equal(trayItemAt(tray, 'nonsense'), null);
+  assert.equal(trayItemAt([], 'https://media.example.org/a.mp4'), null);
+
+  assert.equal(RK.roomKeySite('WWW.Example.COM'), 'example.com');
+  assert.equal(RK.hostOfAddress('https://www.example.com/a?b'), 'www.example.com');
+  for (const bad of ['see:kept/abc', 'javascript:x', 'two words', 'file:///c:/x']) assert.equal(RK.hostOfAddress(bad), null, bad);
+  assert.equal(RK.roomKeysOn([], 'www.example.com'), true, 'on everywhere to begin with');
+  assert.equal(RK.roomKeysOn(['example.com'], 'WWW.EXAMPLE.COM'), false, 'a site and its www are one switch');
+  assert.equal(RK.roomKeysOn(['example.com'], 'other.org'), true, 'for that site only');
+  assert.deepEqual(RK.roomKeysOffOnServer(), []);
+
+  // The key in the page: drawn only where the house found a player, sent only by a real press, out of every page script's way.
+  assert.match(HOOK, /tools\.roomKeys/, 'drawn only when the site asks for them');
+  assert.match(HOOK, /function pressKey\(event\) \{[^]{0,200}!event\.isTrusted[^]{0,300}see: 'room-key'/, 'a key says it was pressed only on a real press');
+  assert.match(HOOK, /document\.documentElement\.appendChild\(key\)/, 'the keys sit outside the page\'s body, where dye, GLASS and X-RAY do not walk');
+  assert.match(viewport, /case 'room-key':[^]{0,500}justPressed\(frame\.current\)/, 'the site hears a key only as the reader\'s own press');
+  assert.match(fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8'), /trayItemAt\(tray, at\)/, 'and sends only what the tray holds');
 }
 
 /* ------------------------------------------------------------------ Phase 5: history and TRAIL */
