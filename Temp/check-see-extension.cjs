@@ -192,6 +192,13 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   assert.ok(worker.includes("answer({ see: 'signin', copied: said.copied, on: said.on,") && !/value/.test(worker.slice(worker.indexOf("message.see === 'signin'"), worker.indexOf("message.see === 'back'"))), 'the page is told how many, never a value');
   assert.ok(!/\.value\b/.test(signin.replace('value: cookie.value,', '')), 'a value is read in one place: into its copy');
   assert.deepEqual(files.filter((file) => file.endsWith('.js') && /chrome\.cookies/.test(read(file))).sort(), ['signin.js'], 'cookies are touched in signin.js alone');
+  // (the 0.9.5 review) No verdict for a reader who left BROWSER (the port gone), and a landing before the watch began counts; a tab-watch
+  // address never keeps a ?part, and a YouTube page that isn't a video gives none.
+  assert.ok(worker.includes('      forgetLanding(tab);') && signin.includes('landed.set(tab, { site: siteOf(host), at: Date.now() });') && signin.includes('if (seen?.site === waiting.site && seen.at >= waiting.since) {'), 'no verdict for a reader who left, nor for a frame that landed first');
+  {
+    const sites = read('sites.js');
+    assert.ok(sites.includes("    url.search = '';\n") && sites.includes(": null;\n}") , 'nothing typed in a tab-watch address');
+  }
   // (R1130-34) A site's copies are one whole set: made and followed together, each ending exactly with its original (0.9.5; Luke, 2026-11-30,
   // to a day's cap: "No time limit"); the update that brings this clears every
   // older set once, with no press; and debaser.site's own requests to a copied site carry no cookie (only a frame keeps its copies).
@@ -201,7 +208,7 @@ assert.ok(/if \(asked\.sites\.length >= ASKED_MOST\) return false;/.test(worker)
   // NEVER MAKE IT WORSE (R1130-34; Luke, 2026-11-30: "persist in this"): a copy is watched only where the browser itself may sign the frame in
   // (the site's own SameSite=None cookies); refused (the frame never says where it is), it is taken away, the tab shown again without it,
   // and that remembered per site until its sign-in changes; confirmed only if the frame then gets there.
-  assert.ok(signin.includes("if (tab !== null && key !== '' && made.length > 0) watchLanding(tab, site, key, 'copy');") && signin.includes('    const way = await wayOf(site, key);') && signin.includes("filter((cookie) => cookie.secure && cookie.sameSite === 'no_restriction' && !cookie.session).map((cookie) => cookie.name)") && !/Date\.now\(\) - kept\.at/.test(signin), 'a copy is watched only where the browser itself may sign the frame in');
+  assert.ok(signin.includes("if (tab !== null && key !== '' && made.length > 0) watchLanding(tab, site, key, 'copy', since);") && signin.includes('    const way = await wayOf(site, key);') && signin.includes("filter((cookie) => cookie.secure && cookie.sameSite === 'no_restriction' && !cookie.session).map((cookie) => cookie.name)") && !/Date\.now\(\) - kept\.at/.test(signin), 'a copy is watched only where the browser itself may sign the frame in');
   assert.ok(signin.includes("await dropAll((await remembered()).filter((each) => each.site === waiting.site));\n    await setWay(waiting.site, { way: 'own'") && signin.includes('await chrome.tabs.reload(tab).catch(() => undefined);') && worker.includes('      frameLanded(sender.tab.id, message.href);\n'), 'a refused copy is taken away and the tab shown again with the browser\'s own sign-in');
   assert.ok(signin.includes('const ownKey = (originals) =>') && !/value/.test(signin.slice(signin.indexOf('const ownKey = (originals) =>'), signin.indexOf('const ownKey = (originals) =>') + 200)), 'what a sign-in is, for this: names, never a value');
 }

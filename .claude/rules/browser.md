@@ -58,7 +58,7 @@ paths:
   (frame.js, no words read), the copies go, BROWSER's tab is reloaded and the site shown with the browser's own sign-in, remembered per site
   (`signInWays`) with no time limit (Luke, 2026-11-30: "Make it so it doesn't forget after a set timeframe that can be
   annoying"), forgotten only once the lasting pieces it was remembered with are gone (signed out there), kept only if the frame then gets there. No list of names. A change to it re-runs
-  `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned`, `capped`, `oldsets`, `guard`, `stay`, `forget`, `month` (each
+  `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned`, `capped`, `oldsets`, `guard`, `stay`, `forget`, `month`, `leftbehind` (no verdict once BROWSER has left the tab; each
   must fail), and changes /privacy in the same push.
 - HEAR (0.9.3, SPEC decision 85; Luke, 2026-11-30: "Yes, build it now"): `extension/hear.js` hears a debaser.site tab only after the
   reader presses the extension's toolbar key on that tab (`tabCapture`, optional, asked at the press; `offscreen` does the listening in
@@ -71,7 +71,7 @@ paths:
   title, seconds, length, never a word of the page, anything typed, cookies or a private window. Off for everybody, per browser, on
   only by two presses on the SITES page; the site can switch it off, never on. Its host leave is kept apart (`unnamed`): never in
   `allowedSites`/`isAllowed`, so never shown, framed or sign-in-copied by it; given back on STOP, copies taken first. A change to it
-  re-runs `scripts/drive-see-tabwatch.cjs` and its mutant `unnamed` (must fail), and changes /privacy in the same push.
+  re-runs `scripts/drive-see-tabwatch.cjs` and its mutants `unnamed`, `typed` (an address keeps no ?part, so nothing typed; each must fail), and changes /privacy in the same push.
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

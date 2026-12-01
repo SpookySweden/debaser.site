@@ -40,6 +40,7 @@
  *   node scripts/drive-see-signin.cjs --mutant stay           a refused copy left where it is (must FAIL)
  *   node scripts/drive-see-signin.cjs --mutant forget         the refusal not remembered, so the copy is made again (must FAIL)
  *   node scripts/drive-see-signin.cjs --mutant month          the memory forgotten after 30 days (must FAIL)
+ *   node scripts/drive-see-signin.cjs --mutant leftbehind     a reader who left BROWSER within the wait still gets a verdict (must FAIL)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -129,8 +130,9 @@ const SHOP = 'https://www.shoptrial.test/';
     // The partition is a site (scheme and the last two names): debaser.site is one already; the pretend BROWSER page's is machinesite.test.
     if (file === 'signin.js') mutate('export const PARTITION = { topLevelSite: SITE };', "export const PARTITION = { topLevelSite: 'https://machinesite.test' };");
     if (file === 'signin.js') mutate('const LANDING_MS = 12000;', 'const LANDING_MS = 4000;');
-    if (file === 'signin.js' && MUTANT === 'stay') mutate("if (tab !== null && key !== '' && made.length > 0) watchLanding(tab, site, key, 'copy');", '');
+    if (file === 'signin.js' && MUTANT === 'stay') mutate("if (tab !== null && key !== '' && made.length > 0) watchLanding(tab, site, key, 'copy', since);", '');
     if (file === 'signin.js' && MUTANT === 'forget') mutate("    if (way?.way === 'own') {\n", '    if (false) {\n');
+    if (file === 'worker.js' && MUTANT === 'leftbehind') mutate('      forgetLanding(tab);\n', '');
     if (file === 'signin.js' && MUTANT === 'month') mutate("  if (typeof kept?.key !== 'string') return null;\n", "  if (typeof kept?.key !== 'string' || Date.now() - kept.at > 30 * 24 * 60 * 60 * 1000) return null;\n");
     if (file === 'signin.js' && MUTANT === 'never') {
       mutate('cookie.partitionKey === undefined && !neverFramed(urlOf(cookie))', 'cookie.partitionKey === undefined');
@@ -462,6 +464,16 @@ const SHOP = 'https://www.shoptrial.test/';
     seen = await showOwn();
     const twice = await backAgain;
     ok(seen.state === 'REFUSED' && twice && (await waitFor(async () => ((await ownCopies()).length === 0 ? 1 : 0))) === 1, 'refused again: taken away again, and the tab shown again');
+    // (the 0.9.5 review) A reader who leaves BROWSER before the frame could say anything (closed it, went to another page, REAL PAGE) never
+    // gets a verdict: the copies stay, nothing is remembered, nothing is reloaded.
+    await signOwn('signout-own');
+    await say({ see: 'signin', address: OWN });
+    await signOwn('signin-own');
+    await beBrowser();
+    const leaving = await say({ see: 'signin', address: OWN });
+    await page.evaluate(() => window.line.disconnect());
+    const stray = await page.waitForEvent('load', { timeout: 6500 }).then(() => true, () => false);
+    ok(leaving?.copied >= 2 && !stray && (await ownCopies()).length >= 2 && (await ownWay()) === null, `left BROWSER within the wait: no verdict, the copies stay, nothing remembered, no reload (${(await ownCopies()).length} copies; ${JSON.stringify(await ownWay())})`);
   } finally {
     await context.close();
     server.close();

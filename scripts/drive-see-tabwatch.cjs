@@ -19,6 +19,7 @@
  *
  *   node scripts/drive-see-tabwatch.cjs
  *   node scripts/drive-see-tabwatch.cjs --mutant unnamed   leave asked for this alone counted as a site added by name (must FAIL)
+ *   node scripts/drive-see-tabwatch.cjs --mutant typed     a search's words kept in a line's address (must FAIL)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -82,6 +83,8 @@ function silence(seconds) {
     const v = url.searchParams.get('v');
     if (url.pathname === '/watch' && v === 'Mutedvideo1') return answer.writeHead(200, html).end(player('Muted Video', { muted: true }));
     if (url.pathname === '/watch') return answer.writeHead(200, html).end(player(`Video ${v} - YouTube`));
+    // A search page with a player still playing (YouTube's miniplayer): the words typed are in the address and the title.
+    if (url.pathname === '/results') return answer.writeHead(200, html).end(player(`${url.searchParams.get('search_query')} - YouTube`));
     if (url.pathname.startsWith('/shorts/')) return answer.writeHead(200, html).end(player('A Short - YouTube'));
     return answer.writeHead(404, html).end('none');
   });
@@ -103,6 +106,10 @@ function silence(seconds) {
         text = text.replace(from, to);
       };
       if (file === 'signin.js') mutate('export const PARTITION = { topLevelSite: SITE };', "export const PARTITION = { topLevelSite: 'https://machinesite.test' };");
+      if (file === 'sites.js' && MUTANT === 'typed') {
+        mutate("    url.search = '';\n", '');
+        mutate("'https://www.youtube.com/watch?v=' + id : null;", "'https://www.youtube.com/watch?v=' + id : url.href;");
+      }
       if (file === 'sites.js' && MUTANT === 'unnamed') {
         mutate('    if (apart.includes(origin)) continue;\n', '');
         mutate('  if (apart.length === 0 || (await everySite())) return true;', '  return true;');
@@ -217,6 +224,11 @@ function silence(seconds) {
     console.log('\nT5: plays');
     const cloud = await context.newPage();
     await cloud.goto('https://soundcloud.com/someone/a-track');
+    // (the 0.9.5 review) Searches, with something playing: nothing typed may ride along in a line.
+    const searchCloud = await context.newPage();
+    await searchCloud.goto('https://soundcloud.com/search?q=typed%20words');
+    const searchTube = await context.newPage();
+    await searchTube.goto('https://www.youtube.com/results?search_query=typed+words');
     const started = Date.now();
     const watch = await play('https://www.youtube.com/watch?v=Abcdefghijk&t=5#here', 40);
     // A jump forward is not play.
@@ -242,6 +254,8 @@ function silence(seconds) {
     // The sound not on the page: 30 seconds by the clock.
     await new Promise((done) => setTimeout(done, Math.max(0, 40_000 - (Date.now() - started))));
     await cloud.goto('about:blank');
+    await searchCloud.goto('about:blank');
+    await searchTube.goto('about:blank');
     const lines = await waitFor(async () => {
       const held = await store('tabLines');
       return held && Object.keys(held.lines).length >= 4 ? held.lines : null;
@@ -256,6 +270,7 @@ function silence(seconds) {
     ok(Object.keys(lines ?? {}).includes('https://www.youtube.com/watch?v=Zyxwvutsrqp') && by['https://www.youtube.com/watch?v=Zyxwvutsrqp'] === undefined, 'a short played 20 s: noted here, never handed over');
     ok(!Object.keys(lines ?? {}).some((address) => address.includes('Mutedvideo1')), 'a muted player: not counted');
     ok(!Object.keys(lines ?? {}).some((address) => address.includes('othersite')), 'another site: never noted');
+    ok(Object.keys(lines ?? {}).includes('https://soundcloud.com/search') && !Object.keys(lines ?? {}).some((address) => /typed|search_query|[?&]q=|\/results/.test(address)), `nothing typed rides along: a search page's words dropped from its address, a YouTube page that isn't a video gives no line (${Object.keys(lines ?? {}).join(' ')})`);
     const track = by['https://soundcloud.com/someone/a-track'];
     ok(track !== undefined && track.seconds >= 30 && track.length === null, `a sound not on the page, by the browser's media keys (${JSON.stringify(track)})`);
     ok((first?.lines ?? []).every((line) => Object.keys(line).sort().join(' ') === 'address first last length seconds title'), 'each line: address, title, seconds, length, first and last, nothing more');

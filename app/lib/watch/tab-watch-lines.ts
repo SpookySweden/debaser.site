@@ -50,18 +50,21 @@ const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /**
  * One address per thing: a YouTube video, however it was opened (watch?v=, /shorts/, /live/, /embed/, youtu.be, music.youtube.com,
- * with &t= or &list= after it), is `https://www.youtube.com/watch?v=<id>`; any other address loses only its #part. Null: not a media
- * site's.
+ * with &t= or &list= after it), is `https://www.youtube.com/watch?v=<id>`; any other address loses its #part and its ?part, so nothing
+ * typed (a search) is ever kept. Null: not a media site's, or a YouTube page that is not a video (its search results, a channel).
  */
 export function tabAddress(address: string): string | null {
   if (tabSite(address) === null) return null;
   const url = new URL(address);
   url.hash = '';
-  if (tabSite(address) !== 'youtube') return url.toString();
+  if (tabSite(address) !== 'youtube') {
+    url.search = '';
+    return url.toString();
+  }
   const host = url.hostname.toLowerCase();
   const path = url.pathname.split('/').filter(Boolean);
   const id = host === 'youtu.be' || host.endsWith('.youtu.be') ? path[0] : path[0] === 'watch' ? url.searchParams.get('v') : ['shorts', 'live', 'embed', 'v'].includes(path[0] ?? '') ? path[1] : null;
-  return id && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : url.toString();
+  return id && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
 }
 
 /** The site's own name for a line's list. */

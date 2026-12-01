@@ -50,6 +50,8 @@ const WAYS_MOST = 300;
 const LANDING_MS = 12000;
 /** BROWSER's tabs where a site is being shown and watched: tab -> what it waits for. */
 const landing = new Map();
+/** Where the frame in each BROWSER tab last said it was, and when (a landing may come before its watch begins, when the answer was slow). */
+const landed = new Map();
 
 /** On unless the reader switched it off on the SITES page. */
 export const copying = async () => (await chrome.storage.local.get('copy')).copy !== false;
@@ -193,22 +195,23 @@ async function setWay(site, way) {
 }
 
 /** A site about to be shown in BROWSER's tab, watched: `copy` (shown with its copies) or `trial` (shown again without, after a refusal). */
-function watchLanding(tab, site, key, as) {
+function watchLanding(tab, site, key, as, since) {
   const at = Date.now();
-  landing.set(tab, { site, key, as, at });
+  landing.set(tab, { site, key, as, at, since });
   setTimeout(() => void silent(tab, at), LANDING_MS);
 }
 
 /** The frame in BROWSER's tab said where it is (worker.js, the 'frame' message): on the watched site, it got there. */
 export function frameLanded(tab, href) {
-  const waiting = landing.get(tab);
-  if (waiting === undefined) return;
   let host;
   try {
     host = new URL(href).hostname;
   } catch {
     return;
   }
+  landed.set(tab, { site: siteOf(host), at: Date.now() });
+  const waiting = landing.get(tab);
+  if (waiting === undefined) return;
   // Anywhere else (a link followed in the frame, or the page before it saying goodbye): no verdict for this site, when its time is up.
   if (siteOf(host) !== waiting.site) return void (waiting.away = true);
   landing.delete(tab);
@@ -225,6 +228,17 @@ async function silent(tab, at) {
   if (waiting === undefined || waiting.at !== at) return;
   landing.delete(tab);
   if (waiting.away === true) return;
+  // It got there before the watch began (BROWSER's page stopped waiting for a slow answer and showed it): no refusal.
+  const seen = landed.get(tab);
+  if (seen?.site === waiting.site && seen.at >= waiting.since) {
+    if (waiting.as === 'trial') {
+      await inTurn(async () => {
+        const way = await wayOf(waiting.site, waiting.key);
+        if (way?.way === 'own') await setWay(waiting.site, { ...way, tried: true });
+      });
+    }
+    return;
+  }
   if (waiting.as === 'trial') {
     // Shown without its copies and still nothing: the copies were not what stopped it. Copied again next time.
     await inTurn(() => setWay(waiting.site, null));
@@ -236,6 +250,12 @@ async function silent(tab, at) {
   });
   // BROWSER's page asks again as it loads (SeeingOwnFrame), and this time is told to show the site with the browser's own sign-in.
   await chrome.tabs.reload(tab).catch(() => undefined);
+}
+
+/** BROWSER's page has gone from this tab (closed, another page, REAL PAGE moving it on): nothing it showed gets a verdict. */
+export function forgetLanding(tab) {
+  landing.delete(tab);
+  landed.delete(tab);
 }
 
 /** One original, put in debaser.site's own copy: the same name, value, path and lifetime, sent from inside debaser.site only. */
@@ -276,6 +296,7 @@ async function originalsOf(site) {
  * value, a name or the list of sites.
  */
 export async function copySignIn(address, tab = null) {
+  const since = Date.now();
   if (tab !== null) landing.delete(tab);
   if (chrome.cookies?.set === undefined) return { copied: 0, on: false, why: 'unable' };
   if (!(await copying())) return { copied: 0, on: false, why: 'off' };
@@ -291,7 +312,7 @@ export async function copySignIn(address, tab = null) {
     const way = await wayOf(site, key);
     if (way?.way === 'own') {
       await dropAll((await remembered()).filter((each) => each.site === site));
-      if (tab !== null && way.tried !== true) watchLanding(tab, site, key, 'trial');
+      if (tab !== null && way.tried !== true) watchLanding(tab, site, key, 'trial', since);
       return { copied: 0, on: true, why: 'own' };
     }
     // (R1130-34) A whole new set; any older copy of the site not made again goes, so no half of an older sign-in is left.
@@ -300,7 +321,7 @@ export async function copySignIn(address, tab = null) {
     await dropAll((await remembered()).filter((each) => each.site === site && !made.some((mark) => sameMark(each, mark))));
     const kept = (await remembered()).filter((each) => !made.some((mark) => sameMark(each, mark)));
     await chrome.storage.local.set({ [COPIES]: [...kept, ...made].slice(-COPIES_MOST) });
-    if (tab !== null && key !== '' && made.length > 0) watchLanding(tab, site, key, 'copy');
+    if (tab !== null && key !== '' && made.length > 0) watchLanding(tab, site, key, 'copy', since);
     return { copied: made.length, on: true };
   });
 }

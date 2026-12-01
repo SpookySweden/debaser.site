@@ -172,6 +172,10 @@ check('one address per video, and a hand-over seen again is never kept twice', (
   }
   assert.equal(tabAddress('https://vimeo.com/123#t=5'), 'https://vimeo.com/123');
   assert.equal(tabAddress('https://mail.google.com/'), null);
+  // Nothing typed is ever kept (the 0.9.5 review): a search's words never ride along, and a YouTube page that isn't a video gives no line.
+  assert.equal(tabAddress('https://soundcloud.com/search?q=typed%20words'), 'https://soundcloud.com/search');
+  assert.equal(tabAddress('https://www.youtube.com/results?search_query=typed+words'), null);
+  assert.equal(tabAddress('https://www.youtube.com/@someone'), null);
   const two = tabLinesFrom([line('https://www.youtube.com/watch?v=abcdefghijk&t=1'), line('https://youtu.be/abcdefghijk', { seconds: 60, first: NOW - 2 * DAY })], NOW);
   assert.deepEqual(two.map((each) => [each.address, each.seconds, each.first]), [['https://www.youtube.com/watch?v=abcdefghijk', 105, NOW - 2 * DAY]], 'two lines of one video add up into one');
 

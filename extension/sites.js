@@ -199,17 +199,24 @@ export function mediaSite(address) {
   return MEDIA_HOSTS.includes(host) ? 'peertube' : null;
 }
 
-/** One address per thing (as debaser.site's `tabAddress`): a YouTube video as watch?v=<id>, anything else without its #part. */
+/**
+ * One address per thing (as debaser.site's `tabAddress`): a YouTube video as watch?v=<id>, anything else without its #part or its ?part, so
+ * nothing typed (a search) ever rides along; every one of these sites keeps the thing's id in the path. A YouTube page that isn't a video
+ * (its search results, a channel, the front page, with a miniplayer playing) gives no address at all.
+ */
 export function mediaAddress(address) {
   const site = mediaSite(address);
   if (site === null) return null;
   const url = new URL(address);
   url.hash = '';
-  if (site !== 'youtube') return url.href;
+  if (site !== 'youtube') {
+    url.search = '';
+    return url.href;
+  }
   const host = url.hostname.toLowerCase();
   const path = url.pathname.split('/').filter(Boolean);
   const id = host === 'youtu.be' || host.endsWith('.youtu.be') ? path[0] : path[0] === 'watch' ? url.searchParams.get('v') : ['shorts', 'live', 'embed', 'v'].includes(path[0] ?? '') ? path[1] : null;
-  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? 'https://www.youtube.com/watch?v=' + id : url.href;
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? 'https://www.youtube.com/watch?v=' + id : null;
 }
 
 /**

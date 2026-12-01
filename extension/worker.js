@@ -6,7 +6,7 @@
  * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
 import { findMedia, findWatchers, putLens } from './act.js';
-import { copySignIn, followOriginals, frameLanded, guardOwnRequests, sweepCopies, takeCopies } from './signin.js';
+import { copySignIn, followOriginals, forgetLanding, frameLanded, guardOwnRequests, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
 import { allowedSites, EVERY_SITE, everySite, framedBy, isAllowed, isNamed, neverFramed, NEVER_HOSTS, NEVER_NAMES, originsOf, PROTECTS, readAddress, SITE, siteOf } from './sites.js';
@@ -112,6 +112,7 @@ function holdBrowser(port, tab) {
       lensOf.delete(tab);
       framedIn.delete(tab);
       framedHref.delete(tab);
+      forgetLanding(tab);
       void chrome.storage.session.remove(framedKey(tab));
     }
     void again();
