@@ -195,12 +195,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (2026-12-01 21:38Z, 120b204c): STATS ends with MATCHUP NOTEBOOK (your own notes against a champion, kept in this
   browser only), the same note sits under the lane opponent on LIVE and in an opened REVIEW game, and both have MET
   BEFORE (from your own last games: your record against this game's enemy champions, and the players you have met;
-  nobody is asked). NOT DRIVEN YET by keyboard, in any browser: 9, 10, 11, 17 to 20, 13 and 14, with the two review
-  fixes that have no static check (the keyboard around the note box; the notebook's list holding still). The one
-  drive that got a turn (21:17Z) never started its server (this folder's packages were older than main); it waits
-  for SERVER's turn again, and no worker can take it. SERVER's 13 checks have not run for 3a, 5 or 4a (asked by
-  name with the drive). Next, built locally and NOT pushed until a drive has come back: 16 TWO PLAYERS, 15, and 12
-  last (its new route waits for the coordinator's word).
+  nobody is asked). The keyboard drive came back green (2026-12-01 22:26Z, SERVER, 197 passed; TIME's 108 passed) for
+  9, 10, 11, 13, 14, 16 and 17 to 20, and SERVER's checks have run green since. Feature 16 is live (2026-12-01,
+  b41332ab): STATS has COMPARE WITH ANOTHER PLAYER (you beside another player you look up, on a press, shown only to
+  you and kept in this browser). Said plainly: the notebook's list holding still has no drive step, only the static
+  check; and what 16 shows at the moment of the press (the state it holds then) is checked by the drive only, not by
+  a static check. Known, left as is (the coordinator's word): COMPARE's own status line and LeagueTwoPlayers' status
+  headline both show beside each other. Next, built and checked locally, not driven or pushed yet: R1201-36 RUNE PAGES and R1201-37 ITEM
+  SETS on BUILD (sets also applied from LIVE), R1201-35 IMPROVE made friendlier (keys, not typing; one card first;
+  three numbered steps); R1201-38's SPEC (runes in the stats) is written; then 15, and 12 last (its new route waits
+  for the coordinator's word).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
