@@ -8,9 +8,23 @@ import { keyOf, type LanePick } from './engine';
  * people play is an ORDER only: no number is ever drawn (MEDIA's rule), and none of the words below has a digit. Pure, so `Temp/check-for-you-cold.cjs` holds it.
  */
 
-export const COLD_LINE = 'NOTHING TO GO ON YET. OPEN, PLAY OR READ A FEW THINGS AND THESE PICKS LEARN FROM THEM. FIRST, WHAT PEOPLE HERE ARE PLAYING.';
+export const COLD_LINE_BARE = 'NOTHING TO GO ON YET. OPEN, PLAY OR READ A FEW THINGS AND THESE PICKS LEARN FROM THEM.';
+export const COLD_LINE = `${COLD_LINE_BARE} FIRST, WHAT PEOPLE HERE ARE PLAYING.`;
 export const COLD_SONG_WHY = 'PEOPLE HERE PLAY THIS';
 export const COLD_ROOM_WHY = 'PLAYING IN AN OPEN ROOM NOW';
+
+/**
+ * The line to show a cold account: the last sentence ("FIRST, WHAT PEOPLE HERE ARE PLAYING.") only when something is there to lead with, a song somebody has played
+ * among the SONGS shown or an open room with something on (Luke's coordinator, 2026-12-01). Otherwise the lanes are as they were and the line says no more than is true.
+ */
+export function coldLine(leads: boolean): string {
+  return leads ? COLD_LINE : COLD_LINE_BARE;
+}
+
+/** Whether anything shown leads by what people play: a SONGS pick made by `coldSongPicks`, or an open room with something on. */
+export function leadsWithPlays(songs: readonly { why: string }[], roomsOn: boolean): boolean {
+  return roomsOn || songs.some((pick) => pick.why === COLD_SONG_WHY);
+}
 
 /**
  * True once what the picks learn from has been read and holds nothing: no history row of any kind (a single one ends it), no browser taste, no learned lesson.

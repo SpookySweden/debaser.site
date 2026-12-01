@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { nothingToGoOn, coldSongPicks, coldRoomPicks, COLD_LINE, COLD_SONG_WHY, COLD_ROOM_WHY } = require('./for-you-cold-out/recommender/cold-start.js');
+const { nothingToGoOn, coldSongPicks, coldRoomPicks, coldLine, leadsWithPlays, COLD_LINE, COLD_LINE_BARE, COLD_SONG_WHY, COLD_ROOM_WHY } = require('./for-you-cold-out/recommender/cold-start.js');
 
 const { keyOf } = require('./for-you-cold-out/recommender/engine.js');
 
@@ -51,8 +51,21 @@ assert.deepEqual(rooms.map((pick) => pick.item.room.id), ['on1', 'on2', 'quiet1'
 assert.deepEqual(rooms.map((pick) => pick.why), [COLD_ROOM_WHY, COLD_ROOM_WHY, 'NEW TO YOU', 'NEW TO YOU'], 'those with something on say why; the others keep theirs');
 console.log('  ok  rooms: the ones with something on first, saying why');
 
+// 3b. The line's last sentence is only there when something leads with what people play.
+const playedPick = coldSongPicks([song('/a/b.mp3', 'Bravo', 9)], 3)[0];
+const sampled = { key: 'song:/a/q.mp3', item: song('/a/q.mp3', 'Q', 0), why: 'NEW TO YOU', fresh: true };
+assert.equal(leadsWithPlays([], false), false, 'no song played and no room on: nothing leads');
+assert.equal(leadsWithPlays([sampled], false), false, 'the ordinary picks do not lead with what people play');
+assert.equal(leadsWithPlays([sampled, playedPick], false), true, 'a song somebody played leads');
+assert.equal(leadsWithPlays([], true), true, 'an open room with something on leads');
+assert.equal(coldLine(true), COLD_LINE, 'something leads: the full line');
+assert.equal(coldLine(false), COLD_LINE_BARE, 'nothing leads: the short line');
+assert.ok(COLD_LINE_BARE.endsWith('LEARN FROM THEM.') && !/FIRST|PLAYING/.test(COLD_LINE_BARE), 'the short line stops after THESE PICKS LEARN FROM THEM.');
+assert.ok(COLD_LINE.startsWith(COLD_LINE_BARE) && COLD_LINE.endsWith('FIRST, WHAT PEOPLE HERE ARE PLAYING.'), 'the full line is the short one plus the last sentence');
+console.log('  ok  the line: the last sentence only when a played song or a room with something on leads');
+
 // 4. No number anywhere.
-for (const words of [COLD_LINE, COLD_SONG_WHY, COLD_ROOM_WHY]) assert.ok(!/\d/.test(words), `no digit in "${words}"`);
+for (const words of [COLD_LINE, COLD_LINE_BARE, COLD_SONG_WHY, COLD_ROOM_WHY]) assert.ok(!/\d/.test(words), `no digit in "${words}"`);
 assert.ok(!('plays' in picks[0]), 'a pick carries no plays of its own');
 console.log('  ok  no digit in the line or any why; picks carry no plays');
 
@@ -61,7 +74,8 @@ const root = path.join(__dirname, '..', 'app', 'components');
 const forYou = fs.readFileSync(path.join(root, 'ForYou.tsx'), 'utf8');
 const community = fs.readFileSync(path.join(root, 'ForYouCommunity.tsx'), 'utf8');
 assert.ok(/nothingToGoOn\(/.test(forYou), 'ForYou asks the rule');
-assert.ok(/cold \? \(?\s*<p[^>]*>\s*\{COLD_LINE\}/.test(forYou), 'the line is drawn only when cold');
+assert.ok(/cold \? \(?\s*<p[^>]*>\s*\{coldLine\(leadsWithPlays\(visible\(songs\), roomsOn\)\)\}/.test(forYou), 'the line is drawn only when cold, with its last sentence only when something leads');
+assert.ok(forYou.includes('onRoomsOn={setRoomsOn}') && community.includes('onRoomsOn?.(roomsOn);') && community.includes("pick.why === COLD_ROOM_WHY"), 'the rooms tell the line when one with something on leads');
 assert.ok(/cold \? 'order-first/.test(forYou), 'SONGS goes first only when cold');
 assert.ok(/coldSongPicks\(/.test(forYou), 'the SONGS lane takes the played order when cold');
 assert.ok(!/playsLabel|\.plays\b/.test(forYou), 'ForYou never draws a plays figure');

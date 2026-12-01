@@ -40,7 +40,9 @@ async function open(page) {
     await open(page);
     const line = await page.locator('[data-for-you-cold]').first().innerText();
     assert.match(line, /^NOTHING TO GO ON YET\./, 'the line says there is nothing to go on yet');
-    assert.match(line, /WHAT PEOPLE HERE ARE PLAYING\.$/, 'and that what people play comes first');
+    // The mock site keeps no songs and no live rooms, so nothing leads: the line stops before "FIRST, WHAT PEOPLE HERE ARE PLAYING."
+    assert.match(line, /THESE PICKS LEARN FROM THEM\.$/, 'and with nothing to lead with it stops after the picks learn from them');
+    assert.ok(!/FIRST|PLAYING/.test(line), 'and does not promise what people play');
     assert.ok(!/\d/.test(line), 'no digit in the line');
     pass('a fresh account is told there is nothing to go on yet');
     const first = await page.evaluate(() => {

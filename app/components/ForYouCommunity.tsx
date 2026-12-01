@@ -12,7 +12,7 @@ import { getLettersRepository } from '../lib/letters/repository';
 import type { Letter } from '../lib/letters/types';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { getRecommendationsRepository } from '../lib/recommendations/repository';
-import { coldRoomPicks } from '../lib/recommender/cold-start';
+import { COLD_ROOM_WHY, coldRoomPicks } from '../lib/recommender/cold-start';
 import { keyOf, pickLane, strongestWords, type Candidate, type LanePick } from '../lib/recommender/engine';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
 import type { Taste } from '../lib/web/recommend';
@@ -65,7 +65,7 @@ function PersonRow({ pick, onHide }: { pick: LanePick<{ id: string; name: string
   );
 }
 
-export default function ForYouCommunity({ context, hidden, onHide, close, loading, cold = false }: { context: Context; hidden: ReadonlySet<string>; onHide: Hide; close: readonly CloseRow[] | null; loading: boolean; cold?: boolean }) {
+export default function ForYouCommunity({ context, hidden, onHide, close, loading, cold = false, onRoomsOn }: { context: Context; hidden: ReadonlySet<string>; onHide: Hide; close: readonly CloseRow[] | null; loading: boolean; cold?: boolean; onRoomsOn?: (on: boolean) => void }) {
   const { user } = useAuth();
   const me = user?.id ?? null;
   const forum = useForum();
@@ -184,6 +184,11 @@ export default function ForYouCommunity({ context, hidden, onHide, close, loadin
     // Nothing to go on yet (R1130-58): the rooms with something on right now lead.
     return cold ? coldRoomPicks(picked) : picked;
   }, [rooms, known, context, me, cold]);
+  // Tells FOR YOU's line whether an open room with something on is leading (only the cold order says why with COLD_ROOM_WHY).
+  const roomsOn = visible(roomPicks).some((pick) => pick.why === COLD_ROOM_WHY);
+  useEffect(() => {
+    onRoomsOn?.(roomsOn);
+  }, [roomsOn, onRoomsOn]);
 
   /* LETTERS: the public letters of the people the reader knows best. */
   const letterPeople = useMemo(

@@ -9,7 +9,7 @@ import { getMusicRepository } from '../lib/audio/repository';
 import { uploaderIdFromSrc } from '../lib/audio/track-context';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { vanitySongs, type VanitySong } from '../lib/audio/vanity';
-import { COLD_LINE, coldSongPicks, nothingToGoOn } from '../lib/recommender/cold-start';
+import { coldLine, coldSongPicks, leadsWithPlays, nothingToGoOn } from '../lib/recommender/cold-start';
 import { exploreWords, keyOf, pickLane, strongestWords, tasteFromHistory, type Candidate, type LanePick } from '../lib/recommender/engine';
 import { notForMe, readHistoryKnown, subscribeHistory } from '../lib/recommender/history';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
@@ -158,6 +158,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   const [lessons, setLessons] = useState<readonly Lesson[]>([]);
   const [lessonsRead, setLessonsRead] = useState(false);
   const [lessonsFailed, setLessonsFailed] = useState(false);
+  /** An open room with something on is leading OPEN ROOMS (told by ForYouCommunity, which reads the rooms). */
+  const [roomsOn, setRoomsOn] = useState(false);
   useEffect(() => {
     if (userId === null) return;
     let on = true;
@@ -294,7 +296,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       </div>
       {cold ? (
         <p role="status" className="text-label text-ink" data-for-you-cold>
-          {COLD_LINE}
+          {coldLine(leadsWithPlays(visible(songs), roomsOn))}
         </p>
       ) : null}
       {pausedHide ? (
@@ -419,7 +421,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
           />
         </div>
       </div>
-      <ForYouCommunity context={context} hidden={hidden} onHide={hide} close={songData?.close ?? null} loading={loading} cold={cold} />
+      <ForYouCommunity context={context} hidden={hidden} onHide={hide} close={songData?.close ?? null} loading={loading} cold={cold} onRoomsOn={setRoomsOn} />
     </section>
   );
 }
