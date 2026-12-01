@@ -205,7 +205,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   suggestions switch is on: the videos and songs you watched in BROWSER (on the sites the room plays) and your kept pages, newest
   first, each with its picture, why it is there ("YOU WATCHED THIS ON 1 DEC"), a title that opens it in BROWSER, a room key (+ QUEUE
   or PLAY, as the tray remembers) and NOT FOR ME. No database change. Proved on a local mock server (`drive-see.cjs` browsing
-  phase); not seen by Luke yet. Stage 5 (the ADHD pass) to come.
+  phase); not seen by Luke yet. Stage 5, the ADHD pass, is live (e4f57376, 2026-12-01): the strip and MORE are gone; after
+  [ MEDIA (n) ] come three ways in, [ PAGE (n) ▾ ] [ MARK (n) ▾ ] [ GO (n) ▾ ], each laying its tools out under the row with their words
+  beside them (one at a time, never with the MEDIA tray; Tab, Enter, arrows, Escape). What is left on is one chip: [ ✕ GRAFFITI ] turns
+  it off in one press, [ ✕ 3 ON ▾ ] lists just those first. [ ALL ] is now [ ALL THREE ] at the top of the engine list, and the lens key
+  reads [ STANDARD ▾ ]. The address row stays one line at 1366 wide: the address box gives way (334 px with nothing on, 183 in the worst
+  case, 120 with a +40 NEW mark too; the drive holds 150 and 110). The coordinator's default, Luke can reverse it. Proved on a local mock
+  server (`drive-see.cjs` toolways phase, 59 + 471 passed); not seen by Luke yet. All five stages are live.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in
