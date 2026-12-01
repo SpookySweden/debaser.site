@@ -133,8 +133,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
   line says. Through the house's eye the pictures are signed by the house, never hotlinked. Proved on a local mock server
-  (`scripts/drive-see.cjs` lenses phase); not seen by Luke yet. Stages 2-5 (doors, + ROOM key, FROM YOUR BROWSING, the ADHD
-  pass) to come.
+  (`scripts/drive-see.cjs` lenses phase); not seen by Luke yet. Stage 2 is live (25687a32, 2026-12-01; nothing to see): the doors
+  in `app/lib/seeing/doors.ts`, `mediaOnPage()` (what BROWSER's open page holds) and `openInside(address, go)`, for stages 3-4.
+  Stages 3-5 (+ ROOM key, FROM YOUR BROWSING, the ADHD pass) to come.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in
@@ -175,7 +176,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (the browser refuses the extension that site's cookies, measured), so they end within the day or go once it may act there again.
   YouTube's copies made YouTube's loader answer a sign-in page on SERVER (R1130-34, 2026-11-30): copying is OFF in Luke's Edge
   there until UP NEXT's extension fix; the room no longer depends on that loader (9d0664d4, R1130-74: when it fails, the player
-  script is loaded by the file `/api/watch/youtube-widget` names; drive `scripts/drive-yt-fallback.cjs`, red then green). HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
+  script is loaded by the file `/api/watch/youtube-widget` names; drive `scripts/drive-yt-fallback.cjs`, red then green; b6e0f61d, the review's three points: a player file that makes no
+  player gives up in 3 s, a dropped file falls back to the known one, the route remembers a failure a minute). HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
   page. Without 0.9.3 the browser's own share, as before. Waiting: Luke updates his Edge copy to 0.9.4 (live 99eec6bb) and takes one look at
