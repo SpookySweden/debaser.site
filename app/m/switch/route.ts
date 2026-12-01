@@ -8,15 +8,31 @@ import { LAYOUT_COOKIE, LAYOUT_COOKIE_MAX_AGE, layoutCookieValue, parseLayoutSwi
  * the desktop title bar's PHONE VIEW key: AUTO where this browser reports a phone, PHONE anywhere else
  * (layout-choice.ts, `phoneViewChoice`).
  */
+/** Any origin stands in for this site's: only whether an address stays on it is asked, and its path is what is kept. */
+const THIS_SITE = 'http://this-site.invalid';
+
+/** The path of an address on this site, or null if the address leaves it. */
+function pathOnThisSite(address: string): string | null {
+  const url = new URL(address, `${THIS_SITE}/`);
+  return url.origin === THIS_SITE ? `${url.pathname}${url.search}${url.hash}` : null;
+}
+
+/**
+ * A forward to a path on this site. The Location is the path alone, never an address built from the request's: behind
+ * the Cloudflare tunnel the server is asked at localhost:3000, and a forward built from that sent every press to
+ * https://localhost:3000/m on the reader's phone (seen live, 2026-12-01; Temp/check-phone-switch.cjs).
+ */
+function forwardTo(path: string): NextResponse {
+  return new NextResponse(null, { status: 307, headers: { Location: path } });
+}
+
 export function GET(request: NextRequest) {
   const asked = parseLayoutSwitch(request.nextUrl.searchParams.get('to'));
-  if (asked === null) return NextResponse.redirect(new URL('/m', request.url));
+  if (asked === null) return forwardTo('/m');
   const choice = asked === 'phone-view' ? phoneViewChoice(deviceOf(request).mobile) : asked;
-  const here = new URL(request.url);
-  let target = new URL(safeNext(request.nextUrl.searchParams.get('next'), choice), here);
   // Belt and braces: whatever the address said, the reader stays on this site.
-  if (target.origin !== here.origin) target = new URL(safeNext(null, choice), here);
-  const response = NextResponse.redirect(target);
+  const target = pathOnThisSite(safeNext(request.nextUrl.searchParams.get('next'), choice)) ?? pathOnThisSite(safeNext(null, choice)) ?? '/m';
+  const response = forwardTo(target);
   const value = layoutCookieValue(choice);
   // AUTOMATIC takes the cookie away: no choice saved, the browser's own report decides.
   response.cookies.set(LAYOUT_COOKIE, value ?? '', { path: '/', maxAge: value === null ? 0 : LAYOUT_COOKIE_MAX_AGE, sameSite: 'lax' });
