@@ -22,6 +22,17 @@ const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const { STARFIELD_PLUS_DEF } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
+const SG = require(path.join(OUT, 'starfieldplus/stages.js'));
+// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11): they are held with the stages off, as each
+// step's own new thing is held at 0. Everything else runs with them on, as the site does.
+const stagesOff = (draw) => {
+  SG.STAGES.on = false;
+  try {
+    return draw();
+  } finally {
+    SG.STAGES.on = true;
+  }
+};
 
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const W = 320;
@@ -916,9 +927,9 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const kept = { ...CL };
   CL.sun = Infinity;
   CL.planet = Infinity;
-  assert.deepEqual(cases.map((c) => printOf({ ...c, galaxy: 0 })), STEP5, 'GALAXY 0: the same sky as before, dot for dot');
+  assert.deepEqual(stagesOff(() => cases.map((c) => printOf({ ...c, galaxy: 0 }))), STEP5, 'GALAXY 0: the same sky as before, dot for dot');
   Object.assign(CL, kept);
-  assert.notEqual(printOf({ galaxy: 60 }), STEP5[0], 'GALAXY 60 changes it');
+  assert.notEqual(stagesOff(() => printOf({ galaxy: 60 })), STEP5[0], 'GALAXY 60 changes it');
 
   // The knob: in SKY, 0 to 100, 60 to start with, and every look has it at 60 (POP too: Luke's own knobs, plus the galaxy).
   const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'galaxy');
@@ -1050,9 +1061,9 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const kept = { ...CL };
   CL.sun = Infinity;
   CL.planet = Infinity;
-  assert.deepEqual(cases.map((c) => printOf({ ...c, moments: 0 })), STEP1, 'MOMENTS 0: the same sky as step 1, dot for dot');
+  assert.deepEqual(stagesOff(() => cases.map((c) => printOf({ ...c, moments: 0 }))), STEP1, 'MOMENTS 0: the same sky as step 1, dot for dot');
   Object.assign(CL, kept);
-  assert.notEqual(printOf({ moments: 100 }), STEP1[0], 'MOMENTS 100 changes fifteen seconds of sky');
+  assert.notEqual(stagesOff(() => printOf({ moments: 100 })), STEP1[0], 'MOMENTS 100 changes fifteen seconds of sky');
   // The still frame shown when motion is off (30 steps) never has one: nothing in the first seconds.
   assert.equal(printOf({ moments: 100 }, 30), printOf({ moments: 0 }, 30), 'nothing happens in the first seconds (the still frame)');
 
@@ -1192,10 +1203,10 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const was = { ...C.CLOSE };
   C.CLOSE.sun = Infinity;
   C.CLOSE.planet = Infinity;
-  assert.deepEqual(cases.map((c) => printOf(c)), STEP2, 'CLOSE UP off: the same sky as step 2, dot for dot');
+  assert.deepEqual(stagesOff(() => cases.map((c) => printOf(c))), STEP2, 'CLOSE UP off: the same sky as step 2, dot for dot');
   Object.assign(C.CLOSE, was);
-  assert.equal(printOf(cases[1]), STEP2[1], 'a far view with nothing big in it is unchanged by the close-up');
-  assert.notEqual(printOf(cases[0]), STEP2[0], 'a big sun or planet in the view is drawn with its surface');
+  assert.equal(stagesOff(() => printOf(cases[1])), STEP2[1], 'a far view with nothing big in it is unchanged by the close-up');
+  assert.notEqual(stagesOff(() => printOf(cases[0])), STEP2[0], 'a big sun or planet in the view is drawn with its surface');
 
   // A visit: the sun big and in the middle.
   const [CW, CH] = [640, 360];
@@ -1490,8 +1501,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const was = M.loudness.current;
   try {
     // MUSIC 0, loud music playing: today's sky dot for dot. Nothing playing, MUSIC 50: the same.
-    assert.deepEqual(cases.map((c) => run({ ...c, music: 0 }, 0.9).print), STEP5, 'MUSIC 0 with music playing: the sky as before, dot for dot');
-    assert.deepEqual(cases.map((c) => run({ ...c, music: 100 }, null).print), STEP5, 'nothing playing: the sky as before, dot for dot');
+    assert.deepEqual(stagesOff(() => cases.map((c) => run({ ...c, music: 0 }, 0.9).print)), STEP5, 'MUSIC 0 with music playing: the sky as before, dot for dot');
+    assert.deepEqual(stagesOff(() => cases.map((c) => run({ ...c, music: 100 }, null).print)), STEP5, 'nothing playing: the sky as before, dot for dot');
     // MUSIC 100 with loud music: swelled, the glow wider and the drift faster.
     const quiet = run({ music: 100, drift: 0 }, null);
     const loud = run({ music: 100, drift: 0 }, 0.9);
@@ -1605,10 +1616,10 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const OLD15 = ['14e9a6cef7df0d1c', '5b2776535f9ab00d', '888e5f4d9ea886fc'];
   const OLD_SCENES = ['963cf0eb457ccc55', 'a0f67d38b023c5ac', '0c4964f53f78d95f'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
-  assert.deepEqual(cases.map((c) => print15({ ...c, holes: 0, flybys: 0 })), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
+  assert.deepEqual(stagesOff(() => cases.map((c) => print15({ ...c, holes: 0, flybys: 0 }))), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
   const scenes = (changes) => [added(changes), hash(aheadOf(0, 30, changes).px), hash(aheadOf(0, 200, changes).px)];
-  assert.deepEqual(scenes({ holes: 0 }), OLD_SCENES, 'BLACK HOLES 0: a hole added with POWERS, and the places where the black holes are, as before');
-  const now = scenes({});
+  assert.deepEqual(stagesOff(() => scenes({ holes: 0 })), OLD_SCENES, 'BLACK HOLES 0: a hole added with POWERS, and the places where the black holes are, as before');
+  const now = stagesOff(() => scenes({}));
   for (let n = 0; n < 3; n += 1) assert.notEqual(now[n], OLD_SCENES[n], `BLACK HOLES 50 changes scene ${n} (a hole added, near one, far from one)`);
 
   // How many: at 50 the first six, at 100 all twelve (the seventh is there at 100 and not at 50).
@@ -1786,11 +1797,11 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     print({ mode: 'rush', steer: true, ...changes }, 900, { x: 250, y: 60, down: false }),
   ];
   const OLD_RUSH = ['0e22e9d141376621', '934c38be0ba409c7', '6cde6a193d621cbe', '4ec61f8d381f698c'];
-  assert.deepEqual(rushes({ flybys: 0 }), OLD_RUSH, 'FLY-BYS 0: the rush as before, dot for dot');
-  const now = rushes({});
+  assert.deepEqual(stagesOff(() => rushes({ flybys: 0 })), OLD_RUSH, 'FLY-BYS 0: the rush as before, dot for dot');
+  const now = stagesOff(() => rushes({}));
   for (let n = 0; n < 3; n += 1) assert.notEqual(now[n], OLD_RUSH[n], `FLY-BYS 50 changes rush ${n}`);
   assert.equal(now[3], OLD_RUSH[3], 'STEER with the pointer out wins over FLY-BYS');
-  assert.equal(print({ holes: 0, flybys: 100 }, 900), '14e9a6cef7df0d1c', 'DRIFT is untouched, even at FLY-BYS 100');
+  assert.equal(stagesOff(() => print({ holes: 0, flybys: 100 }, 900)), '14e9a6cef7df0d1c', 'DRIFT is untouched, even at FLY-BYS 100');
 
   // A minute of rush: how many systems it passes close by, how near it comes to a sun, and how slow it goes at a pass.
   const minute = (changes) => {
@@ -1937,8 +1948,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     print({ holes: 0, ...changes }, 900),
   ];
   const OLD_SKY = ['a1c9d55a63f82314', '83a415836109e02b', '744d9d2cc432250f', '2794d3a7b05d0e1c'];
-  assert.deepEqual(skies({ dustlight: 0 }), OLD_SKY, 'DUST LIGHT 0: the sky as before, dot for dot');
-  assert.notEqual(skies({})[0], OLD_SKY[0], 'DUST LIGHT 50 changes the sky at a pass');
+  assert.deepEqual(stagesOff(() => skies({ dustlight: 0 })), OLD_SKY, 'DUST LIGHT 0: the sky as before, dot for dot');
+  assert.notEqual(stagesOff(() => skies({}))[0], OLD_SKY[0], 'DUST LIGHT 50 changes the sky at a pass');
 
   // Near a sun the dust takes its colour, more at 100 than at 50; in the dark between the suns nothing changes.
   const changed = (frames, light) => {
@@ -2180,10 +2191,10 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 
   // AFTERGLOW 0: every drawing of four sequences (DRIFT, RUSH drawn every 3rd step, POP, a FOLLOW) as step 4 drew it.
   const { spawnSync } = require('node:child_process');
-  const prints = (glow) => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, 'step5-prints.cjs'), OUT, String(glow)], { encoding: 'utf8' }).stdout);
+  const prints = (glow) => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, 'step5-prints.cjs'), OUT, String(glow), ...(SG.STAGES.on ? [] : ['--stages-off'])], { encoding: 'utf8' }).stdout);
   const OLD_MOTION = ['8538cf62543aaa86', '0dff17f22a66d0ab', '5fc42495f44cb773', '323fa8dfacaf882b'];
-  assert.deepEqual(prints(0), OLD_MOTION, 'AFTERGLOW 0: every drawing in motion as before, dot for dot');
-  const at30 = prints(30);
+  assert.deepEqual(stagesOff(() => prints(0)), OLD_MOTION, 'AFTERGLOW 0: every drawing in motion as before, dot for dot');
+  const at30 = stagesOff(() => prints(30));
   for (let n = 0; n < OLD_MOTION.length; n += 1) assert.notEqual(at30[n], OLD_MOTION[n], `AFTERGLOW 30 changes sequence ${n + 1}`);
 
   // What moves leaves a tail: in a FOLLOW (the stars sweep past), cells lit now that nothing is drawn on (the glow), more at
@@ -2397,6 +2408,9 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 5j. THE FAR STAGES (R1201-11): Temp/check-starfieldplus-stages.cjs */
+require('./check-starfieldplus-stages.cjs')({ assert, ST, U, SG, engine, palette, W, H, envOf, fresh, picture, vals, lit, close, timed });
+
 console.log('starfieldplus: ok');
 console.log('  orbits    : Kepler solved, circles stay circles, nearest/farthest, a year, equal areas, third law');
 console.log('  universe  : the same from its seed, systems apart, planets outward, moons clear');
@@ -2414,4 +2428,5 @@ console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 do
 console.log('  flybys    : (STARFIELDPLUS-3 step 3) FLY-BYS 0 is the rush of step 2 dot for dot, the knob, far more systems passed close, beside not through, the slingshot, backwards too, STEER wins, a warp jump carries straight on, DRIFT untouched');
 console.log('  dustlight : (STARFIELDPLUS-3 step 4) DUST LIGHT 0 is step 3 dot for dot, the knob, the dust near a sun takes its colour (more at 100), none in the dark between, no dust streak through the middle (drawn every step or every 3rd), the cost');
 console.log('  afterglow : (STARFIELDPLUS-3 step 5) AFTERGLOW 0 is step 4 dot for dot in motion (four sequences of drawings), the knob, what moves glows on (more at 100), never darker, the same fade however often it is drawn, a faint glow goes sooner than a bright one, back to bare, off at once, a gap or a new size starts afresh, the cost');
+console.log('  stages    : (R1201-11) lit to 4000 where it stopped at 1100, no pop from step to step, WHOLE dot for dot, HALO, SPARK, DISTANT STAR, a twinkle running and none in the still frame, nothing kept by AFTERGLOW, the cost; older pinned pictures held with the stages off');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

@@ -33,6 +33,16 @@ export type EngineEnv = {
   /** What is solid just now. The same list until something moves. */
   solids: readonly Box[];
   random: () => number;
+  /**
+   * The one settled frame shown under `prefers-reduced-motion` (CanvasBackdrop): a background may leave out what only moves
+   * (STARFIELDPLUS's distant stars do not twinkle in it, R1201-11).
+   */
+  still?: boolean;
+  /**
+   * The colour the empty cells are painted after the picture (a theme's ground; black when unset), for a background whose
+   * faintest light must stand off it (STARFIELDPLUS's distant stars fade toward it, R1201-11).
+   */
+  ground?: number;
 };
 
 export type Engine<State> = {

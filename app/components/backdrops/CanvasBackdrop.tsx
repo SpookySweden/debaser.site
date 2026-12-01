@@ -203,7 +203,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // The cell's size on the canvas itself, for the drives that read the picture off the screen (a canvas handed to a
       // thread no longer says how big its grid is).
       element.dataset.cell = String(cell);
-      env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random };
+      env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
         tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground }, offscreen === null ? [] : [offscreen]);
@@ -220,6 +220,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     const paint = () => {
       if (state === null || image === null || context === null) return;
+      // The ground the empty cells get, for a background whose faintest light must stand off it (STARFIELDPLUS's far stars).
+      env.ground = ground;
       engine.render(state, values, pixels, palette, env);
       // The empty background in the theme's ground rather than the black behind.
       if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;

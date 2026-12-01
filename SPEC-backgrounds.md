@@ -566,6 +566,91 @@ Step 5 (AFTERGLOW; card R1130-33):
   size (624.5 px) at both screen sizes; at 1366 x 768 with the head filled, column 1's foot comes 25 px lower (measured by
   drive-settings-sheet, told to the coordinator before the push).
 
+### STARFIELDPLUS far stages (R1201-11, 2026-12-01)
+Luke, 2026-12-01: "give starfield much more impressive render distance using creative multi stage lods that look good and
+unique at every distance as they sttle into distant colourful stars". REUSE CARD: `docs/catalogue/cards/R1201-11.md`
+(built in-house, no new dependency; ideas taken: switch on size on screen, hand over by a cross-fade, keep the light equal).
+
+**What was wrong.** A system was drawn out to 1100 and no farther (in RUSH, half a repeat). It dimmed to a quarter from 550,
+then dropped out at 1100: a pop, and the far end of the wheel zoom sat right on that edge.
+
+**The four looks.** A system recedes through four looks, chosen by its size on the screen (its reach in cells, `r`), so a wide
+screen and a narrow one hand over at the same look (`app/lib/backdrops/starfieldplus/stages.ts`):
+- **WHOLE** (r 2.5 and up): as it always was, dotted orbits, planets, moons. One change: an orbit fades in over 3 to 5 cells
+  across instead of appearing whole at 3, so a receding system's outer orbit fades out rather than vanishing in one step (that
+  step was the biggest pop left once the 1100 edge was gone). Where every orbit is 5 cells across or more, the same picture
+  dot for dot (a rule in the check); past 1100 the orbits dim with the system.
+- **HALO** (r below 2.5): the orbits are past telling apart. Each planet is one cell of its own colour where it is on its orbit,
+  at least a cell out from the sun: a small ring of colours round the sun that turns slowly. Before, a system this small was
+  only its sun.
+- **SPARK** (r below about 1.2): one cell in the system's own colour, with a four-cell cross glint like the brightest far
+  stars. The system's colour is its sun's heat with a third of its biggest planet's tone. The glint is whole where the system
+  has just become all SPARK and gone by half that size (by size, like the stages: tied to distance, a big system on a wide
+  screen became a SPARK only after its glint had gone). An arm too faint to see (under 2.5% of its colour) is not drawn.
+- **DISTANT STAR** (on from about 1300): that one cell, twinkling as the far stars do with TWINKLE. It never goes fainter than
+  12% of its colour while in view, and it fades to nothing only over the last 300 before 4000, so nothing pops out at the
+  edge. 4000 is past the whole cloud (760 across) from anywhere the camera goes.
+
+**Reach.**
+- **DRIFT and visits:** a system is drawn to 4000 where it stopped at 1100, about 3.6× farther.
+- **RUSH:** unchanged in this push. Push (b) draws the repeats past half a repeat as distant stars, to about 1800.
+
+**Hand-overs.**
+- **HALO to SPARK** is a cross-fade across a band of ±20% in size. Each system's band is moved a little by its own number, so
+  a crowd of systems at one distance changes one by one, not all together.
+- **The weights are smooth in size**, so a system sitting on an edge has nothing to flicker between.
+- **WHOLE to HALO:** the planets turn into their cells where they are.
+- **An orbit shrinking away** fades out over 5 to 3 cells across.
+- **Inside and outside 1100:** the sun's dot past 1100 is the same colour at the same light as inside it.
+- **The rule in the check:** a system walked away in steps of 5% never loses more than half its light, or gains more than
+  double, from one step to the next, from 550 out to the edge. Before, the same walk dropped to nothing at 1100. (Nearer than
+  550 a small sun still shrinks from a disc to a single dot in one step: older than the stages, left for a later step.)
+
+**What stays as it was.**
+- Inside 1100 a sun is the body it always was: clicked, followed, counted in SYSTEMS IN VIEW, glowing with AFTERGLOW.
+- Past 1100 a system is drawn only. A click does not follow it (R1201-14 step 2 makes far stars clickable). The meters count
+  what they counted. Black holes and what POWERS added stop at 1100 as before.
+- No settings row (none until R1201-10) and no saved setting changes. FIND, FOLLOW, the atlas, PHOTO and RECORD POINTER work
+  on the systems' places, as before.
+
+**Cost.** Counted, not timed (SERVER is shared): at the defaults a picture draws the same work with the stages on or off, 5840
+orbit dots and 73 bodies at 1920 x 1080, 5272 and 73 at 1366 x 768, because from the drifting camera every system is inside
+1100 already. With the camera backed 1500 out of the cloud, 2203 orbit dots and 699 bodies at 1920 (114 and 39 before, when
+nearly everything was gone): less than an ordinary view draws. Timed, alternating on and off: in the push's report.
+
+**AFTERGLOW and reduced motion.**
+- **AFTERGLOW:** the far stages' cells are kept out of the glow. They are taken out of the drawing before the glow is laid
+  and put back after. So a twinkle, or a hand-over fading, leaves nothing behind. A rule in the check: at AFTERGLOW 30, a
+  distant star twinkling and a system going away through HALO and SPARK are drawn as at 0 in every drawing.
+- **Reduced motion:** the still frame shows a distant star at its whole light, never caught mid-twinkle (a rule in the
+  check: one light whatever the time). CanvasBackdrop tells the engine it is drawing the still frame (`env.still`).
+
+**Colours.** The far stages use only the theme's heat inks and the planets' own inks. They fade toward the ground the empty sky
+is painted (black, or a theme's tinted desk; CanvasBackdrop tells the engine, `env.ground`), not toward black, so the faintest
+distant star stays in sight on a tinted ground: faded toward black it sank to 5 off SHERBET's plum ground, now at least 20 off
+in every light theme family (`Temp/r1201-11-look.cjs`: DEBASER, SHERBET, MARMALADE, TIGERBREAD and CLEMENTINE; never brighter
+than a near sun, never an ink outside the heat inks).
+
+### STARFIELDPLUS-4 (R1201-14, 2026-12-01): decisions
+Luke, 2026-12-01: "currently when zooming out too far in starfield you loose track of and despawn the star you were looking at,
+at want this issue solved indirectly with another 6 step process on top of the last one with similar intentions with a few
+steps geared towards this being the loading screen and backround of the site by default now and making it presentable as such,
+with a loading screen." The six steps: NEVER LOST, A STAR TO CLICK, THE DEFAULT, THE LOADING SCREEN, PRESENTABLE, IDLE TOUR.
+
+**His answers (2026-12-01, about 14:40Z):**
+- When the loading screen shows: "First page of each visit (Recommended)". You see it once when you open debaser.site in a new
+  tab or after closing the browser; moving between pages never shows it again.
+- What it shows: "Fly-in, wait for a click". The fly-in from far coloured stars to a star system, with DEBASER in the site's
+  own letters; the site appears only when you click or press a key. A title screen, one extra click on every visit it shows.
+- An idle tour: "Yes, after 3 minutes (Recommended)". After 3 minutes untouched the view slowly pulls out and travels to
+  another star system; any touch, key or mouse move stops it and gives control back. Off for reduced motion.
+
+**Defaults the coordinator took (not Luke's words; reversible):**
+- Who gets STARFIELDPLUS by default: every browser and account that never chose a background (Q1 A). Anyone who chose keeps
+  their choice.
+- The far end of the zoom: rolling out keeps backing away until the whole universe is a disc of coloured stars, with the star
+  you followed marked in the middle; ESC or a click elsewhere goes back to the open sky (Q4 A).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

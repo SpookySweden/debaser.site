@@ -8,11 +8,20 @@
 const path = require('node:path');
 const crypto = require('node:crypto');
 const OUT = path.resolve(process.argv[2] ?? 'Temp/starfieldplus-out');
-const glow = process.argv[3];
+const glow = process.argv[3] === '--stages-off' ? undefined : process.argv[3];
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const { STARFIELD_PLUS_DEF } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
+// `--stages-off` (R1201-11): the far stages off, as the check holds the older pinned prints (a compiled engine from before
+// the stages has no stages.js, and draws as before anyway).
+if (process.argv.includes('--stages-off')) {
+  try {
+    require(path.join(OUT, 'starfieldplus/stages.js')).STAGES.on = false;
+  } catch {
+    // an engine from before the far stages
+  }
+}
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const [W, H] = [320, 180];
 const SD = STARFIELD_PLUS_DEF.defaults;

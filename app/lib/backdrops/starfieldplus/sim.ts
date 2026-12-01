@@ -8,6 +8,7 @@ import { bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
+import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
   makeHoles,
@@ -1260,6 +1261,8 @@ function bodyUnder(state: StarState, x: number, y: number): readonly [number, nu
   for (let n = 0; n < drawnLast; n += 1) {
     // Moons, black holes and what POWERS added (no system of its own) are not followed.
     if (s.kind[n] > 1 || s.system[n] < 0) continue;
+    // Past the old reach (a big system drawn WHOLE far off, R1201-11): not followed by a click, as before.
+    if (s.depth[n] > NEAR_FAR) continue;
     const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
     // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
@@ -1445,6 +1448,8 @@ function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
 let drawnBy: StarState | null = null;
+/** The far stages' cells this frame (`./stages.ts`): at most a sun, four arms and seven planets for each system. */
+const farCells = newFarCells(MOST_SYSTEMS * 12);
 let drawnLast = 0;
 
 /** Reused every step: nothing is made anew while drawing. */
@@ -1473,6 +1478,8 @@ const scratch = {
   order: [] as number[],
 };
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Where a HALO's planet is on the screen (R1201-11). */
+const haloAt: Projected = { sx: 0, sy: 0, depth: 0 };
 /** The black holes between the systems seen big enough this frame to draw their disc: where, how big, how far. */
 const holeSX = new Float32Array(MOST_HOLES);
 const holeSY = new Float32Array(MOST_HOLES);
@@ -1532,7 +1539,7 @@ const at: Vec = { x: 0, y: 0, z: 0 };
 const moonAt: Vec = { x: 0, y: 0, z: 0 };
 
 /** The universe as colours: far stars, then dotted orbits, then suns, planets and moons from the farthest to the nearest. */
-export function renderStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette): void {
+export function renderStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
   const { w, h, camera } = state;
   pixels.fill(0);
   const black = pixel(0, 0, 0);
@@ -1551,6 +1558,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const rush = state.rushing;
   // In RUSH the cosmos repeats, so nothing farther than half a repeat is drawn (it fades in before that).
   const far = rush ? REPEAT / 2 : FAR;
+  // THE FAR STAGES (R1201-11, `./stages.ts`): out of RUSH a system is drawn on past `far`, as a halo, a spark, a distant star,
+  // out to STAGE_FAR. Everything else (black holes, what POWERS added) stops at `far` as before.
+  const staged = STAGES.on;
+  const farSys = rush || !staged ? far : STAGE_FAR;
+  const still = env?.still === true;
+  // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
+  const farGround = env?.ground ?? black;
+  farCells.count = 0;
   // How strongly things streak: a warp jump, or the speed of a rush; and how long the streaks are (WARP).
   const streak = Math.max(warp, rush ? Math.min(1, Math.abs(state.velocity) / TOP_SPEED) * 0.9 : 0);
   // WARP 0: no streaks, but a warp jump always streaks a little.
@@ -1689,7 +1704,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const depth = where.depth;
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach || depth > far) {
+    if (depth < -system.reach || depth > farSys) {
       state.lastX[k] = Number.NaN;
       continue;
     }
@@ -1698,19 +1713,69 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       continue;
     }
     const sunInFront = depth > NEAR_PLANE;
-    if (sunInFront && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) systemsInView += 1;
+    // Inside the old reach a sun is a body as it always was (counted, clicked, glowing); past it, a far stage's cell.
+    const near = depth <= far;
+    if (near && sunInFront && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) systemsInView += 1;
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
-    // Far off: a sun is one dot, its planets too small to tell apart.
-    const fade = Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5)));
-    if (sunInFront && drawn < MOST_DRAWN) {
+    // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
+    const fade = near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth);
+    // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
+    const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(reachOnScreen, k);
+    const spark = sunInFront && staged ? sparkWeight(reachOnScreen, k) : 0;
+    let signature = sunCol;
+    if (spark > 0 && how !== DWARF) {
+      let biggest = -1;
+      for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
+      signature = signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone));
+    }
+    const centre = spark > 0 ? mix(sunCol, signature, spark) : sunCol;
+    if (!near) {
+      state.lastX[k] = Number.NaN;
+      if (sunInFront) {
+        const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
+        const shine = fade * twinkleOf(state.t, k, twinkle, depth, still);
+        farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
+        const arm = ARM_LIGHT * shine * spark * armReach(reachOnScreen, k);
+        if (arm >= ARM_FLOOR) {
+          const armCol = mix(farGround, signature, arm);
+          farCell(farCells, pixels, w, h, cx - 1, cy, armCol);
+          farCell(farCells, pixels, w, h, cx + 1, cy, armCol);
+          farCell(farCells, pixels, w, h, cx, cy - 1, armCol);
+          farCell(farCells, pixels, w, h, cx, cy + 1, armCol);
+        }
+      }
+    } else if (sunInFront && ARM_LIGHT * fade * spark * armReach(reachOnScreen, k) >= ARM_FLOOR) {
+      // A SPARK inside the old reach: the sun is the body it always was, in the system's own colour, with the glint round it.
+      const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
+      const armCol = mix(farGround, signature, ARM_LIGHT * fade * spark * armReach(reachOnScreen, k));
+      farCell(farCells, pixels, w, h, cx - 1, cy, armCol);
+      farCell(farCells, pixels, w, h, cx + 1, cy, armCol);
+      farCell(farCells, pixels, w, h, cx, cy - 1, armCol);
+      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);
+    }
+    if (halo > 0.02) {
+      // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
+      for (let p = 0; p < Math.min(most, system.planets.length); p += 1) {
+        const planet = system.planets[p];
+        placeOnOrbit(planet, state.t, at);
+        project(camera, bx + at.x, by + at.y, bz + at.z, w, h, haloAt);
+        if (haloAt.depth < NEAR_PLANE) continue;
+        let dx = haloAt.sx - where.sx, dy = haloAt.sy - where.sy;
+        const gap = Math.hypot(dx, dy);
+        if (gap < 1e-6) continue;
+        if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
+        farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(planet.tone), HALO_LIGHT * fade * halo));
+      }
+    }
+    if (near && sunInFront && drawn < MOST_DRAWN) {
       s.kind[drawn] = 0;
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
       s.depth[drawn] = depth;
       s.rad[drawn] = (sunRadiusOf(sb, system, k) * size * focal) / depth;
-      s.colour[drawn] = fade < 1 ? mix(black, sunCol, fade) : sunCol;
-      s.night[drawn] = mix(sunCol, white, 0.6);
+      s.colour[drawn] = fade < 1 ? mix(black, centre, fade) : centre;
+      s.night[drawn] = mix(centre, white, 0.6);
       s.ring[drawn] = -1;
       s.which[drawn] = k;
       s.system[drawn] = k;
@@ -1724,20 +1789,22 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastY[k] = where.sy;
       if (k === visiting) state.sunR = s.rad[drawn - 1];
     } else state.lastX[k] = Number.NaN;
-    if (reachOnScreen < 2.5 || how === DWARF) continue;
+    if (reachOnScreen < WHOLE_FROM || how === DWARF) continue;
 
     const planets = Math.min(most, system.planets.length);
     for (let p = 0; p < planets; p += 1) {
       const planet = system.planets[p];
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
       const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * focal) / depth : 400;
-      if (orbitsShown > 0 && orbitOnScreen > 3) {
+      // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
+      const shownFor = staged ? orbitFade(orbitOnScreen, near, fade) : 1;
+      if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
         const dots = Math.max(10, Math.min(140, Math.round((orbitOnScreen * 6.3) / 4)));
-        const orbitCol = mix(black, sunCol, 0.12 + orbitsShown * 0.32);
+        const orbitCol = mix(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
         for (let d = 0; d < dots; d += 1) {
           pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
           project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
-          if (where.depth < NEAR_PLANE || where.depth > far) continue;
+          if (where.depth < NEAR_PLANE || where.depth > farSys) continue;
           const ox = Math.floor(where.sx), oy = Math.floor(where.sy);
           if (ox >= 0 && ox < w && oy >= 0 && oy < h && pixels[oy * w + ox] === 0) {
             // In front of a hole that bends the sky here: drawn after it has bent (below), so the hole never bends it.
@@ -1752,10 +1819,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       placeOnOrbit(planet, state.t, at);
       const px = bx + at.x, py = by + at.y, pz = bz + at.z;
       project(camera, px, py, pz, w, h, where);
-      if (where.depth < NEAR_PLANE || where.depth > far || drawn >= MOST_DRAWN) continue;
+      if (where.depth < NEAR_PLANE || where.depth > farSys || drawn >= MOST_DRAWN) continue;
       const rad = (planet.radius * size * focal) / where.depth;
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
-      if (where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
+      if (near && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
       if (k === visiting && p < MOST_PICKED) {
         state.pickX[p] = where.sx;
         state.pickY[p] = where.sy;
@@ -1926,7 +1993,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   // AFTERGLOW before the near dust: the dust already draws its own speed streaks, and glowing those turned a RUSH into a web
   // of lines (the first look renders, STARFIELDPLUS-3 step 5), so the dust is drawn over the glow and never kept in it.
+  // The far stages' cells are kept out of the glow: a twinkle or a hand-over fading leaves nothing behind (R1201-11).
+  hideFar(farCells, pixels);
   keepGlow(state, values, pixels);
+  showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
