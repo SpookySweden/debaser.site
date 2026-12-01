@@ -10,7 +10,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `.claude/rules/art.md` | when a file in its area is opened | 1062 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
-| `.claude/rules/browser.md` | when a file in its area is opened | 1505 |
+| `.claude/rules/browser.md` | when a file in its area is opened | 2619 |
 | `.claude/rules/core.md` | every session | 3739 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
 | `.claude/rules/media.md` | when a file in its area is opened | 3045 |
@@ -29,9 +29,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 17950 |
+| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 18977 |
 | `docs/seeing-machine-improvements.md` | BROWSER: what to make better next (the IMPROVE rounds, browser-fallback brief) | 4110 |
-| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 14354 |
+| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 15171 |
 
 ## MEDIA
 
@@ -154,23 +154,24 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 8438 |
-| `docs/commands.md` | Commands | 2871 |
-| `docs/decisions.md` | Luke's standing decisions | 3249 |
+| `docs/STATE.md` | State of the site (the one current picture) | 9294 |
+| `docs/commands.md` | Commands | 2931 |
+| `docs/decisions.md` | Luke's standing decisions | 3710 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 10040 |
+| `docs/sessions.md` | How sessions are run | 10601 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-android-app.md` | DEBASER for Android (card R1130-71, lane android) | 8401 |
-| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 2814 |
-| `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2274 |
+| `SPEC-android-app.md` | DEBASER for Android (card R1130-71, lane android) | 8493 |
+| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 3135 |
+| `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2359 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 3483 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
-| `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5472 |
+| `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
+| `docs/phone.md` | The phone layout (`/m`) | 3054 |
 | `docs/theming.md` | Theming: how the look is changed | 2256 |
 
