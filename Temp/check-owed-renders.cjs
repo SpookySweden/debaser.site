@@ -1,6 +1,6 @@
 /*
  * Scratch check for the ten components that arrived with no render (check-structure's OWED_RENDERS), run from the root:
- *   npx tsc app/components/LostAccountWindow.tsx app/components/CatCursor.tsx app/components/CytubeLiveStreams.tsx app/components/CytubePage.tsx app/components/MusicRoomKeeper.tsx app/components/StreamArtShelf.tsx app/components/WebBridgeKeys.tsx app/components/WebMediaRow.tsx app/components/WebSiteFiles.tsx app/components/WebStream.tsx app/components/FloatingPlayer.tsx app/components/SiteHistoryKeeper.tsx app/components/WatchInRoomKey.tsx app/components/AuthProvider.tsx app/components/ForumProvider.tsx app/components/MusicPlayerProvider.tsx app/components/PresenceProvider.tsx app/components/PopoutWindow.tsx app/components/CommentWindow.tsx app/lib/auth/builtin-account.ts app/lib/media/catalogue.ts app/lib/ui/cursor-slot.ts app/lib/watch/canvas-repository.ts app/lib/watch/go-live.ts app/lib/watch/repository.ts app/lib/watch/use-music-room.ts app/lib/watch/use-watch-room.ts app/lib/watch/use-watching.ts app/lib/watch/watch-window.ts app/lib/web/bridges.ts app/lib/web/everywhere-client.ts app/lib/web/live-merge.ts app/lib/web/media-servers.ts app/lib/web/media-titles.ts app/lib/web/repository.ts app/lib/web/site-server.ts app/lib/web/web-filters.ts app/lib/web/web-session.ts --rootDir app --outDir Temp/owed-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/LostAccountWindow.tsx app/components/CatCursor.tsx app/components/CytubeLiveStreams.tsx app/components/CytubePage.tsx app/components/MusicRoomKeeper.tsx app/components/TabWatchKeeper.tsx app/components/StreamArtShelf.tsx app/components/WebBridgeKeys.tsx app/components/WebMediaRow.tsx app/components/WebSiteFiles.tsx app/components/WebStream.tsx app/components/FloatingPlayer.tsx app/components/SiteHistoryKeeper.tsx app/components/WatchInRoomKey.tsx app/components/AuthProvider.tsx app/components/ForumProvider.tsx app/components/MusicPlayerProvider.tsx app/components/PresenceProvider.tsx app/components/PopoutWindow.tsx app/components/CommentWindow.tsx app/lib/auth/builtin-account.ts app/lib/media/catalogue.ts app/lib/ui/cursor-slot.ts app/lib/watch/canvas-repository.ts app/lib/watch/go-live.ts app/lib/watch/repository.ts app/lib/watch/use-music-room.ts app/lib/watch/use-watch-room.ts app/lib/watch/use-watching.ts app/lib/watch/watch-window.ts app/lib/web/bridges.ts app/lib/web/everywhere-client.ts app/lib/web/live-merge.ts app/lib/web/media-servers.ts app/lib/web/media-titles.ts app/lib/web/repository.ts app/lib/web/site-server.ts app/lib/web/web-filters.ts app/lib/web/web-session.ts --rootDir app --outDir Temp/owed-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-owed-renders.cjs
  *
  * What it is for: a server render shows a component's first paint and nothing else, and most of these read their data in
@@ -254,6 +254,9 @@ const FORUM = {
 };
 
 stub('./owed-render/components/AuthProvider.js', { default: ({ children }) => children, useAuth: () => auth });
+// (UP NEXT step 8) What TabWatchKeeper takes from the extension: counted, never a real call.
+let tabTakes = 0;
+stub('./owed-render/lib/watch/tab-watches.js', { takeTabWatches: async () => { tabTakes += 1; return null; } });
 // Who moderates is the moderator list since SPEC-moderation.md (Luke, 2026-11-20, 1A); the mock store's moderator is the house
 // account, so it stands in for the list here.
 stub('./owed-render/components/ModerationProvider.js', {
@@ -408,6 +411,7 @@ const CatCursor = require('./owed-render/components/CatCursor.js').default;
 const { liveRows, useLiveStreams } = require('./owed-render/components/CytubeLiveStreams.js');
 const CytubePage = require('./owed-render/components/CytubePage.js').default;
 const MusicRoomKeeper = require('./owed-render/components/MusicRoomKeeper.js').default;
+const TabWatchKeeper = require('./owed-render/components/TabWatchKeeper.js').default;
 /** No main room in hand (SPEC-rooms-perpetual.md): a row's PLAY then plays where it is pressed (before your room is found). */
 const noMainRoom = () => require('./owed-render/lib/watch/own-room-client.js').setOwnRoom({ session: null, roomId: null, hostId: null, visitor: false, waiting: false });
 const StreamArtShelf = require('./owed-render/components/StreamArtShelf.js').default;
@@ -710,6 +714,31 @@ test('CytubePage: CANVASES asks each live room about its canvas, up to twelve, a
   assert.equal(said('findOpenCanvas').length, 12);
   assert.equal(said('listPieces').length, 1);
   assert.equal(said('listPastCanvases').length, 1, 'PAST CANVASES is read once, for the reader (CANVAS, 2026-11-17)');
+});
+
+// --- TabWatchKeeper (UP NEXT step 8, MEDIA IN ORDINARY TABS): draws nothing; signed in, it takes what the extension noted as the page
+// opens, only while the page is in view; signed out, never.
+async function tabKeeperRuns(visible) {
+  assert.equal(draw(el(TabWatchKeeper)), '', 'it draws nothing');
+  const browser = fakeBrowser();
+  browser.document.visibilityState = visible ? 'visible' : 'hidden';
+  await inBrowser(browser, async () => runEffects());
+  await tick();
+}
+test('TabWatchKeeper: draws nothing, and signed out takes nothing from the extension', async () => {
+  auth = { status: 'signed-out', user: null };
+  tabTakes = 0;
+  await tabKeeperRuns(true);
+  assert.equal(tabTakes, 0, 'a visitor: nothing taken');
+});
+test('TabWatchKeeper: signed in, it takes what was noted as the page opens, only while the page is in view', async () => {
+  auth = { status: 'signed-in', user: USER };
+  tabTakes = 0;
+  await tabKeeperRuns(true);
+  assert.equal(tabTakes, 1, 'taken once as the page opens');
+  tabTakes = 0;
+  await tabKeeperRuns(false);
+  assert.equal(tabTakes, 0, 'a page out of view takes nothing');
 });
 
 // --- MusicRoomKeeper
