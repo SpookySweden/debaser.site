@@ -179,8 +179,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   AGAINST LOSSES and YOU AGAINST YOURSELF (any two parts of your games side by side). With it R1201-28: a visitor's
   look-ups 20 -> 60 a minute, a refresh of one player once a minute (was two), top players' builds 18 champions an hour
   (was 6), and LEAGUEBOT now waits 2, 4, 8, 16, 30 minutes on a source that says slow down (`backoff.ts`,
-  `Temp/check-leaguebot-backoff.cjs`). Next: the IMPROVE tab (17 to 20, panels built on the gaming PC's branch,
-  mounted from here), then 12 and 15, then 13, 14, 16.
+  `Temp/check-leaguebot-backoff.cjs`). Push 5 is live (2026-12-01 21:16Z, 7095b2ff; keyboard not driven yet, with
+  3a's): a sixth tab `[ IMPROVE ]`: ONE THING FOR THE NEXT GAME (one sentence and one key, answered after the next
+  game), GOALS (up to three, kept in this browser for each player apart), TODAY AND PERSONAL BESTS, HABITS (from the
+  games opened in REVIEW, five or more). The panels are the gaming PC session's, the tab SERVER's. Next: 13 MATCHUP
+  NOTEBOOK and 14 MET BEFORE (wired and reviewed on the branch `leaguebot-20-mount3`, not pushed), then 16, 15, and
+  12 last (its new route waits for the coordinator's word).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
