@@ -37,7 +37,9 @@ const note = (what) => console.log(`  ..  ${what}`);
 const MUTANT = process.argv.includes('--mutant') ? process.argv[process.argv.indexOf('--mutant') + 1] : null;
 const FAMILIES = ['shoptrial.test', 'machinesite.test'];
 const HOSTS = ['accounts.google.com', 'github.com'];
-const LEAVE = ['https://shoptrial.test/*', 'https://*.shoptrial.test/*', 'https://accounts.google.com/*', 'https://github.com/*'];
+// Leave by site, as the SITES page gives it (google.com and its hosts, not accounts.google.com alone): since 0.9.5 a page counts only on a
+// site the reader allowed (`isAllowed`, by `siteOf`), so a narrower leave than the extension ever asks for ended the trip on the sign-in page.
+const LEAVE = ['https://shoptrial.test/*', 'https://*.shoptrial.test/*', 'https://google.com/*', 'https://*.google.com/*', 'https://github.com/*'];
 const BROWSER = 'https://www.machinesite.test/browser#see=shop';
 /** Words on the pages that must never leave them. */
 const SECRET = 'BODY-SECRET';
