@@ -71,6 +71,20 @@ const fail = (file, what) => failures.push(`${file}: ${what}`);
 //    hole that hides dead code: to qualify you have to be read by a script someone committed.
 const ENTRY = /^app\/(.*\/)?(page|layout|route)\.tsx?$/;
 const referenced = new Set([...edges.values()].flat());
+// (2026-12-01, SPEC-android-app.md step 3) Next's root `proxy.ts` (this version's middleware) is an entry outside app/:
+// what it imports is read, like a page's imports.
+for (const root of ['proxy.ts']) {
+  let text = '';
+  try {
+    text = readFileSync(root, 'utf8');
+  } catch {
+    continue;
+  }
+  for (const match of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+    const target = resolve(root, match[1]);
+    if (target !== undefined) referenced.add(target);
+  }
+}
 
 const toolReferenced = new Set();
 for (const tool of walk('scripts', (name) => name.endsWith('.cjs'))) {

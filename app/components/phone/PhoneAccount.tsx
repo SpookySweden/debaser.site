@@ -7,7 +7,7 @@ import { switchHref } from '../../lib/phone/layout-choice';
 
 /**
  * ACCOUNT on the phone (SPEC-android-app.md, SIGN-IN): the same accounts through the same `AuthProvider` as the desktop.
- * Big keys, 16px fields so the phone does not zoom. Google comes back to `/account` (the desktop page, which works on a phone too); once the proxy lands (step 3) it sends a phone on here.
+ * Big keys, 16px fields so the phone does not zoom. Google comes back to `/account` (the desktop page, which works on a phone too); the proxy sends a phone on here only when PHONE VIEW is the saved choice, for now (SPEC-android-app.md, D8; a browser keeps the `#` sign-in part across that forward).
  * The rest of the account (profile, security, Google link) is still the desktop page's, one key away.
  */
 export default function PhoneAccount() {

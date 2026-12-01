@@ -53,6 +53,29 @@ live data as the desktop site. Finally an Android app with its own icon, install
 - D5 DESKTOP FILES. The phone layout changes no existing desktop file except the shared seams named under THE SHAPE,
   one by one, each as its own small reviewed step.
 
+## Step 3 decisions (the coordinator's, 2026-12-01, not Luke's choice)
+- D7 ONLY BUILT ADDRESSES ARE FORWARDED. A phone is sent from a desktop address to `/m` only when that address's phone
+  screen is built: for now the bare front door `/` (to `/m`) and `/account` (to `/m/account`). `/forum`, with or
+  without a query (`?music=1`, `?search=1`, `?arcade=1`...), stays the desktop page on a phone until the phone board is
+  built, and every other address until its own step: forwarding `/forum` would lock a phone out of the board and all
+  that opens over it. On the desktop `/` keeps its hand-over to `/forum`. A HOME tile, a thumb-bar key or the
+  mini-player's title for a place not built yet goes straight to its desktop page and the tile wears a small DESKTOP
+  tag (one tap); the "desktop only for now" card stays for an `/m/x` address typed or shared. Held by
+  `Temp/check-phone-parity.cjs` (red first with `/forum` forwarded). The rule: `app/lib/phone/forward.ts`.
+- D8 `/account` ONLY WITH A SAVED PHONE CHOICE, UNTIL LUKE HAS TRIED IT. A phone is forwarded from `/account` only when
+  the saved choice is phone; with no choice it stays the desktop `/account`, exactly as before. Why all of `/account`
+  and not only a sign-in return (`?code=`): this site's Google sign-in comes back with the session after a `#`
+  (Supabase's default implicit flow, `app/lib/supabase/client.ts`), which never reaches the server, so the proxy cannot
+  tell a sign-in coming back from a plain visit. The live proof: Luke presses PHONE VIEW once on his phone and signs in
+  with Google. When he says it worked, `/account` comes out of `NEEDS_SAVED_PHONE_CHOICE` (one line) and the parity
+  check's matching test.
+- D9 THE SAVED CHOICE is the cookie `debaser-layout` = `phone` | `desktop` (not `debaser.layout` as first written),
+  set by `/m/switch?to=&next=`.
+- D10 WHERE PHONE VIEW SITS. Beside the account door in every desktop window's title bar (`app/components/SiteWindow.tsx`,
+  one import and one element), not inside `ProfileControl`: that file's wrapper is hidden below the `sm` width and a
+  phone shows the desktop 1280 wide, so width never says phone. The key shows on a touch screen only (`pointer-coarse`),
+  words only. Not shown while FILL WINDOW hides the title bar.
+
 ## THE SHAPE: where the phone layout lives
 
 ### One site, a second set of screens under `/m`

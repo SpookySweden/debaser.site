@@ -1,7 +1,7 @@
 /*
  * The phone layout keeps up with the desktop (SPEC-android-app.md, "How a desktop lane's change reaches the phone").
  * Run from the project root:
- *   npx tsc app/lib/phone/destinations.ts app/lib/phone/pins.ts app/lib/phone/layout-choice.ts app/lib/phone/paths.ts --outDir Temp/phone-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/phone/destinations.ts app/lib/phone/pins.ts app/lib/phone/layout-choice.ts app/lib/phone/paths.ts app/lib/phone/forward.ts --outDir Temp/phone-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-phone-parity.cjs
  *
  * What it holds:
@@ -12,7 +12,12 @@
  *      never stops a desktop lane's build;
  *   3. the thumb bar's pins: four at most, the starting four are MEDIA, STREAM, MY MUSIC, FORUM (default D6), a fifth
  *      lets the first go, a stored list that is not a list of places is thrown away;
- *   4. the DESKTOP VIEW / PHONE VIEW switch only ever sends a person to an address on this site.
+ *   4. the DESKTOP VIEW / PHONE VIEW switch only ever sends a person to an address on this site;
+ *   5. the proxy's forward (step 3): a phone with no saved choice goes from a front door to HOME; computers, tablets and
+ *      search bots do not; a saved choice wins both ways; no place's desktop address is forwarded unless its phone
+ *      screen is built (the coordinator, 2026-12-01: forwarding /forum would lock a phone out of the board and all
+ *      that opens over it); /account goes on only for a saved phone choice until Luke has tried Google sign-in on his
+ *      phone; and proxy.ts's matcher lists exactly the forwarded addresses.
  */
 const assert = require('node:assert/strict');
 const { readdirSync, existsSync } = require('node:fs');
@@ -23,6 +28,8 @@ const { DESTINATIONS, destinationForPhonePath } = require(path.join(OUT, 'phone'
 const { MODULES } = require(path.join(OUT, 'ui', 'modules.js'));
 const { MAX_PINS, DEFAULT_PINS, parsePins, withPin, withoutPin, withPinMoved } = require(path.join(OUT, 'phone', 'pins.js'));
 const { safeNext, switchHref, parseLayoutChoice } = require(path.join(OUT, 'phone', 'layout-choice.js'));
+const { phoneForward, PHONE_FORWARDS, NEEDS_SAVED_PHONE_CHOICE } = require(path.join(OUT, 'phone', 'forward.js'));
+const { readFileSync } = require('node:fs');
 
 let passed = 0;
 const check = (name, fn) => {
@@ -115,6 +122,55 @@ check('DESKTOP VIEW and PHONE VIEW only send a person to this site', () => {
     assert.ok(['/m', '/forum'].includes(safeNext(away, 'desktop')), `stayed home for ${JSON.stringify(away)}`);
   }
   assert.match(switchHref('desktop', '/files'), /^\/m\/switch\?to=desktop&next=%2Ffiles$/);
+});
+
+// 5. The proxy's forward.
+const ask = (pathname, over = {}) => phoneForward({ pathname, search: '', choice: null, mobile: true, bot: false, ...over });
+check('a phone with no saved choice goes from the front door to HOME, query kept', () => {
+  assert.equal(ask('/'), '/m');
+  assert.equal(ask('/', { search: '?from=x' }), '/m?from=x');
+});
+check('computers, tablets and search bots keep the desktop', () => {
+  assert.equal(ask('/', { mobile: false }), null);
+  assert.equal(ask('/', { bot: true }), null);
+});
+check('a saved choice wins: DESKTOP VIEW stays desktop on a phone, PHONE VIEW goes on even from a computer', () => {
+  assert.equal(ask('/', { choice: 'desktop' }), null);
+  assert.equal(ask('/account', { choice: 'desktop' }), null);
+  assert.equal(ask('/', { choice: 'phone', mobile: false }), '/m');
+  assert.equal(ask('/account', { choice: 'phone', mobile: false, search: '?code=abc' }), '/m/account?code=abc');
+});
+check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
+  for (const pathname of ['/forum', '/forum/', '/users', '/media', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+    assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
+  }
+  for (const place of DESTINATIONS) {
+    const pathname = place.desktop.split('?')[0];
+    const search = place.desktop.includes('?') ? place.desktop.slice(place.desktop.indexOf('?')) : '';
+    const sent = phoneForward({ pathname, search, choice: 'phone', mobile: true, bot: false });
+    if (place.built) continue;
+    // An unbuilt place's desktop address is never forwarded, unless another BUILT place lives at the same address.
+    const sharedWithBuilt = DESTINATIONS.some((other) => other.built && other.desktop.split('?')[0] === pathname);
+    if (!sharedWithBuilt) assert.equal(sent, null, `${place.key}: ${place.desktop} is forwarded but its phone screen is not built`);
+  }
+  for (const [from, to] of Object.entries(PHONE_FORWARDS)) {
+    if (from === '/') continue;
+    const home = DESTINATIONS.find((place) => place.phone === to);
+    assert.ok(home !== undefined && home.built, `${from} goes to ${to}, which is not a built phone screen`);
+  }
+});
+check('/account (where Google sends a sign-in back) goes on only for a saved phone choice, for now', () => {
+  assert.ok(NEEDS_SAVED_PHONE_CHOICE.has('/account'));
+  assert.equal(ask('/account'), null);
+  assert.equal(ask('/account', { search: '?code=abc' }), null);
+  assert.equal(ask('/account', { choice: 'phone' }), '/m/account');
+});
+check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
+  const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');
+  const listed = /matcher:\s*\[([^\]]*)\]/.exec(source);
+  assert.ok(listed !== null, 'proxy.ts has a matcher list');
+  const addresses = [...listed[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(addresses, Object.keys(PHONE_FORWARDS).sort());
 });
 
 assert.ok(existsSync(path.join(OUT, 'phone', 'paths.js')));

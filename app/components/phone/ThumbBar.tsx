@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
-import { destination } from '../../lib/phone/destinations';
+import { destination, placeHref } from '../../lib/phone/destinations';
 import { PHONE_ROOT } from '../../lib/phone/paths';
 import { pinsState, serverPins, subscribeToPins } from '../../lib/phone/pins';
 
@@ -25,7 +25,7 @@ export default function ThumbBar() {
   return (
     <nav className="phone-thumb-bar" aria-label="Thumb bar">
       {key(PHONE_ROOT, 'HOME', pathname === PHONE_ROOT)}
-      {places.map((place) => key(place.phone, place.label, pathname === place.phone || pathname.startsWith(`${place.phone}/`)))}
+      {places.map((place) => key(placeHref(place), place.label, pathname === place.phone || pathname.startsWith(`${place.phone}/`)))}
     </nav>
   );
 }

@@ -5,6 +5,7 @@ import DesktopSidebar from './DesktopSidebar';
 import FullWindowKey, { HideWindowKey } from './FullWindowKey';
 import SiteFullscreenKey from './SiteFullscreenKey';
 import ProfileControl from './ProfileControl';
+import PhoneViewKey from './phone/PhoneViewKey';
 import SiteNav from './SiteNav';
 import type { NavKey } from './SiteNav';
 import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
@@ -96,6 +97,8 @@ export default function SiteWindow({ title, active, tip, fill = false, children 
             {title}
           </span>
           <span className="flex items-center gap-2">
+            {/* Touch screens only: back to the phone layout (SPEC-android-app.md, S4; ANDROID's file). */}
+            <PhoneViewKey />
             <ProfileControl />
           </span>
         </div>

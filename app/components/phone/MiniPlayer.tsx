@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMusicPlayer } from '../MusicPlayerProvider';
-import { destination } from '../../lib/phone/destinations';
+import { destination, placeHref } from '../../lib/phone/destinations';
 
 /**
  * The phone's music bar (SPEC-android-app.md, MUSIC BAR): docked just above the thumb bar whenever something is on,
@@ -17,7 +17,7 @@ export default function MiniPlayer() {
 
   return (
     <section className="phone-mini-player" aria-label="Now playing">
-      <Link href={music?.phone ?? '/m'} className="phone-mini-title">
+      <Link href={music ? placeHref(music) : '/m'} className="phone-mini-title">
         <span className="phone-mini-name">{track.title}</span>
         <span className="phone-mini-credit">{track.credit}</span>
       </Link>

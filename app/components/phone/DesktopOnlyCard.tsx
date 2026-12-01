@@ -1,10 +1,11 @@
-import { switchHref } from '../../lib/phone/layout-choice';
+import Link from 'next/link';
 import PhoneArtSlot from './PhoneArtSlot';
 
 /**
  * What a phone address shows while its screen is not drawn for the phone yet (SPEC-android-app.md: "A screen not built
  * yet for the phone is never missing"). It says so, and offers the desktop page, which a phone shows zoomed out.
- * The key goes through the switch, so once the proxy lands (step 3) it does not send the reader straight back here.
+ * The key is a plain link, no saved choice: the proxy never forwards a desktop address whose phone screen is not built,
+ * so the desktop page opens and stays (the coordinator, 2026-12-01). Only DESKTOP VIEW and PHONE VIEW save a choice.
  */
 export default function DesktopOnlyCard({ label, desktop }: { label: string; desktop: string }) {
   return (
@@ -14,9 +15,9 @@ export default function DesktopOnlyCard({ label, desktop }: { label: string; des
       <p className="phone-card-words">
         {label} has no phone screen yet. It is being made. Until then the desktop page works here too, shown small.
       </p>
-      <a href={switchHref('desktop', desktop)} className="phone-key phone-key-main" data-explain="Opens the desktop version of this page, shown small, and remembers that you chose the desktop site.">
+      <Link href={desktop} className="phone-key phone-key-main" data-explain="Opens the desktop version of this page, shown small; the phone layout stays your choice for the rest.">
         OPEN THE DESKTOP {label}
-      </a>
+      </Link>
     </section>
   );
 }

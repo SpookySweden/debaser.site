@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../AuthProvider';
-import { DESTINATIONS, type Destination, type DestinationKey } from '../../lib/phone/destinations';
+import { DESTINATIONS, placeHref, type Destination, type DestinationKey } from '../../lib/phone/destinations';
 import { switchHref } from '../../lib/phone/layout-choice';
 import { MAX_PINS, pinsState, serverPins, setPins, subscribeToPins, withPin, withPinMoved, withoutPin } from '../../lib/phone/pins';
 import { MODULES, moduleIsOn } from '../../lib/ui/modules';
@@ -106,7 +106,7 @@ export default function PhoneHome() {
         <div className="phone-sheet-shade" onClick={() => setMenuFor(null)}>
           <div className="phone-sheet" role="dialog" aria-label={`${menuFor.label} menu`} onClick={(event) => event.stopPropagation()}>
             <h2 className="phone-card-title">{menuFor.label}</h2>
-            <Link href={menuFor.phone} className="phone-key phone-key-main" onClick={() => setMenuFor(null)} data-explain="Opens this place, the same as a short press on its tile.">
+            <Link href={placeHref(menuFor)} className="phone-key phone-key-main" onClick={() => setMenuFor(null)} data-explain="Opens this place, the same as a short press on its tile.">
               OPEN
             </Link>
             <button
@@ -160,7 +160,7 @@ function Tile({ place, pinned, onMenu }: { place: Destination; pinned: boolean; 
 
   return (
     <Link
-      href={place.phone}
+      href={placeHref(place)}
       className="phone-tile"
       data-built={place.built || undefined}
       onPointerDown={start}
@@ -182,6 +182,7 @@ function Tile({ place, pinned, onMenu }: { place: Destination; pinned: boolean; 
       <span className="phone-tile-label">{place.label}</span>
       {place.wip ? <span className="phone-tile-tag">WIP</span> : null}
       {pinned ? <span className="phone-tile-tag">ON BAR</span> : null}
+      {place.built ? null : <span className="phone-tile-tag">DESKTOP</span>}
     </Link>
   );
 }

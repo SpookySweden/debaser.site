@@ -34,7 +34,7 @@ export default function PhoneSettings() {
           DESKTOP VIEW
         </h2>
         <p className="phone-card-words">
-          Shows the desktop site on this phone, zoomed out. To come back here, open debaser.site/m.
+          Shows the desktop site on this phone, zoomed out, and keeps it. To come back, press PHONE VIEW at the top right of a desktop window, or open debaser.site/m.
         </p>
         <a href={switchHref('desktop', '/forum')} className="phone-key phone-key-main" data-explain="Shows the desktop site on this phone, zoomed out, and remembers that choice.">
           SWITCH TO DESKTOP VIEW

@@ -1,6 +1,6 @@
 /*
  * Scratch check for the phone's own screens (SPEC-android-app.md, card R1130-71), run from the root:
- *   npx tsc app/components/phone/PhoneShell.tsx app/components/phone/PhoneHome.tsx app/components/phone/PhoneAccount.tsx app/components/phone/PhoneSettings.tsx app/components/phone/PhoneScreen.tsx app/components/phone/DesktopOnlyCard.tsx app/components/phone/DesktopOnly.tsx --rootDir app --outDir Temp/phone-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/phone/PhoneShell.tsx app/components/phone/PhoneHome.tsx app/components/phone/PhoneAccount.tsx app/components/phone/PhoneSettings.tsx app/components/phone/PhoneScreen.tsx app/components/phone/DesktopOnlyCard.tsx app/components/phone/DesktopOnly.tsx app/components/phone/PhoneViewKey.tsx --rootDir app --outDir Temp/phone-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-phone-render.cjs
  *
  * A server render of each phone component with a fake sign-in, a fake music bar and a fake router: no network, no
@@ -63,6 +63,7 @@ const PhoneSettings = require('./phone-render/components/phone/PhoneSettings.js'
 const PhoneScreen = require('./phone-render/components/phone/PhoneScreen.js').default;
 const DesktopOnlyCard = require('./phone-render/components/phone/DesktopOnlyCard.js').default;
 const DesktopOnly = require('./phone-render/components/phone/DesktopOnly.js').default;
+const PhoneViewKey = load('PhoneViewKey');
 const MiniPlayer = load('MiniPlayer');
 const PhonePrivacyFirstLook = load('PhonePrivacyFirstLook');
 
@@ -87,6 +88,7 @@ const test = (name, fn) => {
 test('shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME marked here on /m', () => {
   pathname = '/m';
   const html = draw(el(PhoneShell, null, el('p', { id: 'inside' }, 'INSIDE')));
+  assert.match(html, /href="\/forum\?music=1"[^>]*>MY MUSIC</,'a key for a place not built yet goes to its desktop page');
   assert.deepEqual(texts(html, 'phone-thumb-key'), ['HOME', 'MEDIA', 'STREAM', 'MY MUSIC', 'FORUM']);
   assert.match(html, /aria-current="page"[^>]*>HOME</);
   assert.match(html, /id="inside"/, 'the screen is drawn inside the shell');
@@ -144,6 +146,18 @@ test('HOME: tiles for the places, and a plain link out to the desktop site', () 
   const tiles = [...html.matchAll(/class="phone-tile"/g)].length;
   assert.ok(tiles >= 10, `${tiles} tiles`);
   assert.match(html, /href="\/m\/switch\?to=desktop&amp;next=%2Fforum"[^>]*>OPEN THE DESKTOP SITE</);
+  // Step 3 (the coordinator, 2026-12-01): a place not built yet goes straight to its desktop page and says so; a built
+  // one opens its phone screen.
+  const tileLinks = [...html.matchAll(/<a href="([^"]*)" class="phone-tile"[\s\S]*?<\/a>/g)];
+  const tile = (label) => {
+    const found = tileLinks.find((m) => m[0].includes(`class="phone-tile-label">${label}<`));
+    assert.ok(found, `no ${label} tile`);
+    return found;
+  };
+  assert.equal(tile('USERS')[1], '/users');
+  assert.match(tile('USERS')[0], />DESKTOP</);
+  assert.equal(tile('ACCOUNT')[1], '/m/account');
+  assert.doesNotMatch(tile('ACCOUNT')[0], />DESKTOP</);
   allExplained(html, 'home');
 });
 
@@ -175,8 +189,18 @@ test('a screen has its title and the back key; the desktop-only card links to th
   const html = draw(el(PhoneScreen, { title: 'USERS' }, el(DesktopOnlyCard, { label: 'USERS', desktop: '/users' })));
   assert.match(html, /<h1 class="phone-title"[^>]*>USERS</);
   assert.match(html, /class="phone-back-key"/);
-  assert.match(html, /href="\/m\/switch\?to=desktop&amp;next=%2Fusers"/);
+  assert.match(html, /href="\/users"[^>]*>OPEN THE DESKTOP USERS</, 'a plain link: the phone layout stays the saved choice');
+  assert.doesNotMatch(html, /switch\?to=desktop/);
   allExplained(html, 'screen');
+});
+
+test('PHONE VIEW: hidden unless the screen is touch, words only, goes to the switch and on to HOME', () => {
+  const html = draw(el(PhoneViewKey));
+  assert.match(html, /^<a href="\/m\/switch\?to=phone&amp;next=%2Fm"/);
+  assert.match(html, /class="hidden [^"]*pointer-coarse:inline-flex/);
+  assert.match(html, />\[ PHONE VIEW \]<\/a>$/);
+  assert.doesNotMatch(html, /<svg|<img/);
+  assert.match(html, /data-explain="[^"]{12,}"/);
 });
 
 /* --- the furniture switch ----------------------------------------------------------------------------- */

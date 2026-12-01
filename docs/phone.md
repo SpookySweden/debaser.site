@@ -30,13 +30,29 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
 - **The thumb bar** (`ThumbBar.tsx`, `app/lib/phone/pins.ts`): HOME plus four pins, starting MEDIA, STREAM, MY MUSIC,
   FORUM (the coordinator's default D6). Kept in this browser (`debaser.phone.pins.v1`), not the account (that would be
   a database column: Luke's OK first).
-- **Not built yet = a card, never a dead end.** Every destination has a phone address; one not drawn yet shows the
-  "desktop only for now" card (`app/m/[...rest]/page.tsx`, `DesktopOnlyCard.tsx`) with a key to the desktop page. When
-  a step draws a screen, its folder (`app/m/media/`) takes the address over and its key joins `BUILT` in
-  `destinations.ts`.
+- **Not built yet = one tap to the desktop page, never a dead end.** A tile, thumb-bar key or the mini-player's title
+  for a place not drawn yet goes straight to its desktop page (`placeHref` in `destinations.ts`), and the tile wears a
+  DESKTOP tag (the coordinator, 2026-12-01). An `/m/x` address typed or shared shows the "desktop only for now" card
+  (`app/m/[...rest]/page.tsx`, `DesktopOnlyCard.tsx`) with a plain link to the desktop page (no saved choice). These
+  links are Next `Link`s, a move inside the page, so a song playing carries on. When a step draws a screen, its folder
+  (`app/m/media/`) takes the address over and its key joins `BUILT` in `destinations.ts`.
 - **DESKTOP VIEW** (`/m/switch?to=desktop&next=...`, `app/m/switch/route.ts`, `app/lib/phone/layout-choice.ts`): sets the
-  cookie `debaser-layout` for a year and goes to the desktop page. `next` is only ever an address on this site. Until
-  step 3 nothing reads the cookie: nobody is sent to `/m` yet, and SETTINGS says to open debaser.site/m to come back.
+  cookie `debaser-layout` for a year and goes to the desktop page. `next` is only ever an address on this site.
+- **PHONE VIEW** (`app/components/phone/PhoneViewKey.tsx`): the way back, beside the account door in every desktop
+  window's title bar (`SiteWindow.tsx`: one import, one element; not in `ProfileControl`, whose wrapper is hidden at
+  the 1280 width a phone shows the desktop at). Shown on a touch screen only (`pointer-coarse`), so a computer never
+  sees it; hidden while FILL WINDOW hides the title bar. It goes to `/m/switch?to=phone&next=/m`.
+- **Who is sent to `/m`** (step 3; root `proxy.ts`, the rule in `app/lib/phone/forward.ts`): a saved choice wins both
+  ways; with none, a phone (Next's `userAgent`: `device.type` `mobile`, not a bot) is forwarded (307, never cached)
+  from an address whose phone screen is BUILT, and only those: today the bare front door `/` (to `/m`) and `/account`
+  (to `/m/account`). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until
+  the phone board is built: forwarding it would lock a phone out. Each build step adds its address to `PHONE_FORWARDS`
+  and to proxy.ts's `matcher` (the parity check holds them equal). Tablets, computers and search bots are never sent.
+- **The `/account` exception** (the coordinator's D8): `/account` is forwarded only for a saved phone choice, never by
+  the phone check alone, because Google's sign-in comes back with the session after a `#` that the server never sees.
+  When Luke has pressed PHONE VIEW on his phone, signed in with Google and said it worked: delete `'/account'` from
+  `NEEDS_SAVED_PHONE_CHOICE` in `forward.ts` and the test "/account ... goes on only for a saved phone choice" in
+  `Temp/check-phone-parity.cjs` (replace it with one that a plain phone visit is forwarded).
 - **Styles** (`app/m/phone.css`): token names only, every key at least a thumb high (`--spacing-tap`, 44 px), fields at
   16 px or more (or the phone zooms in), the sheet's slide only without reduced motion, `env(safe-area-inset-*)` for
   notches and the gesture bar. Nothing in it reaches the desktop: every rule is under a `phone-` class.
@@ -128,5 +144,16 @@ whenever the art registry should list them.
   the phone's mini-player shows it; the PRIVACY first look shows after the first sign-in on the phone, fits 390 and 412
   with its switches, and closes; HOME carries OPEN THE DESKTOP SITE; no moving background under `/m`. The desktop styles
   were recorded again with the backgrounds and the floating player moved: still 12 recordings, 0 differences.
+- Step 3 (2026-12-01, mock server, 59 of 59): request by request with phone, iPhone, tablet, computer and Googlebot
+  phone user agents and both cookies: only `/` (query kept) and, with PHONE VIEW chosen, `/account` (query kept) are
+  sent to `/m` (307, `private, no-store`, `Vary: User-Agent, Cookie`); `/forum`, `/forum?music=1`, `/account` with no
+  choice, `/users`, `/media`, `/api`, a `/_next` file, an icon, the manifest and `robots.txt` are left alone. In a
+  phone-shaped browser: the site opens on HOME; the board shows PHONE VIEW, which opens HOME and saves the choice; a
+  Google-style return `/account#access_token=...` lands on `/m/account` with the `#` part kept; the USERS tile (DESKTOP
+  tag) opens the desktop `/users` as a move inside the page, at the 1280 width, no sideways scroll; DESKTOP VIEW then
+  keeps the front door desktop across a reload. A song started on the desktop kept playing through `/m` and the MY MUSIC
+  thumb key into `/forum?music=1`. A computer (mouse, and also at 390 wide) never sees PHONE VIEW nor the forward.
+  Desktop styles with and without the key (`/forum`, `/forum?music=1`, `/account`, 2 widths, 2 themes): 0 look
+  differences; with a mouse nothing moves; on a touch screen only the key and the centred title (half the key's width).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (the FloatingPlayer is mounted there as on the desktop, but no drive played a video).

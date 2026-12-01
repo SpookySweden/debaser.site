@@ -75,6 +75,15 @@ export function destination(key: DestinationKey): Destination | undefined {
   return DESTINATIONS.find((place) => place.key === key);
 }
 
+/**
+ * Where a tile, a thumb-bar key or a link to a place goes (the coordinator, 2026-12-01): its phone screen when built,
+ * otherwise straight to its desktop page in one tap (the tile wears a DESKTOP tag). The "desktop only for now" card is
+ * left for an /m address typed in or shared. The proxy never forwards an unbuilt desktop address back here.
+ */
+export function placeHref(place: Destination): string {
+  return place.built ? place.phone : place.desktop;
+}
+
 /** The destination a phone address belongs to: `/m/media/anything` is MEDIA's. */
 export function destinationForPhonePath(pathname: string): Destination | undefined {
   return DESTINATIONS.find((place) => pathname === place.phone || pathname.startsWith(`${place.phone}/`));
