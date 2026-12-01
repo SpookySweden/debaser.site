@@ -1,0 +1,412 @@
+/*
+ * LEAGUEBOT 20 (SPEC-leaguebot-20.md) in a real browser, on a local dev server with LEAGUEBOT's data on mock. Riot's
+ * Data Dragon and Community Dragon are read for real (names, icons), as on the site.
+ *
+ * Push 0, the stat icons:
+ *   1. STATS: the big numbers and the tables carry Riot's icon before each stat that has one, loaded and drawn; a stat
+ *      with none (WIN RATE, DEATHS A GAME, KILL PART., CHAMPIONS) shows its word alone; every word reads as before;
+ *      each icon sits on a black chip (the few Riot drew dark, on a white one); no icon can take the keyboard;
+ *   2. REVIEW: the TEAMS line reads as before with its four icons; the scoreboards, the lane table and the timeline;
+ *   3. TIME: the four big numbers, and every row of the worked-out stat panel;
+ *   4. LIVE: the game clock, the match clock's four objectives, and the champion read out below the teams (THIS
+ *      PLAYER's numbers and a crowd-control row's cooldown);
+ *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
+ *      page has moved by a pixel;
+ *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
+ *   7. at 390 wide nothing scrolls sideways on any tab; no errors in the console (run last).
+ *
+ *   node scripts/drive-leaguebot-20.cjs --serve [--port 3396] [--shots]   (starts and stops its own mock dev server)
+ *   node scripts/drive-leaguebot-20.cjs --base http://localhost:3396        (a server already running)
+ *
+ * Once before a push, NOT part of the check suite (it asks Community Dragon for real):
+ *   node scripts/drive-leaguebot-20.cjs --icons-live [--sheet]
+ *     asks every address in the stat-icon table and says what answered; --sheet also draws them all, large and at the
+ *     size the site uses, on a dark and a bright ground, to Temp/browse/leaguebot-20/icons-sheet.png for a look by eye.
+ */
+const { spawn, execSync } = require('node:child_process');
+const { mkdirSync } = require('node:fs');
+const { join, resolve } = require('node:path');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const PORT = opt('--port', '3396');
+const BASE = opt('--base', `http://localhost:${PORT}`);
+const SERVE = args.includes('--serve');
+const SHOT_DIR = join('Temp', 'browse', 'leaguebot-20');
+const SHOTS = args.includes('--shots') ? SHOT_DIR : null;
+if (SHOTS || args.includes('--sheet')) mkdirSync(SHOT_DIR, { recursive: true });
+
+let failed = 0;
+let passed = 0;
+const check = (ok, what) => {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`);
+};
+
+/** The folders of Community Dragon the stat icons come from (the rank crests come from another and are left alone). */
+const ICON_FOLDERS = /raw\.communitydragon\.org\/latest\/(plugins\/(rcp-be-lol-game-data\/global\/default\/assets\/ux\/fonts\/texticons|rcp-fe-lol-postgame|rcp-fe-lol-match-history)|game\/assets\/ux\/minimap\/icons)\//;
+
+/** The stat-icon table, compiled from the source so this script never keeps a second copy of it. */
+function iconTable() {
+  const out = join('Temp', 'leaguebot-20-live-out');
+  const tsc = resolve('node_modules', 'typescript', 'bin', 'tsc');
+  execSync(`"${process.execPath}" "${tsc}" app/lib/leaguebot/stat-icons.ts --rootDir app --outDir ${out} --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strictNullChecks`, { stdio: 'inherit' });
+  return require(resolve(out, 'lib', 'leaguebot', 'stat-icons.js'));
+}
+
+async function iconsLive() {
+  const { STAT_ICONS: table, DARK_STAT_ICONS: darkOnes } = iconTable();
+  console.log(`asking Community Dragon for ${Object.keys(table).length} stat icons`);
+  for (const [key, url] of Object.entries(table)) {
+    let line = '';
+    let ok = false;
+    try {
+      const response = await fetch(url, { headers: { 'user-agent': 'DebaserSiteWEB/1.0' } });
+      const bytes = (await response.arrayBuffer()).byteLength;
+      const type = response.headers.get('content-type') ?? '';
+      ok = response.status === 200 && /^image\//.test(type) && bytes > 0;
+      line = `${response.status} ${type} ${bytes} B, cors ${response.headers.get('access-control-allow-origin') ?? 'none'}`;
+    } catch (error) {
+      line = `no answer: ${error.message}`;
+    }
+    check(ok, `${key}: ${line}  ${url.split('/latest/')[1]}`);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  if (args.includes('--sheet')) {
+    const { chromium } = require('playwright-core');
+    const { findChrome } = require('./browser.cjs');
+    const browser = await chromium.launch({ executablePath: findChrome(), headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2 });
+      const cell = (key, url, dark) =>
+        `<div style="display:flex;align-items:center;gap:8px;width:280px;padding:4px;font:13px monospace;color:${dark ? '#eee' : '#111'}">` +
+        `<span style="display:inline-block;width:64px;height:64px;background:#000"><img src="${url}" style="display:block;width:64px;height:64px;object-fit:contain"></span>` +
+        `<span style="display:inline-block;width:16px;height:16px;background:${darkOnes.includes(key) ? '#fff' : '#000'}"><img src="${url}" style="display:block;width:16px;height:16px;object-fit:contain;padding:1px;box-sizing:border-box"></span>` +
+        `<img src="${url}" style="width:16px;height:16px;object-fit:contain">${key}${darkOnes.includes(key) ? ' (drawn dark: white chip)' : ''}</div>`;
+      const half = (dark) => `<div style="display:flex;flex-wrap:wrap;background:${dark ? '#111' : '#f4f0e6'};padding:8px">${Object.entries(table).map(([k, u]) => cell(k, u, dark)).join('')}</div>`;
+      await page.setContent(`<body style="margin:0">${half(true)}${half(false)}</body>`, { waitUntil: 'networkidle' });
+      const broken = await page.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).length);
+      check(broken === 0, `the sheet drew every icon (${broken} did not load)`);
+      const file = join(SHOT_DIR, 'icons-sheet.png');
+      await page.screenshot({ path: file, fullPage: true });
+      console.log(`  sheet: ${file} (each icon large on black, at the site's size on the chip the site gives it, and bare)`);
+    } finally {
+      await browser.close();
+    }
+  }
+}
+
+function startServer() {
+  const switches = 'AQUARIUM BEATBOX BOOKS COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS WATCH WEB WINDOWS'.split(' ');
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '' };
+  for (const s of switches) env[`NEXT_PUBLIC_${s}_DATA_SOURCE`] = 'mock';
+  const child = spawn('npx', ['next', 'dev', '-p', PORT], { env, stdio: ['ignore', 'pipe', 'pipe'], shell: true });
+  child.stdout.on('data', () => {});
+  child.stderr.on('data', () => {});
+  return child;
+}
+
+function stopServer(child) {
+  if (!child) return;
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' });
+    else child.kill('SIGTERM');
+  } catch {
+    // already gone
+  }
+}
+
+async function waitForServer() {
+  for (let i = 0; i < 180; i += 1) {
+    try {
+      const response = await fetch(`${BASE}/leaguebot`);
+      if (response.ok) return true;
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return false;
+}
+
+const ME = 'MOCK PLAYER#EUW';
+
+async function openPlayer(page) {
+  await page.goto(`${BASE}/leaguebot?id=${encodeURIComponent(ME)}&server=EUW`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#lb-tab-stats').waitFor({ timeout: 120000 });
+}
+
+/** Every stat icon on the page has either drawn or failed: none is still on its way. */
+const iconsSettled = (page) =>
+  page.waitForFunction(() => [...document.querySelectorAll('[data-stat-icon] img')].every((img) => img.complete), null, { timeout: 30000 }).catch(() => {});
+
+async function openTab(page, tab, ready) {
+  await page.locator(`#lb-tab-${tab}`).click();
+  await page.locator(ready).first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(400);
+  await iconsSettled(page);
+}
+
+/** Opens every chunk of a tab that has the one OPEN ALL key. */
+async function openAll(page, tab) {
+  const key = page.locator(`[data-chunk-all="${tab}"]`);
+  if ((await key.count()) > 0 && /OPEN ALL/.test(await key.first().innerText())) await key.first().click();
+  await page.waitForTimeout(300);
+  await iconsSettled(page);
+}
+
+/** The stat icons inside `scope`: how many, how many drew, and what is wrong with any. */
+const iconsIn = (page, scope) =>
+  page.evaluate((selector) => {
+    const root = selector ? document.querySelector(selector) : document.body;
+    if (!root) return { boxes: 0, drawn: 0, failed: 0, wrong: ['scope not found'] };
+    const boxes = [...root.querySelectorAll('[data-stat-icon]')].filter((box) => box.offsetParent !== null);
+    const wrong = [];
+    let drawn = 0;
+    let failed = 0;
+    for (const box of boxes) {
+      const img = box.querySelector('img');
+      if (box.dataset.statIcon === 'failed') failed += 1;
+      else if (img && img.complete && img.naturalWidth > 0) drawn += 1;
+      else wrong.push(`not drawn: ${img ? img.src.split('/').pop() : 'no img'}`);
+      if (box.getAttribute('aria-hidden') !== 'true') wrong.push('box not hidden from screen readers');
+      if (img && img.alt !== '') wrong.push('picture has alt text');
+      if (box.closest('[tabindex]:not([tabindex="-1"])') === box || box.tabIndex >= 0) wrong.push('icon can take the keyboard');
+      const r = box.getBoundingClientRect();
+      if (Math.round(r.width) !== 16 || Math.round(r.height) !== 16) wrong.push(`box is ${r.width}x${r.height}`);
+    }
+    return { boxes: boxes.length, drawn, failed, wrong: [...new Set(wrong)] };
+  }, scope);
+
+/** The words and icons of a set of label cells: `KDA*` has an icon, `WIN RATE` has none. */
+const labelsOf = (page, selector) =>
+  page.locator(selector).evaluateAll((cells) => cells.filter((c) => c.offsetParent !== null).map((c) => `${c.innerText.replace(/\s+/g, ' ').trim()}${c.querySelector('[data-stat-icon]') ? '*' : ''}`));
+
+/**
+ * How dark every chip on the page is: the relative luminance of its background (0 is black, 1 is white), in two lists:
+ * the chips of the icons Riot drew pale, and of the few it drew dark (`darkFiles`, from the table).
+ */
+const chipsOf = (page, darkFiles) =>
+  page.evaluate((files) => {
+    const pale = [];
+    const dark = [];
+    for (const box of document.querySelectorAll('[data-stat-icon="shown"]')) {
+      if (box.offsetParent === null) continue;
+      const m = getComputedStyle(box).backgroundColor.match(/[\d.]+/g);
+      if (!m) continue;
+      const [r, g, b] = m.slice(0, 3).map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      (files.includes(box.querySelector('img')?.src ?? '') ? dark : pale).push(luminance);
+    }
+    return { pale, dark };
+  }, darkFiles);
+/** Pale icons on black, dark icons on white, and at least one of each on the page. */
+const chipsRight = (chips) => chips.pale.length > 0 && chips.pale.every((l) => l < 0.05) && chips.dark.length > 0 && chips.dark.every((l) => l > 0.9);
+const chipsSaid = (chips) => `${chips.pale.length} pale icons on a chip of luminance at most ${Math.max(0, ...chips.pale).toFixed(3)}, ${chips.dark.length} dark on at least ${Math.min(1, ...chips.dark).toFixed(3)}`;
+
+/** Where everything in STATS' top block and open chunks sits, to the pixel. */
+const placesOf = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-leaguebot-stats] dt, [data-leaguebot-stats] dd, [data-leaguebot-stats] th, [data-leaguebot-stats] td, [data-leaguebot-stats] h3')]
+      .filter((el) => el.offsetParent !== null)
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return `${el.tagName}:${Math.round(r.left)},${Math.round(r.top + window.scrollY)},${Math.round(r.width)},${Math.round(r.height)}`;
+      }),
+  );
+
+async function drive() {
+  const { chromium } = require('playwright-core');
+  const { findChrome } = require('./browser.cjs');
+  const table = iconTable();
+  const darkFiles = table.DARK_STAT_ICONS.map((key) => table.STAT_ICONS[key]);
+  const server = SERVE ? startServer() : null;
+  let browser;
+  try {
+    if (!(await waitForServer())) throw new Error(`no dev server at ${BASE}`);
+    browser = await chromium.launch({ executablePath: findChrome(), headless: true });
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !/Failed to load resource|favicon/i.test(message.text())) errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(String(error)));
+
+    console.log('1. STATS');
+    await openPlayer(page);
+    await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.chunks.v1'));
+    await openPlayer(page);
+    await openTab(page, 'stats', '[data-leaguebot-stats]');
+    const top = await labelsOf(page, '[data-figures="lb-stats-numbers"] dt');
+    check(top.join(' | ') === 'WIN RATE | KDA* | DEATHS A GAME | CS A MINUTE*', `the four big numbers: an icon on KDA and CS A MINUTE, the word alone on the other two (${top.join(' | ')})`);
+    await openAll(page, 'stats');
+    const overview = await labelsOf(page, '[data-chunk="stats:overview"] dt');
+    check(overview.includes('GOLD/MIN*') && overview.includes('VISION/MIN*') && overview.includes('MIN A GAME*') && overview.includes('KILL PART.') && overview.includes('CHAMPIONS'), `OVERVIEW: ${overview.join(' | ')}`);
+    const heads = await labelsOf(page, '[data-chunk="stats:champions"] thead th');
+    check(heads.join(' | ') === 'CHAMPION | GAMES | WIN | KDA* | CS/MIN* | K.P.', `CHAMPIONS table heads: ${heads.join(' | ')}`);
+    const lately = await labelsOf(page, '[data-chunk="stats:lately"] tbody th');
+    check(lately.length === 0 || lately.some((l) => l.endsWith('*')), `LATELY rows: ${lately.join(' | ') || 'not shown for this player'}`);
+    const statsIcons = await iconsIn(page, '[data-leaguebot-stats]');
+    check(statsIcons.boxes >= 8 && statsIcons.drawn === statsIcons.boxes && statsIcons.wrong.length === 0, `STATS: ${statsIcons.drawn} of ${statsIcons.boxes} icons drawn, each 16 by 16, hidden from screen readers, none focusable${statsIcons.wrong.length ? `: ${statsIcons.wrong.join('; ')}` : ''}`);
+    const darkLook = await chipsOf(page, darkFiles);
+    check(chipsRight(darkLook), `dark look: the pale icons sit on a black chip, the eye (drawn dark) on a white one (${chipsSaid(darkLook)})`);
+    const statsLoaded = statsIcons.boxes;
+    const placesLoaded = await placesOf(page);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-dark-1366.png'), fullPage: true });
+
+    console.log('2. REVIEW');
+    await openTab(page, 'review', '[data-review-game]');
+    await page.locator('[data-review-game]').first().click();
+    await page.locator('[data-leaguebot-review-detail]').waitFor({ timeout: 30000 });
+    await openAll(page, 'review');
+    const teams = (await page.locator('[data-review-teams]').innerText()).replace(/\s+/g, ' ').trim();
+    check(/^TEAMS: KILLS \d+-\d+ · TOWERS \d+-\d+ · DRAGONS \d+-\d+ · BARONS \d+-\d+$/.test(teams), `the TEAMS line reads as before: ${teams}`);
+    const teamIcons = await iconsIn(page, '[data-review-teams]');
+    check(teamIcons.boxes === 4 && teamIcons.drawn === 4, `with its four icons drawn (${teamIcons.drawn} of ${teamIcons.boxes})`);
+    const reviewTop = await labelsOf(page, '[data-figures="lb-review-numbers"] dt');
+    check(reviewTop.length === 4 && reviewTop[0] === 'KDA*' && reviewTop[1] === 'DEATHS' && reviewTop[2] === 'CS A MINUTE*' && reviewTop[3].endsWith('*'), `REVIEW's four numbers: ${reviewTop.join(' | ')}`);
+    const board = await labelsOf(page, 'section[aria-labelledby="lb-review-allies"] thead th');
+    check(board.includes('K/D/A*') && board.includes('CS*') && board.includes('DAMAGE*') && board.includes('PLAYER'), `scoreboard heads: ${board.join(' | ')}`);
+    const lane = await labelsOf(page, '[data-chunk="review:lane"] thead th');
+    check(lane.length === 0 || lane.join(' | ') === 'AT | GOLD* | CS* | XP', `lane table heads: ${lane.join(' | ') || 'no lane opponent in this game'}`);
+    const timeline = await page.locator('[data-chunk="review:timeline"] li').evaluateAll((rows) => rows.map((row) => `${row.innerText.replace(/\s+/g, ' ').trim()}${row.querySelector('[data-stat-icon]') ? '*' : ''}`));
+    const objectives = timeline.filter((row) => / TAKEN/.test(row));
+    const fights = timeline.filter((row) => /YOU DIED|YOU KILLED/.test(row));
+    check(objectives.length > 0 && objectives.every((row) => row.endsWith('*')) && fights.every((row) => !row.endsWith('*')), `timeline: ${objectives.length} objectives each with its icon, ${fights.length} kills and deaths with none (e.g. ${objectives[0] ?? 'none'})`);
+    const reviewIcons = await iconsIn(page, '[data-leaguebot-review-detail]');
+    check(reviewIcons.drawn === reviewIcons.boxes && reviewIcons.wrong.length === 0, `REVIEW: ${reviewIcons.drawn} of ${reviewIcons.boxes} icons drawn${reviewIcons.wrong.length ? `: ${reviewIcons.wrong.join('; ')}` : ''}`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-dark-1366.png'), fullPage: true });
+
+    console.log('3. TIME');
+    await openTab(page, 'time', '[data-time-numbers]');
+    await page.waitForFunction(() => !document.querySelector('[data-time-sample]')?.textContent?.includes('READING'), null, { timeout: 30000 });
+    const big = await labelsOf(page, '[data-time-numbers] dt');
+    check(big.join(' | ') === 'LEVEL* | GOLD* | CS* | K / D*', `the four big numbers: ${big.join(' | ')}`);
+    const panelKey = page.locator('[data-time-chunk="stats"] h3 button');
+    if ((await panelKey.getAttribute('aria-expanded')) !== 'true') await panelKey.click();
+    await page.waitForTimeout(300);
+    await iconsSettled(page);
+    const panel = await labelsOf(page, '[data-time-stats] dt');
+    check(panel.length >= 8 && panel.every((row) => row.endsWith('*')), `the stat panel: all ${panel.length} rows carry their icon (${panel.join(' | ')})`);
+    const timeIcons = await iconsIn(page, '[data-leaguebot-time]');
+    check(timeIcons.drawn === timeIcons.boxes && timeIcons.wrong.length === 0, `TIME: ${timeIcons.drawn} of ${timeIcons.boxes} icons drawn${timeIcons.wrong.length ? `: ${timeIcons.wrong.join('; ')}` : ''}`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-dark-1366.png'), fullPage: true });
+
+    console.log('4. LIVE');
+    await openTab(page, 'live', '[data-chunk="live:clock"]');
+    await openAll(page, 'live');
+    const gameClock = await iconsIn(page, '[data-leaguebot-clock]');
+    const gameClockWords = (await page.locator('[data-leaguebot-clock]').innerText()).replace(/\s+/g, ' ').trim();
+    check(gameClock.boxes === 1 && gameClock.drawn === 1 && gameClock.wrong.length === 0 && /^(Game time )?\d+:\d\d$/.test(gameClockWords), `the game clock carries the clock icon and reads as before (${gameClockWords}; ${gameClock.drawn} of ${gameClock.boxes} drawn${gameClock.wrong.length ? `: ${gameClock.wrong.join('; ')}` : ''})`);
+    const clock = await page.locator('[data-chunk="live:clock"] li').evaluateAll((rows) => rows.map((row) => `${row.innerText.replace(/\s+/g, ' ').trim()}${row.querySelector('[data-stat-icon]') ? '*' : ''}`));
+    check(clock.length === 4 && clock.every((row) => row.endsWith('*')), `MATCH CLOCK: four objectives, each with its icon (${clock.join(' | ')})`);
+    const liveIcons = await iconsIn(page, '[data-chunk="live:clock"]');
+    check(liveIcons.drawn === 4 && liveIcons.wrong.length === 0, `LIVE: ${liveIcons.drawn} of ${liveIcons.boxes} drawn${liveIcons.wrong.length ? `: ${liveIcons.wrong.join('; ')}` : ''}`);
+
+    // The champion read out below the two teams: pick players in turn until one shows THIS PLAYER's numbers and one a
+    // crowd-control row (which champions have either depends on the mock game and on Riot's data).
+    await page.locator('[data-leaguebot-champion]').waitFor({ timeout: 30000 });
+    const picks = page.locator('button[aria-controls="lb-champ"]');
+    const pickCount = await picks.count();
+    let playerRows = [];
+    let ccRows = [];
+    for (let i = -1; i < pickCount && (playerRows.length === 0 || ccRows.length === 0); i += 1) {
+      if (i >= 0) await picks.nth(i).click();
+      await page.waitForFunction(() => !/READING THEIR/.test(document.querySelector('[data-leaguebot-champion]')?.textContent ?? 'READING THEIR'), null, { timeout: 30000 }).catch(() => {});
+      await iconsSettled(page);
+      const dts = await labelsOf(page, 'section[aria-labelledby="lb-champ-player"] dt');
+      const cc = await labelsOf(page, 'section[aria-labelledby="lb-champ-cc"] li p.text-label');
+      if (playerRows.length === 0 && dts.length > 0) playerRows = dts;
+      if (ccRows.length === 0 && cc.some((row) => /COOLDOWN/.test(row))) ccRows = cc.filter((row) => /COOLDOWN/.test(row));
+    }
+    check(
+      playerRows[0] === 'FORM' && ['KDA*', 'CS A MINUTE*', 'DAMAGE A MINUTE*', 'VISION A MINUTE*'].every((row) => playerRows.includes(row)),
+      `the champion panel, THIS PLAYER: ${playerRows.join(' | ') || 'no player in this game showed their numbers'}`,
+    );
+    check(ccRows.length > 0 && ccRows.every((row) => /· COOLDOWN [\d./ ]+ S\*$/.test(row)), `a crowd-control row reads as before with the cooldown icon: ${ccRows[0] ?? 'no champion in this game showed one'}`);
+    const champIcons = await iconsIn(page, '[data-leaguebot-champion]');
+    check(champIcons.drawn === champIcons.boxes && champIcons.wrong.length === 0, `the champion panel: ${champIcons.drawn} of ${champIcons.boxes} icons drawn${champIcons.wrong.length ? `: ${champIcons.wrong.join('; ')}` : ''}`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-dark-1366.png'), fullPage: true });
+
+    console.log('5. the icon folders refused');
+    const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await blocked.route(ICON_FOLDERS, (route) => route.abort());
+    const lost = await blocked.newPage();
+    await openPlayer(lost);
+    await openTab(lost, 'stats', '[data-leaguebot-stats]');
+    await openAll(lost, 'stats');
+    await lost.waitForFunction(() => document.querySelectorAll('[data-stat-icon="shown"]').length === 0, null, { timeout: 30000 }).catch(() => {});
+    const lostIcons = await iconsIn(lost, '[data-leaguebot-stats]');
+    check(lostIcons.failed === statsLoaded && lostIcons.drawn === 0, `every icon box is empty (${lostIcons.failed} of ${statsLoaded}), no broken picture left`);
+    const lostTop = await labelsOf(lost, '[data-figures="lb-stats-numbers"] dt');
+    check(lostTop.join(' | ') === top.join(' | '), `every word still there: ${lostTop.map((l) => l.replace('*', '')).join(' | ')}`);
+    const placesLost = await placesOf(lost);
+    const moved = placesLoaded.filter((place, i) => place !== placesLost[i]).length + Math.abs(placesLoaded.length - placesLost.length);
+    check(placesLoaded.length > 40 && moved === 0, `nothing moved: ${placesLoaded.length} cells, headings and numbers sit where they sat with the icons drawn (${moved} differ)`);
+    if (SHOTS) await lost.screenshot({ path: join(SHOTS, 'stats-icons-refused-1366.png'), fullPage: true });
+    await blocked.close();
+
+    console.log('6. the bright look, and both widths');
+    await page.evaluate(() => localStorage.setItem('debaser.site.theme.v2', 'default'));
+    await openPlayer(page);
+    await openTab(page, 'stats', '[data-leaguebot-stats]');
+    const bright = await chipsOf(page, darkFiles);
+    const paper = await page.evaluate(() => {
+      const m = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) ?? [];
+      return m.slice(0, 3).map(Number);
+    });
+    check(chipsRight(bright), `bright look (page ground rgb ${paper.join(',')}): the chips are the same black and white (${chipsSaid(bright)})`);
+    const brightIcons = await iconsIn(page, '[data-leaguebot-stats]');
+    check(brightIcons.drawn === brightIcons.boxes && brightIcons.boxes === statsLoaded, `bright look: ${brightIcons.drawn} of ${brightIcons.boxes} icons drawn`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-bright-1366.png'), fullPage: true });
+    if (SHOTS) await page.locator('[data-figures="lb-stats-numbers"]').screenshot({ path: join(SHOTS, 'stats-bright-numbers.png') });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForTimeout(300);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1920, 'no sideways scroll at 1920');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-bright-1920.png'), fullPage: true });
+    await openTab(page, 'time', '[data-time-numbers]');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-bright-1920.png'), fullPage: true });
+    await openTab(page, 'live', '[data-chunk="live:clock"]');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-bright-1920.png'), fullPage: true });
+    await page.evaluate(() => localStorage.setItem('debaser.site.theme.v2', 'dark'));
+    await openPlayer(page);
+    await openTab(page, 'stats', '[data-leaguebot-stats]');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-dark-1920.png'), fullPage: true });
+    if (SHOTS) await page.locator('[data-figures="lb-stats-numbers"]').screenshot({ path: join(SHOTS, 'stats-dark-numbers.png') });
+
+    console.log('7. phone width and console');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    for (const [tab, ready] of [
+      ['stats', '[data-leaguebot-stats]'],
+      ['live', '[data-chunk="live:clock"]'],
+      ['review', '[data-leaguebot-review]'],
+      ['time', '[data-time-numbers]'],
+    ]) {
+      await openTab(page, tab, ready);
+      const across = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(across <= 390, `${tab.toUpperCase()}: no sideways scroll at 390 (page ${across} wide)`);
+    }
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-390.png'), fullPage: true });
+    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(' / ')}` : ''}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`  FAIL ${error.message}`);
+  } finally {
+    if (browser) await browser.close();
+    stopServer(server);
+  }
+}
+
+(async () => {
+  if (args.includes('--icons-live')) await iconsLive();
+  else await drive();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

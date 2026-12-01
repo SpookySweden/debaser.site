@@ -1,0 +1,15 @@
+{
+  "id": "twisted",
+  "name": "twisted",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/twisted",
+  "what": "A wrapper for Riot's official API.",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1201-20: needs a Riot key (only Luke can create one; not asked for), and plain fetch does the job.",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

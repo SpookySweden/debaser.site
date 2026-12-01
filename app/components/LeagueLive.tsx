@@ -24,6 +24,7 @@ import LeagueChampion from './LeagueChampion';
 import LeagueAdvice from './LeagueAdvice';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import StatLabel, { StatIcon } from './LeagueStat';
 import { explain } from '../lib/ui/explain';
 
 const WAITING_EVERY_MS = 60_000;
@@ -364,6 +365,7 @@ export default function LeagueLive({
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-2">
         <p className="text-display tabular-nums text-ink" data-leaguebot-clock>
           <span className="sr-only">Game time </span>
+          <StatIcon label="GAME CLOCK" />
           {clockText(seconds)}
         </p>
         <div role="status" aria-live="polite" className="text-label text-ink">
@@ -489,7 +491,7 @@ export default function LeagueLive({
                     <li key={spawn.label} className="rule-pixel flex justify-between gap-3 py-1.5 text-prose text-ink">
                       <span>
                         <span className="inline-block w-16 tabular-nums">{clockText(spawn.at)}</span>
-                        {spawn.label}
+                        <StatLabel label={spawn.label} />
                       </span>
                       <span className="tabular-nums">{left > 0 ? `IN ${clockText(left)}` : 'UP'}</span>
                     </li>

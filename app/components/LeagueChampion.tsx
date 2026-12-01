@@ -25,6 +25,7 @@ import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueIcon from './LeagueIcon';
+import StatLabel from './LeagueStat';
 
 function Part({ title, id, note, children }: { title: string; id: string; note?: string; children: React.ReactNode }) {
   return (
@@ -62,7 +63,10 @@ function CcRow({ ability, note }: { ability: KitAbility; note: CcNote | undefine
       <div className="min-w-0 space-y-0.5">
         <p className="text-label text-ink">
           {ability.key === 'P' ? 'PASSIVE' : ability.key} · {ability.name.toUpperCase()} · {kinds.toUpperCase()}
-          {ability.cooldowns.length > 0 ? <span className="tabular-nums"> · COOLDOWN {perRank(ability.cooldowns)} S</span> : null}
+          {ability.cooldowns.length > 0 ? <span className="tabular-nums">
+              {' · '}
+              <StatLabel label="COOLDOWN" /> {perRank(ability.cooldowns)} S
+            </span> : null}
         </p>
         {note ? (
           <p className="text-prose text-ink">
@@ -256,17 +260,25 @@ export default function LeagueChampion({
                       {summary.wins}W {summary.games - summary.wins}L ({Math.round((summary.wins / summary.games) * 100)}%)
                     </span>
                   </dd>
-                  <dt>KDA</dt>
+                  <dt>
+                    <StatLabel label="KDA" />
+                  </dt>
                   <dd className="tabular-nums">
                     {summary.kills.toFixed(1)} / {summary.deaths.toFixed(1)} / {summary.assists.toFixed(1)}
                   </dd>
-                  <dt>CS A MINUTE</dt>
+                  <dt>
+                    <StatLabel label="CS A MINUTE" />
+                  </dt>
                   <dd className="tabular-nums">{summary.csPerMin.toFixed(1)}</dd>
-                  <dt>DAMAGE A MINUTE</dt>
+                  <dt>
+                    <StatLabel label="DAMAGE A MINUTE" />
+                  </dt>
                   <dd className="tabular-nums">{Math.round(summary.damagePerMin)}</dd>
                   <dt>KILL SHARE</dt>
                   <dd className="tabular-nums">{summary.killParticipation === null ? 'NOT GIVEN' : `${Math.round(summary.killParticipation)}%`}</dd>
-                  <dt>VISION A MINUTE</dt>
+                  <dt>
+                    <StatLabel label="VISION A MINUTE" />
+                  </dt>
                   <dd className="tabular-nums">{summary.visionPerMin === null ? 'NOT GIVEN' : summary.visionPerMin.toFixed(1)}</dd>
                   <dt>SHORT / LONG</dt>
                   <dd className="tabular-nums">

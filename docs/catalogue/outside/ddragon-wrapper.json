@@ -1,0 +1,15 @@
+{
+  "id": "ddragon-wrapper",
+  "name": "ddragon-wrapper",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/ddragon-wrapper",
+  "what": "A Data Dragon fetch helper.",
+  "licence": "unclear",
+  "status": "rejected",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1201-20: about 4 downloads a week; app/lib/leaguebot/static-data.ts already reads Data Dragon.",
+  "checked": "2026-12-01",
+  "licenceClass": "ask"
+}

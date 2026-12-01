@@ -25,6 +25,7 @@ import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { AllKey, Figures, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import StatLabel from './LeagueStat';
 
 const MEMORY = 'debaser.leaguebot.time.v1';
 type Remembered = { champion?: number; minute?: number; open?: string[] };
@@ -512,7 +513,9 @@ function BigNumbers({ moment, pinned }: { moment: Moment; pinned: Moment | null 
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-time-numbers>
       {cells.map((cell) => (
         <div key={cell.label} className="frame min-w-0 p-2">
-          <dt className="text-label text-ink">{cell.label}</dt>
+          <dt className="text-label text-ink">
+            <StatLabel label={cell.label} />
+          </dt>
           <dd className="text-display tabular-nums text-ink">{cell.me}</dd>
           <dd className="text-label tabular-nums text-ink">{cell.them !== null ? `LANE OPPONENT ${cell.them}` : cell.label === 'K / D' ? 'YOURS ONLY: ASSISTS AREN’T IN THE DATA' : 'NO LANE OPPONENT'}</dd>
           {cell.change !== null ? (
@@ -557,7 +560,9 @@ function StatsChunk({ moment, open, onFlip, data, champion }: { moment: Moment; 
           <dl className="grid grid-cols-2 gap-x-4 p-2 sm:grid-cols-4" data-time-stats>
             {rows.map((row) => (
               <div key={row.key} className="flex justify-between gap-2 text-label text-ink">
-                <dt>{row.label.toUpperCase()}</dt>
+                <dt>
+                  <StatLabel label={row.label}>{row.label.toUpperCase()}</StatLabel>
+                </dt>
                 <dd className="tabular-nums">{row.text}</dd>
               </div>
             ))}

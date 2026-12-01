@@ -25,6 +25,7 @@ import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import StatLabel from './LeagueStat';
 import { explain } from '../lib/ui/explain';
 
 const ago = (ms: number, now: number) => {
@@ -66,13 +67,13 @@ function Scoreboard({ title, id, players, me, data }: { title: string; id: strin
                 PLAYER
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
-                K/D/A
+                <StatLabel label="K/D/A" />
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
-                CS
+                <StatLabel label="CS" />
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
-                DAMAGE
+                <StatLabel label="DAMAGE" />
               </th>
               <th scope="col" className="hidden px-2 py-1 font-normal xl:table-cell">
                 ITEMS
@@ -191,9 +192,9 @@ function Detail({
             {headline}
           </p>
           {mine && theirs ? (
-            <p className="text-label text-ink">
-              TEAMS: KILLS {mine.kills}-{theirs.kills} · TOWERS {mine.towers}-{theirs.towers} · DRAGONS {mine.dragons}-{theirs.dragons} · BARONS {mine.barons}-
-              {theirs.barons}
+            <p className="text-label text-ink" data-review-teams>
+              TEAMS: <StatLabel label="KILLS" /> {mine.kills}-{theirs.kills} · <StatLabel label="TOWERS" /> {mine.towers}-{theirs.towers} · <StatLabel label="DRAGONS" /> {mine.dragons}-
+              {theirs.dragons} · <StatLabel label="BARONS" /> {mine.barons}-{theirs.barons}
             </p>
           ) : null}
         </div>
@@ -242,10 +243,10 @@ function Detail({
                         AT
                       </th>
                       <th scope="col" className="px-2 py-1 text-right font-normal">
-                        GOLD
+                        <StatLabel label="GOLD" />
                       </th>
                       <th scope="col" className="px-2 py-1 text-right font-normal">
-                        CS
+                        <StatLabel label="CS" />
                       </th>
                       <th scope="col" className="px-2 py-1 text-right font-normal">
                         XP
@@ -312,7 +313,7 @@ function Detail({
                       </>
                     ) : (
                       <>
-                        {EVENT_WORDS[e.kind]} TAKEN
+                        <StatLabel label={EVENT_WORDS[e.kind] ?? ''} /> TAKEN
                         {e.team === null ? '' : e.team === me.team ? ' BY YOUR TEAM' : ' BY THEIR TEAM'}
                       </>
                     )}

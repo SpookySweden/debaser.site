@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { versusWords, type Versus } from '../lib/leaguebot/compare';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import StatLabel from './LeagueStat';
 
 export { FEW_GAMES, versusWords, type Versus } from '../lib/leaguebot/compare';
 
@@ -251,7 +252,9 @@ export function Figures({ id, cells }: { id: string; cells: Figure[] }) {
         const vs = cell.versus ? versusWords(cell.versus) : null;
         return (
           <div key={cell.label} className="frame min-w-0 p-2" data-figure>
-            <dt className="text-label text-ink">{cell.label}</dt>
+            <dt className="text-label text-ink">
+              <StatLabel label={cell.label} />
+            </dt>
             <dd className="text-display tabular-nums text-ink">{cell.value}</dd>
             <dd className="text-label text-ink" data-figure-sample>
               {cell.sample}

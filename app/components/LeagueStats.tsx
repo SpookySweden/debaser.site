@@ -20,6 +20,7 @@ import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import StatLabel from './LeagueStat';
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 const dash = (value: number | null, unit = '') => (value === null ? '—' : `${value}${unit}`);
@@ -33,7 +34,9 @@ function Section(props: { title: string; id: string; count?: number; note?: stri
 function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="min-w-0 px-2 py-1.5">
-      <dt className="text-label text-ink">{label}</dt>
+      <dt className="text-label text-ink">
+        <StatLabel label={label} />
+      </dt>
       <dd className="text-heading tabular-nums text-ink">{value}</dd>
       {sub ? <dd className="text-label text-ink">{sub}</dd> : null}
     </div>
@@ -276,7 +279,7 @@ export default function LeagueStats({
                       return (
                         <tr key={row.label} className="rule-pixel">
                           <th scope="row" className="px-2 py-1 text-left font-normal">
-                            {row.label}
+                            <StatLabel label={row.label} />
                           </th>
                           <td className="px-2 py-1 text-right tabular-nums">{row.show(now)}</td>
                           <td className="px-2 py-1 text-right tabular-nums">{row.show(then)}</td>
@@ -330,10 +333,10 @@ export default function LeagueStats({
                       WIN
                     </th>
                     <th scope="col" className="px-2 py-1 text-right font-normal">
-                      KDA
+                      <StatLabel label="KDA" />
                     </th>
                     <th scope="col" className="px-2 py-1 text-right font-normal">
-                      CS/MIN
+                      <StatLabel label="CS/MIN" />
                     </th>
                     <th scope="col" className="hidden px-2 py-1 text-right font-normal sm:table-cell">
                       K.P.
@@ -376,10 +379,10 @@ export default function LeagueStats({
                       WIN
                     </th>
                     <th scope="col" className="px-2 py-1 text-right font-normal">
-                      KDA
+                      <StatLabel label="KDA" />
                     </th>
                     <th scope="col" className="px-2 py-1 text-right font-normal">
-                      CS/MIN
+                      <StatLabel label="CS/MIN" />
                     </th>
                   </tr>
                 </thead>
