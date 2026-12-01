@@ -48,7 +48,8 @@ assert.doesNotMatch(
 );
 
 /* 2. A toggle, and the row states which way it is. */
-assert.match(profile, /onClick=\{togglePreferences\}/, 'the menu row calls the toggle');
+// (R1130-72) Through fromSettings, which calls the toggle and then shuts the list.
+assert.match(profile, /onClick=\{fromSettings\(togglePreferences\)\}/, 'the menu row calls the toggle');
 assert.match(profile, /preferencesOpen \? '\[ ON \]' : '\[ ▶ \]'/, 'with the state in the row`s own mark');
 assert.doesNotMatch(profile, /\[ PREFERENCES \] :: SOON/, 'the placeholder is gone');
 

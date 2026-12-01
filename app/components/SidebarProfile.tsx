@@ -56,6 +56,13 @@ export default function SidebarProfile() {
   const { profile } = usePublicProfile(user?.id ?? null);
   const [customising, setCustomising] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // A row that opens a window shuts the list: on its own layer it would lie over that window's keys (R1130-72: EXTENSION's
+  // [ CHOOSE AN EMPTY FOLDER ] took the press for [ PREFERENCES ]). Both in one handler: shutting it on the way down
+  // (`onClickCapture`) took the row away before its own press arrived, and no window opened.
+  const fromSettings = (open: () => void) => () => {
+    open();
+    setSettingsOpen(false);
+  };
 
   /*
     The preferences window's own state, read here for one reason only: the row's tick. The window
@@ -169,10 +176,7 @@ export default function SidebarProfile() {
               */}
               <button
                 type="button"
-                onClick={togglePreferences}
-                // A row that opens a window shuts the list: on its own layer it would lie over that window's keys
-                // (R1130-72: EXTENSION's [ CHOOSE AN EMPTY FOLDER ] took the press for [ PREFERENCES ]).
-                onClickCapture={() => setSettingsOpen(false)}
+                onClick={fromSettings(togglePreferences)}
                 aria-haspopup="dialog"
                 title={preferencesOpen ? 'Close preferences' : 'Open preferences'}
                 className={MENU_ROW}
@@ -186,7 +190,7 @@ export default function SidebarProfile() {
               </button>
 
               {/* BROWSER's extension (Luke, 2026-11-23): getting it or updating it first, then its settings. */}
-              <button type="button" onClick={toggleExtensionWindow} onClickCapture={() => setSettingsOpen(false)} aria-haspopup="dialog" title={extensionOpen ? 'Close extension' : 'Open extension'} className={MENU_ROW} role="menuitem" {...explain(extensionOpen ? 'Closes the EXTENSION window.' : 'Opens the EXTENSION window: get or update the DEBASER browser add-on, then its settings.', 'The add-on lets BROWSER open sites in your own browser, signed in as you, with the machine beside them.')}>
+              <button type="button" onClick={fromSettings(toggleExtensionWindow)} aria-haspopup="dialog" title={extensionOpen ? 'Close extension' : 'Open extension'} className={MENU_ROW} role="menuitem" {...explain(extensionOpen ? 'Closes the EXTENSION window.' : 'Opens the EXTENSION window: get or update the DEBASER browser add-on, then its settings.', 'The add-on lets BROWSER open sites in your own browser, signed in as you, with the machine beside them.')}>
                 [ EXTENSION ] {extensionOpen ? '[ ON ]' : '[ ▶ ]'}
               </button>
 
