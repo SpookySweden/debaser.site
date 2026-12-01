@@ -130,7 +130,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   remembers the last player, server, tab and minute and lists LOOKED UP HERE (this browser only); not found offers
   `[ TRY EUNE ]`-style keys, no tag offers the server's usual tag, a failure or a source down offers `[ TRY AGAIN ]`; each
   tab says WHAT'S HERE; with nobody looked up, NO RIOT ID? A CHAMPION ON ITS OWN shows a server's top players on any
-  champion and lane by the minute. Step 3 (the data refined, headline first) to come.
+  champion and lane by the minute. Step 3 is live (2026-12-01, a67f4d88 + 90aa8656): STATS, REVIEW and LIVE lead with
+  one sentence and up to four big numbers (each with its sample and a comparison as a sign and a word; under 5 games it
+  says so in words), then sections that fold on a press, remembered in this browser (only the first starts open; LIVE:
+  YOUR LANE and ADVICE; one OPEN ALL key per tab; a folded section that changed says NEW); a number shown twice keeps a
+  key to its owner; TIME says one "> " suggestion only when 3 wins and 3 losses put the first item 90 s apart. All three
+  steps are live; Luke not asked the SPEC's defaults yet.
 - UP NEXT and YOUR YOUTUBE: `SPEC-up-next.md` (d152f610; Luke's 8 answers of 2026-11-28 in it). 9 steps, one push each. Step 1
   is live (2026-11-28): a `[ YOUR YOUTUBE ]` source in a room's queue search lists likes, followed channels' new videos and
   playlists' videos from the YouTube link; typing narrows; no database. Proved on a local mock server only: not yet tried with
