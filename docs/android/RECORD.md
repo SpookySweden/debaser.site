@@ -23,7 +23,7 @@ The short form; the long form is `INVENTORY.md`.
 - **Places are already kept on the account**: books, plays with a stop position, history, BROWSER tabs.
 - **BROWSER's link to its extension is a message protocol with two carriers** (`app/lib/seeing/own-eye.ts`); an
   Android shell can be a third, so the phone can have the seeing machine without an extension.
-- **Themes are data** (19 themes, 46 named colours each: `app/lib/ui/themes.ts`), and the choice follows the account.
+- **Themes are data** (19 themes, 42 named colours each: `app/lib/ui/themes.ts`), and the choice follows the account.
 - **The phone layout `/m` is thin so far**: four screens built (`app/lib/phone/destinations.ts` :35).
 - **Gaps**: no push of any kind; no offline layer; nothing can be shared into the site; a direct message has no
   address; the forum loads every thread at once; lock-screen keys exist for the music bar only, with no picture or
@@ -80,3 +80,53 @@ section 10). The site itself is run and tested as `docs/commands.md` says.
 Nine Sonnet reader agents in parallel (seven over the code, two over outside documentation); the full model for the
 judgement and writing; web searches with library names and topic words only; publishers' own listings for sizes. No
 heavy step, no build, no browser drive, no free-model call (the readers did the reading the code map would have).
+
+---
+
+## Stretch 2, 2026-12-01: the contracts (designs on paper)
+
+### What was discovered
+- **The account line needs no rule change for new words.** Its two database rules test only the line's name, that the
+  message is a broadcast, and that the person is neither banned nor a guest; they name no event
+  (`supabase/migrations/20261127100000_own_device_line.sql`). New words can ride a second event name, which devices
+  running today's code never hear, so ROOM DEVICES cannot be disturbed.
+- **Every existing word on the line carries a room id** and anything else is dropped (`readOwnDeviceMessage`,
+  `app/lib/watch/own-devices.ts` :29-63): the line is room-only today by construction, not by rule.
+- **The seeing machine speaks 20 one-shot message kinds and a held line of 7**, all through two doors
+  (`say`, `holdOwnEye` in `app/lib/seeing/own-eye.ts`). A third carrier is one more branch in each.
+- **A theme has 42 named colours, not 46** (counted by script; a reader agent had said 46; corrected in the report,
+  the inventory and this record). Which ink sits on which surface is a rule in comments, not data: an export must
+  state it, or another renderer can paint unreadable screens.
+- **A subset of a theme already travels to another renderer**: eight values to the browser extension (`ownEyeTheme`).
+- **One gate for addresses already exists** (`isSiteAddress`, `app/lib/notifications/links.ts` :14). A direct
+  message, a MEDIA item, a file, a BEATBOX song and whatever the music bar is playing have no address.
+- **The recommended sign-in way is cheaper than first reported.** Supabase's guide: "The Web client ID is the one used
+  in your Android app." The sign-in server most likely needs no setting changed; only a Google Cloud entry is Luke's.
+
+### What was implemented
+Nothing. Six design documents.
+
+### What was changed
+New: `docs/android/DEVICES.md`, `BRIDGE.md`, `SEEING.md`, `THEMES.md`, `LINKS.md`, `SIGN-IN.md`. Corrected:
+`SPEC-android-master.md` (42 colours; question 4's cost; section 9 marked written), `INVENTORY.md` (42),
+`ARCHITECTURE.md` (the sign-in row). No site code, no database, no setting.
+
+### What remains incomplete
+- Luke's answers (SPEC section 8). Nothing further can be built by this card without question 1 and question 2.
+- The web-track work the designs describe (device words, addresses, lock-screen keys) is in other lanes' files: cards
+  for the coordinator, listed in SPEC section 9 item 6.
+- The role pairs in `THEMES.md` section 3 are a proposal, not yet measured for contrast in all 19 themes.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| New device words go on a second event name (`dev`), not as more kinds on `own` | Devices running today's code never see them; the two families can be tested and switched off apart; no rule changes |
+| The player is the authority; a steering device shows only what the next `now` says | The only way two remotes pressing at once stay honest |
+| The bridge uses the origin-checked message listener, never the older interface | The older one exposes itself to every frame, including an embedded YouTube or Twitch player |
+| The DEBASER session never crosses the bridge; one kind (`google-proof`) carries Google's own short-lived proof, after a press | A message that could set a session is one hostile script could forge; the proof is bound to a one-time code only the asking page holds |
+| No second address scheme (no `debaser://`) | One kind of link then works in a browser, the app, a message and a notification |
+| Native parts ask for a role ("a bar"), never a colour | Keeps every theme, present and future, wearable without an app update, as his section 3 asks |
+
+### What was used
+The full model, reading the source files directly (about a dozen targeted reads); one documentation lookup through
+Context7 (library name and topic only), which produced the sign-in correction. No agent, no heavy step.

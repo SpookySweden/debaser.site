@@ -48,7 +48,7 @@ a web page; a **bridge** is the short, listed set of messages the site's page an
 4. **BROWSER's link to its extension is already a message protocol with two carriers** (Chrome's and Firefox's:
    `app/lib/seeing/own-eye.ts` :47, :63, :98). An Android shell can be a third carrier, and the lens code is plain
    script already run three ways (`extension/lens.js`). The phone can have a real seeing machine with no extension.
-5. **A theme is data**: a name and 46 named colours as plain hex values (`app/lib/ui/themes.ts` :146, :1336), and the
+5. **A theme is data**: a name and 42 named colours as plain hex values (`app/lib/ui/themes.ts` :146, :1336), and the
    choice already follows the account. Nothing about the look has to be locked in to reach Android.
 
 **And five gaps.** Nothing reaches a closed phone (no push of any kind). Nothing works with the house asleep (no
@@ -151,7 +151,7 @@ The comparison in full, with sources: `docs/android/ARCHITECTURE.md` section 1.
    EPUB with highlights and read-aloud: github.com/readium/kotlin-toolkit; PDF marking is not done there).
 
 **Themes on Android.** Inside the web view every theme, material and background works as it does now, for free. For
-native parts, one small script would write `themes.json` from `themes.ts` (the 46 colours, the light or dark flag, and
+native parts, one small script would write `themes.json` from `themes.ts` (the 42 colours, the light or dark flag, and
 the rule for which ink sits on which surface), fetched at run time with a copy inside the app. A native bar or
 notification then wears the person's chosen theme, and a new theme added to the site reaches the app without a new
 install. The eight materials are CSS and would be hand-made ports; native parts start in ORIGINAL (flat, notched
@@ -340,9 +340,11 @@ your phone by this.)
 
 **Q4. Header: `Sign-in`.** How should a person sign in to the app with Google?
 - **The phone's own account sheet (Recommended)**: a sheet slides up with the Google accounts on the phone; one tap.
-  Cost: you add one "Android" entry in your Google Cloud console and one id to the sign-in server's Google settings
-  in `G:\DEBASER-HOST` (exact steps written for you; both are yours to press). YOUR YOUTUBE would link in a Chrome tab.
-  Needs Google's services on the phone (UNVERIFIED on yours).
+  Cost: you add one "Android" entry in your Google Cloud console (about ten minutes, steps in
+  `docs/android/SIGN-IN.md`). The sign-in server in `G:\DEBASER-HOST` most likely needs no change (corrected
+  2026-12-01: Supabase's guide says the app uses the site's existing Google id); if the first try is refused, one
+  id is added to one line there, also yours. YOUR YOUTUBE would link in a Chrome tab. Needs Google's services on the
+  phone (UNVERIFIED on yours).
 - **A Chrome tab over the app**: Chrome slides up, you pick the account, it closes. Cost: the app's sign-in changes to
   a different flow and a small file goes on the site; UNVERIFIED until tried.
 - **Approve from a device already signed in**: the app shows four digits, you type them on the desktop. Cost: one new
@@ -427,6 +429,7 @@ their licences (Jellyfin's Kotlin kit, LGPL; Firefox's engine, MPL; MuPDF, AGPL)
 ## 9. Can start without any yes
 
 All documents or site-side design; no database change, download, install, account or setting.
+**Items 1 to 5 and 7 were written on 2026-12-01** (each a design on paper, nothing built); item 6 is with the coordinator.
 1. `docs/android/BRIDGE.md`: the bridge contract (every message, its shape, its size limit, who may send it, what the
    native side refuses).
 2. `docs/android/DEVICES.md`: the device words `now`, `take`, `cmd`, `ack` on the account line; the controller-only
@@ -436,7 +439,7 @@ All documents or site-side design; no database change, download, install, accoun
 5. `docs/android/LINKS.md`: the table of addresses an alert, a share or a link can land on, and the ones missing.
 6. Follow-up cards for the coordinator to file in their own lanes (not built by this session): full lock-screen keys;
    `/comms?thread=`; byte ranges on `/assets`; the paged forum load; the open upload route; TEXT SIZE.
-7. The steps Luke would press for the recommended sign-in way, written out, for when he answers Q4.
+7. `docs/android/SIGN-IN.md`: the steps Luke would press for the recommended sign-in way, for when he answers Q4.
 
 Waits for a yes: any Kotlin (Q1, Q2), anything on a phone (Q3), any sign-in setting (Q4), every "DB" line.
 
