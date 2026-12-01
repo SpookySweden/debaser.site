@@ -88,6 +88,7 @@ files.sort((a, b) => a.name.localeCompare(b.name));
 const CHANGED = process.argv.includes('--changed');
 /** The last whole-suite run on this machine: `checks:changed` says when another is due (a week, or a failure). */
 const LAST_FULL_RUN = join(ROOT, 'Temp', '.last-full-checks.json');
+const LAST_RUN = join(ROOT, 'Temp', '.last-checks-run.json');
 
 if (CHANGED) {
   const changed = changedFiles();
@@ -355,7 +356,15 @@ function finishRun() {
     const stamp ={ at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, jobs: JOBS };
     writeFileSync(LAST_FULL_RUN, JSON.stringify(stamp));
   }
+  // Every run, whole or not, leaves its failed names in Temp/.last-checks-run.json and on its last line, so a 27-minute
+  // checks:changed whose log was cut short is never run again only to learn two names (R1201-01, 2026-12-01).
+  try {
+    const kind = WHOLE ? 'whole' : CHANGED ? 'changed' : BY_NAME ? 'by name' : 'only';
+    writeFileSync(LAST_RUN, JSON.stringify({ at: new Date().toISOString(), kind, args: process.argv.slice(2), total: files.length, failed: failures.length, failedChecks: failures }));
+  } catch {
+    // no Temp folder to write in: the last line below still names them
+  }
 
-  console.log(`\n${files.length - failures.length}/${files.length} checks passed`);
+  console.log(`\n${files.length - failures.length}/${files.length} checks passed${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
   if (failures.length > 0) process.exitCode = 1;
 }
