@@ -144,6 +144,10 @@ function addScript(src: string): Promise<void> {
   });
 }
 
+/** How long the player script has, once loaded, to make `YT.Player`, and how often that is looked at. */
+const PLAYER_WAIT_MS = 3000;
+const PLAYER_WAIT_STEP_MS = 50;
+
 /**
  * The second way (R1130-74, `youtube-widget.ts`): YouTube's player script itself, by the file its loader names today (asked of this
  * site, which reads the loader without cookies), with the little the loader sets up before it: `YT.ready`, `YT.setConfig` and the
@@ -173,7 +177,14 @@ async function loadWidgetDirectly(): Promise<void> {
       }
     };
   }
-  await addScript(named ?? WIDGET_SCRIPT_FALLBACK);
+  // A file YouTube has since dropped (this site's answer an hour old): the known one, once.
+  const first = named ?? WIDGET_SCRIPT_FALLBACK;
+  await addScript(first).catch((failed: unknown) => (first === WIDGET_SCRIPT_FALLBACK ? Promise.reject(failed) : addScript(WIDGET_SCRIPT_FALLBACK)));
+  // Loaded, but a file that makes no player gives up here rather than leaving the room waiting for ever.
+  for (let waited = 0; !window.YT?.Player; waited += PLAYER_WAIT_STEP_MS) {
+    if (waited >= PLAYER_WAIT_MS) throw new Error('YouTube could not be reached.');
+    await new Promise((resolve) => window.setTimeout(resolve, PLAYER_WAIT_STEP_MS));
+  }
 }
 
 /**

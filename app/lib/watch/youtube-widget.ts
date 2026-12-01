@@ -25,3 +25,27 @@ export function readWidgetScript(loader: string): string | null {
   const named = /scriptUrl\s*=\s*'([^']{1,300})'/.exec(loader)?.[1];
   return named === undefined ? null : widgetScriptOr(named.replace(/\\\//g, '/'));
 }
+
+/** A good answer is kept an hour; a failed or unreadable one (YouTube away, or its loader changed shape) a minute. */
+export const WIDGET_KEEP_MS = 60 * 60 * 1000;
+export const WIDGET_RETRY_MS = 60 * 1000;
+
+/**
+ * The route's memory (`/api/watch/youtube-widget`): `read` fetches YouTube's loader. YouTube is asked at most once an hour, and after
+ * a failure at most once a minute (the route is open to anyone, so a failure is remembered too); the last good file stands through a
+ * failure, and with none yet the known one. Callers at the same moment share one ask.
+ */
+export function widgetAsker(read: () => Promise<string>, now: () => number = Date.now): () => Promise<string> {
+  let kept: { script: string; until: number } | null = null;
+  let asking: Promise<string> | null = null;
+  async function ask(): Promise<string> {
+    const script = await read().then(readWidgetScript, () => null);
+    kept = script !== null ? { script, until: now() + WIDGET_KEEP_MS } : { script: kept?.script ?? WIDGET_SCRIPT_FALLBACK, until: now() + WIDGET_RETRY_MS };
+    return kept.script;
+  }
+  return () => {
+    if (kept !== null && now() < kept.until) return Promise.resolve(kept.script);
+    asking ??= ask().finally(() => (asking = null));
+    return asking;
+  };
+}

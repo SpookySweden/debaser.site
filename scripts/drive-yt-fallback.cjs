@@ -11,6 +11,8 @@
 //             the widget script loaded).
 //   both      the fault AND the player script refused: the queue still says it can't load the link (the fallback never hides
 //             a real failure).
+//   emptywidget  the fault, and the player script answers but makes no player: the queue gives up (never waits for ever).
+//   staleroute   the fault, and this site names a player file YouTube has dropped (404): the known file is tried, and plays.
 //
 //   node scripts/dev-mock-live.cjs 3341     (first, in another shell; heavy step)
 //   node scripts/drive-yt-fallback.cjs --base http://localhost:3341
@@ -26,7 +28,7 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 // Luke's own queued link (the room where it failed; embedding allowed) and YouTube's own demo video.
 const LINKS = (process.env.LINKS || 'https://www.youtube.com/watch?v=trdUO8P9fPU,https://www.youtube.com/watch?v=M7lc1UVf-VE').split(',');
-const MODES = (process.env.MODES || 'none,redirect,both').split(',');
+const MODES = (process.env.MODES || 'none,redirect,both,emptywidget,staleroute').split(',');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let failures = 0;
@@ -113,7 +115,7 @@ async function run(mode, exe) {
   context.on('requestfinished', (request) => {
     if (/www-widgetapi\.js/.test(request.url())) seen.widgetLoaded += 1;
   });
-  if (mode === 'redirect' || mode === 'both') {
+  if (mode !== 'none') {
     // YouTube's answer to a cookie mismatch, as measured: 302 to accounts.google.com, which answers a sign-in page (HTML).
     await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) =>
       route.fulfill({ status: 302, headers: { location: 'https://accounts.google.com/CookieMismatch?continue=https%3A%2F%2Fwww.youtube.com%2Fiframe_api' } }),
@@ -123,6 +125,14 @@ async function run(mode, exe) {
     );
   }
   if (mode === 'both') await context.route(/^https:\/\/www\.youtube\.com\/s\/player\/.*www-widgetapi/, (route) => route.abort('blockedbyclient'));
+  // The player script answers, but as a file that never makes a player: the room must still give up (not wait for ever).
+  if (mode === 'emptywidget') await context.route(/^https:\/\/www\.youtube\.com\/s\/player\/.*www-widgetapi/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '/* not the player */' }));
+  // This site names a player-script file YouTube has since dropped (404): the room must try the known one.
+  if (mode === 'staleroute') {
+    const STALE = 'https://www.youtube.com/s/player/deadbeef00/www-widgetapi.vflset/www-widgetapi.js';
+    await context.route(/\/api\/watch\/youtube-widget/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ script: STALE }) }));
+    await context.route(STALE, (route) => route.fulfill({ status: 404, contentType: 'text/html', body: 'gone' }));
+  }
 
   const page = await context.newPage();
   try {
@@ -140,13 +150,16 @@ async function run(mode, exe) {
     await page.waitForSelector('[data-dock-window="stream"] [data-room-picture]', { timeout: 30000 });
     await sleep(1500);
 
-    const links = mode === 'both' ? LINKS.slice(0, 1) : LINKS;
+    const refusing = mode === 'both' || mode === 'emptywidget';
+    const links = refusing || mode === 'staleroute' ? LINKS.slice(0, 1) : LINKS;
     for (const [index, link] of links.entries()) {
       const id = link.slice(-11);
       await page.evaluate(() => (window.__yt = []));
+      const asked = Date.now();
       const said = await queueLink(page, link);
-      if (mode === 'both') {
-        ok(said.state === 'refused', `${id}: with the loader AND the player script refused, the queue still says so (said ${said.state}: ${said.text})`);
+      if (refusing) {
+        const took = Math.round((Date.now() - asked) / 1000);
+        ok(said.state === 'refused', `${id}: ${mode === 'both' ? 'with the loader AND the player script refused' : 'with a player script that makes no player'}, the queue says it can't load the link (said ${said.state}: ${said.text}; ${took} s)`);
         continue;
       }
       ok(said.state === 'added', `${id}: the queue takes the link (said ${said.state}: ${said.text})`);
