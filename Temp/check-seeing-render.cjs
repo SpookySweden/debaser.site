@@ -159,7 +159,13 @@ assert.ok(/CHROME, EDGE AND FIREFOX/.test(body_({ kind: 'unable' })));
   const foxOld = fox({ kind: 'old', version: '0.9.0', from: 'firefox' });
   assert.ok(/about:addons/.test(foxOld) && /Check for Updates/.test(foxOld) && !/CHOOSE ITS FOLDER|\/api\/extension\/zip/.test(foxOld), 'Firefox, old: its own store, asked from about:addons');
 }
-for (const kind of ['missing', 'old', 'current', 'unable']) assert.match(body_({ kind, version: '0.1.0' }), /NEVER READS PASSWORDS OR COOKIES/);
+// What it reads, said truly (2026-12-01): never passwords; a site's sign-in cookies only for SIGN-IN COPY, never on the never-list.
+for (const kind of ['missing', 'old', 'current', 'unable']) {
+  const said = body_({ kind, version: '0.1.0' });
+  assert.match(said, /NEVER READS PASSWORDS\. WHILE SIGN-IN COPY IS ON/);
+  assert.match(said, /SIGN-IN COOKIES ONLY TO COPY THEM FOR DEBASER\.SITE ALONE, NEVER ON THE SIGN-IN, BANK AND PAYMENT SITES ON ITS LIST/);
+  assert.doesNotMatch(said, /PASSWORDS OR COOKIES/);
+}
 // (2026-11-27, "Bookmarks-bar key (no install)") In a browser without the extension, or with an old one: the key to drag, what it is and isn't,
 // and where it won't work. No address on it until the page is up (React refuses a javascript: one; it is written on by hand, with the theme's colours).
 for (const kind of ['missing', 'old', 'unable']) {
