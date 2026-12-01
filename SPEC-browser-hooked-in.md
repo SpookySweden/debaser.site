@@ -123,6 +123,29 @@ suggestion (the top find is shown first and big; the rest are a list).
   most; the tool row stops being one long line of words (rules 1-3, 12).
 - Every key answers on itself; nothing moves by itself; plain words in the same order.
 - A ui-ux-auditor report after it, and its fixes.
+- **As built (2026-12-01; plan passed by the coordinator with its conditions):** the strip and MORE are gone. After `[ MEDIA (n) ]`
+  come three ways in, always in this order: `[ PAGE (n) ▾ ]` (SEAM, LOUPE, ERASE, BRING BACK, SCRIPTS OFF, TIME: look at it
+  differently) · `[ MARK (n) ▾ ]` (KEEP PAGE, NOTES, GRAFFITI, GOOD: keep it, write on it) · `[ GO (n) ▾ ]` (SEARCH THIS, FEED, READ IT,
+  SONIFY, SHOW MY ROOM, OPEN SOURCE ↗, ADD <site>, SCAN: take it somewhere). **MARK, not MINE:** HISTORY, KEPT and OWN WEB (the person's
+  own things) stay where they are on the tabs row, so a way called MINE without them would mislead. A press lays out that way's tools
+  under the row, over the page (nothing moves), one tool to a line with its one line of what it does beside it, so nothing is
+  harder to find than in the strip; one way at a time, never with the MEDIA tray. A tool switched on or off answers on itself and
+  leaves the way open; one that opens or goes somewhere puts it away, as do Escape (focus back on the way's key), a press outside and
+  the way's key again. A tool left on is said on the row after the ways as its own off key (`[ ✕ ERASE ON ]`, `[ ✕ SCRIPTS OFF ]`);
+  two or more on in one way are one key (`[ PAGE: 2 ON ]`) that opens it with those first (they sit after the ways so the ways never
+  move). An empty way stays, greyed, and can't be opened. Keyboard: Tab reaches each way, Enter or Space opens it at its first tool,
+  the arrows move inside, Escape shuts it. Names, words and what each tool does are unchanged; key names are the same as before.
+- **Coordinator's default, 2026-12-01: one chip, ALL in the engine list, lens key without its word; Luke can reverse.** (The row
+  wrapped to two lines at 1366x768, 100 px tall, with two tools on; this is option A of the three put to the coordinator.) What is
+  left on is ONE chip after the ways: one tool on, `[ ✕ GRAFFITI ]` turns it off in one press; two or more, `[ ✕ 3 ON ▾ ]` lays out
+  just those, from every way, first, each one press to turn off (Enter or Space puts the focus on the first; Escape gives it back to
+  the chip); the count is always the true number on. `[ ALL ]` leaves the row for the first line of the engine list opened from the
+  address box (`[ ALL THREE ]`, said in full; the box does on Enter what it did). The lens key reads `[ STANDARD ▾ ]` (its name for a
+  screen reader and its explain words still say "Lens"; the label never changes with room). MEDIA's key never shrinks: the address
+  box gives way, to no less than 150 px at 1366, and takes any spare room wider than that. Measured (2026-12-01): 334 px with nothing
+  on; 183 px in the worst case named (`[ MEDIA (40) ]`, the tray's most, with its picture, three tools on); 120 px in the rare case of
+  that plus the key's `+40 NEW` mark (finds that come after the page). The coordinator accepted 120 for that case (option 1: the mark
+  keeps its word, the key never shrinks or hides); the drive holds 150 for the first and 110 for the second, so 120 is by design.
 
 ## IDEAS (run alongside; each says which stage could take it)
 - **SEND TO A FRIEND'S ROOM** from the tray (stage 1+, if a room list door exists: the room you were last in is offered).

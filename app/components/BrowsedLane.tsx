@@ -6,9 +6,10 @@ import { hiddenKeys, type LanePick } from '../lib/recommender/engine';
 import { notForMe, readHistory, subscribeHistory } from '../lib/recommender/history';
 import { browserHref } from '../lib/seeing/address';
 import { askToSee } from '../lib/seeing/ask';
-import { browsedCards, type BrowsedCard, type BrowsedRow } from '../lib/seeing/browsed';
+import { browsedCards, laneFrom, type BrowsedCard, type BrowsedRead } from '../lib/seeing/browsed';
 import { readBrowsed } from '../lib/seeing/browsed-read';
 import { openInside } from '../lib/seeing/doors';
+import { answerWithin } from '../lib/seeing/room-key-limit';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { sendFind, type SentWords } from '../lib/seeing/send-find';
 import { subscribeToTrayPlace, trayPlace, trayPlaceOnServer } from '../lib/seeing/tray-place';
@@ -29,7 +30,7 @@ export default function BrowsedLane() {
   const router = useRouter();
   const kept = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
   const place = useSyncExternalStore(subscribeToTrayPlace, trayPlace, trayPlaceOnServer) ?? 'queue';
-  const [read, setRead] = useState<{ on: boolean; rows: BrowsedRow[]; hidden: ReadonlySet<string> } | null>(null);
+  const [read, setRead] = useState<BrowsedRead | null>(null);
   /** Hidden at the press, before the history says so (or when it is paused and keeps nothing). */
   const [hiddenHere, setHiddenHere] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState<Record<string, SentWords | 'sending'>>({});
@@ -39,8 +40,8 @@ export default function BrowsedLane() {
     void openKeptPagesOf(me);
     let live = true;
     const load = () =>
-      void Promise.all([readBrowsed(me).catch(() => ({ on: false, rows: [] })), readHistory().catch(() => [])]).then(([browsed, history]) => {
-        if (live) setRead({ ...browsed, hidden: hiddenKeys(history) });
+      void Promise.all([readBrowsed(me).catch(() => ({ on: false, rows: [] })), readHistory().then(hiddenKeys, () => null)]).then(([browsed, hidden]) => {
+        if (live) setRead(laneFrom(browsed, hidden));
       });
     load();
     // The switch, NOT FOR ME and ERASE MY HISTORY all tell the history's listeners: the lane follows at once.
@@ -63,7 +64,9 @@ export default function BrowsedLane() {
   const send = (card: BrowsedCard) => {
     if (card.item === null || said[card.key] === 'sending') return;
     setSaid((now) => ({ ...now, [card.key]: 'sending' }));
-    void sendFind(card.item, place, me).then((answer) => setSaid((now) => ({ ...now, [card.key]: answer })));
+    const item = card.item;
+    // The same 15 s as BROWSER's keys: an answer that never comes frees the card and says so.
+    void answerWithin(() => sendFind(item, place, me)).then((answer) => setSaid((now) => ({ ...now, [card.key]: answer })));
   };
   const open = (card: BrowsedCard) => {
     if (card.copy) {

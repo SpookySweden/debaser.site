@@ -128,13 +128,16 @@ export default function SeeingLenses({ lens, settings, onSettings, onLens, newPa
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
         className={open ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
+        // The key shows only the lens in front (no "LENS:", so the address row fits: the coordinator's default, 2026-12-01); its name
+        // for a screen reader still says it is the lens.
+        aria-label={`Lens: ${inFront}`}
         data-seeing-lens-key={lens}
         {...explain('Opens the list of lenses over the page: pick one to see the page through it. The key names the lens in front.', 'The list also holds NEW PAGES and the settings of the lens in front. Alt+L turns to the next lens without opening it.', 'A LENS CHANGES HOW THE PAGE LOOKS HERE, NEVER THE PAGE ITSELF.')}
       >
         [ {LENS_MARK_DRAWN ? (
           // The file as drawn (32x32, k=2): the optimiser would resample it and blur it.
           <Image src={LENS_MARK_SRC} alt="" width={16} height={16} unoptimized loading="eager" className="inline-block size-4 rounded-none align-middle" />
-        ) : null} LENS: {inFront} ▾ ]
+        ) : null} {inFront} ▾ ]
       </button>
       {open ? (
       <div className="frame absolute right-0 top-full z-40 mt-1 flex w-96 max-w-screen flex-col max-sm:w-72 gap-2 bg-paper p-2 text-label text-ink" data-seeing-lens-list>

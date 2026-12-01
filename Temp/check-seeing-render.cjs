@@ -61,7 +61,8 @@ assert.match(bar({}), /<input[^>]*aria-label="Address"[^>]*/);
 const L = require(path.join(OUT, 'lib/seeing/lenses/lens.js'));
 // The lenses are one key whose list is shut at first (decision 78): shut, only the key and the lens in front; the rest is read drawn open.
 const shut = html(el(at('SeeingLenses'), { lens: 'dye', settings: L.SETTINGS_AT_FIRST, onSettings: none, onLens: none, newPages: 'theme', onNewPages: none }));
-assert.ok(/LENS: DYE ▾/.test(shut) && !shut.includes('data-seeing-lens-list') && !shut.includes('[ READER ]'), 'shut, the lens key alone names the lens in front');
+// The key shows the lens in front without the word LENS (2026-12-01, so the address row fits), and its name for a screen reader keeps it.
+assert.ok(/DYE ▾ ]/.test(shut.replace(/<!-- -->/g, "")) && !/LENS:/.test(shut.replace(/<!-- -->/g, "")) && !/LENS: DYE ▾/.test(shut) && /aria-label="Lens: DYE"/.test(shut) && !shut.includes('data-seeing-lens-list') && !shut.includes('[ READER ]'), 'shut, the lens key alone names the lens in front');
 const lenses = (lens, settings = L.SETTINGS_AT_FIRST) => html(el(at('SeeingLenses'), { lens, settings, onSettings: none, onLens: none, newPages: 'theme', onNewPages: none, opened: true }));
 // WAY in the same list (decision 79): AUTOMATIC and the four ways, the one picked pressed, and the way showing the page and why said.
 {

@@ -477,9 +477,18 @@ assert.equal(takeAsked(), null, 'once');
   const answers = await Promise.all(Array.from({ length: 30 }, (_, at) => RL.sendLimited(at % 2 ? 'https://a.org/1' : 'https://a.org/2', async () => ((sends += 1), { words: 'SENT', fault: false }), limiter, 1000)));
   assert.equal(sends, 1, 'thirty presses at once send one');
   assert.ok(answers.filter((each) => each.fault && Object.values(RL.ROOM_KEY_HELD).includes(each.words)).length === 29, 'the rest say why not');
-  const failing = await RL.sendLimited('https://a.org/3', async () => { throw new Error('gone'); }, limiter, 5000).catch(() => 'threw');
-  assert.equal(failing, 'threw');
+  const failing = await RL.sendLimited('https://a.org/3', async () => { throw new Error('gone'); }, limiter, 5000);
+  assert.deepEqual(failing, { words: RL.ROOM_KEY_BROKE, fault: true }, 'a send that fails says so on the key, never thrown');
   assert.notEqual(limiter.may('https://a.org/3', 9000), 'sending', 'a send that failed holds its find no longer');
+  // Note 1: a send that never answers frees its find after the wait and says so (15 s on the site; 30 ms here).
+  const hanging = await RL.sendLimited('https://a.org/4', () => new Promise(() => undefined), limiter, 12000, 30);
+  assert.deepEqual(hanging, { words: RL.ROOM_KEY_SLOW, fault: true }, 'a send that never answers says so after the wait');
+  assert.notEqual(limiter.may('https://a.org/4', 14000), 'sending', 'and holds its find no longer');
+  assert.equal(RL.ROOM_KEY_WAIT_MS, 15000, 'the wait is 15 s');
+  // Note A: FROM YOUR BROWSING's own room key waits the same way.
+  assert.deepEqual(await RL.answerWithin(() => new Promise(() => undefined), 30), { words: RL.ROOM_KEY_SLOW, fault: true }, 'the lane\'s wait too');
+  const laneSource = fs.readFileSync(path.join(ROOT, 'app/components/BrowsedLane.tsx'), 'utf8');
+  assert.match(laneSource, /answerWithin\(\(\) => sendFind\(/, 'FROM YOUR BROWSING\'s room key goes through the same wait');
   const viewportSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingViewport.tsx'), 'utf8');
   const machineSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8');
   assert.ok(/sendLimited\(address, /.test(viewportSource) && /sendLimited\(at, /.test(machineSource) && !/roomKeyLimiter\(/.test(viewportSource + machineSource), 'both eyes go through the one shared count');
@@ -573,7 +582,19 @@ assert.deepEqual(trailOf([]), { places: [], steps: [] });
   const lane = fs.readFileSync(path.join(__dirname, '..', 'app/components/BrowsedLane.tsx'), 'utf8');
   assert.ok(/if \(me === null \|\| read === null \|\| picks\.length === 0\) return null;/.test(lane) &&/!read\.on\) return \[\]/.test(lane), 'signed out or switched off, no lane');
   assert.ok(!/target=|_blank|window\.open/.test(lane) && /openInside\(/.test(lane), 'it opens only inside the site');
-  assert.ok(/sendFind\(card\.item, place, me\)/.test(lane), "the room key is BROWSER's own send");
+  assert.ok(/sendFind\(item, place, me\)/.test(lane), "the room key is BROWSER's own send");
+  // Note C: a hidden list that can't be read draws no lane (fail closed), as the switch off does.
+  assert.ok(!B.laneFrom({ on: true, rows }, null).on && B.laneFrom({ on: true, rows }, new Set()).on && /readHistory\(\)\.then\(hiddenKeys, \(\) => null\)/.test(lane) && /setRead\(laneFrom\(/.test(lane), 'hidden list unreadable: no lane');
+  // Stage 5: BROWSER's 18 tools in three ways in. Every key, list and dial on the row carries its way, so none is left out of every way
+  // (drive-see's `toolways` phase proves the same on the drawn page, and that each way's count is what it holds).
+  const machineAll = fs.readFileSync(path.join(__dirname, '..', 'app/components/seeing/SeeingMachine.tsx'), 'utf8');
+  const toolsAll = fs.readFileSync(path.join(__dirname, '..', 'app/components/seeing/SeeingTools.tsx'), 'utf8');
+  const rowBlock = machineAll.slice(machineAll.indexOf('<SeeingToolStrip'), machineAll.indexOf('</SeeingToolStrip>'));
+  const toolsBlock = toolsAll.slice(toolsAll.indexOf('data-seeing-tools>'), toolsAll.indexOf('<span className="contents">{children}</span>'));
+  const opened = (text) => (text.match(/<(button|Link|a|select|label)\b/g) ?? []).length;
+  const wayed = (text) => (text.match(/data-seeing-way="(page|mark|go)"/g) ?? []).length;
+  assert.ok(rowBlock.length > 0 && toolsBlock.length > 0 && opened(rowBlock) === wayed(rowBlock) && opened(toolsBlock) === wayed(toolsBlock), `every tool on the row is in a way (${opened(rowBlock)}/${wayed(rowBlock)}, ${opened(toolsBlock)}/${wayed(toolsBlock)})`);
+  assert.ok(['SEAM', 'LOUPE', 'ERASE', 'BRING BACK', 'SCRIPTS OFF', 'TIME', 'KEEP PAGE', 'NOTES', 'GRAFFITI', 'GOOD', 'SEARCH THIS', 'FEED', 'READ IT', 'SONIFY', 'SHOW MY ROOM', 'OPEN SOURCE', 'ADD', 'SCAN'].every((name) => (rowBlock + toolsBlock).includes(`[ ${name}`)), 'all 18 are there');
 }
 /* ------------------------------------------------------------------ Phase 5: kept pages */
 assert.deepEqual(F.readFrameMessage({ see: 'select', text: ` a\n b ${'x'.repeat(900)}` }).text.length <= 300, true);

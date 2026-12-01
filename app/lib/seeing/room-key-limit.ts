@@ -36,15 +36,31 @@ export const ROOM_KEY_HELD: Record<Exclude<RoomKeyVerdict, 'send'>, string> = {
 
 export type RoomKeyWords = { words: string; fault: boolean };
 
+/** How long a press waits for its answer before the key is freed and says so (the coordinator's note 1 on stage 4, and its note A). */
+export const ROOM_KEY_WAIT_MS = 15_000;
+export const ROOM_KEY_SLOW = 'NO ANSWER IN 15 SECONDS: PRESS AGAIN.';
+export const ROOM_KEY_BROKE = 'IT DID NOT GO: PRESS AGAIN.';
+
+/** A send's answer, or after `waitMs` the words that it never came; one that fails says so too. Never left waiting, never thrown. */
+export function answerWithin(send: () => Promise<RoomKeyWords>, waitMs = ROOM_KEY_WAIT_MS): Promise<RoomKeyWords> {
+  return new Promise((done) => {
+    const timer = setTimeout(() => done({ words: ROOM_KEY_SLOW, fault: true }), waitMs);
+    Promise.resolve()
+      .then(send)
+      .then(done, () => done({ words: ROOM_KEY_BROKE, fault: true }))
+      .finally(() => clearTimeout(timer));
+  });
+}
+
 /** One count for the whole tab, whichever eye the press came from (the house's copy or OWN EYE's frame). */
 const shared = roomKeyLimiter();
 
-/** A key's press, sent if the limit allows (`send` is then called once), else the words for why not. */
-export async function sendLimited(address: string, send: () => Promise<RoomKeyWords>, limiter = shared, now = Date.now()): Promise<RoomKeyWords> {
+/** A key's press, sent if the limit allows (`send` is then called once), else the words for why not. Its find is freed when the answer comes or the wait runs out. */
+export async function sendLimited(address: string, send: () => Promise<RoomKeyWords>, limiter = shared, now = Date.now(), waitMs = ROOM_KEY_WAIT_MS): Promise<RoomKeyWords> {
   const verdict = limiter.may(address, now);
   if (verdict !== 'send') return { words: ROOM_KEY_HELD[verdict], fault: true };
   try {
-    return await send();
+    return await answerWithin(send, waitMs);
   } finally {
     limiter.answered(address);
   }

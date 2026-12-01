@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ADDRESS_MOST } from '../../lib/seeing/address';
 import { FIELD_TIGHT, PLATE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
@@ -20,35 +20,39 @@ type Props = {
   onReload: () => void;
   onStop: () => void;
   onGo: (text: string) => void;
-  /** What GO will do with what is in the box, and whether that is a search. */
+  /** What GO will do with what is in the box. */
   say: (text: string) => string;
-  searches: (text: string) => boolean;
   /** The engine that is asked, and its list. */
   engine: string;
   listing: boolean;
   onList: () => void;
-  onAll: (text: string) => void;
+  /** While the engine list is open, what is in the box, for its ALL THREE (ALL left this row for the list, 2026-12-01). */
+  onWords: (text: string) => void;
   /** Drawn at the end of the address row, outside the form. */
   end?: ReactNode;
 };
 
 /** Back, forward, reload, stop and the address box. The tab's own back and forward: the site's arrows do not record pages read. */
-export default function SeeingToolbar({ place, address, canBack, canForward, busy, empty, onBack, onForward, onReload, onStop, onGo, say, searches, engine, listing, onList, onAll, end }: Props) {
+export default function SeeingToolbar({ place, address, canBack, canForward, busy, empty, onBack, onForward, onReload, onStop, onGo, say, engine, listing, onList, onWords, end }: Props) {
   const [text, setText] = useState(address);
   const [at, setAt] = useState(place);
   if (at !== place) {
     setAt(place);
     setText(address);
   }
+  useEffect(() => {
+    if (listing) onWords(text);
+  }, [listing, onWords, text]);
   // Nothing is said of a page already in front: the box holds its address, and GO asks for it again.
   const words = text === address ? '' : say(text);
   return (
     <>
     {/* The address row ends with what the machine hands it (the tools, FULL PAGE and the lens key, decisions 78 and 80): beside the form,
-        never inside it. The form takes two shares of the room left over, the tools one; a narrow screen wraps them under it. */}
-    <div className="relative flex flex-wrap items-center gap-1 pt-1">
+        never inside it. The form takes two shares of the room left over, the tools one. From desktop width the row is one line whatever is
+        on it, the address box giving way (the coordinator's default, 2026-12-01); a narrower screen wraps them under it. */}
+    <div className="relative flex flex-wrap items-center gap-1 pt-1 xl:flex-nowrap">
     <form
-      className="flex min-w-0 grow-2 basis-80 flex-wrap items-center gap-1"
+      className="flex min-w-0 grow-2 basis-80 flex-wrap items-center gap-1 xl:flex-nowrap"
       onSubmit={(event) => {
         event.preventDefault();
         onGo(text);
@@ -87,10 +91,7 @@ export default function SeeingToolbar({ place, address, canBack, canForward, bus
       <button type="submit" className={`${PLATE} shrink-0`} {...explain('Opens what is in the box: an address goes to that page, words are searched for with the engine beside it.', 'The line under the box says which it will do before you press.')}>
         [ GO ]
       </button>
-      <button type="button" disabled={!searches(text)} title="The same words in three engines, a tab each" onClick={() => onAll(text)} className={`${PLATE} shrink-0`} {...explain('Searches for the words in the box with three engines at once, each in a tab of its own.', 'To compare what different engines find for the same words.')}>
-        [ ALL ]
-      </button>
-      <button type="button" aria-expanded={listing} title="Search engines" onClick={onList} className={`${PLATE} max-w-48 truncate`} {...explain('Opens the list of search engines, to pick the one GO asks.', `${engine} is the one asked now; your pick is remembered.`)}>
+      <button type="button" aria-expanded={listing} title="Search engines" onClick={onList} className={`${PLATE} max-w-48 truncate xl:shrink-0`} {...explain('Opens the list of search engines, to pick the one GO asks. ALL THREE, at the top of the list, asks the same words in three engines at once, a tab each.', `${engine} is the one asked now; your pick is remembered.`)}>
         [ {engine} ▾ ]
       </button>
     </form>

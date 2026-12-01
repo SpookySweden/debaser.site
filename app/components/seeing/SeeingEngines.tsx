@@ -6,8 +6,15 @@ import { changeSearch, searchChoices, searchChoicesOnServer, subscribeToSearch }
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
-/** The list of search engines: which is asked, which SEARCH ALL asks, their shortcuts, their order, and your own. */
-export default function SeeingEngines({ ownEye, onClose }: { ownEye: boolean; onClose: (() => void) | null }) {
+/** How many ALL asks, said in full on its key. */
+const ALL_WORDS = ['NONE', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'];
+
+/**
+ * The list of search engines: which is asked, which SEARCH ALL asks, their shortcuts, their order, and your own. From the address box
+ * it starts with ALL itself (`all`): the words in the box to every engine ALL asks, a tab each (out of the address row, so the row
+ * fits on one line: the coordinator's default, 2026-12-01).
+ */
+export default function SeeingEngines({ ownEye, onClose, all }: { ownEye: boolean; onClose: (() => void) | null; all?: { asks: number; ready: boolean; onAll: () => void } }) {
   const choices = useSyncExternalStore(subscribeToSearch, searchChoices, searchChoicesOnServer);
   const every = enginesOf(choices);
   // On a new tab the list is for reading (name and letters); its keys wait behind ARRANGE. The list from the box is always whole.
@@ -27,6 +34,22 @@ export default function SeeingEngines({ ownEye, onClose }: { ownEye: boolean; on
           </button>
         )}
       </div>
+      {all !== undefined ? (
+        <div className="flex flex-wrap items-center gap-1 pt-1">
+          <button
+            type="button"
+            disabled={!all.ready || all.asks === 0}
+            title="The same words in every engine ALL asks, a tab each"
+            onClick={all.onAll}
+            className={PLATE}
+            data-seeing-all
+            {...explain(`Searches for the words in the address box in the ${all.asks} engines ALL asks, a tab each, the first in front.`, 'Which engines ALL asks is set by the ALL keys in the list below. Type words in the box first: an address is only opened.')}
+          >
+            {`[ ALL ${ALL_WORDS[all.asks] ?? all.asks} ]`}
+          </button>
+          <span className="text-ink-quiet">{all.ready ? 'THE WORDS IN THE BOX, A TAB EACH.' : 'TYPE WORDS IN THE BOX FIRST.'}</span>
+        </div>
+      ) : null}
       <p
         className="py-1"
         title="In the server's eye an engine sees the house's address, not yours. In OWN EYE or a new tab it sees yours. The words you search for are never stored on the server."
@@ -95,7 +118,7 @@ function EngineRow({ engine, choices, first, last }: { engine: Engine; choices: 
         disabled={off || engine.opens === 'site' || (!inAll && choices.all.length >= SEARCH_ALL_MOST)}
         onClick={() => set({ all: inAll ? choices.all.filter((each) => each !== engine.id) : [...choices.all, engine.id] })}
         className={inAll ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
-        {...explain(inAll ? `Takes ${engine.name} out of the engines ALL asks.` : `Puts ${engine.name} among the engines ALL asks.`, `ALL beside the address box asks up to ${SEARCH_ALL_MOST} engines at once, a tab each.`)}
+        {...explain(inAll ? `Takes ${engine.name} out of the engines ALL asks.` : `Puts ${engine.name} among the engines ALL asks.`, `ALL, at the top of the list opened from the address box, asks up to ${SEARCH_ALL_MOST} engines at once, a tab each.`)}
       >
         ALL
       </button>

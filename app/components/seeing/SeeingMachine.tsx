@@ -165,6 +165,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const [keeping, setKeeping] = useState(false);
   const [noting, setNoting] = useState(false);
   const [listing, setListing] = useState(false);
+  /** What is in the address box while the engine list is open, for the list's ALL THREE. */
+  const [listWords, setListWords] = useState('');
   const moverRef = useRef<((to: FrameScroll) => void) | null>(null);
   const choices = useSyncExternalStore(subscribeToSearch, searchChoices, searchChoicesOnServer);
   const [drawing, setDrawing] = useState(false);
@@ -956,11 +958,10 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
         onStop={halt}
         onGo={goBox}
         say={(text) => sayBox(readBox(text, choices))}
-        searches={(text) => readBox(text, choices).kind === 'search'}
         engine={engineChosen(choices).name.toUpperCase()}
         listing={listing}
         onList={() => setListing(!listing)}
-        onAll={searchAll}
+        onWords={setListWords}
         end={
           <>
             {/* MEDIA on its own, first after the address and never under MORE (SPEC-browser-hooked-in.md, stage 1): its count, the
@@ -988,8 +989,8 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                 ) : null}
               </button>
             ) : null}
-            {/* The tools on the address row (decision 80); what does not fit is along it, and under MORE. */}
-            <SeeingToolStrip>
+            {/* The tools on the address row, in three named ways in (stage 5, over decision 80's strip and MORE). */}
+            <SeeingToolStrip trayOpen={trayOpen} onOpen={() => setTrayOpen(false)}>
             <SeeingTools
               address={address}
               ready={seen !== null}
@@ -1027,25 +1028,25 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             >
               {working ? (
                 <>
-                  <button type="button" aria-expanded={keeping} disabled={seen === null} onClick={() => setKeeping(!keeping)} className={PLATE} {...explain('Opens KEEP PAGE beside the page: tags, a note and quotes, then KEEP; press again to close it.', 'To keep this page, with a copy of it, so you can find it again under KEPT.')}>
+                  <button type="button" data-seeing-way="mark" aria-expanded={keeping} disabled={seen === null} onClick={() => setKeeping(!keeping)} className={PLATE} {...explain('Opens KEEP PAGE beside the page: tags, a note and quotes, then KEEP; press again to close it.', 'To keep this page, with a copy of it, so you can find it again under KEPT.')}>
                     [ KEEP PAGE ]
                   </button>
-                  <button type="button" aria-expanded={noting} disabled={seen === null} onClick={() => setNoting(!noting)} className={PLATE} {...explain('Opens NOTES beside the page: notes on passages of it; press again to close it.', 'Select words on the page and write a note on them. The number is how many notes this page has.')}>
+                  <button type="button" data-seeing-way="mark" aria-expanded={noting} disabled={seen === null} onClick={() => setNoting(!noting)} className={PLATE} {...explain('Opens NOTES beside the page: notes on passages of it; press again to close it.', 'Select words on the page and write a note on them. The number is how many notes this page has.')}>
                     [ NOTES {notes.length} ]
                   </button>
-                  <button type="button" aria-pressed={drawing} disabled={seen === null} onClick={() => setDrawing(!drawing)} className={drawing ? `${PLATE_PRESSED} cursor-pointer` : PLATE} {...explain('While it is on, you draw over the page with the pointer, in the ink you pick. Press again to stop drawing.', 'The lines stay where you drew them as the page scrolls, and come back next time, in this browser.')}>
+                  <button type="button" data-seeing-way="mark" aria-pressed={drawing} disabled={seen === null} onClick={() => setDrawing(!drawing)} className={drawing ? `${PLATE_PRESSED} cursor-pointer` : PLATE} {...explain('While it is on, you draw over the page with the pointer, in the ink you pick. Press again to stop drawing.', 'The lines stay where you drew them as the page scrolls, and come back next time, in this browser.')}>
                     [ GRAFFITI ]
                   </button>
                 </>
               ) : null}
               {outside && seen !== null && (seen.feeds ?? []).length > 0 ? (
                 // The page's own news feed, drawn as its list (decision 44).
-                <button type="button" title={`The news feed this page says it has, as a list: ${(seen.feeds ?? [])[0]}`} onClick={() => go((seen.feeds ?? [])[0])} className={PLATE} data-seeing-feed {...explain('Opens the news feed this page says it has, drawn as a list of its latest posts.', 'A quick way to see what is new on a site without its clutter.')}>
+                <button type="button" data-seeing-way="go" title={`The news feed this page says it has, as a list: ${(seen.feeds ?? [])[0]}`} onClick={() => go((seen.feeds ?? [])[0])} className={PLATE} data-seeing-feed {...explain('Opens the news feed this page says it has, drawn as a list of its latest posts.', 'A quick way to see what is new on a site without its clutter.')}>
                   [ FEED ]
                 </button>
               ) : null}
               {working ? (
-                <button type="button" disabled={pickedWords === ''} title="Words selected on the page, to the engine in front, in a new tab" onClick={() => ask(engineChosen(choices), pickedWords, true)} {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first; this page stays where it is.')} className={PLATE}>
+                <button type="button" data-seeing-way="go" disabled={pickedWords === ''} title="Words selected on the page, to the engine in front, in a new tab" onClick={() => ask(engineChosen(choices), pickedWords, true)} {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first; this page stays where it is.')} className={PLATE}>
                   [ SEARCH THIS ]
                 </button>
               ) : null}
@@ -1063,6 +1064,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                     })
                   }
                   className={PLATE}
+                  data-seeing-way="go"
                   data-seeing-own-search
                   {...explain('Searches for the words you selected on the page, with the engine in front, in a new BROWSER tab.', 'Select words on the page first, then press this; the page stays where it is. The extension reads the selection from your own browser when you press, never words inside a box you type in.')}
                 >
@@ -1070,7 +1072,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                 </button>
               ) : null}
               {address !== null && now.state !== 'refused' ? (
-              <button type="button" disabled={seen === null} title="The page's structure as a BEATBOX loop: headings the beat, links the notes" onClick={sonify} className={PLATE} {...explain('Turns the shape of this page into a loop and opens it in BEATBOX: its headings are the beat, its links the notes.', 'For fun: every page sounds different.', 'LEAVES BROWSER FOR BEATBOX.')}>
+              <button type="button" data-seeing-way="go" disabled={seen === null} title="The page's structure as a BEATBOX loop: headings the beat, links the notes" onClick={sonify} className={PLATE} {...explain('Turns the shape of this page into a loop and opens it in BEATBOX: its headings are the beat, its links the notes.', 'For fun: every page sounds different.', 'LEAVES BROWSER FOR BEATBOX.')}>
                 [ SONIFY ]
               </button>
               ) : null}
@@ -1078,6 +1080,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                 <button
                   type="button"
                   aria-pressed={scriptsOff(address)}
+                  data-seeing-way="page"
                   onClick={() => {
                     setScriptsOff(address, !scriptsOff(address));
                     setTurn((each) => each + 1);
@@ -1088,11 +1091,11 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                   [ SCRIPTS OFF ]
                 </button>
               ) : null}
-              {outside ? <span aria-hidden="true" className="mx-1 hidden self-stretch border-l-line border-ink md:block" /> : null}
               {working && roomId !== null ? (
                 <button
                   type="button"
                   aria-pressed={leading}
+                  data-seeing-way="go"
                   disabled={seen === null}
                   title="Your room sees which page this is, and how far down it you are; each looks through their own lens"
                   onClick={() => (leading ? stopLeading() : address !== null ? lead({ address: address.split('#')[0], y: 0, whole: 1 }) : undefined)}
@@ -1103,12 +1106,12 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                 </button>
               ) : null}
               {reading !== null ? (
-                <Link href={`/read/${reading}`} title="In the site's own reader" className={`${PLATE} inline-flex items-center`} data-seeing-read {...explain('Opens this book in the site\'s own reader.', 'The reader shows books better than a page from outside does.')}>
+                <Link data-seeing-way="go" href={`/read/${reading}`} title="In the site's own reader" className={`${PLATE} inline-flex items-center`} data-seeing-read {...explain('Opens this book in the site\'s own reader.', 'The reader shows books better than a page from outside does.')}>
                   [ READ IT ]
                 </Link>
               ) : null}
               {outside ? (
-                <a href={address} target="_blank" rel="noopener noreferrer" className={`${PLATE} inline-flex items-center`} {...explain('Opens this page on its own site, outside BROWSER.', 'The site as it is, with nothing of the house\'s in between.', NOTE.leaves)}>
+                <a data-seeing-way="go" href={address} target="_blank" rel="noopener noreferrer" className={`${PLATE} inline-flex items-center`} {...explain('Opens this page on its own site, outside BROWSER.', 'The site as it is, with nothing of the house\'s in between.', NOTE.leaves)}>
                   [ OPEN SOURCE ↗ ]
                 </a>
               ) : null}
@@ -1122,6 +1125,7 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
                   title={everySite ? 'Every site is allowed: the extension may show this one and put a lens on it. Take that back under SITES in the EXTENSION window' : onList?.on === true ? 'The extension may act on it. Take it off in the EXTENSION window' : 'The extension may act on it once you add it: a press in OWN EYE, and your browser asks too'}
                   onClick={() => (extension === 'current' ? void openInOwnEye(dialOf(address).address, 'machine') : openExtensionWindow())}
                   className={PLATE}
+                  data-seeing-way="go"
                   data-seeing-add-site={everySite ? 'every' : onList?.on === true ? 'on' : 'off'}
                   {...explain(
                     everySite
@@ -1249,7 +1253,22 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
             onClose={() => setHistoryOpen(false)}
           />
         ) : null}
-        {listing ? <SeeingEngines ownEye={extension === 'current'} onClose={() => setListing(false)} /> : null}
+        {listing ? (
+          <SeeingEngines
+            ownEye={extension === 'current'}
+            onClose={() => setListing(false)}
+            // ALL, out of the address row and first in this list (the coordinator's default, 2026-12-01): the words in the box, to the
+            // engines ALL asks, a tab each.
+            all={{
+              asks: enginesOn(choices).filter((each) => choices.all.includes(each.id) && each.opens !== 'site').length,
+              ready: readBox(listWords, choices).kind === 'search',
+              onAll: () => {
+                setListing(false);
+                searchAll(listWords);
+              },
+            }}
+          />
+        ) : null}
         {webOpen ? (
           <SeeingOwnWeb
             onGo={(where) => {

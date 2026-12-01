@@ -369,10 +369,21 @@ html[data-see-glass] [data-scroll-pane='page'] + * {
   background: var(--color-paper);
 }
 
-/* BROWSER's tools on the address row (SeeingToolStrip.tsx, decision 80): one line that runs on out of sight, with no bar of its own
-   (a press or Tab still reaches each; MORE lays them all out). */
-.seeing-strip {
-  scrollbar-width: none;
+/* BROWSER's ways in to its tools (SeeingToolStrip.tsx; SPEC-browser-hooked-in.md stage 5): every tool stays in the page, and only the
+   open way's are shown, laid out under the address row; the chip's `[ ✕ 3 ON ▾ ]` shows just the tools it opened, from any way. */
+[data-seeing-keyrow]:not([data-open-way]),
+[data-seeing-keyrow]:not([data-open-way='page']):not([data-open-way='on']) [data-seeing-way='page'],
+[data-seeing-keyrow]:not([data-open-way='mark']):not([data-open-way='on']) [data-seeing-way='mark'],
+[data-seeing-keyrow]:not([data-open-way='go']):not([data-open-way='on']) [data-seeing-way='go'],
+[data-seeing-keyrow][data-open-way='on'] [data-seeing-way]:not([data-seeing-picked]):not([data-seeing-way='on']) {
+  display: none;
+}
+
+/* The open way: one tool to a line, its words beside it (the lines are set by SeeingToolStrip.tsx, the tools left on first). */
+[data-seeing-keyrow][data-open-way] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
 }
 
 /* FULL PAGE (SeeingMachine.tsx, decision 80): while it is on, only BROWSER's address row and the page are drawn. The site's top bar,

@@ -78,7 +78,22 @@ async function open(browser, { as = null, width = 1440, height = 900, theme = nu
 
 const status = (page) => page.locator('[data-seeing-status]').innerText();
 const say = (page, words) => page.waitForFunction((text) => document.querySelector('[data-seeing-status]')?.textContent.includes(text), words, { timeout: 15000 });
-const key = (page, name) => page.locator('[data-seeing]').getByRole('button', { name, exact: true });
+// BROWSER's tools sit in three ways in (PAGE, MARK, GO; SPEC-browser-hooked-in.md stage 5): a press or wait on a tool whose way is shut
+// opens that way first, as a person would. Hidden tools are looked for too, since a shut way's tools are in the page, not shown.
+const inWay = (page, locator) =>
+  new Proxy(locator, {
+    get(target, prop) {
+      const own = target[prop];
+      if (prop !== 'click' && prop !== 'waitFor') return typeof own === 'function' ? own.bind(target) : own;
+      return async (...args) => {
+        await target.first().waitFor({ state: 'attached', timeout: 60000 });
+        const way = await target.first().getAttribute('data-seeing-way');
+        if (way !== null && !(await target.first().isVisible())) await page.locator(`[data-seeing-way-key="${way}"]`).click();
+        return own.apply(target, args);
+      };
+    },
+  });
+const key = (page, name) => inWay(page, page.locator('[data-seeing]').getByRole('button', { name, exact: true, includeHidden: true }));
 const box = (page) => page.locator('[data-seeing-address]');
 const tabs = (page) => page.locator('[data-seeing-tabs] [role="tab"]');
 const inside = (page) => page.frameLocator('[data-seeing-frame]').frameLocator('iframe');
@@ -150,7 +165,7 @@ async function shell(browser) {
   {
     const lensKey = page.locator('[data-seeing-lens-key]');
     const list = page.locator('[data-seeing-lens-list]');
-    ok(/LENS: STANDARD/.test(await lensKey.innerText()) && (await list.count()) === 0, `the lens key says the lens in front, its list shut (${(await lensKey.innerText()).trim()})`);
+    ok((await lensKey.innerText()).includes('STANDARD ▾ ]') && !(await lensKey.innerText()).includes('LENS:') && (await lensKey.getAttribute('aria-label')) === 'Lens: STANDARD' && (await list.count()) === 0, `the lens key says the lens in front, its list shut (${(await lensKey.innerText()).trim()})`);
     const where = () => page.evaluate(() => ['[data-seeing-address]', '[data-seeing-frame]', '[data-seeing-lens-key]', '[data-seeing-tabs]'].map((one) => { const at = document.querySelector(one).getBoundingClientRect(); return [at.x, at.y, at.width, at.height].map(Math.round).join(','); }).join(' '));
     const still = await where();
     const stage = await page.evaluate(() => { const at = document.querySelector('[data-seeing-frame]').getBoundingClientRect(); return { top: Math.round(at.top), height: Math.round(at.height) }; });
@@ -166,7 +181,7 @@ async function shell(browser) {
     ok((await where()) === still, `opening it moves nothing on the page (${still})`);
     await lensGroup.getByRole('button', { name: '[ X-RAY ]' }).click();
     await list.waitFor({ state: 'detached', timeout: 3000 });
-    ok(/LENS: X-RAY/.test(await lensKey.innerText()), 'a lens picked puts it on and shuts the list');
+    ok((await lensKey.innerText()).includes('X-RAY ▾ ]') && !(await lensKey.innerText()).includes('LENS:'), 'a lens picked puts it on and shuts the list');
     await lensKey.click();
     await list.waitFor();
     await page.keyboard.press('Escape');
@@ -178,7 +193,7 @@ async function shell(browser) {
     await list.waitFor({ state: 'detached', timeout: 3000 });
     ok(true, 'a press outside it shuts the list');
     await pressLens(page, { name: '[ STANDARD ]' });
-    ok(/LENS: STANDARD/.test(await lensKey.innerText()) && (await list.count()) === 0, 'STANDARD again, the list shut');
+    ok((await lensKey.innerText()).includes('STANDARD ▾ ]') && !(await lensKey.innerText()).includes('LENS:') && (await list.count()) === 0, 'STANDARD again, the list shut');
   }
   const arrive = () => page.evaluate(() => { const one = document.querySelector('[data-seeing-arrive]'); return one === null ? 'none' : `${getComputedStyle(one).display} ${getComputedStyle(one).visibility}`; });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-seeing-arrive]')).visibility === 'hidden', null, { timeout: 3000 });
@@ -210,7 +225,7 @@ async function shell(browser) {
 
   await inside(page).getByRole('link', { name: 'An address outside' }).click();
   await say(page, 'SOURCE REFUSED: NO SUCH SITE');
-  const source = page.locator('[data-seeing]').getByRole('link', { name: /OPEN SOURCE/ });
+  const source = page.locator('[data-seeing]').getByRole('link', { name: /OPEN SOURCE/, includeHidden: true });
   ok((await source.getAttribute('href')) === 'https://example.com/' && (await source.getAttribute('rel')) === 'noopener noreferrer', 'an outside page is refused, with the way to its source');
   const refusal = await page.locator('[data-seeing-refused]').innerText();
   ok(/NO COMPUTER ANSWERS TO THAT NAME/.test(refusal) && /SEE AN OLD COPY/.test(refusal) && !/TRY AGAIN/.test(refusal), 'the refusal says what it means, and offers only what may help');
@@ -701,6 +716,10 @@ function fixture() {
     '/a.png': ['image/png', PNG], '/made.png': ['image/png', PNG], '/markup.png': ['image/png', PNG], '/bg.png': ['image/png', PNG],
     '/data.json': ['application/json', '{"a":"json"}'],
     '/next': ['text/html', '<title>Next</title><h1>Next</h1>'],
+    // Stage 5's ways: a page with its own news feed (FEED), the feed, and a book's page on Open Library (READ IT).
+    '/feedy': ['text/html', '<title>Feedy</title><link rel="alternate" type="application/rss+xml" title="Feedy news" href="/feed.xml"><h1>Feedy</h1>'],
+    '/feed.xml': ['application/rss+xml', '<?xml version="1.0"?><rss version="2.0"><channel><title>Feedy news</title><link>https://example.org/</link><item><title>First post</title><link>https://example.org/1</link></item></channel></rss>'],
+    '/works/OL45883W': ['text/html', '<title>A book</title><h1>A book</h1>'],
     '/b': ['text/html', '<title>Far</title><h1>Far</h1>'],
     '/find': ['text/html', '<title>Found</title><h1>Found</h1>'],
     '/hostile': ['text/html', HOSTILE],
@@ -708,6 +727,8 @@ function fixture() {
     '/void': ['text/html', ''],
     // SPEC-browser-hooked-in.md stage 3: two big players for the + ROOM keys, and a small one that gets none.
     '/players': ['text/html', '<title>Players</title><h1>Players</h1><iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ" width="640" height="360"></iframe><p>Between.</p><video src="/clip.mp4" poster="/a.png" width="640" height="360" controls></video><video src="/small.mp4" width="160" height="90"></video><p>End.</p>'],
+    // The longest MEDIA key (the coordinator's 1366 proof, option A): the tray's most, 40 finds (a video and 39 players).
+    '/forty': ['text/html', `<title>Forty</title><h1>Forty</h1><video src="/clip.mp4" poster="/a.png" width="640" height="360" controls></video>${Array.from({ length: 39 }, (_, at) => `<iframe src="https://www.youtube.com/embed/fortyvid${String(at).padStart(3, '0')}" width="640" height="360"></iframe>`).join('')}`],
     '/long': ['text/html', `<title>Long</title><h1>Top</h1>${'<p>filler</p>'.repeat(200)}<h2 id="end">End</h2>${'<p>after</p>'.repeat(40)}`],
     '/moment': ['text/html', '<title>Just a moment...</title><h1>Checking your browser before accessing the site</h1><p>This takes a few seconds.</p>'],
     '/quiet': ['text/html', '<title>Quiet</title><h1>Quiet</h1><noembed><link rel="preconnect" href="http://127.0.0.1:4568/"><input type=password id=a></noembed><noframes><link rel="preconnect" href="http://127.0.0.1:4568/"></noframes><svg><style><p><link rel=preconnect href="http://127.0.0.1:4568/"><input type=password id=b></style></svg><xmp><link rel=preconnect href="http://127.0.0.1:4568/"></xmp><svg><script><p><link rel=preconnect href="http://127.0.0.1:4568/"></script></svg><math><mtext><style><img src=x></style></mtext></math><noscript><link rel=preconnect href="http://127.0.0.1:4568/"></noscript><link rel=preconnect href="http://127.0.0.1:4568/">'],
@@ -959,11 +980,11 @@ async function eye(browser) {
 
     await go(page, `${SITE}/`);
     await say(page, 'DOCUMENT RECONSTRUCTED');
-    await page.locator('[data-seeing]').getByRole('button', { name: '[ SCRIPTS OFF ]' }).click();
+    await key(page, '[ SCRIPTS OFF ]').click();
     await page.waitForTimeout(1500);
     const off = await (await frameOf(page)).evaluate(() => ({ out: document.querySelector('#out').textContent, scripts: document.querySelectorAll('script').length }));
     ok(off.out === '' && off.scripts === 1, 'SCRIPTS OFF: only ours is left, and nothing of theirs ran');
-    await page.locator('[data-seeing]').getByRole('button', { name: '[ SCRIPTS OFF ]' }).click();
+    await key(page, '[ SCRIPTS OFF ]').click();
     await say(page, 'DOCUMENT RECONSTRUCTED');
 
     await go(page, `${SITE}/sends`);
@@ -984,9 +1005,9 @@ async function eye(browser) {
       await page.waitForTimeout(1500);
       const quiet = await (await frameOf(page)).evaluate(() => ({ links: document.querySelectorAll('link').length, live: document.querySelectorAll('input[type=password]:not([disabled])').length }));
       ok(quiet.links === 0 && quiet.live === 0 && net.escapes.length === 0, `a page with no script to it gets nothing out either (${JSON.stringify(quiet)} ${net.escapes.slice(0, 3)})`);
-      if (off) await page.locator('[data-seeing]').getByRole('button', { name: '[ SCRIPTS OFF ]' }).click();
+      if (off) await key(page, '[ SCRIPTS OFF ]').click();
     }
-    await page.locator('[data-seeing]').getByRole('button', { name: '[ SCRIPTS OFF ]' }).click();
+    await key(page, '[ SCRIPTS OFF ]').click();
     net.asked.length = 0;
     asked.length = 0;
     const tabsBefore = await tabs(page).count();
@@ -1173,7 +1194,7 @@ async function lenses(browser) {
     await pressLens(page, { name: `[ ${name} ]`, exact: true });
     await page.waitForTimeout(450);
   };
-  const tool = (name) => page.locator('[data-seeing-tools]').getByRole('button', { name, exact: true });
+  const tool = (name) => inWay(page, page.locator('[data-seeing-tools]').getByRole('button', { name, exact: true, includeHidden: true }));
   const standing = () => frameOf(page).then((each) => each.evaluate(() => ({ html: document.body.innerHTML.length, colour: getComputedStyle(document.body).backgroundColor, ink: getComputedStyle(document.querySelector('p')).color, strips: document.querySelectorAll('see-strip').length, styled: document.querySelectorAll('main [style]').length })));
   const before = await standing();
 
@@ -1292,10 +1313,10 @@ async function lenses(browser) {
   // ERASE: a page that says it has been pressed has not.
   await (await frameOf(page)).evaluate(() => parent.parent.postMessage({ see: 'erase', selector: 'main:nth-of-type(1)' }, '*'));
   await page.waitForTimeout(300);
-  ok((await page.getByRole('button', { name: /BRING BACK/ }).count()) === 0, 'a page cannot erase itself');
+  ok((await inWay(page, page.getByRole('button', { name: /BRING BACK/, includeHidden: true })).count()) === 0, 'a page cannot erase itself');
   await tool('[ ERASE ]').click();
   await inside(page).locator('table').click({ position: { x: 5, y: 5 } });
-  await page.getByRole('button', { name: /BRING BACK 1/ }).waitFor();
+  await inWay(page, page.getByRole('button', { name: /BRING BACK 1/, includeHidden: true })).waitFor();
   await tool('[ ERASE ]').click();
   const gone = await (await frameOf(page)).evaluate(() => [...document.querySelectorAll('td, th, tr, table')].filter((each) => getComputedStyle(each).display === 'none').length);
   ok(gone > 0, 'ERASE: point, press, gone');
@@ -1303,7 +1324,7 @@ async function lenses(browser) {
   await say(page, 'DOCUMENT RECONSTRUCTED');
   await page.waitForTimeout(500);
   ok((await (await frameOf(page)).evaluate(() => [...document.querySelectorAll('td, th, tr, table')].filter((each) => getComputedStyle(each).display === 'none').length)) === gone, 'and stays gone on that site');
-  await page.getByRole('button', { name: /BRING BACK/ }).click();
+  await inWay(page, page.getByRole('button', { name: /BRING BACK/, includeHidden: true })).click();
   await page.waitForTimeout(300);
   ok((await (await frameOf(page)).evaluate(() => [...document.querySelectorAll('td, th, tr, table')].filter((each) => getComputedStyle(each).display === 'none').length)) === 0, 'until one key brings it back');
 
@@ -1311,11 +1332,11 @@ async function lenses(browser) {
   await lens('GLASS');
   await tool('[ ERASE ]').click();
   await inside(page).locator('blockquote see-strip').first().click();
-  await page.getByRole('button', { name: /BRING BACK 1/ }).waitFor();
+  await inWay(page, page.getByRole('button', { name: /BRING BACK 1/, includeHidden: true })).waitFor();
   await tool('[ ERASE ]').click();
   await lens('STANDARD');
   ok((await (await frameOf(page)).evaluate(() => { const el = document.querySelector('blockquote'); return el.offsetHeight === 0 || el.querySelector('p').offsetHeight === 0; })), 'ERASE through GLASS stays when the glass goes');
-  await page.getByRole('button', { name: /BRING BACK/ }).click();
+  await inWay(page, page.getByRole('button', { name: /BRING BACK/, includeHidden: true })).click();
 
   await lens('READER');
   await key(page, 'New tab').click();
@@ -1378,7 +1399,8 @@ async function lenses(browser) {
   await go(page, 'https://example.com/');
   await say(page, 'SOURCE REFUSED');
   await page.getByRole('button', { name: '[ SEE AN OLD COPY ]' }).waitFor();
-  const refusedKeys = await page.locator('[data-seeing-keyrow]').innerText();
+  // Every key of every way, shown or in a shut way (stage 5), by its own name: an open way's explain words are not keys.
+  const refusedKeys = (await page.locator('[data-seeing-keyrow]').locator('button, a').evaluateAll((all) => all.map((each) => each.textContent))).join(' ');
   ok(!/KEEP PAGE|GRAFFITI|SONIFY|SCRIPTS OFF|SEAM|ERASE/.test(refusedKeys) && /OPEN SOURCE/.test(refusedKeys) && /SCAN/.test(refusedKeys), `a refused page keeps only the keys that may help (${refusedKeys.replace(/\s+/g, ' ')})`);
   await tool('[ TIME ]').click();
   await page.locator('[data-seeing-dial]').focus();
@@ -1623,7 +1645,7 @@ async function ownEyeFirst(browser) {
     await page.waitForTimeout(300);
     ok(/A LENS NEEDS YOUTUBE\.COM ADDED FIRST/.test(await page.locator('[data-seeing-status]').innerText()), "a lens pressed on a page whose site is not added says why it can't be put on, and what to press");
     await pressLens(page, { name: '[ STANDARD ]' });
-    await page.locator('[data-seeing-add-site]').click();
+    await inWay(page, page.locator('[data-seeing-add-site]')).click();
     await page.waitForTimeout(300);
     ok((await opened('machine')).at(-1) === YT, "which opens the machine's own page, where a site is added");
     await pickWay(page, 'house');
@@ -1834,22 +1856,22 @@ async function ownEyeFirst(browser) {
     await page.locator('[data-seeing-own-watchers="1"]').waitFor({ timeout: 5000 });
     ok(/tracker\.example/.test(await page.locator('[data-seeing-own-watchers]').innerText()) && !/THE HOUSE'S ONLY/.test(await page.locator('[data-seeing-status]').innerText()), "WATCHERS lists beside the page the outside hosts it spoke to, as the extension counted them");
     await pressLens(page, { name: '[ STANDARD ]' });
-    const eraseKey = page.locator('[data-seeing-tools]').getByRole('button', { name: '[ ERASE ]', exact: true });
+    const eraseKey = key(page, '[ ERASE ]');
     ok(!(await eraseKey.isDisabled()), 'ERASE is not greyed on a page OWN EYE shows');
     await eraseKey.click();
     await page.waitForTimeout(400);
     ok(JSON.stringify((await toolsAsked()).at(-1)) === JSON.stringify(['erase', true, '']), 'ERASE on: the extension is asked to point and take presses on that page');
     await page.evaluate((at) => window.hearAt({ see: 'erased', href: at, selector: '#ad' }), SEEN);
-    await page.locator('[data-seeing-tools]').getByRole('button', { name: '[ BRING BACK 1 ]', exact: true }).waitFor({ timeout: 5000 });
+    await inWay(page, page.locator('[data-seeing-tools]').getByRole('button', { name: '[ BRING BACK 1 ]', exact: true, includeHidden: true })).waitFor({ timeout: 5000 });
     await page.waitForTimeout(300);
     ok(JSON.stringify((await toolsAsked()).at(-1)) === JSON.stringify(['erase', true, '#ad']), "a part pressed there is kept on BROWSER's own list for that site, and sent back to be hidden");
-    await page.locator('[data-seeing-tools]').getByRole('button', { name: '[ BRING BACK 1 ]', exact: true }).click();
+    await inWay(page, page.locator('[data-seeing-tools]').getByRole('button', { name: '[ BRING BACK 1 ]', exact: true, includeHidden: true })).click();
     await page.waitForTimeout(400);
     ok(JSON.stringify((await toolsAsked()).at(-1)) === JSON.stringify(['erase', true, '']), 'BRING BACK empties the list, and the page is told');
     await eraseKey.click();
     await page.waitForTimeout(400);
     ok(JSON.stringify((await toolsAsked()).at(-1)) === JSON.stringify(['erase', false, '']), 'and ERASE off stops the pointing');
-    const searchKey = page.locator('[data-seeing-own-search]');
+    const searchKey = inWay(page, page.locator('[data-seeing-own-search]'));
     await searchKey.click();
     await page.waitForTimeout(400);
     ok(/SELECT WORDS ON THE PAGE FIRST/.test(await page.locator('[data-seeing-status]').innerText()), 'SEARCH THIS with nothing selected says to select words first');
@@ -2069,7 +2091,13 @@ async function search(browser) {
     // ALL.
     await key(page, 'New tab').click();
     await box(page).fill('fog horns');
-    await page.getByRole('button', { name: '[ ALL ]' }).click();
+    // ALL is first in the engine list now (the coordinator's default, 2026-12-01), named in full; the row has no ALL of its own.
+    ok((await page.locator('[data-seeing-toolbar]').getByRole('button', { name: /^\[ ALL/ }).count()) === 0, 'no ALL on the address row');
+    await page.locator('[data-seeing-toolbar] button[title="Search engines"]').click();
+    const allKey = page.locator('[data-seeing-engines] [data-seeing-all]');
+    ok((await allKey.innerText()) === '[ ALL THREE ]' && !(await allKey.isDisabled()), `ALL is the engine list's first key, named in full (${await allKey.innerText()})`);
+    await allKey.click();
+    ok((await page.locator('[data-seeing-engines]').count()) === 0 || !(await page.locator('[data-seeing-engines]').isVisible()), 'and pressing it shuts the list');
     await page.waitForFunction(() => document.querySelectorAll('[data-seeing-tabs] [role=tab]').length === 5);
     ok((await box(page).inputValue()).startsWith(one), 'ALL asks three, a tab each, the first in front');
     // Shortcuts, the list, and one of your own.
@@ -2318,6 +2346,188 @@ async function real(browser) {
 
 // The page's room (decision 80): the title in the tabs row, the tools on the address row with MORE, the notice laid over the page, and FULL
 // PAGE, which puts away everything but the address row until Escape, the dotted strip or the key brings it back.
+// BROWSER's tools in three ways in (SPEC-browser-hooked-in.md stage 5; the coordinator's conditions): every tool is in a way and each way's
+// count is what it holds; an empty way can't be opened; what is left on is one chip on the row, turned off from it; the keyboard
+// way through; never a way and the MEDIA tray open together; the row on one line at 1366 in the worst case (option A); FEED, READ IT and OPEN SOURCE pressed in GO.
+// (The other tools are pressed through their ways in the phases they belong to: key() and tool() open a tool's way first.)
+async function toolways(browser) {
+  const net = await fixture();
+  try {
+    const { context, page } = await open(browser, { as: ANN, width: 1366, height: 768 });
+    await context.route(/^https:\/\/[^/]*seeing-fixture\.org\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Its own site</title>' }));
+    await machine(page);
+    const row = page.locator('[data-seeing-keyrow]');
+    const tool = (name) => inWay(page, page.locator('[data-seeing-keyrow]').getByRole('button', { name, exact: true, includeHidden: true }));
+    const wayOf = (id) => page.locator(`[data-seeing-way-key="${id}"]`);
+    // The open way's tools as laid out, top to bottom.
+    const laidOut = () => page.evaluate(() => [...document.querySelectorAll('[data-seeing-keyrow] :is(button, a)')].filter((el) => el.getClientRects().length > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((el) => ({ name: el.textContent.trim(), way: el.getAttribute('data-seeing-way'), words: el.getAttribute('data-explain'), mid: el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2, right: el.getBoundingClientRect().right })));
+    const sweep = async (where) => {
+      const loose = await page.evaluate(() => [...document.querySelectorAll('[data-seeing-keyrow] :is(button, a, select, input)')].filter((el) => el.closest('[data-seeing-way]') === null).map((el) => el.textContent.trim() || el.tagName));
+      ok(loose.length === 0, `${where}: every tool is in a way (loose: ${loose.join(' ') || 'none'})`);
+      const said = [];
+      for (const id of ['page', 'mark', 'go']) {
+        const label = await wayOf(id).innerText();
+        const count = Number(/\((\d+)\)/.exec(label)[1]);
+        if (count === 0) {
+          ok(await wayOf(id).isDisabled(), `${where}: ${label} is greyed and can't be opened`);
+          continue;
+        }
+        await wayOf(id).click();
+        const keys = await laidOut();
+        const words = await page.evaluate(() => [...document.querySelectorAll('[data-seeing-way-words]')].filter((el) => el.getClientRects().length > 0).map((el) => { const box = el.getBoundingClientRect(); return { text: el.textContent.trim(), top: box.top, bottom: box.bottom, left: box.left }; }));
+        // Beside it: on the key's own line (across its middle) and to its right, not only somewhere in the panel.
+        const beside = (each) => words.some((line) => line.text === each.words && line.top <= each.mid && line.bottom >= each.mid && line.left >= each.right);
+        ok(keys.length === count && keys.every((each) => each.way === id) && keys.every(beside), `${where}: ${label} holds its ${count}, each with its words beside it: ${keys.map((each) => each.name).join(' ')}`);
+        said.push(...keys.map((each) => each.name));
+        await page.keyboard.press('Escape');
+      }
+      return said;
+    };
+
+    // A new tab: only SCAN, under GO; PAGE and MARK greyed.
+    ok((await sweep('a new tab')).join(' ') === '[ SCAN ]', 'a new tab has SCAN alone');
+    // A page: every way, the row on one line at 1366 even with tools left on, and the off keys.
+    const site = `https://w${Date.now()}.seeing-fixture.org`;
+    await go(page, `${site}/next`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    const onPage = await sweep('a page');
+    ok(['[ SEAM ]', '[ LOUPE ]', '[ ERASE ]', '[ SCRIPTS OFF ]', '[ KEEP PAGE ]', '[ NOTES 0 ]', '[ GRAFFITI ]', '[ GOOD ]', '[ SONIFY ]', '[ SCAN ]', '[ OPEN SOURCE ↗ ]'].every((name) => onPage.includes(name)), `the page's tools are all in their ways (${onPage.join(' ')})`);
+    // The row at 1366 (option A, the coordinator's default): one line, nothing cut or covered, the address box giving way to no less
+    // than 150 px. Measured with nothing on (about 280), and in the worst case: the longest MEDIA key (the tray's most, 40, with its
+    // picture and its NEW mark) and three tools on across two ways.
+    const rowFits = () => page.evaluate(() => {
+      const line = document.querySelector('[data-seeing-address]').closest('form').parentElement;
+      const middle = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
+      const keys = [...line.querySelectorAll('[data-seeing-media-key], [data-seeing-way-key], [data-seeing-way-on], [data-seeing-full-key], [data-seeing-lens-key]')];
+      // What each thing on the row takes, said when it does not fit (the row's width, then each piece: its text or tag, and its width).
+      const width = (el) => Math.round(el.getBoundingClientRect().width);
+      const said = (el) => `${(el.innerText || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 24)}=${width(el)}`;
+      const widths = [`row=${width(line)}`, ...[...line.children].filter((el) => el.getClientRects().length > 0).map((el) => (el.tagName === 'FORM' ? `form=${width(el)}(${[...el.children].map(said).join(',')})` : said(el)))].join(' ');
+      // Cut or covered: a key whose text is wider than its box, or two pieces of the row over each other.
+      const pieces = [...line.querySelectorAll('[data-seeing-address], [data-seeing-media-key], [data-seeing-way-key], [data-seeing-way-on], [data-seeing-full-key], [data-seeing-lens-key], [data-seeing-toolbar] button[title="Search engines"]')].filter((el) => el.getClientRects().length > 0);
+      const cut = pieces.filter((el) => el.tagName !== 'INPUT' && el.scrollWidth > el.clientWidth + 1).map(said);
+      const over = [];
+      pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => { const x = a.getBoundingClientRect(); const y = b.getBoundingClientRect(); if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 && !a.contains(b) && !b.contains(a)) over.push(`${said(a)}/${said(b)}`); }));
+      const single = Math.round(document.querySelector('[data-seeing-way-key]').getBoundingClientRect().height);
+      return { keys: keys.length, oneLine: keys.every((el) => Math.abs(middle(el) - middle(keys[0])) < 4), inside: keys.every((el) => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0), tall: Math.round(line.getBoundingClientRect().height), single, address: width(document.querySelector('[data-seeing-address]')), media: (document.querySelector('[data-seeing-media-key]')?.innerText ?? '').replace(/\s+/g, ' ').trim(), picture: document.querySelector('[data-seeing-media-key-picture]') !== null, cut, over, widths };
+    });
+    const bare = await rowFits();
+    ok(bare.oneLine && bare.inside && bare.tall <= bare.single + 12 && bare.cut.length === 0 && bare.over.length === 0 && bare.address >= 150, `at 1366 with nothing on: one line, nothing cut or covered, the address box ${bare.address} px (${JSON.stringify(bare)})`);
+
+    // One on: [ ✕ GRAFFITI ], one press = off.
+    await wayOf('mark').click();
+    await row.getByRole('button', { name: '[ GRAFFITI ]', exact: true }).click();
+    await page.keyboard.press('Escape');
+    const one = page.locator('[data-seeing-way-on="one"]');
+    ok((await page.locator('[data-seeing-way-on]').count()) === 1 && (await one.innerText()) === '[ ✕ GRAFFITI ]', `one tool on: one chip that names it (${await page.locator('[data-seeing-way-on]').allInnerTexts()})`);
+    await one.click();
+    ok((await tool('[ GRAFFITI ]').getAttribute('aria-pressed')) === 'false' && (await page.locator('[data-seeing-way-on]').count()) === 0, 'its chip turns GRAFFITI off in one press, and the chip goes');
+
+    // The worst case: the longest MEDIA key and three on across two ways.
+    await go(page, `${site}/forty`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    await page.waitForFunction(() => /MEDIA \(40\)/.test(document.querySelector('[data-seeing-media-key]')?.textContent ?? ''), null, { timeout: 30000 });
+    await wayOf('page').click();
+    await row.getByRole('button', { name: '[ ERASE ]', exact: true }).click();
+    await row.getByRole('button', { name: '[ LOUPE ]', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await wayOf('mark').click();
+    await row.getByRole('button', { name: '[ GRAFFITI ]', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    const many = page.locator('[data-seeing-way-on="many"]');
+    ok((await page.locator('[data-seeing-way-on]').count()) === 1 && (await many.innerText()) === '[ ✕ 3 ON ▾ ]', `three on: one chip with the true count (${await page.locator('[data-seeing-way-on]').allInnerTexts()})`);
+    // A page the server's eye shows gives its finds the house's pictures only (a page's own; none for a player it frames), so the key's
+    // picture is laid in as the key draws it (24 by 16, the same classes) when this page gave it none: the row is measured with it.
+    const lay = (what) => page.evaluate((add) => { const key = document.querySelector('[data-seeing-media-key]'); if (add === 'picture' && key.querySelector('[data-seeing-media-key-picture]') === null) { const pic = document.createElement('img'); pic.setAttribute('width', '24'); pic.setAttribute('height', '16'); pic.className = 'block h-4 w-6 border border-ink-plate object-cover'; pic.setAttribute('data-seeing-media-key-picture', ''); pic.setAttribute('data-laid', ''); key.prepend(pic); } if (add === 'new') { const mark = document.createElement('span'); mark.className = 'bg-sun px-0.5 text-ink-plate'; mark.textContent = '+40 NEW'; mark.setAttribute('data-laid', ''); key.append(mark); } if (add === 'away') key.querySelectorAll('[data-laid]').forEach((el) => el.remove()); }, what);
+    await lay('picture');
+    const worst = await rowFits();
+    ok(/MEDIA \(40\)/.test(worst.media) && worst.picture && worst.oneLine && worst.inside && worst.tall <= worst.single + 12 && worst.cut.length === 0 && worst.over.length === 0, `at 1366, worst case (${worst.media}, its picture, three on): one line, nothing cut or covered (${JSON.stringify(worst)})`);
+    ok(worst.address >= 150, `and the address box gives way to ${worst.address} px, no less than 150`);
+    // With the NEW mark at its longest too (finds that come after the page, as OWN EYE's can: up to the tray's 40): the rare case, held to
+    // its own floor of 110 (the coordinator, 2026-12-01: option 1, 120 measured; the mark keeps its word, the MEDIA key never shrinks).
+    await lay('new');
+    const withNew = await rowFits();
+    ok(withNew.oneLine && withNew.inside && withNew.tall <= withNew.single + 12 && withNew.cut.length === 0 && withNew.over.length === 0 && withNew.address >= 110, `with +40 NEW on the MEDIA key as well: one line, nothing cut or covered, the address box ${withNew.address} px, no less than 110 (${JSON.stringify(withNew)})`);
+    await lay('away');
+    // The chip by the keyboard: Enter opens the ones that are on, first, the focus on the first of them; Escape gives it back to the chip.
+    await many.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const onFirst = (await laidOut()).map((each) => each.name);
+    const focusedName = await page.evaluate(() => document.activeElement?.textContent.trim());
+    ok((await row.getAttribute('data-open-way')) === 'on' && onFirst.join(' ') === '[ LOUPE ] [ ERASE ] [ GRAFFITI ]' && focusedName === onFirst[0], `the chip opens the three that are on and only them, the focus on the first (${onFirst.join(' ')}; focus ${focusedName})`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    ok((await row.getAttribute('data-open-way')) === null && (await page.evaluate(() => document.activeElement?.getAttribute('data-seeing-way-on'))) === 'many', 'Escape shuts it and the focus is back on the chip');
+    // Each turned off from the panel, one press each; the count follows; the chip goes with the last.
+    await many.click();
+    const counts = [];
+    for (const name of ['[ ERASE ]', '[ LOUPE ]', '[ GRAFFITI ]']) {
+      await row.getByRole('button', { name, exact: true }).click();
+      await page.waitForTimeout(150);
+      ok((await tool(name).getAttribute('aria-pressed')) === 'false', `${name} off in one press from the chip's panel`);
+      counts.push((await page.locator('[data-seeing-way-on]').allInnerTexts()).join(' ') || 'none');
+    }
+    ok(counts.join(' | ') === '[ ✕ 2 ON ▴ ] | [ ✕ GRAFFITI ] | none', `the chip always says the true number on, and goes with the last (${counts.join(' | ')})`);
+    await page.keyboard.press('Escape');
+    await go(page, `${site}/next`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+
+    // The keyboard: Enter opens a way at its first tool, the arrows move, Escape shuts it and gives the focus back; Tab goes on to the next way.
+    await wayOf('page').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const focused = () => page.evaluate(() => ({ way: document.activeElement?.getAttribute('data-seeing-way'), key: document.activeElement?.getAttribute('data-seeing-way-key'), name: document.activeElement?.textContent.trim() }));
+    const at1 = await focused();
+    await page.keyboard.press('ArrowDown');
+    const at2 = await focused();
+    ok(at1.way === 'page' && at2.way === 'page' && at1.name !== at2.name, `Enter opens PAGE at its first tool, Down moves to the next (${at1.name}, then ${at2.name})`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    ok((await row.getAttribute('data-open-way')) === null && (await focused()).key === 'page', 'Escape shuts it and the focus is back on PAGE');
+    await page.keyboard.press('Tab');
+    ok((await focused()).key === 'mark', 'Tab goes on to MARK');
+    const ring = await page.evaluate(() => { const style = getComputedStyle(document.activeElement); return style.outlineStyle !== 'none' || style.boxShadow !== 'none'; });
+    ok(ring, 'with a ring to show where the focus is');
+
+    // Never a way and the MEDIA tray open together.
+    await wayOf('go').click();
+    await page.locator('[data-seeing-media-key]').click();
+    ok((await row.getAttribute('data-open-way')) === null && (await page.locator('[data-seeing-media-key]').getAttribute('aria-expanded')) === 'true', 'opening the MEDIA tray puts the way away');
+    await wayOf('go').click();
+    ok((await row.getAttribute('data-open-way')) === 'go' && (await page.locator('[data-seeing-media-key]').getAttribute('aria-expanded')) === 'false', 'and opening a way shuts the tray');
+    await page.keyboard.press('Escape');
+    // OPEN SOURCE, pressed in GO: the page on its own site, in a tab of its own (as before).
+    const [popup] = await Promise.all([context.waitForEvent('page'), inWay(page, page.locator('[data-seeing-keyrow]').getByRole('link', { name: '[ OPEN SOURCE ↗ ]', exact: true, includeHidden: true })).click()]);
+    await popup.waitForLoadState('domcontentloaded').catch(() => undefined);
+    ok(popup.url() === `${site}/next`, `OPEN SOURCE, pressed in GO, opens the page on its own site (${popup.url()})`);
+    await popup.close();
+    // FEED, pressed in GO: the page's own feed, drawn as its list.
+    await go(page, `${site}/feedy`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    await tool('[ FEED ]').click();
+    await page.waitForFunction((at) => document.querySelector('[data-seeing-address]').value === at, `${site}/feed.xml`, { timeout: 30000 });
+    ok(true, 'FEED, pressed in GO, opens the page\'s own feed');
+    // READ IT, pressed in GO: a book's page goes to the site's own reader.
+    // (The made-up internet answers only *.seeing-fixture.org, so this page itself never comes; READ IT is offered from the address alone.)
+    await go(page, 'https://openlibrary.org/works/OL45883W');
+    await page.locator('[data-seeing-read]').waitFor({ state: 'attached', timeout: 30000 });
+    ok((await page.locator('[data-seeing-read]').textContent()).trim() === '[ READ IT ]', 'a book\'s address is offered READ IT, under GO');
+    await inWay(page, page.locator('[data-seeing-read]')).click();
+    await page.waitForURL(/\/read\//, { timeout: 30000 });
+    ok(/\/read\/books(:|%3A)OL45883W/.test(page.url()), `READ IT, pressed in GO, opens the book in the site's reader (${page.url()})`);
+    // One look at phone width: no sideways scroll.
+    await page.goBack();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForTimeout(500);
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'at 390 wide nothing scrolls sideways');
+    await context.close();
+  } finally {
+    net.close();
+  }
+}
+
 async function fullpage(browser) {
   const net = await fixture();
   try {
@@ -2332,7 +2542,8 @@ async function fullpage(browser) {
     const rows = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
       const address = box('[data-seeing-address]');
-      const keys = box('[data-seeing-keyrow]');
+      // The ways' keys are what sits on the address row now (stage 5); a way's tools open in a panel under them.
+      const keys = box('[data-seeing-tools-strip]');
       return { titleInTabs: document.querySelector('[data-seeing-tabs] h1')?.innerText ?? '', h1s: document.querySelectorAll('h1').length, sameRow: Math.abs(keys.top + keys.height / 2 - (address.top + address.height / 2)) < 12, says: getComputedStyle(document.querySelector('[data-seeing-says]')).position };
     });
     ok(rows.titleInTabs === 'THE SEEING MACHINE' && rows.h1s === 1, `the title is at the start of the tabs row, the page's one heading (${JSON.stringify(rows)})`);
@@ -2341,28 +2552,38 @@ async function fullpage(browser) {
     // The page's own height here depends on the notices a fresh test browser is shown (no extension); the scratchpad measure gives Luke's.
     const line = await page.evaluate(() => Math.round(document.querySelector('[data-seeing-address]').closest('form').parentElement.getBoundingClientRect().height));
     ok(line <= 42, `the address row, tools and all, is one line at 1440 wide (${line} px; the page in front ${h0} px with this test browser's notices)`);
-    // MORE: every tool laid out over the page, nothing moved, shut by Escape and by a tool pressed.
-    ok(await shown('[data-seeing-more]'), 'MORE is there while some tools are out of sight along the row');
-    await page.locator('[data-seeing-more]').click();
-    const laid = await page.evaluate(() => {
-      const row = document.querySelector('[data-seeing-keyrow]');
-      const box = row.getBoundingClientRect();
-      const keys = [...row.querySelectorAll('button, a')].filter((el) => el.getClientRects().length > 0);
-      return { open: row.hasAttribute('data-open'), every: keys.every((el) => { const b = el.getBoundingClientRect(); return b.left >= box.left - 1 && b.right <= box.right + 1 && b.bottom <= box.bottom + 1; }), count: keys.length };
-    });
-    ok(laid.open && laid.every && laid.count >= 6, `MORE lays every tool out whole (${JSON.stringify(laid)})`);
-    ok((await tall()) === h0, 'and the page did not move');
+    // The ways in (stage 5): PAGE · MARK · GO, each with its count; one open at a time, under the row, over the page, so nothing moves.
+    const ways = await page.locator('[data-seeing-way-key]').allInnerTexts();
+    ok(ways.length === 3 && /^\[ PAGE \(\d+\) ▾ \]$/.test(ways[0]) && /^\[ MARK \(\d+\) ▾ \]$/.test(ways[1]) && /^\[ GO \(\d+\) ▾ \]$/.test(ways[2]), `three named ways in with counts, in order (${ways.join(' · ')})`);
+    ok(!(await shown('[data-seeing-more]')), 'no MORE: nothing is out of sight along the row');
+    const showing = () => page.evaluate(() => [...document.querySelectorAll('[data-seeing-keyrow] :is(button, a)')].filter((el) => el.getClientRects().length > 0).map((el) => el.textContent.trim()));
+    ok((await showing()).length === 0, 'with every way shut, no tool is shown');
+    await page.locator('[data-seeing-way-key="page"]').click();
+    const pageKeys = await showing();
+    ok(['[ SEAM ]', '[ LOUPE ]', '[ ERASE ]', '[ SCRIPTS OFF ]'].every((name) => pageKeys.includes(name)) && !pageKeys.some((name) => /KEEP PAGE|SONIFY|SCAN|NOTES/.test(name)), `PAGE shows its own tools only (${pageKeys.join(' ')})`);
+    ok(new RegExp(`^\\[ PAGE \\(${pageKeys.length}\\) ▴ \\]$`).test(await page.locator('[data-seeing-way-key="page"]').innerText()), 'and its count is how many it shows');
+    const laid = await page.evaluate(() => [...document.querySelectorAll('[data-seeing-keyrow] :is(button, a)')].filter((el) => el.getClientRects().length > 0).every((el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; }));
+    ok(laid && (await tall()) === h0, 'laid out whole in the window, and the page did not move');
+    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SEAM ]', exact: true }).click();
+    await page.waitForTimeout(200);
+    // What is on is said by its own off key after the ways (the coordinator's condition 1, built as a chip), so the ways never move.
+    const chip = page.locator('[data-seeing-way-on="one"]');
+    ok((await page.locator('[data-seeing-keyrow]').getAttribute('data-open-way')) === 'page' && (await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SEAM ]', exact: true }).getAttribute('aria-pressed')) === 'true' && (await chip.innerText()) === '[ ✕ SEAM ]' && /^\[ PAGE \(\d+\) ▴ \]$/.test(await page.locator('[data-seeing-way-key="page"]').innerText()), 'a tool switched on answers on itself and leaves its way open; the row says it is on, after the ways');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
-    ok(!(await page.locator('[data-seeing-keyrow]').evaluate((el) => el.hasAttribute('data-open'))), 'Escape puts MORE away');
-    await page.locator('[data-seeing-more]').click();
-    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SEAM ]', exact: true }).click();
+    ok((await page.locator('[data-seeing-keyrow]').getAttribute('data-open-way')) === null && /^\[ PAGE \(\d+\) ▾ \]$/.test(await page.locator('[data-seeing-way-key="page"]').innerText()) && (await chip.innerText()) === '[ ✕ SEAM ]', 'Escape puts the way away, and the row still says SEAM is on');
+    await key(page, '[ SEAM ]').click();
+    await page.locator('[data-seeing-way-key="mark"]').click();
+    ok((await page.locator('[data-seeing-keyrow]').getAttribute('data-open-way')) === 'mark' && (await showing()).includes('[ KEEP PAGE ]') && !(await showing()).includes('[ SEAM ]'), 'one way at a time: MARK takes PAGE\'s place');
+    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ KEEP PAGE ]', exact: true }).click();
     await page.waitForTimeout(200);
-    ok(!(await page.locator('[data-seeing-keyrow]').evaluate((el) => el.hasAttribute('data-open'))), 'a tool pressed from MORE puts it away');
-    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SEAM ]', exact: true }).click();
-    // A tool out of sight along the row is still reached by a press (the row runs on to it).
-    await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SONIFY ]', exact: true }).scrollIntoViewIfNeeded();
-    ok(await page.locator('[data-seeing-keyrow]').getByRole('button', { name: '[ SONIFY ]', exact: true }).isVisible(), 'a tool along the row is reached');
+    ok((await page.locator('[data-seeing-keyrow]').getAttribute('data-open-way')) === null, 'a tool that opens something puts its way away');
+    await key(page, '[ KEEP PAGE ]').click();
+    await page.locator('[data-seeing-way-key="go"]').click();
+    await page.locator('[data-seeing-address]').click();
+    await page.waitForTimeout(200);
+    ok((await page.locator('[data-seeing-keyrow]').getAttribute('data-open-way')) === null, 'a press outside puts the way away');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no sideways scroll');
     // FULL PAGE.
     await page.locator('[data-seeing-full-key]').click();
     await page.waitForTimeout(300);
@@ -2479,8 +2700,8 @@ async function browsing(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['lenses', lenses], ['roomkeys', roomkeys], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
-      if (ONLY !== '' && ONLY !== name) continue;
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['toolways', toolways], ['lenses', lenses], ['roomkeys', roomkeys], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+      if (ONLY !== '' && !ONLY.split(',').includes(name)) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);
     }

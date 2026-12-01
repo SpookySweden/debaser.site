@@ -30,6 +30,16 @@ export type BrowsedCard = {
 
 export const BROWSED_MOST = 18;
 
+export type BrowsedRead = { on: boolean; rows: BrowsedRow[]; hidden: ReadonlySet<string> };
+
+/**
+ * What the lane is drawn from. A hidden list that could not be read (null) draws no lane at all, as the switch being off does, so
+ * nothing the person said NOT FOR ME to comes back for that visit (the coordinator's note C on stage 4: fail closed).
+ */
+export function laneFrom(browsed: { on: boolean; rows: BrowsedRow[] }, hidden: ReadonlySet<string> | null): BrowsedRead {
+  return hidden === null ? { on: false, rows: [], hidden: new Set() } : { ...browsed, hidden };
+}
+
 /** `30 NOV`. */
 export function dayText(at: number): string {
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace('.', '').toUpperCase();
