@@ -174,8 +174,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           );
           const first = await Promise.any(results.map((run) => run.then((result) => result ?? Promise.reject(new Error('none')))))
             .catch(() => null);
-          // The loser's ledger line is written before the answer goes back.
-          await Promise.allSettled(results);
+          // The loser's ledger line, if it settles within 2 s; otherwise it is written when it does, the answer going back now.
+          await Promise.race([Promise.allSettled(results), new Promise((done) => setTimeout(done, 2000).unref?.())]);
           if (first) return first;
         }
       }

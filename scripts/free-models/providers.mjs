@@ -45,9 +45,11 @@ async function chatBody(response) {
 }
 
 /** Waits up to `waitMs` for the card, so one short question does not lose its turn to another. */
-async function waitForGpu(dir, waitMs) {
+async function waitForGpu(dir, waitMs, signal) {
   const until = Date.now() + waitMs;
   for (;;) {
+    // Called off (the race's other answer came first): stop waiting at once.
+    if (signal?.aborted) return null;
     const release = takeGpu(dir);
     if (release || Date.now() >= until) return release;
     await new Promise((done) => setTimeout(done, 1000));
@@ -94,16 +96,18 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
     available: () => null,
     async ask({ system, prompt, maxMs, estTokens, signal }) {
       if (estTokens + ANSWER_ROOM > LOCAL_CTX) throw new Skip(`too long for the local model (about ${estTokens} tokens, it holds ${LOCAL_CTX - ANSWER_ROOM})`);
-      const release = await waitForGpu(stateDir, gpuWaitMs);
-      if (!release) throw new Skip('the graphics card is on another question');
+      const release = await waitForGpu(stateDir, gpuWaitMs, signal);
       if (signal?.aborted) {
-        release();
+        release?.();
         throw new Skip('called off: the other answered first');
       }
+      if (!release) throw new Skip('the graphics card is on another question');
       let started = false;
       let tunnel = null;
       try {
         const state = await pc.probe();
+        // Not worth starting Ollama on the PC for an answer nobody wants any more.
+        if (signal?.aborted) throw new Skip('called off: the other answered first');
         if (!state) throw new Skip('the gaming PC is off, asleep or unreachable', 120);
         if (state.league) throw new Skip('a League match is on', 120);
         if (state.steam) throw new Skip('a Steam game is running', 120);
@@ -122,6 +126,7 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
           if (!started) throw new Skip('Ollama did not start on the PC', 120);
         }
         tunnel = await pc.tunnel();
+        if (signal?.aborted) throw new Skip('called off: the other answered first');
         if (!tunnel) throw new Skip('the tunnel to the PC never answered', 60);
         const response = await post(
           `${tunnel.url}/api/chat`,

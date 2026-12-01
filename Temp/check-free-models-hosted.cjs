@@ -216,6 +216,22 @@ async function main() {
     most = 0;
     await longBoard.ask('explain', { text: 'w'.repeat(400), privacy: 'outside-ok', race: true });
     ok('only asks of 10,000 tokens or fewer are raced', smallMost === 1 && most === 2, `long ${smallMost} small ${most}`);
+    // The code review (2026-12-01): a loser that does not hear the call-off must not hold the winner's answer back.
+    const deaf = { name: 'local', outside: false, available: () => null, ask: () => new Promise((done) => setTimeout(() => done({ text: 'late', model: 'deaf', tokensIn: 1, tokensOut: 1 }), 4000)) };
+    const quick = { name: 'openrouter', outside: true, available: () => null, ask: async () => ({ text: 'x', model: 'quick', tokensIn: 1, tokensOut: 1 }) };
+    const deafBoard = makeSwitchboard({ secrets: [], providers: [deaf, quick], state: { record() {}, blocked: () => null, block() {} } });
+    const deafAt = Date.now();
+    const deafRace = await deafBoard.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok', race: true });
+    ok('a loser deaf to the call-off holds the answer back at most 2 s', deafRace.provider === 'openrouter' && Date.now() - deafAt < 3000, `${deafRace.provider} ${Date.now() - deafAt} ms`);
+    // And the PC's model, called off while it waits for the graphics card another job holds, stops waiting at once.
+    const { localProvider } = await load('providers.mjs');
+    const gpuDir = mkdtempSync(join(tmpdir(), 'fm-gpu-'));
+    require('node:fs').writeFileSync(join(gpuDir, 'gpu.lock'), JSON.stringify({ pid: process.pid }));
+    const off = new AbortController();
+    setTimeout(() => off.abort(), 200);
+    const gpuAt = Date.now();
+    const waited = await localProvider({ stateDir: gpuDir, gpuWaitMs: 6000, pc: {} }).ask({ system: 's', prompt: 'p', maxMs: 5000, estTokens: 10, signal: off.signal }).then(() => null, (error) => error);
+    ok('the PC\'s model stops waiting for the card as soon as it is called off', /called off/.test(waited?.message) && Date.now() - gpuAt < 2500, `${waited?.message} ${Date.now() - gpuAt} ms`);
   }
 
   // A long read goes to Gemini first; a short one keeps the usual order; local-only work never leaves.
