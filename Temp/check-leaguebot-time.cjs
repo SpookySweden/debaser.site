@@ -1,6 +1,6 @@
 /*
  * LEAGUEBOT's TIME tab (SPEC-leaguebot-timescale.md, step 1), offline, against numbers worked out by hand.
- *   npx tsc app/lib/leaguebot/timescale.ts app/lib/leaguebot/champion-stats.ts app/lib/leaguebot/static-data.ts app/lib/leaguebot/sources/top-players.ts app/lib/leaguebot/top-players-answer.ts --rootDir app/lib --outDir Temp/leaguebot-time-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
+ *   npx tsc app/lib/leaguebot/timescale.ts app/lib/leaguebot/champion-stats.ts app/lib/leaguebot/static-data.ts app/lib/leaguebot/sources/top-players.ts app/lib/leaguebot/top-players-answer.ts app/lib/leaguebot/find-help.ts --rootDir app/lib --outDir Temp/leaguebot-time-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-time.cjs
  *
  * - level from XP by Riot's table, checked against a recorded game's own end level (16 at 15,264 XP)
@@ -14,6 +14,9 @@
  * - Data Dragon's files turned into champion stats and item recipes
  * - VS TOP PLAYERS: OP.GG's leaderboard and usual build read from its answer shape, the site-wide hourly ceiling, and a
  *   source that refuses makes the sample fail (so the route answers the fallback)
+ * - step 2, the kinder start: a name typed without a tag is offered with the server's usual tag, a Riot ID not found is
+ *   offered on the server its tag belongs to and the nearby ones (never the one just asked), and the browser's list of
+ *   players looked up keeps five, newest first, each once, and drops what isn't a Riot ID
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -314,6 +317,47 @@ check('past the time limit the answer is refused and the sample stops at its nex
   await new Promise((r) => setTimeout(r, 60));
   assert.ok(gaps <= at + 1, `the work stopped (${at} gaps, then ${gaps})`);
   assert.equal(await TP.withinTime(1000, async (wait) => (await wait(1), 'done')), 'done');
+});
+
+// --- Step 2: the kinder start (find-help.ts) ---
+const F = require(path.join(out, 'find-help.js'));
+check('a name typed without a tag is offered with the chosen server\'s usual tag, and nothing that isn\'t a name is', () => {
+  assert.deepEqual(F.tagFix('Some Name', 'EUW'), { id: { name: 'Some Name', tag: 'EUW' }, region: 'EUW', label: 'TRY Some Name#EUW' });
+  assert.equal(F.tagFix('someone', 'NA').id.tag, 'NA1');
+  assert.equal(F.tagFix('', 'EUW'), null);
+  assert.equal(F.tagFix('   ', 'EUW'), null);
+  assert.equal(F.tagFix('a#b', 'EUW'), null, 'a # means it had a tag');
+  assert.equal(F.tagFix('x'.repeat(17), 'EUW'), null, 'longer than a Riot name');
+  assert.equal(F.tagFix('bad/name', 'EUW'), null, 'a character a Riot name never has');
+});
+check('not found: the server its tag belongs to first, then the nearby ones, never the server just asked, two at most', () => {
+  const offers = (name, tag, region) => F.serverFixes({ name, tag }, region).map((o) => o.region);
+  assert.deepEqual(offers('a', 'NA1', 'EUW'), ['NA', 'EUNE'], 'the tag NA1 is NA\'s');
+  assert.deepEqual(offers('a', 'XYZ', 'EUW'), ['EUNE', 'TR']);
+  assert.deepEqual(offers('a', 'EUW', 'EUW'), ['EUNE', 'TR'], 'its own server\'s tag adds nothing');
+  assert.deepEqual(offers('a', 'eune', 'EUW'), ['EUNE', 'TR'], 'tags are read without case, and EUNE is not offered twice');
+  for (const region of F.ALL_REGIONS) {
+    assert.ok(F.USUAL_TAG[region], `${region} has a usual tag`);
+    const near = F.nearbyOf(region);
+    assert.equal(near.length, 2, `${region} has two neighbours`);
+    assert.ok(!near.includes(region), `${region} is not its own neighbour`);
+    assert.ok(near.every((n) => F.ALL_REGIONS.includes(n)));
+    assert.equal(F.regionOfTag(F.USUAL_TAG[region]), region, `${F.USUAL_TAG[region]} reads back as ${region}`);
+  }
+  const fix = F.serverFixes({ name: 'Me', tag: 'KR1' }, 'EUW')[0];
+  assert.deepEqual(fix, { id: { name: 'Me', tag: 'KR1' }, region: 'KR', label: 'TRY KR' }, 'the offer keeps the Riot ID as typed');
+});
+check('the players looked up here: newest first, each once (case and server count), five at most, junk dropped', () => {
+  let list = [];
+  for (const n of ['a', 'b', 'c', 'd', 'e', 'f']) list = F.addRecent(list, { name: n, tag: 'T1', region: 'EUW' });
+  assert.deepEqual(list.map((r) => r.name), ['f', 'e', 'd', 'c', 'b']);
+  list = F.addRecent(list, { name: 'C', tag: 't1', region: 'EUW' });
+  assert.deepEqual(list.map((r) => r.name), ['C', 'f', 'e', 'd', 'b'], 'the same player again moves to the front, once');
+  list = F.addRecent(list, { name: 'C', tag: 'T1', region: 'NA' });
+  assert.equal(list.filter((r) => r.name.toLowerCase() === 'c').length, 2, 'the same name on another server is another player');
+  assert.deepEqual(F.cleanRecent([{ name: 'ok', tag: 'T1', region: 'EUW' }, { name: 'x', tag: 'T1', region: 'MARS' }, { name: 'a#b', tag: 'T1', region: 'EUW' }, null, 'text', { name: 'y', tag: '', region: 'NA' }]), [{ name: 'ok', tag: 'T1', region: 'EUW' }]);
+  assert.deepEqual(F.cleanRecent('nonsense'), []);
+  assert.equal(F.cleanRecent(Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, tag: 'T1', region: 'EUW' }))).length, 5);
 });
 
 // --- From the files (the behaviour is proved by scripts/drive-leaguebot-time.cjs) ---

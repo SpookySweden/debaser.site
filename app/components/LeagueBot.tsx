@@ -13,6 +13,7 @@ import { fillHistory, lookUpPlayer, LookupError, wantsBrowserFill, wantsBrowserH
 import { DEFAULT_REGION, REGIONS, regionById, type RegionId } from '../lib/leaguebot/regions';
 import { formatRiotId, parseRiotId, sameRiotId, type RiotId } from '../lib/leaguebot/riot-id';
 import { riotIdInBrowser, riotIdStore, type SavedRiotId } from '../lib/leaguebot/riot-id-store';
+import { addRecent, cleanRecent, serverFixes, tagFix, type Fix, type Recent } from '../lib/leaguebot/find-help';
 import { loadStaticData, profileIconUrl, rankEmblemUrl, type StaticData } from '../lib/leaguebot/static-data';
 import { FAULT } from '../lib/leaguebot/look';
 import { rankText, type PlayerAnswer } from '../lib/leaguebot/types';
@@ -23,6 +24,7 @@ import LeagueLive from './LeagueLive';
 import LeagueReview from './LeagueReview';
 import LeagueStats from './LeagueStats';
 import LeagueTime from './LeagueTime';
+import LeagueTimeAlone from './LeagueTimeAlone';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 
 type Tab = 'stats' | 'live' | 'review' | 'time';
@@ -42,6 +44,32 @@ const TAB_WORDS: Record<Tab, Explanation> = {
 };
 
 type Looked = { id: RiotId; region: RegionId; answer: PlayerAnswer };
+
+/**
+ * Where you were (step 2: "never asked twice"), in this browser only: the last server and tab, and the last few players
+ * looked up. Your own Riot ID stays in riot-id-store (on your account when signed in).
+ */
+const MEMORY = 'debaser.leaguebot.v1';
+type Memory = { region?: RegionId; tab?: Tab; recent?: Recent[] };
+
+function recall(): Memory {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(MEMORY) ?? '{}') as Record<string, unknown>;
+    const region = regionById(raw.region)?.id;
+    const tab = TABS.find((t) => t.tab === raw.tab)?.tab;
+    return { region, tab, recent: cleanRecent(raw.recent) };
+  } catch {
+    return {};
+  }
+}
+
+function remember(next: Memory) {
+  try {
+    window.localStorage.setItem(MEMORY, JSON.stringify({ ...recall(), ...next }));
+  } catch {
+    // a full or blocked storage: nothing is remembered, everything still works
+  }
+}
 
 /** What a first visit is told LEAGUEBOT does, one line a tab. */
 const WHAT_IT_DOES: { tab: string; line: string }[] = [
@@ -78,7 +106,22 @@ export default function LeagueBot() {
   const [notice, setNotice] = useState<string | null>(null);
   const [data, setData] = useState<StaticData | null>(null);
   const [dataFailed, setDataFailed] = useState(false);
-  const [tab, setTab] = useState<Tab>('stats');
+  const [tab, setTabNow] = useState<Tab>('stats');
+  const [recent, setRecent] = useState<Recent[]>([]);
+  /** What to offer when a Riot ID wasn't found or had no tag: built only from what was typed. */
+  const [fixes, setFixes] = useState<Fix[]>([]);
+  /** The look-up that failed for a reason other than "not found", for TRY AGAIN. */
+  const [retry, setRetry] = useState<{ id: RiotId; region: RegionId } | null>(null);
+  /** The browser's memory has been read (the champion-on-its-own panel waits for it, so nothing flashes). */
+  const [ready, setReady] = useState(false);
+  const setTab = (next: Tab) => {
+    setTabNow(next);
+    remember({ tab: next });
+  };
+  const chooseRegion = (next: RegionId) => {
+    setRegion(next);
+    remember({ region: next });
+  };
   /** The browser is reading the rest of the 100 games from OP.GG. */
   const [filling, setFilling] = useState<'games' | 'lp' | null>(null);
   const asked = useRef(0);
@@ -92,14 +135,23 @@ export default function LeagueBot() {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setFixes([]);
+    setRetry(null);
+    setText(formatRiotId(id));
+    setRegion(where);
     writeAddress(id, where);
     try {
       const answer = await lookUpPlayer(id, where, refresh);
       if (ticket !== asked.current) return;
       if (answer.notFound) {
         setLooked(null);
-        setError(`Nobody called ${formatRiotId(id)} plays on ${where}. Check the spelling, the tag after the #, and the server.`);
+        const offers = serverFixes(id, where);
+        setFixes(offers);
+        setError(`Not found on ${where}: nobody called ${formatRiotId(id)} plays there.${offers.length > 0 ? ` Try ${offers.map((o) => o.region).join(' or ')}?` : ''} Or check the spelling and the tag after the #.`);
       } else {
+        const kept = addRecent(recall().recent ?? [], { ...id, region: where });
+        setRecent(kept);
+        remember({ region: where, recent: kept });
         setLooked({ id, region: where, answer });
         // U.GG turned the server away (or nobody kept LP): show what came now, and fill in from OP.GG in this browser.
         if (wantsBrowserFill(answer)) {
@@ -116,6 +168,7 @@ export default function LeagueBot() {
     } catch (failure) {
       if (ticket !== asked.current) return;
       setError(failure instanceof LookupError ? failure.message : 'Something went wrong. Try again in a minute.');
+      setRetry({ id, region: where });
     } finally {
       if (ticket === asked.current) setBusy(false);
     }
@@ -130,12 +183,15 @@ export default function LeagueBot() {
       .then((mine) => {
         if (gone) return;
         setSaved(mine);
-        const start = readAddress() ?? (mine ? { id: { name: mine.name, tag: mine.tag }, region: mine.region } : null);
-        if (start) {
-          setText(formatRiotId(start.id));
-          setRegion(start.region);
-          void lookUp(start.id, start.region);
-        }
+        // Where you were: the player in the address, else your own Riot ID, else the last one looked up here.
+        const memory = recall();
+        setRecent(memory.recent ?? []);
+        if (memory.tab) setTabNow(memory.tab);
+        const last = memory.recent?.[0];
+        const start = readAddress() ?? (mine ? { id: { name: mine.name, tag: mine.tag }, region: mine.region } : last ? { id: { name: last.name, tag: last.tag }, region: last.region } : null);
+        if (start && asked.current === 0) void lookUp(start.id, start.region);
+        else if (memory.region) setRegion(memory.region);
+        setReady(true);
       });
     return () => {
       gone = true;
@@ -146,7 +202,14 @@ export default function LeagueBot() {
     event.preventDefault();
     const id = parseRiotId(text);
     if (id === null) {
-      setError('Write the Riot ID as Name#TAG: the name, a #, then the tag (it is under your name in the League client).');
+      const offer = tagFix(text, region);
+      setFixes(offer ? [offer] : []);
+      setRetry(null);
+      setError(
+        offer
+          ? `No tag: a Riot ID is Name#TAG, and the tag is under your name in the League client. Many players on ${region} have #${offer.id.tag}.`
+          : 'Write the Riot ID as Name#TAG: the name, a #, then the tag (it is under your name in the League client).',
+      );
       return;
     }
     void lookUp(id, region);
@@ -162,6 +225,11 @@ export default function LeagueBot() {
       setSaved(next);
       setNotice(riotIdInBrowser(signedIn) ? 'Saved in this browser. LEAGUEBOT opens on it next time.' : 'Saved to your account, private. LEAGUEBOT opens on it next time.');
     } else setNotice("Couldn't save it. Try again in a minute.");
+  };
+
+  const forgetRecent = () => {
+    setRecent([]);
+    remember({ recent: [] });
   };
 
   const forgetMine = async () => {
@@ -201,7 +269,7 @@ export default function LeagueBot() {
           </label>
           <label htmlFor="lb-server" className="flex flex-col text-label text-ink">
             SERVER
-            <select id="lb-server" value={region} onChange={(event) => setRegion(event.target.value as RegionId)} className={`${FIELD_TIGHT} mt-1`} data-leaguebot-server>
+            <select id="lb-server" value={region} onChange={(event) => chooseRegion(event.target.value as RegionId)} className={`${FIELD_TIGHT} mt-1`} data-leaguebot-server>
               {REGIONS.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.id}
@@ -210,17 +278,14 @@ export default function LeagueBot() {
             </select>
           </label>
           <button type="submit" className={PLATE_MAIN} disabled={busy} {...explain('Looks up the player written in RIOT ID on the server chosen beside it.', 'To see their rank, ranked games and the game they are in. Enter in the box does the same.')}>
-            {busy ? 'LOOKING...' : 'LOOK UP'}
+            {busy ? 'LOOKING...' : 'LOOK UP · ENTER'}
           </button>
           {saved && !isMine ? (
             <button
               type="button"
               className={PLATE}
               onClick={() => {
-                const id = { name: saved.name, tag: saved.tag };
-                setText(formatRiotId(id));
-                setRegion(saved.region);
-                void lookUp(id, saved.region);
+                void lookUp({ name: saved.name, tag: saved.tag }, saved.region);
               }}
               {...explain('Writes your saved Riot ID back into the box and looks it up on its own server.', 'The quick way home after looking at somebody else.')}
             >
@@ -228,9 +293,39 @@ export default function LeagueBot() {
             </button>
           ) : null}
         </form>
-        <div className="px-2 pb-1" role="status" aria-live="polite">
+        <div className="px-2 pb-1" role="status" aria-live="polite" data-leaguebot-status>
           {error ? <p className={FAULT}>! {error}</p> : notice ? <p className="text-label text-ink">{notice}</p> : busy ? <p className="text-label text-ink">READING OP.GG AND U.GG...</p> : null}
         </div>
+        {error && (fixes.length > 0 || retry) ? (
+          <div className="flex flex-wrap gap-2 px-2 pb-1" data-leaguebot-fixes>
+            {fixes.map((fix) => (
+              <button key={`${fix.region}:${formatRiotId(fix.id)}`} type="button" className={PLATE} onClick={() => void lookUp(fix.id, fix.region)} {...explain(`Looks up ${formatRiotId(fix.id)} on ${fix.region}.`)}>
+                [ {fix.label} ]
+              </button>
+            ))}
+            {retry ? (
+              <button type="button" className={PLATE} onClick={() => void lookUp(retry.id, retry.region)} data-leaguebot-again {...explain(`Asks for ${formatRiotId(retry.id)} again.`)}>
+                [ TRY AGAIN ]
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {recent.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 px-2 pb-1 text-label text-ink" data-leaguebot-recent>
+            <span>LOOKED UP HERE:</span>
+            {recent.map((r) => {
+              const showing = looked !== null && looked.region === r.region && sameRiotId(looked.id, r);
+              return (
+                <button key={`${r.region}:${formatRiotId(r)}`} type="button" className={showing ? `${PLATE_PRESSED} cursor-pointer` : PLATE} aria-pressed={showing} onClick={() => void lookUp({ name: r.name, tag: r.tag }, r.region)} {...explain(`Looks up ${formatRiotId(r)} on ${r.region} again.`, 'The last few players looked up in this browser.')}>
+                  [ {formatRiotId(r)} · {r.region} ]
+                </button>
+              );
+            })}
+            <button type="button" className={PLATE} onClick={forgetRecent} data-leaguebot-forget-recent {...explain('Clears the list of players looked up in this browser.', 'Your own saved Riot ID is kept.')}>
+              [ CLEAR LIST ]
+            </button>
+          </div>
+        ) : null}
       </section>
 
       {looked === null && !busy ? (
@@ -241,14 +336,16 @@ export default function LeagueBot() {
           <dl className="px-2">
             {WHAT_IT_DOES.map((row) => (
               <div key={row.tab} className="rule-pixel flex gap-3 py-2 text-prose text-ink">
-                <dt className="w-24 shrink-0">[ {row.tab} ]</dt>
+                <dt className="w-24 shrink-0">{row.tab}</dt>
                 <dd>{row.line}</dd>
               </div>
             ))}
           </dl>
-          <p className="px-2 pt-2 text-label text-ink">Your Riot ID is under your name in the League client: NAME#TAG. Nothing about other players is stored.</p>
+          <p className="px-2 pt-2 text-label text-ink">Your Riot ID is under your name in the League client: NAME#TAG. Nothing about other players is stored on the site; the last few you look up are listed in this browser only.</p>
         </section>
       ) : null}
+
+      {looked === null && ready && data ? <LeagueTimeAlone region={region} data={data} /> : null}
 
       {looked && answer ? (
         <>
@@ -314,6 +411,13 @@ export default function LeagueBot() {
                 </li>
               ))}
               {dataFailed ? <li className={FAULT}>! Riot&apos;s champion names didn&apos;t load: champions show as numbers.</li> : null}
+              {filling !== 'games' && answer.notes.length > 0 ? (
+                <li>
+                  <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} data-leaguebot-notes-again {...explain('Asks the sources again for this player.', 'What is shown now stays until the new answer comes.', 'THE SITE ASKS AFRESH AT MOST ONCE EVERY TWO MINUTES FOR ONE PLAYER.')}>
+                    [ TRY AGAIN ]
+                  </button>
+                </li>
+              ) : null}
             </ul>
           ) : null}
 
@@ -348,6 +452,9 @@ export default function LeagueBot() {
           </div>
 
           <div role="tabpanel" id={`lb-panel-${tab}`} aria-labelledby={`lb-tab-${tab}`} tabIndex={0} className="outline-none focus-visible:outline-2 focus-visible:outline-bubble">
+            <p className="px-2 pt-2 text-label text-ink" data-leaguebot-whats-here>
+              WHAT&apos;S HERE: {TAB_WORDS[tab].what.toUpperCase()}
+            </p>
             {tab === 'stats' ? (
               answer.matches ? (
                 <LeagueStats profile={profile} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />

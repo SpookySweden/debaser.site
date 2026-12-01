@@ -149,19 +149,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
     stops.level6 !== null ? { label: 'LVL 6', minute: stops.level6, why: 'The minute you usually reach level 6 (median).' } : null,
     stops.firstItem !== null ? { label: '1ST ITEM', minute: stops.firstItem, why: 'The minute your first finished item is usually done (median).' } : null,
     stops.secondItem !== null ? { label: '2ND ITEM', minute: stops.secondItem, why: 'The minute your second finished item is usually done (median).' } : null,
-  ].filter((s): s is { label: string; minute: number; why: string } => s !== null && s.minute <= last);
-  const allStops = [...new Set([...STOPS.filter((s) => s <= last), ...named.map((s) => s.minute)])].sort((a, b) => a - b);
-
-  const onScaleKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'PageUp' || event.key === 'PageDown') {
-      event.preventDefault();
-      const next = event.key === 'PageUp' ? allStops.find((s) => s > at) : [...allStops].reverse().find((s) => s < at);
-      if (next !== undefined) move(next);
-    } else if (/^[1-8]$/.test(event.key)) {
-      event.preventDefault();
-      move(Number(event.key) * 5);
-    }
-  };
+  ].filter((s): s is NamedStop => s !== null && s.minute <= last);
 
   if (champions.length === 0) {
     return <p className="p-2 text-label text-ink">NO GAMES TO AVERAGE YET: TIME NEEDS THE PLAYER&apos;S RECENT GAMES FROM STATS.</p>;
@@ -175,7 +163,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
           {champion !== null ? <LeagueIcon src={champ?.icon} name={champText} size="lg" decorative /> : null}
           <div className="min-w-0">
             <p className="text-heading text-ink">{champText || 'PICK A CHAMPION'}</p>
-            <p className="text-label text-ink" data-time-sample>
+            <p className="text-label text-ink" role="status" data-time-sample>
               {sample ? (sample.games.length > 0 ? `FROM ${id.name.toUpperCase()}'S LAST ${sample.games.length} GAMES ON ${champText.toUpperCase()}` : 'NO GAMES READ') : 'READING THE GAMES FROM U.GG...'}
               {data ? ` · PATCH ${data.patch}` : ''}
               {pin !== null ? ` · PINNED AT ${pin}` : ''}
@@ -220,35 +208,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
         <>
           {/* The scale. */}
           <section aria-labelledby="lb-time-scale" className="space-y-1" data-time-scale>
-            <h3 id="lb-time-scale" className="text-headline tabular-nums text-ink" aria-live="polite" data-time-minute>
-              MINUTE {at}
-            </h3>
-            <input
-              type="range"
-              min={1}
-              max={last}
-              step={1}
-              value={at}
-              onChange={(event) => move(Number(event.target.value))}
-              onKeyDown={onScaleKey}
-              aria-label="Minute of the game"
-              aria-valuetext={`Minute ${at}`}
-              className="h-5 w-full cursor-pointer accent-bubble"
-              data-time-slider
-              {...explain('Moves through the game a minute at a time; everything below follows.', 'Arrows step a minute, Page Up and Page Down jump to the next stop, Home and End go to the ends, keys 1 to 8 go to minute 5, 10 ... 40.')}
-            />
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Jump to a minute">
-              {STOPS.filter((s) => s <= last).map((s) => (
-                <button key={s} type="button" className={s === at ? PLATE_PRESSED : PLATE} aria-pressed={s === at} onClick={() => move(s)} data-time-stop={s} {...explain(`Goes to minute ${s}.`)}>
-                  [{s}]
-                </button>
-              ))}
-              {named.map((s) => (
-                <button key={s.label} type="button" className={s.minute === at ? PLATE_PRESSED : PLATE} aria-pressed={s.minute === at} onClick={() => move(s.minute)} data-time-stop={s.label} {...explain(s.why)}>
-                  [{s.label} · {s.minute}]
-                </button>
-              ))}
-            </div>
+            <TimeScale at={at} last={last} named={named} onMove={move} />
             {moment && moment.going < moment.total ? (
               <p className="text-label text-ink" data-time-going>
                 MINUTE {at}: {moment.going} OF {moment.total} GAMES STILL GOING
@@ -293,7 +253,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                           {' '}
                           {item.games}/{moment.going}
                         </span>
-                        {fresh.has(item.id) ? <span className="font-bold"> + NEW</span> : null}
+                        {fresh.has(item.id) ? <span className="font-strong"> + NEW</span> : null}
                       </span>
                     </li>
                   ))}
@@ -344,6 +304,89 @@ function laneOf(matches: MatchSummary[] | null, championId: number): Lane {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'MID';
 }
 
+export type NamedStop = { label: string; minute: number; why: string };
+
+/**
+ * The scale: one big readout, a real slider, and text keys for the stops (every five minutes, then the named spikes), with
+ * the keyboard's keys written under it so nobody has to find them (step 2). Shared by TIME and by a champion without a player.
+ */
+export function TimeScale({ at, last, named, onMove }: { at: number; last: number; named: readonly NamedStop[]; onMove: (minute: number) => void }) {
+  const fives = STOPS.filter((s) => s <= last);
+  const allStops = [...new Set([...fives, ...named.map((s) => s.minute)])].sort((a, b) => a - b);
+  const onKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'PageUp' || event.key === 'PageDown') {
+      event.preventDefault();
+      const next = event.key === 'PageUp' ? allStops.find((s) => s > at) : [...allStops].reverse().find((s) => s < at);
+      if (next !== undefined) onMove(next);
+    } else if (/^[1-8]$/.test(event.key)) {
+      event.preventDefault();
+      onMove(Number(event.key) * 5);
+    }
+  };
+  return (
+    <>
+      <h3 id="lb-time-scale" className="text-headline tabular-nums text-ink" data-time-minute>
+        MINUTE {at}
+      </h3>
+      <input
+        type="range"
+        min={1}
+        max={last}
+        step={1}
+        value={at}
+        onChange={(event) => onMove(Number(event.target.value))}
+        onKeyDown={onKey}
+        aria-label="Minute of the game"
+        aria-valuetext={`Minute ${at}`}
+        aria-describedby="lb-time-keys"
+        className="h-5 w-full cursor-pointer accent-bubble"
+        data-time-slider
+        {...explain('Moves through the game a minute at a time; everything below follows.', 'Arrows step a minute, Page Up and Page Down jump to the next stop, Home and End go to the ends, keys 1 to 8 go to minute 5, 10 ... 40.')}
+      />
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Jump to a minute">
+        {fives.map((s) => (
+          <button key={s} type="button" className={s === at ? PLATE_PRESSED : PLATE} aria-pressed={s === at} onClick={() => onMove(s)} data-time-stop={s} {...explain(`Goes to minute ${s}.`, `Key ${s / 5} does the same while the scale has focus.`)}>
+            [{s}]
+          </button>
+        ))}
+        {named.map((s) => (
+          <button key={s.label} type="button" className={s.minute === at ? PLATE_PRESSED : PLATE} aria-pressed={s.minute === at} onClick={() => onMove(s.minute)} data-time-stop={s.label} {...explain(s.why)}>
+            [{s.label} · {s.minute}]
+          </button>
+        ))}
+      </div>
+      <p id="lb-time-keys" className="text-label text-ink" data-time-keys>
+        ON THE SCALE: ARROWS A MINUTE · PAGE UP / DOWN THE NEXT STOP · 1 TO 8 MINUTE 5 TO 40 · HOME / END THE ENDS
+      </p>
+    </>
+  );
+}
+
+/** OP.GG's usual build for a champion, in order and without times: what shows when the top players' games can't be read. */
+export function UsualBuild({ answer, champText, name, data }: { answer: Extract<TopPlayersAnswer, { kind: 'build' }>; champText: string; name: (itemId: number) => string; data: StaticData }) {
+  return (
+    <div className="space-y-1" data-time-top-build>
+      <p className={FAULT}>! {answer.why}</p>
+      {answer.build ? (
+        <>
+          <p className="text-label text-ink">
+            INSTEAD: OP.GG&apos;S USUAL BUILD FOR {champText.toUpperCase()} {answer.build.lane}, IN ORDER, WITHOUT TIMES
+          </p>
+          <ul className="flex flex-wrap gap-3">
+            {[...answer.build.starter, ...answer.build.core, ...(answer.build.boots !== null ? [answer.build.boots] : [])].map((itemId, index) => (
+              <li key={`${itemId}-${index}`} className="flex items-center gap-1 text-label text-ink">
+                <LeagueIcon src={data.items.get(itemId)?.icon} name={name(itemId)} size="sm" decorative />
+                {name(itemId)}
+              </li>
+            ))}
+          </ul>
+          {answer.build.skills.length > 0 ? <p className="text-label tabular-nums text-ink">SKILLS: {answer.build.skills.join(' ')}</p> : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 type TopState = { kind: 'idle' } | { kind: 'reading' } | { kind: 'failed'; why: string } | { kind: 'answer'; answer: TopPlayersAnswer };
 
 /**
@@ -382,6 +425,7 @@ function VsTopPlayers({
 
   const ask = () => {
     setState({ kind: 'reading' });
+    document.getElementById('lb-time-top')?.focus();
     lookUpTopPlayers(id, region, champion, lane, patch).then(
       (answer) => setState({ kind: 'answer', answer }),
       (error: unknown) => setState({ kind: 'failed', why: error instanceof Error ? error.message : "The top players' games didn't load." }),
@@ -398,7 +442,7 @@ function VsTopPlayers({
 
   return (
     <section aria-labelledby="lb-time-top" data-time-chunk="top">
-      <h3 id="lb-time-top" className={TITLE_BAR}>
+      <h3 id="lb-time-top" className={`${TITLE_BAR} outline-none`} tabIndex={-1}>
         VS TOP PLAYERS
       </h3>
       <div className="space-y-2 p-2" data-time-top>
@@ -407,10 +451,10 @@ function VsTopPlayers({
             <button type="button" className={PLATE} onClick={ask} data-time-top-ask {...explain(`Reads a few recent games of this server's top ${champText} players and sets your numbers beside theirs.`, 'Takes up to half a minute the first time; kept for the patch after that.')}>
               [ COMPARE WITH TOP PLAYERS ]
             </button>
-            {state.kind === 'failed' ? <p className={FAULT}>! {state.why}</p> : null}
+            {state.kind === 'failed' ? <p className={FAULT} role="alert">! {state.why}</p> : null}
           </>
         ) : null}
-        {state.kind === 'reading' ? <p className="text-label text-ink">READING TOP PLAYERS&apos; GAMES: UP TO HALF A MINUTE...</p> : null}
+        {state.kind === 'reading' ? <p className="text-label text-ink" role="status">READING TOP PLAYERS&apos; GAMES: UP TO HALF A MINUTE...</p> : null}
         {state.kind === 'answer' && state.answer.kind === 'top' ? (
           <>
             <p className="text-label text-ink" data-time-top-label>
@@ -426,7 +470,7 @@ function VsTopPlayers({
                         {row.yours} <span className="text-label">YOU</span>
                       </dd>
                       <dd className="text-label tabular-nums text-ink">
-                        {row.theirs} TOP PLAYERS · <span className="font-bold">{row.gap}</span>
+                        {row.theirs} TOP PLAYERS · <span className="font-strong">{row.gap}</span>
                       </dd>
                     </div>
                   ))}
@@ -441,27 +485,7 @@ function VsTopPlayers({
             )}
           </>
         ) : null}
-        {state.kind === 'answer' && state.answer.kind === 'build' ? (
-          <div className="space-y-1" data-time-top-build>
-            <p className={FAULT}>! {state.answer.why}</p>
-            {state.answer.build ? (
-              <>
-                <p className="text-label text-ink">
-                  INSTEAD: OP.GG&apos;S USUAL BUILD FOR {champText.toUpperCase()} {state.answer.build.lane}, IN ORDER, WITHOUT TIMES
-                </p>
-                <ul className="flex flex-wrap gap-3">
-                  {[...state.answer.build.starter, ...state.answer.build.core, ...(state.answer.build.boots !== null ? [state.answer.build.boots] : [])].map((itemId, index) => (
-                    <li key={`${itemId}-${index}`} className="flex items-center gap-1 text-label text-ink">
-                      <LeagueIcon src={data.items.get(itemId)?.icon} name={name(itemId)} size="sm" decorative />
-                      {name(itemId)}
-                    </li>
-                  ))}
-                </ul>
-                {state.answer.build.skills.length > 0 ? <p className="text-label tabular-nums text-ink">SKILLS: {state.answer.build.skills.join(' ')}</p> : null}
-              </>
-            ) : null}
-          </div>
-        ) : null}
+        {state.kind === 'answer' && state.answer.kind === 'build' ? <UsualBuild answer={state.answer} champText={champText} name={name} data={data} /> : null}
       </div>
     </section>
   );
@@ -482,7 +506,7 @@ function BigNumbers({ moment, pinned }: { moment: Moment; pinned: Moment | null 
           <dd className="text-display tabular-nums text-ink">{cell.me}</dd>
           <dd className="text-label tabular-nums text-ink">{cell.them !== null ? `LANE OPPONENT ${cell.them}` : cell.label === 'K / D' ? 'YOURS ONLY: ASSISTS AREN’T IN THE DATA' : 'NO LANE OPPONENT'}</dd>
           {cell.change !== null ? (
-            <dd className="text-label font-bold tabular-nums text-ink" data-time-change>
+            <dd className="text-label font-strong tabular-nums text-ink" data-time-change>
               {cell.change} SINCE {pinned?.minute}
             </dd>
           ) : null}

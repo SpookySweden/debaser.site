@@ -11,7 +11,15 @@
  *   4. the chunks: ITEMS and STATS open, STATS has the worked-out panel and its note, SKILLS opens with one press;
  *   5. a reload brings back the minute and the open chunks;
  *   6. a player with three games, one game, none, and U.GG down each say so plainly;
- *   7. at 390 wide nothing scrolls sideways; no errors in the console.
+ *   8. step 2: a bare /leaguebot comes back on the last player, tab and minute; LOOKED UP HERE lists the last few; each
+ *      tab says WHAT'S HERE; the keys show their keyboard keys;
+ *   9. step 2: a Riot ID not found offers the server its tag belongs to and the nearby ones as keys (one press finds the
+ *      player there); a name with no tag is offered with the server's usual tag; a source down offers TRY AGAIN, and so
+ *      does a look-up that fails outright; each TRY AGAIN really asks again (the READING line is seen);
+ *  10. step 2: with nothing remembered, a champion on its own: type, pick, one press, the top players' level, gold and CS
+ *      at the scale's minute; a reload keeps the champion and a lane that isn't the first one; when the top players'
+ *      games can't be read, the usual build says why; CLEAR LIST empties the list;
+ *   7. at 390 wide nothing scrolls sideways; no errors in the console (run last).
  *
  *   node scripts/drive-leaguebot-time.cjs --serve [--port 3361] [--shots]   (starts and stops its own mock dev server)
  *   node scripts/drive-leaguebot-time.cjs --base http://localhost:3361        (a server already running)
@@ -56,6 +64,22 @@ function stopServer(child) {
   } catch {
     // already gone
   }
+}
+
+/** Notes whether the look-up's READING line ever shows from now on (the mock answers in a quarter of a second). */
+async function watchReading(page) {
+  await page.evaluate(() => {
+    window.__sawReading = false;
+    const look = () => {
+      if (/READING OP\.GG AND U\.GG/.test(document.body.innerText)) window.__sawReading = true;
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+}
+
+/** Waits until READING has shown and gone again: a request really went out and came back. */
+async function readAgain(page) {
+  await page.waitForFunction(() => window.__sawReading === true && !/READING OP\.GG AND U\.GG/.test(document.body.innerText), null, { timeout: 20000 });
 }
 
 async function waitForServer() {
@@ -185,6 +209,96 @@ async function openTime(page, riotId) {
     check((await text(page, '[data-time-sample]')).includes('READING'), 'TRY AGAIN starts reading again');
     await page.waitForFunction(() => !document.querySelector('[data-time-sample]')?.textContent?.includes('READING'), null, { timeout: 20000 });
     check((await page.locator('[data-time-again]').count()) === 1, 'TRY AGAIN asks again (and is offered again while U.GG is down)');
+
+    console.log('8. step 2: where you were comes back');
+    await openTime(page, 'MOCK PLAYER#EUW');
+    await page.locator('[data-time-stop="5"]').click();
+    await page.goto(`${BASE}/leaguebot`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-leaguebot-time]').waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('[data-time-sample]')?.textContent?.includes('READING'), null, { timeout: 20000 });
+    check((await text(page, '#lb-player')).includes('MOCK PLAYER'), 'a bare /leaguebot opens on the last player looked up');
+    check((await page.locator('#lb-tab-time').getAttribute('aria-selected')) === 'true', 'on the last tab (TIME)');
+    check((await text(page, '[data-time-minute]')).trim() === 'MINUTE 5', 'at the last minute (5)');
+    const recentKeys = await page.locator('[data-leaguebot-recent] button[aria-pressed]').allInnerTexts();
+    check(recentKeys[0]?.includes('MOCK PLAYER#EUW · EUW') && recentKeys.length >= 3 && recentKeys.length <= 5, `LOOKED UP HERE lists the last few, newest first: ${recentKeys.join(' ')}`);
+    check((await text(page, '[data-leaguebot-whats-here]')).startsWith("WHAT'S HERE: SHOWS THIS PLAYER'S AVERAGE"), `the tab says what is here: ${await text(page, '[data-leaguebot-whats-here]')}`);
+    await page.locator('#lb-tab-stats').click();
+    check((await text(page, '[data-leaguebot-whats-here]')).includes('RANKED NUMBERS'), 'and says it again for STATS');
+    check((await page.locator('form button[type="submit"]').first().innerText()).includes('ENTER'), 'the look-up key shows its keyboard key');
+    await page.locator('#lb-tab-time').click();
+    await page.locator('[data-time-keys]').waitFor({ timeout: 20000 });
+    check((await text(page, '[data-time-keys]')).includes('PAGE UP / DOWN'), 'the scale shows its keyboard keys');
+
+    console.log('9. step 2: kinder when something is wrong');
+    await page.goto(`${BASE}/leaguebot?id=${encodeURIComponent('elsewhere one#EUW')}&server=EUW`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-leaguebot-fixes]').waitFor({ timeout: 60000 });
+    const notFound = await text(page, '[data-leaguebot-status]');
+    const offers = await page.locator('[data-leaguebot-fixes] button').allInnerTexts();
+    check(/Not found on EUW/.test(notFound) && /Try EUNE or TR\?/.test(notFound), `not found says where it looked and what to try: ${notFound}`);
+    check(offers.join(' ') === '[ TRY EUNE ] [ TRY TR ]', `the fixes are keys: ${offers.join(' ')}`);
+    await page.locator('[data-leaguebot-fixes] button', { hasText: 'TRY EUNE' }).click();
+    await page.locator('#lb-player').waitFor({ timeout: 20000 });
+    check((await text(page, '[data-leaguebot-player]')).includes('EUNE') && page.url().includes('server=EUNE'), 'TRY EUNE finds the player there');
+    check((await page.locator('#lb-server').inputValue()) === 'EUNE', 'and the server box follows');
+    await page.locator('#lb-riot-id').fill('nobody here');
+    await page.locator('#lb-riot-id').press('Enter');
+    await page.locator('[data-leaguebot-fixes]').waitFor({ timeout: 20000 });
+    const tagOffer = await page.locator('[data-leaguebot-fixes] button').allInnerTexts();
+    check(/No tag/.test(await text(page, '[data-leaguebot-status]')) && tagOffer.join(' ') === '[ TRY nobody here#EUNE ]', `no tag: the server's usual tag is offered: ${tagOffer.join(' ')}`);
+    await page.locator('[data-leaguebot-fixes] button').first().click();
+    await page.waitForFunction(() => /Not found on EUNE/.test(document.querySelector('[data-leaguebot-status]')?.textContent ?? ''), null, { timeout: 20000 });
+    check(true, 'pressing it looks that Riot ID up');
+    await page.goto(`${BASE}/leaguebot?id=${encodeURIComponent('broken one#EUW')}&server=EUW`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-leaguebot-notes]').waitFor({ timeout: 60000 });
+    const down = await text(page, '[data-leaguebot-notes]');
+    check(/Neither OP.GG nor U.GG answered/.test(down) && (await page.locator('[data-leaguebot-notes-again]').count()) === 1, `a source down says which, with TRY AGAIN: ${down.replace(/\s+/g, ' ').slice(0, 120)}`);
+    await watchReading(page);
+    await page.locator('[data-leaguebot-notes-again]').click();
+    await readAgain(page);
+    check((await text(page, '#lb-player')).includes('broken one'), 'TRY AGAIN asks again (READING seen) and keeps the player on screen');
+    await page.goto(`${BASE}/leaguebot?id=${encodeURIComponent('down one#EUW')}&server=EUW`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-leaguebot-again]').waitFor({ timeout: 60000 });
+    check(/Something went wrong/.test(await text(page, '[data-leaguebot-status]')), `a look-up that fails outright says so, with TRY AGAIN: ${await text(page, '[data-leaguebot-status]')}`);
+    await watchReading(page);
+    await page.locator('[data-leaguebot-again]').click();
+    await readAgain(page);
+    check((await page.locator('[data-leaguebot-again]').count()) === 1, 'its TRY AGAIN asks again (READING seen), and offers itself again when it fails again');
+
+    console.log('10. step 2: a champion without a player');
+    await page.evaluate(() => {
+      localStorage.removeItem('debaser.leaguebot.v1');
+      localStorage.removeItem('debaser.leaguebot.alone.v1');
+    });
+    await page.goto(`${BASE}/leaguebot`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-leaguebot-alone]').waitFor({ timeout: 60000 });
+    check((await page.locator('[data-leaguebot-recent]').count()) === 0 && (await page.locator('#lb-player').count()) === 0, 'with nothing remembered, nobody is looked up and no list shows');
+    check((await page.locator('#lb-riot-id').getAttribute('placeholder')) === 'Name#TAG', 'the box suggests no person, only the shape');
+    await page.locator('[data-alone-find]').fill('ah');
+    const foundNames = await page.locator('[data-alone-found] button').allInnerTexts();
+    check(foundNames.includes('AHRI'), `typing finds champions: ${foundNames.join(', ')}`);
+    await page.locator('[data-alone-found] button', { hasText: 'AHRI' }).click();
+    await page.locator('[data-alone-ask]').click();
+    await page.locator('[data-alone-label]').waitFor({ timeout: 10000 });
+    check(/^TOP PLAYERS · 6 GAMES · 3 PLAYERS/.test(await text(page, '[data-alone-label]')), `labelled with the real count: ${await text(page, '[data-alone-label]')}`);
+    const aloneCells = await page.locator('[data-alone-numbers] > div').allInnerTexts();
+    check(aloneCells.length === 3 && aloneCells.every((c) => c.includes('AT 15')), `level, gold and CS at 15: ${aloneCells.map((c) => c.replace(/\s+/g, ' ')).join(' | ')}`);
+    await page.locator('[data-time-stop="10"]').click();
+    check((await page.locator('[data-alone-numbers] > div').first().innerText()).includes('AT 10'), 'the scale moves them');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'alone-1280.png'), fullPage: true });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('[data-alone-picked]').waitFor({ timeout: 60000 });
+    check((await text(page, '[data-alone-picked]')).includes('AHRI · MID'), 'still AHRI · MID after the reload');
+    await page.locator('[data-alone-lane="TOP"]').click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('[data-alone-picked]').waitFor({ timeout: 60000 });
+    check((await text(page, '[data-alone-picked]')).includes('AHRI · TOP'), 'a reload brings back the champion and a lane that is not the first one');
+    await page.locator('[data-alone-lane="SUPPORT"]').click();
+    await page.locator('[data-alone-ask]').click();
+    await page.locator('[data-time-top-build]').waitFor({ timeout: 10000 });
+    check(/couldn't be read/.test(await text(page, '[data-time-top-build]')), `no top players' games: the usual build, with why: ${(await text(page, '[data-time-top-build]')).slice(0, 90)}`);
+    await openTime(page, 'MOCK PLAYER#EUW');
+    await page.locator('[data-leaguebot-forget-recent]').click();
+    check((await page.locator('[data-leaguebot-recent]').count()) === 0, 'CLEAR LIST empties the list');
 
     console.log('7. phone width and console');
     await openTime(page, 'MOCK PLAYER#EUW');

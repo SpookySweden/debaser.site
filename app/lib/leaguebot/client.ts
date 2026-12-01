@@ -142,10 +142,11 @@ export async function lookUpTimeGames(id: RiotId, region: RegionId, championId: 
  * TIME's VS TOP PLAYERS, only on a press: a few recent games of OP.GG's top players on the champion, or (when they can't be
  * had) OP.GG's usual build order without times, with why. Kept for the patch on the server.
  */
-export async function lookUpTopPlayers(id: RiotId, region: RegionId, championId: number, lane: Lane, patch: string): Promise<TopPlayersAnswer> {
+/** `id` is the player looked up, or null for a champion picked without one (step 2): the route itself never needs it. */
+export async function lookUpTopPlayers(id: RiotId | null, region: RegionId, championId: number, lane: Lane, patch: string): Promise<TopPlayersAnswer> {
   if (LEAGUEBOT_DATA_SOURCE === 'mock') {
     const { mockTopPlayers } = await import('./fixtures/mock-answers');
-    return mockTopPlayers(id, championId, lane);
+    return mockTopPlayers(id ?? { name: '', tag: '' }, championId, lane);
   }
   return getAnswer<TopPlayersAnswer>('/api/leaguebot/top-players', { region, champion: String(championId), lane, patch });
 }

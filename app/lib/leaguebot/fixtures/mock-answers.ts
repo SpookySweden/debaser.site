@@ -2,7 +2,8 @@
  * The mock site's LEAGUEBOT answers (SPEC-leaguebot.md): one real player's recorded answers from U.GG and OP.GG
  * (2026-11-17), every Riot ID renamed (`MOCK PLAYER#EUW`, `PLAYER 1#EUW`, ...). Any Riot ID gets them, except a name
  * starting `nobody`, which is "not found", `blocked`, which is U.GG turning the server away (the browser's OP.GG look-up then
- * fills in), `fresh`, with no LP history anywhere, and `broken`, where everything fails, so every state of the window can be seen.
+ * fills in), `fresh`, with no LP history anywhere, `broken`, where everything fails, and `down`, where the look-up itself fails
+ * (no answer at all: the error box and its TRY AGAIN), so every state of the window can be seen.
  */
 
 import type { RegionId } from '../regions';
@@ -105,7 +106,9 @@ export async function mockReview(id: RiotId, matchId: string): Promise<MatchRevi
 export async function mockPlayer(id: RiotId, region: RegionId): Promise<PlayerAnswer> {
   await new Promise((resolve) => setTimeout(resolve, 250));
   const name = id.name.toLowerCase();
-  if (name.startsWith('nobody')) return { profile: null, profileSource: null, matches: null, matchesSource: null, notFound: true, notes: [], uggTrouble: null };
+  if (name.startsWith('down')) throw new Error('LEAGUEBOT did not answer');
+  // Step 2's "wrong server": a player called `elsewhere...` plays only on EUNE.
+  if (name.startsWith('nobody') || (name.startsWith('elsewhere') && region !== 'EUNE')) return { profile: null, profileSource: null, matches: null, matchesSource: null, notFound: true, notes: [], uggTrouble: null };
   const twenty = "Only your last 20 games: U.GG isn't answering LEAGUEBOT's server right now.";
   if (name.startsWith('broken')) {
     return { profile: null, profileSource: null, matches: MOCK_MATCHES.slice(0, 20), matchesSource: 'OP.GG', notFound: false, notes: ['Neither OP.GG nor U.GG answered for the rank.', twenty], uggTrouble: 'timed out' };
@@ -177,11 +180,12 @@ export async function mockTimeGames(id: RiotId, championId: number): Promise<{ g
 
 /**
  * VS TOP PLAYERS on the mock site: six made-up "top player" games (the recorded game, a little ahead of the player's) from
- * three players; for a name ending 3 the sources "refuse", so the fallback B answers with a usual build and why.
+ * three players; for a name ending 3 the sources "refuse", so the fallback B answers with a usual build and why. With no
+ * player (the champion panel, step 2), SUPPORT is the lane that "refuses", so that panel's fallback can be seen too.
  */
 export async function mockTopPlayers(id: RiotId, championId: number, lane: Lane): Promise<TopPlayersAnswer> {
   await new Promise((resolve) => setTimeout(resolve, 400));
-  if (id.name.toLowerCase().endsWith('3')) {
+  if (id.name.toLowerCase().endsWith('3') || (id.name === '' && lane === 'SUPPORT')) {
     return {
       kind: 'build',
       build: { lane, starter: [1056, 2003], core: [6655, 4645, 3089], boots: 3020, skills: ['Q', 'W', 'E', 'Q', 'Q', 'R', 'Q', 'E', 'Q', 'E', 'R', 'E', 'E', 'W', 'W', 'R', 'W', 'W'] },

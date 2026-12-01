@@ -173,6 +173,22 @@ Pin and compare; stops at the spikes (`[LVL 6]`, `[1ST ITEM]`); number keys as s
   build that didn't come isn't kept; a fresh sample counts against the visitor before it takes a slot; the skill order is
   always one a game really took; `+ NEW` is since the last minute shown; TIMINGS has the first back; CS has a text bar
   (`#` per 10 CS); `[ TRY AGAIN ]` asks again. U.GG's own paging inside one player's list (up to 3 pages) has no gap.
+- **Step 2, as built (2026-12-01):**
+  - `app/lib/leaguebot/find-help.ts` (pure): each server's usual tag (`TRY Name#TAG` when the tag is missing), the
+    servers to try when a player isn't found (the tag's own server first, then two nearby, never the one just asked),
+    and the `LOOKED UP HERE` list (5, newest first, one per player and server, checked on reading back).
+  - Memory, all in this browser (no database): `debaser.leaguebot.v1` (server, tab, the list), `.time.v1` (TIME's
+    champion, minute, open chunks), `.alone.v1` (the champion panel's champion, lane, minute). Arriving at a bare
+    `/leaguebot`: the player in the address, else your saved Riot ID, else the last one looked up; never over a look-up
+    you already started.
+  - Kinder faults: not found offers `[ TRY EUNE ] [ TRY TR ]` keys; a look-up that fails outright, and every
+    source-down note, offer `[ TRY AGAIN ]` (the first is an ordinary look-up, the notes' one a fresh read).
+  - Easier to find things: `WHAT'S HERE` under the tabs, `LOOK UP · ENTER`, and the scale's keyboard keys written out.
+  - The champion without a player: `app/components/LeagueTimeAlone.tsx`, shown when nobody is looked up: type part of a
+    name, pick, a lane, one press; the same `TimeScale` and top-players route as TIME (`lookUpTopPlayers(null, ...)`);
+    a late reply never lands on a different choice. `TimeScale` and `UsualBuild` are exported from `LeagueTime.tsx`.
+  - Mock: `elsewhere...` is found only on EUNE; `down...` fails outright; with no player, SUPPORT gets the usual build.
+    Drive steps 8 to 10.
 
 ## Proofs
 - **Step 1:** `Temp/check-leaguebot-time.cjs`, seen failing first: averages at minute 10 from three recorded games checked
