@@ -231,7 +231,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   suggestions switch is on: the videos and songs you watched in BROWSER (on the sites the room plays) and your kept pages, newest
   first, each with its picture, why it is there ("YOU WATCHED THIS ON 1 DEC"), a title that opens it in BROWSER, a room key (+ QUEUE
   or PLAY, as the tray remembers) and NOT FOR ME. No database change. Proved on a local mock server (`drive-see.cjs` browsing
-  phase); not seen by Luke yet. Stage 5, the ADHD pass, is live (e4f57376, 2026-12-01): the strip and MORE are gone; after
+  phase); not seen by Luke yet. Since R1201-19 (i) (b4159b80, 2026-12-01) MEDIA's row is gone: up to 2 browsed cards
+  sit among each screen of 12 feed cards (6 in all) and kept pages 1 a screen, marked KEPT IN BROWSER, so at 1366x768 the first
+  whole row of feed cards is on the first screen (289-558 px; it started at 899 under the row). FOR YOU keeps the row. Stage 5, the ADHD pass, is live (e4f57376, 2026-12-01): the strip and MORE are gone; after
   [ MEDIA (n) ] come three ways in, [ PAGE (n) ▾ ] [ MARK (n) ▾ ] [ GO (n) ▾ ], each laying its tools out under the row with their words
   beside them (one at a time, never with the MEDIA tray; Tab, Enter, arrows, Escape). What is left on is one chip: [ ✕ GRAFFITI ] turns
   it off in one press, [ ✕ 3 ON ▾ ] lists just those first. [ ALL ] is now [ ALL THREE ] at the top of the engine list, and the lens key
