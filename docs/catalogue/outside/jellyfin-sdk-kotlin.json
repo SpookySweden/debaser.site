@@ -1,0 +1,20 @@
+{
+  "id": "jellyfin-sdk-kotlin",
+  "name": "Jellyfin Kotlin SDK",
+  "kind": "library",
+  "url": "https://github.com/jellyfin/jellyfin-sdk-kotlin",
+  "repo": "https://github.com/jellyfin/jellyfin-sdk-kotlin",
+  "what": "Kotlin client for the Jellyfin media server API.",
+  "licence": "LGPL-3.0",
+  "maintenance": "as read 2026-12-01",
+  "stackFit": "Android (Kotlin)",
+  "integrate": "not proposed: the server plain web API would be called directly",
+  "status": "rejected",
+  "areas": [
+    "android",
+    "media"
+  ],
+  "notes": "Set aside 2026-12-01 on its licence (ask). R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md), question 12.",
+  "checked": "2026-12-01",
+  "licenceClass": "ask"
+}

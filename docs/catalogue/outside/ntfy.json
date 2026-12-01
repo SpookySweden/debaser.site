@@ -1,0 +1,20 @@
+{
+  "id": "ntfy",
+  "name": "ntfy",
+  "kind": "service",
+  "url": "https://ntfy.sh",
+  "repo": "https://github.com/binwiederhier/ntfy",
+  "what": "Self-hostable push notification server; an Android app can receive through it (UnifiedPush) with no Google service.",
+  "licence": "n/a",
+  "maintenance": "as read 2026-12-01",
+  "stackFit": "one more small service on SERVER beside the site",
+  "integrate": "one of the options for pings to a closed app; needs a ping address table (a database change)",
+  "status": "candidate",
+  "areas": [
+    "android",
+    "notifications"
+  ],
+  "notes": "Luke decides (R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md), question 9). Server code is Apache-2.0 / GPL-2.0 dual: only run, never bundled.",
+  "checked": "2026-12-01",
+  "licenceClass": "n/a"
+}

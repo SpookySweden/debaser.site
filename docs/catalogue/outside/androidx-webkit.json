@@ -1,0 +1,18 @@
+{
+  "id": "androidx-webkit",
+  "name": "Jetpack Webkit (androidx.webkit)",
+  "kind": "library",
+  "url": "https://developer.android.com/jetpack/androidx/releases/webkit",
+  "what": "Android library over the system web view: origin-restricted message listener (addWebMessageListener), document-start scripts, separate storage profiles.",
+  "licence": "Apache-2.0",
+  "maintenance": "1.18.0 as read 2026-12-01; Google",
+  "stackFit": "Android (Kotlin) only; the site side is plain postMessage",
+  "integrate": "the bridge between the site page and an Android shell; allow-list exactly https://debaser.site",
+  "status": "candidate",
+  "areas": [
+    "android"
+  ],
+  "notes": "Proposed, not approved: R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md).",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

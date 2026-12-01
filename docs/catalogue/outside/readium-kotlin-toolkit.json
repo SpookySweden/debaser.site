@@ -1,0 +1,20 @@
+{
+  "id": "readium-kotlin-toolkit",
+  "name": "Readium Kotlin Toolkit",
+  "kind": "library",
+  "url": "https://readium.org/kotlin-toolkit/",
+  "repo": "https://github.com/readium/kotlin-toolkit",
+  "what": "Native Android reading toolkit: EPUB navigator with highlights (decorations), locators, read-aloud; PDF by adapters.",
+  "licence": "BSD-3-Clause",
+  "maintenance": "3.4.0 as read 2026-12-01",
+  "stackFit": "Android (Kotlin) only; its locators would need mapping to the site CFI places",
+  "integrate": "only if the web reader (foliate-js) disappoints inside the Android shell; PDF marking is not covered",
+  "status": "candidate",
+  "areas": [
+    "android",
+    "books"
+  ],
+  "notes": "A later option, not planned for the first stages: R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md).",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

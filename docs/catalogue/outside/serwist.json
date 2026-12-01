@@ -1,0 +1,20 @@
+{
+  "id": "serwist",
+  "name": "Serwist",
+  "kind": "library",
+  "url": "https://serwist.pages.dev",
+  "repo": "https://github.com/serwist/serwist",
+  "what": "Service worker toolkit with a Next.js integration (offline pages, caching).",
+  "licence": "MIT",
+  "maintenance": "as read 2026-12-01",
+  "stackFit": "Next.js App Router",
+  "integrate": "only if Luke reverses \"No service worker on purpose\" (app/manifest.ts); not recommended",
+  "status": "candidate",
+  "areas": [
+    "android",
+    "phone"
+  ],
+  "notes": "R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md), question 7.",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

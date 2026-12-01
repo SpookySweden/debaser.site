@@ -1,0 +1,19 @@
+{
+  "id": "capacitor",
+  "name": "Capacitor",
+  "kind": "library",
+  "url": "https://capacitorjs.com/docs/config",
+  "repo": "https://github.com/ionic-team/capacitor",
+  "what": "Ready-made native shell around a web app, with plugins.",
+  "licence": "MIT",
+  "maintenance": "as read 2026-12-01",
+  "stackFit": "built for a web app packed inside the install file; DEBASER is a live server-rendered site",
+  "integrate": "not proposed",
+  "status": "rejected",
+  "areas": [
+    "android"
+  ],
+  "notes": "Rejected 2026-12-01: its manual calls loading a live site by server.url \"not intended for use in production\"; it adds a layer and saves nothing over a small Kotlin shell. R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md).",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

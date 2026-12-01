@@ -1,0 +1,21 @@
+{
+  "id": "androidx-media3",
+  "name": "Jetpack Media3",
+  "kind": "library",
+  "url": "https://developer.android.com/media/media3",
+  "repo": "https://github.com/androidx/media",
+  "what": "Android media library: MediaSessionService (lock screen, notification, headset keys, foreground service) and ExoPlayer.",
+  "licence": "Apache-2.0",
+  "maintenance": "1.11.1 as read 2026-12-01; Google",
+  "stackFit": "Android (Kotlin) only",
+  "integrate": "first as a mirror of what the page plays (the page keeps its own audio element); a native player only for the site own files later",
+  "status": "candidate",
+  "areas": [
+    "android",
+    "music",
+    "watch"
+  ],
+  "notes": "Proposed, not approved: R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md).",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

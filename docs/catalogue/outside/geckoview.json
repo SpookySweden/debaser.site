@@ -1,0 +1,19 @@
+{
+  "id": "geckoview",
+  "name": "GeckoView",
+  "kind": "library",
+  "url": "https://mozilla.github.io/geckoview/",
+  "what": "Firefox engine as an Android view; can run web extensions.",
+  "licence": "MPL-2.0",
+  "maintenance": "as read 2026-12-01; Mozilla",
+  "stackFit": "Android only; a large engine inside the app (size not checked)",
+  "integrate": "only ever as an engine for the in-app BROWSER; not planned",
+  "status": "rejected",
+  "areas": [
+    "android",
+    "browser"
+  ],
+  "notes": "Set aside 2026-12-01: MPL is an \"ask\" licence and the system web view with an injected lens script does the job. R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md).",
+  "checked": "2026-12-01",
+  "licenceClass": "ask"
+}
