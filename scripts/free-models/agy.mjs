@@ -33,6 +33,10 @@ export const AGY_MS = 180_000;
  */
 export const SIGNED_OUT_SECONDS = 12 * 3600;
 const SIGN_IN_ASKED = /authentication required|waiting for authentication/i;
+/** Its own words for a spent allowance (never read from an answer that succeeded, which may well discuss quotas). */
+const QUOTA_ASKED = /quota|rate.?limit|resource.?exhausted|too many requests|usage limit|\b429\b/i;
+/** Seconds to the next UTC midnight, an hour at least: a quota or limit reply holds it until the next day (the coordinator, 2026-12-01). */
+export const untilNextDay = (now = Date.now()) => Math.max(3600, Math.ceil((Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate() + 1) - now) / 1000));
 export const DENY = ['read_file(*)', 'write_file(*)', 'command(*)', 'read_url(*)', 'execute_url(*)', 'download_url(*)', 'mcp(*)'];
 
 /** All the program gets of this process's environment: enough to start and to find its sign-in in Windows. */
@@ -301,6 +305,7 @@ export function agyProvider({
       const { result, tools } = readStream(ran.out);
       // Read from its own messages only, never from the answer: a diff may well say "authentication required".
       if (result?.status !== 'SUCCESS' && SIGN_IN_ASKED.test(`${ran.err}\n${result?.error ?? ''}`)) throw new Skip('not signed in', SIGNED_OUT_SECONDS);
+      if (result?.status !== 'SUCCESS' && QUOTA_ASKED.test(`${ran.err}\n${result?.error ?? ''}`)) throw new Skip('its quota or limit is reached', untilNextDay());
       if (ran.timedOut) throw new Skip(`no answer in ${Math.round(limit / 1000)} s`);
       if (ran.code !== 0 || result?.status !== 'SUCCESS') throw new Skip(`it failed (${result?.status ?? `exit ${ran.code}`})`);
       const text = String(result.response ?? '').trim();

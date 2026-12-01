@@ -299,7 +299,13 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   ok('and it is then left alone for hours', signedOut.forSeconds >= 3600, String(signedOut.forSeconds));
   await failsWith('an answer that only talks about authentication is still an answer', { code: 0, out: answerOf({ status: 'SUCCESS', response: 'line 3: authentication required is never checked' }), err: '', timedOut: false }, /^$/);
   await failsWith('not signed in, said in the result', { code: 1, out: answerOf({ status: 'ERROR', error: 'authentication required' }), err: '', timedOut: false }, /^not signed in$/);
-  await failsWith('an error result is not an answer', { code: 1, out: answerOf({ status: 'ERROR', error: 'quota', response: 'half' }), err: '', timedOut: false }, /it failed \(ERROR\)/);
+  await failsWith('an error result is not an answer', { code: 1, out: answerOf({ status: 'ERROR', error: 'something broke', response: 'half' }), err: '', timedOut: false }, /it failed \(ERROR\)/);
+  // Fleet rules, 2026-12-01 (the coordinator): any quota or limit reply from it is held until the next day: the free key, then the PC, take over.
+  await failsWith('a quota reply in the result is held', { code: 1, out: answerOf({ status: 'ERROR', error: 'RESOURCE_EXHAUSTED: quota exceeded for this account' }), err: '', timedOut: false }, /quota or limit/);
+  const quota = await make().ask(request).catch((error) => error);
+  ok('held until the next UTC day, an hour at least', quota.forSeconds >= 3600 && quota.forSeconds <= 86_400, String(quota.forSeconds));
+  await failsWith('a rate limit said on its error stream is held too', { code: 1, out: '', err: 'Error 429: Too Many Requests, rate limit reached', timedOut: false }, /quota or limit/);
+  await failsWith('an answer that only talks about a quota is still an answer', { code: 0, out: answerOf({ status: 'SUCCESS', response: 'the quota check on line 4 is wrong' }), err: '', timedOut: false }, /^$/);
   await failsWith('no result line is not an answer', { code: 0, out: 'words\n', err: '', timedOut: false }, /it failed/);
   await failsWith('an empty answer is not an answer', { code: 0, out: answerOf({ status: 'SUCCESS', response: ' ' }), err: '', timedOut: false }, /nothing/);
   await failsWith("its filter's refusal is not a review", { code: 0, out: answerOf({ status: 'SUCCESS', response: "This request was blocked by Gemini's filters. They can occasionally trigger by mistake." }), err: '', timedOut: false }, /filter blocked/);

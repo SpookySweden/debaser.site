@@ -37,16 +37,18 @@ async function readStdin() {
 function ledger(board) {
   const lines = board.state.ledger();
   const rows = new Map();
+  const day = new Date().toISOString().slice(0, 10);
   for (const line of lines.filter((l) => l.provider)) {
-    const row = rows.get(line.provider) ?? { calls: 0, answered: 0, seconds: 0, saved: 0 };
+    const row = rows.get(line.provider) ?? { calls: 0, answered: 0, seconds: 0, saved: 0, today: 0 };
     row.calls += 1;
+    row.today += String(line.at).startsWith(day) ? 1 : 0;
     row.answered += line.ok ? 1 : 0;
     row.seconds += line.ok ? line.seconds ?? 0 : 0;
     row.saved += line.savedClaudeTokens ?? 0;
     rows.set(line.provider, row);
   }
   console.log(`Ledger: ${board.state.ledgerFile} (${lines.length} lines)`);
-  for (const [name, row] of rows) console.log(`  ${name.padEnd(13)} ${row.answered}/${row.calls} answered, ${Math.round(row.seconds)} s, about ${row.saved} Claude tokens saved`);
+  for (const [name, row] of rows) console.log(`  ${name.padEnd(13)} ${row.answered}/${row.calls} answered (${row.today} calls today, UTC), ${Math.round(row.seconds)} s, about ${row.saved} Claude tokens saved`);
   console.log(`  refused by the guard: ${lines.filter((l) => l.why === 'refused by the guard').length}`);
 }
 

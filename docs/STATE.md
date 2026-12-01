@@ -48,7 +48,10 @@ working sessions' status notes.
   workers' runner is swapped, a verify:clean the lane sends to a worker still skips that step.
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
-  (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
+  (below), which lends it the card; it always stops Ollama after. Until 2026-12-01 every filler round failed ("SyntaxError
+  while reading the settings and the lock": the database tool answers in another shape outside a Claude session; fixed, not
+  yet seen to save an item). Free-model reads that may leave the house ask Gemini first since 2026-12-01 (SPEC-free-models.md).
+  Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
   keeps tagging new items. Why gemma4 (2026-11-30): 19 of 20 code questions right against qwen2.5-coder's 18 and
   2.5 times faster; on the same 20 untagged items it worded 16, qwen2.5-coder 1 (qwen mostly repeated the title, so the
   first 2,000 items tagged that day by qwen were the ones that passed its rules). qwen2.5-coder was removed from the PC
