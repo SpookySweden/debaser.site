@@ -85,7 +85,7 @@ function streamThreads() {
   ];
 }
 
-async function newPage(browser, { seedStreams = false, neverHadOne = false, tour = false } = {}) {
+async function newPage(browser, { seedStreams = false, neverHadOne = false, tour = false, signedIn = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   let live = 0;
   await context.route(/supabase\.(co|in)\/|debaser-site\.vercel\.app|api\.debaser\.site|\/\/debaser\.site/, (route) => {
@@ -109,6 +109,15 @@ async function newPage(browser, { seedStreams = false, neverHadOne = false, tour
     },
     { seed: seedStreams ? streamThreads() : null, never: neverHadOne, forumKey: FORUM_KEY, neverKey: LOST_NEVER, tour },
   );
+  // Signed out, [ REPLY ] only asks to log in (R1201-03): the step that files a reply has a mock account.
+  if (signedIn) {
+    await context.addInitScript(() => {
+      const user = { id: 'drive-me', email: 'drive-me@debaser.site', displayName: 'DRIVER', createdAt: new Date(Date.now() - 60000).toISOString(), salt: '', secretHash: '', hidden: true };
+      window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+      const profile = { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true };
+      window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: profile } }));
+    });
+  }
   const page = await context.newPage();
   const missing = [];
   page.on('response', (response) => {
@@ -277,7 +286,7 @@ async function item3(browser) {
 
 async function item4(browser) {
   console.log('4. reply forms built only on REPLY');
-  const { context, page } = await newPage(browser, { seedStreams: true, neverHadOne: true });
+  const { context, page } = await newPage(browser, { seedStreams: true, neverHadOne: true, signedIn: true });
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await boardReady(page);
   const count = () =>

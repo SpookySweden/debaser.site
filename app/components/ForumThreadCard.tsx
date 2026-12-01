@@ -23,6 +23,7 @@ import PostText from './PostText';
 import { docLinkIn } from '../lib/docs/forum';
 import { PLATE, ROW_READ, ROW_UNREAD } from '../lib/ui/controls';
 import CommentComposer from './CommentComposer';
+import ReplyGate from './ReplyGate';
 import CommentThreadList from './CommentThreadList';
 import { useComms } from './CommsProvider';
 import { useForum } from './ForumProvider';
@@ -527,33 +528,35 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
               </button>
 
               {replyOpen ? (
-                <CommentComposer
-                  id={`reply-${thread.id}`}
-                  value={reply}
-                  onChange={setReply}
-                  onSubmit={handleReply}
-                  submitWords={{
-                    what: 'Files what is typed in the box as a reply under this post.',
-                    why: 'Whoever wrote the post is tagged without being asked, and anybody you tag with @ is told.',
-                    note: NOTE.others,
-                  }}
-                  variant="reply"
-                  submitLabel="[ FILE REPLY ]"
-                  placeholder="Reply..."
-                  author={forum.author}
-                  accounts={accounts}
-                  autoTag={thread.author}
-                  tags={replyTags}
-                  onTagsChange={setReplyTags}
-                  mediaId={replyMediaId}
-                  onMediaIdChange={setReplyMediaId}
-                  track={replyTrack}
-                  onTrackChange={setReplyTrack}
-                  busy={replyBusy}
-                  error={replyError}
-                  status={replyStatus}
-                  rows={2}
-                />
+                <ReplyGate>
+                  <CommentComposer
+                    id={`reply-${thread.id}`}
+                    value={reply}
+                    onChange={setReply}
+                    onSubmit={handleReply}
+                    submitWords={{
+                      what: 'Files what is typed in the box as a reply under this post.',
+                      why: 'Whoever wrote the post is tagged without being asked, and anybody you tag with @ is told.',
+                      note: NOTE.others,
+                    }}
+                    variant="reply"
+                    submitLabel="[ FILE REPLY ]"
+                    placeholder="Reply..."
+                    author={forum.author}
+                    accounts={accounts}
+                    autoTag={thread.author}
+                    tags={replyTags}
+                    onTagsChange={setReplyTags}
+                    mediaId={replyMediaId}
+                    onMediaIdChange={setReplyMediaId}
+                    track={replyTrack}
+                    onTrackChange={setReplyTrack}
+                    busy={replyBusy}
+                    error={replyError}
+                    status={replyStatus}
+                    rows={2}
+                  />
+                </ReplyGate>
               ) : null}
             </div>
           </div>

@@ -13,6 +13,7 @@ import { useCatalogue } from '../lib/media/catalogue';
 import { previewFor, recordUses, replyUse } from '../lib/media/uses';
 import AnchorLink from './AnchorLink';
 import CommentComposer from './CommentComposer';
+import ReplyGate from './ReplyGate';
 import CommentThreadList from './CommentThreadList';
 import { useComms } from './CommsProvider';
 import { useForum } from './ForumProvider';
@@ -187,33 +188,35 @@ export default function CommentWindow({ anchor, onClose, roomChat }: CommentWind
             </ul>
           ) : null}
 
-          <CommentComposer
-            id={composerId}
-            value={body}
-            onChange={setBody}
-            onSubmit={handleSubmit}
-            submitLabel="[ FILE COMMENT ]"
-            submitWords={{
-              what: "Files what is typed in the box as a comment in this item's thread.",
-              why: 'If the item has no thread yet, filing opens one on the board. Anybody you tag with @ is told.',
-              note: NOTE.others,
-            }}
-            placeholder="Comment..."
-            author={forum.author}
-            accounts={accounts}
-            autoTag={thread?.author ?? null}
-            previewTags={previewTags}
-            tags={commentTags}
-            onTagsChange={setCommentTags}
-            mediaId={commentMediaId}
-            onMediaIdChange={setCommentMediaId}
-            track={commentTrack}
-            onTrackChange={setCommentTrack}
-            busy={busy}
-            error={error}
-            status={status}
-            rows={3}
-          />
+          <ReplyGate to="COMMENT">
+            <CommentComposer
+              id={composerId}
+              value={body}
+              onChange={setBody}
+              onSubmit={handleSubmit}
+              submitLabel="[ FILE COMMENT ]"
+              submitWords={{
+                what: "Files what is typed in the box as a comment in this item's thread.",
+                why: 'If the item has no thread yet, filing opens one on the board. Anybody you tag with @ is told.',
+                note: NOTE.others,
+              }}
+              placeholder="Comment..."
+              author={forum.author}
+              accounts={accounts}
+              autoTag={thread?.author ?? null}
+              previewTags={previewTags}
+              tags={commentTags}
+              onTagsChange={setCommentTags}
+              mediaId={commentMediaId}
+              onMediaIdChange={setCommentMediaId}
+              track={commentTrack}
+              onTrackChange={setCommentTrack}
+              busy={busy}
+              error={error}
+              status={status}
+              rows={3}
+            />
+          </ReplyGate>
       </div>
     </PopoutWindow>
   );

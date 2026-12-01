@@ -9,6 +9,7 @@ import { displayTags } from '../lib/forum/tags';
 import type { ForumAuthor, ForumComment, ForumTrack } from '../lib/forum/types';
 import AddToLetterKey from './AddToLetterKey';
 import CommentComposer from './CommentComposer';
+import ReplyGate from './ReplyGate';
 import { CommentModeration } from './ForumModerationControls';
 import InlineTrackPlayer from './InlineTrackPlayer';
 import MediaThumbnail from './MediaThumbnail';
@@ -217,29 +218,31 @@ export default function CommentNodeCard({
         <CommentModeration comment={comment} />
 
         {replyOpen ? (
-          <CommentComposer
-            id={`reply-${comment.id}`}
-            value={draft}
-            onChange={onDraftChange}
-            onSubmit={onSubmit}
-            variant="reply"
-            submitLabel="[ FILE REPLY ]"
-            submitWords={{
-              what: 'Files what is typed in the box as an answer to this reply.',
-              why: 'It is nested under the reply it answers.',
-              note: NOTE.others,
-            }}
-            placeholder="Reply..."
-            author={viewer}
-            accounts={accounts}
-            autoTag={comment.author}
-            track={track}
-            onTrackChange={onTrackChange}
-            busy={busy}
-            error={error}
-            status={status}
-            rows={2}
-          />
+          <ReplyGate>
+            <CommentComposer
+              id={`reply-${comment.id}`}
+              value={draft}
+              onChange={onDraftChange}
+              onSubmit={onSubmit}
+              variant="reply"
+              submitLabel="[ FILE REPLY ]"
+              submitWords={{
+                what: 'Files what is typed in the box as an answer to this reply.',
+                why: 'It is nested under the reply it answers.',
+                note: NOTE.others,
+              }}
+              placeholder="Reply..."
+              author={viewer}
+              accounts={accounts}
+              autoTag={comment.author}
+              track={track}
+              onTrackChange={onTrackChange}
+              busy={busy}
+              error={error}
+              status={status}
+              rows={2}
+            />
+          </ReplyGate>
         ) : null}
 
         {children}

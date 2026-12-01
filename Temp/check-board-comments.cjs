@@ -268,7 +268,10 @@ const cardProps = {
   onSubmit: () => undefined,
 };
 
+// Signed in: a guest is shown the ask to log in instead of the box (R1201-03, checked further down).
+viewer = { id: 'user-sweden', displayName: 'sweden' };
 const openBox = render(element(CommentNodeCard, { ...cardProps, replyCount: 1, replyOpen: true }));
+viewer = null;
 assert.match(openBox, /\[ CANCEL \]/, 'the open box offers to close');
 // (2026-10-25, SPEC-less-text.md) Placeholder `Add to this reply thread...` -> `Reply...`, and the reply
 // box's key `[ FILE COMMENT ]` -> `[ FILE REPLY ]` (it files a reply).
@@ -399,6 +402,15 @@ assert.doesNotMatch(form, /OR WRITE @NAME IN THE POST/, 'without the how-to line
 assert.match(form, /PICK AN ACCOUNT\.\.\./, 'with the accounts to choose from');
 viewer = null;
 
+// Signed out, a reply box is the ask to log in and nothing to type into; signed in it is the box (R1201-03).
+const ReplyGate = require('./board-render/components/ReplyGate.js').default;
+const gated = () => render(element(ReplyGate, null, element('textarea')));
+assert.match(gated(), /LOG IN FIRST TO REPLY\./, 'a guest is asked to log in');
+assert.doesNotMatch(gated(), /<textarea/, 'and is given no box');
+viewer = { id: 'user-sweden', displayName: 'sweden' };
+assert.match(gated(), /<textarea/, 'an account gets the box');
+viewer = null;
+
 // A reply answers somebody, so that somebody is tagged without being asked. (FORUMFIX 2026-11-17: the reply box is
 // built only on REPLY, so its parts are read from the box itself, `replyBox` above.)
 const replies = render(element(ForumThreadCard, { thread: THREAD }));
@@ -510,7 +522,13 @@ assert.match(counted, /\[ COMMENT \(2\) \]/, 'and the count once there is one');
 // the same height, 12px narrower. Still the small plate, which is what this asks.
 assert.match(counted, /px-1 py-1(?![.\d])/, 'the compact control is the small plate');
 
+// A guest's window has the ask in the box's place (R1201-03); an account's has the box.
+const guestWindow = render(element(CommentWindow, { anchor, onClose: () => undefined }));
+assert.match(guestWindow, /LOG IN FIRST TO COMMENT\./, 'a guest is asked to log in');
+assert.doesNotMatch(guestWindow, /<textarea/, 'and has no box to type into');
+viewer = { id: 'user-sweden', displayName: 'sweden' };
 const emptyWindow = render(element(CommentWindow, { anchor, onClose: () => undefined }));
+viewer = null;
 assert.match(emptyWindow, new RegExp(`COMMENT WINDOW :: ${anchor.label}`), 'the window names the item');
 // (2026-10-25, SPEC-less-text.md) `NO THREAD EXISTS FOR THIS ITEM YET.` + its how-to line were cut: the
 // header's `NO THREAD YET` already says it. The `SOURCE: <kind> :: ID: <id>` readback (developer detail) is

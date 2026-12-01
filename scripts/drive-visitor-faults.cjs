@@ -2,7 +2,7 @@
  * Drives the small faults Luke's visitor test found (cards R1130-43 to -51), as a stranger would meet them. Not in
  * `npm run checks`: it needs a running site.
  *
- *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,requests]
+ *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,replies,requests]
  *
  * For a local dev server on mock data only: accounts, profiles and posts are seeded into this browser's own storage,
  * and the live hosts are blocked.
@@ -471,6 +471,36 @@ const STEPS = {
       const empty = await lines.evaluateAll((all) => all.filter((line) => line.textContent.trim().split(' ').length < 4).length);
       assert.equal(empty, 0, 'every row says something');
       console.log(`  ${await lines.count()} MODULOS rows say what they are`);
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1201-03: signed out, [ REPLY ] asks you to log in before there is a box to type into, on a post and on a reply. */
+  async replies(browser) {
+    const at = (minutes) => new Date(Date.now() - (60 - minutes) * 60000).toISOString();
+    const author = { id: ME.id, displayName: ME.name };
+    const threads = [{ id: 'vf-thread', title: 'VF REPLY THREAD', body: 'a post with one reply', author, createdAt: at(0), anchor: { kind: 'board', id: 'board', label: 'BOARD' }, tags: [], origin: 'user', comments: [{ id: 'first', threadId: 'vf-thread', body: 'reply first', author, createdAt: at(1), tags: [] }] }];
+    const { context, page } = await open(browser, '/forum', { account: null, threads });
+    try {
+      const title = page.getByText('VF REPLY THREAD').first();
+      await title.waitFor({ timeout: SLOW });
+      await sleep(3000);
+      await title.click();
+      await page.locator('#comment-first').waitFor({ timeout: 30000 });
+      const gates = page.getByText('LOG IN FIRST TO REPLY.');
+      const post = page.locator('article').filter({ hasText: 'VF REPLY THREAD' }).first();
+      for (const [what, key, count] of [
+        ['the post', post.locator('[data-post-reply]'), 1],
+        ['a reply', page.locator('#comment-first button').filter({ hasText: '[ REPLY ]' }).first(), 2],
+      ]) {
+        await key.click({ timeout: 30000 });
+        await gates.nth(count - 1).waitFor({ timeout: 15000 }).catch(() => {
+          throw new Error(`no ask to log in after [ REPLY ] on ${what}`);
+        });
+        assert.equal(await post.locator('textarea').count(), 0, `no box to type into on ${what}`);
+      }
+      console.log('  signed out, [ REPLY ] asks to log in and builds no box, on the post and on a reply');
     } finally {
       await context.close();
     }
