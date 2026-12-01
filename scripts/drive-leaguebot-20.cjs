@@ -7,6 +7,9 @@
  *      with none (WIN RATE, DEATHS A GAME, KILL PART., CHAMPIONS) shows its word alone; every word reads as before;
  *      each icon sits on a black chip (the few Riot drew dark, on a white one); no icon can take the keyboard;
  *   2. REVIEW: the TEAMS line reads as before with its four icons; the scoreboards, the lane table and the timeline;
+ *   1b and 2d (push 3a), by keyboard alone: STATS' WINS AGAINST LOSSES and YOU AGAINST YOURSELF (a pair key, the SECOND
+ *      picker down to a part with too few games), and REVIEW's LANE RACE (its scale through every minute, the lead
+ *      keys, a SEE MINUTE key); no table moves inside its section;
  *   3. TIME: the four big numbers, and every row of the worked-out stat panel;
  *   4. LIVE: the game clock, the match clock's four objectives, and the champion read out below the teams (THIS
  *      PLAYER's numbers and a crowd-control row's cooldown);
@@ -289,6 +292,58 @@ async function drive() {
     const placesLoaded = await placesOf(page);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-dark-1366.png'), fullPage: true });
 
+    console.log('1b. STATS: you against yourself (push 3a), by keyboard');
+    const lineOf = (selector) => page.locator(selector).first().innerText().then((text) => text.replace(/\s+/g, ' ').trim());
+    const rowsOf = (selector) => page.locator(selector).evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim().toUpperCase()));
+    const pressed = (selector) => page.locator(selector).getAttribute('aria-pressed');
+    const winLine = await lineOf('[data-headline="stats-winloss"]');
+    check(/^Your \d+ wins? against \d+ loss(es)?: .+\.$/.test(winLine), `WINS AGAINST LOSSES opens with one sentence: "${winLine}"`);
+    const winRows = await rowsOf('[data-span-table="winloss"] tbody tr');
+    check(
+      winRows.length === 10 && winRows.every((row) => /(MORE|LESS|= SAME|FEW GAMES \(\d+ AND \d+\))$/.test(row)) && !winRows.some((row) => row.startsWith('WIN RATE')),
+      `its ten rows each say MORE, LESS or SAME in a sign and a word, and win rate is not among them (${winRows[0]} | ${winRows[2]})`,
+    );
+    const spanLine = () => lineOf('[data-headline="stats-spans"]');
+    const spanTop = () => page.locator('[data-span-table="spans"]').evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-chunk]').getBoundingClientRect().top));
+    const spanRows = () => rowsOf('[data-span-table="spans"] tbody tr');
+    const spanFirst = await spanLine();
+    check(spanFirst.startsWith('THE LAST 10 (10 games) against THE 10 BEFORE (10 games): ') && (await pressed('[data-span-preset="recent"]')) === 'true', `YOU AGAINST YOURSELF opens on the last 10 against the 10 before, its key pressed: "${spanFirst}"`);
+    const spanRowsFirst = await spanRows();
+    check(spanRowsFirst.length === 11 && spanRowsFirst.some((row) => /(▲ BETTER|▼ WORSE)$/.test(row)), `eleven rows, better or worse in a sign and a word (${spanRowsFirst[1]} | ${spanRowsFirst[3]})`);
+    const spanTops = new Set([await spanTop()]);
+    const spanCounts = new Set([spanRowsFirst.length]);
+    // The keyboard starts from the OPEN ALL key above the sections, as someone tabbing down the tab would.
+    await page.locator('[data-chunk-all="stats"]').first().focus();
+    const toPair = await tabTo(page, '[data-span-preset="champions"]');
+    check(toPair > 0, `Tab reaches the next pair's key (${toPair} presses from the OPEN ALL key)`);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    const spanSecond = await spanLine();
+    check(
+      spanSecond !== spanFirst && (await pressed('[data-span-preset="champions"]')) === 'true' && (await pressed('[data-span-preset="recent"]')) === 'false',
+      `Enter: that key reads as pressed and the first no longer, and the sentence follows: "${spanSecond}"`,
+    );
+    spanTops.add(await spanTop());
+    spanCounts.add((await spanRows()).length);
+    check((await tabTo(page, '[data-span-side="b"]', 8)) > 0, 'Tab goes on to the SECOND picker');
+    const parts = await page.locator('[data-span-side="b"] option').count();
+    for (let i = 0; i < parts; i += 1) await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(200);
+    const spanThird = await spanLine();
+    const fewRows = await spanRows();
+    spanTops.add(await spanTop());
+    spanCounts.add(fewRows.length);
+    check(
+      fewRows.every((row) => /FEW GAMES \(\d+ AND \d+\)$/.test(row)) && /too few games to compare yet/.test(spanThird),
+      `Down arrow to the last part of the list (two games): every row says FEW GAMES with both counts instead of a difference, and so does the sentence: "${spanThird}"`,
+    );
+    check((await page.locator('[data-span-preset][aria-pressed="true"]').count()) === 0, 'a pair picked by hand leaves no pair key pressed');
+    check(spanTops.size === 1 && spanCounts.size === 1 && spanCounts.has(11), `through the three pairs the table never moved inside its section and kept its eleven rows (${[...spanTops].join('/')} from the section's top, ${[...spanCounts].join('/')} rows)`);
+    const spanIcons = await iconsIn(page, '[data-chunk="stats:spans"]');
+    check(spanIcons.boxes >= 5 && spanIcons.drawn === spanIcons.boxes && spanIcons.wrong.length === 0, `its stats carry their icons (${spanIcons.drawn} of ${spanIcons.boxes} drawn)`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with both sections open');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-spans-dark-1366.png'), fullPage: true });
+
     console.log('2. REVIEW');
     await openTab(page, 'review', '[data-review-game]');
     await page.locator('[data-review-game]').first().click();
@@ -370,6 +425,60 @@ async function drive() {
     check(!namesShown, 'no player name inside the whole game: champions only');
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with the whole game open');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-whole-dark-1366.png'), fullPage: true });
+
+    console.log('2d. REVIEW: the lane race (push 3a), by keyboard');
+    const raceLine = () => lineOf('[data-headline="review-race"]');
+    const raceMinute = () => lineOf('[data-race-minute]');
+    const raceRows = () => rowsOf('[data-race-table] tbody tr');
+    // Inside its own section, for the same reason as the whole game's scale above.
+    const raceTop = () => page.locator('[data-race-table]').evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-chunk]').getBoundingClientRect().top));
+    const raceGold = await raceLine();
+    check(raceGold.length > 20 && raceGold.endsWith('.') && /gold/.test(raceGold), `LANE RACE opens with one sentence, on gold: "${raceGold}"`);
+    // Focus is on the whole game's order keys (2b): Shift+Tab alone must walk back up to the race's scale.
+    const backUp = await backTo(page, '[data-race-slider]');
+    check(backUp > 0, `Shift+Tab reaches the race's scale (${backUp} presses back from the whole game's keys)`);
+    const race10 = await raceRows();
+    check(
+      (await raceMinute()) === 'MINUTE 10' && race10.length === 4 && race10[0] === 'GOLD 3,338 3,433 ▼ 95 BEHIND' && race10[1] === 'CS 93 69 ▲ 24 AHEAD' && race10[3].startsWith('LEVEL '),
+      `it opens at minute 10: gold, CS, XP and level for both of you, and who is ahead in a sign and a word (${race10.join(' | ')})`,
+    );
+    const raceTops = new Set([await raceTop()]);
+    const raceCounts = new Set([race10.length]);
+    await page.keyboard.press('ArrowRight');
+    check((await raceMinute()) === 'MINUTE 11' && (await raceRows())[0] !== race10[0], `Right arrow: ${await raceMinute()}, the rows follow (${(await raceRows())[0]})`);
+    await page.keyboard.press('Home');
+    const race0 = await raceRows();
+    check((await raceMinute()) === 'MINUTE 0' && race0[1] === 'CS 0 0 = LEVEL', `Home: ${await raceMinute()} (${race0[1]})`);
+    const raceLast = Number(await page.locator('[data-race-slider]').getAttribute('max'));
+    for (let minute = 1; minute <= raceLast; minute += 1) {
+      await page.keyboard.press('ArrowRight');
+      raceTops.add(await raceTop());
+      raceCounts.add((await raceRows()).length);
+    }
+    const raceEnd = await raceRows();
+    check(/^MINUTE \d+ \(THE END\)$/.test(await raceMinute()) && raceEnd[0].startsWith('GOLD 11,382 '), `the last minute: ${await raceMinute()}, your gold is the scoreboard's (${raceEnd[0]})`);
+    check(raceTops.size === 1 && raceCounts.size === 1 && raceCounts.has(4), `through all ${raceLast} minutes the table never moved inside its section and its four rows stayed four (${raceTops.size} place, ${[...raceCounts].join('/')} rows)`);
+    check((await tabTo(page, '[data-race-measure="cs"]', 6)) > 0, 'Tab goes on to the keys that pick whose lead to follow');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+    const raceCs = await raceLine();
+    check(
+      (await pressed('[data-race-measure="cs"]')) === 'true' && (await pressed('[data-race-measure="gold"]')) === 'false' && raceCs !== raceGold && /CS/.test(raceCs),
+      `Space on [CS]: the key reads as pressed, gold's no longer, and the sentence follows: "${raceCs}"`,
+    );
+    check((await raceTop()) === [...raceTops][0], 'and the table is still where it was');
+    const turns = await rowsOf('[data-race-change]');
+    check(turns.length > 0 && turns.every((row) => /^\d+:00 · .+ TOOK THE LEAD/.test(row) && /(IN THE MINUTE BEFORE: |NOTHING STANDS OUT)/.test(row)), `each change of the lead says when, who took it and what had just happened (${turns[0] ?? 'none'})`);
+    check((await tabTo(page, '[data-race-go]', 6)) > 0, 'Tab goes on to a change\'s SEE MINUTE key');
+    const goTo = await page.evaluate(() => document.activeElement.getAttribute('data-race-go'));
+    await page.keyboard.press('Enter');
+    check((await raceMinute()).startsWith(`MINUTE ${goTo}`), `Enter: the scale goes to that minute (${await raceMinute()})`);
+    const raceNames = await page.locator('[data-chunk="review:race"]').evaluate((el) => /PLAYER \d|MOCK PLAYER/.test(el.innerText));
+    check(!raceNames, 'no player name in the race: you and a champion');
+    const raceIcons = await iconsIn(page, '[data-chunk="review:race"]');
+    check(raceIcons.boxes >= 3 && raceIcons.drawn === raceIcons.boxes && raceIcons.wrong.length === 0, `gold, CS and level carry their icons (${raceIcons.drawn} of ${raceIcons.boxes} drawn)`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with the race open');
+    if (SHOTS) await page.locator('[data-chunk="review:race"]').screenshot({ path: join(SHOTS, 'review-race-dark-1366.png') });
 
     console.log('2c. the second opening of the same game asks nobody');
     const KEPT = 'debaser.leaguebot.mock.reviews.v1';
@@ -672,6 +781,7 @@ async function drive() {
       await openTab(page, tab, ready);
       const across = await page.evaluate(() => document.documentElement.scrollWidth);
       check(across <= 390, `${tab.toUpperCase()}: no sideways scroll at 390 (page ${across} wide)`);
+      if (SHOTS && tab === 'stats') await page.screenshot({ path: join(SHOTS, 'stats-390.png'), fullPage: true });
     }
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-390.png'), fullPage: true });
     await openTab(page, 'time', '[data-time-numbers]');

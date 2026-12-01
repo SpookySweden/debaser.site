@@ -20,6 +20,7 @@ import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueSpans, { spanPlan } from './LeagueSpans';
 import StatLabel from './LeagueStat';
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
@@ -163,6 +164,7 @@ export default function LeagueStats({
     { id: 'overview', mark: String(all.games) },
     { id: 'form', mark: newestGames[0]?.id ?? '' },
     ...(before ? [{ id: 'lately', mark: String(recent.games + before.games) }] : []),
+    ...spanPlan(matches),
     ...(profile ? [{ id: 'lp', mark: String(lpPoints[lpPoints.length - 1]?.y ?? '') }] : []),
     ...(profile && profile.pastSeasons.length > 0 ? [{ id: 'seasons', mark: String(profile.pastSeasons.length) }] : []),
     { id: 'champions', mark: String(stats.champions.length) },
@@ -293,6 +295,8 @@ export default function LeagueStats({
               <div className="px-2 py-1">{toTop}</div>
             </Section>
           ) : null}
+
+          <LeagueSpans matches={matches} data={data} chunks={chunks} />
         </div>
 
         <div className="min-w-0 space-y-3">

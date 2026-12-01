@@ -116,7 +116,8 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 0 ICONS | Riot's icons on the stats | built (f1ffcae9) |
 | 1 THE WHOLE GAME (REVIEW) | 1 ALL TEN, MINUTE BY MINUTE · 2 YOUR DEATHS, ONE BY ONE · 3 WARDS · 4 FIGHTS & DAMAGE | built |
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
-| 3 COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS · 12 THE CHAMPION'S USUAL | planned |
+| 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
+| 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
 | 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | planned |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | planned |
 
@@ -235,16 +236,53 @@ kept build); `node scripts/drive-leaguebot-20.cjs --serve` step 4b (a real brows
 level, find, add, the refusal, GIVES, SAVE, COPY, a reload, WORTH, SIDE BY SIDE, TAKE OUT, LOAD, SPIKES, START FROM, a
 move, the two-press DELETE; nothing below the build moves when an item is added).
 
-### Push 3 · COMPARE
-9. **LANE RACE.** In REVIEW: you against your lane opponent at any minute, and the moments the lead changed hands with
-   what had just happened (a death, a back, a tower).
-10. **WINS AGAINST LOSSES.** On STATS: your own numbers split by result. Only stats with enough games on both sides;
-    the rest say FEW GAMES.
-11. **ANY TWO SPANS.** On STATS: you against yourself. The last 10 against the 10 before, this patch against last, one
-    champion against another, one lane against another.
+### Push 3 · COMPARE (two pushes: 3a reads only what the tab already holds; 3b brings the new route)
+**3a (built): features 9, 10 and 11.** Nothing new is asked of anyone: all three are worked out from the games STATS
+and REVIEW have already read. No new route, host, library or download, and nothing kept.
+9. **LANE RACE.** In REVIEW, a folded section above the whole game, for any game with a known lane opponent. One
+   sentence first, about the gold lead ("The gold lead changed hands 4 times: you held it at 12 of the game's 29 minute
+   marks, and you had it from 24:00 (you were 1,401 ahead at the end)."). Then a scale through the game (the browser's
+   own slider, opening at minute 10: arrows step, Home and End jump) with gold, CS, XP and level for you and for the
+   opponent's champion at that minute, and who is ahead in a sign and a word (▲ 24 AHEAD, ▼ 95 BEHIND, = LEVEL), never
+   colour alone. Then [GOLD] [CS] [XP] pick whose lead to follow: every minute the lead went to one of you, with what
+   happened in the minute before it (your deaths and kills, the opponent's kills and deaths away from you when the whole
+   game was read, a tower taken, and a trip back to base, known from your buys) or, when nothing did, a line saying it
+   came from the lane itself; each has a [ SEE MINUTE n ] key that moves the scale there. A lead counts from 100 gold,
+   3 CS or 100 XP apart (`RACE_FLOOR`): closer than that is nobody's lead, so two players a few gold apart do not
+   "change hands" every minute. Said on the page: there is one reading a minute, so a lead that came and went inside a
+   minute is not seen, and the opponent's trips to base are not known. The opponent is named by champion, never by
+   name.
+10. **WINS AGAINST LOSSES.** On STATS, a folded section: your own games split by result, ten numbers side by side (KDA,
+    kills, deaths and assists a game, CS, gold, damage and vision a minute, kill participation, minutes a game), each
+    row saying ▲ MORE, ▼ LESS or = SAME (never BETTER or WORSE: it shows what is different in the games you win). The
+    sentence names the widest gap for its size ("Your 58 wins against 40 losses: the widest gap is KDA, 4.00 in wins
+    and 1.45 in losses."). A number that rests on fewer than five games on either side (`FEW_GAMES`) is shown, with
+    both counts, but not compared: its row says FEW GAMES (3 AND 12).
+11. **ANY TWO SPANS** (on the page: YOU AGAINST YOURSELF). On STATS, a folded section: any two parts of your own games,
+    number by number. It opens on the last 10 against the 10 before. One key for each ready-made pair that the games
+    hold both halves of (LAST 10 AGAINST THE 10 BEFORE, THIS PATCH AGAINST LAST, your two most played champions, your
+    two most played lanes), and two pickers, FIRST and SECOND, listing every part: by recency, by patch, your eight
+    most played champions, each lane. Eleven rows (the ten above and win rate), each ▲ BETTER, ▼ WORSE or = SAME with
+    the size of the difference (fewer deaths is better; the length of a game is only MORE or LESS), or FEW GAMES. The
+    difference is of the two numbers as printed, so a row never says 0.1 between two numbers that read the same. The
+    sentence counts them ("THE LAST 10 (10 games) against THE 10 BEFORE (10 games): better in 9 of 11 numbers, worse
+    in 0."). Games under five minutes (remakes) are left out, as everywhere on STATS. The pair picked is not
+    remembered: it is back on the first pair after a reload or a change of tab.
+
+**Nothing moves unasked:** each table always has the same rows (ten, eleven, four); the column heads are fixed words
+(FIRST, SECOND), never a part's own name, which could wrap and push the rows down; each sentence's box already holds
+its longest form unseen. The race's list of lead changes, the one thing that changes length, comes last in its section.
+
+**Proof:** `npm run checks -- --only check-leaguebot-20-compare` (hand-worked numbers on made-up games: the race at a
+minute, the floor, each kind of "what had just happened", every span and ready-made pair, FEW GAMES, the rounding, the
+remake left out, both sentences, and the two sections and the race drawn); `node scripts/drive-leaguebot-20.cjs --serve`
+steps 1b and 2d (a real browser on mock data, by keyboard alone: the pair keys, the SECOND picker down to a part with
+two games, the race's scale through every minute, the lead keys, a SEE MINUTE key; no table moves inside its section).
+
+**3b (planned): feature 12 and the route.**
 12. **THE CHAMPION'S USUAL.** On TIME and REVIEW: a third column beside your numbers at a minute, what players of that
     champion, lane and rank usually have. Pick the rank. A new route, `/api/leaguebot/champion-minutes` (mock and real),
-    kept per patch.
+    kept per patch. With it: the champion's usual curve for BUILD's SPIKES, and OP.GG's damage split for REVIEW.
 
 ### Push 4 · OPPONENTS
 13. **MATCHUP NOTEBOOK.** Write a short note of your own against any enemy champion. It comes back by itself on LIVE

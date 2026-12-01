@@ -25,6 +25,7 @@ import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueLaneRace, { racePlan } from './LeagueLaneRace';
 import StatLabel from './LeagueStat';
 import LeagueWholeGame, { wholePlan } from './LeagueWholeGame';
 import { explain } from '../lib/ui/explain';
@@ -156,6 +157,7 @@ function Detail({
       ...(showLane ? [{ id: 'lane', mark: String(marks.length) }] : []),
       { id: 'build', mark: String(later.length) },
       { id: 'timeline', mark: String(review.events.length) },
+      ...racePlan(review),
       ...wholePlan(review),
     ],
     ['advice'],
@@ -340,6 +342,7 @@ function Detail({
         </div>
       </div>
 
+      <LeagueLaneRace key={review.id} review={review} data={data} chunks={chunks} />
       <LeagueWholeGame review={review} data={data} chunks={chunks} />
     </div>
   );
