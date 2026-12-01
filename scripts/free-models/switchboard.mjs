@@ -43,6 +43,12 @@ const REVIEW_MS = 240_000;
 const REVIEW_MOST_CHARS = 200_000;
 /** A longer read than this goes to Gemini first (SPEC: long multi-file reads), when it may leave the house. */
 export const LONG_TOKENS = 10_000;
+/** The jobs that read, explain or answer (not draft): Gemini first for them when they may leave the house (Luke, 2026-12-01). */
+export const READING = ['explain', 'summarise', 'question'];
+/** Google's own tool on a routine read: short, so a slow answer leaves room for the PC's model within the 240 s. */
+const AGY_READ_MS = 80_000;
+/** One that gives no answer on a routine read is left alone this long, so a hung route does not tax every read. */
+const AGY_READ_REST_S = 600;
 /**
  * A big ask (R1130-75 step 3): over this, Gemini gets 40 s instead of 60 (its slowest good answer over 5,500 tokens in the
  * ledger by 2026-11-30 took 34.8 s; one hung the full 60), and a host it cannot fit (Groq) is passed over without a ledger
@@ -303,7 +309,15 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const started = Date.now();
       const tried = [];
 
-      const order = estTokens > LONG_TOKENS && !secondLook(kind) ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
+      // Luke, 2026-12-01 (fleet rules): his Gemini first for the reading jobs that may leave the house, then the PC's model, then the others.
+      // The idle filler's own calls stay as they were (they would spend the day these now share); what may not leave is never offered to a host.
+      const reading = READING.includes(kind) && seen.privacy === 'outside-ok' && caller !== 'filler';
+      const google = agy ? ['agy', 'gemini'] : ['gemini'];
+      const order = reading
+        ? [...google, 'local', ...chain.filter((name) => name !== 'gemini' && name !== 'local')]
+        : estTokens > LONG_TOKENS && !secondLook(kind)
+          ? ['gemini', ...chain.filter((name) => name !== 'gemini')]
+          : chain;
       /** The provider if it may be asked now; else null, with the reason put in `tried`. */
       const usable = (name) => {
         const provider = secondLook(kind) && name === 'gemini' ? reviewer : name === 'agy' ? agy : byName.get(name);
@@ -339,7 +353,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
         const at = Date.now();
         const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
         try {
-          const budget = Math.min(maxMs ?? (name === 'agy' ? AGY_MS : secondLook(kind) ? REVIEW_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
+          const budget = Math.min(maxMs ?? (name === 'agy' ? (secondLook(kind) ? AGY_MS : AGY_READ_MS) : secondLook(kind) ? REVIEW_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
           const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens, signal });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
           if (!claim()) throw new Skip('called off: the other answered first');
@@ -355,6 +369,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           // Not for a review: its models are its own, and their limit must not take Gemini from the code map.
           // Google's own tool is a name of its own: signed out, it is left alone for a while.
           if (error instanceof Skip && error.forSeconds > 0 && (!secondLook(kind) || name === 'agy')) state.block(name, error.forSeconds, why);
+          else if (name === 'agy' && !secondLook(kind) && /^no answer in/.test(why)) state.block(name, AGY_READ_REST_S, why);
           state.record({ ...entry, ok: false, seconds: Math.round((Date.now() - at) / 100) / 10, why });
           tried.push({ provider: name, why });
           return null;
@@ -367,11 +382,17 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       if (race && estTokens <= LONG_TOKENS) {
         const pair = [];
         let next = 0;
+        // Google's own tool and the free key are one leg: the key is not raced against its own tool (it stays behind it).
+        const leg = (name) => (name === 'agy' ? 'gemini' : name);
+        const passed = new Set();
         for (; next < order.length && pair.length < 2; next += 1) {
+          if (pair.some(([name]) => leg(name) === leg(order[next]))) continue;
+          passed.add(order[next]);
           const provider = usable(order[next]);
           if (provider) pair.push([order[next], provider]);
         }
-        rest = pair.length === 2 ? order.slice(next) : [...pair.map(([name]) => name), ...order.slice(next)];
+        const behind = order.filter((name, index) => index >= next || (!passed.has(name) && !pair.some(([taken]) => taken === name)));
+        rest = pair.length === 2 ? behind : [...pair.map(([name]) => name), ...behind];
         if (pair.length === 2) {
           const calls = pair.map(() => new AbortController());
           let won = false;

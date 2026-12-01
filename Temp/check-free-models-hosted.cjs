@@ -148,7 +148,7 @@ async function main() {
     return seenOrder;
   };
   const reading = await Promise.all(['explain', 'summarise', 'question'].map(orderOf));
-  ok('explain, summarise and question ask local, then OpenRouter', reading.every((o) => o[0] === 'local' && o[1] === 'openrouter' && o.length === 5), reading.map((o) => o.join('>')).join(' | '));
+  ok('explain, summarise and question that may leave ask Gemini, then local, then OpenRouter (Luke, 2026-12-01)', reading.every((o) => o[0] === 'gemini' && o[1] === 'local' && o[2] === 'openrouter' && o.length === 5), reading.map((o) => o.join('>')).join(' | '));
   const drafting = await orderOf('code');
   ok('code drafting keeps its own order (Ollama Cloud first)', drafting[0] === 'ollama-cloud', drafting.join('>'));
   // The daily request counter: every request sent counts; past the day's number nothing more is sent.
@@ -257,7 +257,63 @@ async function main() {
   await board.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok' });
   await board.ask('explain', { text: 'word '.repeat(20_000), privacy: 'outside-ok' });
   await board.ask('explain', { text: 'word '.repeat(20_000) });
-  ok('short reads stay local, long ones go to Gemini, private ones stay home', asked.join() === 'local,gemini,local', asked.join());
+  ok('reads that may leave go to Gemini, private ones stay home', asked.join() === 'gemini,gemini,local', asked.join());
+
+  // Luke, 2026-12-01 (fleet rules): "also make it start using my direct gemini for extra, and when we start to get low, use the local model on the pc
+  // again too"; "Low on what?": "Claude's weekly limit". A reading job that MAY leave the house asks Google's tool (agy, where its route is on),
+  // then the free Gemini key, then the PC's model; what may not leave, the idle filler's own map and drafting stay as they were.
+  {
+    const { Skip } = await load('providers.mjs');
+    const went = [];
+    let heldBy = null;
+    const fakeOf = (name, outside) => ({ name, outside, available: () => (heldBy === name ? 'held for the day' : null), ask: async () => { went.push(name); return { text: 'x', model: 'm', tokensIn: 100, tokensOut: 10 }; } });
+    const allOf = () => [fakeOf('local', false), fakeOf('gemini', true), fakeOf('openrouter', true), fakeOf('agy', true)];
+    const rowsOf = [];
+    const stateOf = { record: (row) => rowsOf.push(row), blocked: () => null, block() {} };
+    const boardOf = (more = {}) => makeSwitchboard({ secrets: [], providers: allOf(), state: stateOf, agyRoute: false, ...more });
+    const said = async (b, kind, more = {}) => { went.length = 0; const answer = await b.ask(kind, { text: 'word '.repeat(20), privacy: 'outside-ok', ...more }); return { answer, went: went.join() }; };
+    for (const kind of ['explain', 'summarise', 'question']) {
+      const first = await said(boardOf(), kind);
+      ok(`a ${kind} that may leave asks Gemini first`, first.answer.ok && first.went === 'gemini' && first.answer.provider === 'gemini', first.went);
+      const withAgy = await said(boardOf({ agyRoute: true }), kind);
+      ok(`a ${kind} asks Google's own tool first where its route is on, the free key behind it`, withAgy.went === 'agy', withAgy.went);
+    }
+    heldBy = 'gemini';
+    const held = await said(boardOf(), 'explain');
+    ok('Gemini held (a hold, the ceiling, a refusal or a bench): the PC\'s model answers', held.answer.ok && held.went === 'local' && held.answer.provider === 'local', held.went);
+    const heldAgy = await said(boardOf({ agyRoute: true }), 'explain');
+    ok('Google\'s tool answering and the key held: still the tool, once', heldAgy.went === 'agy', heldAgy.went);
+    heldBy = null;
+    const failAgy = boardOf({ agyRoute: true, providers: [fakeOf('local', false), fakeOf('gemini', true), { ...fakeOf('agy', true), ask: async () => { went.push('agy'); throw new Skip('no answer in 80 s'); } }] });
+    const afterAgy = await said(failAgy, 'explain');
+    ok('Google\'s tool failing: the free key next, then the PC', afterAgy.went === 'agy,gemini', afterAgy.went);
+    const rested = [];
+    const restBoard = makeSwitchboard({ secrets: [], agyRoute: true, providers: [fakeOf('local', false), fakeOf('gemini', true), { ...fakeOf('agy', true), ask: async () => { throw new Skip('no answer in 80 s'); } }], state: { record() {}, blocked: () => null, block: (name, seconds) => rested.push([name, seconds]) } });
+    await said(restBoard, 'explain');
+    ok('a Google tool that gave no answer on a routine read is left alone for 10 minutes, not asked again by the next read', rested.length === 1 && rested[0][0] === 'agy' && rested[0][1] === 600, JSON.stringify(rested));
+    const down = boardOf({ providers: [fakeOf('local', false), { ...fakeOf('gemini', true), ask: async () => { went.push('gemini'); throw new Skip('busy'); } }, fakeOf('openrouter', true)] });
+    const afterGemini = await said(down, 'explain');
+    ok('Gemini failing: the PC\'s model before the other hosts', afterGemini.went === 'gemini,local', afterGemini.went);
+    // What may not leave never asks Gemini or Google's tool, even asked to.
+    const homeOnly = await said(boardOf({ agyRoute: true }), 'explain', { privacy: undefined });
+    ok('a local-only job never asks Gemini or Google\'s tool', homeOnly.went === 'local' && homeOnly.answer.ok, homeOnly.went);
+    const stricter = await said(boardOf({ agyRoute: true }), 'explain', { privacy: 'local-only' });
+    ok('and a caller who says local-only is kept home', stricter.went === 'local', stricter.went);
+    // The filler's own map calls and drafting stay as they were: they would spend the day the reading jobs now share.
+    process.env.FM_CALLER = 'filler';
+    const filler = await said(boardOf({ agyRoute: true }), 'explain');
+    delete process.env.FM_CALLER;
+    ok('the idle filler\'s calls keep the PC first', filler.went === 'local', filler.went);
+    const drafted = await said(boardOf(), 'code');
+    ok('drafting never asks Google\'s tool', !(await said(boardOf({ agyRoute: true }), 'code')).went.includes('agy') && drafted.answer.ok);
+    // Interactive: the race has Google as one leg (its tool or its key, not both) against the PC.
+    const raceWent = [];
+    const legs = (name, outside) => ({ name, outside, available: () => null, ask: async () => { raceWent.push(name); await new Promise((done) => setTimeout(done, 20)); return { text: 'x', model: name, tokensIn: 1, tokensOut: 1 }; } });
+    const raceBoard = makeSwitchboard({ secrets: [], providers: [legs('local', false), legs('gemini', true), legs('agy', true), legs('openrouter', true)], state: stateOf, agyRoute: true });
+    await raceBoard.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok', race: true });
+    ok('raced: Google is one leg and the PC the other; the key is not raced against its own tool', raceWent.sort().join() === 'agy,local', raceWent.join());
+    ok('the ledger says which answered, with the saving', rowsOf.some((row) => row.provider === 'gemini' && row.ok && row.savedClaudeTokens === 90));
+  }
 
   server.closeAllConnections();
   server.close();

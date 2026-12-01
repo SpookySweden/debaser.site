@@ -17,6 +17,8 @@
  *                                          database content), with a commit's program code when one is given (R1201-16).
  *                                          The same gate, route and time as review; SERVER only, one at a time; the answer
  *                                          is also saved under I:\DEBASER\sessions\gemini. A draft: never commits or edits.
+ * Order (Luke, 2026-12-01): explain, summarise and question that may leave the house ask Gemini first (Google's own tool where
+ * AGY_ROUTE is on, then the free key), then the gaming PC's model, then the other hosts; anything that may not leave stays on the PC.
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */

@@ -383,7 +383,12 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   ok('its own day\'s share, after which step A answers', answer.ok && calls.join() === 'gemini', calls.join());
   calls.length = 0;
   answer = await board({ agyRoute: true }).ask('explain', { text: 'words', privacy: 'outside-ok' });
-  ok('no other job is ever given to it', !calls.includes('agy'), calls.join());
+  // Luke, 2026-12-01: his Gemini for extra: a reading job that may leave goes to it first; drafting and local-only work never do.
+  ok('a reading job that may leave is given to it first', calls.join() === 'agy', calls.join());
+  calls.length = 0;
+  await board({ agyRoute: true }).ask('explain', { text: 'words' });
+  await board({ agyRoute: true }).ask('code', { text: 'words', privacy: 'outside-ok' });
+  ok('drafting and local-only work are never given to it', !calls.includes('agy'), calls.join());
 
   drop(base);
   console.log(`free models agy: ${passed} passed, ${failed} failed`);

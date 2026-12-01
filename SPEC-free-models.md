@@ -86,6 +86,15 @@ did and what it saved (the ledger has the numbers).
   jobs go local -> openrouter -> groq -> ollama-cloud -> gemini; a 429 benches one model, not its host; OpenRouter's
   requests are counted against its 1,000 a day; over 5,500 tokens Groq is passed over and Gemini gets 40 s; `fm_explain`
   races the first two (asks of 10,000 tokens or fewer).
+  Since 2026-12-01 (fleet rules; Luke: "also make it start using my direct gemini for extra, and when we start to get low, use
+  the local model on the pc again too"; asked "Low on what?": "Claude's weekly limit"): an explain, summarise or question that
+  MAY leave the house (privacy `outside-ok`) asks Gemini first: Google's own tool where its route is on (AGY_ROUTE, SERVER
+  only, 80 s on a routine read, left alone 10 minutes after one that gives no answer), then the free Gemini key, then the
+  gaming PC's model (when Gemini is held: its daily ceiling, `gemini-hold.json`, a refusal, a bench in `limits.json`, or
+  an answer that failed), then OpenRouter, Groq and Ollama Cloud as before. In the `fm_explain` race Google is one leg and the
+  PC's model the other. Unchanged: a job that may not leave stays on the PC, the guard, the daily ceiling, the never-paid rule,
+  drafting (`code`), and the idle filler's own calls (its code map and tagging keep the PC first, so they do not spend the
+  Gemini day these reads now share). Check: `node Temp/check-free-models-hosted.cjs`.
 - **Privacy classes**: `outside-ok` = repository code and docs only, never `.env*`, never anything a secret scanner flags.
   `local-only` = anything from the database (lore pages, posts, MEDIA items, people), logs with addresses, Luke's notes.
   The switchboard refuses to send `local-only` work outside, whatever the caller says.
