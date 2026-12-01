@@ -113,32 +113,74 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 
 | Push | Features | State |
 |---|---|---|
-| 0 ICONS | Riot's icons on the stats | building |
-| 1 THE WHOLE GAME (REVIEW) | 1 ALL TEN, MINUTE BY MINUTE · 2 DEATHS, ONE BY ONE · 3 WARDS · 4 DAMAGE & FIGHTS | next |
+| 0 ICONS | Riot's icons on the stats | built (f1ffcae9) |
+| 1 THE WHOLE GAME (REVIEW) | 1 ALL TEN, MINUTE BY MINUTE · 2 YOUR DEATHS, ONE BY ONE · 3 WARDS · 4 FIGHTS & DAMAGE | built |
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | planned |
 | 3 COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS · 12 THE CHAMPION'S USUAL | planned |
 | 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | planned |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | planned |
 
 ### Push 1 · THE WHOLE GAME (REVIEW)
-The U.GG ask is widened for REVIEW only. A finished game never changes: a second opening of the same REVIEW does not ask
-U.GG again (the push's lines say what keeps it and for how long; where nothing does today, it is kept in the visitor's
-own browser, never on SERVER's disk).
-1. **ALL TEN, MINUTE BY MINUTE.** A folded table. Pick a minute with the slider TIME uses; all ten players line up with
-   gold, level, CS and damage at that minute; sort by GOLD, XP, CS, DAMAGE or DAMAGE TAKEN. Headline: who was furthest
-   ahead at that minute.
-2. **DEATHS, ONE BY ONE.** Each of your deaths as a line you can open: the minute, the place in words ("river, by the
-   dragon pit"), who killed you and how many helped, your gold and level against the killer's, the gold in your pocket,
-   and "about n of your team near" (about: positions come once a minute). Headline in words, such as how many of the
-   deaths were outnumbered.
-3. **WARDS.** Your wards by kind and by phase (before 10, 10 to 20, after 20), control wards, enemy wards you cleared,
-   against your lane opponent. Says plainly that the source gives no ward places.
-4. **DAMAGE & FIGHTS.** Damage dealt and taken minute by minute, your share of the team's, the minutes where it jumped,
-   and, when OP.GG's row for the same game is found, the split (physical, magic, true) and damage to towers and
-   objectives.
+Four new sections under an opened game on REVIEW, each one sentence first and the rest behind its fold, with the
+game's own TIMELINE now saying which dragon and which tower ("DRAGON (HEXTECH) TAKEN BY THEIR TEAM", "TOWER (OUTER, TOP
+LANE) ...") and the TEAMS line counting inhibitors.
+1. **ALL TEN, MINUTE BY MINUTE.** A scale (the browser's own slider: arrows step a minute, Home and End go to the start
+   and the end) with keys for minutes 5, 10, 15 ... and the end. All ten players line up at that minute with level,
+   gold, XP, CS, all damage and damage taken; five keys put them in order of any of those. The sentence says who had
+   the most and where you stood ("You were 7th of ten with 5,223"), or who was level when nobody had the most (at 0:00
+   everyone has the same gold: "all ten were level on gold: 500 each"). It opens at minute 15, most gold first. The
+   sentence's box is always as tall as the longest sentences this game can say (they lie unseen in the same box), at
+   any width and text size, so the scale never moves while you move it. The last row is the end of the game: its
+   numbers are the scoreboards', and a kill in the part-minute after the last whole minute counts in it.
+2. **YOUR DEATHS, ONE BY ONE.** Each death: the time, the place in words ("the river, top side", from
+   `zones.ts`), who killed you and who helped, your level and gold against the killer's at the minute mark before,
+   about how much gold you had not yet spent, about how many teammates were near, and OUTNUMBERED when more of theirs
+   took part than you had near. The sentence counts the outnumbered ones.
+3. **WARDS.** Yours by kind (trinket, sight, control), wards you cleared, and how many in each phase (0 to 10, 10 to
+   20, after 20), beside your lane opponent's. Says plainly that U.GG gives no ward places.
+4. **FIGHTS & DAMAGE.** The damage you took in each minute as a chart, your damage to champions and your share of your
+   team's, and your fights: the minutes you took the most, got a kill, helped with one or died.
 
-The mock game is one recorded full answer with made-up names and no real identifier of the game or its players left in
-it (match id, player ids, any icon id that singles someone out are replaced).
+**What "about" means, said on the page:** U.GG samples each player once a minute. Who was near comes from where each
+player stood at the nearest minute mark (`NEAR` in `whole-game.ts`). Unspent gold is what you had earned at the minute
+mark before, less what your items had cost by the death itself; selling is not in the data, so it runs a little low,
+never high.
+
+**Found while building (2026-12-01):** U.GG's per-minute "damage to champions" is in fact ALL damage (minions and
+monsters too): its last row is several times the scoreboard's number for the same player. So the page calls it ALL
+DAMAGE, and damage to champions alone stays where it is exact, on the scoreboards. Gold, level, CS and damage taken at
+the last row equal the scoreboards for all ten players (the check proves it on the recorded game, which is also what
+proves each minute row was matched to the right player).
+
+**Not built: the damage split** (physical, magic, true; damage to towers and objectives) from OP.GG's row for the same
+game. OP.GG's game ids are not Riot's, so the row has to be matched by start time and champion; it is put off to push
+3, where OP.GG's rows are read anyway.
+
+**Two asks, not one.** TIME opens ten games at a time through the same look-up and needs none of this, and so do the
+top players' games: they keep the light ask, word for word as it was (`REVIEW_QUERY`). REVIEW alone sends the wide one
+(`WHOLE_REVIEW_QUERY`, `/api/leaguebot/match?...&whole=1`, mapped by `sources/review-whole.ts`). U.GG's own score of a
+player (`performanceScore`, `carryPercentage`) is never asked for and never comes out, even from an answer that
+carries it.
+
+**A second opening asks nobody** (the coordinator's condition 4). A finished game never changes. The last
+`REVIEWS_KEPT` (6) games opened on REVIEW are kept in the visitor's own browser (`review-store.ts`, key
+`debaser.leaguebot.reviews.v1`), with no end date; the oldest goes when a seventh comes in, and a browser with no room
+keeps fewer or none and still shows the game. Only an answer that carries the whole game is kept, so a thin one (U.GG
+left a part out) is asked for again next time. Opening a kept game asks neither LEAGUEBOT's server nor U.GG. Apart from
+that, the server keeps a game it has read for 24 hours in memory (`KEEP.match` in `cache.ts`, gone at each rebuild)
+under its own key, so two visitors opening the same game cost U.GG one ask. Nothing is written to SERVER's disk or the
+database.
+
+**The mock game** is one recorded wide answer (`fixtures/ugg-match-whole.json`) with all ten players renamed and the
+match id replaced, and that answer through the mapper (`fixtures/match-review-whole.json`). The maker refuses to write
+while any original name or the match id is left ("originals checked 11, left 0"); the check proves every name anywhere
+in the recorded answer is one of the ten made-up ones.
+
+**Proof:** `npm run checks -- --only check-leaguebot-20-whole` (the two asks; the recorded game's numbers against its
+own scoreboards; a small made-up game worked by hand; places in words; the light answer unchanged; the store; the four
+sections on screen); `node scripts/drive-leaguebot-20.cjs --serve` steps 2b and 2c (a real browser on mock data, by
+keyboard: Tab reaches the scale, arrows, Home, End, the minute keys and the order keys work, the scale never moves, and
+a second opening shows the kept copy).
 
 ### Push 2 · BUILD (a new tab)
 5. **BUILD PLANNER.** Pick a champion, a level (slider) and up to six items from a searchable list with Riot's icons.

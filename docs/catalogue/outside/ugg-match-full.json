@@ -1,0 +1,23 @@
+{
+  "id": "ugg-match-full",
+  "name": "U.GG match, the wide ask",
+  "kind": "service",
+  "url": "https://u.gg/api",
+  "what": "One finished game in full from the same keyless U.GG endpoint LEAGUEBOT already reads: every player's gold, XP, level, CS, damage and place once a minute, every kill with its place and who helped, every ward with its kind, every dragon by kind and every tower by lane.",
+  "licence": "n/a",
+  "maintenance": "U.GG's own site endpoint; unofficial, can change without notice",
+  "stackFit": "plain fetch from the server route; no key, no install",
+  "integrate": "app/lib/leaguebot/sources/review.ts (WHOLE_REVIEW_QUERY) and sources/review-whole.ts (the mapper); /api/leaguebot/match?whole=1; only REVIEW asks it, TIME and the top players keep the light ask",
+  "status": "integrated",
+  "areas": [
+    "leaguebot"
+  ],
+  "usedIn": [
+    "app/lib/leaguebot/sources/review.ts",
+    "app/lib/leaguebot/sources/review-whole.ts",
+    "app/api/leaguebot/match/route.ts"
+  ],
+  "notes": "R1201-20 push 1. Found 2026-12-01: its per-minute totalDamageDoneToChampions is ALL damage (minions and monsters too), so the page says ALL DAMAGE; damage taken, gold, level and CS match the scoreboards exactly. Wards and monster kills carry no place. Its performanceScore and carryPercentage are never asked for: LEAGUEBOT shows no rating of a player. A fallback: when the wide answer is missing a part, REVIEW shows the game as before without the four new sections.",
+  "checked": "2026-12-01",
+  "licenceClass": "n/a"
+}

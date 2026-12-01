@@ -28,9 +28,32 @@ export type ReviewPlayer = {
   keystone: number | null;
 };
 
-export type ReviewTeam = { team: 100 | 200; kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; bans: number[] };
+export type ReviewTeam = { team: 100 | 200; kills: number; gold: number; towers: number; dragons: number; barons: number; heralds: number; bans: number[]; inhibitors?: number };
 
-export type ReviewEvent = { atSec: number; kind: 'death' | 'kill' | 'dragon' | 'grubs' | 'herald' | 'baron' | 'tower'; team: 100 | 200 | null; championId: number | null };
+/** `detail` (SPEC-leaguebot-20.md, push 1): a dragon's kind (`hextech`), a tower's tier and lane (`outer, bottom lane`). */
+export type ReviewEvent = { atSec: number; kind: 'death' | 'kill' | 'dragon' | 'grubs' | 'herald' | 'baron' | 'tower' | 'inhibitor'; team: 100 | 200 | null; championId: number | null; detail?: string };
+
+/**
+ * One player at one minute mark (SPEC-leaguebot-20.md, push 1). U.GG samples each player once a minute: everything is
+ * the total so far, and `x`, `y` are where they stood at that moment (Summoner's Rift, 0 to about 14,800).
+ */
+export type PlayerMinute = { gold: number; xp: number; cs: number; level: number; damage: number; taken: number; x: number | null; y: number | null };
+
+export type WardKind = 'trinket' | 'sight' | 'control' | 'other';
+
+/** A kill, by anyone. Players are positions in `MatchReview.players`; `killer` is null for an execution. */
+export type ReviewKill = { atSec: number; killer: number | null; victim: number; helpers: number[]; x: number | null; y: number | null };
+
+/** A ward placed, or (`cleared`) one of the other team's destroyed. The source gives no place for either. */
+export type ReviewWard = { atSec: number; player: number; kind: WardKind; cleared: boolean };
+
+/** The whole game, all ten players (push 1). Absent when U.GG's answer carried no per-player minutes. */
+export type WholeGame = {
+  /** `minutes[m][i]` is `players[i]` at minute `m` (the last row is the end of the game). */
+  minutes: PlayerMinute[][];
+  kills: ReviewKill[];
+  wards: ReviewWard[];
+};
 
 export type MatchReview = {
   id: string;
@@ -53,4 +76,6 @@ export type MatchReview = {
   events: ReviewEvent[];
   /** Wards you placed. */
   wardsPlaced: number;
+  /** All ten players each minute, every kill and every ward (push 1); absent in an older or thinner answer. */
+  whole?: WholeGame;
 };

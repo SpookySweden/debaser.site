@@ -18,6 +18,7 @@ import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
 import lpUgg from './lp-ugg.json';
 import matchReview from './match-review.json';
+import matchReviewWhole from './match-review-whole.json';
 import matchupGuide from './matchup-guide.json';
 import matches from './player-matches.json';
 
@@ -95,10 +96,13 @@ export async function mockMatchup(lane: Lane, mine: number, theirs: number): Pro
   return { ...(matchupGuide as MatchupGuide), lane, myChampionId: mine, opponentChampionId: theirs };
 }
 
-/** A recorded game in full (renamed), opened for any game on the mock site. */
-export async function mockReview(id: RiotId, matchId: string): Promise<MatchReview> {
+/**
+ * A recorded game in full (renamed), opened for any game on the mock site. `whole` is REVIEW's ask: another recorded
+ * game, with every player's minutes, every kill with its place and every ward (SPEC-leaguebot-20.md, push 1).
+ */
+export async function mockReview(id: RiotId, matchId: string, whole = false): Promise<MatchReview> {
   await new Promise((resolve) => setTimeout(resolve, 250));
-  const review = matchReview as MatchReview;
+  const review = (whole ? matchReviewWhole : matchReview) as MatchReview;
   const swap = <T extends { name: string; tag: string }>(p: T): T => (p.name === 'MOCK PLAYER' ? { ...p, name: id.name, tag: id.tag } : p);
   return { ...review, id: matchId, me: swap(review.me), players: review.players.map(swap) };
 }

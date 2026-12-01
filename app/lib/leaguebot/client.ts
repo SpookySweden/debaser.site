@@ -11,6 +11,7 @@ import type { RegionId } from './regions';
 import type { RiotId } from './riot-id';
 import type { LiveAnswer, MatchupGuide } from './live-types';
 import type { MatchReview } from './review-types';
+import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough } from './review-store';
 import type { PairAdvice } from './advice-notes';
 import type { TopPlayersAnswer } from './top-players-answer';
 import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
@@ -52,12 +53,23 @@ export async function lookUpMatchup(lane: Lane, mine: number, theirs: number): P
   return getAnswer<MatchupGuide>('/api/leaguebot/matchup', { lane, mine: String(mine), theirs: String(theirs) });
 }
 
-export async function lookUpReview(id: RiotId, region: RegionId, matchId: string, version: string): Promise<MatchReview> {
-  if (LEAGUEBOT_DATA_SOURCE === 'mock') {
-    const { mockReview } = await import('./fixtures/mock-answers');
-    return mockReview(id, matchId);
-  }
-  return getAnswer<MatchReview>('/api/leaguebot/match', { region, name: id.name, tag: id.tag, match: matchId, version });
+/**
+ * One finished game. `whole` is REVIEW's ask: the game minute by minute for all ten (SPEC-leaguebot-20.md, push 1). A
+ * finished game never changes, so a whole answer is kept in this browser (`review-store.ts`) and the second opening of
+ * the same game asks nobody. TIME opens ten games at a time and needs only the light answer: it asks without `whole`
+ * and keeps nothing.
+ */
+export async function lookUpReview(id: RiotId, region: RegionId, matchId: string, version: string, whole = false): Promise<MatchReview> {
+  const mock = LEAGUEBOT_DATA_SOURCE === 'mock';
+  const ask = async (): Promise<MatchReview> => {
+    if (mock) {
+      const { mockReview } = await import('./fixtures/mock-answers');
+      return mockReview(id, matchId, whole);
+    }
+    return getAnswer<MatchReview>('/api/leaguebot/match', { region, name: id.name, tag: id.tag, match: matchId, version, ...(whole ? { whole: '1' } : {}) });
+  };
+  if (!whole) return ask();
+  return reviewThrough(browserStorage(), mock ? MOCK_REVIEWS_KEY : REVIEWS_KEY, reviewKey(region, id.name, id.tag, matchId), ask, (review) => review.whole !== undefined);
 }
 
 export async function lookUpPlayer(id: RiotId, region: RegionId, refresh = false): Promise<PlayerAnswer> {

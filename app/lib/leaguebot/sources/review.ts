@@ -2,12 +2,18 @@
  * One finished game in detail (SPEC-leaguebot.md, phase 3), from U.GG's site API: gold, CS and XP against the lane opponent
  * each minute, the items bought and the skill order, every kill and objective, and all ten scoreboards. U.GG alone has the
  * minute-by-minute frames, so there is no fallback: the window says so when it doesn't answer. Server-side only.
+ *
+ * Two asks (SPEC-leaguebot-20.md, push 1). The light one is what TIME opens ten games with and what the top players'
+ * games are read with: it is unchanged. The whole one is REVIEW's: the same, plus all ten players each minute, every
+ * kill's place and helpers, the wards by kind, dragon kinds, tower tiers and inhibitors (`review-whole.ts`). An answer
+ * to the light ask maps exactly as it always did.
  */
 
 import type { FetchLike } from '../../web/safe-fetch';
 import type { Region } from '../regions';
 import { sameRiotId, type RiotId } from '../riot-id';
 import type { MatchReview, ReviewEvent, ReviewFrame, ReviewPlayer, ReviewTeam } from '../review-types';
+import { buildingTaker, eventDetail, pidMap, toWhole, WHOLE_METRICS, WHOLE_TIMELINE } from './review-whole';
 import { uggLane, uggQuery } from './ugg';
 
 type Json = Record<string, unknown>;
@@ -17,14 +23,20 @@ const arr = (value: unknown): Json[] => (Array.isArray(value) ? (value as Json[]
 const nums = (value: unknown): number[] => (Array.isArray(value) ? value.filter((v): v is number => typeof v === 'number') : []);
 
 const FRAME = 'timestamp youValue oppValue';
-const QUERY = `query($r:String!,$n:String!,$t:String!,$id:String!,$v:String!){ match(regionId:$r,riotUserName:$n,riotTagLine:$t,matchId:$id,version:$v){ winningTeam
+const TEAM = 'kills gold towerKills dragonKills baronKills riftHeraldKills bans';
+const TIMELINE = 'eventType timestamp riotUserName riotTagLine victimRiotUserName victimRiotTagLine monsterType buildingType teamId';
+const query = (whole: boolean) => `query($r:String!,$n:String!,$t:String!,$id:String!,$v:String!){ match(regionId:$r,riotUserName:$n,riotTagLine:$t,matchId:$id,version:$v){ winningTeam
  matchSummary { matchDuration }
  historicalData { csDifferenceFrames { ${FRAME} } goldDifferenceFrames { ${FRAME} } xpDifferenceFrames { ${FRAME} }
   itemPath { itemId timestamp type } skillPath runes primaryStyle subStyle
-  teamOneOverview { kills gold towerKills dragonKills baronKills riftHeraldKills bans } teamTwoOverview { kills gold towerKills dragonKills baronKills riftHeraldKills bans }
-  postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs gold damage damageTaken visionScore wardsPlaced level items summonerSpells keystone }
-  timelineData { eventType timestamp riotUserName riotTagLine victimRiotUserName victimRiotTagLine monsterType buildingType teamId }
+  teamOneOverview { ${TEAM}${whole ? ' inhibitorKills' : ''} } teamTwoOverview { ${TEAM}${whole ? ' inhibitorKills' : ''} }
+  postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs gold damage damageTaken visionScore wardsPlaced level items summonerSpells keystone }${whole ? `\n  ${WHOLE_METRICS}` : ''}
+  timelineData { ${TIMELINE}${whole ? ` ${WHOLE_TIMELINE}` : ''} }
  } } }`;
+/** The light ask (TIME's ten games, the top players' games). Exported for the checks. */
+export const REVIEW_QUERY = query(false);
+/** REVIEW's ask: the light one and the whole game. Exported for the checks. */
+export const WHOLE_REVIEW_QUERY = query(true);
 
 const SKILL = ['', 'Q', 'W', 'E', 'R'];
 const MONSTER: Record<string, ReviewEvent['kind']> = { dragon: 'dragon', horde: 'grubs', riftherald: 'herald', baron_nashor: 'baron', baron: 'baron' };
@@ -53,7 +65,9 @@ function toPlayer(p: Json): ReviewPlayer {
 }
 
 function toTeam(t: Json, team: 100 | 200): ReviewTeam {
-  return { team, kills: num(t.kills), gold: num(t.gold), towers: num(t.towerKills), dragons: num(t.dragonKills), barons: num(t.baronKills), heralds: num(t.riftHeraldKills), bans: nums(t.bans) };
+  const base: ReviewTeam = { team, kills: num(t.kills), gold: num(t.gold), towers: num(t.towerKills), dragons: num(t.dragonKills), barons: num(t.baronKills), heralds: num(t.riftHeraldKills), bans: nums(t.bans) };
+  // Only the whole ask carries inhibitors.
+  return typeof t.inhibitorKills === 'number' ? { ...base, inhibitors: t.inhibitorKills } : base;
 }
 
 /** U.GG's match answer in LEAGUEBOT's shape. Exported for the checks. */
@@ -81,6 +95,14 @@ export function toReview(data: Json, id: RiotId, matchId: string): MatchReview |
   take(h.csDifferenceFrames, 'cs');
   take(h.xpDifferenceFrames, 'xp');
 
+  // The whole game, when the answer carries it (REVIEW's ask): null for the light ask, and nothing below changes then.
+  const whole = toWhole(h, players);
+  const pids = whole ? pidMap(h, players) : new Map<number, number>();
+  const withDetail = (event: ReviewEvent, e: Json): ReviewEvent => {
+    const detail = whole ? eventDetail(e) : undefined;
+    return detail === undefined ? event : { ...event, detail };
+  };
+
   const events: ReviewEvent[] = [];
   let wardsPlaced = 0;
   for (const e of arr(h.timelineData)) {
@@ -94,9 +116,12 @@ export function toReview(data: Json, id: RiotId, matchId: string): MatchReview |
       else if (sameRiotId(actor, id)) events.push({ atSec: at, kind: 'kill', team: me.team, championId: championOf(victim.name, victim.tag) });
     } else if (type === 'monster_kill') {
       const kind = MONSTER[str(e.monsterType).toLowerCase()];
-      if (kind) events.push({ atSec: at, kind, team: teamOf(actor.name, actor.tag), championId: null });
+      if (kind) events.push(withDetail({ atSec: at, kind, team: teamOf(actor.name, actor.tag), championId: null }, e));
     } else if (type === 'building_kill' && /tower/i.test(str(e.buildingType))) {
-      events.push({ atSec: at, kind: 'tower', team: teamOf(actor.name, actor.tag), championId: null });
+      // A tower minions took has no player on it: the whole ask still says which team lost it.
+      events.push(withDetail({ atSec: at, kind: 'tower', team: teamOf(actor.name, actor.tag) ?? (whole ? buildingTaker(e, pids, players) : null), championId: null }, e));
+    } else if (whole && type === 'building_kill' && /inhibitor/i.test(str(e.buildingType))) {
+      events.push(withDetail({ atSec: at, kind: 'inhibitor', team: teamOf(actor.name, actor.tag) ?? buildingTaker(e, pids, players), championId: null }, e));
     }
   }
   // Void grubs come as one event each: keep the first of each group.
@@ -122,10 +147,12 @@ export function toReview(data: Json, id: RiotId, matchId: string): MatchReview |
     teams: [toTeam((h.teamOneOverview ?? {}) as Json, 100), toTeam((h.teamTwoOverview ?? {}) as Json, 200)],
     events: kept,
     wardsPlaced,
+    ...(whole ? { whole } : {}),
   };
 }
 
-export async function uggReview(id: RiotId, region: Region, matchId: string, version: string, fetchImpl?: FetchLike): Promise<MatchReview | null> {
-  const data = await uggQuery(QUERY, { r: region.ugg, n: id.name, t: id.tag, id: matchId, v: version }, fetchImpl);
+/** One game from U.GG: the light ask, or (`whole`) REVIEW's, with the whole game in it. */
+export async function uggReview(id: RiotId, region: Region, matchId: string, version: string, fetchImpl?: FetchLike, whole = false): Promise<MatchReview | null> {
+  const data = await uggQuery(whole ? WHOLE_REVIEW_QUERY : REVIEW_QUERY, { r: region.ugg, n: id.name, t: id.tag, id: matchId, v: version }, fetchImpl);
   return toReview(data, id, matchId);
 }

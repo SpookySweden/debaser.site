@@ -156,6 +156,23 @@ async function openAll(page, tab) {
   await iconsSettled(page);
 }
 
+/** Presses Tab, as someone with only a keyboard would, until the focused element matches: the presses it took, or 0. */
+async function tabTo(page, selector, most = 200) {
+  for (let presses = 1; presses <= most; presses += 1) {
+    await page.keyboard.press('Tab');
+    if (await page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector)) return presses;
+  }
+  return 0;
+}
+
+/** Opens the first game on REVIEW with every chunk open. */
+async function openGame(page) {
+  await openTab(page, 'review', '[data-review-game], [data-leaguebot-review-detail]');
+  if ((await page.locator('[data-leaguebot-review-detail]').count()) === 0) await page.locator('[data-review-game]').first().click();
+  await page.locator('[data-whole-game]').waitFor({ timeout: 30000 });
+  await openAll(page, 'review');
+}
+
 /** The stat icons inside `scope`: how many, how many drew, and what is wrong with any. */
 const iconsIn = (page, scope) =>
   page.evaluate((selector) => {
@@ -265,9 +282,9 @@ async function drive() {
     await page.locator('[data-leaguebot-review-detail]').waitFor({ timeout: 30000 });
     await openAll(page, 'review');
     const teams = (await page.locator('[data-review-teams]').innerText()).replace(/\s+/g, ' ').trim();
-    check(/^TEAMS: KILLS \d+-\d+ · TOWERS \d+-\d+ · DRAGONS \d+-\d+ · BARONS \d+-\d+$/.test(teams), `the TEAMS line reads as before: ${teams}`);
+    check(/^TEAMS: KILLS \d+-\d+ · TOWERS \d+-\d+ · DRAGONS \d+-\d+ · BARONS \d+-\d+ · INHIBITORS \d+-\d+$/.test(teams), `the TEAMS line, now with the inhibitors: ${teams}`);
     const teamIcons = await iconsIn(page, '[data-review-teams]');
-    check(teamIcons.boxes === 4 && teamIcons.drawn === 4, `with its four icons drawn (${teamIcons.drawn} of ${teamIcons.boxes})`);
+    check(teamIcons.boxes === 5 && teamIcons.drawn === 5, `with its five icons drawn (${teamIcons.drawn} of ${teamIcons.boxes})`);
     const reviewTop = await labelsOf(page, '[data-figures="lb-review-numbers"] dt');
     check(reviewTop.length === 4 && reviewTop[0] === 'KDA*' && reviewTop[1] === 'DEATHS' && reviewTop[2] === 'CS A MINUTE*' && reviewTop[3].endsWith('*'), `REVIEW's four numbers: ${reviewTop.join(' | ')}`);
     const board = await labelsOf(page, 'section[aria-labelledby="lb-review-allies"] thead th');
@@ -282,9 +299,98 @@ async function drive() {
     check(reviewIcons.drawn === reviewIcons.boxes && reviewIcons.wrong.length === 0, `REVIEW: ${reviewIcons.drawn} of ${reviewIcons.boxes} icons drawn${reviewIcons.wrong.length ? `: ${reviewIcons.wrong.join('; ')}` : ''}`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-dark-1366.png'), fullPage: true });
 
+    console.log('2b. REVIEW: the whole game (push 1), by keyboard');
+    const kinds = timeline.filter((row) => /^\d+:\d\d DRAGON \([A-Z]+\) TAKEN BY (YOUR|THEIR) TEAM\*$/.test(row));
+    const built = timeline.filter((row) => /^\d+:\d\d TOWER \([A-Z ]+, [A-Z ]+\) TAKEN BY (YOUR|THEIR) TEAM\*$/.test(row));
+    check(kinds.length > 0 && built.length > 0, `the timeline says which dragon and which tower: ${kinds[0] ?? 'no dragon'} / ${built[0] ?? 'no tower'}`);
+    const wholeChunks = await page.locator('[data-whole-game] [data-chunk]').evaluateAll((list) => list.map((el) => el.getAttribute('data-chunk')));
+    check(wholeChunks.join(' ') === 'review:ten review:deaths review:wards review:damage', `four new chunks under the game: ${wholeChunks.join(' ')}`);
+    const headlines = await page.locator('[data-whole-game] [data-headline]').evaluateAll((list) => list.map((el) => el.textContent.trim()));
+    check(headlines.length === 4 && headlines.every((line) => line.length > 20 && line.endsWith('.')), `each opens with one sentence: ${headlines.map((line) => `"${line}"`).join(' ')}`);
+    check(headlines[0].includes('You were 7th of ten with 5,223'), 'ALL TEN starts at minute 15, most gold first, and says where you stood');
+
+    const minuteSaid = () => page.locator('[data-whole-minute]').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
+    const myRow = () => page.locator('[data-whole-row="me"]').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
+    const orderNow = () => page.locator('[data-whole-ten] tbody th').evaluateAll((cells) => cells.map((cell) => cell.innerText.replace(/\s+/g, ' ').trim()).join(' > '));
+    // Where the scale sits inside the game's own block: the window scrolls its contents, so a place on the page would
+    // change whenever the keyboard's focus scrolls the window, with nothing having moved.
+    const scaleTop = () => page.locator('[data-whole-slider]').evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-whole-game]').getBoundingClientRect().top));
+    const rowsNow = () => page.locator('[data-whole-ten] tbody tr').count();
+    // Focus starts on the OPEN ALL key (pressed above), which sits before the game: Tab alone must reach the scale.
+    const tabs = await tabTo(page, '[data-whole-slider]');
+    check(tabs > 0, `Tab reaches the minute scale (${tabs} presses from the OPEN ALL key)`);
+    const top15 = await scaleTop();
+    const at15 = await myRow();
+    await page.keyboard.press('ArrowRight');
+    check((await minuteSaid()) === 'MINUTE 16' && (await myRow()) !== at15, `Right arrow: ${await minuteSaid()}, your row follows (${await myRow()})`);
+    await page.keyboard.press('End');
+    const atEnd = await myRow();
+    check(/^MINUTE \d+ \(THE END\)$/.test(await minuteSaid()) && atEnd.includes('11,382') && atEnd.includes('210'), `End: ${await minuteSaid()}, your totals are the scoreboard's (${atEnd})`);
+    await page.keyboard.press('Home');
+    check((await minuteSaid()) === 'MINUTE 0', `Home: ${await minuteSaid()}`);
+    const tops = new Set([top15, await scaleTop()]);
+    const counts = new Set([await rowsNow()]);
+    const last = Number(await page.locator('[data-whole-slider]').getAttribute('max'));
+    for (let minute = 1; minute <= last; minute += 1) {
+      await page.keyboard.press('ArrowRight');
+      tops.add(await scaleTop());
+      counts.add(await rowsNow());
+    }
+    check(tops.size === 1 && counts.size === 1 && counts.has(10), `through all ${last} minutes the scale never moved on the page and the ten rows stayed ten (${tops.size} place, ${[...counts].join('/')} rows)`);
+    check((await tabTo(page, '[data-whole-stop="15"]', 8)) > 0, 'Tab goes on to the minute keys');
+    await page.keyboard.press('Enter');
+    check((await minuteSaid()) === 'MINUTE 15' && (await page.locator('[data-whole-stop="15"]').getAttribute('aria-pressed')) === 'true', `Enter on [15]: ${await minuteSaid()}, the key reads as pressed`);
+    const byGold = await orderNow();
+    check((await tabTo(page, '[data-whole-sort="cs"]', 12)) > 0, 'Tab goes on to the order keys');
+    await page.keyboard.press('Space');
+    const byCs = await orderNow();
+    const csSentence = await page.locator('[data-headline="whole-ten"]').innerText();
+    check((await page.locator('[data-whole-sort="cs"]').getAttribute('aria-pressed')) === 'true' && byCs !== byGold && /had the most CS/.test(csSentence), `Space on [CS]: the order of the ten changes (${byCs.split(' > ')[0]} first, was ${byGold.split(' > ')[0]}) and the sentence follows: "${csSentence.trim()}"`);
+    check((await scaleTop()) === top15, 'and the scale is still where it was');
+    const deathRows = await page.locator('[data-whole-death]').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+    check(deathRows.length === 6 && deathRows.every((row) => /^\d+:\d\d /.test(row) && /GOLD NOT YET SPENT/.test(row) && /NEAR/.test(row)), `six deaths, each with when, where, the gold not yet spent and who was near (e.g. ${deathRows[0]})`);
+    const wardRows = await page.locator('[data-whole-wards] tbody tr').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+    check(wardRows.length === 2 && wardRows[0].startsWith('YOU 10 '), `wards: you beside your lane opponent (${wardRows.join(' | ')})`);
+    const fightRows = await page.locator('[data-whole-fight]').count();
+    check(fightRows > 0, `${fightRows} fights listed`);
+    const namesShown = await page.locator('[data-whole-game]').evaluate((el) => /PLAYER \d|MOCK PLAYER/.test(el.innerText));
+    check(!namesShown, 'no player name inside the whole game: champions only');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with the whole game open');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-whole-dark-1366.png'), fullPage: true });
+
+    console.log('2c. the second opening of the same game asks nobody');
+    const KEPT = 'debaser.leaguebot.mock.reviews.v1';
+    const keptNow = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '[]').map((entry) => entry.key), KEPT);
+    const keptFirst = await keptNow();
+    check(keptFirst.length === 1, `the opened game is kept in this browser: ${keptFirst.join(', ')}`);
+    // Mark the kept copy. If the page shows the mark after a second opening, it read the kept copy and asked nobody.
+    await page.evaluate((key) => {
+      const list = JSON.parse(localStorage.getItem(key));
+      for (const team of list[0].review.teams) team.kills = 77;
+      localStorage.setItem(key, JSON.stringify(list));
+    }, KEPT);
+    const reopen = async (nth) => {
+      await page.locator('[data-leaguebot-review="open"] button').first().click();
+      await page.locator('[data-review-game]').first().waitFor({ timeout: 30000 });
+      await page.locator('[data-review-game]').nth(nth).click();
+      await page.locator('[data-leaguebot-review-detail]').waitFor({ timeout: 30000 });
+      return (await page.locator('[data-review-teams]').innerText()).replace(/\s+/g, ' ').trim();
+    };
+    const second = await reopen(0);
+    check(second.includes('KILLS 77-77'), `opened again, the page shows the marked kept copy (${second.slice(0, 40)}...)`);
+    const other = await reopen(1);
+    const keptSecond = await keptNow();
+    check(!other.includes('KILLS 77-77') && keptSecond.length === 2, `another game is asked for and kept beside it (${keptSecond.length} kept)`);
+    await page.evaluate((key) => localStorage.removeItem(key), KEPT);
+    const fresh = await reopen(0);
+    check(fresh === teams, `with the kept copy gone the game is asked for again and reads as it did: ${fresh}`);
+
     console.log('3. TIME');
+    const keptBeforeTime = await keptNow();
     await openTab(page, 'time', '[data-time-numbers]');
     await page.waitForFunction(() => !document.querySelector('[data-time-sample]')?.textContent?.includes('READING'), null, { timeout: 30000 });
+    const keptAfterTime = await keptNow();
+    check(keptAfterTime.join(' ') === keptBeforeTime.join(' '), `TIME reads its games the light way and keeps none of them in this browser (${keptBeforeTime.length} kept before, ${keptAfterTime.length} after)`);
     const big = await labelsOf(page, '[data-time-numbers] dt');
     check(big.join(' | ') === 'LEVEL* | GOLD* | CS* | K / D*', `the four big numbers: ${big.join(' | ')}`);
     const panelKey = page.locator('[data-time-chunk="stats"] h3 button');
@@ -374,6 +480,16 @@ async function drive() {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-bright-1920.png'), fullPage: true });
     await openTab(page, 'live', '[data-chunk="live:clock"]');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-bright-1920.png'), fullPage: true });
+    await openGame(page);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1920, 'REVIEW with the whole game open: no sideways scroll at 1920');
+    const wideTops = new Set([await scaleTop()]);
+    await page.locator('[data-whole-slider]').focus();
+    await page.keyboard.press('End');
+    wideTops.add(await scaleTop());
+    await page.keyboard.press('Home');
+    wideTops.add(await scaleTop());
+    check(wideTops.size === 1, `and its scale stays put at minute 15, the last and the first at 1920 (${[...wideTops].join(', ')} from the top of the game's block)`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-whole-bright-1920.png'), fullPage: true });
     await page.evaluate(() => localStorage.setItem('debaser.site.theme.v2', 'dark'));
     await openPlayer(page);
     await openTab(page, 'stats', '[data-leaguebot-stats]');
@@ -394,6 +510,10 @@ async function drive() {
       check(across <= 390, `${tab.toUpperCase()}: no sideways scroll at 390 (page ${across} wide)`);
     }
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-390.png'), fullPage: true });
+    await openGame(page);
+    const narrow = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(narrow <= 390, `REVIEW with the whole game open: no sideways scroll at 390 (page ${narrow} wide)`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-whole-390.png'), fullPage: true });
     check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(' / ')}` : ''}`);
   } catch (error) {
     failed += 1;

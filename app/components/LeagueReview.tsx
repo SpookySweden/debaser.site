@@ -26,6 +26,7 @@ import LeagueChart from './LeagueChart';
 import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import StatLabel from './LeagueStat';
+import LeagueWholeGame, { wholePlan } from './LeagueWholeGame';
 import { explain } from '../lib/ui/explain';
 
 const ago = (ms: number, now: number) => {
@@ -45,6 +46,7 @@ const EVENT_WORDS: Record<string, string> = {
   herald: 'RIFT HERALD',
   baron: 'BARON',
   tower: 'TOWER',
+  inhibitor: 'INHIBITOR',
 };
 
 /** A REVIEW chunk. */
@@ -154,6 +156,7 @@ function Detail({
       ...(showLane ? [{ id: 'lane', mark: String(marks.length) }] : []),
       { id: 'build', mark: String(later.length) },
       { id: 'timeline', mark: String(review.events.length) },
+      ...wholePlan(review),
     ],
     ['advice'],
   );
@@ -195,6 +198,12 @@ function Detail({
             <p className="text-label text-ink" data-review-teams>
               TEAMS: <StatLabel label="KILLS" /> {mine.kills}-{theirs.kills} · <StatLabel label="TOWERS" /> {mine.towers}-{theirs.towers} · <StatLabel label="DRAGONS" /> {mine.dragons}-
               {theirs.dragons} · <StatLabel label="BARONS" /> {mine.barons}-{theirs.barons}
+              {mine.inhibitors !== undefined && theirs.inhibitors !== undefined ? (
+                <>
+                  {' '}
+                  · <StatLabel label="INHIBITORS" /> {mine.inhibitors}-{theirs.inhibitors}
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>
@@ -313,7 +322,8 @@ function Detail({
                       </>
                     ) : (
                       <>
-                        <StatLabel label={EVENT_WORDS[e.kind] ?? ''} /> TAKEN
+                        <StatLabel label={EVENT_WORDS[e.kind] ?? ''} />
+                        {e.detail ? ` (${e.detail.toUpperCase()})` : ''} TAKEN
                         {e.team === null ? '' : e.team === me.team ? ' BY YOUR TEAM' : ' BY THEIR TEAM'}
                       </>
                     )}
@@ -329,6 +339,8 @@ function Detail({
           <Scoreboard title="ENEMY TEAM" id="lb-review-enemies" players={enemies} me={me} data={data} />
         </div>
       </div>
+
+      <LeagueWholeGame review={review} data={data} chunks={chunks} />
     </div>
   );
 }
@@ -371,7 +383,7 @@ export default function LeagueReview({
   useEffect(() => {
     if (open === null) return;
     let gone = false;
-    lookUpReview(id, region, open.id, open.version).then(
+    lookUpReview(id, region, open.id, open.version, true).then(
       (next) => {
         if (!gone) setReview(next);
       },
