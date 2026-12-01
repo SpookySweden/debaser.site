@@ -295,6 +295,29 @@ const put = (path, content) => {
   const lines = gameState.ledger().filter((line) => line.ok);
   ok('during the game one file a minute is mapped by a hosted model, and the ledger names it', sentOut.length === 2 && lines.length === 2 && lines.every((line) => line.provider === 'groq' && line.caller === 'filler' && line.privacy === 'outside-ok') && staleFiles(gameState, repo).length === 0, `${sentOut.length} ${JSON.stringify(gameState.ledger())}`);
 
+  // The coordinator (2026-12-01): the hosted code map is a new caller of the real borrowed hosts. With fetch stood in for
+  // (nothing leaves this machine), every request to OpenRouter carries a ':free' id and a top price of 0.
+  {
+    const realFetch = globalThis.fetch;
+    const outCalls = [];
+    globalThis.fetch = async (url, init = {}) => {
+      outCalls.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
+      const chatAnswer = { choices: [{ message: { content: 'A note from outside.' } }], usage: { prompt_tokens: 900, completion_tokens: 40 } };
+      return String(url).includes('openrouter.ai') ? new Response(JSON.stringify(chatAnswer), { status: 200, headers: { 'Content-Type': 'application/json' } }) : new Response('{}', { status: 503 });
+    };
+    try {
+      const lendState = makeState(join(base, 'state6b'));
+      process.env.FM_CALLER = 'filler';
+      const lentBoard = makeSwitchboard({ root: repo, state: lendState, secrets, providers: borrowed(lendState, () => 'stand-in') });
+      delete process.env.FM_CALLER;
+      const mappedOut = await gameMapRound({ board: lentBoard, root: repo, passed: new Set() });
+      const toOr = outCalls.filter((call) => call.url.includes('openrouter.ai'));
+      ok('the hosted code map (the real borrowed hosts) sends OpenRouter only :free ids at a top price of 0, and counts them', mappedOut === true && toOr.length >= 1 && toOr.every((call) => call.body.model.endsWith(':free') && call.body.provider?.max_price?.prompt === 0 && call.body.provider?.max_price?.completion === 0) && JSON.parse(require('node:fs').readFileSync(join(lendState.dir, 'openrouter-requests.json'), 'utf8')).requests === toOr.length, `${mappedOut} ${JSON.stringify(toOr.map((call) => [call.body.model, call.body.provider]))}`);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
   // R1130-75 (5): the hosted code map runs at all hours, not only in a game: the PC off, and beside free-card work (once a minute).
   const allHours = [];
   const hoursLooks = [null, { guard: { state: 'idle', age: 1 } }, { guard: { state: 'idle', age: 1 } }];

@@ -216,6 +216,22 @@ async function main() {
     most = 0;
     await longBoard.ask('explain', { text: 'w'.repeat(400), privacy: 'outside-ok', race: true });
     ok('only asks of 10,000 tokens or fewer are raced', smallMost === 1 && most === 2, `long ${smallMost} small ${most}`);
+    // The coordinator (2026-12-01): the race is a new caller: OpenRouter still gets only ':free' ids at a price of 0, and
+    // its 1,000-a-day counter stops the race's second leg too.
+    hits.length = 0;
+    behaviour = () => ({ body: chat });
+    const paidListed = makeSwitchboard({ secrets: [], providers: [openRouterProvider({ key: 'stand-in', base, models: ['vendor/paid-model', 'vendor/x:free'] }), groqProvider({ key: 'stand-in', base, models: ['quick'] })], state: { record() {}, blocked: () => null, block() {} } });
+    await paidListed.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok', race: true });
+    const orHits = hits.filter((hit) => hit.url.startsWith('/api/v1/'));
+    ok('raced: OpenRouter is still sent only a :free id, at a top price of 0', orHits.length >= 1 && orHits.every((hit) => hit.body.model.endsWith(':free') && hit.body.provider?.max_price?.prompt === 0 && hit.body.provider?.max_price?.completion === 0), JSON.stringify(orHits.map((hit) => [hit.body.model, hit.body.provider])));
+    const fullDay = mkdtempSync(join(tmpdir(), 'fm-fullday-'));
+    require('node:fs').writeFileSync(join(fullDay, 'openrouter-requests.json'), JSON.stringify({ day: new Date().toISOString().slice(0, 10), requests: 1000 }));
+    hits.length = 0;
+    const dayRows = [];
+    const dayBoard = makeSwitchboard({ secrets: [], providers: [openRouterProvider({ key: 'stand-in', base, stateDir: fullDay }), groqProvider({ key: 'stand-in', base, models: ['quick'] })], state: { record: (row) => dayRows.push(row), blocked: () => null, block() {} } });
+    const dayRace = await dayBoard.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok', race: true });
+    ok('with OpenRouter\'s 1,000 used today, the race sends it nothing and the other leg answers', dayRace.provider === 'groq' && !hits.some((hit) => hit.url.startsWith('/api/v1/')) && dayRows.some((row) => row.provider === 'openrouter' && /free day is used/.test(row.why)), `${dayRace.provider} ${hits.map((hit) => hit.url).join()}`);
+
     // The code review (2026-12-01): a loser that does not hear the call-off must not hold the winner's answer back.
     const deaf = { name: 'local', outside: false, available: () => null, ask: () => new Promise((done) => setTimeout(() => done({ text: 'late', model: 'deaf', tokensIn: 1, tokensOut: 1 }), 4000)) };
     const quick = { name: 'openrouter', outside: true, available: () => null, ask: async () => ({ text: 'x', model: 'quick', tokensIn: 1, tokensOut: 1 }) };

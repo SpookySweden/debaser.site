@@ -138,7 +138,10 @@ Free hosts (R1130-75, 2026-11-30): `fm_explain` asks the first two free models t
 and OpenRouter, for code that may leave the house) and takes whichever answers first, so it rarely waits on the card;
 explain, summarise and question try OpenRouter second (1,000 free requests a day, counted in
 `I:\DEBASER\free-models\openrouter-requests.json`; the filler borrows at most half, so 500 stay for sessions). A rate
-limit sets one model aside (`benches.json`), not the whole host. Over about 5,500 tokens Groq is passed over. Only
+limit sets one model aside (`benches.json`), not the whole host. The race costs: every raced `fm_explain` spends one
+OpenRouter request even when the card wins, so sessions have about 500 a day (1,000 less the filler's half; more on a
+day the filler takes less). When OpenRouter's day is used up the race pairs the card with Groq instead (1,000 a day, the
+same half rule). Over about 5,500 tokens Groq is passed over. Only
 `:free` ids and a top price of 0 ever go to OpenRouter; no paid credit anywhere.
 
 ## Questions and approvals
