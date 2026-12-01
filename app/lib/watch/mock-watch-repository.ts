@@ -27,6 +27,13 @@ const BEAT_MS = 1500;
 const GONE_MS = 5000;
 const STALE_MS = 3 * 60 * 1000;
 
+/**
+ * Test-only: how long adding to a room's queue takes in this store, so a drive can press a room key again while a slow send
+ * is still going (R1201-25; the network makes that real on Supabase). Zero unless NEXT_PUBLIC_MOCK_DELAY_MS is set when a
+ * local dev server starts, as in the comms and forum mocks; in no committed .env file (Temp/check-kept.cjs).
+ */
+const MOCK_DELAY_MS = Math.max(0, Number(process.env.NEXT_PUBLIC_MOCK_DELAY_MS ?? 0) || 0);
+
 /** The privacy side of a room, kept by hand as the database's rules and functions keep it (SPEC-privacy-phase-2.md). */
 type Attempt = { roomId: string; userId: string; tries: number; lockedUntil: string | null };
 type Tables = {
@@ -910,6 +917,7 @@ class MockWatchRepository implements WatchRepository {
   }
 
   async addToQueue(input: AddToQueueInput): Promise<WatchQueueEntry> {
+    if (MOCK_DELAY_MS > 0) await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
     const tables = load();
     const { room, crowns } = liveRoom(tables, input.roomId);
     refuseIfShut(room, input.addedBy, true);

@@ -169,7 +169,8 @@ function freshKept() {
   } finally {
     if (mutant === 'delayname') fs.rmSync(planted, { force: true });
   }
-  const allowed = new Set(['app/lib/forum/mock-repository.ts', 'app/lib/comms/mock-comms-repository.ts']);
+  // The watch mock store too (R1201-25: a room key pressed again while a slow add to a room's queue is still going).
+  const allowed = new Set(['app/lib/forum/mock-repository.ts', 'app/lib/comms/mock-comms-repository.ts', 'app/lib/watch/mock-watch-repository.ts']);
   const wrong = named.filter((file) => !allowed.has(file));
   assert.deepEqual(wrong, [], `NEXT_PUBLIC_MOCK_DELAY_MS named outside the mock stores: ${wrong.join(', ')}`);
   ok('NEXT_PUBLIC_MOCK_DELAY_MS is named only in the mock stores');

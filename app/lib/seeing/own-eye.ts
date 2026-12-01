@@ -336,8 +336,9 @@ export type OwnEyeWorn = 'worn' | 'house' | 'unheard';
 /** What the `+ ROOM` keys in OWN EYE's frame look like and do; `on: false` takes them away. Colours as `#rrggbb`. */
 export type OwnEyeRoomKeys = { on: boolean; place: 'play' | 'queue'; ink: string; paper: string };
 export type OwnEyeHold = { lens: (id: string) => OwnEyeWorn; roomKeys: (look: OwnEyeRoomKeys) => void; release: () => void };
-/** A `+ ROOM` key pressed in the framed page (by the reader: the extension passes on only a trusted press there), and the words for it. */
-export type OwnEyeRoomKey = (href: string, address: string) => Promise<{ words: string; fault: boolean }>;
+/** A `+ ROOM` key pressed in the framed page (by the reader: the extension passes on only a trusted press there), and the words for it;
+ * a send still going when they are said tells `late` its real answer when it lands (R1201-25). */
+export type OwnEyeRoomKey = (href: string, address: string, late: (said: { words: string; fault: boolean }) => void) => Promise<{ words: string; fault: boolean }>;
 
 type HeldPort = { onMessage: { addListener: (hear: (value: unknown) => void) => void }; onDisconnect: { addListener: (hear: () => void) => void }; postMessage: (message: unknown) => void; disconnect: () => void };
 /** Held again after the extension's worker restarts or updates (it forgets every hold then), at most this often and this many times running. */
@@ -373,13 +374,14 @@ export function holdOwnEye(onAt: (href: string, title: string) => void, onErased
         if (field(value, 'see') === 'room-key' && onRoomKey !== null) {
           const at = field(value, 'href');
           if (typeof address !== 'string' || !/^https?:\/\//i.test(address) || address.length > 4000 || typeof at !== 'string' || !/^https?:\/\//i.test(at) || at.length > 4000) return;
-          void onRoomKey(at, address).then((said) => {
+          const told = (said: { words: string; fault: boolean }) => {
             try {
               if (port === held) held.postMessage({ see: 'room-said', address, words: said.words.slice(0, 120), fault: said.fault });
             } catch {
               // Gone since: the key keeps saying SENDING..., and a press again asks again.
             }
-          });
+          };
+          void onRoomKey(at, address, told).then(told);
           return;
         }
         const href = field(value, 'href');

@@ -146,7 +146,9 @@ export default function SeeingViewport({ document: page, lens, settings, tools, 
             tell({ see: 'room-said', address, words: 'PRESS THE KEY ITSELF.', fault: true });
             return;
           }
-          void sendLimited(address, () => send(address)).then((said) => tell({ see: 'room-said', address, ...said }));
+          // A send still going after 15 s says so, and its real answer is written on the key when it lands (R1201-25).
+          const told = (said: { words: string; fault: boolean }) => tell({ see: 'room-said', address, ...said });
+          void sendLimited(address, () => send(address), undefined, undefined, undefined, told).then(told);
           return;
         }
         case 'art':

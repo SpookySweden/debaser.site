@@ -681,11 +681,11 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   const holdRef = useRef<OwnEyeHold | null>(null);
   // The + ROOM keys in OWN EYE's frame need the extension's 0.9.6: an older copy is never asked for them, so it shows no dead key.
   const ownKeysFit = extension === 'current' && versionAtLeast(extensionHas.version, ROOM_KEYS_FROM);
-  const ownRoomKey = useRef<(address: string) => Promise<{ words: string; fault: boolean }>>(async () => ({ words: 'NOT READY YET.', fault: true }));
+  const ownRoomKey = useRef<(address: string, late: (said: { words: string; fault: boolean }) => void) => Promise<{ words: string; fault: boolean }>>(async () => ({ words: 'NOT READY YET.', fault: true }));
   useEffect(() => {
     if (!(ownAsked && extension === 'current')) return;
     // (ERASE's press on the framed page comes back the same way: BROWSER keeps the list, as for a page from the house; and a + ROOM key's.)
-    const hold = holdOwnEye((href, title) => setFramedAt({ key, href, title }), erase, ownKeysFit ? (href, address) => ownRoomKey.current(address) : null);
+    const hold = holdOwnEye((href, title) => setFramedAt({ key, href, title }), erase, ownKeysFit ? (href, address, late) => ownRoomKey.current(address, late) : null);
     holdRef.current = hold;
     return () => {
       holdRef.current = null;
@@ -804,12 +804,15 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   // The same keys in OWN EYE's frame (the extension draws them, 0.9.6): the same place, colours and per-site switch, and a press there
   // goes through the same limit and the same tray look-up. The tray is asked of the extension at the press, open or not.
   useEffect(() => {
-    ownRoomKey.current = (at) =>
-      sendLimited(at, async () => {
+    // Held until the send really ends; one still going after 15 s says so, and its real answer follows (R1201-25).
+    ownRoomKey.current = (at, late) => {
+      const send = async () => {
         const found = await ownEyeMedia();
         const item = found === null ? null : trayItemAt(trayOf([...sent, ...found.map((each) => ({ address: each.address, title: each.title, from: 'link' as const, seconds: null }))]), at);
         return item === null ? { words: "NOT IN THIS PAGE'S MEDIA.", fault: true } : sendFind(item, trayPlace() ?? 'queue', userId);
-      });
+      };
+      return sendLimited(at, send, undefined, undefined, undefined, late);
+    };
   }, [sent, userId]);
   const ownKeysSite = ownHref === null ? null : hostOfAddress(ownHref);
   const ownKeysOn = ownKeysSite !== null && roomKeysOn(keysOff, ownKeysSite);

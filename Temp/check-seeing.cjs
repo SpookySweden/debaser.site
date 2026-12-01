@@ -480,10 +480,54 @@ assert.equal(takeAsked(), null, 'once');
   const failing = await RL.sendLimited('https://a.org/3', async () => { throw new Error('gone'); }, limiter, 5000);
   assert.deepEqual(failing, { words: RL.ROOM_KEY_BROKE, fault: true }, 'a send that fails says so on the key, never thrown');
   assert.notEqual(limiter.may('https://a.org/3', 9000), 'sending', 'a send that failed holds its find no longer');
-  // Note 1: a send that never answers frees its find after the wait and says so (15 s on the site; 30 ms here).
+  // Note 1: a send that never answers says so after the wait (15 s on the site; 30 ms here); since R1201-25 it keeps its find.
   const hanging = await RL.sendLimited('https://a.org/4', () => new Promise(() => undefined), limiter, 12000, 30);
   assert.deepEqual(hanging, { words: RL.ROOM_KEY_SLOW, fault: true }, 'a send that never answers says so after the wait');
-  assert.notEqual(limiter.may('https://a.org/4', 14000), 'sending', 'and holds its find no longer');
+  assert.equal(limiter.may('https://a.org/4', 14000), 'sending', 'and holds its find while it may still land');
+  // R1201-25: a send still going after the wait holds its find until it really ends. A second press meanwhile sends nothing and says
+  // STILL SENDING THAT ONE (before, the key said PRESS AGAIN, and a late first send plus the second put the same find in twice);
+  // the real answer is told late, once; then the find may go again. One that never ends is freed after the hold, saying look first.
+  {
+    let sent = 0;
+    let land = null;
+    const told = [];
+    const slow = RL.sendLimited('https://a.org/5', () => ((sent += 1), new Promise((done) => (land = done))), limiter, 20000, 30, (said) => told.push(said));
+    assert.deepEqual(await slow, { words: RL.ROOM_KEY_SLOW, fault: true }, 'R1201-25: after the wait the key says it is still going');
+    assert.ok(!/PRESS AGAIN/.test(RL.ROOM_KEY_SLOW) && /STILL SENDING/.test(RL.ROOM_KEY_SLOW), 'and never tells the reader to press again while it is');
+    const again = await RL.sendLimited('https://a.org/5', async () => ((sent += 1), { words: 'SENT', fault: false }), limiter, 25000, 30);
+    assert.deepEqual(again, { words: RL.ROOM_KEY_HELD.sending, fault: true }, 'a second press while it goes says STILL SENDING THAT ONE');
+    assert.equal(sent, 1, 'and sends nothing');
+    land({ words: "IN THE ROOM'S QUEUE ✓", fault: false });
+    await new Promise((done) => setTimeout(done, 0));
+    assert.deepEqual(told, [{ words: "IN THE ROOM'S QUEUE ✓", fault: false }], 'the late answer is told, once');
+    assert.equal(limiter.may('https://a.org/5', 30000), 'send', 'then the find may go again');
+    limiter.answered('https://a.org/5');
+    const quickTold = [];
+    const quick = await RL.sendLimited('https://a.org/7', async () => ({ words: 'SENT', fault: false }), limiter, 35000, 30, (said) => quickTold.push(said));
+    assert.ok(quick.words === 'SENT' && quickTold.length === 0, 'an answer inside the wait is said once, with nothing late');
+    const lostTold = [];
+    const lost = await RL.sendLimited('https://a.org/6', () => new Promise(() => undefined), limiter, 40000, 20, (said) => lostTold.push(said), 60);
+    await new Promise((done) => setTimeout(done, 90));
+    assert.ok(lost.words === RL.ROOM_KEY_SLOW && lostTold.length === 1 && lostTold[0].words === RL.ROOM_KEY_LOST, `a send that never ends is let go after the hold (${JSON.stringify(lostTold)})`);
+    assert.notEqual(limiter.may('https://a.org/6', 50000), 'sending', 'and its find with it');
+    assert.ok(RL.ROOM_KEY_HOLD_MS === 120000 && /LOOK IN YOUR QUEUE/.test(RL.ROOM_KEY_LOST) && RL.ROOM_KEY_LOST.length <= 120, 'after 2 minutes, saying to look in the queue first');
+    // OWN EYE's key is told both: the still-going words, then the real answer on the same held line.
+    const posts = [];
+    let hearOwn = null;
+    globalThis.chrome = { runtime: { connect: () => ({ onMessage: { addListener: (heard) => (hearOwn = heard) }, onDisconnect: { addListener: () => undefined }, postMessage: (message) => posts.push(message), disconnect: () => undefined }) } };
+    let landOwn = null;
+    const lateHold = OE.holdOwnEye(() => undefined, () => undefined, (href, address, late) => ((landOwn = late), Promise.resolve({ words: RL.ROOM_KEY_SLOW, fault: true })));
+    hearOwn({ see: 'room-key', address: 'https://y.org/a.mp4', href: 'https://p.org/' });
+    await new Promise((done) => setTimeout(done, 0));
+    landOwn({ words: 'IN YOUR QUEUE ✓', fault: false });
+    assert.deepEqual(posts.filter((message) => message.see === 'room-said').map((message) => message.words), [RL.ROOM_KEY_SLOW, 'IN YOUR QUEUE ✓'], "OWN EYE's key is told it is still going, then the real answer");
+    lateHold.release();
+    delete globalThis.chrome;
+    // Both eyes hand the late answer on (the house's copy: the drive's roomkeys phase, a live room on the mock with a slow store).
+    const viewportLate = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingViewport.tsx'), 'utf8');
+    const machineLate = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8');
+    assert.ok(/sendLimited\(address, \(\) => send\(address\), undefined, undefined, undefined, told\)\.then\(told\)/.test(viewportLate) && /sendLimited\(at, send, undefined, undefined, undefined, late\)/.test(machineLate), 'both eyes pass the late answer on');
+  }
   assert.equal(RL.ROOM_KEY_WAIT_MS, 15000, 'the wait is 15 s');
   // Note A: FROM YOUR BROWSING's own room key waits the same way.
   assert.deepEqual(await RL.answerWithin(() => new Promise(() => undefined), 30), { words: RL.ROOM_KEY_SLOW, fault: true }, 'the lane\'s wait too');

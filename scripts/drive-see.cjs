@@ -37,6 +37,7 @@ const ok = (value, what) => {
   passed += 1;
   console.log(`  ok  ${what}`);
 };
+const note = (what) => console.log(`  ..  ${what}`);
 
 const person = (id, name) => ({ id, displayName: name, email: `${id}@example.com`, createdAt: '2026-11-01T00:00:00.000Z', salt: '', secretHash: '', hidden: true });
 const ANN = person('11111111-1111-4111-8111-111111111111', 'SEE ANN');
@@ -1169,6 +1170,71 @@ async function roomkeys(browser) {
     await page.waitForTimeout(1500);
     ok((await keys.count()) === 0, 'no keys on the built-in pages');
     await page.screenshot({ path: join(OUT, 'room-keys.png') });
+    await context.close();
+  } finally {
+    net.close();
+  }
+}
+
+/*
+ * R1201-25: a + ROOM key pressed again while a slow send is still going. Only in somebody else's live room you are in is a double
+ * possible (your own queue moves a waiting find instead of adding it twice), and only there is a send really slow (Supabase over the
+ * network). So: SEE BOB's live stream room in the mock store, SEE ANN in it, and the mock store slowed to 20 s. Needs a dev server
+ * started with NEXT_PUBLIC_MOCK_DELAY_MS=20000, so it runs only when asked: `--only slowroom`. Before the fix, at 15 s the key said
+ * PRESS AGAIN, a second press sent again, and the room's list held the find twice.
+ */
+async function slowroom(browser) {
+  const net = await fixture();
+  try {
+    const roomId = `slow-${Date.now()}`;
+    const stamp = new Date().toISOString();
+    const room = { id: roomId, originalHostId: BOB.id, originalHostLabel: 'SEE BOB', hostId: BOB.id, forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: stamp, updatedAt: stamp, endedAt: null, origin: 'stream', isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true };
+    const tables = { rooms: [room], queue: [], messages: [], crowns: [], members: [{ roomId, userId: BOB.id, label: 'SEE BOB', removedAt: null }], passwords: {}, attempts: [], privateRows: [] };
+    const { context, page } = await open(browser, { as: ANN, width: 1600, height: 1000, storage: { 'debaser.watch.v1': JSON.stringify(tables) } });
+    await context.route(/^https:\/\/i\.ytimg\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGM4IScnd0KOQQ5MAwAcfgQRJw0IOAAAAABJRU5ErkJggg==', 'base64') }));
+    // The host's heartbeat, which nobody runs here: the room stays live (a room quiet for 90 s is not).
+    const beat = () => page.evaluate((id) => {
+      const held = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+      held.rooms = held.rooms.map((each) => (each.id === id ? { ...each, updatedAt: new Date().toISOString() } : each));
+      localStorage.setItem('debaser.watch.v1', JSON.stringify(held));
+    }, roomId);
+    // The room starts with nothing in it, so every row in it is a find this phase sent.
+    const rows = () => page.evaluate((id) => JSON.parse(localStorage.getItem('debaser.watch.v1')).queue.filter((each) => each.roomId === id).map((each) => JSON.stringify(each.link)), roomId);
+    await machine(page);
+    await page.evaluate((id) => window.next.router.push(`/browser?watch=${id}`), roomId);
+    await page.waitForTimeout(4000);
+    const site = `https://s${Date.now()}.seeing-fixture.org`;
+    await go(page, `${site}/players`);
+    await say(page, 'DOCUMENT RECONSTRUCTED');
+    const keys = inside(page).locator('see-room-key');
+    for (let i = 0; i < 40 && (await keys.count()) < 2; i += 1) await page.waitForTimeout(250);
+    const address = await keys.first().getAttribute('data-address');
+    const words = async () => (await keys.first().innerText()).trim();
+    await beat();
+    await keys.first().click();
+    const pressed = Date.now();
+    await page.waitForTimeout(16500);
+    const after15 = await words();
+    await beat();
+    await keys.first().click();
+    await page.waitForTimeout(1500);
+    const second = await words();
+    note(`at 15 s the key said "${after15}"; a second press then: "${second}"`);
+    for (let i = 0; i < 120 && !/✓/.test(await words()); i += 1) await page.waitForTimeout(250);
+    await page.waitForTimeout(3000);
+    const landed = await words();
+    const held = await rows();
+    const count = held.length;
+    const store = await page.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+      return `rooms ${all.rooms.map((each) => `${each.id}/${each.hostId}`).join(',')}; rows ${all.queue.map((each) => each.roomId).join(',')}; at ${location.pathname}${location.search}`;
+    });
+    note(`the store: ${store.slice(0, 400)}`);
+    note(`${Math.round((Date.now() - pressed) / 1000)} s after the first press the key says "${landed}"; the room's list holds ${count} row(s): ${held.join(' ').slice(0, 300)} (the key's address ${address})`);
+    ok(count === 1, `a send still going after 15 s and a second press: the find is in the room once (${count})`);
+    ok(/STILL SENDING/.test(after15) && !/PRESS AGAIN/.test(after15), `at 15 s the key says it is still going, never PRESS AGAIN (${after15})`);
+    ok(second === 'STILL SENDING THAT ONE.', `a second press meanwhile sends nothing and says so (${second})`);
+    ok(/✓/.test(landed), `when the first send lands, its real answer is on the key (${landed})`);
     await context.close();
   } finally {
     net.close();
@@ -2704,8 +2770,10 @@ async function browsing(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['toolways', toolways], ['lenses', lenses], ['roomkeys', roomkeys], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['toolways', toolways], ['lenses', lenses], ['roomkeys', roomkeys], ['slowroom', slowroom], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && !ONLY.split(',').includes(name)) continue;
+      // Only on a server whose mock stores are slowed (NEXT_PUBLIC_MOCK_DELAY_MS=20000), so only when named.
+      if (name === 'slowroom' && !ONLY.split(',').includes(name)) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);
     }
