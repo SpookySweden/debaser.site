@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { CSSProperties, ReactNode } from 'react';
 import SiteWindow from '../components/SiteWindow';
+import SpecimenConstitutions from '../components/SpecimenConstitutions';
 import SpecimenValue from '../components/SpecimenValue';
 import { contrastRatio } from '../lib/ui/colour';
 import {
@@ -227,6 +228,10 @@ export default function SpecimenPage() {
           <ThemeColumn key={theme.id} theme={theme} />
         ))}
       </div>
+
+      <Section title="CONSTITUTIONS (app/theme/constitution.css)">
+        <SpecimenConstitutions />
+      </Section>
 
       <Section title="THE NINE DYES">
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">

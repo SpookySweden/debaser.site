@@ -31,6 +31,8 @@ const SETTING = !args.includes('--no-setting');
 const DRAG = args.includes('--drag');
 /** ORIGINAL's frames a second while ARCADE is dragged: the pace every other material is held to. */
 let originalDrag = null;
+/** Each theme's focus rings under ORIGINAL, which every material must match. */
+const originalRings = {};
 const TITLE = arg('--title', `CONSTITUTION: ${STYLES.join(', ')} (${BACKDROP} background)`);
 /** Every shot taken, for the contact sheet: { label, png }. */
 const taken = [];
@@ -117,6 +119,32 @@ async function setting(browser) {
   await page.waitForTimeout(800);
   const kept = await page.evaluate(() => document.documentElement.getAttribute('data-constitution'));
   step(kept === last, `after a reload it is still ${last} (remembered; painted by the boot script: ${kept})`);
+  await context.close();
+}
+
+/** The style sheet's CONSTITUTIONS section (step 4): every one listed, a press wears it on the page, nothing saved. */
+async function specimen(browser) {
+  console.log('the style sheet');
+  const { context, page } = await newPage(browser, { theme: THEMES[0], style: 'bevel' });
+  await page.goto(`${BASE}/specimen`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-specimen-constitution]', { timeout: 120000 });
+  await page.waitForTimeout(800);
+  const listed = await page.$$eval('[data-specimen-constitution]', (rows) => rows.map((row) => row.getAttribute('data-specimen-constitution')));
+  step(listed.length === 8 && listed[0] === 'original', `/specimen lists every constitution (${listed.join(', ')})`);
+  await page.click('[data-specimen-constitution="glass"]');
+  await page.waitForTimeout(300);
+  const tried = await page.evaluate(() => ({
+    root: document.documentElement.getAttribute('data-constitution'),
+    pressed: document.querySelector('[data-specimen-constitution="glass"]')?.getAttribute('aria-pressed'),
+    saved: localStorage.getItem('debaser.site.constitution.v1'),
+  }));
+  step(tried.root === 'glass' && tried.pressed === 'true', `pressing LIQUID GLASS there wears it on the page (${tried.root})`);
+  step(tried.saved === 'bevel', `and saves nothing: the reader's own choice is still bevel (${tried.saved})`);
+  await shoot(page, 'specimen-glass');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(800);
+  const back = await page.evaluate(() => document.documentElement.getAttribute('data-constitution'));
+  step(back === 'bevel', `after a reload the page wears the reader's own again (${back})`);
   await context.close();
 }
 
@@ -248,6 +276,29 @@ async function material(page, style, theme) {
     step(/conic/.test(seen.titleImage ?? ''), `${tag}: the rules beside the window's title are checkered`);
     step(seen.paneImage === 'none', `${tag}: the page you read on stays solid`);
   }
+  // Focus (step 4): a filled key, a bracket key on the band and a field, focused as the keyboard focuses them,
+  // draw the same ring under every material as under ORIGINAL in this theme.
+  const rings = await page.evaluate(() => {
+    const pick = [
+      ['a filled key', document.querySelector('[data-scroll-pane="page"] .key-fill:not(:disabled)')],
+      ['a bracket key', document.querySelector('[data-surface="band"] .key:not(.key-fill)')],
+    ];
+    const out = {};
+    for (const [name, el] of pick) {
+      if (el === null) { out[name] = null; continue; }
+      el.focus({ focusVisible: true });
+      const s = getComputedStyle(el);
+      out[name] = `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} +${s.outlineOffset}`;
+      el.blur();
+    }
+    return out;
+  });
+  if (style === 'original') originalRings[theme] = rings;
+  for (const [name, ring] of Object.entries(rings)) {
+    step(ring !== null && !/^none /.test(ring) && !/ 0px /.test(ring), `${tag}: ${name} shows a focus ring (${ring})`);
+    const was = originalRings[theme]?.[name];
+    if (style !== 'original' && was !== undefined) step(ring === was, `${tag}: ${name}'s ring is ORIGINAL's (${ring} vs ${was})`);
+  }
   // Step 3. Each: what makes it that material, as the browser computes it on the page window.
   const solid = () => step(alphaOf(seen.frameColour) === 1, `${tag}: the page window is solid (${seen.frameColour})`);
   if (style === 'bevel') {
@@ -344,6 +395,19 @@ async function shots(browser) {
       await shoot(page, `${style}-${theme}-desktop`);
       await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(4000);
+      // A field's ring (the board has none open): MEDIA's catalogue search, the house's field (`FIELD`, a `.frame` box).
+      const field = await page.evaluate(() => {
+        const el = document.querySelector('input.frame:not([type="hidden"]):not(:disabled), textarea.frame:not(:disabled)');
+        if (el === null) return null;
+        el.focus({ focusVisible: true });
+        const s = getComputedStyle(el);
+        const ring = `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} +${s.outlineOffset}`;
+        el.blur();
+        return ring;
+      });
+      step(field !== null && !/^none /.test(field) && !/ 0px /.test(field), `${style} x ${theme}: a field on MEDIA shows a focus ring (${field})`);
+      if (style === 'original') originalRings[`${theme}:field`] = field;
+      else if (originalRings[`${theme}:field`] !== undefined) step(field === originalRings[`${theme}:field`], `${style} x ${theme}: the field's ring is ORIGINAL's (${field})`);
       await shoot(page, `${style}-${theme}-media`);
       console.log(`  shot  ${style} x ${theme} (html: ${root.join(' / ')})`);
       if (DRAG && theme === THEMES[0]) {
@@ -388,6 +452,7 @@ async function sheet(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
   try {
     if (SETTING) await setting(browser);
+    if (args.includes('--specimen')) await specimen(browser);
     if (STYLES.length > 0 && SHOTS !== 'none') await shots(browser);
     if (taken.length > 0) await sheet(browser);
   } finally {

@@ -98,6 +98,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   PRIVACY first look and SETTINGS (themes, DESKTOP VIEW); screens not built yet show a DESKTOP ONLY FOR NOW card with a
   key to the desktop page. Nobody is sent there yet: step 3 (`proxy.ts`) sends every phone visitor, with DESKTOP VIEW
   and a PHONE VIEW key to switch. Then MEDIA, MUSIC, ROOMS (steps 4-6); the install file (step 7) waits for Luke.
+- CONSTITUTION (R1130-30, `SPEC-constitution.md`): 5 steps, one push each; steps 1-4 live (2026-12-01). PREFERENCES
+  has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
+  GLASS, 96% filled so words keep 4.5:1; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
+  background on each, read for contrast across all 8 x 19 (`npm run contrast -- --constitution all`); `/specimen` has a
+  CONSTITUTIONS section to try one on. Step 5 left: live previews on the rows, fallbacks, docs.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against

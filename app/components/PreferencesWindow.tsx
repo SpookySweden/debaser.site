@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { clearMainKeys } from '../lib/ui/clear-main-keys';
-import { PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
+import { KEY_FOCUS, PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { OUTSIDE_MODES, outsidePicturesServerState, outsidePicturesState, setOutsideMode, subscribeToOutsidePictures } from '../lib/watch/outside-pictures';
 import {
   CURSORS,
@@ -270,7 +270,7 @@ function ConstitutionChoice() {
               `Makes the site's surfaces ${constitution.label}: ${constitution.note.toLowerCase()}.`,
               'What the windows, bars, menus and keys are made of. The theme still picks the colours and the background still shows behind. The filled row is the one on. Saved to your account.',
             )}
-            className={`flex w-full min-w-0 cursor-pointer items-center gap-2 px-2 py-1 text-left text-label max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
+            className={`flex w-full min-w-0 cursor-pointer items-center gap-2 px-2 py-1 text-left text-label ${KEY_FOCUS} max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
               constitution.id === id ? 'key key-fill [--key-fill:var(--color-ink)] text-paper' : 'key'
             }`}
           >

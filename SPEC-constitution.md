@@ -57,8 +57,11 @@ icon or picture (`.claude/rules/art.md`). Colours always come from the theme in 
   per surface; refraction is Chromium-only). No new dependency.
 
 ## Readability and speed (fixed for every style)
-- Text on a see-through surface keeps 4.5:1 against the worst case: see-through surfaces that carry text keep 90% of
-  their fill (estimated per theme over a black background), so a bright moving backdrop can't wash text out.
+- Text on a see-through surface keeps 4.5:1 against the worst case: see-through surfaces that carry text keep 96% of
+  their fill, with an 8% sheen, so no background (black under a light glass, white under a dark one) can wash words
+  out. Step 4 measured every theme × every constitution on the board and MEDIA (`npm run contrast -- --constitution
+  all`): the 90% fill and 14% sheen of step 2 let six themes' window titles fall to 3.6-4.2:1, so the glass shows the
+  background more faintly than first built. `Temp/check-constitution.cjs` holds every theme to it.
 - No background blur (`backdrop-filter`) in any material (step 2, measured): dragging a window must not get visibly
   slower. The browser drive holds every material to within a tenth of ORIGINAL's frames while ARCADE is dragged, on the
   gaming PC's graphics card with the PC to itself.

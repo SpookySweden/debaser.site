@@ -12,7 +12,7 @@
  *   4. the setting sits directly above THEME in PREFERENCES, offers every constitution, and its boot script is in <head>.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/ui/constitution-slot.ts app/lib/settings/settings-bus.ts --rootDir app --outDir Temp/constitution-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/ui/constitution-slot.ts app/lib/settings/settings-bus.ts app/lib/ui/themes.ts app/lib/ui/colour.ts app/components/SpecimenConstitutions.tsx --rootDir app --outDir Temp/constitution-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -194,6 +194,9 @@ install();
     if (/data-surface='shell'/.test(head) && !/::(before|after)/.test(head)) {
       assert.doesNotMatch(body, /(^|[\s;])position\s*:/, 'nothing moves the music bar out of its place');
     }
+    // The keyboard's ring is an outline (`KEY_FOCUS`, `.field:focus`): no material touches outlines, so every one
+    // keeps the house's focus ring as it is (SPEC-constitution.md, "Focus rings stay visible on every material").
+    assert.doesNotMatch(body, /(^|[\s;])outline(-[a-z]+)?\s*:/, `no material changes the focus ring: "${head}"`);
     // A bracket key (`.key` without a fill) is words in brackets: a material never gives it a background, which would
     // also beat its hover and focus colours (these rules are unlayered).
     if (/\.key(?![-\w])/.test(head)) assert.doesNotMatch(body, /(^|[\s;])background(-color)?\s*:/, `no background on a bracket key: "${head}"`);
@@ -243,6 +246,61 @@ install();
   assert.match(player, /data-surface=\{look === null \? 'shell' : undefined\}/, "the room strip is marked only in the site's own look");
   assert.match(player, /data-tour="music" data-surface="shell"/, 'and the music bar is marked');
   console.log(`  materials  : ${rules.length} rule(s); no backdrop blur; the music bar stays put; ${[...styled].join(', ')} styled`);
+}
+
+/* 6. the style sheet shows them (step 4) */
+{
+  const page = fs.readFileSync('app/specimen/page.tsx', 'utf8');
+  assert.match(page, /<Section title="CONSTITUTIONS[^"]*">\s*<SpecimenConstitutions \/>/, '/specimen has a CONSTITUTIONS section');
+  const specimen = fs.readFileSync('app/components/SpecimenConstitutions.tsx', 'utf8');
+  assert.match(specimen, /CONSTITUTIONS\.map/, 'it lists every constitution');
+  // Trying one on the style sheet is for this visit only: it never writes the reader's saved choice.
+  assert.doesNotMatch(specimen, /setConstitution|localStorage|noteSettingChanged/, 'trying one there saves nothing');
+  // And it really draws them: the server render (what the page paints first) has one key per constitution, the
+  // reader's own (ORIGINAL with nothing stored) pressed, each with the words the EXPLAIN box shows.
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const React = require('react');
+  const { CONSTITUTIONS } = require(path.join(OUT, 'lib/ui/constitution-slot.js'));
+  const SpecimenConstitutions = require('./constitution-out/components/SpecimenConstitutions.js').default;
+  const html = renderToStaticMarkup(React.createElement(SpecimenConstitutions));
+  const keys = [...html.matchAll(/<button[^>]*data-specimen-constitution="([^"]+)"[^>]*>/g)];
+  assert.deepEqual(keys.map((k) => k[1]), CONSTITUTIONS.map((c) => c.id), 'one key per constitution, in order');
+  const pressed = keys.filter((k) => /aria-pressed="true"/.test(k[0])).map((k) => k[1]);
+  assert.deepEqual(pressed, ['original'], 'with nothing stored, ORIGINAL is the one worn');
+  assert.ok(keys.every((k) => /data-explain="[^"]+"/.test(k[0])), 'every key carries its explanation');
+  console.log('  specimen   : a CONSTITUTIONS section that lists every one and saves nothing');
+}
+
+/* 7. LIQUID GLASS keeps every theme readable (step 4) */
+{
+  // The page window and the music bar are glass over a moving background, so a word on them is read against the worst
+  // one there is: black under a light glass, white under a dark one, with the sheen over it (at the top) and without it
+  // (below). A theme added later is held here too; `npm run contrast -- --constitution glass` reads the real page.
+  const { THEMES } = require(path.join(OUT, 'lib/ui/themes.js'));
+  const { contrastRatio } = require(path.join(OUT, 'lib/ui/colour.js'));
+  const css = fs.readFileSync('app/theme/constitution.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // The last one written wins, as in the browser.
+  const last = (re) => [...css.matchAll(re)].at(-1)?.[1];
+  const fill = Number(last(/--con-glass-fill:\s*([\d.]+)%/g)) / 100;
+  const sheen = Number(last(/--con-glass-sheen:\s*color-mix\(in srgb, var\(--dye-white\) ([\d.]+)%/g)) / 100;
+  assert.ok(fill > 0 && fill <= 1 && sheen >= 0 && sheen < 1, `the glass amounts are read (${fill}, ${sheen})`);
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  const over = (top, under, a) => top.map((v, i) => a * v + (1 - a) * under[i]);
+  let worst = { ratio: 99 };
+  for (const theme of THEMES) {
+    for (const ink of ['ink', 'accent-ink', 'ink-quiet']) {
+      for (const behind of [[0, 0, 0], [255, 255, 255]]) {
+        const glass = over(rgb(theme.tokens['sun-pale']), behind, fill);
+        for (const surface of [glass, over([255, 255, 255], glass, sheen)]) {
+          const ratio = contrastRatio(theme.tokens[ink], hex(surface));
+          if (ratio < worst.ratio) worst = { ratio, at: `${theme.id} ${ink} on ${hex(surface)}` };
+        }
+      }
+    }
+  }
+  assert.ok(worst.ratio >= 4.5, `LIQUID GLASS keeps 4.5:1 in every theme over any background (worst ${worst.ratio.toFixed(2)}, ${worst.at})`);
+  console.log(`  glass      : ${THEMES.length} themes keep 4.5:1 over black and white, sheen or not (worst ${worst.ratio.toFixed(2)}, ${worst.at})`);
 }
 
 console.log('constitution: ORIGINAL by default and no rule of its own; a choice is on <html>, remembered and synced; the setting is above THEME');
