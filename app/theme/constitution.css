@@ -101,8 +101,9 @@ html[data-constitution='glass'][data-theme='clementine'] { --con-glass-fill: 81%
    reads against it as it reads against paper on ORIGINAL. SHERBET PINK and SHERBET MINT take their sun-pale instead, where
    their ring stands off it more than off their paper. One rule on purpose (coordinator's ruling, 2026-12-01, a default
    Luke can reverse): without it the glass is as clear and the ring is the bare house ring. While a box has the keyboard,
-   the halo stands in for its glass rim and soft shadow. */
-html[data-constitution='glass'] :is(:focus-visible, .field:focus, .field-tight:focus) {
+   the halo stands in for its glass rim and soft shadow. Not on a document being edited (coordinator, 2026-12-01): the lore
+   editor (Tiptap's contenteditable root) has no ring to strengthen, and a band round it hugs the words. */
+html[data-constitution='glass'] :is(:focus-visible:not([contenteditable]), .field:focus, .field-tight:focus) {
   box-shadow: 0 0 0 var(--con-glass-halo-width) var(--con-glass-halo);
 }
 

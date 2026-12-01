@@ -32,14 +32,21 @@ const { BACKDROP_DEFS } = load('lib/backdrops/registry.js');
 const layout = load('lib/ui/window-layout.js');
 const { BackdropKnobs } = load('components/BackdropSettingsWindow.js');
 
-/** A 1366 x 768 screen as the site measures it: the top bar's foot at 46px (the guest strip), the player bar below. */
-const SMALL = { w: 1366, h: 768 };
-const TOP = 46;
 /**
- * Windows known not to fit 1366 x 768 whole, each with the most height it may ask for and its card (scripts/drive-settings-sheet.cjs
- * names the keys cut). STARFIELDPLUS: card R1201-10, the shared head's redesign.
+ * A 1366 x 768 screen as the site measures it for a guest: the top bar's foot at 73px, the player bar below. 73 is the guest
+ * strip's foot at the default type dial on 1366 (GuestPrompt.tsx: two text-label rows, measured 2026-12-01, R1201-09; it was
+ * 46 here, 27px short of the page). The strip has no height token: it follows the type dial and wraps, so it cannot have
+ * one. scripts/drive-settings-sheet.cjs reads this number from this file and fails if the page's strip ends lower. Signed
+ * in there is no strip (the room is 648px, not 575).
  */
-const SHORT_ON_SMALL = { starfieldplus: 624.5 };
+const SMALL = { w: 1366, h: 768 };
+const TOP = 73;
+/**
+ * Windows known not to fit a guest's 1366 x 768 whole, each with its exact height today (a window that grows past it fails),
+ * and its card. All three: card R1201-10, the shared head's redesign, which ends with this list empty. AQUARIUM and STARFIELD
+ * joined when TOP became the page's 73 (coordinator's ruling, 2026-12-01). scripts/drive-settings-sheet.cjs reads this list.
+ */
+const SHORT_ON_SMALL = { aquarium: 590, starfield: 579, starfieldplus: 624.5 };
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
@@ -74,9 +81,10 @@ for (const def of BACKDROP_DEFS) {
     // holds; the shared head's redesign, card R1201-10, is to make it fit. When it does, this goes red: take the id out. It
     // may not grow past its height today, and at 1920 x 1080 it opens whole like the rest.
     assert.ok(rect.h < size.h, `${def.label}: still the known short window on 1366 x 768 (${rect.h} of ${size.h}); if it fits now, take it out of SHORT_ON_SMALL (R1201-10)`);
-    assert.ok(size.h <= SHORT_ON_SMALL[def.id], `${def.label}: the known short window has not grown (${size.h}, at most ${SHORT_ON_SMALL[def.id]})`);
+    assert.ok(size.h <= SHORT_ON_SMALL[def.id], `${def.label}: the known short window has not grown past its listed ${SHORT_ON_SMALL[def.id]} (it is ${size.h})`);
     assert.equal(layout.defaultRect(spec, { w: 1920, h: 1080 }, TOP).h, size.h, `${def.label}: opens at its whole height on 1920 x 1080`);
-    console.log(`${def.label} is KNOWN SHORT at 1366x768 (${rect.h} of ${size.h}) until R1201-10`);
+    // Never counted or printed as passed: its own line, every run.
+    console.log(`KNOWN SHORT ON 1366 FOR GUESTS (R1201-10): ${def.label} ${size.h} in ${rect.h}`);
   } else assert.equal(rect.h, size.h, `${def.label}: opens at its whole height on 1366 x 768 (${rect.h} of ${size.h}), not cut short`);
   assert.equal(rect.w, size.w, `${def.label}: and its whole width (${size.w})`);
   assert.ok(rect.y + rect.h <= SMALL.h - 112, `${def.label}: its foot clear of the music bar (${rect.y + rect.h})`);
@@ -139,7 +147,10 @@ const height = Number(prefs.match(/defaultSize=\{\{ w: \d+, h: (\d+) \}\}/)[1]);
 const tallPrefs = { min: { w: 280, h: 200 }, size: { w: 384, h: height }, dock: 'bottom', tall: true };
 const old = { min: { w: 280, h: 200 }, size: { w: 384, h: 620 }, dock: 'bottom' };
 const big = { w: 1920, h: 1080 };
-assert.ok(layout.defaultRect(tallPrefs, big, TOP).h >= 900, `taller on 1920 x 1080 (${layout.defaultRect(tallPrefs, big, TOP).h}, was ${layout.defaultRect(old, big, TOP).h})`);
+// As tall as the room under the guest strip allows (it was ">= 900", which only held while TOP was 46: the page's
+// strip at 73 leaves 887, as the drive measures; R1201-09).
+const bigRoom = big.h - 112 - (TOP + 8);
+assert.ok(layout.defaultRect(tallPrefs, big, TOP).h >= Math.min(height, bigRoom) && layout.defaultRect(tallPrefs, big, TOP).h > layout.defaultRect(old, big, TOP).h, `taller on 1920 x 1080, filling the ${bigRoom}px room (${layout.defaultRect(tallPrefs, big, TOP).h}, was ${layout.defaultRect(old, big, TOP).h})`);
 assert.ok(layout.defaultRect(tallPrefs, SMALL, TOP).h > layout.defaultRect(old, SMALL, TOP).h, 'and on 1366 x 768');
 const tallRect = layout.defaultRect(tallPrefs, big, TOP);
 assert.ok(tallRect.y >= TOP && tallRect.y + tallRect.h <= big.h - 112, 'within the screen, above the music bar');

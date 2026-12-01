@@ -58,6 +58,16 @@ const HEAD_LINES = (() => {
   }
   return found;
 })();
+// The check's guest room (Temp/check-settings-sheet.cjs), read from it so the two can't drift: TOP, the guest strip's foot
+// on 1366 x 768, and SHORT_ON_SMALL, the windows known not to fit it whole (card R1201-10), each with its listed height.
+const CHECK = (() => {
+  const text = require('node:fs').readFileSync(join(__dirname, '..', 'Temp', 'check-settings-sheet.cjs'), 'utf8');
+  const top = /^const TOP = (\d+(?:\.\d+)?);/m.exec(text);
+  const list = /^const SHORT_ON_SMALL = \{([^}]*)\};/m.exec(text);
+  assert.ok(top !== null && list !== null, 'the check file still says TOP and SHORT_ON_SMALL');
+  const short = Object.fromEntries([...list[1].matchAll(/([a-z]+):\s*(\d+(?:\.\d+)?)/g)].map((m) => [m[1], Number(m[2])]));
+  return { top: Number(top[1]), short };
+})();
 const HEAD_LINE = 25;
 /** The most the head may take: one line in a three-column window, two in a two-column one, and HEAD_LINE for each more. */
 const headRoom = (id, columns) => (columns < 3 ? 66 : 40) + ((HEAD_LINES[id] ?? 1) - 1) * HEAD_LINE;
@@ -136,7 +146,14 @@ async function settings(browser, screen, id) {
   const { context, page } = await oneAtATime(async () => {
     const opened = await open(browser, screen, { 'debaser.site.backdrop.v2': id, 'debaser.site.theme.v2': THEME });
     await opened.page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
-    await opened.page.locator(selector).waitFor({ timeout: 15000 });
+    // A press before the page has hydrated (or while a dev server compiles the window) opens nothing: one second press
+    // after 15 s, said in the output, so a slow first compile is not read as the code (coordinator, 2026-12-01).
+    await opened.page.locator(selector).waitFor({ timeout: 15000 }).catch(async () => {
+      if ((await opened.page.locator(selector).count()) > 0) return; // opened just now: a second press would close it
+      console.log(`  ..  ${id.toUpperCase()} at ${screen.w} x ${screen.h}: the window did not open in 15 s; pressed its key a second time`);
+      await opened.page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+      await opened.page.locator(selector).waitFor({ timeout: 15000 });
+    });
     return opened;
   });
   await sleep(SETTLE);
@@ -145,8 +162,18 @@ async function settings(browser, screen, id) {
   const where = `${id.toUpperCase()} at ${screen.w} x ${screen.h}`;
   // The last key of every column whole inside the window (first: a head taller than counted shows as a cut or a scroll).
   const cut = m.lastKeys.filter((key) => key === null || key.bottom > m.inner + 0.5);
-  assert.equal(cut.length, 0, `${where}: the last key of every column is whole inside the window (cut: ${cut.map((key) => `${key?.name}, its foot ${key?.bottom}`).join('; ')}; the window's ${m.inner})`);
-  assert.ok(m.scrollH <= m.clientH + 1, `${where}: nothing scrolls (holds ${m.scrollH}px in ${m.clientH}px)`);
+  const listed = screen.h < 1000 ? CHECK.short[id] : undefined;
+  if (listed !== undefined) {
+    // Known short for a guest on 1366 x 768 (the check's SHORT_ON_SMALL, card R1201-10): never counted or printed as passed,
+    // and it may not grow. What it needs is the window's height plus what its body scrolls.
+    const win = m.win.bottom - m.win.top;
+    const needs = Math.round(win + Math.max(0, m.scrollH - m.clientH));
+    assert.ok(needs <= listed, `${where}: the known short window has not grown past its listed ${listed} (it needs ${needs})`);
+    console.log(`  KNOWN SHORT ON 1366 FOR GUESTS (R1201-10): ${id.toUpperCase()} ${needs} in ${Math.round(win)} (listed at ${listed}; scrolls ${Math.max(0, m.scrollH - m.clientH)}px)`);
+  } else {
+    assert.equal(cut.length, 0, `${where}: the last key of every column is whole inside the window (cut: ${cut.map((key) => `${key?.name}, its foot ${key?.bottom}`).join('; ')}; the window's ${m.inner})`);
+    assert.ok(m.scrollH <= m.clientH + 1, `${where}: nothing scrolls (holds ${m.scrollH}px in ${m.clientH}px)`);
+  }
   assert.ok(m.win.left >= 0 && m.win.right <= screen.w && m.win.top >= 0, `${where}: the window is on the screen ${JSON.stringify(m.win)}`);
   assert.ok(m.win.bottom <= m.musicTop, `${where}: its foot (${m.win.bottom}) clear of the music bar (${m.musicTop})`);
   assert.ok(m.sections.length >= 3, `${where}: its sections are on one sheet (${m.sections.length})`);
@@ -155,8 +182,9 @@ async function settings(browser, screen, id) {
   assert.ok(m.head <= room, `${where}: the head keeps to the ${room}px its headLines (${HEAD_LINES[id] ?? 1}) gives (${m.head}px)`);
   assert.ok(m.head > room - HEAD_LINE, `${where}: the head fills the ${room}px its headLines (${HEAD_LINES[id] ?? 1}) gives, with no empty line (${m.head}px)`);
   assert.ok(m.smallest >= 13, `${where}: no words under 13px (smallest ${m.smallest}px)`);
-  for (const s of m.sections) assert.ok(s.bottom <= m.body.bottom + 1 && s.right <= m.body.right + 1, `${where}: ${s.name} is inside the window`);
-  pass(`${where}: ${m.sections.length} sections, ${Math.round(m.win.right - m.win.left)} x ${Math.round(m.win.bottom - m.win.top)}, nothing scrolls`);
+  // A known short window's lower sections run past its foot: that is the shortness its own line names, not a pass or a fail.
+  for (const s of m.sections) if (listed === undefined || s.right > m.body.right + 1) assert.ok(s.bottom <= m.body.bottom + 1 && s.right <= m.body.right + 1, `${where}: ${s.name} is inside the window`);
+  if (listed === undefined) pass(`${where}: ${m.sections.length} sections, ${Math.round(m.win.right - m.win.left)} x ${Math.round(m.win.bottom - m.win.top)}, nothing scrolls`);
   await context.close();
 }
 
@@ -174,7 +202,16 @@ async function preferences(browser, screen) {
   await page.screenshot({ path: join(OUT, `preferences-${screen.w}x${screen.h}-${THEME}.png`) });
   const where = `PREFERENCES at ${screen.w} x ${screen.h}`;
   const height = m.win.bottom - m.win.top;
-  assert.ok(height > saved.h + 30, `${where}: opens taller than the old ${saved.h}px (${Math.round(height)}px)`);
+  // Taller than the old height by a line, or as tall as the room allows: a tall window starts 8px under the top bar's foot
+  // (the guest strip, measured as WindowLayoutHost measures it) and stops 112px above the screen's foot (window-layout.ts).
+  const barFoot = await page.evaluate(() => { const bar = document.querySelector('[data-top-bar]'); return bar === null ? 0 : Math.ceil(bar.getBoundingClientRect().bottom); });
+  const room = screen.h - 112 - (barFoot + 8);
+  // The check sizes every window for a guest strip ending at its TOP: the page's may not end lower (default type dial).
+  if (screen.w === 1366 && screen.h === 768) {
+    assert.ok(barFoot > 0 && barFoot <= CHECK.top, `${where}: the guest strip ends at ${barFoot}px, within the check's TOP of ${CHECK.top}`);
+    pass(`${where}: the guest strip ends at ${barFoot}px, within the check's TOP of ${CHECK.top}`);
+  }
+  assert.ok(height > saved.h + 30 || height >= room - 1, `${where}: opens taller than the old ${saved.h}px, or fills the ${room}px under the top bar (${Math.round(height)}px)`);
   assert.ok(m.win.top >= 0 && m.win.bottom <= m.musicTop, `${where}: within the screen and above the music bar (${Math.round(m.win.top)} to ${Math.round(m.win.bottom)}, bar at ${m.musicTop})`);
   // A 768 screen has 602px above the music bar: the whole THEME list (a family's options open) shows there; 1080 shows BACKGROUND too.
   const whole = screen.h >= 1000 ? ['THEME', 'BACKGROUND'] : ['THEME'];

@@ -535,6 +535,69 @@ async function measure(page) {
   return `still ${idle.toFixed(1)} fps; dragging ${drag.toFixed(1)} fps (60 moves took ${seconds.toFixed(1)} s)`;
 }
 
+/** What the focused thing wears: is it the focus, does it match :focus-visible, and its box-shadow. */
+const focused = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    return { tag: el === null ? 'none' : `${el.tagName.toLowerCase()}${el.isContentEditable ? ' contenteditable' : ''}`, visible: el?.matches(':focus-visible') ?? false, shadow: el === null ? '' : getComputedStyle(el).boxShadow, editable: el?.getAttribute('contenteditable') ?? null };
+  });
+
+/**
+ * Writing on LIQUID GLASS (R1201-09, coordinator 2026-12-01): a text box is :focus-visible even after a mouse click. The
+ * forum's reply box (CommentComposer's textarea) wears the halo; the lore editor (Tiptap's contenteditable root) does not,
+ * since it has no ring to strengthen and a band round it hugs the words; a key in the editor's bar, reached from the
+ * keyboard, still wears it.
+ */
+async function writing(page, theme) {
+  const tag = `glass x ${theme}`;
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  // The board's composer appears only when asked for: [ + NEW POST ] opens it (ForumBoard.tsx).
+  const opener = page.locator('button[data-main-key]', { hasText: 'NEW POST' }).first();
+  await opener.waitFor({ timeout: 120000 });
+  await page.waitForTimeout(1500);
+  // The drive's account is new, so PRIVACY's first look opens over the board: closed first (it covers the key).
+  // A press before the board has hydrated opens nothing; the key only ever opens the form, so it is pressed again.
+  const privacy = page.locator('[data-dock-window="privacy-first-look"] button[aria-label="Close PRIVACY"]');
+  const box = page.locator('textarea[aria-label="Comment body"]').first();
+  for (let press = 1; press <= 4 && (await box.count()) === 0; press += 1) {
+    if ((await privacy.count()) > 0) {
+      await privacy.first().click();
+      await page.waitForTimeout(500);
+    }
+    await opener.click();
+    await box.waitFor({ timeout: 10000 }).catch(() => console.log(`  ..  ${tag}: [ + NEW POST ] press ${press} opened nothing in 10 s`));
+  }
+  await box.waitFor({ timeout: 5000 });
+  await page.waitForTimeout(1500);
+  await box.click();
+  const reply = await focused(page);
+  step(reply.tag === 'textarea' && reply.visible && /^rgb\(\d+, \d+, \d+\) 0px 0px 0px 5px$/.test(reply.shadow), `${tag}: the forum's reply box clicked into wears the 5px band (${reply.tag}, ${reply.shadow})`);
+
+  await page.goto(`${BASE}/lore/the-glass-corridor`, { waitUntil: 'domcontentloaded' });
+  const editor = page.locator('.ProseMirror').first();
+  await editor.waitFor({ timeout: 120000 });
+  await page.waitForTimeout(2000);
+  if ((await editor.getAttribute('contenteditable')) !== 'true') {
+    await page.locator('button', { hasText: /\bEDIT\b/ }).first().click();
+    await page.waitForFunction(() => document.querySelector('.ProseMirror')?.getAttribute('contenteditable') === 'true', null, { timeout: 30000 });
+  }
+  await editor.click({ position: { x: 30, y: 12 } });
+  await page.waitForTimeout(300);
+  const doc = await focused(page);
+  step(doc.editable === 'true' && doc.visible, `${tag}: the lore editor clicked into is the contenteditable root and :focus-visible (${doc.tag})`);
+  step(!/ 0px 0px 0px 5px/.test(doc.shadow), `${tag}: the lore editor clicked into has NO 5px band (${doc.shadow})`);
+  // A key in the editor's bar given focus just after a key press (Shift, which writes nothing): the browser counts it as
+  // the keyboard's focus, so it matches :focus-visible as a Tab would.
+  await page.keyboard.press('Shift');
+  const key = await page.evaluate(() => {
+    const button = document.querySelector('.docs-bar button:not(:disabled)');
+    if (button === null) return null;
+    button.focus();
+    return { label: (button.textContent ?? '').trim().slice(0, 30), visible: button.matches(':focus-visible'), shadow: getComputedStyle(button).boxShadow };
+  });
+  step(key !== null && key.visible && /^rgb\(\d+, \d+, \d+\) 0px 0px 0px 5px$/.test(key.shadow), `${tag}: a key in the editor's bar with the keyboard's focus still wears the band (${key?.label}, focus-visible ${key?.visible}, ${key?.shadow})`);
+}
+
 async function shots(browser) {
   for (const theme of THEMES) {
     for (const style of STYLES) {
@@ -578,6 +641,7 @@ async function shots(browser) {
       }
       await shoot(page, `${style}-${theme}-media`);
       console.log(`  shot  ${style} x ${theme} (html: ${root.join(' / ')})`);
+      if (style === 'glass') await writing(page, theme);
       if (DRAG && theme === THEMES[0]) {
         await page.goto(`${BASE}/forum?arcade=1`, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('aside[aria-label="ARCADE"] [class*="cursor-move"]', { timeout: 120000 });
