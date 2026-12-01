@@ -47,6 +47,9 @@ const ok = (value, what) => same(Boolean(value), true, what);
   ].join('\n');
   same(night.readRun(log), { passed: 1, total: 3, commit: 'abc1234', failed: [{ name: 'check-red.cjs', said: 'AssertionError: locked' }, { name: 'check-b.cjs', said: 'AssertionError: the key is missing' }] }, 'the pass and fail lines');
   same(night.readRun('ssh: connection reset'), null, 'a run that never reached its total is not a result');
+  // Since the lane took several workers (2026-12-01 00:33Z) it prints "(the gaming PC)"; the first real night's stamp lost its commit to that.
+  same(night.readRun('worker (the gaming PC) at 4067595: STATE: x\n\n302/302 checks passed\n').commit, '4067595', 'the commit, with the lane label of several workers');
+  same(night.readRun('302/302 checks passed\nCHECKS PASSED on the gaming PC at def5678 in 9s.\n').commit, 'def5678', 'the commit from the last line when the first is missing');
 
   /* ------------------------------------------------------------------ one night */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fm-night-'));
