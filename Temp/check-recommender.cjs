@@ -122,7 +122,7 @@ assert.match(fs.readFileSync('app/components/LetterWindow.tsx', 'utf8'), /!owner
 // NOT FOR ME on a YouTube pick hides it at once and is kept, as that one video's row; the list itself is still never saved.
 assert.match(youtube, /onHide\(pick\.key\);\s*void notForMe\(\{ kind: 'media', ref: item\.id,/, 'NOT FOR ME on a YouTube video hides it at once and is kept like any other');
 assert.match(page, /onHide=\{hideHere\}/, '... wired to the visit-only hide');
-assert.match(page, /readHistory\(3000\)/, 'every row the cap allows is read, so an old NOT FOR ME still holds');
+assert.match(page, /readHistory(Known)?\(3000\)/, 'every row the cap allows is read, so an old NOT FOR ME still holds');
 assert.match(fs.readFileSync('app/lib/recommender/use-history.ts', 'utf8'), /limit = 3000/);
 // Updated on purpose 2026-11-14 (Luke: each press of the feedback key reshapes the picks): NOT FOR ME still only takes its
 // pick out, while MORE LIKE THIS and SHOW LESS, asked for on purpose, re-read the taste.
