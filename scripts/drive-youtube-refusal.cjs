@@ -99,7 +99,11 @@ async function noteAfterRefusal(browser, code) {
   // otherwise (a pasted link is tried first), as with a link queued from another device.
   let refuseScript = false;
   await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => (refuseScript ? route.abort('blockedbyclient') : route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_YT })));
-  await context.route(/^https:\/\/www\.youtube\.com\/oembed/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"title":"THE REFUSED VIDEO"}' }));
+  // The second way to the script (R1130-74: this site's route, then the player script's own file) fails with it, so
+  // YouTube is not asked either way.
+  await context.route('**/api/watch/youtube-widget', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"script":null}' }));
+  await context.route(/^https:\/\/www\.youtube\.com\/s\/player\//, (route) => route.abort('blockedbyclient'));
+  await context.route(/^https:\/\/www\.youtube\.com\/oembed/,(route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"title":"THE REFUSED VIDEO"}' }));
   await context.route(/^https:\/\/(i\.ytimg\.com|www\.youtube-nocookie\.com)\//, (route) => route.fulfill({ status: 404, body: '' }));
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  page error: ${String(error).slice(0, 300)}`));
