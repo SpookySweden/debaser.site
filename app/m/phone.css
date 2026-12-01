@@ -69,7 +69,8 @@
 /* Room at the foot for the fixed bars, so the last row of a screen is never under them. */
 .phone-body {
   flex: 1;
-  padding-bottom: calc(var(--spacing-tap) * 2.75 + env(safe-area-inset-bottom));
+  /* The foot's own height (PhoneShell publishes it as --bottom-bar; it grows with the video tile), plus a little room. */
+  padding-bottom: calc(var(--bottom-bar, calc(var(--spacing-tap) * 2.25 + env(safe-area-inset-bottom))) + var(--spacing-tap) * 0.5);
 }
 
 .phone-foot {
@@ -422,4 +423,256 @@
   to {
     transform: translateY(0);
   }
+}
+
+/* The video tile above the music bar (PhoneVideoDock): a playing video whose card has scrolled away, or another screen.
+   It sits in the foot, so it grows --bottom-bar and never covers a card or the thumb bar. */
+.phone-video-dock {
+  display: grid;
+  grid-template-columns: calc(var(--spacing-tap) * 2.5) minmax(0, 1fr);
+  gap: calc(var(--spacing) * 2);
+  align-items: center;
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-video-dock-box {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--color-ink);
+}
+
+.phone-video-dock-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1);
+  min-width: 0;
+}
+
+.phone-video-dock-title {
+  overflow: hidden;
+  font-size: var(--text-label);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-video-dock-keys {
+  display: flex;
+  gap: calc(var(--spacing) * 1.5);
+}
+
+.phone-dock-key {
+  padding: 0 calc(var(--spacing) * 2);
+}
+
+/* MEDIA (step 4): its own pane between the top line and the foot, so the list scrolls inside it and a playing video is
+   cut to the pane, never drawn over the bars. */
+/* PhoneScreen fill: the room between the top line and the foot, the page itself never scrolling. */
+.phone-screen-fill {
+  position: fixed;
+  top: var(--top-bar, var(--spacing-tap));
+  bottom: var(--bottom-bar, 0px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.phone-screen-fill > .phone-title-line {
+  margin-bottom: 0;
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 3) 0;
+}
+
+.phone-media {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-media-head {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-media-search {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+}
+
+.phone-media-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.phone-media-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: calc(var(--spacing) * 2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.phone-chip {
+  flex-shrink: 0;
+  padding: 0 calc(var(--spacing) * 2.5);
+}
+
+.phone-media-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--spacing) * 3);
+}
+
+.phone-media-line {
+  margin-bottom: calc(var(--spacing) * 3);
+  font-size: var(--text-label);
+}
+
+.phone-media-quiet {
+  font-style: italic;
+}
+
+.phone-media-problems {
+  margin: 0 0 calc(var(--spacing) * 3);
+  padding-left: calc(var(--spacing) * 4);
+  font-size: var(--text-label);
+}
+
+.phone-media-held {
+  width: 100%;
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-media-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.phone-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1.5);
+  padding-bottom: calc(var(--spacing) * 4);
+  margin-bottom: calc(var(--spacing) * 4);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-media-pic {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-ink);
+}
+
+.phone-media-img,
+.phone-media-box,
+.phone-media-pic-press {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.phone-media-img {
+  object-fit: cover;
+}
+
+.phone-media-kind {
+  position: absolute;
+  top: calc(var(--spacing) * 1.5);
+  left: calc(var(--spacing) * 1.5);
+  padding: 0 calc(var(--spacing) * 1.5);
+  font-size: var(--text-label);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border-width-line) solid var(--color-ink);
+}
+
+.phone-media-title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  color: var(--color-accent-ink);
+  overflow-wrap: anywhere;
+}
+
+.phone-media-creator {
+  align-self: flex-start;
+  min-height: var(--spacing-tap);
+  min-width: var(--spacing-tap);
+  font-size: var(--text-key);
+  color: var(--color-ink);
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.phone-media-facts,
+.phone-media-why,
+.phone-media-note {
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.phone-media-keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--spacing-tap);
+  gap: calc(var(--spacing) * 2);
+  margin-top: calc(var(--spacing) * 1);
+}
+
+.phone-media-keys .phone-media-play:only-child,
+.phone-media-keys .phone-media-play:first-child:nth-last-child(2) {
+  grid-column: 1 / span 2;
+}
+
+.phone-media-play {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-media-more {
+  grid-column: 3;
+  padding: 0;
+}
+
+.phone-media-load {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-sheet-scroll {
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.phone-sheet-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+}
+
+.phone-media-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.phone-media-about {
+  max-height: calc(var(--spacing-tap) * 4);
+  overflow-y: auto;
+  white-space: pre-line;
 }

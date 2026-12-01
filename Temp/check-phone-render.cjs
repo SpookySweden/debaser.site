@@ -92,7 +92,22 @@ test('shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME
   assert.deepEqual(texts(html, 'phone-thumb-key'), ['HOME', 'MEDIA', 'STREAM', 'MY MUSIC', 'FORUM']);
   assert.match(html, /aria-current="page"[^>]*>HOME</);
   assert.match(html, /id="inside"/, 'the screen is drawn inside the shell');
+  // Step 4: MEDIA is built, so its key opens the phone screen.
+  assert.match(html, /href="\/m\/media"[^>]*>MEDIA</, 'MEDIA goes to its phone screen');
   allExplained(html, 'shell');
+});
+
+test('shell: the video tile sits in the foot above the music bar, hidden until a video needs it', () => {
+  pathname = '/m';
+  const html = draw(el(PhoneShell, null, null));
+  const foot = /<footer[^>]*class="phone-foot"[^>]*>([\s\S]*)<\/footer>/.exec(html);
+  assert.ok(foot !== null, 'the foot');
+  const dock = /<div class="phone-video-dock" style="display:none" data-dock-window="phone-video" data-phone-video-dock="away"/.exec(foot[1]);
+  assert.ok(dock !== null, 'the video tile is in the foot, hidden, marked as a dock window (the layer goes above the foot)');
+  assert.ok(foot[1].indexOf('phone-video-dock') < foot[1].indexOf('phone-thumb-bar'), 'above the thumb bar');
+  assert.match(foot[1], /class="phone-video-dock-box"/);
+  assert.match(foot[1], />■ CLOSE</, 'CLOSE is there');
+  allExplained(foot[1], 'video tile');
 });
 
 test('shell: signed out, the top line says SIGN IN; signed in, it names the account; unread shows', () => {

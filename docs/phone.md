@@ -13,7 +13,7 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   the data is one copy. The desktop's furniture (the windows, the player bar, the companion, the tour, the moving
   backgrounds) is wrapped in `DesktopOnly` (`app/components/phone/DesktopOnly.tsx`), which draws nothing under `/m`. The
   keepers (music room, play history, FOR YOU radio, site history, account settings) stay outside it and run on both, and
-  so does the FloatingPlayer: your room's videos play in it (`MusicRoomKeeper` calls `playFloating`), so a video keeps
+  so does the FloatingPlayer: your room's videos and a MEDIA card's PLAY play in it (`MusicRoomKeeper` calls `playFloating`), so a video keeps
   playing on the phone's screens. Songs play from `MusicPlayerProvider`'s own audio element, which is a provider and
   stays too (proved: a song started on `/forum` plays on after a client-side move to `/m`).
 - **On the phone from day one, in the phone's own drawing:** the PRIVACY first look (`PhonePrivacyFirstLook.tsx`, the
@@ -44,8 +44,8 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   sees it; hidden while FILL WINDOW hides the title bar. It goes to `/m/switch?to=phone&next=/m`.
 - **Who is sent to `/m`** (step 3; root `proxy.ts`, the rule in `app/lib/phone/forward.ts`): a saved choice wins both
   ways; with none, a phone (Next's `userAgent`: `device.type` `mobile`, not a bot) is forwarded (307, never cached)
-  from an address whose phone screen is BUILT, and only those: today the bare front door `/` (to `/m`) and `/account`
-  (to `/m/account`). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until
+  from an address whose phone screen is BUILT, and only those: today the bare front door `/` (to `/m`), `/account`
+  (to `/m/account`) and `/media` (to `/m/media`, only for the words in MEDIA's table below). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until
   the phone board is built: forwarding it would lock a phone out. Each build step adds its address to `PHONE_FORWARDS`
   and to proxy.ts's `matcher` (the parity check holds them equal). Tablets, computers and search bots are never sent.
 - **No cache rule may ever be put on `/`** (the coordinator, 2026-12-01) without first changing the computer's answer
@@ -118,6 +118,72 @@ router) and tests what it draws, including that every key carries its words for 
 | 42 | Extension store files | 12 | not a phone thing | `extension/`, `docs/extension-store/` |
 | 43 | MEDIA servers, kino, live adapters | 4 | none yet | `ServerPickers.tsx`, `KinoSources.tsx` |
 
+## MEDIA (step 4a, `/m/media`)
+- **What it is.** `app/m/media/page.tsx` draws `PhoneMedia.tsx`: the search box pinned at the top (it speaks the desktop's
+  words: `in:youtube type:video sort:newest`), a row of chips (ALL, VIDEOS, MUSIC, READING, LIVE NOW, SOURCE ▾, SORT ▾),
+  and the feed as one column of cards (`media/PhoneMediaCard.tsx`). The list scrolls in its own pane between the top
+  line and the foot, so a video playing in a card is cut at the pane's edges and never shows over the bars. The address
+  carries the desktop's own words (`/m/media?q=&in=&type=`), so a search link works on either layout.
+- **A card.** Picture, title, creator (a press searches for more from them), facts, the why-line in the feed, and three
+  keys: the main key by kind (a video: ▶ PLAY in the card; a sound: PLAY in the music bar; a readable book: OPEN BOOK, the
+  desktop reader page for now; reading: READ ON <outlet> ↗; anything else: OPEN ON <source> ↗), QUEUE (the desktop's own
+  `useQueueHalf`, so it goes where the desktop's QUEUE goes) and ⋯, the item sheet: OPEN ON ↗, and when signed in NOT FOR
+  ME, SHOW LESS FROM THIS CHANNEL, MORE LIKE THIS and WHY THIS with the desktop's own press logic (`notForMe`,
+  `pressHistory`, `forgetOne` in the existing mock and Supabase repositories: nothing new written), then WHAT, BY and
+  ABOUT. Android's back closes a sheet first (`PhoneSheet.tsx` puts one step in the history while it is open).
+- **Not on the phone in 4a** (the desktop page still has them): a media server's and KINO's titles (their WATCH keys and
+  pickers; step 4b), FROM YOUR BROWSING and YOUR YOUTUBE rows (4b), the site's own files and catalogue finds in a search,
+  DID YOU MEAN and related topics, STREAM ART, the RECOMMENDED and DISCOVER lists and the view modes, LIVE NOW's site
+  rooms, WATCH IN A ROOM (step 6), faces beside the why-lines. FOR YOU is step 10 and UP NEXT steps 5 and 6. KEEP is not
+  a desktop key, so the phone has none. The phone screen does not wear the constitution (the material) yet: it is
+  readable in all eight (the contrast run), and wearing it is its own small step later.
+- **Saying what is left out.** A media server's or KINO's title in the answer is left off the list and a line above
+  it says how many, with OPEN THE DESKTOP MEDIA (the same words plus `layout=desktop`, so the forward lets it through).
+  The SOURCE sheet does not offer KINO yet (`NOT_ON_PHONE_YET` in `media/PhoneMediaSheets.tsx`). Both go in 4b.
+- **The forward and its query words** (`PHONE_QUERY` in `forward.ts`, held by `Temp/check-phone-parity.cjs`). A phone is
+  sent from `/media` to `/m/media` only when every word of the address is one the phone's MEDIA honours, so a shared
+  link never lands on a screen that drops what it pointed at:
+
+  | Word on `/media` | What it opens on the desktop | On a phone |
+  |---|---|---|
+  | (none) | the default feed | forwarded |
+  | `q` `in` `type` `from` `vibe` `lang` `live` `sort` `dir` | a search and its filters | forwarded, read the same way |
+  | `in=kino` | KINO's titles and WATCH | stays on the desktop (4b) |
+  | `art` | STREAM ART | stays on the desktop |
+  | `home` | YOUR YOUTUBE's own view | stays on the desktop |
+  | `list` (`recommended`, `discover`) | RECOMMENDED, DISCOVER | stays on the desktop |
+  | `watch`, `join`, `room`, `new`, `prelive`, `media` | a stream room, going live, a shared item | stays on the desktop |
+  | `music`, `mine`, `archive`, `vanity`, `queues`, `playlists`, `radio`, `third` | MY MUSIC, QUEUE windows | stays on the desktop |
+  | `desk`, `deskAuto`, `storage`, `arcade`, `invite`, `challenge`, `game`, `floor` | YOUR DESK, the arcade | stays on the desktop |
+  | `history`, `letter`, `search`, `reports` | HISTORY, a letter, SEARCH, REPORTS | stays on the desktop |
+  | `layout=desktop` | (the phone's own "open the desktop page") | stays on the desktop |
+  | anything else | | stays on the desktop |
+
+  `/media/book/...` and every deeper address is never forwarded. Config redirects still run first (`/media?kind=`,
+  `?cat=`, `?tag=` go to `/files`).
+- **Videos: the one layer.** The phone uses the desktop's one video layer (`FloatingPlayer.tsx`, mounted outside
+  `DesktopOnly`), never a player of its own: PLAY calls `playFloating` without a room (a room would open the desktop's
+  room window) and the card draws a box the layer sits over. When less than a third of the card's box is on screen, or
+  the card is gone (a new search, another screen), the video moves to the **video tile** above the music bar
+  (`PhoneVideoDock.tsx`, `app/lib/phone/media/video-dock.ts`): the same player, never reloaded. It goes back into the card
+  when half of it shows again. The tile sits in the foot, so it grows `--bottom-bar` (PhoneShell publishes the foot's and
+  the top line's heights) and never covers a card or the thumb bar; keys BACK (to the card), FULL (the layer's own full
+  screen: turning the phone sideways cannot do it without a press) and ■ CLOSE. While the keyboard is up the foot steps
+  aside and a playing video goes with it (it keeps playing, unseen, until the keyboard closes).
+- **Sound** (the desktop's rule, from `MusicRoomKeeper`, which runs on `/m` too): a video starting pauses the bar's song;
+  a song starting asks the video to pause (YouTube, Vimeo, Twitch and own files take the order; other frames don't). No
+  service worker and no claim about playing with the screen off (Luke's Q1 is still open).
+- **Mirrored from the desktop** (copied, not shared, until the lift card puts one hook in `app/lib` for both, after
+  BROWSER's stage 5; never edit `WebStream.tsx` from this lane). Each copy names its source lines in its own comment:
+  `app/lib/phone/media/feed.ts` (WebStream.tsx's `Filters`, `Shown`, `Source`, `MixLanes`, `FEED_FIRST_BLOCKS` and the
+  other constants, `plainFilters`, `filedWithMaker`, `sharedInPool`, the request and order helpers, `readSource`) and
+  `app/lib/phone/media/use-media-feed.ts` (WebStream.tsx 574-640 the state and the reader's taste, 662-807 `settle`,
+  `ask`, `start`, `browseWith` and the first answer, 839-864 the hold and PeerTube hosts, 929-963 LOAD MORE, 1086-1246
+  the ranked feed and its empty state, 1629 the rows drawn). The card copies `WebRow`'s `WEB_ORIGIN`, `EMBED_SANDBOX`,
+  `embedReferrer`, `KIND_LABELS`, `readingKeyLabel` and `useBarPlay`; the sheet copies `FeedbackKey`'s presses. When
+  any of those desktop lines change, carry the change over. `scripts/drive-phone-media.cjs` holds the copy to the
+  desktop: both pages, the same recorded answers, the first dozen ids in the same order.
+
 ## Drawings Luke makes (placeholders now; no art drawn by code)
 Each slot shows an empty dithered square until its file exists (`PhoneArtSlot.tsx`, which asks for the file only once
 `next.config.ts` has seen it on disk, so a missing drawing costs no failed load). Draw at the size below; the screen
@@ -159,5 +225,20 @@ whenever the art registry should list them.
   thumb key into `/forum?music=1`. A computer (mouse, and also at 390 wide) never sees PHONE VIEW nor the forward.
   Desktop styles with and without the key (`/forum`, `/forum?music=1`, `/account`, 2 widths, 2 themes): 0 look
   differences; with a mouse nothing moves; on a touch screen only the key and the centred title (half the key's width).
+- Step 4a (2026-12-01, mock server, `scripts/drive-phone-media.cjs`): desktop `/media` and `/m/media` given the same
+  recorded answers list the same first dozen ids in the same order, two searches (red first: the phone's order reversed
+  was caught). At 390x700 and 360x640 in a touch browser: a search from the address fills the box, no sideways scroll,
+  every key at least 44 px, the MUSIC chip writes `type=audio`, the ⋯ sheet opens and back closes it, QUEUE answers;
+  a YouTube and an Internet Archive video play over their card, move to the tile when the list scrolls, never cover the
+  thumb bar or a card's keys, CLOSE in reach, BACK returns them, HOME keeps the same player in the tile, CLOSE stops it.
+  Sound both ways: a video pauses the bar's song, a song pauses a YouTube video. A KINO search shows the left-out line
+  and its desktop link, and the SOURCE sheet has no KINO (red first: KINO put back in the sheet was caught; the mock has
+  no TMDB key, so the drive answers KINO's ask with one title shaped as `kinoItem` makes it). `scripts/contrast.cjs` on
+  `/m/media`, each of the eight materials in the light and dark themes: 185 text pieces each, none below its floor. (One
+  look per run: the tool prints only at the end, and `--constitution all` without `--theme` is 8 x 19 themes.) The forward table is held request by request in
+  `Temp/check-phone-parity.cjs` (red first), the tile and its keys in `Temp/check-phone-render.cjs`, and the screen, a
+  card of each kind and the sheets in `Temp/check-phone-media-render.cjs`, a server render with the feed faked (red
+  first: the KINO filter undone was caught). MEDIA wears the phone's frame like every phone screen: `PhoneScreen` with
+  `fill` (the screen fills the room between the bars and only the cards scroll).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
-  carrying on into `/m` (the FloatingPlayer is mounted there as on the desktop, but no drive played a video).
+  carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

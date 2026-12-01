@@ -17,7 +17,8 @@
  *      search bots do not; a saved choice wins both ways; no place's desktop address is forwarded unless its phone
  *      screen is built (the coordinator, 2026-12-01: forwarding /forum would lock a phone out of the board and all
  *      that opens over it); /account goes on only for a saved phone choice until Luke has tried Google sign-in on his
- *      phone; and proxy.ts's matcher lists exactly the forwarded addresses.
+ *      phone; /media goes on only when every word of its query is one the phone's MEDIA honours (PHONE_QUERY); and
+ *      proxy.ts's matcher lists exactly the forwarded addresses.
  */
 const assert = require('node:assert/strict');
 const { readdirSync, existsSync } = require('node:fs');
@@ -28,7 +29,7 @@ const { DESTINATIONS, destinationForPhonePath } = require(path.join(OUT, 'phone'
 const { MODULES } = require(path.join(OUT, 'ui', 'modules.js'));
 const { MAX_PINS, DEFAULT_PINS, parsePins, withPin, withoutPin, withPinMoved } = require(path.join(OUT, 'phone', 'pins.js'));
 const { safeNext, switchHref, parseLayoutChoice } = require(path.join(OUT, 'phone', 'layout-choice.js'));
-const { phoneForward, PHONE_FORWARDS, NEEDS_SAVED_PHONE_CHOICE } = require(path.join(OUT, 'phone', 'forward.js'));
+const { phoneForward, PHONE_FORWARDS, NEEDS_SAVED_PHONE_CHOICE, PHONE_QUERY } = require(path.join(OUT, 'phone', 'forward.js'));
 const { readFileSync } = require('node:fs');
 
 let passed = 0;
@@ -141,7 +142,7 @@ check('a saved choice wins: DESKTOP VIEW stays desktop on a phone, PHONE VIEW go
   assert.equal(ask('/account', { choice: 'phone', mobile: false, search: '?code=abc' }), '/m/account?code=abc');
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum', '/forum/', '/users', '/media', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum', '/forum/', '/users', '/media/', '/media/book/x', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {
@@ -164,6 +165,18 @@ check('/account (where Google sends a sign-in back) goes on only for a saved pho
   assert.equal(ask('/account'), null);
   assert.equal(ask('/account', { search: '?code=abc' }), null);
   assert.equal(ask('/account', { choice: 'phone' }), '/m/account');
+});
+check('/media goes on only when the phone screen honours every word of its address (a shared link never loses what it pointed at)', () => {
+  // The search's own words, which the phone's MEDIA reads as the desktop does.
+  assert.equal(ask('/media'), '/m/media');
+  assert.equal(ask('/media', { search: '?q=cats' }), '/m/media?q=cats');
+  assert.equal(ask('/media', { search: '?q=x&in=youtube&type=video&from=a&from=b&vibe=calm&lang=en&live=1&sort=new&dir=asc' }), '/m/media?q=x&in=youtube&type=video&from=a&from=b&vibe=calm&lang=en&live=1&sort=new&dir=asc');
+  // Words that open something the phone does not draw yet: the desktop page, whoever asks.
+  for (const search of ['?watch=abc', '?q=x&watch=abc', '?art=1', '?home=youtube', '?list=recommended', '?list=discover', '?music=1', '?room=r1', '?join=r1', '?queues=1', '?desk=1', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?history=1', '?letter=1', '?search=1', '?media=m1', '?new=1', '?prelive=1', '?reports=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop']) {
+    assert.equal(ask('/media', { search }), null, search);
+    assert.equal(ask('/media', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
+  }
+  assert.deepEqual([...PHONE_QUERY['/media']].sort(), ['dir', 'from', 'in', 'lang', 'live', 'q', 'sort', 'type', 'vibe']);
 });
 check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
   const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');

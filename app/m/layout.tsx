@@ -5,9 +5,10 @@ import './phone.css';
 /**
  * The phone's own layout (SPEC-android-app.md, card R1130-71). Everything under `/m` is drawn for a phone: one thing at a
  * time, thumbs, the back gesture. The data is the desktop's own (the providers in `app/layout.tsx` wrap this too); only
- * the drawing differs. The desktop furniture (the music bar, the docked windows, the floating player) is left out on these
- * addresses by `DesktopOnly` in the root layout, and `PhoneShell` draws the phone's: the top line, the music bar and the
- * thumb bar.
+ * the drawing differs. The desktop furniture (the music bar, the docked windows, the moving backgrounds) is left out on
+ * these addresses by `DesktopOnly` in the root layout, and `PhoneShell` draws the phone's: the top line, the music bar, the
+ * video tile and the thumb bar. The one video layer (`FloatingPlayer`) stays on: a phone card's PLAY and a room video use
+ * it, held over a box in the card or in the video tile.
  */
 export const metadata: Metadata = {
   title: 'DEBASER',

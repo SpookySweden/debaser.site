@@ -222,10 +222,20 @@ Proof sizes, every step: a local dev server on mock data, a phone-shaped browser
    DESKTOP VIEW and PHONE VIEW switch and stay switched. Proof: the drive with a phone user agent and with a desktop
    one; a computer at 390 wide stays desktop. On the phone: a link from a message opens the right phone screen. Blocked
    by Q3.
-4. MEDIA (#13, #14, #43: 3). He sees: one feed of cards with a search box that stays on top and filter chips; FOR YOU
-   and UP NEXT as a sideways row; a video plays in the video tile, a song in the mini-player; media servers under
-   SETTINGS. Adds: `app/m/media/**`, phone components. Touches nothing shared. Proof: the drive searches, filters, plays
+4. MEDIA (#13, #14, #43: 3). He sees: one feed of cards with a search box that stays on top and filter chips; a video
+   plays in its card and moves to the video tile above the music bar when the card scrolls away, a song in the
+   mini-player. Adds: `app/m/media/**`, phone components. Touches nothing shared. Proof: the drive searches, filters, plays
    on mock data. On the phone: scrolling feel, YouTube and Twitch players inside the page.
+   Corrected 2026-12-01 (the coordinator's answers to the step 4 plan; docs/phone.md has the detail):
+   - FOR YOU moves to step 10: on the desktop it is its own window of community picks, not part of the MEDIA page.
+   - UP NEXT moves to steps 5 and 6: it is the queue of your music and your room, which those steps draw.
+   - The "media servers under SETTINGS" line is dropped: a server is a source in MEDIA's SOURCE choice on the desktop
+     (its titles come in step 4b), with no settings of its own to move.
+   - The desktop's PLAY on a video opens your room; the phone plays it in the card, and WATCH IN A ROOM waits for step 6.
+   - The desktop `FloatingPlayer` is not left out on `/m` (S1 was changed in step 2): it is the phone's one video layer
+     too, held over a card's box or the video tile.
+   - Split in two: 4a the screen, search, chips, feed, PLAY, QUEUE and the item sheet; 4b FROM YOUR BROWSING, YOUR
+     YOUTUBE, and the media server and KINO cards.
 5. MUSIC (#7, #8, #9: 3). He sees: NOW PLAYING, QUEUE, playlists, RADI-OH, HISTORY, MY MUSIC as tabs, FILES' AUDIO tab;
    reordering by handles. Proof: the drive plays, queues, reorders on mock data. On the phone: the screen-off test again
    with this layout (Q1), lock-screen controls, headphones' buttons.
@@ -294,6 +304,7 @@ Chrome with no address bar), made with Google's Bubblewrap tool (REUSE CARD opti
   monolith, a small extraction is planned as its own seam with the coordinator, never a refactor of the desktop file.
 - One video and one audio element. Fallback: the phone mounts its own single video layer once and moves it by position;
   audio stays in the provider. If two layers ever fight, the desktop `FloatingPlayer` is the one skipped on `/m` (S1).
+  (As built, steps 2 and 4: no second layer was needed. The desktop `FloatingPlayer` runs on `/m` and is the one layer.)
 - Features that need a desktop (BROWSER's extension, SCREENS control, MIDI, File System Access, posing the character,
   margin comments, letter dragging). Fallback: reduced, view-only or "desktop only for now", each asked when its step
   comes (Q4, Q10 to Q13).
