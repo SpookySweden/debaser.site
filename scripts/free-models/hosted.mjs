@@ -167,11 +167,12 @@ function liftsIn(response, body, fallback) {
   return said ? Math.max(Number(said[1]), 5) : fallback;
 }
 
-async function call(url, headers, body, maxMs) {
+async function call(url, headers, body, maxMs, signal) {
   try {
-    const response = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(maxMs), headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const response = await fetch(url, { method: 'POST', signal: signal ? AbortSignal.any([AbortSignal.timeout(maxMs), signal]) : AbortSignal.timeout(maxMs), headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
     return { response, text: await response.text() };
   } catch (error) {
+    if (signal?.aborted) throw new Skip('called off: the other answered first');
     if (error?.name === 'TimeoutError') throw new Skip(`no answer in ${Math.round(maxMs / 1000)} s`);
     throw new Skip('could not be reached', 60);
   }
@@ -187,7 +188,7 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
     available: () => (key ? (guard?.held() ?? null) : `no ${keyName} in .env.local`),
     /** Whether an ask this size fits the host's free limit at all (Groq: about 5,500 tokens), so it can be passed over unasked. */
     fits: (estTokens) => !most || estTokens + ANSWER_ROOM <= most,
-    async ask({ system, prompt, maxMs, estTokens }) {
+    async ask({ system, prompt, maxMs, estTokens, signal }) {
       if (most && estTokens + ANSWER_ROOM > most) throw new Skip(`too long for its free limit (about ${estTokens} tokens, it takes ${most - ANSWER_ROOM})`);
       const hold = guard?.held();
       if (hold) throw new Skip(hold, 3600);
@@ -200,14 +201,16 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
         // A model that hangs must not spend the whole job's time: each gets a share of what is left.
         const left = until - Date.now();
         if (left < 1000) break;
+        if (signal?.aborted) throw new Skip('called off: the other answered first');
         guard?.before(estTokens);
         counter.before();
         const { url, headers, body } = request(model, system, prompt);
         counter.sent();
         let reply;
         try {
-          reply = await call(url, headers, body, Math.ceil(left / Math.min(3, open.length - index)));
+          reply = await call(url, headers, body, Math.ceil(left / Math.min(3, open.length - index)), signal);
         } catch (error) {
+          if (signal?.aborted) throw error;
           last = error;
           continue;
         }

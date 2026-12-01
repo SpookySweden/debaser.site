@@ -26,10 +26,12 @@ export class Skip extends Error {
 
 const messages = (system, prompt) => [{ role: 'system', content: system }, { role: 'user', content: prompt }];
 
-async function post(url, body, headers, maxMs) {
+/** `signal`: the switchboard's race (R1130-75 step 4) calls the slower of two off once the other has answered. */
+async function post(url, body, headers, maxMs, signal) {
   try {
-    return await fetch(url, { method: 'POST', signal: AbortSignal.timeout(maxMs), headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    return await fetch(url, { method: 'POST', signal: signal ? AbortSignal.any([AbortSignal.timeout(maxMs), signal]) : AbortSignal.timeout(maxMs), headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   } catch (error) {
+    if (signal?.aborted) throw new Skip('called off: the other answered first');
     if (error?.name === 'TimeoutError') throw new Skip(`no answer in ${Math.round(maxMs / 1000)} s`);
     throw new Skip('could not be reached', 60);
   }
@@ -90,10 +92,14 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
     name: 'local',
     outside: false,
     available: () => null,
-    async ask({ system, prompt, maxMs, estTokens }) {
+    async ask({ system, prompt, maxMs, estTokens, signal }) {
       if (estTokens + ANSWER_ROOM > LOCAL_CTX) throw new Skip(`too long for the local model (about ${estTokens} tokens, it holds ${LOCAL_CTX - ANSWER_ROOM})`);
       const release = await waitForGpu(stateDir, gpuWaitMs);
       if (!release) throw new Skip('the graphics card is on another question');
+      if (signal?.aborted) {
+        release();
+        throw new Skip('called off: the other answered first');
+      }
       let started = false;
       let tunnel = null;
       try {
@@ -123,6 +129,7 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
           { model, stream: false, keep_alive: '5m', ...(/^(qwen3|gemma4|deepseek|nemotron)/.test(model) ? { think: false } : {}), options: { temperature: 0.2, num_ctx: LOCAL_CTX, num_predict: ANSWER_ROOM }, messages: messages(system, prompt) },
           {},
           maxMs,
+          signal,
         );
         if (!response.ok) throw new Skip(`the local model answered ${response.status}`, 60);
         return { ...(await chatBody(response)), model };

@@ -195,6 +195,29 @@ async function main() {
     ok('a small ask still reaches Groq', smallAsk.provider === 'groq' || hits.length > 0, `${smallAsk.provider} ${hits.length}`);
   }
 
+  // R1130-75 (4): two pretend hosts raced for the interactive explain: the slower is called off, one answered row.
+  {
+    const rows = [];
+    hits.length = 0;
+    behaviour = (hit) => (hit.url.startsWith('/api/v1/') ? { hang: true } : { body: chat });
+    const raceBoard = makeSwitchboard({ secrets: [], providers: [openRouterProvider({ key: 'stand-in', base, models: ['vendor/slow:free'] }), groqProvider({ key: 'stand-in', base, models: ['quick'] })], state: { record: (row) => rows.push(row), blocked: () => null, block() {} } });
+    const at = Date.now();
+    const raced = await raceBoard.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok', maxMs: 3000, race: true });
+    const took = Date.now() - at;
+    ok('raced: the quicker host answers without waiting on the slower', raced.ok && raced.provider === 'groq' && took < 2500, `${raced.provider} ${took} ms`);
+    ok('the slower is called off, and the ledger has one answered row', rows.filter((row) => row.ok).length === 1 && rows.some((row) => row.provider === 'openrouter' && !row.ok && /called off/.test(row.why)), JSON.stringify(rows.map((row) => [row.provider, row.ok, row.why])));
+    // A long read is not raced: one at a time, as before.
+    let inFlight = 0;
+    let most = 0;
+    const slowFail = (name) => ({ name, outside: true, available: () => null, ask: async () => { inFlight += 1; most = Math.max(most, inFlight); await new Promise((done) => setTimeout(done, 30)); inFlight -= 1; return { text: 'x', model: name, tokensIn: 1, tokensOut: 1 }; } });
+    const longBoard = makeSwitchboard({ secrets: [], providers: [slowFail('openrouter'), slowFail('groq'), slowFail('gemini')], state: { record() {}, blocked: () => null, block() {} } });
+    await longBoard.ask('explain', { text: 'w'.repeat(40_000), privacy: 'outside-ok', race: true });
+    const smallMost = most;
+    most = 0;
+    await longBoard.ask('explain', { text: 'w'.repeat(400), privacy: 'outside-ok', race: true });
+    ok('only asks of 10,000 tokens or fewer are raced', smallMost === 1 && most === 2, `long ${smallMost} small ${most}`);
+  }
+
   // A long read goes to Gemini first; a short one keeps the usual order; local-only work never leaves.
   const asked = [];
   const fake = (name, outside) => ({ name, outside, available: () => null, ask: async () => (asked.push(name), { text: 'x', model: 'm', tokensIn: 1, tokensOut: 1 }) });

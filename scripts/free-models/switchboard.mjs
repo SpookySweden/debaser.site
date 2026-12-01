@@ -83,7 +83,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
      * Throws `Refused` when the guard will not have it given to any model.
      */
-    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = 240_000 } = {}) {
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = 240_000, race = false } = {}) {
       const chain = CHAINS[kind];
       if (!chain) throw new Error(`unknown kind "${kind}" (${Object.keys(CHAINS).join(', ')})`);
       let seen;
@@ -102,35 +102,41 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const tried = [];
 
       const order = estTokens > LONG_TOKENS ? ['gemini', ...chain.filter((name) => name !== 'gemini')] : chain;
-      for (const name of order) {
+      /** The provider if it may be asked now; else null, with the reason put in `tried`. */
+      const usable = (name) => {
         const provider = byName.get(name);
-        if (!provider) continue;
+        if (!provider) return null;
         // The guard's word is final: nothing hosted sees local-only work, whatever the caller asked.
         if (provider.outside && seen.privacy !== 'outside-ok') {
           tried.push({ provider: name, why: 'this job may not leave the house' });
-          continue;
+          return null;
         }
         if (provider.fits && !provider.fits(estTokens)) {
           tried.push({ provider: name, why: `too long for its free limit (about ${estTokens} tokens)` });
-          continue;
+          return null;
         }
         const absent = provider.available();
         const limit = state.blocked(name);
         if (absent || limit) {
           tried.push({ provider: name, why: absent ?? `skipped until ${new Date(limit.until).toISOString().slice(11, 16)}Z: ${limit.why}` });
-          continue;
+          return null;
         }
+        return provider;
+      };
+      /** One try, written in the ledger: the answer as ask() returns it, or null. `claim`: false once a race is won. */
+      const attempt = async (name, provider, signal, claim = () => true) => {
         const left = totalMs - (Date.now() - started);
         if (left < 5000) {
           tried.push({ provider: name, why: 'out of time' });
-          continue;
+          return null;
         }
         const at = Date.now();
         const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
         try {
           const budget = Math.min(maxMs ?? (name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
-          const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens });
+          const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens, signal });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
+          if (!claim()) throw new Skip('called off: the other answered first');
           // Reading jobs save what Claude did not have to read; drafting jobs save what it did not have to write. An estimate.
           // The idle filler's own calls (the code map) save nothing until a session reads them.
           const saved = caller === 'filler' ? 0 : kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
@@ -141,7 +147,43 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           if (error instanceof Skip && error.forSeconds > 0) state.block(name, error.forSeconds, why);
           state.record({ ...entry, ok: false, seconds: Math.round((Date.now() - at) / 100) / 10, why });
           tried.push({ provider: name, why });
+          return null;
         }
+      };
+
+      let rest = order;
+      // R1130-75 step 4: the interactive explain races the first two that may be asked; the first good answer wins and
+      // the other is called off. Small asks only: a long read would spend twice as much of two free days.
+      if (race && estTokens <= LONG_TOKENS) {
+        const pair = [];
+        let next = 0;
+        for (; next < order.length && pair.length < 2; next += 1) {
+          const provider = usable(order[next]);
+          if (provider) pair.push([order[next], provider]);
+        }
+        rest = pair.length === 2 ? order.slice(next) : [...pair.map(([name]) => name), ...order.slice(next)];
+        if (pair.length === 2) {
+          const calls = pair.map(() => new AbortController());
+          let won = false;
+          const claim = () => (won ? false : (won = true));
+          const results = pair.map(([name, provider], index) =>
+            attempt(name, provider, calls[index].signal, claim).then((result) => {
+              if (result) calls.forEach((call, other) => other !== index && call.abort());
+              return result;
+            }),
+          );
+          const first = await Promise.any(results.map((run) => run.then((result) => result ?? Promise.reject(new Error('none')))))
+            .catch(() => null);
+          // The loser's ledger line is written before the answer goes back.
+          await Promise.allSettled(results);
+          if (first) return first;
+        }
+      }
+      for (const name of rest) {
+        const provider = usable(name);
+        if (!provider) continue;
+        const answer = await attempt(name, provider);
+        if (answer) return answer;
       }
       state.record({ kind, caller, ok: false, privacy: seen.privacy, chars: prompt.length, why: 'no free model available', tried });
       return { ok: false, why: 'no free model available', tried, privacy: seen.privacy, privacyReasons: seen.reasons };

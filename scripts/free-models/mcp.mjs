@@ -43,6 +43,8 @@ export async function callTool(board, name, args = {}) {
     privacy: args.outside_ok ? 'outside-ok' : undefined,
     cwd: ROOT,
     totalMs: 150_000,
+    // A session waits on fm_explain: the first two free models that may take it are asked at once (R1130-75 step 4).
+    race: kind === 'explain',
   });
   if (answer.ok) return `${answer.text}\n\n[${answer.model} (${answer.provider}), ${answer.seconds} s. A draft: check before relying on it.]`;
   return `No free model available; carry on without it. ${answer.tried.map((t) => `${t.provider}: ${t.why}`).join('; ')}`;
