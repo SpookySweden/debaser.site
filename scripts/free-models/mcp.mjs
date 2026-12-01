@@ -12,7 +12,7 @@ export const TOOLS = [
   {
     name: 'fm_map',
     description: 'The code map entry for one repository file: what it is for, what it touches, what it imports and what imports it. Free and instant. Use it before reading a file.',
-    inputSchema: { type: 'object', properties: { path: string('Path from the repository root') }, required: ['path'] },
+    inputSchema: { type: 'object', properties: { path: string("Path from the repository root, or absolute. From a worktree give the absolute path: a path from the root reads the main checkout's copy") }, required: ['path'] },
   },
   {
     name: 'fm_find',
@@ -22,7 +22,7 @@ export const TOOLS = [
   {
     name: 'fm_explain',
     description: 'A free model reads files and answers a question about them, so you need not read them whole. Good for long files and failed logs. The answer is a draft: check what matters. May say no free model is available; then carry on without it.',
-    inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: 'Files (absolute, or from the repository root)' }, question: string('What you want to know') }, required: ['paths', 'question'] },
+    inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: "Files, absolute or from the repository root. From a session's own worktree give absolute paths: a path from the root reads the main checkout's copy" }, question: string('What you want to know') }, required: ['paths', 'question'] },
   },
   {
     name: 'fm_summarise',

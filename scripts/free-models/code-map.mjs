@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { otherWorktree } from './guard.mjs';
 import { makeSwitchboard, Refused, ROOT } from './switchboard.mjs';
 
 const CODE = /\.(ts|tsx|js|mjs|cjs|sql)$/;
@@ -122,6 +123,8 @@ export const repoPath = (given, root = ROOT) => relative(root, isAbsolute(given)
 
 /** The entry for a file as it is now, or the last one (marked), with what imports what. */
 export function describe(state, given, root = ROOT) {
+  // An absolute path in a session's own worktree is read there (R1130-32: this runs from the main checkout).
+  root = otherWorktree(given, root) ?? root;
   const path = repoPath(given, root);
   if (!existsSync(join(root, path))) return `No such file: ${path}`;
   const hash = git(root, ['hash-object', path])?.trim();

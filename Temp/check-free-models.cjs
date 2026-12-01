@@ -81,6 +81,21 @@ const put = (path, content) => {
   ok('plain repository code may go outside', see({ files: ['app/plain.ts'] }).privacy === 'outside-ok');
   ok('a git-ignored file stays home', see({ files: ['private/notes.md'], wanted: 'outside-ok' }).privacy === 'local-only');
   ok('a file outside the repository stays home', see({ files: [join(base, 'outside.md')], wanted: 'outside-ok' }).privacy === 'local-only');
+  // R1130-32: the tools server runs from the main checkout; a session's own worktree is the same repository, by absolute path.
+  execFileSync('git', ['-C', repo, '-c', 'core.autocrlf=false', '-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '.gitignore', 'app/plain.ts']);
+  execFileSync('git', ['-C', repo, '-c', 'core.autocrlf=false', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'one']);
+  const tree = join(base, 'tree');
+  execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', tree]);
+  put(join(tree, 'app/only-here.ts'), 'export const only = 1;\n');
+  put(join(tree, 'private/notes.md'), 'kept home\n');
+  const other = join(base, 'other');
+  mkdirSync(other);
+  execFileSync('git', ['init', '-q', other]);
+  put(join(other, 'app/x.ts'), 'export const x = 1;\n');
+  const inTree = see({ files: [join(tree, 'app/only-here.ts')], wanted: 'outside-ok' });
+  ok("a file in a session's worktree of this repository is repository code", inTree.privacy === 'outside-ok' && inTree.files[0].name === 'app/only-here.ts', JSON.stringify(inTree.reasons));
+  ok("a git-ignored file in that worktree still stays home", see({ files: [join(tree, 'private/notes.md')], wanted: 'outside-ok' }).privacy === 'local-only');
+  ok('a file in some other repository still stays home', see({ files: [join(other, 'app/x.ts')], wanted: 'outside-ok' }).privacy === 'local-only');
   ok('an email address keeps a file home', see({ files: ['app/mail.ts'], wanted: 'outside-ok' }).privacy === 'local-only');
   ok('free text stays home unless said', see({ text: 'a forum post' }).privacy === 'local-only');
   ok('a bare question stays home unless said', see({ question: 'what is a closure?' }).privacy === 'local-only');
@@ -137,7 +152,9 @@ const put = (path, content) => {
       hits.push({ url: request.url, auth: request.headers.authorization ?? '', body });
       const reply = behaviour(request.url, body);
       if (reply === 'hang') return;
-      response.writeHead(reply.status ?? 200, { 'Content-Type': 'application/json', ...(reply.headers ?? {}) });
+      // Connection: close: on a busy machine fetch reused a socket the server's 5 s keep-alive had just shut, and a
+      // request died as ECONNRESET before arriving (2026-12-01, "paid credit" failed with no hit).
+      response.writeHead(reply.status ?? 200, { 'Content-Type': 'application/json', Connection: 'close', ...(reply.headers ?? {}) });
       response.end(JSON.stringify(reply.body ?? {}));
     });
   });
@@ -269,6 +286,9 @@ const put = (path, content) => {
   ok('an entry says what uses the file, read from the code', plainEntry.includes('Used by: app/lib/sum.ts') && plainEntry.includes('Adds up a list'), plainEntry);
   put(join(repo, 'app/plain.ts'), 'export const add = (a: number, b: number) => a + b + 0;\n');
   ok('a changed file says its entry is out of date', describe(mapState, 'app/plain.ts', repo).includes('OUT OF DATE'));
+  // R1130-32: the worktree still holds the mapped version, so read there it is current, under its repository name.
+  const treeEntry = describe(mapState, join(tree, 'app/plain.ts'), repo);
+  ok("fm_map reads an absolute path in a session's worktree there", treeEntry.startsWith('app/plain.ts (') && !treeEntry.includes('OUT OF DATE'), treeEntry);
   ok('find points at the file the words are about', find(mapState, 'adds up numbers', repo).includes('app/lib/sum.ts'));
 
   // While a game has the card (R1130-27): said once each way, and the code map borrows half of the free hosted day.

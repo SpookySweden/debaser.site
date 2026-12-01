@@ -11,7 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const MAX_FILE_BYTES = 400_000;
 
@@ -92,7 +92,29 @@ const real = (path) => {
 const isEnvFile = (path) => path.split(/[\\/]/).some((part) => /^\.env($|\.)/i.test(part) || /\.env$/i.test(part)) && !/\.env\.example$/i.test(basename(path));
 
 /** Repository code or docs: inside the repo, not ignored by git, not a log or scratch folder. */
+/** git's shared folder for a checkout or worktree, or null. */
+function commonDir(dir) {
+  const out = spawnSync('git', ['-C', dir, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], { encoding: 'utf8', windowsHide: true, timeout: 10_000 });
+  if (out.status !== 0) return null;
+  const [top, common] = out.stdout.trim().split(/\r?\n/);
+  return top && common ? { top, common: real(common) } : null;
+}
+
+/**
+ * The other worktree of this same repository that holds `path` (a session's own, R1130-32: the tools server runs from
+ * the main checkout), or null. Not a worktree of another repository, and not `root` itself.
+ */
+export function otherWorktree(path, root) {
+  if (!isAbsolute(path) || !existsSync(dirname(path))) return null;
+  const mine = commonDir(root);
+  const theirs = commonDir(dirname(path));
+  return mine && theirs && theirs.common === mine.common && real(theirs.top) !== real(root) ? theirs.top : null;
+}
+
 function repoFile(path, root) {
+  const tree = otherWorktree(path, root);
+  // The same rules then apply inside that worktree: its .git, Temp, logs and git-ignored files stay home.
+  if (tree) return repoFile(path, tree);
   const rel = relative(real(root), real(path));
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return { outside: 'it is outside the repository' };
   const parts = rel.split(sep);
