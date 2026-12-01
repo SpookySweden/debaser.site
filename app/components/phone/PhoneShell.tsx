@@ -1,7 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { desktopAddressFor } from '../../lib/phone/destinations';
+import { switchHref } from '../../lib/phone/layout-choice';
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
 import { useOptionalAuth } from '../AuthProvider';
 import { useNotifications } from '../NotificationsProvider';
@@ -29,7 +32,31 @@ function useTyping(): boolean {
 }
 
 /**
- * The phone's frame (SPEC-android-app.md, THE PHONE SHELL): a thin top line (the bell and who is signed in), the screen,
+ * DESKTOP, in the top line of every phone screen (R1201-18, the coordinator's B): the desktop page that shows the same
+ * thing, saved as DESKTOP VIEW in this browser. A plain link that works without JavaScript; a plain press reads the
+ * address bar at that moment, so MEDIA's search goes along.
+ */
+function DesktopKey() {
+  const pathname = usePathname() ?? '/m';
+  return (
+    <a
+      href={switchHref('desktop', desktopAddressFor(pathname, ''))}
+      className="phone-top-desktop"
+      data-desktop-key
+      onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        window.location.assign(switchHref('desktop', desktopAddressFor(window.location.pathname, window.location.search)));
+      }}
+      data-explain="Shows the desktop site in this browser and keeps it. To come back: PHONE VIEW in the title bar, or LAYOUT in PREFERENCES."
+    >
+      DESKTOP
+    </a>
+  );
+}
+
+/**
+ * The phone's frame (SPEC-android-app.md, THE PHONE SHELL): a thin top line (the bell, DESKTOP and who is signed in), the screen,
  * and at the foot the music bar above the thumb bar. Every phone screen is drawn inside it; the desktop's own frame
  * (`SiteWindow`) is never used here.
  *
@@ -59,6 +86,7 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
               {unread} NEW
             </span>
           ) : null}
+          <DesktopKey />
           <Link href="/m/account" className="phone-top-who">
             {user ? user.displayName : auth?.status === 'loading' ? '...' : 'SIGN IN'}
           </Link>

@@ -15,6 +15,9 @@
 //    only: `/account?layout=desktop`, nothing saved) and USE THE DESKTOP SITE (saved). Both keys are pressed.
 // 3. PHONE VIEW on the desktop title bar (touch screens): from a saved DESKTOP on a phone it takes the cookie away
 //    (AUTOMATIC) and opens HOME; on a browser that does not report a phone it saves PHONE.
+// 4. DESKTOP on the phone's top line (MEDIA with a search): the desktop MEDIA on the same search, DESKTOP saved, its words
+//    saying the way back; then the round trip, PHONE VIEW on that phone's desktop title bar back to HOME. And LAYOUT in
+//    the phone's SETTINGS: three choices, the one that is on said in words, each pressed and saved.
 const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
@@ -189,11 +192,78 @@ async function phoneViewRuns() {
   }
 }
 
+/* --- 4. the DESKTOP key on the phone's top line, and LAYOUT in the phone's SETTINGS (commit 2) ------------- */
+async function desktopKeyRuns() {
+  // The round trip the coordinator asked for (B): DESKTOP on a phone screen saves DESKTOP for good, its words say the way
+  // back, and the desktop title bar's PHONE VIEW is there on that phone and brings it back.
+  const session = await phoneSession(PHONE);
+  try {
+    // A cold dev server can take longer than one load's wait to make MEDIA with a search the first time: one more try.
+    await goto(session.page, `${base}/m/media?q=moon`, { settle: 3000 }).catch(() => goto(session.page, `${base}/m/media?q=moon`, { settle: 3000 }));
+    const key = await session.page.waitForSelector('header.phone-top-line a[data-desktop-key]', { state: 'visible', timeout: 30000 }).catch(() => null);
+    ok('DESKTOP is on the phone top line', key !== null);
+    const widths = await session.page.evaluate(() => {
+      const line = document.querySelector('header.phone-top-line');
+      return `page ${document.documentElement.scrollWidth}/${window.innerWidth}, top line ${line ? line.scrollWidth : -1}/${line ? line.clientWidth : -1}`;
+    });
+    const [pw, vw, lw, lc] = widths.match(/\d+/g).map(Number);
+    ok('390 wide: no sideways scroll, the top line fits with DESKTOP in it', pw <= vw && lw <= lc, widths);
+    if (key !== null) {
+      const words = (await key.getAttribute('data-explain')) ?? '';
+      ok('DESKTOP\'s words say the way back (PHONE VIEW in the title bar, or LAYOUT in PREFERENCES)', /PHONE VIEW in the title bar/.test(words) && /LAYOUT in PREFERENCES/.test(words), words);
+      await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), key.click()]);
+      await sleep(2000);
+      const at = where(session.page);
+      ok('DESKTOP on MEDIA opens the desktop MEDIA with the same search, and saves DESKTOP', at.path === '/media' && at.search === '?q=moon' && (await layoutCookie(session)) === 'desktop', `${at.path}${at.search}; cookie ${await layoutCookie(session)}`);
+      await goto(session.page, `${base}/`, { settle: 1500 });
+      ok('...and / stays on the desktop after it', where(session.page).path !== '/m', where(session.page).path);
+      await goto(session.page, `${base}/forum`, { settle: 3000 });
+      const back = await session.page.waitForSelector(`a[href^="/m/switch?to=phone-view"]`, { state: 'visible', timeout: 30000 }).catch(() => null);
+      ok('the round trip: PHONE VIEW is on the desktop title bar on that phone', back !== null);
+      if (back !== null) {
+        await Promise.all([session.page.waitForNavigation({ timeout: 30000 }).catch(() => null), back.click()]);
+        await sleep(2000);
+        ok('...and PHONE VIEW brings it back to HOME on AUTOMATIC', where(session.page).path === '/m' && (await layoutCookie(session)) === null, `${where(session.page).path}; cookie ${await layoutCookie(session)}`);
+      }
+    }
+  } finally {
+    await close(session);
+  }
+
+  // LAYOUT in the phone's SETTINGS: the three choices, the one that is on said in words, each one pressed.
+  const settings = await phoneSession(PHONE);
+  try {
+    const marked = async () => settings.page.evaluate(() => {
+      const on = document.querySelector('[data-layout-row] [aria-current="true"]');
+      return on ? `${on.getAttribute('data-layout-choice')} ${/ - ON$/.test(on.querySelector('span')?.textContent?.trim() ?? '') ? 'says ON' : 'no word'}` : null;
+    });
+    await goto(settings.page, `${base}/m/settings`, { settle: 3000 });
+    const count = await settings.page.evaluate(() => document.querySelectorAll('[data-layout-row] [data-layout-choice]').length);
+    ok('SETTINGS: LAYOUT has its three choices, AUTOMATIC on and said in words', count === 3 && (await waitFor(settings.page, () => document.querySelector('[data-layout-row] [aria-current="true"]') !== null)) && (await marked()) === 'auto says ON', `${count} choices; on: ${await marked()}`);
+    for (const [choice, cookie, path] of [['phone', 'phone-always', '/m/settings'], ['auto', null, '/m/settings'], ['desktop', 'desktop', '/forum']]) {
+      const key = await settings.page.waitForSelector(`[data-layout-row] a[data-layout-choice="${choice}"]`, { state: 'visible', timeout: 30000 }).catch(() => null);
+      if (key === null) {
+        ok(`SETTINGS: ${choice} is there`, false);
+        continue;
+      }
+      await Promise.all([settings.page.waitForNavigation({ timeout: 30000 }).catch(() => null), key.click()]);
+      await sleep(2000);
+      if (path === '/m/settings') await waitFor(settings.page, () => document.querySelector('[data-layout-row] [aria-current="true"]') !== null);
+      const saved = await layoutCookie(settings);
+      const on = path === '/m/settings' ? await marked() : 'desktop page';
+      ok(`SETTINGS: ${choice} saves ${cookie ?? 'no cookie'} and lands on ${path}${path === '/m/settings' ? ', marked' : ''}`, where(settings.page).path === path && saved === cookie && (path !== '/m/settings' || on === `${choice} says ON`), `${where(settings.page).path}; cookie ${saved}; ${on}`);
+    }
+  } finally {
+    await close(settings);
+  }
+}
+
 (async () => {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? null;
   if (only === null || only === 'report') await reportRuns();
   if (only === null || only === 'return') await returnRuns();
   if (only === null || only === 'phone-view') await phoneViewRuns();
+  if (only === null || only === 'desktop-key') await desktopKeyRuns();
   const failed = results.filter((r) => !r.pass).length;
   console.log(`\ndrive-phone-layout: ${results.length - failed}/${results.length} passed`);
   process.exit(failed === 0 ? 0 : 1);

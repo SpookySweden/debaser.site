@@ -1,16 +1,23 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { switchHref } from '../../lib/phone/layout-choice';
+import { switchHref, type LayoutChoice } from '../../lib/phone/layout-choice';
+import { LAYOUT_KEPT, LAYOUT_OPTIONS, useLayoutChoice } from '../../lib/phone/layout-options';
+import { PHONE_ROOT } from '../../lib/phone/paths';
 import { setTheme, subscribeToTheme, themeState, THEMES } from '../../lib/ui/theme-slot';
+
+/** Where each LAYOUT choice lands: the desktop board for DESKTOP VIEW, this screen again for the others (to see it on). */
+const afterChoice = (choice: LayoutChoice): string => (choice === 'desktop' ? '/forum' : `${PHONE_ROOT}/settings`);
 
 /**
  * SETTINGS on the phone (SPEC-android-app.md, step 2): the theme, the same 19 the desktop's PREFERENCES offers and the same
- * choice (it follows the account the same way), and DESKTOP VIEW, which switches this phone to the desktop layout and
- * remembers it. The rest of PREFERENCES comes with step 9.
+ * choice (it follows the account the same way), and LAYOUT (R1201-18): AUTOMATIC, PHONE VIEW or DESKTOP VIEW for this
+ * browser, the same choice as PREFERENCES' LAYOUT row on the desktop, here with its sentences in full. The rest of
+ * PREFERENCES comes with step 9.
  */
 export default function PhoneSettings() {
   const { id } = useSyncExternalStore(subscribeToTheme, themeState, themeState);
+  const layout = useLayoutChoice();
 
   return (
     <>
@@ -29,16 +36,24 @@ export default function PhoneSettings() {
           ))}
         </ul>
       </section>
-      <section className="phone-card" aria-labelledby="phone-view-title">
-        <h2 id="phone-view-title" className="phone-card-title">
-          DESKTOP VIEW
+      <section className="phone-card" aria-labelledby="phone-layout-title" data-layout-row>
+        <h2 id="phone-layout-title" className="phone-card-title">
+          LAYOUT
         </h2>
-        <p className="phone-card-words">
-          Shows the desktop site on this phone, zoomed out, and keeps it. To come back, press PHONE VIEW at the top right of a desktop window, or open debaser.site/m.
-        </p>
-        <a href={switchHref('desktop', '/forum')} className="phone-key phone-key-main" data-explain="Shows the desktop site on this phone, zoomed out, and remembers that choice.">
-          SWITCH TO DESKTOP VIEW
-        </a>
+        <p className="phone-card-words">{LAYOUT_KEPT}</p>
+        <ul className="phone-choice-list">
+          {LAYOUT_OPTIONS.map((option) => {
+            const on = option.choice === layout;
+            return (
+              <li key={option.choice}>
+                <a href={switchHref(option.choice, afterChoice(option.choice))} className="phone-choice" aria-current={on ? 'true' : undefined} data-layout-choice={option.choice} data-explain={option.words}>
+                  <span>{on ? `${option.label} - ON` : option.label}</span>
+                  <span className="phone-choice-note">{option.words}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </>
   );

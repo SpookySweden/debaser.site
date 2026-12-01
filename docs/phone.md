@@ -22,7 +22,7 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   is a key on `/m/account` to the desktop's LOG IN page (its window is not drawn for the phone yet).
 - **Not on the phone yet** (accepted until their steps): COMMS's pop-up for a new message (the bell still counts it,
   step 8), REPORT and REPORTS (step 8), the desktop stream room (step 6), the first-visit tour (step 9).
-- **The shell** (`PhoneShell.tsx`): the top line (DEBASER, the bell count, who is signed in), the screen, and the foot
+- **The shell** (`PhoneShell.tsx`): the top line (DEBASER, the bell count, DESKTOP, who is signed in), the screen, and the foot
   fixed to the bottom: the mini-player over the thumb bar. The foot steps aside while the keyboard is up (`data-typing`).
 - **HOME** (`PhoneHome.tsx`): one tile per destination (`app/lib/phone/destinations.ts`): the modules the reader ticked
   in MODULOS first, then the side panel's pages; unticked modules wait under MORE. Holding a tile for half a second
@@ -48,6 +48,14 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   `Sec-CH-UA-Mobile` hint first when the browser sends it (Chrome, Edge, Samsung Internet send `?1` on a phone and
   `?0` once "Desktop site" is ticked), else the user agent (Next's `userAgent`: `device.type` `mobile`; Firefox and
   Safari change their user agent for desktop mode). Never the screen width: a narrow desktop window must not flip.
+- **DESKTOP** (the top line, `DesktopKey` in `PhoneShell.tsx`; R1201-18): saves DESKTOP VIEW and opens the desktop page
+  of the screen it is pressed on (`desktopAddressFor` in `destinations.ts`: HOME and unknown addresses the board, a place
+  its desktop page, MEDIA's search words along). Its EXPLAIN words say the way back: PHONE VIEW in the title bar, or
+  LAYOUT in PREFERENCES.
+- **LAYOUT in SETTINGS** (`PhoneSettings.tsx`, words in `app/lib/phone/layout-options.ts`, shared with the desktop
+  PREFERENCES row): the three choices with their sentences in full; the one that is on says ON and is marked
+  `aria-current` (read from the cookie in the browser: the server render marks none). AUTOMATIC and PHONE VIEW land back on
+  SETTINGS, DESKTOP VIEW on the board.
 - **PHONE VIEW** (`app/components/phone/PhoneViewKey.tsx`): the way back, beside the account door in every desktop
   window's title bar (`SiteWindow.tsx`: one import, one element; not in `ProfileControl`, whose wrapper is hidden at
   the 1280 width a phone shows the desktop at). Shown on a touch screen only (`pointer-coarse`), so a computer never

@@ -54,11 +54,22 @@
   padding: 0 calc(var(--spacing) * 1.5);
 }
 
+/* DESKTOP (R1201-18): a small word key, as wide as its word, before who is signed in. */
+.phone-top-desktop {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: var(--spacing-tap);
+  font-size: var(--text-label);
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
 .phone-top-who {
   display: inline-flex;
   align-items: center;
   min-height: var(--spacing-tap);
-  max-width: 50vw;
+  max-width: 40vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -352,7 +363,13 @@
   border-bottom: var(--border-width-line) dotted var(--color-ink);
 }
 
-.phone-choice[aria-pressed='true'] {
+/* LAYOUT's choices are links (the switch works without JavaScript); the one that is on says ON in words too. */
+a.phone-choice {
+  text-decoration: none;
+}
+
+.phone-choice[aria-pressed='true'],
+.phone-choice[aria-current='true'] {
   color: var(--color-paper);
   background: var(--color-ink);
 }

@@ -1,4 +1,5 @@
 import { MODULES, type ModuleKey } from '../ui/modules';
+import { PHONE_QUERY } from './forward';
 import { PHONE_ROOT } from './paths';
 
 /**
@@ -87,6 +88,22 @@ export function placeHref(place: Destination): string {
 /** The destination a phone address belongs to: `/m/media/anything` is MEDIA's. */
 export function destinationForPhonePath(pathname: string): Destination | undefined {
   return DESTINATIONS.find((place) => pathname === place.phone || pathname.startsWith(`${place.phone}/`));
+}
+
+/**
+ * The desktop page that shows what this phone screen shows (the top line's DESKTOP key, R1201-18): HOME's is the board,
+ * a place's is its desktop page, and an address with no place (one typed in) the board too. A search goes along only
+ * where the desktop page reads the same words (PHONE_QUERY: MEDIA's `?q=moon` opens the desktop MEDIA on `moon`).
+ */
+export function desktopAddressFor(pathname: string, search: string): string {
+  const place = pathname === PHONE_ROOT || pathname === `${PHONE_ROOT}/` ? undefined : destinationForPhonePath(pathname);
+  if (place === undefined) return '/forum';
+  const words = Object.prototype.hasOwnProperty.call(PHONE_QUERY, place.desktop) ? PHONE_QUERY[place.desktop] : undefined;
+  if (words === undefined || place.desktop.includes('?')) return place.desktop;
+  const kept = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(search)) if (words.has(key)) kept.append(key, value);
+  const query = kept.toString();
+  return query === '' ? place.desktop : `${place.desktop}?${query}`;
 }
 
 export function isDestinationKey(value: unknown): value is DestinationKey {

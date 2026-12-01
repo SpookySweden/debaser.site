@@ -194,13 +194,44 @@ test('ACCOUNT: signed out, Google and the email form; signed in, SIGN OUT and th
   assert.match(draw(el(PhoneAccount)), /CHECKING WHO YOU ARE/);
 });
 
-test('SETTINGS: one choice per theme and DESKTOP VIEW', () => {
+test('SETTINGS: one choice per theme, and LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP VIEW with their sentences', () => {
   const { THEMES } = require('./phone-render/lib/ui/theme-slot.js');
+  const { LAYOUT_OPTIONS, LAYOUT_KEPT } = require('./phone-render/lib/phone/layout-options.js');
   const html = draw(el(PhoneSettings));
-  const choices = [...html.matchAll(/class="phone-choice"/g)].length;
-  assert.equal(choices, Object.keys(THEMES).length);
-  assert.match(html, /href="\/m\/switch\?to=desktop/);
+  const themes = [...html.matchAll(/<button[^>]*class="phone-choice"[^>]*aria-pressed=/g)].length;
+  assert.equal(themes, Object.keys(THEMES).length);
+  const row = /<section[^>]*data-layout-row="true"[^>]*>([\s\S]*?)<\/section>/.exec(html);
+  assert.ok(row !== null, 'the LAYOUT row');
+  assert.match(row[1], />LAYOUT</);
+  assert.ok(row[1].includes(LAYOUT_KEPT), 'kept in this browser only');
+  const keys = [...row[1].matchAll(/<a href="([^"]*)" class="phone-choice"[^>]*data-layout-choice="([a-z]+)"[^>]*>/g)].map((m) => `${m[2]} ${m[1]}`);
+  assert.deepEqual(keys, [
+    'auto /m/switch?to=auto&amp;next=%2Fm%2Fsettings',
+    'phone /m/switch?to=phone&amp;next=%2Fm%2Fsettings',
+    'desktop /m/switch?to=desktop&amp;next=%2Fforum',
+  ]);
+  for (const option of LAYOUT_OPTIONS) assert.ok(row[1].includes(`>${option.label}<`) && row[1].includes(option.words.replace(/"/g, '&quot;').replace(/'/g, '&#x27;')), option.label);
+  // The server cannot see this browser's cookie: nothing is marked ON until the page is in the browser (the drive sees it).
+  assert.doesNotMatch(row[1], /aria-current|- ON</);
   allExplained(html, 'settings');
+});
+
+test('DESKTOP on the top line: saves DESKTOP VIEW, goes to the desktop page of this screen, says the way back', () => {
+  const { desktopAddressFor } = require('./phone-render/lib/phone/destinations.js');
+  for (const [where, next] of [['/m', '%2Fforum'], ['/m/account', '%2Faccount'], ['/m/media', '%2Fmedia'], ['/m/users', '%2Fusers'], ['/m/nowhere', '%2Fforum']]) {
+    pathname = where;
+    const html = draw(el(PhoneShell, null, null));
+    const key = /<a href="([^"]*)" class="phone-top-desktop" data-desktop-key="true"[^>]*data-explain="([^"]*)"[^>]*>DESKTOP<\/a>/.exec(html);
+    assert.ok(key !== null, `DESKTOP on ${where}`);
+    assert.equal(key[1], `/m/switch?to=desktop&amp;next=${next}`, where);
+    assert.match(key[2], /PHONE VIEW in the title bar, or LAYOUT in PREFERENCES/);
+  }
+  pathname = '/m';
+  // At the press the address bar's search goes along where the desktop page reads the same words (MEDIA), and only those.
+  assert.equal(desktopAddressFor('/m/media', '?q=moon&in=web&zzz=1'), '/media?q=moon&in=web');
+  assert.equal(desktopAddressFor('/m/media', ''), '/media');
+  assert.equal(desktopAddressFor('/m/settings', '?q=moon'), '/account');
+  assert.equal(desktopAddressFor('/m/', ''), '/forum');
 });
 
 test('a screen has its title and the back key; the desktop-only card links to the desktop page', () => {
