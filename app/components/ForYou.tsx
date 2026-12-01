@@ -33,6 +33,7 @@ import { useMusicLibrary } from './MusicLibraryProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import ForYouCommunity from './ForYouCommunity';
 import { YouTubeLane } from './ForYouYouTube';
+import BrowsedLane from './BrowsedLane';
 import { Lane, MOST, PickFoot } from './ForYouParts';
 import { STATION_KEY, STATION_KEY_ON, Thumb } from './TagStationParts';
 import { explain } from '../lib/ui/explain';
@@ -305,6 +306,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
             }}
           />
           <YouTubeLane hidden={hidden} onHide={hideHere} extraHosts={extraHosts} />
+          <BrowsedLane />
           <Lane
             id="for-you-live"
             title="LIVE NOW"

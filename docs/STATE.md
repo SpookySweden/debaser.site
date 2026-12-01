@@ -162,8 +162,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the page, and only so often (one a second, six in 20 s: a page's scripts can say "pressed" too). The tray says the keys are on, with NONE ON THIS SITE / PUT THEM BACK (remembered per site, on this device). Proved
   on a local mock server (`drive-see.cjs` roomkeys phase); not seen by Luke yet. OWN EYE's half: the site's side is built (it asks
   the extension for the keys and answers a press through the same limit and tray), drawn by extension 0.9.6 (live 2026-12-01,
-  44a0618a; drive `scripts/drive-see-roomkey.cjs`): in the frame BROWSER made only, a press by the reader only; OWN EYE shows them once Luke's copy is 0.9.6. Stages 4-5 (FROM YOUR BROWSING, the ADHD
-  pass) to come.
+  44a0618a; drive `scripts/drive-see-roomkey.cjs`): in the frame BROWSER made only, a press by the reader only; OWN EYE shows them once Luke's copy is 0.9.6.
+  Proved end to end against the real 0.9.6 on a local mock server (`scripts/drive-see-owneye-room.cjs`, 7 passed). Stage 4 is live
+  (2026-12-01): FROM YOUR BROWSING, a lane on MEDIA's plain front feed and in FOR YOU on DISCOVER, for you only while BROWSER's
+  suggestions switch is on: the videos and songs you watched in BROWSER (on the sites the room plays) and your kept pages, newest
+  first, each with its picture, why it is there ("YOU WATCHED THIS ON 1 DEC"), a title that opens it in BROWSER, a room key (+ QUEUE
+  or PLAY, as the tray remembers) and NOT FOR ME. No database change. Proved on a local mock server (`drive-see.cjs` browsing
+  phase); not seen by Luke yet. Stage 5 (the ADHD pass) to come.
 - BROWSER: the easy install (`browser-easy-install-brief.md` in the 69ad notes folder). Live: Luke's text icon (extension 0.8.0), the
   Edge Add-ons pack (`docs/extension-store/README.md`, his steps; hidden; waits on him), [ CHOOSE AN EMPTY FOLDER ] (the site writes the
   extension into a new folder) and the copy key for the extensions page. Also live: sign-in

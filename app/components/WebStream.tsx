@@ -116,6 +116,7 @@ import WebPickedList from './WebPickedList';
 import AudioSubsFlags from './AudioSubsFlags';
 import WebMediaRow, { isKinoRow, isMediaRow, KinoRow } from './WebMediaRow';
 import WebCatalogueFinds, { CatalogueLine, useCatalogueFinds } from './WebCatalogueFinds';
+import BrowsedLane from './BrowsedLane';
 import KeptPagesLane from './KeptPagesLane';
 import WebSiteFiles from './WebSiteFiles';
 import WebLiveRooms from './WebLiveRooms';
@@ -1550,6 +1551,8 @@ export default function WebStream() {
         <WebLiveRooms key={searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })} query={shown.kind === 'search' ? shown.query : ''} />
       ) : null}
       {shown.kind === 'search' && shown.filters.live !== true ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
+      {/* FROM YOUR BROWSING: what you watched, heard and kept in BROWSER, for you alone, on the plain front feed (SPEC-browser-hooked-in.md stage 4). */}
+      {shown.kind === 'stream' && plainFilters(shown.filters) ? <BrowsedLane /> : null}
       {/* Pages people kept in BROWSER: those a search finds, or the newest (SPEC-seeing-machine.md, answer 13). */}
       {(shown.kind === 'search' || (shown.kind === 'stream' && mixOn)) && shown.filters.live !== true && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'text') && authorsOf(shown.filters).length === 0 ? (
         <KeptPagesLane key={shown.kind === 'search' ? shown.query : ''} search={shown.kind === 'search' ? shown.query : null} />

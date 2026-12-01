@@ -1,7 +1,7 @@
 /*
  * BROWSER, the DEBASER SEEING MACHINE, Phase 1 (SPEC-seeing-machine.md, Luke 2026-11-23): the pure parts of the shell.
  * (scripts/drive-see.cjs drives the page itself in a browser, on every theme.)
- *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/doors.ts app/lib/seeing/room-keys.ts app/lib/seeing/room-key-limit.ts app/lib/seeing/own-eye.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/seeing/address.ts app/lib/seeing/tabs.ts app/lib/seeing/frame.ts app/lib/seeing/test-engine.ts app/lib/seeing/time.ts app/lib/seeing/trail.ts app/lib/seeing/search.ts app/lib/seeing/margins.ts app/lib/seeing/sonify.ts app/lib/seeing/together.ts app/lib/seeing/keys.ts app/lib/seeing/refusals.ts app/lib/seeing/took.ts app/lib/seeing/status-line.ts app/lib/seeing/bot-check.ts app/lib/seeing/read-ref.ts app/lib/seeing/pages.ts app/lib/seeing/media.ts app/lib/seeing/ask.ts app/lib/seeing/doors.ts app/lib/seeing/room-keys.ts app/lib/seeing/room-key-limit.ts app/lib/seeing/own-eye.ts app/lib/seeing/browsed.ts app/lib/seeing/memory.ts app/lib/seeing/new-pages.ts app/lib/seeing/known-tab.ts app/lib/seeing/way.ts app/lib/seeing/lenses/registry.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/seeing-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-seeing.cjs
  *
  * - an address: http and https only, no user names or passwords, no control characters, bare names get https, words are refused
@@ -531,6 +531,50 @@ const one = trailOf([seen('https://a.example/', NOW)]).places[0];
 assert.ok(Math.abs(one.x - 0.5) < 1e-9 && Math.abs(one.y - 0.5) < 1e-9, 'one place is in the middle');
 assert.deepEqual(trailOf([]), { places: [], steps: [] });
 
+/* ------------------------------------------------------------------ FROM YOUR BROWSING (SPEC-browser-hooked-in.md stage 4) */
+{
+  const B = require(`${OUT}browsed.js`);
+  const P_KEPT = (id) => require(`${OUT}pages.js`).keptAddress(id);
+  const DAY = Date.UTC(2026, 10, 30, 12);
+  assert.equal(B.dayText(DAY), '30 NOV', 'the day as the why-line says it');
+  const row = (address, title, back = 0) => ({ address, title, at: DAY - back * 86400000 });
+  const rows = [
+    row('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'Big Buck Bunny - YouTube'),
+    row('https://www.youtube.com/results?search_query=fog', 'fog - YouTube'),
+    row('https://music.youtube.com/watch?v=dQw4w9WgXcQ', 'A song', 1),
+    row('https://en.wikipedia.org/wiki/Comics', 'Comics', 1),
+    row('https://youtu.be/aqz-KE-bpKQ', 'the same video again', 2),
+    row('https://open.spotify.com/track/1', 'not played by the room', 2),
+  ];
+  const page = (id, ownerId, address, at, hasCopy) => ({ id, ownerId, ownerLabel: 'X', address, title: `Kept ${id}`, description: '', site: new URL(address).hostname, picture: '/api/see/asset/p', language: '', date: '', at, tags: [], note: '', quotes: [], hasCopy, private: false });
+  const kept = [page('k1', 'me', 'https://news.example/a', DAY + 5, true), page('k2', 'them', 'https://b.example/', DAY + 9, false), page('k3', 'me', 'https://vimeo.com/76979871', DAY - 3 * 86400000, false)];
+  const cards = B.browsedCards(rows, kept, 'me', new Set());
+  assert.deepEqual(
+    cards.map((card) => `${card.kind} ${card.ref}`),
+    ['page https://news.example/a', 'video https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'music https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'page https://vimeo.com/76979871'],
+    'newest first; only what the room plays from the media sites, each once; a search page, an ordinary page and a site the room does not play are not cards; only my own kept pages',
+  );
+  assert.equal(cards[1].why, 'YOU WATCHED THIS ON 30 NOV', 'each says why it is there');
+  assert.equal(cards[2].why, 'YOU LISTENED TO THIS ON 29 NOV');
+  assert.equal(cards[0].why, 'YOU KEPT THIS ON 30 NOV');
+  assert.equal(cards[1].title, 'Big Buck Bunny', "the site's name is taken off the title");
+  assert.equal(cards[1].picture, 'https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg', "a video's picture is the platform's own still");
+  assert.equal(cards[0].picture, '/api/see/asset/p', "a kept page's picture is the one the house kept");
+  assert.ok(cards[0].copy && cards[0].open === P_KEPT('k1'), 'a kept page with a copy opens the copy');
+  assert.ok(cards[0].item === null && cards[3].item !== null && cards[3].item.rung === 1, 'a kept page goes to the room only when the room plays it');
+  assert.ok(cards.every((card) => card.key === `media:${card.ref}`), "each is FOR YOU's own name for it, so NOT FOR ME is one thing");
+  assert.deepEqual(B.browsedCards(rows, kept, 'me', new Set(['media:https://www.youtube.com/watch?v=aqz-KE-bpKQ'])).map((card) => card.ref).includes('https://www.youtube.com/watch?v=aqz-KE-bpKQ'), false, 'NOT FOR ME takes it away, under either address');
+  assert.deepEqual(B.browsedCards([], [], 'me', new Set()), [], 'nothing browsed, nothing drawn');
+  const many = Array.from({ length: 40 }, (_, i) => row(`https://www.youtube.com/watch?v=aaaaaaaaa${String(i).padStart(2, '0')}`, `v${i}`, i / 100));
+  assert.equal(B.browsedCards(many, [], 'me', new Set()).length, B.BROWSED_MOST, 'at most a lane of them');
+  // The lane reads it only through the switch, and draws only for the signed-in person.
+  const reader = fs.readFileSync(path.join(__dirname, '..', 'app/lib/seeing/browsed-read.ts'), 'utf8');
+  assert.ok(/if \(!\(await readBrowserSuggests\(\)\)\) return \{ on: false, rows: \[\] \};/.test(reader), 'the switch first: off, nothing is read');
+  const lane = fs.readFileSync(path.join(__dirname, '..', 'app/components/BrowsedLane.tsx'), 'utf8');
+  assert.ok(/if \(me === null \|\| read === null \|\| picks\.length === 0\) return null;/.test(lane) &&/!read\.on\) return \[\]/.test(lane), 'signed out or switched off, no lane');
+  assert.ok(!/target=|_blank|window\.open/.test(lane) && /openInside\(/.test(lane), 'it opens only inside the site');
+  assert.ok(/sendFind\(card\.item, place, me\)/.test(lane), "the room key is BROWSER's own send");
+}
 /* ------------------------------------------------------------------ Phase 5: kept pages */
 assert.deepEqual(F.readFrameMessage({ see: 'select', text: ` a\n b ${'x'.repeat(900)}` }).text.length <= 300, true);
 assert.equal(F.readFrameMessage({ see: 'select' }), null);

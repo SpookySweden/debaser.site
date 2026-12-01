@@ -2407,11 +2407,79 @@ async function fullpage(browser) {
   }
 }
 
+// FROM YOUR BROWSING (SPEC-browser-hooked-in.md stage 4): on MEDIA's front feed and in FOR YOU, for the signed-in person only, while their switch is
+// on; only what the room plays, each saying why; the title opens it in BROWSER, the room key sends it, NOT FOR ME takes it away.
+async function browsing(browser) {
+  const VIDEO = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
+  const at = Date.now();
+  const rows = [[VIDEO, 'Big Buck Bunny - YouTube'], ['https://www.youtube.com/results?search_query=fog', 'fog - YouTube'], ['https://en.wikipedia.org/wiki/Comics', 'Comics']].map(([address, title], i) => ({ address, title, at: at - i * 60000, from: null }));
+  const storage = { [`debaser-seeing-history-v1:${ANN.id}`]: JSON.stringify(rows) };
+  const still = (context) => context.route(/^https:\/\/i\.ytimg\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGM4IScnd0KOQQ5MAwAcfgQRJw0IOAAAAABJRU5ErkJggg==', 'base64') }));
+  const lane = (page) => page.locator('[data-browsed-lane]');
+  const none = async (page, where) => {
+    await page.locator('[data-top-row]').waitFor({ timeout: 60000 });
+    await page.waitForTimeout(2500);
+    return (await lane(page).count()) === 0;
+  };
+
+  const { context, page } = await open(browser, { as: ANN, width: 1600, height: 1000, storage });
+  await still(context);
+  await page.goto(`${BASE}/media`);
+  await lane(page).waitFor({ timeout: 60000 });
+  const cards = page.locator('[data-browsed-card]');
+  ok((await cards.count()) === 1 && (await cards.first().getAttribute('data-browsed-card')) === 'video', `MEDIA has FROM YOUR BROWSING, with the one video the room plays: not the search page, not the ordinary page (${await cards.count()})`);
+  const card = cards.first();
+  ok(/^Big Buck Bunny$/m.test(await card.innerText()), "its title, without the site's name");
+  ok(/YOU WATCHED THIS ON \d{1,2} [A-Z]{3}/.test(await card.locator('[data-why]').innerText()), `and says why it is there (${await card.locator('[data-why]').innerText()})`);
+  ok(/^https:\/\/i\.ytimg\.com\/vi\/aqz-KE-bpKQ\//.test((await card.locator('img').getAttribute('src')) ?? ''), 'with its picture');
+  const room = card.locator('[data-browsed-room]');
+  ok((await room.innerText()).trim() === '[ + QUEUE ]', 'the room key starts on + QUEUE, as the tray does');
+  await room.click();
+  await card.locator('[data-browsed-said]').waitFor({ timeout: 15000 });
+  const said = await card.locator('[data-browsed-said]').innerText();
+  ok(/QUEUE ✓|ON YOUR LIST/.test(said), `one press queues it, and the card says so (${said})`);
+  await page.screenshot({ path: join(OUT, 'browsing.png') });
+  // NOT FOR ME takes it away at once, and it stays away.
+  await card.getByRole('button', { name: /^Picks: more or less like/ }).click();
+  await page.getByRole('menuitemcheckbox', { name: /NOT FOR ME/ }).click();
+  await lane(page).waitFor({ state: 'detached', timeout: 10000 });
+  ok(true, 'NOT FOR ME takes the card away (and the empty lane with it)');
+  await page.reload();
+  ok(await none(page, 'media'), 'and it is still away after a reload');
+  await context.close();
+
+  // The title opens it in BROWSER, inside the site.
+  const opened = await open(browser, { as: ANN, width: 1600, height: 1000, storage });
+  await still(opened.context);
+  await opened.page.goto(`${BASE}/media`);
+  await lane(opened.page).waitFor({ timeout: 60000 });
+  await opened.page.locator('[data-browsed-card]').first().getByRole('button', { name: /^Open .* in BROWSER$/ }).click();
+  await opened.page.waitForURL(/\/browser/, { timeout: 30000 });
+  await opened.page.locator('[data-seeing-address]').waitFor({ timeout: 30000 });
+  ok(opened.context.pages().length === 1 && (await opened.page.locator('[data-seeing-address]').inputValue()).includes('aqz-KE-bpKQ'), 'the title opens it in BROWSER, in the same tab');
+  // DISCOVER's FOR YOU has it too.
+  await opened.page.goto(`${BASE}/discover`);
+  await opened.page.locator('[data-for-you-lane="from-your-browsing"]').waitFor({ timeout: 60000 });
+  ok(true, "FOR YOU on DISCOVER has the lane too");
+  await opened.context.close();
+
+  // Switched off in HISTORY: nothing.
+  const off = await open(browser, { as: ANN, width: 1600, height: 1000, storage: { ...storage, 'debaser.history.mock-browser-off.v1': '1' } });
+  await off.page.goto(`${BASE}/media`);
+  ok(await none(off.page, 'media'), 'with the switch off there is no lane');
+  await off.context.close();
+  // Signed out: nothing.
+  const out = await open(browser, { as: null, width: 1600, height: 1000, storage });
+  await out.page.goto(`${BASE}/media`);
+  ok(await none(out.page, 'media'), 'signed out there is no lane');
+  await out.context.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['lenses', lenses], ['roomkeys', roomkeys], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['lenses', lenses], ['roomkeys', roomkeys], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && ONLY !== name) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);

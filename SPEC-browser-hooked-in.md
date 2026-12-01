@@ -94,7 +94,12 @@ suggestion (the top find is shown first and big; the rest are a list).
   keys on its held line (`room-keys`: on, place, ink, paper), answers a press (`room-key`) with `room-said` through the
   same limit and the same tray look-up as the house's key (the tray asked of the extension at the press), and asks
   nothing of a copy older than 0.9.6 (`ROOM_KEYS_FROM`), so an older one shows no dead key. **Built: extension 0.9.6** (2026-12-01, UP NEXT's lane): `extension/roomkey.js`; drive
-  `scripts/drive-see-roomkey.cjs` (mutants `untrusted`, `anyframe`, `anytab`).
+  `scripts/drive-see-roomkey.cjs` (mutants `untrusted`, `anyframe`, `anytab`). End to end against the real 0.9.6 and the
+  site (a mock dev server answered as https://debaser.site): `scripts/drive-see-owneye-room.cjs`, 7 passed (2026-12-01): a
+  real press in OWN EYE queues the player and the key says so, a second within a second is held, remembered as PLAY the
+  press plays it; with OWN EYE's press skipping the shared count it fails at the hold. One count with the house's eye is
+  proved by the source (`check-seeing`: both eyes call the one shared `sendLimited`), not driven: in that rig, with the
+  extension loaded, the house's frame drew no page inside it (an open question, sent to the coordinator).
 
 ### Stage 4: BROWSER's finds in the MEDIA feed and UP NEXT
 - In MEDIA (and FOR YOU), a lane `FROM YOUR BROWSING` for the signed-in person only, while their switch is on: videos and
@@ -102,6 +107,14 @@ suggestion (the top find is shown first and big; the rest are a list).
   card with its picture, opening in BROWSER (`openInside`) or going to the room in one press.
 - Each card says why it is there (`YOU WATCHED THIS ON 30 NOV`) and has HIDE (PickFoot), like FOR YOU's cards (rule 13).
 - UP NEXT already reads BROWSER's history; nothing changes there unless UP NEXT's lane asks.
+- As built (`app/components/BrowsedLane.tsx`; cards `app/lib/seeing/browsed.ts`, reading `browsed-read.ts`): on MEDIA's
+  plain front feed (no search, no filter) above PAGES, and in FOR YOU on DISCOVER under FROM YOUR YOUTUBE. A video or song
+  card only for a page on the hosts UP NEXT hears (`mediaPage`) that the room plays (`trayOf`), so a search or channel list
+  is not one; the person's own kept pages (with a room key only when the page itself plays). Newest first, each once, at
+  most 18. The why-line says `YOU WATCHED THIS ON 30 NOV`, `YOU LISTENED TO THIS ON …` or `YOU KEPT THIS ON …`. The room
+  key is the tray's own send (`sendFind`) to the tray's remembered place (+ QUEUE to begin with), answered on the card.
+  NOT FOR ME is FOR YOU's own (`media:<link>`, written to the existing history), with no SHOW LESS FROM THIS CHANNEL (a
+  site is not a channel). Nothing is drawn while it reads, signed out, or with the switch off. No table, column or policy.
 
 ### Stage 5: the ADHD-friendly pass over all of BROWSER
 - BROWSER's 12 tool keys grouped into named ways in with counts (`PAGE (4)` · `MEDIA (n)` · `MINE (3)`), two levels at
