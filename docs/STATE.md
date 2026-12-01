@@ -30,8 +30,10 @@ working sessions' status notes.
   every device"): the PC takes up to 3 jobs at once (memory permitting, never in a League match), every movable step
   asks again until a worker can take it, speed-measuring steps get it alone, and when only memory stops a waiting job the
   local model unloads to make room (off switch `model-gives-way.off`). SERVER runs light steps beside its one heavy turn.
-  `npm run checks -- --jobs N` runs checks side by side. The laptop kit (`C:\DEBASER-SETUP\laptop-worker\`) waits for
-  Luke to run it on the laptop. All in `docs/sessions.md`, "The heavy-step turn".
+  `npm run checks -- --jobs N` runs checks side by side. Workers in order: the gaming PC, the phone (Termux, R1130-70:
+  verify's parts only, up to 3 at once, 15% battery, refuses at 48 °C, stops at 50 °C), the laptop (since 21:00Z, plugged
+  in only). Since 2026-12-01 00:33Z a plain `checks:changed` is split between SERVER and a worker, and heavy-step looks
+  inside `bash -c`/`.sh` wrappers (`--server` to keep one on SERVER). All in `docs/sessions.md`, "The heavy-step turn".
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
   (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
@@ -56,8 +58,10 @@ working sessions' status notes.
   card instead. Ollama's hosted models: his account has no free allowance (every one answered "add usage credits",
   2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it"). SERVER's sign-in task
   "DebaserFreeModels" (installed 2026-11-30, `G:\DEBASER-HOST\free-models`) keeps the card busy: first the code map
-  (about 1,700 files, some hours; then new and changed ones), then old tagging. While a game has the card its log says so and
-  the map carries on through the free hosted models, up to half their free day (2026-11-30). The 236 items that had only three words
+  (about 1,700 files, some hours; then new and changed ones), then old tagging. While a game has the card its log says so.
+  Since R1130-75 (2026-12-01) the map also goes through the free hosted models at all hours, one file a minute, up to half
+  their free day; OpenRouter has 1,000 free requests a day (counted), is second for reading jobs, and `fm_explain` races
+  two models (`docs/sessions.md`, "The free models"). The 236 items that had only three words
   were worded again on 2026-11-30 (his choice "Redo weak ones too": 190 changed, 46 kept; old words in
   `I:\DEBASER\free-models\redo-words`).
 - REUSE FIRST (2026-11-30): the `reuse-first` skill (core.md "Use everything") and its REUSE CARD start every M/L feature;
