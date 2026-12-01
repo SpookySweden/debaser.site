@@ -48,11 +48,13 @@ const KEY_EXTRA = 12;
 const CHOICE_ROOM = COLUMN_W - 96 - 52 - 12;
 /**
  * The window round the sheet (its title line, frame and padding), and the head above the columns: one line in a three-column
- * window; two in a two-column one, where the meters go under `[ THEME ]` (their strips widen as they fill).
+ * window; two in a two-column one, where the meters go under `[ THEME ]` (their strips widen as they fill); and `HEAD_LINE`
+ * for each line more that a background says its head takes (`headLines`: STARFIELDPLUS's meters take three, 2026-12-01).
  */
 const CHROME = 56;
 const HEAD = 36;
 const HEAD_TWO = 61;
+const HEAD_LINE = 25;
 
 /** How tall a run of bracket keys is when it wraps in `room` pixels. */
 const keysHeight = (labels: readonly string[], room: number) => KEYS + (keyLines(labels, room) - 1) * KEYS_MORE;
@@ -223,6 +225,6 @@ export function sheetLayout(def: BackdropDef): SheetLayout {
   const tallest = Math.max(...columns.map(columnHeight));
   return {
     columns,
-    size: { w: columns.length * COLUMN_W + (columns.length - 1) * COLUMN_GAP + 24, h: CHROME + (columns.length < 3 ? HEAD_TWO : HEAD) + tallest },
+    size: { w: columns.length * COLUMN_W + (columns.length - 1) * COLUMN_GAP + 24, h: CHROME + (columns.length < 3 ? HEAD_TWO : HEAD) + ((def.headLines ?? 1) - 1) * HEAD_LINE + tallest },
   };
 }

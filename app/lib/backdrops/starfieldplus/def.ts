@@ -30,6 +30,8 @@ const DEFAULTS: Values = {
   twinkle: 20,
   glow: 50,
   dust: 50,
+  // STARFIELDPLUS-3 step 4: the near dust takes the colour of the sun it is near. 0: white dust, as before.
+  dustlight: 50,
   nebulae: 35,
   galaxy: 60,
   moments: 50,
@@ -42,6 +44,8 @@ const DEFAULTS: Values = {
 const BASE: BackdropDef = {
   id: 'starfieldplus',
   label: 'STARFIELDPLUS',
+  // The head over the settings sheet: [ THEME ], then its four meters, then STEPS A SECOND (sheet.ts counts one line).
+  headLines: 3,
   tabs: [
     { id: 'flight', label: 'FLIGHT' },
     { id: 'universe', label: 'UNIVERSE' },
@@ -104,6 +108,7 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'twinkle', tab: 'sky', label: 'TWINKLE', tip: 'HOW MUCH EACH FAR STAR FLICKERS', min: 0, max: 100, step: 5, unit: '%' },
     { kind: 'range', key: 'glow', tab: 'sky', label: 'GLOW', tip: 'HOW FAR EACH SUN’S LIGHT SPREADS ROUND IT', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
     { kind: 'range', key: 'dust', tab: 'sky', label: 'DUST', tip: 'SPECKS CLOSE BY THAT FLY PAST AS YOU MOVE: HOW MANY', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },
+    { kind: 'range', key: 'dustlight', tab: 'sky', label: 'DUST LIGHT', tip: 'THE DUST NEAR A SUN TAKES ITS COLOUR AS YOU SWEEP PAST, BRIGHTER THE CLOSER: HOW STRONGLY AND HOW FAR OUT. 0: WHITE DUST, AS BEFORE', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     { kind: 'range', key: 'nebulae', tab: 'sky', label: 'NEBULAE', tip: 'GREAT FAINT CLOUDS OF COLOUR AMONG THE SYSTEMS: HOW THICK', min: 0, max: 100, step: 5, unit: '%', party: [0, 80] },
     // THE GALAXY (STARFIELDPLUS-2 step 1, 2026-11-30): the band round the sky, star colours, far galaxies. 0 is the sky as it was.
     { kind: 'range', key: 'galaxy', tab: 'sky', label: 'GALAXY', tip: 'THE GALAXY YOU ARE IN: A BAND OF STARS ROUND THE SKY, FAR GALAXIES, STARS IN THEIR COLOURS. 0 HIDES IT', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },

@@ -4,10 +4,12 @@
  *
  *   node scripts/drive-settings-sheet.cjs --base http://localhost:<port> [--out Temp/browse/settings-sheet] [--theme dark]
  *
- *   1. Each background's settings window (AQUARIUM, SAND, FLUID, STARFIELD, MYSTIFY), opened from its key on the background, on
- *      a 1366 x 768 and a 1920 x 1080 screen: nothing in it scrolls ("ideally i dont want any scrolling to be necessary to see
- *      all the settings"), every section is inside the window, the window is on the screen and clear of the music bar, and
- *      no words in it are under 13px.
+ *   1. Each background's settings window (AQUARIUM, SAND, FLUID, STARFIELD, STARFIELDPLUS, MYSTIFY), opened from its key on the
+ *      background, on a 1366 x 768 and a 1920 x 1080 screen: nothing in it scrolls ("ideally i dont want any scrolling to be
+ *      necessary to see all the settings"), every section is inside the window, the last key of every column sits whole inside
+ *      it (2026-12-01: a 4px cut of [ PHOTO ] got past the section rule), the head over the sheet takes the lines its
+ *      `headLines` says, no more and none fewer (sheet.ts sizes the window by it), the window is on the screen and clear of the
+ *      music bar, and no words in it are under 13px.
  *   2. PREFERENCES, reopened from a layout saved under its old name at the old 384 x 620: it opens taller ("make sure the
  *      prefereances window that shows the site themes ect is taller by default"), within the screen and above the music bar,
  *      and its THEME list shows whole without scrolling (on 1920 x 1080 its BACKGROUND list too).
@@ -15,7 +17,8 @@
  *      reset button resets according to wether theme is on or off"), each background, under OVERDRIVE EMBER (a theme that
  *      sets and nudges knobs): with THEME on, knobs moved then RESET give back the theme's tuned look and THEME stays on;
  *      with THEME off, knobs moved then RESET give back the plain defaults and THEME stays off.
- *   `--only resets` runs just 3; `--settle 35000` measures 1 after the meters have filled (their strips widen).
+ *   `--only resets` runs just 3. 1 measures each window after its meters have filled (their strips widen over the first
+ *   half-minute, and a head can wrap onto more lines as they do), three windows at a time; `--settle 600` measures at once.
  * A picture of each in --out, for reading.
  */
 const assert = require('node:assert/strict');
@@ -29,15 +32,35 @@ const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const BASE = opt('--base', 'http://localhost:3330');
 const OUT = opt('--out', join('Temp', 'browse', 'settings-sheet'));
 const THEME = opt('--theme', 'dark');
-// How long to let a background run before measuring: its meters' strips widen as they fill (about half a minute).
-const SETTLE = Number(opt('--settle', '600'));
+// How long to let a background run before measuring: its meters' strips widen as they fill (about half a minute), and the
+// head takes its most lines only then (2026-12-01: STARFIELDPLUS's went from one line at 600 ms to three).
+const SETTLE = Number(opt('--settle', '33000'));
+// How many settings windows are open and settling at once (each in its own browser tab).
+const AT_ONCE = 3;
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const SCREENS = [
   { w: 1366, h: 768 },
   { w: 1920, h: 1080 },
 ];
-const BACKGROUNDS = ['aquarium', 'sand', 'fluid', 'starfield', 'mystify'];
+const BACKGROUNDS = ['aquarium', 'sand', 'fluid', 'starfield', 'starfieldplus', 'mystify'];
+// Each background's `headLines` (knobs.ts), read from its def as written: a def file that says `headLines: N` names its
+// background by its first `id: '...'`. Left out, 1. The head may take up to that many lines and must take more than one fewer.
+const HEAD_LINES = (() => {
+  const { readdirSync, readFileSync } = require('node:fs');
+  const found = {};
+  const dir = join(__dirname, '..', 'app', 'lib', 'backdrops');
+  for (const file of readdirSync(dir, { recursive: true }).filter((name) => String(name).endsWith('.ts'))) {
+    const text = readFileSync(join(dir, String(file)), 'utf8');
+    const lines = /^\s*headLines:\s*(\d+)/m.exec(text);
+    const id = /^\s*id:\s*'([a-z]+)'/m.exec(text);
+    if (lines !== null && id !== null) found[id[1]] = Number(lines[1]);
+  }
+  return found;
+})();
+const HEAD_LINE = 25;
+/** The most the head may take: one line in a three-column window, two in a two-column one, and HEAD_LINE for each more. */
+const headRoom = (id, columns) => (columns < 3 ? 66 : 40) + ((HEAD_LINES[id] ?? 1) - 1) * HEAD_LINE;
 let passed = 0;
 let live = 0;
 const pass = (what) => {
@@ -84,6 +107,13 @@ const measure = (page, selector) =>
       // The head line over the sheet ([ THEME ], the theme's name, the meters): one line, or the sheet is pushed down.
       head: (() => { const sheet = win.querySelector('[data-backdrop-sheet]'); return sheet === null ? 0 : sheet.previousElementSibling.getBoundingClientRect().height; })(),
       columns: Number(win.querySelector('[data-backdrop-sheet]')?.dataset.backdropSheet ?? 0),
+      // The foot of the last key in every column, and the window's inner foot (its body, inside its frame).
+      lastKeys: [...win.querySelectorAll('[data-backdrop-column]')].map((column) => {
+        const keys = column.querySelectorAll('button, input, select');
+        const last = keys[keys.length - 1];
+        return last === undefined ? null : { name: (last.getAttribute('aria-label') ?? last.textContent ?? '?').trim().slice(0, 40), bottom: last.getBoundingClientRect().bottom };
+      }),
+      inner: Math.min(body.getBoundingClientRect().bottom, win.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(win).borderBottomWidth || '0')),
       // The smallest type any words in the window are set in (docs/design.md: nothing below 13px).
       smallest: Math.min(
         ...[...win.querySelectorAll('*')]
@@ -93,21 +123,37 @@ const measure = (page, selector) =>
     };
   }, selector);
 
+// Windows are opened one after another (three loading at once timed out on a dev server); only their settling overlaps.
+let opening = Promise.resolve();
+const oneAtATime = (step) => {
+  const turn = opening.then(step);
+  opening = turn.catch(() => {});
+  return turn;
+};
+
 async function settings(browser, screen, id) {
-  const { context, page } = await open(browser, screen, { 'debaser.site.backdrop.v2': id, 'debaser.site.theme.v2': THEME });
-  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
   const selector = '[data-dock-window="aquarium"]';
-  await page.locator(selector).waitFor({ timeout: 15000 });
+  const { context, page } = await oneAtATime(async () => {
+    const opened = await open(browser, screen, { 'debaser.site.backdrop.v2': id, 'debaser.site.theme.v2': THEME });
+    await opened.page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+    await opened.page.locator(selector).waitFor({ timeout: 15000 });
+    return opened;
+  });
   await sleep(SETTLE);
   const m = await measure(page, selector);
   await page.screenshot({ path: join(OUT, `${id}-${screen.w}x${screen.h}-${THEME}.png`) });
   const where = `${id.toUpperCase()} at ${screen.w} x ${screen.h}`;
+  // The last key of every column whole inside the window (first: a head taller than counted shows as a cut or a scroll).
+  const cut = m.lastKeys.filter((key) => key === null || key.bottom > m.inner + 0.5);
+  assert.equal(cut.length, 0, `${where}: the last key of every column is whole inside the window (cut: ${cut.map((key) => `${key?.name}, its foot ${key?.bottom}`).join('; ')}; the window's ${m.inner})`);
   assert.ok(m.scrollH <= m.clientH + 1, `${where}: nothing scrolls (holds ${m.scrollH}px in ${m.clientH}px)`);
   assert.ok(m.win.left >= 0 && m.win.right <= screen.w && m.win.top >= 0, `${where}: the window is on the screen ${JSON.stringify(m.win)}`);
   assert.ok(m.win.bottom <= m.musicTop, `${where}: its foot (${m.win.bottom}) clear of the music bar (${m.musicTop})`);
   assert.ok(m.sections.length >= 3, `${where}: its sections are on one sheet (${m.sections.length})`);
-  // One line in a three-column window; two in a two-column one, the meters on their own (sheet.ts counts it).
-  assert.ok(m.head <= (m.columns < 3 ? 66 : 40), `${where}: the head keeps to its ${m.columns < 3 ? 'two lines' : 'one line'} (${m.head}px)`);
+  // The head takes what its headLines says (sheet.ts counts it): no more, and not a line less (an empty band of 25px).
+  const room = headRoom(id, m.columns);
+  assert.ok(m.head <= room, `${where}: the head keeps to the ${room}px its headLines (${HEAD_LINES[id] ?? 1}) gives (${m.head}px)`);
+  assert.ok(m.head > room - HEAD_LINE, `${where}: the head fills the ${room}px its headLines (${HEAD_LINES[id] ?? 1}) gives, with no empty line (${m.head}px)`);
   assert.ok(m.smallest >= 13, `${where}: no words under 13px (smallest ${m.smallest}px)`);
   for (const s of m.sections) assert.ok(s.bottom <= m.body.bottom + 1 && s.right <= m.body.right + 1, `${where}: ${s.name} is inside the window`);
   pass(`${where}: ${m.sections.length} sections, ${Math.round(m.win.right - m.win.left)} x ${Math.round(m.win.bottom - m.win.top)}, nothing scrolls`);
@@ -192,7 +238,7 @@ async function resets(browser, id) {
   await sleep(200);
   assert.equal((await themeKey(page).textContent()).trim(), '[ THEME: OFF ]', `${where}: THEME switched off says so`);
   const [head, columns] = await page.evaluate(() => { const sheet = document.querySelector('[data-backdrop-sheet]'); return [sheet.previousElementSibling.getBoundingClientRect().height, Number(sheet.dataset.backdropSheet)]; });
-  assert.ok(head <= (columns < 3 ? 66 : 40), `${where}: with THEME off the head is still one line (${head}px)`);
+  assert.ok(head <= headRoom(id, columns), `${where}: with THEME off the head still keeps to the ${headRoom(id, columns)}px its headLines gives (${head}px)`);
   const plain = await knobState(page);
   await moveKnobs(page);
   assert.notDeepEqual(await knobState(page), plain, `${where}: the knobs moved again`);
@@ -217,10 +263,13 @@ async function resets(browser, id) {
     }
   };
   const only = opt('--only', '');
+  console.log(`headLines as the defs say (others 1): ${JSON.stringify(HEAD_LINES)}`);
   if (only !== 'resets') {
     for (const screen of SCREENS) {
       console.log(`${screen.w} x ${screen.h}, ${THEME}`);
-      for (const id of BACKGROUNDS) await run(`${id} ${screen.w}`, () => settings(browser, screen, id));
+      for (let n = 0; n < BACKGROUNDS.length; n += AT_ONCE) {
+        await Promise.all(BACKGROUNDS.slice(n, n + AT_ONCE).map((id) => run(`${id} ${screen.w}`, () => settings(browser, screen, id))));
+      }
       await run(`preferences ${screen.w}`, () => preferences(browser, screen));
     }
   }

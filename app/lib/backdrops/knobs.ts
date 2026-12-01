@@ -77,6 +77,12 @@ export type BackdropDef = {
   looks: readonly Look[];
   /** PARTY's last word: a few knobs put back to nothing as often as not, so two parties don't look alike. */
   partyRests?: readonly { key: string; chance: number }[];
+  /**
+   * How many lines the head above the settings sheet takes ([ THEME ], the theme's name and the meters as the background
+   * runs), where the sheet counts one (a three-column window; a two-column one has the meters on a line of their own as well).
+   * 1 when left out. Written by hand beside the meters: `scripts/drive-settings-sheet.cjs` measures it, both ways.
+   */
+  headLines?: number;
 };
 
 /** A number held to a knob's range and snapped to its step (so a stored 2.37x is read back as 2.25x). */

@@ -491,6 +491,45 @@ Step 3 (FLY-BYS IN RUSH; card R1130-33):
   Now, with a window in front, ESC only shuts it (the view keeps following); with no window open, ESC steps the view out as
   before (`CanvasBackdrop.tsx` leaves a key the window already took).
 
+Step 4 (THE NEAR DUST; card R1130-33):
+- **Picked because:** step 3 made you sweep past suns, but the near dust you sweep through stays grey-white beside them: the
+  sky close by takes no light from the systems. Steps 1 to 3 were touch, the universe and the flight; this one is the sky close
+  by and its light. Step 3's shots also showed a star of grey lines crossing the vanishing point in the middle of the screen.
+  Honest correction, found while building: most of that star came from the scratch renders, which drew only every 10th step
+  (a streak runs back to where the speck was at the last drawing, so a stale drawing makes streaks many times too long). Drawn
+  every step, as the site does, the rush shows clean speed lines. The star does come back on the site when drawing falls behind
+  the simulation (a busy or slow machine drawing every second or third step), so the streak is now stopped short of the
+  middle; that is the smaller half of this step.
+- **What you see:** the near dust takes the light of the sun you are passing: near a red sun the specks and their streaks go
+  red, near a white one white-hot, brighter the closer, grey again in the dark between the systems. On a slow or busy machine
+  the streaks no longer cross through the middle of the screen; they stop short of it, as speed lines do.
+- **The knob:** DUST LIGHT, in SKY under DUST, 0 to 100, 50 to start with, every look at 50. How strongly the dust takes the
+  colour of the suns nearby, and how far out. **DUST LIGHT 0 brings back the old dust** (white, dot for dot with the dust after
+  the clamp). The clamp itself has no knob: it is a fault, proved by its own rule seen failing. The pinned prints are one
+  drawing after the steps, so they hold no streak: none had to be re-pinned (the older ones now say DUST LIGHT 0).
+- **How:** a dust streak's far end is stopped at a tenth of the speck's way to the vanishing point (a radial clamp on the same
+  streak formula; the systems' streaks never reach the middle, measured, so they keep theirs). Its rule: in thin dust (DUST 5)
+  drawn every step and every 3rd step, no drawing lights the middle with no speck within 40 px of it (the step 3 engine: 11
+  to 46 such drawings). Each frame the suns whose light reaches the dust's box are listed once (nearest
+  repeat), at most six: in a crowd the six the camera is deepest in the light of (code-reviewer's finding: kept in order of
+  number, the sun being passed was left out in about a quarter of a rush at DUST LIGHT 100). Each speck mixes toward the
+  nearest one's colour by how near it is, scaled by DUST LIGHT. Said plainly: DUST LIGHT 0 is the old sky dot for dot in
+  every still picture, but the clamp is on at every DUST LIGHT, so a streak that used to run through the middle stops short
+  at 0 too (it is a fault, not a look).
+- **The settings window (found with DUST LIGHT in):** at 1920 x 1080 the window cut the foot of [ PHOTO ] by about 4 px.
+  sheet.ts counted the head over a three-column sheet as one line, but STARFIELDPLUS's head is three ([ THEME ], its four
+  meters, then STEPS A SECOND); a column estimate that ran 34 px high had hidden it. Now a background says how many lines its
+  head takes (`headLines` in its def, 1 when left out; STARFIELDPLUS 3) and the window is 25 px taller for each line more:
+  STARFIELDPLUS 574.5 -> 624.5 px; AQUARIUM, SAND (one-line heads, three columns) and the two-column windows are unchanged
+  to the pixel. drive-settings-sheet now drives STARFIELDPLUS too, holds the last key of every column whole inside the window
+  at 1366 x 768 and 1920 x 1080, and holds each head to its headLines both ways (no more, and not a line less), so a wrong
+  number shows either as a cut or as an empty band (coordinator's ruling, 2026-12-01). It measures after 33 s: its old look
+  at 600 ms came before the meters filled and could not see a filled head (one line then; three once the strips widen).
+  At 1920 x 1080 every key is now inside (before: [ RECORD POINTER ] cut by 32 px). At 1366 x 768 the window gets only about
+  575 px above the music bar and STARFIELDPLUS is still cut, as it already was ([ RECORD POINTER ] by 32 px; DUST LIGHT's row
+  adds a 7 px cut of [ PHOTO ]): no fix inside this background's own files fits, so the shared head's redesign is its own
+  card, R1201-10.
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

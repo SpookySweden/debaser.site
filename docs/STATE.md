@@ -333,6 +333,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
 The list the runner reads is `scripts/known-red-checks.cjs` (with each one's date and reason; adding to it is Luke's
 call): a full run failing only these no longer makes `checks:changed` say FULL RUN DUE.
 - `check-hidden-accounts` (the house account, Luke's choice).
+- `scripts/drive-settings-sheet.cjs` (a drive, not in the runner's list), 2026-12-01: red at 1366 x 768 with the meters
+  filled for STARFIELDPLUS ([ PHOTO ] foot 661 and [ RECORD POINTER ] 686 against the window's 654; the [ PHOTO ] 7 px is new
+  with STARFIELDPLUS-3 step 4's DUST LIGHT row, the other was cut before), AQUARIUM (scrolls, 548 in 540) and both
+  PREFERENCES rules; `check-settings-sheet` passes, naming STARFIELDPLUS KNOWN SHORT at 1366 (602 of 624.5). The shared
+  head's redesign is card R1201-10 (measurements in `starfieldplus-3-handover.md`).
 - The whole suite, 2026-11-30 (27fd3eca, run on SERVER): 297/298, only `check-hidden-accounts`.
 - The whole suite on SERVER, 2026-11-27 (475d48d): 268/269, only `check-hidden-accounts`. Earlier that day: 261/264, then the two that were the coordinator's own change fixed (check-backdrops,
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,

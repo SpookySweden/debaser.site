@@ -381,8 +381,8 @@ async function main() {
     await page.locator(WINDOW).waitFor({ timeout: 30000 });
     await sleep(500);
     const text = await page.locator(WINDOW).innerText();
-    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES', 'FLY-BYS']) assert.ok(text.includes(word), `the window shows ${word}`);
-    for (const key of ['drift', 'flybys', 'systems', 'orbits', 'holes', 'stars', 'glow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
+    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES', 'FLY-BYS', 'DUST LIGHT']) assert.ok(text.includes(word), `the window shows ${word}`);
+    for (const key of ['drift', 'flybys', 'systems', 'orbits', 'holes', 'stars', 'glow', 'dustlight']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
     await shot(page, 'settings');
     pass('the settings window has FLIGHT, UNIVERSE, SKY, LOOK and the knobs');
     // ORBITS up: more of the paths show. The sky is held still for it (no drift, no moments): two pictures of a moving sky

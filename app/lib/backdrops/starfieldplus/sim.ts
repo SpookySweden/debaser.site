@@ -193,6 +193,8 @@ const FLY_EASE = 0.4;
 const FLY_REST = 1;
 /** Fly-bys look for systems no farther above or below than this: a third of `REPEAT_UP`, so it is always the same repeat. */
 const FLY_UP = REPEAT_UP / 3;
+/** DUST LIGHT 100: a sun lights the dust out to this many times its reach (half that at the default 50). */
+const DUST_LIGHT_REACH = 3;
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
 let universe: StarSystem[] | null = null;
@@ -1910,7 +1912,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
     drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
   }
-  drawDust(state, values, pixels, palette, trail);
+  drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
 }
@@ -2105,11 +2107,43 @@ function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, pale
   }
 }
 
+/** Where `streakEnd` puts a streak's far end. */
+const streakTo = { x: 0, y: 0 };
+
+/**
+ * A dust speck's streak, drawn back along its last step on the screen, `trail` times that step (STARFIELDPLUS-3 step 4): its
+ * far end stopped short of the middle of the screen, the point the flight heads for. Nothing coming toward the camera was ever
+ * past it, but a speck near the line of flight can move so far between two drawings (more when drawing falls behind the
+ * steps) that `trail` of that step ran on through the middle and out the other side. The systems' streaks never do (they are
+ * far off), so they keep their own formula.
+ */
+function streakEnd(sx: number, sy: number, lastX: number, lastY: number, trail: number, w: number, h: number): void {
+  let dx = (lastX - sx) * trail;
+  let dy = (lastY - sy) * trail;
+  const [rx, ry] = [sx - w / 2, sy - h / 2];
+  const out = rx * rx + ry * ry;
+  // How far the streak goes back toward the middle; kept to nine tenths of the way there.
+  const back = dx * rx + dy * ry;
+  if (back < 0 && out + back < out * 0.1) {
+    const k = (-0.9 * out) / back;
+    dx *= k;
+    dy *= k;
+  }
+  streakTo.x = sx + dx;
+  streakTo.y = sy + dy;
+}
+
+/** DUST LIGHT: the suns near enough the camera to light its dust this frame, at most `LIT_MOST` (which, where, how far, colour). */
+const LIT_MOST = 6;
+const lit = { k: new Int32Array(LIT_MOST), x: new Float64Array(LIT_MOST), y: new Float64Array(LIT_MOST), z: new Float64Array(LIT_MOST), r: new Float64Array(LIT_MOST), edge: new Float64Array(LIT_MOST), colour: new Uint32Array(LIT_MOST), count: 0 };
+const litAt: Vec = { x: 0, y: 0, z: 0 };
+
 /**
  * The near dust: specks in a box round the camera that fly past as it moves, streaking back along their way the faster it
- * goes (as long as WARP says). Only in RUSH and while drifting fast enough to show; DUST sets how many.
+ * goes (as long as WARP says). Only in RUSH and while drifting fast enough to show; DUST sets how many. DUST LIGHT (step 4):
+ * a speck near a sun takes its colour, more the nearer; 0 leaves every speck white.
  */
-function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, trail: number): void {
+function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, trail: number, systems: number, sunColourOf: (k: number) => number): void {
   const { w, h, camera } = state;
   const count = Math.round((num(values, 'dust') / 100) * MOST_DUST);
   const moving = Math.abs(state.velocity);
@@ -2120,6 +2154,30 @@ function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette
   const black = pixel(0, 0, 0);
   const white = dye(palette, 'white');
   const half = DUST_BOX / 2;
+  // The suns whose light reaches into the dust's box: how far a sun lights is a part of its reach, more with DUST LIGHT.
+  const light = num(values, 'dustlight') / 100;
+  lit.count = 0;
+  if (light > 0) {
+    for (let k = 0; k < systems; k += 1) {
+      const how = state.sb.how[k];
+      if (how === GONE || how === DWARF) continue;
+      const r = state.systems[k].reach * DUST_LIGHT_REACH * light;
+      middleOf(state, k, state.rushing, litAt);
+      // How far the camera is from the edge of its light (less than nothing: inside it).
+      const edge = Math.hypot(litAt.x - camera.x, litAt.y - camera.y, litAt.z - camera.z) - r;
+      if (edge > half * 1.8) continue;
+      // When the list is full, the sun whose light reaches least far in gives its place to a nearer one (review finding:
+      // kept in order of number, the sun being passed was left out in about a quarter of a rush at DUST LIGHT 100).
+      let n = lit.count;
+      if (n === LIT_MOST) {
+        n = 0;
+        for (let m = 1; m < LIT_MOST; m += 1) if (lit.edge[m] > lit.edge[n]) n = m;
+        if (edge >= lit.edge[n]) continue;
+      } else lit.count += 1;
+      [lit.k[n], lit.x[n], lit.y[n], lit.z[n], lit.r[n], lit.edge[n], lit.colour[n]] = [k, litAt.x, litAt.y, litAt.z, r, edge, sunColourOf(k)];
+    }
+  }
+  const strength = Math.min(1, light * 1.6);
   // Specks show as the speed builds: barely while drifting, bright in a rush.
   const shown = Math.min(1, moving / 40);
   const jumped = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) > half;
@@ -2141,12 +2199,26 @@ function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette
     state.dustX[n] = where.sx;
     state.dustY[n] = where.sy;
     // Brighter near, gone at the box's edge so none pops in.
-    const light = Math.max(0, 1 - where.depth / half) * shown;
-    if (light <= 0.03) continue;
-    const colour = mix(black, white, 0.15 + light * 0.75);
+    let bright = Math.max(0, 1 - where.depth / half) * shown;
+    if (bright <= 0.03) continue;
+    // Lit by the nearest sun whose light reaches it: its colour, and a little brighter, the nearer the more.
+    let tint = white;
+    if (lit.count > 0) {
+      const [px, py, pz] = [camera.x + rx, camera.y + ry, camera.z + rz];
+      let most = 0;
+      for (let m = 0; m < lit.count; m += 1) {
+        const near = 1 - Math.hypot(px - lit.x[m], py - lit.y[m], pz - lit.z[m]) / lit.r[m];
+        if (near > most) [most, tint] = [near, lit.colour[m]];
+      }
+      if (most > 0) {
+        tint = mix(white, tint, strength * Math.min(1, most * 1.5));
+        bright = Math.min(1, bright * (1 + most * strength));
+      } else tint = white;
+    }
+    const colour = mix(black, tint, 0.15 + bright * 0.75);
     if (trail > 0.2 && !cameBack && !Number.isNaN(lastX)) {
-      const ex = where.sx + (lastX - where.sx) * trail;
-      const ey = where.sy + (lastY - where.sy) * trail;
+      streakEnd(where.sx, where.sy, lastX, lastY, trail, w, h);
+      const [ex, ey] = [streakTo.x, streakTo.y];
       if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, colour, 0.55));
     }
     dot(pixels, w, h, where.sx, where.sy, where.depth < half * 0.25 ? 2 : 1, colour);

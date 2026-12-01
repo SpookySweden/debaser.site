@@ -35,6 +35,11 @@ const { BackdropKnobs } = load('components/BackdropSettingsWindow.js');
 /** A 1366 x 768 screen as the site measures it: the top bar's foot at 46px (the guest strip), the player bar below. */
 const SMALL = { w: 1366, h: 768 };
 const TOP = 46;
+/**
+ * Windows known not to fit 1366 x 768 whole, each with the most height it may ask for and its card (scripts/drive-settings-sheet.cjs
+ * names the keys cut). STARFIELDPLUS: card R1201-10, the shared head's redesign.
+ */
+const SHORT_ON_SMALL = { starfieldplus: 624.5 };
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
@@ -64,7 +69,15 @@ for (const def of BACKDROP_DEFS) {
   /* ---------------------------------------------------------------- 2. it fits a 1366 x 768 screen whole */
   const spec = { min: { w: 300, h: 240 }, size, dock: 'top', tall: true };
   const rect = layout.defaultRect(spec, SMALL, TOP);
-  assert.equal(rect.h, size.h, `${def.label}: opens at its whole height on 1366 x 768 (${rect.h} of ${size.h}), not cut short`);
+  if (def.id in SHORT_ON_SMALL) {
+    // Known short (2026-12-01, coordinator's ruling): its head takes three lines once the meters fill, more than 1366 x 768
+    // holds; the shared head's redesign, card R1201-10, is to make it fit. When it does, this goes red: take the id out. It
+    // may not grow past its height today, and at 1920 x 1080 it opens whole like the rest.
+    assert.ok(rect.h < size.h, `${def.label}: still the known short window on 1366 x 768 (${rect.h} of ${size.h}); if it fits now, take it out of SHORT_ON_SMALL (R1201-10)`);
+    assert.ok(size.h <= SHORT_ON_SMALL[def.id], `${def.label}: the known short window has not grown (${size.h}, at most ${SHORT_ON_SMALL[def.id]})`);
+    assert.equal(layout.defaultRect(spec, { w: 1920, h: 1080 }, TOP).h, size.h, `${def.label}: opens at its whole height on 1920 x 1080`);
+    console.log(`${def.label} is KNOWN SHORT at 1366x768 (${rect.h} of ${size.h}) until R1201-10`);
+  } else assert.equal(rect.h, size.h, `${def.label}: opens at its whole height on 1366 x 768 (${rect.h} of ${size.h}), not cut short`);
   assert.equal(rect.w, size.w, `${def.label}: and its whole width (${size.w})`);
   assert.ok(rect.y + rect.h <= SMALL.h - 112, `${def.label}: its foot clear of the music bar (${rect.y + rect.h})`);
   assert.ok(rect.x >= 0, `${def.label}: on the screen`);
@@ -136,5 +149,5 @@ assert.match(host, /\[PREFERENCES_LAYOUT\]: \(\) => openPreferences\(\)/, 'and o
 assert.match(prefs, /clearMainKeys\(PREFERENCES_LAYOUT\)/, "it still keeps off a page's main keys (FORUMBITS, Luke's 4B), by its layout name");
 
 console.log(
-  `settings sheet: ${BACKDROP_DEFS.map((d) => `${d.label} ${sizes[d.id].w}x${sizes[d.id].h} in ${sheet.sheetLayout(d).columns.length}`).join(', ')}; all fit 1366 x 768 whole; PREFERENCES opens tall.`,
+  `settings sheet: ${BACKDROP_DEFS.map((d) => `${d.label} ${sizes[d.id].w}x${sizes[d.id].h} in ${sheet.sheetLayout(d).columns.length}`).join(', ')}; all fit 1366 x 768 whole but the known short ${Object.keys(SHORT_ON_SMALL).join(", ")}; PREFERENCES opens tall.`,
 );

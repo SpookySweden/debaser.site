@@ -875,7 +875,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const cases = [{}, { colours: 'rainbow', stars: 1200, twinkle: 60 }, { mode: 'rush', speed: 80, nebulae: 60, dust: 80 }, { colours: 'white', size: 5, glow: 100 }];
   const fixed = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
   const printOf = (changes) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, dustlight: 0, ...changes });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < 40; n += 1) ST.stepStars(st, v, fixed);
@@ -1009,7 +1009,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const STEP1 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const printOf = (changes, steps = 900) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, dustlight: 0, ...changes });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
@@ -1150,7 +1150,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const STEP2 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const printOf = (changes, steps = 900) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes, moments: 0 });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, dustlight: 0, ...changes, moments: 0 });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
@@ -1447,7 +1447,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const run = (changes, heard, steps = 900) => {
     M.loudness.current = typeof heard === 'function' ? heard : () => heard;
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, flybys: 0, dustlight: 0, ...changes });
     const st = ST.newStars(W, H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
     const px = new Uint32Array(W * H);
@@ -1519,7 +1519,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const LZ = require(path.join(OUT, 'starfieldplus/lensing.js'));
   const hash = (px) => crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
   const fixed = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
-  const valuesOf = (changes) => K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+  const valuesOf = (changes) => K.parseValues(STARFIELD_PLUS_DEF, { ...SD, dustlight: 0, ...changes });
 
   // The knob: in UNIVERSE, 0 to 100, 50 to start with, every look at 50.
   const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'holes');
@@ -1739,7 +1739,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   // out). At 50 the first three change and the fourth does not (STEER wins). DRIFT is the same at 100 as it ever was.
   const print = (changes, frames, pointer = null) => {
     const env = { w: W, h: H, pointer, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, dustlight: 0, ...changes });
     const st = ST.newStars(W, H);
     for (let n = 0; n < frames; n += 1) ST.stepStars(st, v, env);
     const px = new Uint32Array(W * H);
@@ -1843,6 +1843,211 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 5h. DUST LIGHT (STARFIELDPLUS-3 step 4) */
+// The near dust takes the colour of the sun it is near, and a dust streak stops short of the middle of the screen
+// (SPEC-backgrounds.md "STARFIELDPLUS-3, five more steps", step 4). DUST LIGHT 0 is the sky of step 3 (ca10242c) dot for dot:
+// fingerprints taken from that code (one drawing after the steps, so no streak is in them and the clamp cannot show).
+{
+  const crypto = require('node:crypto');
+  const hash = (px) => crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
+  const wrapTo = (value, span) => value - span * Math.round(value / span);
+
+  // The knob: in SKY under DUST, 0 to 100, 50 to start with, every look at 50.
+  const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'dustlight');
+  assert.ok(knob && knob.tab === 'sky' && knob.label === 'DUST LIGHT' && knob.min === 0 && knob.max === 100 && /0: WHITE DUST/.test(knob.tip), 'a DUST LIGHT knob in SKY, 0 to 100, explained');
+  assert.equal(SD.dustlight, 50, 'DUST LIGHT 50 to start with');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.dustlight, 50, `look ${lk.id} has DUST LIGHT 50`);
+  const order = STARFIELD_PLUS_DEF.knobs.filter((kn) => kn.tab === 'sky').map((kn) => kn.key);
+  assert.equal(order[order.indexOf('dust') + 1], 'dustlight', 'under DUST');
+
+  // The rush's closest pass by a coloured sun in its first 40 s, and the moment it is farthest from every sun (frames into the rush).
+  const env = () => ({ w: W, h: H, pointer: null, solids: [], random: () => 0.5 });
+  const sunsAt = () => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush' });
+    const st = ST.newStars(W, H);
+    const count = Math.round(v.systems);
+    let [pass, passD, dark, darkD] = [0, Infinity, 0, -Infinity];
+    for (let n = 1; n <= 2400; n += 1) {
+      ST.stepStars(st, v, env());
+      if (n < 300) continue;
+      let best = Infinity;
+      for (let k = 0; k < count; k += 1) {
+        const s = st.systems[k];
+        const d = Math.hypot(wrapTo(s.x + st.sb.off[k * 3] - st.camera.x, ST.REPEAT), wrapTo(s.y + st.sb.off[k * 3 + 1] - st.camera.y, 300), wrapTo(s.z + st.sb.off[k * 3 + 2] - st.camera.z, ST.REPEAT));
+        // How far past the reach of its light at DUST LIGHT 100 (three times its reach), less the dust's box (46 across).
+        best = Math.min(best, d - s.reach * 3 - 46);
+        // The pass: by a coloured sun (a white one lights its dust white; SUN_HEAT's fifth heat is white).
+        if (Math.floor(s.heat * 6) !== 4 && d / s.reach < passD) [pass, passD] = [n, d / s.reach];
+      }
+      if (best > darkD) [dark, darkD] = [n, best];
+    }
+    return { pass, passD, dark, darkD };
+  };
+  const { pass, passD, dark, darkD } = sunsAt();
+  console.log(`  dust light: the closest pass at frame ${pass} (${passD.toFixed(1)} of its reach), the darkest moment at ${dark}`);
+  assert.ok(passD < 3 && darkD > 10, `the rush passes a sun close (at ${pass}, ${passD.toFixed(1)} of its reach) and has dark between (at ${dark}, ${darkD.toFixed(0)} past every sun's light)`);
+
+  // One drawing after the steps (so the dust shows as specks, with no streak).
+  const once = (changes, frames) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < frames; n += 1) ST.stepStars(st, v, env());
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return px;
+  };
+  const print = (changes, frames) => hash(once(changes, frames));
+  const skies = (changes) => [
+    print({ mode: 'rush', ...changes }, pass),
+    print({ mode: 'rush', ...changes }, 1200),
+    print({ ...STARFIELD_PLUS_DEF.looks.find((l) => l.id === 'rush').values, ...changes }, 1500),
+    print({ holes: 0, ...changes }, 900),
+  ];
+  const OLD_SKY = ['a1c9d55a63f82314', '83a415836109e02b', '744d9d2cc432250f', '2794d3a7b05d0e1c'];
+  assert.deepEqual(skies({ dustlight: 0 }), OLD_SKY, 'DUST LIGHT 0: the sky as before, dot for dot');
+  assert.notEqual(skies({})[0], OLD_SKY[0], 'DUST LIGHT 50 changes the sky at a pass');
+
+  // Near a sun the dust takes its colour, more at 100 than at 50; in the dark between the suns nothing changes.
+  const changed = (frames, light) => {
+    const [a, b] = [once({ mode: 'rush', dustlight: 0 }, frames), once({ mode: 'rush', dustlight: light }, frames)];
+    let n = 0;
+    for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+    return n;
+  };
+  const [near50, near100, dark100] = [changed(pass, 50), changed(pass, 100), changed(dark, 100)];
+  console.log(`  dust light: at a pass ${near50} dust cells take the sun's light at 50, ${near100} at 100; in the dark between ${dark100}`);
+  assert.ok(near50 >= 20, `near a sun the dust takes its colour at DUST LIGHT 50 (${near50} cells)`);
+  assert.ok(near100 > near50 * 1.2, `more of it at 100 (${near100} against ${near50})`);
+  assert.equal(dark100, 0, 'in the dark between the suns the dust is as it was, even at DUST LIGHT 100');
+  // And it is a colour, not only a brightness: lit cells at 100 are nearer the sun's colour than at 0 (the dust's own white).
+  // (Drawn with white a true grey, so any sun's colour turns it: the check's own inks have a bluish white.)
+  const grey = { ...palette, white: E.pixel(200, 200, 200) };
+  const onceIn = (changes) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', ...changes });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < pass; n += 1) ST.stepStars(st, v, env());
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, grey);
+    return px;
+  };
+  const nothingElse = onceIn({ dust: 0 });
+  const [a0, a100] = [onceIn({ dustlight: 0 }), onceIn({ dustlight: 100 })];
+  let tinted = 0;
+  const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+  // A colour's direction (r, g, b over its length): brightness alone leaves a grey exactly where it was.
+  const direction = (p) => { const c = rgb(p); const l = Math.hypot(...c) || 1; return c.map((x) => x / l); };
+  for (let i = 0; i < a0.length; i += 1) {
+    if (nothingElse[i] !== 0 || a0[i] === a100[i] || Math.max(...rgb(a0[i]), ...rgb(a100[i])) < 40) continue;
+    const [d0, d1] = [direction(a0[i]), direction(a100[i])];
+    if (Math.hypot(d0[0] - d1[0], d0[1] - d1[1], d0[2] - d1[2]) > 0.02) tinted += 1;
+  }
+  assert.ok(tinted >= 5, `the dust near the sun changes hue, not only brightness (${tinted} cells; brightness alone turns none)`);
+
+  // In a crowd (more than six suns' light reaching the dust, at DUST LIGHT 100) the sun the camera is deepest inside the light
+  // of still lights it, whatever its number: the dust turns toward that sun's colour (review finding; kept in order of number
+  // it was left out in about a quarter of a rush). The moment: the first, after 1 s, where it comes after six others in range
+  // by number and its colour is none of theirs (and not white). SUN_HEAT: the sun colours by heat, as in sim.ts.
+  const SUN_HEAT = ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue'];
+  const heatDye = (s) => SUN_HEAT[Math.min(5, Math.floor(s.heat * 6))];
+  const crowdAt = () => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', dustlight: 100 });
+    const st = ST.newStars(W, H);
+    for (let n = 1; n <= 3600; n += 1) {
+      ST.stepStars(st, v, env());
+      if (n < 60) continue;
+      const inRange = [];
+      for (let k = 0; k < Math.round(v.systems); k += 1) {
+        const s = st.systems[k];
+        const d = Math.hypot(wrapTo(s.x + st.sb.off[k * 3] - st.camera.x, ST.REPEAT), wrapTo(s.y + st.sb.off[k * 3 + 1] - st.camera.y, 300), wrapTo(s.z + st.sb.off[k * 3 + 2] - st.camera.z, ST.REPEAT));
+        if (d - s.reach * 3 <= 46 * 0.9) inRange.push({ k, edge: d - s.reach * 3, dye: heatDye(s) });
+      }
+      if (inRange.length <= 6) continue;
+      const deepest = inRange.reduce((a, b) => (b.edge < a.edge ? b : a));
+      if (inRange.indexOf(deepest) < 6 || deepest.edge > -20 || deepest.dye === 'white' || inRange.slice(0, 6).some((o) => o.dye === deepest.dye)) continue;
+      return { frame: n, dye: deepest.dye, count: inRange.length };
+    }
+    return null;
+  };
+  const crowd = crowdAt();
+  assert.ok(crowd, 'a crowded moment to test is found in the first minute');
+  const crowdIn = (light) => {
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', dustlight: light });
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < crowd.frame; n += 1) ST.stepStars(st, v, env());
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, grey);
+    return px;
+  };
+  const [c0, c100, cBare] = [crowdIn(0), crowdIn(100), (() => { const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', dust: 0 }); const st = ST.newStars(W, H); for (let n = 0; n < crowd.frame; n += 1) ST.stepStars(st, v, env()); const px = new Uint32Array(W * H); ST.renderStars(st, v, px, grey); return px; })()];
+  // Which way the sun's colour lies from the grey dust, and how many lit cells turned that way.
+  const toward = direction(grey[crowd.dye]).map((x, i) => x - direction(grey.white)[i]);
+  let [turned, toSun] = [0, 0];
+  for (let i = 0; i < c0.length; i += 1) {
+    if (cBare[i] !== 0 || c0[i] === c100[i] || Math.max(...rgb(c0[i]), ...rgb(c100[i])) < 40) continue;
+    const [d0, d1] = [direction(c0[i]), direction(c100[i])];
+    const moved = d1.map((x, j) => x - d0[j]);
+    const size = Math.hypot(...moved);
+    if (size < 0.02) continue;
+    turned += 1;
+    if (moved.reduce((sum, x, j) => sum + x * toward[j], 0) / (size * Math.hypot(...toward)) > 0.9) toSun += 1;
+  }
+  console.log(`  dust light: in a crowd of ${crowd.count} suns (frame ${crowd.frame}) ${toSun} of ${turned} turned cells take the colour of the sun it is deepest in the light of (${crowd.dye})`);
+  assert.ok(turned >= 5 && toSun >= turned * 0.6, `in a crowd the dust takes the colour of the sun it is deepest in the light of, whatever its number (${toSun} of ${turned})`);
+
+  // The streak stops short of the middle: in thin dust (5), drawn every step and every 3rd step (a busy machine), no drawing
+  // lights the middle unless a speck is within 40 px of it (the step 3 engine: 11 to 46 drawings a run lit by a streak from
+  // farther out, run on through the middle). What else lights the middle is taken from the same flight with no dust.
+  const through = (changes, every) => {
+    const mk = (ch) => ({ v: K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', stars: 0, galaxy: 0, nebulae: 0, holes: 0, moments: 0, systems: 0, dust: 5, ...ch }), st: ST.newStars(W, H), px: new Uint32Array(W * H) });
+    const [a, b] = [mk(changes), mk({ ...changes, dust: 0 })];
+    const middle = (px) => {
+      for (let y = H / 2 - 2; y <= H / 2 + 2; y += 1) for (let x = W / 2 - 2; x <= W / 2 + 2; x += 1) if (px[y * W + x] !== 0) return true;
+      return false;
+    };
+    let [bad, seen] = [0, 0];
+    for (let n = 0; n < 1800; n += 1) {
+      ST.stepStars(a.st, a.v, env());
+      ST.stepStars(b.st, b.v, env());
+      if (n < 120 || n % every !== 0) continue;
+      ST.renderStars(a.st, a.v, a.px, palette);
+      ST.renderStars(b.st, b.v, b.px, palette);
+      if (!middle(a.px) || middle(b.px)) continue;
+      seen += 1;
+      let near = false;
+      for (let k = 0; k < a.st.dustX.length; k += 1) if (!Number.isNaN(a.st.dustX[k]) && Math.hypot(a.st.dustX[k] - W / 2, a.st.dustY[k] - H / 2) < 40) near = true;
+      if (!near) bad += 1;
+    }
+    return [bad, seen];
+  };
+  for (const every of [1, 3]) for (const changes of [{}, { speed: 100 }]) {
+    const [bad, seen] = through(changes, every);
+    assert.ok(seen >= 10, `the dust lights the middle often enough to tell (${seen} drawings)`);
+    assert.equal(bad, 0, `no dust streak runs on through the middle of the screen (drawn every ${every}, ${JSON.stringify(changes)}: ${bad} of ${seen})`);
+  }
+
+  // What it costs at 1920 x 1080 through the closest pass: DUST LIGHT 100 adds under 1 ms a picture to DUST LIGHT 0 (the pass
+  // itself, a sun drawn large, costs what it did at step 3).
+  const costAt = (light) => {
+    const big = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, mode: 'rush', dustlight: light });
+    const bs = ST.newStars(1920, 1080);
+    const bigEnv = { w: 1920, h: 1080, pointer: null, solids: [], random: () => 0.5 };
+    for (let n = 0; n < pass - 30; n += 1) ST.stepStars(bs, big, bigEnv);
+    const bpx = new Uint32Array(1920 * 1080);
+    let spent = 0;
+    for (let n = 0; n < 60; n += 1) {
+      ST.stepStars(bs, big, bigEnv);
+      const t0 = process.hrtime.bigint();
+      ST.renderStars(bs, big, bpx, palette);
+      spent += Number(process.hrtime.bigint() - t0) / 1e6;
+    }
+    return spent / 60;
+  };
+  costAt(0);
+  const [cost0, cost100] = [costAt(0), costAt(100)];
+  console.log(`  dust light: ${cost0.toFixed(2)} ms a picture at 1920 x 1080 through the pass at DUST LIGHT 0, ${cost100.toFixed(2)} at 100`);
+  assert.ok(cost100 - cost0 < 1, `DUST LIGHT 100 adds under 1 ms a picture (${cost0.toFixed(2)} -> ${cost100.toFixed(2)})`);
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -1940,4 +2145,5 @@ console.log('  discovery : the atlas kept and brought back, written once a find,
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');
 console.log('  flybys    : (STARFIELDPLUS-3 step 3) FLY-BYS 0 is the rush of step 2 dot for dot, the knob, far more systems passed close, beside not through, the slingshot, backwards too, STEER wins, a warp jump carries straight on, DRIFT untouched');
+console.log('  dustlight : (STARFIELDPLUS-3 step 4) DUST LIGHT 0 is step 3 dot for dot, the knob, the dust near a sun takes its colour (more at 100), none in the dark between, no dust streak through the middle (drawn every step or every 3rd), the cost');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');
