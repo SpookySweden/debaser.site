@@ -10,6 +10,7 @@ require(lanePath)
   .runOnPc({ kind: 'checks', sha }, root)
   .then((code) => process.exit(code === null ? 100 : code))
   .catch((error) => {
-    console.log(`night shift: the run could not start (${error.name})`);
+    // The message too: on 2026-12-01 "(TypeError)" alone took a session to trace (R1201-02).
+    console.log(`night shift: the run could not start (${error.name}: ${String(error.message).slice(0, 300)})`);
     process.exit(100);
   });
