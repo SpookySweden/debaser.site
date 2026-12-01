@@ -31,6 +31,11 @@ fields (their outline, depth, see-through, texture and corners). Any theme × an
 8. **SOFT PLASTIC.** Smooth moulded plastic: round corners, a soft highlight on top and a soft shadow underneath, no hard
    outline. Keys look like rubber buttons.
 
+R1201-06 (2026-12-01): BEVEL, RISOGRAPH and SOFT PLASTIC read as ORIGINAL at a glance in the step-5 close-up, so each
+got a signature that shows at sheet size. BEVEL: a thick 3px edge (a 2px ring outside the box), etched-groove title
+rules, bracket keys raised as 90s buttons. RISOGRAPH: the second ink a full 3px off register, up and to the left, and
+halftone-dot title rules. SOFT PLASTIC: 16px windows, pill keys and one-line fields, moulded lips and a soft rim.
+
 All eight are materials (blur, gradients, dithers, scanlines, grids, grain, shadows): no drawn texture, ornament,
 icon or picture (`.claude/rules/art.md`). Colours always come from the theme in force.
 

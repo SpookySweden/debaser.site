@@ -208,6 +208,14 @@ install();
     // The keyboard's ring is an outline (`KEY_FOCUS`, `.field:focus`): no material touches outlines, so every one
     // keeps the house's focus ring as it is (SPEC-constitution.md, "Focus rings stay visible on every material").
     assert.doesNotMatch(body, /(^|[\s;])outline(-[a-z]+)?\s*:/, `no material changes the focus ring: "${head}"`);
+    // A material's own settings sit on <html>, where the box-level properties (`--frame-line`, `--key-fill`, set on each
+    // box) are not: a setting that mixes one resolves to nothing there, and the shadow or border that uses it is dropped
+    // whole (SOFT PLASTIC's rim and field edge, R1201-06). Those colours are mixed in the rule that styles the box.
+    if (/^html\[data-constitution='[a-z-]+'\](\[[^\]]+\])*$/.test(head)) {
+      for (const [, name, value] of body.matchAll(/(--con-[\w-]+)\s*:\s*([^;]+)/g)) {
+        assert.doesNotMatch(value, /var\(--(frame-line|key-fill|frame-art)\b/, `${name} on <html> can't use a box's own colour: "${head}"`);
+      }
+    }
     // A bracket key (`.key` without a fill) is words in brackets: a material never gives it a background, which would
     // also beat its hover and focus colours (these rules are unlayered).
     if (/\.key(?![-\w])/.test(head)) assert.doesNotMatch(body, /(^|[\s;])background(-color)?\s*:/, `no background on a bracket key: "${head}"`);

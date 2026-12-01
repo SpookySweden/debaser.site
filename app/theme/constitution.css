@@ -241,18 +241,52 @@ html[data-constitution='dithered'] :is([data-surface='shell'], [data-surface='ba
 html[data-constitution='bevel'] {
   --con-bevel-light: color-mix(in srgb, var(--dye-white) 70%, var(--color-sun-pale));
   --con-bevel-dark: color-mix(in srgb, var(--color-ink) 60%, var(--color-sun-pale));
+  /* The outer ring's shade, nearly black on every theme (the ink is light on a dark one), as a 90s window's foot. */
+  --con-bevel-deep: color-mix(in srgb, var(--dye-black) 75%, var(--color-sun-pale));
   --con-bevel-key-light: 45%;
   --con-bevel-key-dark: 40%;
+  /* An etched groove: a dark line over a light one (R1201-06: one thin ring read as ORIGINAL at a glance). */
+  --con-bevel-groove: linear-gradient(to bottom, var(--con-bevel-dark) 0 50%, var(--con-bevel-light) 50% 100%);
 }
 
+/* Raised: a thick edge, as a 90s desktop draws it: the border (light top and left, the shade along the foot and right)
+   with a 2px ring of the same outside it, so the edge reads as thick at a glance, and a fine inner ring for a box whose
+   inside shows. Shadows: drawn outside the box or under its words, they move nothing. (An inner ring alone was hidden
+   on the page window, whose band and page are laid over it.) The corners keep the house's notch. */
 html[data-constitution='bevel'] :is(.frame, .panel, .bevel-out) {
   background-image: var(--con-bare), var(--frame-art);
-  border-color: var(--con-bevel-light) var(--con-bevel-dark) var(--con-bevel-dark) var(--con-bevel-light);
+  border-color: var(--con-bevel-light) var(--con-bevel-deep) var(--con-bevel-deep) var(--con-bevel-light);
+  box-shadow:
+    -2px -2px 0 0 var(--con-bevel-light),
+    2px 2px 0 0 var(--con-bevel-deep),
+    inset 1px 1px 0 var(--con-bevel-light),
+    inset -1px -1px 0 var(--con-bevel-dark);
 }
 
-html[data-constitution='bevel'] :is(.panel-inset, .field, .field-tight, .bevel-in) {
+/* A bracket key is a 90s button: lit along the top and left, shaded along the foot and right; held down or switched
+   on, it sinks. A shadow inside its own box: no background (its hover fill stays the house's), nothing moves, and its
+   focus ring sits outside. An open key keeps its own ring (`globals.css`). */
+html[data-constitution='bevel'] .key:not(.key-fill, [aria-expanded='true'], details[open] > summary) {
+  box-shadow: inset 1px 1px 0 var(--con-bevel-light), inset -1px -1px 0 var(--con-bevel-deep);
+}
+
+html[data-constitution='bevel'] .key:not(.key-fill, [aria-expanded='true'], details[open] > summary):is(:active, .key-on, [aria-pressed='true']) {
+  box-shadow: inset 1px 1px 0 var(--con-bevel-deep), inset -1px -1px 0 var(--con-bevel-light);
+}
+
+/* Sunk: the same two rings, swapped. */
+html[data-constitution='bevel'] :is(.panel-inset, .field, .field-tight, .bevel-in, input.frame, textarea.frame, select.frame) {
   background-image: var(--con-bare), var(--frame-art);
   border-color: var(--con-bevel-dark) var(--con-bevel-light) var(--con-bevel-light) var(--con-bevel-dark);
+  box-shadow: inset 1px 1px 0 var(--con-bevel-deep), inset -1px -1px 0 var(--con-bevel-light);
+}
+
+/* A window's title: the two rules beside the name are etched grooves, as a 90s dialog's separators. */
+html[data-constitution='bevel'] :is(.title-window, [data-site-window='title'])::before,
+html[data-constitution='bevel'] :is(.title-window, [data-site-window='title'])::after {
+  height: 4px;
+  background-color: transparent;
+  background-image: var(--con-bevel-groove);
 }
 
 /* A filled key: its own colour, lit and shaded; held down or on, it sinks. */
@@ -282,7 +316,7 @@ html[data-constitution='bevel'] .key-fill:disabled:not(.key-on) {
 /* The band of modules and the music bar: a raised ledge, lit along the top, shaded along the foot of the band. */
 html[data-constitution='bevel'] [data-surface='band'] {
   border-bottom-color: var(--con-bevel-dark);
-  box-shadow: inset 0 1px 0 var(--con-bevel-light);
+  box-shadow: inset 0 1px 0 var(--con-bevel-light), inset 0 -1px 0 var(--con-bevel-light);
 }
 
 html[data-constitution='bevel'] [data-surface='shell'] {
@@ -354,17 +388,39 @@ html[data-constitution='blueprint'] :is([data-scroll-pane='page'], [data-side-pa
 
 /* ============================================================ RISOGRAPH (step 3)
    Printed on a riso: a soft grain over the shell and the page, and a second ink (the theme's accent) printed a hair off
-   register: a copy of every outline, down and to the right, so the two inks never quite line up.
+   register: a copy of every box, up and to the left, so the two inks never quite line up; the title rules are rows of
+   halftone dots in that second ink.
    - **Words keep their contrast.** The grain is 5% ink dots behind words. */
 html[data-constitution='riso'] {
-  --con-riso-shift: 2px;
-  --con-riso-ink: color-mix(in srgb, var(--color-accent) 75%, transparent);
+  /* 3px up and to the left, the whole ink (R1201-06: a 1px copy down and right read as ORIGINAL at a glance, and on
+     the page window it fell on the two edges a screen shows least). */
+  --con-riso-shift-x: -3px;
+  --con-riso-shift-y: -3px;
+  --con-riso-ink: var(--color-accent);
   /* 3%: at 5% the grain under the band took SHERBET PINK's accent words to 4.47:1 (step 4 grid). */
   --con-riso-grain: color-mix(in srgb, var(--color-ink) 3%, transparent);
+  --con-riso-dot: 4px;
 }
 
+/* The second ink, off register: a copy of the box in the accent, behind it and shifted, so a band of it shows along two
+   edges. A shadow behind the box: it never covers a word. */
 html[data-constitution='riso'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in, .key-fill) {
-  box-shadow: var(--con-riso-shift) var(--con-riso-shift) 0 calc(-1 * var(--con-riso-shift) / 2) var(--con-riso-ink);
+  box-shadow: var(--con-riso-shift-x) var(--con-riso-shift-y) 0 0 var(--con-riso-ink);
+}
+
+/* Anything the keyboard is on drops the second ink: the dotted focus ring sits just outside the box, where the copy
+   shows, and a solid band through the dots' gaps would weaken the ring on two sides (as for a field being typed in). */
+html[data-constitution='riso'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in, .key-fill):focus-visible {
+  box-shadow: none;
+}
+
+/* A window's title: the two rules beside the name are rows of halftone dots in the second ink. */
+html[data-constitution='riso'] :is(.title-window, [data-site-window='title'])::before,
+html[data-constitution='riso'] :is(.title-window, [data-site-window='title'])::after {
+  height: 0.6em;
+  background-color: transparent;
+  background-image: radial-gradient(circle, var(--con-riso-ink) 35%, transparent 40%);
+  background-size: var(--con-riso-dot) var(--con-riso-dot);
 }
 
 /* Grain: three dot screens at sizes that never line up, so the speckle looks random. */
@@ -381,36 +437,55 @@ html[data-constitution='riso'] :is([data-scroll-pane='page'], [data-side-panel],
    Moulded plastic: round corners, no hard outline, a soft highlight along the top and a soft shadow under; what you
    type into is a soft well. Filled keys are rubber buttons, domed by a light gradient, and press in. */
 html[data-constitution='plastic'] {
-  --con-plastic-radius: 10px;
-  --con-plastic-radius-key: 8px;
+  /* Rounder, with pill keys and fields and a moulded lip (R1201-06: 10px corners and a faint shadow read as ORIGINAL at
+     a glance). */
+  --con-plastic-radius: 16px;
+  --con-plastic-radius-key: 999px;
+  --con-plastic-radius-well: 10px;
   --con-plastic-light: color-mix(in srgb, var(--dye-white) 55%, transparent);
-  --con-plastic-shade: color-mix(in srgb, var(--dye-black) 22%, transparent);
-  --con-plastic-edge: color-mix(in srgb, var(--frame-line) 50%, transparent);
+  --con-plastic-shade: color-mix(in srgb, var(--dye-black) 28%, transparent);
+  /* How much of the box's own line colour its fine edge and rim take. Amounts only: `--frame-line` is set on each box,
+     not on <html>, so the colour is mixed in the rule (a mix here resolved to nothing and dropped the whole shadow). */
+  --con-plastic-edge: 50%;
+  --con-plastic-rim: 35%;
   --con-round: var(--con-plastic-radius);
 }
 
+/* Moulded: a light lip along the top, a darker one along the foot, a soft rim round the edge (so a window still has an
+   edge on a dark background) and a soft shadow under. All shadows: nothing moves. */
 html[data-constitution='plastic'] :is(.frame, .panel, .bevel-out) {
   background-image: var(--con-bare), var(--frame-art);
   border-color: transparent;
   border-radius: var(--con-plastic-radius);
-  box-shadow: inset 0 1px 0 var(--con-plastic-light), 0 4px 12px var(--con-plastic-shade);
+  box-shadow:
+    inset 0 2px 0 var(--con-plastic-light),
+    inset 0 -2px 0 var(--con-plastic-shade),
+    0 0 0 1px color-mix(in srgb, var(--frame-line) var(--con-plastic-rim), transparent),
+    0 6px 16px var(--con-plastic-shade);
 }
 
+/* A well (an inset panel, a list) keeps soft corners: a pill would cut into a tall box's words. */
 html[data-constitution='plastic'] :is(.panel-inset, .field, .field-tight, .bevel-in) {
   background-image: var(--con-bare), var(--frame-art);
   border-color: transparent;
-  border-radius: var(--con-plastic-radius-key);
+  border-radius: var(--con-plastic-radius-well);
   box-shadow: inset 0 2px 4px var(--con-plastic-shade);
 }
 
 /* A box you type into (the house's field is a plain `.frame`) is a soft well, not a raised panel, with a fine line round
-   it so its edge reads as "type here" with no hard outline elsewhere (ui-ux audit, step 4). */
-html[data-constitution='plastic'] :is(input, textarea, select).frame {
+   it so its edge reads as "type here" with no hard outline elsewhere (ui-ux audit, step 4). A one-line box is a pill. */
+html[data-constitution='plastic'] :is(input, select).frame {
   border-radius: var(--con-plastic-radius-key);
-  box-shadow: inset 0 0 0 1px var(--con-plastic-edge), inset 0 2px 4px var(--con-plastic-shade);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-line) var(--con-plastic-edge), transparent), inset 0 2px 4px var(--con-plastic-shade);
 }
 
-/* The dome goes in the fifth layer, the one sized to the whole key (a filled key is a `.key`, five layers). */
+html[data-constitution='plastic'] textarea.frame {
+  border-radius: var(--con-plastic-radius-well);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frame-line) var(--con-plastic-edge), transparent), inset 0 2px 4px var(--con-plastic-shade);
+}
+
+/* The dome goes in the fifth layer, the one sized to the whole key (a filled key is a `.key`, five layers). A rubber
+   pill. */
 html[data-constitution='plastic'] .key-fill {
   background-image: var(--con-bare), linear-gradient(to bottom, var(--con-plastic-light), transparent 60%);
   border-color: var(--key-fill);

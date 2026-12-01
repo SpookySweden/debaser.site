@@ -43,7 +43,9 @@ ground (#3D3C44) with coloured words, the title in Flavine and the rest in Candy
 
 ## The look: Gnorp windows (SPEC-readability.md, 2026-10-22)
 Styled after *(the) Gnorp Apologue*: smooth dark windows, thin light outlines, a quiet pixel font.
-No Win95 bevels anywhere - not on windows, not on buttons, not on the scrollbar.
+No Win95 bevels anywhere - not on windows, not on buttons, not on the scrollbar. The one exception is the BEVEL
+constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-constitution.md`); it lives only in
+`app/theme/constitution.css`.
 
 - **Dark by default.** A visitor who never chose a theme gets the dark one (`FALLBACK_THEME`, id `dark`):
   Nigrosine windows, White outlines and words, Flavine captions, accents in Daffodil, Pink and Emerald.
