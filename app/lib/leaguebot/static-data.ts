@@ -21,7 +21,19 @@ export type ChampionFacts = Named & { alias: string; stats: ChampionBaseStats | 
  * An item. `completed`: a finished item worth naming in a build (nothing builds from it, 900 gold or more, not a
  * consumable). `from`: its recipe's parts. `stats`: what its description's `<stats>` lines give (TIME's panel).
  */
-export type ItemEntry = Named & { completed: boolean; boots: boolean; consumable: boolean; gold: number; from: number[]; stats: ItemStats };
+export type ItemEntry = Named & {
+  completed: boolean;
+  boots: boolean;
+  consumable: boolean;
+  gold: number;
+  from: number[];
+  stats: ItemStats;
+  /**
+   * In the Summoner's Rift shop for anyone (BUILD's list): on that map, for sale, not hidden from the store, not tied to
+   * one champion or ally, and not another game mode's copy of an item (those carry six-figure ids).
+   */
+  shop: boolean;
+};
 
 export type StaticData = {
   patch: string;
@@ -82,6 +94,13 @@ export function buildStaticData(patch: string, champion: Json, item: Json, summo
         gold,
         from: Array.isArray(entry.from) ? (entry.from as unknown[]).map(Number).filter(Number.isFinite) : [],
         stats: parseItemStats(typeof entry.description === 'string' ? entry.description : ''),
+        shop:
+          Number(key) < 10000 &&
+          (entry.maps as Json | undefined)?.['11'] === true &&
+          (entry.gold as Json | undefined)?.purchasable === true &&
+          entry.inStore !== false &&
+          !entry.requiredChampion &&
+          !entry.requiredAlly,
       });
     }
   }

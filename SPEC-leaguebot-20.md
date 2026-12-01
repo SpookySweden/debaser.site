@@ -115,7 +115,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 |---|---|---|
 | 0 ICONS | Riot's icons on the stats | built (f1ffcae9) |
 | 1 THE WHOLE GAME (REVIEW) | 1 ALL TEN, MINUTE BY MINUTE · 2 YOUR DEATHS, ONE BY ONE · 3 WARDS · 4 FIGHTS & DAMAGE | built |
-| 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | planned |
+| 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
 | 3 COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS · 12 THE CHAMPION'S USUAL | planned |
 | 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | planned |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | planned |
@@ -183,15 +183,57 @@ keyboard: Tab reaches the scale, arrows, Home, End, the minute keys and the orde
 a second opening shows the kept copy).
 
 ### Push 2 · BUILD (a new tab)
-5. **BUILD PLANNER.** Pick a champion, a level (slider) and up to six items from a searchable list with Riot's icons.
-   The stat panel (the same thirteen stats, with their icons) and the build's total gold update as you go. Start from
-   your own usual build on that champion, OP.GG's usual, or a top player's. Save builds by name; copy one as text.
-6. **SPIKES BY MINUTE.** Under a build: the minute each item would be finished, laid against your own gold curve from a
-   game you pick, or the champion's usual curve.
-7. **TWO BUILDS SIDE BY SIDE.** Two saved builds (or yours against the usual), stat by stat, in ▲ / ▼ / = words, with
-   the gold difference.
-8. **WHAT AN ITEM IS WORTH.** Open any item: its stats priced in gold from Riot's basic items against its real price,
-   and what it builds from. Find items by a stat, cheapest first. Says it prices raw stats only, not passives.
+A fifth tab, BUILD, after TIME. One sentence first ("Ahri at level 11 with 3 items: 7,150 gold."), then four folded
+sections; the planner is the one open. Everything it remembers is in the visitor's own browser.
+5. **BUILD PLANNER.** A champion (the ones this player has played most as keys, or type part of any name), a level
+   (the browser's own slider, 1 to 18: arrows step, Home and End jump), and up to six items. The six places are always
+   drawn, EMPTY or full, so adding an item moves nothing under it. An item is found by typed words or by the stat it
+   gives (GIVES: cheapest first), with Riot's icon, its price, [ WORTH ] and [ ADD ]; the list is what anyone can buy on
+   Summoner's Rift (`ItemEntry.shop`: no other mode's copy, nothing tied to one champion or an ally, nothing hidden or
+   not for sale), one entry a name. A refusal says why in words ("Long Sword is already in the build.", a second pair
+   of boots, a seventh item, an item that is not in the shop, the same item under Riot's other number for it), and
+   START FROM goes through the same door, so it can never lay down what the finder would not offer. Each item in the build can move earlier or later (the keyboard follows it), show its
+   WORTH, or be taken out (the keyboard goes to the next item, never nowhere). The stat panel (the same stats and icons
+   as TIME's) and the gold follow every change. START FROM: [ YOUR USUAL ] (what you built most on that champion in the
+   games already read; offered only when there are some), [ WHAT TOP PLAYERS BUILD ] (one ask on a press: what this
+   server's top players of the champion finished most, in the order they finished them, or OP.GG's usual build when
+   their games cannot be read), [ EMPTY ]. An answer that comes back after you have changed the build is laid on the
+   build as it is now, and is dropped if you have changed champion meanwhile. KEEP: a name and [ SAVE ] (12 builds at most, by name; the same name saves
+   over), [ COPY AS TEXT ] (the text is also shown, for a browser that will not copy by itself), and each saved build
+   with [ LOAD ] and a [ DELETE ] that takes two presses of the same key.
+6. **SPIKES BY MINUTE.** On a press, [ YOUR USUAL GOLD ON <champion> ] reads your last games on that champion minute
+   by minute (the same look-up TIME uses, nothing kept) and says at about which minute each item of the build would be
+   finished, in order, on your usual gold. Changing the build afterwards re-works the minutes without asking again.
+   NOT built yet: the champion's usual curve (it needs push 3's `/api/leaguebot/champion-minutes`) and a single kept
+   REVIEW game as the curve.
+7. **TWO BUILDS SIDE BY SIDE.** Any two of: the build on screen and the saved ones. Stat by stat, with ▲ MORE, ▼ LESS
+   or = SAME as a sign and a word (never colour alone), each side at its own champion and level, and the gold
+   difference in the sentence. Magic pen is flat, per cent or both, and the two are never added: flat is set against
+   flat and per cent against per cent ("▲ 10 + 5% MORE"), and when one is more and the other less the row says so
+   ("≠ 8 MORE, 5% LESS") and the sentence counts it as "more one way and less the other". The sentence names only
+   what there is (never "less of 0 stats").
+8. **WHAT AN ITEM IS WORTH.** Opened from any [ WORTH ] key: the item's price against what its stats alone would cost,
+   each stat priced from the cheapest basic item that gives only that stat (named: "PRICED FROM LONG SWORD"), what it
+   builds from with prices, and the percentage in the sentence. Says plainly that it prices raw stats only: what an
+   item does (passives and actives), and life steal, regeneration and tenacity, are not priced.
+
+**Kept in this browser only** (FOR LUKE 4's default): the saved builds under `debaser.leaguebot.builds.v1`
+(`build-store.ts`, `BUILDS_KEPT` 12) and the build on screen under `debaser.leaguebot.build.draft.v1`, so a reload or a
+change of tab loses nothing. A build read back is whole or nothing: an item Riot has since removed drops out of the
+build on screen and of every saved one (`knownBuild`), a broken entry is ignored. No table, no account, nothing on SERVER.
+
+**Nothing moves unasked:** six fixed places, an EMPTY one exactly as tall as a full one (it holds a full place's icon
+and keys unseen); the line that says what just happened (`role="status"`) has its two lines
+of room reserved; the champion field stands before its keys; DELETE is one key whose words change.
+
+**No new route, host, library or download.** START FROM and SPIKES use look-ups LEAGUEBOT already had
+(`lookUpTopPlayers`, `lookUpTimeGames`), each on a press, mock and real both.
+
+**Proof:** `npm run checks -- --only check-leaguebot-20-build` (the shop; a build read back; refusals; gold and the stat
+panel at a level by hand; the text; spikes on a made-up curve; two builds; an item's worth; the store; the screen with a
+kept build); `node scripts/drive-leaguebot-20.cjs --serve` step 4b (a real browser on mock data, by keyboard alone:
+level, find, add, the refusal, GIVES, SAVE, COPY, a reload, WORTH, SIDE BY SIDE, TAKE OUT, LOAD, SPIKES, START FROM, a
+move, the two-press DELETE; nothing below the build moves when an item is added).
 
 ### Push 3 · COMPARE
 9. **LANE RACE.** In REVIEW: you against your lane opponent at any minute, and the moments the lead changed hands with

@@ -10,6 +10,10 @@
  *   3. TIME: the four big numbers, and every row of the worked-out stat panel;
  *   4. LIVE: the game clock, the match clock's four objectives, and the champion read out below the teams (THIS
  *      PLAYER's numbers and a crowd-control row's cooldown);
+ *   4b. BUILD (push 2), by keyboard alone: the level scale, the item finder (typed words, one stat cheapest first), ADD
+ *      and its refusal in words, SAVE, COPY AS TEXT, the build still there after a reload, WORTH, SIDE BY SIDE, TAKE OUT,
+ *      LOAD, SPIKES on your usual gold, START FROM, moving an item (the keyboard follows it), the two-press DELETE;
+ *      nothing below the build moves when an item is added;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -160,6 +164,15 @@ async function openAll(page, tab) {
 async function tabTo(page, selector, most = 200) {
   for (let presses = 1; presses <= most; presses += 1) {
     await page.keyboard.press('Tab');
+    if (await page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector)) return presses;
+  }
+  return 0;
+}
+
+/** The same, backwards (Shift+Tab). */
+async function backTo(page, selector, most = 200) {
+  for (let presses = 1; presses <= most; presses += 1) {
+    await page.keyboard.press('Shift+Tab');
     if (await page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector)) return presses;
   }
   return 0;
@@ -439,6 +452,152 @@ async function drive() {
     check(champIcons.drawn === champIcons.boxes && champIcons.wrong.length === 0, `the champion panel: ${champIcons.drawn} of ${champIcons.boxes} icons drawn${champIcons.wrong.length ? `: ${champIcons.wrong.join('; ')}` : ''}`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-dark-1366.png'), fullPage: true });
 
+    console.log('4b. BUILD (push 2), by keyboard');
+    await page.evaluate(() => {
+      localStorage.removeItem('debaser.leaguebot.build.draft.v1');
+      localStorage.removeItem('debaser.leaguebot.builds.v1');
+    });
+    await openPlayer(page);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    const oneLine = (selector) => page.locator(selector).innerText().then((text) => text.replace(/\s+/g, ' ').trim());
+    const said = () => oneLine('[data-build-said]');
+    const buildLine = () => oneLine('[data-headline="build"]');
+    const onKey = (selector) => page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
+    const panelRow = (word) =>
+      page.locator('[data-build-panel] > div').evaluateAll((rows, wanted) => {
+        const row = rows.find((r) => r.querySelector('dt').innerText.replace(/\s+/g, ' ').trim().toUpperCase() === wanted);
+        return row ? Number(row.querySelector('dd').innerText.trim()) : NaN;
+      }, word);
+    const topOf = (selector) => page.locator(selector).first().evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-leaguebot-build]').getBoundingClientRect().top));
+    const itemsNow = () => page.locator('[data-build-slot="full"]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-build-item')));
+    const opened = await buildLine();
+    check(/^.+ at level 11 with no items yet: pick up to 6\.$/.test(opened), `BUILD opens with one sentence: "${opened}"`);
+    const buildChunks = await page.locator('[data-leaguebot-build] [data-chunk]').evaluateAll((list) => list.map((el) => el.getAttribute('data-chunk')));
+    check(buildChunks.join(' ') === 'build:plan build:spikes build:versus build:worth', `four sections, the planner open: ${buildChunks.join(' ')}`);
+    check((await page.locator('[data-build-slot="empty"]').count()) === 6, 'six places, all EMPTY');
+
+    // Focus is on the BUILD tab's key (clicked above): from here, Tab and the keyboard alone.
+    const toLevel = await tabTo(page, '[data-build-level-slider]');
+    check(toLevel > 0, `Tab reaches the level scale (${toLevel} presses from the tab's key)`);
+    // HEALTH, not attack damage: Riot's own file for patch 16.23.1 gives every champion 0 attack damage a level
+    // (`attackdamageperlevel: 0` for all 173), so that row stands still however the level moves.
+    const hpAt11 = await panelRow('HEALTH');
+    await page.keyboard.press('End');
+    const hpAt18 = await panelRow('HEALTH');
+    const adAt18 = await panelRow('ATTACK DAMAGE');
+    check(/ at level 18 /.test(await buildLine()) && hpAt18 > hpAt11, `End: level 18; the sentence and the stat panel follow (health ${hpAt11} to ${hpAt18})`);
+    const finderAt = await topOf('[data-build-find]');
+    check((await tabTo(page, '[data-build-find]', 40)) > 0, 'Tab goes on to the item finder');
+    await page.keyboard.type('long sword');
+    await page.waitForTimeout(300);
+    // The stat panel stands under the list of items found, so its place is read once the typing has narrowed that list
+    // (the visitor's own typing moves it); from here, ADD must move neither.
+    const panelAt = await topOf('[data-build-panel]');
+    const foundRows = await page.locator('[data-build-result]').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+    check(foundRows.length === 1 && /^LONG SWORD · [\d,]+/.test(foundRows[0]), `typing "long sword" narrows the list to it: ${foundRows.join(' | ')}`);
+    const swordGold = (foundRows[0]?.match(/· ([\d,]+)/) ?? [])[1] ?? '?';
+    check((await tabTo(page, '[data-build-add]', 8)) > 0, 'Tab goes on to its ADD key');
+    await page.keyboard.press('Enter');
+    check((await said()) === 'Long Sword added: 1 of 6.' && (await buildLine()).endsWith(`with 1 item: ${swordGold} gold.`), `Enter adds it: "${await said()}" and "${await buildLine()}"`);
+    check((await panelRow('ATTACK DAMAGE')) > adAt18, `the stat panel follows: attack damage ${adAt18} to ${await panelRow('ATTACK DAMAGE')}`);
+    const finderNow = await topOf('[data-build-find]');
+    const panelNow = await topOf('[data-build-panel]');
+    check(finderNow === finderAt && panelNow === panelAt && (await onKey('[data-build-add]')), `nothing below the build moved (the finder ${finderAt} to ${finderNow}, the stat panel ${panelAt} to ${panelNow} from the top of BUILD), and the keyboard is still on ADD`);
+    await page.keyboard.press('Enter');
+    check((await said()) === 'Long Sword is already in the build.', `a second press is refused in words: "${await said()}"`);
+
+    // GIVES: one stat, cheapest first.
+    check((await backTo(page, '[data-build-find]', 8)) > 0, 'Shift+Tab goes back to the finder');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Backspace');
+    check((await tabTo(page, '[data-build-stat]', 3)) > 0, 'Tab goes on to GIVES');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(300);
+    const statPicked = await page.locator('[data-build-stat]').evaluate((el) => el.options[el.selectedIndex].text);
+    const prices = await page.locator('[data-build-result]').evaluateAll((rows) => rows.map((row) => Number(((row.innerText.match(/· ([\d,]+)/) ?? [])[1] ?? 'x').replace(/,/g, ''))));
+    check(statPicked !== 'ANY STAT' && prices.length > 1 && prices.every((p, i) => i === 0 || p >= prices[i - 1]), `Down arrow on GIVES picks ${statPicked}: ${await oneLine('[data-build-found]')} (${prices.join(', ')})`);
+    if ((await page.locator('[data-build-more]').count()) > 0) {
+      await tabTo(page, '[data-build-more]', 40);
+      await page.keyboard.press('Enter');
+      check((await page.locator('[data-build-result]').count()) > prices.length, `MORE lists more of them (${await page.locator('[data-build-result]').count()} shown)`);
+    }
+
+    // Save, copy, come back.
+    check((await tabTo(page, '[data-build-name]', 80)) > 0, 'Tab goes on to the name');
+    await page.keyboard.type('Drive one');
+    await tabTo(page, '[data-build-save]', 3);
+    await page.keyboard.press('Enter');
+    const keptBuilds = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.builds.v1') ?? '[]'));
+    check((await said()) === 'Saved as Drive one: 1 of 12 kept in this browser.' && keptBuilds.length === 1 && keptBuilds[0].name === 'Drive one' && keptBuilds[0].items.length === 1, `SAVE: "${await said()}" (in this browser's own storage: ${keptBuilds.length})`);
+    await tabTo(page, '[data-build-copy]', 3);
+    await page.keyboard.press('Enter');
+    await page.locator('[data-build-text]').waitFor({ timeout: 5000 });
+    const copied = await page.locator('[data-build-text]').inputValue();
+    check(copied.split('\n')[0].startsWith('Drive one: ') && copied.includes('1. Long Sword') && /Patch \d+\.\d+/.test(copied), `COPY AS TEXT shows the build as text: "${copied.split('\n')[0]}"`);
+    const leftAs = await buildLine();
+    await openPlayer(page);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    check((await buildLine()) === leftAs && (await page.locator('[data-build-saved-row]').count()) === 1, `after a reload the build you left and the saved one are still there: "${await buildLine()}"`);
+
+    // Worth, side by side.
+    await openAll(page, 'build');
+    check((await oneLine('[data-headline="build-versus"]')).endsWith('and gives the same stats.'), `SIDE BY SIDE, this build against the one just saved: "${await oneLine('[data-headline="build-versus"]')}"`);
+    check((await tabTo(page, '[data-build-worth-key="0"]')) > 0, 'Tab reaches the WORTH key of the first item');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    const worthLine = await oneLine('[data-headline="build-worth"]');
+    check(/^Long Sword costs [\d,]+ gold and its stats alone are worth [\d,]+ \(\d+%\)/.test(worthLine) && (await page.locator('[data-build-worth]').isVisible()), `WORTH: "${worthLine}"`);
+    check((await backTo(page, '[data-build-take-out="0"]')) > 0, 'Shift+Tab goes back to TAKE OUT');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    check((await said()) === 'Long Sword taken out.' && (await itemsNow()).length === 0 && (await onKey('[data-build-find]')), `TAKE OUT: "${await said()}", and the keyboard goes to the finder, not nowhere`);
+    const versusLine = await oneLine('[data-headline="build-versus"]');
+    check(/^DRIVE ONE \(.+, level 18\) costs [\d,]+ gold more than THIS BUILD \(.+, level 18\) and has more of \d+ stats?\.$/.test(versusLine), `SIDE BY SIDE follows: "${versusLine}"`);
+    const versusRows = await page.locator('[data-build-versus-row]').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+    check(versusRows.some((row) => /▲ [\d.]+ MORE$/.test(row)) && versusRows.some((row) => /= SAME$/.test(row)), `stat by stat, in a sign and a word (${versusRows.find((row) => /MORE$/.test(row)) ?? 'no MORE row'})`);
+
+    // Load, spikes, start from, move, delete.
+    check((await tabTo(page, '[data-build-load]', 80)) > 0, 'Tab goes on to LOAD');
+    await page.keyboard.press('Enter');
+    check((await said()) === 'Loaded Drive one.' && (await itemsNow()).length === 1, `LOAD: "${await said()}"`);
+    check((await tabTo(page, '[data-build-curve]', 80)) > 0, 'Tab goes on to YOUR USUAL GOLD');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-build-spike]').first().waitFor({ timeout: 60000 }).catch(() => {});
+    const spikeLine = await oneLine('[data-headline="build-spikes"]');
+    const spikeRows = await page.locator('[data-build-spike]').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+    check(/^On your usual gold on .+ \(\d+ games?\), Long Sword would be finished at about \d+:00\.$/.test(spikeLine) && spikeRows.length === 1, `SPIKES: "${spikeLine}" (${spikeRows.join(' | ') || (await said())})`);
+    check((await backTo(page, '[data-build-start="top"]')) > 0, 'Shift+Tab goes back to WHAT TOP PLAYERS BUILD');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /^(Started from|No build)/.test(document.querySelector('[data-build-said]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    const fromTop = await itemsNow();
+    check(/^Started from /.test(await said()) && fromTop.length >= 2 && fromTop.length <= 6 && new Set(fromTop).size === fromTop.length, `one press, one ask: "${await said()}" (${fromTop.length} items, none twice)`);
+    const spikesAfter = await page.locator('[data-build-spike]').count();
+    check(spikesAfter === fromTop.length, `and SPIKES follows the new build without asking again (${spikesAfter} rows)`);
+    if ((await page.locator('[data-build-start="mine"]').count()) > 0) {
+      await backTo(page, '[data-build-start="mine"]', 4);
+      await page.keyboard.press('Enter');
+      check(/^Started from what you built most in your \d+ games? on /.test(await said()), `YOUR USUAL, from the history already read: "${await said()}" (${(await itemsNow()).length} items)`);
+    }
+    const before = await itemsNow();
+    if (before.length >= 2) {
+      await backTo(page, '[data-build-move="0:1"]', 60);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      const after = await itemsNow();
+      const movedTo = await page.evaluate(() => document.activeElement?.getAttribute('data-build-move') ?? 'nowhere');
+      check(after[0] === before[1] && after[1] === before[0] && movedTo.startsWith('1:'), `LATER swaps the first two items and the keyboard follows the item to place 2 (now on ${movedTo}): "${await said()}"`);
+    } else check(false, `fewer than two items to move (${before.length})`);
+    const buildIcons = await iconsIn(page, '[data-leaguebot-build]');
+    check(buildIcons.boxes >= 8 && buildIcons.drawn === buildIcons.boxes && buildIcons.wrong.length === 0, `BUILD: ${buildIcons.drawn} of ${buildIcons.boxes} stat icons drawn${buildIcons.wrong.length ? `: ${buildIcons.wrong.join('; ')}` : ''}`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with every BUILD section open');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-dark-1366.png'), fullPage: true });
+    check((await tabTo(page, '[data-build-delete="ask"]', 120)) > 0, 'Tab goes on to DELETE');
+    await page.keyboard.press('Enter');
+    check((await onKey('[data-build-delete="sure"]')) && (await page.locator('[data-build-saved-row]').count()) === 1, 'one press only asks: the same key now reads YES, DELETE and nothing is gone');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    check((await said()) === 'Drive one deleted.' && (await page.locator('[data-build-saved-row]').count()) === 0 && (await onKey('[data-build-name]')), `the second press deletes: "${await said()}", and the keyboard goes to the name field`);
+
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await blocked.route(ICON_FOLDERS, (route) => route.abort());
@@ -480,6 +639,10 @@ async function drive() {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-bright-1920.png'), fullPage: true });
     await openTab(page, 'live', '[data-chunk="live:clock"]');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-bright-1920.png'), fullPage: true });
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    await openAll(page, 'build');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1920, 'BUILD with every section open: no sideways scroll at 1920');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-bright-1920.png'), fullPage: true });
     await openGame(page);
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1920, 'REVIEW with the whole game open: no sideways scroll at 1920');
     const wideTops = new Set([await scaleTop()]);
@@ -504,11 +667,14 @@ async function drive() {
       ['live', '[data-chunk="live:clock"]'],
       ['review', '[data-leaguebot-review]'],
       ['time', '[data-time-numbers]'],
+      ['build', '[data-leaguebot-build]'],
     ]) {
       await openTab(page, tab, ready);
       const across = await page.evaluate(() => document.documentElement.scrollWidth);
       check(across <= 390, `${tab.toUpperCase()}: no sideways scroll at 390 (page ${across} wide)`);
     }
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-390.png'), fullPage: true });
+    await openTab(page, 'time', '[data-time-numbers]');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-390.png'), fullPage: true });
     await openGame(page);
     const narrow = await page.evaluate(() => document.documentElement.scrollWidth);
