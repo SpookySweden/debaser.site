@@ -190,7 +190,7 @@ async function loadWidgetDirectly(): Promise<void> {
 /**
  * YouTube's player script, loaded once, from YouTube: by its loader (`iframe_api`), and when that fails (a browser whose Google
  * cookies YouTube's loader answers with a sign-in page instead, R1130-74), by the player script's own file. Only when both fail
- * does a link count as unreachable (`onError(-1)`, the queue's THIS LINK WOULDN'T LOAD).
+ * does a link count as unreachable (`onError(-1)`, the queue's YOUTUBE DIDN'T ANSWER).
  */
 function loadApi(): Promise<YTNamespace> {
   if (api !== null) return api;
@@ -696,7 +696,8 @@ export function probeYouTube(videoId: string, timeoutMs = LINK_PROBE_MS): Promis
     // not exist; its oEmbed tells them apart.
     player.addEventListener('error', () => {
       if (!player.notEmbeddable) {
-        finish(LINK_REFUSALS.wouldNotLoad);
+        // -1 is ours: the script never came, so the link was never tried.
+        finish(player.errorCode === -1 ? LINK_REFUSALS.unreachable : LINK_REFUSALS.wouldNotLoad);
         return;
       }
       void youtubeOEmbed(videoId).then(({ status }) => finish(status === 400 || status === 404 ? LINK_REFUSALS.wouldNotLoad : LINK_REFUSALS.notEmbeddable));

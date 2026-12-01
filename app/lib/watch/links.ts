@@ -32,6 +32,8 @@ export const LINK_REFUSALS = {
   notHttps: 'ONLY HTTPS LINKS',
   tooLong: 'THIS LINK IS TOO LONG',
   wouldNotLoad: "THIS LINK WOULDN'T LOAD",
+  /** YouTube's player script never came, by either way: nothing is known about the link (R1201-03). */
+  unreachable: "YOUTUBE DIDN'T ANSWER: TRY AGAIN",
 } as const;
 
 export function isLinkKind(value: string | null | undefined): value is WatchLinkKind {

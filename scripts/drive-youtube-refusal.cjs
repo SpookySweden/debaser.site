@@ -127,7 +127,14 @@ async function noteAfterRefusal(browser, code) {
     await page.locator('[data-bar-queue]').click();
     await page.waitForSelector('#stream-queue-search', { timeout: 15000 });
     await page.fill('#stream-queue-search', LINK);
+    // R1201-03: pasted while the script cannot be had, the queue says it is YouTube that did not answer, not the link.
+    if (code === 'paste') refuseScript = true;
     await page.keyboard.press('Enter');
+    if (code === 'paste') {
+      const line = page.getByText(/YOUTUBE DIDN['’]T ANSWER[^\n]*|THIS LINK WOULDN['’]T LOAD/).first();
+      await line.waitFor({ timeout: 45000 });
+      return (await line.innerText()).replace(/\s+/g, ' ').trim();
+    }
     await page.waitForFunction(() => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue')) === 1, null, { timeout: 30000 });
 
     if (code === 'blocked') {
@@ -177,6 +184,7 @@ async function noteAfterRefusal(browser, code) {
     for (const [what, code, want] of [
       ['YouTube refuses with 150', 150, 'THIS LINK WON’T PLAY HERE · YOUTUBE ERROR 150'],
       ['the player script is blocked', 'blocked', 'THIS LINK WON’T PLAY HERE · YOUTUBE’S PLAYER NEVER LOADED (YOUTUBE DID NOT SEND ITS PLAYER SCRIPT TO THIS BROWSER)'],
+      ['a link pasted while the player script cannot load', 'paste', "YOUTUBE DIDN'T ANSWER: TRY AGAIN"],
     ]) {
       const said = await noteAfterRefusal(browser, code);
       assert.equal(said, want, `${what}: the note says "${said}"`);
