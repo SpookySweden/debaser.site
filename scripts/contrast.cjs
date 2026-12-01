@@ -23,6 +23,10 @@
  *     npm run contrast -- --no-js            block every script: what the *boot* script alone produces
  *     npm run contrast -- --json             machine-readable, one object
  *
+ * As each page is read, one `reading n/N` line says which page, which look, and ok or its worst failing pair, so a
+ * slow run can be told from a stuck one (R1201-22). The full report follows at the end. With `--json` those lines go
+ * to stderr, and stdout stays the one JSON value.
+ *
  * **`--no-js` is a real experiment, not a variant.** It answers a question nothing else here can: does the
  * page arrive themed before a single byte of application JavaScript runs? A page with every `.js` request
  * refused is the *earliest* state a reader can see, so a dark theme already applied there is a theme with
@@ -298,6 +302,16 @@ function line(entry) {
   return `  ${String(entry.ratio).padStart(5)}:1 vs ${entry.floor}:1${tiled}  ${entry.ink} on ${entry.surfaceFill} (${entry.surface})  ${entry.at}  ${entry.where}  ${JSON.stringify(entry.text)}`;
 }
 
+/** The line printed as a reading lands: which page, which look, and ok or the worst pair below its floor. */
+function progress(result, count, total) {
+  const { pathname, search } = new URL(target);
+  const look = `theme=${result.theme}${result.constitution === null ? '' : ` constitution=${result.constitution}`}${result.refused ? ' (scripts refused)' : ''}`;
+  const worst = result.failing.reduce((low, entry) => (low === null || entry.ratio < low.ratio ? entry : low), null);
+  const verdict = worst === null ? 'ok' : `${result.failing.length} BELOW, worst ${worst.ratio}:1 vs ${worst.floor}:1 ${worst.where} ${JSON.stringify(worst.text)}`;
+  const notWorn = result.asked !== null && result.constitution !== result.asked ? `  (${result.asked} ASKED, NOT WORN)` : '';
+  return `reading ${count}/${total}  ${pathname}${search}  ${look}  ${verdict}${notWorn}`;
+}
+
 (async () => {
   let server = null;
 
@@ -331,12 +345,18 @@ function line(entry) {
 
   const browser = await open({ size: [1440, 1000] });
   const readings = [];
+  const themes = only === null ? THEME_IDS : [only];
+  const total = constitutions.length * themes.length * (noJs ? 2 : 1);
+  const landed = (result) => {
+    readings.push(result);
+    (asJson ? console.error : console.log)(progress(result, readings.length, total));
+  };
 
   try {
     for (const constitution of constitutions) {
-      for (const theme of only === null ? THEME_IDS : [only]) {
-        readings.push(await reading(browser, theme, { constitution }));
-        if (noJs) readings.push(await reading(browser, theme, { blockScripts: true, constitution }));
+      for (const theme of themes) {
+        landed(await reading(browser, theme, { constitution }));
+        if (noJs) landed(await reading(browser, theme, { blockScripts: true, constitution }));
       }
     }
   } finally {

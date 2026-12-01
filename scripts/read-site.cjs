@@ -11,6 +11,12 @@
  *   npm run read:local                 a local `next start` on :3210
  *   npm run read -- "+ NEW POST"       expect this text to be present
  *   npm run read -- --absent "[ SHELF (" expect this text to be gone
+ *   npm run read -- --ua phone --url https://debaser.site/media "text"   ask as a phone (or `--ua desktop`)
+ *
+ * `--ua phone|desktop` (R1201-22) sends that kind of browser's User-Agent and `Sec-CH-UA-Mobile` (`?1` phone, `?0`
+ * desktop), and says which address it was served. The site's phone rule (`proxy.ts`) reads the User-Agent. Only the
+ * addresses it forwards differ (`app/lib/phone/forward.ts`); the default `/forum` is not one, so give `--url` and the
+ * text you expect. Without the flag nothing is sent or printed that wasn't before.
  *
  * Why a script rather than a grep, and why it is not a matter of taste: **React wraps dynamic text in
  * HTML comments.** The player's music key is served as
@@ -32,6 +38,28 @@
 const DEPLOYED = 'https://debaser.site/forum';
 const LOCAL = 'http://127.0.0.1:3210/forum';
 
+/** What `--ua` sends. */
+const VISITORS = {
+  phone: {
+    'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
+    'sec-ch-ua-mobile': '?1',
+  },
+  desktop: {
+    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+    'sec-ch-ua-mobile': '?0',
+  },
+};
+
+/** 'phone', 'desktop', or null without `--ua`. Anything else after it stops the run. */
+function visitor() {
+  const argv = process.argv.slice(2);
+  const at = argv.indexOf('--ua');
+  if (at === -1) return null;
+  if (argv[at + 1] === 'phone' || argv[at + 1] === 'desktop') return argv[at + 1];
+  console.error('--ua wants phone or desktop');
+  process.exit(1);
+}
+
 /** What must be there, and what must not. */
 function expectations() {
   const argv = process.argv.slice(2);
@@ -42,12 +70,13 @@ function expectations() {
   // promote the second one to the wrong list. The value after `--url` is the address rather than an
   // expectation, so it is skipped by position.
   const urlValueAt = urlAt === -1 ? -1 : urlAt + 1;
+  const uaValueAt = argv.includes('--ua') ? argv.indexOf('--ua') + 1 : -1;
 
   const present = [];
   const absent = [];
 
   argv.forEach((arg, index) => {
-    if (arg.startsWith('--') || index === urlValueAt) return;
+    if (arg.startsWith('--') || index === urlValueAt || index === uaValueAt) return;
     if (absentAt !== -1 && index > absentAt) absent.push(arg);
     else present.push(arg);
   });
@@ -74,12 +103,15 @@ function target() {
 }
 
 (async () => {
+  const kind = visitor();
   const url = target();
   const { present, absent } = expectations();
 
   let html;
+  let served;
   try {
-    const response = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+    const response = await fetch(url, { headers: { 'cache-control': 'no-cache', ...(kind && VISITORS[kind]) } });
+    served = response.url;
     if (!response.ok) {
       console.error(`${url} answered ${response.status}`);
       process.exitCode = 1;
@@ -100,6 +132,7 @@ function target() {
   const readable = html.replace(/<!--.*?-->/g, '');
 
   console.log(`${url}  (${html.length} bytes)\n`);
+  if (kind) console.log(`  asked as a ${kind}; served ${served}\n`);
 
   let bad = 0;
 
