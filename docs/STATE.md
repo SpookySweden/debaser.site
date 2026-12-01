@@ -39,6 +39,8 @@ working sessions' status notes.
   first real run (R1201-02, 2026-12-01 on the PC): 301 of 302, only the on-purpose red `check-hidden-accounts`.
   Since 2026-12-01 05:55Z (R1201-04) a plain `checks:changed` goes whole to the gaming PC when SERVER's queue is deep and
   nothing it picks needs SERVER itself; database checks there hold a lock that SERVER's checks give their turn back for.
+  Since 10:16Z (bf41cd28) check-screens no longer keeps it on SERVER, and a worker's run gets SERVER's newest night stamp
+  (no false FULL RUN DUE on the laptop); the first whole run that went is still to be seen.
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
   (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
