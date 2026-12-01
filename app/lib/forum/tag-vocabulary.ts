@@ -46,6 +46,11 @@ export function tagNamespace(tag: ForumTag): TagNamespace {
   if (tag.kind === 'content') return 'warn';
   if (tag.kind === 'source') return 'filed';
 
+  // A starter tag picked before R1130-45 was stored as a typed one: it reads as what the chooser lists it under
+  // (R1201-03). Only the reading changes; what is stored stays.
+  const label = normaliseTagLabel(tag.label);
+  if (STARTER_TAGS.includes(label)) return STARTER_NAMESPACES[tagKey(label)] ?? 'theme';
+
   return 'user';
 }
 

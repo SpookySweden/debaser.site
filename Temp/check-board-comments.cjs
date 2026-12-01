@@ -579,7 +579,9 @@ assert.equal(
 );
 // Every option says which namespace the filter panel files it under: the board's own vocabulary and
 // the tags on a post are grouped by the same rule, or the panel and the post would disagree.
-assert.equal(offered.find((option) => option.key === 'mechanics')?.namespace, 'user', 'MECHANICS is a user tag');
+// 2026-12-01 (R1201-03): MECHANICS is a starter tag, so a copy stored as `user:` reads as the theme tag the chooser
+// lists it under. It read `user` while picked tags were stored that way (before R1130-45).
+assert.equal(offered.find((option) => option.key === 'mechanics')?.namespace, 'theme', 'MECHANICS is a theme, however it was stored');
 assert.equal(offered.find((option) => option.key === 'design')?.namespace, 'theme', 'DESIGN is a theme');
 assert.equal(
   vocabulary.find((option) => option.key === 'spoiler')?.namespace,
@@ -640,6 +642,10 @@ const tag = (id, kind, label) => ({ id, kind, label });
 assert.equal(tagToken(tag('cat-lore', 'category', 'LORE')), 'theme:lore', 'a theme tag is theme:name');
 assert.equal(tagToken(tag('content-spoiler', 'content', 'SPOILER')), 'warn:spoiler', 'a warning is warn:name');
 assert.equal(tagToken(tag('user-line', 'user', 'LINE WORK')), 'user:line-work', 'a typed tag is user:name, spaces and all');
+// R1201-03: a picked tag stored as `user:` before R1130-45 reads as what the chooser lists it under.
+const starters = require('./board-out/forum/tag-vocabulary.js').STARTER_TAGS;
+assert.equal(tagToken(tag('user-lore', 'user', starters[0])).split(':')[0], 'theme', 'an old picked theme tag reads theme:');
+assert.equal(tagToken(tag('user-spoiler', 'user', 'SPOILER')), 'warn:spoiler', 'and an old picked SPOILER reads warn:');
 assert.equal(tagToken(tag('source-board', 'source', 'BOARD')), 'filed:board', 'and a retired badge is filed:name');
 assert.equal(tagNamespace(tag('user-line', 'user', 'line work')), 'user', 'the namespace is read off the kind');
 
