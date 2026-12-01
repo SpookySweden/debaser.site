@@ -108,7 +108,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
   GLASS, 96% filled so words keep 4.5:1; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
   background on each, read for contrast across all 8 x 19 (`npm run contrast -- --constitution all`); `/specimen` has a
-  CONSTITUTIONS section to try one on. Each row shows a small live preview in the theme and background that are on;
+  CONSTITUTIONS section to try one on. The eight are keys in two columns with one small live preview under them, in the
+  theme and background that are on: the key pointed at, else the one the keyboard is on, else the one on (R1201-09, live
+  aaed6605; THEME whole at 1366x768, BACKGROUND too at 1920x1080);
   with Windows high-contrast colours on, or a browser that can't mix colours, the site wears ORIGINAL and keeps the
   choice (`docs/theming.md`). BEVEL, RISOGRAPH and SOFT PLASTIC were made to read as their own look at a glance
   (R1201-06, live ed5357c0). Open: Luke's answer on how clear LIQUID GLASS may be (asked 2026-12-01).
