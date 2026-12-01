@@ -568,6 +568,15 @@ a.phone-choice {
   margin-bottom: calc(var(--spacing) * 3);
 }
 
+/* YOUR YOUTUBE's keys (step 4b): a row that wraps, so IMPORT's panel folds open full width under it (its own `basis-full`). */
+.phone-youtube-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
 .phone-media-cards {
   list-style: none;
   margin: 0;

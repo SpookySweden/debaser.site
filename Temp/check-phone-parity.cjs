@@ -233,12 +233,15 @@ check('/media goes on only when the phone screen honours every word of its addre
   assert.equal(ask('/media'), '/m/media');
   assert.equal(ask('/media', { search: '?q=cats' }), '/m/media?q=cats');
   assert.equal(ask('/media', { search: '?q=x&in=youtube&type=video&from=a&from=b&vibe=calm&lang=en&live=1&sort=new&dir=asc' }), '/m/media?q=x&in=youtube&type=video&from=a&from=b&vibe=calm&lang=en&live=1&sort=new&dir=asc');
+  // YOUR YOUTUBE's own view (step 4b): the phone draws it, so it goes on; any other `home` stays on the desktop.
+  assert.equal(ask('/media', { search: '?home=youtube' }), '/m/media?home=youtube');
+  assert.equal(ask('/media', { search: '?home=YouTube' }), '/m/media?home=YouTube');
   // Words that open something the phone does not draw yet: the desktop page, whoever asks.
-  for (const search of ['?watch=abc', '?q=x&watch=abc', '?art=1', '?home=youtube', '?list=recommended', '?list=discover', '?music=1', '?room=r1', '?join=r1', '?queues=1', '?desk=1', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?history=1', '?letter=1', '?search=1', '?media=m1', '?new=1', '?prelive=1', '?reports=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop']) {
+  for (const search of ['?watch=abc', '?q=x&watch=abc', '?art=1', '?home=other', '?home=', '?list=recommended', '?list=discover', '?music=1', '?room=r1', '?join=r1', '?queues=1', '?desk=1', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?history=1', '?letter=1', '?search=1', '?media=m1', '?new=1', '?prelive=1', '?reports=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop']) {
     assert.equal(ask('/media', { search }), null, search);
     assert.equal(ask('/media', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
-  assert.deepEqual([...PHONE_QUERY['/media']].sort(), ['dir', 'from', 'in', 'lang', 'live', 'q', 'sort', 'type', 'vibe']);
+  assert.deepEqual([...PHONE_QUERY['/media']].sort(), ['dir', 'from', 'home', 'in', 'lang', 'live', 'q', 'sort', 'type', 'vibe']);
 });
 check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
   const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');

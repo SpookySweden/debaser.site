@@ -44,6 +44,9 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   pressed before R1201-18, when it beat the browser's own box) is read as AUTOMATIC, so nobody is stuck on the phone
   view with "Desktop site" ticked. Written by `/m/switch?to=auto|phone|desktop|phone-view&next=...`
   (`app/m/switch/route.ts`; AUTOMATIC takes the cookie away), kept a year. `next` is only ever an address on this site.
+  The forward is sent as a bare path (`Location: /m`), never an address built from the request's: behind the Cloudflare
+  tunnel the server is asked at localhost:3000, and until 2026-12-01 every press went to https://localhost:3000/m on
+  the live site while every local drive passed (`Temp/check-phone-switch.cjs` asks the route as the tunnel does).
 - **What the browser reports** (`browserSaysPhone` in `forward.ts`, read by `device-server.ts`): the
   `Sec-CH-UA-Mobile` hint first when the browser sends it (Chrome, Edge, Samsung Internet send `?1` on a phone and
   `?0` once "Desktop site" is ticked), else the user agent (Next's `userAgent`: `device.type` `mobile`; Firefox and
@@ -63,7 +66,7 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   browser that reports a phone (that already means the phone view, and leaves "Desktop site" working), PHONE VIEW on
   anything else (a tablet or a touch laptop, where AUTOMATIC would mean the desktop).
 - **One visit on the desktop** (`desktopOnce` in `forward.ts`: `?layout=desktop`): the proxy leaves that address alone
-  and nothing is saved. ACCOUNT's PROFILE AND SECURITY and GET IT BACK use it, as does MEDIA's left-out line: an errand
+  and nothing is saved. ACCOUNT's PROFILE AND SECURITY and GET IT BACK use it, as does WATCH on MEDIA's KINO and server title cards: an errand
   on a desktop page must not switch the whole browser.
 - **Who is sent to `/m`** (step 3; root `proxy.ts`, the rule in `app/lib/phone/forward.ts`): DESKTOP VIEW never,
   PHONE VIEW always, AUTOMATIC when the browser reports a phone and is not a bot. Forwarded (307, never cached, `Vary:
@@ -144,11 +147,11 @@ router) and tests what it draws, including that every key carries its words for 
 | 40 | Specimen page | 12 | desktop only | `app/specimen/page.tsx` |
 | 41 | Installable app / install file | 7 | the web app as before | `app/manifest.ts` |
 | 42 | Extension store files | 12 | not a phone thing | `extension/`, `docs/extension-store/` |
-| 43 | MEDIA servers, kino, live adapters | 4 | none yet | `ServerPickers.tsx`, `KinoSources.tsx` |
+| 43 | MEDIA servers, kino, live adapters | 4 | a title card each, WATCH on the desktop page (4b); pickers later; LIVE NOW (4a) | `ServerPickers.tsx`, `KinoSources.tsx` |
 
-## MEDIA (step 4a, `/m/media`)
+## MEDIA (steps 4a and 4b, `/m/media`)
 - **What it is.** `app/m/media/page.tsx` draws `PhoneMedia.tsx`: the search box pinned at the top (it speaks the desktop's
-  words: `in:youtube type:video sort:newest`), a row of chips (ALL, VIDEOS, MUSIC, READING, LIVE NOW, SOURCE ▾, SORT ▾),
+  words: `in:youtube type:video sort:newest`), a row of chips (ALL, VIDEOS, MUSIC, READING, LIVE NOW, YOUR YOUTUBE, SOURCE ▾, SORT ▾),
   and the feed as one column of cards (`media/PhoneMediaCard.tsx`). The list scrolls in its own pane between the top
   line and the foot, so a video playing in a card is cut at the pane's edges and never shows over the bars. The address
   carries the desktop's own words (`/m/media?q=&in=&type=`), so a search link works on either layout.
@@ -159,15 +162,25 @@ router) and tests what it draws, including that every key carries its words for 
   ME, SHOW LESS FROM THIS CHANNEL, MORE LIKE THIS and WHY THIS with the desktop's own press logic (`notForMe`,
   `pressHistory`, `forgetOne` in the existing mock and Supabase repositories: nothing new written), then WHAT, BY and
   ABOUT. Android's back closes a sheet first (`PhoneSheet.tsx` puts one step in the history while it is open).
-- **Not on the phone in 4a** (the desktop page still has them): a media server's and KINO's titles (their WATCH keys and
-  pickers; step 4b), FROM YOUR BROWSING and YOUR YOUTUBE rows (4b), the site's own files and catalogue finds in a search,
+- **Not on the phone yet** (the desktop page still has them): a media server's and KINO's own pickers (SERVER, SEASON,
+  EPISODE, KINO's sources: their cards' WATCH opens the desktop page), FROM YOUR BROWSING (waits for R1201-19), the site's own files and catalogue finds in a search,
   DID YOU MEAN and related topics, STREAM ART, the RECOMMENDED and DISCOVER lists and the view modes, LIVE NOW's site
   rooms, WATCH IN A ROOM (step 6), faces beside the why-lines. FOR YOU is step 10 and UP NEXT steps 5 and 6. KEEP is not
   a desktop key, so the phone has none. The phone screen does not wear the constitution (the material) yet: it is
   readable in all eight (the contrast run), and wearing it is its own small step later.
-- **Saying what is left out.** A media server's or KINO's title in the answer is left off the list and a line above
-  it says how many, with OPEN THE DESKTOP MEDIA (the same words plus `layout=desktop`, so the forward lets it through).
-  The SOURCE sheet does not offer KINO yet (`NOT_ON_PHONE_YET` in `media/PhoneMediaSheets.tsx`). Both go in 4b.
+- **KINO's and a server's titles (step 4b).** Each is a card in the feed's own place (`media/PhoneMediaTitleCard.tsx`):
+  poster, title, `FILM · 1979 · KINO` or `SHOW · ON LUKE'S SERVER`, and WATCH ON THE DESKTOP PAGE (the same words plus
+  `layout=desktop`, so the forward lets it through, for that visit only), where the pickers are. 4a's left-out line is
+  gone. The SOURCE sheet still does not offer KINO (`NOT_ON_PHONE_YET` in `media/PhoneMediaSheets.tsx`): a KINO-only
+  search is a page of WATCH keys, which is the desktop's job until the pickers come to the phone.
+- **YOUR YOUTUBE (step 4b).** A chip after LIVE NOW (only while `NEXT_PUBLIC_GOOGLE_VIDEOS_LINK` is on) opens its view in
+  place of the list, `/m/media?home=youtube` (`media/PhoneYouTubeHome.tsx`): signed out, LOG IN (to `/m/account`); not
+  linked, LINK YOUTUBE and the desktop's own IMPORT YOUTUBE HISTORY; linked, IMPORT, REFRESH and UNLINK; Google's problem
+  line; the videos as the phone's own cards, twelve a screen, MORE for twelve more. It uses the desktop's
+  `useYourYouTube`, whose read is shared per page load with the feed's YouTube lane, so opening it asks Google nothing
+  new. Any search, chip, sheet choice or creator press leaves it, as the desktop's does. One difference: UNLINK clears
+  the view at once, but the feed's YouTube rows already read stay until the page is loaded again
+  (`use-media-feed.ts` is glue the MEDIA lane owns, so it was not touched).
 - **The forward and its query words** (`PHONE_QUERY` in `forward.ts`, held by `Temp/check-phone-parity.cjs`). A phone is
   sent from `/media` to `/m/media` only when every word of the address is one the phone's MEDIA honours, so a shared
   link never lands on a screen that drops what it pointed at:
@@ -176,9 +189,9 @@ router) and tests what it draws, including that every key carries its words for 
   |---|---|---|
   | (none) | the default feed | forwarded |
   | `q` `in` `type` `from` `vibe` `lang` `live` `sort` `dir` | a search and its filters | forwarded, read the same way |
-  | `in=kino` | KINO's titles and WATCH | stays on the desktop (4b) |
+  | `in=kino` | KINO's titles and WATCH | stays on the desktop (a KINO title in any other search is a phone card whose WATCH opens the desktop page) |
   | `art` | STREAM ART | stays on the desktop |
-  | `home` | YOUR YOUTUBE's own view | stays on the desktop |
+  | `home=youtube` | YOUR YOUTUBE's own view | forwarded (step 4b): `/m/media?home=youtube`; any other `home` stays on the desktop |
   | `list` (`recommended`, `discover`) | RECOMMENDED, DISCOVER | stays on the desktop |
   | `watch`, `join`, `room`, `new`, `prelive`, `media` | a stream room, going live, a shared item | stays on the desktop |
   | `music`, `mine`, `archive`, `vanity`, `queues`, `playlists`, `radio`, `third` | MY MUSIC, QUEUE windows | stays on the desktop |
@@ -259,9 +272,10 @@ whenever the art registry should list them.
   every key at least 44 px, the MUSIC chip writes `type=audio`, the ⋯ sheet opens and back closes it, QUEUE answers;
   a YouTube and an Internet Archive video play over their card, move to the tile when the list scrolls, never cover the
   thumb bar or a card's keys, CLOSE in reach, BACK returns them, HOME keeps the same player in the tile, CLOSE stops it.
-  Sound both ways: a video pauses the bar's song, a song pauses a YouTube video. A KINO search shows the left-out line
-  and its desktop link, and the SOURCE sheet has no KINO (red first: KINO put back in the sheet was caught; the mock has
-  no TMDB key, so the drive answers KINO's ask with one title shaped as `kinoItem` makes it). `scripts/contrast.cjs` on
+  Sound both ways: a video pauses the bar's song, a song pauses a YouTube video. A KINO search shows the title as a card
+  (FILM · 1979 · KINO, WATCH ON THE DESKTOP PAGE with the same words for one visit; step 4b, in place of 4a's left-out
+  line), and the SOURCE sheet has no KINO (red first: KINO put back in the sheet was caught; the mock has no TMDB key,
+  so the drive answers KINO's ask with one title shaped as `kinoItem` makes it). `scripts/contrast.cjs` on
   `/m/media`, each of the eight materials in the light and dark themes: 185 text pieces each, none below its floor. (One
   look per run: the tool prints only at the end, and `--constitution all` without `--theme` is 8 x 19 themes.) The forward table is held request by request in
   `Temp/check-phone-parity.cjs` (red first), the tile and its keys in `Temp/check-phone-render.cjs`, and the screen, a

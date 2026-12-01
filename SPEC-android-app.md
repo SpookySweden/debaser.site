@@ -101,7 +101,7 @@ What it means on the site (the rule: `app/lib/phone/forward.ts`, `layout-choice.
 - R4 Tablets get the desktop under AUTOMATIC (PHONE VIEW is one press for anyone who wants the phone view there).
 - R5 A DESKTOP key in the top line of every phone screen saves DESKTOP VIEW; its words say the way back (PHONE VIEW in
   the desktop title bar, or LAYOUT in PREFERENCES).
-- R6 Errands on a desktop page from a phone screen (PROFILE AND SECURITY, GET IT BACK, MEDIA's left-out line, a sign-in
+- R6 Errands on a desktop page from a phone screen (PROFILE AND SECURITY, GET IT BACK, WATCH on MEDIA's title cards, a sign-in
   that did not finish) open it for that one visit (`?layout=desktop`) and save nothing.
 - R7 The LAYOUT row: one line in the desktop PREFERENCES directly under BACKGROUND, above CURSOR (FRONTEND's call,
   2026-12-01: it shows at every width and moves only rows already past the fold), its sentences in each key's EXPLAIN
@@ -129,7 +129,7 @@ Last updated 2026-12-01 (R1201-18).
 | 11 | STREAM page | NEXT, step 6 |
 | 12 | SCREENS / REMOTE | NEXT, step 6 (sharing a phone's screen may stay desktop-only: said there) |
 | 13 | MEDIA feed and search | ON THE PHONE (/m/media, step 4a) |
-| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | YOUR YOUTUBE NEXT, step 4b; the browsed cards wait for the MEDIA lane's new feed shape (R1201-19) |
+| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING waits for the MEDIA lane's new feed shape (R1201-19); UP NEXT is the rooms' (step 6) |
 | 15 | DISCOVER | desktop page for now; step 10 |
 | 16 | FILES catalogue | desktop page for now; step 10 |
 | 17 | Books and READ | desktop page for now; step 10 |
@@ -158,7 +158,7 @@ Last updated 2026-12-01 (R1201-18).
 | 40 | Specimen page | desktop only (a design page) |
 | 41 | Installable app / install file | step 7: NEEDS LUKE (downloads, a signing key). STOP before it |
 | 42 | Extension store files | not a phone thing |
-| 43 | MEDIA servers, KINO, live adapters | NEXT, step 4b |
+| 43 | MEDIA servers, KINO, live adapters | PART, step 4b: a title card each in the feed's order (what it is, where, WATCH on the desktop page for one visit); the SERVER, SEASON and EPISODE pickers and KINO's sources on the phone are later. Live adapters: done in 4a (LIVE NOW) |
 
 ## THE SHAPE: where the phone layout lives
 

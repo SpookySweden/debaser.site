@@ -374,26 +374,29 @@ async function soundSteps(page, probe) {
   }
 }
 
-/** KINO's and media servers' titles are the desktop's in 4a: the phone says so, never a blank list (code review). */
+/** KINO's and media servers' titles: a title card each, in the feed's order, WATCH on the desktop page (step 4b). */
 async function leftOutRun() {
   const session = await phoneSession([390, 700]);
   const { page } = session;
   try {
     // The mock server has no TMDB key (KINO answers NOT SET UP), so KINO's ask is answered here with one title shaped as
-    // app/lib/web/kino.ts `kinoItem` makes it: what matters is a row carrying `media`, which the phone leaves out in 4a.
+    // app/lib/web/kino.ts `kinoItem` makes it: what matters is a row carrying `media`, which the phone draws as a title card.
     const now = new Date().toISOString();
     const kinoTitle = { id: 'media:tmdb-movie-348', platform: 'kino', externalId: 'tmdb-movie-348', kind: 'video', url: 'https://www.themoviedb.org/movie/348', canonicalUrl: 'https://www.themoviedb.org/movie/348', title: 'Alien', publishedAt: '1979-05-25T00:00:00.000Z', fetchedAt: now, media: { type: 'movie', tmdbId: 348, copies: [], details: { title: 'Alien', genres: [], date: '1979-05-25' } } };
     await page.route(/\/api\/web\/search\?.*provider=kino/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [kinoTitle], statuses: [], nextCursor: null }) }));
     await goto(page, `${base}/m/media?q=alien&in=kino`, { settle: 2000 });
-    await page.waitForSelector('[data-left-out], li.phone-media-card, .phone-media-line', { timeout: 30000 }).catch(() => {});
+    await page.waitForSelector('[data-media-title], li.phone-media-card, .phone-media-line', { timeout: 30000 }).catch(() => {});
     await sleep(4000);
     const seen = await page.evaluate(() => ({
-      line: document.querySelector('[data-left-out]')?.textContent ?? null,
-      href: document.querySelector('[data-left-out] a')?.getAttribute('href') ?? null,
+      leftOut: document.querySelector('[data-left-out]') !== null,
+      title: document.querySelector('[data-media-title="kino"] .phone-media-title')?.textContent ?? null,
+      facts: document.querySelector('[data-media-title="kino"] .phone-media-facts')?.textContent ?? null,
+      href: document.querySelector('[data-media-title="kino"] a.phone-media-play')?.getAttribute('href') ?? null,
+      wide: document.documentElement.scrollWidth > window.innerWidth,
       cards: document.querySelectorAll('li.phone-media-card').length,
       lines: [...document.querySelectorAll('.phone-media-line')].map((el) => el.textContent.trim()),
     }));
-    ok('KINO on the phone: a line says the titles are on the desktop, with the desktop page (same words, kept on the desktop)', seen.line !== null && seen.href !== null && seen.href.startsWith('/media?') && seen.href.includes('in=kino') && seen.href.includes('layout=desktop'), JSON.stringify(seen));
+    ok('KINO on the phone: the title is a card (FILM · 1979 · KINO), WATCH opens the desktop page on the same words for one visit, nothing left out, no sideways scroll', seen.title === 'Alien' && seen.facts === 'FILM · 1979 · KINO' && seen.href !== null && seen.href.startsWith('/media?') && seen.href.includes('in=kino') && seen.href.includes('layout=desktop') && !seen.leftOut && !seen.wide, JSON.stringify(seen));
     const sheet = await (async () => {
       // The source chip names the source chosen (here KINO ▾), so it is found by being the first chip with a sheet.
       await page.click('.phone-chip[aria-haspopup="dialog"] >> nth=0');
@@ -408,7 +411,55 @@ async function leftOutRun() {
   }
 }
 
+/**
+ * YOUR YOUTUBE on the phone (step 4b), signed out on the mock (the dev server needs NEXT_PUBLIC_GOOGLE_VIDEOS_LINK=on, as
+ * .env.production has it): the desktop's `/media?home=youtube` forwards to it, the view says LOG IN, the chip leaves and
+ * comes back with the address following, and a search leaves it.
+ */
+async function youtubeRun() {
+  const session = await phoneSession([390, 700]);
+  const { page } = session;
+  // The forward reads the browser's own phone report first (proxy.ts, `browserSaysPhone`): say it, as a phone's Chrome
+  // does, or this desktop Chromium reports ?0 and is rightly kept on the desktop page (drive-phone-layout.cjs `PHONE`).
+  await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA, 'sec-ch-ua-mobile': '?1' });
+  try {
+    await goto(page, `${base}/media?home=youtube`, { settle: 2000 });
+    await page.waitForSelector('[data-youtube-home]', { timeout: 30000 }).catch(() => {});
+    const first = await page.evaluate(() => ({
+      at: location.pathname + location.search,
+      view: document.querySelector('[data-youtube-home]') !== null,
+      chip: document.querySelector('[data-youtube-home-key]')?.getAttribute('aria-pressed') ?? null,
+      login: document.querySelector('[data-youtube-home] a')?.getAttribute('href') ?? null,
+      cards: document.querySelectorAll('li.phone-media-card').length,
+      wide: document.documentElement.scrollWidth > window.innerWidth,
+    }));
+    ok('YOUR YOUTUBE: /media?home=youtube on a phone opens the phone view, chip pressed, LOG IN to /m/account, no sideways scroll', first.at === '/m/media?home=youtube' && first.view && first.chip === 'true' && first.login === '/m/account' && first.cards === 0 && !first.wide, JSON.stringify(first));
+    await page.click('[data-youtube-home-key]');
+    await sleep(800);
+    const out = await page.evaluate(() => ({ at: location.pathname + location.search, view: document.querySelector('[data-youtube-home]') !== null, chip: document.querySelector('[data-youtube-home-key]')?.getAttribute('aria-pressed') ?? null }));
+    ok('YOUR YOUTUBE: the chip pressed again leaves the view and the address', out.at === '/m/media' && !out.view && out.chip === 'false', JSON.stringify(out));
+    await page.click('[data-youtube-home-key]');
+    await sleep(800);
+    const back = await page.evaluate(() => ({ at: location.pathname + location.search, view: document.querySelector('[data-youtube-home]') !== null }));
+    ok('YOUR YOUTUBE: pressed once more, the view and ?home=youtube are back', back.at === '/m/media?home=youtube' && back.view, JSON.stringify(back));
+    await searchFor(page, 'moon');
+    const searched = await page.evaluate(() => ({ at: location.pathname + location.search, view: document.querySelector('[data-youtube-home]') !== null }));
+    ok('YOUR YOUTUBE: a search leaves the view, and the address is the search', searched.at === '/m/media?q=moon' && !searched.view, JSON.stringify(searched));
+  } catch (error) {
+    ok('YOUR YOUTUBE: the run reached its end', false, String(error.message).split(String.fromCharCode(10))[0]);
+  } finally {
+    await close(session);
+  }
+}
+
 (async () => {
+  if (process.argv.includes('--youtube-only')) {
+    await leftOutRun();
+    await youtubeRun();
+    const failed = results.filter((r) => !r.pass);
+    console.log(`drive-phone-media: ${results.length - failed.length}/${results.length} passed`);
+    process.exit(failed.length === 0 ? 0 : 1);
+  }
   if (process.argv.includes('--left-out-only') || process.argv.includes('--screen-only')) {
     if (process.argv.includes('--screen-only')) {
       await screenRun([390, 700]);

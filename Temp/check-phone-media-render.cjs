@@ -5,8 +5,8 @@
  *
  * A server render of the real screen, card and sheets, with the feed hook, the sign-in, the music bar, QUEUE and the
  * router faked: no network, no database. It tests what they draw: the screen wears the phone's frame (PhoneScreen fill,
- * one title line), the search box carries the search, the chips, one card per row except a KINO or media server title,
- * which is left out and said so with the desktop page one press away (same words plus layout=desktop), each card's main
+ * one title line), the search box carries the search, the chips, one card per row in the feed's order, a KINO or media server
+ * title as a title card (step 4b: what it is, where, and WATCH on the desktop page with the same words), each card's main
  * key by kind, the SOURCE sheet without KINO, the item sheet's presses when signed in, and every key carries its words
  * for EXPLAIN. (How it behaves in a browser, the video tile and the same order as the desktop: scripts/drive-phone-media.cjs.)
  */
@@ -26,6 +26,11 @@ function stub(path, exports) {
 let auth = { status: 'signed-in', user: { id: 'user-a', displayName: 'TEST ACCOUNT A' } };
 let feed = null;
 const noop = () => undefined;
+let address = 'q=cats';
+/** YOUR YOUTUBE (use-your-youtube.ts), faked: the shelf and its state, changed per test. */
+let yt = { items: [], needsLink: true, problem: null, link: async () => undefined, unlink: noop };
+// The switch youtube-link.ts reads when it loads: on, as in .env.production.
+process.env.NEXT_PUBLIC_GOOGLE_VIDEOS_LINK = 'on';
 
 stub(`${OUT}/components/AuthProvider.js`, { default: ({ children }) => children, useAuth: () => auth, useOptionalAuth: () => auth });
 stub(`${OUT}/components/MusicPlayerProvider.js`, {
@@ -40,8 +45,11 @@ stub(`${OUT}/lib/phone/media/use-media-feed.js`, {
   useMediaFeed: () => feed,
   phoneRowTitleId: (itemId) => `phone-row-${itemId.replace(/[^A-Za-z0-9_-]/g, '-')}`,
 });
+stub(`${OUT}/lib/web/use-your-youtube.js`, { useYourYouTube: () => yt });
+// The desktop's IMPORT key (rendered by Temp/check-youtube-home-render.cjs): here only where it stands.
+stub(`${OUT}/components/ImportYouTubeHistory.js`, { default: ({ keyClass }) => el('button', { type: 'button', className: keyClass, 'data-youtube-import': '', 'data-explain': 'The desktop import key, faked here.' }, '[ IMPORT YOUTUBE HISTORY ]') });
 stub('next/navigation', {
-  useSearchParams: () => new URLSearchParams('q=cats'),
+  useSearchParams: () => new URLSearchParams(address),
   usePathname: () => '/m/media',
   useRouter: () => ({ back: noop, push: noop, replace: noop }),
 });
@@ -61,7 +69,9 @@ const video = base('youtube:abcdefghijk', 'youtube', 'video', 'A cat video', { u
 // A reading row as /api/web/brief makes one (app/lib/web/brief/feeds.ts, the BBC feed): platform `news`.
 const reading = base('news:bbc-abcdefgh12', 'news', 'text', 'A long read about cats', { url: 'https://www.bbc.co.uk/news/articles/abcdefgh12', canonicalUrl: 'https://www.bbc.co.uk/news/articles/abcdefgh12' });
 const page = base('openverse:0f8c2a54-3b1e-4c7d-9a6f-2e5d8b1c4a70', 'openverse', 'image', 'A cat picture', { url: 'https://openverse.org/image/0f8c2a54-3b1e-4c7d-9a6f-2e5d8b1c4a70', canonicalUrl: 'https://openverse.org/image/0f8c2a54-3b1e-4c7d-9a6f-2e5d8b1c4a70' });
-const kino = base('media:tmdb-movie-348', 'kino', 'video', 'Alien', { url: 'https://www.themoviedb.org/movie/348', canonicalUrl: 'https://www.themoviedb.org/movie/348', media: { type: 'movie', tmdbId: 348, copies: [], details: { title: 'Alien', genres: [] } } });
+const kino = base('media:tmdb-movie-348', 'kino', 'video', 'Alien', { url: 'https://www.themoviedb.org/movie/348', canonicalUrl: 'https://www.themoviedb.org/movie/348', media: { type: 'movie', tmdbId: 348, copies: [], details: { title: 'Alien', genres: [], date: '1979-05-25' } } });
+// A media server's title (app/lib/web/media-titles.ts): a show one server holds, TMDB giving no date.
+const served = base('media:tmdb-tv-1399', 'luke_server', 'video', 'A Server Show', { url: 'https://www.themoviedb.org/tv/1399', canonicalUrl: 'https://www.themoviedb.org/tv/1399', media: { type: 'tv', tmdbId: 1399, copies: [{ server: 'luke_server', episodes: [[1, 1]] }], details: { title: 'A Server Show', genres: [] } } });
 
 function fakeFeed(rows, more = {}) {
   return {
@@ -106,23 +116,108 @@ test('screen: the search box carries the search, and the chips are ALL, VIDEOS, 
   const html = screen();
   assert.match(html, /<input[^>]*type="search"[^>]*value="cats"/);
   const chips = [...html.matchAll(/class="phone-key phone-chip"[^>]*>([^<]*)</g)].map((m) => m[1]);
-  assert.deepEqual(chips, ['ALL', 'VIDEOS', 'MUSIC', 'READING', 'LIVE NOW', 'SOURCE ▾', 'SORT ▾']);
+  assert.deepEqual(chips, ['ALL', 'VIDEOS', 'MUSIC', 'READING', 'LIVE NOW', 'YOUR YOUTUBE', 'SOURCE ▾', 'SORT ▾']);
+  assert.match(html, /aria-pressed="false" data-youtube-home-key/);
+  assert.doesNotMatch(html, /data-youtube-home=/);
   assert.match(html, /RESULTS FOR/);
 });
 
-test('screen: one card per row; a KINO title is left out and said so, with the desktop page (same words + layout=desktop)', () => {
-  feed = fakeFeed([{ item: video }, { item: kino }, { item: reading }, { item: page }]);
+test('screen: one card per row in feed order, a KINO title and a server title among them (step 4b), nothing left out', () => {
+  feed = fakeFeed([{ item: video }, { item: kino }, { item: reading }, { item: served }, { item: page }]);
   const html = screen();
   const ids = [...html.matchAll(/class="phone-media-card" data-item-id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, [video.id, reading.id, page.id], 'the order kept, KINO out');
-  assert.match(html, /data-left-out="1"/);
-  assert.match(html, /1 TITLE FROM KINO OR A MEDIA SERVER IS ON THE DESKTOP PAGE FOR NOW\./);
-  assert.match(html, /href="\/media\?q=cats&amp;layout=desktop"/);
+  assert.deepEqual(ids, [video.id, kino.id, reading.id, served.id, page.id], 'the order kept, every row drawn');
+  assert.doesNotMatch(html, /data-left-out/);
+  assert.doesNotMatch(html, /ON THE DESKTOP PAGE FOR NOW/);
 });
 
-test('screen: no KINO title, no left-out line', () => {
-  feed = fakeFeed([{ item: video }, { item: reading }]);
-  assert.doesNotMatch(screen(), /data-left-out/);
+test('screen: a KINO title card says FILM, its year and KINO, and WATCH opens the desktop MEDIA on the same words (layout=desktop)', () => {
+  feed = fakeFeed([{ item: kino }]);
+  const html = screen();
+  const card = html.match(/<li class="phone-media-card" data-item-id="media:tmdb-movie-348"[^>]*>[\s\S]*?<\/li>/)?.[0] ?? '';
+  assert.match(card, /data-media-title="kino"/);
+  assert.match(card, /<p class="phone-media-title">Alien<\/p>/);
+  assert.match(card, /<p class="phone-media-facts">FILM · 1979 · KINO<\/p>/);
+  assert.match(card, /<a href="\/media\?q=cats&amp;layout=desktop"[^>]*>WATCH ON THE DESKTOP PAGE<\/a>/);
+  assert.match(card, /KINO&#x27;s ways to watch it/);
+});
+
+test('screen: a server title card names the server it is on, with no year when TMDB gives none', () => {
+  feed = fakeFeed([{ item: served }]);
+  const card = screen().match(/<li class="phone-media-card" data-item-id="media:tmdb-tv-1399"[^>]*>[\s\S]*?<\/li>/)?.[0] ?? '';
+  assert.match(card, /data-media-title="server"/);
+  assert.match(card, /<p class="phone-media-facts">SHOW · ON LUKE’S SERVER<\/p>/);
+  assert.match(card, /its server, season and episode choices/);
+});
+
+/* --- YOUR YOUTUBE (step 4b) --------------------------------------------------------------------------- */
+const ytVideo = (n) => base(`youtube:yt${String(n).padStart(9, '0')}`, 'youtube', 'video', `Your video ${n}`, { url: `https://www.youtube.com/watch?v=yt${String(n).padStart(9, '0')}`, canonicalUrl: `https://www.youtube.com/watch?v=yt${String(n).padStart(9, '0')}` });
+const inYouTube = (fn) => {
+  address = 'home=youtube';
+  try {
+    return fn();
+  } finally {
+    address = 'q=cats';
+    yt = { items: [], needsLink: true, problem: null, link: async () => undefined, unlink: noop };
+    auth = { status: 'signed-in', user: { id: 'user-a', displayName: 'TEST ACCOUNT A' } };
+  }
+};
+
+test('YOUR YOUTUBE: ?home=youtube opens its view (chip pressed) in place of the feed', () => inYouTube(() => {
+  feed = fakeFeed([{ item: video }]);
+  const html = screen();
+  assert.match(html, /aria-pressed="true" data-youtube-home-key/);
+  assert.match(html, /<section aria-label="Your YouTube" data-youtube-home="true">/);
+  assert.doesNotMatch(html, new RegExp(`data-item-id="${video.id}"`), 'the feed is not drawn behind it');
+  assert.doesNotMatch(html, /RESULTS FOR/);
+  assert.equal([...html.matchAll(/class="phone-key phone-chip" aria-pressed="true"/g)].length, 1, 'only YOUR YOUTUBE is lit');
+}));
+
+test('YOUR YOUTUBE signed out: LOG IN goes to the phone ACCOUNT', () => inYouTube(() => {
+  auth = { status: 'signed-out', user: null };
+  feed = fakeFeed([]);
+  const html = screen();
+  assert.match(html, /<a href="\/m\/account"[^>]*>LOG IN<\/a> TO LINK YOUR YOUTUBE\./);
+  assert.doesNotMatch(html, /LINK YOUTUBE</);
+  assert.deepEqual(unexplainedKeys(html), []);
+}));
+
+test('YOUR YOUTUBE not linked: LINK YOUTUBE and IMPORT YOUTUBE HISTORY, and a line saying what linking does', () => inYouTube(() => {
+  feed = fakeFeed([]);
+  const html = screen();
+  assert.match(html, /data-youtube-link[^>]*>LINK YOUTUBE<\/button><button[^>]*data-youtube-import/);
+  assert.doesNotMatch(html, /REFRESH|UNLINK/);
+  assert.match(html, /LINK YOUR YOUTUBE TO SEE NEW VIDEOS FROM YOUR CHANNELS HERE\./);
+  assert.deepEqual(unexplainedKeys(html), []);
+}));
+
+test('YOUR YOUTUBE linked: IMPORT, REFRESH, UNLINK; twelve videos as cards, then MORE; a problem is said', () => inYouTube(() => {
+  yt = { items: Array.from({ length: 14 }, (_, i) => ytVideo(i + 1)), needsLink: false, problem: 'COULD NOT READ YOUR YOUTUBE.', link: async () => undefined, unlink: noop };
+  feed = fakeFeed([]);
+  const html = screen();
+  assert.match(html, /data-youtube-import[^>]*>\[ IMPORT YOUTUBE HISTORY \]<\/button><button[^>]*data-youtube-refresh[^>]*>REFRESH<\/button><button[^>]*>UNLINK<\/button>/);
+  assert.doesNotMatch(html, />LINK YOUTUBE</);
+  const ids = [...html.matchAll(/class="phone-media-card" data-item-id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, yt.items.slice(0, 12).map((item) => item.id));
+  assert.match(html, /data-youtube-more[^>]*>MORE<\/button>/);
+  assert.match(html, /role="alert" class="phone-media-line">COULD NOT READ YOUR YOUTUBE\./);
+  assert.deepEqual(unexplainedKeys(html), []);
+}));
+
+test('YOUR YOUTUBE: twelve or fewer videos, no MORE', () => inYouTube(() => {
+  yt = { items: Array.from({ length: 12 }, (_, i) => ytVideo(i + 1)), needsLink: false, problem: null, link: async () => undefined, unlink: noop };
+  feed = fakeFeed([]);
+  assert.doesNotMatch(screen(), /data-youtube-more/);
+}));
+
+test('YOUR YOUTUBE: another home word is not the view', () => {
+  address = 'home=other';
+  try {
+    feed = fakeFeed([{ item: video }]);
+    assert.doesNotMatch(screen(), /data-youtube-home=/);
+  } finally {
+    address = 'q=cats';
+  }
 });
 
 test('screen: nothing found says so, and LOAD MORE is offered while there is more', () => {

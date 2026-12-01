@@ -26,13 +26,19 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
  *
  * /media: the search's own words (`searchAddress` / `boxFromAddress` in app/lib/web/web-filters.ts), which the phone's
  * MEDIA reads exactly as the desktop does. Every other word desktop /media understands opens something the phone does
- * not draw yet, so it stays on the desktop: `art` (STREAM ART), `home` (YOUR YOUTUBE's own view), `list` (RECOMMENDED /
+ * not draw yet, so it stays on the desktop: `art` (STREAM ART), `list` (RECOMMENDED /
  * DISCOVER), and the windows any desktop page opens from its address (`watch`, `join`, `room`, `new`, `prelive`, `media`,
  * `music`, `mine`, `archive`, `vanity`, `queues`, `playlists`, `radio`, `third`, `desk`, `deskAuto`, `storage`, `arcade`,
- * `invite`, `challenge`, `game`, `floor`, `history`, `letter`, `search`, `reports`). The full table is in docs/phone.md.
+ * `invite`, `challenge`, `game`, `floor`, `history`, `letter`, `search`, `reports`). `home=youtube` (YOUR YOUTUBE's own view)
+ * goes on since step 4b, which draws it; any other `home` stays (PHONE_VALUES). The full table is in docs/phone.md.
  */
 export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
-  '/media': new Set(['q', 'in', 'type', 'from', 'vibe', 'lang', 'live', 'sort', 'dir']),
+  '/media': new Set(['q', 'in', 'type', 'from', 'vibe', 'lang', 'live', 'sort', 'dir', 'home']),
+};
+
+/** Words the phone honours with only some values: `home=youtube` is YOUR YOUTUBE's view (step 4b); nothing else is. */
+const PHONE_VALUES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  '/media': { home: ['youtube'] },
 };
 
 /**
@@ -56,10 +62,12 @@ export function queryFitsPhone(pathname: string, search: string): boolean {
   const allowed = Object.prototype.hasOwnProperty.call(PHONE_QUERY, pathname) ? PHONE_QUERY[pathname] : undefined;
   if (allowed === undefined) return true;
   const refused = Object.prototype.hasOwnProperty.call(DESKTOP_VALUES, pathname) ? DESKTOP_VALUES[pathname] : {};
+  const only = Object.prototype.hasOwnProperty.call(PHONE_VALUES, pathname) ? PHONE_VALUES[pathname] : {};
   for (const [key, value] of query) {
     if (!allowed.has(key)) return false;
     const values = Object.prototype.hasOwnProperty.call(refused, key) ? refused[key] : [];
     if (values.includes(value.trim().toLowerCase())) return false;
+    if (Object.prototype.hasOwnProperty.call(only, key) && !only[key].includes(value.trim().toLowerCase())) return false;
   }
   return true;
 }
