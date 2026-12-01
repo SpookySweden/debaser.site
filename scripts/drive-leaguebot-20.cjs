@@ -1014,7 +1014,14 @@ async function drive() {
     await page.keyboard.press('Enter');
     check((await setsSaid()) === 'Items found below now go into CORE.', `Enter makes CORE the block items go into: "${await setsSaid()}"`);
     const addFound = async (words) => {
-      await tabTo(page, '[data-sets-find]', 40);
+      // After an item goes in, the keyboard stays on its key, which sits after the search box: go back to it then.
+      const behind = await page.evaluate(() => {
+        const box = document.querySelector('[data-sets-find]');
+        const at = document.activeElement;
+        return Boolean(box && at && at !== box && box.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      if (behind) await backTo(page, '[data-sets-find]', 20);
+      else await tabTo(page, '[data-sets-find]', 40);
       await page.keyboard.press('Control+A');
       await page.keyboard.type(words);
       await page.locator('[data-sets-found-item]').first().waitFor({ timeout: 10000 }).catch(() => {});
