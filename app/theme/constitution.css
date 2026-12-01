@@ -63,6 +63,47 @@ html[data-constitution='glass'] {
   --con-glass-rim: color-mix(in srgb, var(--dye-white) 45%, transparent);
   --con-glass-sheen: color-mix(in srgb, var(--dye-white) 8%, transparent);
   --con-glass-shadow: 0 8px 28px color-mix(in srgb, var(--dye-black) 30%, transparent);
+  /* The keyboard's ring's halo (below): its colour, and how far out it reaches. */
+  --con-glass-halo: var(--color-paper);
+  --con-glass-halo-width: 5px;
+}
+
+/* Each theme as clear as it can be (Luke, 2026-12-01, to "LIQUID GLASS: how see-through should it be?": "Clear per theme"):
+   the lowest whole percent at which every ink the chrome carries keeps 4.5:1 over the worst background, sheen or not
+   (`Temp/check-constitution.cjs` holds each one there: a point clearer fails, and so does a point more solid than it needs).
+   The dark themes' light words stand off a dark glass even with white behind it, so their glass is clear; SHERBET PINK's
+   pink glass under its dark words only just reaches 4.5:1 solid, so it stays nearly solid. A theme with none takes the 96%
+   above. */
+html[data-constitution='glass'][data-theme='dark'] { --con-glass-fill: 70%; }
+html[data-constitution='glass'][data-theme='default'] { --con-glass-fill: 75%; }
+html[data-constitution='glass'][data-theme='sherbet-pink'] { --con-glass-fill: 96%; --con-glass-halo: var(--color-sun-pale); }
+html[data-constitution='glass'][data-theme='sherbet-night'] { --con-glass-fill: 81%; }
+html[data-constitution='glass'][data-theme='sherbet-mint'] { --con-glass-fill: 77%; --con-glass-halo: var(--color-sun-pale); }
+html[data-constitution='glass'][data-theme='marmalade-peach'] { --con-glass-fill: 90%; }
+html[data-constitution='glass'][data-theme='marmalade-pistachio'] { --con-glass-fill: 90%; }
+html[data-constitution='glass'][data-theme='marmalade-nectarine'] { --con-glass-fill: 95%; }
+html[data-constitution='glass'][data-theme='marmalade-kiwi'] { --con-glass-fill: 91%; }
+html[data-constitution='glass'][data-theme='marmalade-magma'] { --con-glass-fill: 81%; }
+html[data-constitution='glass'][data-theme='marmalade-moss'] { --con-glass-fill: 79%; }
+html[data-constitution='glass'][data-theme='overdrive-ember'] { --con-glass-fill: 87%; }
+html[data-constitution='glass'][data-theme='overdrive-volt'] { --con-glass-fill: 84%; }
+html[data-constitution='glass'][data-theme='overdrive-blaze'] { --con-glass-fill: 82%; }
+html[data-constitution='glass'][data-theme='overdrive-glitch'] { --con-glass-fill: 91%; }
+html[data-constitution='glass'][data-theme='tigerbread-crumb'] { --con-glass-fill: 88%; }
+html[data-constitution='glass'][data-theme='tigerbread-toasted'] { --con-glass-fill: 84%; }
+html[data-constitution='glass'][data-theme='tigerbread-charred'] { --con-glass-fill: 87%; }
+html[data-constitution='glass'][data-theme='clementine'] { --con-glass-fill: 81%; }
+
+/* The keyboard's ring keeps its strength (R1201-13). Clear glass would leave the ring against whatever moves behind it
+   (NIGROSINE's at 1.5:1 over white at 70%, against 4.9:1 on ORIGINAL), so on glass the focused thing wears a halo: a band
+   of the theme's paper round it, under its ring, a second plain outline and not a drawing. The ring itself is the house's,
+   untouched; the halo reaches past its outer edge (a 2px ring 1px out: 3px), so the ring has the halo on both sides and
+   reads against it as it reads against paper on ORIGINAL. SHERBET PINK and SHERBET MINT take their sun-pale instead, where
+   their ring stands off it more than off their paper. One rule on purpose (coordinator's ruling, 2026-12-01, a default
+   Luke can reverse): without it the glass is as clear and the ring is the bare house ring. While a box has the keyboard,
+   the halo stands in for its glass rim and soft shadow. */
+html[data-constitution='glass'] :is(:focus-visible, .field:focus, .field-tight:focus) {
+  box-shadow: 0 0 0 var(--con-glass-halo-width) var(--con-glass-halo);
 }
 
 /* Every notched outline becomes a thin glass edge with rounded corners: the four stripes go, the border is drawn, in

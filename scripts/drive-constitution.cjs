@@ -406,7 +406,10 @@ async function material(page, style, theme) {
     await page.waitForTimeout(100);
     const bare = await windowPixel(page);
     await page.evaluate(() => document.getElementById('no-fill')?.remove());
-    step(px.distance < 60, `${tag}: the glass is painted over the background (${px.seen}, ${px.distance.toFixed(1)} from its own ${px.own}; without the fill ${bare.seen}, ${bare.distance.toFixed(1)} away)`);
+    // Each theme's glass is as clear as it may be (R1201-13: 70% to 96%), so the window sits at most the clear part of
+    // the way from its own colour to the background's, and a little more for the sheen.
+    const room = Math.max(60, bare.distance * (1 - alphaOf(seen.frameColour)) + 20);
+    step(px.distance < room, `${tag}: the glass is painted over the background (${px.seen}, ${px.distance.toFixed(1)} from its own ${px.own}, within ${room.toFixed(1)}; without the fill ${bare.seen}, ${bare.distance.toFixed(1)} away)`);
     step(alphaOf(seen.paneColour) > 0.5, `${tag}: the page keeps a paper layer (${seen.paneColour})`);
     // Over the TILE background (the desk paints its own pattern) the window is the same see-through fill.
     const tile = await page.evaluate(() => {
@@ -437,15 +440,22 @@ async function material(page, style, theme) {
       el.focus({ focusVisible: true });
       const s = getComputedStyle(el);
       out[name] = `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} +${s.outlineOffset}`;
+      out[`${name}:halo`] = s.boxShadow;
       el.blur();
     }
     return out;
   });
   if (style === 'original') originalRings[theme] = rings;
   for (const [name, ring] of Object.entries(rings)) {
+    if (name.endsWith(':halo')) continue;
     step(ring !== null && !/^none /.test(ring) && !/ 0px /.test(ring), `${tag}: ${name} shows a focus ring (${ring})`);
     const was = originalRings[theme]?.[name];
     if (style !== 'original' && was !== undefined) step(ring === was, `${tag}: ${name}'s ring is ORIGINAL's (${ring} vs ${was})`);
+    // The halo (R1201-13): on LIQUID GLASS the focused thing wears a solid band 5px out, under its ring; no other look has it.
+    if (ring === null) continue;
+    const halo = rings[`${name}:halo`];
+    if (style === 'glass') step(/^rgb\(\d+, \d+, \d+\) 0px 0px 0px 5px$/.test(halo), `${tag}: ${name} wears the glass halo round its ring (${halo})`);
+    else step(!/ 0px 0px 0px 5px/.test(halo ?? ''), `${tag}: ${name} has no glass halo (${halo})`);
   }
   // Step 3. Each: what makes it that material, as the browser computes it on the page window.
   const solid = () => step(alphaOf(seen.frameColour) === 1, `${tag}: the page window is solid (${seen.frameColour})`);
@@ -547,18 +557,25 @@ async function shots(browser) {
       await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(4000);
       // A field's ring (the board has none open): MEDIA's catalogue search, the house's field (`FIELD`, a `.frame` box).
-      const field = await page.evaluate(() => {
+      let field = await page.evaluate(() => {
         const el = document.querySelector('input.frame:not([type="hidden"]):not(:disabled), textarea.frame:not(:disabled)');
         if (el === null) return null;
         el.focus({ focusVisible: true });
         const s = getComputedStyle(el);
         const ring = `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} +${s.outlineOffset}`;
+        const halo = s.boxShadow;
         el.blur();
-        return ring;
+        return { ring, halo };
       });
+      const fieldHalo = field?.halo;
+      field = field?.ring ?? null;
       step(field !== null && !/^none /.test(field) && !/ 0px /.test(field), `${style} x ${theme}: a field on MEDIA shows a focus ring (${field})`);
       if (style === 'original') originalRings[`${theme}:field`] = field;
       else if (originalRings[`${theme}:field`] !== undefined) step(field === originalRings[`${theme}:field`], `${style} x ${theme}: the field's ring is ORIGINAL's (${field})`);
+      if (field !== null) {
+        if (style === 'glass') step(/^rgb\(\d+, \d+, \d+\) 0px 0px 0px 5px$/.test(fieldHalo), `${style} x ${theme}: the field wears the glass halo round its ring (${fieldHalo})`);
+        else step(!/ 0px 0px 0px 5px/.test(fieldHalo ?? ''), `${style} x ${theme}: the field has no glass halo (${fieldHalo})`);
+      }
       await shoot(page, `${style}-${theme}-media`);
       console.log(`  shot  ${style} x ${theme} (html: ${root.join(' / ')})`);
       if (DRAG && theme === THEMES[0]) {

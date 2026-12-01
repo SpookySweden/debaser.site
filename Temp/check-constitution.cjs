@@ -290,36 +290,56 @@ install();
   console.log('  specimen   : a CONSTITUTIONS section that lists every one and saves nothing');
 }
 
-/* 7. LIQUID GLASS keeps every theme readable (step 4) */
+/* 7. LIQUID GLASS: each theme as clear as it can be, every word readable, the ring as strong as ORIGINAL's (step 4, R1201-13) */
 {
   // The page window and the music bar are glass over a moving background, so a word on them is read against the worst
   // one there is: black under a light glass, white under a dark one, with the sheen over it (at the top) and without it
-  // (below). A theme added later is held here too; `npm run contrast -- --constitution glass` reads the real page.
+  // (below). Each theme has its own fill (Luke, 2026-12-01: "Clear per theme"): the lowest whole percent that keeps 4.5:1,
+  // so a theme too clear fails and so does one left more solid than it needs. A theme with no fill of its own takes the
+  // base one. The keyboard's ring wears a halo on glass, a second plain outline in a solid colour, so in every theme it is
+  // at least as strong as the same ring on ORIGINAL (against the window's sun-pale and the page's paper), whatever is
+  // behind. A theme added later is held here too; `npm run contrast -- --constitution glass` reads the real page.
   const { THEMES } = require(path.join(OUT, 'lib/ui/themes.js'));
   const { contrastRatio } = require(path.join(OUT, 'lib/ui/colour.js'));
   const css = fs.readFileSync('app/theme/constitution.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((m) => ({ head: m[1].trim(), body: m[2] }));
   // The last one written wins, as in the browser.
-  const last = (re) => [...css.matchAll(re)].at(-1)?.[1];
-  const fill = Number(last(/--con-glass-fill:\s*([\d.]+)%/g)) / 100;
-  const sheen = Number(last(/--con-glass-sheen:\s*color-mix\(in srgb, var\(--dye-white\) ([\d.]+)%/g)) / 100;
-  assert.ok(fill > 0 && fill <= 1 && sheen >= 0 && sheen < 1, `the glass amounts are read (${fill}, ${sheen})`);
+  const lastIn = (list, re) => list.map((rule) => re.exec(rule.body)?.[1]).filter((v) => v !== undefined).at(-1);
+  const base = rules.filter((rule) => rule.head === "html[data-constitution='glass']");
+  const own = (id) => rules.filter((rule) => rule.head === `html[data-constitution='glass'][data-theme='${id}']`);
+  const baseFill = Number(lastIn(base, /--con-glass-fill:\s*([\d.]+)%/)) / 100;
+  const sheen = Number(lastIn(base, /--con-glass-sheen:\s*color-mix\(in srgb, var\(--dye-white\) ([\d.]+)%/)) / 100;
+  const baseHalo = lastIn(base, /--con-glass-halo:\s*var\(--color-([\w-]+)\)/);
+  assert.ok(baseFill > 0 && baseFill <= 1 && sheen >= 0 && sheen < 1, `the glass amounts are read (${baseFill}, ${sheen})`);
+  // The halo is drawn only where the keyboard is, only on glass: a box shadow round the focused thing, under its ring.
+  const haloRules = rules.filter((rule) => /var\(--con-glass-halo\)/.test(rule.body));
+  const drawn = haloRules.some((rule) => /:focus-visible/.test(rule.head) && /box-shadow:\s*0 0 0 var\(--con-glass-halo-width\) var\(--con-glass-halo\)/.test(rule.body));
+  for (const rule of haloRules) assert.match(rule.head, /^html\[data-constitution='glass'\]/, `the halo is LIQUID GLASS's alone: "${rule.head}"`);
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
   const over = (top, under, a) => top.map((v, i) => a * v + (1 - a) * under[i]);
-  let worst = { ratio: 99 };
+  const surfaces = (theme, fill) => [[0, 0, 0], [255, 255, 255]].flatMap((behind) => {
+    const glass = over(rgb(theme.tokens['sun-pale']), behind, fill);
+    return [glass, over([255, 255, 255], glass, sheen)].map(hex);
+  });
+  const wordsAt = (theme, fill) => Math.min(...['ink', 'accent-ink', 'ink-quiet'].flatMap((ink) => surfaces(theme, fill).map((s) => contrastRatio(theme.tokens[ink], s))));
+  const fills = [];
   for (const theme of THEMES) {
-    for (const ink of ['ink', 'accent-ink', 'ink-quiet']) {
-      for (const behind of [[0, 0, 0], [255, 255, 255]]) {
-        const glass = over(rgb(theme.tokens['sun-pale']), behind, fill);
-        for (const surface of [glass, over([255, 255, 255], glass, sheen)]) {
-          const ratio = contrastRatio(theme.tokens[ink], hex(surface));
-          if (ratio < worst.ratio) worst = { ratio, at: `${theme.id} ${ink} on ${hex(surface)}` };
-        }
-      }
-    }
+    const fill = Number(lastIn(own(theme.id), /--con-glass-fill:\s*([\d.]+)%/) ?? baseFill * 100) / 100;
+    const words = wordsAt(theme, fill);
+    assert.ok(words >= 4.5, `LIQUID GLASS on ${theme.id} at ${Math.round(fill * 100)}% keeps 4.5:1 over any background (worst ${words.toFixed(2)})`);
+    // As clear as it can be: one point clearer and a word falls below 4.5:1.
+    const clearer = wordsAt(theme, fill - 0.01);
+    assert.ok(clearer < 4.5, `LIQUID GLASS on ${theme.id} is as clear as it can be: ${Math.round(fill * 100) - 1}% would still keep 4.5:1 (${clearer.toFixed(2)})`);
+    // The ring: against its halo when there is one, else against the glass over the worst background.
+    const ring = theme.tokens.bubble;
+    const halo = lastIn(own(theme.id), /--con-glass-halo:\s*var\(--color-([\w-]+)\)/) ?? baseHalo;
+    const onGlass = drawn && halo !== undefined ? contrastRatio(ring, theme.tokens[halo]) : Math.min(...surfaces(theme, fill).map((s) => contrastRatio(ring, s)));
+    const onOriginal = Math.max(contrastRatio(ring, theme.tokens['sun-pale']), contrastRatio(ring, theme.tokens.paper));
+    assert.ok(onGlass >= onOriginal - 0.005, `LIQUID GLASS on ${theme.id}: the focus ring is as strong as on ORIGINAL (${onGlass.toFixed(2)} vs ${onOriginal.toFixed(2)}${drawn ? `, halo ${halo}` : ', no halo'})`);
+    fills.push(`${theme.id} ${Math.round(fill * 100)}`);
   }
-  assert.ok(worst.ratio >= 4.5, `LIQUID GLASS keeps 4.5:1 in every theme over any background (worst ${worst.ratio.toFixed(2)}, ${worst.at})`);
-  console.log(`  glass      : ${THEMES.length} themes keep 4.5:1 over black and white, sheen or not (worst ${worst.ratio.toFixed(2)}, ${worst.at})`);
+  console.log(`  glass      : ${THEMES.length} themes, each as clear as keeps 4.5:1 (${fills.join(', ')}); the ring with its halo as strong as on ORIGINAL`);
 }
 
 /* 8. a browser that can't wear one wears ORIGINAL, and keeps the choice (step 5) */

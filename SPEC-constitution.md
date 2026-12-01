@@ -80,6 +80,10 @@ icon or picture (`.claude/rules/art.md`). Colours always come from the theme in 
   would be made of the page's material too). Built in an idle moment after PREFERENCES opens: the drive saw no long
   task while opening and all eight in about 0.4 s on the mock dev server.
 - Focus rings stay visible on every material.
+- 2026-12-01, coordinator's ruling, told to Luke as a reversible default (R1201-13): on LIQUID GLASS alone the ring gains a
+  paper halo, drawn as a shadow; the outline itself is ORIGINAL's. Each theme's glass is as clear as keeps 4.5:1 (Luke,
+  2026-12-01: "Clear per theme"), and in each theme the ring with its halo is at least as strong as its ring on ORIGINAL.
+  The halo is one rule in `constitution.css`; deleting it leaves the bare ring.
 
 ## The five steps (one push each)
 1. **The layer.** The slot, boot script, account sync, `constitution.css` (empty blocks), the CONSTITUTION section above
