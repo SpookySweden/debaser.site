@@ -179,7 +179,10 @@ SERVER hosts the live site, its database and the media apps in 16 GB, and four h
 15.5 GB. Heavy: `npm run build`/`verify`/`verify:clean`, `npx tsc --noEmit`, `npm run checks` in any form, `next dev`
 while used, and every browser drive, shot, capture or audit. Run each through the tool in the first coordinator's notes
 folder (`local_4199eda8-…`): `node "<that folder>\heavy-step.cjs" <GROUP> -- <command>`. A dev server plus drives: `--claim
-"<what>"`, do the lot, stop the server, `--release` (a claim is taken back after 30 minutes). A step under your own claim, or started inside a step of yours that
+"<what>"`, do the lot, stop the server, `--release` (a claim is taken back after 30 minutes). **A wrapper or a claim holds
+only what must share SERVER. verify, verify:clean, tsc and checks:changed are their own heavy-step calls: they go to the
+gaming PC at once** (coordinator, 2026-12-01: BROWSER's claims and a 12-minute checks wrapper held the turn while the PC
+stood idle; neither showed the lane what ran inside). A step under your own claim, or started inside a step of yours that
 holds the turn (a wrapper script), runs at once under it, or on a worker; a speed step (`--alone`) that waits for its
 worker lends SERVER's turn to the queue at once and takes it back, first in line, before your job carries on (2026-12-01,
 card R1201-01: STARFIELD's wrapper held the turn 21 minutes with nothing running; the tool before it:
