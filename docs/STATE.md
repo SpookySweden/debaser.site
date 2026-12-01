@@ -40,7 +40,10 @@ working sessions' status notes.
   Since 2026-12-01 05:55Z (R1201-04) a plain `checks:changed` goes whole to the gaming PC when SERVER's queue is deep and
   nothing it picks needs SERVER itself; database checks there hold a lock that SERVER's checks give their turn back for.
   Since 10:16Z (bf41cd28) check-screens no longer keeps it on SERVER, and a worker's run gets SERVER's newest night stamp
-  (no false FULL RUN DUE on the laptop); the first whole run that went is still to be seen.
+  (no false FULL RUN DUE on the laptop); the first whole run went at 12:14Z (QUICK, 22 s on the PC).
+  Since 14:12Z (63f0c2ab, R1201-08) a stale or missing build makes `check-build-trace` "not judged" (named on the last
+  line, never passed) instead of red, and verify:clean judges the build it just made (a fault there fails it). Until the
+  workers' runner is swapped, a verify:clean the lane sends to a worker still skips that step.
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
   (below), which lends it the card; it always stops Ollama after. Its ids: `I:\DEBASER\local-tagging\log.jsonl`. Haiku
