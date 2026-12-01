@@ -1241,6 +1241,56 @@ async function slowroom(browser) {
   }
 }
 
+/*
+ * R1201-25, second half: FROM YOUR BROWSING's room key on MEDIA's feed, the same slow send and second press as slowroom, in SEE BOB's
+ * live room. Needs the same slowed dev server, so it runs only when asked: `--only slowmedia`. Before the fix, at 15 s the card said
+ * PRESS AGAIN, a second press sent again, and the room's list held the find twice.
+ */
+async function slowmedia(browser) {
+  const roomId = `slowm-${Date.now()}`;
+  const stamp = new Date().toISOString();
+  const room = { id: roomId, originalHostId: BOB.id, originalHostLabel: 'SEE BOB', hostId: BOB.id, forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: stamp, updatedAt: stamp, endedAt: null, origin: 'stream', isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true };
+  const tables = { rooms: [room], queue: [], messages: [], crowns: [], members: [{ roomId, userId: BOB.id, label: 'SEE BOB', removedAt: null }], passwords: {}, attempts: [], privateRows: [] };
+  const history = [{ address: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', title: 'Big Buck Bunny - YouTube', at: Date.now(), from: null }];
+  const storage = { 'debaser.watch.v1': JSON.stringify(tables), [`debaser-seeing-history-v1:${ANN.id}`]: JSON.stringify(history) };
+  const { context, page } = await open(browser, { as: ANN, width: 1600, height: 1000, storage });
+  await context.route(/^https:\/\/i\.ytimg\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGM4IScnd0KOQQ5MAwAcfgQRJw0IOAAAAABJRU5ErkJggg==', 'base64') }));
+  const beat = () => page.evaluate((id) => {
+    const held = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    held.rooms = held.rooms.map((each) => (each.id === id ? { ...each, updatedAt: new Date().toISOString() } : each));
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(held));
+  }, roomId);
+  const rows = () => page.evaluate((id) => JSON.parse(localStorage.getItem('debaser.watch.v1')).queue.filter((each) => each.roomId === id).length, roomId);
+  await page.goto(`${BASE}/media`);
+  // As the browsing phase finds it: the folded card among the feed.
+  await page.locator('[data-feed-lane="browsed"]').first().waitFor({ timeout: 60000 });
+  const card = page.locator('[data-browsed-card]').first();
+  await page.evaluate((id) => window.next.router.push(`/media?watch=${id}`), roomId);
+  await page.waitForTimeout(4000);
+  const key = card.locator('[data-browsed-room]');
+  const words = async () => ((await card.locator('[data-browsed-said]').count()) === 0 ? '' : (await card.locator('[data-browsed-said]').innerText()).trim());
+  await beat();
+  await key.click();
+  const pressed = Date.now();
+  await page.waitForTimeout(16500);
+  const after15 = await words();
+  await beat();
+  await key.click();
+  await page.waitForTimeout(1500);
+  const second = await words();
+  note(`at 15 s the card said "${after15}"; a second press then: "${second}"`);
+  for (let i = 0; i < 120 && !/✓/.test(await words()); i += 1) await page.waitForTimeout(250);
+  await page.waitForTimeout(3000);
+  const landed = await words();
+  const count = await rows();
+  note(`${Math.round((Date.now() - pressed) / 1000)} s after the first press the card says "${landed}"; the room's list holds ${count} row(s)`);
+  ok(count === 1, `FROM YOUR BROWSING: a send still going after 15 s and a second press: the find is in the room once (${count})`);
+  ok(/STILL SENDING/.test(after15) && !/PRESS AGAIN/.test(after15), `at 15 s the card says it is still going, never PRESS AGAIN (${after15})`);
+  ok(second === 'STILL SENDING THAT ONE.', `a second press meanwhile sends nothing and says so (${second})`);
+  ok(/✓/.test(landed), `when the first send lands, its real answer is on the card (${landed})`);
+  await context.close();
+}
+
 /* --- Phase 3 ------------------------------------------------------------------------------------------------------ */
 
 async function lenses(browser) {
@@ -2770,10 +2820,10 @@ async function browsing(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, // The frames in their own processes are how a real browser keeps them apart; this tool can't look inside them there.
     args: ['--use-angle=swiftshader', '--disable-features=IsolateSandboxedIframes'] });
   try {
-    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['toolways', toolways], ['lenses', lenses], ['roomkeys', roomkeys], ['slowroom', slowroom], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
+    for (const [name, run] of [['shell', shell], ['frame', frame], ['eye', eye], ['newpages', newpages], ['ways', ways], ['real', real], ['fullpage', fullpage], ['toolways', toolways], ['lenses', lenses], ['roomkeys', roomkeys], ['slowroom', slowroom], ['slowmedia', slowmedia], ['browsing', browsing], ['extension', extension], ['owneye', ownEyeFirst], ['search', search], ['themes', themes]]) {
       if (ONLY !== '' && !ONLY.split(',').includes(name)) continue;
       // Only on a server whose mock stores are slowed (NEXT_PUBLIC_MOCK_DELAY_MS=20000), so only when named.
-      if (name === 'slowroom' && !ONLY.split(',').includes(name)) continue;
+      if ((name === 'slowroom' || name === 'slowmedia') && !ONLY.split(',').includes(name)) continue;
       console.log(`\n=== ${name} ===`);
       await run(browser);
     }

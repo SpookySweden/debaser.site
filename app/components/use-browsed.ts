@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hiddenKeys } from '../lib/recommender/engine';
 import { notForMe, readHistory, subscribeHistory } from '../lib/recommender/history';
 import { browserHref } from '../lib/seeing/address';
@@ -9,7 +9,7 @@ import { askToSee } from '../lib/seeing/ask';
 import { browsedCards, laneFrom, type BrowsedCard, type BrowsedRead } from '../lib/seeing/browsed';
 import { readBrowsed } from '../lib/seeing/browsed-read';
 import { openInside } from '../lib/seeing/doors';
-import { answerWithin } from '../lib/seeing/room-key-limit';
+import { ROOM_KEY_HELD, answerWithin } from '../lib/seeing/room-key-limit';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { sendFind, type SentWords } from '../lib/seeing/send-find';
 import { subscribeToTrayPlace, trayPlace, trayPlaceOnServer } from '../lib/seeing/tray-place';
@@ -46,6 +46,8 @@ export function useBrowsed(): Browsed {
   /** Hidden at the press, before the history says so (or when it is paused and keeps nothing). */
   const [hiddenHere, setHiddenHere] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState<Record<string, SentWords | 'sending'>>({});
+  /** The cards whose send has not ended yet (R1201-25): held past the 15 s words until the answer, or the 2-minute ceiling. */
+  const going = useRef(new Set<string>());
 
   useEffect(() => {
     if (me === null) return;
@@ -73,11 +75,19 @@ export function useBrowsed(): Browsed {
   }, [me, read, kept, hiddenHere]);
 
   const send = (card: BrowsedCard) => {
-    if (me === null || card.item === null || said[card.key] === 'sending') return;
+    if (me === null || card.item === null) return;
+    // R1201-25: a card whose send is still going keeps it, as BROWSER's keys do: a second press sends nothing and says so.
+    if (going.current.has(card.key)) {
+      if (said[card.key] !== 'sending') setSaid((now) => ({ ...now, [card.key]: { words: ROOM_KEY_HELD.sending, fault: true } }));
+      return;
+    }
+    going.current.add(card.key);
     setSaid((now) => ({ ...now, [card.key]: 'sending' }));
     const item = card.item;
-    // The same 15 s as BROWSER's keys: an answer that never comes frees the card and says so.
-    void answerWithin(() => sendFind(item, place, me)).then((answer) => setSaid((now) => ({ ...now, [card.key]: answer })));
+    const put = (answer: SentWords) => setSaid((now) => ({ ...now, [card.key]: answer }));
+    // The same 15 s as BROWSER's keys: still going then, the card says so and its real answer is written when it lands; with
+    // no answer in 2 minutes the card is freed and says to look in the queue first.
+    void answerWithin(() => sendFind(item, place, me), undefined, put, undefined, () => going.current.delete(card.key)).then(put);
   };
   const open = (card: BrowsedCard) => {
     if (card.copy) {

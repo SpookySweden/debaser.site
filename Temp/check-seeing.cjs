@@ -534,6 +534,9 @@ assert.equal(takeAsked(), null, 'once');
   // R1201-19: the lane's read and keys live in use-browsed.ts, shared by FOR YOU's row and the cards among MEDIA's feed.
   const laneSource = fs.readFileSync(path.join(ROOT, 'app/components/use-browsed.ts'), 'utf8');
   assert.match(laneSource, /answerWithin\(\(\) => sendFind\(/, 'FROM YOUR BROWSING\'s room key goes through the same wait');
+  // R1201-25: and holds its card the same way: a second press while the send is going sends nothing, the late answer is written.
+  assert.match(laneSource, /if \(going\.current\.has\(card\.key\)\) \{/, 'a card still sending refuses a second press');
+  assert.match(laneSource, /answerWithin\(\(\) => sendFind\(item, place, me\), undefined, put, undefined, \(\) => going\.current\.delete\(card\.key\)\)\.then\(put\)/, 'its late answer is written, and it is freed only when the send ends');
   const viewportSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingViewport.tsx'), 'utf8');
   const machineSource = fs.readFileSync(path.join(ROOT, 'app/components/seeing/SeeingMachine.tsx'), 'utf8');
   assert.ok(/sendLimited\(address, /.test(viewportSource) && /sendLimited\(at, /.test(machineSource) && !/roomKeyLimiter\(/.test(viewportSource + machineSource), 'both eyes go through the one shared count');

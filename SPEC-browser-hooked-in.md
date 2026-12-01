@@ -90,9 +90,8 @@ suggestion (the top find is shown first and big; the rest are a list).
   Fixed (R1201-25, 2026-12-01; it was a known double): a send still unanswered after 15 s keeps its find; the key says NO
   ANSWER YET: STILL SENDING, a second press says STILL SENDING THAT ONE and sends nothing, and the real answer is written on
   the key when it lands. A send with no answer in 2 minutes frees its find and the key says NO ANSWER IN 2 MINUTES: LOOK IN
-  YOUR QUEUE BEFORE PRESSING AGAIN. This holds for the + ROOM key in the house's frame and in OWN EYE; FROM YOUR BROWSING's
-  key on /media follows in a second commit (until then a second press there still goes after 15 s, so a double there is
-  still possible). Someone else's live room was where a double could land (its queue takes what it is given); your own queue
+  YOUR QUEUE BEFORE PRESSING AGAIN. This holds for the + ROOM key in the house's frame, in OWN EYE, and for FROM YOUR
+  BROWSING's room key (MEDIA's feed cards and FOR YOU's row, `use-browsed.ts`). Someone else's live room was where a double could land (its queue takes what it is given); your own queue
   already moves a find that is waiting instead of adding it twice.
   Known risk, told to Luke by the coordinator: with the tray's line on PLAY, one press anywhere in a page lets that page put
   one video of its own tray on in the room.
