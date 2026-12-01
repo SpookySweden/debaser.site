@@ -150,8 +150,12 @@ function fullRunDue({ own, night, knownRed, now = Date.now() }) {
   const at = (stamp) => Date.parse(stamp?.at) || 0;
   const last = at(night) > at(own) ? night : own;
   const days = Math.floor((now - Date.parse(last?.at)) / 86_400_000);
-  // A failure owes another full run unless it is red on purpose. A stamp that does not say which failed counts as owed.
-  const judged = [own, last === night ? night : null].filter(Boolean);
+  // A failure owes another full run unless it is red on purpose. A stamp that does not say which failed counts as owed,
+  // except this folder's own from before failures were named (2026-11-28) when a newer night run of main names its own:
+  // that newer, named run answers for it (2026-12-01, R1201-04). A NAMED failure of the folder's own still stands.
+  const nightAnswers = last === night && Array.isArray(night?.failedChecks);
+  const ownCounts = own && !(nightAnswers && !Array.isArray(own.failedChecks));
+  const judged = [ownCounts ? own : null, last === night ? night : null].filter(Boolean);
   const unexpected = [...new Set(judged.flatMap((stamp) => (Array.isArray(stamp.failedChecks) ? stamp.failedChecks : [])))].filter((name) => !knownRed.includes(name));
   const unnamed = judged.find((stamp) => !Array.isArray(stamp.failedChecks) && stamp.failed !== 0);
   if (Number.isFinite(days) && days < 7 && !unnamed && unexpected.length === 0) return null;

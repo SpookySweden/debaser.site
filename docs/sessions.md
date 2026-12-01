@@ -284,7 +284,8 @@ run with database checks holds `whole-db.lock` (beside heavy-step.cjs). It takes
 turn. A SERVER checks step (`npm run [flags] checks…`, or `run-checks.cjs` itself) reads the lock after it has the turn.
 While the lock is held it gives the turn back, so the steps behind it run meanwhile. It stays first in line, and no
 second whole run goes before it (`--who`: "given back: …"). A lock whose process has ended, or that is older than 90
-minutes, is stale and gets taken over. The full `checks` on the PC holds the lock too. The files as they were:
+minutes, is stale and gets taken over. The full `checks` on the PC holds the lock too, and so does the night shift's
+run (`free-models/night-run.cjs`): it waits while SERVER runs the checks, and after 40 minutes it skips that night. The files as they were:
 `heavy-step.before-whole.cjs` and `remote-lane.before-whole.cjs` beside heavy-step.cjs, and
 `G:\debaser-worker\run-job-many.before-changed.cjs` on the PC. The tests: `whole/` in the lane tests.
 

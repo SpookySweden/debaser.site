@@ -72,6 +72,18 @@ try {
   night(fullRun(1, 'check-night-only.cjs'));
   assert.match(due(fullRun(2, KNOWN)), /check-night-only\.cjs/, "a night's newer failure is owed");
   assert.equal(due(fullRun(0, KNOWN)), '', "a newer run of the folder's own puts the night's failure behind it");
+  // An own stamp from before failures were named (2026-11-28) says "1 failed" and nothing more. A newer night run of
+  // main that names only the known red one answers for it (2026-12-01: every worktree with a stamp from 11-27 was told
+  // FULL RUN DUE on the same day as a full run whose only red was the on-purpose one). A newer night with another
+  // failure is still owed, and an unnamed stamp with no newer night still is (section b).
+  const unnamedOld = { at: daysAgo(4), total: 269, failed: 1 };
+  night(fullRun(1, KNOWN));
+  assert.equal(due(unnamedOld), '', "a newer night naming only the known red check answers for an older stamp that names nothing");
+  night(fullRun(1, KNOWN, 'check-themes.cjs'));
+  assert.match(due(unnamedOld), /check-themes\.cjs/, 'a newer night with another failure is still owed, and named');
+  night(fullRun(5, KNOWN));
+  assert.match(due({ at: daysAgo(1), total: 269, failed: 1 }), /not recorded/, 'an unnamed stamp NEWER than the night is still owed');
+  assert.match(due(fullRun(4, 'check-themes.cjs')), /check-themes\.cjs/, "a named failure of the folder's own still stands under a newer night");
   rmSync(nightFile, { force: true });
 
   // The writing side: a full run records which checks failed, and checks:changed reads that back.
