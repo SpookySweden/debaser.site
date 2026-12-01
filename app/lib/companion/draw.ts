@@ -60,7 +60,9 @@ export function measureInsets(look: NonNullable<Look>, motion: MotionId): Promis
         resolve(NO_INSETS);
       }
     };
-    image.src = look.stripUrl;
+    // The figure draws the strip as a CSS background first, and storage's answer to that carries no allow-origin and no
+    // Vary: asked here under its own address (?cors), the kept answer is not handed back and refused (R1201-03).
+    image.src = /^https?:/.test(look.stripUrl) ? `${look.stripUrl}${look.stripUrl.includes('?') ? '&' : '?'}cors` : look.stripUrl;
   });
 }
 

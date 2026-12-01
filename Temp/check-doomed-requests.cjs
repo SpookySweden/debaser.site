@@ -1,8 +1,9 @@
 /*
  * R1130-48: pages stop making requests that are bound to fail. A drawing the build did not find is not asked for; a
  * signed-out reader's page does not read who played a recommendation; an account refused as "not the owner of the other
- * devices" is not asked about again for ten minutes by that browser.
- *   npx tsc app/lib/screens/devices.ts app/lib/recommendations/supabase-recommendations-repository.ts app/components/SpriteSlot.tsx app/components/ArtMark.tsx app/features/beatbox/ui/PixelSlot.tsx app/lib/ui/art/on-disk.ts node_modules/next/types/global.d.ts --rootDir app --outDir Temp/doomed-render --module commonjs --target es2020 --lib es2020,dom --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ * devices" is not asked about again for ten minutes by that browser. R1201-03: a character's strip is asked cross-origin
+ * under its own address (?cors), so the answer the page kept from drawing it as a background is not handed back.
+ *   npx tsc app/lib/screens/devices.ts app/lib/recommendations/supabase-recommendations-repository.ts app/components/SpriteSlot.tsx app/components/ArtMark.tsx app/features/beatbox/ui/PixelSlot.tsx app/lib/ui/art/on-disk.ts app/lib/companion/draw.ts node_modules/next/types/global.d.ts --rootDir app --outDir Temp/doomed-render --module commonjs --target es2020 --lib es2020,dom,dom.iterable --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-doomed-requests.cjs
  */
 const assert = require('node:assert/strict');
@@ -134,9 +135,25 @@ async function devices() {
   console.log('  ok   refused devices are not asked again for a while');
 }
 
+/* 4. The strip drawn as a CSS background is kept without the cross-origin answer: it is read back under its own address. */
+async function strip() {
+  const { measureInsets } = require(path.join(OUT, 'lib', 'companion', 'draw.js'));
+  const asked = [];
+  global.Image = class {
+    set src(value) {
+      asked.push([value, this.crossOrigin]);
+    }
+  };
+  void measureInsets({ stripUrl: 'https://x.test/strip.png', sheet: {} }, 'splat');
+  void measureInsets({ stripUrl: 'https://x.test/strip.png?v=2', sheet: {} }, 'splat');
+  void measureInsets({ stripUrl: 'data:image/png;base64,AAAA', sheet: {} }, 'splat');
+  assert.deepEqual(asked, [['https://x.test/strip.png?cors', 'anonymous'], ['https://x.test/strip.png?v=2&cors', 'anonymous'], ['data:image/png;base64,AAAA', 'anonymous']]);
+  console.log('  ok   a strip is read back under its own address');
+}
+
 (async () => {
   let failed = 0;
-  for (const [name, run] of Object.entries({ art, plays, devices })) {
+  for (const [name, run] of Object.entries({ art, plays, devices, strip })) {
     try {
       await run();
     } catch (failure) {
