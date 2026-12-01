@@ -105,7 +105,8 @@ What it means on the site (the rule: `app/lib/phone/forward.ts`, `layout-choice.
   that did not finish) open it for that one visit (`?layout=desktop`) and save nothing.
 - R7 The LAYOUT row: one line in the desktop PREFERENCES directly under BACKGROUND, above CURSOR (FRONTEND's call,
   2026-12-01: it shows at every width and moves only rows already past the fold), its sentences in each key's EXPLAIN
-  words; the full sentences on the phone's SETTINGS.
+  words; the full sentences on the phone's SETTINGS. Its keys read `[ AUTO ] [ PHONE ] [ DESKTOP ]`, named in full for a
+  screen reader: the full three wrapped in the 384px window (default, Luke may change).
 
 ## FEATURE INVENTORY: where every desktop feature stands on the phone (kept current; "feature complete" is judged here)
 The 43 features of the scout's inventory (`I:\DEBASER\sessions\scouts\R1130-71-inventory.md`; the desktop drawing to

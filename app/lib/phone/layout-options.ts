@@ -8,22 +8,29 @@ import { layoutChoiceFromCookies, type LayoutChoice } from './layout-choice';
  * key's EXPLAIN words. The rule itself lives in `layout-choice.ts` and `forward.ts`.
  */
 
-export type LayoutOption = { choice: LayoutChoice; label: string; words: string };
+/**
+ * `short` is the desktop PREFERENCES row's key: the full three do not fit one line in its 384px window (the drive measured
+ * `[ DESKTOP VIEW ]` wrapping, +67px), so the row shows these and keeps the full label as each key's name.
+ */
+export type LayoutOption = { choice: LayoutChoice; label: string; short: string; words: string };
 
 export const LAYOUT_OPTIONS: readonly LayoutOption[] = [
   {
     choice: 'auto',
     label: 'AUTOMATIC',
+    short: 'AUTO',
     words: 'Follows what your browser reports: the phone view on a phone, the desktop on a computer or a tablet, or once the browser\'s "Desktop site" is ticked.',
   },
   {
     choice: 'phone',
     label: 'PHONE VIEW',
+    short: 'PHONE',
     words: 'Always the phone view in this browser, even on a tablet or with "Desktop site" ticked.',
   },
   {
     choice: 'desktop',
     label: 'DESKTOP VIEW',
+    short: 'DESKTOP',
     words: 'Always the desktop site in this browser, zoomed out on a phone. PHONE VIEW in a desktop window\'s title bar, or LAYOUT in PREFERENCES, comes back.',
   },
 ];

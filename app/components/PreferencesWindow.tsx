@@ -49,6 +49,7 @@ import ConstitutionPreview from './ConstitutionPreview';
 import CompanionPreferences from './CompanionPreferences';
 import NotificationSwitches from './NotificationSwitches';
 import DockWindow from './DockWindow';
+import LayoutChoiceRow from './phone/LayoutChoiceRow';
 
 /** The lamp on a theme's row: filled with the field it would give you, inked with that theme's prose. */
 function ThemeSwatch({ theme }: { theme: Theme }) {
@@ -456,6 +457,9 @@ export default function PreferencesWindow() {
 
       {/* What is behind the window: the Windows 98 aquarium (the default since 2026-11-15) or the theme's own tile. */}
       <BackdropChoice />
+
+      {/* Phone view or desktop for this browser (R1201-18): one line, at every width. */}
+      <LayoutChoiceRow />
 
       {/* The pointer: a desktop thing too, since a phone has no cursor to change. */}
       <section className="mt-2 hidden sm:block">

@@ -59,6 +59,12 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   PREFERENCES row): the three choices with their sentences in full; the one that is on says ON and is marked
   `aria-current` (read from the cookie in the browser: the server render marks none). AUTOMATIC and PHONE VIEW land back on
   SETTINGS, DESKTOP VIEW on the board.
+- **LAYOUT in PREFERENCES** (R1201-18 commit 3; `app/components/phone/LayoutChoiceRow.tsx`, one import and one element in
+  `PreferencesWindow.tsx`): one line directly under BACKGROUND, above CURSOR, at every width: `LAYOUT [ AUTO ] [ PHONE ]
+  [ DESKTOP ]`. The full names wrapped to two lines in the 384px window (+67px, measured), so the keys show `short`
+  (`layout-options.ts`) and keep AUTOMATIC / PHONE VIEW / DESKTOP VIEW as their names; the sentences and "Kept in this
+  browser only" are each key's EXPLAIN words. The one on is filled and `aria-current`. PHONE VIEW opens the phone HOME
+  (the board stays a desktop page); AUTO and DESKTOP stay on the page. Proof: `drive-phone-layout.cjs --only=preferences`.
 - **PHONE VIEW** (`app/components/phone/PhoneViewKey.tsx`): the way back, beside the account door in every desktop
   window's title bar (`SiteWindow.tsx`: one import, one element; not in `ProfileControl`, whose wrapper is hidden at
   the 1280 width a phone shows the desktop at). Shown on a touch screen only (`pointer-coarse`), so a computer never

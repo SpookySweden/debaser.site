@@ -18,6 +18,9 @@
 // 4. DESKTOP on the phone's top line (MEDIA with a search): the desktop MEDIA on the same search, DESKTOP saved, its words
 //    saying the way back; then the round trip, PHONE VIEW on that phone's desktop title bar back to HOME. And LAYOUT in
 //    the phone's SETTINGS: three choices, the one that is on said in words, each pressed and saved.
+// 5. LAYOUT in the desktop's PREFERENCES (R1201-18 commit 3), a computer at 1366x768 with PREFERENCES open: one line
+//    under BACKGROUND and above CURSOR, the height it adds (measured with it and with it taken out), the one on marked;
+//    PHONE VIEW opens HOME and saves PHONE, back on /forum DESKTOP VIEW saves DESKTOP and AUTOMATIC takes the cookie away.
 const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
@@ -258,12 +261,113 @@ async function desktopKeyRuns() {
   }
 }
 
+/* --- 5. LAYOUT in the desktop's PREFERENCES --------------------------------------------------------------- */
+// A computer at 1366 x 768 with PREFERENCES saved open, as FRONTEND's drive-settings-sheet.cjs opens it (read, not run).
+async function preferencesSession() {
+  const screen = { w: 1366, h: 768 };
+  const session = await open({ size: [screen.w, screen.h], reducedMotion: true });
+  const h = Math.min(620, Math.round((screen.h - 46) * 0.78));
+  const layout = { standard: { screen, windows: { preferences: { rect: { x: screen.w - 392, y: screen.h - 112 - h, w: 384, h }, group: null, open: true, restore: null } }, order: ['preferences'] } };
+  const seed = { 'debaser.site.backdrop.v2': 'aquarium', 'debaser.site.theme.v2': 'dark', 'debaser.windows.guest.v1': JSON.stringify(layout) };
+  await session.context.addInitScript((s) => {
+    for (const [key, value] of Object.entries(JSON.parse(s))) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  }, JSON.stringify(seed));
+  return session;
+}
+const ROW = '[data-dock-window="preferences"] [data-layout-section]';
+const marked = (page) => page.evaluate((row) => document.querySelector(`${row} [aria-current="true"]`)?.getAttribute('data-layout-choice') ?? 'none', ROW);
+
+async function onForumWithRow(page) {
+  await goto(page, `${base}/forum`);
+  return waitFor(page, () => document.querySelector('[data-dock-window="preferences"] [data-layout-section] [aria-current="true"]') !== null, 60000);
+}
+
+async function pressAndLand(session, choice, landing) {
+  const { page } = session;
+  await Promise.all([page.waitForURL((url) => url.pathname === landing, { timeout: 60000 }).catch(() => null), page.click(`${ROW} a[data-layout-choice="${choice}"]`)]);
+  await sleep(500);
+  return { at: where(page).path, cookie: await layoutCookie(session) };
+}
+
+async function preferencesRuns() {
+  const session = await preferencesSession();
+  const { page } = session;
+  try {
+    const ready = await onForumWithRow(page);
+    ok('PREFERENCES has the LAYOUT row, one key marked once the page is in the browser', ready);
+    if (!ready) return;
+    ok('with no choice saved, AUTOMATIC is the one marked', (await marked(page)) === 'auto', await marked(page));
+    const m = await page.evaluate((row) => {
+      const win = document.querySelector('[data-dock-window="preferences"]');
+      const body = win.querySelector('.overflow-y-auto');
+      const section = document.querySelector(row);
+      const box = (el) => el.getBoundingClientRect();
+      const named = (name) => [...win.querySelectorAll('section')].find((s) => s.querySelector('span')?.textContent?.trim() === name) ?? null;
+      const keys = [...section.querySelectorAll('a[data-layout-choice]')];
+      const word = section.querySelector('span');
+      const margin = Number.parseFloat(getComputedStyle(section).marginTop) || 0;
+      const after = body.scrollHeight;
+      const tops = [word, ...keys].map((el) => Math.round(box(el).top));
+      const background = named('BACKGROUND');
+      const cursor = named('CURSOR');
+      const out = {
+        window: Math.round(box(win).height),
+        bodyView: body.clientHeight,
+        after,
+        row: Math.round(box(section).height),
+        margin,
+        tops,
+        labels: keys.map((k) => k.textContent.replace(/\s+/g, ' ').trim()),
+        names: keys.map((k) => k.getAttribute('aria-label')),
+        widths: `row ${Math.round(section.clientWidth)}px, word and keys ${Math.round([word, ...keys].reduce((sum, el) => sum + box(el).width, 0))}px`,
+        belowBackground: background !== null && box(section).top >= box(background).bottom - 1,
+        aboveCursor: cursor !== null && box(section).bottom <= box(cursor).top + 1,
+        insideWidth: keys.every((k) => box(k).right <= box(section).right + 1),
+        why: keys.map((k) => k.getAttribute('data-explain-why') ?? ''),
+      };
+      section.remove();
+      out.before = body.scrollHeight;
+      return out;
+    }, ROW);
+    const added = m.after - m.before;
+    console.log(`      PREFERENCES at 1366 x 768: window ${m.window}px, its body shows ${m.bodyView}px; contents ${m.before}px before the row, ${m.after}px after (+${added}px: the row ${m.row}px and its ${m.margin}px margin); ${m.widths}`);
+    ok('the row reads LAYOUT [ AUTO ] [ PHONE ] [ DESKTOP ], each key named in full', m.labels.join(' ') === '[ AUTO ] [ PHONE ] [ DESKTOP ]' && m.names.join(',') === 'AUTOMATIC,PHONE VIEW,DESKTOP VIEW', `${m.labels.join(' ')} / ${m.names.join(',')}`);
+    ok('one line: the word and the three keys share a top, inside the window', Math.max(...m.tops) - Math.min(...m.tops) <= 4 && m.insideWidth, m.tops.join(','));
+    ok('directly under BACKGROUND and above CURSOR', m.belowBackground && m.aboveCursor);
+    ok('PREFERENCES grows by no more than 36px', added > 0 && added <= 36, `+${added}px`);
+    ok('every key says it is kept in this browser only', m.why.every((w) => /Kept in this browser only/.test(w)));
+    // The measure took the row out to read the height without it: the page again, with the row back.
+    await onForumWithRow(page);
+
+    const toPhone = await pressAndLand(session, 'phone', '/m');
+    ok('PHONE VIEW opens the phone HOME and saves PHONE', toPhone.at === '/m' && toPhone.cookie === 'phone-always', JSON.stringify(toPhone));
+    await page.reload();
+    ok('on the computer the saved PHONE now keeps the phone view (/ lands on HOME)', (await (async () => { await goto(page, `${base}/`); return where(page).path; })()) === '/m', where(page).path);
+
+    ok('back on /forum (the board stays the desktop) the row marks PHONE VIEW', (await onForumWithRow(page)) && (await marked(page)) === 'phone', await marked(page));
+    const toDesktop = await pressAndLand(session, 'desktop', '/forum');
+    ok('DESKTOP VIEW stays on /forum and saves DESKTOP', toDesktop.at === '/forum' && toDesktop.cookie === 'desktop', JSON.stringify(toDesktop));
+    await waitFor(page, () => document.querySelector('[data-dock-window="preferences"] [data-layout-section] [aria-current="true"]') !== null, 60000);
+    ok('and DESKTOP VIEW is the one marked', (await marked(page)) === 'desktop', await marked(page));
+    const toAuto = await pressAndLand(session, 'auto', '/forum');
+    ok('AUTOMATIC stays on /forum and takes the cookie away', toAuto.at === '/forum' && toAuto.cookie === null, JSON.stringify(toAuto));
+    await waitFor(page, () => document.querySelector('[data-dock-window="preferences"] [data-layout-section] [aria-current="true"]') !== null, 60000);
+    ok('and AUTOMATIC is the one marked', (await marked(page)) === 'auto', await marked(page));
+    await page.screenshot({ path: path.join(outDir, 'preferences-layout-1366.png') });
+    const errors = session.log.errors.filter((e) => !/supabase|Failed to fetch/i.test(String(e)));
+    ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
+  } finally {
+    await close(session);
+  }
+}
+
 (async () => {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? null;
   if (only === null || only === 'report') await reportRuns();
   if (only === null || only === 'return') await returnRuns();
   if (only === null || only === 'phone-view') await phoneViewRuns();
   if (only === null || only === 'desktop-key') await desktopKeyRuns();
+  if (only === null || only === 'preferences') await preferencesRuns();
   const failed = results.filter((r) => !r.pass).length;
   console.log(`\ndrive-phone-layout: ${results.length - failed}/${results.length} passed`);
   process.exit(failed === 0 ? 0 : 1);
