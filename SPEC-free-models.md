@@ -82,6 +82,10 @@ did and what it saved (the ledger has the numbers).
   (429s) and is skipped until it resets; a chain per kind (e.g. explain: local -> groq -> ollama-cloud -> gemini ->
   openrouter; long multi-file reads: gemini first). A provider with no key in `.env.local` is simply absent. Short
   timeouts; on total failure it returns "no free model available" and the caller goes on.
+  Since R1130-75 (2026-11-30, LUKE: "look into better implementing frenhosts and with open router rsmonit up"): reading
+  jobs go local -> openrouter -> groq -> ollama-cloud -> gemini; a 429 benches one model, not its host; OpenRouter's
+  requests are counted against its 1,000 a day; over 5,500 tokens Groq is passed over and Gemini gets 40 s; `fm_explain`
+  races the first two (asks of 10,000 tokens or fewer).
 - **Privacy classes**: `outside-ok` = repository code and docs only, never `.env*`, never anything a secret scanner flags.
   `local-only` = anything from the database (lore pages, posts, MEDIA items, people), logs with addresses, Luke's notes.
   The switchboard refuses to send `local-only` work outside, whatever the caller says.
@@ -100,7 +104,8 @@ did and what it saved (the ledger has the numbers).
 - **While a game has the card** (2026-11-30, the coordinator's card R1130-27): the filler says so once in its log, and
   once when the card is back. The code map carries on through Groq, Gemini and OpenRouter's `:free` models ("local GPU
   first" above), one file a minute: program code only (no SQL, no made-up site data), and never once half of a provider's
-  free day is used by anyone (OpenRouter counted at its lowest tier, 50 requests). Never Ollama's cloud, never paid.
+  free day is used by anyone (OpenRouter: 1,000 requests a day, read from its key endpoint 2026-11-30; was counted at
+  its lowest tier, 50). Never Ollama's cloud, never paid. Since R1130-75 this runs at all hours, not only in a game.
 - **Idle filler** (SERVER, drives the PC): when the queue is empty and the guard says free, code map, then MEDIA tagging
   (LOCAL-TAGGING), then the extras' nightly jobs. One job on the GPU at a time.
 - **Ledger**: every call logged (kind, provider, seconds, tokens, ok/fail, estimated Claude tokens saved) to a file first;

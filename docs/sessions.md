@@ -134,6 +134,12 @@ names what goes to them (`brief` skill, "Free models"), and a hand-over says wha
 commit, push, deploy, write to the database or touch artwork. The ask tool is the project's `.mcp.json` server
 `free-models` (`fm_find`, `fm_map`, `fm_explain`, `fm_summarise`); the app may ask once to allow it, and `npm run ask`
 works without it. One job at a time on the gaming PC's card: a question may wait up to 45 s for it, then moves on.
+Free hosts (R1130-75, 2026-11-30): `fm_explain` asks the first two free models that may take it at once (the PC's card
+and OpenRouter, for code that may leave the house) and takes whichever answers first, so it rarely waits on the card;
+explain, summarise and question try OpenRouter second (1,000 free requests a day, counted in
+`I:\DEBASER\free-models\openrouter-requests.json`; the filler borrows at most half, so 500 stay for sessions). A rate
+limit sets one model aside (`benches.json`), not the whole host. Over about 5,500 tokens Groq is passed over. Only
+`:free` ids and a top price of 0 ever go to OpenRouter; no paid credit anywhere.
 
 ## Questions and approvals
 - Luke chose (2026-11-27): "Everything via coordinator". A builder never asks Luke itself. It sends the coordinator its
