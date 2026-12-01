@@ -7,8 +7,8 @@
  *   node Temp/check-leaguebot-20-improve.cjs
  *
  * - one sentence first, as the heading, saying how many games it rests on and how many of them were opened in REVIEW
- * - one card before the sections (R1201-35): ONE THING FOR THE NEXT GAME when the opened games give one, otherwise the
- *   next step with a key to it; then three numbered steps, STEP 1 GOALS (open), STEP 2 HABITS and STEP 3 TODAY AND
+ * - before the sections (R1201-35): ONE THING FOR THE NEXT GAME when the opened games give one, and always, directly
+ *   under it, the card naming the next step with a key to it; then three numbered steps, STEP 1 GOALS (open), STEP 2 HABITS and STEP 3 TODAY AND
  *   PERSONAL BESTS (both folded), in that order, with one key that opens them all; nothing typed, every choice a key
  * - the opened games are read from this browser's own review store, for this player only: another player's opened
  *   games are not his habits
@@ -120,7 +120,9 @@ check('then three numbered steps: GOALS, HABITS, TODAY AND PERSONAL BESTS, in th
   for (const panel of ['goals', 'bests', 'habits']) assert.equal(count(opened, new RegExp(` data-${panel}="true"`, 'g')), 1, `${panel} is drawn once`);
   const titles = [...opened.matchAll(/<button[^>]*aria-controls="lb-improve-(\w+)-body"[^>]*>(.*?)<\/button>/g)].map((m) => text(m[2]).replace(/ · NEW$/, ''));
   assert.deepEqual(titles, ['[-] STEP 1 · GOALS', '[+] STEP 2 · HABITS (6)', '[+] STEP 3 · TODAY AND PERSONAL BESTS']);
-  assert.equal(count(opened, /data-improve-next=/g), 0, 'ONE THING is the one card: no second card beside it');
+  // The coordinator's ruling (2026-12-01): the step card is always seen, directly under ONE THING, before the steps.
+  assert.equal(count(opened, /data-improve-next=/g), 1, 'the step card is there beside ONE THING');
+  assert.ok(rising(order(opened, ['data-one-thing=', 'data-improve-next=', 'data-chunk="improve:goals"'])), 'ONE THING on top, the step card directly under it, then the steps');
   assert.equal(count(opened, /<select|<input[^>]*type="(number|text|search)"/g), 0, 'nothing on the tab is typed or picked from a list: every choice is a key');
   assert.equal(inside(section(opened, 'habits'), 'data-habits-headline'), 'The habit that stands out: in 8 of your 17 deaths (47%) you were carrying over 1,000 gold, about, over your last 6 opened games.');
 });

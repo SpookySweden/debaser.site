@@ -2,8 +2,8 @@
 
 /**
  * LEAGUEBOT's IMPROVE tab (SPEC-leaguebot-20.md, push 5, features 17 to 20; made friendlier by R1201-35). One sentence
- * first (what the tab rests on), then ONE card: ONE THING FOR THE NEXT GAME when the numbers give one, otherwise the next
- * step to take with a key to it; then three numbered steps that fold: STEP 1 GOALS (open to begin with), STEP 2 HABITS,
+ * first (what the tab rests on), then ONE THING FOR THE NEXT GAME when the numbers give one, then always the card naming
+ * the next step to take with a key to it; then three numbered steps that fold: STEP 1 GOALS (open to begin with), STEP 2 HABITS,
  * STEP 3 TODAY AND PERSONAL BESTS. Nothing on the tab is typed: every choice is a key. The four panels are the gaming PC session's (`LeagueOneThing`, `LeagueGoals`,
  * `LeagueBests`, `LeagueHabits`); this file only places them and hands them what the window already holds.
  *
@@ -83,8 +83,9 @@ export default function LeagueImprove({
   }, [who, goalTurn]);
   const next = nextStep(goalCount, opened.length);
 
-  // R1201-35 (Luke: "One card first"): one card on top saying the next thing to do. ONE THING is that card when it has a
-  // sentence (it is the next thing to try in a game); otherwise the card names the next step and opens it.
+  // R1201-35 (Luke: "One card first" and "Three numbered steps"; the coordinator's ruling, 2026-12-01: the step card is
+  // always seen). ONE THING keeps the top place when it has a sentence; this card, naming the next step with a key to
+  // it, sits directly under it (or first, when ONE THING has nothing), and the three steps follow.
   const stepCard = (
     <div className="frame space-y-2 p-2" data-improve-next={next.step}>
       <p className="text-heading text-ink" data-improve-next-sentence>
@@ -106,7 +107,8 @@ export default function LeagueImprove({
       </div>
       {matches.length > 0 ? (
         <>
-          <LeagueOneThing who={who} source={LEAGUEBOT_DATA_SOURCE} matches={matches} opened={opened} book={book} focusAfter="lb-improve-goals-key" fallback={stepCard} />
+          <LeagueOneThing who={who} source={LEAGUEBOT_DATA_SOURCE} matches={matches} opened={opened} book={book} focusAfter="lb-improve-goals-key" />
+          {stepCard}
           <Chunk tab="improve" id="goals" title="STEP 1 · GOALS" note="pick up to three for your next games, kept in this browser only" chunks={chunks}>
             <LeagueGoals who={who} games={matches} source={LEAGUEBOT_DATA_SOURCE} onChange={() => setGoalTurn((n) => n + 1)} />
           </Chunk>

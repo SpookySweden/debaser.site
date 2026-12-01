@@ -19,7 +19,7 @@
  *      nothing below the build moves when an item is added;
  *   4c. IMPROVE (push 5), by keyboard alone, after five games were opened in REVIEW: six tabs on one row, the arrows
  *      round to the new tab, its one sentence, three numbered steps (GOALS, HABITS, TODAY), nothing typed or picked
- *      from a list (R1201-35), ONE THING kept and let go, a goal made with keys ([ + ] one step) and removed (two
+ *      from a list (R1201-35), the step card seen under ONE THING and its key, ONE THING kept and let go, a goal made with keys ([ + ] one step) and removed (two
  *      presses), both still there after a reload, HABITS and TODAY opened, another champion's records by its key;
  *      nothing below ONE THING moves when it is kept;
  *   4d. NOTEBOOK and MET BEFORE (push 4a), by keyboard alone: on LIVE a note written under YOUR LANE (the box takes
@@ -759,10 +759,12 @@ async function drive() {
     check(/^From your last \d+ ranked solo games, 5 of them opened in REVIEW: one thing for your next game, your goals, today, your records and your habits\.$/.test(improveLine), `IMPROVE opens with one sentence: "${improveLine}"`);
     const improveChunks = await page.locator('[data-leaguebot-improve] [data-chunk]').evaluateAll((list) => list.map((el) => `${el.getAttribute('data-chunk')}${el.querySelector('[aria-expanded="true"]') ? ' open' : ''}`));
     check(improveChunks.join(', ') === 'improve:goals open, improve:habits, improve:today', `three numbered steps, STEP 1 GOALS open: ${improveChunks.join(', ')}`);
-    // R1201-35, "Keys, not typing": nothing on IMPROVE is a field or a list. "One card first": ONE THING is offered on the
-    // mock games, so it is the one card and the next-step card is not drawn beside it (the check draws that card).
+    // R1201-35, "Keys, not typing": nothing on IMPROVE is a field or a list. "One card first" with "Three numbered steps"
+    // (the coordinator's ruling): ONE THING on top, the step card always seen directly under it, then the steps.
     check((await page.locator('[data-leaguebot-improve] select, [data-leaguebot-improve] input, [data-leaguebot-improve] textarea').count()) === 0, 'nothing on IMPROVE is typed or picked from a list');
-    check((await page.locator('[data-improve-next]').count()) === 0, 'one card on top: ONE THING, with no step card beside it');
+    const stepLine = await oneLine('[data-improve-next-sentence]');
+    const stacked = await page.evaluate(() => ['[data-one-thing]', '[data-improve-next]', '[data-chunk="improve:goals"]'].map((s) => Math.round(document.querySelector(s)?.getBoundingClientRect().top ?? -1)));
+    check((await page.locator('[data-improve-next="1"]').isVisible()) && stepLine === 'Start with step 1: pick one goal for your next games.' && stacked.every((top, i) => top >= 0 && (i === 0 || top > stacked[i - 1])), `the step card is seen, under ONE THING and above STEP 1 (${stacked.join(', ')} px): "${stepLine}"`);
     const thingLine = () => oneLine('[data-one-thing-sentence]');
     const offered = await thingLine();
     check((await page.locator('[data-one-thing="offered"]').count()) === 1 && /^Next game, .+5 opened games/.test(offered), `ONE THING is offered, one sentence: "${offered}"`);
@@ -774,6 +776,9 @@ async function drive() {
     const keptWords = await oneLine('[data-one-thing-verdict]');
     check((await thingLine()) === offered && keptWords === 'KEPT FOR YOUR NEXT GAME.', `Enter keeps it: the same sentence, and "${keptWords}"`);
     check((await topIn('[data-chunk="improve:goals"]')) === goalsAt, `nothing below it moved (GOALS still ${goalsAt} from the top of IMPROVE)`);
+    check((await tabTo(page, '[data-improve-next-go]', 10)) > 0, 'Tab goes on to [ GO TO STEP 1 ] on the step card');
+    await page.keyboard.press('Enter');
+    check((await onKey('#lb-improve-goals-key')) && (await page.locator('[data-goals]').isVisible()), 'Enter puts the keyboard on STEP 1 · GOALS, open');
     check((await tabTo(page, '[data-goal-kind="csMin"]', 40)) > 0, 'Tab goes on to the goal keys, and on to CS A MINUTE');
     await page.keyboard.press('Enter');
     check((await page.locator('[data-goal-kind="csMin"][aria-pressed="true"]').count()) === 1 && (await oneLine('[data-goal-target]')) === '6.5 CS A MINUTE OR MORE', `Enter presses it: HOW MANY starts at "${await oneLine('[data-goal-target]')}"`);
@@ -787,6 +792,8 @@ async function drive() {
     check((await page.locator('[data-goal]').count()) === 1 && goalSaid.length > 0 && (await onKey('[data-goal-set]')), `Enter sets one goal, said in words ("${goalSaid}"), and the keyboard stays on the key`);
     const goalsLine = await oneLine('[data-goals-headline]');
     check(goalsLine.length > 0 && !/^No goals yet/.test(goalsLine), `GOALS' own sentence follows: "${goalsLine}"`);
+    const stepAfter = await oneLine('[data-improve-next-sentence]');
+    check((await page.locator('[data-improve-next="3"]').count()) === 1 && stepAfter === 'Step 3: see how today went, against your own records.', `the step card moves on (a goal set, games already opened in REVIEW): "${stepAfter}"`);
     // Kept in this browser: both are still there after a reload, and the kept thing is the same sentence.
     await openPlayer(page);
     await openTab(page, 'improve', '[data-leaguebot-improve]');
@@ -931,10 +938,8 @@ async function drive() {
     await openTab(page, 'build', '[data-leaguebot-build]');
     const runesSaid = () => oneLine('[data-runes-said]');
     const runesOn = (selector) => page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
-    const openRunes = async () => {
-      if ((await page.locator('[data-rune-pages]').count()) > 0 && (await page.locator('[data-rune-pages]').isVisible())) return 1;
-      return openByKey('#lb-build-runes-key', 400);
-    };
+    // Always by its key, open or not (4b leaves BUILD's sections open): the keyboard must start from RUNE PAGES' key.
+    const openRunes = () => openByKey('#lb-build-runes-key', 400);
     check((await openRunes()) > 0 && (await page.locator('[data-rune-pages]').isVisible()), 'BUILD: Tab reaches RUNE PAGES, the last section, and Enter opens it');
     await page.locator('[data-runes-first-path]').first().waitFor({ timeout: 30000 }).catch(() => {});
     const pathCount = await page.locator('[data-runes-first-path]').count();

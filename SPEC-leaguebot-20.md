@@ -505,18 +505,20 @@ three ticked: "Keys, not typing (Recommended),One card first,Three numbered step
 - **Keys, not typing.** GOALS: a key for each kind of goal (the one chosen is pressed) and `[ - ]` HOW MANY `[ + ]`,
   one step a press, saying "N IS THE MOST." at an end instead of going past it. PERSONAL BESTS: a key for each champion
   played, in place of the drop-down. Nothing on IMPROVE is a field or a list now.
-- **One card first.** Under the tab's sentence, one card says the next thing to do. When ONE THING FOR THE NEXT GAME
-  has a sentence, it is that card; otherwise the card names the next step ("Start with step 1: pick one goal for your
-  next games.") with `[ GO TO STEP n ]`, which opens that step and puts the keyboard on it.
+- **One card first.** Under the tab's sentence, ONE THING FOR THE NEXT GAME when it has a sentence, and directly under
+  it, always, the card naming the next step ("Start with step 1: pick one goal for your next games.") with
+  `[ GO TO STEP n ]`, which opens that step and puts the keyboard on it. It moves on as the steps are done (a goal set
+  and games opened in REVIEW: "Step 3: see how today went, against your own records.").
 - **Three numbered steps.** The sections are in the order they are used: STEP 1 · GOALS (open to begin with), STEP 2 ·
   HABITS (play, then open the game in REVIEW), STEP 3 · TODAY AND PERSONAL BESTS. TODAY used to come before HABITS.
-- **Where the three meet (the coordinator asked to be told, not to have it chosen silently):** "One card first" and
-  ONE THING both want the place on top. ONE THING keeps it when it has a sentence, since it is already the next thing
-  to try in a game; the step card only fills the place when ONE THING has none. So on a player with five games opened
-  in REVIEW (the mock site's drive), the step card is never seen: only the check draws it.
+- **Where the three meet:** "One card first" and ONE THING both wanted the place on top. First built with the step card
+  only when ONE THING had nothing, so it was never seen on the mock site. The coordinator's ruling (2026-12-01, Luke
+  judges by looking and ticked both): ONE THING keeps the top place, the step card is always seen directly under it,
+  and the three steps follow. So with ONE THING there are two cards on top, ONE THING first.
 - **Proof:** `Temp/check-leaguebot-20-improve.cjs` (15 parts) and `Temp/check-leaguebot-20-self-render.cjs` (7),
-  red first on 9 broken behaviours; drive step 4c sets a goal with keys (`[ + ]` one step), opens the steps in order
-  and shows another champion's records by its key, by keyboard alone.
+  red first on 10 broken behaviours; drive step 4c sees the step card under ONE THING and presses its key, sets a goal
+  with keys (`[ + ]` one step), sees the card move on to step 3, opens the steps in order and shows another
+  champion's records by its key, by keyboard alone.
 
 ## Runes in the stats (R1201-38; SPEC first, not built yet)
 LUKE, 2026-12-01: "find a way to in another step, have assumed runes for enemy combatants in live games, and to be able
