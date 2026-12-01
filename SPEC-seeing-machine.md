@@ -377,7 +377,8 @@ Each can be changed later by saying so.
     even a fresh whole set; with copying off, 200, and YouTube inside BROWSER signed in by the browser's own SameSite=None cookies. So:
     whole sets and a once-only clean-up of every older copy at the update; debaser.site's own requests to a copied site go with
     no cookies (one dynamic request rule, frames excepted; the browser applies it only where the extension has leave for debaser.site too,
-    i.e. with EVERY SITE on, measured 2026-12-01, and debaser.site's own leave would be a new permission, not added); and NEVER MAKE IT WORSE. LUKE, 2026-11-30, to "BROWSER: YouTube and Google
+    measured 2026-12-01; 0.9.6 has that one host permission, LUKE, 2026-12-01, relayed by the coordinator, to "should the extension also ask
+    for leave on debaser.site itself, so the room is protected from the first second?": "go ahead"); and NEVER MAKE IT WORSE. LUKE, 2026-11-30, to "BROWSER: YouTube and Google
     refuse a copied sign-in inside debaser.site ... When a site refuses its copied sign-in, what should BROWSER do?" (heal itself and offer
     a tab / always its own tab / one more try first): "it was working before so i absolutely know it is possible, persist in this". So no
     end state where YouTube inside BROWSER is signed out in Edge, and no "open it in a tab instead". Built: a site with Secure

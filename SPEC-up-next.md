@@ -1,6 +1,6 @@
 # SPEC: UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28)
 
-Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY, step 6 (thumbs) and step 7 (the bigger algorithm) and step 5 (the reader, 2026-11-30) built; steps 8 and 9 not built. Each build step below is its own push.
+Status: agreed with Luke. Steps 1 (2026-11-28), 2, 3 and 4 (2026-11-29), AUTOPLAY, step 6 (thumbs) and step 7 (the bigger algorithm) and step 5 (the reader, 2026-11-30) built; step 8 live in extension 0.9.5 (2026-12-01, dff56ef4), step 9 in 0.9.6 (2026-12-01). Each build step below is its own push.
 
 ## What Luke asked for (2026-11-28, typed to the coordinator, word for word)
 "add your youtube to queue search and start a new research project to first alter the algorithms efficiency, by drawing from more
@@ -164,9 +164,15 @@ are kept in the browser (a table only if Luke asks for them to follow him). Watc
    - **Off for everybody** until turned on by a press on the extension's own page, in each browser, with the plain words; the
      browser asks for those sites in its own box. Switched off the same way, or from debaser.site.
    - An extension version of its own, agreed with whoever holds BROWSER and the extension then (Edge first).
+   **Built: extension 0.9.5** (2026-12-01, dff56ef4): `extension/tabwatch.js`, `extension/watch.js`, table `tab_watches`; drive
+   `scripts/drive-see-tabwatch.cjs` (mutants `unnamed`, `typed`).
 9. **Later, extension: Watch Later and watch history in YOUR YOUTUBE.** The extension reads youtube.com in your own signed-in
    browser, **on a press** (never in the background), and hands the list to debaser.site's page; kept in the browser for a week,
    not on the server. Try it on youtube.com before building on it. /privacy in the same push.
+   **Built: extension 0.9.6** (2026-12-01): `extension/youtube.js` (Watch Later and history, first page of each, at most 200; a page
+   it can't read says so, never an empty list), LET IT READ YOUTUBE.COM on the SITES page; drive `scripts/drive-see-youtube.cjs` on a
+   pretend youtube.com (mutant `guess`). Not tried against the real youtube.com from a signed-in browser by the builder: Luke's first
+   press is the first real read.
 
 Steps 8 and 9 are separate from each other.
 

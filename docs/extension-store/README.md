@@ -34,7 +34,7 @@ in `firefox-listing.json`, and what each permission is for there).
 6. **Privacy**: paste the single purpose, each permission's reason, "No" to remote code, and the data answers, all below.
 7. **Submit**. In **Notes for certification** paste: "No account is needed. Press the extension's toolbar key on any https page: the side
    panel opens with the lenses (READER, X-RAY, LOW-FI, YOUR THEME). Its own page ([ SITES ]) lists the sites it may act on; it asks for no
-   site until one is added there, or [ ALLOW EVERY SITE ] is pressed there (off until then). debaser.site is the companion site. The cookies permission is for SIGN-IN
+   site until one is added there, or [ ALLOW EVERY SITE ] is pressed there (off until then). debaser.site is the companion site; its one host permission is for a request rule (debaser.site's own requests to a site whose sign-in is copied go with no cookies), which the browser applies only with it. The cookies permission is for SIGN-IN
    COPY: when debaser.site's BROWSER shows a site the user allowed inside its page, that site's cookies are copied into a partitioned cookie
    kept for debaser.site alone, inside the browser; never sent anywhere; [ STOP COPYING ] on the SITES page removes every copy. The
    tabCapture (optional) and offscreen permissions are for HEAR: on debaser.site, the music bar's [ HEAR ] key asks the user to press the
@@ -119,7 +119,7 @@ when the user switches it on, notes what they play on a few media sites for thei
   site, once the user presses ALLOW EVERY SITE), only in frames in the extension's own page or debaser.site's BROWSER tab while it is open,
   and never for a sign-in page. The rule lasts only for the session. (0.9.5) One more rule, kept while sign-ins are copied: debaser.site's
   own requests to a site whose sign-in is copied (a player script, a picture) go with no cookies, so only the framed page gets the copy;
-  the browser applies it only where the user gave the extension leave for debaser.site too (ALLOW EVERY SITE). No new permission. A site's script-safety rules (the rest of its Content-Security-Policy)
+  (0.9.6) the browser applies it only with leave for debaser.site too, so the extension has that one host permission (below). A site's script-safety rules (the rest of its Content-Security-Policy)
   are switched off only for a site the user added by name, and the ADD key says so.
 - `scripting`: to put a lens on a page when the user presses one (it changes how the page looks); and, only in the one frame
   debaser.site's BROWSER made for the page, to do the tool the user presses there (list the media the page names, the outside hosts it
@@ -139,6 +139,10 @@ when the user switches it on, notes what they play on a few media sites for thei
   extension's toolbar key on a debaser.site tab whose sound graph asked to hear it ([ HEAR ]); takes that one tab's sound, never another's.
 - `offscreen` (0.9.3, HEAR): the hidden extension page that holds that tab's sound, plays it on to the user (capturing mutes a tab), and
   measures how loud each of 128 bands of pitch is for debaser.site's sound graph in that tab. Never recorded, stored or sent anywhere.
+- `scripting`, also (0.9.6, + ROOM): only while debaser.site's BROWSER asks for it, in the one frame it made for the page (as its tools
+  above), a "+ ROOM" key on the corner of each big video or player. A press the browser itself reports (never one made by the page's
+  script) tells that BROWSER page the player's address; BROWSER's short answer is written on the key. It reads nothing of the page but its
+  players' addresses and sizes, and keeps nothing but how the keys look in that tab.
 - `scripting`, also (0.9.5, MEDIA IN ORDINARY TABS; Luke, 2026-11-30: "Build both (Recommended)"): only while the user has switched it on
   on the extension's own page, a small script (watch.js) in the top frame of ordinary tabs on nine media sites, which counts how many
   seconds a video or sound played there and tells the extension that, with the page's address, title and the thing's length. It reads
@@ -154,11 +158,18 @@ when the user switches it on, notes what they play on a few media sites for thei
   nothing and sending nothing. Directly inside a debaser.site page it asks that page one fixed question (is this the frame BROWSER made for
   OWN EYE?) and says nothing more unless the page answers yes, which BROWSER does for its own OWN EYE frame alone. Only in that frame, and in
   the extension's own page, does it tell the extension the page's address and title, for BROWSER's address box and the lenses.
+- Host permission for debaser.site (0.9.6), the companion site, given at install: the browser applies the request rule above (debaser.site's
+  own requests to a site whose sign-in is copied go with no cookies) only where the extension has leave for the page making the request.
+  It is used for that alone: debaser.site is never added to the user's list, shown inside BROWSER or given a sign-in copy by it.
 - Optional `history`: asked for only when the user presses IMPORT FROM THIS BROWSER, used once to list site names, and given back at once.
 - The same optional host permissions, for nine media sites only (YouTube, the Internet Archive, Vimeo, Bandcamp, Twitch, SoundCloud and
   three PeerTube servers, https only), asked for only when the user presses YES, NOTE THEM for MEDIA IN ORDINARY TABS (0.9.5). That leave
   is kept apart: those sites are not added to the user's list, are never shown inside BROWSER or given a sign-in copy by it, and the leave
   is given back when the user presses STOP NOTING.
+- The same optional host permissions, for www.youtube.com only, asked for only when the user presses LET IT READ YOUTUBE.COM on the
+  extension's own page (0.9.6, READ WATCH LATER AND HISTORY). Kept apart in the same way (not added to the list, never shown inside BROWSER
+  or given a sign-in copy by it). Two pages are read with it, the user's Watch Later and watch history, and only when the user presses
+  READ WATCH LATER AND HISTORY on debaser.site; STOP READING YOUTUBE.COM gives it back.
 
 **Remote code**: No. Every script is in the package.
 
@@ -169,7 +180,9 @@ when the user switches it on, notes what they play on a few media sites for thei
   tab is sent. And (0.9.5), only while the user has switched MEDIA IN ORDINARY TABS on: for a video or sound played 30 seconds or more in
   an ordinary tab on one of nine media sites, its address, title, seconds played and length, handed to debaser.site when it is open, which
   keeps them on the user's own account for 90 days (read by that user alone; CLEAR deletes them). Held in the extension until then, at
-  most 14 days; STOP NOTING forgets them.
+  most 14 days; STOP NOTING forgets them. And (0.9.6), only when the user presses READ WATCH LATER AND HISTORY on debaser.site: each
+  video's id, title, channel and length on the user's YouTube Watch Later and watch history, handed to that debaser.site page in the same
+  browser, which keeps them in the browser for a week and never sends them to debaser.site's server.
 - Website content: yes, when the user switches it on (since 0.8.2). KEEP OWN EYE'S PAGES is off by default and is turned on only by two
   presses on the extension's own page, after the plain words of what is stored. While on, the visible words of a page the user is
   looking at inside debaser.site's BROWSER are told to that page, which keeps them on the user's own debaser.site account, private to

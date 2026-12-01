@@ -51,14 +51,14 @@ paths:
   copies, its "cookie mismatch", measured in Luke's Edge) A site's copies are one whole set (made and followed together); the update that
   brought whole sets took every older copy once (`wholeSets`); one dynamic request rule (34001, `guardNow`) strips cookies from
   debaser.site's own requests to a copied site, frames excepted; the browser applies it only where the extension has host leave for
-  debaser.site too (EVERY SITE), measured 2026-12-01, so it is belt and braces, never what keeps a room working (adding debaser.site's own
-  leave would be a new permission: ask first). NEVER MAKE IT WORSE (Luke, 2026-11-30: "it was working before so i
+  debaser.site too, measured 2026-12-01, so 0.9.6 has that one host permission (Luke, 2026-12-01: "go ahead"; `OWN_ORIGINS` in sites.js,
+  never allowed, named, shown or copied; S11 and its mutant `noleave`). NEVER MAKE IT WORSE (Luke, 2026-11-30: "it was working before so i
   absolutely know it is possible, persist in this"): with no copy, Edge already signs YouTube in inside BROWSER with Google's own
   SameSite=None cookies. So a site with Secure SameSite=None cookies of its own has its copy watched: if the frame never says where it is
   (frame.js, no words read), the copies go, BROWSER's tab is reloaded and the site shown with the browser's own sign-in, remembered per site
   (`signInWays`) with no time limit (Luke, 2026-11-30: "Make it so it doesn't forget after a set timeframe that can be
   annoying"), forgotten only once the lasting pieces it was remembered with are gone (signed out there), kept only if the frame then gets there. No list of names. A change to it re-runs
-  `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned`, `capped`, `oldsets`, `guard`, `stay`, `forget`, `month`, `leftbehind` (no verdict once BROWSER has left the tab; each
+  `scripts/drive-see-signin.cjs` and its mutants `never`, `visible`, `unpartitioned`, `capped`, `oldsets`, `guard`, `stay`, `forget`, `month`, `leftbehind` (no verdict once BROWSER has left the tab), `noleave` (each
   must fail), and changes /privacy in the same push.
 - HEAR (0.9.3, SPEC decision 85; Luke, 2026-11-30: "Yes, build it now"): `extension/hear.js` hears a debaser.site tab only after the
   reader presses the extension's toolbar key on that tab (`tabCapture`, optional, asked at the press; `offscreen` does the listening in
@@ -72,6 +72,16 @@ paths:
   only by two presses on the SITES page; the site can switch it off, never on. Its host leave is kept apart (`unnamed`): never in
   `allowedSites`/`isAllowed`, so never shown, framed or sign-in-copied by it; given back on STOP, copies taken first. A change to it
   re-runs `scripts/drive-see-tabwatch.cjs` and its mutants `unnamed`, `typed` (an address keeps no ?part, so nothing typed; each must fail), and changes /privacy in the same push.
+- READ WATCH LATER AND HISTORY (0.9.6, SPEC-up-next.md step 9): `extension/youtube.js` reads youtube.com's Watch Later and history pages
+  (its one `fetch`, as the reader is signed in) only on YOUR YOUTUBE's press on debaser.site's top frame, and hands that page each video's
+  id, title, channel and length; nothing kept by the extension; a page it can't read says so, never an empty list. Its leave (www.youtube.com)
+  asked by its own press on the SITES page and kept apart (`unnamed`, as above). A change to it re-runs `scripts/drive-see-youtube.cjs`
+  and its mutant `guess` (must fail), and changes /privacy in the same push.
+- + ROOM in OWN EYE (0.9.6, BROWSER HOOKED IN stage 3; Luke, 2026-11-30: "the media button is basically hidden and obscured ... easily
+  adding to a room or queue"): `extension/roomkey.js` draws a key on each big player only in the one frame BROWSER made in that tab (as
+  its tools), never on a never-list page or an ordinary tab, when BROWSER's page asks (`room-keys`); a trusted press only says the player's
+  address, to that tab's BROWSER port alone (`room-key`); BROWSER's `room-said` is written on the key (drawn only if the frame is still on the site checked against the never-list; the page can tell a key on it was pressed, never forge one or read its address). No new permission. A change to it
+  re-runs `scripts/drive-see-roomkey.cjs` and its mutants `untrusted`, `anyframe`, `anytab` (each must fail).
 - The only way to fetch any site is `safeFetchAnySite` (`app/lib/web/safe-fetch.ts`). SERVER sits beside everything in the house: a change to
   it, `public-address.ts`, `app/lib/seeing/server/` or the frame (`frame.ts`, `hook.ts`) runs `npm run checks -- --only check-see`, the drive
   (`scripts/drive-see.cjs`) and `scripts/see-attack-live.cjs`, and adds its guard to the attack list's MUTANTS.

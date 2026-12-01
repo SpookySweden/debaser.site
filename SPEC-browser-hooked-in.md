@@ -93,7 +93,8 @@ suggestion (the top find is shown first and big; the rest are a list).
   lane (`I:\DEBASER\sessions\handovers\browser-stage3-extension-ask.md`; it ships in 0.9.6). The site's side asks for the
   keys on its held line (`room-keys`: on, place, ink, paper), answers a press (`room-key`) with `room-said` through the
   same limit and the same tray look-up as the house's key (the tray asked of the extension at the press), and asks
-  nothing of a copy older than 0.9.6 (`ROOM_KEYS_FROM`), so an older one shows no dead key.
+  nothing of a copy older than 0.9.6 (`ROOM_KEYS_FROM`), so an older one shows no dead key. **Built: extension 0.9.6** (2026-12-01, UP NEXT's lane): `extension/roomkey.js`; drive
+  `scripts/drive-see-roomkey.cjs` (mutants `untrusted`, `anyframe`, `anytab`).
 
 ### Stage 4: BROWSER's finds in the MEDIA feed and UP NEXT
 - In MEDIA (and FOR YOU), a lane `FROM YOUR BROWSING` for the signed-in person only, while their switch is on: videos and
