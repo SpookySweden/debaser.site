@@ -1,0 +1,13 @@
+{
+  "id": "localforage",
+  "name": "localforage",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/localforage",
+  "what": "An IndexedDB key-value store with a localStorage fallback",
+  "licence": "Apache-2.0",
+  "maintenance": "last release 2021",
+  "status": "rejected",
+  "notes": "R1130-65: stale since 2021, about 29 KB, the localStorage fallback is not wanted; idb-keyval chosen",
+  "checked": "2026-12-01",
+  "licenceClass": "permissive"
+}

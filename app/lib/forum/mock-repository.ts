@@ -59,6 +59,14 @@ type PinListener = (pins: ThreadPin[]) => void;
 let state: ForumThread[] | null = null;
 let pinState: ThreadPin[] | null = null;
 const listeners = new Set<Listener>();
+
+/**
+ * Test only: how long the board's read takes on this store, so a local drive can see the board kept from last time
+ * before the fresh one lands (R1130-65, scripts/drive-kept-board.cjs). Unset, as everywhere but such a drive, it is 0.
+ * Read only in the mock stores (here; the mock COMMS store with R1130-52), never in a Supabase store or a component
+ * (Temp/check-kept.cjs).
+ */
+const MOCK_DELAY_MS = Math.max(0, Number(process.env.NEXT_PUBLIC_MOCK_DELAY_MS ?? 0) || 0);
 const pinListeners = new Set<PinListener>();
 
 function hasStorage(): boolean {
@@ -262,6 +270,7 @@ class MockForumRepository implements ForumRepository {
   readonly source = 'mock' as const;
 
   async listThreads(): Promise<ForumThread[]> {
+    if (MOCK_DELAY_MS > 0) await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
     return visibleThreads();
   }
 

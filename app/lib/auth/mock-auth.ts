@@ -68,7 +68,7 @@ type PersistedAuth = {
   bannedIds: string[];
 };
 
-type Listener = (user: AccountUser | null) => void;
+type Listener = (user: AccountUser | null, event?: 'signed-out') => void;
 
 let state: PersistedAuth | null = null;
 const listeners = new Set<Listener>();
@@ -172,9 +172,26 @@ function currentAccount(): AccountUser | null {
   return user === undefined ? null : toAccount(user, current.bannedIds.includes(user.id));
 }
 
-function notify(): void {
+function notify(event?: 'signed-out'): void {
   const account = currentAccount();
-  for (const listener of listeners) listener(account);
+  for (const listener of listeners) listener(account, event);
+}
+
+/**
+ * Who this browser's stored session names right now, read from localStorage itself rather than this tab's copy, so a
+ * tab left open after a sign-out in another one sees it: the id, null for nobody, undefined for "can't tell".
+ * What app/lib/kept/kept.ts asks before it writes (AuthProvider registers it on the mock backend).
+ */
+export function peekMockSessionUserId(): string | null | undefined {
+  if (!hasStorage()) return undefined;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return null;
+    const stored = JSON.parse(raw) as { sessionUserId?: unknown } | null;
+    return typeof stored?.sessionUserId === 'string' ? stored.sessionUserId : null;
+  } catch {
+    return undefined;
+  }
 }
 
 /** First message in form order, so the UI always reports the topmost problem. */
@@ -323,7 +340,7 @@ class MockAuthRepository implements AuthRepository {
 
   async signOut(): Promise<void> {
     writeState({ ...readState(), sessionUserId: null });
-    notify();
+    notify('signed-out');
   }
 
   /**
@@ -492,8 +509,22 @@ class MockAuthRepository implements AuthRepository {
   subscribe(listener: Listener): () => void {
     listeners.add(listener);
 
+    // A sign-out in another tab of this browser: its write to localStorage is the only word this tab gets of it.
+    const otherTab = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || event.newValue === null) return;
+      try {
+        const before = (JSON.parse(event.oldValue ?? 'null') as { sessionUserId?: unknown } | null)?.sessionUserId;
+        const after = (JSON.parse(event.newValue) as { sessionUserId?: unknown } | null)?.sessionUserId;
+        if (typeof before === 'string' && after === null) listener(null, 'signed-out');
+      } catch {
+        // Not a state this store wrote: nothing to say.
+      }
+    };
+    if (typeof window !== 'undefined') window.addEventListener('storage', otherTab);
+
     return () => {
       listeners.delete(listener);
+      if (typeof window !== 'undefined') window.removeEventListener('storage', otherTab);
     };
   }
 }

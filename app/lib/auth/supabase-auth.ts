@@ -392,9 +392,11 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   /** Supabase-owned accounts are removed from the dashboard, not from here. */
-  subscribe(listener: (user: AccountUser | null) => void): () => void {
-    const { data } = this.client().auth.onAuthStateChange((_event, session) => {
-      listener(session?.user === undefined || session?.user === null ? null : toAccount(session.user));
+  subscribe(listener: (user: AccountUser | null, event?: 'signed-out') => void): () => void {
+    const { data } = this.client().auth.onAuthStateChange((event, session) => {
+      const account = session?.user === undefined || session?.user === null ? null : toAccount(session.user);
+      if (event === 'SIGNED_OUT') listener(account, 'signed-out');
+      else listener(account);
     });
 
     return () => {

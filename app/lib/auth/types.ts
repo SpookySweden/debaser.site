@@ -142,5 +142,10 @@ export type AuthRepository = {
   unbanAccount?(userId: string): Promise<void>;
   /** Every banned account id, so the board and the directory can mark them. */
   listBannedAccountIds?(): Promise<string[]>;
-  subscribe(listener: (user: AccountUser | null) => void): () => void;
+  /**
+   * Every change of account. `event` is 'signed-out' when the auth source says somebody signed out, in this tab or
+   * another one (Supabase tells every tab; the mock hears the other tab's localStorage), so what a browser keeps for
+   * that account can be forgotten everywhere (app/lib/kept/kept.ts).
+   */
+  subscribe(listener: (user: AccountUser | null, event?: 'signed-out') => void): () => void;
 };

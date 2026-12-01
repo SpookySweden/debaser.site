@@ -31,6 +31,7 @@ import { useAuth } from './AuthProvider';
 import { useModeration } from './ModerationProvider';
 import { noteHistory } from '../lib/recommender/history';
 import { cheerCompanion } from '../lib/companion/events';
+import { keptAccountOf, keptSessionAccount, readKept, writeKept } from '../lib/kept/kept';
 
 export type CreateThreadRequest = {
   title: string;
@@ -76,6 +77,11 @@ export type ForumContextValue = {
   author: ForumAuthor;
   source: ForumDataSource;
   ready: boolean;
+  /**
+   * True while the board on screen is the one this browser kept from last time (R1130-65), before the fresh read has
+   * landed: the board says UPDATING... meanwhile. The fresh read replaces it whole, so nothing kept outlives it.
+   */
+  fromKept: boolean;
   /** Set when the board could not be read: shown beside the controls, so a failed read never looks like an empty board. */
   loadError: string | null;
   /** Ranked tag options: most used first, starter tags always present. */
@@ -140,6 +146,32 @@ const COMMENT_FEED_FRESH_MS = 5 * 1000;
 const COMMENT_FEED_STALE_MS = 60 * 1000;
 
 /**
+ * What FORUM keeps of the board in this browser, per account (app/lib/kept/kept.ts; R1130-65): the newest threads by
+ * last activity, any pinned one besides, and the pins, so the next visit opens on the board seen last time while the
+ * fresh one is read. Luke, 2026-11-30: "Yes, per account (Recommended)".
+ */
+const KEPT_BOARD = 'forum.board';
+const KEPT_BOARD_VERSION = 1;
+const KEPT_BOARD_THREADS = 40;
+/** Written this long after the board last changed, so a busy minute is one write. */
+const KEPT_BOARD_WRITE_MS = 1500;
+type KeptBoard = { threads: ForumThread[]; pins: ThreadPin[] };
+
+function boardToKeep(threads: ForumThread[], pins: ThreadPin[]): KeptBoard {
+  const activity = (thread: ForumThread) =>
+    thread.comments.reduce((latest, comment) => (comment.createdAt > latest ? comment.createdAt : latest), thread.createdAt);
+  const kept = new Set(
+    [...threads]
+      .sort((a, b) => activity(b).localeCompare(activity(a)))
+      .slice(0, KEPT_BOARD_THREADS)
+      .map((thread) => thread.id),
+  );
+  for (const pin of pins) kept.add(pin.threadId);
+  // In the order the store gave them, as the fresh read will.
+  return { threads: threads.filter((thread) => kept.has(thread.id)), pins };
+}
+
+/**
  * Board state for the whole site.
  *
  * The provider is mounted in `app/layout.tsx`, so every comment box (home page,
@@ -149,7 +181,7 @@ const COMMENT_FEED_STALE_MS = 60 * 1000;
  * initial fetch and the realtime subscription already go through the interface.
  */
 export default function ForumProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   // Signed in, a post is filed under the account id (auth.users.id on the
   // Supabase backend); signed out it stays Anonymous with a null id.
   const author = useMemo(() => authorFromAccount(user), [user]);
@@ -171,16 +203,41 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [source] = useState<ForumDataSource>(() => getForumRepository().source);
+  /** The board on screen is the kept one (see `fromKept` above). */
+  const [fromKept, setFromKept] = useState(false);
+  /** Whether a fresh read of the board (or of the pins) has landed: a kept copy arriving after it is not shown. */
+  const boardLanded = useRef(false);
+  const pinsLanded = useRef(false);
+  /**
+   * The account this tab keeps the board for: the one the stored session named when the board was read and still names.
+   * Null keeps nothing - set so when the session changes under an open tab (a sign-out elsewhere), until the next visit.
+   */
+  const keepingFor = useRef<string | null>(null);
 
   useEffect(() => {
     const repository = getForumRepository();
     repositoryRef.current = repository;
     let cancelled = false;
 
+    // The board kept from last time, shown at once if it beats the fresh read (R1130-65). Asked of the stored session,
+    // so it opens before the sign-in state has loaded; a browser that keeps nothing answers null and the board loads as today.
+    const askedFor = keptSessionAccount();
+    if (askedFor !== null) {
+      void readKept<KeptBoard>(askedFor, KEPT_BOARD, KEPT_BOARD_VERSION).then((kept) => {
+        if (cancelled || kept === null || boardLanded.current || kept.data.threads.length === 0) return;
+        setThreads(kept.data.threads);
+        if (!pinsLanded.current) setPins(kept.data.pins);
+        setFromKept(true);
+      });
+    }
+
     void repository
       .listThreads()
       .then((next) => {
         if (cancelled) return;
+        boardLanded.current = true;
+        keepingFor.current = askedFor !== null && askedFor === keptSessionAccount() ? askedFor : null;
+        setFromKept(false);
         setThreads(next);
         setLoadError(null);
         setReady(true);
@@ -196,9 +253,14 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
     void repository
       .listPins()
       .then((next) => {
-        if (!cancelled) setPins(next);
+        if (cancelled) return;
+        pinsLanded.current = true;
+        setPins(next);
       })
-      .catch(() => undefined);
+      // A failed read shows no pins, as it always did: kept ones are not left standing in for it.
+      .catch(() => {
+        if (!cancelled && !pinsLanded.current) setPins([]);
+      });
 
     // And the profile store's comments: one read for the whole site (the repository docs explain
     // why it is a list rather than a page at a time). A board that cannot be read is not made worse
@@ -206,11 +268,18 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
     // which keeps that read fresh as the reader moves around.
 
     const unsubscribe = repository.subscribe((next) => {
-      if (!cancelled) setThreads(next);
+      if (cancelled) return;
+      boardLanded.current = true;
+      // Read under a session that is no longer the one kept for: keep nothing more in this tab.
+      if (keepingFor.current !== null && keepingFor.current !== keptSessionAccount()) keepingFor.current = null;
+      setFromKept(false);
+      setThreads(next);
     });
 
     const unsubscribePins = repository.subscribePins((next) => {
-      if (!cancelled) setPins(next);
+      if (cancelled) return;
+      pinsLanded.current = true;
+      setPins(next);
     });
 
     return () => {
@@ -353,6 +422,32 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
   }, [moderationVersion]);
 
   const tagVocabulary = useMemo(() => buildTagVocabulary(boardThreads, tagColours), [boardThreads, tagColours]);
+
+  // Signed in or out in this tab: the board on screen was read for somebody else, so this tab keeps nothing more (as after
+  // a sign-out heard from the realtime side); the next visit reads and keeps afresh.
+  useEffect(() => {
+    if (status === 'loading') return;
+    if (keepingFor.current !== null && keepingFor.current !== keptAccountOf(user?.id ?? null)) keepingFor.current = null;
+  }, [user, status]);
+
+  // Keep the board as read, a moment after it last changed, without what this reader has blocked or may not see (the
+  // same filter as the board above): a kept board opens before the block list has been read. writeKept refuses too
+  // unless the session is still that account.
+  useEffect(() => {
+    const account = keepingFor.current;
+    if (!ready || fromKept || account === null) return;
+    const timer = window.setTimeout(() => {
+      if (keepingFor.current !== account) return;
+      const seen = threads
+        .filter((thread) => shows('thread', thread.id, thread.author.id, thread.hidden))
+        .map((thread) => {
+          const comments = thread.comments.filter((comment) => shows('reply', comment.id, comment.author.id, comment.hidden));
+          return comments.length === thread.comments.length ? thread : { ...thread, comments };
+        });
+      void writeKept(account, KEPT_BOARD, KEPT_BOARD_VERSION, boardToKeep(seen, pins));
+    }, KEPT_BOARD_WRITE_MS);
+    return () => window.clearTimeout(timer);
+  }, [threads, pins, ready, fromKept, shows]);
 
   /**
    * Folds chosen tags onto labels already in use, so a near-duplicate spelling
@@ -533,6 +628,7 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
       author,
       source,
       ready,
+      fromKept,
       loadError,
       tagVocabulary,
       tagColours,
@@ -560,6 +656,7 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
       author,
       source,
       ready,
+      fromKept,
       loadError,
       tagVocabulary,
       tagColours,

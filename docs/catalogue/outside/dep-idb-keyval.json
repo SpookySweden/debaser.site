@@ -1,0 +1,19 @@
+{
+  "id": "dep-idb-keyval",
+  "name": "idb-keyval",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/idb-keyval",
+  "repo": "github:jakearchibald/idb-keyval",
+  "what": "A tiny promise key-value store over IndexedDB (get, set, del, keys, createStore)",
+  "licence": "Apache-2.0",
+  "maintenance": "6.3.0 pinned exact, last publish 2026-07-08",
+  "stackFit": "browser only, no dependencies; as built 872 B minified, 427 B gzipped on its own (createStore, get, set, del, keys); call it only in effects (no IndexedDB on the server)",
+  "integrate": "behind app/lib/kept/kept.ts only: readKept, writeKept, forgetKept",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/kept/kept.ts"
+  ],
+  "checked": "2026-12-01",
+  "lukeOk": "Luke, 2026-12-01, typed (through the coordinator), to \"May FORUM's \"opens at once\" change add the small library idb-keyval? ...\": \"Yes, add it\". The yes covers idb-keyval for the kept store (FORUM now, MEDIA's history in R1130-64 through the same module); any other package is a new question.",
+  "licenceClass": "permissive"
+}

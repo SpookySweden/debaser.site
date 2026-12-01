@@ -18,6 +18,7 @@ import type {
   UpdateEmailInput,
   UpdatePasswordInput,
 } from '../lib/auth/types';
+import { forgetKept, keptAccountOf } from '../lib/kept/kept';
 
 /**
  * `awaiting-confirmation`: a sign-up went through but needs its email link before there is a session.
@@ -71,6 +72,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [user, setUser] = useState<AccountUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const repositoryRef = useRef<AuthRepository | null>(null);
+  /** The account this tab holds, for the sign-out paths that forget what was kept for it. */
+  const accountRef = useRef<AccountUser | null>(null);
+  useEffect(() => {
+    accountRef.current = user;
+  }, [user]);
 
   useEffect(() => {
     const repository = getAuthRepository();
@@ -143,8 +149,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         if (currentUser.account === null) apply(null);
       });
 
-    const unsubscribe = repository.subscribe((account) => {
+    const unsubscribe = repository.subscribe((account, event) => {
       if (cancelled) return;
+
+      // Signed out, here or in another tab: forget what this browser kept for the account this tab held.
+      if (event === 'signed-out' && currentUser.account !== null) void forgetKept(keptAccountOf(currentUser.account.id));
 
       // Always trust a named account: signing in, a token refresh, another tab waking up.
       if (account !== null) {
@@ -213,7 +222,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   );
 
   const signOut = useCallback(async () => {
+    const gone = accountRef.current;
     await (repositoryRef.current ?? getAuthRepository()).signOut();
+    // After the session has gone, so nothing can be written back under the account in between.
+    if (gone !== null) await forgetKept(keptAccountOf(gone.id));
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -261,8 +273,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       return { ok: false, error: 'DELETE ACCOUNTS FROM THE SUPABASE DASHBOARD WHILE ON THAT BACKEND.' };
     }
 
+    const gone = accountRef.current;
     const result = await repository.deleteAccount();
     if (result.ok) {
+      if (gone !== null) await forgetKept(keptAccountOf(gone.id));
       setUser(null);
       setStatus('anonymous');
     }
