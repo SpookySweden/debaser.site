@@ -1592,7 +1592,7 @@ export default function WebStream() {
         </p>
       ) : null}
       {shown.kind === 'stream' && boxFilters.sort !== undefined && boxFilters.text === '' && !isReadingSource(boxFilters.source) ? (
-        <p className="text-label text-ink-quiet wrap-anywhere">SORT IS FOR SEARCHES: THE STREAM STAYS NEWEST FIRST.</p>
+        <p className="text-label text-ink-quiet wrap-anywhere">SORTING WORKS ON A SEARCH. WITHOUT ONE, THE NEWEST COMES FIRST.</p>
       ) : null}
       {problems.length > 0 || unsorted.length > 0 ? (
         <ul aria-label="Sources that did not answer" className="mb-1">

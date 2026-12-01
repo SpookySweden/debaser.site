@@ -78,6 +78,8 @@ function ModuleRow({ module, bar }: { module: ModuleDef; bar: string }) {
         {module.wip ? <WipTag /> : null}
         {module.always ? <span className="text-label">ALWAYS ON</span> : null}
       </button>
+      {/* What the page is, in its own line (the visitor test, 2026-11-30): the words the key's tip already had. */}
+      <p className="px-1 pt-1 text-label text-ink" data-module-what>{MODULE_EXPLAIN[module.key].what}</p>
       <p className="px-1 pt-1 text-label text-ink">COLOUR: {pickedLabel}</p>
       <div role="group" aria-label={`${module.label} colour`} className="flex flex-wrap items-center gap-1 px-1 pt-1">
         {swatches.map((swatch) => (

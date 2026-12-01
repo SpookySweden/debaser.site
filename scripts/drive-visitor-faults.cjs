@@ -2,7 +2,7 @@
  * Drives the small faults Luke's visitor test found (cards R1130-43 to -51), as a stranger would meet them. Not in
  * `npm run checks`: it needs a running site.
  *
- *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,time,requests]
+ *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,requests]
  *
  * For a local dev server on mock data only: accounts, profiles and posts are seeded into this browser's own storage,
  * and the live hosts are blocked.
@@ -426,6 +426,51 @@ const STEPS = {
       const line = (await row.innerText()).replace(/\s+/g, ' ');
       console.log(`  ${line.slice(0, 120)}`);
       assert.match(line, /SHAPES :: \d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!:)/, 'the saved time reads like the rest of the site (YYYY-MM-DD HH:MM)');
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1130-57 (b): MEDIA says its two lines in plain words. */
+  async media(browser) {
+    const { context, page } = await open(browser, '/media', { account: ME });
+    try {
+      const box = page.getByRole('combobox').first();
+      await box.waitFor({ timeout: SLOW });
+      await sleep(3000);
+      const ask = async (words) => {
+        await box.fill(words);
+        await box.press('Enter');
+        await sleep(6000);
+        return (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+      };
+      const sorted = await ask('sort:popular');
+      assert.ok(sorted.includes('SORTING WORKS ON A SEARCH. WITHOUT ONE, THE NEWEST COMES FIRST.'), 'the plain line about SORT with no words');
+      const searched = await ask('comics');
+      assert.ok(/ALSO TAGGED WITH YOUR WORDS: (LOOKING\.\.\.|NOTHING YET\.|\d+\+? BELOW\.)/.test(searched), 'the plain line about the tagged rows');
+      assert.ok(!searched.includes('TAGGED CATALOGUE:'), 'and not the old one');
+      console.log('  both MEDIA lines read plainly');
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1130-57 (d): MODULOS says what each page is, in words on the window. */
+  async modulos(browser) {
+    const { context, page } = await open(browser, '/forum', { account: ME });
+    try {
+      const word = page.locator('[data-tour="modulos"]').first();
+      await word.waitFor({ timeout: SLOW });
+      await sleep(2000);
+      await word.click();
+      const first = page.getByText('Goes to the FORUM, the board of posts and threads.', { exact: true }).first();
+      await first.waitFor({ timeout: 20000 }).catch(() => {
+        throw new Error('MODULOS does not say what FORUM is');
+      });
+      const lines = page.locator('[data-module-what]');
+      const empty = await lines.evaluateAll((all) => all.filter((line) => line.textContent.trim().split(' ').length < 4).length);
+      assert.equal(empty, 0, 'every row says something');
+      console.log(`  ${await lines.count()} MODULOS rows say what they are`);
     } finally {
       await context.close();
     }

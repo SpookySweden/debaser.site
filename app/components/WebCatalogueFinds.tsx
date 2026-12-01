@@ -37,7 +37,7 @@ export function CatalogueLine({ finds }: { finds: CatalogueFinds }) {
   const count = finds.rows.length;
   return (
     <p className="flex min-h-tap flex-wrap items-center gap-1 text-label font-bold text-ink-quiet" data-catalogue-line>
-      {finds.loading ? 'TAGGED CATALOGUE: READING...' : count === 0 ? 'TAGGED CATALOGUE: NOTHING YET.' : `TAGGED CATALOGUE: ${count}${finds.more ? '+' : ''} BELOW.`}
+      {finds.loading ? 'ALSO TAGGED WITH YOUR WORDS: LOOKING...' : count === 0 ? 'ALSO TAGGED WITH YOUR WORDS: NOTHING YET.' : `ALSO TAGGED WITH YOUR WORDS: ${count}${finds.more ? '+' : ''} BELOW.`}
       {count > 0 ? (
         <button type="button" onClick={() => document.getElementById(SECTION_ID)?.scrollIntoView()} className={PLATE} {...explain('Scrolls down to the tagged catalogue results.', 'Things in the catalogue that carry your search words as tags.')}>
           [ GO ]
@@ -69,7 +69,7 @@ export default function WebCatalogueFinds({ finds, resultIds, renderRow }: { fin
   };
   return (
     <section id={SECTION_ID} aria-label="From the tagged catalogue" className="mt-3" data-catalogue-finds={rows.length}>
-      <p className="text-label font-bold text-ink-quiet">FROM THE TAGGED CATALOGUE</p>
+      <p className="text-label font-bold text-ink-quiet">ALSO TAGGED WITH YOUR WORDS</p>
       <ul className={viewListClass(view)}>
         {rows.slice(0, shown).map((item) => (item.seenOnly ? <NoPlayerRow key={item.id} item={item} /> : renderRow({ ...item, tags: item.words.map((word) => word.word) })))}
       </ul>
