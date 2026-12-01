@@ -547,9 +547,12 @@ reused).
   players' runes in an opened game are REAL as well (the game's own record holds every player's page). Time-based
   runes follow the timeline's minute; stack runes use the same steps keys, starting at NONE. The same ON/OFF key.
 - **LIVE:** every player's keystone and both paths are REAL (the live answer carries them: the U.GG measure); their
-  other runes and the shards are ASSUMED, each marked with where the guess comes from. The first source of the guess
-  is the most common choice for that keystone and path held in the table file (hand-kept, patch written on); asking a
-  site for each champion's most-picked page would be a new kind of ask and waits on the coordinator's word.
+  other runes and the shards are ASSUMED, each marked with where the guess comes from. The guess is the champion's
+  most-picked page, asked on a press (the coordinator's ruling, 2026-12-01, on four conditions): (a) only from a host
+  already in use (OP.GG or U.GG; a new host goes back to the coordinator); (b) inside the existing look-up budget, one
+  ask per enemy on a press, kept per champion + lane + patch so a second press asks nothing; (c) everything from it is
+  marked ASSUMED, as today; (d) when the ask fails or is refused, the hand-kept common choice for that keystone and
+  path in the table file is used instead, so both are built.
 
 **How it is built**
 - `app/lib/leaguebot/runes/rune-numbers.ts`: ONE hand-kept table, about 45 runes (Luke's "Every rune that can be a
@@ -568,11 +571,10 @@ reused).
   LIVE marked REAL / ASSUMED in their checks.
 
 **Defaults taken (mine, each a small switch)** GAME MINUTE starts at 20; stack runes start at NONE; RUNES COUNTED is
-ON once a page is picked; damage and healing runes are listed, not summed; the assumed minor runes in LIVE come from
-the hand-kept table, not from a new ask.
+ON once a page is picked; damage and healing runes are listed, not summed.
 
-**Not settled here (to the coordinator, not Luke):** whether a per-champion "most picked page" ask for LIVE's guesses
-is wanted (a new kind of ask within the look-up budget); without it, the guess is the table's common choice.
+**Settled by the coordinator (2026-12-01, not Luke):** the per-champion "most picked page" ask for LIVE's guesses, on
+the four conditions above, with the hand-kept common choice as its fallback.
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is
