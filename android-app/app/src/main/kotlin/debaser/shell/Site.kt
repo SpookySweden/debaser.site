@@ -2,35 +2,20 @@ package debaser.shell
 
 import android.net.Uri
 
-/** What counts as "the site", in one place. The signed-in view never shows anything else at the top. */
+/**
+ * What counts as "the site", in one place. The signed-in view never shows anything else at the top.
+ * The decisions are in Rules.kt (checked on the build machine); this file only takes addresses apart with Android's
+ * own parser and hands the parts over.
+ */
 object Site {
+    private fun parts(uri: Uri): Rules.Address = Rules.Address(uri.scheme, uri.host, uri.port)
+
     /** True when [uri] comes from exactly [origin]: same scheme, same host, same port. No wildcard, no "www". */
-    fun sameOrigin(uri: Uri?, origin: String): Boolean {
-        if (uri == null) return false
-        val want = Uri.parse(origin)
-        val scheme = uri.scheme?.lowercase() ?: return false
-        val host = uri.host?.lowercase() ?: return false
-        if (scheme != want.scheme?.lowercase() || host != want.host?.lowercase()) return false
-        return port(uri) == port(want)
-    }
+    fun sameOrigin(uri: Uri?, origin: String): Boolean =
+        Rules.sameOrigin(uri?.let { parts(it) }, parts(Uri.parse(origin)))
 
-    private fun port(uri: Uri): Int = when {
-        uri.port != -1 -> uri.port
-        uri.scheme.equals("https", ignoreCase = true) -> 443
-        uri.scheme.equals("http", ignoreCase = true) -> 80
-        else -> -1
-    }
-
-    /**
-     * A path on the site, as a link or a share may name it: starts with one slash, never two (which would be
-     * another site), no backslash, no control characters. The page checks it again with its own gate
-     * (`isSiteAddress`, app/lib/notifications/links.ts); this is the shell's half.
-     */
-    fun isSitePath(path: String?): Boolean {
-        if (path == null || path.length > MAX_HREF) return false
-        if (!path.startsWith("/") || path.startsWith("//")) return false
-        return path.none { it == '\\' || it.code < 0x20 || it.code == 0x7f }
-    }
+    /** A path on the site, as a link or a share may name it (Rules.isSitePath). */
+    fun isSitePath(path: String?): Boolean = Rules.isSitePath(path)
 
     /** The path, query and fragment of a link to the live site, or null if it is not one. */
     fun pathOfLiveLink(uri: Uri?): String? {
@@ -45,11 +30,8 @@ object Site {
     }
 
     /** An address that may be handed to another app or the phone's browser: https only. */
-    fun isOutsideAddress(href: String?): Boolean {
-        if (href == null || href.length > MAX_HREF) return false
-        val u = Uri.parse(href)
-        return u.scheme.equals("https", ignoreCase = true) && !u.host.isNullOrEmpty()
-    }
+    fun isOutsideAddress(href: String?): Boolean =
+        href != null && href.length <= MAX_HREF && Rules.isOutsideAddress(parts(Uri.parse(href)), href.length)
 
-    const val MAX_HREF = 2000
+    const val MAX_HREF = Rules.MAX_HREF
 }

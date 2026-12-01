@@ -56,6 +56,7 @@ class MainActivity : Activity(), Bridge.Host {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        TestLog.start(this)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
         val look = Look.read(this)
@@ -76,7 +77,10 @@ class MainActivity : Activity(), Bridge.Host {
         }
         setUpWeb()
         bridge = Bridge(web, BuildConfig.SITE_ORIGIN, this)
-        if (!bridge.install()) Log.w(TAG, "This phone's web view has no message listener: the site runs as in a browser.")
+        if (!bridge.install()) {
+            Log.w(TAG, "This phone's web view has no message listener: the site runs as in a browser.")
+            TestLog.add("no message listener on this web view: no bridge")
+        }
         SoundKeeper.onKey = keyHandler
         hookBack()
         watchNetwork()
@@ -126,24 +130,33 @@ class MainActivity : Activity(), Bridge.Host {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 failed = false
                 bridge.pageGone()
+                TestLog.add("page loading: $url")
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!failed) asleep.hide()
+                TestLog.add("page loaded" + if (failed) " (failed, ASLEEP shown)" else "")
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) sleep(request.url.toString())
+                if (request.isForMainFrame) {
+                    TestLog.add("page error ${error.errorCode}: ${error.description}")
+                    sleep(request.url.toString())
+                }
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                if (request.isForMainFrame && response.statusCode >= 500) sleep(request.url.toString())
+                if (request.isForMainFrame && response.statusCode >= 500) {
+                    TestLog.add("page answered ${response.statusCode}")
+                    sleep(request.url.toString())
+                }
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 // The page's own process died (Android took its memory, or it crashed). This web view cannot be used
                 // again: drop it and start the screen afresh, rather than let Android close the whole app.
                 webGone = true
+                TestLog.add("the page's process went (crashed: ${detail.didCrash()}); starting the screen afresh")
                 SoundKeeper.forget()
                 root.removeView(web)
                 web.destroy()
@@ -155,6 +168,7 @@ class MainActivity : Activity(), Bridge.Host {
         web.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                 if (BuildConfig.DEBUG) Log.i(TAG, "page: ${message.message()}")
+                TestLog.add("console ${message.messageLevel()}: ${message.message()}")
                 return true
             }
         }
@@ -247,6 +261,10 @@ class MainActivity : Activity(), Bridge.Host {
 
     override fun openOutside(href: String): Boolean = outside(Uri.parse(href))
 
+    /** SEND LOG (asked only by the self-test page; the bridge refuses it in every other build). */
+    override fun sendLog(pageText: String): Boolean =
+        shareOut(getString(R.string.send_log_title), TestLog.report(this, pageText), "")
+
     private fun outside(uri: Uri): Boolean {
         val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
@@ -286,20 +304,23 @@ class MainActivity : Activity(), Bridge.Host {
 
     /** The page is asked first (it may have a sheet or window to close). If it says no, or does not answer: back a page, or out. */
     private fun back() {
-        if (asleep.shown) {
+        // The choices are Rules.backFirst and Rules.backAfter, checked on the build machine.
+        if (Rules.backFirst(asleep.shown) == Rules.Back.LEAVE) {
             leave()
             return
         }
         bridge.send("back", waitMs = 400) { closed ->
-            if (!closed) {
-                if (web.canGoBack()) web.goBack() else leave()
+            when (Rules.backAfter(closed, web.canGoBack())) {
+                Rules.Back.PAGE_BACK -> web.goBack()
+                Rules.Back.LEAVE -> leave()
+                else -> Unit
             }
         }
     }
 
     /** Out of the app. While something plays the screen is only put away, so the page (and the sound) lives on. */
     private fun leave() {
-        if (SoundKeeper.now != null) moveTaskToBack(true) else finish()
+        if (Rules.leaveKeepsAlive(SoundKeeper.now != null)) moveTaskToBack(true) else finish()
     }
 
     // ---------------------------------------------------------------- seen or not, online or not

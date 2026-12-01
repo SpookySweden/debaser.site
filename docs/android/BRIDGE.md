@@ -154,3 +154,21 @@ leave open, it is written here first, as rule 2 asks:
   answer; no answer means the shell does the plain thing itself (back a page; load the address).
 - **Who may press the lock-screen keys:** Android itself and what it trusts (the lock screen, Bluetooth, a watch),
   and the app. Any other app that tries to connect to the sound keeper is refused.
+- **Where the decisions live (2026-12-01):** every refusal above that needs no phone (the exact address, site paths,
+  outside addresses, field lengths, number fields, `playing`'s times, `haptic`'s two kinds, `share-out`'s link,
+  `open-outside`, the rate limits, the back key's choice) is in `Rules.kt`, and the build machine checks it with a
+  plain program (`gradle checkRules`, no test library; the coordinator's ruling). Bridge.kt and the screen call it.
+
+## 11. `send-log`: the TEST build only (2026-12-01, the coordinator's ruling on STAGE-1.md item 7)
+
+| `kind` | `data` | What the shell does | What it refuses |
+| --- | --- | --- | --- |
+| `send-log` | `{ text }`: the self-test page's own results, at most 8,000 characters | Opens Android's own share sheet with one plain-text report: the build, Android's and the web view's versions, the page's `text`, the shell's last 300 lines (each at most 300 characters, control characters taken out) and the last crash, if one was caught. The person picks where it goes | every build but the self-test one (`unsupported`, and not in `hello`'s `can`); `text` that is not text or is too long (`refused`); more than one a second (`busy`) |
+
+- **Why it is safe:** it exists only in the test build that points at the self-test page packed inside the app
+  (`BuildConfig.SELF_TEST`), so no web address, the live site included, can ask for it. The real build does not
+  contain the code at all (it lives in the `debug` source folder; the `release` folder has an empty stand-in).
+- **What the log holds:** the shell's own events (page loads, errors, drops, refusals), the page's console lines,
+  and a caught crash's first 4,000 characters. No address the person typed, no cookie, no sign-in, no file.
+- **Where it goes:** only where the person sends it from the share sheet. The Termux script that would catch it on
+  the phone is a separate step and waits for Luke's yes (STAGE-1.md 6.3).

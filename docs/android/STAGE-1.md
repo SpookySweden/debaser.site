@@ -95,7 +95,7 @@ Two test installs, each his own tap. **Install A** opens the self-test page pack
 opens `https://debaser.site/m` and installs over A (the same test app, updated). Neither is the real app.
 
 With **install A** (no site needed, works with SERVER off):
-1. Open it: the page reads `SHELL SELF-TEST` and, after a second, its count, `N passed, 0 failed` (22 checks are written; any FAIL line says which). This is
+1. Open it: the page reads `SHELL SELF-TEST` and, after a second, its count, `N passed, 0 failed` (25 checks are written; any FAIL line says which). This is
    the bridge's half: refusals of other addresses, embedded frames, oversized and malformed messages, floods.
 2. Tap "open a pretend sheet", then press back: the sheet closes (the page answered). Back again: out of the app.
 3. Tap the site link, then back; tap the outside link: the phone's browser opens.
@@ -127,7 +127,8 @@ over Tailscale or a new listener (a tunnel and listener change, forbidden).
 its count on screen). The test build also writes what it saw (the self-test lines, page errors, crashes it can catch)
 to a small log, and a **SEND LOG** key on the self-test page opens Android's share menu with it as text; he shares it
 to Termux, and a session reads it over ssh. That needs one small script in Termux's own folder (Termux's standard
-hook for shared files), his yes like the rest. **SEND LOG is proposed, not built.** Until it is, his words are the record.
+hook for shared files), his yes like the rest. **The app's half of SEND LOG is built (section 12); the Termux script
+is not, and waits for his yes.** Until it exists, his words are the record.
 
 Read 2026-12-01: the phone did not answer over ssh at the time (connection timed out), so whether Termux already has
 its shared folders is UNVERIFIED.
@@ -175,8 +176,8 @@ signed file without the password and goes into the Google Cloud entry (`SIGN-IN.
 | 3 | ~~Q14, the id~~ / ~~Q5, where the key lives~~ | **Answered** 2026-12-01: "site.debaser.os"; "New folder on SERVER (Recommended)" | |
 | 4 | **The route to his phone** (6.3): route 1, 2 or 3 | Before install A | Every test on his phone |
 | 5 | **Install A, then install B**: his yes for each, then his own tap. The screen-off music test rides along with A | When the coordinator has read this file | 1a's phone proofs |
-| 6 | **JUnit 4 (EPL-1.0) for the PC-side tests**, or the plain check program (6.1) | Any time; nothing waits | The PC-side guard |
-| 7 | **SEND LOG and its Termux script** (6.3) | Before install A if he wants logs back; otherwise his words are the record | Logs from his phone |
+| 6 | ~~JUnit 4 or the plain check program~~ | **Ruled by the coordinator** 2026-12-01: "NO JUnit. The plain check program with no test library." Built (section 12) | |
+| 7 | **The Termux script for SEND LOG** (6.3). The app's half is built (section 12), inert without the script | Before install A if he wants logs back; otherwise his words are the record | Logs from his phone |
 | 8 | **The Java kit and `apksigner` copied to a folder on SERVER** (6.4) | Start of 1b | Making the key, signing |
 | 9 | **Making the key** (the one command, his hands), then the USB copy | Start of 1b | The real app |
 | 10 | **The Google Cloud "Android" entry** (`SIGN-IN.md`: `site.debaser.os` and the key's fingerprint) | After item 9 | Sign-in on his phone |
@@ -185,7 +186,8 @@ signed file without the password and goes into the Google Cloud entry (`SIGN-IN.
 
 1. **DONE (section 10).** The folder; downloads 1 and 2; the app's code written.
 2. **DONE (section 11).** Downloads 3 to 6 under his licence yes; the first builds (download 7); lint clean; readback.
-3. Now: this file to the coordinator. Optionally, items 6 and 7 of section 7.
+3. **DONE (section 12).** The coordinator accepted this file (17:42Z); the PC-side guard and SEND LOG's app half
+   built; installs A and B made ready; the phone checklist (`PHONE-CHECKLIST.md`); the page's contract (`HOOKUP.md`).
 4. On items 4 and 5: install A to his phone by the route he chose; he runs 6.2's list 1 to 5; then install B, 6 and 7.
 5. Fix what he finds; each new test build is a new yes and a new tap.
 6. 1b: items 8 to 10, the account sheet, the real build signed on SERVER, the real install.
@@ -195,7 +197,8 @@ signed file without the password and goes into the Google Cloud entry (`SIGN-IN.
 Whether the Honor's own security layer (MagicOS) adds warnings beyond Android's when installing a file from outside
 the Play store. Whether Termux already has its shared folders. Whether the app runs at all on his phone: nothing has
 run anywhere yet. The tone test's count is the page's own clock; if the web view is frozen with the screen off, the
-count stops, which is the point, but it has not been tried. The plan for the PC-side tests is unbuilt.
+count stops, which is the point, but it has not been tried. The PC-side guard checks the rules, not Android's own
+address parser (it gets the parts from Java's), so a difference between the two parsers would not show on the PC.
 
 ## 10. Step 1, as done (2026-12-01)
 
@@ -318,3 +321,59 @@ plugin version, not a change to the app.
 **The PC's rules held:** before each run the script read no League match, no worker job, and enough memory. Twice
 it stopped itself (1.0 and 1.1 GB free while the PC's local AI model was loaded) and the build waited until 4.6 GB
 were free. Build times: 95, 30, 60, 41 seconds and about a minute.
+
+## 12. Step 3, as done (2026-12-01, after the coordinator accepted this file at 17:42Z)
+
+**The PC-side guard (the coordinator's ruling: "NO JUnit. The plain check program with no test library").** Every
+decision that needs no phone moved, unchanged, into `Rules.kt` (no Android parts): the one exact address, site paths,
+outside addresses, message and field lengths, number fields, `playing`'s times, `haptic`'s two kinds, `share-out`'s
+link and "nothing to share", `open-outside`, the rate limits (with the clock handed in), the back key's choice, and
+SEND LOG's cutting. `Site.kt`, `Bridge.kt` and the screen's back key now call it; Android's own address parser stays
+in `Site.kt` and hands over the parts. `RulesCheck.kt` (src/test) is a plain program: **96 checks**. `gradle
+checkRules` compiles it with the app and runs it on the PC's own Java, with only the Kotlin library the app already
+uses (already in the checksum list: nothing fetched). **Red first:** with the two-slash refusal taken out of
+`isSitePath` on purpose, run 7 failed (`FAIL path: two slashes (another site) refused`, `FAIL share: two slashes
+refused`, 94 passed, 2 failed, BUILD FAILED); restored, run 8 passed 96 of 96.
+
+**SEND LOG, the app's half, the test build only (ruling 3).** Contract first: BRIDGE.md section 11. A SEND LOG key on
+the self-test page; the `send-log` kind is answered only in the self-test build (every other build: `unsupported`,
+and not in `hello`'s list); the page's own results (8,000 characters at most) go with the shell's last 300 lines and
+the last caught crash into Android's share sheet as plain text, and he picks where. The log code is in `src/debug`;
+`src/release` has an empty stand-in. **Read back from the finished files:** the test build's code holds the crash
+file's name and 3 self-test files; the real build's holds neither (0 and 0). Three new self-test checks (25 in all):
+`hello` lists `send-log`, a `send-log` whose text is not text is refused, one over 8,000 characters is refused.
+
+**Also:** the test build is named **DEBASER TEST** under its icon (read back: `application-label:'DEBASER TEST'`),
+so he never mistakes it for the site's own home-screen icon; one compiler warning fixed (a message with no text is
+dropped before it is read).
+
+**Run 8** (`checkRules assembleDebug assembleRelease lintDebug`, self-test target): checks 96 passed, 0 failed;
+BUILD SUCCESSFUL in 42 s; Android's checker 0 errors, the same 7 warnings as section 11; no compiler warnings;
+`gradle-home` 834.0 MB (6,641 files); outside the folder unchanged. The PC held the build back three times by its own
+rules (memory twice, a worker job once) and the wait loop retried each minute.
+
+**Install A, ready on the PC (nothing sent to the phone):**
+
+| | |
+|---|---|
+| File | `G:\debaser-android\out\debaser-test-A.apk` (sent to his phone as `debaser-test-A.apk`) |
+| Size | 4,473,091 bytes |
+| sha256 | `0d25ac7f90ef36e1d1024da1dba7eb28c15b8682c85fa50abe4e945a2f3e79fe` |
+| What it is | `site.debaser.os.debug` 0.1.0-test, the self-test page, signed with the build tools' throwaway key; six permissions as section 11 |
+
+**Install B, ready on the PC (run 9, `-PdebaserTarget=live assembleDebug`, 21 s, outside the folder unchanged):**
+
+| | |
+|---|---|
+| File | `G:\debaser-android\out\debaser-test-B.apk` (sent as `debaser-test-B.apk`) |
+| Size | 4,473,091 bytes (the same size as A: only the address inside differs) |
+| sha256 | `a5523848f5ae11bd79aac1ebf521892c642bab99977403a17f5ea993c1ce426a` |
+| What it is | the same test app, opening `https://debaser.site/m`; installs over A. Read back: A's code holds the self-test address and start page, B's holds neither |
+
+The real build from run 8, unsigned and staying on the PC: `app-release-unsigned.apk`, 3,302,063 bytes, sha256
+`c68eee733de7fba29385e3666a19ae36223d18c2df29a5f54e4f3f3fb5008021`.
+
+**The phone checklist** for A's steps 1 to 5 and B's 6 and 7, in his words, 12 lines: `PHONE-CHECKLIST.md`.
+**The page's half of the bridge**, as a contract with the two hook-ups drafted: `HOOKUP.md` (nothing built in
+`app/lib/shell/` yet). One finding from reading the phone layout: its sheets already close on Android's back key
+through the browser's history, so the page needs no `back` code.

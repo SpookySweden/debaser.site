@@ -64,3 +64,17 @@ dependencies {
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.session)
 }
+
+// THE PC-SIDE GUARD (STAGE-1.md 6.1). The coordinator's ruling, 2026-12-01: "NO JUnit. The plain check program with
+// no test library." `gradle checkRules` compiles the app and src/test/kotlin/debaser/shell/RulesCheck.kt, then runs
+// that program on the build machine's own Java against the compiled Rules.kt. Nothing new is fetched: the Kotlin
+// library it needs is the one the app already uses (in gradle/verification-metadata.xml).
+val rulesRuntime = configurations.detachedConfiguration(dependencies.create("org.jetbrains.kotlin:kotlin-stdlib:2.2.10"))
+tasks.register<JavaExec>("checkRules") {
+    group = "verification"
+    description = "Runs the shell's rule checks (no phone, no test library)."
+    val compiled = listOf("compileDebugKotlin", "compileDebugUnitTestKotlin")
+    dependsOn(compiled)
+    classpath(compiled.map { name -> tasks.named(name).map { t -> t.outputs.files.filter { it.isDirectory } } }, rulesRuntime)
+    mainClass.set("debaser.shell.RulesCheckKt")
+}

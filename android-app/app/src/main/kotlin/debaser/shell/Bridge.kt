@@ -43,6 +43,8 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         fun shareOut(title: String, text: String, href: String): Boolean
         fun openOutside(href: String): Boolean
         fun haptic(kind: String)
+        /** SEND LOG (the self-test build only): the report into Android's share sheet. */
+        fun sendLog(pageText: String): Boolean
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -52,8 +54,9 @@ class Bridge(private val web: WebView, private val origin: String, private val h
     private var heldState: String? = null
     private val asked = HashMap<String, (Boolean) -> Unit>()
     private var nextId = 0
-    private val playingRate = Rate(4, 1000)
-    private val hapticRate = Rate(5, 1000)
+    private val playingRate = Rules.Rate(4, 1000) { SystemClock.elapsedRealtime() }
+    private val hapticRate = Rules.Rate(5, 1000) { SystemClock.elapsedRealtime() }
+    private val logRate = Rules.Rate(1, 1000) { SystemClock.elapsedRealtime() }
 
     /** Sets the listener up. False when this phone's web view is too old to have one: the site then works as in a browser. */
     fun install(): Boolean {
@@ -69,17 +72,17 @@ class Bridge(private val web: WebView, private val origin: String, private val h
 
     private fun arrived(message: WebMessageCompat, from: Uri, isMainFrame: Boolean, proxy: JavaScriptReplyProxy) {
         // A frame inside the page (a video player, an embed) never speaks, whatever its address.
-        if (!isMainFrame) return
-        if (!Site.sameOrigin(from, origin)) return
-        if (message.type != WebMessageCompat.TYPE_STRING) return
-        val text = message.data ?: return
-        if (text.length > MAX_MESSAGE) return
+        if (!isMainFrame) return dropped("not the top page")
+        if (!Site.sameOrigin(from, origin)) return dropped("another address")
+        if (message.type != WebMessageCompat.TYPE_STRING) return dropped("not text")
+        val text = message.data ?: return dropped("empty")
+        if (!Rules.messageFits(text)) return dropped("too long")
         val msg = try {
             JSONObject(text)
         } catch (_: JSONException) {
-            return
+            return dropped("not JSON")
         }
-        val kind = exact(msg, "kind", 40) ?: return
+        val kind = exact(msg, "kind", 40) ?: return dropped("no kind")
         val id = exact(msg, "id", 64)
 
         if (kind == "answer") {
@@ -130,13 +133,8 @@ class Bridge(private val web: WebView, private val origin: String, private val h
                 val text = d?.let { cut(it, "text", 4000) } ?: ""
                 val href = d?.let { exact(it, "href", Site.MAX_HREF) } ?: ""
                 // A site address is shared as the live site's address; anything else must be https.
-                val full = when {
-                    href.isEmpty() -> ""
-                    Site.isSitePath(href) -> BuildConfig.LIVE_ORIGIN + href
-                    Site.isOutsideAddress(href) -> href
-                    else -> null
-                }
-                if (d == null || full == null || (full.isEmpty() && text.isEmpty())) {
+                val full = Rules.shareHref(href, BuildConfig.LIVE_ORIGIN, Site::isOutsideAddress)
+                if (d == null || full == null || Rules.shareRefused(full, text)) {
                     answer(proxy, id, false, why = "refused")
                     return
                 }
@@ -145,7 +143,8 @@ class Bridge(private val web: WebView, private val origin: String, private val h
 
             "open-outside" -> {
                 val href = (data as? JSONObject)?.let { exact(it, "href", Site.MAX_HREF) }
-                if (href == null || !Site.isOutsideAddress(href) || Site.sameOrigin(Uri.parse(href), BuildConfig.LIVE_ORIGIN)) {
+                val isLive = { h: String -> Site.sameOrigin(Uri.parse(h), BuildConfig.LIVE_ORIGIN) }
+                if (href == null || !Rules.mayOpenOutside(href, Site::isOutsideAddress, isLive)) {
                     answer(proxy, id, false, why = "refused")
                     return
                 }
@@ -154,7 +153,7 @@ class Bridge(private val web: WebView, private val origin: String, private val h
 
             "haptic" -> {
                 val what = (data as? JSONObject)?.let { exact(it, "kind", 10) } ?: ""
-                if (what != "tick" && what != "thud") {
+                if (!Rules.isHapticKind(what)) {
                     answer(proxy, id, false, why = "refused")
                     return
                 }
@@ -164,6 +163,24 @@ class Bridge(private val web: WebView, private val origin: String, private val h
                 }
                 host.haptic(what)
                 answer(proxy, id, true)
+            }
+
+            // The self-test build only (BRIDGE.md section 11); every other build answers as for a kind it does not know.
+            "send-log" -> {
+                if ("send-log" !in CAN) {
+                    answer(proxy, id, false, why = "unsupported")
+                    return
+                }
+                val pageText = (data as? JSONObject)?.let { exact(it, "text", Rules.LOG_PAGE_TEXT) }
+                if (pageText == null) {
+                    answer(proxy, id, false, why = "refused")
+                    return
+                }
+                if (!logRate.allow()) {
+                    answer(proxy, id, false, why = "busy")
+                    return
+                }
+                if (host.sendLog(pageText)) answer(proxy, id, true) else answer(proxy, id, false, why = "failed")
             }
 
             // "badge" is in the contract but not built yet, so this build says so like any kind it does not know.
@@ -176,8 +193,7 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         val playing = d.opt("playing") as? Boolean ?: return null
         val seconds = number(d, "seconds") ?: 0.0
         val length = number(d, "length")
-        if (seconds < 0 || seconds > MAX_SECONDS) return null
-        if (length != null && (length <= 0 || length > MAX_SECONDS)) return null
+        if (!Rules.playingTimesOk(seconds, length)) return null
         val can = d.opt("can") as? JSONArray
         val keys = HashSet<String>()
         if (can != null) for (i in 0 until minOf(can.length(), 8)) (can.opt(i) as? String)?.let { keys.add(it) }
@@ -243,7 +259,11 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         while (held.isNotEmpty()) post(proxy, held.removeFirst())
     }
 
+    /** A message dropped without an answer; the test build's log notes why. */
+    private fun dropped(why: String) = TestLog.add("bridge dropped a message: $why")
+
     private fun answer(proxy: JavaScriptReplyProxy, id: String?, ok: Boolean, data: JSONObject? = null, why: String? = null) {
+        if (!ok) TestLog.add("bridge answered ${id ?: "(no id)"}: no, $why")
         if (id == null) return
         val out = JSONObject().put("v", VERSION).put("kind", "answer").put("id", id).put("ok", ok)
         if (data != null) out.put("data", data)
@@ -261,45 +281,18 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         }
     }
 
-    /** A text field that must be text and no longer than [max]; anything else reads as missing. */
-    private fun exact(o: JSONObject, key: String, max: Int): String? {
-        val v = o.opt(key) as? String ?: return null
-        return if (v.length <= max) v else null
-    }
-
-    /** A text field for showing: text or nothing, cut to [max]. */
-    private fun cut(o: JSONObject, key: String, max: Int): String = (o.opt(key) as? String)?.take(max) ?: ""
-
-    private fun number(o: JSONObject, key: String): Double? {
-        val d = when (val v = o.opt(key)) {
-            is Int -> v.toDouble()
-            is Long -> v.toDouble()
-            is Double -> v
-            else -> return null
-        }
-        return if (d.isNaN() || d.isInfinite()) null else d
-    }
-
-    /** No more than [most] in any [perMs]. */
-    private class Rate(private val most: Int, private val perMs: Long) {
-        private val times = ArrayDeque<Long>()
-        fun allow(): Boolean {
-            val now = SystemClock.elapsedRealtime()
-            while (times.isNotEmpty() && now - times.first() >= perMs) times.removeFirst()
-            if (times.size >= most) return false
-            times.addLast(now)
-            return true
-        }
-    }
+    // The field rules themselves are in Rules.kt, checked on the build machine.
+    private fun exact(o: JSONObject, key: String, max: Int): String? = Rules.exact(o.opt(key), max)
+    private fun cut(o: JSONObject, key: String, max: Int): String = Rules.cut(o.opt(key), max)
+    private fun number(o: JSONObject, key: String): Double? = Rules.number(o.opt(key))
 
     companion object {
         const val OBJECT = "debaserShell"
-        const val VERSION = 1
-        const val MAX_MESSAGE = 16_000
+        const val VERSION = Rules.VERSION
+        const val MAX_MESSAGE = Rules.MAX_MESSAGE
         private const val MAX_HELD = 20
-        private const val MAX_SECONDS = 360_000.0
 
         /** The page-to-shell kinds this build understands, as `hello` reports them. */
-        val CAN = listOf("hello", "playing", "share-out", "open-outside", "haptic")
+        val CAN = Rules.canList(BuildConfig.SELF_TEST && TestLog.CAN_SEND)
     }
 }

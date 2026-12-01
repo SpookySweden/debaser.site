@@ -1,0 +1,168 @@
+package debaser.shell
+
+/**
+ * Every decision of the shell that needs no phone, in one file with no Android parts, so the build machine can check
+ * it on its own Java (`gradle checkRules`, the check program in src/test/kotlin/debaser/shell/RulesCheck.kt; no test
+ * library). Site.kt, Bridge.kt and the back key call these; nothing here is a copy.
+ *
+ * Addresses arrive already taken apart by Android's own parser ([Address]); that parsing is the phone's and is not
+ * checked here.
+ */
+object Rules {
+    const val VERSION = 1
+    const val MAX_MESSAGE = 16_000
+    const val MAX_HREF = 2000
+    const val MAX_SECONDS = 360_000.0
+
+    /** An address as Android's parser gives it: scheme, host, and the port written in it (-1 when none). */
+    class Address(val scheme: String?, val host: String?, val port: Int)
+
+    private fun portOf(a: Address): Int = when {
+        a.port != -1 -> a.port
+        a.scheme.equals("https", ignoreCase = true) -> 443
+        a.scheme.equals("http", ignoreCase = true) -> 80
+        else -> -1
+    }
+
+    /** Exactly the same origin: same scheme, same host, same port. No wildcard, no "www". */
+    fun sameOrigin(a: Address?, want: Address): Boolean {
+        if (a == null) return false
+        val scheme = a.scheme?.lowercase() ?: return false
+        val host = a.host?.lowercase() ?: return false
+        if (scheme != want.scheme?.lowercase() || host != want.host?.lowercase()) return false
+        return portOf(a) == portOf(want)
+    }
+
+    /**
+     * A path on the site, as a link or a share may name it: starts with one slash, never two (which would be
+     * another site), no backslash, no control characters. The page checks it again with its own gate
+     * (`isSiteAddress`, app/lib/notifications/links.ts); this is the shell's half.
+     */
+    fun isSitePath(path: String?): Boolean {
+        if (path == null || path.length > MAX_HREF) return false
+        if (!path.startsWith("/") || path.startsWith("//")) return false
+        return path.none { it == '\\' || it.code < 0x20 || it.code == 0x7f }
+    }
+
+    /** An address that may be handed to another app or the phone's browser: https, with a host, not too long. */
+    fun isOutsideAddress(a: Address?, length: Int): Boolean =
+        a != null && length <= MAX_HREF && a.scheme.equals("https", ignoreCase = true) && !a.host.isNullOrEmpty()
+
+    // ------------------------------------------------------------------ fields of a message
+
+    /** The page-to-shell kinds a build understands, as `hello` reports them. SEND LOG only in the self-test build. */
+    fun canList(selfTest: Boolean): List<String> =
+        listOf("hello", "playing", "share-out", "open-outside", "haptic") + (if (selfTest) listOf("send-log") else emptyList())
+
+    /** A message the bridge will read at all: text, and no longer than [MAX_MESSAGE]. */
+    fun messageFits(text: String?): Boolean = text != null && text.length <= MAX_MESSAGE
+
+    /** A text field that must be text and no longer than [max]; anything else reads as missing. */
+    fun exact(v: Any?, max: Int): String? {
+        val s = v as? String ?: return null
+        return if (s.length <= max) s else null
+    }
+
+    /** A text field for showing: text or nothing, cut to [max]. */
+    fun cut(v: Any?, max: Int): String = (v as? String)?.take(max) ?: ""
+
+    /** A number field: a whole or decimal number, never NaN or infinite; anything else reads as missing. */
+    fun number(v: Any?): Double? {
+        val d = when (v) {
+            is Int -> v.toDouble()
+            is Long -> v.toDouble()
+            is Double -> v
+            else -> return null
+        }
+        return if (d.isNaN() || d.isInfinite()) null else d
+    }
+
+    /** What "playing" may say about time: not before the start, not past 100 hours, a length above zero if given. */
+    fun playingTimesOk(seconds: Double, length: Double?): Boolean {
+        if (seconds < 0 || seconds > MAX_SECONDS) return false
+        if (length != null && (length <= 0 || length > MAX_SECONDS)) return false
+        return true
+    }
+
+    fun isHapticKind(what: String?): Boolean = what == "tick" || what == "thud"
+
+    /**
+     * What a "share-out" may carry as its link: nothing, a site path (shared as the live site's address), or an
+     * outside https address. Null means refused.
+     */
+    fun shareHref(href: String, liveOrigin: String, isOutside: (String) -> Boolean): String? = when {
+        href.isEmpty() -> ""
+        isSitePath(href) -> liveOrigin + href
+        isOutside(href) -> href
+        else -> null
+    }
+
+    /** A "share-out" is refused when its link was refused, or when there is nothing at all to share. */
+    fun shareRefused(full: String?, text: String): Boolean = full == null || (full.isEmpty() && text.isEmpty())
+
+    /** Whether "open-outside" may open [href]: an outside https address that is not the site itself. */
+    fun mayOpenOutside(href: String?, isOutside: (String) -> Boolean, isLiveSite: (String) -> Boolean): Boolean =
+        href != null && isOutside(href) && !isLiveSite(href)
+
+    // ------------------------------------------------------------------ the back key
+
+    enum class Back { ASK_PAGE, NOTHING, PAGE_BACK, LEAVE }
+
+    /** First step: with ASLEEP showing there is no page to ask, so back leaves; otherwise the page is asked. */
+    fun backFirst(asleepShown: Boolean): Back = if (asleepShown) Back.LEAVE else Back.ASK_PAGE
+
+    /** After the page answered (no answer counts as no): it closed something, or back a page, or out. */
+    fun backAfter(pageClosedSomething: Boolean, canGoBack: Boolean): Back = when {
+        pageClosedSomething -> Back.NOTHING
+        canGoBack -> Back.PAGE_BACK
+        else -> Back.LEAVE
+    }
+
+    /** Leaving while something is loaded in the player only puts the screen away, so the sound lives on. */
+    fun leaveKeepsAlive(somethingLoaded: Boolean): Boolean = somethingLoaded
+
+    // ------------------------------------------------------------------ the test build's log (SEND LOG)
+
+    const val LOG_LINES = 300
+    const val LOG_LINE = 300
+    const val LOG_PAGE_TEXT = 8000
+    const val LOG_CRASH = 4000
+
+    /** One log line: control characters (new lines too) become spaces, then cut to [LOG_LINE]. */
+    fun logLine(s: String): String =
+        s.map { if (it.code < 0x20 || it.code == 0x7f) ' ' else it }.joinToString("").take(LOG_LINE)
+
+    /** The last [most] lines, oldest first. */
+    class LogRing(private val most: Int = LOG_LINES) {
+        private val lines = ArrayDeque<String>()
+        fun add(s: String) {
+            if (lines.size >= most) lines.removeFirst()
+            lines.addLast(logLine(s))
+        }
+        fun all(): List<String> = lines.toList()
+    }
+
+    /** The report SEND LOG hands to the share sheet. Every part is cut, so the whole stays small. */
+    fun logReport(about: List<String>, pageText: String, lines: List<String>, crash: String?): String = buildString {
+        append("DEBASER TEST BUILD LOG\n")
+        about.forEach { append(logLine(it)).append('\n') }
+        append("\n-- THE PAGE SAYS --\n").append(pageText.take(LOG_PAGE_TEXT)).append('\n')
+        append("\n-- THE SHELL (last ").append(lines.size).append(" lines) --\n")
+        lines.takeLast(LOG_LINES).forEach { append(logLine(it)).append('\n') }
+        append("\n-- LAST CRASH --\n").append(crash?.take(LOG_CRASH) ?: "none caught").append('\n')
+    }
+
+    // ------------------------------------------------------------------ limits
+
+    /** No more than [most] in any [perMs], by [clock] (milliseconds). */
+    class Rate(private val most: Int, private val perMs: Long, private val clock: () -> Long) {
+        private val times = ArrayDeque<Long>()
+        fun allow(): Boolean {
+            val now = clock()
+            while (times.isNotEmpty() && now - times.first() >= perMs) times.removeFirst()
+            if (times.size >= most) return false
+            times.addLast(now)
+            return true
+        }
+    }
+}

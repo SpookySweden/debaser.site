@@ -359,3 +359,60 @@ The full model for the security reading and the plan. The gaming PC for every do
 about five minutes of work in all), waiting its turn on the memory rule twice. Android's own tools for every proof
 (aapt2, apksigner, lint, Gradle's checksum check). No agent, no free model (the code and the licences are read line
 by line here), no site check: nothing the site builds changed.
+
+## Stretch 7, 2026-12-01: STAGE-1 accepted; the PC-side guard, SEND LOG's app half, installs A and B ready
+
+### The go, and whose words
+The coordinator, 17:42Z: "STAGE-1.md at 933c4fb6 read in full and ACCEPTED". Its rulings: "Item 6 (PC-side tests): NO
+JUnit. The plain check program with no test library. Mine, no question to Luke."; the build-tool-only licences of
+section 11 accepted as build tools; "Item 7 (SEND LOG): build the APP's half now in the test build only"; "Nothing
+reaches his phone until I relay his own words." And Luke's, relayed: "keep full speed work, ramp up wherever possible
+too". None of it is his approval of an install.
+
+### What was discovered
+- The phone layout's sheets add a history step each and close on back (`usePhoneSheet`), so the shell's plain "back
+  a page" already closes them: the page needs no `back` code (HOOKUP.md section 3).
+- The gaming PC's free memory still swings (2.1 to 5.4 GB) and the worker lane runs jobs there: the build stopped
+  itself three times and the wait loop now waits out League, a job or memory alike (exit 20, 21, 22).
+
+### What was implemented
+- `Rules.kt` (no Android parts) holds every decision that needs no phone; `Site.kt`, `Bridge.kt` and the back key
+  call it. `RulesCheck.kt`, 96 checks, run by `gradle checkRules` on the PC's own Java; red first (2 FAILs with the
+  two-slash rule taken out), then 96 of 96.
+- SEND LOG's app half (BRIDGE.md section 11 first): the self-test page's key, the `send-log` kind answered only in the
+  self-test build, the log code in `src/debug` with an empty stand-in in `src/release`; three new self-test checks.
+- The test build is named DEBASER TEST under its icon.
+- Installs A and B built and read back (STAGE-1 section 12); the checklist for him (`PHONE-CHECKLIST.md`); the page's
+  half of the bridge as a contract with both hook-ups drafted (`HOOKUP.md`).
+
+### What was changed
+`android-app/` (Rules.kt new; Site.kt, Bridge.kt, MainActivity.kt; TestLog.kt in debug and release; RulesCheck.kt;
+the self-test page; strings; build.gradle.kts's `checkRules`; README), `docs/android/` (BRIDGE.md 10 and 11,
+STAGE-1.md 6, 7, 8, 9, 12, HOOKUP.md, PHONE-CHECKLIST.md, this record), the STATE line. No site code; nothing in
+another lane's file; nothing on any phone; nothing copied to SERVER.
+
+### What remains incomplete
+- Nothing has run on a phone. Installs A and B wait for his yes, relayed by the coordinator; then the 12-line list.
+- The Termux script that catches SEND LOG on his phone waits for his yes.
+- `app/lib/shell/` itself (HOOKUP.md is its contract), then the two hook-up notes once it is on `main`.
+- 1b: items 8 to 10 of STAGE-1 section 7.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| The rules moved into one Android-free file rather than copied into the checks | A check of a copy can pass while the real code is wrong; this way the checks run the very code the app runs |
+| SEND LOG lives in the `debug` source folder with a stand-in in `release` | The real build then cannot contain it at all, rather than containing it switched off |
+| `send-log` answered only in the self-test build | No web address, the live site included, can ask a test build for its log |
+| The page gets no `back` hook | History back already closes the phone layout's sheets; one mechanism, not two |
+| The test build named DEBASER TEST | The site's home-screen icon is also called DEBASER |
+
+### How to run and test the application
+`sh android-app/tools/pc/send-build.sh <run> selftest "checkRules assembleDebug assembleRelease lintDebug"` from the
+repo on SERVER (exit 20/21/22 = not now; a wait loop retries each minute). Install B:
+`... <run> live "assembleDebug"`. On his phone, after his yes: `PHONE-CHECKLIST.md`.
+
+### What was used
+The full model for the design and the security reading. The gaming PC for four build steps (checks, red-first, the
+full build, install B: about two minutes of work), each behind the three tests. Android's own tools for the readback.
+No agent, no free model (the rules and the bridge are security code read line by line), no site check: nothing the
+site builds changed.

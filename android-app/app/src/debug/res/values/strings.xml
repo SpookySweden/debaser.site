@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TEST build's name under its icon, so it is never mistaken for the real app or the site's home-screen icon. -->
+<resources>
+    <string name="app_name">DEBASER TEST</string>
+</resources>

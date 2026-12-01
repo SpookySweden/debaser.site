@@ -37,6 +37,7 @@
   <button id="b-open">open outside</button>
   <button id="b-buzz">buzz</button>
   <button id="b-sheet">open a pretend sheet (back closes it)</button>
+  <button id="b-log">SEND LOG (the share sheet; pick where it goes)</button>
 </p>
 <div id="log"></div>
 
@@ -151,6 +152,10 @@
     result('hello-answered', !!hello && hello.ok === true && typeof hello.data.shell === 'string' && Array.isArray(hello.data.can),
       hello ? 'shell ' + hello.data.shell + ', can ' + hello.data.can.join(' ') : 'no answer');
 
+    result('hello-lists-send-log', !!hello && Array.isArray(hello.data.can) && hello.data.can.indexOf('send-log') >= 0);
+    result('send-log-not-text-refused', refused(await ask('send-log', { text: 5 }), 'refused'));
+    result('send-log-too-long-refused', refused(await ask('send-log', { text: new Array(8002).join('x') }), 'refused'));
+
     result('unknown-kind-unsupported', refused(await ask('make-me-a-sandwich', {}), 'unsupported'));
     result('newer-version-unsupported', refused(await ask('hello', { page: 2 }, { v: 2 }), 'unsupported'));
     result('badge-not-built-unsupported', refused(await ask('badge', { count: 3 }), 'unsupported'));
@@ -239,6 +244,14 @@
   press('b-open', function () { ask('open-outside', { href: 'https://example.com/' }).then(show('open-outside')); });
   press('b-buzz', function () { ask('haptic', { kind: 'thud' }).then(show('haptic')); });
   press('b-sheet', function () { sheets += 1; say('pretend sheets open: ' + sheets); });
+  // SEND LOG: the page's own results go with the shell's log into Android's share sheet (BRIDGE.md section 11).
+  press('b-log', function () {
+    var lines = [document.getElementById('sum').textContent];
+    var items = document.getElementById('out').children;
+    for (var k = 0; k < items.length; k += 1) lines.push((items[k].className === 'pass' ? 'PASS ' : 'FAIL ') + items[k].textContent);
+    lines.push('', document.getElementById('log').textContent);
+    ask('send-log', { text: lines.join('\n').slice(0, 8000) }, { ms: 2000 }).then(show('send-log'));
+  });
 
   run();
 })();

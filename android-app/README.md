@@ -55,7 +55,16 @@ himself (`docs/android/STAGE-1.md` 6.4).
 
 There is no pretend phone (his choice, 2026-12-01: "Use my phone over Wi-Fi"): the sessions prove what can be proved
 on the PC (the build, Android's checker `lintDebug`, the finished file read back), and the test build is then tried on
-his phone, installed by his own tap. The self-test page has a "play a quiet tone" key for the screen-off music test.
+his phone, installed by his own tap. The self-test page has a "play a quiet tone" key for the screen-off music test,
+and a SEND LOG key that opens Android's share menu with the test build's log (BRIDGE.md section 11; the log code is
+in `src/debug/kotlin`, and `src/release/kotlin` has an empty stand-in, so the real build holds none of it). The test
+build is named DEBASER TEST under its icon.
+
+**The PC-side guard:** every decision the shell makes that needs no phone (refused addresses, field lengths, the
+rate limits, the back key's choice, SEND LOG's cutting) is in `src/main/kotlin/debaser/shell/Rules.kt`, with no
+Android parts. `gradle checkRules` runs `src/test/kotlin/debaser/shell/RulesCheck.kt`, a plain program with no test
+library (the coordinator's ruling, 2026-12-01), on the PC's own Java: one PASS or FAIL line per check, and any FAIL
+fails the step. Put `checkRules` first in every build's task list.
 
 ## How it is built (on the gaming PC, in `G:\debaser-android\`)
 
@@ -67,8 +76,8 @@ his phone, installed by his own tap. The self-test page has a "play a quiet tone
    in `G:\debaser-android\src`. The test build lands in `app\build\outputs\apk\debug\`, the unsigned real one in
    `app\build\outputs\apk\release\`.
 
-All of that in one command from SERVER: `sh android-app/tools/pc/send-build.sh <run> selftest "assembleDebug
-assembleRelease lintDebug"`. Also in `tools/pc/`: `build.ps1` (runs on the PC; stops itself during a League match,
+All of that in one command from SERVER: `sh android-app/tools/pc/send-build.sh <run> selftest "checkRules
+assembleDebug assembleRelease lintDebug"` (exit 20, 21 or 22 means "not now": League, a worker job, or memory). Also in `tools/pc/`: `build.ps1` (runs on the PC; stops itself during a League match,
 while the worker lane has a job, or with too little free memory, and lists anything changed outside the folder),
 `readback.ps1` (what the finished files ask for, which key signed them, every library's licence), `redfirst.ps1`
 (proves the checksum list is enforced: one wrong checksum must fail the build), and `fetch-step1.ps1`,

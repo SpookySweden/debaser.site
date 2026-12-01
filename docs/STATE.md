@@ -112,9 +112,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   phone's account sheet), then chose no emulator ("Use my phone over Wi-Fi"), the id `site.debaser.os` and his key in
   a new folder on SERVER. The stage 1 plan is `docs/android/STAGE-1.md`. Steps 1 and 2 are done: the build tools in
   `G:\debaser-android\` on the gaming PC (every download checked against its publisher; Google's licence accepted on
-  his yes), and the app in `android-app/` **builds** there (a test copy and an unsigned real copy). **It has not run
-  anywhere and nothing is on any phone.** Waits on Luke (STAGE-1.md section 7): how a test copy reaches his phone,
-  his yes and tap for each install, then for the real app his key (one command on SERVER) and one Google Cloud entry.
+  his yes), and the app in `android-app/` **builds** there (a test copy and an unsigned real copy). Step 3: the
+  coordinator accepted the plan; the app's rules are checked on the PC (96 checks, `gradle checkRules`), the test copy
+  has a SEND LOG key, and two test installs (A, the self-test; B, the live site) are built and waiting with a 12-line
+  list for him (`docs/android/PHONE-CHECKLIST.md`). **It has not run anywhere and nothing is on any phone.** Waits on
+  Luke (STAGE-1.md section 7): how a test copy reaches his phone, his yes and tap for each install, then for the real
+  app his key (one command on SERVER) and one Google Cloud entry.
   The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
