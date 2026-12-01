@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { CONSTITUTIONS, constitutionState, subscribeToConstitution, type ConstitutionId } from '../lib/ui/constitution-slot';
+import {
+  CONSTITUTIONS,
+  constitutionFallback,
+  constitutionState,
+  subscribeToConstitution,
+  subscribeToConstitutionFallback,
+  wornConstitution,
+  type ConstitutionId,
+} from '../lib/ui/constitution-slot';
 import { KEY_FOCUS } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 
@@ -21,13 +29,17 @@ export default function SpecimenConstitutions() {
   // <html>, so the try-on ends and the filled row follows what the page wears (code review, step 4).
   useEffect(() => subscribeToConstitution(() => setTried(null)), []);
 
+  // A contrast theme switched on or off: the shell puts the saved choice back, so the try-on is put on again (code review,
+  // step 5).
+  const fallback = useSyncExternalStore(subscribeToConstitutionFallback, constitutionFallback, () => null);
+
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.constitution = worn;
+    root.dataset.constitution = wornConstitution(worn);
     return () => {
-      root.dataset.constitution = constitutionState().id;
+      root.dataset.constitution = wornConstitution(constitutionState().id);
     };
-  }, [worn]);
+  }, [worn, fallback]);
 
   return (
     <div className="space-y-2">

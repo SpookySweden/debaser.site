@@ -29,6 +29,9 @@ const BACKDROP = arg('--backdrop', 'fluid');
 const SHOTS = arg('--shots', 'Temp/browse/constitution');
 const SETTING = !args.includes('--no-setting');
 const DRAG = args.includes('--drag');
+const CLOSEUP = args.includes('--closeup');
+/** The --closeup crops: { style, theme, png }. */
+const closeups = [];
 /** ORIGINAL's frames a second while ARCADE is dragged: the pace every other material is held to. */
 let originalDrag = null;
 /** Each theme's focus rings under ORIGINAL, which every material must match. */
@@ -149,6 +152,119 @@ async function specimen(browser) {
 }
 
 /** One screen pixel as drawn (the screenshot read back through a canvas): [r, g, b]. */
+/**
+ * The previews and the fallbacks (step 5): each CONSTITUTION row has a small frame made of its material in the theme on
+ * now; they are built after the window shows (opening is not held up), follow a theme press, and look different from
+ * each other; a contrast theme (forced colours) puts ORIGINAL on with the choice kept and says why; 390 wide nothing
+ * scrolls sideways.
+ */
+async function previews(browser) {
+  console.log('the previews');
+  const { context, page } = await newPage(browser, { theme: THEMES[0], style: 'glass' });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('button[aria-label="Profile settings"]', { timeout: 120000 });
+  await page.waitForTimeout(1500);
+  // Long tasks (anything holding the page over 50 ms) from the press that opens PREFERENCES until the previews are in.
+  // And the moment the section appears and the moment the first preview frame does, seen by the page itself.
+  await page.evaluate(() => {
+    window.__long = [];
+    window.__seen = {};
+    new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((entry) => Math.round(entry.duration)))).observe({ type: 'longtask' });
+    new MutationObserver(() => {
+      const now = performance.now();
+      if (window.__seen.section === undefined && document.querySelector('[data-constitution-section]')) window.__seen.section = now;
+      if (window.__seen.frame === undefined && document.querySelector('[data-constitution-preview] iframe')) window.__seen.frame = now;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const pressed = Date.now();
+  await openPreferences(page);
+  const shown = Date.now() - pressed;
+  await page.waitForFunction(() => {
+    const frames = [...document.querySelectorAll('[data-constitution-preview] iframe')];
+    // Visible only once loaded and given the page's colours (ConstitutionPreview's `ready`).
+    return frames.length === 8 && frames.every((frame) => getComputedStyle(frame).visibility === 'visible' && frame.contentDocument?.body?.firstElementChild);
+  }, null, { timeout: 30000 });
+  const ready = Date.now() - pressed;
+  const { long, seen } = await page.evaluate(() => ({ long: window.__long, seen: window.__seen }));
+  const after = Math.round(seen.frame - seen.section);
+  step(after > 0, `the window is drawn first, the previews after it (first preview ${after} ms after the window; window in ${shown} ms)`);
+  step(long.every((duration) => duration < 100), `opening holds the page up for no long stretch (long tasks: ${long.length === 0 ? 'none' : long.join(', ') + ' ms'}; all 8 previews in ${ready} ms)`);
+
+  const read = () => page.evaluate(() => ({
+    style: document.documentElement.getAttribute('style'),
+    frames: [...document.querySelectorAll('[data-constitution-preview]')].map((box) => ({
+      id: box.getAttribute('data-constitution-preview'),
+      worn: box.querySelector('iframe')?.contentDocument?.documentElement.getAttribute('data-constitution'),
+      style: box.querySelector('iframe')?.contentDocument?.documentElement.getAttribute('style'),
+      hidden: box.getAttribute('aria-hidden'),
+      tab: box.querySelector('iframe')?.tabIndex,
+      sandbox: box.querySelector('iframe')?.getAttribute('sandbox'),
+      // What is behind the tiny window: the desk's tile pattern, not the black a moving background leaves on <body>.
+      tile: (() => {
+        const doc = box.querySelector('iframe')?.contentDocument;
+        const desk = doc?.querySelector('.desktop-tile');
+        return desk ? getComputedStyle(desk).backgroundImage : 'none';
+      })(),
+      visible: box.querySelector('iframe') !== null && getComputedStyle(box.querySelector('iframe')).visibility === 'visible',
+    })),
+  }));
+  let now = await read();
+  step(now.frames.every((frame) => frame.tile !== 'none' && frame.visible), `each preview shows the desk's tile behind its window (backdrop ${BACKDROP}) and is visible`);
+  step(now.frames.every((frame) => frame.worn === frame.id), `each preview is made of its own material (${now.frames.map((frame) => frame.worn).join(', ')})`);
+  step(now.frames.every((frame) => frame.style === now.style), 'each is in the theme that is on (the page\'s colours copied across)');
+  step(now.frames.every((frame) => frame.hidden === 'true' && frame.tab === -1 && frame.sandbox === 'allow-same-origin'), 'out of the keyboard\'s and screen reader\'s way, no script inside');
+  const pictures = [];
+  for (const box of await page.$$('[data-constitution-preview]')) pictures.push((await box.screenshot()).toString('base64'));
+  step(new Set(pictures).size === 8, `the eight previews look different from each other (${new Set(pictures).size} distinct)`);
+  await shoot(page.locator('[data-constitution-section]'), `previews-${THEMES[0]}`);
+
+  // A theme press recolours them all.
+  await page.click('[data-theme-section] button[aria-pressed="false"]');
+  await page.waitForTimeout(400);
+  const before = now.style;
+  now = await read();
+  step(now.style !== before && now.frames.every((frame) => frame.style === now.style), 'pressing another theme recolours every preview');
+  await shoot(page.locator('[data-constitution-section]'), 'previews-next-theme');
+
+  // A contrast theme: ORIGINAL on <html>, the choice kept, PREFERENCES says why, no previews.
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.waitForTimeout(400);
+  const contrast = await page.evaluate(() => ({
+    root: document.documentElement.getAttribute('data-constitution'),
+    saved: localStorage.getItem('debaser.site.constitution.v1'),
+    note: document.querySelector('[data-constitution-fallback]')?.getAttribute('data-constitution-fallback') ?? null,
+    previews: document.querySelectorAll('[data-constitution-preview]').length,
+  }));
+  step(contrast.root === 'original' && contrast.saved === 'glass', `a contrast theme wears ORIGINAL, the choice kept (${contrast.root}, saved ${contrast.saved})`);
+  step(contrast.note === 'contrast' && contrast.previews === 0, `PREFERENCES says why and draws no previews (${contrast.note}, ${contrast.previews})`);
+  await page.emulateMedia({ forcedColors: 'none' });
+  await page.waitForTimeout(400);
+  const back = await page.evaluate(() => document.documentElement.getAttribute('data-constitution'));
+  step(back === 'glass', `switched off again, the choice comes back at once (${back})`);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const painted = await page.evaluate(() => document.documentElement.getAttribute('data-constitution'));
+  step(painted === 'original', `a page opened with a contrast theme on paints ORIGINAL from the start (${painted})`);
+  await page.emulateMedia({ forcedColors: 'none' });
+
+  // 390 wide, PREFERENCES open: nothing scrolls sideways. Opened at desktop width (the profile key folds away on a
+  // phone), then narrowed.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('button[aria-label="Profile settings"]', { timeout: 120000 });
+  await page.waitForTimeout(1000);
+  // PREFERENCES may still be open from before the reload (it stays open across pages).
+  if ((await page.$('[data-constitution-section]')) === null) await openPreferences(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(800);
+  const narrow = await page.evaluate(() => ({
+    wide: document.scrollingElement.scrollWidth,
+    open: document.querySelector('[data-constitution-section]') !== null,
+  }));
+  step(narrow.wide <= 390, `390 wide (PREFERENCES ${narrow.open ? 'open' : 'closed by the narrow screen'}), nothing scrolls sideways (${narrow.wide})`);
+  await context.close();
+}
+
 async function pixel(page, x, y) {
   const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
   return page.evaluate(async (b64) => {
@@ -393,6 +509,9 @@ async function shots(browser) {
       step(root[0] === style, `${style} x ${theme}: <html> carries it (${root[0]})`);
       await material(page, style, theme);
       await shoot(page, `${style}-${theme}-desktop`);
+      // --closeup: the board's top-left at full size (the moving background, the page window's corner, the module keys,
+      // a filled key and the search field), for a sheet Luke can read on a phone.
+      if (CLOSEUP) closeups.push({ style, theme, png: await page.screenshot({ clip: { x: 0, y: 0, width: 720, height: 400 } }) });
       await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(4000);
       // A field's ring (the board has none open): MEDIA's catalogue search, the house's field (`FIELD`, a `.frame` box).
@@ -435,6 +554,21 @@ async function shots(browser) {
   }
 }
 
+/** The close-up sheet: one crop per material and theme at full size, a theme per column, a material per row. */
+async function closeupSheet(browser) {
+  const labels = { original: 'ORIGINAL', glass: 'LIQUID GLASS', dithered: 'DITHERED', bevel: 'BEVEL', phosphor: 'PHOSPHOR', blueprint: 'BLUEPRINT', riso: 'RISOGRAPH', plastic: 'SOFT PLASTIC' };
+  const figures = STYLES.flatMap((style) => THEMES.map((theme) => closeups.find((shot) => shot.style === style && shot.theme === theme)))
+    .filter(Boolean)
+    .map((shot) => `<figure><figcaption>${labels[shot.style] ?? shot.style} :: ${shot.theme.toUpperCase()}</figcaption><img src="data:image/png;base64,${shot.png.toString('base64')}"></figure>`)
+    .join('');
+  const page = await browser.newPage({ viewport: { width: 32 + THEMES.length * 736, height: 800 } });
+  // Plain CSS for a working picture, not the site: no tokens here.
+  await page.setContent(`<!doctype html><style>body{margin:0;padding:16px;background:#222;color:#eee;font:22px monospace}h1{font-size:26px;margin:0 0 12px}.g{display:grid;grid-template-columns:repeat(${THEMES.length},720px);gap:16px}figure{margin:0}figcaption{padding:4px 0 6px}img{width:720px;display:block;border:1px solid #555}</style><h1>${TITLE}</h1><div class="g">${figures}</div>`, { waitUntil: 'load' });
+  writeFileSync(`${SHOTS}/closeup.png`, await page.screenshot({ fullPage: true }));
+  await page.close();
+  console.log(`  close-up sheet ${SHOTS}/closeup.png (${closeups.length} crops)`);
+}
+
 /** The contact sheet: every shot in a labelled grid, two screens per theme across, one style per row. */
 async function sheet(browser) {
   const columns = THEMES.length * 2;
@@ -453,8 +587,10 @@ async function sheet(browser) {
   try {
     if (SETTING) await setting(browser);
     if (args.includes('--specimen')) await specimen(browser);
-    if (STYLES.length > 0 && SHOTS !== 'none') await shots(browser);
+    if (args.includes('--previews')) await previews(browser);
+    if (STYLES.length > 0 && SHOTS !== 'none' && !args.includes('--no-board')) await shots(browser);
     if (taken.length > 0) await sheet(browser);
+    if (closeups.length > 0) await closeupSheet(browser);
   } finally {
     await browser.close();
   }

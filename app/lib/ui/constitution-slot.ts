@@ -62,14 +62,63 @@ function readStored(): ConstitutionId {
   }
 }
 
+/**
+ * Why this browser wears ORIGINAL whatever is chosen, or null when it can wear any (SPEC-constitution.md, step 5):
+ * - `contrast`: the system's own high-contrast colours are on (Windows' contrast themes, `forced-colors`); the browser
+ *   repaints every colour then, and a material's sheens, patterns and see-through fills would only get in its way;
+ * - `colours`: the browser can't mix colours (`color-mix`, which every material is made from: older Safari and Firefox),
+ *   so a material would lose its fills and leave words on nothing.
+ * The choice itself is kept and comes back on a browser that can.
+ */
+export type ConstitutionFallback = 'contrast' | 'colours';
+
+/** The colour mix every material leans on, as the browser is asked whether it understands it. */
+const MIX_PROBE = 'color-mix(in srgb, red 50%, transparent)';
+const CONTRAST_QUERY = '(forced-colors: active)';
+
+export function constitutionFallback(): ConstitutionFallback | null {
+  try {
+    if (window.matchMedia?.(CONTRAST_QUERY).matches) return 'contrast';
+    if (!window.CSS?.supports?.('color', MIX_PROBE)) return 'colours';
+    return null;
+  } catch {
+    return 'colours';
+  }
+}
+
+/** Draws from `constitutionFallback`: the listener fires when a contrast theme is switched on or off. */
+export function subscribeToConstitutionFallback(listener: () => void): () => void {
+  let query: MediaQueryList | null = null;
+  try {
+    query = window.matchMedia?.(CONTRAST_QUERY) ?? null;
+  } catch {
+    query = null;
+  }
+  query?.addEventListener?.('change', listener);
+  return () => query?.removeEventListener?.('change', listener);
+}
+
+/** What `<html>` wears for a choice: the choice, or ORIGINAL where this browser can't wear it. */
+export function wornConstitution(id: ConstitutionId): ConstitutionId {
+  return constitutionFallback() === null ? id : DEFAULT_CONSTITUTION;
+}
+
 /** Puts the stored constitution on the document and applies every later write, as `initCursor` does. */
 export function initConstitution(root: HTMLElement = document.documentElement): () => void {
   const apply = () => {
-    root.dataset.constitution = slot.state().id;
+    root.dataset.constitution = wornConstitution(slot.state().id);
   };
 
   apply();
   const unsubscribe = slot.subscribe(apply);
+  // A contrast theme switched on or off while the page is open.
+  let contrast: MediaQueryList | null = null;
+  try {
+    contrast = window.matchMedia?.(CONTRAST_QUERY) ?? null;
+  } catch {
+    contrast = null;
+  }
+  contrast?.addEventListener?.('change', apply);
   // The account's choice, written into storage on sign-in (as the cursor's and the theme's are).
   const unsubscribeAccount = subscribeToAccountSettings(() => slot.set({ id: readStored() }));
   slot.set({ id: readStored() });
@@ -77,6 +126,7 @@ export function initConstitution(root: HTMLElement = document.documentElement): 
   return () => {
     unsubscribe();
     unsubscribeAccount();
+    contrast?.removeEventListener?.('change', apply);
   };
 }
 
@@ -96,7 +146,8 @@ export function setConstitution(id: ConstitutionId): void {
 
 /**
  * The stored constitution, as JavaScript for `<head>`, so the first paint is already made of it (a glass window that
- * flashed paper first would read as a glitch). An unknown or missing choice writes the default.
+ * flashed paper first would read as a glitch). An unknown or missing choice writes the default, and so does a browser
+ * that can't wear one (`constitutionFallback`).
  */
 export function constitutionBootScript(): string {
   return [
@@ -104,7 +155,9 @@ export function constitutionBootScript(): string {
     JSON.stringify(DEFAULT_CONSTITUTION),
     ';try{',
     `var c=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});`,
-    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0)b=c;`,
+    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0`,
+    `&&!(window.matchMedia&&matchMedia(${JSON.stringify(CONTRAST_QUERY)}).matches)`,
+    `&&window.CSS&&CSS.supports&&CSS.supports("color",${JSON.stringify(MIX_PROBE)}))b=c;`,
     '}catch(e){}',
     'document.documentElement.setAttribute("data-constitution",b);',
     '})();',

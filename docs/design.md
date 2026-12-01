@@ -209,9 +209,17 @@ No Win95 bevels anywhere - not on windows, not on buttons, not on the scrollbar.
     on the page is stepped past. The trail is this tab's memory, 100 steps long; after a reload the arrows are
     plain back and forward. A new step after an undo clears redo. `Temp/check-undo-trail.cjs`.
 
+## Constitutions (SPEC-constitution.md, 2026-12-01)
+The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES
+(LIQUID GLASS, DITHERED, BEVEL, PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC); the theme still picks the colours and the
+background still shows. Design for ORIGINAL and build from the house pieces (`.frame`, `.key`, `FIELD`, `KEY_FOCUS`,
+`data-surface`): a component made of them is drawn in every material for free, and one that draws its own border,
+shadow or fill is not. Words on a see-through surface still keep 4.5:1 over the worst background. How to change one:
+`docs/theming.md`, "Constitutions".
+
 ## Readability floors
 - Text contrast 4.5:1 or better in both themes (`check-themes` holds the token pairs; `npm run contrast`
-  measures a real page in both themes).
+  measures a real page in both themes; `--constitution all` reads it in every material too).
 - Phone tap targets 44px or more. Every screen works at 390px with no sideways scroll.
 
 ## Checking visual work

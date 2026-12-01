@@ -26,8 +26,15 @@ const fresh = (file) => {
 };
 
 const stored = new Map();
+/** What the fake browser answers (step 5's fallbacks): can it mix colours, is a contrast theme on. */
+const browser = { mixes: true, contrast: false };
+const asked = {
+  CSS: { supports: (property, value) => property === 'color' && value.startsWith('color-mix(') && browser.mixes },
+  matchMedia: (query) => ({ matches: query === '(forced-colors: active)' && browser.contrast, addEventListener() {}, removeEventListener() {} }),
+};
 const install = (throws = false) => {
   global.window = {
+    ...asked,
     localStorage: {
       getItem: (k) => {
         if (throws) throw new Error('blocked');
@@ -47,7 +54,9 @@ const root = () => ({ dataset: {} });
 
 function boot(script, throws = false) {
   const attrs = {};
-  vm.runInNewContext(script, {
+  const context = {
+    CSS: asked.CSS,
+    matchMedia: asked.matchMedia,
     localStorage: {
       getItem: (k) => {
         if (throws) throw new Error('blocked');
@@ -55,7 +64,9 @@ function boot(script, throws = false) {
       },
     },
     document: { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } },
-  });
+  };
+  context.window = context;
+  vm.runInNewContext(script, context);
   return attrs['data-constitution'];
 }
 
@@ -301,6 +312,47 @@ install();
   }
   assert.ok(worst.ratio >= 4.5, `LIQUID GLASS keeps 4.5:1 in every theme over any background (worst ${worst.ratio.toFixed(2)}, ${worst.at})`);
   console.log(`  glass      : ${THEMES.length} themes keep 4.5:1 over black and white, sheen or not (worst ${worst.ratio.toFixed(2)}, ${worst.at})`);
+}
+
+/* 8. a browser that can't wear one wears ORIGINAL, and keeps the choice (step 5) */
+{
+  install();
+  stored.set('debaser.site.constitution.v1', 'glass');
+  for (const [what, set] of [
+    ['a contrast theme is on', () => (browser.contrast = true)],
+    ["the browser can't mix colours", () => (browser.mixes = false)],
+  ]) {
+    set();
+    const c = fresh('lib/ui/constitution-slot.js');
+    const doc = root();
+    c.initConstitution(doc);
+    assert.equal(doc.dataset.constitution, 'original', `${what}: <html> wears ORIGINAL`);
+    assert.equal(boot(c.constitutionBootScript()), 'original', `${what}: so does the first paint`);
+    assert.equal(c.constitutionState().id, 'glass', `${what}: the choice is kept`);
+    assert.notEqual(c.constitutionFallback(), null, `${what}: and PREFERENCES is told why`);
+    browser.contrast = false;
+    browser.mixes = true;
+  }
+  const c = fresh('lib/ui/constitution-slot.js');
+  const doc = root();
+  c.initConstitution(doc);
+  assert.equal(doc.dataset.constitution, 'glass', 'a browser that can wears the choice again');
+  assert.equal(boot(c.constitutionBootScript()), 'glass', 'from the first paint');
+  stored.clear();
+  const prefs = fs.readFileSync('app/components/PreferencesWindow.tsx', 'utf8');
+  assert.match(prefs, /data-constitution-fallback={fallback}/, 'PREFERENCES says why ORIGINAL is showing');
+  // The previews: one per row, a frame that runs no script and is out of the keyboard's and the reader's way.
+  assert.match(prefs, /<ConstitutionPreview id={constitution.id}/, 'every row has its preview');
+  // Read without its commentary, which talks about what the frame is not allowed.
+  const preview = fs
+    .readFileSync('app/components/ConstitutionPreview.tsx', 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  assert.match(preview, /sandbox="allow-same-origin"/, 'the preview frame is sandboxed');
+  assert.doesNotMatch(preview, /allow-scripts/, 'and runs no script');
+  assert.match(preview, /aria-hidden="true"/, 'it is hidden from screen readers');
+  assert.match(preview, /tabIndex={-1}/, 'and from the keyboard');
+  console.log('  fallbacks  : a contrast theme or no colour mixing wears ORIGINAL from the first paint, choice kept; previews sandboxed');
 }
 
 console.log('constitution: ORIGINAL by default and no rule of its own; a choice is on <html>, remembered and synced; the setting is above THEME');

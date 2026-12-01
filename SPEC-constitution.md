@@ -67,6 +67,13 @@ icon or picture (`.claude/rules/art.md`). Colours always come from the theme in 
   gaming PC's graphics card with the PC to itself.
 - Calm fallback: if the person asks for reduced transparency, LIQUID GLASS turns solid; under reduced motion nothing in
   a material moves (none of them animate anyway).
+- Fallbacks (step 5): with the system's high-contrast colours on (Windows contrast themes, `forced-colors`), or in a
+  browser that can't mix colours (`color-mix`, older Safari and Firefox), the site wears ORIGINAL from the first paint
+  (the boot script asks too), the choice is kept for a browser that can, and PREFERENCES says why in a line.
+- Previews (step 5): each CONSTITUTION row has a small live preview, a tiny window drawn in that material in the theme
+  on now, inside a same-origin frame that runs no script (a material's rules sit on `<html>`, so a preview in the page
+  would be made of the page's material too). Built in an idle moment after PREFERENCES opens: the drive saw no long
+  task while opening and all eight in about 0.4 s on the mock dev server.
 - Focus rings stay visible on every material.
 
 ## The five steps (one push each)

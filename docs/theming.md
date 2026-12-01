@@ -78,6 +78,34 @@ To change one size rather than all: edit its token (`--text-label: calc(13px * v
   inside one component keeps `z-10`..`z-50`.
 - **The press:** `translate-y-press` (1px).
 
+## Constitutions: what the surfaces are made of (SPEC-constitution.md, 2026-12-01)
+A theme picks the colours; a **constitution** picks the material: outline, depth, see-through, texture, corners. Eight,
+chosen in PREFERENCES above THEME and saved to the account: ORIGINAL (the default), LIQUID GLASS, DITHERED, BEVEL,
+PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC. Every theme and background works on every one.
+- **Where:** the list is `app/lib/ui/constitution-slot.ts` (`CONSTITUTIONS`); the materials are `app/theme/constitution.css`,
+  one block each, every rule under `html[data-constitution='<id>']`. ORIGINAL has no rule at all, so it is the site as
+  drawn, to the pixel. A material reaches the `.frame` family (every notched outline), windows (`data-surface="window"`)
+  and the few shell pieces marked `data-surface="shell"` / `"band"`; a new component made of `.frame` or `.key` is
+  covered by being one.
+- **Change a material:** its amounts are `--con-*` properties at the top of its block. Colours only as mixes of the
+  theme's (`color-mix(in srgb, var(--color-sun-pale) 96%, transparent)`), so every theme recolours it; `npm run tokens`
+  still refuses a raw colour there. Keep all five background layers (`var(--con-bare), <picture or var(--frame-art)>`),
+  never `background-image: none` (it would hide a drawing Luke files for a plate). Never set `outline` (it is the focus
+  ring) and never `backdrop-filter` (it made dragging slower, step 2).
+- **Add one:** an id and a line in `CONSTITUTIONS`, a block in `constitution.css`, a branch in
+  `scripts/drive-constitution.cjs`' `material()`; then the proof below.
+- **Proof:** `node Temp/check-constitution.cjs` (through `npm run checks -- --only check-constitution`); every theme x
+  every constitution read for contrast with `npm run contrast -- --url <dev>/forum --constitution all` (see-through
+  fills read over black and over white, the worst a moving background can do); the drive
+  `node scripts/drive-constitution.cjs --base <dev> --styles <ids> --previews --specimen` (focus rings against
+  ORIGINAL's, the previews, the fallbacks, a contact sheet). `/specimen`'s CONSTITUTIONS section wears one on the
+  page without saving it.
+- **Fallbacks:** a browser with the system's high-contrast colours on (`forced-colors`), or one that can't mix colours
+  (`color-mix`), wears ORIGINAL from the first paint and keeps the choice; PREFERENCES says why. Under reduced
+  transparency LIQUID GLASS turns solid. No material moves.
+- **The previews** beside each row are small same-origin frames (`app/components/ConstitutionPreview.tsx`) given the
+  page's style sheets and `<html>` attributes, because a material's rules sit on `<html>` and can't be scoped to a box.
+
 ## What the guard refuses (`npm run tokens`)
 Outside the three token files, under `app/`: colour values (`#hex`, `rgb()`), Tailwind's own palette
 (`border-black`, `text-red-500`), a bracketed value on a look utility (`text-[13px]`, `py-[2px]`,
