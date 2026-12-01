@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { addressInHash, browserHref, mediaInHash, readAddress } from '../../lib/seeing/address';
 import { subscribeToAsked, takeAsked } from '../../lib/seeing/ask';
+import { tellMediaOnPage } from '../../lib/seeing/doors';
 import { readerRef } from '../../lib/seeing/read-ref';
 import type { FoundMedia, SeenDocument, SeeStep } from '../../lib/seeing/engine';
 import { LENS_NAMES, type LensId } from '../../lib/seeing/lenses/names';
@@ -776,6 +777,9 @@ function Machine({ state, owner }: { state: Tabs; owner: { id: string; label: st
   }
   const freshMedia = mediaCounted.page === mediaPage ? Math.max(0, ownTray.length - mediaCounted.count) : 0;
   const keyPicture = ownTray.find((each) => each.picture !== null)?.picture ?? null;
+  // The door (`doors.ts`, mediaOnPage): the rest of the site reads this page's finds from there, never from this page.
+  useEffect(() => tellMediaOnPage(mediaPage === '' ? null : mediaPage, ownTray), [mediaPage, ownTray]);
+  useEffect(() => () => tellMediaOnPage(null, []), []);
   const ownWatching = now.state === 'elsewhere' && tab.lens === 'watchers';
   const [ownWatchers, setOwnWatchers] = useState<{ at: string; hosts: { host: string; count: number }[] | null } | null>(null);
   useEffect(() => {
