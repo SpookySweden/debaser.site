@@ -50,7 +50,7 @@ function publish(entry: Entry, state: WatchRoomState): void {
 }
 
 /** Somebody in this tab who writes a room and may be ahead of what a read of it brings: your own room's session (own-room.ts). */
-export type RoomWriter = { id(): string | null; mark(): number | null; saved(): Promise<boolean> };
+export type RoomWriter = { id(): string | null; mark(): number | null; saved(): Promise<boolean>; isMade(): boolean };
 
 const writers = new Set<RoomWriter>();
 
@@ -83,6 +83,9 @@ function read(roomId: string): void {
         });
         return;
       }
+      // A room only this browser holds so far is not in the database yet, so "no such room" says nothing about it. The
+      // live line reads a room as it joins, which wiped your new room before GO LIVE could write it (R1130-42).
+      if (fresh === null && writer !== undefined && !writer.isMade()) return;
       publish(entry, { read: fresh, error: null });
       // A room everybody left without ending (every tab closed at once) is closed by whoever reads it
       // once it has been quiet long enough; the database decides (`watch_close_stale`). A person's own room is

@@ -188,11 +188,14 @@ export class OwnRoomSession {
     return this.made;
   }
 
-  /** Writes the room now if it is only in this browser (GO LIVE with nothing played yet); true once it is held. */
+  /**
+   * Writes the room now if it is only in this browser (GO LIVE with nothing played yet); true once it is held. A refused
+   * write is let go of, which leaves nothing waiting and no room: that is a no.
+   */
   async ensureMade(): Promise<boolean> {
     if (this.closed || this.roomId === null) return false;
     if (!this.made) this.push('other', async () => undefined);
-    return this.saved();
+    return (await this.saved()) && this.made;
   }
 
   /**
@@ -256,9 +259,10 @@ export class OwnRoomSession {
     if (this.closed) return;
     // The room is written before the first thing that needs it.
     if (!this.made) {
-      this.made = true;
       const { repository, host } = this.deps;
+      // Asked for first: with no copy to write, this throws, and the room must not be left marked as there.
       const id = this.mine().room.id;
+      this.made = true;
       this.writes.push({
         kind: 'other',
         run: async () => {
@@ -320,10 +324,13 @@ export class OwnRoomSession {
   private async send(): Promise<'sent' | 'stuck' | 'refused'> {
     let refused = false;
     while (this.writes.length > 0 && !this.closed) {
+      const write = this.writes[0];
       try {
-        await this.writes[0].run();
-        this.writes.shift();
+        await write.run();
+        // Let go of while it was out (`renew` after END): what is first now has not been sent.
+        if (this.writes[0] === write) this.writes.shift();
       } catch (failure) {
+        if (this.writes[0] !== write) continue;
         // A store in this browser is never out of reach: whatever it throws is a refusal.
         if (!(failure instanceof OwnRoomRefusal) && this.deps.repository.source !== 'mock') {
           this.deps.onWaiting?.(true);
