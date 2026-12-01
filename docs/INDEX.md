@@ -170,7 +170,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 12152 |
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 4934 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
-| `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43) | 4887 |
+| `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 6339 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 4087 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |

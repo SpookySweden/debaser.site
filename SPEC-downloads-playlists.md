@@ -1,6 +1,6 @@
-# SPEC: downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43)
+# SPEC: downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44)
 
-Three parts built in seven small pushes, one after another, in the downloads-playlists lane. Each push is proved
+Four parts built in seven small pushes, one after another, in the downloads-playlists lane. Each push is proved
 locally on mock data first, then goes live through the house loop. REUSE CARDS (the research behind this):
 `I:\DEBASER\sessions\reuse-cards\R1201-41.md`, `R1201-42.md`, `R1201-43.md` (committed under `docs/catalogue/cards/`
 with the first push that uses each).
@@ -29,10 +29,12 @@ the whole process . also downloadable."
    Archive, his Jellyfin music, the site's own songs; the best 3 show in each song's section with PLAY, MORE shows up
    to 8.
 7. DOWNLOAD on a playlist: **"A choice of both (Recommended)"**: a playlist file, or a zip of the songs.
+8. A DOWNLOADS window (card R1201-44, Luke ~22:57Z, typed to the coordinator): **"also for downloads give a downloads
+   tab accessable with ctrl j, and on the side bar"**. See part 4.
 
 Defaults taken (no question; any can be changed by a word from Luke):
 - Downloads pass through SERVER and nothing is kept (as the reader's EPUB route: `private, no-store`, nothing on disk
-  but yt-dlp's own temporary file, deleted when the answer ends).
+  but a slow job's finished file, kept in `C:\DEBASER-TOOLS\tmp\` until fetched or 30 minutes: part 4).
 - The import window is for signed-in accounts (saving needs one). An import in progress is kept in that browser
   (idb-keyval) until SAVE, so nothing half-done reaches the database.
 - One film or show download at a time per account (the guard for his upload): a second press answers
@@ -109,7 +111,8 @@ The tools (push 3; installed only then, on the coordinator's word):
 - Not installed (or a checksum failed): YouTube, Vimeo and Twitch rows answer `DOWNLOADS FROM YOUTUBE AREN'T SET UP ON
   THIS SERVER YET.`; the other kinds work as before. A check proves this answer with the tools absent.
 - How yt-dlp is run: a fixed argument list (no shell), the video id validated first, one job per call, a time limit
-  (30 min), output to a temporary folder `C:\DEBASER-TOOLS\tmp\` streamed to the answer and deleted after.
+  (30 min), output to `C:\DEBASER-TOOLS\tmp\` as a job (part 4: progress, then one fetch), deleted once fetched or after
+  30 minutes.
 - Self-update held: the site never runs `yt-dlp -U`. `npm run tools:update` (a script, run by a session on the
   coordinator's word) fetches the newest release, checks the checksum, keeps the previous copy as `yt-dlp.prev.exe` to
   go back to, and writes the line in INSTALLED.txt. When YouTube downloads start failing with yt-dlp's "update"
@@ -170,6 +173,56 @@ title and its address, instant; plus a plain `.txt` list inside the same press) 
 fetches each song as AUDIO through part 2's route, one at a time, and streams a zip; the window shows how far it has
 got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
 
+## Part 4 (R1201-44): the DOWNLOADS window, Ctrl+J and the side bar
+What Luke sees: signed in, a `DOWNLOADS` key on the side panel's shelf, under HISTORY (the same kind of switch as
+QUEUE, HISTORY and DESK: press to open, press again to close), and Ctrl+J from anywhere on the site doing the same. The
+window lists what this person has downloaded through the site in this browser, newest first: the title, where from
+(YOUTUBE, INTERNET ARCHIVE, LUKE'S SERVER, a playlist's name...), as what (VIDEO, AUDIO, MP3, EPUB, PLAYLIST FILE, ZIP),
+when, and its state. Each line has `[ FETCH AGAIN ]` and `[ × ]` (clears the line, never a file on the computer); the
+window has `[ CLEAR ALL ]` (with the site's confirm key). A line for something on MEDIA opens that item. Empty, it says
+`NOTHING DOWNLOADED THROUGH THE SITE IN THIS BROWSER YET.`
+
+States, honestly told:
+- Straight from the platform (Internet Archive, podcasts, books, FILES...): `SENT TO YOUR BROWSER ✓`, then the browser's
+  own download bar shows how far the transfer is. The page cannot see the browser's own progress, so it does not guess.
+- Slow ones made on SERVER first (a yt-dlp fetch, an MP3, a film from LUKE'S SERVER, a playlist zip): a bar and words
+  from the job itself (`FETCHING FROM YOUTUBE 41%`, `MAKING THE MP3`, `ZIPPING SONG 12 OF 40`), then `READY` and the
+  browser's own download starts by itself; `FAILED: <one plain line>` with FETCH AGAIN. This needs the route as two
+  steps: start a job (answers a job number at once), ask how far it is (every second while the window or the key is
+  showing), fetch the finished file once (attachment). The finished file waits in `C:\DEBASER-TOOLS\tmp\` until fetched
+  or 30 minutes, then is deleted (the only thing ever kept, and only that long). Jobs live in the server's memory, are
+  answered only to the account that started them, and go if SERVER restarts (the line then says `LOST WHEN THE SERVER
+  RESTARTED: FETCH AGAIN`).
+
+Where the list is kept (the coordinator's default, kept): **in this browser only** (idb-keyval, already installed),
+under the signed-in account's id, so another account on the same computer sees its own list only; at most 500 lines,
+the oldest dropped. No table, no database change. It matches what the files themselves are: on this computer. (Following
+the account to other devices would need a new table: a question for Luke only if he asks for it.)
+
+Signed-in members only (decision 1): signed out there is no shelf key, Ctrl+J is left to the browser, and the job and
+status routes refuse without a session as the download route does (proved the same way, by the injected check).
+
+Ctrl+J (said to Luke once by the coordinator):
+- Chrome and Edge (Windows), in a tab and in the installed app window: Ctrl+J is the browser's own downloads shortcut but
+  not one of the few a page is refused (those are new tab, new window, close tab and the like), so the page takes it
+  (`preventDefault` on keydown) and opens DOWNLOADS instead of the browser's list. Firefox: also a shortcut pages may take,
+  by default. Each is proved by a drive at build (Chromium via Playwright; Firefox via the Firefox driver,
+  `scripts/marionette.cjs`); a browser that does not hand the page the key opens its own downloads list as before, and
+  the shelf key is the way there. Safari / Mac: Cmd+J is also taken (Cmd+J is "jump to selection" there); not tested
+  (desktop Windows first).
+- What is given up: on debaser.site, Ctrl+J no longer opens the browser's own downloads list; the browser's menu still
+  does, and the DOWNLOADS window says so in one line (`THE BROWSER'S OWN LIST: ITS ⋯ MENU, DOWNLOADS`).
+- Not taken on pages that keep their own keys (the beat box, the workbench, `data-own-undo`), as Ctrl+K is not; taken
+  while typing in a box (Ctrl+J types nothing there).
+
+Reused: the window-state slot (`app/lib/ui/window-slot.ts`, as `app/lib/history/history-window.ts`), the shelf key
+(`ShelfKey` in `DesktopSidebar.tsx`, an item beside `SIDE_HISTORY` in `SiteNav.tsx`), the mark as a text glyph in
+`app/lib/ui/icons.ts` (as `ICON_HISTORY = '◷'`; a typed character, not drawn art), the dockable window
+(`DockWindow.tsx`), Ctrl+K's handler in `SearchWindow.tsx` (the pattern for Ctrl+J), the mount beside `<HistoryWindow />`
+in `app/layout.tsx`, `ConfirmKey.tsx` for CLEAR ALL. New: `app/lib/downloads/downloads-window.ts`,
+`app/lib/downloads/download-log.ts` (the browser list), `app/components/DownloadsWindow.tsx`. Shared (FRONTEND's lane:
+the coordinator clears them): `SiteNav.tsx`, `DesktopSidebar.tsx`, `app/lib/ui/icons.ts`, `app/layout.tsx`.
+
 ## Build order (one push each; every shared file named for the coordinator's clash check)
 1. PLAYLISTS shelf (owner's view, then PUBLIC/PRIVATE once the migration is live). New: `ProfilePlaylists.tsx`,
    migration. Shared: `PublicProfileWindow.tsx` (one line beside ProfileLetters), `app/lib/audio/library.ts`,
@@ -182,11 +235,18 @@ got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
    lane), `app/api/web/book/epub/route.ts` (an `attachment` option only). Proof: the check (plan per kind; route with
    no session, an anonymous one and a fake valid one through an injected verifier: 401, 401, 200; headers; refusals),
    and a local drive with mock auth signed out (no key) and signed in (key, a file from a local fake file host saved).
+   With it, part 4's first half: the DOWNLOADS window, the shelf key, Ctrl+J and the browser list (straight downloads
+   only). New: `app/lib/downloads/*`, `DownloadsWindow.tsx`. Shared (FRONTEND's lane): `SiteNav.tsx`,
+   `DesktopSidebar.tsx`, `app/lib/ui/icons.ts`, `app/layout.tsx`. Proof: a check on the list (per account, 500 cap,
+   clear) and a drive: Ctrl+J opens and closes the window in Chromium and in Firefox (and does not open the browser's
+   own list), signed out it is left to the browser, a download shows its line, FETCH AGAIN and × work.
 3. DOWNLOAD via yt-dlp and FFmpeg, and LUKE'S SERVER (Jellyfin half waits for his setting). New: `download-tools.ts`,
    `download-ytdlp.ts`, `download-jellyfin.ts`, `scripts/tools-update.cjs` (`npm run tools:update` in package.json:
    shared). Install of the two tools on the coordinator's word. Proof: the check with the tools absent ("not set up"
    answer) and present; a local dev server on SERVER downloading a short public-domain YouTube video as VIDEO, AUDIO
-   and MP3; the BUSY guard.
+   and MP3; the BUSY guard. With it, part 4's second half: jobs with progress in the DOWNLOADS window
+   (`app/api/web/download/jobs/route.ts`, `download-jobs.ts`); proof adds a fake slow job in the check (start, progress,
+   ready, one fetch, deleted after; another account refused) and the window's bar in the drive.
 4. IMPORT 1: paste/CSV + YouTube links, YouTube matches, the sectioned review, edit, SAVE. New: `app/lib/playlists/*`
    (`import-parse.ts`, `match.ts`, `match-sources.ts`, `import-draft.ts`), `app/api/playlists/match/route.ts`,
    `PlaylistImportWindow.tsx`, `PlaylistImportSection.tsx`, `scripts/check-playlist-import.cjs`. Shared:
@@ -198,7 +258,8 @@ got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
    `read-spotify.ts`, `read-apple.ts`. Shared: none in this lane; `extension/**` is UP NEXT's. Proof: saved copies of
    the two pages as fixtures (read once, live, by hand, then kept in the check), the "can't read this one" path.
 7. PLAYLIST DOWNLOAD: playlist file, then zip. New: `app/lib/playlists/export.ts`, `app/api/playlists/zip/route.ts`.
-   Proof: the check (m3u8 shape; zip lists, MISSING.txt) and a local drive saving both.
+   Proof: the check (m3u8 shape; zip lists, MISSING.txt) and a local drive saving both. The zip runs as a part 4 job
+   (`ZIPPING SONG 12 OF 40` in DOWNLOADS); both forms get a line in the list.
 Each push: `npm run verify`, `checks:changed`, capture + audit for visual pushes, commit, push to main,
 `deploy-status`, `npm run read`, STATE line. Heavy steps through heavy-step (the PC first).
 
