@@ -276,6 +276,17 @@ anyway. `--server` binds only such a wrapper: a single movable step (`npm run ve
 in a wrapper that holds just it, still goes to a worker; `node scripts/verify-clean.cjs <sha>` is not recognised as movable
 and runs on SERVER (2026-12-01). A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
 steps could have moved. The files as they were: `heavy-step.before-split-swap.cjs`, `remote-lane.before-split-swap.cjs`.
+**The wrapper guard (P1, live 2026-12-01 16:50:55Z):** the rule above is now enforced when you ask, in the first second,
+before any queue. A wrapper (`bash -c "..."`, or a `.sh` file of any length, with or without arguments) whose commands run
+`npm run verify`, `verify:clean`, `checks:changed`, `typecheck` or a project-wide `tsc` (`--noEmit`, `-p`, bare; also
+`npx tsc`, `node .../typescript/bin/tsc`) is NOT RUN, nothing queued, and `--server` does not change that. A claim whose
+words name them is NOT CLAIMED. Ask for each as its own heavy-step call; a wrapper of exactly one such step is still
+seen through and allowed. It reads commands, not words: a comment, an `echo`, `drive-verify-x.cjs`,
+`check-private-streams`, `npm run verify-site` and a `tsc` given source files (`npx tsc a.ts --outDir Temp/x`) are not
+hits. If it truly must run as one, add `--because "<reason>"` before the `--` (in a claim, after `--claim`): it runs, and
+the reason goes in the ledger. Refusals are ledger lines with machine `refused`, started null. Every ledger line now
+also carries `freeMB`, SERVER's free memory at that moment. The files as they were: `heavy-step.prev-p1.cjs`,
+`remote-lane.prev-p1.cjs`, `wrapped-steps.prev-p1.cjs`.
 **Whole runs and the database-checks lock (live 2026-12-01 05:55:40Z, R1201-04):** when SERVER's queue is deep (2 or
 more steps ahead) and no verify:clean waits, a bare `npm run checks:changed` goes WHOLE to the gaming PC, which has the
 env files and the database tunnel. It sends a snapshot of your folder (the repository itself is untouched), runs every

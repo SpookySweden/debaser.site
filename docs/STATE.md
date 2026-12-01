@@ -33,7 +33,9 @@ working sessions' status notes.
   `npm run checks -- --jobs N` runs checks side by side. Workers in order: the gaming PC, the phone (Termux, R1130-70:
   verify's parts only, up to 3 at once, 15% battery, refuses at 48 °C, stops at 50 °C), the laptop (since 21:00Z, plugged
   in only). Since 2026-12-01 00:33Z a plain `checks:changed` is split between SERVER and a worker, and heavy-step looks
-  inside `bash -c`/`.sh` wrappers (`--server` to keep one on SERVER). All in `docs/sessions.md`, "The heavy-step turn".
+  inside `bash -c`/`.sh` wrappers (`--server` to keep one on SERVER). Since 16:50Z (P1) a wrapper or claim holding
+  verify, verify:clean, checks:changed, typecheck or a project-wide tsc is refused at once unless `--because "<reason>"`;
+  ledger lines carry SERVER's free memory (`freeMB`). All in `docs/sessions.md`, "The heavy-step turn".
   Since 2026-12-01 03:00Z (R1201-01) a job holding SERVER's turn lends it to the queue while its speed step waits for a
   worker and takes it back first in line; the lane's tests: `I:\DEBASER\sessions\tools\lane-tests\`. The night shift's
   first real run (R1201-02, 2026-12-01 on the PC): 301 of 302, only the on-purpose red `check-hidden-accounts`.
