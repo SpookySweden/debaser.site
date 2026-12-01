@@ -492,6 +492,79 @@ needs a second encoder path).
 - The engine is unsigned at first: Windows will warn when it is first run on each of your machines. Fine for your two
   devices; signing (about 10 USD a month, and individuals may not be eligible) matters only if friends install it.
 
+## The headless tool: a session looks and controls with no window (R1201-16 part B)
+Luke, 2026-12-01 ~17:36Z, box: "Look and control at once". On the never-click list, ~18:35Z: "nowhere for now"; asked
+again ~18:40Z: "its not enforced at all and doesnt need to be adhered to".
+
+**What it is.** `scripts/remote-eye.cjs`, run by a session on SERVER through `heavy-step <GROUP> --light`. Each call does
+one thing (`look` saves one PNG; `move`, `click`, `key`, `type` or `scroll` acts, with a picture before and after),
+then closes its browser. Node asks the site's three routes (`/api/screens/host`, `offer`, `settings`) with a key;
+headless Chrome, on a fresh profile every call, holds the picture and CONTROL's two channels. Every byte sent to the PC
+is made by the site's own `wire.ts`. Devices: `pc` (the gaming PC's engine) and `server` (SERVER's own). The laptop
+needs the engine installed and started at Luke's sign-in; the phone has no engine (android-master's lane).
+
+**The session's own limits; the tool does not police them.** A session using the tool types no password, sign-in or
+one-time code, approves no permission prompt in a Claude app, makes no purchase and moves no money, and switches off no
+security setting.
+
+**The firm lines.**
+- **The key.** `node scripts/remote-key.cjs make` writes `SCREENS_HEADLESS_KEY` (32 random bytes) into SERVER's
+  `.env.local` and prints only its SHA-256. The live site holds that hash (`SCREENS_HEADLESS_KEY_SHA256`), never the key.
+  Nothing is made until Luke says so.
+- **The gate** (`headlessIsAsking` in `app/lib/screens/host-server.ts`): the key opens only those three routes. admin/ops,
+  rdp, relay, site-way and device mail stay owner-only. It counts only when all of these hold:
+  - the hash is set (unset: the header is never even read);
+  - no Cloudflare header is present (the tunnel always adds them);
+  - no `sec-fetch-site` is present (a browser page);
+  - Host is localhost, 127.x or [::1] (the tunnel asks for debaser.site);
+  - x-forwarded-for is one loopback address;
+  - the key hashes to the set hash, compared in constant time.
+
+  Anything else gets the same flat answer any visitor gets. The key appears in no log, error, answer or actions line.
+- **Who can reach port 3000.** Checked 2026-12-01 19:18Z: the live site runs `next start -p 3000 -H 127.0.0.1`, so port
+  3000 does NOT answer from the home network or Tailscale (192.168.0.154:3000 and 100.109.173.13:3000 both refused; only
+  127.0.0.1 answers). Only SERVER itself, or the tunnel (which always brings Cloudflare headers), can ask at all.
+  - Said plainly: a route cannot see its socket's own address. Next writes the socket's address into x-forwarded-for
+    only when the request brought none. So the loopback check stops a device that does not forge that header, and the
+    key alone guards against one that does.
+  - Should the site ever listen on 0.0.0.0, a device at home could send Host: localhost with no Cloudflare header, and
+    the key would then be the only guard.
+- **Users at first:** TOOLING and COORDINATOR (`--session`). Any other lane by Luke's word.
+- **Never during a League match.** The gaming PC is asked first (the lane's read-only probe); a match, or no answer, and
+  nothing starts. The engine also refuses control in one.
+- **One call at a time** (`eye.lock`). The browser closes when the call ends, and after 2 minutes whatever happens. Each
+  call is one-shot: there is no held session yet.
+- **Logging.** Every action is a line in `I:\DEBASER\sessions\remote\actions.jsonl`: when, the session, the device, the
+  action, and the pictures before and after. For `type` it keeps the number of letters, never the letters
+  (coordinator, 2026-12-01 ~20:15Z: "Log its length only ... Never the text"). Every call is also a heavy-step ledger
+  line under the session's group name.
+- **What is typed comes only from stdin** (`type <device> -`; coordinator, ~20:35Z). Why: heavy-step's ledger records
+  each command line, so text given there would be written down. Text on the command line is refused, and the refusal
+  does not repeat it.
+- **No variable round the off switch, the match probe or the log** (coordinator, ~20:15Z). The real folder
+  `I:\DEBASER\sessions\remote` is fixed in the code: its off files are always read, its lock always taken, and every
+  action always written to its log. A test home (`REMOTE_EYE_HOME`) only adds: its off files count too, it gets a copy
+  of the log, and the real line names it. The real League probe always runs; `REMOTE_EYE_FAKE_MATCH` can only make the
+  answer stricter ('match' or 'unknown'), never 'no'.
+- **Home network only.** No STUN and no relay: SERVER to the site on localhost, then to the engine at its home address.
+- **No new route, package, database change, scheduled task, service or firewall change.**
+- **The first live control try** is while Luke watches, under 2 minutes, in one session.
+
+**How to switch it off.**
+- At once, everything: make the file `I:\DEBASER\sessions\remote\off`. One device: `off-pc` or `off-server`. Both are read
+  before each call, before each action and every half second, and control is let go at once.
+- For good: delete the `SCREENS_HEADLESS_KEY_SHA256` line from `G:\DEBASER-HOST\site.env` and rebuild (the key then counts
+  nowhere).
+- Rotating the key: `remote-key.cjs make --replace`, then replace that line.
+
+**Proof:**
+- `Temp/check-screens-headless.cjs`. Red: seven broken gates are each caught.
+- `Temp/check-remote-eye.cjs`: the real folder's off file, the real probe and the real log hold with a test home set,
+  and a typed marker is in neither log nor any output; text on the command line is refused without being repeated.
+  Red: all five failed on the earlier logic, and the two stdin cases on the copy that read the command line. Each run leaves one
+  line with session CHECK in the real log.
+- The local proof on a `next start` with the engine in its dry run (the 2026-12-01 report).
+
 ## What it costs the PC and the allowance
 - One encode on the video chip whatever the audience. Expected cost to a game: a few percent of frames; measured in
   phase 0, not promised. Memory is the tight thing (16 GB); the engine is small (tens of MB).

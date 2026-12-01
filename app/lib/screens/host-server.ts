@@ -1,4 +1,6 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { isLoopbackAddress } from './wire';
 
 /**
  * SCREENS on the site's server (SPEC-screens.md, phase 3, first slice): the owner's PC screen in his own room.
@@ -191,6 +193,70 @@ export async function ownerIsAsking(request: Request, deps: ScreensDeps): Promis
   return account !== null && account === owner;
 }
 
+/* --- the headless tool on SERVER (R1201-16 part B) ---------------------------------------------- */
+
+/**
+ * REMOTE with no browser window (Luke, 2026-12-01 ~17:36Z, "Look and control at once"; SPEC-screens.md, "The headless
+ * tool"): `scripts/remote-eye.cjs`, run by a session on SERVER, asks THESE THREE answers (the list, the hello, the
+ * settings) with a key in `x-debaser-remote-key`. Nothing else in SCREENS takes the key: admin/ops, rdp, relay,
+ * site-way and device mail stay the owner's alone.
+ *
+ * The live site holds only the key's SHA-256 (SCREENS_HEADLESS_KEY_SHA256, 64 hex letters, in its settings file); the
+ * key itself stays in SERVER's .env.local. The key counts only when ALL of these hold, else it is as if it was never
+ * sent (the same flat answers as for any visitor):
+ *   - the hash is set and well formed (unset: the header is never even read);
+ *   - no Cloudflare header at all (everything through the tunnel carries them);
+ *   - no `sec-fetch-site` (a browser page sends one; the tool does not);
+ *   - Host is localhost, 127.x.x.x or [::1] (the tunnel asks for debaser.site);
+ *   - x-forwarded-for is one loopback address. The route cannot see its socket: Next writes the socket's address into
+ *     that header only when the request brought none, so this stops a device that does not forge it, and the key is
+ *     the real guard against one that does. The live site listens on 127.0.0.1 only, so no other device reaches it
+ *     without the tunnel anyway;
+ *   - the key's SHA-256 equals the hash, compared in constant time (any length in, 32 bytes compared, nothing thrown).
+ * Nothing about the key is ever written to a log, an error or an answer.
+ */
+export const HEADLESS_KEY_HEADER = 'x-debaser-remote-key';
+/** Headers Cloudflare adds to every request through the tunnel; any one of them means "from outside". */
+export const CLOUDFLARE_HEADERS = ['cf-connecting-ip', 'cf-connecting-ipv6', 'cf-ray', 'cf-ipcountry', 'cf-visitor', 'cf-warp-tag-id', 'cf-pseudo-ipv4', 'cdn-loop'];
+/** Longer than any key this tool makes (43 or 64 letters); a longer header is refused before it is hashed. */
+const MOST_KEY_LETTERS = 256;
+
+/** The key's SHA-256 the site holds, as 32 bytes; null when unset or not 64 hex letters (the key then counts nowhere). */
+export function headlessKeyHash(env: ScreensEnv): Buffer | null {
+  const text = (env.SCREENS_HEADLESS_KEY_SHA256 ?? '').trim().toLowerCase();
+  return /^[0-9a-f]{64}$/.test(text) ? Buffer.from(text, 'hex') : null;
+}
+
+/** The host name in a Host header ("localhost:3000" -> "localhost", "[::1]:3000" -> "[::1]"). */
+function hostNameOf(header: string): string {
+  const text = header.trim().toLowerCase();
+  if (text.startsWith('[')) {
+    const end = text.indexOf(']');
+    return end < 0 ? text : text.slice(0, end + 1);
+  }
+  const colon = text.indexOf(':');
+  return colon < 0 ? text : text.slice(0, colon);
+}
+
+/** Whether the headless tool, on SERVER itself, with the right key, is asking. Never throws. */
+export function headlessIsAsking(request: Request, env: ScreensEnv): boolean {
+  const hash = headlessKeyHash(env);
+  if (hash === null) return false;
+  const headers = request.headers;
+  if (CLOUDFLARE_HEADERS.some((name) => headers.has(name))) return false;
+  if (headers.has('sec-fetch-site')) return false;
+  if (!isLoopbackHost(hostNameOf(headers.get('host') ?? ''))) return false;
+  if (!isLoopbackAddress(headers.get('x-forwarded-for') ?? '')) return false;
+  const given = headers.get(HEADLESS_KEY_HEADER) ?? '';
+  if (given.length === 0 || given.length > MOST_KEY_LETTERS) return false;
+  return timingSafeEqual(createHash('sha256').update(given, 'utf8').digest(), hash);
+}
+
+/** Who may have the three answers: the headless tool on SERVER, or the owner (`ownerIsAsking`, as before). */
+async function toolOrOwnerIsAsking(request: Request, deps: ScreensDeps): Promise<boolean> {
+  return headlessIsAsking(request, deps.env) || (await ownerIsAsking(request, deps));
+}
+
 /* --- the real world ------------------------------------------------------------------------------ */
 
 /**
@@ -226,6 +292,7 @@ export function realDeps(): ScreensDeps {
       SCREENS_SERVER_ENGINE_TOKEN: process.env.SCREENS_SERVER_ENGINE_TOKEN,
       SCREENS_OWNER_ID: process.env.SCREENS_OWNER_ID,
       SCREENS_DEV_OPEN: process.env.SCREENS_DEV_OPEN,
+      SCREENS_HEADLESS_KEY_SHA256: process.env.SCREENS_HEADLESS_KEY_SHA256,
     },
     accountOf: accountOfToken,
     fetch: (input, init) => fetch(input, init),
@@ -317,7 +384,7 @@ function viewerOf(request: Request): string | null {
  * `{ available: false }` for everything else.
  */
 export async function hostAnswer(request: Request, deps: ScreensDeps = realDeps()): Promise<Response> {
-  if (!(await ownerIsAsking(request, deps))) return notAvailable();
+  if (!(await toolOrOwnerIsAsking(request, deps))) return notAvailable();
   const answer = await askEngine(deps, '/settings', null, { method: 'GET' }, HOST_TIMEOUT_MS, engineOf(request));
   if (answer === null || answer.status !== 200) return notAvailable();
   try {
@@ -351,7 +418,7 @@ export function forgetOffers(): void {
  * its answer comes back the same way, with the viewer's number in `Debaser-Viewer`.
  */
 export async function offerAnswer(request: Request, deps: ScreensDeps = realDeps()): Promise<Response> {
-  if (!(await ownerIsAsking(request, deps))) return refused();
+  if (!(await toolOrOwnerIsAsking(request, deps))) return refused();
   if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/sdp')) return json(415, { error: 'Send the offer as application/sdp.' });
   if (tooManyOffers(deps.now())) return json(429, { error: 'Too many tries at once. Wait a minute and try again.' });
   const offer = await bodyText(request, MAX_OFFER_BYTES);
@@ -372,7 +439,7 @@ export async function offerAnswer(request: Request, deps: ScreensDeps = realDeps
  * (`{"shape": "16:9", "lines": 720}`); the answer is what the PC is really sending afterwards. `?viewer=N` both ways.
  */
 export async function settingsAnswer(request: Request, deps: ScreensDeps = realDeps()): Promise<Response> {
-  if (!(await ownerIsAsking(request, deps))) return refused();
+  if (!(await toolOrOwnerIsAsking(request, deps))) return refused();
   const viewer = viewerOf(request);
   let answer: EngineAnswer | null;
   if (request.method === 'POST') {
