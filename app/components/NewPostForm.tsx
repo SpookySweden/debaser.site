@@ -20,10 +20,14 @@ import { useNotifications } from './NotificationsProvider';
 import PicturePicker from './PicturePicker';
 import PopoutWindow from './PopoutWindow';
 import TreePicker from './TreePicker';
-import { NOTE, explain } from '../lib/ui/explain';
+import { PLATE, PLATE_MAIN } from '../lib/ui/controls';
+import { NOTE, explain, explainFrom } from '../lib/ui/explain';
 
 /** Destinations as folders and items, the shape a file dialog draws. */
 const TARGET_TREE = postTargetTree();
+
+/** The composer's form, which the submit key in the window's foot files. */
+const FORM_ID = 'new-post-form';
 
 type NewPostFormProps = {
   onClose: () => void;
@@ -57,10 +61,10 @@ type NewPostFormProps = {
  * the comment there, which is also what the item's own comment box does - so the board, the box and
  * this window all read one thread per item (Luke, 2026-10-24).
  *
- * The window is organised the way a file dialog is, in two columns rather than two long
- * drop-downs: the destination is a tree of pages you open and click into, and the artwork is a pane
- * of thumbnails with the chosen sheet beside it. Both already show what is chosen, so the
- * `FILING INTO:` line that restated it in words was cut (SPEC-efficiency.md). Nothing here draws
+ * The window is short (R1130-56): title, words, and the submit key in its foot. The destination (a
+ * tree of pages you open and click into) and the artwork (a pane of thumbnails with the chosen
+ * sheet beside it) are each folded behind a key under the words, shut until pressed; the shut key
+ * names what is chosen, so nothing is filed somewhere the writer cannot see. Nothing here draws
  * artwork - a sheet is a file in the project assets folder, and the picker only points at it
  * (CLAUDE.md).
  */
@@ -81,6 +85,8 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [filingOpen, setFilingOpen] = useState(false);
+  const [pictureOpen, setPictureOpen] = useState(false);
 
   const musicTargets = useMemo(() => trackTargets(queue), [queue]);
   const targetTree = useMemo(
@@ -259,8 +265,39 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
     );
   }
 
+  const submitLabel = isBoardPost ? '[ FILE POST ]' : '[ FILE COMMENT ]';
+  const submitWords = isBoardPost
+    ? {
+        what: 'Files the post on the board, with its title, words and anything attached.',
+        why: 'It opens on the feed, sorted by NEW. Anybody you tag with @ is told.',
+        note: NOTE.others,
+      }
+    : {
+        what: 'Files the words as a comment on what is picked under FILE UNDER.',
+        why: "If nobody has said anything about it yet, its thread is opened on the board first.",
+        note: NOTE.others,
+      };
+
   return (
-    <PopoutWindow title="NEW POST" onClose={onClose} maxWidth="max-w-2xl">
+    <PopoutWindow
+      title="NEW POST"
+      onClose={onClose}
+      maxWidth="max-w-2xl"
+      // The submit key is in the window's foot, outside what scrolls, so it is in view whatever is open above it
+      // (R1130-56). A long ERROR wraps beside it and never pushes it out.
+      actions={
+        <>
+          {error !== null ? (
+            <span className="min-w-0 break-words bg-bubble-pale px-1 text-label font-bold leading-normal text-ink-bar">ERROR: {error}</span>
+          ) : status !== null ? (
+            <span className="min-w-0 break-words text-label font-bold text-ink-quiet">OK: {status}</span>
+          ) : null}
+          <button type="submit" form={FORM_ID} disabled={busy} className={`${PLATE_MAIN} shrink-0`} {...explainFrom(submitWords)}>
+            {busy ? '[ WORKING... ]' : submitLabel}
+          </button>
+        </>
+      }
+    >
         {/* An item's thread has its title already (`COMMENTS ON <item>`), so the field is only asked
             for on a post of the board's own. */}
         {isBoardPost ? (
@@ -278,58 +315,13 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
           </>
         ) : null}
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="new-post-target" className="block text-label font-bold text-ink">
-              FILE UNDER:
-            </label>
-            <div className="mt-1">
-              <TreePicker
-                id="new-post-target"
-                groups={targetTree}
-                value={targetKey}
-                onChange={setTargetKey}
-                openInitially={[BOARD_TARGET.group]}
-              />
-            </div>
-          </div>
-
-          <div>
-            {isBoardPost ? (
-              <PicturePicker id="new-post-media" value={mediaId} onChange={setMediaId} author={forum.author} heightClass="h-28" />
-            ) : (
-              <div className="p-2 text-label font-bold text-ink">
-                COMMENT ON: {anchor.label}
-                <br />
-                <span className="text-ink-quiet">
-                  {existingThread === undefined
-                    ? 'NEW THREAD'
-                    : countReplies(existingThread.comments.length)}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
         <CommentComposer
           id="new-post-body"
+          formId={FORM_ID}
           value={body}
           onChange={setBody}
           onSubmit={handleSubmit}
-          submitLabel={isBoardPost ? '[ FILE POST ]' : '[ FILE COMMENT ]'}
-          submitWords={
-            isBoardPost
-              ? {
-                  what: 'Files the post on the board, with its title, words and anything attached.',
-                  why: 'It opens on the feed, sorted by NEW. Anybody you tag with @ is told.',
-                  note: NOTE.others,
-                }
-              : {
-                  what: 'Files the words as a comment on what is picked under FILE UNDER.',
-                  why: "If nobody has said anything about it yet, its thread is opened on the board first.",
-                  note: NOTE.others,
-                }
-          }
+          submitLabel={submitLabel}
           placeholder={isBoardPost ? 'Write the post...' : 'Write the comment...'}
           author={forum.author}
           accounts={accounts}
@@ -338,10 +330,57 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
           onTagsChange={setTags}
           track={subjectTrack ?? track}
           onTrackChange={subjectTrack === null ? setTrack : undefined}
-          busy={busy}
-          error={error}
-          status={status}
           rows={4}
+          underField={
+            // Two folds, shut until pressed (R1130-56). Both keys share a line and both areas open under it, so
+            // pressing one never moves either key. A shut key names what is chosen.
+            <div className="mt-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className={`${PLATE} max-w-full text-left`}
+                  aria-expanded={filingOpen}
+                  aria-controls="new-post-filing"
+                  onClick={() => setFilingOpen((open) => !open)}
+                  {...explain('Opens or shuts the list of places this can be filed.', 'The key names the one picked.')}
+                >
+                  [ FILE UNDER: {anchor.label} ]
+                </button>
+                {isBoardPost ? (
+                  <button
+                    type="button"
+                    className={`${PLATE} max-w-full text-left`}
+                    aria-expanded={pictureOpen}
+                    aria-controls="new-post-picture"
+                    onClick={() => setPictureOpen((open) => !open)}
+                    {...explain('Opens or shuts the pictures this post can carry.', media === undefined ? 'A post needs none.' : 'The key names the one picked.')}
+                  >
+                    {media === undefined ? '[ + PICTURE ]' : `[ PICTURE: ${media.alt} ]`}
+                  </button>
+                ) : null}
+              </div>
+              {isBoardPost ? null : (
+                // Filed onto an item the words are a comment on its one thread: what that thread holds already.
+                <p className="mt-1 text-label font-bold text-ink-quiet">
+                  {existingThread === undefined ? 'NEW THREAD' : countReplies(existingThread.comments.length)}
+                </p>
+              )}
+              <div id="new-post-filing" hidden={!filingOpen} className="fold-body mt-2">
+                <TreePicker
+                  id="new-post-target"
+                  groups={targetTree}
+                  value={targetKey}
+                  onChange={setTargetKey}
+                  openInitially={[BOARD_TARGET.group]}
+                />
+              </div>
+              {isBoardPost ? (
+                <div id="new-post-picture" hidden={!pictureOpen} className="fold-body mt-2">
+                  <PicturePicker id="new-post-media" value={mediaId} onChange={setMediaId} author={forum.author} heightClass="h-28" />
+                </div>
+              ) : null}
+            </div>
+          }
         />
     </PopoutWindow>
   );

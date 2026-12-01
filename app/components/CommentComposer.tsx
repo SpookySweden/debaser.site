@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { type Mentionable } from '../lib/forum/mentions';
 import type { ForumAuthor, ForumTag, ForumTrack } from '../lib/forum/types';
 import { useForum } from './ForumProvider';
@@ -56,6 +57,13 @@ type CommentComposerProps = {
   variant?: 'full' | 'reply';
   /** What the submit key says while [ EXPLAIN ] is on: each caller files something different. */
   submitWords?: Explanation;
+  /** Drawn straight under the words, before anything else the box carries (the new-post window's two folds). */
+  underField?: ReactNode;
+  /**
+   * The form's id, for a caller that draws the submit key and the ERROR / OK line itself, outside the form (the
+   * new-post window's foot, with a `<button type="submit" form={formId}>`). Given, neither is drawn here.
+   */
+  formId?: string;
 };
 
 const SUBMIT_WORDS: Explanation = { what: 'Files what is typed in the box above.', note: NOTE.others };
@@ -91,6 +99,8 @@ export default function CommentComposer({
   rows = 3,
   variant = 'full',
   submitWords = SUBMIT_WORDS,
+  underField,
+  formId,
 }: CommentComposerProps) {
   const { tagVocabulary } = useForum();
   const showTagChooser = tags !== undefined && onTagsChange !== undefined;
@@ -166,6 +176,7 @@ export default function CommentComposer({
 
   return (
     <form
+      id={formId}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -185,8 +196,9 @@ export default function CommentComposer({
       ) : (
         <>
           {field}
+          {underField}
           {attachmentControls}
-          <div className="mt-2 flex flex-wrap items-center gap-3">{submit}</div>
+          {formId === undefined ? <div className="mt-2 flex flex-wrap items-center gap-3">{submit}</div> : null}
         </>
       )}
 
@@ -201,15 +213,17 @@ export default function CommentComposer({
         </details>
       ) : null}
 
-      <div className={`flex flex-wrap items-center gap-3${condensed ? ' mt-1' : ' mt-2'}`}>
-        {error !== null ? (
-          <span className="bg-bubble-pale px-1 text-label font-bold text-ink-bar">ERROR: {error}</span>
-        ) : null}
+      {formId === undefined ? (
+        <div className={`flex flex-wrap items-center gap-3${condensed ? ' mt-1' : ' mt-2'}`}>
+          {error !== null ? (
+            <span className="bg-bubble-pale px-1 text-label font-bold text-ink-bar">ERROR: {error}</span>
+          ) : null}
 
-        {error === null && status !== null ? (
-          <span className="text-label font-bold text-ink-quiet">OK: {status}</span>
-        ) : null}
-      </div>
+          {error === null && status !== null ? (
+            <span className="text-label font-bold text-ink-quiet">OK: {status}</span>
+          ) : null}
+        </div>
+      ) : null}
     </form>
   );
 }

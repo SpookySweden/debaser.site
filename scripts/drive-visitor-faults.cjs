@@ -2,7 +2,7 @@
  * Drives the small faults Luke's visitor test found (cards R1130-43 to -51), as a stranger would meet them. Not in
  * `npm run checks`: it needs a running site.
  *
- *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,replies,requests,lives]
+ *   node scripts/drive-visitor-faults.cjs --base http://localhost:3001 [--only name,signup,guestpost,tags,numbers,desk,escape,empty,settings,time,media,modulos,replies,requests,lives,newpost]
  *
  * For a local dev server on mock data only: accounts, profiles and posts are seeded into this browser's own storage,
  * and the live hosts are blocked.
@@ -571,6 +571,109 @@ const STEPS = {
       await box.press('Enter');
       await page.getByText('LATE NIGHT RANKED').waitFor({ timeout: 60000 });
       console.log('  lives listed by title or game only; other results as before; a pasted link still shows its live');
+    } finally {
+      await context.close();
+    }
+  },
+
+  /* R1130-56: NEW POST is short; FILE UNDER and the picture are folded behind a key each; the submit key is always in
+     view; a reply box is as it was. */
+  async newpost(browser) {
+    const at = new Date(Date.now() - 60000).toISOString();
+    const author = { id: ME.id, displayName: ME.name };
+    const threads = [{ id: 'vf-thread', title: 'VF OLD POST', body: 'a post to reply to', author, createdAt: at, anchor: { kind: 'board', id: 'board-general', label: 'GENERAL BOARD' }, tags: [], origin: 'user', comments: [] }];
+    const { context, page } = await open(browser, '/forum', { account: ME, threads });
+    try {
+      const start = page.getByRole('button', { name: '+ NEW POST' }).first();
+      await start.waitFor({ timeout: SLOW });
+      await sleep(2500);
+      await start.click();
+      const form = page.getByRole('dialog', { name: 'NEW POST' });
+      const send = form.getByRole('button', { name: '[ FILE POST ]' });
+      const filing = form.locator('button[aria-controls="new-post-filing"]');
+      const picture = form.locator('button[aria-controls="new-post-picture"]');
+      const tree = form.getByRole('tree');
+      const tiles = form.getByRole('radiogroup', { name: 'Containing media' });
+      const shot = (name) => page.screenshot({ path: `Temp/browse/newpost-${name}.png` });
+      /** Wholly on screen, and the page not scrolled sideways. */
+      const inView = async (what) => {
+        const seen = await send.evaluate((key) => {
+          const box = key.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return { top: box.top, left: box.left, bottom: box.bottom, right: box.right, w: window.innerWidth, h: window.innerHeight, hit: key.contains(hit), wide: document.documentElement.scrollWidth };
+        });
+        assert.ok(seen.top >= 0 && seen.left >= 0 && seen.bottom <= seen.h && seen.right <= seen.w && seen.hit, `FILE POST is not in view ${what}: ${JSON.stringify(seen)}`);
+        assert.ok(seen.wide <= seen.w, `the page scrolls sideways ${what}: ${seen.wide} on ${seen.w}`);
+      };
+
+      await send.waitFor({ timeout: 30000 });
+      assert.equal(await tree.isVisible(), false, 'the FILE UNDER tree is shut at first');
+      assert.equal(await tiles.isVisible(), false, 'the pictures are shut at first');
+      assert.equal((await filing.innerText()).trim(), '[ FILE UNDER: GENERAL BOARD ]', 'the shut key names where the post goes');
+      assert.equal((await picture.innerText()).trim(), '[ + PICTURE ]', 'no picture is picked');
+      await inView('as it opens');
+      await shot('shut');
+
+      const places = () => Promise.all([filing, picture].map((key) => key.evaluate((node) => `${node.offsetLeft},${node.offsetTop}`)));
+      const before = await places();
+      await filing.click();
+      await tree.waitFor({ timeout: 10000 });
+      assert.deepEqual(await places(), before, 'opening FILE UNDER moves neither key');
+      await tree.getByRole('button', { name: 'Open HOME PAGE' }).click();
+      await tree.getByRole('treeitem').filter({ hasText: 'HOME // QUICK NAVIGATION' }).last().click();
+      await filing.click();
+      assert.equal(await tree.isVisible(), false, 'FILE UNDER shuts again');
+      assert.match(await filing.innerText(), /HOME \/\/ QUICK NAVIGATION/, 'the shut key names the place picked');
+      assert.equal(await form.getByRole('button', { name: '[ FILE COMMENT ]' }).count(), 1, 'filed onto an item it is a comment');
+      assert.equal(await picture.count(), 0, 'a comment is offered no picture, as before');
+      await filing.click();
+      await tree.getByRole('treeitem').filter({ hasText: 'GENERAL BOARD' }).last().click();
+      await filing.click();
+
+      await picture.click();
+      await tiles.waitFor({ timeout: 10000 });
+      const tile = tiles.getByRole('radio').nth(1);
+      await tile.click();
+      await picture.click();
+      assert.equal(await tiles.isVisible(), false, 'the pictures shut again');
+      assert.match(await picture.innerText(), /^\[ PICTURE: .+ \]$/, 'the shut key names the picture picked');
+
+      await filing.click();
+      await picture.click();
+      await inView('with both folds open');
+      await shot('open');
+      await form.locator('#new-post-title').fill('VF');
+      await send.click();
+      await form.getByText('ERROR: TITLE MUST BE AT LEAST 4 CHARACTERS.').waitFor({ timeout: 10000 });
+      await inView('with an ERROR line');
+      for (const [width, height, name] of [[1024, 560, 'short'], [390, 800, 'phone']]) {
+        await page.setViewportSize({ width, height });
+        await sleep(1500);
+        await inView(`at ${width}x${height}, with an ERROR line`);
+        await shot(name);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      await form.locator('#new-post-title').fill('VF SHORT FORM');
+      await form.locator('#new-post-body').fill('filed by the key in the foot');
+      await send.click();
+      await page.waitForFunction(() => window.localStorage.getItem('debaser.forum.ugc.v2').includes('VF SHORT FORM'), null, { timeout: 15000 });
+      const filed = await page.evaluate(() => JSON.parse(window.localStorage.getItem('debaser.forum.ugc.v2')).threads.find((thread) => thread.title === 'VF SHORT FORM'));
+      assert.equal(filed.anchor.id, 'board-general', 'filed where the key said');
+      assert.ok(filed.media?.src ?? filed.preview?.src, `filed with the picture picked: ${Object.keys(filed).join(',')}`);
+      await page.keyboard.press('Escape');
+
+      // The reply box is the one it was: its own key beside the words, the rest behind [ + ATTACH ].
+      await page.getByText('VF OLD POST').first().click();
+      const post = page.locator('article').filter({ hasText: 'VF OLD POST' }).first();
+      await post.locator('[data-post-reply]').click({ timeout: 30000 });
+      const reply = post.locator('form').filter({ has: page.locator('textarea') });
+      await reply.waitFor({ timeout: 15000 });
+      assert.equal(await reply.getAttribute('id'), null, 'the reply form takes no id');
+      assert.equal(await reply.locator('button[type="submit"]').count(), 1, 'the reply form keeps its own submit key');
+      assert.equal(await reply.locator('summary').filter({ hasText: '[ + ATTACH ]' }).count(), 1, 'and [ + ATTACH ]');
+      await shot('reply');
+      console.log('  short form, folds shut until pressed, FILE POST in view at 1440, 1024x560 and 390; the reply box unchanged');
     } finally {
       await context.close();
     }

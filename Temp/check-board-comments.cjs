@@ -373,6 +373,19 @@ assert.match(form, /<textarea/, 'a body field');
 assert.match(form, /FILE COMMENT|POST/, 'and the button that files it');
 assert.match(form, /FORUM BOARD/, 'the board it lands on is named');
 
+// (2026-12-01, R1130-56) The form is short: FILE UNDER and the picture are folded behind a key each, shut until
+// pressed (drawn but hidden, so the parts asserted below are still there), and the submit key is in the window's foot.
+const key = (id) => new RegExp(`<button[^>]*aria-expanded="false"[^>]*aria-controls="${id}"`);
+assert.match(form, key('new-post-filing'), 'FILE UNDER is a shut key');
+assert.match(form, key('new-post-picture'), 'the picture is a shut key');
+assert.match(form, /\[ FILE UNDER: (<!-- -->)?GENERAL BOARD/, 'the shut key names where the post goes');
+assert.match(form, /\[ \+ PICTURE \]/, 'and says no picture is picked');
+assert.match(form, /<div id="new-post-filing" hidden=""/, 'the tree is hidden until then');
+assert.match(form, /<div id="new-post-picture" hidden=""/, 'and so are the pictures');
+assert.match(form, /<div data-actions="true">[\s\S]{0,40}<button type="submit" form="new-post-form"[^>]*>\[ FILE POST \]/, 'the submit key is in the foot, and files the form');
+assert.equal((form.match(/type="submit"/g) ?? []).length, 1, 'with no second one in the body');
+assert.match(form, /<form id="new-post-form"/, 'the form it names');
+
 // The destination is a file tree, not a drop-down: folders you open, leaves you click.
 assert.match(form, /role="tree"/, 'the destination is a tree');
 assert.match(form, /aria-label="Close FORUM BOARD"/, 'the board folder starts open');
