@@ -58,8 +58,10 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   let version = '9.9.9';
   const touched = [];
   let helpers = 0;
+  let signedIn = true;
   const facts = {
     sidecar: () => helpers,
+    signedIn: () => signedIn,
     sha256: () => fingerprint,
     signature: () => (touched.push('signature'), signature),
     version: () => (touched.push('version'), version),
@@ -241,6 +243,25 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
     stand2.kill();
   }
 
+  // Signed out: never run at all (a run would start a sign-in).
+  signedIn = false;
+  await refuses('no sign-in kept in Windows', /^not signed in$/);
+  signedIn = true;
+  ok('the real look finds no entry under a name nothing uses', agy.exeFacts.signedIn(realEnv, 'debaser-check:no-such-entry') === false);
+
+  // A folder it was told to trust: the room and nothing else, as its first screen wrote it.
+  setSettings({ ...locked(), trustedWorkspaces: [room.toUpperCase().replace(/\\/g, '/')] });
+  ok('trusting the room is accepted, however the path is written', (await asked()).why === '', (await asked()).why);
+  for (const [label, trusted] of [['another folder', [room, home]], ['the folder above the room', [stateDir]], ['not a list', 'all']]) {
+    setSettings({ ...locked(), trustedWorkspaces: trusted });
+    await refuses(`it trusts ${label}`, /trust a folder besides its room/);
+  }
+  setSettings(locked());
+
+  // The lists of plugins it fetched when signed in are only lists.
+  put(join(geminiHome, 'antigravity-cli', 'cache', 'marketplaces', 'official', 'marketplace.json'), '{ "plugins": [] }');
+  ok('a fetched list of plugins is not a refusal', (await asked()).why === '', (await asked()).why);
+
   // Where it looks for the program: a real folder beside its room, never AppData.
   const bare = { stateDir: join(base, 'elsewhere'), host: 'SERVER', from, geminiHome, facts, run };
   ok('with nothing in its folder it is not installed, whatever AppData holds', /not installed/.test(agy.agyProvider(bare).available() ?? ''));
@@ -281,7 +302,8 @@ const drop = (path) => rmSync(path, { recursive: true, force: true });
   await failsWith('an error result is not an answer', { code: 1, out: answerOf({ status: 'ERROR', error: 'quota', response: 'half' }), err: '', timedOut: false }, /it failed \(ERROR\)/);
   await failsWith('no result line is not an answer', { code: 0, out: 'words\n', err: '', timedOut: false }, /it failed/);
   await failsWith('an empty answer is not an answer', { code: 0, out: answerOf({ status: 'SUCCESS', response: ' ' }), err: '', timedOut: false }, /nothing/);
-  await failsWith('too slow', { code: null, out: '', err: '', timedOut: true }, /no answer in 60 s/);
+  await failsWith("its filter's refusal is not a review", { code: 0, out: answerOf({ status: 'SUCCESS', response: "This request was blocked by Gemini's filters. They can occasionally trigger by mistake." }), err: '', timedOut: false }, /filter blocked/);
+  await failsWith('too slow',{ code: null, out: '', err: '', timedOut: true }, /no answer in 60 s/);
   reply = () => ({ code: 0, out: answerOf({ status: 'SUCCESS', response: 'fine' }, [{ event: 'step_update', step_update: { step_type: 'tool', tool_name: 'view_file' } }]), err: '', timedOut: false });
   const reached = await make().ask(request);
   ok('a tool it reached for is said beside the answer', /reached for a tool.*view_file/.test(reached.text), reached.text);

@@ -45,8 +45,10 @@ export function strippedEnv(from = process.env) {
   return env;
 }
 
+const samePlace = (a, b) => String(a).replace(/[\\/]+/g, '/').toLowerCase() === String(b).replace(/[\\/]+/g, '/').toLowerCase();
+
 /** Why these settings do not lock it down, or null. Reads what they say: the program rewrites the file its own way. */
-export function settingsRefusal(file, proved = PROVED) {
+export function settingsRefusal(file, proved = PROVED, room = null) {
   let bytes;
   let settings;
   try {
@@ -66,6 +68,9 @@ export function settingsRefusal(file, proved = PROVED) {
   // `gcp` is what its "Use a Google Cloud project" sign-in writes (project and region).
   const cloud = ['gcp', 'customModelsConfig', 'auth'].find((key) => settings[key] !== undefined);
   if (cloud) return `its settings name a Google Cloud project or another way to bill ("${cloud}")`;
+  // A folder it was told to trust (its first screen asks about the one it is started in): only ever the empty room.
+  const trusted = settings.trustedWorkspaces ?? [];
+  if (!Array.isArray(trusted) || trusted.some((folder) => !room || !samePlace(folder, room))) return 'its settings trust a folder besides its room';
   if (proved.settingsSha256 && createHash('sha256').update(bytes).digest('hex').toUpperCase() !== proved.settingsSha256) return 'its settings file is not the proved one';
   return null;
 }
@@ -134,9 +139,17 @@ const powershell = (script, env) => spawnSync(join(env.SystemRoot ?? 'C:\\Window
  */
 const SIDECAR_QUERY = `$ErrorActionPreference = 'Stop'; $n = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -eq 'node.exe' -and $_.CommandLine -match 'swarm_board|\\s"?main\\.mjs"?\\s*$' }).Count; "found $n"`;
 
+/** The name its sign-in is kept under in Windows' Credential Manager (seen 2026-12-01). Only the name is ever read. */
+export const SIGN_IN_ENTRY = 'gemini:antigravity';
+
 /** The program itself: the proved file first (nothing else is ever run), then Google's signature, then its version. */
 export const exeFacts = {
   sha256: (exe) => createHash('sha256').update(readFileSync(exe)).digest('hex').toUpperCase(),
+  /** Whether Windows holds its sign-in. `cmdkey` lists names and never a password. */
+  signedIn(env, entry = SIGN_IN_ENTRY) {
+    const out = spawnSync(join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmdkey.exe'), [`/list:${entry}`], { env, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+    return String(out.stdout ?? '').includes(`Target: ${entry}`);
+  },
   /** How many helper processes are running, or null when the list could not be read. */
   sidecar(env) {
     const found = /^found (\d+)/m.exec(String(powershell(SIDECAR_QUERY, env).stdout ?? ''));
@@ -256,7 +269,7 @@ export function agyProvider({
   run = runAgy,
 } = {}) {
   const settings = join(geminiHome, 'antigravity-cli', 'settings.json');
-  const refusal = (env) => settingsRefusal(settings, proved) ?? loadedRefusal(geminiHome) ?? roomRefusal(room) ?? exeRefusal(exe, { env, cwd: room, proved, facts }) ?? sidecarRefusal(env, facts);
+  const refusal = (env) => settingsRefusal(settings, proved, room) ??loadedRefusal(geminiHome) ?? roomRefusal(room) ?? exeRefusal(exe, { env, cwd: room, proved, facts }) ?? sidecarRefusal(env, facts);
   return {
     name: 'agy',
     outside: true,
@@ -271,6 +284,8 @@ export function agyProvider({
       const env = strippedEnv(from);
       const no = refusal(env);
       if (no) throw new Skip(`not used: ${no}`);
+      // Signed out it would start a sign-in (a page on SERVER's screen), so it is not run at all.
+      if (!facts.signedIn(env)) throw new Skip('not signed in');
       const words = `${system}\n\n${prompt}`;
       const secret = secretIn(words, secrets);
       if (secret) throw new Skip(`not used: the input holds ${secret}`);
@@ -279,7 +294,7 @@ export function agyProvider({
       const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--model', proved.model, '--disable-slash-commands', '--print-timeout', `${Math.ceil(limit / 1000)}s`];
       const ran = await run({ command: exe, args, input: `${JSON.stringify({ event: 'user', message: { content: words } })}\n`, env, cwd: room, maxMs: limit, signal, stopOn: SIGN_IN_ASKED });
       // The program rewrites its settings when it starts: an answer given under a lost lock is not taken.
-      const since = settingsRefusal(settings, { ...proved, settingsSha256: null }) ?? roomRefusal(room) ?? sidecarRefusal(env, facts);
+      const since = settingsRefusal(settings, { ...proved, settingsSha256: null }, room) ?? roomRefusal(room) ?? sidecarRefusal(env, facts);
       if (since) throw new Skip(`its answer was thrown away: after the run ${since}`);
       const { result, tools } = readStream(ran.out);
       // Read from its own messages only, never from the answer: a diff may well say "authentication required".
@@ -288,6 +303,8 @@ export function agyProvider({
       if (ran.code !== 0 || result?.status !== 'SUCCESS') throw new Skip(`it failed (${result?.status ?? `exit ${ran.code}`})`);
       const text = String(result.response ?? '').trim();
       if (!text) throw new Skip('it answered nothing');
+      // Its filter's refusal comes back as a successful answer (seen 2026-12-01).
+      if (/^This request was blocked by Gemini's filters/i.test(text)) throw new Skip("Google's filter blocked the request");
       const note = tools.length > 0 ? `\n\n(It reached for a tool during this review: ${tools.join(', ')}.)` : '';
       return { text: `${text}${note}`, model: proved.model, tokensIn: Number(result.usage?.input_tokens) || 0, tokensOut: Number(result.usage?.output_tokens) || 0 };
     },
