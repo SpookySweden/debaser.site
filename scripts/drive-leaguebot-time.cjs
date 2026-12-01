@@ -19,7 +19,14 @@
  *  10. step 2: with nothing remembered, a champion on its own: type, pick, one press, the top players' level, gold and CS
  *      at the scale's minute; a reload keeps the champion and a lane that isn't the first one; when the top players'
  *      games can't be read, the usual build says why; CLEAR LIST empties the list;
- *   7. at 390 wide nothing scrolls sideways; no errors in the console (run last).
+ *  11. step 3: STATS, REVIEW and LIVE lead with their headline and numbers (each with its sample and a sign and a word),
+ *      then chunks: only the first starts open (LIVE: YOUR LANE and ADVICE), Enter and Space flip one with the focus
+ *      staying on it, a reload keeps them, a closed chunk whose count changed says NEW until it is opened, OPEN ALL and
+ *      CLOSE ALL; the keys to a number's owner (LATELY to the top, REVIEW to STATS' CHAMPIONS and the scoreboards, LIVE
+ *      to MATCH CLOCK and the teams); the focus ring shows in all eight CONSTITUTION looks; nothing in the chunks moves
+ *      under reduced motion; TIME's suggestion shows for a player who buys later in losses (slowpoke) and not for one
+ *      who doesn't (evenpace); at 1366x768 every key on every tab is reachable, uncut and uncovered by the music bar;
+ *   7. at 390 wide nothing scrolls sideways on any tab; no errors in the console (run last).
  *
  *   node scripts/drive-leaguebot-time.cjs --serve [--port 3361] [--shots]   (starts and stops its own mock dev server)
  *   node scripts/drive-leaguebot-time.cjs --base http://localhost:3361        (a server already running)
@@ -106,6 +113,57 @@ async function openTime(page, riotId) {
   await page.waitForFunction(() => !document.querySelector('[data-time-sample]')?.textContent?.includes('READING'), null, { timeout: 20000 });
 }
 
+/** STATS for the mock player, with `fresh` reading it again from the address first. */
+async function openStats(page, fresh = true) {
+  if (fresh) await openTime(page, 'MOCK PLAYER#EUW');
+  else await page.locator('#lb-tab-stats').waitFor({ timeout: 60000 });
+  await page.locator('#lb-tab-stats').click();
+  await page.locator('[data-leaguebot-stats]').waitFor({ timeout: 20000 });
+}
+
+/** The chunks open on a tab, in their order. */
+const expandedOn = (page, tab) =>
+  page.locator(`[data-chunk^="${tab}:"] h3 button[aria-expanded="true"]`).evaluateAll((keys) => keys.map((key) => key.closest('[data-chunk]').dataset.chunk.split(':')[1]));
+
+/** The tab's headline and numbers come before its first chunk. */
+const headlineFirst = (page, tab) =>
+  page.evaluate((t) => {
+    const head = document.querySelector(`[data-headline="${t}"]`);
+    const chunk = document.querySelector(`[data-chunk^="${t}:"]`);
+    return Boolean(head && chunk && head.compareDocumentPosition(chunk) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }, tab);
+
+/** Every key on the tab (chunk headers, OPEN ALL, the keys to a number's owner) can be scrolled to, and is then inside the
+ * screen and every clipping box around it, and nothing (the music bar) lies over its middle. */
+async function fits(page, label) {
+  const bad = await page.evaluate(() => {
+    const keys = [...document.querySelectorAll('[data-chunk] h3 button, [data-chunk-all], [data-go]')].filter((key) => key.offsetParent !== null);
+    const out = [];
+    for (const key of keys) {
+      key.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const r = key.getBoundingClientRect();
+      const name = key.id || key.dataset.go || key.dataset.chunkAll;
+      if (r.width < 1 || r.left < 0 || r.right > window.innerWidth + 0.5 || r.top < 0 || r.bottom > window.innerHeight + 0.5) {
+        out.push(`${name} off screen`);
+        continue;
+      }
+      for (let box = key.parentElement; box; box = box.parentElement) {
+        const s = getComputedStyle(box);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+        const b = box.getBoundingClientRect();
+        if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) {
+          out.push(`${name} cut off by ${box.tagName}.${String(box.className).split(' ')[0]}`);
+          break;
+        }
+      }
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !(key === hit || key.contains(hit))) out.push(`${name} covered by ${hit ? hit.tagName + '.' + String(hit.className).split(' ')[0] : 'nothing'}`);
+    }
+    return { count: keys.length, out };
+  });
+  check(bad.count > 0 && bad.out.length === 0, `${label} at 1366x768: all ${bad.count} keys reachable, none cut off or covered${bad.out.length ? `: ${bad.out.slice(0, 4).join('; ')}` : ''}`);
+}
+
 (async () => {
   const server = SERVE ? startServer() : null;
   let browser;
@@ -186,10 +244,13 @@ async function openTime(page, riotId) {
     await page.locator('[data-time-top-label]').waitFor({ timeout: 10000 });
     const topLabel = await text(page, '[data-time-top-label]');
     check(/^TOP PLAYERS · 6 GAMES · 3 PLAYERS/.test(topLabel), `labelled with the real count: ${topLabel}`);
-    const topRows = await page.locator('[data-time-top-rows] > div').allInnerTexts();
-    check(topRows.length === 3 && topRows.every((r) => /AT 20/.test(r) && /YOU/.test(r) && /TOP PLAYERS · [+-]/.test(r)), `you and them at 20, with the gap: ${topRows.map((r) => r.replace(/\s+/g, ' ')).join(' | ')}`);
+    const topRows = await page.locator('[data-figures="lb-time-top-numbers"] > div').allInnerTexts();
+    check(
+      topRows.length === 3 && topRows.every((r) => /AT 20/.test(r) && /YOU · \d+ GAMES?/.test(r) && /([+-][\d.,]+ (▲ BETTER|▼ WORSE) THAN|= SAME AS) TOP PLAYERS \([\d.,]+, 6 GAMES\)|TOO FEW/.test(r)),
+      `you and them at 20, each with its sample and the gap in words: ${topRows.map((r) => r.replace(/\s+/g, ' ')).join(' | ')}`,
+    );
     await page.locator('[data-time-stop="10"]').click();
-    check((await page.locator('[data-time-top-rows] > div').first().innerText()).includes('AT 10'), 'the comparison follows the scale');
+    check((await page.locator('[data-figures="lb-time-top-numbers"] > div').first().innerText()).includes('AT 10'), 'the comparison follows the scale');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-top.png'), fullPage: true });
 
     console.log('6. thin, empty and down');
@@ -280,10 +341,10 @@ async function openTime(page, riotId) {
     await page.locator('[data-alone-ask]').click();
     await page.locator('[data-alone-label]').waitFor({ timeout: 10000 });
     check(/^TOP PLAYERS · 6 GAMES · 3 PLAYERS/.test(await text(page, '[data-alone-label]')), `labelled with the real count: ${await text(page, '[data-alone-label]')}`);
-    const aloneCells = await page.locator('[data-alone-numbers] > div').allInnerTexts();
+    const aloneCells = await page.locator('[data-figures="lb-alone-numbers"] > div').allInnerTexts();
     check(aloneCells.length === 3 && aloneCells.every((c) => c.includes('AT 15')), `level, gold and CS at 15: ${aloneCells.map((c) => c.replace(/\s+/g, ' ')).join(' | ')}`);
     await page.locator('[data-time-stop="10"]').click();
-    check((await page.locator('[data-alone-numbers] > div').first().innerText()).includes('AT 10'), 'the scale moves them');
+    check((await page.locator('[data-figures="lb-alone-numbers"] > div').first().innerText()).includes('AT 10'), 'the scale moves them');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'alone-1280.png'), fullPage: true });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('[data-alone-picked]').waitFor({ timeout: 60000 });
@@ -300,6 +361,157 @@ async function openTime(page, riotId) {
     await page.locator('[data-leaguebot-forget-recent]').click();
     check((await page.locator('[data-leaguebot-recent]').count()) === 0, 'CLEAR LIST empties the list');
 
+    console.log('11. step 3: headlines first, chunks, keys, NEW marks, the suggestion both ways, every look, the fit');
+    await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.chunks.v1'));
+    await openStats(page);
+    check(await headlineFirst(page, 'stats'), 'STATS: the headline and the numbers come before every chunk');
+    check((await expandedOn(page, 'stats')).join() === 'advice', `STATS: only ADVICE starts open (${(await expandedOn(page, 'stats')).join() || 'none'})`);
+    const statsCells = await page.locator('[data-figures="lb-stats-numbers"] > div').allInnerTexts();
+    check(statsCells.length === 4 && statsCells.every((c) => /LAST 20 GAMES/.test(c) && /GAMES BEFORE/.test(c)), `four numbers, each with its sample and what it is set against: ${statsCells.map((c) => c.replace(/\s+/g, ' ')).join(' | ')}`);
+    check(statsCells.every((c) => /▲ BETTER|▼ WORSE|= SAME|TOO FEW/.test(c)), 'each comparison carries a sign and a word, not colour alone');
+    const overviewKey = page.locator('#lb-stats-overview-key');
+    await overviewKey.focus();
+    await page.keyboard.press('Enter');
+    check((await overviewKey.getAttribute('aria-expanded')) === 'true' && (await page.locator('#lb-stats-overview-body').isVisible()), 'Enter opens OVERVIEW');
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-stats-overview-key', 'the focus stays on its header after the press');
+    await page.keyboard.press('Space');
+    check((await overviewKey.getAttribute('aria-expanded')) === 'false' && !(await page.locator('#lb-stats-overview-body').isVisible()), 'Space closes it again');
+    await page.keyboard.press('Enter');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openStats(page, false);
+    check((await expandedOn(page, 'stats')).join() === 'advice,overview', `a reload keeps the chunks as left (${(await expandedOn(page, 'stats')).join()})`);
+    // A count that changed since the last visit: the stored mark for CHAMPIONS is made stale, as a new champion would.
+    await page.evaluate(() => {
+      const store = JSON.parse(localStorage.getItem('debaser.leaguebot.chunks.v1'));
+      for (const key of Object.keys(store.seen)) if (key.endsWith('|stats|champions')) store.seen[key] = '0';
+      localStorage.setItem('debaser.leaguebot.chunks.v1', JSON.stringify(store));
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openStats(page, false);
+    check((await page.locator('#lb-stats-champions-key [data-chunk-new]').count()) === 1 && (await page.locator('[data-chunk-new]').count()) === 1, `a closed chunk whose count changed says NEW on its header, and only that one: ${await text(page, '#lb-stats-champions-key')}`);
+    await page.locator('#lb-stats-champions-key').click();
+    check((await page.locator('[data-chunk-new]').count()) === 0, 'opening it clears NEW');
+    await page.locator('#lb-stats-champions-key').click();
+    check((await page.locator('[data-chunk-new]').count()) === 0, 'and it stays clear once closed again');
+    const allKey = page.locator('[data-chunk-all="stats"]');
+    await allKey.click();
+    const plan = await page.locator('[data-chunk^="stats:"]').count();
+    check((await expandedOn(page, 'stats')).length === plan && (await allKey.innerText()) === '[ CLOSE ALL ]', `OPEN ALL opens all ${plan} chunks and becomes CLOSE ALL`);
+    await page.locator('[data-chunk="stats:lately"] button', { hasText: 'AT THE TOP' }).click();
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-stats-numbers', "LATELY's key goes to the four numbers at the top");
+    await allKey.click();
+    check((await expandedOn(page, 'stats')).length === 0 && (await allKey.innerText()) === '[ OPEN ALL ]', 'CLOSE ALL closes them all and becomes OPEN ALL');
+    await allKey.click();
+
+    // Every CONSTITUTION look (app/lib/ui/constitution-slot.ts): the chunk key's keyboard ring is drawn and stands out.
+    for (const look of ['original', 'glass', 'dithered', 'bevel', 'phosphor', 'blueprint', 'riso', 'plastic']) {
+      await page.evaluate((id) => {
+        document.documentElement.dataset.constitution = id;
+      }, look);
+      const formKey = page.locator('#lb-stats-form-key');
+      await formKey.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      const ring = await formKey.evaluate((key) => {
+        const parse = (c) => {
+          const m = c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/) || c.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/);
+          if (!m) return null;
+          const scale = c.startsWith('color') ? 255 : 1;
+          return { rgb: [m[1], m[2], m[3]].map((v) => Number(v) * scale), a: m[4] === undefined ? 1 : Number(m[4]) };
+        };
+        const lum = ([r, g, b]) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const style = getComputedStyle(key);
+        let back = null;
+        for (let el = key; el && !back; el = el.parentElement) {
+          const bg = parse(getComputedStyle(el).backgroundColor);
+          if (bg && bg.a > 0.9) back = bg;
+        }
+        const ink = parse(style.outlineColor);
+        const ratio = ink && back ? (Math.max(lum(ink.rgb), lum(back.rgb)) + 0.05) / (Math.min(lum(ink.rgb), lum(back.rgb)) + 0.05) : null;
+        return { focus: key.matches(':focus-visible'), style: style.outlineStyle, width: parseFloat(style.outlineWidth), color: style.outlineColor, alpha: ink ? ink.a : 1, ratio };
+      });
+      check(ring.focus && ring.style !== 'none' && ring.width >= 2 && ring.alpha > 0.5 && (ring.ratio === null || ring.ratio >= 3), `${look}: the focus ring shows (${ring.style} ${ring.width}px ${ring.color}${ring.ratio === null ? '' : `, ${ring.ratio.toFixed(1)}:1 against what is behind`})`);
+    }
+    await page.evaluate(() => {
+      document.documentElement.dataset.constitution = 'original';
+    });
+
+    // Reduced motion: nothing in the chunks, the keys or the numbers moves.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#lb-stats-lanes-key').click();
+    const moving = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-chunk], [data-chunk] *, [data-chunk-all], [data-figures], [data-figures] *')]
+        .filter((el) => {
+          const s = getComputedStyle(el);
+          return s.transitionDuration.split(',').some((d) => parseFloat(d) > 0) || (s.animationName !== 'none' && parseFloat(s.animationDuration) > 0);
+        })
+        .map((el) => el.id || el.tagName),
+    );
+    check(moving.length === 0, `under reduced motion nothing in the chunks moves${moving.length ? `: ${moving.slice(0, 5).join(', ')}` : ''}`);
+    await page.emulateMedia({ reducedMotion: null });
+
+    // REVIEW: its own headline and numbers, and the key to STATS' CHAMPIONS (the owner of the per-champion numbers).
+    await page.locator('#lb-tab-review').click();
+    await page.locator('[data-review-game]').first().click();
+    await page.locator('[data-leaguebot-review-detail]').waitFor({ timeout: 20000 });
+    await page.locator('[data-headline="review"]').waitFor({ timeout: 20000 });
+    check(await headlineFirst(page, 'review'), `REVIEW: the headline comes first: ${await text(page, '[data-headline="review"]')}`);
+    check((await expandedOn(page, 'review')).join() === 'advice', `REVIEW: only ADVICE starts open (${(await expandedOn(page, 'review')).join() || 'none'})`);
+    const reviewCells = await page.locator('[data-figures="lb-review-numbers"] > div').allInnerTexts();
+    check(reviewCells.length === 4 && reviewCells.every((c) => /GAME|SAMPLE|THIS GAME|YOUR USUAL|OPPONENT/.test(c)), `four numbers with samples: ${reviewCells.map((c) => c.replace(/\s+/g, ' ')).join(' | ')}`);
+    await page.locator('[data-go="review:scoreboards"]').click();
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-review-allies', '[ BOTH SCOREBOARDS ] goes to the scoreboards');
+    await page.locator('[data-go="stats:champions"]').first().click();
+    await page.locator('[data-leaguebot-stats]').waitFor({ timeout: 20000 });
+    await page.waitForTimeout(200);
+    check(
+      (await page.evaluate(() => document.activeElement?.id)) === 'lb-stats-champions-key' && (await page.locator('#lb-stats-champions-key').getAttribute('aria-expanded')) === 'true',
+      "REVIEW's [ YOUR CHAMPIONS ON STATS ] opens CHAMPIONS on STATS with the focus on its header",
+    );
+
+    // LIVE: headline, YOUR LANE and ADVICE open, the keys to MATCH CLOCK and the teams.
+    await page.locator('#lb-tab-live').click();
+    await page.locator('[data-headline="live"]').waitFor({ timeout: 20000 });
+    check(await headlineFirst(page, 'live'), `LIVE: the headline comes first: ${await text(page, '[data-headline="live"]')}`);
+    check((await expandedOn(page, 'live')).join() === 'lane,advice', `LIVE: YOUR LANE and ADVICE start open (${(await expandedOn(page, 'live')).join() || 'none'})`);
+    const liveCells = await page.locator('[data-figures="lb-live-numbers"] > div').allInnerTexts();
+    check(liveCells.length >= 2 && liveCells.every((c) => c.split('\n').filter(Boolean).length >= 3), `each number has its sample line: ${liveCells.map((c) => c.replace(/\s+/g, ' ')).join(' | ')}`);
+    await page.locator('[data-go="live:clock"]').click();
+    await page.waitForTimeout(100);
+    check(
+      (await page.locator('#lb-live-clock-key').getAttribute('aria-expanded')) === 'true' && (await page.evaluate(() => document.activeElement?.id)) === 'lb-live-clock-key',
+      '[ ALL SPAWNS ] opens MATCH CLOCK with the focus on its header',
+    );
+    await page.locator('[data-go="live:teams"]').click();
+    check((await page.evaluate(() => document.activeElement?.id)) === 'lb-allies', '[ BOTH TEAMS ] goes to the team tables');
+
+    // TIME's suggestion (rule 14): shown when the numbers hold it up, absent when they don't.
+    await openTime(page, 'slowpoke#EUW');
+    const suggest = await text(page, '[data-time-suggest]');
+    check(/later in your losses than in your wins \(median \d+:\d\d against \d+:\d\d; \d+ losses, \d+ wins\)\./.test(suggest), `slowpoke (buys later in losses): the suggestion shows: ${suggest}`);
+    check((await page.locator('[data-chunk-all="time"]').count()) === 1, 'TIME has its OPEN ALL key too');
+    await openTime(page, 'evenpace#EUW');
+    check((await page.locator('[data-time-suggest]').count()) === 0, 'evenpace (buys at the same times): no suggestion');
+
+    // 1366 x 768 with the music bar: every key on screen, none cut off or covered.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await openTime(page, 'MOCK PLAYER#EUW');
+    await fits(page, 'TIME');
+    await page.locator('#lb-tab-stats').click();
+    await page.locator('[data-leaguebot-stats]').waitFor({ timeout: 20000 });
+    await fits(page, 'STATS');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-1366.png') });
+    await page.locator('#lb-tab-live').click();
+    await page.locator('[data-headline="live"]').waitFor({ timeout: 20000 });
+    await fits(page, 'LIVE');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-1366.png') });
+    await page.locator('#lb-tab-review').click();
+    await page.locator('[data-review-game]').first().click();
+    await page.locator('[data-headline="review"]').waitFor({ timeout: 20000 });
+    await fits(page, 'REVIEW');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-1366.png') });
+    await page.setViewportSize({ width: 1280, height: 900 });
+
     console.log('7. phone width and console');
     await openTime(page, 'MOCK PLAYER#EUW');
     await page.setViewportSize({ width: 390, height: 844 });
@@ -307,6 +519,12 @@ async function openTime(page, riotId) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     check(wide <= 390, `no sideways scroll at 390 (page ${wide} wide)`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-390.png'), fullPage: true });
+    for (const tab of ['stats', 'live', 'review']) {
+      await page.locator(`#lb-tab-${tab}`).click();
+      await page.waitForTimeout(500);
+      const across = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(across <= 390, `${tab.toUpperCase()}: no sideways scroll at 390 (page ${across} wide)`);
+    }
     check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(' / ')}` : ''}`);
   } catch (error) {
     failed += 1;

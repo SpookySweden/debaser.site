@@ -1,6 +1,6 @@
 /*
  * LEAGUEBOT's TIME tab (SPEC-leaguebot-timescale.md, step 1), offline, against numbers worked out by hand.
- *   npx tsc app/lib/leaguebot/timescale.ts app/lib/leaguebot/champion-stats.ts app/lib/leaguebot/static-data.ts app/lib/leaguebot/sources/top-players.ts app/lib/leaguebot/top-players-answer.ts app/lib/leaguebot/find-help.ts --rootDir app/lib --outDir Temp/leaguebot-time-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
+ *   npx tsc app/lib/leaguebot/timescale.ts app/lib/leaguebot/champion-stats.ts app/lib/leaguebot/static-data.ts app/lib/leaguebot/sources/top-players.ts app/lib/leaguebot/top-players-answer.ts app/lib/leaguebot/find-help.ts app/lib/leaguebot/compare.ts --rootDir app/lib --outDir Temp/leaguebot-time-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-time.cjs
  *
  * - level from XP by Riot's table, checked against a recorded game's own end level (16 at 15,264 XP)
@@ -17,6 +17,8 @@
  * - step 2, the kinder start: a name typed without a tag is offered with the server's usual tag, a Riot ID not found is
  *   offered on the server its tag belongs to and the nearby ones (never the one just asked), and the browser's list of
  *   players looked up keeps five, newest first, each once, and drops what isn't a Riot ID
+ * - step 3: rule 14's one suggestion (the usual first item in wins against losses, 3 games a side, 90 s apart) and its
+ *   absence either side of the rule; a comparison as a sign and a word, a sentence under 5 games
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -358,6 +360,49 @@ check('the players looked up here: newest first, each once (case and server coun
   assert.deepEqual(F.cleanRecent([{ name: 'ok', tag: 'T1', region: 'EUW' }, { name: 'x', tag: 'T1', region: 'MARS' }, { name: 'a#b', tag: 'T1', region: 'EUW' }, null, 'text', { name: 'y', tag: '', region: 'NA' }]), [{ name: 'ok', tag: 'T1', region: 'EUW' }]);
   assert.deepEqual(F.cleanRecent('nonsense'), []);
   assert.equal(F.cleanRecent(Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, tag: 'T1', region: 'EUW' }))).length, 5);
+});
+
+// --- Step 3: rule 14's one suggestion, and comparisons in words ---
+// A game for the suggestion: finished boots first (never counted), then the first finished item at `at`.
+const sgame = (win, at, first = 10) => ({ id: `s${win}${at}`, win, durationSec: 1800, frames: [], buys: [buy(5, 0), buy(21, 300), buy(first, at)], skills: [], events: [] });
+check('the suggestion: the usual first item 3:20 later in three losses than in three wins is said, in plain words', () => {
+  const games = [sgame(true, 600), sgame(true, 620), sgame(true, 640), sgame(false, 800), sgame(false, 820), sgame(false, 840)];
+  const s = T.suggestion(games, book);
+  assert.deepEqual(s, { id: 10, winSec: 620, lossSec: 820, wins: 3, losses: 3 });
+  assert.equal(T.suggestionText(s, (id) => (id === 10 ? "Luden's Echo" : String(id))), "Luden's Echo is done 3:20 later in your losses than in your wins (median 13:40 against 10:20; 3 losses, 3 wins).");
+  const flipped = T.suggestion(games.map((g) => ({ ...g, win: !g.win })), book);
+  assert.match(T.suggestionText(flipped, String), /^10 is done 3:20 later in your wins than in your losses/);
+});
+check('the suggestion stays away: two wins only (the minimum is 3 a side), or medians under 90 seconds apart', () => {
+  assert.equal(T.SUGGEST_MIN_GAMES, 3);
+  assert.equal(T.SUGGEST_GAP_SEC, 90);
+  assert.equal(T.suggestion([sgame(true, 600), sgame(true, 620), sgame(false, 800), sgame(false, 820), sgame(false, 840)], book), null);
+  assert.equal(T.suggestion([sgame(true, 600), sgame(true, 620), sgame(true, 640), sgame(false, 690), sgame(false, 709), sgame(false, 720)], book), null, '89 s apart');
+  assert.ok(T.suggestion([sgame(true, 600), sgame(true, 620), sgame(true, 640), sgame(false, 690), sgame(false, 710), sgame(false, 720)], book), '90 s apart is enough');
+  assert.equal(T.suggestion([], book), null);
+});
+check('the suggestion reads the item most games started with (a tie: the lower id), and only those games', () => {
+  const games = [sgame(true, 600, 11), sgame(true, 620, 11), sgame(true, 640, 11), sgame(false, 900, 11), sgame(false, 920, 11), sgame(false, 940, 11), sgame(false, 100, 10)];
+  assert.equal(T.suggestion(games, book).id, 11, 'the one game on item 10 is not mixed in');
+  assert.equal(T.suggestion(games, book).lossSec, 920);
+  const tie = [sgame(true, 600, 11), sgame(true, 620, 11), sgame(false, 600, 10), sgame(false, 620, 10)];
+  assert.equal(T.suggestion(tie, book), null, 'a tie goes to 10, which has no wins');
+});
+check('a comparison is a sign and a word; under 5 games on either side it is a sentence instead', () => {
+  const C = require(path.join(out, 'compare.js'));
+  assert.equal(C.FEW_GAMES, 5);
+  const v = { against: 'THE 30 GAMES BEFORE', value: '50%', games: 30, diff: 5, places: 0, unit: '%', higherIsBetter: true, same: 1 };
+  assert.deepEqual(C.versusWords(v), { change: '+5% ▲ BETTER', words: 'THAN THE 30 GAMES BEFORE (50%, 30 GAMES)' });
+  assert.deepEqual(C.versusWords({ ...v, against: 'YOUR USUAL ON AHRI', value: '5.0', unit: undefined, diff: 0.54, places: 1, higherIsBetter: false, same: 0.05 }), {
+    change: '+0.5 ▼ WORSE',
+    words: 'THAN YOUR USUAL ON AHRI (5.0, 30 GAMES)',
+  }, 'more deaths is worse, and still carries its + sign');
+  assert.equal(C.versusWords({ ...v, diff: 0.4 }).change, '= SAME');
+  const few = C.versusWords({ ...v, games: 4 });
+  assert.equal(few.change, null, 'no + or - on four games');
+  assert.equal(few.words, 'THE 30 GAMES BEFORE COMES FROM ONLY 4 GAMES: TOO FEW TO COMPARE');
+  assert.equal(C.versusWords({ ...v, ownGames: 1 }).words, 'THIS COMES FROM ONLY 1 GAME: TOO FEW TO SET AGAINST THE 30 GAMES BEFORE');
+  assert.equal(C.versusWords({ ...v, games: 5, ownGames: 5 }).change, '+5% ▲ BETTER', 'five is enough');
 });
 
 // --- From the files (the behaviour is proved by scripts/drive-leaguebot-time.cjs) ---

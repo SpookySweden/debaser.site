@@ -3,7 +3,9 @@
 /**
  * LEAGUEBOT's REVIEW tab (SPEC-leaguebot.md, phase 3): the recent games as a list; one opens to the game against your lane
  * opponent minute by minute (gold, CS and XP at 10, 15 and 20, and a chart), what to change, your build and skill order,
- * the deaths and objectives in order, and all ten scoreboards. The detail is U.GG's alone.
+ * the deaths and objectives in order, and all ten scoreboards. The detail is U.GG's alone. An opened game leads with one
+ * headline sentence and four numbers against your usual on that champion (step 3 of SPEC-leaguebot-timescale.md), then
+ * named chunks that open on a press and stay as left.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +23,7 @@ import type { MatchSummary, SourceName } from '../lib/leaguebot/types';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
+import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import { explain } from '../lib/ui/explain';
 
@@ -43,21 +46,18 @@ const EVENT_WORDS: Record<string, string> = {
   tower: 'TOWER',
 };
 
-function Section({ title, id, note, children }: { title: string; id: string; note?: string; children: React.ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="min-w-0">
-      <h3 id={id} className={TITLE_BAR}>
-        {title}
-      </h3>
-      {note ? <p className="px-2 pt-1 text-label text-ink">{note.toUpperCase()}</p> : null}
-      {children}
-    </section>
-  );
+/** A REVIEW chunk. */
+function Section(props: { title: string; id: string; count?: number; note?: string; chunks: Chunks; children: React.ReactNode }) {
+  return <Chunk tab="review" {...props} />;
 }
 
 function Scoreboard({ title, id, players, me, data }: { title: string; id: string; players: ReviewPlayer[]; me: ReviewPlayer; data: StaticData | null }) {
   return (
-    <Section title={title} id={id}>
+    <section aria-labelledby={id} className="min-w-0">
+      {/* Focusable from the [ BOTH SCOREBOARDS ] key under the numbers at the top. */}
+      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} outline-none focus-visible:outline-2 focus-visible:outline-current`}>
+        {title}
+      </h3>
       <div className="overflow-x-auto">
         <table className="w-full text-label text-ink">
           <thead>
@@ -110,14 +110,27 @@ function Scoreboard({ title, id, players, me, data }: { title: string; id: strin
           </tbody>
         </table>
       </div>
-    </Section>
+    </section>
   );
 }
 
-function Detail({ review, data, usualOf }: { review: MatchReview; data: StaticData | null; usualOf: (championId: number) => ReturnType<typeof line> | null }) {
+function Detail({
+  review,
+  data,
+  usualOf,
+  who,
+  onGo,
+}: {
+  review: MatchReview;
+  data: StaticData | null;
+  usualOf: (championId: number) => ReturnType<typeof line> | null;
+  who: string;
+  onGo?: (tab: 'stats', chunk: string) => void;
+}) {
   const name = (id: number) => championName(data, id);
   const { me, opponent } = review;
-  const advice = reviewAdvice(review, name, usualOf(me.championId));
+  const usual = usualOf(me.championId);
+  const advice = reviewAdvice(review, name, usual);
   const marks = [10, 15, 20].map((minute) => review.frames.find((f) => f.minute === minute)).filter((f) => f !== undefined);
   const goldLine = review.frames.map((f) => ({
     x: f.minute,
@@ -130,19 +143,52 @@ function Detail({ review, data, usualOf }: { review: MatchReview; data: StaticDa
   const enemies = review.players.filter((p) => p.team !== me.team);
   const mine = review.teams.find((t) => t.team === me.team);
   const theirs = review.teams.find((t) => t.team !== me.team);
+  const showLane = opponent !== null && marks.length > 0;
+
+  const chunks = useChunks(
+    'review',
+    `${who}|${review.id}`,
+    [
+      { id: 'advice', mark: data ? advice.map((a) => a.text).join('|') : undefined },
+      ...(showLane ? [{ id: 'lane', mark: String(marks.length) }] : []),
+      { id: 'build', mark: String(later.length) },
+      { id: 'timeline', mark: String(review.events.length) },
+    ],
+    ['advice'],
+  );
+
+  // The headline and four numbers: this game against your usual on this champion (STATS owns that usual), and the gold
+  // against your lane opponent at 15:00 (or the last of 10/15/20 the game reached).
+  const champ = name(me.championId);
+  const minutes = Math.max(1, review.durationSec / 60);
+  const kda = (me.kills + me.assists) / Math.max(1, me.deaths);
+  const csMin = me.cs / minutes;
+  const goldAt = marks.find((f) => f.minute === 15) ?? marks[marks.length - 1] ?? null;
+  const goldDiff = goldAt ? goldAt.gold[0] - goldAt.gold[1] : null;
+  const versusUsual = (value: number, pick: (l: NonNullable<typeof usual>) => number | null, show: (v: number) => string, higherIsBetter: boolean, places: number): Versus | null => {
+    const then = usual ? pick(usual) : null;
+    if (!usual || then === null) return null;
+    return { against: `YOUR USUAL ON ${champ.toUpperCase()}`, value: show(then), games: usual.games, diff: value - then, places, higherIsBetter, same: 0.05 };
+  };
+  const cells: Figure[] = [
+    { label: 'KDA', value: kda.toFixed(2), sample: `THIS GAME: ${me.kills}/${me.deaths}/${me.assists}`, versus: versusUsual(kda, (l) => l.kda, (v) => v.toFixed(2), true, 1) },
+    { label: 'DEATHS', value: String(me.deaths), sample: 'THIS GAME', versus: versusUsual(me.deaths, (l) => l.deaths, (v) => v.toFixed(1), false, 1) },
+    { label: 'CS A MINUTE', value: csMin.toFixed(1), sample: `THIS GAME: ${me.cs} CS IN ${clockText(review.durationSec)}`, versus: versusUsual(csMin, (l) => l.csPerMin, (v) => v.toFixed(1), true, 1) },
+    goldAt && goldDiff !== null && opponent
+      ? { label: `GOLD AT ${goldAt.minute}:00`, value: signed(goldDiff), sample: 'THIS GAME', note: `${goldDiff >= 0 ? 'AHEAD OF' : 'BEHIND'} ${name(opponent.championId).toUpperCase()}, YOUR LANE OPPONENT` }
+      : { label: 'VISION A MINUTE', value: (me.vision / minutes).toFixed(2), sample: `THIS GAME: VISION ${me.vision}`, versus: versusUsual(me.vision / minutes, (l) => l.visionPerMin, (v) => v.toFixed(2), true, 2) },
+  ];
+  const headline = `${review.win ? 'A win' : 'A loss'} on ${champ}${me.lane ? `, ${LANE_WORDS[me.lane]}` : ''}${opponent ? `, against ${name(opponent.championId)}` : ''}, ${clockText(review.durationSec)}: ${me.kills}/${me.deaths}/${me.assists}${
+    goldAt && goldDiff !== null && opponent ? `, ${goldDiff >= 0 ? `${signed(goldDiff)} gold ahead` : `${Math.abs(goldDiff).toLocaleString('en-GB')} gold behind`} at ${goldAt.minute}:00` : ''
+  }.`;
 
   return (
     <div className="space-y-3" data-leaguebot-review-detail>
       <div className="flex flex-wrap items-center gap-3 px-2">
-        <LeagueIcon src={data?.champions.get(me.championId)?.icon} name={name(me.championId)} size="lg" />
-        <div>
-          <p className="text-title text-ink">
-            {review.win ? 'WIN' : 'LOSS'} · {name(me.championId).toUpperCase()} · {me.kills}/{me.deaths}/{me.assists}
-          </p>
-          <p className="text-label text-ink">
-            {clockText(review.durationSec)} · {me.cs} CS · {me.gold.toLocaleString('en-GB')} GOLD · VISION {me.vision}
-            {me.lane ? ` · ${LANE_WORDS[me.lane].toUpperCase()}` : ''}
-            {opponent ? ` AGAINST ${name(opponent.championId).toUpperCase()}` : ''}
+        <LeagueIcon src={data?.champions.get(me.championId)?.icon} name={champ} size="lg" />
+        <div className="min-w-0">
+          <p className="text-heading text-ink" data-headline="review">
+            {headline}
           </p>
           {mine && theirs ? (
             <p className="text-label text-ink">
@@ -153,14 +199,41 @@ function Detail({ review, data, usualOf }: { review: MatchReview; data: StaticDa
         </div>
       </div>
 
+      <div className="space-y-2 px-2">
+        <Figures id="lb-review-numbers" cells={cells} />
+        <div className="flex flex-wrap items-center gap-2">
+          {onGo ? (
+            <button
+              type="button"
+              className={PLATE}
+              onClick={() => onGo('stats', 'champions')}
+              data-go="stats:champions"
+              {...explain(`Opens STATS at your CHAMPIONS table, where your usual numbers on ${champ} and every other champion live.`, 'The comparisons above are set against those numbers.')}
+            >
+              [ YOUR CHAMPIONS ON STATS ]
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={PLATE}
+            onClick={() => document.getElementById('lb-review-allies')?.focus()}
+            data-go="review:scoreboards"
+            {...explain("Goes to both teams' scoreboards for this game, with every player's K/D/A, CS, damage and items.", 'Your own line there is the same game as the numbers above.')}
+          >
+            [ BOTH SCOREBOARDS ]
+          </button>
+          <AllKey tab="review" chunks={chunks} />
+        </div>
+      </div>
+
       <div className="grid gap-x-4 gap-y-3 xl:grid-cols-2">
         <div className="min-w-0 space-y-3">
-          <Section title="WHAT TO CHANGE" id="lb-review-advice" note="from this game's numbers">
+          <Section title="WHAT TO CHANGE" id="advice" count={advice.length} note="from this game's numbers" chunks={chunks}>
             <LeagueAdvice lines={advice} empty="A CLEAN GAME: NOTHING STANDS OUT." />
           </Section>
 
-          {opponent && marks.length > 0 ? (
-            <Section title="AGAINST YOUR LANE OPPONENT" id="lb-review-lane" note={`you against ${name(opponent.championId)}`}>
+          {opponent && showLane ? (
+            <Section title="AGAINST YOUR LANE OPPONENT" id="lane" count={marks.length} note={`you against ${name(opponent.championId)}`} chunks={chunks}>
               <div className="overflow-x-auto">
                 <table className="w-full text-label text-ink">
                   <thead>
@@ -204,7 +277,7 @@ function Detail({ review, data, usualOf }: { review: MatchReview; data: StaticDa
             </Section>
           ) : null}
 
-          <Section title="YOUR BUILD" id="lb-review-build" note="in the order you bought it">
+          <Section title="YOUR BUILD" id="build" count={later.length} note="in the order you bought it" chunks={chunks}>
             <div className="flex flex-wrap items-center gap-1 px-2 py-1.5">
               <span className="w-16 shrink-0 text-label text-ink">START</span>
               {start.map((b, i) => (
@@ -227,7 +300,7 @@ function Detail({ review, data, usualOf }: { review: MatchReview; data: StaticDa
             ) : null}
           </Section>
 
-          <Section title="TIMELINE" id="lb-review-timeline" note="your kills and deaths, and the objectives">
+          <Section title="TIMELINE" id="timeline" count={review.events.length} note="your kills and deaths, and the objectives" chunks={chunks}>
             <ol className="px-2">
               {review.events.map((e, i) => (
                 <li key={i} className="rule-pixel flex gap-3 py-1 text-label text-ink">
@@ -265,12 +338,18 @@ export default function LeagueReview({
   matches,
   matchesSource,
   data,
+  who = '',
+  onGo,
 }: {
   id: RiotId;
   region: RegionId;
   matches: MatchSummary[];
   matchesSource: SourceName | null;
   data: StaticData | null;
+  /** The looked-up player (`EUW:name#tag`), so what was seen is kept per player. */
+  who?: string;
+  /** Opens a chunk on another tab (the owner of a number shown here). */
+  onGo?: (tab: 'stats', chunk: string) => void;
 }) {
   const recent = useMemo(() => [...matches].sort((a, b) => b.at - a.at).slice(0, 20), [matches]);
   const [open, setOpen] = useState<MatchSummary | null>(null);
@@ -335,7 +414,7 @@ export default function LeagueReview({
         <div role="status" aria-live="polite">
           {review ? null : error ? <p className={`${FAULT} mx-2`}>! {error}</p> : <p className="px-2 text-label text-ink">READING THE GAME FROM U.GG...</p>}
         </div>
-        {review ? <Detail review={review} data={data} usualOf={usualOf} /> : null}
+        {review ? <Detail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} /> : null}
       </div>
     );
   }

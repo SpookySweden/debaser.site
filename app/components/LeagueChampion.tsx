@@ -21,7 +21,8 @@ import { CHAMPION_GAMES, playerChampAdvice, summarisePlayerChamp, type Share } f
 import type { RegionId } from '../lib/leaguebot/regions';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import type { ChampionGamesAnswer } from '../lib/leaguebot/types';
-import { TITLE_BAR } from '../lib/ui/controls';
+import { PLATE, TITLE_BAR } from '../lib/ui/controls';
+import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueIcon from './LeagueIcon';
 
@@ -99,7 +100,22 @@ function ShareRow({ label, shares, games, lookup }: { label: string; shares: Sha
   );
 }
 
-export default function LeagueChampion({ picked, me, game, region, data }: { picked: LivePlayer; me: LivePlayer | null; game: LiveGame; region: RegionId; data: StaticData | null }) {
+export default function LeagueChampion({
+  picked,
+  me,
+  game,
+  region,
+  data,
+  onGo,
+}: {
+  picked: LivePlayer;
+  me: LivePlayer | null;
+  game: LiveGame;
+  region: RegionId;
+  data: StaticData | null;
+  /** Opens a chunk on another tab: your own champions' numbers live on STATS. */
+  onGo?: (tab: 'stats', chunk: string) => void;
+}) {
   const champion = data?.champions.get(picked.championId);
   const champ = champion?.name ?? championName(data, picked.championId);
   const mine = me ? data?.champions.get(me.championId) : undefined;
@@ -264,6 +280,19 @@ export default function LeagueChampion({ picked, me, game, region, data }: { pic
                   ) : null}
                 </dl>
                 <LeagueAdvice lines={lines} empty="NOTHING STANDS OUT IN THESE GAMES." />
+                {side === 'self' && onGo ? (
+                  <div className="px-2 py-1">
+                    <button
+                      type="button"
+                      className={PLATE}
+                      onClick={() => onGo('stats', 'champions')}
+                      data-go="stats:champions"
+                      {...explain('Opens STATS at your CHAMPIONS table: your games, win rate, KDA and CS on every champion you play.', 'The lines here are your last games on this one champion only.')}
+                    >
+                      [ ALL YOUR CHAMPIONS ON STATS ]
+                    </button>
+                  </div>
+                ) : null}
               </>
             )}
           </Part>

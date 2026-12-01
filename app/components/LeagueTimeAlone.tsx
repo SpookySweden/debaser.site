@@ -19,6 +19,7 @@ import { FAULT } from '../lib/leaguebot/look';
 import { LANES, type Lane } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { Figures } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import { TimeScale, UsualBuild } from './LeagueTime';
 
@@ -202,20 +203,15 @@ export default function LeagueTimeAlone({ region, data }: { region: RegionId; da
             ) : null}
             {top ? (
               <>
-                <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-alone-numbers>
-                  {[
-                    { label: 'LEVEL', value: tenth(top.level.me) },
-                    { label: 'GOLD', value: whole(top.gold.me) },
-                    { label: 'CS', value: whole(top.cs.me) },
-                  ].map((cell) => (
-                    <div key={cell.label} className="frame min-w-0 p-2">
-                      <dt className="text-label text-ink">
-                        {cell.label} AT {at}
-                      </dt>
-                      <dd className="text-display tabular-nums text-ink">{cell.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                {/* The same big numbers as STATS, REVIEW and LIVE, each with the games it averages. */}
+                <Figures
+                  id="lb-alone-numbers"
+                  cells={[
+                    { label: `LEVEL AT ${at}`, value: tenth(top.level.me), sample: `AVERAGE OF ${top.going} ${top.going === 1 ? 'GAME' : 'GAMES'}` },
+                    { label: `GOLD AT ${at}`, value: whole(top.gold.me), sample: `AVERAGE OF ${top.going} ${top.going === 1 ? 'GAME' : 'GAMES'}` },
+                    { label: `CS AT ${at}`, value: whole(top.cs.me), sample: `AVERAGE OF ${top.going} ${top.going === 1 ? 'GAME' : 'GAMES'}` },
+                  ]}
+                />
                 <p className="text-label text-ink" data-alone-items>
                   THEY HOLD BY {at}: {top.items.length > 0 ? top.items.map((item) => name(item.id).toUpperCase()).join(', ') : 'NO ITEM IN HALF THEIR GAMES'}
                   {top.going < top.total ? ` · ${top.going} OF ${top.total} GAMES STILL GOING` : ''}

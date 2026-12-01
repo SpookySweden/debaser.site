@@ -142,7 +142,9 @@ export async function mockChampionGames(id: RiotId, championId: number): Promise
  * way every time for the same player (gold, CS and XP a little higher or lower, items bought sooner or later, the game
  * ending between minute 20 and 29, the skill order's first two swapped in every other game), so averages, thinning
  * samples and medians can be seen. A name ending `1` has one game, `3` three, `7` none; a name starting `blocked` is U.GG
- * down (no minute data from anywhere).
+ * down (no minute data from anywhere). For rule 14's suggestion (step 3), both play every game to its recorded end (so no
+ * buy falls off a short game): a name starting `slow` buys at the recorded times in its wins and 2:30 later in its
+ * losses (the suggestion shows), one starting `even` buys at the recorded times in every game (it doesn't).
  */
 export async function mockTimeGames(id: RiotId, championId: number): Promise<{ games: MatchReview[]; asked: number; notes: string[] }> {
   await new Promise((resolve) => setTimeout(resolve, 300));
@@ -154,14 +156,17 @@ export async function mockTimeGames(id: RiotId, championId: number): Promise<{ g
   const games: MatchReview[] = [];
   for (let i = 0; i < want; i += 1) {
     const f = 0.85 + ((seed + i * 37) % 30) / 100;
-    const last = Math.min(base.frames.length - 1, 20 + ((seed + i * 7) % 10));
+    const fixed = name.startsWith('slow') || name.startsWith('even');
+    const last = fixed ? base.frames.length - 1 : Math.min(base.frames.length - 1, 20 + ((seed + i * 7) % 10));
     const durationSec = last * 60 + 30;
     const scale = (value: number, start = 0) => Math.round(start + (value - start) * f);
     const skills = i % 2 ? [base.skills[1], base.skills[0], ...base.skills.slice(2)] : base.skills;
+    const win = (seed + i) % 2 === 0;
+    const buyAt = (sec: number) => (name.startsWith('even') ? sec : name.startsWith('slow') ? sec + (win ? 0 : 150) : Math.round(sec / f));
     games.push({
       ...base,
       id: String(8_000_000_000 + seed * 100 + i),
-      win: (seed + i) % 2 === 0,
+      win,
       durationSec,
       me: { ...base.me, name: id.name, tag: id.tag, championId },
       frames: base.frames.slice(0, last + 1).map((frame) => ({
@@ -170,7 +175,7 @@ export async function mockTimeGames(id: RiotId, championId: number): Promise<{ g
         cs: [scale(frame.cs[0]), frame.cs[1]],
         xp: [scale(frame.xp[0]), frame.xp[1]],
       })),
-      buys: base.buys.map((b) => ({ ...b, atSec: b.atSec === 0 ? 0 : Math.round(b.atSec / f) })).filter((b) => b.atSec <= durationSec),
+      buys: base.buys.map((b) => ({ ...b, atSec: b.atSec === 0 ? 0 : buyAt(b.atSec) })).filter((b) => b.atSec <= durationSec),
       skills,
       events: base.events.filter((e) => e.atSec <= durationSec),
     });

@@ -19,6 +19,7 @@ import { FAULT } from '../lib/leaguebot/look';
 import { rankText, type PlayerAnswer } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
+import { goToChunk } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueLive from './LeagueLive';
 import LeagueReview from './LeagueReview';
@@ -118,6 +119,8 @@ export default function LeagueBot() {
     setTabNow(next);
     remember({ tab: next });
   };
+  /** A number's owner on another tab: that tab, with the chunk open and the focus on its header. */
+  const goTo = (next: Tab, chunk: string) => goToChunk(next, chunk, () => setTab(next));
   const chooseRegion = (next: RegionId) => {
     setRegion(next);
     remember({ region: next });
@@ -457,19 +460,19 @@ export default function LeagueBot() {
             </p>
             {tab === 'stats' ? (
               answer.matches ? (
-                <LeagueStats profile={profile} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />
+                <LeagueStats key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} profile={profile} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />
               ) : (
                 <p className="p-2 text-label text-ink">THE MATCH HISTORY DIDN&apos;T LOAD. TRY [ REFRESH ] IN A MINUTE.</p>
               )
             ) : null}
             {tab === 'review' ? (
               answer.matches ? (
-                <LeagueReview key={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />
+                <LeagueReview key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} onGo={goTo} id={looked.id} region={looked.region} matches={answer.matches} matchesSource={answer.matchesSource} data={data} />
               ) : (
                 <p className="p-2 text-label text-ink">THE MATCH HISTORY DIDN&apos;T LOAD. TRY [ REFRESH ] IN A MINUTE.</p>
               )
             ) : null}
-            {tab === 'live' ? <LeagueLive key={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} data={data} /> : null}
+            {tab === 'live' ? <LeagueLive key={`${looked.region}:${formatRiotId(looked.id)}`} who={`${looked.region}:${formatRiotId(looked.id)}`} onGo={goTo} id={looked.id} region={looked.region} data={data} /> : null}
             {tab === 'time' ? <LeagueTime key={`${looked.region}:${formatRiotId(looked.id)}`} id={looked.id} region={looked.region} matches={answer.matches} data={data} /> : null}
           </div>
         </>

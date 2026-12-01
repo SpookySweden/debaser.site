@@ -108,7 +108,9 @@ from the full list (Q1 A), or says what it needs.
   other links to it.
 - **Numbers that mean something beside each other:** every number beside its comparison (your average, the lane
   opponent's, the top players'), with units and the sample size; differences shown as `+` / `-` in the success/danger
-  tokens.
+  tokens. As built: the site has no success/danger colour tokens, so a difference is a sign, an arrow and a word in bold
+  ink (`+4% ▲ BETTER`, `-0.3 ▼ WORSE`, `= SAME`), never colour alone; a comparison resting on fewer than 5 games says so
+  in words instead (`FEW_GAMES`, coordinator's condition 2026-12-01).
 - The advice logs keep their rules; their lines move under the headline.
 
 ## The ADHD-friendly rules (what I settled on, and where they come from)
@@ -131,7 +133,12 @@ from the full list (Q1 A), or says what it needs.
 12. **Plain words, same order every time:** `Gold`, not `GPM differential`; chunks never reorder.
 13. **Say how old and how much:** patch, sample size, games still going at that minute.
 14. **One plain suggestion:** under the headline, one line in the advice log's style when the numbers show something
-    (`> Luden's lands 2 minutes later than in your wins.`).
+    (`> Luden's lands 2 minutes later than in your wins.`). The rule, as built (step 3, `timescale.ts` `suggestion`):
+    the first finished item that isn't boots in each game of the sample; the one most games finish first (a tie goes to
+    the lower item number); its median finish time in the wins and in the losses; the line shows only when **each side
+    has at least 3 games** (`SUGGEST_MIN_GAMES`) and **the two medians are at least 90 seconds apart**
+    (`SUGGEST_GAP_SEC`). Otherwise there is no line at all, never a weaker one. It says both medians and both samples:
+    `> Luden's is done 2:00 later in your losses than in your wins (median 13:40 against 11:40; 4 losses, 5 wins).`
 The research found practitioner guides, W3C notes and design writing, but no peer-reviewed study of interfaces for ADHD;
 rules 10 and 14 are design inferences.
 
@@ -189,6 +196,29 @@ Pin and compare; stops at the spikes (`[LVL 6]`, `[1ST ITEM]`); number keys as s
     a late reply never lands on a different choice. `TimeScale` and `UsualBuild` are exported from `LeagueTime.tsx`.
   - Mock: `elsewhere...` is found only on EUNE; `down...` fails outright; with no player, SUPPORT gets the usual build.
     Drive steps 8 to 10.
+- **Step 3, as built (2026-12-01; the coordinator's conditions):**
+  - `app/components/LeagueChunks.tsx`: `useChunks`, `Chunk`, `AllKey`, `Figures`, shared by STATS, REVIEW and LIVE.
+    A chunk's header is a real button (Enter and Space, `aria-expanded`, the focus stays on it, the ring in the title's
+    own ink so it shows in every CONSTITUTION look, no motion). Which chunks are open is remembered per tab in this
+    browser (`debaser.leaguebot.chunks.v1`); a first visit opens only the first chunk (LIVE: YOUR LANE and ADVICE),
+    a reversible default. One `[ OPEN ALL ]` / `[ CLOSE ALL ]` key per tab (TIME too).
+  - `· NEW` on a closed chunk's header when what it holds changed since it was last seen (the advice lines, a count),
+    per player; the first sight only sets what counts as seen; opening it clears the mark.
+  - `app/lib/leaguebot/compare.ts` (pure): `versusWords`, the sign-and-word comparison and the few-games words.
+  - STATS: a headline (`Last 20 games: 12 won, 8 lost; better than the 80 before in 3 of 4 numbers.`), four numbers
+    (win rate, KDA, deaths, CS a minute: the last 20 against the games before, each with its sample), then ADVICE,
+    OVERVIEW, FORM, LATELY, LP OVER TIME, PAST SEASONS, CHAMPIONS, LANES, HARDEST LANE OPPONENTS. One owner per
+    number: LATELY and OVERVIEW leave those four to the top and keep a key to them.
+  - REVIEW (a game open): a headline (result, champion, lane, opponent, length, KDA, gold at 15), four numbers against
+    your usual on that champion (gold at 15 against the lane opponent), keys `[ YOUR CHAMPIONS ON STATS ]` (opens STATS
+    on CHAMPIONS, the owner of the per-champion numbers) and `[ BOTH SCOREBOARDS ]`, then ADVICE, YOUR LANE, BUILD,
+    TIMELINE.
+  - LIVE (in a game): the clock, a headline (you, lane, opponent, OP.GG's lane verdict), the next objective and both
+    laners' record on their champion (the team tables own those), keys `[ ALL SPAWNS ]` (MATCH CLOCK) and
+    `[ BOTH TEAMS ]`; THIS PLAYER under a picked champion keeps `[ ALL YOUR CHAMPIONS ON STATS ]`.
+  - TIME: rule 14's suggestion under the headline; the champion panel's boxes take the same `Figures`.
+  - Mock: a name starting `slow` buys 2:30 later in its losses (the suggestion shows), `even` at the same times (it
+    doesn't); both play every game to its recorded end. Drive step 11; render check (STATS).
 
 ## Proofs
 - **Step 1:** `Temp/check-leaguebot-time.cjs`, seen failing first: averages at minute 10 from three recorded games checked

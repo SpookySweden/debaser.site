@@ -4,7 +4,9 @@
  * LEAGUEBOT's LIVE tab (SPEC-leaguebot.md, phase 2): once the player's game has loaded, the ten players as the loading
  * screen shows them, the lane matchup from OP.GG's guide, notes on the enemy team, and a match clock counting with the game
  * for a second screen. While the tab is open and visible it asks once a minute until a game is found, then every two minutes
- * to notice the game ending. Nothing from inside the match is known here: no gold, items or cooldowns.
+ * to notice the game ending. Nothing from inside the match is known here: no gold, items or cooldowns. In a game it leads
+ * with the clock, one headline sentence and the numbers that matter at a glance (step 3 of SPEC-leaguebot-timescale.md),
+ * then named chunks that open on a press and stay as left.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,6 +22,7 @@ import { rankText } from '../lib/leaguebot/types';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import LeagueChampion from './LeagueChampion';
 import LeagueAdvice from './LeagueAdvice';
+import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import { explain } from '../lib/ui/explain';
 
@@ -50,17 +53,18 @@ function useVisible(): boolean {
   return visible;
 }
 
-function Section({ title, id, note, children }: { title: string; id: string; note?: string; children: React.ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="min-w-0">
-      <h3 id={id} className={TITLE_BAR}>
-        {title}
-      </h3>
-      {note ? <p className="px-2 pt-1 text-label text-ink">{note.toUpperCase()}</p> : null}
-      {children}
-    </section>
-  );
+/** A LIVE chunk. */
+function Section(props: { title: string; id: string; count?: number; note?: string; chunks: Chunks; children: React.ReactNode }) {
+  return <Chunk tab="live" {...props} />;
 }
+
+/** A champion's win rate for one player, and its sample, as the team tables give them. */
+const recordOf = (p: LivePlayer | null) => {
+  const games = p?.championGames ?? null;
+  if (p === null || games === null) return { rate: null, games: 0, sample: 'NOT GIVEN BY THE SOURCE' };
+  if (games === 0) return { rate: null, games: 0, sample: 'FIRST GAME ON IT' };
+  return { rate: ((p.championWins ?? 0) / games) * 100, games, sample: `${games} ${games === 1 ? 'GAME' : 'GAMES'} ON IT` };
+};
 
 /** A labelled row of Riot's icons, each with its name printed beside it (never a hover-only name). */
 function IconRow({ ids, lookup, label }: { ids: number[]; lookup: (id: number) => { name: string; icon: string } | undefined; label: string }) {
@@ -91,7 +95,12 @@ function Team({ title, id, players, me, data, picked, onPick }: { title: string;
   const parties = new Map<number, number>();
   for (const p of players) if (p.party !== null && p.party > 0) parties.set(p.party, (parties.get(p.party) ?? 0) + 1);
   return (
-    <Section title={title} id={id} note="pick a champion to read it below">
+    <section aria-labelledby={id} className="min-w-0">
+      {/* Focusable from the [ BOTH TEAMS ] key under the numbers at the top. */}
+      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} outline-none focus-visible:outline-2 focus-visible:outline-current`}>
+        {title}
+      </h3>
+      <p className="px-2 pt-1 text-label text-ink">PICK A CHAMPION TO READ IT BELOW</p>
       {/* A narrow screen scrolls the table inside its strip, never the page. */}
       <div className="overflow-x-auto">
         <table className="w-full text-label text-ink">
@@ -160,11 +169,25 @@ function Team({ title, id, players, me, data, picked, onPick }: { title: string;
           </tbody>
         </table>
       </div>
-    </Section>
+    </section>
   );
 }
 
-export default function LeagueLive({ id, region, data }: { id: RiotId; region: RegionId; data: StaticData | null }) {
+export default function LeagueLive({
+  id,
+  region,
+  data,
+  who = '',
+  onGo,
+}: {
+  id: RiotId;
+  region: RegionId;
+  data: StaticData | null;
+  /** The looked-up player (`EUW:name#tag`), so what was seen is kept per player. */
+  who?: string;
+  /** Opens a chunk on another tab (the owner of a number shown here). */
+  onGo?: (tab: 'stats', chunk: string) => void;
+}) {
   const visible = useVisible();
   const [answer, setAnswer] = useState<LiveAnswer | null>(null);
   const [checking, setChecking] = useState(false);
@@ -259,6 +282,19 @@ export default function LeagueLive({ id, region, data }: { id: RiotId; region: R
   }, [guideKey]);
 
   const name = (championId: number) => championName(data, championId);
+  const advice = game ? liveAdvice(game, me, name) : [];
+  const rift = game ? isRiftGame(game) : false;
+  const chunks = useChunks(
+    'live',
+    who,
+    [
+      { id: 'lane', mark: `${me?.championId ?? ''}:${opponent?.championId ?? ''}` },
+      { id: 'advice', mark: data ? advice.map((a) => a.text).join('|') : undefined },
+      ...(rift ? [{ id: 'clock' }] : []),
+      ...(game && game.bans.length > 0 ? [{ id: 'bans', mark: String(game.bans.length) }] : []),
+    ],
+    ['lane', 'advice'],
+  );
 
   if (!game) {
     return (
@@ -283,11 +319,43 @@ export default function LeagueLive({ id, region, data }: { id: RiotId; region: R
   }
 
   const seconds = gameSeconds(game, now);
-  const advice = liveAdvice(game, me, name);
   const myTeam = me?.team ?? 100;
   const allies = game.players.filter((p) => p.team === myTeam);
   const enemies = game.players.filter((p) => p.team !== myTeam);
-  const rift = isRiftGame(game);
+
+  // The headline and the numbers at a glance. The team tables own each player's record on their champion and MATCH
+  // CLOCK owns the spawn times; the keys under the numbers go straight to them.
+  const next = rift ? (RIFT_SPAWNS.find((spawn) => spawn.at > seconds) ?? null) : null;
+  const mine = recordOf(me);
+  const theirs = recordOf(opponent);
+  const cells: Figure[] = [];
+  if (rift)
+    cells.push(
+      next
+        ? { label: 'NEXT OBJECTIVE', value: clockText(next.at - seconds), sample: `${next.label.toUpperCase()} AT ${clockText(next.at)}` }
+        : { label: 'NEXT OBJECTIVE', value: 'ALL UP', sample: 'EVERY FIRST SPAWN HAS COME' },
+    );
+  if (me)
+    cells.push({
+      label: `YOU ON ${name(me.championId).toUpperCase()}`,
+      value: mine.rate === null ? '—' : `${Math.round(mine.rate)}%`,
+      sample: mine.rate === null ? mine.sample : `WON · ${mine.sample}`,
+      versus:
+        opponent && mine.rate !== null && theirs.rate !== null
+          ? { against: `YOUR LANE OPPONENT ON ${name(opponent.championId).toUpperCase()}`, value: `${Math.round(theirs.rate)}%`, games: theirs.games, ownGames: mine.games, diff: mine.rate - theirs.rate, places: 0, unit: '%', higherIsBetter: true, same: 1 }
+          : null,
+    });
+  if (opponent)
+    cells.push({
+      label: `THEY ON ${name(opponent.championId).toUpperCase()}`,
+      value: theirs.rate === null ? '—' : `${Math.round(theirs.rate)}%`,
+      sample: theirs.rate === null ? theirs.sample : `WON · ${theirs.sample}`,
+    });
+  const headline = me
+    ? `You on ${name(me.championId)}${me.lane ? `, ${LANE_WORDS[me.lane]}` : ''}${opponent ? `, against ${name(opponent.championId)}` : ''}${
+        opponent && guide?.laneAdvantage ? (guide.laneAdvantage === 'EVEN' ? '; OP.GG calls the lane even.' : `; OP.GG says the lane favours ${guide.laneAdvantage}.`) : '.'
+      }`
+    : "This player isn't on either team yet: press [ CHECK NOW ] in a moment.";
   // Your own champion is picked first; a pick whose player has left the answer falls back to it.
   const pickedPlayer = game.players.find((p) => pickOf(p) === picked) ?? me ?? game.players[0] ?? null;
 
@@ -319,9 +387,39 @@ export default function LeagueLive({ id, region, data }: { id: RiotId; region: R
         </p>
       ))}
 
+      <div className="space-y-2 px-2">
+        <p className="text-heading text-ink" data-headline="live">
+          {headline}
+        </p>
+        {cells.length > 0 ? <Figures id="lb-live-numbers" cells={cells} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {rift ? (
+            <button
+              type="button"
+              className={PLATE}
+              onClick={() => chunks.go('clock')}
+              data-go="live:clock"
+              {...explain('Opens MATCH CLOCK below: every first spawn and the time left to each, counting with the game.', 'The next one is the number above; the rest live there.')}
+            >
+              [ ALL SPAWNS ]
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={PLATE}
+            onClick={() => document.getElementById('lb-allies')?.focus()}
+            data-go="live:teams"
+            {...explain("Goes to both teams' tables: every player's rank, record on their champion and usual role.", 'The records above come from there.')}
+          >
+            [ BOTH TEAMS ]
+          </button>
+          <AllKey tab="live" chunks={chunks} />
+        </div>
+      </div>
+
       <div className="grid gap-x-5 gap-y-4 xl:grid-cols-2">
         {me && opponent ? (
-          <Section title="YOUR LANE" id="lb-lane" note={`${name(me.championId)} against ${name(opponent.championId)}, from OP.GG`}>
+          <Section title="YOUR LANE" id="lane" note={`${name(me.championId)} against ${name(opponent.championId)}, from OP.GG`} chunks={chunks}>
             <div className="flex flex-wrap items-center gap-4 px-2 py-2">
               <span className="flex items-center gap-2">
                 <LeagueIcon src={data?.champions.get(me.championId)?.icon} name={name(me.championId)} size="lg" />
@@ -372,18 +470,18 @@ export default function LeagueLive({ id, region, data }: { id: RiotId; region: R
             )}
           </Section>
         ) : (
-          <Section title="YOUR LANE" id="lb-lane">
+          <Section title="YOUR LANE" id="lane" chunks={chunks}>
             <p className="px-2 py-1 text-label text-ink">{me ? "The source didn't say who you face in lane." : "This player isn't on either team yet. Press [ CHECK NOW ] in a moment."}</p>
           </Section>
         )}
 
         <div className="min-w-0 space-y-4">
-          <Section title="ADVICE" id="lb-live-advice" note="from the ten players' public records">
+          <Section title="ADVICE" id="advice" count={advice.length} note="from the ten players' public records" chunks={chunks}>
             <LeagueAdvice lines={advice} empty="NOTHING STANDS OUT ABOUT THE ENEMY TEAM." />
           </Section>
 
           {rift ? (
-            <Section title="MATCH CLOCK" id="lb-clock" note="spawn times, patch 26.1 on">
+            <Section title="MATCH CLOCK" id="clock" count={RIFT_SPAWNS.length} note="spawn times, patch 26.1 on" chunks={chunks}>
               <ol className="px-2">
                 {RIFT_SPAWNS.map((spawn) => {
                   const left = spawn.at - seconds;
@@ -406,9 +504,9 @@ export default function LeagueLive({ id, region, data }: { id: RiotId; region: R
 
       <Team title="YOUR TEAM" id="lb-allies" players={allies} me={me} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
       <Team title="ENEMY TEAM" id="lb-enemies" players={enemies} me={null} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
-      {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} /> : null}
+      {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} onGo={onGo} /> : null}
       {game.bans.length > 0 ? (
-        <Section title="BANS" id="lb-bans">
+        <Section title="BANS" id="bans" count={game.bans.length} chunks={chunks}>
           <ul className="flex flex-wrap gap-2 px-2 py-2">
             {game.bans.map((ban, i) => (
               <li key={`${ban}-${i}`}>

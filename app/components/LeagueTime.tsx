@@ -18,11 +18,12 @@ import { PANEL_NOTE, statPanel } from '../lib/leaguebot/champion-stats';
 import type { RegionId } from '../lib/leaguebot/regions';
 import { formatRiotId, type RiotId } from '../lib/leaguebot/riot-id';
 import { championName, itemBook, type StaticData } from '../lib/leaguebot/static-data';
-import { clock, finishTimes, firstBack, headline, lastMinute, momentAt, newItems, signed, spikes, type ItemBook, type Moment } from '../lib/leaguebot/timescale';
+import { clock, finishTimes, firstBack, headline, lastMinute, momentAt, newItems, signed, spikes, suggestion, suggestionText, type ItemBook, type Moment } from '../lib/leaguebot/timescale';
 import { FAULT } from '../lib/leaguebot/look';
 import type { Lane, MatchSummary } from '../lib/leaguebot/types';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { AllKey, Figures, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 
 const MEMORY = 'debaser.leaguebot.time.v1';
@@ -108,6 +109,8 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
   const before = useMemo(() => pinned ?? momentAt(games, from ?? at - 1, book), [pinned, games, at, from, book]);
   const fresh = useMemo(() => (moment ? newItems(moment, before) : new Set<number>()), [moment, before]);
   const stops = useMemo(() => spikes(games, book), [games, book]);
+  // Rule 14: one plain line, only when the first item's timing in wins and losses differs by the rule (timescale.ts).
+  const hint = useMemo(() => suggestion(games, book), [games, book]);
   const finishes = useMemo(() => finishTimes(games, book), [games, book]);
   const back = useMemo(() => firstBack(games), [games]);
   const finished = useMemo(() => new Set([...book].filter(([, facts]) => facts.completed).map(([itemId]) => itemId)), [book]);
@@ -140,6 +143,12 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
     const next = new Set(open);
     if (next.has(chunk)) next.delete(chunk);
     else next.add(chunk);
+    setOpen(next);
+    remember({ open: [...next] });
+  };
+  const allOpen = CHUNKS.every((c) => open.has(c));
+  const toggleAll = () => {
+    const next = allOpen ? new Set<Chunk>() : new Set<Chunk>(CHUNKS);
     setOpen(next);
     remember({ open: [...next] });
   };
@@ -223,6 +232,15 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                 {headline(moment, finished, name)}
               </p>
 
+              {hint ? (
+                <p className="flex gap-3 text-prose text-ink" data-time-suggest>
+                  <span aria-hidden="true" className="font-mono">
+                    &gt;
+                  </span>
+                  <span>{suggestionText(hint, name)}</span>
+                </p>
+              ) : null}
+
               <BigNumbers moment={moment} pinned={pinned} />
 
               <div className="flex flex-wrap items-center gap-2">
@@ -240,6 +258,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                     [ UNPIN {pin} ]
                   </button>
                 ) : null}
+                <AllKey tab="time" chunks={{ allOpen, toggleAll }} />
               </div>
 
               <ChunkBox id="items" title={`ITEMS (${moment.items.length})`} open={open.has('items')} onFlip={() => flip('items')}>
@@ -432,11 +451,14 @@ function VsTopPlayers({
     );
   };
 
-  const rows = top
+  const yourGames = `YOU · ${mine.going} ${mine.going === 1 ? 'GAME' : 'GAMES'}`;
+  const versusTop = (theirs: string, diff: number, places: number, same: number) =>
+    top ? { against: 'TOP PLAYERS', value: theirs, games: top.going, ownGames: mine.going, diff, places, higherIsBetter: true, same } : null;
+  const cells: Figure[] = top
     ? [
-        { label: 'LEVEL', yours: tenth(mine.level.me), theirs: tenth(top.level.me), gap: signed(mine.level.me - top.level.me, 1) },
-        { label: 'GOLD', yours: whole(mine.gold.me), theirs: whole(top.gold.me), gap: signed(mine.gold.me - top.gold.me) },
-        { label: 'CS', yours: whole(mine.cs.me), theirs: whole(top.cs.me), gap: signed(mine.cs.me - top.cs.me) },
+        { label: `LEVEL AT ${at}`, value: tenth(mine.level.me), sample: yourGames, versus: versusTop(tenth(top.level.me), mine.level.me - top.level.me, 1, 0.05) },
+        { label: `GOLD AT ${at}`, value: whole(mine.gold.me), sample: yourGames, versus: versusTop(whole(top.gold.me), mine.gold.me - top.gold.me, 0, 1) },
+        { label: `CS AT ${at}`, value: whole(mine.cs.me), sample: yourGames, versus: versusTop(whole(top.cs.me), mine.cs.me - top.cs.me, 0, 0.5) },
       ]
     : [];
 
@@ -462,19 +484,7 @@ function VsTopPlayers({
             </p>
             {top ? (
               <>
-                <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-time-top-rows>
-                  {rows.map((row) => (
-                    <div key={row.label} className="frame min-w-0 p-2">
-                      <dt className="text-label text-ink">{row.label} AT {at}</dt>
-                      <dd className="text-heading tabular-nums text-ink">
-                        {row.yours} <span className="text-label">YOU</span>
-                      </dd>
-                      <dd className="text-label tabular-nums text-ink">
-                        {row.theirs} TOP PLAYERS · <span className="font-strong">{row.gap}</span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                <Figures id="lb-time-top-numbers" cells={cells} />
                 <p className="text-label text-ink" data-time-top-items>
                   THEY HOLD BY {at}: {top.items.length > 0 ? top.items.map((item) => name(item.id).toUpperCase()).join(', ') : 'NO FINISHED OR PART ITEM IN HALF THEIR GAMES'}
                   {top.going < top.total ? ` · ${top.going} OF ${top.total} OF THEIR GAMES STILL GOING` : ''}
@@ -525,7 +535,7 @@ function ChunkBox({ id, title, open, onFlip, children }: { id: string; title: st
   return (
     <section aria-labelledby={`lb-time-${id}`} data-time-chunk={id}>
       <h3 id={`lb-time-${id}`} className={TITLE_BAR}>
-        <button type="button" aria-expanded={open} aria-controls={`lb-time-${id}-body`} onClick={onFlip} className="w-full cursor-pointer text-left" {...explain(open ? `Folds the ${title} section away; press again to open it.` : `Opens the ${title} section; press again to fold it away.`)}>
+        <button type="button" aria-expanded={open} aria-controls={`lb-time-${id}-body`} onClick={onFlip} className="w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current" {...explain(open ? `Folds the ${title} section away; press again to open it.` : `Opens the ${title} section; press again to fold it away.`)}>
           {open ? '[-]' : '[+]'} {title}
         </button>
       </h3>

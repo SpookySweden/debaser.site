@@ -247,3 +247,48 @@ export function headline(moment: Moment, finished: Set<number>, nameOf: (id: num
   if (moment.next) parts.push(`${nameOf(moment.next.id)} next`);
   return `Minute ${moment.minute}: ${parts.join(', ')}.`;
 }
+
+/** Rule 14's one plain suggestion (step 3): each side needs at least this many games with the item as its first. */
+export const SUGGEST_MIN_GAMES = 3;
+/** ...and the two medians must be at least this far apart. */
+export const SUGGEST_GAP_SEC = 90;
+
+export type Suggestion = { id: number; winSec: number; lossSec: number; wins: number; losses: number };
+
+/**
+ * When the usual first item lands in wins against losses (SPEC-leaguebot-timescale.md, rule 14): the first finished
+ * non-boots item of each game, the one most games started with (a tie: the lower id), and the median second it was
+ * finished in the wins and in the losses. Null unless both sides have SUGGEST_MIN_GAMES such games and the medians are
+ * SUGGEST_GAP_SEC or more apart; then the window shows one line, and otherwise none.
+ */
+export function suggestion(games: TimeGame[], book: ItemBook): Suggestion | null {
+  const firsts: { id: number; at: number; win: boolean }[] = [];
+  for (const game of games) {
+    const buy = game.buys.find((b) => {
+      const facts = book.get(b.itemId);
+      return facts?.completed && !facts.boots;
+    });
+    if (buy) firsts.push({ id: buy.itemId, at: buy.atSec, win: game.win });
+  }
+  const counts = new Map<number, number>();
+  for (const f of firsts) counts.set(f.id, (counts.get(f.id) ?? 0) + 1);
+  const best = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  if (!best) return null;
+  const picked = firsts.filter((f) => f.id === best[0]);
+  const wins = picked.filter((f) => f.win).map((f) => f.at);
+  const losses = picked.filter((f) => !f.win).map((f) => f.at);
+  if (wins.length < SUGGEST_MIN_GAMES || losses.length < SUGGEST_MIN_GAMES) return null;
+  const winSec = median(wins)!;
+  const lossSec = median(losses)!;
+  if (Math.abs(lossSec - winSec) < SUGGEST_GAP_SEC) return null;
+  return { id: best[0], winSec, lossSec, wins: wins.length, losses: losses.length };
+}
+
+/** The suggestion in the advice log's words: `Luden's Echo is done 2:10 later in your losses than in your wins (...)`. */
+export function suggestionText(s: Suggestion, nameOf: (id: number) => string): string {
+  const lossesLater = s.lossSec > s.winSec;
+  const gap = clock(Math.abs(s.lossSec - s.winSec));
+  return lossesLater
+    ? `${nameOf(s.id)} is done ${gap} later in your losses than in your wins (median ${clock(s.lossSec)} against ${clock(s.winSec)}; ${s.losses} losses, ${s.wins} wins).`
+    : `${nameOf(s.id)} is done ${gap} later in your wins than in your losses (median ${clock(s.winSec)} against ${clock(s.lossSec)}; ${s.wins} wins, ${s.losses} losses).`;
+}

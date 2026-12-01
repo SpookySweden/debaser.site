@@ -7,6 +7,10 @@
  * - the window first draws the Riot ID field, the server list (every server) and LOOK UP, and Riot's notice, no player yet
  * - STATS draws advice, the overview, form (twenty W/L marks), LATELY, LP over time, champions, lanes and opponents, every
  *   number labelled with its sample; champion names come from Riot's data (a stand-in before it loads, never a guess)
+ * - step 3 (SPEC-leaguebot-timescale.md): STATS leads with one headline and four big numbers, each with its sample and its
+ *   comparison in words, then chunks that are real buttons; only ADVICE starts open, one OPEN ALL key, nothing NEW on a
+ *   first sight, and LATELY leaves the four top numbers to the top with a key to them (pressing, memory and NEW marks are
+ *   proved in the browser: scripts/drive-leaguebot-time.cjs)
  * - LIVE first draws "not in a game" with CHECK NOW (it asks once mounted, never during a server render)
  * - REVIEW draws the twenty newest games with W/L, KDA, CS; an OP.GG game list says REVIEW needs U.GG
  * - the chart draws only lines, in the ink and accent tokens, with a table of the same numbers for screen readers
@@ -64,6 +68,29 @@ assert.equal((stats.match(/>W<|>L</g) ?? []).length, 20, 'twenty W/L marks');
 assert.ok(statsText.includes('Ahri'), "names from Riot's data");
 assert.match(statsText, /CHAMPION \d+/, 'a champion not in the data shows a plain stand-in');
 assert.ok(!/NaN|undefined|Infinity/.test(statsText), 'no broken numbers');
+// Step 3 (SPEC-leaguebot-timescale.md): the headline and four numbers first, then chunks; only ADVICE starts open.
+const firstChunk = stats.indexOf('data-chunk="');
+assert.ok(stats.indexOf('data-headline="stats"') > -1 && stats.indexOf('data-headline="stats"') < firstChunk, 'the headline comes before every chunk');
+assert.ok(stats.indexOf('data-figures="lb-stats-numbers"') < firstChunk, 'the numbers come before every chunk');
+assert.match(text(stats), /Last 20 games: \d+ won, \d+ lost; better than the \d+ before in [0-4] of 4 numbers\./, 'the headline says the sample and the comparison in words');
+const chunkCount = (stats.match(/data-chunk="stats:/g) ?? []).length;
+assert.ok(chunkCount >= 8, 'every section is a chunk');
+assert.match(stats, /id="lb-stats-advice-key" aria-expanded="true"/, 'ADVICE starts open');
+assert.equal((stats.match(/aria-expanded="true"/g) ?? []).length, 1, 'only ADVICE starts open');
+assert.equal((stats.match(/aria-expanded="false"/g) ?? []).length, chunkCount - 1, 'every other chunk starts closed');
+assert.equal((stats.match(/-body" hidden=""/g) ?? []).length, chunkCount - 1, "a closed chunk's body is hidden");
+assert.match(stats, /<button type="button"[^>]*data-chunk-all="stats"[^>]*>\[ OPEN ALL \]<\/button>/, 'one OPEN ALL key');
+const figureCount = (stats.match(/data-figure="true"/g) ?? []).length;
+assert.equal(figureCount, 4, 'four big numbers');
+assert.equal((stats.match(/data-figure-sample/g) ?? []).length, figureCount, 'every big number carries its sample');
+assert.equal((stats.match(/data-figure-versus/g) ?? []).length, figureCount, 'and its comparison');
+assert.match(text(stats), /(THAN|AS) THE \d+ GAMES BEFORE/, 'the comparison names what it is set against');
+assert.ok(!/data-chunk-new/.test(stats), 'nothing is NEW on a first sight');
+const latelyHtml = stats.slice(stats.indexOf('data-chunk="stats:lately"'), stats.indexOf('data-chunk="', stats.indexOf('data-chunk="stats:lately"') + 1));
+const latelyTable = latelyHtml.slice(latelyHtml.indexOf('<tbody'), latelyHtml.indexOf('</tbody>'));
+assert.ok(latelyTable.length > 0 && /Gold/.test(text(latelyTable)), 'LATELY keeps its own rows');
+assert.ok(!/Win rate|KDA|CS a minute|Deaths a game/.test(text(latelyTable)), 'LATELY leaves the four top numbers to the top');
+assert.match(text(latelyHtml), /AT THE TOP/, 'and keeps a key to them');
 assert.match(text(html(el(LeagueStats, { profile: null, matches: [], matchesSource: 'U.GG', data: null }))), /NO RANKED SOLO GAMES/);
 // LP OVER TIME (2026-11-17): it stays for any profile, says who kept its points, and says why when there are too few.
 assert.match(statsText, /RANKED SOLO, LAST \d+ DAYS?, A POINT A DAY, FROM OP\.GG/, 'the caption says who kept the points and how far back');
