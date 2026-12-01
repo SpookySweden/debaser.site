@@ -24,6 +24,7 @@ const el = React.createElement;
 const OUT = path.join(__dirname, 'leaguebot-20-improve-out');
 const Improve = require(path.join(OUT, 'components', 'LeagueImprove.js'));
 const R = require(path.join(OUT, 'lib', 'leaguebot', 'review-store.js'));
+const G = require(path.join(OUT, 'lib', 'leaguebot', 'improve', 'goals.js'));
 
 let passed = 0;
 const check = (label, fn) => {
@@ -52,12 +53,23 @@ const data = {
 const matches = [...six.map((g) => F.match(g.review.id, g.at)), F.match('G7', T0 - 7 * DAY), F.match('G8', T0 - 8 * DAY)];
 
 /** Draws the tab as a browser would: `kept` is what this browser's review store holds (null: nothing). */
-function draw(props, kept) {
+function draw(props, kept, goalsOf, blocked) {
   const storage = F.memory();
+  // `goalsOf`: the goals this browser keeps, per player. `blocked`: a browser that refuses storage (reading it throws).
+  for (const [who, list] of goalsOf ?? []) {
+    const store = G.createGoalStore(storage, G.goalsKey('mock', who));
+    for (const [kind, target, at] of list) assert.equal(store.set(kind, target, at), 'set');
+  }
   for (const [who, games] of kept ?? []) {
     for (const game of games) R.keepReview(storage, R.MOCK_REVIEWS_KEY, R.reviewKey(REGION, who.name, who.tag, game.review.id), game.review);
   }
-  globalThis.window = { localStorage: storage };
+  globalThis.window = blocked
+    ? Object.defineProperty({}, 'localStorage', {
+        get() {
+          throw new Error('The operation is insecure.');
+        },
+      })
+    : { localStorage: storage };
   try {
     const markup = renderToStaticMarkup(el(Improve.default, { who: WHO, id: ID, region: REGION, profile: null, matches, data, ...props }));
     pages.push(markup);
@@ -138,6 +150,31 @@ check("another player's opened games in this browser are not this player's habit
   assert.equal(count(other, /data-one-thing/g), 0);
   assert.ok(/HABITS \(0\)/.test(text(other)));
   assert.ok(inside(other, 'data-headline="improve"').startsWith('From your last 8 ranked solo games: your goals'));
+});
+
+check("a player's goals are their own: another player looked up in this browser sees none, and gets no ONE THING from them", () => {
+  const goals = [[WHO, [['deathsMax', 2, T0 - 9 * DAY]]]];
+  const mine = draw({}, null, goals);
+  assert.equal(count(section(mine, 'goals'), /data-goal="deathsMax"/g), 1);
+  assert.equal(count(mine, /data-one-thing="offered"/g), 1);
+  assert.ok(inside(mine, 'data-one-thing-sentence').includes('2 deaths or fewer'), inside(mine, 'data-one-thing-sentence'));
+  const other = draw({ who: 'euw:Brass Button#ELM', id: { name: 'Brass Button', tag: 'ELM' } }, null, goals);
+  assert.equal(count(other, /data-goal="/g), 0);
+  assert.equal(inside(section(other, 'goals'), 'data-goals-headline'), "No goals yet. Set up to 3: each game you play after that ticks them, or doesn't.");
+  assert.equal(count(other, /data-one-thing/g), 0);
+});
+
+check('a browser that refuses storage: the tab still draws, with nothing kept and nothing offered', () => {
+  const refused = draw({}, [[ID, six]], [[WHO, [['deathsMax', 2, T0 - 9 * DAY]]]], true);
+  assert.equal(count(refused, /<section[^>]*data-chunk="improve:/g), 3);
+  assert.ok(/ data-goals="true"/.test(section(refused, 'goals')));
+  assert.equal(count(refused, /data-goal="/g), 0);
+  assert.equal(count(refused, /data-one-thing/g), 0);
+  assert.ok(/HABITS \(0\)/.test(text(refused)));
+});
+
+check('the line ONE THING answers on is there from the start, blank, so keeping it moves nothing below', () => {
+  assert.ok(/<p[^>]*role="status"[^>]*data-one-thing-verdict="none"[^>]*>\u00a0<\/p>/.test(opened));
 });
 
 check('fewer opened games than the habit floor: counted, but no ONE THING is made up from them', () => {

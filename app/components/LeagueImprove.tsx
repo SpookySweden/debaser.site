@@ -72,9 +72,9 @@ export default function LeagueImprove({
       </div>
       {matches.length > 0 ? (
         <>
-          <LeagueOneThing who={who} source={LEAGUEBOT_DATA_SOURCE} matches={matches} opened={opened} book={book} />
+          <LeagueOneThing who={who} source={LEAGUEBOT_DATA_SOURCE} matches={matches} opened={opened} book={book} focusAfter="lb-improve-goals-key" />
           <Chunk tab="improve" id="goals" title="GOALS" note="up to three, kept in this browser only" chunks={chunks}>
-            <LeagueGoals games={matches} source={LEAGUEBOT_DATA_SOURCE} />
+            <LeagueGoals who={who} games={matches} source={LEAGUEBOT_DATA_SOURCE} />
           </Chunk>
           <Chunk tab="improve" id="today" title="TODAY AND PERSONAL BESTS" note="your own records only: not a ladder" chunks={chunks}>
             <LeagueBests games={matches} nameOf={name} lp={profile?.lpHistory} now={today} />

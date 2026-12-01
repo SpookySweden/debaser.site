@@ -132,6 +132,7 @@ check('goals: the sentence first', () => {
   const both = [G.goalProgress(deathsGoal, goalGames), G.goalProgress(cs, goalGames)];
   assert.equal(G.goalsHeadline(both), 'Last game ticked all 2 of your goals.');
   assert.equal(G.goalsHeadline([G.goalProgress(deathsGoal, goalGames), G.goalProgress({ ...cs, target: 9 }, goalGames)]), 'Last game ticked 1 of your 2 goals.');
+  assert.equal(G.goalsHeadline([G.goalProgress({ ...cs, target: 9 }, goalGames)]), "Last game didn't tick your goal.", 'one goal, not ticked: never "0 of your 1 goals"');
   assert.equal(G.goalsHeadline([]), 'No goals yet. Set up to 3: each game you play after that ticks them, or doesn\'t.');
   assert.equal(G.goalsHeadline([G.goalProgress({ ...deathsGoal, setAt: T0 + HOUR }, goalGames)]), '1 goal set. Your next game is the first to count.');
 });
@@ -148,6 +149,10 @@ check('goals: kept in the browser; three at most; the same kind replaces and sta
   assert.equal(store.remove(again[0].id), true);
   assert.equal(store.list().length, 2);
   assert.deepEqual(G.createGoalStore(storage, G.goalsKey('mock')).list(), []);
+  // Each player's goals under their own key: two players looked up in one browser never share them.
+  assert.notEqual(G.goalsKey('mock', 'euw:Tin Whistle#OAK'), G.goalsKey('mock', 'euw:Brass Button#ELM'));
+  assert.equal(G.goalsKey('mock', 'euw:Tin Whistle#OAK'), G.goalsKey('mock', ' EUW:tin whistle#oak '));
+  assert.ok(G.goalsKey('supabase', 'euw:Tin Whistle#OAK').startsWith(`${G.goalsKey('supabase')}:`));
   for (const bad of ['{not json', '"a string"', '{"kind":"csMin"}', 'null']) {
     storage.setItem('k', bad);
     assert.deepEqual(G.createGoalStore(storage, 'k').list(), [], bad);

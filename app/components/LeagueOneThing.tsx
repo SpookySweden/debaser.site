@@ -16,7 +16,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { createGoalStore, goalProgress, goalsKey, type GoalStore } from '../lib/leaguebot/improve/goals';
+import { browserKeep, createGoalStore, goalProgress, goalsKey, type GoalStore } from '../lib/leaguebot/improve/goals';
 import { habits, type HabitGame } from '../lib/leaguebot/improve/habits';
 import { createThingStore, pickThing, thingKey, thingVerdict, type ThingStore } from '../lib/leaguebot/improve/one-thing';
 import type { ItemBook } from '../lib/leaguebot/timescale';
@@ -33,6 +33,7 @@ export default function LeagueOneThing({
   goalStore,
   store,
   now,
+  focusAfter,
 }: {
   who: string;
   source: 'mock' | 'supabase';
@@ -42,9 +43,20 @@ export default function LeagueOneThing({
   goalStore?: GoalStore | null;
   store?: ThingStore | null;
   now?: () => number;
+  /** The id of a key that is always on the page: where the keyboard goes when this panel has nothing left to draw. */
+  focusAfter?: string;
 }) {
-  const goals = useMemo(() => goalStore ?? (typeof window === 'undefined' ? null : createGoalStore(window.localStorage, goalsKey(source))), [goalStore, source]);
-  const things = useMemo(() => store ?? (typeof window === 'undefined' ? null : createThingStore(window.localStorage, thingKey(source))), [store, source]);
+  // The goals read are this player's own (the key GOALS writes); a browser that refuses storage gives no store, not a crash.
+  const goals = useMemo(() => {
+    if (goalStore !== undefined) return goalStore;
+    const storage = browserKeep();
+    return storage ? createGoalStore(storage, goalsKey(source, who)) : null;
+  }, [goalStore, source, who]);
+  const things = useMemo(() => {
+    if (store !== undefined) return store;
+    const storage = browserKeep();
+    return storage ? createThingStore(storage, thingKey(source)) : null;
+  }, [store, source]);
   const [turn, setTurn] = useState(0);
   // `turn` moves when the thing is kept or let go, so the store is read again.
   const kept = useMemo(() => (turn >= 0 ? (things?.get(who) ?? null) : null), [things, who, turn]);
@@ -64,6 +76,9 @@ export default function LeagueOneThing({
   };
   const letGo = () => {
     things?.clear();
+    // Nothing to offer in its place: this panel goes away with the key just pressed, so the keyboard moves to the key
+    // named by `focusAfter` rather than being dropped at the top of the page.
+    if (!picked && focusAfter) document.getElementById(focusAfter)?.focus();
     setTurn((n) => n + 1);
   };
   const judged = verdict?.state === 'happened' || verdict?.state === 'not';
@@ -73,11 +88,10 @@ export default function LeagueOneThing({
       <p className="text-heading text-ink" data-one-thing-sentence>
         {kept ? kept.thing.sentence : picked?.sentence}
       </p>
-      {kept && verdict ? (
-        <p className={`text-label text-ink ${judged ? 'font-strong' : ''}`} role="status" data-one-thing-verdict={verdict.state}>
-          {verdict.text}
-        </p>
-      ) : null}
+      {/* Always drawn, blank until something is kept: pressing the key must not push the page down ("nothing moves"). */}
+      <p className={`text-label text-ink ${judged ? 'font-strong' : ''}`} role="status" data-one-thing-verdict={kept && verdict ? verdict.state : 'none'}>
+        {kept && verdict ? verdict.text : '\u00a0'}
+      </p>
       {kept ? (
         <button type="button" className={PLATE} onClick={letGo} data-one-thing-next {...explain(judged ? 'Lets this one go and picks the one thing for your next game afresh.' : 'Lets this one go without waiting for a game.', 'Kept in this browser only.')}>
           {judged ? '[ PICK THE NEXT ONE ]' : '[ LET IT GO ]'}

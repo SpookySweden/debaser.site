@@ -9,14 +9,18 @@
  */
 
 import { useMemo, useState } from 'react';
-import { BAR_GAMES, clampTarget, createGoalStore, GOAL_KINDS, goalKind, goalProgress, GOALS_MAX, goalsHeadline, goalsKey, type GoalKindId, type GoalStore } from '../lib/leaguebot/improve/goals';
+import { BAR_GAMES, browserKeep, clampTarget, createGoalStore, GOAL_KINDS, goalKind, goalProgress, GOALS_MAX, goalsHeadline, goalsKey, type GoalKindId, type GoalStore } from '../lib/leaguebot/improve/goals';
 import type { MatchSummary } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import LeagueStat from './LeagueStat';
 
-export default function LeagueGoals({ games, source, store }: { games: readonly MatchSummary[]; source: 'mock' | 'supabase'; /** Handed in by the checks; otherwise this browser's. */ store?: GoalStore | null }) {
-  const kept = useMemo(() => store ?? (typeof window === 'undefined' ? null : createGoalStore(window.localStorage, goalsKey(source))), [store, source]);
+export default function LeagueGoals({ who, games, source, store }: { /** The window's own `region:Name#TAG`: the goals kept are this player's only. */ who: string; games: readonly MatchSummary[]; source: 'mock' | 'supabase'; /** Handed in by the checks; otherwise this browser's. */ store?: GoalStore | null }) {
+  const kept = useMemo(() => {
+    if (store !== undefined) return store;
+    const storage = browserKeep();
+    return storage ? createGoalStore(storage, goalsKey(source, who)) : null;
+  }, [store, source, who]);
   const [turn, setTurn] = useState(0);
   const [kindId, setKindId] = useState<GoalKindId>('deathsMax');
   const [target, setTarget] = useState<string>(String(goalKind('deathsMax').start));
@@ -35,7 +39,12 @@ export default function LeagueGoals({ games, source, store }: { games: readonly 
   };
   const set = () => {
     const asked = Number(target);
-    if (!kept || !Number.isFinite(asked) || target.trim() === '') {
+    if (!kept) {
+      // No storage in this browser (blocked, or a private window): say that, not "type a number".
+      setSaid("THIS BROWSER WOULDN'T SAVE IT.");
+      return;
+    }
+    if (!Number.isFinite(asked) || target.trim() === '') {
       setSaid(`TYPE A NUMBER FROM ${kind.min} TO ${kind.max}.`);
       return;
     }
@@ -79,7 +88,7 @@ export default function LeagueGoals({ games, source, store }: { games: readonly 
                 <span className="tabular-nums" role="img" aria-label={`The last ${BAR_GAMES} games, oldest first: ${p.barWords}.`} data-goal-bar>
                   {p.bar}
                 </span>{' '}
-                THE LAST {BAR_GAMES} GAMES, OLDEST ON THE LEFT · # TICKED · - NOT THIS GAME
+                THE LAST {BAR_GAMES} GAMES, OLDEST ON THE LEFT · # TICKED · - NOT THIS GAME · ? NO NUMBER
               </p>
               <button type="button" className={PLATE} onClick={() => remove(p.goal.id, p.text)} data-goal-remove {...explain(sure === p.goal.id ? `Press again to remove this goal. Its run is forgotten.` : `Removes this goal, after a second press.`)}>
                 {sure === p.goal.id ? '[ PRESS AGAIN TO REMOVE ]' : '[ REMOVE ]'}

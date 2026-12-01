@@ -712,7 +712,8 @@ async function drive() {
 
     console.log('4c. IMPROVE (push 5), by keyboard');
     await page.evaluate(() => {
-      for (const key of ['debaser.leaguebot.goals.mock.v1', 'debaser.leaguebot.onething.mock.v1']) localStorage.removeItem(key);
+      // The goals are kept per player (`…goals.mock.v1:<region:name#tag>`), the one thing in one place.
+      for (const key of Object.keys(localStorage)) if (key.startsWith('debaser.leaguebot.goals.mock.v1') || key === 'debaser.leaguebot.onething.mock.v1') localStorage.removeItem(key);
     });
     // Five games opened in REVIEW (REVIEW's own keys are steps 2 to 2d): HABITS and ONE THING speak from five or more.
     await openPlayer(page);

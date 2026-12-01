@@ -127,7 +127,7 @@ export function goalsHeadline(progress: readonly GoalProgress[]): string {
   const ticks = onNewest.filter((g) => g.ticked).length;
   return ticks === onNewest.length
     ? `Last game ticked ${ticks === 1 ? 'your goal' : `all ${ticks} of your goals`}.`
-    : `Last game ticked ${ticks} of your ${onNewest.length} goals.`;
+    : onNewest.length === 1 ? "Last game didn't tick your goal." : `Last game ticked ${ticks} of your ${onNewest.length} goals.`;
 }
 
 // --- kept in this browser ---
@@ -135,7 +135,8 @@ export function goalsHeadline(progress: readonly GoalProgress[]): string {
 const REAL_KEY = 'debaser.leaguebot.goals.v1';
 const MOCK_KEY = 'debaser.leaguebot.goals.mock.v1';
 
-export const goalsKey = (source: 'mock' | 'supabase') => (source === 'mock' ? MOCK_KEY : REAL_KEY);
+/** Where the goals are kept. With `who` (the window's `region:Name#TAG`) they are that player's own: one player's goals are never shown for another looked up in the same browser. */
+export const goalsKey = (source: 'mock' | 'supabase', who?: string) => `${source === 'mock' ? MOCK_KEY : REAL_KEY}${who ? `:${who.trim().toLowerCase()}` : ''}`;
 
 export function parseGoal(value: unknown): Goal | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -158,6 +159,15 @@ export function parseGoals(value: unknown): Goal[] {
 }
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** This browser's own storage, or null where there is none or the browser refuses it: reading `localStorage` can itself throw (a private window, storage blocked), and that must not take the tab down. */
+export function browserKeep(): StorageLike | null {
+  try {
+    return typeof window === 'undefined' ? null : (window.localStorage ?? null);
+  } catch {
+    return null;
+  }
+}
 
 export type GoalStore = {
   list(): Goal[];

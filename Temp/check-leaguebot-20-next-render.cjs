@@ -120,7 +120,9 @@ check('19: ONE sentence, as the heading, and one key to keep it', () => {
   assert.equal(count(offered, /data-one-thing-sentence/g), 1);
   assert.equal(count(offered, /<button/g), 1);
   assert.ok(/<button[^>]*data-one-thing-keep[^>]*>\[ I'LL TRY THIS NEXT GAME \]<\/button>/.test(offered.replace(/&#x27;/g, "'")));
-  assert.equal(count(offered, /data-one-thing-verdict/g), 0);
+  // The line the verdict is said on is there from the start, blank: keeping the thing must not push the page down.
+  assert.ok(/<p[^>]*role="status"[^>]*data-one-thing-verdict="none"[^>]*>\u00a0<\/p>/.test(offered), 'the verdict line is drawn blank before anything is kept');
+  assert.equal(count(offered, /data-one-thing-verdict/g), 1);
   assert.ok(text(offered).includes('PICKED BY A FIXED RULE FROM YOUR OWN GOALS AND HABITS'));
 });
 

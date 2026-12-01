@@ -110,7 +110,7 @@ check('goals: one sentence first; a goal with kind words, the text bar, and the 
   assert.match(text(page), /DEATHS · 5 DEATHS OR FEWER/);
   assert.equal(inside(page, 'data-goal-words'), 'TICKED LAST GAME · 2 IN A ROW · 3 OF 5 SINCE YOU SET IT');
   assert.match(page, /<span class="tabular-nums" role="img" aria-label="The last 10 games, oldest first: not this game, ticked, not this game, ticked, ticked\." data-goal-bar="true">\[-#-##     \]<\/span>/);
-  assert.match(text(page), /# TICKED · - NOT THIS GAME/);
+  assert.match(text(page), /# TICKED · - NOT THIS GAME · \? NO NUMBER/);
   assert.ok(!/FAIL|WRONG|BAD|confetti/i.test(text(page)), 'kind words');
   // The house key flashes while it is pressed (`active:animate-flash`); nothing else on the panel may move.
   assert.ok(!/(?<!active:)animate-|transition|marquee|autoplay/.test(page), 'nothing moves by itself');

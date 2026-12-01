@@ -321,12 +321,16 @@ numbers give one, then three sections that fold: GOALS (open to begin with), TOD
   where); with none, a usual first ward later than 3:00; else "Nothing stands out". Without item prices the unspent
   row says NO ITEM PRICES YET.
 - **18 GOALS, as built.** Five kinds (deaths, CS a minute, vision, kill participation, KDA), up to three at once, kept
-  in this browser (`debaser.leaguebot.goals.v1`). Only games played after a goal was set count. REMOVE takes two
-  presses, and the keyboard then moves to the goal picker.
+  in this browser, each player's under their own key (`debaser.leaguebot.goals.v1:<region:name#tag>`): a second
+  player looked up in the same browser sees none of the first one's goals. Only games played after a goal was set
+  count. REMOVE takes two presses, and the keyboard then moves to the goal picker. A browser that refuses storage
+  still draws the tab: nothing is kept, and SET THIS GOAL says so.
 - **19 ONE THING, as built.** ONE sentence with the numbers it rests on, picked by a fixed rule, never by a model:
   first a goal he set himself with at least three counted games since it was set, not ticked last game and ticked in
   under half; else the habit that stands out; else nothing is drawn at all. One key, I'LL TRY THIS NEXT GAME: only then
-  is it kept, in this browser, for that player (`debaser.leaguebot.onething.v1`). After the next real game the same
+  is it kept, in this browser, for that player (`debaser.leaguebot.onething.v1`: one place, so keeping one for a
+  second player lets the first one's go; it is never shown to the wrong player). The line it answers on is on the
+  page from the start, blank, so pressing the key moves nothing below it. After the next real game the same
   place says "# IT HAPPENED: ..." or "- NOT THIS GAME: ..." with that game's number; a habit needs that game opened in
   REVIEW first. A goal set while the tab is open is taken up the next time the tab is opened: nothing moves by itself.
 - **20 TODAY, AND PERSONAL BESTS, as built.** "Today" is worked out once when the tab opens. No score of ours.
