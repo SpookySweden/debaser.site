@@ -22,6 +22,8 @@ const DEFAULTS: Values = {
   planets: 7,
   moons: true,
   orbits: 45,
+  // STARFIELDPLUS-3 step 2: black holes between the systems, the sky bent round every black hole. 0: the old sky.
+  holes: 50,
   stars: 400,
   twinkle: 20,
   glow: 50,
@@ -94,6 +96,7 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'planets', tab: 'universe', label: 'PLANETS', tip: 'THE MOST PLANETS A SUN KEEPS', min: 1, max: 7, step: 1, unit: '', party: [3, 7] },
     { kind: 'switch', key: 'moons', tab: 'universe', label: 'MOONS', tip: 'MOONS ROUND THE BIGGER PLANETS', party: 0.85 },
     { kind: 'range', key: 'orbits', tab: 'universe', label: 'ORBITS', tip: 'HOW CLEARLY EACH PLANET’S PATH IS DOTTED IN. 0 HIDES THEM', min: 0, max: 100, step: 5, unit: '%', party: [0, 90] },
+    { kind: 'range', key: 'holes', tab: 'universe', label: 'BLACK HOLES', tip: 'BLACK HOLES OUT BETWEEN THE SYSTEMS, AND THE STARS BEHIND ANY BLACK HOLE BENT ROUND IT INTO RINGS AND ARCS. HOW MANY. 0: NONE, AND NOTHING BENDS', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     { kind: 'range', key: 'stars', tab: 'sky', label: 'FAR STARS', tip: 'HOW MANY FAINT STARS FILL THE SKY BEHIND', min: 0, max: 1200, step: 20, unit: '', party: [100, 1000] },
     { kind: 'range', key: 'twinkle', tab: 'sky', label: 'TWINKLE', tip: 'HOW MUCH EACH FAR STAR FLICKERS', min: 0, max: 100, step: 5, unit: '%' },
     { kind: 'range', key: 'glow', tab: 'sky', label: 'GLOW', tip: 'HOW FAR EACH SUN’S LIGHT SPREADS ROUND IT', min: 0, max: 100, step: 5, unit: '%', party: [0, 100] },

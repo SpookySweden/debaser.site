@@ -161,6 +161,57 @@ const census = (page, name) =>
  * The densest few dots of sky on the bare desk (a sun and its glow), as a point on the screen, or null. Only where a press
  * counts: on the desk, not on a window. `skip` leaves out a box round a point already used.
  */
+/** How lit the brightest 5x5 cells within `radius` CSS pixels of a point are (25: a sun's disc there), black and ground not lit. */
+const litNear = (page, at, radius) =>
+  page.evaluate(({ at, radius }) => {
+    const canvas = document.querySelector('.backdrop-canvas');
+    const { width: w, height: h } = canvas;
+    const cells = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const counts = new Map();
+    for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    const dark = (c) => c === ground || (c & 0xffffff) === 0;
+    const scale = window.innerWidth / w;
+    const [cx, cy, r] = [at.x / scale, at.y / scale, radius / scale];
+    let best = 0;
+    for (let y = Math.max(2, Math.floor(cy - r)); y < Math.min(h - 2, cy + r); y += 1) {
+      for (let x = Math.max(2, Math.floor(cx - r)); x < Math.min(w - 2, cx + r); x += 1) {
+        let lit = 0;
+        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) if (!dark(cells[(y + dy) * w + x + dx])) lit += 1;
+        best = Math.max(best, lit);
+      }
+    }
+    return best;
+  }, { at, radius });
+
+/** The middle of the lit patch round a point (a sun's middle), in CSS pixels; null when that is not on the bare desk. */
+const sunMiddle = (page, at) =>
+  page.evaluate((at) => {
+    const canvas = document.querySelector('.backdrop-canvas');
+    const { width: w, height: h } = canvas;
+    const cells = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const counts = new Map();
+    for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    const dark = (c) => c === ground || (c & 0xffffff) === 0;
+    const scale = window.innerWidth / w;
+    let [cx, cy] = [at.x / scale, at.y / scale];
+    for (let round = 0; round < 3; round += 1) {
+      let [sx, sy, n] = [0, 0, 0];
+      for (let y = Math.max(0, Math.floor(cy - 6)); y <= Math.min(h - 1, cy + 6); y += 1) {
+        for (let x = Math.max(0, Math.floor(cx - 6)); x <= Math.min(w - 1, cx + 6); x += 1) {
+          if (!dark(cells[y * w + x])) [sx, sy, n] = [sx + x + 0.5, sy + y + 0.5, n + 1];
+        }
+      }
+      if (n === 0) return null;
+      [cx, cy] = [sx / n, sy / n];
+    }
+    const [px, py] = [cx * scale, cy * scale];
+    const under = document.elementFromPoint(px, py);
+    if (under === null || under.closest('[data-site-window="desk"]') === null || under.closest('[data-site-window="frame"]') !== null) return null;
+    return { x: px, y: py };
+  }, at);
+
 const densest = (page, skip = null) =>
   page.evaluate((avoid) => {
     const canvas = document.querySelector('.backdrop-canvas');
@@ -169,13 +220,15 @@ const densest = (page, skip = null) =>
     const counts = new Map();
     for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
     const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    // A black hole's disc is black: never a sun (STARFIELDPLUS-3 step 2).
+    const dark = (c) => c === ground || (c & 0xffffff) === 0;
     const scale = window.innerWidth / w;
     let best = null;
     for (let y = 4; y < h - 4; y += 1) {
       for (let x = 4; x < w - 4; x += 1) {
-        if (cells[y * w + x] === ground) continue;
+        if (dark(cells[y * w + x])) continue;
         let lit = 0;
-        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) if (cells[(y + dy) * w + x + dx] !== ground) lit += 1;
+        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) if (!dark(cells[(y + dy) * w + x + dx])) lit += 1;
         if (best !== null && lit <= best.lit) continue;
         const [cx, cy] = [(x + 0.5) * scale, (y + 0.5) * scale];
         if (avoid !== null && Math.abs(cx - avoid.x) < 160 && Math.abs(cy - avoid.y) < 160) continue;
@@ -328,8 +381,8 @@ async function main() {
     await page.locator(WINDOW).waitFor({ timeout: 30000 });
     await sleep(500);
     const text = await page.locator(WINDOW).innerText();
-    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS']) assert.ok(text.includes(word), `the window shows ${word}`);
-    for (const key of ['drift', 'systems', 'orbits', 'stars', 'glow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
+    for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES']) assert.ok(text.includes(word), `the window shows ${word}`);
+    for (const key of ['drift', 'systems', 'orbits', 'holes', 'stars', 'glow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
     await shot(page, 'settings');
     pass('the settings window has FLIGHT, UNIVERSE, SKY, LOOK and the knobs');
     // ORBITS up: more of the paths show. The sky is held still for it (no drift, no moments): two pictures of a moving sky
@@ -526,6 +579,7 @@ async function main() {
     const sunA = await densest(page);
     assert.ok(sunA !== null, 'a sun on the bare desk to start a drag on');
     const across = (from) => ({ x: from.x + (from.x < 960 ? 220 : -220), y: from.y + 40 });
+    let heldUnder = 0;
     const dragFrom = async (from, shift) => {
       const to = across(from);
       await page.mouse.move(from.x, from.y);
@@ -536,6 +590,8 @@ async function main() {
       await page.mouse.move(to.x, to.y, { steps: 4 });
       await sleep(100);
       await keep(page, 'd2');
+      // While still held: what is under the pointer now (the sun, if it came with the hand).
+      heldUnder = await litNear(page, to, 30);
       await page.mouse.up();
       if (shift) await page.keyboard.up('Shift');
       return shifted(page, 'd1', 'd2');
@@ -550,13 +606,23 @@ async function main() {
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'a drag that starts on a sun starts no visit');
     await shot(page, 'pan-drag');
     // SHIFT and the same drag on a sun: only that system moves, so far fewer dots come or go than when the sky pans.
-    const sunB = await densest(page);
+    // Pressed on its middle (a sun takes a press within 5 cells of it): the densest patch whose middle is on the bare desk.
+    let sunB = null;
+    for (let tries = 0, skip = null; tries < 5 && sunB === null; tries += 1) {
+      const patch = await densest(page, skip);
+      if (patch === null) break;
+      sunB = await sunMiddle(page, patch);
+      skip = patch;
+    }
     assert.ok(sunB !== null, 'a sun for SHIFT and a drag');
     const lifted = await dragFrom(sunB, true);
     await sleep(400);
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'SHIFT and a drag starts no visit either');
     assert.ok(panned - stillSky > (lifted - stillSky) * 2, `a plain drag pans the whole sky (${panned} dots came or went), SHIFT and a drag moves one system (${lifted}); the sky by itself ${stillSky}`);
-    pass(`drag on a sun: ${panned} dots come or go (the sky pans); SHIFT and a drag: ${lifted} (one system moves); the sky by itself: ${stillSky}`);
+    // And the sun itself came with the hand: a sun's disc under the pointer at the end of the drag, still held (coordinator,
+    // 2026-11-30: "the sun's own position before and after, not dot counts"). With the dot counts above: it alone moved.
+    assert.ok(heldUnder >= 20, `SHIFT and a drag brings the sun with the hand (${heldUnder} of 25 cells lit under the pointer)`);
+    pass(`drag on a sun: ${panned} dots come or go (the sky pans); SHIFT and a drag: ${lifted} (one system moves), the sun under the pointer (${heldUnder}/25 lit); the sky by itself: ${stillSky}`);
     // A click on a sun follows it: the window names it, and still names it seconds later.
     const sunC = await densest(page);
     assert.ok(sunC !== null, 'a sun to click');
@@ -628,6 +694,19 @@ async function main() {
     assert.ok(holed >= showered && holed <= showered + 1, `BLACK HOLE adds one (ADDED ${showered}, then ${holed})`);
     await sleep(1500);
     await shot(page, 'powers-shower');
+    // BLACK HOLES (STARFIELDPLUS-3 step 2): the hole just added bends the sky behind it; at 0 it sits on the sky as it did.
+    const holesKnob = page.locator(`${WINDOW} input[data-backdrop-knob="holes"]`);
+    await holesKnob.fill('0');
+    await sleep(400);
+    await keep(page, 'k0');
+    await shot(page, 'holes-0');
+    await holesKnob.fill('50');
+    await sleep(400);
+    await keep(page, 'k5');
+    await shot(page, 'holes-50');
+    await sleep(400);
+    await keep(page, 'k6');
+    console.log(`      BLACK HOLES: ${await differ(page, 'k0', 'k5')} cells changed from 0 to 50, against ${await differ(page, 'k5', 'k6')} in the same time at 50 (logged; the bending is the check's)`);
     const busyCost = await cost(page, 3);
     console.log(`      POWERS, BUSY: ${busyCost.fps.toFixed(1)} frames a second (95% of frames within ${busyCost.p95.toFixed(1)} ms); main thread busy ${busyCost.busy.toFixed(0)} ms a second, scripts ${busyCost.script.toFixed(0)} ms`);
     // Against the same browser's quiet universe, so a loaded machine doesn't fail it.

@@ -875,7 +875,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const cases = [{}, { colours: 'rainbow', stars: 1200, twinkle: 60 }, { mode: 'rush', speed: 80, nebulae: 60, dust: 80 }, { colours: 'white', size: 5, glow: 100 }];
   const fixed = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
   const printOf = (changes) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < 40; n += 1) ST.stepStars(st, v, fixed);
@@ -938,7 +938,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     const st = ST.newStars(gw, gh);
     st.camera = looking(d);
     const px = new Uint32Array(gw * gh);
-    ST.renderStars(st, vals({ galaxy: 0, systems: 20, nebulae: 0, dust: 0 }), px, palette);
+    ST.renderStars(st, vals({ galaxy: 0, systems: 20, nebulae: 0, dust: 0, holes: 0 }), px, palette);
     return lit(px);
   };
   const [evenAlong, evenPole] = [farLit(B), farLit(N)];
@@ -1009,7 +1009,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const STEP1 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const printOf = (changes, steps = 900) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
@@ -1150,7 +1150,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const STEP2 = ['2129c79ba7e511fe', '9a882b446de6606a', '29ad41f1a6be3910'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const printOf = (changes, steps = 900) => {
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes, moments: 0 });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes, moments: 0 });
     const st = ST.newStars(W, H);
     const px = new Uint32Array(W * H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
@@ -1447,7 +1447,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   const run = (changes, heard, steps = 900) => {
     M.loudness.current = typeof heard === 'function' ? heard : () => heard;
-    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+    const v = K.parseValues(STARFIELD_PLUS_DEF, { ...SD, holes: 0, ...changes });
     const st = ST.newStars(W, H);
     for (let n = 0; n < steps; n += 1) ST.stepStars(st, v, fixed);
     const px = new Uint32Array(W * H);
@@ -1511,6 +1511,214 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
 }
 
 
+/* ------------------------------------------------------------------ 5f. BLACK HOLES (STARFIELDPLUS-3 step 2) */
+// Black holes out between the systems, and the sky bent round every black hole (SPEC-backgrounds.md "STARFIELDPLUS-3, five
+// more steps", step 2). BLACK HOLES 0 is the sky of R1130-41 (f3521fc) dot for dot: fingerprints taken from that code.
+{
+  const crypto = require('node:crypto');
+  const LZ = require(path.join(OUT, 'starfieldplus/lensing.js'));
+  const hash = (px) => crypto.createHash('sha1').update(Buffer.from(px.buffer)).digest('hex').slice(0, 16);
+  const fixed = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
+  const valuesOf = (changes) => K.parseValues(STARFIELD_PLUS_DEF, { ...SD, ...changes });
+
+  // The knob: in UNIVERSE, 0 to 100, 50 to start with, every look at 50.
+  const knob = STARFIELD_PLUS_DEF.knobs.find((kn) => kn.key === 'holes');
+  assert.ok(knob && knob.tab === 'universe' && knob.label === 'BLACK HOLES' && knob.min === 0 && knob.max === 100 && /0: NONE/.test(knob.tip), 'a BLACK HOLES knob in UNIVERSE, 0 to 100, explained');
+  assert.equal(SD.holes, 50, 'BLACK HOLES 50 to start with');
+  for (const lk of STARFIELD_PLUS_DEF.looks) assert.equal(lk.values.holes, 50, `look ${lk.id} has BLACK HOLES 50`);
+  const order = STARFIELD_PLUS_DEF.knobs.filter((kn) => kn.tab === 'universe').map((kn) => kn.key);
+  assert.equal(order[order.indexOf('orbits') + 1], 'holes', 'under ORBITS');
+
+  // Twelve of them, from a seed of their own, each well clear of every system (none sits inside one) and of each other.
+  const st0 = ST.newStars(W, H);
+  assert.equal(st0.holes.length, U.MOST_HOLES, `${U.MOST_HOLES} black holes in the universe`);
+  assert.deepEqual(U.makeHoles(st0.systems), st0.holes, 'the same every time, from their seed');
+  for (const [k, hole] of st0.holes.entries()) {
+    const free = Math.min(...st0.systems.map((s) => Math.hypot(s.x - hole.x, s.y - hole.y, s.z - hole.z) - s.reach));
+    assert.ok(free > 4, `black hole ${k} is clear of every system (${free.toFixed(1)} beyond the nearest one's reach)`);
+  }
+
+  // The scenes: today's 15-second skies; a hole added with POWERS, in view; the camera 30 and 200 from the first black hole.
+  const print15 = (changes) => {
+    const v = valuesOf(changes);
+    const st = ST.newStars(W, H);
+    for (let n = 0; n < 900; n += 1) ST.stepStars(st, v, fixed);
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return hash(px);
+  };
+  const added = (changes) => {
+    const v = valuesOf(changes);
+    const st = ST.newStars(W, H);
+    engine.action(st, 'nearest', v, fixed);
+    for (let n = 0; n < 300; n += 1) ST.stepStars(st, v, fixed);
+    engine.action(st, 'hole', v, fixed);
+    for (let n = 0; n < 10; n += 1) ST.stepStars(st, v, fixed);
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return hash(px);
+  };
+  const aheadOf = (k, dist, changes) => {
+    const v = valuesOf(changes);
+    const st = ST.newStars(W, H);
+    ST.stepStars(st, v, fixed);
+    const hole = st.holes[k];
+    Object.assign(st.camera, { x: hole.x, y: hole.y, z: hole.z - dist, yaw: 0, pitch: 0 });
+    U.aimCamera(st.camera);
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return { px, st };
+  };
+  const OLD15 = ['14e9a6cef7df0d1c', '5b2776535f9ab00d', '888e5f4d9ea886fc'];
+  const OLD_SCENES = ['963cf0eb457ccc55', 'a0f67d38b023c5ac', '0c4964f53f78d95f'];
+  const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
+  assert.deepEqual(cases.map((c) => print15({ ...c, holes: 0 })), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
+  const scenes = (changes) => [added(changes), hash(aheadOf(0, 30, changes).px), hash(aheadOf(0, 200, changes).px)];
+  assert.deepEqual(scenes({ holes: 0 }), OLD_SCENES, 'BLACK HOLES 0: a hole added with POWERS, and the places where the black holes are, as before');
+  const now = scenes({});
+  for (let n = 0; n < 3; n += 1) assert.notEqual(now[n], OLD_SCENES[n], `BLACK HOLES 50 changes scene ${n} (a hole added, near one, far from one)`);
+
+  // How many: at 50 the first six, at 100 all twelve (the seventh is there at 100 and not at 50).
+  const seventh = (holes) => hash(aheadOf(6, 30, { holes }).px);
+  assert.equal(seventh(50), seventh(0), 'BLACK HOLES 50 shows six: the seventh is not there');
+  assert.notEqual(seventh(100), seventh(0), 'BLACK HOLES 100 shows all twelve');
+
+  // Near one: its black disc in the middle, and the sky round it bent (many cells changed, out past the disc's own ring).
+  const plain = aheadOf(0, 30, { holes: 0 });
+  const bent = aheadOf(0, 30, {});
+  const [cx, cy] = [W / 2, H / 2];
+  assert.equal(bent.px[Math.floor(cy) * W + Math.floor(cx)], E.pixel(0, 0, 0), 'the black disc in the middle');
+  const rad = (st0.holes[0].r * (0.5 + 0.5 * SD.size) * bent.st.camera.focal) / 30;
+  let outside = 0;
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d > rad * 2.8 && plain.px[y * W + x] !== bent.px[y * W + x]) outside += 1;
+    }
+  }
+  assert.ok(outside > 400, `the sky round it is bent, out past its own ring (${outside} cells changed)`);
+  // Very close (4 away), the disc stays inside its ring: the sky round it still bent, not a black screen.
+  const close = aheadOf(0, 4, {}).px;
+  const closeBlack = [...close].filter((c) => c === E.pixel(0, 0, 0)).length;
+  assert.ok(closeBlack < W * H * 0.15, `a black hole 4 away keeps its ring round it (${closeBlack} of ${W * H} cells black)`);
+
+  // In depth order. The sun nearest the first black hole, seen from beyond it with the hole straight behind: the sun is drawn as
+  // it was (its middle twelve cells across, inside the hole's ring), while the sky round it is bent. Seen from beyond the hole
+  // with the sun straight behind: the sun is bent away from the middle into a ring.
+  const hole0 = st0.holes[0];
+  const [si, D] = st0.systems.slice(0, SD.systems).map((s, i) => [i, Math.hypot(s.x - hole0.x, s.y - hole0.y, s.z - hole0.z)]).sort((a, b) => a[1] - b[1])[0];
+  const throughSun = (holes, front, hide = false) => {
+    const v = valuesOf({ holes });
+    const st = ST.newStars(W, H);
+    ST.stepStars(st, v, fixed);
+    const s = st.systems[si];
+    const u = { x: (s.x - hole0.x) / D, y: (s.y - hole0.y) / D, z: (s.z - hole0.z) / D };
+    const [o, sg] = front ? [s, 1] : [hole0, -1];
+    Object.assign(st.camera, { x: o.x + sg * u.x * 20, y: o.y + sg * u.y * 20, z: o.z + sg * u.z * 20 });
+    st.camera.yaw = Math.atan2(-sg * u.x, -sg * u.z);
+    st.camera.pitch = Math.asin(-sg * u.y);
+    U.aimCamera(st.camera);
+    if (hide) st.systems = st.systems.map((x, i) => (i === si ? { ...x, x: x.x + 1e5 } : x));
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return px;
+  };
+  const [sunPlain, sunBent, noSun] = [throughSun(0, true), throughSun(50, true), throughSun(0, true, true)];
+  let sunCells = 0, sunChanged = 0, skyChanged = 0;
+  for (let i = 0; i < W * H; i += 1) {
+    const r = Math.hypot((i % W) + 0.5 - cx, Math.floor(i / W) + 0.5 - cy);
+    if (sunPlain[i] !== noSun[i] && r <= 12) {
+      sunCells += 1;
+      if (sunBent[i] !== sunPlain[i]) sunChanged += 1;
+    } else if (sunBent[i] !== sunPlain[i]) skyChanged += 1;
+  }
+  assert.ok(sunCells > 200, `a sun in the middle of the view (${sunCells} cells)`);
+  assert.equal(sunChanged, 0, `a sun in front of a black hole is drawn as it was (${sunChanged} of its ${sunCells} cells changed)`);
+  assert.ok(skyChanged > 500, `while the sky round it is bent (${skyChanged} cells)`);
+  // Its dotted orbits are in front of the hole too: drawn as they were, not bent with the sky (code review, 2026-11-30). The
+  // dots are the cells ORBITS 100 adds to ORBITS 0; a few may lose their place to a bent star (dots go on empty sky only).
+  const orbitsAt = (holes, orbits) => {
+    const v = valuesOf({ holes, orbits });
+    const st = ST.newStars(W, H);
+    ST.stepStars(st, v, fixed);
+    const s = st.systems[si];
+    const u = { x: (s.x - hole0.x) / D, y: (s.y - hole0.y) / D, z: (s.z - hole0.z) / D };
+    Object.assign(st.camera, { x: s.x + u.x * 20, y: s.y + u.y * 20, z: s.z + u.z * 20 });
+    st.camera.yaw = Math.atan2(-u.x, -u.z);
+    st.camera.pitch = Math.asin(-u.y);
+    U.aimCamera(st.camera);
+    const px = new Uint32Array(W * H);
+    ST.renderStars(st, v, px, palette);
+    return px;
+  };
+  const [o0, o100, b0, b100] = [orbitsAt(0, 0), orbitsAt(0, 100), orbitsAt(50, 0), orbitsAt(50, 100)];
+  let orbitDots = 0, orbitBent = 0;
+  for (let i = 0; i < W * H; i += 1) {
+    if (o100[i] === o0[i] || b0[i] !== o0[i]) continue;
+    orbitDots += 1;
+    if (b100[i] !== o100[i]) orbitBent += 1;
+  }
+  assert.ok(orbitDots > 150 && orbitBent <= orbitDots * 0.05, `orbits in front of a black hole are not bent (${orbitBent} of ${orbitDots} dots moved)`);
+
+  // Behind: the sun's light lands round the hole's ring (3 to 7 times its disc out), not where the sun is (under the disc).
+  const [behind, behindNoSun] = [throughSun(50, false), throughSun(50, false, true)];
+  const discRad = (hole0.r * (0.5 + 0.5 * SD.size) * ST.newStars(W, H).camera.focal) / 20;
+  let ringLight = 0;
+  for (let i = 0; i < W * H; i += 1) {
+    const r = Math.hypot((i % W) + 0.5 - cx, Math.floor(i / W) + 0.5 - cy) / discRad;
+    if (r >= 3 && r < 7 && behind[i] !== behindNoSun[i]) ringLight += 1;
+  }
+  assert.ok(ringLight > 2000, `a sun behind a black hole is pulled out round it into a ring (${ringLight} cells of its light there)`);
+  console.log(`  black holes: ${outside} cells bent round one 30 away; a sun in front (${sunCells} cells) as it was, ${skyChanged} cells of sky round it bent; a sun behind spread round the ring (${ringLight} cells)`);
+
+  // The bending itself (lensing.ts), on a plain sky: a dot right behind the middle becomes a ring; one off to the side, two
+  // images either side; an even sky stays even (no seam where the bending ends); nothing changes beyond its reach.
+  const [w, h] = [200, 200];
+  const lit = (px) => [...px.keys()].filter((i) => px[i] !== 0).map((i) => [i % w + 0.5 - 100, Math.floor(i / w) + 0.5 - 100]);
+  {
+    const px = new Uint32Array(w * h);
+    px[100 * w + 100] = 7;
+    LZ.bendSky(px, w, h, 100.5, 100.5, 10);
+    const dots = lit(px);
+    const near = dots.filter(([x, y]) => Math.abs(Math.hypot(x, y) - 10) < 1.6);
+    assert.ok(near.length > 30 && near.length >= dots.length * 0.8, `a star right behind becomes a ring (${near.length} of ${dots.length} lit cells on it)`);
+  }
+  {
+    const px = new Uint32Array(w * h);
+    for (let y = 99; y <= 101; y += 1) for (let x = 103; x <= 105; x += 1) px[y * w + x] = 7;
+    LZ.bendSky(px, w, h, 100.5, 100.5, 10);
+    const dots = lit(px);
+    assert.ok(dots.some(([x]) => x > 8) && dots.some(([x]) => x < -3), 'a star a little to one side (three cells across): two images, either side');
+  }
+  {
+    const px = new Uint32Array(w * h).fill(9);
+    LZ.bendSky(px, w, h, 100.5, 100.5, 10);
+    const off = [...px.keys()].filter((i) => px[i] !== 9 && Math.hypot(i % w + 0.5 - 100.5, Math.floor(i / w) + 0.5 - 100.5) > 3);
+    assert.equal(off.length, 0, 'an even sky stays even: no seam, nothing torn');
+  }
+  {
+    // Every cell marked with where it is: toward the edge of what is bent each cell shows the sky at most a cell from itself.
+    const px = new Uint32Array(w * h);
+    for (let i = 0; i < px.length; i += 1) px[i] = (Math.floor(i / w) << 10) | (i % w) | (1 << 20);
+    LZ.bendSky(px, w, h, 100.5, 100.5, 10);
+    let worst = 0;
+    for (let i = 0; i < px.length; i += 1) {
+      const d = Math.hypot((i % w) + 0.5 - 100.5, Math.floor(i / w) + 0.5 - 100.5);
+      if (d < 32 - 1.5 || d >= 32) continue;
+      worst = Math.max(worst, Math.abs((px[i] & 1023) - (i % w)), Math.abs(((px[i] >> 10) & 1023) - Math.floor(i / w)));
+    }
+    assert.ok(worst <= 1, `no seam at the edge of what is bent: it fades out (cells there moved up to ${worst})`);
+  }
+  {
+    const px = new Uint32Array(w * h);
+    for (let i = 0; i < px.length; i += 7) px[i] = i;
+    const was = px.slice();
+    LZ.bendSky(px, w, h, 100.5, 100.5, 10);
+    const changedFar = [...px.keys()].filter((i) => px[i] !== was[i] && Math.hypot(i % w + 0.5 - 100.5, Math.floor(i / w) + 0.5 - 100.5) > 32.5);
+    assert.equal(changedFar.length, 0, 'nothing changes beyond its reach');
+  }
+}
+
 /* ------------------------------------------------------------------ 6. what it costs */
 {
   // 1920 x 1080 at three pixels a dot.
@@ -1557,6 +1765,40 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const busyMean = Number(process.hrtime.bigint() - t1) / 1e6 / frames;
   console.log(`  cost of a busy sandbox (${busy.sb.free.length} bodies added, a nova's sparks): ${busyMean.toFixed(2)} ms a frame on average`);
   assert.ok(busyMean < 8, `a busy sandbox under 8 ms a frame (${busyMean.toFixed(2)})`);
+  // A black hole filling the view (STARFIELDPLUS-3 step 2): the bending at its biggest, every frame.
+  const near = engine.init(env, values);
+  engine.step(near, values, env);
+  const nh = near.holes[0];
+  const t2 = process.hrtime.bigint();
+  for (let n = 0; n < frames; n += 1) {
+    Object.assign(near.camera, { x: nh.x, y: nh.y, z: nh.z - 6, yaw: 0, pitch: 0 });
+    U.aimCamera(near.camera);
+    engine.render(near, values, pixels, palette, env);
+  }
+  const nearMean = Number(process.hrtime.bigint() - t2) / 1e6 / frames;
+  console.log(`  cost of a black hole filling the view (the sky bent at its biggest): ${nearMean.toFixed(2)} ms a picture on average`);
+  assert.ok(nearMean < 8, `a black hole filling the view under 8 ms a picture (${nearMean.toFixed(2)})`);
+  // A crowd of black holes added with POWERS, all close (code review): at most eight bent a frame, about two screens of sky.
+  const crowd = engine.init(env, values);
+  engine.action(crowd, 'nearest', values, env);
+  for (let n = 0; n < 300; n += 1) engine.step(crowd, values, env);
+  engine.action(crowd, 'hole', values, env);
+  engine.step(crowd, values, env);
+  // Holes added in one spot swallow each other, so the crowd is set out by hand: thirty, 6 to 18 ahead, spread over the view.
+  const HOLE_KIND = require(path.join(OUT, 'starfieldplus/powers.js')).HOLE;
+  const first = crowd.sb.free.find((b) => b.kind === HOLE_KIND);
+  const cc = crowd.camera;
+  for (let n = 0; n < 30; n += 1) {
+    const [d, ox, oy] = [6 + (n % 5) * 3, (((n * 37) % 11) - 5) * 1.6, (((n * 53) % 7) - 3) * 1.1];
+    crowd.sb.free.push({ ...first, x: cc.x + cc.fx * d + cc.rx * ox + cc.ux * oy, y: cc.y + cc.fy * d + cc.ry * ox + cc.uy * oy, z: cc.z + cc.fz * d + cc.rz * ox + cc.uz * oy });
+  }
+  const holesAdded = crowd.sb.free.filter((b) => b.kind === HOLE_KIND).length;
+  const t3 = process.hrtime.bigint();
+  for (let n = 0; n < frames; n += 1) engine.render(crowd, values, pixels, palette, env);
+  const crowdMean = Number(process.hrtime.bigint() - t3) / 1e6 / frames;
+  console.log(`  cost of ${holesAdded} black holes added with POWERS round a visit: ${crowdMean.toFixed(2)} ms a picture on average`);
+  assert.ok(holesAdded >= 20, `a crowd of black holes added (${holesAdded})`);
+  assert.ok(crowdMean < 8, `a crowd of black holes under 8 ms a picture (${crowdMean.toFixed(2)})`);
 }
 
 console.log('starfieldplus: ok');
@@ -1572,4 +1814,5 @@ console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first se
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
+console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');

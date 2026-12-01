@@ -436,6 +436,35 @@ zooming on planets and following them the default mode"):
   `wheel-out`, read at the pointer). Check section 5d holds it, each rule seen failing under a mutation (a plain press grabbing
   again, a click finding suns only, a drag not panning).
 
+Step 2 (BLACK HOLES BETWEEN THE SYSTEMS, AND THE SKY BENT ROUND THEM; card R1130-33):
+- **Picked because:** step 1 made the sky something you move through by hand (drag round, click to follow, roll in), and its
+  shots show what you then look at: a sun and its dotted orbits in a sky where nothing happens between the systems. Steps 1 of
+  -2 to 5 gave the systems a galaxy behind them, moments over them and close-ups of them; the space between them is still
+  empty. Black holes were only ever something you add with POWERS, and even then they sat on the sky like a sticker: the stars
+  behind one went on as if it were not there. A different part of the background from step 1 (the universe, not the touch),
+  simulated only (it moves the sky's own dots, it draws nothing new), and it is the one thing on the brief's list nobody would
+  expect from a pixel sky.
+- **What you see:** a few black holes out among the systems, true black with their thin bright edge and turning ring when you are
+  near. Wherever a black hole is in front of the sky (one of these, or one added with POWERS), the far stars, the galaxy's band,
+  its far galaxies and the clouds behind it are bent round it: a star right behind it is pulled into a ring, one nearly behind
+  into two arcs either side, and the sky close round it is stretched outward, as gravity bends light. Far off a hole is only a
+  faint warp in the stars; nearer, the ring is plain. It moves as you drift past, so the bending slides and the arcs swing round.
+- **The knob:** BLACK HOLES, in UNIVERSE under ORBITS, 0 to 100, 50 to start with, every look at 50. How many black holes are out
+  there (none to twelve) and whether the sky bends round any black hole. **BLACK HOLES 0 brings back the old sky** (dot for dot;
+  holes added with POWERS look as they did).
+- **How:** twelve black holes from a seed of their own (the systems stay where they were), each put in the widest gap of thirty
+  tries, clear of every system's reach and of each other (`universe.ts`, `makeHoles`); the knob shows the first so many. Their
+  discs are drawn as the ones added with POWERS are, with the bodies, nearest last. The bending (`lensing.ts`) is the lens
+  equation of a point mass run backwards for each cell near a hole: a cell `theta` from it shows the sky `theta - ring^2/theta`
+  from it on the same line; the ring is five times the disc, the pull fades out between 1.6 and 3.2 rings so there is no seam,
+  and the ring is held to 64 cells at the most, so a hole filling the view costs under 8 ms a picture at 1920x1080. Holes are
+  bent in depth order as the bodies are drawn: each bends the far sky and every sun and planet behind it, never one in front,
+  nor the dotted orbits in front of it (those are drawn after it has bent). While BLACK HOLES is on a disc is never drawn
+  bigger than a fifth of the biggest ring, so a close pass shows the bent ring round it, not a black screen. At most eight
+  holes are bent a frame, the biggest rings first, about two screens of sky in all, so a crowd added with POWERS stays smooth.
+  Reuses the site's own POWERS black holes and their disc; the lens equation is textbook; no library (none does this to a
+  pixel buffer).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

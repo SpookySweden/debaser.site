@@ -182,6 +182,39 @@ export function makeUniverse(seed = UNIVERSE_SEED): StarSystem[] {
   return systems;
 }
 
+/** A black hole out between the systems (STARFIELDPLUS-3 step 2): where it is, and how big its black disc is. */
+export type Hole = { x: number; y: number; z: number; r: number };
+/** BLACK HOLES at 100 has this many; 50, half; 0, none. */
+export const MOST_HOLES = 12;
+
+/**
+ * The black holes between the systems, in order (BLACK HOLES shows the first so many). From a seed of their own, so the
+ * systems, their planets and their places are exactly as before. Each in the widest gap of a few tried, well clear of every
+ * system's reach (and of the other holes), so one never sits inside a system; most in the thick of the disc, where the systems
+ * are, so you pass them.
+ */
+export function makeHoles(systems: StarSystem[], seed = UNIVERSE_SEED + 7): Hole[] {
+  const random = seeded(seed);
+  const holes: Hole[] = [];
+  for (let n = 0; n < MOST_HOLES; n += 1) {
+    const r = 0.5 + random() * 0.9;
+    let best: Hole = { x: 0, y: 0, z: 0, r };
+    let room = -Infinity;
+    for (let tries = 0; tries < 30; tries += 1) {
+      const out = CLOUD * Math.sqrt(random()) * (0.25 + 0.75 * random() ** 0.5);
+      const turn = random() * Math.PI * 2;
+      const [x, z] = [out * Math.cos(turn), out * Math.sin(turn)];
+      const y = (random() - 0.5) * CLOUD_THICK * 0.8;
+      let free = Infinity;
+      for (const s of systems) free = Math.min(free, Math.hypot(s.x - x, s.y - y, s.z - z) - s.reach);
+      for (const h of holes) free = Math.min(free, Math.hypot(h.x - x, h.y - y, h.z - z) - 40);
+      if (free > room) [room, best] = [free, { x, y, z, r }];
+    }
+    holes.push(best);
+  }
+  return holes;
+}
+
 /**
  * Where on its ellipse a body is at a time (Kepler's equation, E - e sin E = M, by Newton's method), relative to what it goes
  * round. Written into `out`.

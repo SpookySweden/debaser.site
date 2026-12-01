@@ -6,9 +6,11 @@ import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
+import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import {
   aimCamera,
+  makeHoles,
   makeUniverse,
   newCamera,
   placeOnOrbit,
@@ -16,8 +18,10 @@ import {
   project,
   seeded,
   NEAR_PLANE,
+  MOST_HOLES,
   MOST_SYSTEMS,
   type Camera,
+  type Hole,
   type Projected,
   type StarSystem,
   type Vec,
@@ -81,6 +85,8 @@ export type StarState = {
   w: number;
   h: number;
   systems: StarSystem[];
+  /** The black holes between the systems (step 2 of STARFIELDPLUS-3); BLACK HOLES shows the first so many. */
+  holes: Hole[];
   camera: Camera;
   /** The universe's own time, in seconds: where every body is on its orbit. */
   t: number;
@@ -166,6 +172,8 @@ export const TOP_SPEED = 140;
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
 let universe: StarSystem[] | null = null;
 const theUniverse = () => (universe ??= makeUniverse());
+let holesOut: Hole[] | null = null;
+const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
 
 export function newStars(w: number, h: number): StarState {
   const random = seeded(77);
@@ -184,6 +192,7 @@ export function newStars(w: number, h: number): StarState {
     w,
     h,
     systems: theUniverse(),
+    holes: theHoles(),
     camera: newCamera(),
     t: 0,
     along: 0.6,
@@ -1315,6 +1324,61 @@ const scratch = {
   order: [] as number[],
 };
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
+/** The black holes between the systems seen big enough this frame to draw their disc: where, how big, how far. */
+const holeSX = new Float32Array(MOST_HOLES);
+const holeSY = new Float32Array(MOST_HOLES);
+const holeSR = new Float32Array(MOST_HOLES);
+const holeSD = new Float32Array(MOST_HOLES);
+/** Every black hole in view this frame that bends the sky: where, its ring, how far; and the order to bend them in. */
+const lensX: number[] = [];
+const lensY: number[] = [];
+const lensRing: number[] = [];
+const lensDepth: number[] = [];
+const lensOrder: number[] = [];
+/** The most holes bent in one frame (the biggest rings), and how much sky they may bend in all, in screens. */
+const MOST_LENSES = 8;
+const LENS_SCREENS = 2;
+const lensKeep: number[] = [];
+/** Orbit dots in front of a hole that bends the sky under them: where, their colour, how far; drawn once it has bent. */
+const laterAt: number[] = [];
+const laterCol: number[] = [];
+const laterDepth: number[] = [];
+const laterOrder: number[] = [];
+
+/** Keeps the biggest rings, at most MOST_LENSES and about LENS_SCREENS screens of sky bent in all (always the biggest one). */
+function capLenses(w: number, h: number): void {
+  lensKeep.length = lensX.length;
+  for (let k = 0; k < lensX.length; k += 1) lensKeep[k] = k;
+  lensKeep.sort((a, b) => lensRing[b] - lensRing[a]);
+  let area = 0;
+  let kept = 0;
+  for (const k of lensKeep) {
+    const side = lensReach(lensRing[k]) * 2;
+    const more = Math.min(w, side) * Math.min(h, side);
+    if (kept >= MOST_LENSES || (kept > 0 && area + more > LENS_SCREENS * w * h)) break;
+    area += more;
+    kept += 1;
+  }
+  if (kept === lensX.length) return;
+  const keep = lensKeep.slice(0, kept);
+  const [xs, ys, rs, ds] = [keep.map((k) => lensX[k]), keep.map((k) => lensY[k]), keep.map((k) => lensRing[k]), keep.map((k) => lensDepth[k])];
+  lensX.length = lensY.length = lensRing.length = lensDepth.length = 0;
+  lensX.push(...xs);
+  lensY.push(...ys);
+  lensRing.push(...rs);
+  lensDepth.push(...ds);
+}
+
+/** Whether a dot here is in front of a hole that bends the sky under it (so it is drawn after that hole has bent). */
+function beforeALens(sx: number, sy: number, depth: number): boolean {
+  for (let k = 0; k < lensX.length; k += 1) {
+    if (lensDepth[k] <= depth) continue;
+    const reach = lensReach(lensRing[k]);
+    const dx = sx - lensX[k], dy = sy - lensY[k];
+    if (dx * dx + dy * dy < reach * reach) return true;
+  }
+  return false;
+}
 const at: Vec = { x: 0, y: 0, z: 0 };
 const moonAt: Vec = { x: 0, y: 0, z: 0 };
 
@@ -1409,6 +1473,45 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     });
   }
 
+  // BLACK HOLES (step 2 of STARFIELDPLUS-3; `./lensing.ts`): every black hole in view, the ones out between the systems and the
+  // ones added with POWERS, bends what is behind it round it. Listed here, bent in depth order as the bodies are drawn below, so
+  // a hole bends the far sky and the suns and planets behind it, and not what is in front. BLACK HOLES 0 lists none, and holes
+  // added look as they did.
+  const holesShown = Math.round((MOST_HOLES * num(values, 'holes')) / 100);
+  let holesSeen = 0;
+  lensX.length = 0;
+  lensY.length = 0;
+  lensRing.length = 0;
+  lensDepth.length = 0;
+  if (holesShown > 0) {
+    const bend = (x: number, y: number, z: number, r: number, natural: boolean) => {
+      seenAt(state, x, y, z, at);
+      project(camera, at.x, at.y, at.z, w, h, where);
+      if (where.depth < NEAR_PLANE || where.depth > far) return;
+      const rad = (r * size * focal) / where.depth;
+      const ring = rad * LENS.ring;
+      if (where.sx < -ring * 4 || where.sx > w + ring * 4 || where.sy < -ring * 4 || where.sy > h + ring * 4) return;
+      lensX.push(where.sx);
+      lensY.push(where.sy);
+      lensRing.push(ring);
+      lensDepth.push(where.depth);
+      if (natural && rad >= 1.2 && holesSeen < MOST_HOLES) {
+        // Big enough to show its disc: drawn with the bodies, in depth order.
+        [holeSX[holesSeen], holeSY[holesSeen], holeSR[holesSeen], holeSD[holesSeen]] = [where.sx, where.sy, rad, where.depth];
+        holesSeen += 1;
+      }
+    };
+    for (let k = 0; k < Math.min(holesShown, state.holes.length); k += 1) {
+      const hole = state.holes[k];
+      bend(hole.x, hole.y, hole.z, hole.r, true);
+    }
+    for (const b of state.sb.free) if (b.kind === HOLE) bend(b.x, b.y, b.z, b.r, false);
+    if (lensX.length > 1) capLenses(w, h);
+  }
+  laterAt.length = 0;
+  laterCol.length = 0;
+  laterDepth.length = 0;
+
   // The systems: what is near enough and in front is worked out, its orbits dotted in, its bodies listed to be drawn in depth order.
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   const most = Math.round(num(values, 'planets'));
@@ -1487,7 +1590,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
           if (where.depth < NEAR_PLANE || where.depth > far) continue;
           const ox = Math.floor(where.sx), oy = Math.floor(where.sy);
-          if (ox >= 0 && ox < w && oy >= 0 && oy < h && pixels[oy * w + ox] === 0) pixels[oy * w + ox] = orbitCol;
+          if (ox >= 0 && ox < w && oy >= 0 && oy < h && pixels[oy * w + ox] === 0) {
+            // In front of a hole that bends the sky here: drawn after it has bent (below), so the hole never bends it.
+            if (lensX.length > 0 && beforeALens(where.sx, where.sy, where.depth)) {
+              laterAt.push(oy * w + ox);
+              laterCol.push(orbitCol);
+              laterDepth.push(where.depth);
+            } else pixels[oy * w + ox] = orbitCol;
+          }
         }
       }
       placeOnOrbit(planet, state.t, at);
@@ -1591,6 +1701,20 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     drawn += 1;
   }
 
+  for (let k = 0; k < holesSeen && drawn < MOST_DRAWN; k += 1) {
+    s.sx[drawn] = holeSX[k];
+    s.sy[drawn] = holeSY[k];
+    s.depth[drawn] = holeSD[k];
+    s.rad[drawn] = holeSR[k];
+    s.ring[drawn] = -1;
+    s.bands[drawn] = 0;
+    s.which[drawn] = 0;
+    s.system[drawn] = -1;
+    s.kind[drawn] = 3;
+    s.colour[drawn] = holeColour;
+    drawn += 1;
+  }
+
   // Farthest first, so nearer bodies cover farther ones.
   const order = s.order;
   drawnBy = state;
@@ -1598,7 +1722,28 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   order.length = drawn;
   for (let n = 0; n < drawn; n += 1) order[n] = n;
   order.sort((a, b) => s.depth[b] - s.depth[a]);
+  // The holes, farthest first, each bent just before the first body that is not behind it (its own disc among them).
+  lensOrder.length = lensX.length;
+  for (let k = 0; k < lensX.length; k += 1) lensOrder[k] = k;
+  lensOrder.sort((a, b) => lensDepth[b] - lensDepth[a]);
+  laterOrder.length = laterAt.length;
+  for (let k = 0; k < laterAt.length; k += 1) laterOrder[k] = k;
+  laterOrder.sort((a, b) => laterDepth[b] - laterDepth[a]);
+  let laterNext = 0;
+  // The orbit dots held back, as far as this depth (on the empty sky only, as all orbit dots are).
+  const dotsTo = (depth: number) => {
+    for (; laterNext < laterOrder.length && laterDepth[laterOrder[laterNext]] >= depth; laterNext += 1) {
+      const d = laterOrder[laterNext];
+      if (pixels[laterAt[d]] === 0) pixels[laterAt[d]] = laterCol[d];
+    }
+  };
+  let lensNext = 0;
   for (const n of order) {
+    while (lensNext < lensOrder.length && lensDepth[lensOrder[lensNext]] >= s.depth[n]) {
+      const k = lensOrder[lensNext++];
+      dotsTo(lensDepth[k]);
+      bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
+    }
     if (s.kind[n] === 0) {
       const r = s.rad[n];
       if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
@@ -1609,7 +1754,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       continue;
     }
     if (s.kind[n] === 3) {
-      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+      // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
+      holeDisc(pixels, w, h, s.sx[n], s.sy[n], holesShown > 0 ? Math.min(s.rad[n], BIGGEST_DISC) : s.rad[n], state.clock * 1.4, s.colour[n]);
       continue;
     }
     const ring = s.ring[n];
@@ -1618,6 +1764,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     else litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
     if (ring >= 0) drawRing(pixels, state, n, ring, size, false);
   }
+  // Holes with nothing in front of them: bent over everything drawn (not the sparks, flashes and dust close by).
+  for (; lensNext < lensOrder.length; lensNext += 1) {
+    const k = lensOrder[lensNext];
+    dotsTo(lensDepth[k]);
+    bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
+  }
+  dotsTo(-Infinity);
   if (sb.touched) {
     drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
     drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
