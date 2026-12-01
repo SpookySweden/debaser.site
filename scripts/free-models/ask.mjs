@@ -9,7 +9,8 @@
  *   npm run ask -- cloud-models    which of Ollama's hosted models the free plan answers (one tiny request each)
  *   npm run ask -- review HEAD~2..HEAD     Gemini's second opinion on a commit or range (program code only), or on a
  *   npm run ask -- review plan.md          plan written with no names, addresses, quoted words or database content.
- *                                          A draft: nothing is applied. Never blocks anything (R1201-17).
+ *                                          A draft: nothing is applied. Never blocks anything (R1201-17). Can take 4
+ *                                          minutes: run it in the background, or give the command that long.
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */

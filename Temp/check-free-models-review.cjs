@@ -109,6 +109,9 @@ const commit = (message, files) => {
   ok('a plan file goes as it is', make({ target: plan }).what === 'plan' && make({ target: plan }).text.includes('new post form'));
   for (const [label, words, why] of [
     ['quoted words of Luke', 'LUKE, 2026-12-01: "yes"\n', /quoted/],
+    // The way this project's docs usually write it, which the first version let through.
+    ['a quote written Luke, date', 'Luke, 2026-11-30: "yes"\n', /quoted/],
+    ['their name at all', 'Ask Luke which colour.\n', /names Luke/],
     ['a test account', 'Sign in as TEST ACCOUNT A.\n', /account/],
     ['an email address', `Mail ${['someone', 'gmail.com'].join('@')}.\n`, /email/],
     ['a key', `Use ${madeUpKey}.\n`, /API key/],
@@ -123,13 +126,14 @@ const commit = (message, files) => {
   const state = makeState(join(base, 'state'));
   const calls = [];
   let reply = 'one problem: line 1';
+  let wait = 0;
   const stand = (name, outside) => ({
     name,
     outside,
     available: () => null,
     async ask(request) {
       calls.push({ name, ...request });
-      if (reply === null) throw new Skip('it answered 503');
+      if (reply === null) throw new Skip('it answered 503', wait);
       return { text: reply, model: 'gemini-stand-in', tokensIn: 900, tokensOut: 30 };
     },
   });
@@ -147,6 +151,11 @@ const commit = (message, files) => {
   calls.length = 0;
   answer = await asked();
   ok('nobody answering says so and breaks nothing', answer.ok === false && answer.why === 'no free model available' && answer.tried.some((t) => /503/.test(t.why)));
+  // Its models are not the other jobs' models: their limit must not take Gemini from the code map.
+  wait = 3600;
+  await asked();
+  ok('a review that is rate limited does not set Gemini aside for the other jobs', !state.blocked('gemini'), JSON.stringify(state.blocked('gemini')));
+  wait = 0;
   reply = 'fine';
   for (let i = 0; i < REVIEW_DAY; i += 1) state.record({ kind: 'review', provider: 'gemini', ok: true });
   calls.length = 0;

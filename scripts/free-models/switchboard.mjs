@@ -33,7 +33,7 @@ export const REVIEW_CHAIN = ['gemini'];
  */
 export const REVIEW_DAY = 10;
 /** A reasoning model on a long diff is slow: it gets this long in all, shared between the models tried. */
-const REVIEW_MS = 180_000;
+const REVIEW_MS = 240_000;
 const REVIEW_MOST_CHARS = 200_000;
 /** A longer read than this goes to Gemini first (SPEC: long multi-file reads), when it may leave the house. */
 export const LONG_TOKENS = 10_000;
@@ -101,7 +101,8 @@ export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets 
   if (existsSync(file) && statSync(file).isFile()) {
     if (!/\.(md|txt)$/i.test(file)) throw new Refused(`a plan is a .md or .txt file; for code, give a commit or a range`);
     const text = outsideOk(readFileSync(file, 'utf8'));
-    if (/\bLUKE\s*,|\bLuke:\s*["“]/.test(text)) throw new Refused('the plan holds quoted words of Luke: take them out');
+    // No names (the coordinator's condition), so any mention of him stops it: that catches every way he is quoted.
+    if (/\bluke\b/i.test(text)) throw new Refused('the plan names Luke or holds quoted words of theirs: take them out');
     if (/\bTEST ACCOUNT\b/i.test(text)) throw new Refused('the plan names a test account: take it out');
     return { what: 'plan', text, files: [], left: [] };
   }
@@ -226,7 +227,8 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy };
         } catch (error) {
           const why = error instanceof Skip ? error.message : `failed (${error?.name ?? 'error'})`;
-          if (error instanceof Skip && error.forSeconds > 0) state.block(name, error.forSeconds, why);
+          // Not for a review: its models are its own, and their limit must not take Gemini from the code map.
+          if (error instanceof Skip && error.forSeconds > 0 && kind !== 'review') state.block(name, error.forSeconds, why);
           state.record({ ...entry, ok: false, seconds: Math.round((Date.now() - at) / 100) / 10, why });
           tried.push({ provider: name, why });
           return null;
