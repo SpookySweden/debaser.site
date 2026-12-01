@@ -77,8 +77,13 @@ fails the step. Put `checkRules` first in every build's task list.
    `app\build\outputs\apk\release\`.
 
 All of that in one command from SERVER: `sh android-app/tools/pc/send-build.sh <run> selftest "checkRules
-assembleDebug assembleRelease lintDebug"` (exit 20, 21 or 22 means "not now": League, a worker job, or memory). Also in `tools/pc/`: `build.ps1` (runs on the PC; stops itself during a League match,
-while the worker lane has a job, or with too little free memory, and lists anything changed outside the folder),
+assembleDebug assembleRelease lintDebug"`. Since 2026-12-01 18:11Z that runs through the coordinator's shared gate
+on the PC, `node G:\debaser-worker\pc-step.cjs ANDROID --kind gradle -- <the build>` (not this card's file; never
+edit it): it waits for a free slot and enough memory, never starts during a League match, and exits with the build's
+own code (2 = the gate refused, 130 = stopped). `node G:\debaser-worker\pc-step.cjs --who` shows who holds and waits.
+Also in `tools/pc/`: `build.ps1` (runs on the PC; under the gate, `-UnderPcStep`, it keeps its own League and memory
+tests as a second check, exit 20 or 22, and skips its slots test, which would see the gate's own slot; lists anything
+changed outside the folder),
 `readback.ps1` (what the finished files ask for, which key signed them, every library's licence), `redfirst.ps1`
 (proves the checksum list is enforced: one wrong checksum must fail the build), and `fetch-step1.ps1`,
 `fetch-step2.ps1` (the downloads as they were done, each checked before unpacking).

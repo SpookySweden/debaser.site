@@ -115,8 +115,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   his yes), and the app in `android-app/` **builds** there (a test copy and an unsigned real copy). Step 3: the
   coordinator accepted the plan; the app's rules are checked on the PC (96 checks, `gradle checkRules`), the test copy
   has a SEND LOG key, and two test installs (A, the self-test; B, the live site) are built and waiting with a 12-line
-  list for him (`docs/android/PHONE-CHECKLIST.md`). **It has not run anywhere and nothing is on any phone.** Waits on
-  Luke (STAGE-1.md section 7): how a test copy reaches his phone, his yes and tap for each install, then for the real
+  list for him (`docs/android/PHONE-CHECKLIST.md`). The site's half of the bridge (`app/lib/shell/`) is built and checked
+  but not on `main`: the structure check refuses an unused module, so it lands with the first of the two hook-ups
+  (music bar, phone layout) as a patch (`docs/android/HOOKUP.md` section 7). On his yes both test installs are in his phone's Downloads (2026-12-01, copied by the
+  coordinator, checksums read back), for his own tap. **The app has not run anywhere yet.** Waits on
+  Luke (STAGE-1.md section 7): his taps and the 12-line checklist's results, then for the real
   app his key (one command on SERVER) and one Google Cloud entry.
   The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):

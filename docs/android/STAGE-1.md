@@ -65,7 +65,10 @@ environment unchanged (sections 10 and 11).
   `.env*`, key or token goes to the PC, and the app needs none to build.
 - **Before every download or build** the script reads: no `League of Legends.exe`; no job in
   `G:\debaser-worker\slots\`; memory free for the step plus 2 GB. If any fails it stops and says which. One step at a
-  time. When TOOLING's `pc-step.cjs` is live, steps go through it instead.
+  time. Since 2026-12-01 18:11Z (the coordinator: "pc-step is INSTALLED on the gaming PC") every build goes through
+  `node G:\debaser-worker\pc-step.cjs ANDROID --kind gradle -- <the build>`, which waits for a slot and the memory and
+  never starts during a League match; the script's League and memory tests stay as a second check (`-UnderPcStep`
+  skips only its slots test, which would see the gate's own slot). `send-build.sh` does this by itself.
 - Never touched: `G:\debaser-worker`, `C:\debaser-sessions\`, anything outside `G:\debaser-android\`.
 
 ## 6. How 1a is proved without a pretend phone
@@ -374,6 +377,20 @@ The real build from run 8, unsigned and staying on the PC: `app-release-unsigned
 `c68eee733de7fba29385e3666a19ae36223d18c2df29a5f54e4f3f3fb5008021`.
 
 **The phone checklist** for A's steps 1 to 5 and B's 6 and 7, in his words, 12 lines: `PHONE-CHECKLIST.md`.
-**The page's half of the bridge**, as a contract with the two hook-ups drafted: `HOOKUP.md` (nothing built in
-`app/lib/shell/` yet). One finding from reading the phone layout: its sheets already close on Android's back key
-through the browser's history, so the page needs no `back` code.
+**The page's half of the bridge**, as a contract with the two hook-ups drafted: `HOOKUP.md` (built and checked
+since, RECORD stretch 8; it lands on `main` with the first hook-up). One finding from reading the phone layout: its sheets already close on
+Android's back key through the browser's history, so the page needs no `back` code.
+
+**On his phone, by his yes (2026-12-01, relayed by the coordinator, word for word):**
+- ~18:20Z, to "Android: send the first test app to your Honor's Downloads folder for you to tap?": "Yes, send it"
+  (route 1, the Downloads folder and his own tap; install A). The coordinator copied A at 18:22Z to
+  `~/storage/downloads/debaser-test-A.apk`; sha256 read back on the phone: `0d25ac7f…`, the same as above.
+- ~18:29Z, to "Android: also put the second test app (the live site inside the app) in your Downloads?": "Yes, send
+  B too". Copied at 18:30Z to `~/storage/downloads/debaser-test-B.apk`; read back on the phone: `a5523848…`, the same.
+- He has the whole checklist, steps 1 to 12. The installs are his own taps. NOT asked or OK'd: the Termux SEND LOG
+  script, wireless debugging, anything else on the phone.
+- The two files in `G:\debaser-android\out\` stay as he has them (read after 18:31Z: A written 17:57, B 17:59, the
+  hashes above). A later build never overwrites them: a new install gets a new name and goes to the coordinator
+  first. Run 10 (the first build through the gate) made its own debug copy inside the build folder only (sha256
+  `0d6c03cc…`: two builds of the same app code gave different hashes, so a hash names one build, not the code) and
+  did not touch `out\`.

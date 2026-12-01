@@ -5,7 +5,11 @@ param(
   [Parameter(Mandatory = $true)][string]$Run,
   [string]$Target = 'selftest',
   [string]$Tasks = 'assembleDebug',
-  [switch]$WriteMetadata
+  [switch]$WriteMetadata,
+  # Set when started through G:\debaser-worker\pc-step.cjs (the coordinator's shared gate, 2026-12-01 18:11Z): the
+  # gate owns the slots, so this script's own "a worker job is running" test is left to it (it would otherwise see
+  # this very step's slot). The League and memory tests stay, as a second check.
+  [switch]$UnderPcStep
 )
 $ErrorActionPreference = 'Stop'
 $Root = 'G:\debaser-android'
@@ -15,7 +19,7 @@ $Src = Join-Path $Root 'src'
 function Test-MayStart([double]$needGB, [string]$what) {
   if (Get-Process -Name 'League of Legends' -ErrorAction SilentlyContinue) { Write-Host "STOP before '$what': a League match is on"; exit 20 }
   $locks = @(Get-ChildItem 'G:\debaser-worker\slots' -Filter '*.lock' -ErrorAction SilentlyContinue)
-  if ($locks.Count -gt 0) { Write-Host "STOP before '$what': the worker lane has $($locks.Count) job(s) in slots"; exit 21 }
+  if ($locks.Count -gt 0 -and -not $UnderPcStep) { Write-Host "STOP before '$what': the worker lane has $($locks.Count) job(s) in slots"; exit 21 }
   $availGB = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
   if ($availGB - $needGB -lt 2) { Write-Host ("STOP before '$what': {0:N1} GB memory available, the step needs {1} GB and 2 GB stays free" -f $availGB, $needGB); exit 22 }
   Write-Host ("ok to start '$what': no match, no worker job, {0:N1} GB memory available" -f $availGB)

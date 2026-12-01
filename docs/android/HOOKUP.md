@@ -1,9 +1,10 @@
 # The page's half of the bridge: `app/lib/shell/` and its two hook-ups (a contract, R1201-21, 2026-12-01)
 
 What the site's own code will offer so the rest of the site can talk to the Android shell, written before the code
-(BRIDGE.md rule 2). Nothing here is built yet. When it is built it is this card's site code under the whole site
-loop (verify, a red-first check, deploy, read), and it touches no other lane's file: the two hook-ups below are
-handed to the lanes that own those files, six lines each, once the module is on `main`.
+(BRIDGE.md rule 2). Built and checked 2026-12-01 (stretch 8 of RECORD.md), but **not on `main`**: the site's
+structure check (`Temp/check-structure.cjs`, "nothing is written that nothing reads") refuses a module nothing imports,
+and nothing may import it but the lanes below. So it lands in the same commit as the first hook-up, as a patch
+(section 7). It touches no other lane's file.
 
 ## 1. What it is for, in one line
 
@@ -17,7 +18,7 @@ inside the DEBASER app it carries the messages in BRIDGE.md sections 4 and 11.
 | `app/lib/shell/bridge.ts` | The carrier: finds `window.debaserShell`, sends `{v:1, kind, id, data}`, matches answers by `id` (700 ms, then "no answer"), checks every arriving message (top level an object, `v` 1, `kind` text of 40 at most, `data` checked by kind). Pure functions for the checks, so a check program reads them with no browser |
 | `app/lib/shell/use-shell.ts` | `'use client'` hooks over the carrier (below) |
 | `app/lib/shell/README.md` | Three lines: what it is, BRIDGE.md, this file |
-| `scripts/checks/shell-bridge.*` | The red-first check: the arriving-message checks (a frame, a wrong `v`, an over-long `kind`, `shared-in` with a `javascript:` link, `link` with `//evil`) and the no-op path with no `window.debaserShell` |
+| `Temp/check-shell-bridge.cjs` | The red-first check (the site's check convention, run by `npm run checks`): the arriving-message checks (not JSON, an array, a wrong `v`, an over-long `kind`, a number for `id`, unknown keys, `seek` with no time, `shared-in` with a `javascript:` or `http:` link, `link` with `//evil`, a backslash or a control character), the player's pacing, the no-op path on a browser and on the server, and a pretend app (hello, keys, links answered yes and no, `back` and an unknown kind answered no, a held share, `state`, share-out and open-outside) |
 
 ## 3. What it exports (the contract other lanes code against)
 
@@ -60,7 +61,7 @@ the page does not claim it is "back a page" (`Rules.backAfter`, checked on the b
 page takes that history step away, so the sheet closes with no bridge code at all. The carrier answers every `back`
 "no" (`refused`). If a later screen needs to claim back without a history step, a hook is added then, here first.
 
-## 4. The two hook-ups (to be sent to the coordinator, six lines each, once section 3 is on `main`)
+## 4. The two hook-ups (sent to the coordinator, six lines each; the first to land carries the module, section 7)
 
 **For the lane that owns the music bar (`app/components/MusicPlayerProvider.tsx`):**
 1. Beside the Media Session effect (MusicPlayerProvider.tsx:1004), call `tellPlaying(...)` with the same track.
@@ -78,9 +79,12 @@ page takes that history step away, so the sheet closes with no bridge code at al
 5. Outside links in the phone layout: `if (!(await openOutside(href))) <the normal link>`.
 6. `useInShell()` only to hide what the app does itself (an "install the app" hint); never to change a feature.
 
-## 5. How it will be proved (when built)
+## 5. How it is proved
 
-The check in section 2 red first (one check broken, seen failing, restored). Then the whole site loop. Then, on the
+Done 2026-12-01: the check in section 2 passed; red first, `readLink` weakened to "starts with a slash" made it fail on
+"two slashes (another site) are refused", then restored; `npm run verify` passed with it (0 errors, none of the 9
+known warnings in it). `checks:changed` then failed only `check-structure` on `use-shell.ts` (unused), which is why
+it waits for a hook-up. Still to come: the whole site loop with the first hook-up, then, on the
 phone, the test build pointed at the local mock copy of the site (`-PdebaserTarget=local`, loopback forwards only)
 and later the live one: a song's title on the lock screen, PAUSE on the lock screen pausing the bar, a link from a
 message opening the right screen, a share from Chrome landing in the SHARED sheet. Section 3 changes only with
@@ -89,4 +93,15 @@ BRIDGE.md changing first.
 ## 6. Not verified
 
 That `usePhoneSheet`'s history step and the shell's `goBack` agree on the Honor's web view: read from the code, not
-run. The music bar's line numbers are as of 933c4fb6 and move as that lane works.
+run. The music bar's line numbers are as of 933c4fb6 and move as that lane works. The carrier against the real
+`addWebMessageListener` object: proved only against a pretend one in the check, until a phone runs install B.
+
+## 7. How the module lands
+
+The three files and the check are a patch in this card's notes folder
+(`I:\DEBASER\sessions\handovers\android-shell.patch`; `git apply` it in the lane's worktree). The lane whose hook-up
+lands first commits the patch with its own change: its import of `onShellLink` or `tellPlaying` makes `bridge.ts`
+read. `use-shell.ts` goes with whichever hook-up first uses `useInShell` or `useShellState` (until then, leave that
+one file out, or `check-structure` fails on it). `npm run checks -- --only check-shell-bridge` must pass in that
+commit. If either lane would rather this card commit the module together with its one-line import, the coordinator
+says so and this card does it.

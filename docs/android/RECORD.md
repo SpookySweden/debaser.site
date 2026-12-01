@@ -416,3 +416,59 @@ The full model for the design and the security reading. The gaming PC for four b
 full build, install B: about two minutes of work), each behind the three tests. Android's own tools for the readback.
 No agent, no free model (the rules and the bridge are security code read line by line), no site check: nothing the
 site builds changed.
+
+## Stretch 8, 2026-12-01: the site's half of the bridge, and PC builds through the shared gate
+
+### The go, and whose words
+The coordinator, 18:11Z: "pc-step is INSTALLED on the gaming PC ... From your next heavy step on, this replaces your
+own PC-side guard as the gate" and "Carry on with whatever needs no phone". Then Luke, relayed: "Yes, send it" (~18:20Z,
+install A to his Downloads for his own tap) and "Yes, send B too" (~18:29Z); the coordinator copied both and read
+their checksums back on the phone (STAGE-1 section 12). This session sent nothing to the phone.
+
+### What was discovered
+- The gate's own slot file sits in the same `slots\` folder the build script read, so under the gate the script would
+  have stopped itself on its own step (exit 21). It now skips only that test when started by the gate.
+- On the PC the gate held the build about 8 minutes for memory (0.8 to 5.9 GB free while other jobs ran), then
+  started it in slot 1: the waiting the old loop did by retrying each minute now happens inside the gate.
+
+### What was implemented
+- `app/lib/shell/` (HOOKUP.md is its contract): the carrier, the pure readers for every kind the app sends, the
+  player's pacing, and two hooks. Does nothing on a browser or the server.
+- `Temp/check-shell-bridge.cjs`: passed; red first (`readLink` weakened, failed on the two-slash case, restored).
+  `npm run verify` passed with both in the tree.
+- Neither is on `main`: `checks:changed` failed `check-structure` ("nothing imports this module") on `use-shell.ts`,
+  and only the music-bar and phone-layout lanes may import it. They are a patch
+  (`I:\DEBASER\sessions\handovers\android-shell.patch`) that the first hook-up commits with its import (HOOKUP.md 7).
+- `send-build.sh` sends every build through `pc-step.cjs ANDROID --kind gradle`; `build.ps1 -UnderPcStep`. Run 10
+  went that way: slot 1, the script's own League and memory check passed, `checkRules` 96 of 96, BUILD SUCCESSFUL,
+  outside the folder unchanged.
+
+### What was changed
+On `main`: `android-app/tools/pc/` (send-build.sh, build.ps1),
+`android-app/README.md`, `docs/android/` (HOOKUP.md, STAGE-1.md section 5, this record), the STATE line. Nothing in
+another lane's file, nothing under `G:\debaser-worker`, nothing on any phone.
+
+### What remains incomplete
+- The two hook-up notes (HOOKUP.md section 4) go to the coordinator for the music-bar and phone-layout lanes; the
+  module lands with the first of them.
+- Everything on the phone: A and B are in his Downloads, waiting for his taps and the 12-line list's results; the
+  Termux script for SEND LOG is not asked yet; then 1b (STAGE-1 section 7, items 8 to 10).
+- The carrier against the app's real message object: proved only against a pretend one until a phone runs install B.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| The check sits in `Temp/check-*.cjs`, not `scripts/checks/` as HOOKUP.md first said | That is where the site's check runner looks; `checks:changed` then picks it up by itself |
+| Back, and every unknown kind, answered "no" by the page | History back already closes the phone sheets; "no" makes the app do its own plain thing |
+| A share that arrives before anything listens is held for the first listener | The app can deliver it while the page is still starting |
+| The module waits off `main` rather than being let through the structure check | The check's rule is "nothing is written that nothing reads"; widening it for this would be the hole it exists to stop |
+| The build script keeps its own League and memory tests under the gate | A second look costs nothing; only the test that would see the gate's own slot is skipped |
+
+### How to run and test the application
+As stretch 7: `sh android-app/tools/pc/send-build.sh <run> selftest "checkRules assembleDebug"` (the gate waits by
+itself). The site half: `npm run checks -- --only check-shell-bridge`.
+
+### What was used
+The full model for the bridge code and its check. The shared lane for the site steps: the laptop and the gaming PC
+ran the new check, the gaming PC ran verify (160 s) and the build. No agent, no free model (security code: every
+arriving message is a stranger's).
