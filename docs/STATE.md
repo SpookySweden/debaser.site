@@ -398,6 +398,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
 The list the runner reads is `scripts/known-red-checks.cjs` (with each one's date and reason; adding to it is Luke's
 call): a full run failing only these no longer makes `checks:changed` say FULL RUN DUE.
 - `check-hidden-accounts` (the house account, Luke's choice).
+- `check-starfieldplus`, its speed rule "a black hole filling the view under 8 ms a picture" (2026-12-01, R1201-11 push (a)
+  08a0b44d, NOT in known-red-checks.cjs): 9.31 on SERVER while Luke's Hearthstone (about 1.8 of its 6 cores) and media-keeper
+  (about 1) ran through every "alone" run 18:00-19:35Z. Pushed on the probe's evidence (Temp/r1201-11-hole.cjs, alone, five
+  rounds alternating): stages on 7.23 7.42 7.48 7.30 7.29, off 7.26 8.42 7.55 7.22 7.42 ms (middle 7.30 / 7.42). The far stages cost
+  nothing. To come (its own commit after R1201-27): when the check's 1920 picture is over 1.5x its quiet 3.91 ms, the 8 ms
+  rule says NOT JUDGED with the reason, and stages on against off (middle of five, within 15%) is judged instead. The absolute
+  figure is re-judged at a quiet moment, never while Hearthstone.exe runs.
 - `scripts/drive-settings-sheet.cjs` (a drive, not in the runner's list), 2026-12-01: red at 1366 x 768 with the meters
   filled for STARFIELDPLUS (cut against the window's 654: [ RECORD POINTER ] 32 px (foot 686), [ PHOTO ] 7 (661, new with
   STARFIELDPLUS-3 step 4's DUST LIGHT row) and, from step 5's AFTERGLOW row, the BLACK HOLES slider row about 4.5 (658.5;
