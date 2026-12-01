@@ -1,0 +1,132 @@
+# The phone layout (`/m`)
+
+The phone's own screens, for card R1130-71 (`SPEC-android-app.md`, the plan Luke OK'd on 2026-11-30: "One site, phone
+layout", "OS home plus a thumb bar", first areas "Media, music, rooms"). One site: the same accounts, data, rules and
+server routes as the desktop. Only the drawing differs. The android lane owns `app/m/**`, `app/components/phone/**`,
+`app/lib/phone/**`, `app/m/phone.css`, root `proxy.ts` (step 3), this file, `Temp/check-phone-parity.cjs` and `Temp/check-phone-render.cjs`.
+
+## How it fits together
+- **Addresses.** Every phone screen lives under `/m` (`app/lib/phone/paths.ts`). `app/m/layout.tsx` sets the page to the
+  phone's real width (`viewport`, which overrides the root's fixed 1280 for this segment only; measured 2026-12-01:
+  `/m` says `width=device-width`, `/forum` still says `width=1280`).
+- **The shared layout.** The root layout's providers (sign-in, forum, music, comms, notifications...) wrap `/m` too, so
+  the data is one copy. The desktop's furniture (the windows, the player bar, the companion, the tour, the moving
+  backgrounds) is wrapped in `DesktopOnly` (`app/components/phone/DesktopOnly.tsx`), which draws nothing under `/m`. The
+  keepers (music room, play history, FOR YOU radio, site history, account settings) stay outside it and run on both, and
+  so does the FloatingPlayer: your room's videos play in it (`MusicRoomKeeper` calls `playFloating`), so a video keeps
+  playing on the phone's screens. Songs play from `MusicPlayerProvider`'s own audio element, which is a provider and
+  stays too (proved: a song started on `/forum` plays on after a client-side move to `/m`).
+- **On the phone from day one, in the phone's own drawing:** the PRIVACY first look (`PhonePrivacyFirstLook.tsx`, the
+  same once-per-account rule and save as the desktop's, with the desktop's own switches inside), and a plain way out on
+  HOME (OPEN THE DESKTOP SITE, through the switch so the choice is kept). The way back into an account lost on 6 November
+  is a key on `/m/account` to the desktop's LOG IN page (its window is not drawn for the phone yet).
+- **Not on the phone yet** (accepted until their steps): COMMS's pop-up for a new message (the bell still counts it,
+  step 8), REPORT and REPORTS (step 8), the desktop stream room (step 6), the first-visit tour (step 9).
+- **The shell** (`PhoneShell.tsx`): the top line (DEBASER, the bell count, who is signed in), the screen, and the foot
+  fixed to the bottom: the mini-player over the thumb bar. The foot steps aside while the keyboard is up (`data-typing`).
+- **HOME** (`PhoneHome.tsx`): one tile per destination (`app/lib/phone/destinations.ts`): the modules the reader ticked
+  in MODULOS first, then the side panel's pages; unticked modules wait under MORE. Holding a tile for half a second
+  opens its menu (OPEN, PIN TO BAR / UNPIN FROM BAR). EDIT BAR does the same with plain keys.
+- **The thumb bar** (`ThumbBar.tsx`, `app/lib/phone/pins.ts`): HOME plus four pins, starting MEDIA, STREAM, MY MUSIC,
+  FORUM (the coordinator's default D6). Kept in this browser (`debaser.phone.pins.v1`), not the account (that would be
+  a database column: Luke's OK first).
+- **Not built yet = a card, never a dead end.** Every destination has a phone address; one not drawn yet shows the
+  "desktop only for now" card (`app/m/[...rest]/page.tsx`, `DesktopOnlyCard.tsx`) with a key to the desktop page. When
+  a step draws a screen, its folder (`app/m/media/`) takes the address over and its key joins `BUILT` in
+  `destinations.ts`.
+- **DESKTOP VIEW** (`/m/switch?to=desktop&next=...`, `app/m/switch/route.ts`, `app/lib/phone/layout-choice.ts`): sets the
+  cookie `debaser-layout` for a year and goes to the desktop page. `next` is only ever an address on this site. Until
+  step 3 nothing reads the cookie: nobody is sent to `/m` yet, and SETTINGS says to open debaser.site/m to come back.
+- **Styles** (`app/m/phone.css`): token names only, every key at least a thumb high (`--spacing-tap`, 44 px), fields at
+  16 px or more (or the phone zooms in), the sheet's slide only without reduced motion, `env(safe-area-inset-*)` for
+  notches and the gesture bar. Nothing in it reaches the desktop: every rule is under a `phone-` class.
+
+## Keeping up with the desktop
+A change in `app/lib` reaches both at once. A change to desktop drawing does not, so before each phone step (and once a
+week) read the commits that touched the mirrored files below since the phone screen last changed, and carry over what
+matters. `Temp/check-phone-parity.cjs` (in `npm run checks`) fails if a top-bar module has no phone address, and prints
+a WARN (without failing) when a new desktop window file (`app/lib/*/<name>-window.ts`) has no phone place yet. `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
+router) and tests what it draws, including that every key carries its words for EXPLAIN. The phone's pages wear
+`PhoneScreen` (or `PhoneHome`) where a desktop page wears `SiteWindow`: `Temp/check-structure.cjs` holds them to that.
+
+## The 43 features (numbers from the scout's inventory, `I:\DEBASER\sessions\scouts\R1130-71-inventory.md`)
+"Phone now" is what a phone shows today. "Mirrors" is the desktop drawing to read before the step.
+
+| # | Feature | Step | Phone now | Mirrors (desktop drawing) |
+|---|---|---|---|---|
+| 1 | Forum board, threads, comments, tags | 8 | card | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
+| 2 | SEARCH | 8 | card | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
+| 3 | COMMS | 8 | card | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
+| 4 | Letters | 8 | none yet | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
+| 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
+| 6 | Moderation | 8 | none yet | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
+| 7 | Player bar, the one audio element | 5 | mini-player | `MusicPlayer.tsx`, `CompactBar` |
+| 8 | MY MUSIC, library, FILES audio | 5 | card | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
+| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | 5 | card | `QueueWindow.tsx`, `QueueHalf`, `QueuePlaylists` |
+| 10 | Stream rooms, watch together | 6 | none yet | `WatchWindow.tsx`, `WatchRoom.tsx`, `RoomScreen`, `RoomCanvas` |
+| 11 | STREAM page | 6 | card | `CytubePage.tsx`, `CytubeLayout`, `CytubeLiveStreams` |
+| 12 | SCREENS / REMOTE | 6 | none yet | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
+| 13 | MEDIA feed and search | 4 | card | `WebStream.tsx`, `WebMediaRow`, `WebFilterFold` |
+| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | none yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
+| 15 | DISCOVER | 10 | card | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
+| 16 | FILES catalogue | 10 | card | `MediaCatalogue.tsx`, `MediaUploadWindow` |
+| 17 | Books and READ | 10 | card | `BookPage.tsx`, `reader/ReaderPage.tsx` |
+| 18 | RECOMMENDATIONS | 10 | card | `RecommendationsPage.tsx`, `RecommendationComposer` |
+| 19 | DOCS and lore | 10 | card | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
+| 20 | Projects, concepts, notes, links | 10 | card | `app/projects/**`, `app/concepts`, `app/notes`, `app/links` |
+| 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
+| 22 | Profile and customiser | 9 | none yet | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
+| 23 | Character workbench | 9 | none yet | `CharacterScene.tsx`, `CharacterViewport` |
+| 24 | USERS | 9 | card | `UserDirectory.tsx`, `UserDirectoryRow` |
+| 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
+| 26 | Arcade | 11 | card | `ArcadeWindow.tsx`, `GamesHub`, `GameMatch` |
+| 27 | YOUR DESK | 11 | card | `DeskWindow.tsx` |
+| 28 | BEATBOX | 11 | card | `app/features/beatbox/`, `BeatBoxRoom` |
+| 29 | ANIMATE | 11 | card | `app/components/animate/*` |
+| 30 | BROWSER | 12 | card | `app/components/seeing/*` |
+| 31 | LEAGUEBOT | 11 | card | `LeagueBot.tsx` |
+| 32 | PREFERENCES, themes | 2 / 9 | SETTINGS: theme | `PreferencesWindow.tsx`, `ThemeHost.tsx` |
+| 33 | Backgrounds | 2 | off on the phone (flat paper) | `Aquarium.tsx`, `backdrops/*` |
+| 34 | MODULOS | 2 | HOME follows the ticks | `ModulesWindow.tsx`, `SiteNav.tsx` |
+| 35 | Shell chrome | 2 | the phone shell | `WindowLayoutHost.tsx`, `SiteWindow.tsx` |
+| 36 | Account, sign-in | 2 / 9 | `/m/account`: sign in, new account, Google, sign out; lost account via the desktop page | `AccountConsole.tsx`, `AccountForms` |
+| 37 | Privacy | 9 | the PRIVACY first look | `PrivacyFirstLook.tsx`, `PrivacySwitches` |
+| 38 | First visit tour, EXPLAIN | 9 | none yet | `FirstVisitTour.tsx`, `ExplainLayer.tsx` |
+| 39 | OPS desk | 12 | desktop only | `OpsDesk.tsx` |
+| 40 | Specimen page | 12 | desktop only | `app/specimen/page.tsx` |
+| 41 | Installable app / install file | 7 | the web app as before | `app/manifest.ts` |
+| 42 | Extension store files | 12 | not a phone thing | `extension/`, `docs/extension-store/` |
+| 43 | MEDIA servers, kino, live adapters | 4 | none yet | `ServerPickers.tsx`, `KinoSources.tsx` |
+
+## Drawings Luke makes (placeholders now; no art drawn by code)
+Each slot shows an empty dithered square until its file exists (`PhoneArtSlot.tsx`, which asks for the file only once
+`next.config.ts` has seen it on disk, so a missing drawing costs no failed load). Draw at the size below; the screen
+shows it smaller.
+
+| File | What it is | Draw at | Shown at |
+|---|---|---|---|
+| `assets/phone/tile-<key>.png` | a HOME tile's picture, one per destination (keys in `destinations.ts`: `forum`, `web`, `cytube`, `mymusic`, `queue`, `comms`, `search`, `desk`, `files`, `users`, `arcade`, `account`, `settings` and the other modules) | 144x144 | 48x48 |
+| `assets/phone/desktop-only.png` | the picture on the "desktop only for now" card | 480x480 | 160x160 |
+
+Not yet wired (their screens come later): the word mark at the top of HOME (720x160), the stand-in cover when a track
+has none (600x600), and the app icon, its layers and the splash for the install file (step 7).
+
+Not done on purpose: the slots are not in the shared art list (`ART_SLOTS` in `app/lib/ui/art/slots.ts`, seam S5).
+That file is shared by every lane, and the phone's slots work without it; adding them is a one-line change per slot
+whenever the art registry should list them.
+
+## Proof so far
+- Step 1 (2026-12-01): the desktop's computed styles recorded on a mock server before and after the root layout change,
+  `/forum`, `/forum?music=1` and `/account`, desktop and phone width, both themes: 12 recordings, 0 differences.
+- Step 2 (2026-12-01): a phone-shaped browser (touch, 390x844 and 412x915) on mock data: `/m` at the phone's width
+  with no sideways scroll, no desktop furniture, all 13 tiles open their screen and back returns HOME, long press
+  pins and unpins, the pin survives a reload, EDIT BAR moves and adds, sign-in from `/m/account` with the mock's
+  built-in account (the mock's TEST ACCOUNT cannot sign in), SETTINGS changes the theme, DESKTOP VIEW lands on
+  `/forum` with the cookie set, and the switch refuses to send anyone off the site.
+- Also step 2 (the coordinator's conditions): a song started from the desktop's player bar on `/forum` (a silent test
+  track in the mock shelf's browser storage) is still playing, and has moved on, after a client-side move to `/m`, and
+  the phone's mini-player shows it; the PRIVACY first look shows after the first sign-in on the phone, fits 390 and 412
+  with its switches, and closes; HOME carries OPEN THE DESKTOP SITE; no moving background under `/m`. The desktop styles
+  were recorded again with the backgrounds and the floating player moved: still 12 recordings, 0 differences.
+- Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
+  carrying on into `/m` (the FloatingPlayer is mounted there as on the desktop, but no drive played a video).

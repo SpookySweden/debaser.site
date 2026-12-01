@@ -1,5 +1,6 @@
 /* The phone layout's styles (SPEC-android-app.md). Only addresses under /m load this file. Token names only: no raw
-   colours or sizes (`npm run tokens`). */
+   colours, faces, text sizes, layers or line widths (`npm run tokens`). Every key is at least a thumb high
+   (--spacing-tap, 44px). Nothing here reaches the desktop: every rule is under a phone- class. */
 
 .phone-root {
   min-height: 100dvh;
@@ -7,8 +8,418 @@
   overflow-x: clip;
   background: var(--color-paper);
   color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
 }
 
+/* The frame: top line, the screen, and the foot (music bar over thumb bar) fixed to the bottom. */
+.phone-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-top-line {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-index-menu);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 2);
+  min-height: var(--spacing-tap);
+  padding: env(safe-area-inset-top) calc(var(--spacing) * 3) 0;
+  background: var(--color-paper);
+  border-bottom: var(--border-width-line) solid var(--color-ink);
+}
+
+.phone-top-mark {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  color: var(--color-accent-ink);
+  text-decoration: none;
+}
+
+.phone-top-right {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  min-width: 0;
+}
+
+.phone-top-bell {
+  font-size: var(--text-label);
+  color: var(--color-paper);
+  background: var(--color-accent);
+  padding: 0 calc(var(--spacing) * 1.5);
+}
+
+.phone-top-who {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+  max-width: 50vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-key);
+  color: var(--color-ink);
+}
+
+/* Room at the foot for the fixed bars, so the last row of a screen is never under them. */
+.phone-body {
+  flex: 1;
+  padding-bottom: calc(var(--spacing-tap) * 2.75 + env(safe-area-inset-bottom));
+}
+
+.phone-foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-index-dock);
+  background: var(--color-paper);
+  border-top: var(--border-width-line) solid var(--color-ink);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* While a field has the keyboard up the bars step aside (SPEC-android-app.md, KEYBOARD). */
+.phone-shell[data-typing] .phone-foot {
+  display: none;
+}
+
+.phone-thumb-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.phone-thumb-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--spacing-tap) * 1.25);
+  padding: 0 calc(var(--spacing) * 0.5);
+  font-size: var(--text-label);
+  text-align: center;
+  color: var(--color-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.phone-thumb-key[data-here] {
+  color: var(--color-paper);
+  background: var(--color-ink);
+}
+
+.phone-mini-player {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding: 0 calc(var(--spacing) * 2);
+  min-height: var(--spacing-tap);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-mini-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.phone-mini-name,
+.phone-mini-credit {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-mini-credit {
+  font-size: var(--text-label);
+  color: var(--color-ink-quiet);
+}
+
+.phone-mini-key {
+  min-height: var(--spacing-tap);
+  min-width: var(--spacing-tap);
+  font-size: var(--text-key);
+  color: var(--color-accent-ink);
+}
+
+.phone-mini-key:disabled {
+  color: var(--color-ink-quiet);
+}
+
+/* A screen and its title line. */
 .phone-screen {
   padding: calc(var(--spacing) * 3);
+}
+
+.phone-title-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-back-key {
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  font-size: var(--text-title);
+  color: var(--color-ink);
+}
+
+.phone-title {
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  color: var(--color-accent-ink);
+}
+
+/* HOME's tiles: three across. */
+.phone-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.phone-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 1.5);
+  min-height: calc(var(--spacing-tap) * 2.25);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 1);
+  border: var(--border-width-line) solid var(--color-ink);
+  color: var(--color-ink);
+  text-decoration: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.phone-tile:active {
+  background: var(--color-sun-pale);
+}
+
+.phone-tile-label {
+  font-size: var(--text-label);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.phone-tile-tag {
+  font-size: var(--text-label);
+  color: var(--color-accent-ink);
+}
+
+.phone-more,
+.phone-edit-bar {
+  margin-top: calc(var(--spacing) * 4);
+}
+
+.phone-fold-key {
+  display: block;
+  width: 100%;
+  min-height: var(--spacing-tap);
+  margin-bottom: calc(var(--spacing) * 2);
+  text-align: left;
+  font-size: var(--text-key);
+  color: var(--color-accent-ink);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-pin-list {
+  list-style: none;
+  margin: 0 0 calc(var(--spacing) * 3);
+  padding: 0;
+}
+
+.phone-pin-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 1) 0;
+}
+
+.phone-pin-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Keys, cards, sheets and fields. */
+.phone-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--spacing-tap);
+  min-width: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 3);
+  font-size: var(--text-key);
+  color: var(--color-ink);
+  border: var(--border-width-line) solid var(--color-ink);
+  text-decoration: none;
+  text-align: center;
+}
+
+.phone-key:disabled {
+  color: var(--color-ink-quiet);
+  border-color: var(--color-ink-quiet);
+}
+
+.phone-key[aria-selected='true'],
+.phone-key[aria-pressed='true'] {
+  color: var(--color-paper);
+  background: var(--color-ink);
+}
+
+.phone-key-main {
+  width: 100%;
+  color: var(--color-ink-plate);
+  background: var(--color-sun);
+}
+
+.phone-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+}
+
+.phone-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--spacing) * 3);
+  margin-bottom: calc(var(--spacing) * 5);
+}
+
+.phone-card-title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  color: var(--color-accent-ink);
+}
+
+.phone-card-words {
+  font-size: var(--text-base);
+  line-height: 1.4;
+}
+
+.phone-form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+}
+
+.phone-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1);
+  font-size: var(--text-label);
+}
+
+/* 16px at least, or the phone zooms in on the field it is typing into. */
+.phone-field {
+  min-height: var(--spacing-tap);
+  padding: 0 calc(var(--spacing) * 2);
+  font-size: var(--text-field-phone);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border-width-line) solid var(--color-ink);
+}
+
+.phone-choice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.phone-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--spacing-tap);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2);
+  text-align: left;
+  color: var(--color-ink);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-choice[aria-pressed='true'] {
+  color: var(--color-paper);
+  background: var(--color-ink);
+}
+
+.phone-choice-note {
+  font-size: var(--text-label);
+}
+
+.phone-way-out {
+  margin-top: calc(var(--spacing) * 6);
+  text-align: center;
+}
+
+.phone-way-out-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+  font-size: var(--text-key);
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+/* The PRIVACY first look: the whole screen, scrolling, over the bars (its switches are the desktop's own). */
+.phone-privacy-shade {
+  align-items: stretch;
+}
+
+.phone-privacy {
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding-top: calc(var(--spacing) * 4 + env(safe-area-inset-top));
+}
+
+.phone-privacy-switches {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.phone-sheet-shade {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-overlay);
+  display: flex;
+  align-items: flex-end;
+  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+}
+
+.phone-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  width: 100%;
+  padding: calc(var(--spacing) * 4) calc(var(--spacing) * 3) calc(var(--spacing) * 4 + env(safe-area-inset-bottom));
+  background: var(--color-paper);
+  border-top: var(--border-width-line) solid var(--color-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .phone-sheet {
+    animation: phone-sheet-up 160ms ease-out;
+  }
+}
+
+@keyframes phone-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }

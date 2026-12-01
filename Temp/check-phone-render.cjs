@@ -1,0 +1,196 @@
+/*
+ * Scratch check for the phone's own screens (SPEC-android-app.md, card R1130-71), run from the root:
+ *   npx tsc app/components/phone/PhoneShell.tsx app/components/phone/PhoneHome.tsx app/components/phone/PhoneAccount.tsx app/components/phone/PhoneSettings.tsx app/components/phone/PhoneScreen.tsx app/components/phone/DesktopOnlyCard.tsx app/components/phone/DesktopOnly.tsx --rootDir app --outDir Temp/phone-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   node Temp/check-phone-render.cjs
+ *
+ * A server render of each phone component with a fake sign-in, a fake music bar and a fake router: no network, no
+ * database. It tests what they draw: the thumb bar's default keys, the top line naming the account, the mini-player only
+ * while a song is loaded, the PRIVACY first look only for a signed-in account that has not seen it, the way back to the
+ * desktop, the furniture switch (DesktopOnly draws nothing under /m and everything elsewhere), and that every key drawn
+ * carries its words for EXPLAIN.
+ */
+const assert = require('node:assert/strict');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+
+const el = React.createElement;
+
+function stub(path, exports) {
+  const resolved = require.resolve(path);
+  require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: { __esModule: true, ...exports } };
+}
+
+/* --- the fakes, changed per test ------------------------------------------------------------------- */
+let pathname = '/m';
+let auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
+let player = { track: undefined, playing: false, queue: [], index: 0 };
+let profile = { read: true, profile: { privacySeen: false, visibility: { bio: true, music: false } } };
+let unread = 0;
+const PRIVACY_SWITCHES = [
+  { key: 'bio', label: 'BIO' },
+  { key: 'music', label: 'MUSIC' },
+];
+
+stub('./phone-render/components/AuthProvider.js', {
+  default: ({ children }) => children,
+  useAuth: () => auth,
+  useOptionalAuth: () => auth,
+});
+stub('./phone-render/components/MusicPlayerProvider.js', {
+  default: ({ children }) => children,
+  useMusicPlayer: () => ({ ...player, toggle: () => undefined, next: () => undefined }),
+});
+stub('./phone-render/components/NotificationsProvider.js', { useNotifications: () => ({ unread }) });
+stub('./phone-render/components/PrivacySwitches.js', {
+  default: () => el('div', { 'data-switches': 'yes' }),
+  PRIVACY_SWITCHES,
+});
+stub('./phone-render/lib/profile/use-public-profile.js', {
+  usePublicProfile: () => ({ ...profile, repository: { saveProfile: async () => undefined }, refresh: () => undefined }),
+});
+stub('./phone-render/lib/auth/auth-repository.js', { USING_MOCK_AUTH: false });
+stub('next/navigation', {
+  usePathname: () => pathname,
+  useRouter: () => ({ back: () => undefined, push: () => undefined }),
+});
+stub('next/link', { default: ({ href, children, ...rest }) => el('a', { href, ...rest }, children) });
+
+const load = (name) => require(`./phone-render/components/phone/${name}.js`).default;
+const PhoneShell = require('./phone-render/components/phone/PhoneShell.js').default;
+const PhoneHome = require('./phone-render/components/phone/PhoneHome.js').default;
+const PhoneAccount = require('./phone-render/components/phone/PhoneAccount.js').default;
+const PhoneSettings = require('./phone-render/components/phone/PhoneSettings.js').default;
+const PhoneScreen = require('./phone-render/components/phone/PhoneScreen.js').default;
+const DesktopOnlyCard = require('./phone-render/components/phone/DesktopOnlyCard.js').default;
+const DesktopOnly = require('./phone-render/components/phone/DesktopOnly.js').default;
+const MiniPlayer = load('MiniPlayer');
+const PhonePrivacyFirstLook = load('PhonePrivacyFirstLook');
+
+const draw = (element) => renderToStaticMarkup(element);
+const texts = (html, cls) => [...html.matchAll(new RegExp(`class="${cls}"[^>]*>([^<]*)<`, 'g'))].map((m) => m[1].trim());
+/** Every key in the markup carries data-explain (Luke's EXPLAIN, 2026-11-27). */
+function allExplained(html, where) {
+  const keys = [...html.matchAll(/<(button|a)\b[^>]*>/g)].map((m) => m[0]).filter((tag) => tag.startsWith('<button') || /phone-key|phone-thumb-key|phone-choice/.test(tag));
+  const bare = keys.filter((tag) => !/data-explain="[^"]{12,}"/.test(tag));
+  assert.deepEqual(bare, [], `${where}: keys without words`);
+  return keys.length;
+}
+
+let passed = 0;
+const test = (name, fn) => {
+  fn();
+  passed++;
+  console.log(`ok   ${name}`);
+};
+
+/* --- the shell ---------------------------------------------------------------------------------------- */
+test('shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME marked here on /m', () => {
+  pathname = '/m';
+  const html = draw(el(PhoneShell, null, el('p', { id: 'inside' }, 'INSIDE')));
+  assert.deepEqual(texts(html, 'phone-thumb-key'), ['HOME', 'MEDIA', 'STREAM', 'MY MUSIC', 'FORUM']);
+  assert.match(html, /aria-current="page"[^>]*>HOME</);
+  assert.match(html, /id="inside"/, 'the screen is drawn inside the shell');
+  allExplained(html, 'shell');
+});
+
+test('shell: signed out, the top line says SIGN IN; signed in, it names the account; unread shows', () => {
+  auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
+  assert.match(draw(el(PhoneShell, null, null)), /class="phone-top-who"[^>]*>SIGN IN</);
+  auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
+  profile = { read: true, profile: { privacySeen: true, visibility: { bio: true, music: false } } };
+  unread = 3;
+  const html = draw(el(PhoneShell, null, null));
+  assert.match(html, /class="phone-top-who"[^>]*>TEST ACCOUNT A</);
+  assert.match(html, /3 NEW/);
+  unread = 0;
+});
+
+test('mini-player: nothing with no song; with one, its title and PLAY, and the keys carry words', () => {
+  player = { track: undefined, playing: false, queue: [], index: 0 };
+  assert.equal(draw(el(MiniPlayer)), '');
+  const track = { title: 'A SONG', credit: 'SOMEONE', src: 'x' };
+  player = { track, playing: false, queue: [track, track], index: 0 };
+  const html = draw(el(MiniPlayer));
+  assert.match(html, /A SONG/);
+  assert.match(html, />PLAY</);
+  assert.equal(allExplained(html, 'mini-player'), 2);
+  player = { track: undefined, playing: false, queue: [], index: 0 };
+});
+
+/* --- PRIVACY ------------------------------------------------------------------------------------------ */
+test('PRIVACY first look: shown to a signed-in account that has not seen it, with the switches', () => {
+  auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
+  profile = { read: true, profile: { privacySeen: false, visibility: { bio: true, music: false } } };
+  const html = draw(el(PhonePrivacyFirstLook));
+  assert.match(html, /role="dialog"/);
+  assert.match(html, /data-switches="yes"/);
+  assert.match(html, /THIS IS WHAT YOU SHARE NOW/, 'one switch is on, so it says what is shared');
+  allExplained(html, 'privacy');
+});
+
+test('PRIVACY first look: nothing when seen, signed out, or the profile not read yet', () => {
+  profile = { read: true, profile: { privacySeen: true, visibility: {} } };
+  assert.equal(draw(el(PhonePrivacyFirstLook)), '');
+  profile = { read: false, profile: { privacySeen: false, visibility: {} } };
+  assert.equal(draw(el(PhonePrivacyFirstLook)), '');
+  auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
+  profile = { read: true, profile: { privacySeen: false, visibility: {} } };
+  assert.equal(draw(el(PhonePrivacyFirstLook)), '');
+});
+
+/* --- the screens -------------------------------------------------------------------------------------- */
+test('HOME: tiles for the places, and a plain link out to the desktop site', () => {
+  const html = draw(el(PhoneHome));
+  const tiles = [...html.matchAll(/class="phone-tile"/g)].length;
+  assert.ok(tiles >= 10, `${tiles} tiles`);
+  assert.match(html, /href="\/m\/switch\?to=desktop&amp;next=%2Fforum"[^>]*>OPEN THE DESKTOP SITE</);
+  allExplained(html, 'home');
+});
+
+test('ACCOUNT: signed out, Google and the email form; signed in, SIGN OUT and the desktop account page', () => {
+  auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
+  let html = draw(el(PhoneAccount));
+  assert.match(html, /SIGN IN WITH GOOGLE/);
+  assert.match(html, /<form class="phone-form"/);
+  assert.match(html, /next=%2Faccount/, 'the lost-account way back goes to the desktop /account');
+  allExplained(html, 'account signed out');
+  auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
+  html = draw(el(PhoneAccount));
+  assert.match(html, />SIGN OUT</);
+  allExplained(html, 'account signed in');
+  auth = { status: 'loading', user: null, googleSignInAvailable: true };
+  assert.match(draw(el(PhoneAccount)), /CHECKING WHO YOU ARE/);
+});
+
+test('SETTINGS: one choice per theme and DESKTOP VIEW', () => {
+  const { THEMES } = require('./phone-render/lib/ui/theme-slot.js');
+  const html = draw(el(PhoneSettings));
+  const choices = [...html.matchAll(/class="phone-choice"/g)].length;
+  assert.equal(choices, Object.keys(THEMES).length);
+  assert.match(html, /href="\/m\/switch\?to=desktop/);
+  allExplained(html, 'settings');
+});
+
+test('a screen has its title and the back key; the desktop-only card links to the desktop page', () => {
+  const html = draw(el(PhoneScreen, { title: 'USERS' }, el(DesktopOnlyCard, { label: 'USERS', desktop: '/users' })));
+  assert.match(html, /<h1 class="phone-title"[^>]*>USERS</);
+  assert.match(html, /class="phone-back-key"/);
+  assert.match(html, /href="\/m\/switch\?to=desktop&amp;next=%2Fusers"/);
+  allExplained(html, 'screen');
+});
+
+/* --- the furniture switch ----------------------------------------------------------------------------- */
+test('DesktopOnly: draws its children on desktop addresses, nothing under /m', () => {
+  const inside = el('i', null, 'FURNITURE');
+  for (const where of ['/forum', '/', '/media', '/mail', '/music']) {
+    pathname = where;
+    assert.equal(draw(el(DesktopOnly, null, inside)), '<i>FURNITURE</i>', where);
+  }
+  for (const where of ['/m', '/m/account', '/m/media/x']) {
+    pathname = where;
+    assert.equal(draw(el(DesktopOnly, null, inside)), '', where);
+  }
+  pathname = '/m';
+});
+
+console.log(`\ncheck-phone-render: all passed (${passed} tests)`);

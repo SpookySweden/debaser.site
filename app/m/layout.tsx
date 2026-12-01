@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from 'next';
+import PhoneShell from '../components/phone/PhoneShell';
 import './phone.css';
 
 /**
  * The phone's own layout (SPEC-android-app.md, card R1130-71). Everything under `/m` is drawn for a phone: one thing at a
  * time, thumbs, the back gesture. The data is the desktop's own (the providers in `app/layout.tsx` wrap this too); only
  * the drawing differs. The desktop furniture (the music bar, the docked windows, the floating player) is left out on these
- * addresses by `DesktopOnly` in the root layout.
+ * addresses by `DesktopOnly` in the root layout, and `PhoneShell` draws the phone's: the top line, the music bar and the
+ * thumb bar.
  */
 export const metadata: Metadata = {
   title: 'DEBASER',
@@ -26,5 +28,9 @@ export const viewport: Viewport = {
 };
 
 export default function PhoneLayout({ children }: LayoutProps<'/m'>) {
-  return <div className="phone-root">{children}</div>;
+  return (
+    <div className="phone-root">
+      <PhoneShell>{children}</PhoneShell>
+    </div>
+  );
 }

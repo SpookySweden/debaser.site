@@ -223,8 +223,12 @@ for (const [file, text] of sources) {
 for (const file of files.filter((entry) => /^app\/(.*\/)?page\.tsx$/.test(entry))) {
   const text = sources.get(file);
   const redirects = /redirect\('\/forum'\)/.test(text);
-
-  if (!/<SiteWindow/.test(text) && !redirects) fail(file, 'does not render through SiteWindow');
+  // (2026-12-01, R1130-71) The phone's own layout under /m (SPEC-android-app.md, Luke's "One site, phone layout") has no
+  // desktop windows: its pages wear the phone's frame instead, PhoneScreen (or PhoneHome, the home screen). Same rule, the
+  // phone's shell.
+  if (file.startsWith('app/m/')) {
+    if (!/<PhoneScreen|<PhoneHome/.test(text)) fail(file, 'does not render through PhoneScreen (the phone frame)');
+  } else if (!/<SiteWindow/.test(text) && !redirects) fail(file, 'does not render through SiteWindow');
   if (!/export const metadata|export async function generateMetadata|export function generateMetadata/.test(text)) {
     fail(file, 'has no metadata');
   }

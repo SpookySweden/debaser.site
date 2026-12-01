@@ -48,6 +48,8 @@ const NOT_KEYS = [
   { file: 'app/components/animate/AnimatePopup.tsx', has: 'aria-label="Close the tools"', why: 'the unseen sheet behind the pop-up: a press outside closes it' },
   { file: 'app/features/beatbox/ui/NoteGrid.tsx', has: 'bb-canvas', why: 'the whole note grid you draw on, not one key' },
   { file: 'app/features/beatbox/ui/BarRow.tsx', has: 'bb-canvas', why: 'the whole bar strip you work on, not one key' },
+  { file: 'app/components/phone/PhoneHome.tsx', has: 'className="phone-sheet-shade"', why: "the shade behind a tile's menu on the phone: a press outside closes it" },
+  { file: 'app/components/phone/PhoneHome.tsx', has: 'aria-label={`${menuFor.label} menu`}', why: "the tile menu's own sheet: it only stops a press inside it reaching the shade" },
 ];
 
 /**

@@ -92,6 +92,12 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
+  `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
+  a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
+  PRIVACY first look and SETTINGS (themes, DESKTOP VIEW); screens not built yet show a DESKTOP ONLY FOR NOW card with a
+  key to the desktop page. Nobody is sent there yet: step 3 (`proxy.ts`) sends every phone visitor, with DESKTOP VIEW
+  and a PHONE VIEW key to switch. Then MEDIA, MUSIC, ROOMS (steps 4-6); the install file (step 7) waits for Luke.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
