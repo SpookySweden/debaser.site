@@ -62,19 +62,103 @@ live data as the desktop site. Finally an Android app with its own icon, install
   mini-player's title for a place not built yet goes straight to its desktop page and the tile wears a small DESKTOP
   tag (one tap); the "desktop only for now" card stays for an `/m/x` address typed or shared. Held by
   `Temp/check-phone-parity.cjs` (red first with `/forum` forwarded). The rule: `app/lib/phone/forward.ts`.
-- D8 `/account` ONLY WITH A SAVED PHONE CHOICE, UNTIL LUKE HAS TRIED IT. A phone is forwarded from `/account` only when
+- D8 (SUPERSEDED by R1201-18 below: `/account` is forwarded for every phone since 2026-12-01) `/account` ONLY WITH A SAVED PHONE CHOICE, UNTIL LUKE HAS TRIED IT. A phone is forwarded from `/account` only when
   the saved choice is phone; with no choice it stays the desktop `/account`, exactly as before. Why all of `/account`
   and not only a sign-in return (`?code=`): this site's Google sign-in comes back with the session after a `#`
   (Supabase's default implicit flow, `app/lib/supabase/client.ts`), which never reaches the server, so the proxy cannot
   tell a sign-in coming back from a plain visit. The live proof: Luke presses PHONE VIEW once on his phone and signs in
   with Google. When he says it worked, `/account` comes out of `NEEDS_SAVED_PHONE_CHOICE` (one line) and the parity
   check's matching test.
-- D9 THE SAVED CHOICE is the cookie `debaser-layout` = `phone` | `desktop` (not `debaser.layout` as first written),
+- D9 (SUPERSEDED by R1201-18 below: three values) THE SAVED CHOICE is the cookie `debaser-layout` = `phone` | `desktop` (not `debaser.layout` as first written),
   set by `/m/switch?to=&next=`.
 - D10 WHERE PHONE VIEW SITS. Beside the account door in every desktop window's title bar (`app/components/SiteWindow.tsx`,
   one import and one element), not inside `ProfileControl`: that file's wrapper is hidden below the `sm` width and a
   phone shows the desktop 1280 wide, so width never says phone. The key shows on a touch screen only (`pointer-coarse`),
   words only. Not shown while FILL WINDOW hides the title bar.
+
+## R1201-18: the phone view is the default on phones (Luke, 2026-12-01)
+Luke, typed to the coordinator: "make the phone view on mobile devices default, they can still acess desktop view
+through browser settings, make it an option in preferances too tho. and continue to work on the mobile version and dont
+report back to me until its fleshed out and feature complete, ill soon send you a comprehensive prompt regarding it".
+The coordinator's terms (2026-12-01): no question waits on him; a reversible default is taken and written here as
+"default, Luke may change"; what only he can decide goes on ONE list, FOR LUKE AT THE END, in the hand-over
+(`I:\DEBASER\sessions\handovers\android-app-handover.md`); STOP before step 7 still holds.
+
+What it means on the site (the rule: `app/lib/phone/forward.ts`, `layout-choice.ts`; docs/phone.md):
+- LAYOUT has three values, one cookie (`debaser-layout`), no database: AUTOMATIC (no cookie; follows what the browser
+  reports), PHONE VIEW (`phone-always`) and DESKTOP VIEW (`desktop`).
+- "What the browser reports": the `Sec-CH-UA-Mobile` hint when sent, else the user agent; never the screen width. So
+  Chrome's or Firefox's "Desktop site" gives the desktop under AUTOMATIC.
+- `/account` is forwarded like every built screen (D8 ended). A sign-in that does not finish there says so, with the
+  desktop page one press away.
+- Only addresses with a built phone screen are forwarded (D7 stands): no phone is sent to a "desktop only" card it did
+  not ask for.
+
+### Defaults, Luke may change (R1201-18)
+- R1 AUTOMATIC is the default; a phone with no choice gets the phone view where a phone screen exists.
+- R2 An old saved `phone` (PHONE VIEW pressed before 2026-12-01) is read as AUTOMATIC, so "Desktop site" works for it.
+- R3 PHONE VIEW on the desktop title bar saves AUTOMATIC on a phone and PHONE VIEW on a tablet or touch laptop.
+- R4 Tablets get the desktop under AUTOMATIC (PHONE VIEW is one press for anyone who wants the phone view there).
+- R5 A DESKTOP key in the top line of every phone screen saves DESKTOP VIEW; its words say the way back (PHONE VIEW in
+  the desktop title bar, or LAYOUT in PREFERENCES).
+- R6 Errands on a desktop page from a phone screen (PROFILE AND SECURITY, GET IT BACK, MEDIA's left-out line, a sign-in
+  that did not finish) open it for that one visit (`?layout=desktop`) and save nothing.
+- R7 The LAYOUT row: one line in the desktop PREFERENCES directly under BACKGROUND, above CURSOR (FRONTEND's call,
+  2026-12-01: it shows at every width and moves only rows already past the fold), its sentences in each key's EXPLAIN
+  words; the full sentences on the phone's SETTINGS.
+
+## FEATURE INVENTORY: where every desktop feature stands on the phone (kept current; "feature complete" is judged here)
+The 43 features of the scout's inventory (`I:\DEBASER\sessions\scouts\R1130-71-inventory.md`; the desktop drawing to
+mirror for each: docs/phone.md, "The 43 features"). ON THE PHONE: a phone screen draws it. NEXT: the step that draws it.
+DESKTOP PAGE FOR NOW: a phone opens the desktop page (a HOME tile with a DESKTOP tag), never a dead end.
+NEEDS LUKE: it waits on something only he can decide (the reason; also on FOR LUKE AT THE END).
+Last updated 2026-12-01 (R1201-18).
+
+| # | Feature | Status |
+|---|---|---|
+| 1 | Forum board, threads, comments, tags | desktop page for now; step 8 |
+| 2 | SEARCH | desktop page for now; step 8 |
+| 3 | COMMS | desktop page for now; step 8 |
+| 4 | Letters | desktop page for now; step 8 |
+| 5 | Notifications and presence | on the phone: the bell's count. Phone pings: NEEDS LUKE (a new database table, D3) |
+| 6 | Moderation | desktop page for now; step 8 |
+| 7 | Player bar, the one audio element | on the phone: the mini-player. The full player: NEXT, step 5 |
+| 8 | MY MUSIC, library, FILES audio | NEXT, step 5 |
+| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | the queue sheet from MEDIA's QUEUE key; the rest NEXT, step 5 |
+| 10 | Stream rooms, watch together | NEXT, step 6 |
+| 11 | STREAM page | NEXT, step 6 |
+| 12 | SCREENS / REMOTE | NEXT, step 6 (sharing a phone's screen may stay desktop-only: said there) |
+| 13 | MEDIA feed and search | ON THE PHONE (/m/media, step 4a) |
+| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | YOUR YOUTUBE NEXT, step 4b; the browsed cards wait for the MEDIA lane's new feed shape (R1201-19) |
+| 15 | DISCOVER | desktop page for now; step 10 |
+| 16 | FILES catalogue | desktop page for now; step 10 |
+| 17 | Books and READ | desktop page for now; step 10 |
+| 18 | RECOMMENDATIONS | desktop page for now; step 10 |
+| 19 | DOCS and lore | desktop page for now; step 10 |
+| 20 | Projects, concepts, notes, links | desktop page for now; step 10 |
+| 21 | COMIC reader (the studio stays desktop) | desktop page for now; step 10 |
+| 22 | Profile and customiser | desktop page for now; step 9 |
+| 23 | Character workbench | desktop page for now; step 9 |
+| 24 | USERS | desktop page for now; step 9 |
+| 25 | Companion, CAT cursor | left out on the phone on purpose: no pointer to follow (default, Luke may change) |
+| 26 | Arcade | desktop page for now; step 11 |
+| 27 | YOUR DESK | desktop page for now; step 11 |
+| 28 | BEATBOX | desktop page for now; step 11 |
+| 29 | ANIMATE | desktop page for now; step 11 |
+| 30 | BROWSER | desktop page for now (D4: Android Chrome has no extensions); a scoped phone version NEEDS LUKE |
+| 31 | LEAGUEBOT | desktop page for now; step 11 |
+| 32 | PREFERENCES, themes | on the phone: SETTINGS (theme); LAYOUT row R1201-18; the rest step 9 |
+| 33 | Backgrounds | off on the phone, flat paper (default, Luke may change) |
+| 34 | MODULOS | ON THE PHONE: HOME follows the ticks |
+| 35 | Shell chrome | ON THE PHONE: the phone shell |
+| 36 | Account, sign-in | ON THE PHONE: sign in, new account, Google, sign out; profile and security on the desktop page (one visit). Google on a real phone: NEEDS LUKE's own try |
+| 37 | Privacy | ON THE PHONE: the PRIVACY first look |
+| 38 | First visit tour, EXPLAIN | step 9 |
+| 39 | OPS desk | desktop only (an admin desk) |
+| 40 | Specimen page | desktop only (a design page) |
+| 41 | Installable app / install file | step 7: NEEDS LUKE (downloads, a signing key). STOP before it |
+| 42 | Extension store files | not a phone thing |
+| 43 | MEDIA servers, KINO, live adapters | NEXT, step 4b |
 
 ## THE SHAPE: where the phone layout lives
 
