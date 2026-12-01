@@ -42,3 +42,39 @@ export function judge(text, item, cleanWords) {
   if (words.length < MIN_WORDS) return { reject: `only ${words.length} good word(s) of ${all.length}` };
   return { words };
 }
+
+/**
+ * The lock (a Vault secret) out of `npm run db --json`'s answer: its header lines, then JSON that is either an object with `rows`
+ * (inside a Claude session, where the Supabase CLI adds a boundary and a warning) or a plain array of rows (anywhere else, such as
+ * the idle filler's scheduled task). null for anything else (a table, no rows, a short value, a half-written answer): never the
+ * answer's own words. 2026-12-01: only the first form was read, so every tagging round the filler ran failed with a SyntaxError.
+ */
+export function lockFromAnswer(out) {
+  const text = String(out ?? '');
+  const at = text.search(/^[[{]/m);
+  if (at < 0) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(text.slice(at));
+  } catch {
+    return null;
+  }
+  const rows = Array.isArray(parsed) ? parsed : parsed?.rows;
+  const row = Array.isArray(rows) ? rows[0] : undefined;
+  const lock = row && typeof row === 'object' ? String(Object.values(row)[0] ?? '') : '';
+  return lock.length >= 32 ? lock : null;
+}
+
+/** Asks for the lock up to `tries` times (a half-written answer or a busy database is not fatal); then LOCK_UNAVAILABLE, saying nothing of what came back. */
+export async function readLockWith(read, { tries = 4, pauses = [2000, 5000, 10_000], wait = (ms) => new Promise((done) => setTimeout(done, ms)) } = {}) {
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    try {
+      const lock = lockFromAnswer(read());
+      if (lock !== null) return lock;
+    } catch {
+      // the command failed this time: ask again
+    }
+    if (attempt < tries - 1) await wait(pauses[Math.min(attempt, pauses.length - 1)]);
+  }
+  throw new Error('LOCK_UNAVAILABLE');
+}

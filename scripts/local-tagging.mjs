@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import { createClient } from '@supabase/supabase-js';
-import { judge } from './local-tagging-rules.mjs';
+import { judge, readLockWith } from './local-tagging-rules.mjs';
 import { localModel } from './free-models/providers.mjs';
 import { makeState } from './free-models/state.mjs';
 
@@ -70,14 +70,9 @@ function logFile() {
   return join(dir, existsSync('I:\\') ? 'log.jsonl' : 'local-tagging.jsonl');
 }
 
-/** The lock, read once, kept in memory. */
+/** The lock, read once, kept in memory. --json because the tool prints a table outside a Claude session (2026-12-01); asked again if it fails or comes back half-written. */
 function readLock() {
-  const out = execFileSync(process.execPath, [join(HERE, 'db.cjs'), '--read-only', "select decrypted_secret from vault.decrypted_secrets where name = 'web_ingest_secret';"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], cwd: ROOT });
-  const at = out.search(/^\{/m);
-  const row = JSON.parse(out.slice(at)).rows?.[0];
-  const lock = row ? String(Object.values(row)[0] ?? '') : '';
-  if (lock.length < 32) throw new Error('LOCK_UNAVAILABLE');
-  return lock;
+  return readLockWith(() => execFileSync(process.execPath, [join(HERE, 'db.cjs'), '--read-only', '--json', "select decrypted_secret from vault.decrypted_secrets where name = 'web_ingest_secret';"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], cwd: ROOT }));
 }
 
 function freePort() {
@@ -137,7 +132,7 @@ async function main() {
   stage = 'reading the settings and the lock';
   const e = env();
   const db = createClient(e.NEXT_PUBLIC_SUPABASE_URL, e.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const lock = readLock();
+  const lock = await readLock();
   // A dry run drops "unreadable": that mark is the one write the seen-reading makes.
   const reader = async (names) => {
     const read = await readSeenItems(names, { fetch });
