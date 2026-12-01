@@ -126,6 +126,8 @@ const forumBoard = read('app/components/ForumBoard.tsx');
 assert.ok(!forumBoard.includes('[ HIDE MADE ]') && !forumBoard.includes('data-hide-made'), 'HIDE MADE is gone from FILTER (R1130-62)');
 assert.ok(forumBoard.includes("{ value: 'activity', label: '[ ACTIVITY ]'"), 'the board has the ACTIVITY tab');
 assert.ok(/postsOnly: view === 'feed'/.test(forumBoard), 'FEED reads posts only; GALLERY does not');
+const moderation = read('app/components/ForumModerationControls.tsx');
+assert.ok(moderation.includes('!isAutoFiledBody(thread.body) && body.trim().length < 4'), "an admin's rewrite keeps a person's post at 4 letters or more, so it cannot turn into an ACTIVITY row");
 assert.ok(/isActivityThread\(thread\)\s*\?\s*'activity'/.test(forumBoard), 'opening a MADE or COMMENTS ON row (an old address, a wire line, a tile) lands on ACTIVITY');
 assert.ok(read('app/components/ForumThreadCard.tsx').includes('<MadeMarker />'), 'the row wears [ MADE ]');
 assert.ok(read('app/components/SearchWindow.tsx').includes('title="DRAWINGS"'), 'SEARCH has a DRAWINGS group');

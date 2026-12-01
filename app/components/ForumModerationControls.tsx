@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { isSiteAccount } from '../lib/auth/builtin-account';
+import { isAutoFiledBody } from '../lib/forum/anchors';
 import type { ForumAuthor, ForumComment, ForumThread } from '../lib/forum/types';
 import { FIELD, PLATE } from '../lib/ui/controls';
 import { getModerationStore } from '../lib/moderation/repository';
@@ -189,6 +190,13 @@ export function ThreadModeration({ thread }: { thread: ForumThread }) {
   if (!admin) return null;
 
   async function save() {
+    // A post somebody wrote keeps the new-post rule (NewPostForm): emptied, it would read as an item's own COMMENTS ON
+    // thread and move to ACTIVITY (R1130-62). An item's own thread, whose body is already the auto-filed one, is left be.
+    if (!isAutoFiledBody(thread.body) && body.trim().length < 4) {
+      setError('POST BODY MUST BE AT LEAST 4 CHARACTERS.');
+      return;
+    }
+
     setBusy(true);
     setError(null);
 
