@@ -519,3 +519,85 @@ As stretch 8. After he shares a log: `ssh phone 'ls -t ~/debaser-logs | head -1'
 ### What was used
 The full model for both (each touches his phone or his signing). The gaming PC through pc-step for the packing (it
 waited out his match and about an hour for memory). No agent, no free model.
+
+## Stretch 10, 2026-12-02: toward an app he just uses; the Google account sheet built up to the download
+
+### The go, and whose words
+Luke, 2026-12-02, relayed by the coordinator: "we are skipping the phone test for now, continue until i have an app
+i can just use and freely test". The coordinator asked for a short plan first, then everything that needs nothing
+from him. Plan: `I:\DEBASER\sessions\handovers\android-usable-app-plan.md` (four questions A to D for him).
+
+### What was discovered
+- The one real gap between test-B and a usable app is Google sign-in: the app sends Google's page to his browser, so
+  the sign-in lands in Chrome, and Google refuses sign-in inside a web view anyway. Email and password need nothing.
+- The site's Google WEB client id is public and readable from the live sign-in server's redirect, so SIGN-IN.md's
+  step 3 for Luke is gone.
+- Credential Manager 1.6.0 (Apache-2.0) and googleid 1.2.1 pull in Google Play services pieces under the Android
+  Software Development Kit License; about 8 MB in about 25 files (Google's Maven listing, nothing downloaded).
+- supabase-js 2.116 has `linkIdentity` with an ID token, so linking works the same way as signing in.
+- AGP 9.5 deprecates `srcDir`; `kotlin.directories.add` is its replacement (run 11's one warning, gone in run 12).
+
+### What was implemented
+- The two bridge kinds `google-proof` and `google-forget` (BRIDGE.md section 12): rules and 21 checks (117 in all),
+  the bridge's handling (only right after a touch, one sheet at a time, three a minute, the answer only to the page
+  that asked), `GoogleProof.kt` with the real sheet (`src/google`, built with `-PdebaserGoogle=on`) and a stand-in
+  (`src/nogoogle`, the default).
+- The site half first as `I:\DEBASER\sessions\handovers\android-shell-2.patch` (held: `supabase-auth.ts` is the
+  frontend lane's file), then landed narrower once routed (below).
+- The first frame is the site's default theme's ground (`stage.mjs` writes `@color/ground`), not black.
+- `tools/server/sign-real.ps1`: Luke's signing step (apksigner asks him for the password; nothing overwritten; prints
+  only public fingerprints, size and sha256). Proved only that it stops cleanly with no key.
+
+### What was changed
+`android-app/` (Rules, RulesCheck, Bridge, MainActivity, styles, build.gradle.kts, libs.versions.toml, stage.mjs,
+README; new `src/google`, `src/nogoogle`, `tools/server`), `docs/android/` (BRIDGE 12, SIGN-IN 3 and 6a, this
+record), the STATE line. Nothing on his phone, nothing on SERVER outside the repo, nothing in `out\` on the PC.
+
+### After his answers (same day)
+Luke, relayed: A "Yes, download it (Recommended)", B "Later", C "Later", D "Yes, when built (Recommended)". The
+coordinator's conditions: only the named artifacts from Google's Maven, stop past 15 MB, every checksum in the list;
+for D, copy it, check the sha256 on the phone, install nothing. Because B is "Later", the sheet must fall back cleanly
+to email and password in plain words. The coordinator also routed `signInWithGoogle` and `linkGoogle` in
+`supabase-auth.ts` to this card (the frontend lane was elsewhere), with a code review before the lines.
+- Site half: `app/lib/shell/bridge.ts` (`googleSignInProof`, `proofError`) and the two functions, from the patch but
+  narrower: no `signOut` change, no `forgetGoogle`, no `use-shell.ts`. The first press waits for the app's hello
+  (it was missed before: red-first proved with the check `Temp/check-shell-bridge.cjs`). Every refusal is a sentence
+  that ends in "sign in with your email address and password".
+- The code-reviewer agent (Opus 5.5): no blocking problems. Its notes: the same touch could open a second sheet (fixed:
+  `usedPress`, 2 checks, 119 in all); `linkGoogle` asked for the proof before checking the person is signed in
+  (reordered); whether this self-hosted sign-in server accepts linking by ID token is unknown until tried; `signOut`
+  does not tell the app to forget the account (left for later, outside the routed pair).
+- Run 13 with the sheet failed: googleid 1.2.1 is compiled with Kotlin 2.4, the build plugin's Kotlin is 2.2. Run 14
+  with googleid 1.1.1 (same sheet, Kotlin 1.8 era): built, 119/119 rule checks, no Kotlin warnings. Download on the
+  PC: 127 files, 9.2 MB (my measure beforehand said 35 files, 7.1 MB: it missed the androidx pieces the sheet pulls
+  in), under the 15 MB stop. About 31 KB of it came from Maven Central, not Google's Maven: JetBrains' kotlin-stdlib
+  jdk7/jdk8 stubs and kotlinx-coroutines-android 1.9.0, pulled in by googleid. Reported to the coordinator.
+  googleid 1.2.1 (about 0.1 MB) stays in the PC's cache unused.
+- test-C = run 14's debug build (live site, the sheet), 8,398,558 B, sha256 `5dae209c…1e66`, copied to his phone's
+  Downloads and the sha256 read back there (`I:\DEBASER\sessions\handovers\android-test-C-placing.md`). Not installed.
+
+### What remains incomplete
+- B: the Google Cloud entry for `site.debaser.os.debug` with the test key's SHA-1 (until then Google refuses the sheet
+  and the page points to email and password). C: the real build signed by him, then a second entry for its key.
+- `signOut` telling the app to forget the chosen account.
+- YOUR YOUTUBE's extra Google permission still opens in his browser (SIGN-IN.md section 6).
+- Nothing of this has run on a phone yet.
+
+### Decisions made, and why
+| Decision | Why |
+|---|---|
+| The sheet's code behind a build switch with a stand-in | Builds and checks keep working before his yes to the download; the real build never holds half a feature |
+| "Sign in with Google" sheet, not the quick one-tap sheet | It lists the accounts every time and can add one: SIGN-IN.md's "no silent answer" |
+| A touch in the last 5 seconds before the sheet may open | Script alone can never raise it; the system sheet still needs his own tap |
+| In the app, linking reloads the page afterwards | The browser's way comes back to a fresh page, linked; the account screen expects that |
+
+### How to run and test the application
+`sh android-app/tools/pc/send-build.sh <run> live "checkRules assembleDebug assembleRelease lintDebug"` (add
+`-PdebaserGoogle=on` to the tasks for the sheet; `--meta` rewrites the checksum list when a library changes). The site
+half's check: compile `app/lib/shell/bridge.ts` to `Temp/shell-bridge-out` with tsc, then `node
+Temp/check-shell-bridge.cjs`.
+
+### What was used
+The full model for the code (sign-in and the bridge). Gemini for the plan's second opinion (it raised three points;
+none changed the plan). The code-reviewer agent for the sign-in diff. The gaming PC through pc-step for runs 11, 11r
+(red-first), 12, 13 and 14, and for `npm run verify`.

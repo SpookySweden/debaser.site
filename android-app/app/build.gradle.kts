@@ -17,6 +17,14 @@ val testOrigin = when (testTarget) {
 }
 val testStart = if (testTarget == "selftest") "/assets/selftest/index.html" else "/m"
 
+// THE GOOGLE ACCOUNT SHEET (docs/android/SIGN-IN.md). Off by default: then src/nogoogle/kotlin's stand-in is built,
+// `hello` does not offer "google-proof", and none of Google's sign-in library is fetched. -PdebaserGoogle=on builds
+// src/google/kotlin with the library instead (needs Luke's yes to that download first).
+val googleSheet = providers.gradleProperty("debaserGoogle").orNull == "on"
+// The site's Google WEB client id: public (it is in the address bar of every Google sign-in on the site), read from
+// the live sign-in server's own redirect on 2026-12-02. The ID token the sheet gets is made out to it.
+val googleWebClient = "728153822970-404m31lqp3qv7lh1hlpdjq8srmvljdpi.apps.googleusercontent.com"
+
 android {
     namespace = "debaser.shell"
     compileSdk = 36
@@ -32,10 +40,17 @@ android {
         buildConfigField("String", "LIVE_ORIGIN", "\"$liveOrigin\"")
         buildConfigField("String", "START_PATH", "\"/m\"")
         buildConfigField("boolean", "SELF_TEST", "false")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT", "\"$googleWebClient\"")
     }
 
     buildFeatures {
         buildConfig = true
+    }
+
+    sourceSets {
+        getByName("main") {
+            kotlin.directories.add(if (googleSheet) "src/google/kotlin" else "src/nogoogle/kotlin")
+        }
     }
 
     buildTypes {
@@ -63,6 +78,11 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.session)
+    if (googleSheet) {
+        implementation(libs.androidx.credentials)
+        implementation(libs.androidx.credentials.play)
+        implementation(libs.google.googleid)
+    }
 }
 
 // THE PC-SIDE GUARD (STAGE-1.md 6.1). The coordinator's ruling, 2026-12-01: "NO JUnit. The plain check program with

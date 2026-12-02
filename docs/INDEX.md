@@ -11,7 +11,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `.claude/rules/art.md` | when a file in its area is opened | 1183 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
 | `.claude/rules/browser.md` | when a file in its area is opened | 2619 |
-| `.claude/rules/core.md` | every session | 3785 |
+| `.claude/rules/core.md` | every session | 3764 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
 | `.claude/rules/media.md` | when a file in its area is opened | 3045 |
 
@@ -29,9 +29,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 18977 |
+| `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 19041 |
 | `docs/seeing-machine-improvements.md` | BROWSER: what to make better next (the IMPROVE rounds, browser-fallback brief) | 4110 |
-| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 15171 |
+| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 15640 |
 
 ## MEDIA
 
@@ -73,7 +73,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-rooms-perpetual.md` | THE PERPETUAL ROOM (Luke's second list, ROOMMODEL; 2026-11-16) | 7457 |
 | `SPEC-rooms-queues.md` | queues become rooms (Luke's list P1 and P2; answers of 2026-11-14) | 11346 |
 | `SPEC-rooms-your-room.md` | YOUR ROOM LIKE THE LIVE ROOM, A ROOM WINDOW THAT LIFTS, AND BACKGROUNDS IN FULLSCREEN (Luke, 2026-11-16) | 4048 |
-| `SPEC-screens.md` | SCREENS — sharing a screen in a room and controlling your own devices, on our own engine | 12895 |
+| `SPEC-screens.md` | SCREENS — sharing a screen in a room and controlling your own devices, on our own engine | 14402 |
 | `SPEC-stream-art.md` | the room canvas ("magma mode") and STREAM ART in the archive (2026-11-03) | 1494 |
 | `SPEC-stream-queue.md` | stream queue window, people's additions and crowns (2026-11-02) | 1795 |
 | `SPEC-stream-series.md` | series in the stream room (2026-11-02) | 2157 |
@@ -89,7 +89,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-character-speech.md` | characters speak (Luke, 2026-11-14) | 4088 |
 | `SPEC-companion.md` | a companion character along the bottom of the site (Luke, 2026-11-13) | 2225 |
 | `SPEC-pixel-render.md` | Dead Cells-style live pixel render + friendlier workbench | 1486 |
-| `SPEC-profile-characters.md` | characters living on profile pages (Luke, 2026-11-13) | 1481 |
+| `SPEC-profile-characters.md` | characters living on profile pages (Luke, 2026-11-13) | 1576 |
 | `SPEC-simple-figures.md` | Simple figures (5-shape characters, node-anchored placement, sag) | 1883 |
 | `SPEC.md` | Character creator overhaul ("canvas window") | 1265 |
 | `docs/animate-credits.md` | ANIMATE: credits | 289 |
@@ -130,7 +130,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
-| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 17577 |
+| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 20687 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
@@ -143,7 +143,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 9536 |
+| `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 13876 |
 | `SPEC-leaguebot-live-champs.md` | LEAGUEBOT LIVE, pick any champion (2026-11-22) | 3319 |
 | `SPEC-leaguebot-timescale.md` | LEAGUEBOT TIME, a scale of game time, then a friendlier LEAGUEBOT (card R1130-31; 2026-11-30) | 5473 |
 | `SPEC-leaguebot.md` | LEAGUEBOT (League of Legends stats, scouting and advice; 2026-11-17) | 3498 |
@@ -155,26 +155,26 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 13587 |
-| `docs/commands.md` | Commands | 3658 |
-| `docs/decisions.md` | Luke's standing decisions | 4074 |
+| `docs/STATE.md` | State of the site (the one current picture) | 15732 |
+| `docs/commands.md` | Commands | 3951 |
+| `docs/decisions.md` | Luke's standing decisions | 4404 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 11755 |
+| `docs/sessions.md` | How sessions are run | 12934 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-android-app.md` | DEBASER for Android (card R1130-71, lane android) | 11069 |
+| `SPEC-android-app.md` | DEBASER for Android (card R1130-71, lane android) | 11312 |
 | `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 12152 |
-| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 4934 |
+| `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
-| `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 6654 |
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 4087 |
+| `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 6784 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 4360 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
-| `docs/phone.md` | The phone layout (`/m`) | 7299 |
-| `docs/theming.md` | Theming: how the look is changed | 2946 |
+| `docs/phone.md` | The phone layout (`/m`) | 9539 |
+| `docs/theming.md` | Theming: how the look is changed | 3369 |
 

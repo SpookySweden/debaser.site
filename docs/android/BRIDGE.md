@@ -172,3 +172,18 @@ leave open, it is written here first, as rule 2 asks:
   and a caught crash's first 4,000 characters. No address the person typed, no cookie, no sign-in, no file.
 - **Where it goes:** only where the person sends it from the share sheet. The Termux script that would catch it on
   the phone is a separate step and waits for Luke's yes (STAGE-1.md 6.3).
+
+## 12. `google-proof` and `google-forget`: the Google account sheet (2026-12-02; SIGN-IN.md, Luke's answer 4A)
+
+| `kind` | `data` | What the shell does | What it refuses |
+|---|---|---|---|
+| `google-proof` | `{ nonce }`: the SHA-256 of a one-time code the page just made, as 64 lowercase hex characters (the page keeps the plain code) | Shows Android's own "Sign in with Google" sheet, every time (no silent pick), with the site's public WEB client id and that `nonce`. Answers `{ token }`: Google's ID token, checked first to look like one (three base64url parts, at most 8,000 characters). Keeps nothing | a build made without Google's library (`unsupported`, and not in `hello`'s `can`); no `id` or a `nonce` that is not 64 lowercase hex (`refused`); no touch on the screen in the last 5 seconds (`no-press`); a sheet already open, or more than 3 a minute (`busy`). The person's own no is `cancelled`; no Google account on the phone `no-account`; no Google services `unavailable`; anything else `failed` |
+| `google-forget` | none | Clears Android's memory of the last account picked, so the next sheet asks again. The page sends it when signing out | a build made without Google's library (`unsupported`) |
+
+- **Only in a build made with `-PdebaserGoogle=on`** (that adds Google's sign-in library, after Luke's yes to the
+  download). Every other build has a stand-in (`src/nogoogle/kotlin`) and does not offer the two kinds.
+- **The answer goes only to the page that asked:** if the page changed while the sheet was open, the token is dropped.
+- **The session still never crosses the bridge** (section 6): the page hands the token and the plain code to the
+  sign-in server itself (`signInWithIdToken`, or `linkIdentity` for linking).
+- Rules and checks: `Rules.hashedNonce`, `pressRecent`, `looksLikeIdToken`, `PROOF_WHYS` in `Rules.kt` (21 checks in
+  `RulesCheck.kt`); the page's half `googleSignInProof` and `forgetGoogle` in `app/lib/shell/bridge.ts`.

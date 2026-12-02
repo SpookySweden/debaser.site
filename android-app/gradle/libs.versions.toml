@@ -7,8 +7,19 @@
 agp = "9.5.3"
 webkit = "1.18.0"
 media3 = "1.11.1"
+# The Google account sheet (SIGN-IN.md), used only by builds made with -PdebaserGoogle=on, so nothing below is fetched
+# until Luke's yes to that download. credentials: Apache-2.0; googleid and the Play services pieces it pulls in: the
+# Android Software Development Kit License. Read from Google's Maven on 2026-12-02 (credentials' newest stable).
+credentials = "1.6.0"
+# googleid 1.2.1 (the newest) is compiled with Kotlin 2.4, which the build plugin's own Kotlin (2.2) cannot read (build
+# run 13 failed on it, 2026-12-02); 1.1.1 is the newest it can, and has the same sheet (GetSignInWithGoogleOption with a
+# nonce). Move up when the build plugin's Kotlin does.
+googleid = "1.1.1"
 
 [libraries]
+androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+androidx-credentials-play = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+google-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 androidx-media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }

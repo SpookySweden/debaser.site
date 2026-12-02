@@ -50,9 +50,46 @@ object Rules {
 
     // ------------------------------------------------------------------ fields of a message
 
-    /** The page-to-shell kinds a build understands, as `hello` reports them. SEND LOG only in the self-test build. */
-    fun canList(selfTest: Boolean): List<String> =
-        listOf("hello", "playing", "share-out", "open-outside", "haptic") + (if (selfTest) listOf("send-log") else emptyList())
+    /**
+     * The page-to-shell kinds a build understands, as `hello` reports them. SEND LOG only in the self-test build; the
+     * Google account sheet only in a build made with Google's sign-in library (`-PdebaserGoogle=on`, SIGN-IN.md).
+     */
+    fun canList(selfTest: Boolean, googleSheet: Boolean = false): List<String> =
+        listOf("hello", "playing", "share-out", "open-outside", "haptic") +
+            (if (googleSheet) listOf("google-proof", "google-forget") else emptyList()) +
+            (if (selfTest) listOf("send-log") else emptyList())
+
+    // ------------------------------------------------------------------ the Google account sheet (SIGN-IN.md)
+
+    /** How long after the person's last touch on the page a "google-proof" may still ask for the sheet. */
+    const val PRESS_MS = 5_000L
+    const val MAX_TOKEN = 8_000
+
+    /**
+     * The scrambled one-time code a "google-proof" carries: the page keeps the plain code and sends its SHA-256, as 64
+     * lowercase hex characters. Anything else reads as missing.
+     */
+    fun hashedNonce(v: Any?): String? {
+        val s = v as? String ?: return null
+        return if (s.length == 64 && s.all { it in '0'..'9' || it in 'a'..'f' }) s else null
+    }
+
+    /**
+     * The sheet opens only right after a touch on the page: never from script alone, never from an old touch, and one
+     * touch opens one sheet at most ([usedPress] is the touch the last sheet was opened by).
+     */
+    fun pressRecent(lastPressAt: Long, now: Long, usedPress: Long = 0L): Boolean =
+        lastPressAt > 0 && lastPressAt != usedPress && now >= lastPressAt && now - lastPressAt <= PRESS_MS
+
+    /** What Google hands back must look like an ID token (three dot-joined base64url parts) before the page gets it. */
+    fun looksLikeIdToken(t: String?): Boolean {
+        if (t == null || t.length > MAX_TOKEN) return false
+        val parts = t.split('.')
+        return parts.size == 3 && parts.all { p -> p.isNotEmpty() && p.all { it.isLetterOrDigit() && it.code < 0x80 || it == '-' || it == '_' } }
+    }
+
+    /** The only reasons a "google-proof" answers no, as the page reads them. */
+    val PROOF_WHYS = setOf("cancelled", "no-account", "unavailable", "failed", "refused", "busy", "no-press", "unsupported")
 
     /** A message the bridge will read at all: text, and no longer than [MAX_MESSAGE]. */
     fun messageFits(text: String?): Boolean = text != null && text.length <= MAX_MESSAGE

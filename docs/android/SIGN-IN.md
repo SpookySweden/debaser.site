@@ -36,7 +36,7 @@ UNVERIFIED on his server until the first try; if the server refuses the token, s
 |---|---|---|
 | 1 | session | Builds the app with a signing key and reads out its **fingerprint** (a public code) and the app's **package name** (its permanent id, agreed beforehand). For test builds this is a throwaway key; the real key is question 5 |
 | 2 | **LUKE** | In the Google Cloud console, in the same project that already holds the site's Google sign-in: Credentials, CREATE CREDENTIALS, OAuth client ID, type **Android**; pastes the package name and the fingerprint. Nothing to copy back: an Android entry has no secret |
-| 3 | **LUKE** | Reads out (or confirms from `.env.local`'s public values) the existing **Web** client id. It is public: it already appears in the address bar during every Google sign-in on the site. It is compiled into the app |
+| 3 | ~~LUKE~~ done 2026-12-02 by the session | The existing **Web** client id, read from the live sign-in server's own redirect to Google (public: it is in the address bar of every Google sign-in on the site), is compiled into the app (`android-app/app/build.gradle.kts`, `googleWebClient`). Nothing for Luke here |
 | 4 | **LUKE**, only if the first try is refused | In `G:\DEBASER-HOST`, the sign-in server's Google line (`GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID`) takes a comma-separated list: "the first ID is used for the OAuth flow, all are accepted as ID token audiences" (Supabase's `docker/CONFIG.md`, read 2026-12-01). He would add the missing id after the first and restart that one container. The first id must stay first, or the site's own sign-in changes |
 | 5 | session | Tries it on the emulator or the phone with a kept test account that has a Google sign-in, if one exists; otherwise **LUKE** taps his own account once on his own phone. A session never signs in as a real person |
 
@@ -73,6 +73,34 @@ person's session, so the token gives it nothing more.
 - **Accounts with only a password.** They sign in with the site's own form, as now.
 - **Signing out.** The page signs out as now; the shell is also told to forget the chosen Google account, so the next
   sign-in shows the sheet again instead of picking silently.
+
+## 6a. What is built (2026-12-02)
+
+- **The app's half:** `android-app/app/src/google/kotlin/debaser/shell/GoogleProof.kt` (Credential Manager's
+  "Sign in with Google" sheet, the token handed back, nothing kept), the two bridge kinds (BRIDGE.md section 12) and
+  their rules with 21 checks (red-first proved: three rules broken on purpose, exactly those three checks failed).
+  One touch opens one sheet at most (the touch that opened the last sheet cannot open another; 2 more checks, 119 in
+  all). It is compiled only with `-PdebaserGoogle=on` (Luke's yes to the download, 2026-12-02, question A of
+  `I:\DEBASER\sessions\handovers\android-usable-app-plan.md`). Without it the stand-in builds and runs.
+  Libraries: credentials 1.6.0, credentials-play-services-auth 1.6.0, googleid **1.1.1** (1.2.1 is compiled with
+  Kotlin 2.4, which the build plugin's Kotlin 2.2 cannot read: run 13 failed on it). The download (runs 13 and 14):
+  127 files, 9.2 MB on the PC, from Google's Maven except about 31 KB of JetBrains' Kotlin pieces from Maven Central
+  (two stdlib stubs and kotlinx-coroutines-android 1.9.0, pulled in by googleid). Every checksum is in
+  `android-app/gradle/verification-metadata.xml`. Test build: test-C (run 14).
+- **What he sees when the sheet does not work** (the page's words, `proofError` in `app/lib/shell/bridge.ts`): he
+  cancelled, or the phone cannot show the sheet, or Google refused it (as it will until the Google Cloud entry,
+  question B, exists): each says so and points to signing in with his email address and password instead. Never a
+  raw error.
+- **The site's half** (the coordinator routed the frontend lane's function pair to this card, 2026-12-02:
+  `signInWithGoogle` and `linkGoogle` only): `googleSignInProof()` in `app/lib/shell/bridge.ts` (the shell module
+  lands with this, its first user; `use-shell.ts` stays in the held patch until a hook needs it). In
+  `app/lib/auth/supabase-auth.ts`, `signInWithGoogle` uses `signInWithIdToken` and `linkGoogle` uses `linkIdentity`
+  with the token (supabase-js 2.116 has both), both only when the app offers the sheet. In a browser, and in an app
+  build without the sheet, both do exactly what they did. The first press waits for the app's hello (at most 0.7 s)
+  so it is never missed (red-first proved). The mock source is unchanged: it has no Google at all
+  (`GOOGLE_NEEDS_SUPABASE`), and in the app it says so as it does in a browser.
+- **Not wired yet:** `signOut` sending `google-forget` (outside the routed pair). It is not needed for the sheet to
+  work, because this sheet lists the accounts every time; it is a tidy-up for later.
 
 ## 7. Not verified
 

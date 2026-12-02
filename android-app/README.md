@@ -94,6 +94,20 @@ checksum for anyone who makes a wrapper later. Libraries come only from Google's
 (`settings.gradle.kts`); the list of their checksums (`gradle/verification-metadata.xml`) is written at the first
 build and committed.
 
+**The Google account sheet** (docs/android/SIGN-IN.md, BRIDGE.md section 12) is built only with
+`-PdebaserGoogle=on` (pass it in the tasks string), which adds Google's sign-in library; without it the stand-in in
+`src/nogoogle/kotlin` is built and `hello` does not offer the sheet. The first build with it needs Luke's yes to that
+download and `--meta` (so the new libraries' checksums are written into the list). The site's public Google WEB
+client id is compiled in (`googleWebClient`); it is not a secret.
+
+**The first frame** (before the app's code runs) is `@color/ground`, which `tools/stage.mjs` writes from the site's
+default theme; a build not staged by it stops with a missing colour.
+
+**Signing the real app** is Luke's alone, on SERVER, with his own key (STAGE-1.md 6.4): copy the unsigned file from
+the PC, then he runs `powershell -ExecutionPolicy Bypass -File android-app\tools\server\sign-real.ps1 -Unsigned <file>
+-Out <new file>`. apksigner asks him for the password itself; the script refuses to overwrite, and prints only public
+things (the certificate's fingerprints for the Google Cloud entry, the file's size and sha256).
+
 ## Never in this folder
 
 Build output, a key or keystore, `local.properties`, a password, anything from `.env*` (`.gitignore` here). The app

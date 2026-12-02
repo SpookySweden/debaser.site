@@ -10,8 +10,10 @@ import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -278,6 +280,23 @@ class MainActivity : Activity(), Bridge.Host {
     override fun haptic(kind: String) {
         web.performHapticFeedback(if (kind == "thud") HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
     }
+
+    // The Google account sheet (SIGN-IN.md). The bridge lets a page ask only right after a real touch on the screen.
+    private var lastPress = 0L
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_UP) lastPress = SystemClock.elapsedRealtime()
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun lastPressAt(): Long = lastPress
+
+    override fun googleProof(hashedNonce: String, done: (token: String?, why: String?) -> Unit) {
+        if (isFinishing || isDestroyed) return done(null, "failed")
+        GoogleProof.ask(this, hashedNonce, done)
+    }
+
+    override fun googleForget() = GoogleProof.forget(this)
 
     private fun sendKey(what: String, seconds: Double?) {
         val data = JSONObject().put("do", what)

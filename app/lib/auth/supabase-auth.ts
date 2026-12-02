@@ -3,6 +3,7 @@ import { rememberLostAccount } from './lost-account';
 import { getSupabaseBrowserClient, supabaseAuthStorageKey } from '../supabase/client';
 import { resolveSignInAddress } from './builtin-account';
 import { describeSignUpFailure } from './failure-messages';
+import { googleSignInProof, proofError } from '../shell/bridge';
 import type {
   AccountUser,
   AuthRepository,
@@ -212,8 +213,21 @@ class SupabaseAuthRepository implements AuthRepository {
    */
   async linkGoogle(): Promise<AuthResult> {
     const auth = this.client().auth;
+    // Inside the Android app, Google's page cannot open; the phone's own account sheet gives the proof instead
+    // (docs/android/SIGN-IN.md). Asked first, while the press is fresh (the app opens the sheet only right after a
+    // touch). Null at once in a browser: the usual trip to Google below.
+    const proof = await googleSignInProof();
     const { data } = await auth.getUser();
     if (!data.user) return { ok: false, error: 'SIGN IN FIRST.' };
+    if (proof !== null) {
+      if ('error' in proof) return { ok: false, error: proof.error };
+      const linked = await auth.linkIdentity({ provider: 'google', token: proof.token, nonce: proof.nonce });
+      // A refusal from the sign-in server reads in plain words, with the way on (the person's own words, not Supabase's).
+      if (linked.error !== null) return { ok: false, error: proofError(null) };
+      // The browser's way comes back to a fresh page, linked; so does this.
+      window.location.reload();
+      return { ok: true, user: null };
+    }
     const { error } = await auth.linkIdentity({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/account`, queryParams: { prompt: 'select_account' } },
@@ -237,6 +251,16 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   async signInWithGoogle(): Promise<AuthResult> {
+    // Inside the Android app: the phone's own account sheet, then Supabase checks Google's token (SIGN-IN.md).
+    const proof = await googleSignInProof();
+    if (proof !== null) {
+      if ('error' in proof) return { ok: false, error: proof.error };
+      const signed = await this.client().auth.signInWithIdToken({ provider: 'google', token: proof.token, nonce: proof.nonce });
+      // Until the app has its Google Cloud entry, Google or the sign-in server refuses: plain words and the way on.
+      if (signed.error !== null) return { ok: false, error: proofError(null) };
+      return { ok: true, user: signed.data.user === null ? null : toAccount(signed.data.user) };
+    }
+
     const { error } = await this.client().auth.signInWithOAuth({
       provider: 'google',
       options: {

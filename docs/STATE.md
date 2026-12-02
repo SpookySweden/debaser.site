@@ -143,10 +143,18 @@ the old notes folders (`docs/sessions.md`, "Notes").
   but not on `main`: the structure check refuses an unused module, so it lands with the first of the two hook-ups
   (music bar, phone layout) as a patch (`docs/android/HOOKUP.md` section 7). On his yes both test installs are in his phone's Downloads (2026-12-01, copied by the
   coordinator, checksums read back), for his own tap; the SEND LOG catcher is in Termux's own folder on his phone,
-  and the signing tools are in `C:\debaser-sign\` on SERVER (no PATH change). **The app has not run anywhere yet.** Waits on
-  Luke (STAGE-1.md section 7): his taps and the 12-line checklist's results, then for the real
-  app his key (one command on SERVER) and one Google Cloud entry.
-  The record: `docs/android/RECORD.md`.
+  and the signing tools are in `C:\debaser-sign\` on SERVER (no PATH change). **The app has not run anywhere yet.**
+  2026-12-02: Luke skipped the phone test ("continue until i have an app i can just use and freely test"). The one
+  real gap was Google sign-in (Google's page left the app). Now built and checked (119 rule checks, red-first proved):
+  the phone's own Google account sheet, both halves. The site half (`signInWithGoogle` and `linkGoogle` in
+  `supabase-auth.ts`, routed to this card by the coordinator; reviewed) changes nothing in a browser. On his yes (A)
+  the sheet's libraries were downloaded to the PC (9.2 MB, checksums in `android-app/gradle/verification-metadata.xml`)
+  and **test-C** (the live site plus the sheet, 8,398,558 B) is in his phone's Downloads (D), not installed. Google
+  refuses the sheet until he adds the app's Google Cloud entry (B, "Later"); until then the page tells him in plain
+  words to sign in with his email address and password. His key and the real signed app (C) are "Later". The first
+  frame uses the site's theme colour instead of black. check-privacy-defaults and check-private-streams were not
+  judged for this push (no `.env.test` in the android worktree); they test stream privacy, not sign-in, and the
+  coordinator accepted them as not affected (2026-12-02). The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the

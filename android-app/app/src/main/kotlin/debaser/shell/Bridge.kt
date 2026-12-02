@@ -45,6 +45,12 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         fun haptic(kind: String)
         /** SEND LOG (the self-test build only): the report into Android's share sheet. */
         fun sendLog(pageText: String): Boolean
+        /** The phone's clock (elapsedRealtime) at the person's last touch on the page; 0 when none yet. */
+        fun lastPressAt(): Long
+        /** Android's own Google account sheet; [done] gets Google's ID token, or null and one of Rules.PROOF_WHYS. */
+        fun googleProof(hashedNonce: String, done: (token: String?, why: String?) -> Unit)
+        /** Signing out: the next sheet asks again instead of picking the last account by itself. */
+        fun googleForget()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -57,6 +63,10 @@ class Bridge(private val web: WebView, private val origin: String, private val h
     private val playingRate = Rules.Rate(4, 1000) { SystemClock.elapsedRealtime() }
     private val hapticRate = Rules.Rate(5, 1000) { SystemClock.elapsedRealtime() }
     private val logRate = Rules.Rate(1, 1000) { SystemClock.elapsedRealtime() }
+    private val proofRate = Rules.Rate(3, 60_000) { SystemClock.elapsedRealtime() }
+    private var proofOpen = false
+    private var usedPress = 0L
+    private var page = 0
 
     /** Sets the listener up. False when this phone's web view is too old to have one: the site then works as in a browser. */
     fun install(): Boolean {
@@ -183,6 +193,49 @@ class Bridge(private val web: WebView, private val origin: String, private val h
                 if (host.sendLog(pageText)) answer(proxy, id, true) else answer(proxy, id, false, why = "failed")
             }
 
+            // The Google account sheet (SIGN-IN.md, BRIDGE.md section 12): only in a build with Google's library, only
+            // right after a touch, one sheet at a time, three a minute. The answer goes back only to the page that asked.
+            "google-proof" -> {
+                if ("google-proof" !in CAN) {
+                    answer(proxy, id, false, why = "unsupported")
+                    return
+                }
+                val nonce = Rules.hashedNonce((data as? JSONObject)?.opt("nonce"))
+                if (nonce == null || id == null) {
+                    answer(proxy, id, false, why = "refused")
+                    return
+                }
+                val press = host.lastPressAt()
+                if (!Rules.pressRecent(press, SystemClock.elapsedRealtime(), usedPress)) {
+                    answer(proxy, id, false, why = "no-press")
+                    return
+                }
+                if (proofOpen || !proofRate.allow()) {
+                    answer(proxy, id, false, why = "busy")
+                    return
+                }
+                proofOpen = true
+                usedPress = press
+                val askedOn = page
+                host.googleProof(nonce) { token, why ->
+                    main.post {
+                        proofOpen = false
+                        if (askedOn != page) return@post dropped("a Google answer for a page that has gone")
+                        if (token != null && Rules.looksLikeIdToken(token)) answer(proxy, id, true, JSONObject().put("token", token))
+                        else answer(proxy, id, false, why = if (why in Rules.PROOF_WHYS) why else "failed")
+                    }
+                }
+            }
+
+            "google-forget" -> {
+                if ("google-forget" !in CAN) {
+                    answer(proxy, id, false, why = "unsupported")
+                    return
+                }
+                host.googleForget()
+                answer(proxy, id, true)
+            }
+
             // "badge" is in the contract but not built yet, so this build says so like any kind it does not know.
             else -> answer(proxy, id, false, why = "unsupported")
         }
@@ -245,6 +298,7 @@ class Bridge(private val web: WebView, private val origin: String, private val h
 
     /** A new page is loading: the old one's answers will never come, and it can no longer be spoken to. */
     fun pageGone() {
+        page += 1
         ready = false
         reply = null
         val waiting = asked.values.toList()
@@ -293,6 +347,6 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         private const val MAX_HELD = 20
 
         /** The page-to-shell kinds this build understands, as `hello` reports them. */
-        val CAN = Rules.canList(BuildConfig.SELF_TEST && TestLog.CAN_SEND)
+        val CAN = Rules.canList(BuildConfig.SELF_TEST && TestLog.CAN_SEND, GoogleProof.AVAILABLE)
     }
 }

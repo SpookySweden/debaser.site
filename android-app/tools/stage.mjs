@@ -131,6 +131,18 @@ function main() {
   fs.mkdirSync(assets, { recursive: true });
   fs.writeFileSync(path.join(assets, 'themes.json'), `${JSON.stringify(file)}\n`);
 
+  // The first frame, before the app's code runs, is Android's window colour: made here from the site's default theme
+  // (its "field" ground), so it is the site's colour rather than black. Nothing is chosen by hand.
+  const fallback = file.themes.find((theme) => theme.id === file.default);
+  if (!fallback) stop(`the default theme ${file.default} is not in themes.json`);
+  const ground = fallback.tokens[ROLES.field.surface];
+  const values = path.join(out, 'app/src/main/res/values');
+  fs.mkdirSync(values, { recursive: true });
+  fs.writeFileSync(
+    path.join(values, 'ground.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by tools/stage.mjs from the site's default theme (${file.default}); never edited by hand. -->\n<resources>\n    <color name="ground">${ground}</color>\n</resources>\n`,
+  );
+
   const icon = path.join(repo, 'public/app-icon-192.png');
   if (!fs.existsSync(icon)) stop('public/app-icon-192.png is missing: the app has no icon without it');
   const mipmap = path.join(out, 'app/src/main/res/mipmap-xxxhdpi');
@@ -139,6 +151,7 @@ function main() {
 
   console.log(`staged ${copied} files to ${out}`);
   console.log(`themes.json: ${file.themes.length} themes, ${Object.keys(file.themes[0].tokens).length} colours each, default ${file.default}, made at ${file.made}`);
+  console.log(`first frame: ${ground} (${file.default}'s ground)`);
   console.log('icon: public/app-icon-192.png');
 }
 
