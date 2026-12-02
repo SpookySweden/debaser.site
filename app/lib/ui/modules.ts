@@ -217,11 +217,16 @@ export type ModuleMark = { word: string; swipe: string };
  * towards white on a dark bar, or black on a bright one, a tenth at a time until it does. Same hue, same idea, readable.
  */
 export function moduleMarkFrom(ink: string, tint: string, bar: string): ModuleMark {
-  const swipe = mixHex(bar, tint, SWIPE_SHARE);
+  const tinted = mixHex(bar, tint, SWIPE_SHARE);
+  let swipe = tinted;
   const far = contrastRatio(DYES.white, bar) >= contrastRatio(DYES.black, bar) ? DYES.white : DYES.black;
   const reads = (word: string) => contrastRatio(word, bar) >= READABLE && contrastRatio(word, swipe) >= READABLE;
   let word = ink;
   for (let step = 1; step <= 10 && !reads(word); step += 1) word = mixHex(ink, far, step / 10);
+  // A bar in the middle of the range (LIQUID GLASS at its worst, R1201-34: NIGROSINE's dark glass with white behind it) can leave
+  // even white or black short on the stroke: the stroke is then taken a tenth at a time the other way, away from the word.
+  const near = far === DYES.white ? DYES.black : DYES.white;
+  for (let step = 1; step <= 10 && contrastRatio(word, swipe) < READABLE; step += 1) swipe = mixHex(tinted, near, step / 10);
   if (contrastRatio(swipe, bar) >= STANDS_OFF) return { word, swipe };
   // A colour too near the bar's own (Flavine on the Flavine bar) would leave a stroke nobody can see: tint with the word instead,
   // which has just been made to stand off the bar, and make sure the word still reads on that.
