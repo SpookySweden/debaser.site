@@ -43,8 +43,24 @@ export function answerPlayAsk(): void {
  * Puts `source` on in your main room and opens its window. 'room' when it did; 'ask' when you are in somebody else's
  * room and were asked first; 'none' when you have no main room here yet (before it is found): the caller
  * leaves the video where it was.
+ *
+ * `{ open: false }` (the phone, SPEC-android-app.md step 6: it draws the room at its own address and never opens this
+ * window): puts it on the same way without opening anything or asking, and hands back your room's id once the room is
+ * saved, or null when you have no main room here yet. With no option nothing differs.
  */
-export function playInMainRoom(source: MainRoomSource, title: string, startAt: number | null = null): 'room' | 'ask' | 'none' {
+export function playInMainRoom(source: MainRoomSource, title: string, startAt?: number | null): 'room' | 'ask' | 'none';
+export function playInMainRoom(source: MainRoomSource, title: string, startAt: number | null, options: { open: false }): Promise<string | null>;
+export function playInMainRoom(
+  source: MainRoomSource,
+  title: string,
+  startAt: number | null = null,
+  options?: { open: false },
+): 'room' | 'ask' | 'none' | Promise<string | null> {
+  if (options?.open === false) {
+    const filed = fileIn(source, startAt);
+    if (filed === null) return Promise.resolve(null);
+    return 'now' in filed ? Promise.resolve(filed.now) : filed.later;
+  }
   const own = ownRoomState();
   const session = own.session;
   if (session === null || own.roomId === null) return 'none';
@@ -66,16 +82,24 @@ export function playInMainRoomLeaving(source: MainRoomSource, startAt: number | 
 }
 
 function putOn(source: MainRoomSource, startAt: number | null): 'room' | 'none' {
+  const filed = fileIn(source, startAt);
+  if (filed === null) return 'none';
+  if ('now' in filed) openOrUnfold(filed.now);
+  else void filed.later.then(openOrUnfold);
+  return 'room';
+}
+
+/** Files the play in your main room: the room's id now, or once a room the database does not hold yet is saved. */
+function fileIn(source: MainRoomSource, startAt: number | null): { now: string } | { later: Promise<string> } | null {
   const own = ownRoomState();
   const session = own.session;
-  if (session === null || own.roomId === null) return 'none';
+  if (session === null || own.roomId === null) return null;
   const roomId = own.roomId;
 
   // The window is drawn and runs the room: it files the play itself, so its player and the room agree.
   if (hostPlay !== null && hostPlay.roomId === roomId) {
     hostPlay.play(source, startAt);
-    openOrUnfold(roomId);
-    return 'room';
+    return { now: roomId };
   }
 
   const wasMade = session.isMade();
@@ -83,9 +107,8 @@ function putOn(source: MainRoomSource, startAt: number | null): 'room' | 'none' 
   // Carried on from where the viewer had got to, when the caller knows (`[ WATCH IN ROOM ]`): the room's player asks as it comes on.
   if (entry !== null) noteRoomStart(entry.id, startAt);
   // A room the database does not hold yet is written first, so the window finds it there.
-  if (wasMade) openOrUnfold(roomId);
-  else void session.saved().then(() => openOrUnfold(session.id() ?? roomId));
-  return 'room';
+  if (wasMade) return { now: roomId };
+  return { later: session.saved().then(() => session.id() ?? roomId) };
 }
 
 /** The room whose window should open on WHO CAN JOIN: GO LIVE was pressed outside it. Taken once. */

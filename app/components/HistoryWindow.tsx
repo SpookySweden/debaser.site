@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { threadDomId } from '../lib/forum/anchors';
 import { closeHistory, HISTORY_HREF, historyRequested, historyWindowServerState, historyWindowState, openHistory, subscribeToHistoryWindow } from '../lib/history/history-window';
 import { accountName, loadAccountNames } from '../lib/history/names';
@@ -15,7 +15,7 @@ import type { Letter, LetterItem } from '../lib/letters/types';
 import { ICON_LIVE, ICON_MEDIA, ICON_MUSIC } from '../lib/ui/icons';
 import { PLATE, PLATE_LINK, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { recognizeLink, twitchOf } from '../lib/watch/links';
-import { playInMainRoom } from '../lib/watch/main-room-play';
+import { playInMainRoom, type MainRoomSource } from '../lib/watch/main-room-play';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
 import { repositoryFor } from '../lib/watch/repository';
 import { isSongLink, trackForSong } from '../lib/watch/songs';
@@ -107,8 +107,26 @@ function playSong(player: MusicPlayerValue, link: WatchLink, at: number | null):
   player.play(track, FROM_HISTORY, at !== null && at > 0 ? { at } : undefined);
 }
 
+/**
+ * Where a room goes when it is put on or opened from here: the room window (the desktop, `null`), or a page that draws the
+ * room itself (the phone's HISTORY tab, SPEC-android-app.md step 6: it moves to the room's own address and never opens the
+ * window). Set by `HistoryLog`'s `onRoom`.
+ */
+const RoomOpener = createContext<((roomId: string) => void) | null>(null);
+
+/** A video put on in your main room: its window opens (the desktop), or `onRoom` is handed the room once it is saved. */
+function videoInRoom(source: MainRoomSource, title: string, at: number | null, onRoom: ((roomId: string) => void) | null): void {
+  if (onRoom === null) {
+    playInMainRoom(source, title, at);
+    return;
+  }
+  void playInMainRoom(source, title, at, { open: false }).then((roomId) => {
+    if (roomId !== null) onRoom(roomId);
+  });
+}
+
 /** `[ ▶ ]`: the song from where you left it, the video in your room from there, the book at your place. */
-function resume(play: Play, player: MusicPlayerValue, go: (href: string) => void): void {
+function resume(play: Play, player: MusicPlayerValue, go: (href: string) => void, onRoom: ((roomId: string) => void) | null): void {
   if (play.kind === 'book') {
     go(play.whereHref ?? `/read/${play.ref}`);
     return;
@@ -118,16 +136,16 @@ function resume(play: Play, player: MusicPlayerValue, go: (href: string) => void
     return;
   }
   const source = videoSource(play);
-  if (source !== null) playInMainRoom(source, play.title, play.leftAtSeconds);
+  if (source !== null) videoInRoom(source, play.title, play.leftAtSeconds, onRoom);
 }
 
 /** `[ ▶ PLAY FROM HERE ]`: the first now, the rest next in your own queue, in the order they played. */
-function playFrom(links: readonly WatchLink[], player: MusicPlayerValue): void {
+function playFrom(links: readonly WatchLink[], player: MusicPlayerValue, onRoom: ((roomId: string) => void) | null): void {
   const [first, ...rest] = links;
   if (first === undefined) return;
   const title = first.title;
   if (isSongLink(first)) playSong(player, first, null);
-  else playInMainRoom({ link: first }, title);
+  else videoInRoom({ link: first }, title, null, onRoom);
   const session = ownRoomState().session;
   if (session === null) return;
   for (const link of [...rest].reverse()) {
@@ -141,8 +159,11 @@ function playFrom(links: readonly WatchLink[], player: MusicPlayerValue): void {
 
 /* --- the log ------------------------------------------------------------------------------------- */
 
-/** The window's inside. Exported for its render check (server rendering always sees the window shut). */
-export function HistoryLog() {
+/**
+ * The window's inside. Exported for its render check (server rendering always sees the window shut), and for the phone's
+ * HISTORY tab, which passes `onRoom` so a room is drawn at its own address instead of in the room window.
+ */
+export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {}) {
   const { user } = useAuth();
   const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
   const me = user?.id ?? (own.visitor ? own.hostId : null);
@@ -194,6 +215,7 @@ export function HistoryLog() {
   const toggle = (key: string) => setOpen((was) => (was === key ? null : key));
 
   return (
+    <RoomOpener.Provider value={onRoom ?? null}>
     <section aria-label="Your history" data-history-log className="flex flex-col gap-2">
       {browserOnly ? (
         <p className="border-b border-ink px-2 py-1 text-label text-ink" data-history-note="visitor">
@@ -263,6 +285,7 @@ export function HistoryLog() {
         </button>
       ) : null}
     </section>
+    </RoomOpener.Provider>
   );
 }
 
@@ -286,6 +309,7 @@ function LineBox({ play }: { play: Play }) {
 function PlayLine({ play, me, open, onToggle }: { play: Play; me: string | null; open?: boolean; onToggle?: () => void }) {
   const player = useMusicPlayer();
   const router = useRouter();
+  const onRoom = useContext(RoomOpener);
   const [fault, setFault] = useState<string | null>(null);
   const on = play.kind === 'song' && player.track?.src === play.ref && player.playing;
   const what = play.maker.trim() === '' ? play.title || 'UNTITLED' : `${play.title || 'UNTITLED'} — ${play.maker}`;
@@ -330,7 +354,7 @@ function PlayLine({ play, me, open, onToggle }: { play: Play; me: string | null;
         {canResume(play) ? (
           <button
             type="button"
-            onClick={() => resume(play, player, (href) => router.push(href))}
+            onClick={() => resume(play, player, (href) => router.push(href), onRoom)}
             className={PLATE}
             aria-label={`Play ${play.title || 'it'} again${placeOf(play.leftAtSeconds) ? ` from ${placeOf(play.leftAtSeconds)}` : ''}`}
             title={placeOf(play.leftAtSeconds) ? `FROM ${placeOf(play.leftAtSeconds)}` : 'FROM THE START'}
@@ -476,6 +500,7 @@ function rowsAround(read: WatchRoomRead, plays: readonly Play[]): WatchQueueEntr
 }
 
 function RoomFold({ roomId, plays, me }: { roomId: string; plays: readonly Play[]; me: string | null }) {
+  const onRoom = useContext(RoomOpener);
   const player = useMusicPlayer();
   const [read, setRead] = useState<WatchRoomRead | null | undefined>(undefined);
   useEffect(() => {
@@ -530,12 +555,12 @@ function RoomFold({ roomId, plays, me }: { roomId: string; plays: readonly Play[
       </ol>
       <div className="flex flex-wrap items-center gap-1">
         {links.length > 0 ? (
-          <button type="button" onClick={() => playFrom(links, player)} className={PLATE} data-history-play-from {...explain('Plays the first of these now and puts the rest next in your own queue, in the order they played.', 'To hear that stretch of the room again.')}>
+          <button type="button" onClick={() => playFrom(links, player, onRoom)} className={PLATE} data-history-play-from {...explain('Plays the first of these now and puts the rest next in your own queue, in the order they played.', 'To hear that stretch of the room again.')}>
             [ ▶ PLAY FROM HERE ]
           </button>
         ) : null}
         {!ended ? (
-          <button type="button" onClick={() => openWatch({ kind: 'room', roomId })} className={PLATE} data-history-open {...explain(ownRoom ? 'Opens your own room window.' : 'Joins this room: it is still going.', 'The room has not ended, so you can go back in.')}>
+          <button type="button" onClick={() => (onRoom === null ? openWatch({ kind: 'room', roomId }) : onRoom(roomId))} className={PLATE} data-history-open {...explain(ownRoom ? 'Opens your own room window.' : 'Joins this room: it is still going.', 'The room has not ended, so you can go back in.')}>
             {ownRoom ? '[ OPEN YOUR ROOM ]' : `[ ${ICON_LIVE} JOIN ROOM ]`}
           </button>
         ) : read.room.forumThreadId !== null ? (
