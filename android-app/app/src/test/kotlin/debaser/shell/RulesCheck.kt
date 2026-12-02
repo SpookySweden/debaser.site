@@ -129,6 +129,36 @@ fun main() {
     check("back: the page closed something, even with no page behind", Rules.backAfter(true, false) == Rules.Back.NOTHING)
     check("back: page said no, a page behind: back a page", Rules.backAfter(false, true) == Rules.Back.PAGE_BACK)
     check("back: page said no, nothing behind: leave", Rules.backAfter(false, false) == Rules.Back.LEAVE)
+    check("back: a video filling the screen is put back first", Rules.backFirst(false, true) == Rules.Back.END_FULL_SCREEN)
+    check("back: full screen wins over ASLEEP", Rules.backFirst(true, true) == Rules.Back.END_FULL_SCREEN)
+    check("back: not full screen asks the page as before", Rules.backFirst(false, false) == Rules.Back.ASK_PAGE)
+
+    // ---- picking a file for the page
+    check("pick: nothing asked means any file", Rules.pickerTypes(null) == listOf("*/*") && Rules.pickerTypes(emptyList()) == listOf("*/*"))
+    check("pick: a kind is passed on", Rules.pickerTypes(listOf("image/png")) == listOf("image/png"))
+    check("pick: a family with a star is passed on", Rules.pickerTypes(listOf("image/*")) == listOf("image/*"))
+    check("pick: comma lists are split, trimmed, lowered", Rules.pickerTypes(listOf(" Image/PNG , audio/mpeg")) == listOf("image/png", "audio/mpeg"))
+    check("pick: a bare file ending is left out", Rules.pickerTypes(listOf(".jpg", "image/jpeg")) == listOf("image/jpeg"))
+    check("pick: only endings left means any file", Rules.pickerTypes(listOf(".jpg", ".png")) == listOf("*/*"))
+    check("pick: junk and stars alone are left out", Rules.pickerTypes(listOf("*/*x", "*/*", "image", "a/b/c", "")) == listOf("*/*"))
+    check("pick: repeats once", Rules.pickerTypes(listOf("image/png", "image/png")) == listOf("image/png"))
+    check("pick: at most 20 kinds", Rules.pickerTypes(List(30) { "a/t$it" }).size == 20)
+
+    // ---- saving a download
+    check("save: https on a new phone goes to the phone's downloads", Rules.saveWay(parse("https://debaser.site/f.zip"), 26, 34) == Rules.Save.PHONE_DOWNLOADS)
+    check("save: https on Android 9 goes to the browser", Rules.saveWay(parse("https://debaser.site/f.zip"), 26, 28) == Rules.Save.BROWSER)
+    check("save: a file the page made is refused", Rules.saveWay(parse("blob:https://debaser.site/1234"), 30, 34) == Rules.Save.REFUSE)
+    check("save: data: is refused", Rules.saveWay(parse("data:text/plain,hi"), 18, 34) == Rules.Save.REFUSE)
+    check("save: http is refused", Rules.saveWay(parse("http://example.com/f.zip"), 24, 34) == Rules.Save.REFUSE)
+    check("save: an over-long address is refused", Rules.saveWay(parse("https://debaser.site/a"), 2001, 34) == Rules.Save.REFUSE)
+    check("name: a plain name stays", Rules.safeFileName("song.mp3") == "song.mp3")
+    check("name: folders are dropped", Rules.safeFileName("../../etc/passwd") == "passwd" && Rules.safeFileName("a\\b\\c.txt") == "c.txt")
+    check("name: forbidden characters go", Rules.safeFileName("a<b>:c\"d|e?f*.txt") == "abcdef.txt")
+    check("name: control characters go", Rules.safeFileName("a\nb\u0000c.txt") == "abc.txt")
+    check("name: no hidden file", Rules.safeFileName("..hidden") == "hidden")
+    check("name: nothing left means download", Rules.safeFileName("...") == "download" && Rules.safeFileName(null) == "download" && Rules.safeFileName("dir/") == "download")
+    check("name: at most 120 characters", Rules.safeFileName("x".repeat(500)).length == 120)
+
     check("back: leaving while something is loaded only puts the screen away", Rules.leaveKeepsAlive(true))
     check("back: leaving with nothing loaded closes", !Rules.leaveKeepsAlive(false))
 

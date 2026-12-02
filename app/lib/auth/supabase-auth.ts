@@ -3,7 +3,7 @@ import { rememberLostAccount } from './lost-account';
 import { getSupabaseBrowserClient, supabaseAuthStorageKey } from '../supabase/client';
 import { resolveSignInAddress } from './builtin-account';
 import { describeSignUpFailure } from './failure-messages';
-import { googleSignInProof, proofError } from '../shell/bridge';
+import { forgetGoogle, googleSignInProof, proofError } from '../shell/bridge';
 import type {
   AccountUser,
   AuthRepository,
@@ -165,6 +165,8 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   async signOut(): Promise<void> {
+    // In the Android app, the phone's account sheet forgets the last pick too (nothing on a browser); not awaited.
+    void forgetGoogle();
     await this.client().auth.signOut();
   }
 

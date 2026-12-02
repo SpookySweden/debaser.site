@@ -601,3 +601,38 @@ Temp/check-shell-bridge.cjs`.
 The full model for the code (sign-in and the bridge). Gemini for the plan's second opinion (it raised three points;
 none changed the plan). The code-reviewer agent for the sign-in diff. The gaming PC through pc-step for runs 11, 11r
 (red-first), 12, 13 and 14, and for `npm run verify`.
+
+## Stretch 11, 2026-12-02: everything before his one sitting
+
+### The go, and whose words
+Luke, 2026-12-02, relayed by the coordinator: "save all of my steps for later and do as many as humanely possible to
+get it into a workable state for before i do my steps, so once i do my steps i can also test it in on burst." Plan:
+`I:\DEBASER\sessions\handovers\android-burst-plan.md`, accepted with rulings (WebView's own APIs only; the music bar
+file and sign-out routed to this card; camera and microphone only if the phone layout names a screen).
+
+### What was implemented
+- The app: the phone's own file picker for the page's file fields, full-screen video (back puts it back first),
+  downloads of https files to the phone's Downloads (older phones hand them to the browser), a file the page made
+  itself refused with a message. Rules.kt gains the decisions and 25 checks (144). No library, no manifest change.
+- The site: the music bar tells the app what plays and takes its PLAY, PAUSE, NEXT, PREVIOUS and seek as the bar's
+  own presses (two effects in MusicPlayerProvider.tsx; HOOKUP.md section 4 says how it differs from the plan);
+  sign-out sends `google-forget` (`forgetGoogle()`, not awaited).
+- The real app, unsigned, in `I:\DEBASER\android\` with a copy of sign-real.ps1; test-D (the same code as a test
+  build, live site, the sheet) in `G:\debaser-android\out\` on the PC, not sent anywhere.
+- His sitting on one sheet: `I:\DEBASER\sessions\handovers\android-burst-sheet.md`.
+
+### How it was proved
+PC runs 15 (144/144, BUILD SUCCESSFUL, lint) and 15r (three rules broken on purpose: three FAIL, as meant); run 16 the
+same files byte for byte. `scripts/drive-shell-music.cjs --serve` on the gaming PC: red with both effects off (12 app
+checks fail, the plain browser ones pass), then 20 of 20 (its first green had seek fail only because the drive's own
+file server gave no byte ranges; fixed in the drive). `check-shell-bridge` red without the forget call, then green.
+Read-back: site.debaser.os 0.1.0 (1), DEBASER, not debuggable, unsigned; the debug build DEBASER TEST.
+
+### What remains incomplete
+Nothing has run on a phone. Picked files with `allowContentAccess` off, downloads that need the sign-in, and the
+lock-screen keys on the Honor are unproved. Share-in waits for the phone layout's `onSharedIn`. His key, the signing,
+the Google entry and the install are his sitting.
+
+### What was used
+The full model for the code and the review of the site diff (the agent cap was reached, so no code-reviewer agent).
+The gaming PC through the shared lane for builds, the drive and verify. Gemini's review of the commit before the push.

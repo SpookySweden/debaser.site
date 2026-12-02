@@ -28,13 +28,15 @@ Eleven bridge kinds are in the contract for stage 1. This build answers `hello`,
 
 ## Not built yet (each is a known gap, not an oversight)
 
-- **Google sign-in** (stage 1b, Luke's choice Q4: the phone's own account sheet). Until then a sign-in press on the
-  live site would leave for the phone's browser, so the live site is only looked at, not signed into.
-- **The page's half of the bridge.** Until `app/lib/shell/` exists on the site and is hooked into the music bar and
-  the phone layout, the real page never says `hello`: share-in is received and kept but shown by nothing, the lock
-  screen shows nothing, and the back key simply goes back a page. The self-test page stands in for the site.
-- Choosing a file to upload, full-screen video, downloads, camera and microphone: the web view's defaults (nothing
-  happens). Each needs its own careful piece.
+- **Google's account sheet works only after Luke's Google Cloud entry** (docs/android/SIGN-IN.md); until then the page
+  says to sign in with email and password.
+- **The page's half of the bridge** (`app/lib/shell/`, on the site since 2026-12-02) is used by sign-in, sign-out
+  (`google-forget`) and the music bar (lock screen and headset keys; proved against a pretend app, not yet on a
+  phone). The phone layout's hook-ups come next (docs/android/HOOKUP.md). Until they land, share-in is received and
+  kept but shown by nothing.
+- Camera and microphone (no permission is asked for). Choosing a file to upload, full-screen video (back puts it back)
+  and downloads (https to the phone's own downloads; a file the page made itself is refused with a message) are built,
+  2026-12-02, with the web view's and Android's own parts only; not yet tried on a phone.
 - The picture on the lock screen (`art`), the number on the icon (`badge`), telling the shell which theme the person
   wears (ASLEEP wears the site's fallback theme).
 - The lock-screen notification uses the media library's own stock small icon. A real one is Luke's to draw.

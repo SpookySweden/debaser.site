@@ -7,4 +7,7 @@
     <string name="asleep_retry">TRY AGAIN</string>
     <string name="share_out_title">SHARE</string>
     <string name="send_log_title">DEBASER TEST LOG</string>
+    <string name="download_started">DOWNLOADING: your phone\'s notification says when it is done.</string>
+    <string name="download_failed">THAT DOWNLOAD DID NOT START.</string>
+    <string name="download_refused">THIS FILE IS MADE BY THE PAGE AND CANNOT BE SAVED IN THE APP YET. USE THE SITE IN YOUR BROWSER FOR IT.</string>
 </resources>

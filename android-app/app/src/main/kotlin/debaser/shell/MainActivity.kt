@@ -2,14 +2,17 @@ package debaser.shell
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
@@ -20,6 +23,8 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -28,6 +33,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.webkit.WebViewAssetLoader
@@ -36,8 +42,9 @@ import org.json.JSONObject
 /**
  * The one screen: the real site, shown in Android's own web view, with the bridge beside it.
  *
- * Not built in this stage, and said so in README.md: choosing a file to upload, full-screen video, downloads,
- * camera and microphone, the picture on the lock screen, the number on the icon, and Google sign-in (stage 1b).
+ * Not built yet, and said so in README.md: camera and microphone, the picture on the lock screen, the number on the
+ * icon. Choosing a file to upload, full-screen video and downloads are here (2026-12-02), with Android's own web view
+ * and download service only.
  */
 class MainActivity : Activity(), Bridge.Host {
     private lateinit var root: FrameLayout
@@ -159,6 +166,9 @@ class MainActivity : Activity(), Bridge.Host {
                 // again: drop it and start the screen afresh, rather than let Android close the whole app.
                 webGone = true
                 TestLog.add("the page's process went (crashed: ${detail.didCrash()}); starting the screen afresh")
+                endFullScreen()
+                picking?.onReceiveValue(null)
+                picking = null
                 SoundKeeper.forget()
                 root.removeView(web)
                 web.destroy()
@@ -173,8 +183,147 @@ class MainActivity : Activity(), Bridge.Host {
                 TestLog.add("console ${message.messageLevel()}: ${message.message()}")
                 return true
             }
+
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =
+                pickFiles(callback, params)
+
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) = startFullScreen(view, callback)
+
+            override fun onHideCustomView() = endFullScreen()
+        }
+
+        web.setDownloadListener { url, _, disposition, mime, _ -> save(url, disposition, mime) }
+    }
+
+    // ---------------------------------------------------------------- a file for the page (an upload)
+
+    private var picking: ValueCallback<Array<Uri>>? = null
+
+    /**
+     * The page's file box was pressed: the phone's own picker opens with the kinds the page asked for. The page gets
+     * only what the person picked, and only for this one box; a picker left open is answered "nothing" first.
+     */
+    private fun pickFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+        picking?.onReceiveValue(null)
+        picking = null
+        val kinds = Rules.pickerTypes(params.acceptTypes?.toList())
+        val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+        if (kinds.size == 1) {
+            pick.type = kinds[0]
+        } else {
+            pick.type = "*/*"
+            pick.putExtra(Intent.EXTRA_MIME_TYPES, kinds.toTypedArray())
+        }
+        if (params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        return try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(pick, PICK_FILES)
+            picking = callback
+            TestLog.add("file picker opened for ${kinds.joinToString(",")}")
+            true
+        } catch (_: ActivityNotFoundException) {
+            TestLog.add("no file picker on this phone")
+            false
         }
     }
+
+    /** Activity's own result: the only one a plain Activity has (the newer kind needs a library this app does not use). */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_FILES) return
+        val answer = picking ?: return
+        picking = null
+        val picked = if (resultCode == RESULT_OK && data != null) pickedFiles(data) else null
+        TestLog.add("file picker: ${picked?.size ?: 0} picked")
+        answer.onReceiveValue(picked)
+    }
+
+    private fun pickedFiles(data: Intent): Array<Uri>? {
+        val many = data.clipData
+        val uris = if (many != null) {
+            (0 until minOf(many.itemCount, Rules.MAX_PICKED)).mapNotNull { many.getItemAt(it).uri }
+        } else {
+            listOfNotNull(data.data)
+        }
+        return uris.takeIf { it.isNotEmpty() }?.toTypedArray()
+    }
+
+    // ---------------------------------------------------------------- a video filling the screen
+
+    private var fullView: View? = null
+    private var fullDone: WebChromeClient.CustomViewCallback? = null
+
+    /** The page's video asked for the whole screen: it is laid over everything, the bars hide, back puts it back. */
+    private fun startFullScreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (fullView != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        fullView = view
+        fullDone = callback
+        view.setBackgroundColor(Color.BLACK)
+        (window.decorView as ViewGroup).addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        showBars(false)
+        TestLog.add("full screen on")
+    }
+
+    /** Back from full screen, by the page, by back, or because the screen goes. Safe to call twice. */
+    private fun endFullScreen() {
+        val view = fullView ?: return
+        fullView = null
+        (window.decorView as ViewGroup).removeView(view)
+        showBars(true)
+        val done = fullDone
+        fullDone = null
+        done?.onCustomViewHidden()
+        TestLog.add("full screen off")
+    }
+
+    private fun showBars(show: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val bars = window.insetsController ?: return
+        if (show) {
+            bars.show(WindowInsets.Type.systemBars())
+        } else {
+            bars.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsets.Type.systemBars())
+        }
+    }
+
+    // ---------------------------------------------------------------- a download the page starts
+
+    /**
+     * An https download goes to the phone's own downloads (its notification says when it is done); on Android 9 and
+     * older the browser saves it, so no storage permission is ever asked for. A file the page made itself cannot be
+     * fetched again by the phone, so it is refused, and a short message says so.
+     */
+    private fun save(url: String, disposition: String?, mime: String?) {
+        val uri = Uri.parse(url)
+        val way = Rules.saveWay(Rules.Address(uri.scheme, uri.host, uri.port), url.length, Build.VERSION.SDK_INT)
+        TestLog.add("download asked: $way")
+        when (way) {
+            Rules.Save.PHONE_DOWNLOADS -> {
+                val name = Rules.safeFileName(URLUtil.guessFileName(url, disposition, mime))
+                val ask = DownloadManager.Request(uri)
+                    .setTitle(name)
+                    .setMimeType(mime)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+                val done = try {
+                    getSystemService(DownloadManager::class.java)?.enqueue(ask) != null
+                } catch (e: RuntimeException) {
+                    TestLog.add("download not started: ${e.javaClass.simpleName}")
+                    false
+                }
+                say(if (done) R.string.download_started else R.string.download_failed)
+            }
+            Rules.Save.BROWSER -> if (!outside(uri)) say(R.string.download_failed)
+            Rules.Save.REFUSE -> say(R.string.download_refused)
+        }
+    }
+
+    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun isWeb(uri: Uri): Boolean = uri.scheme.equals("https", true) || uri.scheme.equals("http", true)
 
@@ -324,9 +473,10 @@ class MainActivity : Activity(), Bridge.Host {
     /** The page is asked first (it may have a sheet or window to close). If it says no, or does not answer: back a page, or out. */
     private fun back() {
         // The choices are Rules.backFirst and Rules.backAfter, checked on the build machine.
-        if (Rules.backFirst(asleep.shown) == Rules.Back.LEAVE) {
-            leave()
-            return
+        when (Rules.backFirst(asleep.shown, fullView != null)) {
+            Rules.Back.END_FULL_SCREEN -> return endFullScreen()
+            Rules.Back.LEAVE -> return leave()
+            else -> Unit
         }
         bridge.send("back", waitMs = 400) { closed ->
             when (Rules.backAfter(closed, web.canGoBack())) {
@@ -395,6 +545,9 @@ class MainActivity : Activity(), Bridge.Host {
     }
 
     override fun onDestroy() {
+        endFullScreen()
+        picking?.onReceiveValue(null)
+        picking = null
         network?.let { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
@@ -413,6 +566,7 @@ class MainActivity : Activity(), Bridge.Host {
 
     private companion object {
         const val TAG = "DebaserShell"
+        const val PICK_FILES = 41
         val LINK = Regex("https://[^\\s<>\"]{1,1990}")
     }
 }

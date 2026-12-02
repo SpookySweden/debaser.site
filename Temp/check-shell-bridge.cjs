@@ -192,6 +192,16 @@ const msg = (o) => JSON.stringify({ v: 1, ...o });
   reply = (m) => ({ kind: 'answer', id: m.id, ok: true, data: { token: 'not a token' } });
   assert.deepEqual(await g.googleSignInProof(), { error: b.proofError(null) }, 'a malformed token is never handed on');
 
+  // Signing out: the app is told to forget the last account picked; a browser and an app without the sheet are not.
+  assert.equal(await plain.forgetGoogle(), false, 'a browser: nothing is sent');
+  const sBefore = sent.length;
+  assert.equal(await s.forgetGoogle(), false, 'an app without the sheet: nothing is sent');
+  assert.equal(sent.slice(sBefore).some((m) => m.kind === 'google-forget'), false, 'not even asked');
+  assert.equal(await g.forgetGoogle(), true, 'an app with the sheet answers yes');
+  const forget = asked.filter((m) => m.kind === 'google-forget');
+  assert.equal(forget.length, 1, 'one google-forget per sign-out');
+  assert.equal(forget[0].data, undefined, 'and it carries nothing');
+
   console.log('check-shell-bridge: all passed');
   // The sheet's two-minute wait timers would otherwise keep this program open after every answer has come.
   process.exit(0);

@@ -17,6 +17,7 @@ import { noteHistory } from '../lib/recommender/history';
 import { radioState } from '../lib/audio/radio';
 import { barEnd, noteBarRanOut } from '../lib/watch/up-next-bar';
 import { everPressed, soundJustCame, soundRefused, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
+import { isInShell, onShellChange, onShellKey, tellPlaying } from '../lib/shell/bridge';
 
 /**
  * The site's one audio element, and the queue it plays.
@@ -1368,6 +1369,42 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     audio.currentTime = seconds;
     setElapsed(seconds);
   }, [hostingRoom]);
+
+  /**
+   * The Android app (docs/android/HOOKUP.md section 3): it is told what plays, for its lock screen and headset keys,
+   * and those keys come back here as the bar's own presses. On a browser both calls do nothing (the bridge is absent);
+   * the bridge paces what it sends, so a second-by-second clock costs nothing. `inApp` turns true when the app has
+   * answered, so what was already loaded is told then.
+   */
+  const inApp = useSyncExternalStore(onShellChange, isInShell, () => false);
+  useEffect(() => {
+    if (track === undefined) {
+      tellPlaying(null);
+      return;
+    }
+    tellPlaying({
+      title: track.title,
+      by: track.credit.length === 0 ? 'DEBASER.SITE' : track.credit,
+      seconds: elapsed,
+      length: Number.isFinite(duration) && duration > 0 ? duration : null,
+      playing,
+      can: ['next', 'previous', 'seek'],
+    });
+  }, [duration, elapsed, inApp, playing, track]);
+
+  useEffect(
+    () =>
+      onShellKey((key) => {
+        if (key.do === 'play' || key.do === 'pause') {
+          stopFollowing('');
+          hostingRoom();
+          setPlaying(key.do === 'play');
+        } else if (key.do === 'next') next();
+        else if (key.do === 'previous') previous();
+        else if (key.do === 'seek' && key.seconds !== undefined) seek(key.seconds);
+      }),
+    [hostingRoom, next, previous, seek],
+  );
 
   /**
    * How fast to play.

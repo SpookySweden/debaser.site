@@ -154,7 +154,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   words to sign in with his email address and password. His key and the real signed app (C) are "Later". The first
   frame uses the site's theme colour instead of black. check-privacy-defaults and check-private-streams were not
   judged for this push (no `.env.test` in the android worktree); they test stream privacy, not sign-in, and the
-  coordinator accepted them as not affected (2026-12-02). The record: `docs/android/RECORD.md`.
+  coordinator accepted them as not affected (2026-12-02). Later on 2026-12-02 (Luke: "save all of my steps for later
+  and do as many as humanely possible ... so once i do my steps i can also test it in on burst"): the app picks files
+  for the page, plays video full screen and saves downloads (no new library; 144 rule checks); the music bar tells the
+  app what plays and takes its lock-screen keys (proved against a pretend app, 20 checks, red first); sign-out makes
+  the phone's Google sheet forget. The real app is built unsigned and waits in `I:\DEBASER\android\` with the signing
+  script; his whole sitting (key, sign, Google entry, install, 15 test lines) is one sheet:
+  `I:\DEBASER\sessions\handovers\android-burst-sheet.md`. The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the

@@ -71,6 +71,15 @@ page takes that history step away, so the sheet closes with no bridge code at al
 5. `onShellKey` in an effect: play/pause/next/previous call the same `mine(...)` actions; seek calls `seek(seconds)`.
 6. `tellPlaying(null)` when nothing is loaded. On a browser every one of these does nothing.
 
+**Done 2026-12-02, by this card** (the coordinator's ruling: the hook-up only). Two effects after `seek` in
+MusicPlayerProvider.tsx. As built, three differences from the lines above: `can` always offers `next` and `previous`
+(the bar always has both keys); the app's play and pause act like the bar's own keys (a follower leaves the room,
+`hostingRoom()`), and next, previous and seek call the bar's own `next`, `previous` and `seek`, so a host's press is
+the room's; and what is loaded is told again when the app answers `hello` (`isInShell` through
+`useSyncExternalStore`), or a paused song would wait for the next change. Proved by `scripts/drive-shell-music.cjs`
+(section 5). Sign-out sends `google-forget` (`forgetGoogle()`, `supabase-auth.ts`; the mock has no Google sign-in at
+all, `GOOGLE_NEEDS_SUPABASE`, so it has nothing to forget).
+
 **For the lane that owns the phone layout (`app/m/**`, `app/components/phone/**`):**
 1. Nothing for the back key: `usePhoneSheet`'s history step already makes back close the top sheet first.
 2. `onShellLink(path => router.push(path))` once, in the phone layout's root client component.
@@ -89,6 +98,15 @@ phone, the test build pointed at the local mock copy of the site (`-PdebaserTarg
 and later the live one: a song's title on the lock screen, PAUSE on the lock screen pausing the bar, a link from a
 message opening the right screen, a share from Chrome landing in the SHARED sheet. Section 3 changes only with
 BRIDGE.md changing first.
+
+The music bar, 2026-12-02: `node scripts/drive-shell-music.cjs --serve` (a mock dev server of its own, a pretend app
+object answering `hello` and pressing the lock screen's keys; through heavy-step it ran on the gaming PC). 20 checks:
+a plain browser has no app object and the bar plays as before; in the pretend app the page says hello, tells what is
+loaded before any press, with its credit, PLAY/PAUSE/NEXT/PREVIOUS/seek from the app move the bar and the app hears
+each change, the length arrives once known, steady play sends the time at most every 5 s, never two "playing" closer
+than 250 ms, nothing reaches the live site. Red first: with both effects switched off, all 12 app checks failed and
+the plain-browser ones passed; restored, 20 of 20. `check-shell-bridge` also covers `forgetGoogle` (red with the call
+taken out).
 
 ## 6. Not verified
 

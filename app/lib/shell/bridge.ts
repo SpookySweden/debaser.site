@@ -418,3 +418,13 @@ export async function googleSignInProof(): Promise<{ token: string; nonce: strin
   const token = readProof(a.data);
   return token === null ? { error: proofError(null) } : { token, nonce };
 }
+
+/**
+ * Signing out: the app forgets which Google account was picked last, so the next sheet asks again (BRIDGE.md section
+ * 12). Nothing happens on a browser or in an app without the sheet. Never blocks a sign-out: call it without awaiting.
+ */
+export async function forgetGoogle(): Promise<boolean> {
+  if (!found()) return false;
+  await helloed;
+  return askOk('google-forget', undefined);
+}

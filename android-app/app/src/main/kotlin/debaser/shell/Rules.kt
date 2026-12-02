@@ -141,12 +141,63 @@ object Rules {
     fun mayOpenOutside(href: String?, isOutside: (String) -> Boolean, isLiveSite: (String) -> Boolean): Boolean =
         href != null && isOutside(href) && !isLiveSite(href)
 
+    // ------------------------------------------------------------------ files: picking one for the page, saving one
+
+    const val MAX_PICKED = 20
+    const val MAX_FILE_NAME = 120
+    private val MIME = Regex("^[a-z0-9][a-z0-9.+-]*/(\\*|[a-z0-9][a-z0-9.+-]*)$")
+
+    /**
+     * What the phone's file picker is asked to show, from the page's `accept` list: only well-formed kinds such as
+     * `image/png` or `image/` + `*` (a bare `.jpg` cannot be asked for and is left out), at most 20; nothing left
+     * means any file.
+     */
+    fun pickerTypes(accept: List<String>?): List<String> {
+        val kinds = accept.orEmpty()
+            .flatMap { it.split(',') }
+            .map { it.trim().lowercase() }
+            .filter { MIME.matches(it) }
+            .distinct()
+            .take(MAX_PICKED)
+        return kinds.ifEmpty { listOf("*/*") }
+    }
+
+    enum class Save { PHONE_DOWNLOADS, BROWSER, REFUSE }
+
+    /**
+     * How a download the page starts is saved: an https address goes to the phone's own downloads (Android 10 and
+     * newer need no storage permission for that); on older phones the browser saves it instead, so no permission is
+     * asked for; anything else (a file the page made itself, a data: or http address) is refused, and said so.
+     */
+    fun saveWay(a: Address?, length: Int, sdk: Int): Save = when {
+        !isOutsideAddress(a, length) -> Save.REFUSE
+        sdk >= 29 -> Save.PHONE_DOWNLOADS
+        else -> Save.BROWSER
+    }
+
+    /**
+     * The name a saved file gets: no folder part, no control characters, none of the characters a file name cannot
+     * hold, no leading dots, at most [MAX_FILE_NAME]; nothing left means "download".
+     */
+    fun safeFileName(name: String?): String {
+        val last = name.orEmpty().substringAfterLast('/').substringAfterLast('\\')
+        val clean = last.filter { it.code >= 0x20 && it.code != 0x7f && it !in "<>:\"|?*" }.trim().trimStart('.').trim()
+        return clean.take(MAX_FILE_NAME).ifEmpty { "download" }
+    }
+
     // ------------------------------------------------------------------ the back key
 
-    enum class Back { ASK_PAGE, NOTHING, PAGE_BACK, LEAVE }
+    enum class Back { ASK_PAGE, NOTHING, PAGE_BACK, LEAVE, END_FULL_SCREEN }
 
-    /** First step: with ASLEEP showing there is no page to ask, so back leaves; otherwise the page is asked. */
-    fun backFirst(asleepShown: Boolean): Back = if (asleepShown) Back.LEAVE else Back.ASK_PAGE
+    /**
+     * First step: a video filling the screen is put back first; with ASLEEP showing there is no page to ask, so back
+     * leaves; otherwise the page is asked.
+     */
+    fun backFirst(asleepShown: Boolean, fullScreen: Boolean = false): Back = when {
+        fullScreen -> Back.END_FULL_SCREEN
+        asleepShown -> Back.LEAVE
+        else -> Back.ASK_PAGE
+    }
 
     /** After the page answered (no answer counts as no): it closed something, or back a page, or out. */
     fun backAfter(pageClosedSomething: Boolean, canGoBack: Boolean): Back = when {

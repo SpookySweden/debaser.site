@@ -99,8 +99,10 @@ person's session, so the token gives it nothing more.
   build without the sheet, both do exactly what they did. The first press waits for the app's hello (at most 0.7 s)
   so it is never missed (red-first proved). The mock source is unchanged: it has no Google at all
   (`GOOGLE_NEEDS_SUPABASE`), and in the app it says so as it does in a browser.
-- **Not wired yet:** `signOut` sending `google-forget` (outside the routed pair). It is not needed for the sheet to
-  work, because this sheet lists the accounts every time; it is a tidy-up for later.
+- **Sign-out** (routed to this card, 2026-12-02): `signOut` sends `google-forget` without waiting for it
+  (`forgetGoogle()` in bridge.ts; nothing on a browser or in an app without the sheet). The sheet would work without
+  it, as it lists the accounts every time; it keeps Android from remembering the last pick after a sign-out. The mock
+  has no Google sign-in, so it has nothing to forget.
 
 ## 7. Not verified
 
@@ -108,3 +110,8 @@ Whether the live sign-in server already lists the web client id in the form the 
 what the site's sign-in uses). Whether the server's nonce check is on (it should be; `SKIP_NONCE_CHECK` should stay
 off). Whether the Honor has Google's services. Whether `signInWithIdToken` on this self-hosted server version behaves
 as the hosted one does. All four are settled by the first try, which waits on questions 1 to 4.
+
+Read from the code, not tried (2026-12-02): linking sends the token. supabase-js 2.116's `linkIdentity` with a
+token posts to `/token?grant_type=id_token` with `link_identity: true` and the person's own session, and the
+self-hosted sign-in server (GoTrue v2.197.0, `G:\DEBASER-HOST\supabase\docker-compose.yml`) handles that at its
+version (it needs the session, then links the Google account to that person).
