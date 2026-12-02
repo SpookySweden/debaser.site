@@ -107,6 +107,14 @@ html[data-constitution='glass'] :is(:focus-visible:not([contenteditable]), .fiel
   box-shadow: 0 0 0 var(--con-glass-halo-width) var(--con-glass-halo);
 }
 
+/* An open key (aria-expanded, an open <details>) draws its 2px fill ring as a shadow from an unlayered rule in globals.css that
+   outranks the halo above, so on glass the keyboard lost its halo on it (R1130-59). While it has the keyboard it wears both:
+   its fill ring, and the halo past it. */
+html[data-constitution='glass'] :is(button, [role='button']).key[aria-expanded='true']:focus-visible:not(:active, .debaser-beatbox *),
+html[data-constitution='glass'] details[open] > summary.key:focus-visible:not(:active) {
+  box-shadow: 0 0 0 2px var(--open-fill), 0 0 0 var(--con-glass-halo-width) var(--con-glass-halo);
+}
+
 /* Every notched outline becomes a thin glass edge with rounded corners: the four stripes go, the border is drawn, in
    the element's own line colour (worked out where it is drawn, so a room's window keeps its own lines). */
 html[data-constitution='glass'] :is(.frame, .panel, .panel-inset, .field, .field-tight, .bevel-out, .bevel-in) {
