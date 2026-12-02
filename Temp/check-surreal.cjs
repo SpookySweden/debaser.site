@@ -67,6 +67,8 @@ const EXPECTED = [
   // (2026-11-11) The reader's three papers and five highlight colours (SPEC-reader.md, Luke).
   'reader-light-paper', 'reader-light-ink', 'reader-dark-paper', 'reader-dark-ink', 'reader-sepia-paper', 'reader-sepia-ink',
   'mark-yellow', 'mark-pink', 'mark-green', 'mark-blue', 'mark-red',
+  // (2026-12-02) The keyboard's ring and its colour on an accent key (R1130-59): Temp/check-focus-ring.cjs holds them to 3:1.
+  'focus-ring', 'focus-ring-accent',
 ];
 
 assert.deepEqual(Object.keys(palette).sort(), [...EXPECTED].sort(), 'the swatch is exactly these colours');
@@ -218,7 +220,7 @@ for (const token of [
   'text-ink',
   'active:animate-flash',
   'active:bg-bubble',
-  'focus-visible:outline-bubble',
+  'focus-visible:outline-focus-ring', // the keyboard's ring in its own colour since R1130-59 (was bubble)
   '[--key-fill:var(--color-sun)]',
   '[--key-fill:var(--color-bubble)]',
   'bg-chrome-dark',

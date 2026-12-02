@@ -44,7 +44,7 @@ const element = React.createElement;
 
 // 1. A field has to show where the keyboard is: the browser's outline was cancelled, so the ring is
 //    this site's own - two pixels of navy, dotted, the way a control panel drew one.
-const RING = /focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-bubble/;
+const RING = /focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring/;
 
 for (const [name, value] of [
   ['FIELD', FIELD],
