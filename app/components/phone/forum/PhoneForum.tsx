@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import ForumThreadCard from '../../ForumThreadCard';
 import { useForum } from '../../ForumProvider';
 import NewPostForm from '../../NewPostForm';
@@ -22,6 +22,23 @@ const FRAMES: readonly TopFrame[] = ['hour', 'day', 'week', 'month', 'year', 'al
 /** Posts shown at first, and how many more each MORE adds. */
 const STEP = 20;
 
+/** Storage has no event for this tab's own writes; the sort a press chooses is in the address, which wins anyway. */
+const subscribeToNothing = () => () => {};
+const readStoredSortWords = (): string | null => {
+  try {
+    return window.localStorage.getItem(SORT_STORAGE_KEY);
+  } catch {
+    return null; // No storage: HOT.
+  }
+};
+const noStoredSort = (): string | null => null;
+const subscribeToHash = (onChange: () => void) => {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+};
+const readHash = () => window.location.hash;
+const noHash = () => '';
+
 /**
  * FORUM on the phone (SPEC-android-app.md, step 8a; android-step8-plan.md): the board's FEED as one column. The desktop's
  * own sorting (`selectBoardThreads`, HOT by default, pins first) over the same store (`useForum`), and each row is the
@@ -39,41 +56,38 @@ export default function PhoneForum() {
   const params = useSearchParams();
   const [shown, setShown] = useState(STEP);
   const [composing, setComposing] = useState(false);
-  const [missing, setMissing] = useState(false);
   const closeComposer = usePhoneSheet(composing, () => setComposing(false));
 
   const place = useMemo(() => readBoardPlace(new URLSearchParams(params.toString())), [params]);
-  const tags = place?.tags ?? [];
+  const tags = useMemo(() => place?.tags ?? [], [place]);
   const match = place?.match ?? 'any';
-  const [storedSort, setStoredSort] = useState<{ sort: BoardSort; frame: TopFrame } | null>(null);
-  useEffect(() => {
-    try {
-      setStoredSort(parseStoredSort(window.localStorage.getItem(SORT_STORAGE_KEY)));
-    } catch {
-      // No storage: HOT.
-    }
-  }, []);
+  // The sort last chosen (on the desktop board or here), read as the page draws; the server has none (HOT).
+  const storedWords = useSyncExternalStore(subscribeToNothing, readStoredSortWords, noStoredSort);
+  const storedSort = useMemo(() => parseStoredSort(storedWords), [storedWords]);
   const asked = readSortParams(new URLSearchParams(params.toString())) ?? storedSort;
   // A sort the phone does not offer (BY TAG, TITLE...) saved on the desktop reads as HOT here.
   const sort: BoardSort = asked !== null && SORTS.includes(asked.sort) ? asked.sort : DEFAULT_SORT;
   const frame: TopFrame = asked?.frame ?? DEFAULT_TOP_FRAME;
 
   // A post or reply named by the address's `#` (a shared link, a reply's own address): its phone address instead.
+  const hash = useSyncExternalStore(subscribeToHash, readHash, noHash);
+  const address = useMemo(() => readBoardAddress(hash), [hash]);
+  // A reply is found once the board has its posts; a post or a tag needs no finding.
+  const reply = address?.kind === 'comment' ? findBoardPost(forum.threads, address) : null;
+  const goTo =
+    address === null
+      ? null
+      : address.kind === 'tag'
+        ? `${pathname}?tags=${encodeURIComponent(address.key)}`
+        : address.kind === 'thread'
+          ? phoneThreadHref(address.id)
+          : reply !== null
+            ? phoneThreadHref(reply.thread.id, reply.commentId)
+            : null;
+  const missing = address?.kind === 'comment' && reply === null && forum.ready;
   useEffect(() => {
-    const address = readBoardAddress(window.location.hash);
-    if (address === null) return;
-    if (address.kind === 'tag') {
-      router.replace(`${pathname}?tags=${encodeURIComponent(address.key)}`);
-      return;
-    }
-    if (address.kind === 'thread') {
-      router.replace(phoneThreadHref(address.id));
-      return;
-    }
-    const found = findBoardPost(forum.threads, address);
-    if (found !== null) router.replace(phoneThreadHref(found.thread.id, found.commentId));
-    else if (forum.ready) setMissing(true);
-  }, [forum.threads, forum.ready, pathname, router]);
+    if (goTo !== null) router.replace(goTo);
+  }, [goTo, router]);
 
   const threads = useMemo(
     () =>
@@ -81,9 +95,7 @@ export default function PhoneForum() {
         selectBoardThreads(forum.threads, { query: '', sourceFilter: 'all', tagKeys: tags, tagMatchMode: match, sortMode: sort, topFrame: frame, postsOnly: true }),
         forum.pins,
       ),
-    // `tags` is a new array each render; its words are what matter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [forum.threads, forum.pins, tags.join(','), match, sort, frame],
+    [forum.threads, forum.pins, tags, match, sort, frame],
   );
 
   /** The address with one word changed, every other word kept. */
@@ -104,7 +116,6 @@ export default function PhoneForum() {
     } catch {
       // It still sorts; it just forgets.
     }
-    setStoredSort(choice);
     go((words) => {
       words.set('sort', next);
       if (next === 'top') words.set('t', nextFrame);
