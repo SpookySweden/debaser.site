@@ -253,7 +253,7 @@ function typecheck() {
       // Same as `npm run typecheck`, incremental from this folder's own build-info file in the system temp folder;
       // called through node because this machine cannot spawn .cmd shims.
       fs.mkdirSync(path.dirname(TS_BUILD_INFO), { recursive: true });
-      execFileSync(process.execPath, [tsc, '--noEmit', '--incremental', '--tsBuildInfoFile', TS_BUILD_INFO], { cwd: ROOT, stdio: 'pipe', timeout: 170000 });
+      execFileSync(process.execPath, [tsc, '--noEmit', '--incremental', '--tsBuildInfoFile', TS_BUILD_INFO], { cwd: ROOT, stdio: 'pipe', timeout: Number(process.env.GUARD_TSC_TIMEOUT_MS) || 170000 });
       return { ok: true, out: '' };
     } catch (err) {
       // Ended at the time limit (or killed): not a run that exited by itself.
@@ -354,6 +354,11 @@ function stop(input) {
     }
   }
   if (result.ok) process.exit(0);
+  // Cut off at the time limit before a single error line: not judged, so nothing to fix and no send-back (Luke, 2026-12-02).
+  if (result.cutOff && errorsIn(result.out).length === 0) {
+    process.stdout.write(JSON.stringify({ systemMessage: 'Typecheck cut off at the time limit, not judged (SERVER was busy). npm run verify still checks it.' }));
+    process.exit(0);
+  }
 
   const errors = errorsIn(result.out);
   // An error line no file could be read from (a broken tsconfig, a missing type library) cannot be anyone else's.
