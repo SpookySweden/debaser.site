@@ -6,6 +6,33 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/** Luke's Anthropic API credit (R1202-09, 2026-12-02): $131.75, gone on 30 Dec 2026. A warning line past `warnAt`. */
+export const CLAUDE_CREDIT = { usd: 131.75, warnAt: 120, expires: '30 Dec 2026' };
+
+/** Cents for real money, four places for the fractions of a cent a single call costs. */
+export const dollars = (n) => `$${n > 0 && n < 0.1 ? n.toFixed(4) : n.toFixed(2)}`;
+
+/**
+ * The credit's lines for `npm run ask -- ledger`: dollars spent today (UTC) and in all, from the `usd` each Claude call
+ * wrote (the token counts times the price list in providers.mjs), and a WARNING line once more than `warnAt` is spent.
+ */
+export function claudeSpendLines(lines, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  let today = 0;
+  let total = 0;
+  let calls = 0;
+  for (const line of lines) {
+    const usd = Number(line.usd);
+    if (!(usd > 0)) continue;
+    calls += 1;
+    total += usd;
+    if (String(line.at).startsWith(day)) today += usd;
+  }
+  const out = [`  Claude credit: ${dollars(today)} today (UTC), ${dollars(total)} in all (${calls} calls), of $${CLAUDE_CREDIT.usd.toFixed(2)}; it ends ${CLAUDE_CREDIT.expires}`];
+  if (total > CLAUDE_CREDIT.warnAt) out.push(`  WARNING: more than $${CLAUDE_CREDIT.warnAt} of the credit is spent: ${dollars(Math.max(0, CLAUDE_CREDIT.usd - total))} left. Tell the coordinator.`);
+  return out;
+}
+
 export function defaultStateDir() {
   if (process.env.FM_HOME) return process.env.FM_HOME;
   if (existsSync('I:\\DEBASER')) return 'I:\\DEBASER\\free-models';

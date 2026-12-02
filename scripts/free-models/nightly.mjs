@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { claudeBatches } from './claude-batch.mjs';
 import { localProvider } from './providers.mjs';
 import { makeState } from './state.mjs';
 import { makeSwitchboard, ROOT } from './switchboard.mjs';
@@ -173,8 +174,83 @@ async function huntOne(board, root, run, name, log) {
 
 const files = (n) => `${n} changed file${n === 1 ? '' : 's'}`;
 
+/**
+ * R1202-09: the hunt through the Message Batches API (half price, Sonnet, the whole file beside the day's change so one
+ * request does what the local route's two looks do). Only the idle filler's own night turn uses it (`FM_CALLER=filler`,
+ * which it sets), and only while the credit's key is there; a hand run or a check keeps the local route.
+ */
+export const claudeBatchFor = (board, env = process.env) => (env.FM_CALLER === 'filler' && env.FM_CLAUDE_BATCH !== '0' ? claudeBatches({ state: board.state }) : null);
+
+const HUNT_SYSTEM = [
+  "You review one day's change to one file of a Next.js and Node project that is running live; the code type-checks.",
+  'List only bugs you can point to in the changed lines: what input or state makes what go wrong, one per line, at most three, each starting with a plain sentence (no headings, no numbering).',
+  'Check each against the whole file given after the change, and drop any that code a few lines away already guards against. If you are not sure of one, leave it out. If you see none, answer NONE. No fixes, no code.',
+].join('\n');
+const HUNT_ROOM = 60_000;
+
+/**
+ * One turn of the hunt by batch: submits the day's files once, and a later turn collects. `null` means "not by batch this
+ * turn" (nothing could be sent), and the local route takes the turn; otherwise what bugHunt returns.
+ */
+async function huntByBatch({ board, root, now, log, batch }) {
+  const dir = board.state.dir;
+  const today = turn(dir, 'bughunt', now);
+  const pending = today.kept.batch;
+  if (pending) {
+    let got;
+    try {
+      got = await batch.collect(pending.id);
+    } catch {
+      return false;
+    }
+    if (!got.done) return false;
+    let unread = pending.refused ?? 0;
+    for (const name of pending.names) {
+      const answer = got.results.get(name);
+      if (!answer?.ok) {
+        unread += 1;
+        continue;
+      }
+      const claims = linesOf(answer.text, 3).filter((line) => !GUESS.test(line));
+      addLines(dir, 'bughunt', claims.map((line) => (line.startsWith(name) ? line : `${name}: ${line}`)), now);
+    }
+    const notes = [];
+    if (unread) notes.push(`${files(unread)} could not be read by the night's batch.`);
+    if (pending.over) notes.push(`${files(pending.over)} more than one night reads: not looked at.`);
+    addLines(dir, 'bughunt', notes, now);
+    today.mark({ upto: pending.head });
+    return true;
+  }
+  if (!today.due || today.kept.run) return null;
+  const run = newRun(root, today.kept, log);
+  if (!run) return false;
+  const jobs = [];
+  for (const name of run.left) {
+    const diff = log(root, 'diff', '-U12', run.base, run.head, '--', name);
+    if (!diff) continue;
+    const whole = log(root, 'show', `${run.head}:${name}`) || '';
+    jobs.push({ id: name, kind: 'question', prompt: `File: ${name}\n\nTHE CHANGE:\n${diff.slice(0, HUNT_ROOM)}\n\nTHE WHOLE FILE AS IT IS NOW:\n${whole.slice(0, HUNT_ROOM)}` });
+  }
+  if (jobs.length === 0) {
+    today.mark({ upto: run.head });
+    return false;
+  }
+  try {
+    const sent = await batch.submit({ jobs, system: HUNT_SYSTEM, label: `bug hunt ${run.head.slice(0, 8)}` });
+    if (!sent.id) return null;
+    writeJson(join(dir, 'bughunt', 'done.json'), { ...today.kept, batch: { id: sent.id, head: run.head, names: jobs.filter((job) => !sent.refused.some((r) => r.id === job.id)).map((job) => job.id), refused: sent.refused.length, over: run.over } });
+    return true;
+  } catch {
+    return null;
+  }
+}
+
 /** One turn of the night's hunt: a few files, what is found listed as it goes. True when it read some. */
-export async function bugHunt({ board, root = ROOT, now = new Date(), log = git }) {
+export async function bugHunt({ board, root = ROOT, now = new Date(), log = git, batch = claudeBatchFor(board) }) {
+  if (batch && !batch.available()) {
+    const done = await huntByBatch({ board, root, now, log, batch });
+    if (done !== null) return done;
+  }
   const dir = board.state.dir;
   const today = turn(dir, 'bughunt', now);
   // A hunt that ran out of day is finished before a new one starts.

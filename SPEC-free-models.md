@@ -144,6 +144,32 @@ capable of coding etc". The command and its exit codes: `docs/commands.md`.
   machine (`node main.mjs`) set to restart whenever it stops. The wrapper does not run while one is up, and throws an
   answer away if one started during the run. None has been seen running.
 
+## The Claude rung (R1202-09, 2026-12-02)
+LUKE, 2026-12-02, to the coordinator: "use every single on of these credits and every other lane we have for full
+efficiency, complete every task assigned thus far." To "How should the lanes use it?": "weve used them many times before,
+find the single most efficient way to use them to speed up what we are doing". To "How fast should the credit be spent?":
+"As fast as useful". The credit: $131.75 of Anthropic API credit, gone on 30 Dec 2026, no payment method behind it. It
+pays direct API calls only, never a Claude Code session.
+- **The `claude` provider** (`providers.mjs`, key `ANTHROPIC_API_KEY` in `G:\DEBASER-HOST\site.env`, never anywhere else):
+  Haiku 5.5 reads and Sonnet 5.5 writes. It is last for reading kinds (explain, summarise, question: it answers only when
+  the free ones Skip, time out or refuse), first for `code` drafts, and first for `review`. No waiting, no retry loops: a
+  failure is a Skip and the next provider is asked. A refused key, an empty credit or a rate limit benches Claude for every
+  kind for as long as it says.
+- **Guard first.** Hosted like Gemini: only what the guard clears as outside-ok is sent; a prompt holding the key itself is
+  never sent; local-only kinds and the idle filler's own explain calls never reach Claude. A Skip says why in constant
+  words: an error's own text could hold the key.
+- **Refusals are Skips, not fallbacks.** The API's server-side refusal fallbacks bill at another model's rate (which would
+  misprice the ledger) and the Batch API rejects them; a refusal here is a Skip and the chain carries on.
+- **`review`** is Claude Sonnet first, Gemini behind it, and saved under `I:\DEBASER\sessions\reviews\`. Its own share is
+  not the ten a day Gemini's second looks have.
+- **Batches** (`claude-batch.mjs`): `npm run ask -- batch`, and the night bug hunt, which sends program-code diffs (nothing
+  else: failure logs, changelog and lore stay on the PC) for half price with the shared words cached for an hour. Submitted
+  once, collected on a later turn; answers are matched by `custom_id`, charged once.
+- **Dollars:** every Claude line in the ledger carries `usd` (token counts times the price list in `providers.mjs`, dated
+  2026-12-02; Haiku's cache-read price is an estimate, counted high). `npm run ask -- ledger` prints today and the total,
+  and a WARNING line past $120. No daily cap: only that line.
+- **Check:** `npm run checks -- --only check-claude-rung` (a stand-in client, a made-up key; no network).
+
 ## Build steps (each one committed, live and useful on its own)
 1. Switchboard + `local` + `ollama-cloud` providers, ledger, `npm run ask`, the secret/privacy guard with its checker
    (prove: a `.env` path and a planted fake key are refused; a `local-only` job never leaves).

@@ -243,3 +243,123 @@ export function ollamaCloudProvider({ key, base = 'https://ollama.com', stateDir
     },
   };
 }
+
+/*
+ * THE CLAUDE RUNG (R1202-09; Luke, 2026-12-02: "use every single one of these credits"): his Anthropic API credit,
+ * $131.75, gone on 30 Dec 2026. It pays for calls made here with the key, not for Claude Code sessions. It sits behind the
+ * free providers for reading (so it answers when they Skip, time out or decline: never a wait or a retry loop), first for
+ * drafts and reviews where quality matters. Haiku reads, Sonnet writes. The key lives in site.env and is read at the moment
+ * of a call: it is never held in a message, a ledger line, a file or an error.
+ */
+export const CLAUDE_MODELS = { read: 'claude-haiku-5-5', write: 'claude-sonnet-5-5' };
+export const CLAUDE_ENV_FILE = 'G:\\DEBASER-HOST\\site.env';
+/** The kinds of job that go to Sonnet; every other kind (explain, summarise, question) is a read for Haiku. */
+const WRITING = new Set(['code', 'review', 'gemini', 'plan']);
+export const claudeModelFor = (kind) => (WRITING.has(kind) ? CLAUDE_MODELS.write : CLAUDE_MODELS.read);
+/** How hard it thinks: a read stays cheap, a review gets the model's full care. Thinking tokens bill as output. */
+const effortFor = (kind) => (kind === 'review' || kind === 'gemini' || kind === 'plan' ? 'high' : kind === 'code' ? 'medium' : 'low');
+const maxTokensFor = (kind) => (WRITING.has(kind) ? 16_000 : 8_000);
+
+/** The model, answer room and thinking effort for a kind of job: shared by the one-by-one provider and the batches. */
+export const claudeParamsFor = (kind, models = CLAUDE_MODELS) => ({ model: WRITING.has(kind) ? models.write : models.read, max_tokens: maxTokensFor(kind), output_config: { effort: effortFor(kind) } });
+
+/**
+ * Dollars per million tokens, the Claude API skill's table of 2026-12-02. `cacheRead` is what a token read from the cache
+ * costs; a token written to it costs `cacheWrite`x the input price (1.25x for five minutes, 2x for an hour). Haiku's
+ * dearer rate is for prompts over `longFrom` tokens. Haiku's cache read is not in the table: counted at a tenth (dearer than
+ * the others' twentieth), so the ledger never under-counts.
+ */
+export const CLAUDE_PRICES = {
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, longFrom: 100_000, longInput: 0.5, longOutput: 2.5 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
+};
+
+/** Dollars for one answer's `usage`; a model with no price here is counted at the dearest, never at nothing. */
+export function claudeCost(model, usage = {}, { batch = false, cacheWrite = 1.25 } = {}) {
+  const price = CLAUDE_PRICES[model] ?? CLAUDE_PRICES['claude-opus-5-5'];
+  const plain = Number(usage.input_tokens) || 0;
+  const read = Number(usage.cache_read_input_tokens) || 0;
+  const wrote = Number(usage.cache_creation_input_tokens) || 0;
+  const long = price.longFrom !== undefined && plain + read + wrote > price.longFrom;
+  const input = long ? price.longInput : price.input;
+  const output = long ? price.longOutput : price.output;
+  const sum = plain * input + wrote * input * cacheWrite + read * price.cacheRead + (Number(usage.output_tokens) || 0) * output;
+  return (sum / 1e6) * (batch ? 0.5 : 1);
+}
+
+/** The ANTHROPIC_API_KEY line of site.env (the way leaguebot-advice-batch.mjs reads it), or ''. Never printed. */
+export function readClaudeKey(file = process.env.FM_CLAUDE_ENV || CLAUDE_ENV_FILE) {
+  try {
+    for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const match = /^\s*ANTHROPIC_API_KEY\s*=\s*(.*?)\s*$/.exec(line);
+      if (match) return match[1].replace(/^["']|["']$/g, '').trim();
+    }
+  } catch {
+    // no file: no key
+  }
+  return '';
+}
+
+/** The SDK's client, built only when a call is made. The address and the key are fixed here, so no environment variable redirects the key. */
+export async function claudeClient(key) {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  return new Anthropic({ apiKey: key, authToken: null, baseURL: 'https://api.anthropic.com', maxRetries: 0 });
+}
+
+/** What an SDK error means for the chain. Says nothing of the error's own words: they could carry the key. */
+export function claudeSkip(error, maxMs, signal) {
+  if (error instanceof Skip) return error;
+  if (signal?.aborted || error?.name === 'APIUserAbortError') return new Skip('called off: the other answered first');
+  if (error?.name === 'APIConnectionTimeoutError' || error?.name === 'TimeoutError') return new Skip(`no answer in ${Math.round(maxMs / 1000)} s`);
+  const status = Number(error?.status);
+  if (status === 401 || status === 403) return new Skip('the key was refused', 3600);
+  if (status === 402 || /credit balance|billing|payment/i.test(String(error?.message))) return new Skip('the credit is used up or not usable', 3600);
+  if (status === 429) return new Skip('rate limited', retryAfter({ headers: { get: (name) => error?.headers?.get?.(name) ?? null } }, 120));
+  if (status >= 500) return new Skip(`it answered ${status}`, 60);
+  if (Number.isFinite(status) && status > 0) return new Skip(`it answered ${status}`, status === 400 ? 0 : 60);
+  return new Skip('could not be reached', 60);
+}
+
+/** The text of an answer, or a Skip for a refusal or nothing. `max_tokens`: the words so far, said to be cut. */
+export function claudeText(response) {
+  if (response?.stop_reason === 'refusal') throw new Skip('it declined this one');
+  const text = (response?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text).join('').trim();
+  if (!text) throw new Skip('it answered nothing');
+  return response.stop_reason === 'max_tokens' ? `${text}\n\n[cut off at the answer limit]` : text;
+}
+
+/**
+ * `client`: a stand-in for the SDK's, for the check. `file`: the env file holding the key (site.env).
+ * Throws `Skip` for a refused key (an hour), a rate limit (as long as it says), an empty credit (an hour), a refusal,
+ * a timeout or a server in trouble; the chain carries on without it.
+ */
+export function claudeProvider({ file, client, models = CLAUDE_MODELS } = {}) {
+  const key = () => readClaudeKey(file);
+  return {
+    name: 'claude',
+    outside: true,
+    available: () => (key() ? null : 'no ANTHROPIC_API_KEY in site.env'),
+    async ask({ system, prompt, maxMs, signal, kind = 'question' }) {
+      const secret = key();
+      if (!secret) throw new Skip('no ANTHROPIC_API_KEY in site.env', 3600);
+      if (prompt.includes(secret) || system.includes(secret)) throw new Skip('the words held the key itself: not sent');
+      const params = claudeParamsFor(kind, models);
+      const { model } = params;
+      let response;
+      try {
+        const api = client ?? (await claudeClient(secret));
+        response = await api.messages.create(
+          { ...params, system, messages: [{ role: 'user', content: prompt }] },
+          { timeout: maxMs, maxRetries: 0, ...(signal ? { signal } : {}) },
+        );
+      } catch (error) {
+        throw claudeSkip(error, maxMs, signal);
+      }
+      const text = claudeText(response);
+      const usage = response.usage ?? {};
+      const tokensIn = (Number(usage.input_tokens) || 0) + (Number(usage.cache_read_input_tokens) || 0) + (Number(usage.cache_creation_input_tokens) || 0);
+      return { text, model, tokensIn, tokensOut: Number(usage.output_tokens) || 0, usd: claudeCost(model, usage) };
+    },
+  };
+}

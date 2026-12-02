@@ -7,12 +7,15 @@
  *   npm run ask -- status      who can answer now
  *   npm run ask -- ledger      what has been asked, and roughly what it saved
  *   npm run ask -- cloud-models    which of Ollama's hosted models the free plan answers (one tiny request each)
- *   npm run ask -- review HEAD~2..HEAD     Gemini's second opinion on a commit or range (program code only), or on a
+ *   npm run ask -- review HEAD~2..HEAD     A second opinion on a commit or range (program code only), or on a
  *   npm run ask -- review plan.md          plan written with no names, addresses, quoted words or database content.
- *                                          A draft: nothing is applied. Never blocks anything (R1201-17). Can take 4
- *                                          minutes: run it in the background, or give the command that long. With
- *                                          Google's own tool switched on (agy.mjs AGY_ROUTE, SERVER only) it is asked
- *                                          first and the whole can take 7.
+ *                                          Claude Sonnet first (Luke's API credit, about a cent a review, seconds), then
+ *                                          Gemini if Claude cannot. The answer is also saved under
+ *                                          I:\DEBASER\sessions\reviews (R1202-09): lanes run it before a push line.
+ *                                          A draft: nothing is applied. Never blocks anything (R1201-17). Gemini's route
+ *                                          can take 4 minutes (7 with Google's own tool, AGY_ROUTE, SERVER only).
+ *   npm run ask -- batch jobs.json [--wait]   bulk questions through the Message Batches API at half price: a list of
+ *   npm run ask -- batch-collect <id>         { "id", "kind", "prompt" }; answers later, charged once, in the ledger.
  *   npm run ask -- gemini question.md [commit|range]   a second opinion on a question you wrote (no names, lore, posts or
  *                                          database content), with a commit's program code when one is given (R1201-16).
  *                                          The same gate, route and time as review; SERVER only, one at a time; the answer
@@ -22,8 +25,10 @@
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
  * Exit: 0 answered, 3 no free model (carry on without it), 2 refused by the guard, 1 a mistake in the command.
  */
-import { existsSync, statSync } from 'node:fs';
-import { CHAINS, GEMINI_DIR, makeSwitchboard, Refused, reviewInput, secondOpinion, secondOpinionInput } from './switchboard.mjs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { claudeBatches } from './claude-batch.mjs';
+import { claudeSpendLines, dollars } from './state.mjs';
+import { CHAINS, GEMINI_DIR, makeSwitchboard, Refused, reviewInput, REVIEWS_DIR, saveReview, secondOpinion, secondOpinionInput } from './switchboard.mjs';
 
 const args = process.argv.slice(2);
 const kind = args.shift();
@@ -50,6 +55,8 @@ function ledger(board) {
   console.log(`Ledger: ${board.state.ledgerFile} (${lines.length} lines)`);
   for (const [name, row] of rows) console.log(`  ${name.padEnd(13)} ${row.answered}/${row.calls} answered (${row.today} calls today, UTC), ${Math.round(row.seconds)} s, about ${row.saved} Claude tokens saved`);
   console.log(`  refused by the guard: ${lines.filter((l) => l.why === 'refused by the guard').length}`);
+  // R1202-09: Luke's Anthropic credit, in dollars from the token counts and the price list in providers.mjs.
+  for (const line of claudeSpendLines(lines)) console.log(line);
 }
 
 function status(board) {
@@ -85,7 +92,53 @@ async function review(board) {
   console.log(`DRAFT second opinion from ${answer.model}${answer.provider === 'agy' ? " (Google's tool, on the AI Pro plan)" : ''}: nothing was changed, and nothing here is checked. Reproduce a point before acting on it.`);
   for (const t of answer.tried) console.log(`Passed over: ${t.provider === 'agy' ? "Google's tool" : t.provider}: ${t.why}`);
   console.log(input.what === 'plan' ? `Sent: the plan (${input.text.length} characters).` : `Sent: the diff of ${input.files.length} file(s): ${input.files.join(', ')}${input.left.length ? `. Left out: ${input.left.length} file(s).` : ''}`);
-  console.log(`\n${answer.text}\n\n[free model: ${answer.provider} ${answer.model}, ${answer.seconds} s]`);
+  // R1202-09: kept for the push lines and the coordinator, where a lane's own session does not have to.
+  const { file } = saveReview({ target, input, answer, dir: process.env.FM_REVIEWS_DIR || REVIEWS_DIR, caller: process.env.FM_CALLER ?? '' });
+  console.log(file ? `Saved: ${file}` : 'The answer could not be saved: it is only here.');
+  const paid = answer.provider === 'claude';
+  console.log(`\n${answer.text}\n\n[${paid ? "Luke's Claude credit" : 'free model'}: ${answer.provider} ${answer.model}, ${answer.seconds} s${answer.usd > 0 ? `, ${dollars(answer.usd)}` : ''}]`);
+}
+
+/** `batch <jobs.json> [--wait]`: [{ id, kind?, prompt }] or [{ id, question, text? }] through the Message Batches API (half price). */
+async function batchCommand(board) {
+  const file = args.shift();
+  if (!file || !existsSync(file)) {
+    console.log('Say which file: npm run ask -- batch <jobs.json> [--wait]  (a list of { "id", "kind": "question" or "code", "prompt" }). Only what may leave the house is sent.');
+    process.exitCode = 1;
+    return;
+  }
+  const wait = args.includes('--wait');
+  // A list of jobs, or { system, jobs }: `system` is the words every job shares, written once and cached.
+  const parsed = JSON.parse(readFileSync(file, 'utf8'));
+  const shared = Array.isArray(parsed) ? '' : String(parsed.system ?? '');
+  const jobs = (Array.isArray(parsed) ? parsed : parsed.jobs).map((job) => ({ id: String(job.id), kind: job.kind ?? 'question', prompt: job.prompt ?? [job.question, job.text].filter(Boolean).join('\n\n') }));
+  const batches = claudeBatches({ state: board.state });
+  if (batches.available()) {
+    console.log(`No batch: ${batches.available()}.`);
+    process.exitCode = 3;
+    return;
+  }
+  const sent = await batches.submit({ jobs, system: shared || 'You are a careful engineer. Answer briefly and concretely. Say "not sure" rather than guess.', label: file });
+  for (const r of sent.refused) console.log(`Not sent: ${r.id}: ${r.why}`);
+  if (!sent.id) {
+    process.exitCode = 2;
+    return;
+  }
+  console.log(`Batch ${sent.id}: ${sent.count} request(s) sent. Collect with: npm run ask -- batch-collect ${sent.id}`);
+  if (wait) await collectBatch(batches, sent.id, 20 * 60_000);
+}
+
+async function collectBatch(batches, id, waitMs = 0) {
+  const until = Date.now() + waitMs;
+  for (;;) {
+    const got = await batches.collect(id);
+    if (got.done) {
+      for (const [job, result] of got.results) console.log(`\n--- ${job}${result.ok ? '' : ` (no answer: ${result.why})`}${result.usd > 0 ? ` [${dollars(result.usd)}]` : ''}\n${result.text ?? ''}`);
+      return;
+    }
+    if (Date.now() >= until) return console.log(`Batch ${id} is still running (${JSON.stringify(got.counts ?? {})}). Ask again later: npm run ask -- batch-collect ${id}`);
+    await new Promise((done) => setTimeout(done, 15_000));
+  }
 }
 
 async function gemini(board) {
@@ -122,6 +175,8 @@ async function main() {
   const board = makeSwitchboard();
   if (kind === 'review') return review(board);
   if (kind === 'gemini') return gemini(board);
+  if (kind === 'batch') return batchCommand(board);
+  if (kind === 'batch-collect') return collectBatch(claudeBatches({ state: board.state }), args.shift());
   if (kind === 'status') return status(board);
   if (kind === 'ledger') return ledger(board);
   if (kind === 'cloud-models') {

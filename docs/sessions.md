@@ -116,6 +116,12 @@ The recipe is the `batch` skill; these are the rules behind it.
   coordinator. The free models read and draft under all of them. The report says which model each lane got.
 - **Review.** M and L cards get one `code-reviewer` (Opus, fresh context) on the diff before the push; its real
   findings are fixed in the same card. S cards rely on their check.
+- **Claude second opinion before a push line (R1202-09, Luke, 2026-12-02: "use every single one of these credits").**
+  Before sending the coordinator a push line for an M or L card, run `npm run ask -- review <commit or range>` (Claude
+  Sonnet on Luke's API credit, about a cent and a few seconds, saved to `I:\DEBASER\sessions\reviews\`) in place of
+  spawning a `code-reviewer` agent; reproduce each point it raises, fix the real ones, and put the file's path in the push
+  line. It is a draft and never blocks a push. Past $120 of the $131.75 credit `npm run ask -- ledger` prints a WARNING:
+  tell the coordinator.
 - **The night shift (Luke, 2026-11-30: "Yes, nightly when due (Recommended)").** While nobody works, the machines do
   what needs no judgement: the whole check suite on the gaming PC when a push made it due, the code map, the changelog
   and the bug hunt (`SPEC-free-models.md`). Results land in `I:\DEBASER\sessions\night\<date>.json` (and on
