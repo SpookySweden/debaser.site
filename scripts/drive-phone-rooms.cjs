@@ -292,6 +292,22 @@ async function waitForServer() {
       const wide = await phone.evaluate(() => document.documentElement.scrollWidth);
       ok('phone 390: the settings fit, nothing scrolls sideways', wide <= 390, `${wide}`);
       await phone.screenshot({ path: join(SHOTS, 'go-live.png') });
+
+      // 8. HISTORY's PLAY on a video (the coordinator's (B), 2026-12-02): your room at its phone address, never the window.
+      await phone.evaluate(() => {
+        const key = 'debaser.plays.mock.v1';
+        const kept = JSON.parse(window.localStorage.getItem(key) ?? '[]');
+        const at = new Date(Date.now() - 60000).toISOString();
+        kept.unshift({ id: 'drive-history-1', kind: 'video', ref: 'file:phone-room-1', title: 'PHONE ROOM ONE', maker: '', picture: null, how: 'yourself', whereLabel: 'FILES', whereHref: null, addedBy: null, addedByName: '', roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: at, stoppedAt: at, leftAtSeconds: 30, lengthSeconds: 180 });
+        window.localStorage.setItem(key, JSON.stringify(kept));
+      });
+      await phone.goto(`${BASE}/m/music?tab=history`, { waitUntil: 'domcontentloaded' });
+      const again = phone.locator('[data-history-log] button[aria-label^="Play "]').first();
+      const shown = await again.waitFor({ timeout: 20000 }).then(() => true, () => false);
+      if (shown) await again.click();
+      const went = shown && (await phone.waitForURL(/\/m\/room\//, { timeout: 20000 }).then(() => true, () => false));
+      ok('phone: HISTORY\'s PLAY on a video opens your own room at its phone address', went && new URL(phone.url()).pathname === `/m/room/${roomId}`, shown ? phone.url() : `no PLAY key on the HISTORY line: ${(await phone.locator('[data-music-body]').innerText().catch(() => '(no tab)')).replace(/\s+/g, ' ').slice(0, 400)}`);
+      ok('phone: and no desktop room window', (await phone.locator('[data-dock-window="stream"]').count()) === 0);
     }
   } catch (error) {
     ok('the drive ran to its end', false, String(error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error));

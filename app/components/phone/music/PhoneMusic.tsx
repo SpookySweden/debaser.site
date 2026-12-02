@@ -1,9 +1,10 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { explain } from '../../../lib/ui/explain';
 import { MUSIC_TABS, musicTabAddress, parseMusicTab, type MusicTab } from '../../../lib/phone/music/tabs';
+import { phoneRoomAddress } from '../../../lib/phone/rooms';
 import { HistoryLog } from '../../HistoryWindow';
 import PersonalLibrary from '../../PersonalLibrary';
 import QueuePlaylists from '../../QueuePlaylists';
@@ -16,10 +17,12 @@ import PhoneQueue from './PhoneQueue';
  * MY MUSIC on the phone (SPEC-android-app.md, step 5): NOW PLAYING, QUEUE, PLAYLISTS, RADI-OH, HISTORY, MY MUSIC and
  * FILES' AUDIO as tabs on one screen, the tab kept in the address. NOW PLAYING, QUEUE and FILES AUDIO are drawn for the
  * phone; PLAYLISTS, RADI-OH, HISTORY and MY MUSIC are the desktop windows' own insides (no window frame), which already
- * lay out for a narrow screen, so the two never drift apart.
+ * lay out for a narrow screen, so the two never drift apart. HISTORY's PLAY on a video, PLAY FROM HERE and JOIN go to the
+ * room's own phone address (`onRoom`), never the desktop's room window.
  */
 export default function PhoneMusic() {
   const params = useSearchParams();
+  const router = useRouter();
   const fromAddress = parseMusicTab(params.get('tab'));
   const [tab, setTab] = useState<MusicTab>(fromAddress);
   // A move to another /m/music address keeps this screen mounted (the music bar's title from QUEUE, a link to FILES
@@ -49,7 +52,7 @@ export default function PhoneMusic() {
         {tab === 'queue' ? <PhoneQueue /> : null}
         {tab === 'lists' ? <QueuePlaylists /> : null}
         {tab === 'radio' ? <RadioLoops /> : null}
-        {tab === 'history' ? <HistoryLog /> : null}
+        {tab === 'history' ? <HistoryLog onRoom={(roomId) => router.push(phoneRoomAddress(roomId))} /> : null}
         {tab === 'mine' ? <PersonalLibrary /> : null}
         {tab === 'files' ? <PhoneFilesAudio /> : null}
       </div>
