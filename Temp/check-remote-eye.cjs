@@ -83,11 +83,28 @@ try {
   fs.writeFileSync(path.join(TEST_HOME, 'off-pc'), 'test home\n');
   // The text from stdin (`type pc -`), the only form there is.
   const cli = (text) => spawnSync(process.execPath, [TOOL, 'type', 'pc', '-', '--session', 'TOOLING'], { input: text, encoding: 'utf8', env: { ...process.env, REMOTE_EYE_HOME: TEST_HOME, SCREENS_HEADLESS_KEY: '' }, timeout: 60000, windowsHide: true });
-  const runs = [cli(`${MARK}\n`), cli(`${MARK}\u00e9`)];
+  // Windows line ends in the middle count as Enter (a second opinion, 2026-12-01): OFF (4), not a refused letter (2).
+  const runs = [cli(`${MARK}\n`), cli(`${MARK}\u00e9`), cli(`${MARK}\r\nsecond line\r\n`)];
   // (coordinator ~20:35Z) The text on the command line, where heavy-step's ledger would keep it: refused, not repeated.
   const onLine = spawnSync(process.execPath, [TOOL, 'type', 'pc', `line-${MARK}`, '--session', 'TOOLING'], { encoding: 'utf8', env: { ...process.env, REMOTE_EYE_HOME: TEST_HOME, SCREENS_HEADLESS_KEY: '' }, timeout: 60000, windowsHide: true });
   fs.rmSync(path.join(TEST_HOME, 'off-pc'), { force: true });
-  same(runs.map((r) => [r.status, `${r.stdout}${r.stderr}`.includes(MARK)]), [[4, false], [2, false]], 'typing the marker from stdin: OFF (4) and a refused letter (2), the marker in neither output');
+  same(runs.map((r) => [r.status, `${r.stdout}${r.stderr}`.includes(MARK)]), [[4, false], [2, false], [4, false]], 'typing the marker from stdin: OFF (4), a refused letter (2), and Windows line ends mid-text OFF (4), the marker in no output');
+
+  /* ------------------------------------------------------------------ the lock: taken over only from a holder that is gone */
+  const lockFile = path.join(TEST_HOME, 'eye.lock');
+  const take = () => { try { return lastJson(child(`console.log(JSON.stringify(eye.takeLockAt(${JSON.stringify(lockFile)})));`).out); } catch { return 'threw'; } };
+  fs.writeFileSync(lockFile, '');
+  const freshEmpty = take();
+  const old = new Date(Date.now() - 60000);
+  fs.writeFileSync(lockFile, '');
+  fs.utimesSync(lockFile, old, old);
+  const staleEmpty = take();
+  fs.writeFileSync(lockFile, String(process.pid));
+  const liveHolder = take();
+  fs.rmSync(lockFile, { force: true });
+  const none = take();
+  fs.rmSync(lockFile, { force: true });
+  same([freshEmpty, staleEmpty, liveHolder, none], [false, true, false, true], 'the lock: an empty one just made is held, an old empty one is taken over, a live holder keeps it, none is free');
   same([onLine.status, /stdin only/.test(onLine.stdout), `${onLine.stdout}${onLine.stderr}`.includes(MARK)], [2, true, false], 'the marker on the command line: refused (2), "stdin only", the marker not repeated');
   const times = (file) => read(file).split(MARK).length - 1;
   same([times(realLog), times(path.join(TEST_HOME, 'actions.jsonl'))], [1, 1], "the marker is in neither log but for case 3's own log- line");

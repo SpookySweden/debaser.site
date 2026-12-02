@@ -106,7 +106,8 @@ function parse(argv) {
     if (rest.length !== 1 || rest[0] !== '-') usage('type takes its text from stdin only: type <device> - (the command line is kept in the ledger; what was given is not repeated here)');
     let given = '';
     try { given = fs.readFileSync(0, 'utf8'); } catch { given = ''; }
-    action.text = given.replace(/\r?\n$/, '').replace(/\\n/g, '\n');
+    // Windows line ends anywhere in the text count as one Enter, like a plain \n (a lone \r is still refused).
+    action.text = given.replace(/\r\n/g, '\n').replace(/\n$/, '').replace(/\\n/g, '\n');
     if (action.text.length === 0 || action.text.length > 500) usage('type takes 1 to 500 letters');
     action.strokes = strokesFor(action.text);
   }
@@ -182,22 +183,38 @@ function probeMatch(device) {
 }
 
 const LOCK = () => path.join(REAL, 'eye.lock');
-function takeLock() {
-  fs.mkdirSync(REAL, { recursive: true });
-  for (let tries = 0; tries < 2; tries += 1) {
+// A lock with no number in it yet may be another call that has just made it: it counts as held for this long.
+const FRESH_LOCK_MS = 10000;
+/** Take the lock at `file`: true when it is ours. A lock is taken over only when its holder is gone, never mid-write. */
+function takeLockAt(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  for (let tries = 0; tries < 3; tries += 1) {
     try {
-      fs.writeFileSync(LOCK(), String(process.pid), { flag: 'wx' });
+      fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
       return true;
     } catch {
-      const holder = Number(fs.readFileSync(LOCK(), 'utf8'));
-      let alive = false;
-      try { process.kill(holder, 0); alive = holder > 0; } catch { alive = false; }
-      if (alive) return false;
-      fs.rmSync(LOCK(), { force: true });
+      let text;
+      let made;
+      try {
+        text = fs.readFileSync(file, 'utf8').trim();
+        made = fs.statSync(file).mtimeMs;
+      } catch {
+        continue; // gone between the two steps: try to make it again
+      }
+      const holder = /^\d+$/.test(text) ? Number(text) : 0;
+      if (holder === 0) {
+        if (Date.now() - made < FRESH_LOCK_MS) return false;
+      } else {
+        let alive = false;
+        try { process.kill(holder, 0); alive = true; } catch (error) { alive = Boolean(error && error.code === 'EPERM'); }
+        if (alive) return false;
+      }
+      fs.rmSync(file, { force: true });
     }
   }
   return false;
 }
+const takeLock = () => takeLockAt(LOCK());
 const dropLock = () => {
   try { if (fs.readFileSync(LOCK(), 'utf8') === String(process.pid)) fs.rmSync(LOCK(), { force: true }); } catch { /* gone */ }
 };
@@ -301,11 +318,20 @@ async function main() {
     await send('keys', wire.releaseMessage()).catch(() => false);
     await sleep(300);
   };
-  const finish = async (code) => {
-    await letGo().catch(() => undefined);
-    if (browser) await browser.close().catch(() => undefined);
-    dropLock();
-    process.exit(code);
+  // Once only: the watcher, the 2-minute limit and the call itself can all reach here, and a second run while the first
+  // is still letting go would send the release twice and race the browser's closing.
+  let finishing = null;
+  const finish = (code) => {
+    if (finishing) return finishing;
+    finishing = (async () => {
+      clearInterval(watcher);
+      clearTimeout(watchdog);
+      await letGo().catch(() => undefined);
+      if (browser) await browser.close().catch(() => undefined);
+      dropLock();
+      process.exit(code);
+    })();
+    return finishing;
   };
   const watchdog = setTimeout(() => { console.log('remote-eye: TIME: 2 minutes passed; let go and closed'); finish(124); }, HARD_LIMIT_MS);
   const watcher = setInterval(() => {
@@ -351,7 +377,8 @@ async function main() {
 
     // CONTROL: ask for it, and act only once the PC says it is ours.
     const begin = Date.now();
-    while (!(await page.evaluate(() => window.__eye.keysOpen)) && Date.now() - begin < 5000) await sleep(50);
+    // Both channels: a move goes on 'pointer', which can open a moment after 'keys'.
+    while (!(await page.evaluate(() => window.__eye.keysOpen && window.__eye.pointer.readyState === 'open')) && Date.now() - begin < 5000) await sleep(50);
     await send('keys', wire.takeMessage());
     let verdict = null;
     while (verdict === null && Date.now() - begin < 6000) {
@@ -417,4 +444,4 @@ async function main() {
 
 if (require.main === module) main();
 // For Temp/check-remote-eye.cjs: what holds it, tested without a device, a site or a browser.
-module.exports = { REAL, offFiles, switchedOff, matchOn, logAction, actionRecord, parse, strokesFor };
+module.exports = { REAL, offFiles, switchedOff, matchOn, logAction, actionRecord, parse, strokesFor, takeLockAt, FRESH_LOCK_MS };
