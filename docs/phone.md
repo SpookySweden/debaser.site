@@ -78,8 +78,8 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   PHONE VIEW always, AUTOMATIC when the browser reports a phone and is not a bot. Forwarded (307, never cached, `Vary:
   User-Agent, Cookie, Sec-CH-UA-Mobile`) only from an address whose phone screen is BUILT: today the bare front door
   `/` (to `/m`), `/account` (to `/m/account`) and `/media` (to `/m/media`, only for the words in MEDIA's table
-  below). `/forum` and everything that opens over it (`?music=1`, `?search=1`...) stays the desktop page until the
-  phone board is built: forwarding it would lock a phone out. Each build step adds its address to `PHONE_FORWARDS` and
+  below). `/forum` since step 8a only as the plain board (FORUM below); everything that opens over it (`?music=1`,
+  `?search=1`...) stays the desktop page, so a phone is never locked out of it. Each build step adds its address to `PHONE_FORWARDS` and
   to proxy.ts's `matcher` (the parity check holds them equal).
 - **No cache rule may ever be put on `/`** (the coordinator, 2026-12-01) without first changing the computer's answer
   there: it is `307 /forum` with `Cache-Control: s-maxage=31536000` and no `Vary: User-Agent`, safe only because
@@ -111,12 +111,12 @@ router) and tests what it draws, including that every key carries its words for 
 
 | # | Feature | Step | Phone now | Mirrors (desktop drawing) |
 |---|---|---|---|---|
-| 1 | Forum board, threads, comments, tags | 8 | card | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
+| 1 | Forum board, threads, comments, tags | 8 | `/m/forum` (FEED), `/m/thread/<id>`, NEW POST as a sheet (step 8a) | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
 | 2 | SEARCH | 8 | card | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
 | 3 | COMMS | 8 | card | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
 | 4 | Letters | 8 | none yet | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
 | 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
-| 6 | Moderation | 8 | none yet | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
+| 6 | Moderation | 8 | REPORT: a sheet saying where to report from (step 8a; the form is 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
 | 8 | MY MUSIC, library, FILES audio | 5 | `/m/music`: MY MUSIC and FILES AUDIO tabs (step 5); uploading stays on the desktop | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
 | 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | 5 | `/m/music` tabs; QUEUE reorders by handles (step 5) | `QueueWindow.tsx`, `QueueHalf`, `QueuePlaylists` |
@@ -249,9 +249,9 @@ router) and tests what it draws, including that every key carries its words for 
   (`PhoneQueue.tsx`) and FILES AUDIO (`PhoneFilesAudio.tsx`: the catalogue's songs, PLAY and QUEUE, thirty a screen).
 - **The desktop's own insides** (no window frame; they already lay out for a narrow screen): PLAYLISTS is
   `QueuePlaylists`, RADI-OH `RadioLoops`, HISTORY `HistoryLog` (from `HistoryWindow.tsx`), MY MUSIC `PersonalLibrary`.
-  Not edited from this lane. Their keys are the desktop's size, smaller than the phone's 44 px; HISTORY's PLAY on a
-  video puts it in your room and opens the desktop's room window, which the phone does not draw (nothing shows on the
-  phone for it yet; see STREAM and ROOMS below).
+  Their keys are the desktop's size, smaller than the phone's 44 px. HISTORY takes one prop from the phone (`onRoom`,
+  the coordinator's (B), 2026-12-02): its PLAY on a video, PLAY FROM HERE and JOIN ROOM go to the room's phone address
+  instead of the desktop's room window (see STREAM and ROOMS below).
 - **QUEUE** is your own room's queue, the same copy the desktop's QUEUE window and the music bar read; in a live room,
   that room's. Each row still to play has a handle (≡: hold and drag; the arrow keys with a keyboard), ▲ ▼ and ×; the
   moves are the desktop's (`placeInQueue`, `moveInQueue`, the room's repository). A series that has started keeps
@@ -277,13 +277,41 @@ router) and tests what it draws, including that every key carries its words for 
   you are already in by opening its window on WHO CAN JOIN. The phone waits for your main room the same way, makes sure
   it is saved, leaves the room the desktop's own ask (`returnGoLiveAsk`, which `WatchRoom` takes as it is drawn) and opens
   the room's phone address: the room with its settings open on WHO CAN JOIN. No desktop file edited.
-- **HISTORY's PLAY on a video** (MY MUSIC) and MEDIA's WATCH IN A ROOM: not yet. HISTORY's PLAY is the desktop's own
-  component and opens the desktop room window itself (`playInMainRoom`), which the phone does not draw; how the phone
-  answers it waits on the coordinator.
+- **HISTORY's PLAY on a video** (MY MUSIC): puts it on in your room and goes to the room's phone address.
+  `playInMainRoom(source, title, startAt, { open: false })` (main-room-play.ts, the coordinator's (B), 2026-12-02) does
+  what the desktop's PLAY does without opening the room window and hands back the room's id; `HistoryLog`'s optional
+  `onRoom` (absent on the desktop: unchanged) hands it to the phone, which moves there. PLAY FROM HERE and JOIN ROOM in
+  a room's fold do the same. The desktop's "you are in somebody else's room" ask is not asked: it is asked only while
+  that room's window is on screen, and on the phone being in a room is being on its page, which HISTORY is not (you left
+  it as LEAVE leaves it for a viewer). `Temp/check-play-unopened.cjs` holds both paths; drive-phone-rooms step 8.
+  MEDIA's WATCH IN A ROOM on the phone: not yet.
 - **LEAVE:** your own main room is not left by it (it plays on, as when its window is folded on a computer); anybody
   else is asked about an unsaved canvas first, and a live room's host who hosts next.
 - **Not on the phone (desktop only for now, Q4's default):** SCREENS and REMOTE (sharing a screen or a device into a
   room). The picture's float key (PIP) does nothing on the phone: the picture already fills the screen.
+
+## FORUM (step 8a, `/m/forum`, `/m/thread/<id>`)
+- **The board** (`PhoneForum.tsx`): the FEED as one column, sorted as the desktop sorts it (`selectBoardThreads`, HOT
+  by default, pinned posts first) from the same store (`useForum`). Each row is the desktop's own `ForumThreadCard`,
+  closed: its title, credit strip, tags and the band of words. HOT / NEW / TOP (with its frames) and the tags are in the
+  address in the desktop's own words (`sort`, `t`, `tags`, `match`), so the top line's DESKTOP key carries them over.
+  20 rows, then MORE. GALLERY, STREAMS, ACTIVITY and the other sorts (BY TAG, MOST REPLIES, TITLE): desktop only for now.
+- **A post** (`PhoneThread.tsx`): a tap on a row's title opens `/m/thread/<id>` with the card open (the post, its
+  replies, REPLY and the reply box), marked read as the board marks it. Its title row does not fold it shut (the back
+  gesture leaves). A reply's own address, `#comment-<id>`, is scrolled to.
+- **+ NEW POST**: a sheet with the desktop's own form, `NewPostForm bare` (ASK 1, the coordinator's OK 2026-12-02: the
+  form without its window; absent, the desktop window as before). Filing a post opens it at its phone address.
+- **Phone links** (`app/lib/phone/phone-href.ts`, `PhoneLinks.tsx`): the desktop cards' links name desktop addresses;
+  a tap is caught on the way down (before the link's own handler, no desktop file edited) and goes to the phone screen:
+  `/forum#thread-x` to the post, `#comment-x` to its post at the reply, `#tag-x` to the board narrowed to it, and a
+  built place by the proxy's own rule. Another site, a new tab, a download, `#`, or a place with no phone screen yet is
+  left alone (its desktop page opens). `Temp/check-phone-href.cjs` holds the table.
+- **The window bridge** (`PhoneWindowBridge.tsx`, in the phone shell only): the desktop's windows are not drawn on /m,
+  so a slot a card sets there (REPORT) would wait for nobody. The bridge reads it and answers the phone's way: REPORT
+  opens a phone sheet that says where to report from for now (the form itself is step 8d).
+- **The forward:** `/forum` plain, `?view=feed`, `?tags=`/`?match=`, and `?sort=hot|new|top` with `?t=` go to `/m/forum`
+  on a phone; a shared `/forum#thread-x` keeps its `#` across the 307 and opens the post. Every window word (`music`,
+  `search`, `arcade`, `letter`, `reports`...), the other tabs and the other sorts stay on the desktop board.
 
 ## Drawings Luke makes (placeholders now; no art drawn by code)
 Each slot shows an empty dithered square until its file exists (`PhoneArtSlot.tsx`, which asks for the file only once
@@ -362,5 +390,19 @@ whenever the art registry should list them.
   box is on screen and nothing covers it; LEAVE goes back to STREAM; GO LIVE opens your room with its settings on WHO
   CAN JOIN, fitting 390; no desktop room window opens at any point. Red first (`--red`: the drive stops the phone tab
   hearing the room): the jump step fails, everything else passes.
+- HISTORY's PLAY, the coordinator's (B) (2026-12-02, `drive-phone-rooms.cjs --serve` step 8, 20 of 20): PLAY on a video
+  in MY MUSIC's HISTORY on the phone lands on `/m/room/<id>` with that video on, and no desktop room window opens. Red
+  first (`--red`): 19 of 20, step 8 alone failing. `Temp/check-play-unopened.cjs` (5 cases: the desktop's PLAY with no
+  option still files and opens the room window, `{ open: false }` files without opening and hands back the id) passes; red first (the desktop path's window opening removed) it fails on "the desktop PLAY opens your room window".
+- Step 8a FORUM (2026-12-02, `scripts/drive-phone-forum.cjs --serve`, run on the gaming PC, 9 of 9): the desktop
+  (1440 wide) `+ NEW POST` on `/forum` still opens the NEW POST window (a framed dialog in `<body>`, not the bare form);
+  a phone asking for `/forum` lands on `/m/forum` with 20 closed rows and MORE; a row opens `/m/thread/<id>` open and
+  BACK returns; a tag on a card narrows the board in place (`?tags=lore`, a chip, no page load); `+ NEW POST` is a
+  sheet with the bare form and filing opens the new post at its phone address; `[ + ATTACH ]` opens inside an open post
+  and the reply box stays on screen and uncovered with the keyboard up (390x420), FILE REPLY files it; `#thread-` and
+  `#comment-` links open the post (at the reply), `?music=1` stays the desktop board; REPORT on a card opens the phone
+  sheet and BACK closes it; no sideways scroll at 390 and 360, keys 44 px, no desktop window on `/m`. Red first
+  (`--red`: tag taps swallowed before the phone's catcher): step 4 fails ("no page load" false), the phone steps
+  otherwise pass. `Temp/check-phone-href.cjs` holds the link table; the forward in `check-phone-parity.cjs`.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

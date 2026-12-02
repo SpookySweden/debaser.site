@@ -120,7 +120,7 @@ Last updated 2026-12-01 (R1201-18).
 
 | # | Feature | Status |
 |---|---|---|
-| 1 | Forum board, threads, comments, tags | desktop page for now; step 8 |
+| 1 | Forum board, threads, comments, tags | `/m/forum` (the FEED), `/m/thread/<id>`, + NEW POST as a sheet (step 8a); GALLERY, STREAMS, ACTIVITY desktop for now |
 | 2 | SEARCH | desktop page for now; step 8 |
 | 3 | COMMS | desktop page for now; step 8 |
 | 4 | Letters | desktop page for now; step 8 |
@@ -128,7 +128,7 @@ Last updated 2026-12-01 (R1201-18).
 | 6 | Moderation | desktop page for now; step 8 |
 | 7 | Player bar, the one audio element | DONE (step 5): the mini-player, and NOW PLAYING on `/m/music` (scrub, back, play/pause, skip, LOOP, the heart, UP NEXT) |
 | 8 | MY MUSIC, library, FILES audio | DONE (step 5): the MY MUSIC and FILES AUDIO tabs; uploading stays on the desktop (R8) |
-| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | DONE (step 5): tabs of `/m/music`; QUEUE reorders by handles, ▲ ▼ and ×. HISTORY's PLAY on a video waits for ROOMS (step 6) |
+| 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | DONE (step 5): tabs of `/m/music`; QUEUE reorders by handles, ▲ ▼ and ×. HISTORY's PLAY on a video goes to your room's phone address (step 6, `onRoom`) |
 | 10 | Stream rooms, watch together | DONE (step 6): `/m/room/<id>` mounts the desktop's own `WatchRoom` and `RoomDoor`; JOIN never opens the desktop window |
 | 11 | STREAM page | DONE (step 6): `/m/stream`, the live rooms as cards from the desktop's own list, and GO LIVE (your room on WHO CAN JOIN); `/stream` and `?tab=live` forward |
 | 12 | SCREENS / REMOTE | Desktop only for now (Q4's default, "Desktop only for now (Recommended)") |
