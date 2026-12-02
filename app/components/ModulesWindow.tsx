@@ -158,8 +158,9 @@ export default function ModulesWindow() {
     if (status !== 'loading') void setModulesAccount(person);
   }, [person, status]);
 
-  if (!open) return null;
   const constitution = useWornConstitution();
+
+  if (!open) return null;
   const bar = moduleBarColour(themeId, constitution);
 
   return (
