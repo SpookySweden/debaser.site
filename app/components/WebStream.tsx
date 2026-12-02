@@ -2230,7 +2230,6 @@ ${item.description}` : item.title)} className="ml-1.5" />
                 ) : null}
                 {/* M9: `[ + LETTER│PLAYLIST ]`; in a GRID card the two apart, as the joined key is wider than the card. */}
                 {!reading ? <LetterPlaylistKey letter={{ kind: 'web', ref: item.id, title: item.title, picture: addresses.thumb ?? undefined }} playlist={playlistThing} apart={view === 'grid'} /> : null}
-                {/* DOWNLOAD (R1201-41): the platform's own file, signed-in members only; a press says plainly when it can't. */}
                 {!reading ? <WebDownloadKey item={item} /> : null}
                 <span className="flex items-center gap-1 empty:hidden">
                   {/* The bridges (Phase 5): the item's forum thread, now a small pen (M6). */}
