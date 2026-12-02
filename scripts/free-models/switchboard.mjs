@@ -98,8 +98,17 @@ const gitFolder = (dir, which) => {
   return out.status === 0 ? realpathSync.native(out.stdout.trim()) : null;
 };
 const isEnvName = (path) => /(^|[\\/])(\.env($|\.)|[^\\/]*\.env$)/i.test(path) && !/\.env\.example$/i.test(path);
-/** What of a diff a review may see: filler.mjs's mayGoOut (program code; no SQL, fixtures or mocks), and no drive scripts, which name accounts. */
-const reviewable = (path) => /^(app|scripts|extension|engine)\/.*\.(ts|tsx|js|mjs|cjs)$/.test(path) && !/(^|\/)(fixtures?\/|mock[-.])/.test(path) && !/^scripts\/drive-/.test(path);
+/**
+ * What of a diff a review may see: filler.mjs's mayGoOut (program code; no SQL, fixtures or mocks), and no drive scripts,
+ * which name accounts. Plus (the coordinator, 2026-12-02) the code every lane relies on: .claude/hooks, the scripts in
+ * .claude/skills and Temp/check-*, but not a live check, which signs in as the test accounts like a drive script.
+ */
+const reviewable = (path) =>
+  /^(app\/|scripts\/|extension\/|engine\/|\.claude\/(hooks|skills)\/|Temp\/check-[^/]*$)/.test(path) &&
+  /\.(ts|tsx|js|mjs|cjs)$/.test(path) &&
+  !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
+  !/^scripts\/drive-/.test(path) &&
+  !/^Temp\/check-[^/]*live/.test(path);
 
 /**
  * What a review would send (R1201-17): `target` is a plan file Claude wrote (.md or .txt), or a commit or range of this

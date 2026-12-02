@@ -97,6 +97,20 @@ const commit = (message, files) => {
   ok('an email address in the diff keeps it at home', /email/.test(refusedWhy({ target: `${clean}..${eight}` })), refusedWhy({ target: `${clean}..${eight}` }));
   const ten = commit('ten', { 'docs/only.md': 'words\n' });
   ok('a range with no program code sends nothing', /no program code/.test(refusedWhy({ target: `${nine}..${ten}` })));
+  // The coordinator, 2026-12-02: hooks, skills' scripts and Temp checks are code every lane relies on, so they are
+  // reviewed; a skill's .md is not, and a live check (it signs in as the test accounts, like a drive script) is not.
+  const hooks = commit('hooks', {
+    '.claude/hooks/guard.cjs': 'process.exit(1);\n',
+    '.claude/skills/brief/make.mjs': 'export const make = () => 2;\n',
+    '.claude/skills/brief/SKILL.md': '# words\n',
+    'Temp/check-thing.cjs': 'console.log("ok");\n',
+    'Temp/check-thing-live.cjs': 'console.log("signs in");\n',
+  });
+  const hooksWhy = refusedWhy({ target: `${ten}..${hooks}` });
+  const hooksDiff = hooksWhy ? null : make({ target: `${ten}..${hooks}` });
+  ok('a hooks-only range gets reviewed: hooks, skill scripts and Temp checks, not a skill .md or a live check',
+    hooksDiff && hooksDiff.files.join() === '.claude/hooks/guard.cjs,.claude/skills/brief/make.mjs,Temp/check-thing.cjs' && hooksDiff.left.join() === '.claude/skills/brief/SKILL.md,Temp/check-thing-live.cjs',
+    hooksWhy || JSON.stringify(hooksDiff && { files: hooksDiff.files, left: hooksDiff.left }));
   ok('something that looks like a git option is refused', refusedWhy({ target: '--output=x' }) !== '' && refusedWhy({ target: 'nonsense..more' }) !== '');
 
   const other = join(base, 'other');
