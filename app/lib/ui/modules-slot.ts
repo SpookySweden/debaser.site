@@ -105,7 +105,7 @@ export async function setModulesAccount(person: string | null): Promise<void> {
       return;
     }
     const held = choicesSlot.state();
-    if (Object.keys(held.on).length > 0 || Object.keys(held.colours).length > 0) await store().save(person, held);
+    if (Object.keys(held.on).length > 0 || Object.keys(held.colours).length > 0 || Object.keys(held.dock ?? {}).length > 0) await store().save(person, held);
   } catch {
     // The bar keeps the browser's copy; pressing something tries the account again and says if it fails.
   }

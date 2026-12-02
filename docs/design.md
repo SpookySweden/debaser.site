@@ -211,6 +211,21 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
     on the page is stepped past. The trail is this tab's memory, 100 steps long; after a reload the arrows are
     plain back and forward. A new step after an undo clears redo. `Temp/check-undo-trail.cjs`.
 
+## The dock (SPEC-dock.md, 2026-12-02)
+- One centred dock on the bottom edge of the desktop (`app/components/dock/Dock.tsx`), just above the music bar while it
+  is open. In a fixed order: OS · ROOM · PLAYER · MEDIA · FORUM · ACCOUNT · MODULES, then the extras ticked on in MODULES'
+  DOCK part, in the list's order (`app/lib/ui/dock.ts`). Any button but MODULES can be hidden; MODULES never, so the
+  ticks can always be reached. It replaced the corner shelf, the folded room key and the player's folded tile.
+- Each button is a chunky tile on one plate: a mark over its word. A tile whose window is open is `aria-pressed` and
+  wears a lit bar under it (not the THIS IS OPEN pill: the dock is a launcher, not a fold). Pressing a lit tile folds
+  its window.
+- The rise is Luke's bend of "nothing that carries a label moves" (his answer: "Centred dock. Buttons grow slightly
+  when pointed at."): the pointed tile rises and grows in two whole steps (`steps()`, no easing), read on the slot,
+  which never moves, so the pointer can't lose it. Keyboard focus rises it too. Transform only; none under reduced
+  motion. Its colour swap is the house hover.
+- The dock reserves its height (`--stream-box`, and `--music-top` while the bar is folded) so no window's foot or the
+  stream box stands under it. New bottom furniture joins the dock rather than standing beside it.
+
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES
 (LIQUID GLASS, DITHERED, BEVEL, PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC); the theme still picks the colours and the

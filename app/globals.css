@@ -457,7 +457,7 @@ html[data-seeing-full] .seeing :is([data-seeing-tabs], [data-seeing-tools-strip]
 }
 
 /* HIDE WINDOW (app/lib/ui/site-hidden.ts; Luke, 2026-11-16): while `<html>` carries the mark the site window is put away, so the
-   background shows, from the first paint. `[ ▲ WINDOW ]` above the player (CornerShelf.tsx) brings it back. */
+   background shows, from the first paint. The dock's OS button (dock/Dock.tsx) brings it back. */
 html[data-site-hidden='on'] [data-site-window='frame'] {
   display: none;
 }
@@ -2516,3 +2516,108 @@ img {
 }
 
 
+
+/* THE DOCK (SPEC-dock.md; Luke, 2026-12-02: "Centred dock", "Buttons grow slightly when pointed at"; app/components/dock/Dock.tsx).
+   One framed plate centred on the bottom edge holding a chunky tile per button: its mark over its word, in the accent ink like a
+   key, on the window's own colour, with a hard one-pixel-art foot under it (no soft shadow). Under the pointer the tile fills
+   with the accent ink as a key does, and rises a little in two whole frames, overshooting then settling: his "grow slightly",
+   stepped as everything here moves (design.md, Feel), and none of it under reduced motion. This bends "nothing that carries a
+   label moves under the pointer" by his word for this one place. The pointer is read on the slot, which never moves, so a tile
+   rising out from under it can't flicker. A lit bar under a tile says its window is open; it keeps its room when unlit. */
+/* Unseen, its space kept, until the page has woken and read this browser's set (Dock.tsx: no jump on load). */
+.dock:not([data-dock-settled]) {
+  visibility: hidden;
+}
+
+.dock-plate {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--spacing) * 1);
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5) calc(var(--spacing) * 0.5);
+  max-width: calc(100vw - 1rem);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dock-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--spacing) * 0.5);
+}
+
+.dock-tile {
+  --frame-line: var(--color-ink);
+  display: inline-flex;
+  min-width: 3.5rem;
+  min-height: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 0.5);
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  color: var(--color-accent-ink);
+  background-color: var(--color-sun-pale);
+  box-shadow: 0 var(--border-width-line) 0 0 var(--color-ink);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.dock-mark {
+  display: inline-grid;
+  min-height: 1.5rem;
+  place-items: center;
+  font-size: var(--text-title);
+}
+
+.dock-word {
+  font-size: var(--text-label);
+  letter-spacing: 0.02em;
+}
+
+.dock-slot:hover .dock-tile,
+.dock-tile:focus-visible {
+  background-color: var(--color-accent-ink);
+  color: var(--color-paper);
+}
+
+.dock-tile:focus-visible {
+  outline: var(--border-width-line) solid var(--color-focus-ring);
+  outline-offset: var(--border-width-line);
+}
+
+.dock-tile:active {
+  background-color: var(--color-bubble);
+  color: var(--color-ink-plate);
+}
+
+.dock-lit {
+  display: block;
+  width: 1.5rem;
+  height: calc(var(--border-width-line) * 3);
+  background-color: transparent;
+}
+
+.dock-lit[data-on='true'] {
+  background-color: var(--color-accent-ink);
+  box-shadow: 0 0 0 var(--border-width-line) var(--color-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock-slot:hover .dock-tile:not(:active),
+  .dock-tile:focus-visible:not(:active) {
+    animation: dock-rise 160ms steps(2, jump-none) 1 forwards;
+  }
+}
+
+@keyframes dock-rise {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-6px) scale(1.1);
+  }
+  100% {
+    transform: translateY(-4px) scale(1.06);
+  }
+}

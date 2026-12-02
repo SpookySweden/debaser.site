@@ -32,6 +32,7 @@ import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/
 import { setStreamBarTarget, showMusicOnBar, showsStream, showStreamOnBar, streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';
 import { subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../lib/watch/watch-window';
 import ArtMark from './ArtMark';
+import { dockPlayerAnchor } from '../lib/ui/dock-live';
 import GoLiveKey from './GoLiveKey';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import AboveAnchor from './AboveAnchor';
@@ -143,7 +144,8 @@ function getBarServerSnapshot(): BarSetting {
   return 'open';
 }
 
-function setBarOpen(next: boolean): void {
+/** Opens or folds the music bar; THE DOCK's PLAYER button presses it (SPEC-dock.md). Account-synced as `playerBar`. */
+export function setBarOpen(next: boolean): void {
   barSetting = next ? 'open' : 'closed';
 
   try {
@@ -157,13 +159,25 @@ function setBarOpen(next: boolean): void {
 }
 
 /**
- * Whether the player is folded to its small tile: the corner keys above it stand centred on the bottom edge then, and centred just above the bar
- * otherwise (CornerShelf.tsx). The same answer the player draws itself from.
+ * Whether the player is folded away to THE DOCK's PLAYER button: the dock stands on the bottom edge then, and just above the bar
+ * otherwise (dock/Dock.tsx). The same answer the player draws itself from.
  */
 export function usePlayerFolded(): boolean {
   const compact = useCompactViewport();
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   return setting === null ? compact : setting === 'closed';
+}
+
+/**
+ * What THE DOCK's PLAYER button shows (SPEC-dock.md, step 1; it was this player's folded tile): folded or open, and while a room
+ * is open whether the bar shows the stream (the button then reads STREAM with the TV and wiggles, as the tile did).
+ */
+export function usePlayerDock(): { folded: boolean; inRoom: boolean; streamOn: boolean } {
+  const folded = usePlayerFolded();
+  const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
+  const streamBar = useSyncExternalStore(subscribeToStreamBar, streamBarState, streamBarState);
+  const roomId = watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null;
+  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && showsStream(streamBar, roomId) };
 }
 
 export default function MusicPlayer() {
@@ -172,16 +186,13 @@ export default function MusicPlayer() {
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  /** The folded tile, which BARR's question sits over while the player is put away. */
-  const tile = useRef<HTMLSpanElement>(null);
   const pathname = usePathname();
   const router = useRouter();
 
   // What the listener chose, or - if they have never touched it - what this window wants:
   // showing in a wide one, folded away on a phone.
   const open = setting === null ? !compact : setting === 'open';
-  // The folded tile's top, for the folded stream's box above it (the bar and the card say their own).
-  useEdgeReserve(tile, '--music-top', !open);
+  // Folded, THE DOCK reserves `--music-top` (its top, for the folded stream's box above it); the bar and the card say their own.
 
   // While a room is open the bar is the stream's, until its TV key turns it back to the music (./WatchRoom.tsx
   // draws the stream's part into it; lib/watch/stream-bar.ts).
@@ -239,22 +250,9 @@ export default function MusicPlayer() {
       <>
       {/* LOVE BUZZ on arrival (Luke, 2026-11-16), whichever shape the player is in. */}
       <LoveBuzzOnArrival />
-      {/* Folded, the player is a window put away: a small framed tile on the desktop, its one key inside.
-          A bare bracket key would sit straight on the desktop, and Royal Blue on the bright theme's pink
-          desktop is under 3:1.
-          In a room it says STREAM with the TV mark and wiggles, as the bar's own TV key does. */}
-      <span ref={tile} className={`fixed bottom-2 left-2 z-50 frame bg-sun-pale p-0.5 ${roomId !== null ? 'animate-wiggle hover:animate-none' : ''}`} data-companion-avoid>
-        <BarrNotice anchor={tile} />
-        <button type="button" onClick={() => setBarOpen(true)} className={`${PLATE} inline-flex items-center gap-1`} {...explain(streamOn ? 'Opens the bar again, showing the stream you are in.' : 'Opens the music bar again along the foot of the screen.', 'The bar was folded down to this tile. What is playing keeps playing either way.')}>
-          {streamOn ? (
-            <>
-              [ <ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="TV" /> STREAM ]
-            </>
-          ) : (
-            `[ ♪ ${player.playing ? 'PLAYING' : 'PLAYER'} ]`
-          )}
-        </button>
-      </span>
+      {/* Folded, the player is put away to THE DOCK's PLAYER button (SPEC-dock.md, step 1; it was a framed tile in the corner):
+          BARR's question stands over that button, or over the dock while PLAYER is hidden. */}
+      <BarrNotice anchor={dockPlayerAnchor} />
       </>
     );
   }
@@ -378,7 +376,7 @@ function StreamStrip({ roomId, onHide, onSettings }: { roomId: string; onHide: (
             <ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />
           </button>
 
-          <button type="button" onClick={onHide} className={PLATE_HARDWARE} {...explain('Folds the bar down to a small tile in the corner.', 'For more room on screen. What is playing keeps playing; press the tile to have the bar back.')}>
+          <button type="button" onClick={onHide} className={PLATE_HARDWARE} {...explain('Folds the bar down to the PLAYER button on the dock.', 'For more room on screen. What is playing keeps playing; press PLAYER to have the bar back.')}>
             [ HIDE ]
           </button>
 
@@ -725,7 +723,7 @@ function DockedBar({ roomId, onHide, onSettings }: BarControls) {
               type="button"
               onClick={onHide}
               className={PLATE_HARDWARE}
-              {...explain('Folds the bar down to a small tile in the corner.', 'For more room on screen. What is playing keeps playing; press the tile to have the bar back.')}
+              {...explain('Folds the bar down to the PLAYER button on the dock.', 'For more room on screen. What is playing keeps playing; press PLAYER to have the bar back.')}
             >
               [ HIDE ]
             </button>

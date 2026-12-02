@@ -561,14 +561,14 @@ export const ART_SLOTS = [
   },
   {
     id: 'mark-globe',
-    label: 'SHELF: GLOBE',
+    label: 'DOCK: GLOBE',
     kind: 'mark',
     path: 'assets/icons/globe.png',
     shown: [[24, 24]],
     k: 2,
     fit: 'contain',
-    fallback: 'the key reads WINDOW (`CornerShelf`)',
-    brief: 'A little globe: the key centred above the player that brings back the site window after [ HIDE WINDOW ] put it away (R1201-33, Luke, 2026-12-01: "window being a globe icon").',
+    fallback: 'the dock\'s OS button shows its glyph (`dock/Dock.tsx`)',
+    brief: 'A little globe: the mark on the dock\'s OS button, which puts the site window away and brings it back (R1201-33, Luke, 2026-12-01: "window being a globe icon"; THE DOCK, 2026-12-02: "rename window to "os"").',
   },
   {
     id: 'mark-speaker',

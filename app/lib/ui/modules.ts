@@ -2,6 +2,7 @@ import { NAME_COLOURS } from '../profile/name-colours';
 import { contrastRatio } from './colour';
 import { DYES } from './themes';
 import type { Explanation } from './explain';
+import { parseDockChoices, type DockChoices } from './dock';
 
 /**
  * The modules: what the top bar's keys are called (Luke, 2026-11-06). Each person ticks which ones appear on their bar, and may give each one a colour its word
@@ -127,6 +128,8 @@ export const MODULE_EXPLAIN: Record<ModuleKey, Explanation> = {
 export type ModuleChoices = {
   on: Partial<Record<ModuleKey, boolean>>;
   colours: Partial<Record<ModuleKey, string>>;
+  /** THE DOCK's buttons hidden or ticked on (SPEC-dock.md, `./dock.ts`); absent until somebody changes one. Saved with the rest. */
+  dock?: DockChoices;
 };
 
 export const NO_CHOICES: ModuleChoices = { on: {}, colours: {} };
@@ -146,6 +149,9 @@ export function parseModuleChoices(stored: unknown): ModuleChoices {
       if (isModuleKey(key) && typeof value === 'string' && NAME_COLOURS.some((colour) => colour.id === value)) result.colours[key] = value;
     }
   }
+  // THE DOCK's ticks ride in the same saved choices (one small jsonb, `user_modules`), so no new table or column (SPEC-dock.md).
+  const dock = parseDockChoices((stored as { dock?: unknown }).dock);
+  if (Object.keys(dock).length > 0) result.dock = dock;
   return result;
 }
 

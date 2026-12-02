@@ -8,7 +8,7 @@ import { useCatalogue } from '../lib/media/catalogue';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { useNow } from '../lib/ui/use-now';
 import { PLATE, PLATE_MAIN } from '../lib/ui/controls';
-import { cornerSlot, noCornerSlot, SHELF_KEY, SHELF_MARK, subscribeToCornerSlot, TV_SRC } from '../lib/ui/corner-shelf';
+import { setDockRoomDoor, setDockRoomFolded } from '../lib/ui/dock-live';
 import { getWatchRepository } from '../lib/watch/repository';
 import { hostPosition, nextQueuePosition, roomIsLive, roomPrivacyLabel, roomShownName } from '../lib/watch/rules';
 import { streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';
@@ -28,7 +28,6 @@ import {
   watchFocusFromSearch,
   watchWindowState,
 } from '../lib/watch/watch-window';
-import ArtMark from './ArtMark';
 import PopoutWindow from './PopoutWindow';
 import { useAuth } from './AuthProvider';
 import { useRoomIdentity } from './use-room-identity';
@@ -389,53 +388,36 @@ const screenOn = () => floatingState().entry !== null;
 const noScreenOn = () => false;
 
 /**
- * The pop-up above the music bar (Luke's P2: "at any time you can click the pop up above the music player to open the
- * room window like usual"). It is there whenever your own room has something on, a song or a video, and it says what
- * it is: the TV key (R1201-33, Luke, 2026-12-01: "room being a tv icon"), ROOM until his TV is drawn. Pressing it opens the room window: the screen, the queue, who is here.
- * `folded`: the window is open but folded away (`[ _ ]` or `[ PIP ]`), and the same key brings it back (Luke, 2026-11-16:
- * "collapsing the room goes to a small button above the player like before, not PIP"). Folded, it is there even with
- * nothing on: a folded room always has its way back.
+ * Your own room's door (Luke's P2: "at any time you can click the pop up above the music player to open the room window like
+ * usual"): since THE DOCK (SPEC-dock.md, step 1) the dock's ROOM button is that door, always there. This tells it whether your
+ * room has something on, a song or a video, while its window is shut: the button then wears `data-own-room-door="shut"`,
+ * the hook the old key above the player wore. Draws nothing.
  */
-function OwnRoomDoor({ folded = false }: { folded?: boolean }) {
+function OwnRoomDoor() {
   const roomId = useSyncExternalStore(subscribeToOwnRoom, ownRoomIdNow, noOwnRoom);
   const { read } = useWatchRoom(roomId, { follow: false });
   const video = useSyncExternalStore(subscribeToFloating, screenOn, noScreenOn);
-  // On the corner shelf above the player (./CornerShelf.tsx), beside the globe key; the shelf keeps the page window's foot clear.
-  const shelf = useSyncExternalStore(subscribeToCornerSlot, cornerSlot, noCornerSlot);
-  const on = roomId !== null && (folded || video || (read !== undefined && read !== null && read.room.currentEntryId !== null));
+  const on = roomId !== null && (video || (read !== undefined && read !== null && read.room.currentEntryId !== null));
 
-  if (!on || roomId === null || shelf === null) return null;
-  const tip = folded ? 'BACK TO YOUR ROOM: THE SCREEN, THE QUEUE AND WHO IS HERE' : 'YOUR ROOM: THE SCREEN, THE QUEUE AND WHO IS HERE';
-
-  return createPortal(
-    <span className="frame bg-sun-pale p-0.5" data-own-room-door={folded ? 'folded' : 'shut'} data-companion-avoid>
-      <button type="button" onClick={() => (folded ? expandWatch() : openWatch({ kind: 'room', roomId }))} className={`${PLATE} ${SHELF_KEY}`} aria-label={tip} title={tip} {...explain('Opens your own room\'s window.', 'Your room is where what you play goes; it keeps playing while its window is shut.')}>
-        <ArtMark src={TV_SRC} size={SHELF_MARK} fallback="ROOM" />
-      </button>
-    </span>,
-    shelf,
-  );
+  useEffect(() => {
+    setDockRoomDoor(on ? 'shut' : null);
+    return () => setDockRoomDoor(null);
+  }, [on]);
+  return null;
 }
 
 /**
- * A live room folded away (`[ _ ]` or `[ PIP ]`): its key on the corner shelf above the player, as the folded tile was
- * before 2026-11-16 (Luke: "collapsing the room goes to a small button above the player like before, not PIP"). It says
- * what it is in words, and pressing it brings the room's window back where it was. The room plays on meanwhile.
+ * A room folded away (`[ _ ]` or `[ PIP ]`): the dock's ROOM button brings it back (Luke, 2026-11-16: "collapsing the room goes
+ * to a small button above the player like before, not PIP"; since SPEC-dock.md step 1 that button is on the dock). This hands
+ * it what the room is, in the words its window's badge says (LIVE, PRIVATE, BY LINK; ENDED once it has), and its name. The
+ * room plays on meanwhile. Draws nothing.
  */
 function FoldedRoomKey({ live, label, state }: { live: boolean; label: string; /** What the room is, as its window's badge says: LIVE, PRIVATE, BY LINK. */ state: string }) {
-  const shelf = useSyncExternalStore(subscribeToCornerSlot, cornerSlot, noCornerSlot);
-  if (shelf === null) return null;
-  const tip = live ? `BACK TO THE ROOM: ${label}` : `BACK TO THE ROOM (ENDED): ${label}`;
-  return createPortal(
-    <span className="frame bg-sun-pale p-0.5" data-room-shelf-key={live ? 'live' : 'ended'} data-companion-avoid>
-      <button type="button" onClick={expandWatch} className={`${PLATE} ${SHELF_KEY}`} aria-label={tip} title={tip} {...explain(live ? 'Opens the room window you folded away.' : 'Opens the room window again: this stream has ended.', 'The word beside the TV says how the room is doing.')}>
-        <ArtMark src={TV_SRC} size={SHELF_MARK} fallback="ROOM" />
-        {/* It said LIVE for a private room too; it says what the window's badge says. */}
-        <span>{live ? state : 'ENDED'}</span>
-      </button>
-    </span>,
-    shelf,
-  );
+  useEffect(() => {
+    setDockRoomFolded({ live, state, label });
+    return () => setDockRoomFolded(null);
+  }, [live, state, label]);
+  return null;
 }
 
 /**

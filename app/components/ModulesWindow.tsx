@@ -7,6 +7,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { inkOnNameColour } from '../lib/profile/name-colours';
 import { KEY_FOCUS } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { DOCK, dockIsOn, withDockTick, type DockDef } from '../lib/ui/dock';
 import { MODULE_EXPLAIN, MODULES, moduleColour, moduleIsOn, moduleSwatches, withColour, withTick, type ModuleDef } from '../lib/ui/modules';
 import {
   closeModulesWindow,
@@ -184,7 +185,8 @@ export default function ModulesWindow() {
             COULD NOT SAVE TO YOUR ACCOUNT. KEPT IN THIS BROWSER.
           </p>
         ) : null}
-        <Group>
+        <DockRow />
+        <Group title="TOP BAR">
           {MODULES.filter((module) => module.group === 'site').map((module) => (
             <ModuleRow key={module.key} module={module} bar={bar} />
           ))}
@@ -224,6 +226,46 @@ export default function ModulesWindow() {
         </section>
       </div>
     </DockWindow>
+  );
+}
+
+/**
+ * MODULES' ROW part (SPEC-dock.md; Luke, 2026-12-02: "Opens MODULES with a ROW part (Recommended)"): every button the dock can
+ * hold, each ticked on or off. The core six stand in their fixed order and can each be hidden; MODULES can't, being the way back
+ * here; the extras start off and stand after MODULES once ticked. Saved with the modules, to the account (`user_modules`).
+ */
+function DockRow() {
+  const choices = useSyncExternalStore(subscribeToModules, modulesState, serverModules);
+  const tick = (def: DockDef) => {
+    const on = dockIsOn(def, choices.dock);
+    return (
+      <li key={def.key} data-dock-row={def.key}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={on}
+          disabled={def.always === true}
+          onClick={() => setModuleChoices({ ...choices, dock: withDockTick(choices.dock, def, !on) })}
+          className={TICK}
+          {...explain(
+            def.always ? `${def.label} always stays on the dock: it is the way back to these ticks.` : on ? `Takes the ${def.label} button off the dock.` : `Puts a ${def.label} button on the dock.`,
+            `${def.what} Saved to your account.`,
+          )}
+        >
+          <span aria-hidden="true">{on ? '[ ✓ ]' : '[   ]'}</span>
+          <span>{def.label}</span>
+          {def.always ? <span className="text-label">ALWAYS</span> : null}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <section className="pb-2" data-dock-ticks>
+      <h3 className="text-sm font-bold text-ink">DOCK</h3>
+      <ul className="grid grid-cols-2 gap-x-2">{DOCK.filter((def) => def.core).map(tick)}</ul>
+      <h4 className="pt-1 text-label text-ink">MORE BUTTONS</h4>
+      <ul className="grid grid-cols-2 gap-x-2">{DOCK.filter((def) => !def.core).map(tick)}</ul>
+    </section>
   );
 }
 

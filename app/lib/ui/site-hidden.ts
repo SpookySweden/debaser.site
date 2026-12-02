@@ -1,7 +1,7 @@
 /**
  * The reader's choice to put the site window away, so the background shows (Luke, 2026-11-16: "a button to the left of the fill
- * window button that collapses the main site window"). `[ HIDE WINDOW ]` beside FILL WINDOW puts it away; the globe key in the
- * corner above the player (CornerShelf.tsx) brings it back. Remembered in this browser until it is brought back, on every page, the
+ * window button that collapses the main site window"). `[ HIDE WINDOW ]` beside FILL WINDOW puts it away; the
+ * dock's OS button (dock/Dock.tsx) brings it back. Remembered in this browser until it is brought back, on every page, the
  * same way FILL WINDOW is (./site-fill.ts): written on `<html>` as `data-site-hidden="on"` before the first paint, and the
  * stylesheet hides the window from that mark (globals.css), so a reload never flashes the window first.
  */

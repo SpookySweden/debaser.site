@@ -51,7 +51,7 @@ import BackdropThreads from './BackdropThreads';
 import BackdropSettingsWindow, { BackdropKey } from './components/BackdropSettingsWindow';
 import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
-import CornerShelf from './components/CornerShelf';
+import DockMount from './components/dock/DockMount';
 import DesktopOnly from './components/phone/DesktopOnly';
 import { themeBootScript } from './lib/ui/theme-slot';
 import { FACE_VARIABLES } from './theme/fonts';
@@ -155,8 +155,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <NotificationBalloon />
                       {/* ...and the player's bar sits over every page, docked to the bottom. */}
                       <MusicPlayer />
-                      {/* The keys above it: the room TV and the window globe (CornerShelf.tsx). */}
-                      <CornerShelf />
+                      {/* THE DOCK (SPEC-dock.md): OS, ROOM, PLAYER, MEDIA, FORUM, ACCOUNT, MODULES and the extras, centred above it. */}
+                      <DockMount />
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}
                       <Companion />
                       </DesktopOnly>

@@ -1,0 +1,286 @@
+'use client';
+
+import { usePathname, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
+import { musicAddressSpentByClose, musicScreenForHref, musicWindowState, subscribeToMusicWindow, toggleMusic } from '../../lib/audio/music-window';
+import { queueWindowState, queuesAddressSpentByClose, subscribeToQueueWindow, toggleQueues } from '../../lib/audio/queue-window';
+import { deskWindowState, subscribeToDeskWindow, toggleDesk } from '../../lib/desk/desk-window';
+import { arcadeAddressSpentByClose, arcadeWindowState, subscribeToArcadeWindow, toggleArcade } from '../../lib/games/arcade-window';
+import { historyAddressSpentByClose, historyWindowState, subscribeToHistoryWindow, toggleHistory } from '../../lib/history/history-window';
+import { searchWindowState, subscribeToSearchWindow, toggleSearch } from '../../lib/search/site-search';
+import { GLOBE_SRC, SHELF_MARK, TV_SRC } from '../../lib/ui/corner-shelf';
+import { dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
+import { dockPlayerAnchor, dockRoomServerState, dockRoomState, subscribeToDockRoom } from '../../lib/ui/dock-live';
+import { explain } from '../../lib/ui/explain';
+import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
+import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
+import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
+import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
+import { collapseWatch, expandWatch, openWatch, subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../../lib/watch/watch-window';
+import ArtMark from '../ArtMark';
+import { setBarOpen, usePlayerDock } from '../MusicPlayer';
+import { useMusicPlayer } from '../MusicPlayerProvider';
+import { SIDE_MUSIC } from '../SiteNav';
+
+/**
+ * THE DOCK (SPEC-dock.md; Luke, 2026-12-02: "the buttons along the bottom for room and window and player , rework the ui like
+ * this to be modular buttons, rename window to "os" and add a few more like media, forum, account, etc"; "Centred dock").
+ *
+ * One framed plate centred on the bottom edge of the desktop, just above the music bar while it is open (where the corner shelf
+ * stood), holding a chunky tile per button: OS · ROOM · PLAYER · MEDIA · FORUM · ACCOUNT · MODULES, then the extras ticked on in
+ * MODULES' ROW part (`app/lib/ui/dock.ts`). A tile is its mark over its word; it rises a little under the pointer (transform
+ * only, none under reduced motion), and a lit bar under it says its window is open, when pressing it again folds that window.
+ *
+ * It replaces three things (SPEC-dock.md, step 1): the corner shelf's WINDOW key (OS now, the same job: show or put away the
+ * site window), the room's keys above the player (ROOM: open your room, fold it, bring it back; they still hand their state
+ * over, `dock-live.ts`, and the tile wears their old `data-*` hooks), and the player's folded tile (PLAYER: open or fold the
+ * bar, PLAYING / STREAM kept). MEDIA, FORUM and ACCOUNT go to their pages in the site window until their own windows land
+ * (steps 4-6). Marks are glyphs, or Luke's drawings where a slot already has one waiting (the globe, the TV), until the
+ * pixel-block marks of step 2.
+ *
+ * The page window's foot keeps clear of it (`--stream-box`, ./SiteWindow.tsx) as it kept clear of the shelf, and with the bar
+ * folded it says how far up the player's place reaches (`--music-top`), so the folded stream's box stands above it.
+ */
+
+const no = () => false;
+const useOpen = (subscribe: (listener: () => void) => () => void, get: () => boolean) => useSyncExternalStore(subscribe, get, no);
+const arcadeOpen = () => arcadeWindowState().open;
+const musicOpen = () => musicWindowState().open;
+const queueOpen = () => queueWindowState().open;
+const historyOpen = () => historyWindowState().open;
+const deskOpen = () => deskWindowState().open;
+const searchOpen = () => searchWindowState().open;
+const ownRoomIdNow = () => ownRoomState().roomId;
+const noRoomId = () => null;
+
+/** The pages MEDIA, FORUM, ACCOUNT and the page extras go to, in the site window. */
+const PAGES: Partial<Record<DockKey, string>> = {
+  media: '/media',
+  forum: '/forum',
+  account: '/account',
+  comms: '/comms',
+  users: '/users',
+  files: '/files',
+  leaguebot: '/leaguebot',
+};
+
+const onPage = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+export default function Dock() {
+  const choices = useSyncExternalStore(subscribeToModules, modulesState, serverModules);
+  const hidden = useSyncExternalStore(subscribeToSiteHidden, siteHidden, siteHiddenOnServer);
+  const modulesOpen = useSyncExternalStore(subscribeToModulesWindow, modulesWindowOpen, serverModulesWindowOpen);
+  const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
+  const ownRoomId = useSyncExternalStore(subscribeToOwnRoom, ownRoomIdNow, noRoomId);
+  const room = useSyncExternalStore(subscribeToDockRoom, dockRoomState, dockRoomServerState);
+  const player = usePlayerDock();
+  const { playing } = useMusicPlayer();
+  const open = {
+    arcade: useOpen(subscribeToArcadeWindow, arcadeOpen),
+    music: useOpen(subscribeToMusicWindow, musicOpen),
+    queue: useOpen(subscribeToQueueWindow, queueOpen),
+    history: useOpen(subscribeToHistoryWindow, historyOpen),
+    desk: useOpen(subscribeToDeskWindow, deskOpen),
+    search: useOpen(subscribeToSearchWindow, searchOpen),
+  };
+  const pathname = usePathname();
+  const router = useRouter();
+  const dock = useRef<HTMLDivElement>(null);
+  const playerTile = useRef<HTMLButtonElement>(null);
+  useEdgeReserve(dock, '--stream-box', true);
+  // No jump on load (SPEC-dock.md, Fixed): the server can't know this browser's set, its folded bar or how high the bar
+  // stands, so the dock holds its place unseen (`visibility: hidden`, globals.css) until the page has woken and read them,
+  // then shows once, where it stays. Its space is reserved from the first paint by the script beside it (DockMount.tsx).
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setSettled(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEdgeReserve(dock, '--music-top', player.folded);
+
+  const shown = dockShown(choices.dock);
+  const showsPlayer = shown.some((def) => def.key === 'player');
+  // BARR's question while the bar is folded stands over PLAYER, or over the dock while PLAYER is hidden.
+  useLayoutEffect(() => {
+    dockPlayerAnchor.current = showsPlayer ? playerTile.current : dock.current;
+    return () => {
+      dockPlayerAnchor.current = null;
+    };
+  }, [showsPlayer]);
+
+  /** A window opened by an address spends it when the key shuts it (as the side panel's keys do), or it opens straight back. */
+  const pressShelf = useCallback(
+    (wasOpen: boolean, spentByClose: (search: string) => boolean, toggle: () => void) => {
+      const asked = window.location.search;
+      toggle();
+      if (wasOpen && spentByClose(asked)) router.replace(pathname);
+    },
+    [pathname, router],
+  );
+
+  const goTo = useCallback(
+    (href: string) => {
+      setSiteHidden(false);
+      if (!onPage(pathname, href)) router.push(href);
+    },
+    [pathname, router],
+  );
+
+  const roomOpen = watch.open && watch.focus?.kind === 'room';
+  const pressRoom = () => {
+    if (roomOpen && !watch.collapsed) collapseWatch();
+    else if (roomOpen) expandWatch();
+    else if (ownRoomId !== null) openWatch({ kind: 'room', roomId: ownRoomId });
+    // Nobody's room yet (a first visit before it is found): the rooms open now, on STREAM.
+    else goTo('/stream');
+  };
+
+  const press: Record<DockKey, () => void> = {
+    os: () => setSiteHidden(!hidden),
+    room: pressRoom,
+    player: () => setBarOpen(player.folded),
+    media: () => goTo('/media'),
+    forum: () => goTo('/forum'),
+    account: () => goTo('/account'),
+    modules: toggleModulesWindow,
+    comms: () => goTo('/comms'),
+    users: () => goTo('/users'),
+    files: () => goTo('/files'),
+    leaguebot: () => goTo('/leaguebot'),
+    arcade: () => pressShelf(arcadeWindowState().open, arcadeAddressSpentByClose, toggleArcade),
+    music: () => pressShelf(musicWindowState().open, musicAddressSpentByClose, () => toggleMusic(musicScreenForHref(SIDE_MUSIC.href))),
+    queue: () => pressShelf(queueWindowState().open, queuesAddressSpentByClose, () => toggleQueues()),
+    history: () => pressShelf(historyWindowState().open, historyAddressSpentByClose, toggleHistory),
+    // The DESK spends only `?desk=1` itself when it shuts (DeskWindow.tsx).
+    desk: () => pressShelf(deskWindowState().open, no, toggleDesk),
+    search: toggleSearch,
+  };
+
+  const lit = (key: DockKey): boolean => {
+    if (key === 'os') return !hidden;
+    if (key === 'room') return roomOpen && !watch.collapsed;
+    if (key === 'player') return !player.folded;
+    if (key === 'modules') return modulesOpen;
+    if (key in open) return open[key as keyof typeof open];
+    const href = PAGES[key];
+    return href !== undefined && !hidden && onPage(pathname, href);
+  };
+
+  return (
+    <div
+      ref={dock}
+      className="dock fixed z-float -translate-x-1/2"
+      style={{ bottom: player.folded ? '0.5rem' : 'calc(var(--music-top, 0px) + 0.5rem)', left: '50%' }}
+      // `data-corner-shelf`: the shelf's old hook, kept for the drives that look for where the keys above the player stand.
+      data-dock
+      data-dock-settled={settled ? '' : undefined}
+      data-corner-shelf={player.folded ? 'edge' : 'bar'}
+      data-companion-avoid
+    >
+      {/* `data-surface`: a CONSTITUTION's material reaches the plate as it reaches a window (app/theme/constitution.css). */}
+      <nav aria-label="DOCK" data-surface="window" className="dock-plate frame bg-sun-pale">
+        {shown.map((def) => {
+          const on = lit(def.key);
+          if (def.key === 'room') {
+            const folded = watch.collapsed ? room.folded : null;
+            const word = folded === null ? null : folded.live ? folded.state : 'ENDED';
+            const tip = folded !== null ? `ROOM: BACK TO THE ROOM${folded.live ? '' : ' (ENDED)'}: ${folded.label}` : 'ROOM: YOUR ROOM, THE SCREEN, THE QUEUE AND WHO IS HERE';
+            return (
+              <Tile
+                key={def.key}
+                def={def}
+                on={on}
+                onPress={press.room}
+                name={tip}
+                hook={folded !== null ? { 'data-room-shelf-key': folded.live ? 'live' : 'ended' } : room.door !== null && !roomOpen ? { 'data-own-room-door': room.door } : {}}
+                mark={<ArtMark src={TV_SRC} size={SHELF_MARK} fallback={def.glyph} />}
+                note={word}
+              />
+            );
+          }
+          if (def.key === 'os') {
+            return (
+              <Tile
+                key={def.key}
+                def={def}
+                on={on}
+                onPress={press.os}
+                name={hidden ? 'OS: BRING BACK THE SITE WINDOW' : 'OS: PUT THE SITE WINDOW AWAY'}
+                // `data-restore-window`: the globe key's hook, while the window is away.
+                hook={hidden ? { 'data-restore-window': '' } : {}}
+                mark={<ArtMark src={GLOBE_SRC} size={SHELF_MARK} fallback={def.glyph} />}
+              />
+            );
+          }
+          if (def.key === 'player') {
+            const word = player.folded ? (player.streamOn ? 'STREAM' : playing ? 'PLAYING' : null) : null;
+            return (
+              <Tile
+                key={def.key}
+                def={def}
+                on={on}
+                onPress={press.player}
+                name={player.folded ? `PLAYER: OPEN THE ${player.streamOn ? 'STREAM' : 'MUSIC'} BAR` : 'PLAYER: FOLD THE BAR AWAY'}
+                tileRef={playerTile}
+                // In a room the folded player wiggles, as its tile did, until pointed at.
+                wiggle={player.folded && player.inRoom}
+                mark={player.streamOn ? <ArtMark src={TV_SRC} size={SHELF_MARK} fallback={def.glyph} /> : def.glyph}
+                note={word}
+              />
+            );
+          }
+          return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={def.glyph} />;
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function Tile({
+  def,
+  on,
+  onPress,
+  name,
+  mark,
+  note = null,
+  hook = {},
+  tileRef,
+  wiggle = false,
+}: {
+  def: DockDef;
+  on: boolean;
+  onPress: () => void;
+  /** Its accessible name: the full word first, then what a press does where that says more. */
+  name: string;
+  mark: ReactNode;
+  /** A second word under the label: PLAYING, STREAM, LIVE... */
+  note?: string | null;
+  /** The old keys' `data-*` hooks, on the wrapper as they were. */
+  hook?: Record<string, string>;
+  tileRef?: Ref<HTMLButtonElement>;
+  wiggle?: boolean;
+}) {
+  return (
+    <span className="dock-slot" data-dock-slot={def.key} {...hook}>
+      <button
+        ref={tileRef}
+        type="button"
+        onClick={onPress}
+        aria-label={name}
+        aria-pressed={on}
+        title={name}
+        data-dock-key={def.key}
+        className={`dock-tile frame${wiggle ? ' animate-wiggle hover:animate-none' : ''}`}
+        {...explain(def.what, on ? 'Its window is open now: pressing it again folds it away.' : 'The buttons on this dock are chosen in MODULES, under DOCK.')}
+      >
+        <span aria-hidden="true" className="dock-mark">
+          {mark}
+        </span>
+        <span aria-hidden="true" className="dock-word">
+          {note ?? def.label}
+        </span>
+      </button>
+      <span aria-hidden="true" className="dock-lit" data-on={on ? 'true' : undefined} />
+    </span>
+  );
+}
