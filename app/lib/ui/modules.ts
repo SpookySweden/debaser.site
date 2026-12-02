@@ -215,8 +215,10 @@ export type ModuleMark = { word: string; swipe: string };
  * constant and ... it neatly and artistically becomes just a little bit highlighter"). The stroke is a pale tint of the colour on
  * the bar. The word must read both on the bar and on its own stroke (4.5:1): where the colour as picked cannot, the word is stepped
  * towards white on a dark bar, or black on a bright one, a tenth at a time until it does. Same hue, same idea, readable.
+ *
+ * `also`: other shades the bar takes (LIQUID GLASS lets the background through, `glassBars`); the stroke must still be seen on each.
  */
-export function moduleMarkFrom(ink: string, tint: string, bar: string): ModuleMark {
+export function moduleMarkFrom(ink: string, tint: string, bar: string, also: readonly string[] = []): ModuleMark {
   const swipe = mixHex(bar, tint, SWIPE_SHARE);
   const far = contrastRatio(DYES.white, bar) >= contrastRatio(DYES.black, bar) ? DYES.white : DYES.black;
   const reads = (word: string) => contrastRatio(word, bar) >= READABLE && contrastRatio(word, swipe) >= READABLE;
@@ -228,8 +230,9 @@ export function moduleMarkFrom(ink: string, tint: string, bar: string): ModuleMa
   const near = far === DYES.white ? DYES.black : DYES.white;
   const awayFrom = (shown: string, from: string) => {
     let stroke = from;
-    if (contrastRatio(shown, stroke) >= READABLE) return stroke;
-    for (let step = 1; step <= 10 && (contrastRatio(shown, stroke) < READABLE || contrastRatio(stroke, bar) < STANDS_OFF); step += 1) {
+    const seen = (on: readonly string[]) => on.every((shade) => contrastRatio(stroke, shade) >= STANDS_OFF);
+    if (contrastRatio(shown, stroke) >= READABLE && seen(also)) return stroke;
+    for (let step = 1; step <= 10 && (contrastRatio(shown, stroke) < READABLE || !seen([bar, ...also])); step += 1) {
       stroke = mixHex(from, near, step / 10);
     }
     return stroke;
@@ -251,11 +254,11 @@ export function moduleMarkFrom(ink: string, tint: string, bar: string): ModuleMa
  * cannot be read as a word on this bar (Emerald on the bright theme's Flavine) still shows: the stroke is its tint, and the word is
  * the same colour stepped darker or lighter until it reads. So a pick made on one theme is never lost on another.
  */
-export function moduleMark(colourId: string | undefined, bar: string): ModuleMark | null {
+export function moduleMark(colourId: string | undefined, bar: string, also: readonly string[] = []): ModuleMark | null {
   const swatch = NAME_COLOURS.find((colour) => colour.id === colourId);
   if (swatch === undefined) return null;
   const ink = moduleInk(colourId, bar) ?? (contrastRatio(swatch.hex, bar) >= contrastRatio(swatch.dark, bar) ? swatch.hex : swatch.dark);
-  return moduleMarkFrom(ink, ink, bar);
+  return moduleMarkFrom(ink, ink, bar, also);
 }
 
 /**

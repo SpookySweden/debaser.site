@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { moduleBarColour, useWornConstitution, WipTag } from './ModulesWindow';
+import { glassBars } from '../lib/ui/glass';
 import SiteArrows from './SiteArrows';
 import { MODULE_EXPLAIN, MODULES, moduleColour, moduleHoverInk, moduleIsOn, moduleMark } from '../lib/ui/modules';
 import {
@@ -290,7 +291,7 @@ function pageWordRules(key: string, colourId: string): string {
     // <html>, works the word out against the glass at its worst (`moduleBarColour`, R1201-34). Its selector is the more
     // specific, so it wins there.
     for (const [constitution, on] of [[undefined, ''], ['glass', '[data-constitution="glass"]']] as const) {
-      const mark = moduleMark(colourId, moduleBarColour(theme.id, constitution));
+      const mark = moduleMark(colourId, moduleBarColour(theme.id, constitution), constitution === 'glass' ? glassBars(theme.id).slice(1) : []);
       if (mark === null) return '';
       const look = `--module-ink:${mark.word};--module-word:${mark.word};--module-swipe:${mark.swipe}`;
       byLook.set(look, [...(byLook.get(look) ?? []), `:root[data-theme="${theme.id}"]${on} .module-on[data-module="${key}"]`]);

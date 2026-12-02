@@ -41,10 +41,21 @@ export const GLASS_SHEEN = 8;
  * side of the glass from it, which `moduleMarkFrom` makes sure of (it steps the word away from the bar).
  */
 export function glassBar(themeId: string): string {
+  return glassBars(themeId)[0];
+}
+
+/**
+ * Every shade the top bar takes under LIQUID GLASS: the glass over black and over white, each with the sheen and without (the
+ * sheen fades down the window, so the bar sees some of it). The worst one for a word comes first (`glassBar`); the rest are
+ * what a module's highlighter stroke must still be seen on.
+ */
+export function glassBars(themeId: string): string[] {
   const theme = THEMES.find((each) => each.id === themeId) ?? THEMES[0];
   const tint = theme.tokens['sun-pale'];
   const fill = (GLASS_FILL[theme.id] ?? GLASS_FILL_BASE) / 100;
   const light = contrastRatio(DYES.black, tint) >= contrastRatio(DYES.white, tint);
   // `mixHex(a, b, share)` is `share` of b over a: the glass is `fill` of the tint over what is behind.
-  return light ? mixHex(DYES.black, tint, fill) : mixHex(mixHex(DYES.white, tint, fill), DYES.white, GLASS_SHEEN / 100);
+  const [overBlack, overWhite] = [DYES.black, DYES.white].map((behind) => mixHex(behind, tint, fill));
+  const sheen = (glass: string) => mixHex(glass, DYES.white, GLASS_SHEEN / 100);
+  return light ? [overBlack, sheen(overBlack), overWhite, sheen(overWhite)] : [sheen(overWhite), overWhite, sheen(overBlack), overBlack];
 }
