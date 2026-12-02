@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { moduleBarColour, WipTag } from './ModulesWindow';
+import { moduleBarColour, useWornConstitution, WipTag } from './ModulesWindow';
 import SiteArrows from './SiteArrows';
 import { MODULE_EXPLAIN, MODULES, moduleColour, moduleHoverInk, moduleIsOn, moduleMark } from '../lib/ui/modules';
 import {
@@ -286,10 +286,15 @@ function wordClass(isActive: boolean): string {
 function pageWordRules(key: string, colourId: string): string {
   const byLook = new Map<string, string[]>();
   for (const theme of THEMES) {
-    const mark = moduleMark(colourId, theme.tokens['sun-pale']);
-    if (mark === null) return '';
-    const look = `--module-ink:${mark.word};--module-word:${mark.word};--module-swipe:${mark.swipe}`;
-    byLook.set(look, [...(byLook.get(look) ?? []), `:root[data-theme="${theme.id}"] .module-on[data-module="${key}"]`]);
+    // Under LIQUID GLASS the bar is see-through: a second rule, keyed on the constitution the boot script has also put on
+    // <html>, works the word out against the glass at its worst (`moduleBarColour`, R1201-34). Its selector is the more
+    // specific, so it wins there.
+    for (const [constitution, on] of [[undefined, ''], ['glass', '[data-constitution="glass"]']] as const) {
+      const mark = moduleMark(colourId, moduleBarColour(theme.id, constitution));
+      if (mark === null) return '';
+      const look = `--module-ink:${mark.word};--module-word:${mark.word};--module-swipe:${mark.swipe}`;
+      byLook.set(look, [...(byLook.get(look) ?? []), `:root[data-theme="${theme.id}"]${on} .module-on[data-module="${key}"]`]);
+    }
   }
   return [...byLook].map(([look, selectors]) => `${selectors.join(',')}{${look}}`).join('');
 }
@@ -299,7 +304,8 @@ export default function SiteNav({ active, endKey }: { active?: NavKey; /** A key
   const choices = useSyncExternalStore(subscribeToModules, modulesState, serverModules);
   const listOpen = useSyncExternalStore(subscribeToModulesWindow, modulesWindowOpen, serverModulesWindowOpen);
   const { id: themeId } = useSyncExternalStore(subscribeToTheme, themeState, themeState);
-  const bar = moduleBarColour(themeId);
+  const constitution = useWornConstitution();
+  const bar = moduleBarColour(themeId, constitution);
   // Selected: the word's colour and its stroke, worked out for every theme's bar so the word reads on both (`pageWordRules`). With no
   // colour picked (or no page of the bar's) there are no rules and the stylesheet's own pair stands.
   const current = MODULES.find((module) => module.key === active && module.href !== null && moduleIsOn(module, choices));

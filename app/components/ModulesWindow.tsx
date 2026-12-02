@@ -23,6 +23,14 @@ import {
   subscribeToModulesWindow,
 } from '../lib/ui/modules-slot';
 import { subscribeToTheme, themeState, THEMES } from '../lib/ui/theme-slot';
+import {
+  constitutionFallback,
+  constitutionState,
+  subscribeToConstitution,
+  subscribeToConstitutionFallback,
+  type ConstitutionId,
+} from '../lib/ui/constitution-slot';
+import { glassBar } from '../lib/ui/glass';
 import { useAuth } from './AuthProvider';
 import DockWindow from './DockWindow';
 import { useModeration } from './ModerationProvider';
@@ -40,9 +48,20 @@ export function WipTag() {
   );
 }
 
-/** The bar's fill on the theme in use: what a colour is read against. */
-export function moduleBarColour(themeId: string): string {
+/**
+ * The bar's fill on the theme in use: what a colour is read against. Under LIQUID GLASS the bar is see-through, so it is the
+ * glass at its worst (`glassBar`, R1201-34): a module's colour then reads whatever background is behind.
+ */
+export function moduleBarColour(themeId: string, constitution?: ConstitutionId): string {
+  if (constitution === 'glass') return glassBar(themeId);
   return (THEMES.find((theme) => theme.id === themeId) ?? THEMES[0]).tokens['sun-pale'];
+}
+
+/** The constitution the page wears now (the choice, or ORIGINAL where this browser can't wear it), for `moduleBarColour`. */
+export function useWornConstitution(): ConstitutionId {
+  const { id } = useSyncExternalStore(subscribeToConstitution, constitutionState, constitutionState);
+  const fallback = useSyncExternalStore(subscribeToConstitutionFallback, constitutionFallback, () => null);
+  return fallback === null ? id : 'original';
 }
 
 function ModuleRow({ module, bar }: { module: ModuleDef; bar: string }) {
@@ -140,7 +159,8 @@ export default function ModulesWindow() {
   }, [person, status]);
 
   if (!open) return null;
-  const bar = moduleBarColour(themeId);
+  const constitution = useWornConstitution();
+  const bar = moduleBarColour(themeId, constitution);
 
   return (
     // Full height (Luke, 2026-11-17: "make sure the modulos window opens to full height on the screen"): `tall` opens it as tall

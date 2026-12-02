@@ -12,7 +12,7 @@
  *   4. the setting sits directly above THEME in PREFERENCES, offers every constitution, and its boot script is in <head>.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/ui/constitution-slot.ts app/lib/settings/settings-bus.ts app/lib/ui/themes.ts app/lib/ui/colour.ts app/components/SpecimenConstitutions.tsx --rootDir app --outDir Temp/constitution-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/ui/constitution-slot.ts app/lib/settings/settings-bus.ts app/lib/ui/themes.ts app/lib/ui/colour.ts app/lib/ui/glass.ts app/components/SpecimenConstitutions.tsx --rootDir app --outDir Temp/constitution-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -307,6 +307,7 @@ install();
   // behind. A theme added later is held here too; `npm run contrast -- --constitution glass` reads the real page.
   const { THEMES } = require(path.join(OUT, 'lib/ui/themes.js'));
   const { contrastRatio } = require(path.join(OUT, 'lib/ui/colour.js'));
+  const glass = require(path.join(OUT, 'lib/ui/glass.js'));
   const css = fs.readFileSync('app/theme/constitution.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((m) => ({ head: m[1].trim(), body: m[2] }));
   // The last one written wins, as in the browser.
@@ -317,6 +318,8 @@ install();
   const sheen = Number(lastIn(base, /--con-glass-sheen:\s*color-mix\(in srgb, var\(--dye-white\) ([\d.]+)%/)) / 100;
   const baseHalo = lastIn(base, /--con-glass-halo:\s*var\(--color-([\w-]+)\)/);
   assert.ok(baseFill > 0 && baseFill <= 1 && sheen >= 0 && sheen < 1, `the glass amounts are read (${baseFill}, ${sheen})`);
+  assert.equal(glass.GLASS_FILL_BASE, Math.round(baseFill * 100), 'glass.ts holds the base fill as constitution.css draws it');
+  assert.equal(glass.GLASS_SHEEN, Math.round(sheen * 100), 'glass.ts holds the sheen as constitution.css draws it');
   // The halo is drawn only where the keyboard is, only on glass: a box shadow round the focused thing, under its ring.
   const haloRules = rules.filter((rule) => /var\(--con-glass-halo\)/.test(rule.body));
   const drawn = haloRules.some((rule) => /:focus-visible/.test(rule.head) && /box-shadow:\s*0 0 0 var\(--con-glass-halo-width\) var\(--con-glass-halo\)/.test(rule.body));
@@ -343,6 +346,8 @@ install();
     const onGlass = drawn && halo !== undefined ? contrastRatio(ring, theme.tokens[halo]) : Math.min(...surfaces(theme, fill).map((s) => contrastRatio(ring, s)));
     const onOriginal = Math.max(contrastRatio(ring, theme.tokens['sun-pale']), contrastRatio(ring, theme.tokens.paper));
     assert.ok(onGlass >= onOriginal - 0.005, `LIQUID GLASS on ${theme.id}: the focus ring is as strong as on ORIGINAL (${onGlass.toFixed(2)} vs ${onOriginal.toFixed(2)}${drawn ? `, halo ${halo}` : ', no halo'})`);
+    // The code that works colours out against the glass (`app/lib/ui/glass.ts`, the top bar's module words) uses the same fill.
+    assert.equal(glass.GLASS_FILL[theme.id] ?? glass.GLASS_FILL_BASE, Math.round(fill * 100), `glass.ts holds ${theme.id}'s fill as constitution.css draws it`);
     fills.push(`${theme.id} ${Math.round(fill * 100)}`);
   }
   console.log(`  glass      : ${THEMES.length} themes, each as clear as keeps 4.5:1 (${fills.join(', ')}); the ring with its halo as strong as on ORIGINAL`);
