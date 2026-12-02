@@ -21,6 +21,13 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const REAL_FOLDER = 'I:\\DEBASER\\sessions\\remote';
+// The real folder is SERVER's own (its I: drive). A full run of the checks on a worker (the gaming PC has no I:) skips this
+// check cleanly instead of failing on mkdir (coordinator 2026-12-02: STARFIELD's full run, ENOENT); SERVER's runs do every
+// case. Judged by the folder above the real one, which this check never makes.
+if (!fs.existsSync(path.dirname(REAL_FOLDER))) {
+  console.log(`check-remote-eye: SKIPPED on this machine: ${path.dirname(REAL_FOLDER)} is not here (the real folder is SERVER's own); SERVER's runs do every case`);
+  process.exit(0);
+}
 const TOOL = process.env.CHECK_REMOTE_EYE_TOOL || path.join(__dirname, '..', 'scripts', 'remote-eye.cjs');
 const TEST_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-eye-check-'));
 const DEVICE = `zzcheck${process.pid}`;
