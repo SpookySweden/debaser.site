@@ -479,6 +479,8 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   judged there (green in verify:clean's fresh build). The PC ignored server-only.json in a full run (until TOOLING's split is
   in), so five server-only checks (app-install, auth-at-once, modules, signup-confirm, topbar-word) passed against its old
   build of 2026-12-01 19:54Z: those passes do not count (TOOLING re-runs them on SERVER against a fresh build).
+  Re-run on SERVER against a fresh build of d4c792ae (61041c75 and its STATE line), 2026-12-02 03:41-03:43Z: 5/5 passed,
+  so they count (65dbf6e8 too: 5/5 at 03:37Z).
 - The whole suite on the gaming PC, 2026-12-02 (9f999a98): 334/337. Red: `check-hidden-accounts` (on purpose) and
   `check-remote-eye` (ENOENT making `I:\DEBASER\sessions\remote`: the PC has no I: drive; passes where I: exists); not
   judged: `check-build-trace` (stale build there; green in verify:clean's fresh build of the same commit).
