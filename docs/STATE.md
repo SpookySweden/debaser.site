@@ -202,6 +202,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   as POP on GRID 3 (the old start is frozen as its UNIVERSE look, so picking UNIVERSE brings the old sky back; a locked knob
   keeps its own). A browser copy or account that had moved a STARFIELDPLUS knob keeps those numbers (stamped when saved
   again); everyone else moves to POP, Luke's account too (no account row held STARFIELDPLUS numbers on 2026-12-02).
+- THE KEYBOARD'S RING (R1130-59, live 6c64c034, 2026-12-02; `docs/theming.md` "The keyboard's ring"): every key and typing box
+  shows the house dotted ring under Tab, in two new tokens (`focus-ring`, `focus-ring-accent`) that read 3:1 against paper and
+  sun-pale in all 19 themes (the accent ink on the nine light ones, where bubble faded; CRUMB was 1.80:1); bracket keys,
+  PREFERENCES' THEME and BACKGROUND rows and the module keys lost the browser's own ring; an open key keeps the glass halo; the
+  reply box and six more typing boxes turn sun-pale with the ring (check-focus-ring). VISITOR 35's "buttons with no name":
+  `scripts/drive-spoken-names.cjs` reads Chromium's own tree on 19 pages and windows, reader and visitor, and finds none
+  locally; a live guest read of /forum is left as a card note. NewPostForm's title box gets the same focus after ANDROID's 8a.
 - FORUM ACTIVITY (R1130-62, live 4b551846 + e8fe04d, 2026-12-01; `SPEC-forum-v3.md` M-answers): a fourth board tab
   `[ ACTIVITY ]` holds the MADE rows and every item's own COMMENTS ON thread; FEED is only posts people wrote (a post
   FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
