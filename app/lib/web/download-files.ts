@@ -1,9 +1,11 @@
+import { lookup } from 'node:dns/promises';
 import { IA_ALLOWED_HOSTS } from './adapters/internet-archive';
 import { OV_ALLOWED_HOSTS, OV_FETCH_TIMEOUT_MS } from './adapters/openverse';
 import { resolveWebAudio } from './audio-files';
 import { BOOK_REF, openBookEpub } from './books';
 import { type DownloadChoice, type FilePlatform } from './download-plan';
 import { PODCAST_FEEDS } from './hosts';
+import { ipv4Number, isPublicAddress, isPublicName } from './public-address';
 import { SafeFetchError, safeFetchJson, safeFetchStream, type FetchLike } from './safe-fetch';
 import { peertubeSearch } from './search/providers/peertube';
 import { buildUrl, isSafeIdentifier } from './urls';
@@ -178,12 +180,52 @@ export async function locateDownload(platform: FilePlatform, externalId: string,
 
 export type OpenedDownload = { body: ReadableStream<Uint8Array>; length: number | null; extension: string; type: string };
 
-/** Opens a located file as a stream, unread. Throws `SafeFetchError` when the platform won't hand it over just now. */
-const freshFetch: FetchLike = (input, init) => fetch(input, { ...init, cache: 'no-store' });
+/** The site's ordinary fetch, never kept. */
+export const freshFetch: FetchLike = (input, init) => fetch(input, { ...init, cache: 'no-store' });
 
+/** Every address a name has, as the system looks it up. */
+export type AddressLookup = (hostname: string) => Promise<string[]>;
+const systemLookup: AddressLookup = async (hostname) => (await lookup(hostname, { all: true, verbatim: true })).map((each) => each.address);
+
+/**
+ * A public address: an IPv4 one by the house's list (`public-address.ts`, never this machine, the house's network, Docker or
+ * Tailscale), or an IPv6 one only in the global block (2000::/3), never documentation, 6to4 or Teredo, which can carry a
+ * private IPv4 inside; an IPv4 written as IPv6 (`::ffff:…`) is judged as the IPv4.
+ */
+export function isPublicIp(address: string): boolean {
+  const text = address.toLowerCase().replace(/^[|]$/g, '');
+  if (!text.includes(':')) return isPublicAddress(text);
+  const mapped = /^::ffff:(d{1,3}.d{1,3}.d{1,3}.d{1,3})$/.exec(text);
+  if (mapped) return isPublicAddress(mapped[1]);
+  if (!/^[0-9a-f:]+$/.test(text)) return false;
+  const first = parseInt(text.split(':')[0] || '0', 16);
+  if (first < 0x2000 || first > 0x3fff) return false;
+  if (first === 0x2002 || /^2001:0?db8:/.test(text) || /^2001:(?:0{1,4})?:/.test(text)) return false;
+  return true;
+}
+
+/**
+ * A fetch that goes only to public addresses (the coordinator's condition, 2026-12-02: "private, loopback and LAN addresses
+ * are refused (no SSRF into SERVER, Supabase or Jellyfin)"). safe-fetch calls it for every hop, redirects included, after
+ * its own host allow-list. A name with no address, or any address that isn't public, is refused before anything is sent.
+ * The system looks the name up again to connect: a platform's own name answering otherwise in that instant is the one gap.
+ */
+export function publicOnly(inner: FetchLike, lookupImpl: AddressLookup = systemLookup): FetchLike {
+  return async (input, init) => {
+    const host = new URL(input).hostname.replace(/^[|]$/g, '');
+    const literal = ipv4Number(host) !== null || host.includes(':');
+    const addresses = literal ? [host] : isPublicName(host) ? await lookupImpl(host).catch(() => [] as string[]) : [];
+    if (addresses.length === 0 || !addresses.every(isPublicIp)) throw new SafeFetchError('address not public');
+    return inner(input, init);
+  };
+}
+
+/** Opens a located file as a stream, unread. Throws `SafeFetchError` when the platform won't hand it over just now. */
 export async function openDownload(source: DownloadSource, deps: { fetch?: FetchLike } = {}): Promise<OpenedDownload | { refused: string }> {
   if (source.kind === 'book') {
-    const opened = await openBookEpub(source.ref, deps.fetch ?? freshFetch);
+    let opened = await openBookEpub(source.ref, deps.fetch ?? freshFetch);
+    // A work's free copy (Gutenberg, a free Archive scan) is another book ref: followed once, held to the same pattern.
+    if (opened !== null && typeof opened === 'object' && 'redirect' in opened && BOOK_REF.test(opened.redirect)) opened = await openBookEpub(opened.redirect, deps.fetch ?? freshFetch);
     // Only a file to hand over: an Archive scan read a page at a time, its viewer or no free copy can't be saved here.
     if (opened === null || typeof opened !== 'object' || !('body' in opened)) return { refused: NO_BOOK_COPY };
     const extension = opened.shadow?.extension ?? 'epub';
@@ -196,6 +238,8 @@ export async function openDownload(source: DownloadSource, deps: { fetch?: Fetch
     maxBytes: MAX_DOWNLOAD_BYTES,
     timeoutMs: DOWNLOAD_TIMEOUT_MS,
     accept: '*/*',
+    // The file as it is: a compressed answer would arrive unpacked, longer than the length passed on to the browser.
+    headers: { 'Accept-Encoding': 'identity' },
   });
   return { body: opened.body, length: opened.length, extension: source.extension, type: source.type };
 }

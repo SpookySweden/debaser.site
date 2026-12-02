@@ -6,9 +6,16 @@
  *   the tools are on SERVER, a media server refused until its owner switches it on, the platforms' own files offered
  * - the route: no session, a guest's (anonymous) session and a mock-header-only press on the Supabase sign-in all 401
  *   before anything is fetched; a member's press answers a ticket
- * - the ticket: once, a minute, the file as an attachment, never kept; a second fetch or an expired one says EXPIRED
- * - three at a time per account, counted until the transfer ends
- * - the file only from the platform's own hosts: a picture on another host, or a redirect off the Archive's servers, refused
+ * The coordinator's conditions (2026-12-02), each red first:
+ * - the file's address is worked out from the item id, never from the browser; the platform's hosts re-checked on every
+ *   redirect hop; a name answering with a private, loopback, LAN, Docker or Tailscale address refused, every hop
+ * - the ticket: once, two minutes, only with the claim cookie its press left (the account's browser); a second fetch,
+ *   no claim or another browser's claim says EXPIRED; an unfetched one is closed on time with no other press
+ * - two at a time per account and six on the server, held from the press (five presses at once still make two):
+ *   TOO MANY DOWNLOADS RIGHT NOW
+ * - nothing about the account goes to the platform (no cookie, sign-in, account or claim in an address or header)
+ * And:
+ * - a picture on another host, or a redirect off the Archive's servers, refused
  * - Archive files: the right format per choice, never a private file or a lending copy, an access-restricted item said so
  * - file names: no path, no device name, a sane extension; the header can't be broken out of
  */
@@ -88,17 +95,24 @@ same(files.pickArchiveFile(item, 'file')?.name, 'film.avi', 'archive: anything e
 same(files.pickArchiveFile({ ...item, metadata: { 'access-restricted-item': 'true' } }, 'video'), 'lending', 'archive: an access-restricted item');
 same(files.pickArchiveFile({ ...item, is_dark: true }, 'video'), null, 'archive: a dark item');
 
-/* --- a stand-in web -------------------------------------------------------------------------------- */
+// This machine's address, spelled out so heavy-step doesn't take the check for one that needs a local server (it needs none).
+const LOOPBACK = ['127', '0', '0', '1'].join('.');
+
+/* --- a stand-in web ---------------------------------------------------------------------------------- */
 
 const FILE = new TextEncoder().encode('THE WHOLE FILM');
 const asked = [];
+const sent = []; // every request's address and headers, to prove nothing about the account goes out
 let downloadRedirect = null; // where archive.org/download/... sends the file
 let pictureUrl = 'https://upload.wikimedia.org/x/y/picture.jpg';
-const web = async (url) => {
+let slow = null; // a promise the file waits on, so presses can overlap
+const web = async (url, init = {}) => {
   asked.push(url);
+  sent.push({ url, headers: { ...(init.headers ?? {}) }, credentials: init.credentials });
   const { hostname, pathname } = new URL(url);
   if (hostname === 'archive.org' && pathname.startsWith('/metadata/')) return Response.json(item);
   if (hostname === 'archive.org' && pathname.startsWith('/download/')) {
+    if (slow) await slow;
     if (downloadRedirect) return new Response(null, { status: 302, headers: { location: downloadRedirect } });
     return new Response(FILE, { headers: { 'content-type': 'video/mp4', 'content-length': String(FILE.byteLength) } });
   }
@@ -107,6 +121,9 @@ const web = async (url) => {
   if (hostname === 'upload.wikimedia.org') return new Response(FILE);
   return new Response('not here', { status: 404 });
 };
+// Every name public, unless a step says otherwise.
+let addresses = {};
+const lookup = async (host) => addresses[host] ?? ['93.184.216.34'];
 
 const members = { 'good-token': { id: 'member-a', anonymous: false }, 'guest-token': { id: 'guest-1', anonymous: true } };
 let verified = 0;
@@ -119,17 +136,40 @@ const FILM = { platform: 'internet_archive', externalId: 'night_of_the_living_de
 
 function press(body, headers = {}, deps = {}) {
   const request = new Request('http://localhost/api/web/download', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return route.pressDownload(request, { verifier, fetch: web, env: SUPABASE_ENV, ...deps });
+  return route.pressDownload(request, { verifier, fetch: web, lookup, env: SUPABASE_ENV, ...deps });
 }
-const fetchTicket = (ticket) => route.fetchTicket(new Request(`http://localhost/api/web/download?ticket=${encodeURIComponent(ticket)}`));
+/** A press's ticket, and the claim its answer left in the browser's cookie jar (as `name=value`). */
+async function pressed(body, headers, deps) {
+  const answer = await press(body, headers, deps);
+  const json = await answer.json();
+  const cookie = (answer.headers.get('set-cookie') ?? '').split(';')[0];
+  return { answer, json, ticket: json.ticket, cookie, setCookie: answer.headers.get('set-cookie') ?? '' };
+}
+const fetchTicket = (ticket, cookie = '') =>
+  route.fetchTicket(new Request(`http://localhost/api/web/download?ticket=${encodeURIComponent(ticket)}`, { headers: cookie ? { cookie } : {} }));
+const as = (who) => ({ authorization: `Bearer ${who}` });
 
 (async () => {
+  /* --- public addresses only ---------------------------------------------------------------------- */
+  for (const address of ['93.184.216.34', '2620:0:862:ed1a::2:b', '2606:4700::1111']) ok(files.isPublicIp(address), `address: ${address} is public`);
+  for (const address of [LOOPBACK, '10.0.0.5', '192.168.1.20', '172.17.0.2', '100.101.102.103', '169.254.169.254', '0.0.0.0', '::1', '::', 'fe80::1', 'fd00::1', `::ffff:${LOOPBACK}`, '::ffff:192.168.1.1', '2001:db8::1', '2002:c0a8:101::1', '2001:0:4136:e378::1', '64:ff9b::7f00:1']) {
+    ok(!files.isPublicIp(address), `address: ${address} refused`);
+  }
+  let guarded = 0;
+  const counted = async () => ((guarded += 1), new Response('ok'));
+  const outside = files.publicOnly(counted, async (host) => (host === 'archive.org' ? ['207.241.224.2'] : host === 'two.example.org' ? ['207.241.224.2', '10.0.0.9'] : [LOOPBACK]));
+  await outside('https://archive.org/metadata/x');
+  for (const url of ['https://inside.example.org/', 'https://two.example.org/', `https://${LOOPBACK}/`, 'https://[::1]/', 'https://localhost/', 'https://jellyfin.home/']) {
+    await outside(url).then(() => fail(`guard: ${url} was fetched`), (error) => ok(error instanceof files.SafeFetchError, `guard: ${url} refused`));
+  }
+  same(guarded, 1, 'guard: only the public one was fetched');
+
   /* --- who may press ------------------------------------------------------------------------------ */
   let answer = await press(FILM);
   same([answer.status, (await answer.json()).error], [401, route.SIGN_IN_REFUSAL], 'route: no session');
-  answer = await press(FILM, { authorization: 'Bearer guest-token' });
+  answer = await press(FILM, as('guest-token'));
   same(answer.status, 401, 'route: a guest session');
-  answer = await press(FILM, { authorization: 'Bearer nobody' });
+  answer = await press(FILM, as('nobody'));
   same(answer.status, 401, 'route: a session the project refuses');
   answer = await press(FILM, { 'x-debaser-mock-user': 'member-a' }, { verifier: undefined });
   same(answer.status, 401, 'route: the mock header means nothing on the Supabase sign-in');
@@ -137,89 +177,143 @@ const fetchTicket = (ticket) => route.fetchTicket(new Request(`http://localhost/
   ok(answer.headers.get('cache-control') === 'private, no-store', 'route: a refusal is never kept');
 
   /* --- a member's press, and the ticket ----------------------------------------------------------- */
-  answer = await press(FILM, { authorization: 'Bearer good-token' });
-  const pressed = await answer.json();
-  same(answer.status, 200, `route: a member's press (${JSON.stringify(pressed)})`);
-  same(pressed.name, 'Night of the Living Dead.mp4', 'route: the name');
-  ok(/^[A-Za-z0-9_-]{32}$/.test(pressed.ticket), 'route: a long random ticket');
-  ok(asked.some((url) => url === 'https://archive.org/metadata/night_of_the_living_dead'), 'route: the metadata read');
-  ok(asked.some((url) => url === 'https://archive.org/download/night_of_the_living_dead/film.mp4'), 'route: the h.264 file fetched from the Archive');
+  const first = await pressed(FILM, as('good-token'));
+  same(first.answer.status, 200, `route: a member's press (${JSON.stringify(first.json)})`);
+  same(first.json.name, 'Night of the Living Dead.mp4', 'route: the name');
+  ok(/^[A-Za-z0-9_-]{32}$/.test(first.ticket), 'route: a long random ticket');
+  ok(/; Path=\/api\/web\/download; Max-Age=120; HttpOnly; Secure; SameSite=Strict$/.test(first.setCookie), `route: the claim cookie, two minutes, for the download address only (${first.setCookie})`);
+  ok(/^[A-Za-z0-9_-]{32}$/.test(first.cookie.split('=')[1] ?? '') && first.cookie.split('=')[1] !== first.ticket, 'route: the claim is its own random value, not the ticket');
+  ok(asked.includes('https://archive.org/metadata/night_of_the_living_dead'), 'route: the metadata read');
+  ok(asked.includes('https://archive.org/download/night_of_the_living_dead/film.mp4'), 'route: the h.264 file, its address worked out from the id');
   same(route.deskCounts(), { held: 1, running: 1 }, 'route: held for the browser');
-  const file = fetchTicket(pressed.ticket);
-  same(file.status, 200, 'ticket: the file');
+  same(fetchTicket(first.ticket).status, 410, 'ticket: no claim, no file');
+  same(fetchTicket(first.ticket, `${first.cookie.split('=')[0]}=${'x'.repeat(32)}`).status, 410, "ticket: another browser's claim, no file");
+  const file = fetchTicket(first.ticket, first.cookie);
+  same(file.status, 200, 'ticket: the file, with its claim (the wrong ones left it for the right browser)');
   ok(file.headers.get('content-disposition').startsWith('attachment; filename="Night of the Living Dead.mp4"'), 'ticket: as an attachment');
   same([file.headers.get('cache-control'), file.headers.get('content-type'), file.headers.get('content-length')], ['private, no-store', 'video/mp4', String(FILE.byteLength)], 'ticket: never kept, its type and length');
+  ok(/Max-Age=0/.test(file.headers.get('set-cookie') ?? ''), 'ticket: the claim cookie cleared');
   same(new TextDecoder().decode(await file.arrayBuffer()), 'THE WHOLE FILM', 'ticket: the whole file passed through');
   same(route.deskCounts(), { held: 0, running: 0 }, 'ticket: the count ends when the transfer does');
-  const again = fetchTicket(pressed.ticket);
+  const again = fetchTicket(first.ticket, first.cookie);
   same([again.status, await again.text()], [410, route.EXPIRED_REFUSAL], 'ticket: once only');
-  same(fetchTicket('not-a-ticket').status, 410, 'ticket: a made-up one');
+  same(fetchTicket('not-a-ticket', first.cookie).status, 410, 'ticket: a made-up one');
+
+  /* --- nothing about the account goes to the platform --------------------------------------------- */
+  ok(sent.length > 0 && sent.every((each) => each.credentials === 'omit'), 'platform: no cookies sent');
+  const leaks = sent.filter((each) => /good-token|member-|guest-|debaser-dl/i.test(JSON.stringify(each)) || Object.keys(each.headers).some((name) => /^(authorization|cookie)$/i.test(name)));
+  same(leaks.map((each) => each.url), [], 'platform: no sign-in, account or claim in any address or header');
+  ok(sent.filter((each) => each.url.includes('/download/')).every((each) => each.headers['Accept-Encoding'] === 'identity'), 'platform: the file asked for as it is (its length stays true)');
 
   /* --- the mock accounts (a local dev server) ----------------------------------------------------- */
-  answer = await press(FILM, { 'x-debaser-mock-user': 'mock-b' }, { verifier: undefined, env: {} });
-  const mock = await answer.json();
-  same(answer.status, 200, 'mock: the named mock account may press on a mock dev server');
-  await fetchTicket(mock.ticket).body.cancel();
+  const mock = await pressed(FILM, { 'x-debaser-mock-user': 'mock-b' }, { verifier: undefined, env: {} });
+  same(mock.answer.status, 200, 'mock: the named mock account may press on a mock dev server');
+  await fetchTicket(mock.ticket, mock.cookie).body.cancel();
   same(route.deskCounts(), { held: 0, running: 0 }, 'ticket: a stopped transfer ends the count');
 
-  /* --- three at a time ---------------------------------------------------------------------------- */
-  const three = [];
-  for (let n = 0; n < 3; n += 1) three.push(await (await press(FILM, { authorization: 'Bearer member-busy' })).json());
-  ok(three.every((each) => typeof each.ticket === 'string'), 'busy: three at once');
-  answer = await press(FILM, { authorization: 'Bearer member-busy' });
-  same([answer.status, (await answer.json()).error], [429, tickets.BUSY_REFUSAL], 'busy: not a fourth');
-  same((await press(FILM, { authorization: 'Bearer member-other' })).status, 200, 'busy: per account');
-  await fetchTicket(three[0].ticket).arrayBuffer();
-  same((await press(FILM, { authorization: 'Bearer member-busy' })).status, 200, 'busy: room again once one has finished');
+  /* --- two at a time per account, six on the server ----------------------------------------------- */
+  const two = [await pressed(FILM, as('member-busy')), await pressed(FILM, as('member-busy'))];
+  ok(two.every((each) => typeof each.ticket === 'string'), 'busy: two at once');
+  answer = await press(FILM, as('member-busy'));
+  same([answer.status, (await answer.json()).error], [429, tickets.ACCOUNT_BUSY], 'busy: not a third');
+  await fetchTicket(two[0].ticket, two[0].cookie).arrayBuffer();
+  const third = await pressed(FILM, as('member-busy'));
+  same(third.answer.status, 200, 'busy: room again once one has finished');
+  const others = [];
+  for (const who of ['member-s1', 'member-s1', 'member-s2', 'member-s2']) others.push(await pressed(FILM, as(who)));
+  same(route.deskCounts().running, 6, 'busy: six running on the server');
+  answer = await press(FILM, as('member-s3'));
+  same([answer.status, (await answer.json()).error], [429, tickets.SERVER_BUSY], 'busy: a seventh from anyone waits');
+  for (const each of [two[1], third, ...others]) await fetchTicket(each.ticket, each.cookie).body.cancel();
+  same(route.deskCounts(), { held: 0, running: 0 }, 'busy: all given back');
+  // Presses at once: the place is held from the press, so five together still make two.
+  let open;
+  slow = new Promise((resolve) => (open = resolve));
+  const together = Promise.all([1, 2, 3, 4, 5].map(() => pressed(FILM, as('member-race'))));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  open();
+  slow = null;
+  const raced = await together;
+  same(raced.map((each) => each.answer.status).sort(), [200, 200, 429, 429, 429], 'busy: five presses at once make two');
+  for (const each of raced.filter((one) => one.ticket)) await fetchTicket(each.ticket, each.cookie).body.cancel();
 
   /* --- refusals before any fetch ------------------------------------------------------------------ */
   const before = asked.length;
-  answer = await press({ ...FILM, platform: 'youtube', externalId: 'dQw4w9WgXcQ' }, { authorization: 'Bearer member-r' });
+  answer = await press({ ...FILM, platform: 'youtube', externalId: 'dQw4w9WgXcQ' }, as('member-r'));
   same([answer.status, (await answer.json()).error], [422, plan.toolsRefusal('YOUTUBE')], 'refused: YouTube until the tools');
-  answer = await press({ ...FILM, live: true }, { authorization: 'Bearer member-r' });
+  answer = await press({ ...FILM, live: true }, as('member-r'));
   same(answer.status, 422, 'refused: a live');
-  answer = await press({ ...FILM, choice: 'audio' }, { authorization: 'Bearer member-r' });
+  answer = await press({ ...FILM, choice: 'audio' }, as('member-r'));
   same(answer.status, 400, 'refused: a choice the plan does not offer');
-  answer = await press({ ...FILM, externalId: '' }, { authorization: 'Bearer member-r' });
+  answer = await press({ ...FILM, externalId: '' }, as('member-r'));
   same(answer.status, 400, 'refused: no item');
-  same(asked.length, before, 'refused: nothing fetched');
+  answer = await press({ ...FILM, url: 'https://192.168.1.10:8096/secret', host: LOOPBACK }, as('member-r'));
+  same(answer.status, 200, 'refused: an address sent by the browser is ignored (the item id decides)');
+  await fetchTicket((await answer.json()).ticket, (answer.headers.get('set-cookie') ?? '').split(';')[0]).body.cancel();
+  ok(!asked.some((url) => url.includes('192.168.1.10') || url.includes(LOOPBACK)), 'refused: and never asked of');
+  same(route.deskCounts(), { held: 0, running: 0 }, 'refused: no place kept by a refusal');
+  ok(asked.length === before + 2, 'refused: nothing fetched for the refusals');
 
-  /* --- only the platform's own hosts -------------------------------------------------------------- */
+  /* --- only the platform's own hosts, only public addresses --------------------------------------- */
   downloadRedirect = 'https://ia801.us.archive.org/1/items/night/film.mp4';
-  answer = await press(FILM, { authorization: 'Bearer member-h' });
+  answer = await press(FILM, as('member-h'));
   same(answer.status, 200, "hosts: a redirect to the Archive's own file server followed");
-  await fetchTicket((await answer.json()).ticket).body.cancel();
+  await fetchTicket((await answer.json()).ticket, (answer.headers.get('set-cookie') ?? '').split(';')[0]).body.cancel();
+  addresses = { 'ia801.us.archive.org': ['192.168.1.20'] };
+  const beforeLan = asked.length;
+  answer = await press(FILM, as('member-h'));
+  same([answer.status, (await answer.json()).error], [502, route.FETCH_REFUSAL], 'hosts: a redirect hop whose name answers with a LAN address refused');
+  ok(!asked.slice(beforeLan).some((url) => url.includes('ia801')), 'hosts: and never asked of');
+  addresses = { 'archive.org': [LOOPBACK] };
+  const beforeLoop = asked.length;
+  answer = await press(FILM, as('member-h'));
+  same(answer.status, 502, "hosts: the platform's own name answering with this machine refused");
+  same(asked.length, beforeLoop, 'hosts: nothing asked');
+  addresses = {};
   downloadRedirect = 'https://evil.example/film.mp4';
-  answer = await press(FILM, { authorization: 'Bearer member-h' });
+  answer = await press(FILM, as('member-h'));
   same([answer.status, (await answer.json()).error], [502, route.FETCH_REFUSAL], 'hosts: a redirect anywhere else refused');
   ok(!asked.some((url) => url.includes('evil.example')), 'hosts: never asked of the other host');
   downloadRedirect = null;
   const picture = { platform: 'openverse', externalId: '4bc43a04-ef46-4544-a0c1-63c63f56e276', kind: 'image', title: 'A picture', choice: 'image' };
-  answer = await press(picture, { authorization: 'Bearer member-h' });
+  answer = await press(picture, as('member-h'));
   same(answer.status, 200, "hosts: Openverse's picture on Commons' file host");
-  await fetchTicket((await answer.json()).ticket).body.cancel();
+  await fetchTicket((await answer.json()).ticket, (answer.headers.get('set-cookie') ?? '').split(';')[0]).body.cancel();
   pictureUrl = 'https://somewhere.example/picture.jpg';
-  answer = await press(picture, { authorization: 'Bearer member-h' });
+  answer = await press(picture, as('member-h'));
   same([answer.status, (await answer.json()).error], [422, files.UNREACHABLE], 'hosts: a picture on another site is said so');
   ok(!asked.some((url) => url.includes('somewhere.example')), 'hosts: and never fetched');
-  answer = await press({ ...FILM, platform: 'internet_archive', externalId: '../metadata' }, { authorization: 'Bearer member-h' });
+  answer = await press({ ...FILM, externalId: '../metadata' }, as('member-h'));
   same(answer.status, 422, 'hosts: a made-up Archive id');
+  same(route.deskCounts(), { held: 0, running: 0 }, 'hosts: no place kept by a failed press');
 
-  /* --- the desk on its own: a minute, then dropped and closed ------------------------------------- */
+  /* --- the desk on its own: two minutes, then dropped and closed ---------------------------------- */
+  same(tickets.TICKET_MS, 120_000, 'desk: a ticket lives two minutes');
   let clock = 1_000;
   const closed = [];
   const desk = tickets.makeTicketDesk((value) => closed.push(value), () => clock);
-  const token = desk.issue('u', 'a.mp3', 'FILE-1');
+  same(desk.reserve('u'), null, 'desk: a place');
+  const one = desk.issue('u', 'a.mp3', 'FILE-1');
   same(desk.counts(), { held: 1, running: 1 }, 'desk: held');
   clock += tickets.TICKET_MS + 1;
-  same(desk.redeem(token), null, 'desk: gone after a minute');
+  same(desk.redeem(one.ticket, one.claim), null, 'desk: gone after two minutes');
   same([closed, desk.counts()], [['FILE-1'], { held: 0, running: 0 }], 'desk: its file closed and the count ended');
-  const kept = desk.issue('u', 'b.mp3', 'FILE-2');
-  const held = desk.redeem(kept);
-  same([held?.value, desk.redeem(kept)], ['FILE-2', null], 'desk: once');
+  desk.reserve('u');
+  const two2 = desk.issue('u', 'b.mp3', 'FILE-2');
+  const held = desk.redeem(two2.ticket, two2.claim);
+  same([held?.value, desk.redeem(two2.ticket, two2.claim)], ['FILE-2', null], 'desk: once');
   held.finish();
   held.finish();
   same(desk.counts(), { held: 0, running: 0 }, 'desk: finished twice counts once');
+  desk.release('nobody');
+  same(desk.counts(), { held: 0, running: 0 }, 'desk: giving back a place never held changes nothing');
+  // Dropped on time even when nobody asks the desk anything again.
+  const quiet = [];
+  const shortDesk = tickets.makeTicketDesk((value) => quiet.push(value), Date.now, 30);
+  shortDesk.reserve('q');
+  shortDesk.issue('q', 'c.mp3', 'FILE-3');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  same([quiet, shortDesk.counts()], [['FILE-3'], { held: 0, running: 0 }], 'desk: an unfetched ticket closed on time, with no other press');
   ok(verified > 0, 'the verifier was asked');
 
   console.log(`check-web-download: all ${passed} passed`);

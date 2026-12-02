@@ -12,7 +12,8 @@
  *   b. the route on this server: no sign-in 401, a YouTube press 422 with its plain line, a made-up ticket 410;
  *   c. signed in: the opened area of an Internet Archive row and of a YouTube row has [ DOWNLOAD ], after PLAY's row;
  *   d. a YouTube row's press says it isn't set up on this server yet, and asks the server nothing;
- *   e0. the real route, signed in: Commons' Example.jpg (9,022 bytes) answers a ticket and its name;
+ *   e0. the real route, signed in: Commons' Example.jpg (9,022 bytes) answers a ticket and its name, and leaves its claim
+ *       cookie for the download address only; another browser with the ticket alone gets 410;
  *   e. an Internet Archive row's press asks the route as the signed-in account; its answer is stood in by e0's real ticket
  *      (the mock row's own file is a whole film), so the browser's own download fetches the real file from this server:
  *      the name, every byte, the key says SENT TO YOUR BROWSER, and the ticket then refuses a second fetch;
@@ -137,6 +138,15 @@ async function run(browser) {
     assert.equal(answer.status(), 200, JSON.stringify(body));
     assert.equal(body.name, 'Example.jpg');
     assert.match(body.ticket, /^[A-Za-z0-9_-]{32}$/);
+    // Its claim cookie went into this browser's jar (the page's requests share it), for the download address only.
+    const claim = (await inn.context.cookies(`${BASE}/api/web/download`)).find((cookie) => cookie.name.startsWith('debaser-dl-'));
+    assert.ok(claim && claim.httpOnly && claim.sameSite === 'Strict' && claim.path === '/api/web/download', `the claim cookie (${JSON.stringify(claim)})`);
+    assert.equal((await inn.context.cookies(`${BASE}/media`)).filter((cookie) => cookie.name.startsWith('debaser-dl-')).length, 0, 'never sent to a page');
+    // Another browser with the ticket alone gets nothing, and leaves it for this one (e).
+    const stranger = await browser.newContext();
+    const theirs = await stranger.request.get(`${BASE}/api/web/download?ticket=${body.ticket}`);
+    await stranger.close();
+    assert.equal(theirs.status(), 410, 'another browser with the ticket');
     real = body;
   });
   await inn.context.route('**/api/web/download', async (route) => {

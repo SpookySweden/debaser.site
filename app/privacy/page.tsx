@@ -102,6 +102,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
     heading: 'COOKIES AND YOUR BROWSER',
     lines: [
       'The site keeps your sign-in and a few conveniences (which panels you left open, your view choices) in your browser’s own storage. There are no advertising or tracking cookies.',
+      'DOWNLOAD (under a MEDIA item, signed in): the site’s server fetches the platform’s own file and passes it to your browser as it arrives, keeping none of it; the platform is told nothing about you. To be sure the file goes only to the browser that pressed, the press leaves one cookie that only the download address is sent and no page can read, and it is gone when the file starts or after two minutes.',
     ],
   },
   {
