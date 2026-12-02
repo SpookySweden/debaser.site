@@ -279,9 +279,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   always directly under ONE THING. R1202-02 is live (2026-12-02, b0e06629; Luke: "Yes, shorten it (Recommended)"):
   the shared header on every LEAGUEBOT tab is packed tighter with nothing taken away, so at 1366x768 IMPROVE's step
   card is whole inside the window on first open (593-633 px, the window's 656; it was 792-874); the drive checks it.
-  Next: R1202-01 (Luke chose a GAME MINUTE control, "c for leaguebot", and "Each sets the other" with LEVEL; YOUR
-  USUAL fills what he held at that minute), then R1201-38 (runes in the stats; SPEC written), then 15, and 12 last
-  (its new route waits for the coordinator's word).
+  R1202-01 is live (2026-12-02, 681b415c; Luke: "c for leaguebot", "Each sets the other"): BUILD has GAME MINUTE
+  (0-60) under LEVEL; once your games are read, moving one snaps the other once to your usual (fewer than 3 games
+  holds it and says so), and YOUR USUAL fills what you usually held at that minute, inside your usual gold then. Not
+  driven: the fewer-than-3 hold in a browser (its check covers it). Next: R1201-38 (runes in the stats; part A, BUILD,
+  built locally), then 15, and 12 last (its new route waits for the coordinator's word).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
