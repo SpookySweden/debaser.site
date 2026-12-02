@@ -244,6 +244,12 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
       setUsualSaid({ championId: current.championId, minute: at, text: usualSentence(usual, champText) });
     } catch {
       const current = settle(latest.current);
+      // Champion changed while the read failed: nothing of the old champion lands on the new one's build.
+      if (current.championId !== now.championId) {
+        setAsking('');
+        setUsualSaid(null);
+        return;
+      }
       change({ ...current, items: mostFinished(current) });
       setUsualSaid({ championId: current.championId, minute: current.minute ?? START_MINUTE, text: `Your games on ${champText} could not be read minute by minute just now, so this is what you finish most, at any minute.` });
     }
