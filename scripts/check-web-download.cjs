@@ -22,6 +22,7 @@
  * - judged as dialled (DNS rebinding): the socket's own lookup refuses an inside address, a name public to the check and
  *   inside to the socket is refused, an inside address written in the URL is refused at the socket
  * - a book's shadow copy is fetched through the guarded fetch, not the shadow reader's own agent
+ * - the route's default fetch (no stand-in given) is the download's guarded fetch, which refuses an inside address
  * - file names: no path, no device name, a sane extension; the header can't be broken out of
  */
 const { join } = require('node:path');
@@ -193,6 +194,24 @@ const as = (who) => ({ authorization: `Bearer ${who}` });
   same(asks, 2, 'dialled: the name looked up again as its socket was dialled');
   await files.guardedFetch(async () => ['93.184.216.34'])(`http://${LOOPBACK}:${insidePort}/`).then(() => fail('dialled: an inside address in the URL was fetched'), () => ok(true, 'dialled: an inside address written in the URL refused at the socket'));
   same(reachedInside, 0, 'dialled: the inside server never reached through the guard');
+  // The route's own default, with no stand-in: the download's guarded fetch, and that one refuses the inside server too.
+  await files.downloadFetch(`http://${LOOPBACK}:${insidePort}/`).then(() => fail('default: the download\'s default fetch reached an inside address'), () => ok(true, 'default: the download\'s default fetch refuses an inside address at the socket'));
+  same(reachedInside, 0, 'default: the inside server never reached by the default fetch');
+  const realDefault = files.downloadFetch;
+  const defaultAsked = [];
+  const [askedBefore, sentBefore] = [asked.length, sent.length];
+  files.downloadFetch = (url, init) => (defaultAsked.push(url), web(url, init));
+  try {
+    const request = new Request('http://localhost/api/web/download', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer member-default' }, body: JSON.stringify(FILM) });
+    const answered = await route.pressDownload(request, { verifier, lookup, env: SUPABASE_ENV });
+    ok(defaultAsked.length > 0, 'default: a press given no fetch of its own goes through the download\'s guarded fetch');
+    const json = await answered.json();
+    if (json.ticket) await fetchTicket(json.ticket, (answered.headers.get('set-cookie') ?? '').split(';')[0]).body.cancel();
+  } finally {
+    files.downloadFetch = realDefault;
+    asked.length = askedBefore;
+    sent.length = sentBefore;
+  }
   inside.close();
   const lookedUp = (resolve) => new Promise((settle) => files.publicLookup(resolve)('any.example.org', { all: true }, (error, all) => settle(error ? 'refused' : all.map((each) => each.address))));
   same(await lookedUp(async () => ['93.184.216.34']), ['93.184.216.34'], 'dialled: a public name passes the socket\'s lookup');
