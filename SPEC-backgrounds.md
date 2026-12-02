@@ -643,7 +643,7 @@ screen and a narrow one hand over at the same look (`app/lib/backdrops/starfield
 
 **What stays as it was.**
 - Inside 1100 a sun is the body it always was: clicked, followed, counted in SYSTEMS IN VIEW, glowing with AFTERGLOW.
-- Past 1100 a system is drawn only. A click does not follow it (R1201-14 step 2 makes far stars clickable). The meters count
+- Past 1100 a system is drawn only; since R1201-14 step 2 (A STAR TO CLICK, below) a click on its far star flies to it. The meters count
   what they counted. Black holes and what POWERS added stop at 1100 as before.
 - No settings row (none until R1201-10) and no saved setting changes. FIND, FOLLOW, the atlas, PHOTO and RECORD POINTER work
   on the systems' places, as before.
@@ -756,6 +756,31 @@ went back to the open sky: the star you were looking at was gone, with nothing t
 same system; ESC leaves; a click on empty sky leaves when pulled back and does nothing near a sun. `Temp/prove-never-lost.cjs`
 breaks it three ways (rolling out leaves the sun again, the bracket not drawn, a click in the PULL-BACK doing nothing) and each
 is caught. Pictures: `Temp/p1-look.cjs` (the old far end, a third of the way out, the end; RUSH with the far stages off and on).
+
+### Step 2, A STAR TO CLICK (R1201-14, 2026-12-02)
+**What was wrong.** A system past 1100 was drawn as a far coloured star but could not be clicked: out in the PULL-BACK, the
+whole cloud was there to look at and none of it to go to. A click on the star you followed, there, even took you to the open
+sky (its far star was not counted as the sun).
+
+**What you see now** (`sim.ts`: `farStarUnder()`, `FAR_PICK`, `comeBack()`):
+- **A click on a far star** flies to that system and follows its sun, as a click on a near sun does. The nearest far star to
+  the click within 3 cells counts (a single cell is hard to hit; a near sun's own reach is 5).
+- **In a visit, another star clicked** (a near sun or planet of another system, or a far star) is flown to. Before, a click in
+  a visit only picked the visit's own sun and planets.
+- **Out in the PULL-BACK, a click on the star followed** flies back down to it, to the distance it first fits the view at.
+  A click on nothing there still goes back to the open sky; nearer in, a click on nothing still does nothing.
+- **The wheel:** rolled in over a far star out in the open or from the PULL-BACK, it flies there. Nearer in (at the far zoom
+  or closer) the wheel only comes nearer, so the pointer passing over a faint star while you zoom on a sun never jumps you
+  somewhere else.
+- **Unchanged:** RUSH's repeats (R1201-11 push (b)) are drawn only, not clickable. No settings row, no saved setting.
+
+**Proof** (`Temp/check-starfieldplus.cjs`, the A STAR TO CLICK rules): out in the PULL-BACK at least 20 far stars are drawn to
+click (220 in the check's sky); a click on one flies to that system and follows its sun; the star followed, clicked out in the
+PULL-BACK, is flown back down to; nearer in, rolled in over a far star, the wheel only comes nearer; from the PULL-BACK it flies
+there; out in the open, rolled in over a far star, it flies there. The "click on the empty sky" rules now pick a spot clear of
+far stars as well as suns. `Temp/prove-star-to-click.cjs` breaks it five ways (no far star found, the click on the star followed
+doing nothing, the wheel jumping nearer in, the wheel not jumping from the PULL-BACK, the empty-sky click in the PULL-BACK doing
+nothing) and each is caught.
 
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout

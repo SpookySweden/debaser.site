@@ -1294,8 +1294,30 @@ function bodyUnder(state: StarState, x: number, y: number): readonly [number, nu
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
     if (gap < reach && (gap < bestGap || (gap === bestGap && best >= 0 && s.depth[n] < s.depth[best]))) [best, bestGap] = [n, gap];
   }
-  if (best < 0) return null;
+  if (best < 0) {
+    // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
+    const far = farStarUnder(x, y);
+    return far < 0 ? null : [far, -1];
+  }
   return s.kind[best] === 0 ? [s.system[best], -1] : [s.system[best], (s.which[best] - 1) % 16];
+}
+
+/** The system whose far star the last picture drew nearest a spot, within FAR_PICK cells; -1: none. */
+function farStarUnder(x: number, y: number): number {
+  let best = -1;
+  let bestGap = FAR_PICK;
+  for (let n = 0; n < farPick.n; n += 1) {
+    const gap = Math.hypot(farPick.sx[n] - x, farPick.sy[n] - y);
+    if (gap <= bestGap) [best, bestGap] = [farPick.k[n], gap];
+  }
+  return best;
+}
+
+/** Back down to the sun followed from the PULL-BACK, flown to as a click on a sun flies (the zoom as it first fits). */
+function comeBack(state: StarState, values: Values): void {
+  const visit = state.visit as Visit;
+  goTo(state, visit.system, values, -1);
+  (state.visit as Visit).zoom = 1;
 }
 
 /**
@@ -1314,7 +1336,11 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   }
   if (inward) {
     const picked = pointer === null ? -2 : pickedInVisit(state, visit, pointer.x, pointer.y);
+    // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
+    // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
+    const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
     if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked);
+    else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1]);
     else visit.zoom = Math.max(0.2, visit.zoom * 0.82);
     return;
   }
@@ -1365,16 +1391,24 @@ export function pressSky(state: StarState, x: number, y: number, values: Values,
 
 /**
  * A click on the bare background (let go where it was pressed). In a visit: a planet clicked is followed, the sun clicked
- * is looked at again; anywhere else nothing. Out in the open: a sun or planet clicked is flown to and followed; the empty sky
- * is a warp jump.
+ * is looked at again, another star (near or far) is flown to; anywhere else nothing (out in the PULL-BACK: the open sky).
+ * Out in the open: a sun, planet or far star clicked is flown to and followed; the empty sky is a warp jump.
  */
 function clickSky(state: StarState, x: number, y: number, values: Values): void {
   const visit = state.visit;
   if (visit !== null) {
     const best = pickedInVisit(state, visit, x, y);
     if (best > -2 && best !== visit.planet) goTo(state, visit.system, values, best);
-    // Out in the PULL-BACK, a click on nothing goes back to the open sky (the coordinator's default for R1201-14, Q4 A).
-    else if (best === -2 && pulledBack(visit) > 0) leaveVisit(state);
+    else if (best === -2) {
+      // A STAR TO CLICK (R1201-14 step 2): another star clicked, near or far, is flown to and followed; the star followed,
+      // clicked out in the PULL-BACK, is flown back down to. Out in the PULL-BACK a click on nothing goes back to the open sky
+      // (the coordinator's default for R1201-14, Q4 A); nearer in, nothing, as before.
+      const hit = bodyUnder(state, x, y);
+      const out = pulledBack(visit) > 0;
+      if (hit !== null && hit[0] !== visit.system) goTo(state, hit[0], values, hit[1]);
+      else if (hit !== null && out) comeBack(state, values);
+      else if (hit === null && out) leaveVisit(state);
+    }
     return;
   }
   const hit = bodyUnder(state, x, y);
@@ -1481,6 +1515,17 @@ let drawnBy: StarState | null = null;
 // Room for RUSH's repeats as distant stars too (R1201-11 push (b): a few thousand in view at most).
 const farCells = newFarCells(MOST_SYSTEMS * 24);
 let drawnLast = 0;
+/**
+ * A STAR TO CLICK (R1201-14 step 2): where each system drawn past the old reach (a far stage's cell, its sun's place) was
+ * drawn last, so a click or a roll in over one flies to it. FAR_PICK: how near the pointer must be, in cells (a single cell
+ * is hard to hit; a sun's own reach is 5).
+ */
+const farPick = { k: new Int32Array(MOST_SYSTEMS), sx: new Float32Array(MOST_SYSTEMS), sy: new Float32Array(MOST_SYSTEMS), n: 0 };
+export const FAR_PICK = 3;
+/** The far stars the last picture drew, as [system, x, y] (for the check). */
+export function farStarsDrawn(): Array<readonly [number, number, number]> {
+  return Array.from({ length: farPick.n }, (_, n) => [farPick.k[n], farPick.sx[n], farPick.sy[n]] as const);
+}
 
 /** Reused every step: nothing is made anew while drawing. */
 const scratch = {
@@ -1768,6 +1813,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let bracketX = Number.NaN;
   let bracketY = Number.NaN;
   state.pickX.fill(Number.NaN);
+  farPick.n = 0;
   state.sunR = 0;
   const sb = state.sb;
   for (let k = 0; k < count; k += 1) {
@@ -1819,6 +1865,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
         const shine = fade * twinkleOf(state.t, k, twinkle, depth, still);
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
+        if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
+          farPick.k[farPick.n] = k;
+          farPick.sx[farPick.n] = where.sx;
+          farPick.sy[farPick.n] = where.sy;
+          farPick.n += 1;
+        }
         const arm = ARM_LIGHT * shine * spark * armReach(reachOnScreen, k);
         if (arm >= ARM_FLOOR) {
           const armCol = mix(farGround, signature, arm);

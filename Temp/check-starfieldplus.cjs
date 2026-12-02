@@ -917,18 +917,76 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     engine.action(c, 'nearest', values, env);
     run(c, 60 * 4);
     picture(c, values);
-    const click = (s) => {
-      engine.press(s, 2, 2, values, at({ x: 2, y: 2, down: true }));
-      engine.step(s, values, env);
-      engine.step(s, values, at({ x: 2, y: 2, down: false }));
+    // Empty: no sun within 12 dots and no far star within twice its reach (A STAR TO CLICK makes those clickable).
+    const emptySpot = (s) => {
+      const far = ST.farStarsDrawn();
+      for (let y = 2; y < H; y += 3)
+        for (let x = 2; x < W; x += 3)
+          if ([...s.lastX].every((sx, n) => Number.isNaN(sx) || Math.hypot(sx - x, s.lastY[n] - y) > 12) && far.every(([, fx, fy]) => Math.hypot(fx - x, fy - y) > ST.FAR_PICK * 2)) return [x, y];
+      throw new Error('no empty sky to click');
     };
-    click(c);
+    const click = (s, [x, y]) => {
+      engine.press(s, x, y, values, at({ x, y, down: true }));
+      engine.step(s, values, env);
+      engine.step(s, values, at({ x, y, down: false }));
+    };
+    click(c, emptySpot(c));
     assert.ok(c.visit !== null, 'a click on the empty sky near a sun does nothing');
     for (let n = 0; n < 60; n += 1) engine.action(c, 'zoom-out', values, env);
     run(c, 30);
     picture(c, values);
-    click(c);
+    click(c, emptySpot(c));
     assert.equal(c.visit, null, 'a click on the empty sky in the PULL-BACK goes back to the open sky');
+
+    // A STAR TO CLICK (R1201-14 step 2): out in the PULL-BACK the other systems are far coloured stars, and a click on one
+    // (the nearest far star to the click, within FAR_PICK cells) flies there and follows it; the star followed, clicked, is flown back down to; rolled in
+    // over another, it flies there too, but only from the PULL-BACK (nearer in, the wheel only comes nearer). Out in the open,
+    // rolled in over a far star, it flies there.
+    const s = fresh(values, 30);
+    picture(s, values);
+    engine.action(s, 'nearest', values, env);
+    run(s, 60 * 4);
+    const pullBack = () => {
+      for (let n = 0; n < 60; n += 1) engine.action(s, 'zoom-out', values, env);
+      run(s, 60 * 2);
+      picture(s, values);
+    };
+    pullBack();
+    const lone = (k0) => {
+      const stars = ST.farStarsDrawn();
+      const found = stars.find(([k, x, y]) => k !== k0 && x > 8 && x < W - 8 && y > 8 && y < H - 8 && stars.every(([o, ox, oy]) => o === k || Math.hypot(ox - x, oy - y) > 1.5) && [...s.lastX].every((sx, n) => Number.isNaN(sx) || Math.hypot(sx - x, s.lastY[n] - y) > 8));
+      assert.ok(found, `a far star on its own to point at (${stars.length} far stars drawn)`);
+      return found;
+    };
+    const k0 = s.visit.system;
+    assert.ok(ST.farStarsDrawn().length >= 20, `out in the PULL-BACK the other systems are far stars to click (${ST.farStarsDrawn().length})`);
+    const [k1, x1, y1] = lone(k0);
+    click(s, [x1 + 0.4, y1 + 0.3]);
+    assert.ok(s.visit !== null && s.visit.system === k1 && s.visit.planet === -1 && s.visit.zoom === 1, `a click on a far star flies to that system and follows its sun (${k0} -> ${k1})`);
+    run(s, 60 * 5);
+    pullBack();
+    const mine = ST.farStarsDrawn().find(([k]) => k === k1);
+    assert.ok(mine, 'the star followed is one of the far stars out in the PULL-BACK');
+    click(s, [mine[1], mine[2]]);
+    assert.ok(s.visit !== null && s.visit.system === k1 && s.visit.zoom === 1 && s.visit.arrive < 1, 'a click on the star followed, out in the PULL-BACK, flies back down to it');
+    run(s, 60 * 5);
+    pullBack();
+    const [k2, x2, y2] = lone(k1);
+    // Nearer in (at the far zoom or closer), rolled in over the same far star: it only comes nearer.
+    const outThere = s.visit.zoom;
+    s.visit.zoom = ST.ZOOM_SYSTEM;
+    engine.action(s, 'wheel-in', values, at({ x: x2, y: y2, down: false }));
+    assert.ok(s.visit.system === k1 && s.visit.zoom < ST.ZOOM_SYSTEM, 'nearer in, rolled in over a far star, the wheel only comes nearer');
+    s.visit.zoom = outThere;
+    engine.action(s, 'wheel-in', values, at({ x: x2, y: y2, down: false }));
+    assert.ok(s.visit.system === k2, `rolled in over a far star from the PULL-BACK, it flies there (${k1} -> ${k2})`);
+    run(s, 60 * 5);
+    pullBack();
+    engine.action(s, 'wide', values, env);
+    picture(s, values);
+    const [k3, x3, y3] = lone(-1);
+    engine.action(s, 'wheel-in', values, at({ x: x3, y: y3, down: false }));
+    assert.ok(s.visit !== null && s.visit.system === k3, 'out in the open, rolled in over a far star, it flies there');
   }
 
   // Out in the open, rolled in over a sun it flies there; over the empty sky it does nothing.
@@ -2527,7 +2585,7 @@ console.log('  universe  : the same from its seed, systems apart, planets outwar
 console.log('  camera    : ahead is the middle, right, up, behind not drawn');
 console.log('  rush      : picks up from the drift, builds and eases speed, endless, REVERSE, STEER, DUST, WARP, NEBULAE');
 console.log('  find      : NEAREST arrives and faces the sun, turns by itself and by a drag, zoom held, FOLLOW keeps up, a press picks, NEXT tours, A BIG ONE, WIDE flies back, RUSH');
-console.log('  pan       : (R1130-41) LOOK by default, a saved FLING reads as LOOK, a drag on a sun pans and moves nothing, SHIFT and a drag moves it, RUSH pans, a click on a planet follows it and keeps it centred, the wheel steps out (a flick stops at the far zoom) and goes to what it points at');
+console.log('  pan       : (R1130-41) LOOK by default, a saved FLING reads as LOOK, a drag on a sun pans and moves nothing, SHIFT and a drag moves it, RUSH pans, a click on a planet follows it and keeps it centred, the wheel steps out (a flick stops at the far zoom) and goes to what it points at; NEVER LOST (the PULL-BACK holds the sun, bracketed) and A STAR TO CLICK (a far star clicked or rolled in over is flown to)');
 console.log('  powers    : untouched costs nothing, MOVE holds and throws a system, SUN made and thrown, PLANET let go orbits, NOVA, BLACK HOLE swallows, merge/shatter, BACKWARDS, WELL, SHOWER, CLEAR, a loud minute');
 console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
