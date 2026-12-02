@@ -417,14 +417,18 @@ the old notes folders (`docs/sessions.md`, "Notes").
   and not provable from inside the house: a connection from outside (his own try from a phone hotspot, owed). The site
   way: half built (the bullet above), hidden until picture, control and sound all work.
 - THE HEADLESS LOOK-AND-CONTROL TOOL (R1201-16 part B; SPEC-screens.md "The headless tool"): on `main` since 3b30a3ce
-  (2026-12-01 23:41Z), NOTHING LIVE. `scripts/remote-eye.cjs` lets a session on SERVER look at and, with leave, control a
-  screen through the PC's engine; `/api/screens/host` answers it only for a request made on SERVER itself that carries
-  the key, and reads the address headers through `app/lib/net/visitor-address.ts`. With no
-  `SCREENS_HEADLESS_KEY_SHA256` line in `G:\DEBASER-HOST\site.env` (Luke's own line to add, never a session's) the
-  tool's way in stays shut: everyone but the owner gets `{ available: false }`, as before. No key has been made. Proved locally by `Temp/check-remote-eye.cjs` and
+  (2026-12-01 23:41Z), LIVE since 2026-12-02 06:55:51Z (54ba779). `scripts/remote-eye.cjs` lets a session on SERVER look
+  at and, with leave, control a screen through the PC's engine; `/api/screens/host` answers it only for a request made on
+  SERVER itself that carries the key, and reads the address headers through `app/lib/net/visitor-address.ts`. The key
+  (`SCREENS_HEADLESS_KEY`, made on Luke's "Now walk me through") is in SERVER's main `.env.local` (his "Yes, copy it")
+  and TOOLING's worktree, never printed; a worktree takes it with `node I:/DEBASER/sessions/tools/remote-key-copy.cjs`.
+  Luke added the `SCREENS_HEADLESS_KEY_SHA256` line to `G:\DEBASER-HOST\site.env` himself (06:51Z). First live try,
+  Luke watching: the League check said no match; (a) a look at the gaming PC worked (06:56Z); (b) the pointer moved once to
+  the middle (06:58Z), no click, no typing. Proved by his eyes: "Yes, it jumped". Off at once: the file
+  `I:\DEBASER\sessions\remote\off`; for good: delete that site.env line. Proved locally by `Temp/check-remote-eye.cjs` and
   `Temp/check-screens-headless.cjs` (both SERVER-only in the lane's list) and the local proof (GATE, c1/c2) on the
   moved code. The four robustness fixes from a second opinion (pointer channel awaited, watcher re-entry, lock
-  stealing, CRLF mid-text) are on `main` since 9c31d21f (tool only, nothing live).
+  stealing, CRLF mid-text) are on `main` since 9c31d21f.
 
 ## Waiting on Luke
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
