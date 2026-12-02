@@ -24,7 +24,7 @@
 import { DYES } from './themes';
 
 /** The focus ring every key draws for the keyboard: dotted Brilliant Pink, one pixel off the outline. */
-export const KEY_FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble';
+export const KEY_FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring';
 /** The press: the key drops a pixel and flashes Brilliant Pink, with the plate ink on it. */
 const KEY_PRESS = 'active:animate-flash active:translate-y-press active:bg-bubble active:text-ink-plate';
 /** A key that cannot be pressed: the words go quiet and nothing answers the pointer (`.key:disabled` in globals.css). */
@@ -92,11 +92,11 @@ export const PLATE_LINK =
 
 /** A field: the paper you write on, inside the same notched outline, with the room it needs under its label. */
 export const FIELD =
-  'frame mt-1 w-full bg-paper p-1.5 font-mono text-prose text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-bubble max-sm:p-3';
+  'frame mt-1 w-full bg-paper p-1.5 font-mono text-prose text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring max-sm:p-3';
 
 /** The same field where the row already carries its own spacing (the tag input). */
 export const FIELD_TIGHT =
-  'frame bg-paper p-1 text-key text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-bubble max-sm:p-2';
+  'frame bg-paper p-1 text-key text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring max-sm:p-2';
 
 /**
  * A link in a page of writing: the dashed 3px bar, and the inversion on hover.
@@ -235,7 +235,7 @@ export const ROW_UNREAD = 'bg-paper text-ink';
  * under the pointer and Emerald when pressed, so it never flashes the pink it already is.
  */
 export const PLATE_ACCENT =
-  `key key-fill cursor-pointer [--key-fill:var(--color-bubble)] [--frame-line:var(--color-ink-plate)] px-2 py-0.5 text-label text-ink-plate hover:[--key-fill:var(--color-sun)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acid active:translate-y-press active:[--key-fill:var(--color-acid)] disabled:cursor-not-allowed disabled:[--key-fill:var(--color-chrome-dark)] disabled:text-ink max-sm:min-h-tap max-sm:px-3 max-sm:py-2 max-sm:text-sm`;
+  `key key-fill cursor-pointer [--key-fill:var(--color-bubble)] [--frame-line:var(--color-ink-plate)] px-2 py-0.5 text-label text-ink-plate hover:[--key-fill:var(--color-sun)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring-accent active:translate-y-press active:[--key-fill:var(--color-acid)] disabled:cursor-not-allowed disabled:[--key-fill:var(--color-chrome-dark)] disabled:text-ink max-sm:min-h-tap max-sm:px-3 max-sm:py-2 max-sm:text-sm`;
 
 /**
  * Royal Blue, as a value rather than a class.

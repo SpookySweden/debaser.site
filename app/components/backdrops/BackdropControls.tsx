@@ -95,7 +95,7 @@ export function BandStrip({ low, high, values, gap, onChange, names, id }: BandP
             aria-valuetext={shownValue(knob, values[which])}
             onKeyDown={key(which)}
             {...explain(`The ${which === 0 ? 'low' : 'high'} end of this stretch: drag it along the strip, or press the arrow keys, to move it.`, 'The background uses what lies between the two ends.')}
-            className="absolute top-0 h-5 w-2 -translate-x-1/2 cursor-pointer bg-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble"
+            className="absolute top-0 h-5 w-2 -translate-x-1/2 cursor-pointer bg-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
             style={{ left: `${which === 0 ? from : to}%` }}
             data-backdrop-band-handle={which === 0 ? 'low' : 'high'}
           />
@@ -191,7 +191,7 @@ export function XYPad({ x, y, puck, onChange, onFling, onCatch, label, id, compa
         onCatch?.();
         put({ x: 0.5, y: 0.5 });
       }}
-      className={`relative aspect-square ${compact ? 'w-22 shrink-0' : 'w-full max-w-48'} cursor-pointer touch-none select-none border border-ink bg-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble`}
+      className={`relative aspect-square ${compact ? 'w-22 shrink-0' : 'w-full max-w-48'} cursor-pointer touch-none select-none border border-ink bg-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring`}
       data-backdrop-pad={id}
     >
       {/* The middle, where both knobs are at rest: two dotted lines. */}

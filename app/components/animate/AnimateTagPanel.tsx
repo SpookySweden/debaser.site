@@ -14,7 +14,7 @@ import { AnimatePanelFrame } from './AnimatePanels';
 import AnimateSlider from './AnimateSlider';
 import { explain } from '../../lib/ui/explain';
 
-const TEXT_FIELD = 'frame min-w-0 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-bubble';
+const TEXT_FIELD = 'frame min-w-0 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring';
 
 function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (

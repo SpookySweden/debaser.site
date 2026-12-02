@@ -1296,7 +1296,7 @@ export default function ForumBoard() {
                 id="forum-per-page"
                 value={pageSize}
                 onChange={(event) => handlePerPageChange(Number(event.target.value))}
-                className="cursor-pointer bg-transparent font-bold text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-dotted focus-visible:outline-bubble max-sm:min-h-tap"
+                className="cursor-pointer bg-transparent font-bold text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-dotted focus-visible:outline-focus-ring max-sm:min-h-tap"
               >
                 {(pageSizes.includes(pageSize) ? pageSizes : [...pageSizes, pageSize].sort((a, b) => a - b)).map((size) => (
                   // The select is transparent, and Chrome on Windows paints a transparent popup white under the

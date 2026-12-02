@@ -468,7 +468,7 @@ export default function LeagueReview({
                 setError(null);
                 setOpen(game);
               }}
-              className="flex w-full cursor-pointer items-center gap-3 px-1 py-2 text-left text-prose text-ink hover:bg-pointed focus-visible:outline-2 focus-visible:outline-bubble"
+              className="flex w-full cursor-pointer items-center gap-3 px-1 py-2 text-left text-prose text-ink hover:bg-pointed focus-visible:outline-2 focus-visible:outline-focus-ring"
               {...explain('Opens this game\'s review.', 'Your game minute by minute against your lane opponent, with your build and the timeline, read from U.GG.')}
             >
               <span className={`w-8 shrink-0 text-center font-mono ${game.win ? 'bg-sun text-ink-plate' : 'bg-ena text-ink-bar'}`}>

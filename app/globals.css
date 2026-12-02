@@ -1925,7 +1925,8 @@ img {
     color: var(--color-ink-plate);
   }
 
-  /* The keyboard's ring. The browser's own outline is cancelled on a field, so this is the site's, and
+  /* The keyboard's ring, in the theme's `focus-ring` (bubble, or its accent ink where bubble fades into the cream: R1130-59).
+     The browser's own outline is cancelled on a field, so this is the site's, and
      it is drawn on `:focus-visible` rather than on `:focus` - a mouse click does not summon it. */
   .plate:focus-visible,
   .plate-large:focus-visible,
@@ -1934,13 +1935,14 @@ img {
   .plate-link:focus-visible,
   .plate-hardware:focus-visible,
   .plate-accent:focus-visible {
-    outline: 2px dotted var(--color-bubble);
+    outline: 2px dotted var(--color-focus-ring);
     outline-offset: 1px;
   }
 
-  /* The accent plate rings in Emerald, because a magenta ring on a magenta plate is not a ring. */
+  /* The accent plate rings in its own colour, because a magenta ring on a magenta plate is not a ring: Emerald on the dark
+     themes, the accent ink where Emerald fades into the cream (`focus-ring-accent`, R1130-59). */
   .plate-accent:focus-visible {
-    outline-color: var(--color-acid);
+    outline-color: var(--color-focus-ring-accent);
   }
 
   /* A control that cannot be pressed: its outline breaks into dots (`.key:disabled`), its words go
@@ -2125,7 +2127,7 @@ img {
   }
 
   /* A field: the paper you write on, sunken into the page. The browser's outline is cancelled because
-     the site draws its own - a dotted magenta ring, offset one pixel, so the keyboard's position is
+     the site draws its own - a dotted ring in the theme's `focus-ring`, offset one pixel, so the keyboard's position is
      never a guess. */
   .field,
   .field-tight {
@@ -2140,7 +2142,7 @@ img {
   .field:focus,
   .field-tight:focus {
     background-color: var(--color-sun-pale);
-    outline: 2px dotted var(--color-bubble);
+    outline: 2px dotted var(--color-focus-ring);
     outline-offset: 1px;
   }
 

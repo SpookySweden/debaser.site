@@ -388,7 +388,7 @@ export function RoomWalker({
           // While it is talking a press leaves it be: a wave would take its bubble away and start the line again.
           if (!reduced && speech === undefined) setState((current) => react(current));
         }}
-        className="block cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acid"
+        className="block cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
         style={shear === 0 ? { width: w, height: h } : { width: w, height: h, transform: `matrix(1, 0, ${shear.toFixed(3)}, 1, 0, 0)`, transformOrigin: 'bottom center' }}
       >
         {look === null ? (
@@ -490,7 +490,7 @@ function Walking({ shown, root, music }: { shown: ShownCharacter; root: RefObjec
           if (!reduced) setState((current) => (current === null ? current : react(current)));
         }}
         // Cut at the feet: the strip's spare row under them would hang below the floor it found.
-        className="pointer-events-auto absolute block cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acid"
+        className="pointer-events-auto absolute block cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
         style={{ left, top, width: shown.sheet.cell.w * placed.scale, height: shown.sheet.floor * placed.scale }}
       >
         <CharacterSprite stripUrl={shown.stripUrl} sheet={shown.sheet} motion={motion} tick={tick} dir={state.dir} scale={placed.scale} />

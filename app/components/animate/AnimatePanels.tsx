@@ -46,7 +46,7 @@ function SizeField({ label, value, min, max, onChange }: { label: string; value:
         max={max}
         aria-label={label}
         onChange={(event) => onChange(Math.max(min, Math.min(max, Math.round(Number(event.target.value)) || min)))}
-        className="frame w-20 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-bubble"
+        className="frame w-20 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
       />
     </label>
   );

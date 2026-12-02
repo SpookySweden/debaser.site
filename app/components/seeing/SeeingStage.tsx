@@ -195,7 +195,7 @@ export default function SeeingStage({ drawing, document, lens, settings, seam, l
               aria-valuemax={96}
               aria-valuenow={Math.round(at)}
               tabIndex={0}
-              className="absolute inset-y-0 z-20 -ml-1.5 w-3 cursor-col-resize touch-none border-x-line border-ink bg-sun focus-visible:outline-2 focus-visible:outline-bubble"
+              className="absolute inset-y-0 z-20 -ml-1.5 w-3 cursor-col-resize touch-none border-x-line border-ink bg-sun focus-visible:outline-2 focus-visible:outline-focus-ring"
               style={{ left: `${at}%` }}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);

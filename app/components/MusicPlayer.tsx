@@ -895,7 +895,7 @@ function TransportPad({
               state === 'playing' ? 'Pauses the music where it is.' : state === 'paused' ? 'Plays the music, repeating this track.' : 'Stops repeating this track; it keeps playing.',
               'One key, three steps: playing, then paused, then playing on repeat, then back to playing. The mark shows which step it is on.',
             )}
-            className="flex min-w-[3rem] cursor-pointer items-center justify-center rounded-none px-2 py-1 text-display font-bold leading-none text-acid hover:bg-ena hover:text-ink-bar focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble active:animate-flash active:bg-bubble active:text-ink-plate disabled:cursor-not-allowed disabled:text-ink-bar"
+            className="flex min-w-[3rem] cursor-pointer items-center justify-center rounded-none px-2 py-1 text-display font-bold leading-none text-acid hover:bg-ena hover:text-ink-bar focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring active:animate-flash active:bg-bubble active:text-ink-plate disabled:cursor-not-allowed disabled:text-ink-bar"
           >
             <span aria-hidden="true" className={ANIMATION[state]}>
               {MARK[state]}

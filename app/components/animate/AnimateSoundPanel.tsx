@@ -57,7 +57,7 @@ export default function AnimateSoundPanel() {
                 value={track.frame + 1}
                 aria-label="The frame the sound starts on"
                 onChange={(event) => changeSound({ frame: Math.max(0, (Math.round(Number(event.target.value)) || 1) - 1) })}
-                className="frame w-20 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-bubble"
+                className="frame w-20 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
               />
             </label>
             <AnimateSlider label="VOLUME" min={0} max={1} step={0.05} value={track.volume} percent onChange={(volume) => changeSound({ volume })} />

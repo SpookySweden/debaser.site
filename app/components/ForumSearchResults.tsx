@@ -95,7 +95,7 @@ export default function ForumSearchResults({ hits, terms, sort, onSort, onOpen, 
                       'Opens the post this result is in on the board, scrolled to the match.',
                       'On a narrow window the results fold away while you read; RESULTS brings them back.',
                     )}
-                    className="block w-full cursor-pointer p-1 text-left hover:bg-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble max-sm:min-h-tap"
+                    className="block w-full cursor-pointer p-1 text-left hover:bg-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap"
                   >
                     <span className="flex flex-wrap items-center justify-between gap-x-2 text-label">
                       <span>{hit.author.displayName}</span>

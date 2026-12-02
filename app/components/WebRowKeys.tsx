@@ -29,7 +29,7 @@ export function ThumbOpen({ href, label }: { href: string; label: string }) {
       rel="noopener noreferrer nofollow"
       aria-label={label}
       title="Open in a new tab"
-      className="group absolute right-0 top-0 flex items-start justify-end focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble max-sm:min-h-tap max-sm:min-w-tap"
+      className="group absolute right-0 top-0 flex items-start justify-end focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap"
       data-thumb-open
     >
       <span className="block bg-paper px-0.5 text-label leading-none text-accent-ink group-hover:bg-accent-ink group-hover:text-paper group-active:bg-bubble group-active:text-ink-plate">
@@ -58,7 +58,7 @@ export function ThumbInfo({ label, open, onPress, ref }: { label: string; open: 
       aria-label={label}
       title="Details"
       {...explain('Opens this result\'s details: title, creator, description, date, kind and licence.', 'With the keys to play it, go to its own site or see its licence.')}
-      className="group absolute right-0 top-0 flex min-h-hit min-w-hit cursor-pointer items-start justify-end focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble max-sm:min-h-tap max-sm:min-w-tap"
+      className="group absolute right-0 top-0 flex min-h-hit min-w-hit cursor-pointer items-start justify-end focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap"
       data-thumb-info
     >
       <span className="block bg-paper px-1 py-0.5 text-label font-strong leading-none text-accent-ink group-hover:bg-accent-ink group-hover:text-paper group-active:bg-bubble group-active:text-ink-plate">

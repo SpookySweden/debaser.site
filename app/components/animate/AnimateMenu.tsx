@@ -125,7 +125,7 @@ export default function AnimateMenu() {
           value={name}
           maxLength={60}
           onChange={(event) => engine.tweak((project) => ({ ...project, name: event.target.value }))}
-          className="frame w-56 max-w-full bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-bubble"
+          className="frame w-56 max-w-full bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
         />
         <span role="status">{saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : 'SAVING SOON'}</span>
         <span>{`SHEET ${zoomPercent}%`}</span>

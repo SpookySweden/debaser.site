@@ -84,7 +84,7 @@ function PanelHeadingWithHelp({ title, topic, children }: { title: string; topic
     <details className="group">
       <summary
         aria-label={`${title}: about ${topic}`}
-        className={`${PANEL_BAR} flex cursor-pointer items-center justify-between focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bubble`}
+        className={`${PANEL_BAR} flex cursor-pointer items-center justify-between focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring`}
       >
         <span>{title}</span>
         <span aria-hidden="true">

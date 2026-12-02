@@ -36,7 +36,7 @@ export default function ChooseFileKey({ id, accept, label, onChoose }: ChooseFil
       />
       <label
         htmlFor={id}
-        className={`${PLATE} inline-block peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-bubble`}
+        className={`${PLATE} inline-block peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus-ring`}
       >
         [ CHOOSE FILE ]
       </label>

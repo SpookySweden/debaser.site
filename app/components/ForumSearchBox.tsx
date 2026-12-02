@@ -339,7 +339,7 @@ export default function ForumSearchBox({ threads, directory, directoryIds, tagVo
           'Searches the board: type words, or pick a filter such as from: from the list that opens under the box.',
           'Enter runs the search and the results show beside the board. Esc closes the list; a second Esc empties the box.',
         )}
-        className="frame flex min-h-tap flex-wrap items-center gap-1 bg-paper px-1 py-0.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-dotted focus-within:outline-bubble sm:min-h-0"
+        className="frame flex min-h-tap flex-wrap items-center gap-1 bg-paper px-1 py-0.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-dotted focus-within:outline-focus-ring sm:min-h-0"
       >
         {pills.map((pill, index) => (
           <span key={`${formatFilter(pill)}-${index}`} className="inline-flex items-center gap-1 bg-ink pl-1 text-label text-paper">

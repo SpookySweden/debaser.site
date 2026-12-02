@@ -236,7 +236,7 @@ export default function SpeechBubble({ line, name, at, within, whole = false, wh
       onBlur={() => setHeld(false)}
       data-speech-bubble={line.id}
       data-speech-page={pageOf}
-      className={`${look} hover:border-acid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acid`}
+      className={`${look} hover:border-acid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring`}
       style={place}
     >
       {words}

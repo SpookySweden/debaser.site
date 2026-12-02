@@ -120,7 +120,7 @@ function Details({ project, node }: { project: Project; node: LayerNode }) {
           maxLength={40}
           aria-label="Layer name"
           onChange={(event) => tweakRow(node.id, { name: event.target.value })}
-          className="frame w-full bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-bubble"
+          className="frame w-full bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
         />
       </label>
       <AnimateSlider label="OPACITY" min={0} max={1} step={0.05} value={node.opacity} percent onChange={(value) => tweakRow(node.id, { opacity: value })} />
