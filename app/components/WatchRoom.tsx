@@ -617,6 +617,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
    */
   function takeLead(byPress = true): boolean {
     if (!accountHosts || keptFollowing || onItsOwn) return false;
+    // R1202-07: a press made while a come-back still waits for presence wins. The note is used up, so neither the hosting effect nor
+    // the decision after it pauses (or writes paused) what was just pressed. R1201-45's wait swallowed a PLAY in FILES at 0:00.
+    if (byPress) {
+      takeComeBack(roomId);
+      awaitingPresence.current = false;
+    }
     if (amHost) return true;
     if (byPress) pressedLead.current = Date.now();
     setLead('lead');

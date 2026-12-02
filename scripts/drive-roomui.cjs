@@ -383,13 +383,24 @@ async function queueLink(page, url) {
       await page.waitForSelector('[data-room-shelf-key], [data-stream-bar-screen], [data-dock-window="stream"]', { timeout: 10000 }).catch(() => undefined);
       await sleep(1500);
       await pressPlay(page);
-      await page.waitForFunction(() => {
+      // R1202-07: with --only 2,4 the room from step 2 comes back with this page, so its come-back waits for presence (R1201-45) while
+      // PLAY is pressed. The press wins: it plays, and the decision once presence has answered neither pauses nor writes it paused.
+      const pressedPlays = await page.waitForFunction(() => {
         const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]');
         return video !== null && !video.paused && video.currentTime > 0.3;
-      }, null, { timeout: 30000 });
+      }, null, { timeout: 30000 }).then(() => true, () => false);
+      const pressedAt = await page.evaluate(() => {
+        const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]');
+        return video === null ? null : { paused: video.paused, at: video.currentTime };
+      });
+      assert.ok(pressedPlays, `a PLAY pressed while the room comes back plays (R1202-07: ${JSON.stringify(pressedAt)})`);
       await page.evaluate(() => {
         document.querySelector('[data-dock-window="stream"] video[data-watch-video]').loop = true;
       });
+      // Your account's presence is heard within 10 s at most (heardWait): watched past it, the pressed video never stops.
+      const stopped = await page.waitForFunction(() => document.querySelector('[data-dock-window="stream"] video[data-watch-video]')?.paused !== false, null, { timeout: 12000 }).then(() => true, () => false);
+      assert.equal(stopped, false, 'and it is still playing once the room has heard who is in it (the come-back did not pause it, R1202-07)');
+      pass('a PLAY pressed while your room comes back with the page plays, and stays playing after presence answers (R1202-07)');
       await page.locator(`${ROOM} button[aria-label^="Fold"]`).click();
       await page.waitForSelector('[data-room-shelf-key]', { timeout: 10000 });
       // From the new page's first moment, write down whether the room's video ever plays (R1201-45: it started on its own, out of
