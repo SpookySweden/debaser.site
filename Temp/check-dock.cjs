@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+// Git may hand any file back with Windows line ends; the asserts read plain ones.
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
 const dock = require('./dock-out/lib/ui/dock.js');
 const live = require('./dock-out/lib/ui/dock-live.js');
 const modules = require('./dock-out/lib/ui/modules.js');
@@ -71,6 +72,22 @@ assert.equal(live.dockRoomState().folded.label, 'MY ROOM', 'the door and the fol
 live.setDockRoomFolded(null);
 live.setDockRoomDoor(null);
 off();
+// Where BARR's question stands while the bar is folded: each move of the dock's PLAYER is told, so the player draws the
+// question afresh over it (the player is drawn before the dock; a question waiting on load measured nothing otherwise).
+let moved = 0;
+const unhear = live.subscribeToDockPlayerAnchor(() => {
+  moved += 1;
+});
+const tileElement = {};
+const before = live.dockPlayerAnchorVersion();
+live.setDockPlayerAnchor(tileElement);
+live.setDockPlayerAnchor(tileElement);
+assert.equal(live.dockPlayerAnchor.current, tileElement);
+assert.equal(moved, 1, 'the same button again is no news');
+assert.equal(live.dockPlayerAnchorVersion(), before + 1, 'a new place, a new version');
+live.setDockPlayerAnchor(null);
+assert.equal(moved, 2);
+unhear();
 
 // 8. The wiring: one dock, where the shelf and the folded tile were.
 const layout = read('app/layout.tsx');
@@ -108,7 +125,9 @@ assert.match(component, /requestAnimationFrame\(\(\) => setSettled\(true\)\)/, '
 assert.match(component, /data-dock-settled=\{settled \? '' : undefined\}/);
 const player = read('app/components/MusicPlayer.tsx');
 assert.doesNotMatch(player, /ref=\{tile\}|fixed bottom-2 left-2 z-50 frame bg-sun-pale p-0\.5/, 'the player\'s folded tile in the corner is gone');
-assert.match(player, /<BarrNotice anchor=\{dockPlayerAnchor\} \/>/, 'BARR\'s question stands over the dock\'s PLAYER while folded');
+assert.match(player, /<BarrNotice key=\{dockAnchor\} anchor=\{dockPlayerAnchor\} \/>/, 'BARR\'s question stands over the dock\'s PLAYER while folded, drawn afresh when it moves');
+assert.match(player, /const dockAnchor = useSyncExternalStore\(subscribeToDockPlayerAnchor, dockPlayerAnchorVersion, dockPlayerAnchorServerVersion\)/);
+assert.match(component, /setDockPlayerAnchor\(showsPlayer \? playerTile\.current : dock\.current\)/, 'the dock says where PLAYER is');
 const watch = read('app/components/WatchWindow.tsx');
 assert.doesNotMatch(watch, /createPortal\([\s\S]{0,80}data-own-room-door/, 'the room keys draw nothing of their own');
 assert.match(watch, /setDockRoomDoor\(on \? 'shut' : null\)/, 'your room\'s door is handed to the dock');

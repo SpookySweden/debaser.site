@@ -49,6 +49,27 @@ export function setDockRoomFolded(folded: DockRoomNow['folded']): void {
 
 /**
  * Where the player's BARR question stands while the bar is folded (MusicPlayer's `BarrNotice`): over the dock's PLAYER button,
- * or over the dock itself when PLAYER is hidden. Set by the dock as it draws.
+ * or over the dock itself when PLAYER is hidden. Set by the dock as it draws (`setDockPlayerAnchor`). The question measures
+ * where it stands as it opens, and the player is drawn before the dock, so each change is told (`dockPlayerAnchorVersion`):
+ * the player draws the question afresh then, and a question already waiting on load (SOUND IS WAITING) finds the button.
  */
 export const dockPlayerAnchor: RefObject<HTMLElement | null> = { current: null };
+let anchorVersion = 0;
+const anchorListeners = new Set<() => void>();
+
+export function setDockPlayerAnchor(element: HTMLElement | null): void {
+  if (dockPlayerAnchor.current === element) return;
+  dockPlayerAnchor.current = element;
+  anchorVersion += 1;
+  for (const listener of anchorListeners) listener();
+}
+
+export const dockPlayerAnchorVersion = (): number => anchorVersion;
+export const dockPlayerAnchorServerVersion = (): number => 0;
+
+export function subscribeToDockPlayerAnchor(listener: () => void): () => void {
+  anchorListeners.add(listener);
+  return () => {
+    anchorListeners.delete(listener);
+  };
+}

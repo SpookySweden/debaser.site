@@ -10,7 +10,7 @@ import { historyAddressSpentByClose, historyWindowState, subscribeToHistoryWindo
 import { searchWindowState, subscribeToSearchWindow, toggleSearch } from '../../lib/search/site-search';
 import { GLOBE_SRC, SHELF_MARK, TV_SRC } from '../../lib/ui/corner-shelf';
 import { dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
-import { dockPlayerAnchor, dockRoomServerState, dockRoomState, subscribeToDockRoom } from '../../lib/ui/dock-live';
+import { dockRoomServerState, dockRoomState, setDockPlayerAnchor, subscribeToDockRoom } from '../../lib/ui/dock-live';
 import { explain } from '../../lib/ui/explain';
 import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
 import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
@@ -102,10 +102,8 @@ export default function Dock() {
   const showsPlayer = shown.some((def) => def.key === 'player');
   // BARR's question while the bar is folded stands over PLAYER, or over the dock while PLAYER is hidden.
   useLayoutEffect(() => {
-    dockPlayerAnchor.current = showsPlayer ? playerTile.current : dock.current;
-    return () => {
-      dockPlayerAnchor.current = null;
-    };
+    setDockPlayerAnchor(showsPlayer ? playerTile.current : dock.current);
+    return () => setDockPlayerAnchor(null);
   }, [showsPlayer]);
 
   /** A window opened by an address spends it when the key shuts it (as the side panel's keys do), or it opens straight back. */

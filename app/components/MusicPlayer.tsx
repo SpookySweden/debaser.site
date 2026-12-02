@@ -32,7 +32,7 @@ import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/
 import { setStreamBarTarget, showMusicOnBar, showsStream, showStreamOnBar, streamBarState, subscribeToStreamBar } from '../lib/watch/stream-bar';
 import { subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../lib/watch/watch-window';
 import ArtMark from './ArtMark';
-import { dockPlayerAnchor } from '../lib/ui/dock-live';
+import { dockPlayerAnchor, dockPlayerAnchorServerVersion, dockPlayerAnchorVersion, subscribeToDockPlayerAnchor } from '../lib/ui/dock-live';
 import GoLiveKey from './GoLiveKey';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import AboveAnchor from './AboveAnchor';
@@ -202,6 +202,8 @@ export default function MusicPlayer() {
   // Luke, 2026-11-16, "Yes, bring it back"): its window open or folded, the bar is the room's, as in anybody's room.
   const roomId = watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null;
   const streamOn = roomId !== null && showsStream(streamBar, roomId);
+  // Folded, BARR's question stands over the dock's PLAYER; drawn afresh whenever that button is (re)placed (dock-live.ts).
+  const dockAnchor = useSyncExternalStore(subscribeToDockPlayerAnchor, dockPlayerAnchorVersion, dockPlayerAnchorServerVersion);
 
   /**
    * The music key on the phone card.
@@ -252,7 +254,7 @@ export default function MusicPlayer() {
       <LoveBuzzOnArrival />
       {/* Folded, the player is put away to THE DOCK's PLAYER button (SPEC-dock.md, step 1; it was a framed tile in the corner):
           BARR's question stands over that button, or over the dock while PLAYER is hidden. */}
-      <BarrNotice anchor={dockPlayerAnchor} />
+      <BarrNotice key={dockAnchor} anchor={dockPlayerAnchor} />
       </>
     );
   }
