@@ -38,6 +38,8 @@ export async function downloadMember(
 ): Promise<string | null> {
   const env = options.env ?? process.env;
   if (!authIsSupabase(env) && options.verifier === undefined) {
+    // Fails closed: a production server missing its sign-in settings never takes the mock header (a local dev server only).
+    if (env.NODE_ENV === 'production') return null;
     const mock = (headers.get(MOCK_USER_HEADER) ?? '').trim();
     return /^[A-Za-z0-9_-]{1,80}$/.test(mock) ? mock : null;
   }

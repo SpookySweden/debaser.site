@@ -43,6 +43,7 @@ export const NO_FILE = 'THIS ONE HAS NO FILE TO DOWNLOAD.';
 export const LENDING_ONLY = 'THIS ONE IS LENDING-ONLY ON THE ARCHIVE.';
 export const PEERTUBE_REFUSED = 'ITS PEERTUBE INSTANCE DOES NOT ALLOW DOWNLOADS.';
 export const NO_BOOK_COPY = 'NO COPY OF THIS BOOK CAN BE DOWNLOADED HERE YET.';
+export const WHOLE_BOOK_MISSING = 'THIS AUDIOBOOK HAS NO WHOLE-BOOK FILE TO DOWNLOAD YET: PLAY IT HERE CHAPTER BY CHAPTER.';
 
 type ArchiveFile = { name: string; format: string; source: string; size: number };
 
@@ -106,10 +107,27 @@ function onHosts(url: string, hosts: readonly string[], redirect?: RegExp): bool
 
 const AUDIO_FILE_HOSTS = [...IA_ALLOWED_HOSTS, COMMONS_FILES, ...PODCAST_FEEDS.flatMap((feed) => [new URL(feed.feedUrl).hostname, feed.episodeHost])];
 
-function fromUrl(url: string, fallbackExtension: string, hosts: readonly string[], redirect?: RegExp): Located {
+function fromUrl(given: string, fallbackExtension: string, hosts: readonly string[], redirect?: RegExp): Located {
+  // LibriVox's feeds name www.archive.org; the Archive serves the same path on archive.org, the host its files are fetched from.
+  const url = given.replace(/^https:\/\/www\.archive\.org\//i, 'https://archive.org/');
   if (!onHosts(url, hosts, redirect)) return { refused: UNREACHABLE };
   const extension = extensionOf(new URL(url).pathname, fallbackExtension);
   return { source: { kind: 'url', url, hosts: [new URL(url).hostname.toLowerCase()], redirect: redirect ?? IA_FILE_SERVER, extension, type: typeOf(extension) } };
+}
+
+/**
+ * A LibriVox book in several chapters, whole: the Archive item its chapters live in keeps one zip of them all
+ * (`<item>_64kb_mp3.zip`), so the whole book is one download, never chapter 1 alone. No such zip: said plainly.
+ */
+async function wholeAudiobook(chapterUrl: string, fetchImpl?: FetchLike): Promise<Located> {
+  const itemId = new URL(chapterUrl).pathname.split('/')[2] ?? '';
+  if (!isSafeIdentifier(itemId)) return { refused: WHOLE_BOOK_MISSING };
+  const body = (await safeFetchJson(buildUrl('archive.org', ['metadata', itemId]), { allowedHosts: IA_ALLOWED_HOSTS, fetchImpl, maxBytes: 8 * 1024 * 1024 })) as { files?: unknown } | null;
+  const files = Array.isArray(body?.files) ? (body.files as Record<string, unknown>[]) : [];
+  const zip = files.find((file) => file.name === `${itemId}_64kb_mp3.zip` && file.private !== 'true' && file.private !== true);
+  if (!zip) return { refused: WHOLE_BOOK_MISSING };
+  const url = buildUrl('archive.org', ['download', itemId, `${itemId}_64kb_mp3.zip`]);
+  return { source: { kind: 'url', url, hosts: IA_ALLOWED_HOSTS, redirect: IA_FILE_SERVER, extension: 'zip', type: 'application/zip' } };
 }
 
 /**
@@ -139,7 +157,9 @@ export async function locateDownload(platform: FilePlatform, externalId: string,
       }
       const item = await resolveWebAudio(platform, externalId, { fetch: fetchImpl });
       const first = item?.files[0];
-      return first ? fromUrl(first.url, 'mp3', AUDIO_FILE_HOSTS, IA_FILE_SERVER) : { refused: NO_FILE };
+      if (!first) return { refused: NO_FILE };
+      if (platform === 'audiobooks' && (item?.files.length ?? 0) > 1) return wholeAudiobook(first.url, fetchImpl);
+      return fromUrl(first.url, 'mp3', AUDIO_FILE_HOSTS, IA_FILE_SERVER);
     }
     case 'wikimedia_commons': {
       if (!/^[1-9][0-9]{0,11}$/.test(externalId)) return { refused: NO_FILE };

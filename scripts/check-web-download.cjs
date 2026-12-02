@@ -17,6 +17,8 @@
  * And:
  * - a picture on another host, or a redirect off the Archive's servers, refused
  * - Archive files: the right format per choice, never a private file or a lending copy, an access-restricted item said so
+ * - an audiobook in chapters comes down as its Archive item's whole-book zip, never chapter 1 alone; none: said so
+ * - a production server missing its sign-in settings never takes the mock header
  * - file names: no path, no device name, a sane extension; the header can't be broken out of
  */
 const { join } = require('node:path');
@@ -110,8 +112,11 @@ const web = async (url, init = {}) => {
   asked.push(url);
   sent.push({ url, headers: { ...(init.headers ?? {}) }, credentials: init.credentials });
   const { hostname, pathname } = new URL(url);
+  if (hostname === 'archive.org' && pathname === '/metadata/lv_whole') return Response.json({ files: [{ name: 'chapter_01_64kb.mp3', format: '64Kbps MP3' }, { name: 'lv_whole_64kb_mp3.zip', format: 'ZIP' }] });
+  if (hostname === 'archive.org' && pathname === '/metadata/lv_nozip') return Response.json({ files: [{ name: 'chapter_01_64kb.mp3', format: '64Kbps MP3' }] });
   if (hostname === 'archive.org' && pathname.startsWith('/metadata/')) return Response.json(item);
-  if (hostname === 'archive.org' && pathname.startsWith('/download/')) {
+  if (hostname === 'librivox.org' && pathname.startsWith('/rss/')) return new Response(librivoxFeed(pathname.split('/')[2]), { headers: { 'content-type': 'application/rss+xml' } });
+  if (/^(?:www\.)?archive\.org$/.test(hostname) && pathname.startsWith('/download/')) {
     if (slow) await slow;
     if (downloadRedirect) return new Response(null, { status: 302, headers: { location: downloadRedirect } });
     return new Response(FILE, { headers: { 'content-type': 'video/mp4', 'content-length': String(FILE.byteLength) } });
@@ -121,6 +126,12 @@ const web = async (url, init = {}) => {
   if (hostname === 'upload.wikimedia.org') return new Response(FILE);
   return new Response('not here', { status: 404 });
 };
+/** A LibriVox book's feed: book 52 in two chapters with a whole-book zip, 53 in one chapter, 54 in two with no zip. */
+function librivoxFeed(id) {
+  const lv = id === '54' ? 'lv_nozip' : 'lv_whole';
+  const chapter = (n) => `<item><title>Chapter ${n}</title><enclosure url="https://www.archive.org/download/${lv}/chapter_0${n}_64kb.mp3" type="audio/mpeg"/></item>`;
+  return `<?xml version="1.0"?><rss><channel><title>Letters</title>${chapter(1)}${id === '53' ? '' : chapter(2)}</channel></rss>`;
+}
 // Every name public, unless a step says otherwise.
 let addresses = {};
 const lookup = async (host) => addresses[host] ?? ['93.184.216.34'];
@@ -173,6 +184,8 @@ const as = (who) => ({ authorization: `Bearer ${who}` });
   same(answer.status, 401, 'route: a session the project refuses');
   answer = await press(FILM, { 'x-debaser-mock-user': 'member-a' }, { verifier: undefined });
   same(answer.status, 401, 'route: the mock header means nothing on the Supabase sign-in');
+  answer = await press(FILM, { 'x-debaser-mock-user': 'member-a' }, { verifier: undefined, env: { NODE_ENV: 'production' } });
+  same(answer.status, 401, 'route: a production server missing its sign-in settings refuses the mock header (fails closed)');
   same(asked.length, 0, 'route: nothing fetched for a refused press');
   ok(answer.headers.get('cache-control') === 'private, no-store', 'route: a refusal is never kept');
 
@@ -283,6 +296,25 @@ const as = (who) => ({ authorization: `Bearer ${who}` });
   answer = await press(picture, as('member-h'));
   same([answer.status, (await answer.json()).error], [422, files.UNREACHABLE], 'hosts: a picture on another site is said so');
   ok(!asked.some((url) => url.includes('somewhere.example')), 'hosts: and never fetched');
+  /* --- an audiobook in chapters comes down whole ---------------------------------------------------- */
+  const book = (externalId) => ({ platform: 'audiobooks', externalId, kind: 'audio', title: 'Letters', choice: 'audio' });
+  let fromHere = asked.length;
+  answer = await press(book('52'), as('member-h'));
+  let bookJson = await answer.json();
+  same(answer.status, 200, 'audiobook: a book in chapters may come down');
+  ok(asked.slice(fromHere).some((url) => url === 'https://archive.org/download/lv_whole/lv_whole_64kb_mp3.zip'), 'audiobook: the whole-book zip asked for');
+  ok(!asked.slice(fromHere).some((url) => url.includes('chapter_01')), 'audiobook: never chapter 1 alone');
+  const bookFile = await fetchTicket(bookJson.ticket, (answer.headers.get('set-cookie') ?? '').split(';')[0]);
+  ok(/\.zip"/.test(bookFile.headers.get('content-disposition') ?? ''), 'audiobook: saved as a .zip');
+  await bookFile.body.cancel();
+  fromHere = asked.length;
+  answer = await press(book('53'), as('member-h'));
+  bookJson = await answer.json();
+  same(answer.status, 200, 'audiobook: a book in one file');
+  ok(asked.slice(fromHere).some((url) => url.endsWith('/lv_whole/chapter_01_64kb.mp3')), 'audiobook: one file, that file');
+  await fetchTicket(bookJson.ticket, (answer.headers.get('set-cookie') ?? '').split(';')[0]).body.cancel();
+  answer = await press(book('54'), as('member-h'));
+  same([answer.status, (await answer.json()).error], [422, files.WHOLE_BOOK_MISSING], 'audiobook: chapters with no whole-book file said so');
   answer = await press({ ...FILM, externalId: '../metadata' }, as('member-h'));
   same(answer.status, 422, 'hosts: a made-up Archive id');
   same(route.deskCounts(), { held: 0, running: 0 }, 'hosts: no place kept by a failed press');
