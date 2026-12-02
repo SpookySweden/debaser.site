@@ -103,7 +103,10 @@ function seed({ me, signedIn, browser, rows, preferences }) {
     const ratio = w / h;
     const bucket = ratio < 1.45 ? 'tall' : ratio < 1.95 ? 'standard' : 'wide';
     const rect = { x: w - 392, y: 60, w: 384, h: 620 };
-    window.localStorage.setItem('debaser.windows.guest.v1', JSON.stringify({ [bucket]: { screen: { w, h }, windows: { preferences: { rect, group: null, open: true, restore: null } }, order: ['preferences'] } }));
+    const layouts = { [bucket]: { screen: { w, h }, windows: { preferences: { rect, group: null, open: true, restore: null } }, order: ['preferences'] } };
+    // A visitor's windows, and a signed-in person's (the mock keeps one entry per account).
+    window.localStorage.setItem('debaser.windows.guest.v1', JSON.stringify(layouts));
+    window.localStorage.setItem('debaser.windows.mock.v1', JSON.stringify({ [me.id]: layouts }));
   }
   for (const [key, value] of Object.entries(browser ?? {})) window.localStorage.setItem(key, value);
   for (const [key, value] of Object.entries(rows ?? {})) window.localStorage.setItem(key, value);
