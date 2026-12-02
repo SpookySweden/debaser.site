@@ -1,7 +1,7 @@
 /*
  * LEAGUEBOT's rune pages (R1201-36; SPEC-leaguebot-20.md, "Rune pages"): the rules and the saving, offline. Nothing here
  * asks the network: the paths are three made-up ones in Data Dragon's own shape (`runesReforged.json`).
- *   npx tsc app/lib/leaguebot/runes/rune-page.ts app/lib/leaguebot/runes/rune-store.ts app/lib/leaguebot/static-data.ts app/components/LeagueRunePages.tsx --rootDir app --outDir Temp/leaguebot-20-runes-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx
+ *   npx tsc app/lib/leaguebot/runes/rune-page.ts app/lib/leaguebot/runes/rune-store.ts app/lib/leaguebot/static-data.ts app/components/LeagueRunePages.tsx --rootDir app --outDir Temp/leaguebot-20-runes-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-20-runes.cjs
  *
  * A. the paths keep Riot's shape: a path, its keystones, three rows below them; a path that is not whole is not offered
