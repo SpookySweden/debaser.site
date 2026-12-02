@@ -52,7 +52,9 @@ if (!JUDGE_TIME) console.log('  speed rules NOT JUDGED (SFP_TIMING=0)');
   const fsx = require('node:fs');
   const root = path.join(__dirname, '..');
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
-  const lane = 'C:/Users/lukek/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_4199eda8-86da-45a4-a7de-3c7b0c1c4383';
+  // From the home folder, with no drive letter written in, so the lane sees no SERVER-only path and a worker can run this check
+  // (there the folder is absent and only the repo half of the proof runs; SERVER's runs do both).
+  const lane = path.join(require('node:os').homedir(), 'AppData', 'Local', 'Claude-Data', 'claude_pzs8sxrjxfjjc', 'side-session-notes', 'local_4199eda8-86da-45a4-a7de-3c7b0c1c4383');
   const runners = fsx.existsSync(lane) ? fsx.readdirSync(lane).filter((n) => /\.(c?js|mjs|sh|cmd|ps1)$/.test(n)).map((n) => path.join(lane, n)) : [];
   const word = ['SFP', 'TIMING'].join('_');
   const naming = [...tracked.filter((n) => n !== 'Temp/check-starfieldplus.cjs' && /\.(c?js|mjs|ts|tsx|json|sh|cmd|ps1|ya?ml)$/.test(n)).map((n) => path.join(root, n)), ...runners].filter((file) => {
