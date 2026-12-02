@@ -1,3 +1,4 @@
+import { mockWait } from '../mock-wait';
 import {
   ITEMS_PER_LETTER_MAX,
   LETTERS_PER_PERSON_MAX,
@@ -20,12 +21,14 @@ export function createMockLettersRepository(): LettersRepository {
 
   return {
     async listOf(owner) {
+      await mockWait();
       return [...letters.values()].filter((letter) => letter.owner === owner);
     },
     async get(letterId) {
       return letters.get(letterId) ?? null;
     },
     async items(letterId) {
+      await mockWait();
       return [...items.values()].filter((item) => item.letterId === letterId);
     },
     async create(owner, name) {

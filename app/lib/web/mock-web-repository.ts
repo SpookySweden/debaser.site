@@ -1,5 +1,6 @@
 import { dedupeKey, readStreamPage } from './dedupe';
 import { collectionOf, readMediaPage, withSeriesName } from './media-collections';
+import { mockWait } from '../mock-wait';
 import { mergeStreamPages } from './media-merge';
 import { MOCK_MEDIA_ITEMS } from './mock-media-titles';
 import { pageOf, type StreamDirection } from './paging';
@@ -235,6 +236,7 @@ export function getMockWebRepository(): WebRepository {
       // The mock stream is 22 rows, one page, so LOAD MORE never shows on a mock site. A local drive may serve it in
       // smaller pages (NEXT_PUBLIC_WEB_MOCK_PAGE, set only in the drive's dev-server launcher) to see LOAD MORE at work.
       const limit = MOCK_PAGE_CAP === Number.MAX_SAFE_INTEGER ? asked : Math.min(asked ?? MOCK_PAGE_CAP, MOCK_PAGE_CAP);
+      await mockWait();
       const stream = await readStreamPage(async (at) => pageOf(MOCK_WEB_ITEMS, at, limit), mockGroup(null), cursor ?? null);
       return mergeStreamPages(stream, await mockMedia(MOCK_MEDIA_ITEMS, cursor, limit), limit);
     },
@@ -253,6 +255,7 @@ export function getMockWebRepository(): WebRepository {
       return MOCK_WEB_SOURCES.map((source) => ({ ...source }));
     },
     async itemWords() {
+      await mockWait();
       // The mock has no batch job behind it, so its rows are ordered by their own tags alone.
       return new Map<string, string[]>();
     },

@@ -1,5 +1,6 @@
 'use client';
 
+import { mockWait } from '../mock-wait';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { removeSummary } from './watch-summary';
 import { watchPlayback } from './watch-signals';
@@ -173,7 +174,7 @@ export async function readHistory(limit = 3000): Promise<HistoryRow[]> {
 
 async function readHistoryNow(limit: number): Promise<HistoryRow[] | null> {
   const db = getSupabaseBrowserClient();
-  if (db === null) return mockRows().slice(0, limit);
+  if (db === null) return mockWait().then(() => mockRows().slice(0, limit));
   if (!(await signedIn())) return null;
   const { data, error } = await db
     .from('user_history')

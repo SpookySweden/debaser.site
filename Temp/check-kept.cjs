@@ -170,10 +170,20 @@ function freshKept() {
     if (mutant === 'delayname') fs.rmSync(planted, { force: true });
   }
   // The watch mock store too (R1201-25: a room key pressed again while a slow add to a room's queue is still going).
-  const allowed = new Set(['app/lib/forum/mock-repository.ts', 'app/lib/comms/mock-comms-repository.ts', 'app/lib/watch/mock-watch-repository.ts']);
+  // And app/lib/mock-wait.ts (R1130-64): MEDIA's mock reads wait through it.
+  const allowed = new Set(['app/lib/forum/mock-repository.ts', 'app/lib/comms/mock-comms-repository.ts', 'app/lib/watch/mock-watch-repository.ts', 'app/lib/mock-wait.ts']);
   const wrong = named.filter((file) => !allowed.has(file));
   assert.deepEqual(wrong, [], `NEXT_PUBLIC_MOCK_DELAY_MS named outside the mock stores: ${wrong.join(', ')}`);
   ok('NEXT_PUBLIC_MOCK_DELAY_MS is named only in the mock stores');
+  // mockWait is called only by mock stores, and in history.ts (a store that is both) only on its mock path.
+  const waiting = execSync('git grep -n --untracked "mockWait()" -- app', { cwd: ROOT, encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/\\/g, '/'));
+  const waitOk = (line) => /^app\/lib\/[a-z-]+\/mock-[a-z-]+\.ts:/.test(line) || line.startsWith('app/lib/mock-wait.ts:') || /^app\/lib\/recommender\/history\.ts:\d+:\s*if \(db === null\) return mockWait\(\)/.test(line);
+  const strayWaits = waiting.filter((line) => !waitOk(line));
+  assert.deepEqual(strayWaits, [], `mockWait() called off a mock path: ${strayWaits.join(' | ')}`);
+  ok(`mockWait() is called only on mock paths (${waiting.length} calls)`);
   const envFiles = execSync('git ls-files -- ".env*"', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
   for (const file of envFiles) assert.equal(fs.readFileSync(path.join(ROOT, file), 'utf8').includes('NEXT_PUBLIC_MOCK_DELAY_MS'), false, file);
   ok(`and in no committed .env file (${envFiles.length} read)`);

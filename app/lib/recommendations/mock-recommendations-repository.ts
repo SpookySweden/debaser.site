@@ -1,4 +1,5 @@
 import type { LetterThing } from '../letters/types';
+import { mockWait } from '../mock-wait';
 import {
   RECOMMENDATION_ITEMS_MAX,
   RECOMMENDATION_MESSAGE_MAX,
@@ -36,6 +37,7 @@ export function createMockRecommendationsRepository(whoAmI: () => { id: string; 
 
   return {
     async list(tab) {
+      await mockWait();
       const me = whoAmI()?.id ?? null;
       const all = [...held.values()].reverse();
       if (tab === 'public') return all.filter((rec) => rec.isPublic).map((rec) => summary(rec, me));
@@ -44,6 +46,7 @@ export function createMockRecommendationsRepository(whoAmI: () => { id: string; 
       return all.filter((rec) => rec.sender === me).map((rec) => summary(rec, me));
     },
     async items(id) {
+      await mockWait();
       const rec = held.get(id);
       if (!rec || !readable(rec, whoAmI()?.id ?? null)) return [];
       return rec.things.map((thing, position): RecommendationItem => ({ ...thing, id: `${id}-${position}`, position }));
