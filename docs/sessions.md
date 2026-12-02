@@ -451,4 +451,5 @@ does what" below.
   `server-only.json` names is caught; `--server` before the `--` runs it on SERVER as asked, written in the ledger. A
   step holding the turn is told once at 10 minutes and never stopped; the waiting line says how far over a holder is from
   20 minutes. `node I:\DEBASER\sessions\tools\ledger-sum.cjs --long <heavy-step.ledger.jsonl>` lists the holds over 10
-  minutes per day and lane.
+  minutes per day and lane. A timing step that must not be measured on SERVER adds `--worker-only` (since lane commit
+  935d7ed): it waits for a worker outside SERVER's queue, and is refused (exit 2) when the lane cannot move it.
