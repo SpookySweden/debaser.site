@@ -44,7 +44,7 @@ export default function MentionPicker({ id, accounts, body, onChange, autoTag = 
           id={`${id}-mention`}
           value={picked}
           onChange={(event) => setPicked(event.target.value)}
-          className="max-w-40 frame bg-paper p-1 font-mono text-label text-ink outline-none max-sm:min-h-tap"
+          className="max-w-40 frame bg-paper p-1 font-mono text-label text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring max-sm:min-h-tap"
         >
           <option value="">PICK AN ACCOUNT...</option>
           {accounts

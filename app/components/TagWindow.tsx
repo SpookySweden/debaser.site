@@ -235,7 +235,7 @@ export default function TagWindow({
             value={fileQuery}
             onChange={(event) => setFileQuery(event.target.value)}
             placeholder="title, artist, sound or poster"
-            className="frame bg-paper p-1 font-mono text-label text-ink outline-none"
+            className="frame bg-paper p-1 font-mono text-label text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring"
           />
 
           <span className="ml-2">ORDER:</span>

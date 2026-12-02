@@ -201,7 +201,7 @@ export default function CommsConsole() {
                 onChange={(event) => setGroupName(event.target.value)}
                 placeholder="e.g. THE WARD"
                 maxLength={MAX_GROUP_NAME_LENGTH}
-                className="w-full frame bg-paper p-1 font-mono text-label text-ink outline-none"
+                className="w-full frame bg-paper p-1 font-mono text-label text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring"
               />
 
               <p className="pt-1">

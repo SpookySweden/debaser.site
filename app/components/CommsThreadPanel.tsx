@@ -274,7 +274,7 @@ export default function CommsThreadPanel({
           placeholder={isGroup ? 'Message the group...' : `Message ${peerName}...`}
           aria-label={isGroup ? 'Message to the group' : `Message to ${peerName}`}
           title="ENTER SENDS :: SHIFT+ENTER STARTS A NEW LINE"
-          className="mt-1 w-full frame bg-paper p-2 font-mono text-prose text-ink outline-none max-sm:p-3"
+          className="mt-1 w-full frame bg-paper p-2 font-mono text-prose text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring max-sm:p-3"
         />
 
         <div className="mt-2 flex flex-wrap items-center gap-2">

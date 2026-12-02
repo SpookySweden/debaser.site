@@ -116,7 +116,7 @@ export default function CommentComposer({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
-      className={`w-full frame bg-paper p-2 font-mono text-prose text-ink outline-none max-sm:p-3${
+      className={`w-full frame bg-paper p-2 font-mono text-prose text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring max-sm:p-3${
         condensed ? ' sm:flex-1' : ''
       }`}
     />
