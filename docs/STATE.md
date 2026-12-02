@@ -115,10 +115,13 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
-- DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): push 1 is live (cc5e8265,
-  2026-12-02): on your own profile a PLAYLISTS section under LETTERS, the QUEUE window's playlist list (open, PLAY,
-  QUEUE); nobody else sees it yet. Next: the PUBLIC marker migration (dry run sent to the coordinator, waits on its reply),
-  then the PUBLIC / PRIVATE switch and visitors' view, then the DOWNLOAD key (push 2).
+- DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
+  profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
+  for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
+  public ones, read-only; signed out, they show with [ LOG IN ] TO PLAY THESE. Guest accounts see no playlists, even public
+  ones ("guests stay out"). af81ba88 (the shelf keeps whose lists it read) is a defensive guard, not proved red: Next
+  remounts the page per profile address, so the stale list can't show through the site. Next: the DOWNLOAD key on MEDIA
+  rows (push 2), waiting on the coordinator's reply.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
