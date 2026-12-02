@@ -115,6 +115,10 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): push 1 is live (cc5e8265,
+  2026-12-02): on your own profile a PLAYLISTS section under LETTERS, the QUEUE window's playlist list (open, PLAY,
+  QUEUE); nobody else sees it yet. Next: the PUBLIC marker migration (dry run sent to the coordinator, waits on its reply),
+  then the PUBLIC / PRIVATE switch and visitors' view, then the DOWNLOAD key (push 2).
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
