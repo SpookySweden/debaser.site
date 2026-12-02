@@ -133,7 +133,7 @@ Last updated 2026-12-01 (R1201-18).
 | 11 | STREAM page | NEXT, step 6 |
 | 12 | SCREENS / REMOTE | NEXT, step 6 (sharing a phone's screen may stay desktop-only: said there) |
 | 13 | MEDIA feed and search | ON THE PHONE (/m/media, step 4a) |
-| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING waits for the MEDIA lane's new feed shape (R1201-19); UP NEXT is the rooms' (step 6) |
+| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING and KEPT IN BROWSER fold into the phone feed in the desktop's places (`foldFeed`, R1201-19); UP NEXT is the rooms' (step 6) |
 | 15 | DISCOVER | desktop page for now; step 10 |
 | 16 | FILES catalogue | desktop page for now; step 10 |
 | 17 | Books and READ | desktop page for now; step 10 |

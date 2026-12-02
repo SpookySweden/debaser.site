@@ -169,7 +169,7 @@ router) and tests what it draws, including that every key carries its words for 
   `pressHistory`, `forgetOne` in the existing mock and Supabase repositories: nothing new written), then WHAT, BY and
   ABOUT. Android's back closes a sheet first (`PhoneSheet.tsx` puts one step in the history while it is open).
 - **Not on the phone yet** (the desktop page still has them): a media server's and KINO's own pickers (SERVER, SEASON,
-  EPISODE, KINO's sources: their cards' WATCH opens the desktop page), FROM YOUR BROWSING (waits for R1201-19), the site's own files and catalogue finds in a search,
+  EPISODE, KINO's sources: their cards' WATCH opens the desktop page), the site's own files and catalogue finds in a search,
   DID YOU MEAN and related topics, STREAM ART, the RECOMMENDED and DISCOVER lists and the view modes, LIVE NOW's site
   rooms, WATCH IN A ROOM (step 6), faces beside the why-lines. FOR YOU is step 10 and UP NEXT steps 5 and 6. KEEP is not
   a desktop key, so the phone has none. The phone screen does not wear the constitution (the material) yet: it is
@@ -187,6 +187,15 @@ router) and tests what it draws, including that every key carries its words for 
   new. Any search, chip, sheet choice or creator press leaves it, as the desktop's does. One difference: UNLINK clears
   the view at once, but the feed's YouTube rows already read stay until the page is loaded again
   (`use-media-feed.ts` is glue the MEDIA lane owns, so it was not touched).
+- **FROM YOUR BROWSING and KEPT IN BROWSER among the feed (R1201-19's fold).** The phone's feed folds BROWSER's cards
+  in exactly where the desktop's does, through the same `foldFeed` (`app/lib/web/feed-fold.ts`): in each screen of 12,
+  up to two cards of what you watched, heard or kept in BROWSER (before places 5 and 10, yours alone, from
+  `useBrowsed`) and one page someone kept (before place 8, from the pages store). Each is a card of its own
+  (`media/PhoneFoldedCard.tsx`) with where it came from said in words on its facts line (`VIDEO · youtube.com · FROM YOUR
+  BROWSING`, `PAGE · example.org · KEPT IN BROWSER`), the why-line (`YOU WATCHED THIS IN BROWSER · 30 NOV`, `KEPT BY …`)
+  and keys: OPEN (into BROWSER, which is a desktop page, so it opens at the desktop size and back returns here), PLAY or
+  QUEUE (BROWSER's MEDIA key: goes where that last sent things) and NOT FOR ME (browsed cards only). The fold is used
+  only on the default feed with no search, as on the desktop.
 - **The forward and its query words** (`PHONE_QUERY` in `forward.ts`, held by `Temp/check-phone-parity.cjs`). A phone is
   sent from `/media` to `/m/media` only when every word of the address is one the phone's MEDIA honours, so a shared
   link never lands on a screen that drops what it pointed at:
@@ -226,7 +235,7 @@ router) and tests what it draws, including that every key carries its words for 
   other constants, `plainFilters`, `filedWithMaker`, `sharedInPool`, the request and order helpers, `readSource`) and
   `app/lib/phone/media/use-media-feed.ts` (WebStream.tsx 574-640 the state and the reader's taste, 662-807 `settle`,
   `ask`, `start`, `browseWith` and the first answer, 839-864 the hold and PeerTube hosts, 929-963 LOAD MORE, 1086-1246
-  the ranked feed and its empty state, 1629 the rows drawn). The card copies `WebRow`'s `WEB_ORIGIN`, `EMBED_SANDBOX`,
+  the ranked feed and its empty state, 1219-1245 the fold (`foldFeed` and its two lanes), 1629 the rows drawn). The card copies `WebRow`'s `WEB_ORIGIN`, `EMBED_SANDBOX`,
   `embedReferrer`, `KIND_LABELS`, `readingKeyLabel` and `useBarPlay`; the sheet copies `FeedbackKey`'s presses. When
   any of those desktop lines change, carry the change over. `scripts/drive-phone-media.cjs` holds the copy to the
   desktop: both pages, the same recorded answers, the first dozen ids in the same order.

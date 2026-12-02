@@ -10,6 +10,7 @@ import { phoneMediaAddress, useMediaFeed } from '../../../lib/phone/media/use-me
 import { YOUTUBE_LINK_ON } from '../../../lib/web/youtube-link';
 import { explain } from '../../../lib/ui/explain';
 import PhoneSheet, { usePhoneSheet } from '../PhoneSheet';
+import PhoneFoldedCard from './PhoneFoldedCard';
 import PhoneMediaCard, { type CardDetails } from './PhoneMediaCard';
 import PhoneMediaTitleCard from './PhoneMediaTitleCard';
 import PhoneYouTubeHome from './PhoneYouTubeHome';
@@ -102,7 +103,8 @@ export default function PhoneMedia() {
   // Every row is a card, in the feed's order. A media server's title or a KINO title (WebMediaRow.tsx's isMediaRow /
   // isKinoRow: an item with `media`) is a title card (step 4b), whose WATCH opens the desktop page on the same words,
   // kept on the desktop for that visit by `layout=desktop` (which the proxy honours and desktop pages ignore).
-  const cards = feed.rows;
+  // BROWSER's cards are laid among them on the default feed (feed-fold.ts, as the desktop's MEDIA does).
+  const cards = feed.entries;
   const desktopWords = new URLSearchParams(params.toString());
   desktopWords.set('layout', 'desktop');
   const desktopHref = `/media?${desktopWords.toString()}`;
@@ -194,7 +196,11 @@ export default function PhoneMedia() {
         {feed.browsing && cards.length > 0 ? <p className="phone-media-line phone-media-quiet">PICKED FOR YOU</p> : null}
         {cards.length > 0 ? (
           <ul className="phone-media-cards" aria-label={feed.browsing ? 'Picked for you' : 'Results'}>
-            {cards.map(({ item, lane, why }) => item.media !== undefined ? (
+            {cards.map((entry) => {
+              if (entry.kind === 'browsed') return <PhoneFoldedCard key={`browsed-${entry.card.key}`} lane="browsed" card={entry.card} keys={feed.browsedKeys} />;
+              if (entry.kind === 'kept') return <PhoneFoldedCard key={`kept-${entry.card.id}`} lane="kept" card={entry.card} />;
+              const { item, lane, why } = entry.row;
+              return item.media !== undefined ? (
               <PhoneMediaTitleCard key={item.id} item={item} media={item.media} desktopHref={desktopHref} />
             ) : (
               <PhoneMediaCard
@@ -207,7 +213,8 @@ export default function PhoneMedia() {
                 onCreator={searchCreator}
                 onMore={(details) => setSheet({ kind: 'item', details })}
               />
-            ))}
+            );
+            })}
           </ul>
         ) : null}
         {feed.failed ? (

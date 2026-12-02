@@ -73,8 +73,11 @@ const kino = base('media:tmdb-movie-348', 'kino', 'video', 'Alien', { url: 'http
 // A media server's title (app/lib/web/media-titles.ts): a show one server holds, TMDB giving no date.
 const served = base('media:tmdb-tv-1399', 'luke_server', 'video', 'A Server Show', { url: 'https://www.themoviedb.org/tv/1399', canonicalUrl: 'https://www.themoviedb.org/tv/1399', media: { type: 'tv', tmdbId: 1399, copies: [{ server: 'luke_server', episodes: [[1, 1]] }], details: { title: 'A Server Show', genres: [] } } });
 
+/** The room key's and NOT FOR ME's state (use-browsed.ts), faked. */
+const browsedKeys = { me: 'user-a', cards: [], place: 'queue', said: {}, open: noop, send: noop, hide: noop };
 function fakeFeed(rows, more = {}) {
   return {
+    entries: rows.map((row) => ({ kind: 'feed', row })), browsedKeys,
     announcement: '', applyBox: noop, asking: [], browsing: false, busy: false, draft: 'cats', empty: rows.length === 0, extraHosts: {}, failed: false,
     linkOutcome: null, list: { held: [] }, liveIds: new Set(), more: noop, moreKey: 'list', nextSeed: null, pickFilter: noop, pickSort: noop,
     problems: [], refusal: null, restart: noop, rows, searchCreator: noop, setDraft: noop, showMore: noop,
@@ -226,6 +229,25 @@ test('screen: nothing found says so, and LOAD MORE is offered while there is mor
   assert.match(empty, /NOTHING MATCHES/);
   feed = fakeFeed([{ item: video }]);
   assert.match(screen(), /LOAD MORE/);
+});
+
+/* --- BROWSER among the feed (R1201-19's fold, feed-fold.ts) ---------------------------------------- */
+const browsedVideo = { key: 'media:https://www.youtube.com/watch?v=zzzzzzzzzzz', ref: 'https://www.youtube.com/watch?v=zzzzzzzzzzz', title: 'A video I watched', site: 'youtube.com', picture: null, kind: 'video', why: 'YOU WATCHED THIS IN BROWSER · 30 NOV', at: 0, open: 'https://www.youtube.com/watch?v=zzzzzzzzzzz', copy: false, item: { kind: 'video', title: 'A video I watched', link: 'https://www.youtube.com/watch?v=zzzzzzzzzzz', rung: 1 } };
+const keptPage = { id: 'page-1', address: 'https://example.org/kept', title: 'A kept page', site: 'example.org', picture: null, ownerLabel: 'Test Account B', hasCopy: true, private: false };
+test("fold: a browsed card and a kept page sit in the feed's order, marked in words, with their keys explained", () => {
+  feed = fakeFeed([], { entries: [{ kind: 'feed', row: { item: video } }, { kind: 'browsed', card: browsedVideo, block: 0 }, { kind: 'feed', row: { item: reading } }, { kind: 'kept', card: keptPage, block: 0 }], empty: false });
+  const html = screen();
+  const order = [...html.matchAll(/<li class="phone-media-card"[^>]*?(data-item-id="([^"]+)"|data-feed-lane="([^"]+)")/g)].map((m) => m[2] ?? m[3]);
+  assert.deepEqual(order, ['youtube:abcdefghijk', 'browsed', 'news:bbc-abcdefgh12', 'kept']);
+  assert.match(html, /VIDEO · youtube\.com · <strong data-fold-mark="true">FROM YOUR BROWSING<\/strong>/);
+  assert.match(html, /PAGE · example\.org · <strong data-fold-mark="true">KEPT IN BROWSER<\/strong>/);
+  assert.match(html, /KEPT BY TEST ACCOUNT B/);
+  assert.match(html, /YOU WATCHED THIS IN BROWSER/);
+  // The browsed video: OPEN, QUEUE (the room key goes where BROWSER's MEDIA tray last sent), NOT FOR ME; the kept page: OPEN only.
+  assert.equal(count(html, 'aria-label="Open &quot;'), 2);
+  assert.match(html, /data-browsed-room="queue"[^>]*>QUEUE</);
+  assert.equal(count(html, '>NOT FOR ME<'), 1);
+  assert.deepEqual(unexplainedKeys(html), []);
 });
 
 test('screen: every key drawn carries its words for EXPLAIN', () => {

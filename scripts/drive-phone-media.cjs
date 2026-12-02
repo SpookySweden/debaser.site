@@ -16,10 +16,47 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
 
-const base = process.argv[2] || 'http://localhost:3371';
+// `--serve [--port 3371]` starts and stops a mock dev server of its own (every data switch on mock, BROWSER's history
+// included, Supabase pointed at nothing); else the address given is a mock server already running.
+const SERVE = process.argv.includes('--serve');
+const PORT = process.argv.includes('--port') ? process.argv[process.argv.indexOf('--port') + 1] : '3371';
+const base = process.argv.slice(2).find((arg) => /^https?:\/\//.test(arg)) || `http://localhost:${PORT}`;
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
   console.error('drive-phone-media: local dev servers only');
   process.exit(2);
+}
+const { spawn, execSync } = require('node:child_process');
+function startServer() {
+  const switches = 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ');
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+  for (const s of switches) env[`NEXT_PUBLIC_${s}_DATA_SOURCE`] = 'mock';
+  const child = spawn('npx', ['next', 'dev', '-p', PORT], { env, stdio: ['ignore', 'pipe', 'pipe'], shell: true });
+  child.stdout.on('data', () => {});
+  child.stderr.on('data', () => {});
+  return child;
+}
+function stopServer(child) {
+  if (!child) return;
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' });
+    else child.kill('SIGTERM');
+  } catch {
+    // already gone
+  }
+}
+async function waitForServer() {
+  for (let i = 0; i < 180; i += 1) {
+    try {
+      if ((await fetch(`${base}/m`)).ok) {
+        for (const warm of ['/media', '/m/media']) await fetch(`${base}${warm}`).catch(() => null);
+        return true;
+      }
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return false;
 }
 const orderOnly = process.argv.includes('--order-only');
 const outDir = path.join(__dirname, '..', 'Temp', 'drive-phone-media');
@@ -79,7 +116,9 @@ async function settledIds(page, read, want = 12) {
   }
 }
 
-const desktopIds = () => [...document.querySelectorAll('li[data-view] [id^="web-row-"]')].map((el) => el.id.slice('web-row-'.length));
+// The desktop draws a row three ways (WebStream.tsx renderRow): WebRow and BROWSER's folded cards are `li[data-view]`; a media
+// server's or KINO's title (WebMediaRow.tsx) is `li.col-span-full`. All three are read, in the page's order.
+const desktopIds = () => [...document.querySelectorAll('li[data-view], li.col-span-full')].map((li) => li.querySelector('[id^="web-row-"]')).filter(Boolean).map((el) => el.id.slice('web-row-'.length));
 const phoneIds = () => [...document.querySelectorAll('li.phone-media-card[data-item-id]')].map((el) => el.getAttribute('data-item-id'));
 
 async function readDesktop(mode) {
@@ -117,6 +156,58 @@ async function sameOrder() {
     ok(`same order, round ${round}: the desktop drew a dozen`, desk.length === 12, `${desk.length} (unrecorded asks ${deskMisses})`);
     ok(`same order, round ${round}: the phone's first dozen ids are the desktop's, in order`, desk.length === 12 && JSON.stringify(desk) === JSON.stringify(phone), `desktop ${JSON.stringify(desk)}\n        phone   ${JSON.stringify(phone)}\n        phone asked ${misses.length} things the desktop did not${misses.length ? ': ' + misses.slice(0, 4).join(' ') : ''}`);
   }
+}
+
+/* --- 1b. the fold (R1201-19, feed-fold.ts): BROWSER's cards land in the same places on both pages --------------- */
+// A signed-in mock reader whose BROWSER history holds one video the room plays (drive-see.cjs's browsing step does the
+// same on the desktop). Both pages are read as one sequence: an item's id, or `browsed` / `kept` for a folded card.
+const FOLD_READER = { id: '11111111-1111-4111-8111-111111111111', displayName: 'FOLD ANN', email: 'fold-ann@example.com', createdAt: '2026-11-01T00:00:00.000Z', salt: '', secretHash: '', hidden: true };
+async function seedReader(context) {
+  const at = Date.now();
+  const history = [['https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'Big Buck Bunny - YouTube'], ['https://en.wikipedia.org/wiki/Comics', 'Comics']].map(([address, title], i) => ({ address, title, at: at - i * 60000, from: null }));
+  await context.addInitScript(
+    ({ user, history }) => {
+      if (window.top !== window) return;
+      localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+      localStorage.setItem('debaser.lost-account.never.v1', '1');
+      localStorage.setItem('debaser.tour.v2', 'skipped');
+      localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true } } }));
+      localStorage.setItem(`debaser-seeing-history-v1:${user.id}`, JSON.stringify(history));
+    },
+    { user: FOLD_READER, history },
+  );
+}
+const desktopSequence = () => [...document.querySelectorAll('li[data-view], li.col-span-full')].map((li) => (li.dataset.feedLane === 'browsed' || li.dataset.feedLane === 'kept' ? li.dataset.feedLane : li.querySelector('[id^="web-row-"]')?.id.slice('web-row-'.length) ?? '?'));
+const phoneSequence = () => [...document.querySelectorAll('li.phone-media-card')].map((li) => (li.dataset.feedLane === 'browsed' || li.dataset.feedLane === 'kept' ? li.dataset.feedLane : li.getAttribute('data-item-id') ?? '?'));
+
+async function readFolded(side, mode) {
+  const phone = side === 'phone';
+  const session = await open(phone ? { size: [390, 700], mobile: true, reducedMotion: true } : { size: [1440, 1000], reducedMotion: true });
+  try {
+    if (phone) await session.context.setExtraHTTPHeaders({ 'user-agent': PHONE_UA });
+    await seedReader(session.context);
+    await routeWeb(session.context, mode);
+    await goto(session.page, `${base}${phone ? '/m/media' : '/media'}`, { settle: 3000 });
+    await session.page.locator('[data-feed-lane="browsed"]').first().waitFor({ timeout: 60000 }).catch(() => {});
+    return (await settledIds(session.page, phone ? phoneSequence : desktopSequence, 13)).map(sanitize);
+  } finally {
+    await close(session);
+  }
+}
+
+async function foldOrder() {
+  recorded.clear();
+  await readFolded('desktop', 'record');
+  ok('fold: answers recorded from the desktop page (signed in, one video in BROWSER history)', recorded.size > 0, `${recorded.size} answers`);
+  misses = [];
+  const desk = (await readFolded('desktop', 'replay')).slice(0, 13);
+  misses = [];
+  const phone = (await readFolded('phone', 'replay')).slice(0, 13);
+  ok('fold: the desktop folds FROM YOUR BROWSING into its first screen', desk.includes('browsed'), JSON.stringify(desk));
+  ok("fold: the phone's first thirteen (a dozen and the folded card) match the desktop's, the folded card in the same place", JSON.stringify(desk) === JSON.stringify(phone), `desktop ${JSON.stringify(desk)}\n        phone   ${JSON.stringify(phone)}`);
+  const card = phone.indexOf('browsed');
+  // feed-fold.ts FOLD_BEFORE: the feed's own first five, then a browsed card (the 6th place); the second one is the 13th.
+  ok('fold: and that place is the fold rule\'s (the 6th place, or the 13th for a second card)', card === 5 || card === 12, `phone place ${card + 1}`);
 }
 
 /* --- 2 and 3. the phone screen ----------------------------------------------------------------------- */
@@ -452,13 +543,19 @@ async function youtubeRun() {
   }
 }
 
-(async () => {
+async function run() {
+  if (process.argv.includes('--fold-only')) {
+    await foldOrder();
+    const failed = results.filter((r) => !r.pass);
+    console.log(`drive-phone-media: ${results.length - failed.length}/${results.length} passed`);
+    return failed.length === 0 ? 0 : 1;
+  }
   if (process.argv.includes('--youtube-only')) {
     await leftOutRun();
     await youtubeRun();
     const failed = results.filter((r) => !r.pass);
     console.log(`drive-phone-media: ${results.length - failed.length}/${results.length} passed`);
-    process.exit(failed.length === 0 ? 0 : 1);
+    return failed.length === 0 ? 0 : 1;
   }
   if (process.argv.includes('--left-out-only') || process.argv.includes('--screen-only')) {
     if (process.argv.includes('--screen-only')) {
@@ -469,9 +566,10 @@ async function youtubeRun() {
     }
     const failed = results.filter((r) => !r.pass);
     console.log(`drive-phone-media: ${results.length - failed.length}/${results.length} passed`);
-    process.exit(failed.length === 0 ? 0 : 1);
+    return failed.length === 0 ? 0 : 1;
   }
   await sameOrder();
+  await foldOrder();
   if (!orderOnly) {
     await screenRun([390, 700]);
     await screenRun([360, 640]);
@@ -480,8 +578,20 @@ async function youtubeRun() {
   }
   const failed = results.filter((r) => !r.pass);
   console.log(`\ndrive-phone-media: ${results.length - failed.length}/${results.length} passed`);
-  process.exit(failed.length === 0 ? 0 : 1);
-})().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+  return failed.length === 0 ? 0 : 1;
+}
+
+(async () => {
+  const server = SERVE ? startServer() : null;
+  let code = 1;
+  try {
+    if (!(await waitForServer())) throw new Error(`no dev server at ${base}`);
+    code = await run();
+  } catch (error) {
+    console.error(error);
+    code = 1;
+  } finally {
+    stopServer(server);
+  }
+  process.exit(code);
+})();

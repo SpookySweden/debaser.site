@@ -26,6 +26,11 @@ import { hiddenKeys, keyOf, tasteFromHistory } from '../../recommender/engine';
 import { useHistoryRows } from '../../recommender/use-history';
 import type { HistoryRow } from '../../recommender/types';
 import { useAuth } from '../../../components/AuthProvider';
+import { useBrowsed } from '../../../components/use-browsed';
+import { BROWSED_IN_ALL, feedKeys, foldFeed, linkKey, notInFeed, type FoldLane } from '../../web/feed-fold';
+import type { BrowsedCard } from '../../seeing/browsed';
+import { keptAddress, type SeenPage } from '../../seeing/pages';
+import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../../seeing/pages-store';
 import {
   FEED_FIRST_BLOCKS,
   FEED_MORE_BLOCKS,
@@ -58,6 +63,8 @@ export type FeedWhy = { why: string; people: readonly Person[]; block: number };
 
 /** One row to draw: the item, and in the default feed its lane and reason. */
 export type MediaRow = { item: WebStreamItem; lane?: FeedLane; why?: FeedWhy };
+/** One place in the drawn list: a feed card, or one of BROWSER's laid among them (feed-fold.ts). */
+export type MediaEntry = { kind: 'feed'; row: MediaRow } | { kind: 'browsed'; card: BrowsedCard; block: number } | { kind: 'kept'; card: SeenPage; block: number };
 
 /**
  * MEDIA's list for the phone: the search, the live merge and the ranked default feed. The state and rules are the
@@ -415,6 +422,31 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
     if (mixLanes.live === undefined && liveLane !== null) arrivals.live = { rows: liveLane.map((item) => ({ ...item, alsoOn: [] })), fromBlock: from };
     if (Object.keys(arrivals).length > 0) setMixLanes({ ...mixLanes, ...arrivals });
   }
+  // WebStream.tsx 1219-1245 (R1201-19, feed-fold.ts): BROWSER among the feed, as the desktop lays it: what you watched, heard
+  // and kept there (FROM YOUR BROWSING, yours alone) and the pages people kept there (KEPT IN BROWSER), each joining from the
+  // screen after the last one drawn, so nothing on screen moves when it answers. The same one input, the same rule.
+  const fromBrowsing = useBrowsed();
+  const keptAll = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
+  const me = user?.id ?? null;
+  useEffect(() => {
+    if (mixOn && authStatus !== 'loading') void openKeptPagesOf(me);
+  }, [mixOn, authStatus, me]);
+  const [foldFrom, setFoldFrom] = useState<{ browsed?: number; kept?: number }>({});
+  if (mixOn) {
+    const browsedReady = foldFrom.browsed === undefined && authStatus !== 'loading' && fromBrowsing.cards !== null;
+    const keptReady = foldFrom.kept === undefined && keptAll.some((page) => !page.private);
+    if (browsedReady || keptReady) setFoldFrom({ ...foldFrom, ...(browsedReady ? { browsed: drawnBlocks } : {}), ...(keptReady ? { kept: drawnBlocks } : {}) });
+  }
+  const folded = useMemo(() => {
+    if (feedRows === null) return null;
+    const keys = feedKeys((mixed ?? []).map(({ item }) => item));
+    const browsedCards = foldFrom.browsed === undefined || fromBrowsing.cards === null ? [] : notInFeed(fromBrowsing.cards, keys, (card) => [card.ref, card.open]);
+    const shownKeys = new Set([...keys, ...browsedCards.slice(0, BROWSED_IN_ALL).map((card) => linkKey(card.open))]);
+    const keptCards = foldFrom.kept === undefined ? [] : notInFeed(keptAll.filter((page) => !page.private), shownKeys, (page) => [page.address, keptAddress(page.id)]);
+    const browsedLane: FoldLane<BrowsedCard> | null = foldFrom.browsed === undefined ? null : { cards: browsedCards, fromBlock: foldFrom.browsed };
+    const keptLane: FoldLane<SeenPage> | null = foldFrom.kept === undefined ? null : { cards: keptCards, fromBlock: foldFrom.kept };
+    return foldFeed(feedRows, browsedLane, keptLane);
+  }, [feedRows, mixed, foldFrom, fromBrowsing.cards, keptAll]);
   const notedFirstBlock = useRef(false);
   useEffect(() => {
     if (feedRows === null || notedFirstBlock.current || feedRows.length < BLOCK_SIZE) return;
@@ -443,6 +475,15 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   /** What the list draws, in order: the ranked feed's rows, or the list as it stands. WebStream.tsx 1629. */
   const shownRows: MediaRow[] =
     list.shown.length === 0 ? [] : feedRows !== null ? feedRows.map(({ item, lane, why, people, block }) => ({ item, lane, why: { why, people: people ?? [], block } })) : drawn.map((item) => ({ item }));
+  /** The same rows with BROWSER's cards laid among them (the default feed only; a search draws its rows alone). */
+  const entries: MediaEntry[] =
+    list.shown.length === 0 || folded === null
+      ? shownRows.map((row) => ({ kind: 'feed', row }))
+      : folded.map((entry) =>
+          entry.kind === 'feed'
+            ? { kind: 'feed', row: { item: entry.row.item, lane: entry.row.lane, why: { why: entry.row.why, people: entry.row.people ?? [], block: entry.row.block } } }
+            : entry,
+        );
   const moreKey: 'feed' | 'list' | 'retry' | null =
     mixed !== null && feedRows !== null && mixed.length > feedRows.length ? 'feed' : (mixed === null && Object.keys(cursors).length > 0 && !empty) ? 'list' : failed && empty ? 'retry' : null;
 
@@ -452,6 +493,8 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
     shown,
     list,
     rows: shownRows,
+    entries,
+    browsedKeys: fromBrowsing,
     busy,
     asking,
     problems,
