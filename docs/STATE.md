@@ -160,7 +160,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
   PRIVACY first look and SETTINGS (themes). Step 3 and R1201-18 (2026-12-01, live 2f8b8ffb): the phone view is the
   default on phones (`proxy.ts` reads the browser's own phone report, never the width): `/`, `/account` and `/media`
-  forward to `/m`; `/forum` and every other address stays the desktop page; Chrome's "Desktop site" box gets the
+  forward to `/m`; `/forum` forwards to `/m/forum` since a4e4ef65 and every other address stays the desktop page; Chrome's "Desktop site" box gets the
   desktop. A DESKTOP key on every phone screen's top line, LAYOUT (AUTOMATIC / PHONE VIEW / DESKTOP VIEW) in the
   phone's SETTINGS, [ PHONE VIEW ] in the desktop's title bar; a sign-in that does not finish shows a screen with ways
   on, never a dead end. The LAYOUT row in the desktop PREFERENCES (R1201-18 commit 3, live 0807315b, 2026-12-02): one
@@ -178,7 +178,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   forwards to its QUEUE tab; the phone's art slots are watched. Live 822bf6b5 (read 2026-12-02): the phone feed folds
   FROM YOUR BROWSING (6th and 13th of each 12) and KEPT IN BROWSER (10th) in the desktop's places; step 6, STREAM on
   the phone (`/m/stream`, the live rooms as cards, GO LIVE) and a room full screen (`/m/room/<id>`, the desktop's own
-  room inside, LEAVE), and a phone opening `/stream` lands there. HISTORY's PLAY on a video waits for (B), being built.
+  room inside, LEAVE), and a phone opening `/stream` lands there. Live a4e4ef65 (read 2026-12-02): HISTORY's PLAY on a video opens the room full screen, its video playing; step 8a, FORUM on the phone (`/m/forum`, the board's posts as closed rows, 20 at a time with MORE, the sort and tag chips; a row opens `/m/thread/<id>` with the post open and REPLY; + NEW POST as a sheet; REPORT as a sheet), and a phone opening `/forum` (or a shared `#thread-`/`#comment-`/`#tag-` link) lands there, `?music=1` and the other window links stay the desktop board. The desktop's + NEW POST still opens its own window.
   Then steps 8-11 (Luke 2026-12-02: "continue until i have an app i can just use and freely test"); the install file
   (step 7) is ANDROID APP's.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
