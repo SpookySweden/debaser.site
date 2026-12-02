@@ -81,11 +81,32 @@ const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x
           const word = document.querySelector('nav[aria-label="Modules"] [aria-current="page"]');
           if (!word) return null;
           const style = getComputedStyle(word);
+          // The bar is the first surface under the word that has a fill. Under LIQUID GLASS (everyone's starting
+          // CONSTITUTION since 2026-12-01, R1201-34) the nav and its band are clear and the page window's glass is the
+          // fill, part see-through: it is laid over black and over white (the worst backgrounds there are) and the
+          // one nearer the word's own lightness is the bar measured. An opaque bar comes back as itself.
+          let surface = word.closest('nav');
+          while (surface && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(surface).backgroundColor)) surface = surface.parentElement;
+          const fill = surface ? getComputedStyle(surface).backgroundColor : 'rgb(0, 0, 0)';
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const pen = canvas.getContext('2d');
+          const over = (under) => {
+            pen.globalCompositeOperation = 'copy';
+            pen.fillStyle = under;
+            pen.fillRect(0, 0, 1, 1);
+            pen.globalCompositeOperation = 'source-over';
+            pen.fillStyle = fill;
+            pen.fillRect(0, 0, 1, 1);
+            const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+            return `rgb(${r}, ${g}, ${b})`;
+          };
           return {
             theme: document.documentElement.dataset.theme,
             word: style.color,
             swipe: style.getPropertyValue('--swipe').trim(),
-            bar: getComputedStyle(word.closest('nav')).backgroundColor,
+            bars: [over('#000'), over('#fff')],
+            fill,
             hydrated: Object.keys(word).some((key) => key.startsWith('__reactFiber$')),
           };
         });
@@ -96,11 +117,13 @@ const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x
         assert.equal(got.hydrated, scripts, scripts ? 'the page went live' : 'no script ran but the boot');
         // A swipe written as color-mix() (the stylesheet's own pair) is read back by Chrome as rgb or color(srgb ...): only hex or rgb is measured.
         assert.match(got.swipe, /^(#[0-9a-f]{6}|rgb)/i, `the stroke is a colour that can be measured (${id}, ${when}: ${got.swipe})`);
-        const onBar = ratio(got.word, got.bar);
+        // The worse of the two backgrounds under the glass is the bar the word is held to.
+        const bar = got.bars.reduce((worst, b) => (ratio(got.word, b) < ratio(got.word, worst) ? b : worst));
+        const onBar = ratio(got.word, bar);
         const onStroke = ratio(got.word, got.swipe);
         tightest = Math.min(tightest, onBar, onStroke);
-        if (onBar < 4.5 || onStroke < 4.5) faults.push(`${id} (${when}): ${got.word} on the bar ${got.bar} ${onBar.toFixed(2)}:1, on its stroke ${got.swipe} ${onStroke.toFixed(2)}:1`);
-        if (ratio(got.swipe, got.bar) < 1.15) faults.push(`${id} (${when}): the stroke ${got.swipe} cannot be seen on the bar ${got.bar}`);
+        if (onBar < 4.5 || onStroke < 4.5) faults.push(`${id} (${when}): ${got.word} on the bar ${bar} (fill ${got.fill}) ${onBar.toFixed(2)}:1, on its stroke ${got.swipe} ${onStroke.toFixed(2)}:1`);
+        if (ratio(got.swipe, bar) < 1.15) faults.push(`${id} (${when}): the stroke ${got.swipe} cannot be seen on the bar ${bar}`);
       }
     }
     assert.deepEqual(faults, [], 'the page name reads on every theme, first paint and live:\n    ' + faults.join('\n    '));
