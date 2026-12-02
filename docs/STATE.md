@@ -223,7 +223,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   PREFERENCES' THEME and BACKGROUND rows and the module keys lost the browser's own ring; an open key keeps the glass halo; the
   reply box and six more typing boxes turn sun-pale with the ring (check-focus-ring). VISITOR 35's "buttons with no name":
   `scripts/drive-spoken-names.cjs` reads Chromium's own tree on 19 pages and windows, reader and visitor, and finds none
-  locally; a live guest read of /forum is left as a card note. NewPostForm's title box gets the same focus after ANDROID's 8a.
+  locally; a live guest read of /forum is left as a card note. NewPostForm's title box has the same focus too (D, live 62f5ff65).
 - FORUM ACTIVITY (R1130-62, live 4b551846 + e8fe04d, 2026-12-01; `SPEC-forum-v3.md` M-answers): a fourth board tab
   `[ ACTIVITY ]` holds the MADE rows and every item's own COMMENTS ON thread; FEED is only posts people wrote (a post
   FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
