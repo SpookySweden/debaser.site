@@ -325,7 +325,9 @@ const versions = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension-versions.
 assert.equal(versions[manifest.version], now, `the extension changed: give it a new version in its manifest, and add "${manifest.version}": "${now}" to extension-versions.json (a version already there is never changed)`);
 try {
   const published = JSON.parse(require('node:child_process').execFileSync('git', ['show', 'origin/main:extension-versions.json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-  for (const [version, hash] of Object.entries(published)) assert.equal(versions[version], hash, `${version} is out in the world already: what changed needs a new version`);
+  // A version this copy hasn't got yet is a branch behind main, not a change (2026-12-02): a changed file without a new version is the
+  // assert above, and a version's hash rewritten is this one.
+  for (const [version, hash] of Object.entries(published)) if (version in versions) assert.equal(versions[version], hash, `${version} is out in the world already: what changed needs a new version`);
 } catch (error) {
   if (error.code === 'ERR_ASSERTION') throw error;
 }
