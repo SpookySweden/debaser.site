@@ -95,6 +95,9 @@ async function devices() {
   };
   global.window = { setTimeout: () => 0, clearTimeout: () => {}, sessionStorage: store(), localStorage: store(), devicePixelRatio: 1 };
   global.screen = { width: 100, height: 100 };
+  // (2026-12-02) The page says every account may ask (the local proof's "open"), so what is tested here is the memory of
+  // a refusal. Whose tab asks at all (the owner's hash in <meta name="debaser-remote">) is check-remote-hint.cjs.
+  global.document = { querySelector: (sel) => (sel === 'meta[name="debaser-remote"]' ? { getAttribute: (n) => (n === 'content' ? 'open' : null) } : null) };
   let calls = 0;
   let status = 403;
   global.fetch = async () => {
