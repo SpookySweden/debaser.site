@@ -217,7 +217,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   as POP on GRID 3 (the old start is frozen as its UNIVERSE look, so picking UNIVERSE brings the old sky back; a locked knob
   keeps its own). A browser copy or account that had moved a STARFIELDPLUS knob keeps those numbers (stamped when saved
   again); everyone else moves to POP, Luke's account too (no account row held STARFIELDPLUS numbers on 2026-12-02).
-- THE INSTALLED APP OPENS FULLSCREEN (R1202-10, built 2026-12-02; Luke: "Installed app opens fullscreen";
+- THE INSTALLED APP OPENS FULLSCREEN (R1202-10, live f1d0d5ee, 2026-12-02; Luke: "Installed app opens fullscreen";
   `app/lib/ui/installed-fullscreen.ts`, mounted by `SiteFullscreenKey.tsx`; scout `I:\DEBASER\sessions\scouts\R1202-10.md`):
   desktop Chrome and Edge give an installed site a title bar whatever the manifest says, so the manifest stays standalone. An
   installed DESKTOP window (not a tab, not a touch screen, not /m) grows to the screen when it opens, and its first click or key
