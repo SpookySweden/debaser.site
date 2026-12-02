@@ -398,7 +398,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   player gives up in 3 s, a dropped file falls back to the known one, the route remembers a failure a minute). HEAR through the extension (0.9.3, decision 85, Luke: "Yes, build it now"): the sound graph's [ HEAR ]
   asks the extension first; the key says [ NOW PRESS THE D ICON ], one press of the extension's toolbar key on that tab (the first
   time the browser asks) and the graph moves with the tab's sound, no "sharing this tab" strip; only 128 loudness numbers reach the
-  page. Without 0.9.3 the browser's own share, as before. The coordinator's look at 0.9.7 in SERVER's Edge was clean (2026-12-02; the one 403 there is the owner-only REMOTE hello refusing a mock account). 0.9.8 (R1201-39, live 2026-12-02, 5c363d7f; no new permission) brings forward the one machine tab at every press of SEEING MACHINE or SITES, the first-run page included, instead of opening another (checks:changed skipped on the coordinator's ruling: extension-only push; check-see-extension and the three see drives with their mutants green, verify:clean on the commit). Waiting: Luke's copy updates to 0.9.8 (unpublished; no store upload) and he takes one look at
+  page. Without 0.9.3 the browser's own share, as before. The coordinator's look at 0.9.7 in SERVER's Edge was clean (2026-12-02; the one 403 there is the owner-only REMOTE hello refusing a mock account; since 1f3982e only the owner's tabs send it). 0.9.8 (R1201-39, live 2026-12-02, 5c363d7f; no new permission) brings forward the one machine tab at every press of SEEING MACHINE or SITES, the first-run page included, instead of opening another (checks:changed skipped on the coordinator's ruling: extension-only push; check-see-extension and the three see drives with their mutants green, verify:clean on the commit). Waiting: Luke's copy updates to 0.9.8 (unpublished; no store upload) and he takes one look at
   openfront.io; Luke uploads the Edge store zip himself (docs/extension-store/README.md); Firefox submit when the coordinator relays
   that the Mozilla key is in .env.local. REAL PAGE (extension 0.9.0, decision 81):
   a pick under LENS ▾, and AUTOMATIC's way only where INSIDE DEBASER can't (sign-in pages, sites that refuse frames); the tab goes to the site itself, signed in, with BROWSER's bar along the top (never on sign-in, bank or payment
@@ -438,6 +438,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   settings keep 2 s); for the owner, a silent PC shows `[ THE PC :: NOT ANSWERING RIGHT NOW: TRY AGAIN ]` in its place,
   which asks again (`ASKING IT AGAIN`) and gives way to THE PC when it answers; strangers still see nothing. Proved by
   `Temp/check-screens-host-list.cjs` and `scripts/drive-remote-list.cjs` (pretend engines, local mock server, 4 of 4).
+- REMOTE's "here I am" from the owner's tabs only (live 2026-12-02, 1f3982e; coordinator's GO): every page's head carries
+  `<meta name="debaser-remote">`, the SHA-256 of the owner's account, and only a tab whose account hashes to it asks, so
+  no other member's console shows the 403 any more; the route's own owner check is unchanged. Read live on /forum and
+  /users: the meta equals the owner's hash, the plain id is in neither page. Proof: `Temp/check-remote-hint.cjs` (18).
 - REMOTE from any Wi-Fi (REMOTE-ANYWHERE; plan `remote-anywhere-plan.md` in the 69ad notes folder): three ways, tried in
   order: the direct line as today; a port on his router opened by the PC's engine itself (his "Yes, automatically"; the
   Virgin Hub 5 answers and has a public address, seen 2026-11-28); and through the site as the slow fallback (Luke,
