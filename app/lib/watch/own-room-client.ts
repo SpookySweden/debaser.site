@@ -61,6 +61,11 @@ export function noteComeBack(roomId: string): void {
   cameBack = { roomId, at: Date.now() };
 }
 
+/** True while the room that just came back with this page still has its come-back unread (R1201-45: nothing is taken yet). */
+export function peekComeBack(roomId: string): boolean {
+  return cameBack !== null && cameBack.roomId === roomId && Date.now() - cameBack.at < CAME_BACK_MS;
+}
+
 /** True once, for the room that just came back with this page. */
 export function takeComeBack(roomId: string): boolean {
   const held = cameBack;

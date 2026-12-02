@@ -371,6 +371,9 @@ async function queueLink(page, url) {
       console.log('4. A RELOAD WITH YOUR ROOM FOLDED: IT COMES BACK FOLDED, ITS BAR ON, PAUSED');
       // A video playing in your room, folded, then the page loaded again.
       await open(page, '/files?kind=video');
+      // A room already there (the one before this step) comes back a moment after the page: let it settle, not a fixed 800 ms.
+      await page.waitForSelector('[data-room-shelf-key], [data-stream-bar-screen], [data-dock-window="stream"]', { timeout: 10000 }).catch(() => undefined);
+      await sleep(1500);
       await pressPlay(page);
       await page.waitForFunction(() => {
         const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]');
@@ -381,6 +384,15 @@ async function queueLink(page, url) {
       });
       await page.locator(`${ROOM} button[aria-label^="Fold"]`).click();
       await page.waitForSelector('[data-room-shelf-key]', { timeout: 10000 });
+      // From the new page's first moment, write down whether the room's video ever plays (R1201-45: it started on its own, out of
+      // sight, and a clip this short had ended before a later sample).
+      await page.addInitScript(() => {
+        window.__roomRan = false;
+        setInterval(() => {
+          const video = document.querySelector('video[data-watch-video]');
+          if (video !== null && !video.paused && !video.ended) window.__roomRan = true;
+        }, 40);
+      });
       await open(page, '/forum');
       await page.waitForSelector('[data-corner-shelf] [data-room-shelf-key]', { timeout: 30000 });
       await page.waitForSelector('[data-stream-bar] [data-stream-bar-screen]', { timeout: 15000 });
@@ -392,10 +404,14 @@ async function queueLink(page, url) {
         const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]');
         return video === null ? null : { paused: video.paused, at: video.currentTime };
       });
+      // Loaded first: a video still loading is put at the room's place when it has loaded, which is a move, not a play.
+      await page.waitForFunction(() => (document.querySelector('[data-dock-window="stream"] video[data-watch-video]')?.readyState ?? 0) > 0, null, { timeout: 15000 });
+      await sleep(800);
       const first = await still();
       await sleep(2500);
       const later = await still();
       assert.ok(first !== null && later !== null && later.paused && Math.abs(later.at - first.at) < 0.05, `paused: nothing plays out of sight (${JSON.stringify(first)} -> ${JSON.stringify(later)})`);
+      assert.equal(await page.evaluate(() => window.__roomRan), false, 'after the reload the room\'s video never played, not even for a moment');
       await page.screenshot({ path: join(SHOTS, '4-reloaded.png') });
       // The bar's PLAY starts it again, out of sight, as before the reload.
       await page.locator('[data-stream-bar] button[aria-label="Play"]').click();

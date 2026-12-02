@@ -34,7 +34,7 @@ import { OWN_PLACE_ASK_MS, OWN_PLACE_KEEPS_MS } from '../lib/watch/own-devices';
 import { YouTubePlayable } from '../lib/watch/youtube-player';
 import { offerRoomDevices } from '../lib/watch/room-devices-key';
 import RoomDevicesWindow from './RoomDevicesWindow';
-import { ownRoomState, subscribeToOwnRoom, takeComeBack } from '../lib/watch/own-room-client';
+import { ownRoomState, peekComeBack, subscribeToOwnRoom, takeComeBack } from '../lib/watch/own-room-client';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { frontPosition } from '../lib/watch/music-rooms';
 import { isSongLink, songLink, trackForSong } from '../lib/watch/songs';
@@ -449,6 +449,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
    * no other device of yours is playing it (device-lead.ts).
    */
   const presenceAnswered = useRef(false);
+  /** A come-back the hosting effect held paused until presence answers (R1201-45); decided by the effect after it. */
+  const awaitingPresence = useRef(false);
   /** How long a room waits for presence before it counts as heard: longer for the host's own account (its devices, device-lead.ts). */
   const heardWait = useEffectEvent(() => (accountHosts ? 10000 : 3000));
   /** False until the room's presence has answered once: before that, "the host is missing" means nothing. */
@@ -1024,7 +1026,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     pressedLead.current = 0;
     // Your room came back with this page and no other device of yours is in it: a reload, so it waits paused (ROOMSYNC). Only when
     // presence answered: the wait running out says nothing about a laptop still playing it.
-    const cameBack = takeComeBack(roomId) && presenceAnswered.current;
+    // R1201-45: the note is taken only once presence has answered. Before that, a come-back waits (paused, nothing said) for the
+    // decision below, which runs when the room has told who is in it; taking it first used it up and the video played out of sight.
+    const answered = presenceAnswered.current;
+    const holding = !answered && peekComeBack(roomId);
+    awaitingPresence.current = holding;
+    const cameBack = answered && takeComeBack(roomId);
     const video = videoRef.current;
     if (video === null) return;
     // Hosting starts (or resumes after a new file loads) on the play the room names, unless this host
@@ -1054,7 +1061,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     const notThere = !cameBack && barNotThereYet(video);
     if (pressed) {
       // Nothing to put back: the press is the news.
-    } else if (cameBack) {
+    } else if (cameBack || holding) {
       video.pause();
     } else if (notThere) {
       // The bar loads and starts it.
@@ -1064,7 +1071,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       void video.play().catch(refusedPlay);
     }
     // A start still being asked for is said by its own `play`: a browser that refuses it must not pause the room first.
-    if (!starting && !notThere) say();
+    if (!starting && !notThere && !holding) say();
 
     return () => {
       video.removeEventListener('play', played);
@@ -1074,6 +1081,22 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       stopBeat();
     };
   }, [amHost, live, src, videoElement, refusedPlay, announced, roomId]);
+
+  // R1201-45: a come-back that had to wait for presence is decided once, when the room has told who is in it. Alone (a reload): it
+  // waits paused where it was, and says so. Another device of yours playing it (which took the note above): this one follows, so the
+  // player the host effect held starts again.
+  useEffect(() => {
+    if (!membersHeard || !awaitingPresence.current) return;
+    awaitingPresence.current = false;
+    const video = videoRef.current;
+    if (!amHost || !live || !(video instanceof HTMLMediaElement)) return;
+    if (takeComeBack(roomId)) {
+      video.pause();
+      publish();
+    } else if (roomPlaying() && video.paused) {
+      void video.play().catch(refusedPlay);
+    }
+  }, [membersHeard, amHost, live, roomId, refusedPlay]);
 
   // A new play the room names while the host's file player already holds that file (the same file again: PLAY in MEDIA on the
   // video paused here, list 4): nothing loads, so `autoPlay` never fires. Started here; a new file starts by `autoPlay`.
@@ -1092,6 +1115,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const heldForPress = useCallback((video: Playable) => refusedOn.current === video && !everPressed(), []);
   /** The follower's look at the room, so a change that has just arrived is followed at once, not on the next tick. */
   const followNow = useRef<(() => void) | null>(null);
+  /** R1201-45: this page just brought your room back and the room has not yet said who else is in it: nothing starts until it has. */
+  const comeBackWaits = useEffectEvent(() => !presenceAnswered.current && peekComeBack(roomId));
 
   useEffect(() => {
     // ON ITS OWN (DEVICES, APART in your own room): this player is left where it is, and its presses move only itself.
@@ -1161,7 +1186,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         }
       }
       if (Math.abs(video.playbackRate - step.rate) > 0.004) video.playbackRate = step.rate;
-      if (step.playing && video.paused && !heldForPress(video)) {
+      if (step.playing && video.paused && !heldForPress(video) && !comeBackWaits()) {
         ordered.play = Date.now();
         void video.play().then(
           () => setNeedsPress(false),
