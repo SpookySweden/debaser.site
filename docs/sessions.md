@@ -445,3 +445,10 @@ does what" below.
   (what, the coordinator's word, the md5), its undo `git restore --source=<commit> -- <file>` plus its own commit, never a
   hand-made copy; the old copies are in its `archive\` (moved, nothing deleted); the live state (locks, queue, ledgers,
   stamps, off switches) is never committed.
+- Under 10 minutes a turn (the fleet rules, 2026-12-01; heavy-step since lane commit 2c6773c, 2026-12-02): a wrapper that
+  starts a dev server and runs a drive in one step is refused (exit 2, nothing queued) with each drive's bare heavy-step
+  command to run instead, copy-ready (no `--base`, so the lane gives it a server of its own on a worker); nothing
+  `server-only.json` names is caught; `--server` before the `--` runs it on SERVER as asked, written in the ledger. A
+  step holding the turn is told once at 10 minutes and never stopped; the waiting line says how far over a holder is from
+  20 minutes. `node I:\DEBASER\sessions\tools\ledger-sum.cjs --long <heavy-step.ledger.jsonl>` lists the holds over 10
+  minutes per day and lane.
