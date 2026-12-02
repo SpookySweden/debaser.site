@@ -90,49 +90,61 @@ export function armInstalledFullscreen(): () => void {
   if (!readSession(SIZED_KEY)) {
     writeSession(SIZED_KEY);
     try {
-      window.moveTo(0, 0);
-      window.resizeTo(window.screen.availWidth, window.screen.availHeight);
+      // The free corner of the screen the window is on: past a taskbar on the left or top, and on a second screen (Chromium's
+      // availLeft / availTop, as app/lib/screens/session.ts reads them).
+      const screen = window.screen as Screen & { availLeft?: number; availTop?: number };
+      window.moveTo(screen.availLeft ?? 0, screen.availTop ?? 0);
+      window.resizeTo(screen.availWidth, screen.availHeight);
     } catch {
       /* refused: the window stays the size Windows gave it */
     }
   }
 
-  let entered = siteIsFullscreen();
+  watchLeaving();
+  if (siteIsFullscreen()) entered = true;
+  if (entered) return () => undefined;
   // Listened for AFTER the press has reached what it was aimed at (bubbling, on the window): the click lands where it was
   // pointed before the page grows. The press down already let the page go fullscreen, and the browser keeps that for a few
   // seconds, long enough for its click.
-  const disarm = () => {
-    window.removeEventListener('click', onPointer);
-    window.removeEventListener('keydown', onKey);
-  };
   const go = (press: Press) => {
-    if (entered || !pressGoesFullscreen(press)) return;
+    if (entered || readSession(LEFT_KEY) || !pressGoesFullscreen(press)) return;
     if (document.fullscreenElement !== null) return;
     toggleSiteFullscreen();
   };
   const onPointer = (event: MouseEvent) => go({ kind: 'pointer', onFullscreenKey: onFullscreenKey(event.target) });
   const onKey = (event: KeyboardEvent) => go({ kind: 'key', key: event.key, onFullscreenKey: onFullscreenKey(event.target) });
-  // In once, then watched: leaving the fullscreen altogether (nothing fullscreen at all) is a choice kept for the run. A picture
-  // going fullscreen on top of the site and coming back to it is not leaving; a picture fullscreen on its own is not entering.
   const onChange = () => {
+    if (entered) cleanup();
+  };
+  const cleanup = () => {
+    window.removeEventListener('click', onPointer);
+    window.removeEventListener('keydown', onKey);
+    document.removeEventListener('fullscreenchange', onChange);
+  };
+  window.addEventListener('click', onPointer);
+  window.addEventListener('keydown', onKey);
+  document.addEventListener('fullscreenchange', onChange);
+  return cleanup;
+}
+
+/** The site has been fullscreen in this page load (shared by every mount of the key). */
+let entered = false;
+let watching = false;
+
+/**
+ * In once, then watched: leaving the fullscreen altogether (nothing fullscreen at all) is a choice kept for the run. One watcher
+ * per page load, never removed: the key is drawn by each page's SiteWindow, so an Esc on a page without it still counts. A
+ * picture going fullscreen on top of the site and coming back to it is not leaving; a picture fullscreen on its own is not
+ * entering.
+ */
+function watchLeaving(): void {
+  if (watching) return;
+  watching = true;
+  document.addEventListener('fullscreenchange', () => {
     if (siteIsFullscreen()) {
-      if (!entered) disarm();
       entered = true;
       return;
     }
-    if (document.fullscreenElement === null && entered) {
-      writeSession(LEFT_KEY);
-      cleanup();
-    }
-  };
-  const cleanup = () => {
-    disarm();
-    document.removeEventListener('fullscreenchange', onChange);
-  };
-  if (!entered) {
-    window.addEventListener('click', onPointer);
-    window.addEventListener('keydown', onKey);
-  }
-  document.addEventListener('fullscreenchange', onChange);
-  return cleanup;
+    if (document.fullscreenElement === null && entered) writeSession(LEFT_KEY);
+  });
 }

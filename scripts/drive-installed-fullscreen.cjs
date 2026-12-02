@@ -169,6 +169,8 @@ async function drive(browser) {
   console.log(`  .. the key: ${where}`);
   await page.click('[data-site-fullscreen-key="leave"]', { timeout: 8000 });
   await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 5000 }).catch(() => undefined);
+  // Chromium tells the page "fullscreenchange" a moment after fullscreenElement has changed: wait for the note, up to 3 s.
+  await page.waitForFunction(() => window.sessionStorage.getItem('debaser.installed-fullscreen.left.v1') === '1', null, { timeout: 3000 }).catch(() => undefined);
   s = await state(page);
   check(s.full === null && s.left === '1', '[ LEAVE FULLSCREEN ] leaves, and it is remembered', JSON.stringify(s));
   await page.click(MODULOS);

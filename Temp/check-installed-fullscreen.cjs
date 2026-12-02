@@ -26,7 +26,7 @@ function world({ standalone = true, fine = true, pathName = '/forum', session = 
   const add = (where) => (type, fn, capture) => { (listeners[where][type] ??= []).push({ fn, capture: capture === true }); };
   const remove = (where) => (type, fn) => { listeners[where][type] = (listeners[where][type] ?? []).filter((l) => l.fn !== fn); };
   const store = { ...session };
-  const calls = { moveTo: 0, resizeTo: null, requests: 0, exits: 0 };
+  const calls = { moveTo: 0, movedTo: null, resizeTo: null, requests: 0, exits: 0 };
   const html = { requestFullscreen: () => { calls.requests += 1; doc.fullscreenElement = html; fire('document', 'fullscreenchange'); return Promise.resolve(); } };
   const doc = {
     fullscreenElement: null,
@@ -40,8 +40,10 @@ function world({ standalone = true, fine = true, pathName = '/forum', session = 
     matchMedia: (q) => ({ matches: q.includes('display-mode: standalone') ? standalone : q.includes('pointer: fine') ? fine : false }),
     location: { pathname: pathName },
     sessionStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-    screen: { availWidth: 3440, availHeight: 1400 },
-    moveTo: () => { calls.moveTo += 1; },
+    // A taskbar along the left (60 wide) and a second screen to the right of the first: the window goes to the corner of the
+    // screen it is on, past the taskbar.
+    screen: { availWidth: 3380, availHeight: 1440, availLeft: 1980, availTop: 0 },
+    moveTo: (x, y) => { calls.moveTo += 1; calls.movedTo = [x, y]; },
     resizeTo: (w, h) => { calls.resizeTo = [w, h]; },
     addEventListener: add('window'),
     removeEventListener: remove('window'),
@@ -87,8 +89,8 @@ const flush = () => new Promise((r) => setImmediate(r));
   // The glue in an installed window.
   const w = world();
   w.mod.armInstalledFullscreen();
-  assert.deepEqual(w.calls.resizeTo, [3440, 1400], 'the window grows to the screen at launch');
-  assert.equal(w.calls.moveTo, 1, 'and moves to its corner');
+  assert.deepEqual(w.calls.resizeTo, [3380, 1440], 'the window grows to the screen at launch');
+  assert.deepEqual(w.calls.movedTo, [1980, 0], 'and moves to the free corner of the screen it is on (past a taskbar, on a second screen)');
   const watched = [...(w.listeners.window.click ?? []), ...(w.listeners.window.keydown ?? [])];
   assert.equal(watched.length, 2, 'a click and a key are watched');
   assert.ok(watched.every((l) => !l.capture), 'after the press reached its target (bubbling, not capture): the click lands first');
@@ -118,6 +120,23 @@ const flush = () => new Promise((r) => setImmediate(r));
   assert.equal((again.listeners.window.click ?? []).length, 0, 'a reload in the same run: not armed');
   assert.equal(again.calls.moveTo, 0, 'and the window is not moved again');
   console.log('  ok  Esc / F11 / LEAVE: a window for the rest of the run, through a reload');
+
+  // Leaving on a page without the key (it is drawn by each page's SiteWindow, so it comes and goes with the page): still kept.
+  {
+    const u = world();
+    const cleanup = u.mod.armInstalledFullscreen();
+    u.fire('window', 'click', { target: new Element(false) });
+    await flush();
+    assert.equal(u.doc.fullscreenElement, u.html, 'in');
+    cleanup(); // a page with no SiteWindow: the key is gone
+    u.doc.exitFullscreen(); // Esc there
+    assert.equal(u.store['debaser.installed-fullscreen.left.v1'], '1', 'leaving with the key off the page is still remembered');
+    u.mod.armInstalledFullscreen(); // back on a page with the key, same page load
+    u.fire('window', 'click', { target: new Element(false) });
+    await flush();
+    assert.equal(u.calls.requests, 1, 'and the next click stays a window');
+    console.log('  ok  leaving on a page without the key is kept too');
+  }
 
   // A key first, on another launch.
   const k = world();
