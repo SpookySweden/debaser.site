@@ -326,7 +326,7 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className="mt-1 w-full frame bg-paper p-2 font-mono text-prose text-ink outline-none max-sm:min-h-tap"
+              className="mt-1 w-full frame bg-paper p-2 font-mono text-prose text-ink outline-none focus:bg-sun-pale focus:outline-2 focus:outline-offset-1 focus:outline-dotted focus:outline-focus-ring max-sm:min-h-tap"
             />
           </>
         ) : null}
