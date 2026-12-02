@@ -391,6 +391,32 @@ does what" below.
    committed files: an error in a committed file that comes from the machine (a missing package on a clone) still
    sends back a turn that touched code, so fix the machine, not the file.
 
+## REMOTE: looking at and moving the gaming PC from a session (live 2026-12-02 06:55Z)
+Luke, 2026-12-02: "Now, walk me through" (go live), "Yes, copy it (Recommended)" (the key for other sessions), and after
+the first try "Yes, it jumped". The tool is `scripts/remote-eye.cjs` (SPEC-screens.md, "The headless tool"); STATE has
+the first try.
+- **The key, once per worktree:** in the worktree's top folder run `node I:/DEBASER/sessions/tools/remote-key-copy.cjs`.
+  It copies `SCREENS_HEADLESS_KEY` from SERVER's main `.env.local` into the worktree's own `.env.local` (remote-eye reads
+  only its own folder's) and prints a yes/no check, never the key. Never copy, print or commit the key any other way.
+- **A look:** `node "<lane>\heavy-step.cjs" <GROUP> --light -- node scripts/remote-eye.cjs look pc --session <GROUP>`.
+  It saves a picture in `I:\DEBASER\sessions\remote\looks` and prints its path: open it with Read. `move`, `click`, `key`,
+  `type` and `scroll` are in the script's header.
+- **Who:** a list, `USERS` in `scripts/remote-eye.cjs` (now TOOLING and COORDINATOR). Luke's word covers other site
+  sessions (his E answer: "so other sessions, me first, can look at and move the gaming PC"): a session asks through the
+  coordinator, and on its word the session that owns remote-eye adds that group name to the list, with no new question
+  to Luke each time.
+- **Limits:**
+  - **League:** never during a League match; every call asks the PC first, and a match or no answer means nothing starts.
+  - **One at a time:** one call at a time, and the browser closes within 2 minutes.
+  - **Devices:** `pc` (the gaming PC) and `server` only; the laptop and phone have no engine.
+  - **Typing:** only from stdin (`type pc -`), never on the command line (the ledger keeps command lines).
+  - **Never:** passwords, sign-ins or one-time codes, approving a permission prompt in a Claude app, purchases or moving
+    money, or switching off a security setting.
+  - **Logged:** every action is a line in `I:\DEBASER\sessions\remote\actions.jsonl`, with pictures from before and after.
+- **Off:** at once, everything: make the file `I:\DEBASER\sessions\remote\off` (one device: `off-pc` or `off-server`);
+  the tool lets go within half a second. For good: delete the `SCREENS_HEADLESS_KEY_SHA256` line from
+  `G:\DEBASER-HOST\site.env` (Luke's file), which stops counting at the next rebuild.
+
 ## Which machine does what (Luke, 2026-11-27, typed to the coordinator: "splitting the workload intelligently between my active devices … utilise the thing we set up that allows the devices to communicate … make sure this also works when prompting on my laptop"; his choices the same day: "Tailscale", "On SERVER", "Heavy lane", "Only for reading work")
 - **SERVER runs every session**, whichever device Luke prompts from. It alone has the code with its notes, the
   database, `.env.local`/`.env.test` and the heavy-step turn. The **laptop and the phone are windows onto it**: Remote
