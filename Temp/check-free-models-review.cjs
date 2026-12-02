@@ -108,6 +108,7 @@ const commit = (message, files) => {
     'Temp/check-thing.cjs': 'console.log("ok");\n',
     'Temp/check-delivery.cjs': 'console.log("live is only a word in its name");\n',
     'Temp/check-comms-live.cjs': 'console.log("reads the live site");\n',
+    'Temp/check-Foo_LIVE.cjs': 'console.log("reads the live site too");\n',
     'Temp/check-otp.cjs': 'await client.auth.signInWithOtp({});\n',
     'Temp/check-signs-in.cjs': `const who = '${['TEST', 'ACCOUNT', 'A'].join(' ')}';\nconst n = 1;\n`,
   });
@@ -116,7 +117,7 @@ const commit = (message, files) => {
   const hooksDiff = hooksWhy ? null : make({ target: `${ten}..${hooks}` });
   ok('a hooks-only range gets reviewed: hooks, skill scripts and Temp checks; not a skill .md, nor a script naming a test account or signing in',
     hooksDiff && hooksDiff.files.join() === '.claude/hooks/guard.cjs,.claude/skills/brief/make.mjs,Temp/check-delivery.cjs,Temp/check-thing.cjs'
-      && hooksDiff.left.join() === '.claude/skills/brief/SKILL.md,.claude/skills/brief/drive.mjs,Temp/check-comms-live.cjs,Temp/check-otp.cjs,Temp/check-signs-in.cjs'
+      && hooksDiff.left.join() === '.claude/skills/brief/SKILL.md,.claude/skills/brief/drive.mjs,Temp/check-Foo_LIVE.cjs,Temp/check-comms-live.cjs,Temp/check-otp.cjs,Temp/check-signs-in.cjs'
       && !/ACCOUNT|signIn|live site/.test(hooksDiff.text),
     hooksWhy || JSON.stringify(hooksDiff && { files: hooksDiff.files, left: hooksDiff.left }));
   ok('a change far from the account line still leaves that check out', /no program code/.test(refusedWhy({ target: `${hooks}..${later}` })), refusedWhy({ target: `${hooks}..${later}` }));

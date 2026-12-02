@@ -109,7 +109,7 @@ const reviewable = (path) =>
   /\.(ts|tsx|js|mjs|cjs)$/.test(path) &&
   !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
   !/^scripts\/drive-/.test(path) &&
-  !/^Temp\/check-([^/]*-)?live[-.]/.test(path);
+  !/^Temp\/check-([^/]*[-_.])?live[-_.]/i.test(path);
 /**
  * A .claude or Temp script whose whole text, at either end of the range, names a test account or signs in. One that
  * cannot be read at either end counts as naming them: it stays home.
