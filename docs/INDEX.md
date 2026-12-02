@@ -31,7 +31,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `SPEC-seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE | 19041 |
 | `docs/seeing-machine-improvements.md` | BROWSER: what to make better next (the IMPROVE rounds, browser-fallback brief) | 4110 |
-| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 15746 |
+| `docs/seeing-machine.md` | BROWSER, the DEBASER SEEING MACHINE: how it is built | 16010 |
 
 ## MEDIA
 
@@ -155,11 +155,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 16611 |
-| `docs/commands.md` | Commands | 3951 |
+| `docs/STATE.md` | State of the site (the one current picture) | 17535 |
+| `docs/commands.md` | Commands | 4303 |
 | `docs/decisions.md` | Luke's standing decisions | 4404 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 13207 |
+| `docs/sessions.md` | How sessions are run | 13585 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -171,10 +171,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 6784 |
-| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 4360 |
+| `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 5001 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
-| `docs/phone.md` | The phone layout (`/m`) | 10778 |
+| `docs/phone.md` | The phone layout (`/m`) | 11474 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

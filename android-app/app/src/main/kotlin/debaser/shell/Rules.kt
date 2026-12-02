@@ -55,9 +55,31 @@ object Rules {
      * Google account sheet only in a build made with Google's sign-in library (`-PdebaserGoogle=on`, SIGN-IN.md).
      */
     fun canList(selfTest: Boolean, googleSheet: Boolean = false): List<String> =
-        listOf("hello", "playing", "share-out", "open-outside", "haptic") +
+        listOf("hello", "playing", "share-out", "open-outside", "haptic", "theme") +
             (if (googleSheet) listOf("google-proof", "google-forget") else emptyList()) +
             (if (selfTest) listOf("send-log") else emptyList())
+
+    // ------------------------------------------------------------------ the person's theme (BRIDGE.md section 13)
+
+    private val THEME_ID = Regex("^[a-z0-9-]{1,40}$")
+
+    /** A theme's id as the page names it: 1 to 40 characters of a-z, 0-9 and "-". Anything else reads as missing. */
+    fun themeId(v: Any?): String? = (v as? String)?.takeIf { THEME_ID.matches(it) }
+
+    /**
+     * Why a "theme" is answered no, or null to wear it: a malformed id or one the app's own copy of the themes does not
+     * hold is "refused" (the app keeps what it wears and never guesses); more than its rate is "busy". [allow] is asked
+     * last, so a refused message does not use up the rate.
+     */
+    fun themeWhy(id: String?, known: Set<String>, allow: () -> Boolean): String? = when {
+        id == null || id !in known -> "refused"
+        !allow() -> "busy"
+        else -> null
+    }
+
+    /** The theme the app's own parts wear: the kept one if this copy of the themes holds it, else the default. */
+    fun themeToWear(kept: String?, known: Set<String>, default: String): String =
+        if (kept != null && kept in known) kept else default
 
     // ------------------------------------------------------------------ the Google account sheet (SIGN-IN.md)
 

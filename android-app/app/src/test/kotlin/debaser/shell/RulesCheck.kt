@@ -179,8 +179,8 @@ fun main() {
     check("rate: one SEND LOG a second", log.allow() && !log.allow())
 
     // ---- what the page is told this build can do
-    val base = listOf("hello", "playing", "share-out", "open-outside", "haptic")
-    check("can: the real build lists the five kinds", Rules.canList(false) == base)
+    val base = listOf("hello", "playing", "share-out", "open-outside", "haptic", "theme")
+    check("can: the real build lists the six kinds", Rules.canList(false) == base)
     check("can: SEND LOG only in the self-test build", "send-log" !in Rules.canList(false) && "send-log" in Rules.canList(true))
     check("can: badge is not listed (not built)", "badge" !in Rules.canList(true))
     check("can: no Google sheet without its library", "google-proof" !in Rules.canList(true) && "google-forget" !in Rules.canList(false))
@@ -210,6 +210,28 @@ fun main() {
     check("token: nothing refused", !Rules.looksLikeIdToken(null))
     val proofRate = Rules.Rate(3, 60_000) { now }
     check("rate: three sheets a minute, the fourth busy", (1..4).map { proofRate.allow() } == listOf(true, true, true, false))
+
+    // ---- the person's theme (BRIDGE.md section 13)
+    check("theme: an id passes", Rules.themeId("sherbet-night") == "sherbet-night")
+    check("theme: capitals refused", Rules.themeId("Sherbet") == null)
+    check("theme: over 40 characters refused", Rules.themeId("a".repeat(41)) == null && Rules.themeId("a".repeat(40)) != null)
+    check("theme: a colour or style refused", Rules.themeId("#ff0000") == null && Rules.themeId("x;color:red") == null)
+    check("theme: empty or not text refused", Rules.themeId("") == null && Rules.themeId(5) == null && Rules.themeId(null) == null)
+    val known = setOf("default", "dark", "sherbet-night")
+    var asked = 0
+    val yes = { asked += 1; true }
+    check("theme: a known id is worn", Rules.themeWhy("dark", known, yes) == null)
+    check("theme: an id this copy does not hold is refused", Rules.themeWhy("newer-theme", known, yes) == "refused")
+    check("theme: a malformed id is refused", Rules.themeWhy(null, known, yes) == "refused")
+    asked = 0
+    Rules.themeWhy("newer-theme", known, yes)
+    check("theme: a refused one does not use up the rate", asked == 0)
+    val themeRate = Rules.Rate(2, 1000) { now }
+    val picks = (1..3).map { Rules.themeWhy("dark", known) { themeRate.allow() } }
+    check("theme: two a second, the third busy", picks == listOf(null, null, "busy"))
+    check("theme: the kept one is worn", Rules.themeToWear("sherbet-night", known, "dark") == "sherbet-night")
+    check("theme: none kept wears the default", Rules.themeToWear(null, known, "dark") == "dark")
+    check("theme: a kept one this copy lost wears the default", Rules.themeToWear("gone", known, "dark") == "dark")
 
     // ---- SEND LOG's log
     check("log: a new line becomes a space", Rules.logLine("a\nb\tc") == "a b c")

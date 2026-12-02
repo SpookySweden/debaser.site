@@ -263,6 +263,7 @@ function found(): Carrier | null {
     can = a.data.can.filter((k): k is string => typeof k === 'string').slice(0, 40);
     inShell = true;
     changed();
+    if (can.includes('theme')) watchTheme();
   });
   return c;
 }
@@ -280,6 +281,53 @@ function ask(kind: string, data?: unknown, waitMs = ANSWER_MS): Promise<Envelope
     }, waitMs);
     post(c, data === undefined ? { v: SHELL_VERSION, kind, id } : { v: SHELL_VERSION, kind, id, data });
   });
+}
+
+/* The person's theme (BRIDGE.md section 13): only its id crosses, read from <html data-theme>, which the theme system
+   writes on every page (app/lib/ui/theme-slot.ts). The app looks the id up in its own copy of the themes. ----------- */
+
+const THEME_ID = /^[a-z0-9-]{1,40}$/;
+
+/** A theme id the app may be told, or null: 1 to 40 characters of a-z, 0-9 and "-". */
+export function readThemeId(v: unknown): string | null {
+  return typeof v === 'string' && THEME_ID.test(v) ? v : null;
+}
+
+let toldTheme: string | null = null;
+let themeWatcher: MutationObserver | null = null;
+/** Sends in a row that got no answer at all; after 2 more the page stops asking until the theme changes again. */
+let themeUnanswered = 0;
+
+function tellTheme() {
+  if (!carrier || !inShell || !can.includes('theme') || typeof document === 'undefined') return;
+  const id = readThemeId(document.documentElement.dataset.theme);
+  if (id === null || id === toldTheme) return;
+  toldTheme = id;
+  void ask('theme', { id }).then((a) => {
+    // Picked faster than the app takes them (2 a second): the newest is sent again once it can be.
+    if (a && !a.ok && a.why === 'busy') {
+      toldTheme = null;
+      setTimeout(tellTheme, 600);
+      return;
+    }
+    // No answer in time (the app slow or stalled): sent again, at most twice, so a silent app is not asked forever.
+    if (!a) {
+      toldTheme = null;
+      if (themeUnanswered < 2) {
+        themeUnanswered++;
+        setTimeout(tellTheme, 600);
+      }
+      return;
+    }
+    themeUnanswered = 0;
+  });
+}
+
+function watchTheme() {
+  if (themeWatcher || typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  themeWatcher = new MutationObserver(tellTheme);
+  themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  tellTheme();
 }
 
 /* What the rest of the site uses (HOOKUP.md section 3). ------------------------------------------------------------- */

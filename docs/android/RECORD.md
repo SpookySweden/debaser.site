@@ -636,3 +636,36 @@ the Google entry and the install are his sitting.
 ### What was used
 The full model for the code and the review of the site diff (the agent cap was reached, so no code-reviewer agent).
 The gaming PC through the shared lane for builds, the drive and verify. Gemini's review of the commit before the push.
+
+## Stretch 12, 2026-12-02: the app wears the person's theme; the self-test taps the burst's three things
+
+### The go, and whose words
+The coordinator, 2026-12-02, after f206f21e went live: "(b) GO. (c) YES to writing the plan: BRIDGE.md first", then
+"plan (c) GO. Only the theme's name crosses, looked up in the app's own read-only copy of the themes; bridge.ts and
+the check are the only site files ... put [the first-frame limit] on the burst sheet too".
+
+### What was implemented
+- `theme` (BRIDGE.md section 13): once the app's hello lists it, `bridge.ts` tells the app the id on
+  `<html data-theme>` and again on each change (one watcher on that attribute). The app looks the id up in its own
+  `themes.json`, repaints the ground behind the page, ASLEEP and the bar icons, and keeps the id for the next start.
+  An id it does not hold is refused and changes nothing. No theme, token or phone-layout file changed.
+- The test build's self-test page: pick a picture, pick any files (the first bytes read back), full screen on and
+  off, a file the page made (expect the app's refusal), and three theme lines.
+
+### How it was proved
+`check-shell-bridge` green; red with the watcher switched off ("after hello: the theme on the page now"). PC run 17
+(live, the sheet on): 157/157 rule checks, both builds, lint; 17r (two theme rules broken on purpose): exactly the
+three checks for them failed. `scripts/drive-shell-theme.cjs --serve` on a mock dev server: 12/12 (a plain browser
+still changes theme; an app without `theme` is never told; with it, told once after hello, then the id of the theme
+picked in the phone's SETTINGS, one message per pick, only the id, nothing for the theme already worn).
+`scripts/drive-selftest-burst.cjs` in Chrome with a pretend bridge: 7/7.
+
+### What remains incomplete
+Nothing has run on a phone. The very first frame of a start stays the default theme's ground (fixed at build).
+The site's own page-made saves (BEATBOX export, an animation's project file, the starfield photo) are refused in the
+app: saving a page-made file needs its bytes passed over the bridge, a later design. The unsigned real app in
+`I:\DEBASER\android\` predates this and is rebuilt after the push.
+
+### What was used
+The full model for the code; the gaming PC for builds (runs 17, 17r) and, through the shared lane, the two drives.
+No free model (the day's share was used). No agent (the cap is reached).

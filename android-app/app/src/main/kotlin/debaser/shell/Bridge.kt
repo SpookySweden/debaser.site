@@ -51,6 +51,10 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         fun googleProof(hashedNonce: String, done: (token: String?, why: String?) -> Unit)
         /** Signing out: the next sheet asks again instead of picking the last account by itself. */
         fun googleForget()
+        /** The theme ids the app's own copy of the themes holds (BRIDGE.md section 13). */
+        fun knownThemes(): Set<String>
+        /** Wears [id] now and keeps it for the next start. [id] is one of [knownThemes]. */
+        fun wearTheme(id: String)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -64,6 +68,7 @@ class Bridge(private val web: WebView, private val origin: String, private val h
     private val hapticRate = Rules.Rate(5, 1000) { SystemClock.elapsedRealtime() }
     private val logRate = Rules.Rate(1, 1000) { SystemClock.elapsedRealtime() }
     private val proofRate = Rules.Rate(3, 60_000) { SystemClock.elapsedRealtime() }
+    private val themeRate = Rules.Rate(2, 1000) { SystemClock.elapsedRealtime() }
     private var proofOpen = false
     private var usedPress = 0L
     private var page = 0
@@ -172,6 +177,18 @@ class Bridge(private val web: WebView, private val origin: String, private val h
                     return
                 }
                 host.haptic(what)
+                answer(proxy, id, true)
+            }
+
+            // The person's theme (BRIDGE.md section 13): only an id, looked up in the app's own copy of the themes.
+            "theme" -> {
+                val themeId = Rules.themeId((data as? JSONObject)?.opt("id"))
+                val why = Rules.themeWhy(themeId, host.knownThemes()) { themeRate.allow() }
+                if (why != null || themeId == null) {
+                    answer(proxy, id, false, why = why ?: "refused")
+                    return
+                }
+                host.wearTheme(themeId)
                 answer(proxy, id, true)
             }
 

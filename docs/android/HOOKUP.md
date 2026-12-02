@@ -88,6 +88,16 @@ all, `GOOGLE_NEEDS_SUPABASE`, so it has nothing to forget).
 5. Outside links in the phone layout: `if (!(await openOutside(href))) <the normal link>`.
 6. `useInShell()` only to hide what the app does itself (an "install the app" hint); never to change a feature.
 
+**Done 2026-12-02, by that lane** (R1130-71, live in 961cc41d by its word; this card found the SHARED sheet and FIND
+IN MEDIA in the live /m code the same day). A link from the app goes to its phone screen without a page load (an
+address with no phone screen opens its desktop page; before the shell is drawn it answers no, so the app loads it
+itself); a share opens the SHARED sheet as plain text (OPEN, FIND IN MEDIA); MEDIA's four outside links ask
+`openOutside` first and fall back to `window.open(href, '_blank')`. No SHARE key on /m yet, so no `shareOut`. In the
+app that fallback should rarely run (the app answers yes to an https outside link); if it does, the web view has no
+second window, so the address loads in place and the app's own rule sends any non-site address to the phone's
+browser, unless the web view blocks the call outright (the app does not let script open windows on its own, and a
+call made after waiting for an answer may no longer count as the tap's). Read from the code, not run.
+
 ## 5. How it is proved
 
 Done 2026-12-01: the check in section 2 passed; red first, `readLink` weakened to "starts with a slash" made it fail on

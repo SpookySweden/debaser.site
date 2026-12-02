@@ -51,6 +51,7 @@ class MainActivity : Activity(), Bridge.Host {
     private lateinit var web: WebView
     private lateinit var asleep: AsleepView
     private lateinit var bridge: Bridge
+    private lateinit var themes: Themes
 
     private var testPages: WebViewAssetLoader? = null
     private var webGone = false
@@ -68,7 +69,8 @@ class MainActivity : Activity(), Bridge.Host {
         TestLog.start(this)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
-        val look = Look.read(this)
+        themes = Themes.read(this)
+        val look = themes.look(themes.toWear(this))
         web = WebView(this)
         asleep = AsleepView(this, look) { retry() }
         asleep.hide()
@@ -353,6 +355,12 @@ class MainActivity : Activity(), Bridge.Host {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsets.CONSUMED
         }
+        barIcons(look)
+    }
+
+    /** Dark clock and icons over a light ground, light ones over a dark ground. */
+    private fun barIcons(look: Look) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val lightIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (look.lightGround) lightIcons else 0, lightIcons)
     }
@@ -446,6 +454,18 @@ class MainActivity : Activity(), Bridge.Host {
     }
 
     override fun googleForget() = GoogleProof.forget(this)
+
+    // The person's theme (BRIDGE.md section 13): the app's own parts repaint now, and the next start wears it too.
+    override fun knownThemes(): Set<String> = themes.ids
+
+    override fun wearTheme(id: String) {
+        val look = themes.look(id)
+        root.setBackgroundColor(look.ground)
+        asleep.wear(look)
+        barIcons(look)
+        themes.keep(this, id)
+        TestLog.add("theme worn: $id")
+    }
 
     private fun sendKey(what: String, seconds: Double?) {
         val data = JSONObject().put("do", what)

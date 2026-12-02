@@ -187,3 +187,32 @@ leave open, it is written here first, as rule 2 asks:
   sign-in server itself (`signInWithIdToken`, or `linkIdentity` for linking).
 - Rules and checks: `Rules.hashedNonce`, `pressRecent`, `looksLikeIdToken`, `PROOF_WHYS` in `Rules.kt` (21 checks in
   `RulesCheck.kt`); the page's half `googleSignInProof` and `forgetGoogle` in `app/lib/shell/bridge.ts`.
+
+## 13. `theme`: the app wears the person's theme (2026-12-02; THEMES.md section 4; built the same day)
+
+Today the app's own parts (the screen behind the page, DEBASER_OS IS ASLEEP, the colour of the phone's clock and
+icons) always wear the site's default theme, whatever the person picked. This message lets them follow the pick.
+
+| `kind` | `data` | What the shell does | What it refuses |
+|---|---|---|---|
+| `theme` | `{ id }`: the theme's id as the site writes it on `<html data-theme>`, 1 to 40 characters of `a-z`, `0-9` and `-` | Looks the id up in **its own** `themes.json` (made from the site's themes when the app is built, THEMES.md). Known: repaints its own parts at once by the roles of THEMES.md section 4 (`field` for the ground and the bar icons' light or dark, `plate` for ASLEEP's key), keeps the id as its one remembered preference, and answers `ok`. The next start wears it from the app's first drawn moment, ASLEEP included | an id of the wrong shape (`refused`); an id the app's copy does not hold, a theme newer than the app (`refused`; it keeps wearing what it wore, it never guesses a colour); more than 2 a second (`busy`) |
+
+- **Only an id crosses.** Never a colour, a stylesheet or a token: a page cannot paint the app, it can only name one
+  of the themes the app already holds, so hostile script could at worst switch it to another of the site's own themes.
+- **The page's half** lives in `app/lib/shell/bridge.ts` alone: once the app has answered `hello` with `theme` in
+  `can`, it sends the id now on `<html data-theme>` and again each time that attribute changes (one watcher on the
+  attribute, as `SoundGraph.tsx` :218 does; the same id twice is sent once). No theme, token or phone-layout file
+  changes: the theme system already writes the attribute on every page (`app/lib/ui/theme-slot.ts` :66, :182). On a
+  browser nothing runs: there is no app, so no watcher is made.
+- **What it cannot change:** the very first frame of a start, before the app's code runs, is a colour fixed into the
+  app when it is built (the site's default theme's ground, `tools/stage.mjs`). With another theme kept, a start shows
+  that colour for a moment, then the kept theme. Android's own splash screen works the same way for every app.
+- **What is kept:** the theme id only, in the app's private preferences; cleared with the app's data. Nothing personal.
+- Rules and checks: `Rules.themeId` (shape), `Rules.themeWhy` (known, unknown, busy; a refused one does not use up
+  the rate), `Rules.themeToWear` (a kept id this copy no longer holds wears `default`), 13 checks in `RulesCheck.kt`;
+  `Themes` in `Asleep.kt` reads the file once and keeps the id. The page's half: `readThemeId` and the watcher in
+  `bridge.ts`, checked by `Temp/check-shell-bridge.cjs` (sent after `hello` only with `theme` in `can`, again on a
+  change, never twice for the same id, sent again after `busy`, sent again after no answer but at most twice more
+  (the Claude review's point, 2026-12-02), nothing on a browser) and by
+  `scripts/drive-shell-theme.cjs` (the phone's SETTINGS picks a theme on a mock dev server and the pretend app hears
+  its id).

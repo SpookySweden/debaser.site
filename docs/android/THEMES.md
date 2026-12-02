@@ -155,7 +155,8 @@ Every role clears 4.5:1 in all 19 themes. The thinnest margins are the ones to w
 | A native reader, if one is ever built | `page-light`, `page-dark`, `page-sepia`: the same three papers as the site's reader |
 
 The theme id reaches the shell the way it reaches the extension today: the page tells it when it changes (one
-`theme` message with the id; the shell looks the colours up in its own copy of the file).
+`theme` message with the id; the shell looks the colours up in its own copy of the file). Built 2026-12-02
+(BRIDGE.md section 13): the ground behind the page, ASLEEP and the bar icons follow the pick and the next start.
 
 ## 5. What does not come across, said plainly
 

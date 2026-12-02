@@ -39,6 +39,17 @@
   <button id="b-sheet">open a pretend sheet (back closes it)</button>
   <button id="b-log">SEND LOG (the share sheet; pick where it goes)</button>
 </p>
+<!-- The three things the app does for the page (STAGE-1 burst, 2026-12-02): each needs a tap, so each writes its
+     line when it is tried, and SEND LOG carries it. -->
+<p>
+  <label>pick a picture: <input id="pick-image" type="file" accept="image/*"></label><br>
+  <label>pick any files: <input id="pick-any" type="file" multiple></label>
+</p>
+<p>
+  <button id="b-full">full screen (back puts it back)</button>
+  <a id="b-made" href="#" download="made-by-the-page.txt">save a file the page made (expect the app's "cannot be saved in the app yet")</a>
+</p>
+<div id="big" style="padding: 24px; border: 1px dashed;">FULL SCREEN BOX</div>
 <div id="log"></div>
 
 <script>
@@ -63,7 +74,9 @@
     document.getElementById('out').appendChild(li);
     if (ok) passed += 1; else failedCount += 1;
     console.log('SELFTEST ' + name + ' ' + (ok ? 'PASS' : 'FAIL') + (note ? ' ' + note : ''));
+    if (finished) document.getElementById('sum').textContent = passed + ' passed, ' + failedCount + ' failed';
   }
+  var finished = false;
 
   // Sends one message. Resolves with the answer, or with null when none came in `ms`.
   function ask(kind, data, opts) {
@@ -189,6 +202,10 @@
     result('playing-wrong-shape-refused', refused(await ask('playing', { title: 'x', playing: 'yes' }), 'refused'));
     result('playing-minus-time-refused', refused(await ask('playing', { title: 'x', playing: true, seconds: -4 }), 'refused'));
 
+    result('hello-lists-theme', !!hello && Array.isArray(hello.data.can) && hello.data.can.indexOf('theme') >= 0);
+    result('theme-unknown-refused', refused(await ask('theme', { id: 'no-such-theme-zz' }), 'refused'));
+    result('theme-colour-refused', refused(await ask('theme', { id: '#ff0000' }), 'refused'));
+
     result('haptic-wrong-kind-refused', refused(await ask('haptic', { kind: 'earthquake' }), 'refused'));
     var buzzes = [];
     for (var i = 0; i < 9; i += 1) buzzes.push(ask('haptic', { kind: 'tick' }));
@@ -205,7 +222,49 @@
 
     document.getElementById('sum').textContent = passed + ' passed, ' + failedCount + ' failed';
     console.log('SELFTEST DONE passed ' + passed + ' failed ' + failedCount);
+    finished = true;
   }
+
+  // A picked file reaches the page only if its bytes can be read (the app hands the picker's answer to the web view
+  // with content access off). Nothing is sent anywhere: the first bytes are shown and the file is let go.
+  function hex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(' ');
+  }
+  function picked(id, name) {
+    var box = document.getElementById(id);
+    box.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(box.files || []);
+      if (files.length === 0) { result(name + '-nothing-picked', true, 'the picker came back empty (cancelled)'); return; }
+      Promise.all(files.map(function (f) {
+        return f.slice(0, 8).arrayBuffer().then(function (b) {
+          return { ok: b.byteLength > 0 || f.size === 0, line: f.name + ', ' + f.size + ' B, ' + (f.type || 'no type') + ', starts ' + hex(b) };
+        }, function (e) { return { ok: false, line: f.name + ': could not read (' + e.name + ')' }; });
+      })).then(function (seen) {
+        result(name + '-readable', seen.every(function (s) { return s.ok; }),
+          files.length + ' file(s): ' + seen.map(function (s) { return s.line; }).join('; '));
+        box.value = '';
+      });
+    });
+  }
+  picked('pick-image', 'pick-picture');
+  picked('pick-any', 'pick-any');
+
+  // Full screen: the box asks for it the way a video's own key does; the app shows it over everything, back ends it.
+  var wentFull = false;
+  document.addEventListener('fullscreenchange', function () {
+    if (document.fullscreenElement) { wentFull = true; say('full screen: on'); }
+    else if (wentFull) { wentFull = false; result('full-screen-on-and-off', true, 'it filled the screen and came back'); }
+  });
+  press('b-full', function () {
+    var big = document.getElementById('big');
+    if (!big.requestFullscreen) { result('full-screen-on-and-off', false, 'no requestFullscreen'); return; }
+    big.requestFullscreen().catch(function (e) { result('full-screen-on-and-off', false, 'refused: ' + e.name); });
+  });
+
+  // A file the page made itself (a blob: address): the app cannot save these yet and says so in its own words.
+  var made = document.getElementById('b-made');
+  made.href = URL.createObjectURL(new Blob(['made by the self-test page\n'], { type: 'text/plain' }));
+  made.addEventListener('click', function () { say('save asked: a file the page made; the app should answer with its words, not crash'); });
 
   function song(playing) {
     return { title: 'TEST SONG', by: 'THE SELF-TEST', art: '', seconds: 30, length: 180, playing: playing, can: ['next', 'previous', 'seek'] };

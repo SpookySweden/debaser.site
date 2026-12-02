@@ -202,6 +202,85 @@ const msg = (o) => JSON.stringify({ v: 1, ...o });
   assert.equal(forget.length, 1, 'one google-forget per sign-out');
   assert.equal(forget[0].data, undefined, 'and it carries nothing');
 
+  /* The person's theme (BRIDGE.md section 13) --------------------------------------------------------------------- */
+  assert.equal(b.readThemeId('sherbet-night'), 'sherbet-night');
+  assert.equal(b.readThemeId('Sherbet'), null, 'capitals are not a theme id');
+  assert.equal(b.readThemeId('a'.repeat(41)), null, 'over 40 characters is refused');
+  assert.equal(b.readThemeId('x;color:red'), null, 'nothing but a-z, 0-9 and "-"');
+  assert.equal(b.readThemeId(''), null);
+  assert.equal(b.readThemeId(5), null);
+
+  // A pretend <html> and attribute watcher: the theme system writes data-theme, the watcher hears it.
+  const watchers = [];
+  const html = { dataset: { theme: 'default' } };
+  global.document = { documentElement: html };
+  global.MutationObserver = class {
+    constructor(run) { this.run = run; }
+    observe(el, opts) { watchers.push({ el, opts, run: this.run }); }
+  };
+  const setTheme = (id) => { html.dataset.theme = id; for (const w of watchers) w.run(); };
+
+  // The older pretend app above (no `theme` in its can) is never told, and no watcher is made for it.
+  assert.equal(sent.some((m) => m.kind === 'theme'), false, 'an app that does not offer it hears nothing');
+
+  const told = [];
+  let themeReply = (m) => ({ kind: 'answer', id: m.id, ok: true });
+  const tApp = {
+    onmessage: null,
+    postMessage(text) {
+      const m = JSON.parse(text);
+      if (m.kind === 'hello') setTimeout(() => tSay({ kind: 'answer', id: m.id, ok: true, data: { can: ['hello', 'theme'] } }), 0);
+      if (m.kind === 'theme') {
+        told.push(m.data);
+        const r = themeReply(m);
+        if (r) setTimeout(() => tSay(r), 0);
+      }
+    },
+  };
+  const tSay = (o) => tApp.onmessage({ data: msg(o) });
+  const t = fresh({ debaserShell: tApp });
+  t.startShell();
+  assert.deepEqual(told, [], 'nothing before the app has answered hello');
+  await tick(5);
+  assert.deepEqual(told, [{ id: 'default' }], 'after hello: the theme on the page now, by id only');
+  assert.equal(watchers.length, 1, 'one watcher');
+  assert.deepEqual(watchers[0].opts, { attributes: true, attributeFilter: ['data-theme'] }, 'on data-theme alone');
+  setTheme('sherbet-night');
+  setTheme('sherbet-night');
+  assert.deepEqual(told.at(-1), { id: 'sherbet-night' }, 'a change is sent');
+  assert.equal(told.length, 2, 'the same id twice is sent once');
+  setTheme('Not An Id');
+  assert.equal(told.length, 2, 'a malformed id is never sent');
+  themeReply = (m) => ({ kind: 'answer', id: m.id, ok: false, why: 'busy' });
+  setTheme('clementine');
+  await tick(5);
+  themeReply = (m) => ({ kind: 'answer', id: m.id, ok: true });
+  await tick(650);
+  assert.deepEqual(told.slice(-2), [{ id: 'clementine' }, { id: 'clementine' }], 'answered busy: sent again a moment later');
+  // No answer in time (the app slow): sent again, so the app does not keep the old theme (Claude review 20261202T095530Z).
+  themeReply = () => null;
+  setTheme('mint');
+  await tick(5);
+  themeReply = (m) => ({ kind: 'answer', id: m.id, ok: true });
+  await tick(1400);
+  assert.deepEqual(told.slice(-2), [{ id: 'mint' }, { id: 'mint' }], 'no answer: sent again a moment later');
+  // An app that never answers is asked at most twice more, then left alone until the theme changes.
+  themeReply = () => null;
+  setTheme('rose');
+  await tick(4500);
+  assert.equal(told.filter((m) => m.id === 'rose').length, 3, 'a silent app: the first send and two more, then no more');
+  themeReply = (m) => ({ kind: 'answer', id: m.id, ok: true });
+  for (const m of told) assert.deepEqual(Object.keys(m), ['id'], 'never a colour, only the id');
+
+  // A browser with the same <html>: no app, so no watcher and nothing sent.
+  watchers.length = 0;
+  const plainT = fresh({});
+  plainT.startShell();
+  await tick(5);
+  assert.equal(watchers.length, 0, 'a browser makes no watcher');
+  delete global.document;
+  delete global.MutationObserver;
+
   console.log('check-shell-bridge: all passed');
   // The sheet's two-minute wait timers would otherwise keep this program open after every answer has come.
   process.exit(0);
