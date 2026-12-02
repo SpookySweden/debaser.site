@@ -240,8 +240,12 @@ for (const file of files.filter((entry) => /^app\/(.*\/)?page\.tsx$/.test(entry)
   // (2026-12-01, R1130-71) The phone's own layout under /m (SPEC-android-app.md, Luke's "One site, phone layout") has no
   // desktop windows: its pages wear the phone's frame instead, PhoneScreen (or PhoneHome, the home screen). Same rule, the
   // phone's shell.
+  // (2026-12-02, R1130-71) A screen whose title is only known once it has read something (a ROOM is titled by its room)
+  // draws the frame itself: the page passes when a phone component it imports directly draws the frame's title line.
   if (file.startsWith('app/m/')) {
-    if (!/<PhoneScreen|<PhoneHome/.test(text)) fail(file, 'does not render through PhoneScreen (the phone frame)');
+    const framed = (source) => /<PhoneScreen|<PhoneHome/.test(source);
+    const drawsFrame = (edges.get(file) ?? []).some((target) => target.startsWith('app/components/phone/') && target !== 'app/components/phone/PhoneScreen.tsx' && /<PhoneTitleLine/.test(sources.get(target)));
+    if (!framed(text) && !drawsFrame) fail(file, 'does not render through PhoneScreen (the phone frame)');
   } else if (!/<SiteWindow/.test(text) && !redirects) fail(file, 'does not render through SiteWindow');
   if (!/export const metadata|export async function generateMetadata|export function generateMetadata/.test(text)) {
     fail(file, 'has no metadata');

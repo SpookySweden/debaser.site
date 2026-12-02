@@ -1,0 +1,247 @@
+/*
+ * Scratch check for the phone's STREAM, ROOM, FORUM and post screens and the phone's link catcher (SPEC-android-app.md
+ * steps 6 and 8a, card R1130-71), run from the root:
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   node Temp/check-phone-screens-render.cjs
+ *
+ * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
+ * the composer) and the router faked: no network, no database. It tests what each screen draws from what it is given:
+ * STREAM's cards and JOIN at the room's phone address, its visitor and empty notes; a ROOM reading, at its door, and with
+ * the desktop's room inside under ROOM or STREAM :: NAME; the FORUM's first twenty rows closed with MORE, the sort and
+ * tag words read from the address in the desktop's own words (a sort the phone does not offer reads as HOT), its empty
+ * notes; a post open in the link catcher, or the note when it is not on the board. (Taps, the back gesture, the keyboard
+ * and filing: scripts/drive-phone-rooms.cjs and scripts/drive-phone-forum.cjs. The link table: check-phone-href.cjs.)
+ */
+const assert = require('node:assert/strict');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+
+const el = React.createElement;
+const OUT = './phone-screens-render';
+
+function stub(path, exports) {
+  const resolved = require.resolve(path);
+  require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: { __esModule: true, ...exports } };
+}
+
+/* --- the fakes ------------------------------------------------------------------------------------- */
+const noop = () => undefined;
+let address = '';
+let auth = { status: 'signed-in', user: { id: 'user-a', displayName: 'TEST ACCOUNT A' } };
+let live = { rooms: null, privateRooms: [] };
+let watch = { read: undefined, error: null };
+let own = { session: null, roomId: null, hostId: null, visitor: false, waiting: false };
+let forum = { threads: [], pins: [], ready: true, loadError: null, markThreadRead: noop };
+let asked = [];
+
+stub('next/navigation', {
+  useSearchParams: () => new URLSearchParams(address),
+  usePathname: () => '/m/forum',
+  useRouter: () => ({ back: noop, push: noop, replace: noop }),
+});
+stub('next/link', { default: ({ href, children, ...rest }) => el('a', { href, ...rest }, children) });
+
+// STREAM and ROOM.
+stub(`${OUT}/components/AuthProvider.js`, { default: ({ children }) => children, useAuth: () => auth, useOptionalAuth: () => auth });
+stub(`${OUT}/components/CytubeLiveStreams.js`, { useLiveStreams: () => live.rooms, usePrivateRoomLines: () => live.privateRooms });
+stub(`${OUT}/lib/phone/go-live.js`, { goLiveOnPhone: () => noop });
+stub(`${OUT}/lib/watch/stream-bar.js`, { showMusicOnBar: noop });
+stub(`${OUT}/lib/ui/floating-player.js`, { closeFloating: noop });
+stub(`${OUT}/lib/ui/use-now.js`, { useNow: () => Date.parse('2026-12-02T00:00:00.000Z') });
+stub(`${OUT}/lib/watch/own-room-client.js`, { ownRoomState: () => own, subscribeToOwnRoom: () => noop });
+stub(`${OUT}/lib/watch/repository.js`, { getWatchRepository: () => ({ enterRoom: async () => 'entered', subscribeRoomMembers: () => noop }) });
+stub(`${OUT}/lib/watch/rules.js`, { roomIsLive: () => true, roomShownName: (room, label) => room.name ?? label });
+stub(`${OUT}/lib/watch/use-room-canvas.js`, { askToSaveCanvas: async () => undefined });
+stub(`${OUT}/lib/watch/use-watch-room.js`, { useWatchRoom: () => watch, applyLocalChange: noop });
+stub(`${OUT}/components/use-room-identity.js`, { useRoomIdentity: () => auth.user });
+stub(`${OUT}/components/RoomDoor.js`, { default: ({ roomId }) => el('div', { 'data-desktop-inside': 'door', 'data-room': roomId }) });
+stub(`${OUT}/components/WatchRoom.js`, { default: ({ read }) => el('div', { 'data-desktop-inside': 'room', 'data-room': read.room.id }) });
+
+// FORUM: the board's own sorting has its own checks; here, what the screen asks of it and draws from its answer.
+stub(`${OUT}/components/ForumProvider.js`, { default: ({ children }) => children, useForum: () => forum });
+stub(`${OUT}/lib/forum/board-query.js`, {
+  selectBoardThreads: (threads, options) => {
+    asked.push(options);
+    return threads.filter((thread) => options.tagKeys.length === 0 || options.tagKeys.some((tag) => (thread.tags ?? []).includes(tag)));
+  },
+});
+stub(`${OUT}/lib/forum/pins.js`, { sortThreadsPinnedFirst: (threads) => threads });
+stub(`${OUT}/components/ForumThreadCard.js`, { default: ({ thread, isOpen }) => el('article', { id: `thread-${thread.id}`, 'data-desktop-inside': 'card', 'data-open': String(isOpen) }, thread.title) });
+stub(`${OUT}/components/PrivateRecordRow.js`, { default: ({ thread, isOpen }) => el('article', { id: `thread-${thread.id}`, 'data-desktop-inside': 'record', 'data-open': String(isOpen) }) });
+stub(`${OUT}/components/NewPostForm.js`, { default: () => el('form', { 'data-desktop-inside': 'composer' }) });
+
+const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
+const PhoneStream = require('./phone-screens-render/components/phone/rooms/PhoneStream.js').default;
+const PhoneRoom = require('./phone-screens-render/components/phone/rooms/PhoneRoom.js').default;
+const PhoneForum = require('./phone-screens-render/components/phone/forum/PhoneForum.js').default;
+const PhoneThread = require('./phone-screens-render/components/phone/forum/PhoneThread.js').default;
+const PhoneLinks = require('./phone-screens-render/components/phone/PhoneLinks.js').default;
+
+/* --- helpers --------------------------------------------------------------------------------------- */
+let failures = 0;
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`ok   ${name}`);
+  } catch (error) {
+    failures += 1;
+    console.log(`FAIL ${name}\n     ${String(error.message).replace(/\s+/g, ' ').slice(0, 900)}`);
+  }
+}
+const count = (html, needle) => html.split(needle).length - 1;
+const render = (node) => renderToStaticMarkup(node);
+const at = '2026-12-02T00:00:00.000Z';
+const roomRead = (more = {}) => ({ room: { id: 'room-1', origin: 'music', originalHostLabel: 'A', hostId: 'user-b', endedAt: null, startedAt: at, ...more }, queue: [], messages: [], crowns: [] });
+const post = (n, more = {}) => ({ id: `p${n}`, title: `POST ${n}`, tags: [], comments: [], ...more });
+const reset = () => {
+  address = '';
+  auth = { status: 'signed-in', user: { id: 'user-a', displayName: 'TEST ACCOUNT A' } };
+  live = { rooms: null, privateRooms: [] };
+  watch = { read: undefined, error: null };
+  own = { session: null, roomId: null, hostId: null, visitor: false, waiting: false };
+  forum = { threads: [], pins: [], ready: true, loadError: null, markThreadRead: noop };
+  asked = [];
+};
+
+/* --- STREAM ---------------------------------------------------------------------------------------- */
+test('STREAM: reading, then nobody live; GO LIVE for a signed-in reader, no visitor note', () => {
+  reset();
+  let html = render(el(PhoneScreen, { title: 'STREAM' }, el(PhoneStream)));
+  assert.match(html, /<h1 class="phone-title">STREAM<\/h1>/);
+  assert.match(html, /READING THE ROOMS\.\.\./);
+  assert.match(html, /data-phone-go-live/);
+  assert.doesNotMatch(html, /data-phone-stream-visitor/);
+  live = { rooms: [], privateRooms: [] };
+  html = render(el(PhoneStream));
+  assert.match(html, /data-phone-stream-empty/);
+});
+
+test("STREAM: a visitor gets LOG IN (to /m/account) and no GO LIVE; each room is a card whose JOIN is its phone address", () => {
+  reset();
+  auth = { status: 'anonymous', user: null };
+  live = {
+    rooms: [
+      { roomId: 'room 1', kind: 'music', hostName: 'Bee', name: null, title: 'A SONG' },
+      { roomId: 'room-2', kind: 'stream', hostName: 'Cee', name: 'NIGHT', title: '' },
+    ],
+    privateRooms: [{ joined: 3, messages: 4, strokes: 5 }],
+  };
+  const html = render(el(PhoneStream));
+  assert.match(html, /data-phone-stream-visitor/);
+  assert.match(html, /href="\/m\/account"/);
+  assert.doesNotMatch(html, /data-phone-go-live/);
+  assert.equal(count(html, 'data-phone-stream-room='), 2);
+  assert.match(html, /LIVE<\/strong> · MUSIC · BEE/);
+  assert.match(html, /NOTHING ON YET/);
+  const joins = [...html.matchAll(/<a href="([^"]+)"[^>]*data-phone-stream-join/g)].map((m) => m[1]);
+  assert.deepEqual(joins, ['/m/room/room%201', '/m/room/room-2']);
+  assert.match(html, /PRIVATE ROOM · 3 JOINED/);
+});
+
+/* --- ROOM ------------------------------------------------------------------------------------------ */
+test('ROOM: reading, an error, and the door for a room it may not read; LEAVE always there', () => {
+  reset();
+  let html = render(el(PhoneRoom, { roomId: 'room-1' }));
+  assert.match(html, /data-phone-room="room-1"/);
+  assert.equal(count(html, 'class="phone-title-line"'), 1);
+  assert.match(html, /READING THE STREAM\.\.\./);
+  assert.match(html, /data-phone-room-leave/);
+  watch = { read: undefined, error: 'THE ROOM IS NOT THERE.' };
+  html = render(el(PhoneRoom, { roomId: 'room-1' }));
+  assert.match(html, /role="alert">THE ROOM IS NOT THERE\./);
+  watch = { read: null, error: null };
+  html = render(el(PhoneRoom, { roomId: 'room-1' }));
+  assert.match(html, /data-desktop-inside="door" data-room="room-1"/);
+  assert.doesNotMatch(html, /data-desktop-inside="room"/);
+});
+
+test("ROOM: a readable room draws the desktop's own room inside, titled ROOM (music) or STREAM :: NAME", () => {
+  reset();
+  watch = { read: roomRead(), error: null };
+  let html = render(el(PhoneRoom, { roomId: 'room-1' }));
+  assert.match(html, /<h1 class="phone-title">ROOM<\/h1>/);
+  assert.match(html, /class="phone-room-body"><div data-desktop-inside="room" data-room="room-1">/);
+  watch = { read: roomRead({ origin: 'stream', name: 'Night' }), error: null };
+  html = render(el(PhoneRoom, { roomId: 'room-1' }));
+  assert.match(html, /<h1 class="phone-title">STREAM :: NIGHT<\/h1>/);
+});
+
+/* --- FORUM ----------------------------------------------------------------------------------------- */
+test('FORUM: twenty closed rows, MORE with the rest; posts only, HOT by default, inside the link catcher', () => {
+  reset();
+  forum.threads = Array.from({ length: 25 }, (_, n) => post(n));
+  const html = render(el(PhoneScreen, { title: 'FORUM' }, el(PhoneForum)));
+  assert.equal(count(html, 'data-desktop-inside="card"'), 20);
+  assert.equal(count(html, 'data-open="true"'), 0);
+  assert.match(html, /data-phone-forum-more="true">MORE \((<!-- -->)?5(<!-- -->)? LEFT\)/);
+  assert.match(html, /<div class="phone-forum-list" data-phone-links="true"><div id="forum-thread-list"/);
+  assert.match(html, /id="forum-thread-list"/);
+  assert.match(html, /data-phone-new-post/);
+  assert.equal(asked.at(-1).postsOnly, true);
+  assert.equal(asked.at(-1).sortMode, 'hot');
+  assert.deepEqual(asked.at(-1).tagKeys, []);
+  const pressed = [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.equal(pressed.length, 1);
+});
+
+test('FORUM: ?sort=top&t=week asks TOP of the week and shows the six frames; a sort the phone lacks (title) reads as HOT', () => {
+  reset();
+  forum.threads = [post(1)];
+  address = 'sort=top&t=week';
+  let html = render(el(PhoneForum));
+  assert.equal(asked.at(-1).sortMode, 'top');
+  assert.equal(asked.at(-1).topFrame, 'week');
+  assert.match(html, /aria-label="Top of"/);
+  assert.equal(count(html.split('aria-label="Top of"')[1].split('</div>')[0], '<button'), 6);
+  address = 'sort=title';
+  html = render(el(PhoneForum));
+  assert.equal(asked.at(-1).sortMode, 'hot');
+  assert.doesNotMatch(html, /aria-label="Top of"/);
+});
+
+test('FORUM: ?tags=lore narrows to it with a chip that takes it off; no post with it says so; an empty board says so', () => {
+  reset();
+  forum.threads = [post(1, { tags: ['lore'] }), post(2)];
+  address = 'tags=lore';
+  let html = render(el(PhoneForum));
+  assert.deepEqual(asked.at(-1).tagKeys, ['lore']);
+  assert.match(html, /data-phone-forum-tags/);
+  assert.match(html, /aria-label="Stop narrowing to lore"/);
+  assert.equal(count(html, 'data-desktop-inside="card"'), 1);
+  forum.threads = [post(2)];
+  html = render(el(PhoneForum));
+  assert.match(html, /NO POSTS WEAR THAT TAG\./);
+  address = '';
+  forum.threads = [];
+  html = render(el(PhoneForum));
+  assert.match(html, /NO POSTS YET\./);
+  assert.doesNotMatch(html, /data-phone-forum-more/);
+});
+
+/* --- a post ---------------------------------------------------------------------------------------- */
+test('POST: the card open, inside the link catcher; not on the board says so with the way back; reading says reading', () => {
+  reset();
+  forum.threads = [post(7)];
+  let html = render(el(PhoneThread, { threadId: 'p7' }));
+  assert.match(html, /<div class="phone-thread" data-phone-links="true"><div class="text-ink" data-phone-thread="p7"><article id="thread-p7" data-desktop-inside="card" data-open="true">/);
+  html = render(el(PhoneThread, { threadId: 'gone' }));
+  assert.match(html, /data-phone-thread-missing/);
+  assert.match(html, /NOT ON THE BOARD/);
+  assert.match(html, /href="\/m\/forum"/);
+  forum.ready = false;
+  html = render(el(PhoneThread, { threadId: 'gone' }));
+  assert.match(html, /READING THE BOARD\.\.\./);
+  assert.doesNotMatch(html, /href="\/m\/forum"/);
+});
+
+test('LINKS: the catcher wraps what it is given, unchanged, in one marked box', () => {
+  reset();
+  const html = render(el(PhoneLinks, { className: 'phone-forum-list' }, el('a', { href: '/forum#thread-x' }, 'A POST')));
+  assert.equal(html, '<div class="phone-forum-list" data-phone-links="true"><a href="/forum#thread-x">A POST</a></div>');
+});
+
+if (failures > 0) {
+  console.log(`\n${failures} failed`);
+  process.exit(1);
+}
+console.log('\nall phone screen renders passed');
