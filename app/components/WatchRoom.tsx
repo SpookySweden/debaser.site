@@ -27,6 +27,7 @@ import { setOpenRoomLook } from '../lib/cytube/room-look';
 import { saveLookChoice, useLookChoice } from '../lib/cytube/use-looks';
 import { afterFile, blankPrefill, blankStart, screenIsBlank, type BlankKey } from '../lib/watch/blank-screen';
 import { getWatchRepository, repositoryFor, type OwnDeviceLine } from '../lib/watch/repository';
+import { WRITE_FAULTS, writeAgain } from '../lib/watch/write-again';
 import { OWN_ASK_AFTER_MS, OWN_VOLUME_SAY_MS } from '../lib/watch/own-devices';
 import { playbackRole, takesSoundFrom, type DeviceMode } from '../lib/watch/own-device-modes';
 import { useOwnDevices, type OwnPlaces } from '../lib/watch/use-own-devices';
@@ -434,6 +435,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const blockedByPlayer = useCallback(() => refusedPlay(new DOMException('Blocked.', 'NotAllowedError')), [refusedPlay]);
   const [notice, setNotice] = useState<string | null>(null);
   const [fault, setFault] = useState<string | null>(null);
+  /** A room write landed: the room's own write fault is put right (R1201-29; before, it stayed up until the page was reloaded). */
+  const cleared = () => setFault((now) => (now !== null && WRITE_FAULTS.includes(now) ? null : now));
 
   /* --- who is here ----------------------------------------------------------------------------- */
 
@@ -779,6 +782,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         positionSeconds: Number.isFinite(video.currentTime) ? video.currentTime : 0,
         isPlaying: !video.paused && !video.ended,
       })
+      .then(cleared)
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
   });
 
@@ -815,10 +819,22 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     hostEntry.current = null;
     goingBlack.current = true;
     videoRef.current?.pause();
-    void repository
-      .writePlayback(roomId, { currentEntryId: null, positionSeconds: 0, isPlaying: false })
-      .then(() => applyLocalChange(roomId, { kind: 'refresh' }))
-      .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
+    const ended = room.currentEntryId;
+    const write = () => repository.writePlayback(roomId, { currentEntryId: null, positionSeconds: 0, isPlaying: false });
+    const landed = () => {
+      cleared();
+      applyLocalChange(roomId, { kind: 'refresh' });
+    };
+    void write()
+      .then(landed)
+      .catch((failure: unknown) => {
+        setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.');
+        // Lost while the database was away (R1201-29): the room kept naming the finished play, never went black, and AUTOPLAY never
+        // came. Tried again while this window still hosts it going black and the room still names that play.
+        void writeAgain(write, () => goingBlack.current && stillNames(ended)).then((sent) => {
+          if (sent && goingBlack.current) landed();
+        });
+      });
   }
 
   /** The host starts a row: the next one, or (ROOMSYNC) one that played before, which keeps its place in the list. */
@@ -837,16 +853,38 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       void video.play().catch(refusedPlay);
     }
 
-    void repository
-      .startEntry(roomId, next.id, nextPlayIndex(read.queue))
-      .then(() => applyLocalChange(roomId, { kind: 'refresh' }))
+    const from = room.currentEntryId;
+    const start = () => repository.startEntry(roomId, next.id, nextPlayIndex(read.queue));
+    const landed = () => {
+      cleared();
+      applyLocalChange(roomId, { kind: 'refresh' });
+    };
+    void start()
+      .then(landed)
       .catch((failure: unknown) => {
         // Whatever the room names now (the start may have landed with its answer lost), the host's beat speaks for it again:
         // with no play of its own ahead of the room, the host writes the room's (`hostMayPublish`).
         hostEntry.current = null;
         setFault(failure instanceof Error ? failure.message : 'THE NEXT FILE COULD NOT START.');
+        // Lost while the database was away (R1201-29): tried again while nothing else has moved the room on since.
+        void writeAgain(start, () => !goingBlack.current && hostEntry.current === null && stillNames(from)).then((sent) => {
+          // Not when another row or black came while this try was on its way (free review): that one is the host's now.
+          if (!sent || goingBlack.current || hostEntry.current !== null) return;
+          hostEntry.current = next.id;
+          landed();
+        });
       });
   }
+  /** Whether this window still hosts and the room still names this play, as they stand now (for a write tried again, R1201-29). */
+  const onNow = useRef<{ amHost: boolean; entryId: string | null }>({ amHost: false, entryId: null });
+  useEffect(() => {
+    onNow.current = { amHost, entryId: room.currentEntryId };
+  });
+  // A closed room window hosts nothing: a try still waiting stops (free review).
+  useEffect(() => () => {
+    onNow.current = { amHost: false, entryId: null };
+  }, []);
+  const stillNames = (entryId: string | null) => onNow.current.amHost && onNow.current.entryId === entryId;
   const fileEnded = useEffectEvent(() => {
     // HISTORY: this row was played to its end (UP NEXT and the feed learn from that).
     if (entry !== undefined) notePlayEnded(entry.id);
@@ -863,6 +901,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     }
     void repository
       .writePlayback(roomId, { currentEntryId: room.currentEntryId, positionSeconds: 0, isPlaying: true })
+      .then(cleared)
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
   }
 
@@ -1614,6 +1653,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     serverStart.current = { entryId: room.currentEntryId, at: Date.now() };
     void repository
       .writePlayback(roomId, { currentEntryId: room.currentEntryId, positionSeconds: 0, isPlaying: true })
+      .then(cleared)
       .catch((failure: unknown) => setFault(failure instanceof Error ? failure.message : 'THE STREAM COULD NOT BE UPDATED.'));
   }
   const officialBeat = useEffectEvent(() => {

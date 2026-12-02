@@ -10,6 +10,7 @@ import { companionOutState, parseCompanionWire, setRoomCompanions, subscribeToCo
 import { membersSignature } from './members-signature';
 import { presencePace, type PresencePace } from './presence-pace';
 import { noteOwnPlayback } from './device-lead';
+import { againAfter, freshSignIn, isDropped, keepJoined } from './rejoin';
 import { NOT_ALLOWED, watchClockSkewMs } from './rules';
 import type { GuestNameAnswer, JoinAnswer, LiveRoom, PrivateLine, PrivateSize, PrivateFold, PrivateRoomLine, QueueMove, RoomDoor, RoomGuest, RoomMemberRow, RoomOutline, RoomPrivacy, StreamFold, WatchCrown, WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoom, WatchRoomRead, WatchingEntry, WatchingMap, DiscussLine, DiscussQuery } from './types';
 
@@ -233,6 +234,11 @@ let watchingLeaving: Promise<unknown> = Promise.resolve();
 let watchingPace: PresencePace | null = null;
 /** Whether the channel holds this tab's line now, so an untrack is only sent when there is something to take back. */
 let watchingSaid = false;
+/** How many joins in a row the database dropped, and the wait before the next (R1201-29). */
+let watchingTries = 0;
+let watchingRetry: ReturnType<typeof setTimeout> | null = null;
+/** The line that wait is for: a newer line's drop is not held up by an older one's wait. */
+let watchingRetryFor: RealtimeChannel | null = null;
 
 /** Tells the joined channel this tab's line as it stands when the pace sends it: the newest entry, or nothing. */
 function sayWatching(): void {
@@ -341,10 +347,32 @@ function joinWatchingChannel(client: NonNullable<ReturnType<typeof getSupabaseBr
       // A fresh join holds nothing of this tab's yet.
       watchingSaid = false;
       if (watchingTracked !== null && watchingTracked.unlisted !== true) sayWatching();
+      watchingTries = 0;
       return;
     }
     watchingJoined = false;
     emitWatching(null);
+    // Dropped by the database (R1201-29, ./rejoin.ts): joined again, a fresh sign-in first, while it is still the line wanted. A leave
+    // on purpose (signing out, nobody watching) lets the line go first, so it is not the one wanted any more.
+    if (!isDropped(status) || watchingRetryFor === channel) return;
+    if (watchingRetry !== null) clearTimeout(watchingRetry);
+    watchingRetryFor = channel;
+    const wait = againAfter(watchingTries);
+    watchingTries += 1;
+    watchingRetry = setTimeout(() => {
+      watchingRetry = null;
+      watchingRetryFor = null;
+      if (channel !== watchingChannel) return;
+      void freshSignIn(client).then(() => {
+        if (channel !== watchingChannel) return;
+        watchingChannel = null;
+        forgetWatchingPace();
+        watchingLeaving = Promise.resolve(client.removeChannel(channel)).catch(() => undefined);
+        void watchingLeaving.then(() => {
+          if (stopWatchingSession !== null) joinWatchingChannel(client);
+        });
+      });
+    }, wait);
   });
   watchingChannel = channel;
   forgetWatchingPace();
@@ -1047,7 +1075,9 @@ class SupabaseWatchRepository implements WatchRepository {
       if (typeof row.series_id === 'string') settle();
     };
 
-    const channel = client
+    // Joined again each time the database drops it (R1201-29, ./rejoin.ts): before, a dropped line was the end of it and the room
+    // heard nothing more until reloaded.
+    const line = () => client
       .channel(`watch-db:${roomId}:${(channelSerial += 1)}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: ROOMS, filter: `id=eq.${roomId}` }, (payload) => {
         onChange({ kind: 'room', room: toRoom(payload.new as RoomRow) });
@@ -1077,15 +1107,15 @@ class SupabaseWatchRepository implements WatchRepository {
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: CROWNS }, (payload) => {
         const old = payload.old as { room_id?: string; user_id?: string };
         if (old.room_id === roomId && typeof old.user_id === 'string') onChange({ kind: 'uncrowned', userId: old.user_id });
-      })
-      .subscribe((status) => {
-        // A (re)join may have missed writes: read the room again.
-        if (status === 'SUBSCRIBED') onChange({ kind: 'refresh' });
       });
+    const stop = keepJoined(client, line, (status) => {
+      // A (re)join may have missed writes: read the room again.
+      if (status === 'SUBSCRIBED') onChange({ kind: 'refresh' });
+    });
 
     return () => {
       if (reread !== null) clearTimeout(reread);
-      void client.removeChannel(channel);
+      stop();
     };
   }
 
