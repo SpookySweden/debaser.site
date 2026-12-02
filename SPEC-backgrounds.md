@@ -649,6 +649,11 @@ nearly everything was gone): less than an ordinary view draws. Timed alone on SE
 defaults, a step and a picture 4.21 ms with the stages off and 3.91 on (16:24Z), 60 steps a second at the lowest; the check's
 busy sandbox (five showers, a black hole, a nova, 640 x 360), five rounds alternating, 6.21 ms a frame off and 6.31 on (~18:10Z,
 within the rounds' own spread of 6.1 to 10.9). Its cost is AFTERGLOW's, not the stages': 4.26 ms at 0, 6.22 at 10, 6.50 at 30.
+A black hole filling the view, quiet on SERVER (~22:40Z): 7.44 ms a picture with the stages on and 7.38 off, under the 8 ms.
+The check judges that one against itself as well as the 8 ms (the coordinator's ruling, 2026-12-01): five rounds of 300 pictures,
+stages on and off by turns, and the middle of each; the stages may add at most 15%, judged on any machine, since both sides ran
+on the same one. The 8 ms itself is left unjudged, and says so, when the check's own 1920 picture runs over 1.5 times its quiet
+3.91 ms (the machine is busy). Proved: a black-hole picture made to cost 3 ms more with the stages on stops the check there.
 
 **AFTERGLOW and reduced motion.**
 - **AFTERGLOW:** the far stages' cells are kept out of the glow. They are taken out of the drawing before the glow is laid
