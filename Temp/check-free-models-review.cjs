@@ -98,19 +98,25 @@ const commit = (message, files) => {
   const ten = commit('ten', { 'docs/only.md': 'words\n' });
   ok('a range with no program code sends nothing', /no program code/.test(refusedWhy({ target: `${nine}..${ten}` })));
   // The coordinator, 2026-12-02: hooks, skills' scripts and Temp checks are code every lane relies on, so they are
-  // reviewed; a skill's .md is not, and a live check (it signs in as the test accounts, like a drive script) is not.
+  // reviewed; a skill's .md is not, and neither is a script that names a test account or signs in (like a drive script),
+  // whatever it is called, even when only a line far from the sign-in changed.
   const hooks = commit('hooks', {
     '.claude/hooks/guard.cjs': 'process.exit(1);\n',
     '.claude/skills/brief/make.mjs': 'export const make = () => 2;\n',
     '.claude/skills/brief/SKILL.md': '# words\n',
+    '.claude/skills/brief/drive.mjs': 'await client.auth.signInWithPassword({});\n',
     'Temp/check-thing.cjs': 'console.log("ok");\n',
-    'Temp/check-thing-live.cjs': 'console.log("signs in");\n',
+    'Temp/check-delivery-live.cjs': 'console.log("reads the live site");\n',
+    'Temp/check-signs-in.cjs': `const who = '${['TEST', 'ACCOUNT', 'A'].join(' ')}';\nconst n = 1;\n`,
   });
+  const later = commit('hooks later', { 'Temp/check-signs-in.cjs': `const who = '${['TEST', 'ACCOUNT', 'A'].join(' ')}';\nconst n = 2;\n` });
   const hooksWhy = refusedWhy({ target: `${ten}..${hooks}` });
   const hooksDiff = hooksWhy ? null : make({ target: `${ten}..${hooks}` });
-  ok('a hooks-only range gets reviewed: hooks, skill scripts and Temp checks, not a skill .md or a live check',
-    hooksDiff && hooksDiff.files.join() === '.claude/hooks/guard.cjs,.claude/skills/brief/make.mjs,Temp/check-thing.cjs' && hooksDiff.left.join() === '.claude/skills/brief/SKILL.md,Temp/check-thing-live.cjs',
+  ok('a hooks-only range gets reviewed: hooks, skill scripts and Temp checks; not a skill .md, nor a script naming a test account or signing in',
+    hooksDiff && hooksDiff.files.join() === '.claude/hooks/guard.cjs,.claude/skills/brief/make.mjs,Temp/check-delivery-live.cjs,Temp/check-thing.cjs'
+      && hooksDiff.left.join() === '.claude/skills/brief/SKILL.md,.claude/skills/brief/drive.mjs,Temp/check-signs-in.cjs' && !/ACCOUNT|signIn/.test(hooksDiff.text),
     hooksWhy || JSON.stringify(hooksDiff && { files: hooksDiff.files, left: hooksDiff.left }));
+  ok('a change far from the account line still leaves that check out', /no program code/.test(refusedWhy({ target: `${hooks}..${later}` })), refusedWhy({ target: `${hooks}..${later}` }));
   ok('something that looks like a git option is refused', refusedWhy({ target: '--output=x' }) !== '' && refusedWhy({ target: 'nonsense..more' }) !== '');
 
   const other = join(base, 'other');

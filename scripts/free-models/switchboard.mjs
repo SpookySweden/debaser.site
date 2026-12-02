@@ -101,14 +101,21 @@ const isEnvName = (path) => /(^|[\\/])(\.env($|\.)|[^\\/]*\.env$)/i.test(path) &
 /**
  * What of a diff a review may see: filler.mjs's mayGoOut (program code; no SQL, fixtures or mocks), and no drive scripts,
  * which name accounts. Plus (the coordinator, 2026-12-02) the code every lane relies on: .claude/hooks, the scripts in
- * .claude/skills and Temp/check-*, but not a live check, which signs in as the test accounts like a drive script.
+ * .claude/skills and Temp/check-*. Of those, one that names a test account or signs in, like a drive script, is left out
+ * by its text (`namesAccounts`), whatever it is called.
  */
 const reviewable = (path) =>
   /^(app\/|scripts\/|extension\/|engine\/|\.claude\/(hooks|skills)\/|Temp\/check-[^/]*$)/.test(path) &&
   /\.(ts|tsx|js|mjs|cjs)$/.test(path) &&
   !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
-  !/^scripts\/drive-/.test(path) &&
-  !/^Temp\/check-[^/]*live/.test(path);
+  !/^scripts\/drive-/.test(path);
+/** A .claude or Temp script whose whole text, at either end of the range, names a test account or signs in. */
+const namesAccounts = (top, ends, path) =>
+  /^(\.claude|Temp)\//.test(path) &&
+  ends.some((end) => {
+    const out = git(top, ['show', '--no-textconv', `${end}:${path}`]);
+    return out.status === 0 && /TEST[ _-]?ACCOUNT|signInWithPassword|\bpassword\b/i.test(out.stdout);
+  });
 
 /**
  * What a review would send (R1201-17): `target` is a plan file Claude wrote (.md or .txt), or a commit or range of this
@@ -155,10 +162,10 @@ export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets 
   // The whole range first, files that would be left out and removed lines included.
   const found = secretIn(diff([range, '--']), secrets);
   if (found) throw new Refused(`the range holds ${found}: nothing is sent`);
-  const files = names.filter(reviewable);
+  const files = names.filter((name) => reviewable(name) && !namesAccounts(top, ends, name));
   if (files.length === 0) throw new Refused('there is no program code in this range: nothing to review');
   const text = outsideOk(diff(['--unified=8', range, '--', ...files.map((name) => `:(literal)${name}`)]));
-  return { what: 'diff', text, files, left: names.filter((name) => !reviewable(name)) };
+  return { what: 'diff', text, files, left: names.filter((name) => !files.includes(name)) };
 }
 
 /** In a range, what holds data, accounts or stand-ins for people. A second opinion near any of it is not sent at all. */
