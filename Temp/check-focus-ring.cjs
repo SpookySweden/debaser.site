@@ -69,6 +69,12 @@ for (const ring of HOUSE) {
   }
 }
 
+// Every bracket key wears the ring too (R1130-59 B): PREFERENCES' THEME and BACKGROUND rows and the top bar's module keys are
+// plain `.key`, and they wore the browser's own ring because no house rule drew one.
+const keyRing = rings.find((ring) => ring.selector.split(',').some((part) => /^\.key:focus-visible$/.test(part.trim())));
+assert.ok(keyRing, 'no `.key:focus-visible` rule draws the house ring: a key the keyboard is on wears the browser\'s ring');
+assert.equal(keyRing.token, 'focus-ring', '`.key:focus-visible` rings in focus-ring');
+
 console.log(`rings read from globals.css: ${HOUSE.length} (${[...new Set(HOUSE.map((ring) => ring.token))].join(', ')}), themes: ${THEMES.length}`);
 if (short.length) {
   console.log(short.join('\n'));

@@ -1934,7 +1934,8 @@ img {
   .plate-tap:focus-visible,
   .plate-link:focus-visible,
   .plate-hardware:focus-visible,
-  .plate-accent:focus-visible {
+  .plate-accent:focus-visible,
+  .key:focus-visible {
     outline: 2px dotted var(--color-focus-ring);
     outline-offset: 1px;
   }
@@ -1943,6 +1944,13 @@ img {
      themes, the accent ink where Emerald fades into the cream (`focus-ring-accent`, R1130-59). */
   .plate-accent:focus-visible {
     outline-color: var(--color-focus-ring-accent);
+  }
+
+  /* Every bracket key wears the ring too (R1130-59): PREFERENCES' THEME and BACKGROUND rows, the top bar's module keys and the
+     rest had only the browser's own. A key on a surface that sets its keys' ink (a Black strip, a room's keys) rings in that
+     ink, which is the one known to read there. */
+  .key:focus-visible {
+    outline-color: var(--key-ink, var(--color-focus-ring));
   }
 
   /* A control that cannot be pressed: its outline breaks into dots (`.key:disabled`), its words go
