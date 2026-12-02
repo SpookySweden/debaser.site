@@ -244,7 +244,8 @@ export function guardedFetch(resolveImpl: AddressLookup = systemLookup): FetchLi
       }),
   });
   return (input, init) => {
-    const { cache: _cache, ...rest } = init ?? {};
+    const rest: RequestInit = { ...(init ?? {}) };
+    delete rest.cache;
     return undiciFetch(input, { ...rest, dispatcher: agent } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>;
   };
 }
