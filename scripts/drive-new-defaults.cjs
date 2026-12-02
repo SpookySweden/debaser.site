@@ -134,14 +134,17 @@ const same = (got, want) => got.theme === want.theme && got.constitution === wan
 const storage = (page, keys) => page.evaluate((list) => Object.fromEntries(list.map((key) => [key, window.localStorage.getItem(key)])), keys);
 const PREFS = '[data-dock-window="preferences"]';
 
-/** Opens PREFERENCES with its top-bar key if it is not open already. */
+/**
+ * PREFERENCES, opened by the window layout the seed saved (open: true). Waited for, never pressed: a press on its toggle while
+ * the saved layout is still being put back would shut it again.
+ */
 async function openPreferences(page) {
-  if ((await page.locator(PREFS).count()) > 0) return;
-  await page.evaluate(() => {
-    const key = [...document.querySelectorAll('button')].find((b) => /PREFERENCES/i.test(b.getAttribute('aria-label') ?? b.title ?? b.textContent ?? ''));
-    key?.click();
-  });
-  await page.locator(PREFS).waitFor({ timeout: 15000 });
+  try {
+    await page.locator(PREFS).waitFor({ timeout: 30000 });
+  } catch (error) {
+    await page.screenshot({ path: join(OUT, 'preferences-not-open.png') });
+    throw new Error(`PREFERENCES did not open from its saved layout (picture: preferences-not-open.png): ${error.message.split('\n')[0]}`);
+  }
   await sleep(600);
 }
 
