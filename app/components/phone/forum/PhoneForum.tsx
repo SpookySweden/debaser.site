@@ -142,7 +142,7 @@ export default function PhoneForum() {
         </button>
         <div className="phone-media-chips" role="group" aria-label="Sort">
           {SORTS.map((one) => (
-            <button key={one} type="button" className="phone-key phone-chip" aria-pressed={sort === one} onClick={() => chooseSort(one)}>
+            <button key={one} type="button" className="phone-key phone-chip" aria-pressed={sort === one} onClick={() => chooseSort(one)} data-explain="Sorts the board: HOT is busy lately, NEW is newest first, TOP is the most liked.">
               {sortLabel(one)}
             </button>
           ))}
@@ -150,7 +150,7 @@ export default function PhoneForum() {
         {sort === 'top' ? (
           <div className="phone-media-chips" role="group" aria-label="Top of">
             {FRAMES.map((one) => (
-              <button key={one} type="button" className="phone-key phone-chip" aria-pressed={frame === one} onClick={() => chooseSort('top', one)}>
+              <button key={one} type="button" className="phone-key phone-chip" aria-pressed={frame === one} onClick={() => chooseSort('top', one)} data-explain="How far back TOP looks: the most liked posts of this stretch of time.">
                 {frameLabel(one)}
               </button>
             ))}
@@ -159,7 +159,7 @@ export default function PhoneForum() {
         {tags.length > 0 ? (
           <div className="phone-chip-row" data-phone-forum-tags>
             {tags.map((tag) => (
-              <button key={tag} type="button" className="phone-key phone-chip" aria-pressed onClick={() => dropTag(tag)} aria-label={`Stop narrowing to ${tag}`}>
+              <button key={tag} type="button" className="phone-key phone-chip" aria-pressed onClick={() => dropTag(tag)} aria-label={`Stop narrowing to ${tag}`} data-explain="Stops showing only the posts with this tag.">
                 {tag.toUpperCase()} ×
               </button>
             ))}
@@ -185,7 +185,7 @@ export default function PhoneForum() {
         </div>
       </PhoneLinks>
       {threads.length > shown ? (
-        <button type="button" className="phone-key phone-forum-more" onClick={() => setShown((now) => now + STEP)} data-phone-forum-more>
+        <button type="button" className="phone-key phone-forum-more" onClick={() => setShown((now) => now + STEP)} data-explain="Shows the next posts on the board." data-phone-forum-more>
           MORE ({threads.length - shown} LEFT)
         </button>
       ) : null}

@@ -43,7 +43,7 @@ export default function PhoneThread({ threadId }: { threadId: string }) {
       <p className="phone-stream-note" data-phone-thread-missing>
         {forum.ready ? 'THIS POST IS NOT ON THE BOARD (GONE, OR NOT YOURS TO SEE). ' : 'READING THE BOARD...'}
         {forum.ready ? (
-          <Link href="/m/forum" className="phone-key">
+          <Link href="/m/forum" className="phone-key" data-explain="Goes back to the FORUM board.">
             THE BOARD
           </Link>
         ) : null}
