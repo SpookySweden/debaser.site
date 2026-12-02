@@ -1243,10 +1243,18 @@ create table if not exists public.music_playlists (
   name text not null,
   items jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
+  is_public boolean not null default false,
   constraint music_playlists_items_is_a_list check (jsonb_typeof(items) = 'array')
 );
 
+-- PUBLIC / PRIVATE playlists (migration 20261202003000_playlists_public; Luke's decision 4, 2026-12-01).
+alter table public.music_playlists add column if not exists is_public boolean not null default false;
+
 alter table public.music_playlists enable row level security;
+
+drop policy if exists "public playlists readable by anyone" on public.music_playlists;
+create policy "public playlists readable by anyone" on public.music_playlists
+  for select using (is_public);
 
 drop policy if exists "playlists readable by owner" on public.music_playlists;
 create policy "playlists readable by owner" on public.music_playlists
