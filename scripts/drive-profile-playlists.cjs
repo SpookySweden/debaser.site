@@ -15,6 +15,8 @@
  *       after a reload;
  *   d. someone else's profile, signed in: only their PUBLIC playlist shows (their private one does not), with PLAY and
  *      QUEUE, opening to its songs with no [ × ], and no switch;
+ *   d3. from there to a profile with no public playlists, moving inside the site (the router, no page load): none of
+ *       the last profile's lists, not even for a moment, and no shelf;
  *   d2. the same profile signed out: their public playlist shows, PLAY and QUEUE give way to [ LOG IN ] TO PLAY THESE;
  *   e. at 390 wide the owner's profile does not scroll sideways.
  * Screenshots in Temp/browse/profile-playlists/.
@@ -49,9 +51,11 @@ const note = (what) => console.log(`  NOTE ${what}`);
 
 const OWNER = { id: 'playlists-owner', name: 'PLAYLIST OWNER' };
 const OTHER = { id: 'playlists-other', name: 'SOMEONE ELSE' };
+// Has playlists, none of them public: their profile shows no shelf.
+const THIRD = { id: 'playlists-none', name: 'KEEPS TO THEMSELVES' };
 
 /** Runs in the page before anything else: the mock stores, filled. */
-function seed({ owner, other, signedIn }) {
+function seed({ owner, other, third, signedIn }) {
   if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
   const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
   const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(5000), salt: '', secretHash: '', hidden: true });
@@ -59,7 +63,7 @@ function seed({ owner, other, signedIn }) {
   window.localStorage.setItem('debaser.tour.v2', 'skipped');
   window.sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
   if (window.localStorage.getItem('debaser.auth.mock.v1') === null) {
-    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user(owner), user(other)], sessionUserId: signedIn ? owner.id : null, bannedIds: [] }));
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user(owner), user(other), user(third)], sessionUserId: signedIn ? owner.id : null, bannedIds: [] }));
   }
   const profile = (person) => ({
     userId: person.id,
@@ -71,7 +75,7 @@ function seed({ owner, other, signedIn }) {
     updatedAt: at(10),
     privacySeen: true,
   });
-  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile(owner), [other.id]: profile(other) } }));
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile(owner), [other.id]: profile(other), [third.id]: profile(third) } }));
   if (window.localStorage.getItem('debaser.audio.library.v1') === null) {
     // Sound files on this local server (never fetched: the shelf lists and queues them, nothing plays), so the drive names
     // no outside address and can run on a worker.
@@ -97,6 +101,7 @@ function seed({ owner, other, signedIn }) {
             list(other, 'shared', 'THEIR SHARED LIST', [item('open-road', 'Open Road'), item('far-shore', 'Far Shore')], true),
           ],
         },
+        [third.id]: { likes: [], playlists: [list(third, 'kept', 'KEPT TO MYSELF', [item('quiet-room', 'Quiet Room')])] },
       }),
     );
   }
@@ -110,7 +115,7 @@ async function open(browser, viewport = { width: 1440, height: 900 }, signedIn =
     return route.abort();
   });
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => route.abort());
-  await context.addInitScript(seed, { owner: OWNER, other: OTHER, signedIn });
+  await context.addInitScript(seed, { owner: OWNER, other: OTHER, third: THIRD, signedIn });
   const page = await context.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.setDefaultNavigationTimeout(180000);
@@ -206,6 +211,35 @@ async function run(browser) {
   await visiting.scrollIntoViewIfNeeded();
   await second.page.screenshot({ path: join(SHOTS, 'visitor-1440.png'), fullPage: false });
   pass("someone else's profile shows only their PUBLIC playlist, with PLAY and QUEUE, its songs with no [ × ], and no switch");
+
+  // d3. from that profile to one with no public playlists, moving inside the site (no page load): the next profile never
+  // shows the last one's lists, not even for one frame, and shows no shelf.
+  const moved = await second.page.evaluate(({ to, toName }) => {
+    if (typeof window.next?.router?.push !== 'function') return 'no router';
+    window.__sameLoad = true;
+    window.__staleSeen = false;
+    const look = () => {
+      const text = document.body.innerText;
+      if (text.includes(toName) && text.includes('THEIR SHARED LIST')) window.__staleSeen = true;
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+    window.next.router.push(`/profile/${to}`);
+    return 'pushed';
+  }, { to: THIRD.id, toName: THIRD.name });
+  assert.equal(moved, 'pushed', "the site's router moves between profiles");
+  await second.page.waitForFunction((name) => document.body.innerText.includes(name), THIRD.name, { timeout: 60000 });
+  await sleep(1500);
+  const after = await second.page.evaluate(() => ({
+    sameLoad: window.__sameLoad === true,
+    staleSeen: window.__staleSeen === true,
+    shelves: document.querySelectorAll('[data-profile-playlists]').length,
+    theirs: document.body.innerText.includes('THEIR SHARED LIST'),
+  }));
+  assert.ok(after.sameLoad, 'the move stayed inside the page (no fresh load), where a stale list could show');
+  assert.equal(after.staleSeen, false, "the next profile never showed the last profile's playlist, even for a moment");
+  assert.equal(after.theirs, false, "the last profile's playlist is gone");
+  assert.equal(after.shelves, 0, 'a profile with no public playlists has no shelf');
+  pass("moving inside the site to a profile with no public playlists: none of the last profile's lists, not for a moment, and no shelf");
   await second.context.close();
 
   // d2. the same profile, signed out.
