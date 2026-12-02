@@ -124,7 +124,15 @@ test('shell: signed out, the top line says SIGN IN; signed in, it names the acco
   const html = draw(el(PhoneShell, null, null));
   assert.match(html, /class="phone-top-who"[^>]*>TEST ACCOUNT A</);
   assert.match(html, /3 NEW/);
+  // Step 8b: the bell opens the phone's list; the search key opens phone SEARCH; quiet when nothing is new.
+  assert.match(html, /<a href="\/m\/notifications" class="phone-top-bell"[^>]*>3(<!-- -->)? NEW<\/a>/);
+  assert.match(html, /<a href="\/m\/search" class="phone-top-search"/);
   unread = 0;
+  assert.match(draw(el(PhoneShell, null, null)), /<a href="\/m\/notifications" class="phone-top-bell phone-top-bell-quiet"/);
+  auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
+  const out = draw(el(PhoneShell, null, null));
+  assert.doesNotMatch(out, /\/m\/notifications/);
+  assert.match(out, /href="\/m\/search"/);
 });
 
 test('mini-player: nothing with no song; with one, its title and PLAY, and the keys carry words', () => {

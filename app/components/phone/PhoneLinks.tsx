@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { phoneHref } from '../../lib/phone/phone-href';
+import { isHttpsAddress, isInShell, openOutside } from '../../lib/shell/bridge';
 
 /**
  * Wraps a desktop inside the phone mounts as it is (a thread card, a comment list; SPEC-android-app.md step 8,
@@ -11,7 +12,8 @@ import { phoneHref } from '../../lib/phone/phone-href';
  * Next's Link honours).
  *
  * Only a plain tap on a link to this site with a phone screen is taken (`phoneHref`). A link to another site, a new tab
- * (a modifier key, `target`), a download, or an address with no phone screen yet is left exactly as the desktop made it.
+ * (a modifier key, `target`), a download, or an address with no phone screen yet is left exactly as the desktop made it,
+ * except inside DEBASER's Android app, where a new-tab link to another site opens in the phone's browser.
  */
 export default function PhoneLinks({ children, className }: { children: React.ReactNode; className?: string }) {
   const router = useRouter();
@@ -20,7 +22,18 @@ export default function PhoneLinks({ children, className }: { children: React.Re
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!(link instanceof HTMLAnchorElement) || !event.currentTarget.contains(link)) return;
-    if ((link.target !== '' && link.target !== '_self') || link.hasAttribute('download')) return;
+    if (link.hasAttribute('download')) return;
+    if (link.target !== '' && link.target !== '_self') {
+      // Inside DEBASER's app, a new-tab link to another https site opens in the phone's browser (HOOKUP.md section 4,
+      // line 5); a new tab if the app says no. On a browser the link is left exactly as it is.
+      const href = link.href;
+      if (!isInShell() || !isHttpsAddress(href) || new URL(href).origin === window.location.origin) return;
+      event.preventDefault();
+      void openOutside(href).then((opened) => {
+        if (!opened) window.open(href, '_blank', 'noopener,noreferrer');
+      });
+      return;
+    }
     const to = phoneHref(link.getAttribute('href') ?? '', window.location.href);
     if (to === null) return;
     event.preventDefault();

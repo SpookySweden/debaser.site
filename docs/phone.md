@@ -313,6 +313,20 @@ router) and tests what it draws, including that every key carries its words for 
   on a phone; a shared `/forum#thread-x` keeps its `#` across the 307 and opens the post. Every window word (`music`,
   `search`, `arcade`, `letter`, `reports`...), the other tabs and the other sorts stay on the desktop board.
 
+## SEARCH and NOTIFICATIONS (step 8b, `/m/search`, `/m/notifications`)
+- **SEARCH** (`PhoneSearch.tsx`): the desktop SEARCH window's own body (`SearchBody`), the same groups from the same
+  stores, inside the phone links, so a post found opens on its phone screen and a place with no phone screen opens its
+  desktop page. The words are in the address (`/m/search?q=`); new words in the box search again on the same screen.
+  Opened by the top line's ⌕ key and HOME's SEARCH tile. `/forum?search=1` still opens the desktop window (not forwarded).
+- **NOTIFICATIONS** (`PhoneNotifications.tsx`): the desktop's `NotificationMenu` without its title bar
+  (`chrome={false}`), inside the phone links: a reply or a tag opens its post, marked read. The top line's bell is now a
+  link to it (`N NEW`, quiet when nothing is new; signed in only).
+- **The window bridge, more**: SEARCH asked for from a desktop inside opens `/m/search`; the ARCADE (an invitation) and
+  YOUR DESK (the list's DESK key) open their desktop pages (`/forum?invite=...`, `/forum?desk=1`) until their phone
+  screens (steps 9 to 11). A slot left open from a desktop page is shut when the phone shell is first drawn, never followed.
+- **Outside links in the app**: a new-tab link to another https site inside the phone links (SEARCH's OUTSIDE group)
+  opens in the phone's browser inside DEBASER's app; on a browser it is the plain new-tab link.
+
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
 - **Links the app opens** (`PhoneShellHookups.tsx`, in the phone shell): a debaser.site link tapped in another app, or
@@ -430,5 +444,16 @@ whenever the art registry should list them.
   link that never asks the app fails the outside-link test; FIND IN MEDIA always pushing fails its test. Read, not run:
   the effects inside `PhoneShellHookups` and MEDIA's listener (no browser drive yet; the app lane's install is the first
   real run).
+- SEARCH and NOTIFICATIONS (step 8b, 2026-12-02): `scripts/drive-phone-search.cjs` 8/8 on a mock dev server: the ⌕ key
+  and HOME's SEARCH tile open `/m/search`; `?q=` draws the post under POSTS & REPLIES and a tap opens `/m/thread/<id>`
+  without loading a page; new words search again on the same screen; the bell says 2 NEW and opens `/m/notifications`
+  (both rows, no desktop title bar); a reply opens its post without a page load and the bell drops to 1 NEW; an
+  invitation opens `/forum?invite=...` and DESK `/forum?desk=1` (the window bridge); no sideways scroll at 390 and
+  360, keys 44 px (red before the phone.css rules: result rows 27 px, ALL OF IT IN MEDIA 34 px, the list's three keys
+  28 px), no desktop window, no page errors. Red first (`--red`: taps in the link catcher swallowed): steps 2 and 5
+  fail, the rest pass. Server renders: `check-phone-screens-render.cjs` (the bodies given the address's words,
+  `chrome={false}`), `check-phone-render.cjs` (the bell and ⌕ links, quiet bell, no bell signed out). Not run: a SEARCH
+  slot opened from a desktop inside on /m (nothing on /m opens one yet; the bridge's code is read, not driven), and
+  the outside-link catch inside the app (no app in a drive).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

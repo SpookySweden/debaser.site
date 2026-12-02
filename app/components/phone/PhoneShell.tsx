@@ -83,10 +83,18 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
           DEBASER
         </Link>
         <span className="phone-top-right">
-          {unread > 0 ? (
-            <span className="phone-top-bell" aria-label={`${unread} new`}>
+          <Link href="/m/search" className="phone-top-search" aria-label="Search" data-explain="Searches the whole site: posts, people, docs, files, drawings and more.">
+            ⌕
+          </Link>
+          {user ? (
+            <Link
+              href="/m/notifications"
+              className={unread > 0 ? 'phone-top-bell' : 'phone-top-bell phone-top-bell-quiet'}
+              aria-label={unread > 0 ? `${unread} new notifications` : 'Notifications'}
+              data-explain="Your notifications: replies, tags, letters and invitations."
+            >
               {unread} NEW
-            </span>
+            </Link>
           ) : null}
           <DesktopKey />
           <Link href="/m/account" className="phone-top-who">

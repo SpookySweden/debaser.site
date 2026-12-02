@@ -1,7 +1,11 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { closeDesk, DESK_HREF, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
+import { arcadeHref, arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
 import { closeReport, reportWindowServerState, reportWindowState, subscribeToReportWindow } from '../../lib/moderation/moderation-windows';
+import { closeSearch, searchWindowServerState, searchWindowState, subscribeToSearchWindow } from '../../lib/search/site-search';
 import PhoneSheet, { usePhoneSheet } from './PhoneSheet';
 
 /**
@@ -24,6 +28,38 @@ export default function PhoneWindowBridge() {
     if (wasOpen.current && !open && (window.history.state as { phoneSheet?: boolean } | null)?.phoneSheet === true) window.history.back();
     wasOpen.current = open;
   }, [open]);
+
+  // SEARCH, the ARCADE and YOUR DESK (step 8b): SEARCH has its phone screen; the arcade and the desk are desktop windows
+  // until steps 9-11, so they open on their desktop pages. Only a slot opened here is followed: one already open when the
+  // phone shell is first drawn (left from a desktop page) is shut, never followed.
+  const router = useRouter();
+  const search = useSyncExternalStore(subscribeToSearchWindow, searchWindowState, searchWindowServerState);
+  const arcade = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
+  const desk = useSyncExternalStore(subscribeToDeskWindow, deskWindowState, deskWindowServerState);
+  const seen = useRef<{ search: boolean; arcade: boolean; desk: boolean } | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { search: search.open, arcade: arcade.open, desk: desk.open };
+    if (before === null) {
+      if (search.open) closeSearch();
+      if (arcade.open) closeArcade();
+      if (desk.open) closeDesk();
+      return;
+    }
+    if (search.open && !before.search) {
+      closeSearch();
+      router.push(search.words.trim() === '' ? '/m/search' : `/m/search?q=${encodeURIComponent(search.words.trim())}`);
+    }
+    if (arcade.open && !before.arcade) {
+      const to = arcadeHref(arcade.focus);
+      closeArcade();
+      window.location.assign(to);
+    }
+    if (desk.open && !before.desk) {
+      closeDesk();
+      window.location.assign(DESK_HREF);
+    }
+  }, [search, arcade, desk, router]);
 
   if (!open || report.target === null) return null;
   return (

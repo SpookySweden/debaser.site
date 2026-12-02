@@ -1,7 +1,7 @@
 /*
- * Scratch check for the phone's STREAM, ROOM, FORUM and post screens and the phone's link catcher (SPEC-android-app.md
- * steps 6 and 8a, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH and NOTIFICATIONS screens and the phone's link catcher (SPEC-android-app.md
+ * steps 6, 8a and 8b, card R1130-71), run from the root:
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -68,6 +68,10 @@ stub(`${OUT}/lib/forum/board-query.js`, {
 stub(`${OUT}/lib/forum/pins.js`, { sortThreadsPinnedFirst: (threads) => threads });
 stub(`${OUT}/components/ForumThreadCard.js`, { default: ({ thread, isOpen }) => el('article', { id: `thread-${thread.id}`, 'data-desktop-inside': 'card', 'data-open': String(isOpen) }, thread.title) });
 stub(`${OUT}/components/PrivateRecordRow.js`, { default: ({ thread, isOpen }) => el('article', { id: `thread-${thread.id}`, 'data-desktop-inside': 'record', 'data-open': String(isOpen) }) });
+// SEARCH and NOTIFICATIONS: the desktop's own bodies, recording what the phone hands them.
+let given = [];
+stub(`${OUT}/components/SearchWindow.js`, { SearchBody: (props) => (given.push(['search', props]), el('div', { 'data-desktop-inside': 'search', 'data-initial': props.initial }, el('a', { href: '/forum#thread-x' }, 'A POST'))) });
+stub(`${OUT}/components/NotificationMenu.js`, { default: (props) => (given.push(['bell', props]), el('div', { 'data-desktop-inside': 'bell', 'data-chrome': String(props.chrome) })) });
 stub(`${OUT}/components/NewPostForm.js`, { default: () => el('form', { 'data-desktop-inside': 'composer' }) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
@@ -76,6 +80,8 @@ const PhoneRoom = require('./phone-screens-render/components/phone/rooms/PhoneRo
 const PhoneForum = require('./phone-screens-render/components/phone/forum/PhoneForum.js').default;
 const PhoneThread = require('./phone-screens-render/components/phone/forum/PhoneThread.js').default;
 const PhoneLinks = require('./phone-screens-render/components/phone/PhoneLinks.js').default;
+const PhoneSearch = require('./phone-screens-render/components/phone/PhoneSearch.js').default;
+const PhoneNotifications = require('./phone-screens-render/components/phone/PhoneNotifications.js').default;
 
 /* --- helpers --------------------------------------------------------------------------------------- */
 let failures = 0;
@@ -101,6 +107,7 @@ const reset = () => {
   own = { session: null, roomId: null, hostId: null, visitor: false, waiting: false };
   forum = { threads: [], pins: [], ready: true, loadError: null, markThreadRead: noop };
   asked = [];
+  given = [];
 };
 
 /* --- STREAM ---------------------------------------------------------------------------------------- */
@@ -238,6 +245,30 @@ test('LINKS: the catcher wraps what it is given, unchanged, in one marked box', 
   reset();
   const html = render(el(PhoneLinks, { className: 'phone-forum-list' }, el('a', { href: '/forum#thread-x' }, 'A POST')));
   assert.equal(html, '<div class="phone-forum-list" data-phone-links="true"><a href="/forum#thread-x">A POST</a></div>');
+});
+
+/* --- SEARCH and NOTIFICATIONS (step 8b) ------------------------------------------------------------- */
+test("SEARCH: the desktop's search body inside the link catcher, given the address's words (none: empty), and a way to stay", () => {
+  reset();
+  address = 'q=lore%20night';
+  let html = render(el(PhoneScreen, { title: 'SEARCH' }, el(PhoneSearch)));
+  assert.match(html, /<h1 class="phone-title">SEARCH<\/h1>/);
+  assert.match(html, /<div class="phone-search" data-phone-links="true"><div data-desktop-inside="search" data-initial="lore night">/);
+  assert.equal(given.at(-1)[1].initial, 'lore night');
+  assert.equal(typeof given.at(-1)[1].onLeave, 'function');
+  address = '';
+  html = render(el(PhoneSearch));
+  assert.equal(given.at(-1)[1].initial, '');
+});
+
+test("NOTIFICATIONS: the desktop's bell list without its title bar, inside the link catcher", () => {
+  reset();
+  const html = render(el(PhoneScreen, { title: 'NOTIFICATIONS' }, el(PhoneNotifications)));
+  assert.match(html, /<h1 class="phone-title">NOTIFICATIONS<\/h1>/);
+  assert.match(html, /<div class="phone-notifications" data-phone-links="true"><div data-desktop-inside="bell" data-chrome="false">/);
+  assert.equal(given.at(-1)[0], 'bell');
+  assert.equal(given.at(-1)[1].chrome, false);
+  assert.equal(typeof given.at(-1)[1].onClose, 'function');
 });
 
 if (failures > 0) {

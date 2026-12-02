@@ -48,10 +48,54 @@
 }
 
 .phone-top-bell {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: var(--spacing-tap);
   font-size: var(--text-label);
   color: var(--color-paper);
   background: var(--color-accent);
   padding: 0 calc(var(--spacing) * 1.5);
+  text-decoration: none;
+}
+
+/* Nothing new: the same key, quiet (it still opens the list). */
+.phone-top-bell-quiet {
+  color: var(--color-ink);
+  background: transparent;
+  text-decoration: underline;
+}
+
+/* SEARCH (step 8b): a thumb-sized key with the desktop's own search mark. */
+.phone-top-search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: var(--spacing-tap);
+  min-height: var(--spacing-tap);
+  font-size: var(--text-key);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+/* The bell's list on its own screen: the whole list scrolls with the page, not in the desktop panel's short pane. */
+.phone-notifications .max-h-64 {
+  max-height: none;
+}
+
+/* SEARCH on its own screen: each result and ALL OF IT IN MEDIA a thumb's height, the words in the middle. */
+.phone-search [data-site-search] a[href] {
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
+/* Its keys at the foot (MARK ALL READ, BOARD, DESK): a thumb's height, as every key on a phone screen. */
+.phone-notifications :is(a, button).key {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
 }
 
 /* DESKTOP (R1201-18): a small word key, as wide as its word, before who is signed in. */
