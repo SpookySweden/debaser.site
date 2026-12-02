@@ -36,7 +36,9 @@ async function up() {
     assert.ok(await up(), `nothing is serving ${BASE}/forum (run npm run build first)`);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     // Signed-out pages open the lost-account window (LostAccountWindow.tsx), which this check is not about.
-    await context.addInitScript(() => (window.localStorage.setItem('debaser.lost-account.never.v1', '1'), window.localStorage.setItem('debaser.tour.v2', 'skipped')));
+    // ORIGINAL: the solid band these bare-word checks measure. LIQUID GLASS (everyone's start since R1201-34) leaves the band
+    // transparent on purpose, and its words are measured against the glass at its worst by Temp/check-topbar-word.cjs.
+    await context.addInitScript(() => (window.localStorage.setItem('debaser.lost-account.never.v1', '1'), window.localStorage.setItem('debaser.tour.v2', 'skipped'), window.localStorage.setItem('debaser.site.constitution.v2', 'original')));
     const page = await context.newPage();
     await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
     const nav = page.getByRole('navigation', { name: 'Modules' });

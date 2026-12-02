@@ -145,15 +145,22 @@ async function send(page, words) {
     await page.waitForSelector('[data-main-room-live]', { timeout: 30000 });
     await sleep(1500);
     await pressPlay(page, 'DRIVE VIDEO TWO');
-    await page.waitForFunction(() => true);
-    await sleep(2500);
+    // Waits for the second PLAY to land (a fixed 2.5 s once read too early on a busy machine: R1202-05), at most 15 s.
     const mine = await ownRoom(page);
-    let rows = await rowsOf(page, mine.id);
+    let rows = [];
+    let first;
+    let second;
+    let onNow = null;
+    for (const until = Date.now() + 15000; Date.now() < until; await sleep(250)) {
+      rows = await rowsOf(page, mine.id);
+      first = rows.find((row) => row.playIndex === 0);
+      second = rows.find((row) => row.playIndex === 1);
+      onNow = (await ownRoom(page))?.currentEntryId ?? null;
+      if (rows.length === 2 && first && second && onNow === second.id) break;
+    }
     assert.equal(rows.length, 2, `two rows in your room's queue (${rows.length})`);
-    const first = rows.find((row) => row.playIndex === 0);
-    const second = rows.find((row) => row.playIndex === 1);
     assert.ok(first && second, 'both played, in order');
-    assert.equal((await ownRoom(page)).currentEntryId, second.id, 'the second is on');
+    assert.equal(onNow, second.id, 'the second is on (waited up to 15 s for the room to say so)');
     const order = rows.map((row) => `${row.id}:${row.playIndex}`).sort().join(',');
 
     // The room's own back key.

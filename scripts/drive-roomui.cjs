@@ -286,9 +286,12 @@ async function queueLink(page, url) {
     if (wants(3)) {
       console.log('3. FULLSCREEN ON THE BLANK SCREEN: [ EXIT ] STAYS');
       // The bar's FULL (the room's keys sit on the music bar while it shows the room).
-      await page.waitForFunction(() => [...document.querySelectorAll('button[aria-label="Fullscreen"]')].length > 0, null, { timeout: 20000 });
-      await page.evaluate(() => document.querySelector('button[aria-label="Fullscreen"]').click());
+      // Not the site's own [ FULLSCREEN ] at the top right (whole-site, since 2026-11-23), which comes first in the page.
+      const ROOM_FULL = 'button[aria-label="Fullscreen"]:not([data-site-fullscreen-key])';
+      await page.waitForFunction((sel) => document.querySelector(sel) !== null, ROOM_FULL, { timeout: 20000 });
+      await page.evaluate((sel) => document.querySelector(sel).click(), ROOM_FULL);
       await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
+      assert.notEqual(await page.evaluate(() => document.fullscreenElement.tagName), 'HTML', 'the room\'s FULL fills the screen with the room, not the whole site');
       // The five-second video ends with nothing queued: the screen goes blank, BOOKS / VIDEO / MUSIC.
       await page.evaluate(() => {
         const video = document.querySelector('[data-dock-window="stream"] video[data-watch-video]');
@@ -306,6 +309,11 @@ async function queueLink(page, url) {
       });
       assert.deepEqual(exit, { inside: true, seen: true, text: '[ ⤡ ]' }, 'the leave-fullscreen key (⤡ since ROOMPOLISH) is in the fullscreen box, on screen');
       await page.screenshot({ path: join(SHOTS, '3-blank-fullscreen.png') });
+      // The bar fades after a few still seconds in fullscreen (Luke, 2026-11-19/21): a mouse move over it wakes it first.
+      const exitBox = await page.locator('[data-room-exit-full]').boundingBox();
+      await page.mouse.move(exitBox.x + exitBox.width / 2 - 20, exitBox.y + exitBox.height / 2);
+      await page.mouse.move(exitBox.x + exitBox.width / 2, exitBox.y + exitBox.height / 2, { steps: 4 });
+      await page.waitForSelector('[data-watch-bar-awake="awake"]', { timeout: 5000 });
       await page.locator('[data-room-exit-full]').click();
       await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 8000 });
       assert.equal(await page.locator('[data-room-exit-full]').count(), 0, 'out of fullscreen, the extra key is gone');
