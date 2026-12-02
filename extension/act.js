@@ -41,18 +41,46 @@ export const toServerEye = (address) => chrome.tabs.create({ url: `${SITE}/brows
  */
 export async function showMachine(part = '') {
   const url = chrome.runtime.getURL('machine.html') + part;
-  const ours = ['machine.html', 'welcome.html'].map((page) => chrome.runtime.getURL(page));
-  const open = typeof chrome.runtime.getContexts === 'function' ? await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []) : [];
-  const found = open.find((each) => each.tabId >= 0 && ours.some((page) => (each.documentUrl ?? '').split(/[?#]/)[0] === page));
+  const open = await machineTabs();
+  const found = open[0];
   if (found !== undefined) {
     // The machine reads its #part as it loads, so the tab loads afresh (a new ?n; a #part alone would not load it again; measured).
     const put = await chrome.tabs.update(found.tabId, { url: `${chrome.runtime.getURL('machine.html')}?n=${Date.now()}${part}`, active: true }).catch(() => null);
     if (put !== null) {
+      await closeOtherMachines(open, found.tabId);
       if (found.windowId >= 0) await chrome.windows.update(found.windowId, { focused: true }).catch(() => undefined);
       return;
     }
   }
-  await chrome.tabs.create({ url });
+  const made = await chrome.tabs.create({ url });
+  await closeOtherMachines(open, made.id);
+}
+
+/**
+ * This extension's own SEEING MACHINE tabs (the machine or its first-run page) as `runtime.getContexts` lists them: live pages of this
+ * extension only, each a tab's top page (a page of ours inside a frame is never one), the first being the tab `showMachine` brings forward.
+ */
+async function machineTabs() {
+  const ours = ['machine.html', 'welcome.html'].map((page) => chrome.runtime.getURL(page));
+  const open = typeof chrome.runtime.getContexts === 'function' ? await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []) : [];
+  return open.filter((each) => each.tabId >= 0 && (each.frameId ?? 0) === 0 && ours.some((page) => (each.documentUrl ?? '').split(/[?#]/)[0] === page));
+}
+
+/**
+ * (0.9.9, R1202-11; Luke, 2026-12-02, about the machine tabs piled up in his browser: "close them for me i tried and i cant") Every SEEING
+ * MACHINE tab in `open` but `keep` closed, one at a time (one already gone stops nothing). Only this extension's own pages are ever in `open`,
+ * so no other tab can be closed. A page of an older install under another id, or one whose extension is gone, is not a live page of this one:
+ * reaching those would take the `tabs` permission (every tab's address and title), which this extension does not ask for.
+ */
+async function closeOtherMachines(open, keep) {
+  const others = [...new Set(open.map((each) => each.tabId))].filter((tabId) => tabId !== keep);
+  await Promise.all(others.map((tabId) => chrome.tabs.remove(tabId).catch(() => undefined)));
+}
+
+/** (0.9.9, R1202-11) Once when the extension starts after an update: the one machine tab `showMachine` would bring forward kept, every other closed. */
+export async function oneMachine() {
+  const open = await machineTabs();
+  if (open.length > 1) await closeOtherMachines(open, open[0].tabId);
 }
 
 export const LENSES = [

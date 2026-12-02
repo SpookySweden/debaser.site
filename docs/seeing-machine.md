@@ -324,6 +324,14 @@ everybody (SIGN-IN COPY included, on until switched off). What changed with it:
 - **One SEEING MACHINE tab** (0.9.8, R1201-39): SITES from debaser.site, the panel's machine key and YOUR YOUTUBE without leave all go
   through `showMachine` (act.js): an open machine or first-run tab, found by `runtime.getContexts` (no permission), is brought forward and
   loaded afresh at the part asked for; a new tab only when none is open, or in a browser without getContexts. Drive: everysite T9, mutant `pile`.
+- **The piled-up machine tabs closed** (0.9.9, R1202-11; Luke, 2026-12-02: "close them for me i tried and i cant"): each press through
+  `showMachine`, and once when the extension starts after an update (`oneMachine`), keeps that one tab and closes every other machine or
+  first-run tab of this extension (`chrome.tabs.remove`, no permission). Only live top pages of this extension, as `getContexts` lists them, are
+  ever closed. Not reachable, so never closed: a page of an older install under another id, or a page whose extension is gone; those would need
+  the `tabs` permission, which is not asked for. Measured 2026-12-02 (everysite U, Playwright's Chromium): the browser's ↻ (an update)
+  itself closes every page of the extension, 4 of 4, before the new version starts, so the update's `oneMachine` finds nothing; it stays
+  for a browser that keeps them (Edge with `chrome.runtime.reload()` from the keeper is not measured). Drive: everysite T10 (mutant
+  `keepall`, the press's close taken out, must fail) and U (no more than one left).
 - Drive: `scripts/drive-see-everysite.cjs`.
 
 ## ALLOW EVERY SITE, and what the frame rule does to a page's headers (extension 0.8.1)

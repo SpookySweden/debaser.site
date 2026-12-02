@@ -14,8 +14,12 @@
  *       turns it on again with no box;
  *   T9  (0.9.8, R1201-39) SITES from debaser.site, pressed twice, and the panel's machine key bring the one open SEEING MACHINE tab forward,
  *       loaded afresh at the part asked for; an open first-run page counts; never a second tab;
+ *   T10 (0.9.9, R1202-11) five machine tabs and two ordinary tabs: one press of SITES leaves one machine tab and both ordinary tabs;
  *   F  a browser that withholds the leave (site access "on click"): the SITES page says so and offers the one key that asks;
- *   U   a profile with 0.9.6 updated to this folder's version: still enabled, every site held, no box, no first-run page.
+ *   U   a profile with 0.9.6 updated to this folder's version: still enabled, every site held, no box, no first-run page; (0.9.9) the
+ *       machine tabs it piled up not left more than one, an ordinary tab left open. (Measured 2026-12-02: the browser's ↻ itself
+ *       closes every page of the extension, so the update's own close has nothing left to do here; it stays for a browser that
+ *       keeps them, and can't be shown failing, so it has no mutant.)
  *
  *   node scripts/drive-see-everysite.cjs
  *   node scripts/drive-see-everysite.cjs --ref <commit>     the extension as it was at that commit (red: 0.9.6 must FAIL)
@@ -28,6 +32,7 @@
  *   node scripts/drive-see-everysite.cjs --mutant frame     frame.js still on a set-aside site (must FAIL)
  *   node scripts/drive-see-everysite.cjs --mutant media     MEDIA IN ORDINARY TABS still on a set-aside site (must FAIL)
  *   node scripts/drive-see-everysite.cjs --mutant pile      a new SEEING MACHINE tab at every press, as before R1201-39 (must FAIL)
+ *   node scripts/drive-see-everysite.cjs --mutant keepall   the piled-up machine tabs never closed, as before R1202-11 (must FAIL)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -81,6 +86,7 @@ function prepare(into, ref) {
     // The partition is a site: the pretend BROWSER page's is machinesite.test.
     if (file === 'signin.js') mutate('export const PARTITION = { topLevelSite: SITE };', "export const PARTITION = { topLevelSite: 'https://machinesite.test' };");
     if (file === 'act.js' && mutant === 'pile') mutate('  if (found !== undefined) {\n', '  if (false) {\n');
+    if (file === 'act.js' && mutant === 'keepall') mutate('  await Promise.all(others.map(', '  await Promise.all([].map(');
     if (file === 'tabwatch.js' && mutant === 'media') mutate('  const aside = await asideSites();\n  const granted', '  const aside = [];\n  const granted');
     if (file === 'sites.js' && mutant === 'never') mutate('export function neverFramed(address) {\n', 'export function neverFramed(address) {\n  return false;\n');
     if (file === 'sites.js' && mutant === 'aside') mutate("  if ((await keptList('aside')).includes(site)) return false;\n", '');
@@ -292,6 +298,26 @@ function prepare(into, ref) {
       ok(shown === first, `an open first-run page counts: it becomes the SITES page, no new tab (${ours().map((each) => each.url().split('/').pop())})`);
       machine = shown ?? (await context.newPage());
       if (shown === null) await machine.goto(`chrome-extension://${id}/machine.html#sites`);
+
+      if (fs.readFileSync(path.join(extension, 'act.js'), 'utf8').includes('export async function oneMachine(')) {
+        // (0.9.9, R1202-11; Luke, 2026-12-02: "close them for me i tried and i cant") Tabs piled up by older versions: one press keeps one.
+        console.log('\nT10: machine tabs piled up, one press keeps one and closes the rest, never another tab');
+        for (const page of ['machine.html', 'machine.html#sites', 'welcome.html', 'machine.html#youtube']) await (await context.newPage()).goto(`chrome-extension://${id}/${page}`);
+        const plain = [];
+        for (const address of [SHOP, OTHER]) {
+          const tab = await context.newPage();
+          await tab.goto(address);
+          plain.push(tab);
+        }
+        ok(ours().length === 5 && plain.every((tab) => !tab.isClosed()), `five machine tabs and two ordinary tabs open (${ours().map((each) => each.url().split('/').pop())})`);
+        await say({ see: 'sites' });
+        shown = await settled(1, '/machine.html#sites');
+        ok(shown !== null, `one press of SITES: one machine tab left, at SITES (${ours().map((each) => each.url().split('/').pop())})`);
+        ok(plain.every((tab) => !tab.isClosed()) && !page.isClosed(), 'both ordinary tabs and BROWSER\'s own tab still open');
+        machine = shown ?? (await context.newPage());
+        if (shown === null) await machine.goto(`chrome-extension://${id}/machine.html#sites`);
+        for (const tab of plain) await tab.close();
+      }
     }
 
     console.log('\nF: a browser that withholds the leave');
@@ -321,6 +347,12 @@ function prepare(into, ref) {
       const was = await launch('profile-u');
       note(`first: ${await worker.evaluate(() => chrome.runtime.getManifest().version)}`);
       await welcomeTab(was).then((first) => first?.close());
+      // (0.9.9, R1202-11) Machine tabs the old version piled up, and one ordinary tab, open across the update.
+      const pile = /^chrome-extension:\/\/[a-p]+\/(machine|welcome)\.html/;
+      for (const part of ['', '#sites', '#youtube', '']) await (await context.newPage()).goto(`chrome-extension://${was}/machine.html${part}`);
+      const plainU = await context.newPage();
+      await plainU.goto(SHOP);
+      note(`before the update: ${context.pages().filter((each) => pile.test(each.url())).length} machine tabs`);
       prepare(extension, null);
       const settings = await context.newPage();
       await settings.goto(`chrome://extensions/?id=${was}`);
@@ -332,6 +364,19 @@ function prepare(into, ref) {
       ok(now === was && (await worker.evaluate(() => chrome.runtime.getManifest().version)) === JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8')).version, 'the same extension, now this version, running (still enabled)');
       ok(await worker.evaluate(() => chrome.permissions.contains({ origins: ['https://*/*', 'http://*/*'] })), 'every site held after the update, with no box');
       ok((await welcomeTab(now)) === null, 'no first-run page on an update');
+      if (fs.readFileSync(path.join(extension, 'act.js'), 'utf8').includes('export async function oneMachine(')) {
+        let left = [];
+        for (let i = 0; i < 40; i += 1) {
+          left = context.pages().filter((each) => pile.test(each.url()));
+          if (left.length <= 1) break;
+          await plainU.waitForTimeout(250);
+        }
+        // Which of them are live pages of the updated extension (what getContexts can see, so what it can close).
+        const live = await worker.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).map((each) => each.documentUrl.split('/').pop()));
+        note(`after the update: ${left.length} machine tab(s) (${left.map((each) => each.url().split('/').pop())}); live to the extension: ${JSON.stringify(live)}`);
+        ok(left.length <= 1, `the update leaves no more than one of the piled-up machine tabs (${left.length})`);
+        ok(!plainU.isClosed(), 'and leaves the ordinary tab open');
+      }
     }
   } finally {
     await context?.close().catch(() => undefined);

@@ -5,7 +5,7 @@
  * (off until two presses on the SITES page), and what a tool the reader pressed there asks for (0.8.2). REAL PAGE (0.9.0): sends BROWSER's
  * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
-import { findMedia, findWatchers, putLens, showMachine } from './act.js';
+import { findMedia, findWatchers, oneMachine, putLens, showMachine } from './act.js';
 import { copySignIn, followOriginals, forgetLanding, frameLanded, guardOwnRequests, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
@@ -231,6 +231,8 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   sweep();
   // (0.9.7) A first install only, never an update: one page with what the extension does on every site, and the SIGN-IN COPY switch.
   if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(() => undefined);
+  // (0.9.9, R1202-11) An update: the machine tabs older versions piled up are closed, all but one.
+  if (reason === 'update') void oneMachine().catch(() => undefined);
 });
 chrome.runtime.onStartup.addListener(() => (void again(), sweep()));
 chrome.permissions.onAdded.addListener(() => (void again(), sweep()));
