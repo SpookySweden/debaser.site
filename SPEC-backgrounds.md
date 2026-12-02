@@ -622,7 +622,13 @@ screen and a narrow one hand over at the same look (`app/lib/backdrops/starfield
 
 **Reach.**
 - **DRIFT and visits:** a system is drawn to 4000 where it stopped at 1100, about 3.6× farther.
-- **RUSH:** unchanged in this push. Push (b) draws the repeats past half a repeat as distant stars, to about 1800.
+- **RUSH:** push (b) (with R1201-14's NEVER LOST, below). The universe repeats every 900 in RUSH, and a system was drawn only
+  out to half a repeat (450). Now the repeats beyond that, out to 1800, are drawn too, as single cells in each system's own
+  colour (DWARF white), twinkling as the far stars do. They fade in between a quarter and half a repeat (225 to 450) while the
+  nearest system's own body fades out there, fade with distance like any distant star, and fade out over the last 300 before
+  1800, so none pops in or out. A cell is laid only where it is brighter than what is drawn, so the systems you fly through look
+  as before; kept out of AFTERGLOW like the other far cells. Counted: 1265 cells lit with the stages off, 3768 with them on, at
+  640 x 360 (`check-starfieldplus-stages.cjs`, the RUSH rule: at least 1.5 times as many, and 40 more).
 
 **Hand-overs.**
 - **HALO to SPARK** is a cross-fade across a band of ±20% in size. Each system's band is moved a little by its own number, so
@@ -725,6 +731,31 @@ with a loading screen." The six steps: NEVER LOST, A STAR TO CLICK, THE DEFAULT,
   their choice.
 - The far end of the zoom: rolling out keeps backing away until the whole universe is a disc of coloured stars, with the star
   you followed marked in the middle; ESC or a click elsewhere goes back to the open sky (Q4 A).
+
+### Step 1, NEVER LOST and the PULL-BACK (R1201-14, 2026-12-02)
+**What was wrong.** Following a sun, the wheel stepped out to zoom 6 and stopped. One more turn of the wheel left the sun and
+went back to the open sky: the star you were looking at was gone, with nothing to find it again by.
+
+**What you see now** (`sim.ts`: `zoomMost()`, `ZOOM_SYSTEM`, `PULL_FAR`, `BRACKET`):
+- **Rolling out on a sun** carries on past 6 instead of leaving it. The camera keeps backing away from the sun you follow until
+  it is 3400 out (in RUSH, 380), so the whole cloud of systems sits in the middle of the screen as a disc of coloured stars (the
+  far stages draw it: R1201-11). How far that is in zoom depends on the system and the screen (about 62 for a typical system
+  at 640 x 360). The `+` / `-` keys stop at the same place.
+- **The star you followed is marked** by a dotted bracket: four corners of three dots round its sun, four cells out, in the
+  sky's own ground colour lifted a little over halfway to white (55%). It fades in as you pull back and is whole at three times
+  the old far zoom (18). Dotted lines are allowed by the art rule; nothing is drawn as a picture.
+- **The sun never goes by itself.** Rolling out holds at the end however long you roll. Rolling back in comes back to the same
+  sun.
+- **Leaving:** ESC (WIDE) goes back to the open sky as before. So does a click on empty sky while pulled back past 6. Near a sun
+  (6 or closer) a click on empty sky still does nothing, as before.
+- **Unchanged:** a planet you follow still steps out to its sun, then holds at 6. FIND, NEAREST, NEXT, FOLLOW, the drag and the
+  atlas work as they did. No settings row, no saved setting.
+
+**Proof** (`Temp/check-starfieldplus.cjs`, the NEVER LOST rules): 90 turns of the wheel out end at the far end, 3400 out within
+3%, on the same sun, its sun drawn, at least 11 of the bracket's 12 dots at the ink's light; 30 turns in come back under 6 on the
+same system; ESC leaves; a click on empty sky leaves when pulled back and does nothing near a sun. `Temp/prove-never-lost.cjs`
+breaks it three ways (rolling out leaves the sun again, the bracket not drawn, a click in the PULL-BACK doing nothing) and each
+is caught. Pictures: `Temp/p1-look.cjs` (the old far end, a third of the way out, the end; RUSH with the far stages off and on).
 
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout

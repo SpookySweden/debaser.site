@@ -208,6 +208,24 @@ module.exports = (h) => {
     }
     // What it costs: a step and a picture at 1920 x 1080 at the defaults, the stages on and off.
     {
+      // R1201-11 push (b): in RUSH every repeat of a system out to 1800 is a distant star too, where only the nearest repeat
+      // was drawn, out to half a repeat (450). Each extra cell is a far stage's cell (no AFTERGLOW), and nothing is lit past
+      // 1800: so with the stages on a rush sky has more lit cells than with them off, all of them far cells.
+      const rv = vals({ mode: 'rush', stars: 0, galaxy: 0, nebulae: 0, moments: 0, dust: 0, holes: 0, flybys: 0 });
+      const st = fresh(rv, 90);
+      const count = (on) => {
+        SG.STAGES.on = on;
+        try {
+          return lit(picture(st, rv));
+        } finally {
+          SG.STAGES.on = true;
+        }
+      };
+      const [off, on] = [count(false), count(true)];
+      console.log(`  far stages (RUSH): ${off} cells lit with the stages off, ${on} with them on (the repeats out to 1800 as distant stars)`);
+      assert.ok(st.rushing && on > off * 1.5 && on - off > 40, `in RUSH the repeats past half a repeat are drawn as distant stars (${off} -> ${on} lit cells)`);
+    }
+    {
       const bw = 640, bh = 360;
       const env = envOf(bw, bh);
       const cost = (on) => {

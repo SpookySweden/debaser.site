@@ -440,7 +440,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   run(state, 1);
   assert.ok(dist(state, k) < there * 0.9, 'zoom-in comes nearer');
   for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-out', values, env);
-  assert.equal(state.visit.zoom, 6, 'zoom out is held');
+  assert.ok(state.visit.zoom > ST.ZOOM_SYSTEM && state.visit.zoom === ST.zoomMost(state, state.visit, values), 'zoom out on a sun is held at the PULL-BACK\'s end (NEVER LOST)');
   for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-in', values, env);
   assert.equal(state.visit.zoom, 0.2, 'and zoom in');
   assert.equal(state.visit.zoom, 0.2, 'still zoomed right in on the sun');
@@ -873,14 +873,63 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   // The wheel: a flick (forty rolls at once) goes to the far zoom and stops there, still on the planet.
   for (let n = 0; n < 40; n += 1) engine.action(follow, 'wheel-out', values, at({ x: W / 2, y: H / 2, down: false }));
   assert.ok(follow.visit !== null && follow.visit.planet === p, 'a flick of the wheel stops at the far zoom: still following the planet');
-  // Rolled out with a pause between rolls, it goes farther, then out to the sun, then back to the open sky.
+  // NEVER LOST (R1201-14 step 1; Luke, 2026-12-01: "currently when zooming out too far in starfield you loose track of and
+  // despawn the star you were looking at"). Rolled out with a pause between rolls, it goes farther, then out to the sun, then
+  // on into the PULL-BACK, and stays with that sun to the end, PULL_FAR off: it never goes back to the open sky by itself.
   let sawSun = false;
-  for (let n = 0; n < 40 && follow.visit !== null; n += 1) {
+  for (let n = 0; n < 90 && follow.visit !== null; n += 1) {
     run(follow, 30);
     engine.action(follow, 'wheel-out', values, at({ x: W / 2, y: H / 2, down: false }));
     if (follow.visit !== null && follow.visit.planet === -1) sawSun = true;
   }
-  assert.ok(sawSun && follow.visit === null, 'rolled out: farther, then the sun, then the open sky');
+  assert.ok(sawSun && follow.visit !== null && follow.visit.system === sk && follow.visit.planet === -1, 'rolled out: farther, then the sun, and never back to the open sky by itself');
+  assert.ok(follow.visit.zoom > ST.ZOOM_SYSTEM && Math.abs(follow.visit.zoom - ST.zoomMost(follow, follow.visit, values)) < 1e-9, `at the PULL-BACK's end (zoom ${follow.visit.zoom.toFixed(1)})`);
+  {
+    run(follow, 60 * 2);
+    const sys = follow.systems[sk];
+    const sun = [sys.x + follow.sb.off[sk * 3] + follow.visit.ox, sys.y + follow.sb.off[sk * 3 + 1] + follow.visit.oy, sys.z + follow.sb.off[sk * 3 + 2] + follow.visit.oz];
+    const away = Math.hypot(sun[0] - follow.camera.x, sun[1] - follow.camera.y, sun[2] - follow.camera.z);
+    close(away, ST.PULL_FAR, ST.PULL_FAR * 0.03, 'the PULL-BACK ends PULL_FAR from the sun followed');
+    const far = picture(follow, values);
+    const seen = {};
+    U.project(follow.camera, sun[0], sun[1], sun[2], W, H, seen);
+    const [cx, cy] = [Math.round(seen.sx - 0.5), Math.round(seen.sy - 0.5)];
+    assert.ok(far[cy * W + cx] !== 0, `the sun followed is still drawn, ${away.toFixed(0)} off (a distant star at ${cx}, ${cy})`);
+    // The bracket: four corners of three dots, BRACKET cells out, each at least as light as its ink.
+    const ink = SG.lightOf(E.mix(E.pixel(0, 0, 0), palette.white, 0.55));
+    const b = ST.BRACKET;
+    let inked = 0;
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1])
+        for (const [ox, oy] of [[b, b], [b - 2, b], [b, b - 2]]) if (SG.lightOf(far[(cy + sy * oy) * W + cx + sx * ox]) >= ink) inked += 1;
+    assert.ok(inked >= 11, `and marked by the dotted bracket (${inked} of its 12 dots)`);
+    // Rolled in, it comes back down the same ladder, still on that sun; ESC (WIDE) or a click on the empty sky leaves.
+    for (let n = 0; n < 30; n += 1) engine.action(follow, 'wheel-in', values, at({ x: W / 2 + 30, y: H / 2 + 20, down: false }));
+    assert.ok(follow.visit !== null && follow.visit.system === sk && follow.visit.zoom < ST.ZOOM_SYSTEM, 'rolled in from the far end it comes back down to the sun');
+    for (let n = 0; n < 60; n += 1) engine.action(follow, 'zoom-out', values, env);
+    engine.action(follow, 'wide', values, env);
+    assert.equal(follow.visit, null, 'ESC (WIDE) leaves the PULL-BACK for the open sky');
+  }
+  {
+    // A click on nothing leaves only from the PULL-BACK; nearer in, it does nothing, as before.
+    const c = fresh(values, 30);
+    picture(c, values);
+    engine.action(c, 'nearest', values, env);
+    run(c, 60 * 4);
+    picture(c, values);
+    const click = (s) => {
+      engine.press(s, 2, 2, values, at({ x: 2, y: 2, down: true }));
+      engine.step(s, values, env);
+      engine.step(s, values, at({ x: 2, y: 2, down: false }));
+    };
+    click(c);
+    assert.ok(c.visit !== null, 'a click on the empty sky near a sun does nothing');
+    for (let n = 0; n < 60; n += 1) engine.action(c, 'zoom-out', values, env);
+    run(c, 30);
+    picture(c, values);
+    click(c);
+    assert.equal(c.visit, null, 'a click on the empty sky in the PULL-BACK goes back to the open sky');
+  }
 
   // Out in the open, rolled in over a sun it flies there; over the empty sky it does nothing.
   const wheel = fresh(values, 30);
