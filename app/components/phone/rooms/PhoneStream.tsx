@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { goLiveOnPhone } from '../../../lib/phone/go-live';
 import { phoneRoomAddress } from '../../../lib/phone/rooms';
 import { showMusicOnBar } from '../../../lib/watch/stream-bar';
@@ -21,11 +21,20 @@ export default function PhoneStream() {
   const privateRooms = usePrivateRoomLines();
   const router = useRouter();
   const [going, setGoing] = useState(false);
+  const callOff = useRef<(() => void) | null>(null);
+  // Leaving the page calls a press still waiting off, so it never moves you from wherever you went.
+  useEffect(() => () => callOff.current?.(), []);
   const goLive = () => {
-    if (!goLiveOnPhone((address) => router.push(address))) return router.push('/m/account');
+    const off = goLiveOnPhone(
+      (address) => router.push(address),
+      () => {
+        callOff.current = null;
+        setGoing(false);
+      },
+    );
+    if (off === null) return router.push('/m/account');
+    callOff.current = off;
     setGoing(true);
-    // Let go of after the same wait as the press itself, so a room that never came is asked for again.
-    window.setTimeout(() => setGoing(false), 30000);
   };
 
   return (

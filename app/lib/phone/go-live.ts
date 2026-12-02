@@ -14,40 +14,59 @@ const ROOM_WAIT_MS = 30000;
  * sure it is saved (`ensureMade`), leaves the room the same WHO CAN JOIN ask the desktop's window takes (`returnGoLiveAsk`;
  * `WatchRoom` takes it as it is drawn), and goes to the room's own phone address.
  *
- * False only for a signed-out visitor (GO LIVE needs an account, as on the desktop): the caller sends them to LOG IN.
+ * Null only for a signed-out visitor (GO LIVE needs an account, as on the desktop): the caller sends them to LOG IN.
+ * Otherwise it hands back a way to call the press off (the caller left the page: no late move), and `settled` is told
+ * once the press ends either way (gone to the room, or let go of: no room in the wait, refused, signed out meanwhile).
  */
-export function goLiveOnPhone(go: (address: string) => void): boolean {
+export function goLiveOnPhone(go: (address: string) => void, settled: () => void): (() => void) | null {
   const now = ownRoomState();
-  if (now.visitor) return false;
+  if (now.visitor) return null;
+  let live = true;
+  let off: (() => void) | null = null;
+  let timer = 0;
+  const end = () => {
+    if (!live) return;
+    live = false;
+    off?.();
+    off = null;
+    window.clearTimeout(timer);
+    settled();
+  };
   const announce = () => {
-    const own = ownRoomState();
-    const session = own.session;
-    if (session === null) return;
-    void session.ensureMade().then((held) => {
-      const roomId = session.id();
-      if (!held || roomId === null) return;
-      returnGoLiveAsk(roomId);
-      go(phoneRoomAddress(roomId));
-    });
+    const session = ownRoomState().session;
+    if (session === null) return end();
+    session.ensureMade().then(
+      (held) => {
+        const roomId = session.id();
+        if (!live) return;
+        if (held && roomId !== null) {
+          returnGoLiveAsk(roomId);
+          go(phoneRoomAddress(roomId));
+        }
+        end();
+      },
+      () => end(),
+    );
   };
   if (now.session !== null && now.roomId !== null) {
     announce();
-    return true;
+  } else {
+    timer = window.setTimeout(end, ROOM_WAIT_MS);
+    off = subscribeToOwnRoom(() => {
+      const own = ownRoomState();
+      if (own.visitor) end();
+      else if (own.session !== null && own.roomId !== null && off !== null) {
+        off();
+        off = null;
+        announce();
+      }
+    });
   }
-  let off: (() => void) | null = null;
-  const timer = window.setTimeout(() => stop(), ROOM_WAIT_MS);
-  const stop = () => {
+  return () => {
+    // Called off before it ended: nothing more is done and nobody is told (the caller is gone).
+    live = false;
     off?.();
     off = null;
     window.clearTimeout(timer);
   };
-  off = subscribeToOwnRoom(() => {
-    const own = ownRoomState();
-    if (own.visitor) stop();
-    else if (own.session !== null && own.roomId !== null) {
-      stop();
-      announce();
-    }
-  });
-  return true;
 }
