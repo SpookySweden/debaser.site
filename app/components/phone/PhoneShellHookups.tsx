@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { askMedia } from '../../lib/phone/media/media-ask';
 import { phoneHref } from '../../lib/phone/phone-href';
 import { isHttpsAddress, onSharedIn, onShellLink, openOutside, type ShellShared } from '../../lib/shell/bridge';
 import PhoneSheet, { usePhoneSheet } from './PhoneSheet';
@@ -12,9 +13,17 @@ export function phoneAddressFor(path: string, base: string): string {
 }
 
 /** What MEDIA is asked to find for a share: its link first (MEDIA reads a pasted address), else its title, else its text. */
+export function sharedWords(shared: ShellShared): string {
+  return (shared.href || shared.title || shared.text).trim().slice(0, 600);
+}
+
 export function sharedSearch(shared: ShellShared): string {
-  const words = shared.href || shared.title || shared.text;
-  return `/m/media?q=${encodeURIComponent(words.trim().slice(0, 600))}`;
+  return `/m/media?q=${encodeURIComponent(sharedWords(shared))}`;
+}
+
+/** FIND IN MEDIA: the MEDIA screen already open takes the words; otherwise MEDIA opens at the search's address. */
+export function findSharedInMedia(shared: ShellShared, push: (to: string) => void): void {
+  if (!askMedia(sharedWords(shared))) push(sharedSearch(shared));
 }
 
 /** A debaser.site link opened in the app goes to its phone screen (HOOKUP.md section 4, line 2). Returns the unsubscribe. */
@@ -91,8 +100,20 @@ export default function PhoneShellHookups() {
   const router = useRouter();
   const [shared, setShared] = useState<ShellShared | null>(null);
   const close = usePhoneSheet(shared !== null, () => setShared(null));
+  const sheetOpen = useRef(false);
+  useEffect(() => {
+    sheetOpen.current = shared !== null;
+  });
 
-  useEffect(() => listenForShellLinks((to) => router.push(to)), [router]);
+  // A link the app opens while the SHARED sheet is up: the sheet and its history step go first, then the screen moves.
+  useEffect(
+    () =>
+      listenForShellLinks((to) => {
+        if (sheetOpen.current) close(() => router.push(to));
+        else router.push(to);
+      }),
+    [router, close],
+  );
   useEffect(() => onSharedIn((next) => setShared(next)), []);
 
   const onOpen = useCallback(() => {
@@ -102,8 +123,7 @@ export default function PhoneShellHookups() {
 
   const onFind = useCallback(() => {
     if (shared === null) return;
-    const to = sharedSearch(shared);
-    close(() => router.push(to));
+    close(() => findSharedInMedia(shared, (to) => router.push(to)));
   }, [shared, close, router]);
 
   if (shared === null) return null;

@@ -1,11 +1,12 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatWebSearch, parseWebSearch, searchAddress, sortOf, SOURCE_OPTIONS, type SourceValue, type TypeValue } from '../../../lib/web/web-filters';
 import { PLATFORM_LABELS } from '../../../lib/web/types';
 import { orderLabel, type SortChoice } from '../../../lib/web/web-sort';
 import { searchWordsShown } from '../../../lib/phone/media/feed';
+import { onMediaAsk } from '../../../lib/phone/media/media-ask';
 import { phoneMediaAddress, useMediaFeed } from '../../../lib/phone/media/use-media-feed';
 import { YOUTUBE_LINK_ON } from '../../../lib/web/youtube-link';
 import { explain } from '../../../lib/ui/explain';
@@ -70,6 +71,16 @@ export default function PhoneMedia() {
     leaveHome();
     feed.searchCreator(name);
   };
+
+  /** Words from the SHARED sheet's FIND IN MEDIA while this screen is open: searched as if typed in the box. */
+  const takeAsked = useRef<(words: string) => void>(() => undefined);
+  useEffect(() => {
+    takeAsked.current = (words) => {
+      leaveHome();
+      feed.applyBox(words);
+    };
+  });
+  useEffect(() => onMediaAsk((words) => takeAsked.current(words)), []);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

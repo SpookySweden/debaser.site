@@ -26,6 +26,7 @@ stub('next/navigation', { useRouter: () => ({ back: noop, push: noop, replace: n
 const OutsideLink = require('./phone-hookups-render/components/phone/OutsideLink.js').default;
 const hookups = require('./phone-hookups-render/components/phone/PhoneShellHookups.js');
 const bridge = require('./phone-hookups-render/lib/shell/bridge.js');
+const mediaAsk = require('./phone-hookups-render/lib/phone/media/media-ask.js');
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 const msg = (o) => JSON.stringify({ v: 1, ...o });
@@ -86,6 +87,19 @@ async function test(name, run) {
     assert.equal(hookups.sharedSearch({ title: 'A song', text: 'x', href: 'https://youtu.be/abc' }), '/m/media?q=https%3A%2F%2Fyoutu.be%2Fabc');
     assert.equal(hookups.sharedSearch({ title: 'A song', text: 'x', href: '' }), '/m/media?q=A%20song');
     assert.equal(hookups.sharedSearch({ title: '', text: '  some words ', href: '' }), '/m/media?q=some%20words');
+  });
+
+  await test('FIND IN MEDIA: an open MEDIA screen takes the words itself; with none open, MEDIA opens at the address', () => {
+    const shared = { title: 'A song', text: 'x', href: '' };
+    const went = [];
+    hookups.findSharedInMedia(shared, (to) => went.push(to));
+    assert.deepEqual(went, ['/m/media?q=A%20song'], 'no MEDIA open: go to the address');
+    const taken = [];
+    const stopMedia = mediaAsk.onMediaAsk((words) => taken.push(words));
+    hookups.findSharedInMedia(shared, (to) => went.push(to));
+    stopMedia();
+    assert.deepEqual(taken, ['A song'], 'the open MEDIA screen is handed the words (a push would change only its address)');
+    assert.deepEqual(went, ['/m/media?q=A%20song'], 'and nothing is pushed');
   });
 
   /* Inside the app. ------------------------------------------------------------------------------------------------- */
