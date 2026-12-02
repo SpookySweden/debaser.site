@@ -25,15 +25,17 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
   const { user } = useAuth();
   const library = useMusicLibrary();
   const repository = useMemo(() => getMusicRepository(), []);
-  const [theirs, setTheirs] = useState<Playlist[] | null>(null);
+  // Kept with whose they are, so moving from one profile to another never shows the last person's lists on the next.
+  const [read, setRead] = useState<{ ownerId: string; lists: Playlist[] } | null>(null);
+  const theirs = read !== null && read.ownerId === userId ? read.lists : null;
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (owner) return;
     let live = true;
-    void repository.listPublicPlaylists(userId).then((read) => {
-      if (live) setTheirs(read.items);
+    void repository.listPublicPlaylists(userId).then((answer) => {
+      if (live) setRead({ ownerId: userId, lists: answer.items });
     });
     return () => {
       live = false;
