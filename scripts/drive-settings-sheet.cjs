@@ -165,7 +165,7 @@ const oneAtATime = (step) => {
 async function settings(browser, screen, id) {
   const selector = '[data-dock-window="aquarium"]';
   const { context, page } = await oneAtATime(async () => {
-    const opened = await open(browser, screen, { 'debaser.site.backdrop.v2': id, 'debaser.site.theme.v2': THEME });
+    const opened = await open(browser, screen, { 'debaser.site.backdrop.v3': id, 'debaser.site.theme.v3': THEME });
     await opened.page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     // A press before the page has hydrated (or while a dev server compiles the window) opens nothing: one second press
     // after 15 s, said in the output, so a slow first compile is not read as the code (coordinator, 2026-12-01).
@@ -227,7 +227,7 @@ async function preferences(browser, screen) {
   // A returning reader's browser: PREFERENCES saved open under its old name, at the old 384 x 620, in the lower corner.
   const saved = { x: screen.w - 392, y: screen.h - 112 - Math.min(620, Math.round((screen.h - 46) * 0.78)), w: 384, h: Math.min(620, Math.round((screen.h - 46) * 0.78)) };
   const layout = { [bucket]: { screen, windows: { preferences: { rect: saved, group: null, open: true, restore: null } }, order: ['preferences'] } };
-  const { context, page } = await open(browser, screen, { 'debaser.site.backdrop.v2': 'aquarium', 'debaser.site.theme.v2': THEME, 'debaser.windows.guest.v1': JSON.stringify(layout) });
+  const { context, page } = await open(browser, screen, { 'debaser.site.backdrop.v3': 'aquarium', 'debaser.site.theme.v3': THEME, 'debaser.windows.guest.v1': JSON.stringify(layout) });
   const selector = '[data-dock-window="preferences"]';
   await page.locator(selector).waitFor({ timeout: 15000 });
   await sleep(1500);
@@ -284,7 +284,7 @@ async function moveKnobs(page) {
 
 async function resets(browser, id) {
   const screen = { w: 1366, h: 768 };
-  const { context, page } = await open(browser, screen, { 'debaser.site.backdrop.v2': id, 'debaser.site.theme.v2': 'overdrive-ember' });
+  const { context, page } = await open(browser, screen, { 'debaser.site.backdrop.v3': id, 'debaser.site.theme.v3': 'overdrive-ember' });
   await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
   await page.locator('[data-dock-window="aquarium"]').waitFor({ timeout: 15000 });
   await sleep(500);

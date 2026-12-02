@@ -15,7 +15,7 @@ async function main() {
   await context.addInitScript(() => {
     try {
       if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem('debaser.site.backdrop.v2', 'starfieldplus');
+        localStorage.setItem('debaser.site.backdrop.v3', 'starfieldplus');
         sessionStorage.setItem('seeded', '1');
       }
     } catch (error) {}

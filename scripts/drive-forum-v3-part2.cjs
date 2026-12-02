@@ -96,14 +96,14 @@ async function settingsPart(browser, totals) {
   // The first machine: its own looks, signed in to an account that has no row yet.
   const first = await newContext(browser, {
     signedIn: true,
-    browser: { 'debaser.site.theme.v2': 'sherbet-pink', 'debaser.site.cursor.v2': 'cat', 'debaser.site.backdrop.v2': 'tile' },
+    browser: { 'debaser.site.theme.v3': 'sherbet-pink', 'debaser.site.cursor.v2': 'cat', 'debaser.site.backdrop.v3': 'tile' },
   });
   let page = first.page;
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await forumReady(page);
   let row = (await readRow(page))[ME.id];
   check(row !== undefined, 'signing in with no row yet makes one');
-  check(row?.settings?.keys?.theme === 'sherbet-pink' && row?.settings?.keys?.cursor === 'cat', "it starts from this browser's choices, so nobody's look is wiped", JSON.stringify(row?.settings?.keys ?? {}).slice(0, 140));
+  check(row?.settings?.keys?.theme3 === 'sherbet-pink' && row?.settings?.keys?.cursor === 'cat', "it starts from this browser's choices, so nobody's look is wiped", JSON.stringify(row?.settings?.keys ?? {}).slice(0, 140));
   check(await html(page, 'data-theme') === 'sherbet-pink', 'and the page keeps its own theme');
   await page.screenshot({ path: join(OUT, "settings-first-before.png") });
   console.log("  ..  wire keys:", await page.locator("[data-wire-pause]").count());
@@ -119,7 +119,7 @@ async function settingsPart(browser, totals) {
   await first.context.close();
 
   // The second machine: different looks of its own, handed the account's row.
-  const second = await newContext(browser, { signedIn: true, row: saved, browser: { 'debaser.site.theme.v2': 'dark', 'debaser.site.cursor.v2': 'white' } });
+  const second = await newContext(browser, { signedIn: true, row: saved, browser: { 'debaser.site.theme.v3': 'dark', 'debaser.site.cursor.v2': 'white' } });
   page = second.page;
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await forumReady(page);
@@ -143,7 +143,7 @@ async function settingsPart(browser, totals) {
   await linked.context.close();
 
   // Signed out, the browser keeps its own.
-  const visitor = await newContext(browser, { signedIn: false, row: saved, browser: { 'debaser.site.theme.v2': 'dark' } });
+  const visitor = await newContext(browser, { signedIn: false, row: saved, browser: { 'debaser.site.theme.v3': 'dark' } });
   page = visitor.page;
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await forumReady(page);

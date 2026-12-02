@@ -82,7 +82,7 @@ async function open(browser, { width = 1920, height = 1080, backdrop = 'starfiel
     } catch (error) {
       // No storage: the run fails on what it expects next.
     }
-  }, { 'debaser.site.backdrop.v2': backdrop });
+  }, { 'debaser.site.backdrop.v3': backdrop });
   // Nothing may reach the live database from here.
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   if (music) {

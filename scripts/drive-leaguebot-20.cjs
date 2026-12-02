@@ -917,7 +917,7 @@ async function drive() {
     await blocked.close();
 
     console.log('6. the bright look, and both widths');
-    await page.evaluate(() => localStorage.setItem('debaser.site.theme.v2', 'default'));
+    await page.evaluate(() => localStorage.setItem('debaser.site.theme.v3', 'default'));
     await openPlayer(page);
     await openTab(page, 'stats', '[data-leaguebot-stats]');
     const bright = await chipsOf(page, darkFiles);
@@ -953,7 +953,7 @@ async function drive() {
     wideTops.add(await scaleTop());
     check(wideTops.size === 1, `and its scale stays put at minute 15, the last and the first at 1920 (${[...wideTops].join(', ')} from the top of the game's block)`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'review-whole-bright-1920.png'), fullPage: true });
-    await page.evaluate(() => localStorage.setItem('debaser.site.theme.v2', 'dark'));
+    await page.evaluate(() => localStorage.setItem('debaser.site.theme.v3', 'dark'));
     await openPlayer(page);
     await openTab(page, 'stats', '[data-leaguebot-stats]');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats-dark-1920.png'), fullPage: true });

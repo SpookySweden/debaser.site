@@ -97,7 +97,7 @@ const SEED = (themeId) => `
       length: '0:02', tags: [], folderPath: 'UPLOAD TEST', shelf: 'bucket' }, {
       id: 'drive/other-song', title: 'ANOTHER SONG', credit: 'sweden', kind: 'UPLOADED TO THE SHELF', src: location.origin + '/drive-audio/other-song.wav',
       length: '0:02', tags: [], folderPath: 'UPLOAD TEST', shelf: 'bucket' }] }));
-    ${themeId ? `localStorage.setItem('debaser.site.theme.v1', '${themeId}'); localStorage.setItem('debaser.site.theme.v2', '${themeId}');` : ''}
+    ${themeId ? `localStorage.setItem('debaser.site.theme.v1', '${themeId}'); localStorage.setItem('debaser.site.theme.v3', '${themeId}');` : ''}
   } catch {}
 `;
 

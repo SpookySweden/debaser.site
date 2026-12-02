@@ -82,7 +82,7 @@ function writeTones() {
 const SEED = `(() => {
   try {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('debaser.site.backdrop.v2', 'fluid');
+      localStorage.setItem('debaser.site.backdrop.v3', 'fluid');
       sessionStorage.setItem('seeded', '1');
     }
     if (localStorage.getItem('debaser.audio.mock.v1') !== null) return;

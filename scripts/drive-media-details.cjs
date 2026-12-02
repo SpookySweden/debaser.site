@@ -72,7 +72,7 @@ async function open(page, { view, theme, width }) {
     window.localStorage.removeItem('debaser.user-settings.mock.v1');
     if (view === null) window.localStorage.removeItem('debaser.media.view.v1');
     else window.localStorage.setItem('debaser.media.view.v1', view);
-    window.localStorage.setItem('debaser.site.theme.v2', theme);
+    window.localStorage.setItem('debaser.site.theme.v3', theme);
   }, { view, theme });
   await page.setViewportSize({ width, height: 1000 });
   await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });

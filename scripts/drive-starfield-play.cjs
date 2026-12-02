@@ -49,7 +49,7 @@ async function open(browser, { width = 1920, height = 1080, storage = {}, motion
     } catch (error) {
       // No storage: the run fails on what it expects next.
     }
-  }, { 'debaser.site.backdrop.v2': 'starfield', ...storage });
+  }, { 'debaser.site.backdrop.v3': 'starfield', ...storage });
   // Nothing may reach the live database from here.
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();

@@ -66,7 +66,7 @@ async function open(browser, { as = null, width = 1440, height = 900, theme = nu
       localStorage.setItem('debaser.tour.v2', 'skipped');
       const profile = (user) => ({ userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true });
       localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: Object.fromEntries(users.map((user) => [user.id, profile(user)])) }));
-      if (themeId !== null) localStorage.setItem('debaser.site.theme.v2', themeId);
+      if (themeId !== null) localStorage.setItem('debaser.site.theme.v3', themeId);
       for (const [key, value] of Object.entries(more)) localStorage.setItem(key, value);
     },
     { users: [ANN, BOB], session: as === null ? null : as.id, themeId: theme, more: newPages === null ? storage : { 'debaser-seeing-new-pages-v1': newPages, ...storage } },

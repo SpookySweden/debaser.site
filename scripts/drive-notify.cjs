@@ -39,7 +39,7 @@ function seed({ me, other, theme }) {
   const today = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   window.localStorage.setItem('debaser.desk.opened-day.v1', `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`);
-  if (theme) window.localStorage.setItem('debaser.site.theme.v2', theme);
+  if (theme) window.localStorage.setItem('debaser.site.theme.v3', theme);
   const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(1000), salt: '', secretHash: '', hidden: true });
   window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user(me), user(other)], sessionUserId: me.id, bannedIds: [] }));
   const profile = (person) => ({ userId: person.id, displayName: person.name, bio: '', tags: [], comments: [], updatedAt: at(1), privacySeen: true });

@@ -20,7 +20,7 @@ const ROOT = path.resolve(__dirname, '..');
 const PORT = 3214;
 const urlAt = process.argv.indexOf('--url');
 const BASE = urlAt === -1 ? `http://localhost:${PORT}` : process.argv[urlAt + 1].replace(/\/$/, '');
-const STORAGE_KEY = 'debaser.site.theme.v2';
+const STORAGE_KEY = 'debaser.site.theme.v3';
 
 /** Every theme the picker offers, read from the library itself so a new one is checked without editing this file. */
 function themeIds() {

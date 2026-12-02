@@ -56,9 +56,9 @@ const seed = (look) => `(() => {
     localStorage.setItem('debaser.tour.v2', 'done');
     ${look === null ? '' : `if (!sessionStorage.getItem('drive.look')) {
       sessionStorage.setItem('drive.look', '1');
-      localStorage.setItem('debaser.site.theme.v2', ${JSON.stringify(look.theme)});
-      localStorage.setItem('debaser.site.backdrop.v2', ${JSON.stringify(BACKDROP)});
-      localStorage.setItem('debaser.site.constitution.v1', ${JSON.stringify(look.style)});
+      localStorage.setItem('debaser.site.theme.v3', ${JSON.stringify(look.theme)});
+      localStorage.setItem('debaser.site.backdrop.v3', ${JSON.stringify(BACKDROP)});
+      localStorage.setItem('debaser.site.constitution.v2', ${JSON.stringify(look.style)});
     }`}
   } catch {}
 })()`;
@@ -139,7 +139,7 @@ async function specimen(browser) {
   const tried = await page.evaluate(() => ({
     root: document.documentElement.getAttribute('data-constitution'),
     pressed: document.querySelector('[data-specimen-constitution="glass"]')?.getAttribute('aria-pressed'),
-    saved: localStorage.getItem('debaser.site.constitution.v1'),
+    saved: localStorage.getItem('debaser.site.constitution.v2'),
   }));
   step(tried.root === 'glass' && tried.pressed === 'true', `pressing LIQUID GLASS there wears it on the page (${tried.root})`);
   step(tried.saved === 'bevel', `and saves nothing: the reader's own choice is still bevel (${tried.saved})`);
@@ -263,7 +263,7 @@ async function previews(browser) {
   await page.waitForTimeout(400);
   const contrast = await page.evaluate(() => ({
     root: document.documentElement.getAttribute('data-constitution'),
-    saved: localStorage.getItem('debaser.site.constitution.v1'),
+    saved: localStorage.getItem('debaser.site.constitution.v2'),
     note: document.querySelector('[data-constitution-fallback]')?.getAttribute('data-constitution-fallback') ?? null,
     previews: document.querySelectorAll('[data-constitution-preview]').length,
   }));

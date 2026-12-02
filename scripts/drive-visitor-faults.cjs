@@ -25,7 +25,7 @@ const MODERATION_KEY = 'debaser.moderation.mock.v1';
 function seed({ account, nameColour, theme, threads, firstVisit, stored }) {
   if (window.localStorage.getItem('vf-seeded') !== null) return;
   window.localStorage.setItem('vf-seeded', '1');
-  window.localStorage.setItem('debaser.site.theme.v2', theme);
+  window.localStorage.setItem('debaser.site.theme.v3', theme);
   // A first visit is toured like a person's. Elsewhere the tour has been seen and the DESK does not open by itself.
   if (firstVisit) window.localStorage.setItem('debaser.tour.drive', '1');
   else {

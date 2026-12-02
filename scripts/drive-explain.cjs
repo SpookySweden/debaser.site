@@ -743,7 +743,7 @@ async function boxContrast(page) {
   await media.waitFor({ timeout: 120000 });
 
   console.log('BRIGHT THEME');
-  await page.evaluate(() => window.localStorage.setItem('debaser.site.theme.v2', 'default'));
+  await page.evaluate(() => window.localStorage.setItem('debaser.site.theme.v3', 'default'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await media.waitFor({ timeout: 120000 });
   await sleep(2500);
