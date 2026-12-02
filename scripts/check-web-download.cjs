@@ -19,6 +19,9 @@
  * - Archive files: the right format per choice, never a private file or a lending copy, an access-restricted item said so
  * - an audiobook in chapters comes down as its Archive item's whole-book zip, never chapter 1 alone; none: said so
  * - a production server missing its sign-in settings never takes the mock header
+ * - judged as dialled (DNS rebinding): the socket's own lookup refuses an inside address, a name public to the check and
+ *   inside to the socket is refused, an inside address written in the URL is refused at the socket
+ * - a book's shadow copy is fetched through the guarded fetch, not the shadow reader's own agent
  * - file names: no path, no device name, a sane extension; the header can't be broken out of
  */
 const { join } = require('node:path');
@@ -175,6 +178,27 @@ const as = (who) => ({ authorization: `Bearer ${who}` });
   }
   same(guarded, 1, 'guard: only the public one was fetched');
 
+  /* --- judged as dialled: a name cannot answer public to the check and private to the socket ---------- */
+  const inside = require('node:http').createServer((_request, response) => ((reachedInside += 1), response.end('INSIDE')));
+  let reachedInside = 0;
+  await new Promise((resolve) => inside.listen(0, LOOPBACK, resolve));
+  const insidePort = inside.address().port;
+  same(await (await require('undici').fetch(`http://${LOOPBACK}:${insidePort}/`)).text(), 'INSIDE', 'dialled: the inside server answers an unguarded fetch (so the next lines can fail)');
+  reachedInside = 0;
+  let asks = 0;
+  const rebinding = async () => ((asks += 1), asks === 1 ? ['93.184.216.34'] : [LOOPBACK]);
+  await files
+    .publicOnly(files.guardedFetch(rebinding), rebinding)(`http://rebind.example.org:${insidePort}/`)
+    .then(() => fail('dialled: a name that turned inside was fetched'), () => ok(true, 'dialled: a name public to the check and inside to the socket refused'));
+  same(asks, 2, 'dialled: the name looked up again as its socket was dialled');
+  await files.guardedFetch(async () => ['93.184.216.34'])(`http://${LOOPBACK}:${insidePort}/`).then(() => fail('dialled: an inside address in the URL was fetched'), () => ok(true, 'dialled: an inside address written in the URL refused at the socket'));
+  same(reachedInside, 0, 'dialled: the inside server never reached through the guard');
+  inside.close();
+  const lookedUp = (resolve) => new Promise((settle) => files.publicLookup(resolve)('any.example.org', { all: true }, (error, all) => settle(error ? 'refused' : all.map((each) => each.address))));
+  same(await lookedUp(async () => ['93.184.216.34']), ['93.184.216.34'], 'dialled: a public name passes the socket\'s lookup');
+  same(await lookedUp(async () => ['93.184.216.34', '10.0.0.1']), 'refused', 'dialled: one inside address among them refused at the socket\'s lookup');
+  same(await lookedUp(async () => []), 'refused', 'dialled: no address refused');
+
   /* --- who may press ------------------------------------------------------------------------------ */
   let answer = await press(FILM);
   same([answer.status, (await answer.json()).error], [401, route.SIGN_IN_REFUSAL], 'route: no session');
@@ -315,6 +339,12 @@ const as = (who) => ({ authorization: `Bearer ${who}` });
   await fetchTicket(bookJson.ticket, (answer.headers.get('set-cookie') ?? '').split(';')[0]).body.cancel();
   answer = await press(book('54'), as('member-h'));
   same([answer.status, (await answer.json()).error], [422, files.WHOLE_BOOK_MISSING], 'audiobook: chapters with no whole-book file said so');
+  /* --- a book's shadow copy goes through the guarded fetch, never the shadow reader's own agent --------- */
+  const bookAsked = [];
+  const bookWeb = async (url) => (bookAsked.push(url), new Response('not here', { status: 404 }));
+  const shadowOpened = await files.openDownload({ kind: 'book', ref: 'shadow:0123456789abcdef0123456789abcdef' }, { fetch: bookWeb }).catch((error) => (error instanceof files.SafeFetchError ? 'fetch refused' : error));
+  ok(shadowOpened === 'fetch refused' || shadowOpened?.refused === files.NO_BOOK_COPY, 'book: a shadow copy none of whose mirrors answer is refused plainly');
+  ok(bookAsked.length > 0, 'book: the shadow copy asked through the download\'s own (guarded) fetch');
   answer = await press({ ...FILM, externalId: '../metadata' }, as('member-h'));
   same(answer.status, 422, 'hosts: a made-up Archive id');
   same(route.deskCounts(), { held: 0, running: 0 }, 'hosts: no place kept by a failed press');

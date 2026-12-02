@@ -1,6 +1,6 @@
 import { downloadPlan, isFilePlatform, safeFileName, type DownloadChoice } from './download-plan';
 import { downloadMember, type MemberVerifier } from './download-member';
-import { freshFetch, locateDownload, openDownload, publicOnly, type AddressLookup, type OpenedDownload } from './download-files';
+import { downloadFetch, locateDownload, openDownload, publicOnly, type AddressLookup, type OpenedDownload } from './download-files';
 import { makeTicketDesk, TICKET_MS } from './download-tickets';
 import { SafeFetchError, type FetchLike } from './safe-fetch';
 import { clientAddress, makeRateLimiter } from './search/rate-limit';
@@ -62,7 +62,7 @@ export async function pressDownload(request: Request, deps: DownloadDeps = {}): 
   let issued = false;
   try {
     // Every hop of every fetch, the platform's API and its file alike, refused on a private, loopback or LAN address.
-    const fetchImpl = publicOnly(deps.fetch ?? freshFetch, deps.lookup);
+    const fetchImpl = publicOnly(deps.fetch ?? downloadFetch, deps.lookup);
     const located = await locateDownload(platform, externalId, choice, { fetch: fetchImpl });
     if ('refused' in located) return said(located.refused, 422);
     const opened = await openDownload(located.source, { fetch: fetchImpl });

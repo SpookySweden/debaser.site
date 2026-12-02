@@ -1,4 +1,6 @@
 import { lookup } from 'node:dns/promises';
+import type { LookupFunction } from 'node:net';
+import { Agent, buildConnector, fetch as undiciFetch } from 'undici';
 import { IA_ALLOWED_HOSTS } from './adapters/internet-archive';
 import { OV_ALLOWED_HOSTS, OV_FETCH_TIMEOUT_MS } from './adapters/openverse';
 import { resolveWebAudio } from './audio-files';
@@ -201,11 +203,55 @@ export async function locateDownload(platform: FilePlatform, externalId: string,
 export type OpenedDownload = { body: ReadableStream<Uint8Array>; length: number | null; extension: string; type: string };
 
 /** The site's ordinary fetch, never kept. */
-export const freshFetch: FetchLike = (input, init) => fetch(input, { ...init, cache: 'no-store' });
-
 /** Every address a name has, as the system looks it up. */
 export type AddressLookup = (hostname: string) => Promise<string[]>;
 const systemLookup: AddressLookup = async (hostname) => (await lookup(hostname, { all: true, verbatim: true })).map((each) => each.address);
+
+/**
+ * Node's lookup for the download's sockets: a name is looked up again as its socket is dialled and every address judged
+ * then, so a name can't answer public to `publicOnly` and private to the socket (DNS rebinding).
+ */
+export function publicLookup(resolveImpl: AddressLookup = systemLookup): LookupFunction {
+  return (hostname, options, callback) => {
+    resolveImpl(hostname).then(
+      (addresses) => {
+        if (addresses.length === 0 || !addresses.every(isPublicIp)) return callback(new SafeFetchError('address not public'), '', 4);
+        const all = addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 }));
+        if (options.all === true) callback(null, all);
+        else callback(null, all[0].address, all[0].family);
+      },
+      (error: Error) => callback(error, '', 4),
+    );
+  };
+}
+
+/**
+ * The download's own fetch: its sockets dial only public addresses (`publicLookup`), and the address a socket actually
+ * reached is judged again before a byte is sent, which also covers an address written in the URL itself. Asked unshared
+ * and uncached (undici's own fetch, not the page cache's).
+ */
+export function guardedFetch(resolveImpl: AddressLookup = systemLookup): FetchLike {
+  const connector = buildConnector({ lookup: publicLookup(resolveImpl), allowH2: false });
+  const agent = new Agent({
+    connect: (options, callback) =>
+      connector(options, (error, socket) => {
+        if (error !== null) return callback(error, null);
+        if (!isPublicIp(socket.remoteAddress ?? '')) {
+          socket.destroy();
+          return callback(new SafeFetchError('address not public'), null);
+        }
+        return callback(null, socket);
+      }),
+  });
+  return (input, init) => {
+    const { cache: _cache, ...rest } = init ?? {};
+    return undiciFetch(input, { ...rest, dispatcher: agent } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>;
+  };
+}
+
+let shared: FetchLike | null = null;
+/** The guarded fetch every download uses, one agent for the server. */
+export const downloadFetch: FetchLike = (input, init) => (shared ??= guardedFetch())(input, init);
 
 /**
  * A public address: an IPv4 one by the house's list (`public-address.ts`, never this machine, the house's network, Docker or
@@ -243,9 +289,13 @@ export function publicOnly(inner: FetchLike, lookupImpl: AddressLookup = systemL
 /** Opens a located file as a stream, unread. Throws `SafeFetchError` when the platform won't hand it over just now. */
 export async function openDownload(source: DownloadSource, deps: { fetch?: FetchLike } = {}): Promise<OpenedDownload | { refused: string }> {
   if (source.kind === 'book') {
-    let opened = await openBookEpub(source.ref, deps.fetch ?? freshFetch);
+    // Every hop of a book goes through the guarded fetch, a shadow copy's too: it is handed to the shadow-library reader in
+    // place of that reader's own agent (`openBookEpub`'s third argument), so a mirror at a private address is refused. A
+    // mirror that only answers that agent (its loose TLS, its DoH names) is then no copy here, said plainly.
+    const fetchImpl = deps.fetch ?? downloadFetch;
+    let opened = await openBookEpub(source.ref, fetchImpl, fetchImpl);
     // A work's free copy (Gutenberg, a free Archive scan) is another book ref: followed once, held to the same pattern.
-    if (opened !== null && typeof opened === 'object' && 'redirect' in opened && BOOK_REF.test(opened.redirect)) opened = await openBookEpub(opened.redirect, deps.fetch ?? freshFetch);
+    if (opened !== null && typeof opened === 'object' && 'redirect' in opened && BOOK_REF.test(opened.redirect)) opened = await openBookEpub(opened.redirect, fetchImpl, fetchImpl);
     // Only a file to hand over: an Archive scan read a page at a time, its viewer or no free copy can't be saved here.
     if (opened === null || typeof opened !== 'object' || !('body' in opened)) return { refused: NO_BOOK_COPY };
     const extension = opened.shadow?.extension ?? 'epub';
@@ -254,7 +304,7 @@ export async function openDownload(source: DownloadSource, deps: { fetch?: Fetch
   const opened = await safeFetchStream(source.url, {
     allowedHosts: source.hosts,
     redirectHosts: source.redirect,
-    fetchImpl: deps.fetch ?? freshFetch,
+    fetchImpl: deps.fetch ?? downloadFetch,
     maxBytes: MAX_DOWNLOAD_BYTES,
     timeoutMs: DOWNLOAD_TIMEOUT_MS,
     accept: '*/*',
