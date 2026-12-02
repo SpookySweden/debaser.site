@@ -167,8 +167,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   chip shows the channels and likes (LINK / IMPORT / REFRESH / UNLINK). The phone screens don't wear the constitution
   yet (readable in all eight). Step 5 (live 9128864d, read 2026-12-02): MY MUSIC on the phone, `/m/music`, seven
   tabs (NOW PLAYING, QUEUE with move up/down and take out, FILES AUDIO with PLAY and QUEUE, and the rest); `/m/queue`
-  forwards to its QUEUE tab; the phone's art slots are watched. Then FROM YOUR BROWSING in the phone feed (after
-  MEDIA's R1201-19, being built), ROOMS (step 6); the install file (step 7) waits for Luke.
+  forwards to its QUEUE tab; the phone's art slots are watched. Live 822bf6b5 (read 2026-12-02): the phone feed folds
+  FROM YOUR BROWSING (6th and 13th of each 12) and KEPT IN BROWSER (10th) in the desktop's places; step 6, STREAM on
+  the phone (`/m/stream`, the live rooms as cards, GO LIVE) and a room full screen (`/m/room/<id>`, the desktop's own
+  room inside, LEAVE), and a phone opening `/stream` lands there. HISTORY's PLAY on a video waits for (B), being built.
+  Then steps 8-11 (Luke 2026-12-02: "continue until i have an app i can just use and freely test"); the install file
+  (step 7) is ANDROID APP's.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, pixel-for-pixel the old look; LIQUID GLASS, the starting
   one since R1201-34, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
