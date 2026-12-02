@@ -517,6 +517,13 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   window is three columns, and the KNOWN SHORT list is empty: 21/0 in NIGROSINE, and every window's title line whole (31-33px)
   under MARMALADE NECTARINE and TIGERBREAD CRUMB. PREFERENCES in those two themes (the worn theme's family rows open: was 751
   of 654 at 1366 in CRUMB) fits since R1201-34 (live 71264160): frame 81-656, bar at 674, Tab 45/45.
+- The whole suite, split (f348c9a7, 2026-12-02 08:13-08:44Z, lane 3748407): 337/340. The gaming PC took its 340 at once;
+  SERVER ran its 14 (the 10 listed, check-free-models-agy and check-seeing flagged, check-build-trace and check-not-judged
+  needing a build) after building first (no build of HEAD on record). Red: `check-hidden-accounts` (on purpose);
+  `check-modules` ("its word reads on the bar", line 73, on a build of HEAD: real, likely R1201-34's glass bar);
+  `check-structure` (`app/m/room/[id]/page.tsx` not through PhoneScreen, PhoneRoom with no scratch check: real, R1130-71
+  step 6). `check-build-trace` judged and green on SERVER. check-topbar-word's red at 06:43Z was a stale build: 1/1 on a
+  fresh build of d1b21f50 (08:13Z).
 - The whole suite on the gaming PC, 2026-12-02 (61041c75): 335/337, only `check-hidden-accounts` red; `check-build-trace` not
   judged there (green in verify:clean's fresh build). The PC ignored server-only.json in a full run (until TOOLING's split is
   in), so five server-only checks (app-install, auth-at-once, modules, signup-confirm, topbar-word) passed against its old

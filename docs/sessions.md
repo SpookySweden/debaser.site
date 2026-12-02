@@ -283,6 +283,15 @@ there tested its old build. If the PC's runner can't take `--skip-names` with `c
 `skipNamesChecks`), the run goes whole to it as before, never whole on SERVER. Undo: in the lane folder,
 `git restore --source=HEAD~1 -- heavy-step.cjs remote-lane.cjs` plus a commit; on the PC,
 `run-job-many.before-fullsplit.cjs` back over `run-job-many.cjs`.
+**The half asks again; never green from a stale build (live 2026-12-02 08:10:31Z, lane 3748407):** a worker's half that
+answers BUSY when sent asks again every 20 s; after 15 minutes still not taken, SERVER runs it and the worker part's ledger
+line says `FELL BACK TO SERVER`. Before checks run on SERVER, when one of them needs the build (it starts its own `next start`
+or reads a path in `.next`) and this folder's build is not a build of HEAD, heavy-step runs `npm run build` first. "Of HEAD"
+is judged by `.next/lane-built-from.json`, which heavy-step writes after a build it ran (`npm run build`, `npm run verify`,
+or its own build first): the commit, a fingerprint of the uncommitted changes, and the BUILD_ID, never file times. A build
+made outside heavy-step counts as stale. A fresh build is reused; a failed build means those checks are NOT RUN, never
+passed. A full run also sends the unlisted checks that need a build (check-build-trace, check-not-judged) to SERVER. Undo:
+in the lane folder, `git restore --source=HEAD~1 -- heavy-step.cjs remote-lane.cjs` plus a commit.
 **The wrapper guard (P1, live 2026-12-01 16:50:55Z):** the rule above is now enforced when you ask, in the first second,
 before any queue. A wrapper (`bash -c "..."`, or a `.sh` file of any length, with or without arguments) whose commands run
 `npm run verify`, `verify:clean`, `checks:changed`, `typecheck` or a project-wide `tsc` (`--noEmit`, `-p`, bare; also
