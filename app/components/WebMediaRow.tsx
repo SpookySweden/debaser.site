@@ -20,6 +20,7 @@ import { useKinoSources, WATCH_PLAYER_BOX, WATCH_PLAYING_LINE, WatchList, watchC
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import WatchInRoomKey from './WatchInRoomKey';
 import FindInRoomKey from './FindInRoomKey';
+import WebDownloadKey from './WebDownloadKey';
 import { LetterPlaylistKey, MoreKeys, ThumbOpen } from './WebRowKeys';
 import { WebDiscussKey } from './WebBridgeKeys';
 import FeedbackKey from './FeedbackKey';
@@ -265,6 +266,8 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
             <MoreKeys title={item.title}>
               <WebDiscussKey item={item} short />
               <LetterPlaylistKey letter={{ kind: 'media', ref: item.id, title: item.title, picture: rowAddresses(item).thumb ?? undefined }} playlist={null} />
+              {/* DOWNLOAD (R1201-41): a media server's own file waits on its owner's setting, and says so when pressed. */}
+              <WebDownloadKey item={item} />
               <FeedbackKey item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: [...(item.tags ?? [])] }} why={null} />
             </MoreKeys>
           </>
