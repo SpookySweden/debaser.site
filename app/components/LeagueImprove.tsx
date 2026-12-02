@@ -87,8 +87,8 @@ export default function LeagueImprove({
   // always seen). ONE THING keeps the top place when it has a sentence; this card, naming the next step with a key to
   // it, sits directly under it (or first, when ONE THING has nothing), and the three steps follow.
   const stepCard = (
-    <div className="frame space-y-2 p-2" data-improve-next={next.step}>
-      <p className="text-heading text-ink" data-improve-next-sentence>
+    <div className="frame flex flex-wrap items-center justify-between gap-2 px-2 py-1" data-improve-next={next.step}>
+      <p className="min-w-0 flex-1 text-heading text-ink" data-improve-next-sentence>
         {next.sentence}
       </p>
       <button type="button" className={PLATE} onClick={() => chunks.go(next.chunk)} data-improve-next-go {...explain(`Opens step ${next.step} below and puts the keyboard on it.`, 'The other steps stay as they are.')}>
@@ -98,9 +98,9 @@ export default function LeagueImprove({
   );
 
   return (
-    <div className="space-y-3 py-2" data-leaguebot-improve>
+    <div className="space-y-2 py-1" data-leaguebot-improve>
       <div className="flex flex-wrap items-start justify-between gap-2 px-2">
-        <p className="text-heading text-ink" data-headline="improve">
+        <p className="min-w-0 flex-1 text-heading text-ink" data-headline="improve">
           {improveHeadline(matches.length, opened.length)}
         </p>
         {matches.length > 0 ? <AllKey tab="improve" chunks={chunks} /> : null}

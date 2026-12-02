@@ -258,13 +258,15 @@ export default function LeagueBot() {
   const games = solo && solo.wins !== null && solo.losses !== null ? solo.wins + solo.losses : null;
 
   return (
-    <div className="space-y-3" data-leaguebot>
+    // R1202-02 (Luke, 2026-12-02: "Yes, shorten it"): the shared top is kept whole but packed tighter, so every tab's
+    // content starts higher: labels beside their boxes, smaller gaps, and the sources line inside the player's block.
+    <div className="space-y-2" data-leaguebot>
       <section aria-labelledby="lb-find">
         <h2 id="lb-find" className={TITLE_BAR}>
           FIND A PLAYER
         </h2>
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2 p-2">
-          <label htmlFor="lb-riot-id" className="flex min-w-0 flex-1 flex-col text-label text-ink sm:max-w-sm">
+        <form onSubmit={submit} className="flex flex-wrap items-center gap-2 px-2 py-1" data-leaguebot-find>
+          <label htmlFor="lb-riot-id" className="flex min-w-0 flex-1 items-center gap-2 text-label text-ink sm:max-w-sm">
             RIOT ID
             <input
               value={text}
@@ -273,14 +275,14 @@ export default function LeagueBot() {
               autoComplete="off"
               spellCheck={false}
               maxLength={24}
-              className={`${FIELD_TIGHT} mt-1 w-full`}
+              className={`${FIELD_TIGHT} min-w-0 flex-1`}
               id="lb-riot-id"
               data-leaguebot-id
             />
           </label>
-          <label htmlFor="lb-server" className="flex flex-col text-label text-ink">
+          <label htmlFor="lb-server" className="flex items-center gap-2 text-label text-ink">
             SERVER
-            <select id="lb-server" value={region} onChange={(event) => chooseRegion(event.target.value as RegionId)} className={`${FIELD_TIGHT} mt-1`} data-leaguebot-server>
+            <select id="lb-server" value={region} onChange={(event) => chooseRegion(event.target.value as RegionId)} className={FIELD_TIGHT} data-leaguebot-server>
               {REGIONS.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.id}
@@ -367,9 +369,29 @@ export default function LeagueBot() {
                 {looked.id.name}
                 <span className="text-ink"> #{looked.id.tag}</span>
               </h2>
+              <div className="flex flex-wrap items-center gap-2 text-label text-ink" data-leaguebot-sources>
+                <span>
+                  {looked.region}
+                  {profile?.level ? ` · LEVEL ${profile.level}` : ''}
+                </span>
+                <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} {...explain('Asks for this player again instead of showing the answer kept from before.', 'After a game has just finished.', 'THE SITE ASKS AFRESH AT MOST ONCE A MINUTE FOR ONE PLAYER.')}>
+                  [ REFRESH ]
+                </button>
+                {isMine ? (
+                  <>
+                    <span>· YOUR RIOT ID{riotIdInBrowser(signedIn) ? ', KEPT IN THIS BROWSER' : ', KEPT ON YOUR ACCOUNT'}</span>
+                    <button type="button" className={PLATE} onClick={() => void forgetMine()} {...explain('Stops keeping this Riot ID as your own.', 'LEAGUEBOT no longer opens on it. THIS IS ME saves one again.')}>
+                      [ FORGET ]
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className={PLATE} onClick={() => void saveMine()} {...explain('Keeps the player on screen as your own Riot ID.', 'LEAGUEBOT then opens on it next time. Signed in it is kept privately on your account, otherwise in this browser.')}>
+                    [ THIS IS ME ]
+                  </button>
+                )}
+              </div>
               <p className="text-label text-ink">
-                {looked.region}
-                {profile?.level ? ` · LEVEL ${profile.level}` : ''}
+                {answer.profileSource ? `RANK FROM ${answer.profileSource}` : 'NO RANK'} · {answer.matchesSource ? `GAMES FROM ${answer.matchesSource}` : 'NO GAMES'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -385,27 +407,6 @@ export default function LeagueBot() {
               </div>
             </div>
           </section>
-
-          <div className="flex flex-wrap items-center gap-2 px-2 text-label text-ink">
-            <span>
-              {answer.profileSource ? `RANK FROM ${answer.profileSource}` : 'NO RANK'} · {answer.matchesSource ? `GAMES FROM ${answer.matchesSource}` : 'NO GAMES'}
-            </span>
-            <button type="button" className={PLATE} onClick={() => void lookUp(looked.id, looked.region, true)} disabled={busy} {...explain('Asks for this player again instead of showing the answer kept from before.', 'After a game has just finished.', 'THE SITE ASKS AFRESH AT MOST ONCE A MINUTE FOR ONE PLAYER.')}>
-              [ REFRESH ]
-            </button>
-            {isMine ? (
-              <>
-                <span>· YOUR RIOT ID{riotIdInBrowser(signedIn) ? ', KEPT IN THIS BROWSER' : ', KEPT ON YOUR ACCOUNT'}</span>
-                <button type="button" className={PLATE} onClick={() => void forgetMine()} {...explain('Stops keeping this Riot ID as your own.', 'LEAGUEBOT no longer opens on it. THIS IS ME saves one again.')}>
-                  [ FORGET ]
-                </button>
-              </>
-            ) : (
-              <button type="button" className={PLATE} onClick={() => void saveMine()} {...explain('Keeps the player on screen as your own Riot ID.', 'LEAGUEBOT then opens on it next time. Signed in it is kept privately on your account, otherwise in this browser.')}>
-                [ THIS IS ME ]
-              </button>
-            )}
-          </div>
 
           {filling ? (
             <p className="px-2 text-label text-ink" role="status" data-leaguebot-filling>
@@ -435,7 +436,7 @@ export default function LeagueBot() {
           <div
             role="tablist"
             aria-label="Player views"
-            className="flex flex-wrap gap-2 px-2 pt-1"
+            className="flex flex-wrap gap-2 px-2"
             onKeyDown={(event) => {
               if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
               const at = TABS.findIndex((t) => t.tab === tab);
@@ -463,7 +464,7 @@ export default function LeagueBot() {
           </div>
 
           <div role="tabpanel" id={`lb-panel-${tab}`} aria-labelledby={`lb-tab-${tab}`} tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-focus-ring">
-            <p className="px-2 pt-2 text-label text-ink" data-leaguebot-whats-here>
+            <p className="px-2 text-label text-ink" data-leaguebot-whats-here>
               WHAT&apos;S HERE: {TAB_WORDS[tab].what.toUpperCase()}
             </p>
             {tab === 'stats' ? (

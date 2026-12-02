@@ -279,7 +279,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   return (
     <div className="space-y-3 py-2" data-leaguebot-build>
       <div className="flex flex-wrap items-start justify-between gap-2 px-2">
-        <p className="text-heading text-ink" data-headline="build">
+        <p className="min-w-0 flex-1 text-heading text-ink" data-headline="build">
           {buildHeadline(now, data)}
         </p>
         <AllKey tab="build" chunks={chunks} />

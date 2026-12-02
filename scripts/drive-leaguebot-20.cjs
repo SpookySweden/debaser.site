@@ -772,9 +772,12 @@ async function drive() {
       while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
       const edge = Math.round(Math.min(window.innerHeight, box ? box.getBoundingClientRect().bottom : window.innerHeight));
       const at = (s) => Math.round(document.querySelector(s)?.getBoundingClientRect().top ?? -1);
-      return { edge, scrolled: box ? Math.round(box.scrollTop) : 0, card: at('[data-improve-next]'), step1: at('[data-chunk="improve:goals"]') };
+      const cardBottom = Math.round(document.querySelector('[data-improve-next]')?.getBoundingClientRect().bottom ?? -1);
+      return { edge, scrolled: box ? Math.round(box.scrollTop) : 0, card: at('[data-improve-next]'), cardBottom, step1: at('[data-chunk="improve:goals"]') };
     });
-    console.log(`  note IMPROVE at 1366x768 on first open: the window's visible bottom is at ${fold.edge} px (scrolled ${fold.scrolled}); the step card starts ${fold.card - fold.edge} px below it, STEP 1 ${fold.step1 - fold.edge} px below it`);
+    console.log(`  note IMPROVE at 1366x768 on first open: the window's visible bottom is at ${fold.edge} px (scrolled ${fold.scrolled}); the step card ${fold.card}-${fold.cardBottom} px, STEP 1 at ${fold.step1} px (${fold.step1 - fold.edge} from the edge)`);
+    // R1202-02 (Luke, 2026-12-02: "Yes, shorten it"): the shared top packed tighter, so the step card is whole on screen.
+    check(fold.scrolled === 0 && fold.cardBottom > 0 && fold.cardBottom <= fold.edge, `IMPROVE's step card is whole inside the window on first open at 1366x768 (bottom ${fold.cardBottom} px, the window's ${fold.edge} px)`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'improve-first-1366.png') });
     const thingLine = () => oneLine('[data-one-thing-sentence]');
     const offered = await thingLine();

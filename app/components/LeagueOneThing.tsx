@@ -24,6 +24,9 @@ import type { MatchSummary } from '../lib/leaguebot/types';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 
+/** How the one thing is picked, said on its key (it was a line of its own under the key until R1202-02). */
+const RULE = 'ONE THING ONLY, PICKED BY A FIXED RULE FROM YOUR OWN GOALS AND HABITS: THE SAME GAMES ALWAYS GIVE THE SAME SENTENCE.';
+
 export default function LeagueOneThing({
   who,
   source,
@@ -84,24 +87,26 @@ export default function LeagueOneThing({
   const judged = verdict?.state === 'happened' || verdict?.state === 'not';
 
   return (
-    <div className="space-y-2 p-2" data-one-thing={kept ? 'kept' : 'offered'}>
+    <div className="space-y-2 px-2 py-1" data-one-thing={kept ? 'kept' : 'offered'}>
       <p className="text-heading text-ink" data-one-thing-sentence>
         {kept ? kept.thing.sentence : picked?.sentence}
       </p>
-      {/* Always drawn, blank until something is kept: pressing the key must not push the page down ("nothing moves"). */}
-      <p className={`text-label text-ink ${judged ? 'font-strong' : ''}`} role="status" data-one-thing-verdict={kept && verdict ? verdict.state : 'none'}>
-        {kept && verdict ? verdict.text : '\u00a0'}
-      </p>
-      {kept ? (
-        <button type="button" className={PLATE} onClick={letGo} data-one-thing-next {...explain(judged ? 'Lets this one go and picks the one thing for your next game afresh.' : 'Lets this one go without waiting for a game.', 'Kept in this browser only.')}>
-          {judged ? '[ PICK THE NEXT ONE ]' : '[ LET IT GO ]'}
-        </button>
-      ) : (
-        <button type="button" className={PLATE} onClick={keep} data-one-thing-keep {...explain('Keeps this for your next game. After that game this place says whether it happened.', 'Kept in this browser only.')}>
-          {"[ I'LL TRY THIS NEXT GAME ]"}
-        </button>
-      )}
-      <p className="text-label text-ink">ONE THING ONLY, PICKED BY A FIXED RULE FROM YOUR OWN GOALS AND HABITS: THE SAME GAMES ALWAYS GIVE THE SAME SENTENCE.</p>
+      {/* R1202-02: the key and the verdict share one row, and the fixed-rule line is said in the key's own explanation. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {kept ? (
+          <button type="button" className={PLATE} onClick={letGo} data-one-thing-next {...explain(judged ? 'Lets this one go and picks the one thing for your next game afresh.' : 'Lets this one go without waiting for a game.', 'Kept in this browser only.', RULE)}>
+            {judged ? '[ PICK THE NEXT ONE ]' : '[ LET IT GO ]'}
+          </button>
+        ) : (
+          <button type="button" className={PLATE} onClick={keep} data-one-thing-keep {...explain('Keeps this for your next game. After that game this place says whether it happened.', 'Kept in this browser only.', RULE)}>
+            {"[ I'LL TRY THIS NEXT GAME ]"}
+          </button>
+        )}
+        {/* Always drawn, blank until something is kept: pressing the key must not push the page down ("nothing moves"). */}
+        <p className={`min-w-0 flex-1 text-label text-ink ${judged ? 'font-strong' : ''}`} role="status" data-one-thing-verdict={kept && verdict ? verdict.state : 'none'}>
+          {kept && verdict ? verdict.text : '\u00a0'}
+        </p>
+      </div>
     </div>
   );
 }

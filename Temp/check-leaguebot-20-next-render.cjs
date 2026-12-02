@@ -123,7 +123,9 @@ check('19: ONE sentence, as the heading, and one key to keep it', () => {
   // The line the verdict is said on is there from the start, blank: keeping the thing must not push the page down.
   assert.ok(/<p[^>]*role="status"[^>]*data-one-thing-verdict="none"[^>]*>\u00a0<\/p>/.test(offered), 'the verdict line is drawn blank before anything is kept');
   assert.equal(count(offered, /data-one-thing-verdict/g), 1);
-  assert.ok(text(offered).includes('PICKED BY A FIXED RULE FROM YOUR OWN GOALS AND HABITS'));
+  // R1202-02: the fixed-rule line is said on the key itself (its explanation), no longer a line of its own.
+  assert.ok(/<button[^>]*data-explain-note="ONE THING ONLY, PICKED BY A FIXED RULE FROM YOUR OWN GOALS AND HABITS[^"]*"[^>]*data-one-thing-keep/.test(offered) || /<button[^>]*data-one-thing-keep[^>]*data-explain-note="ONE THING ONLY, PICKED BY A FIXED RULE FROM YOUR OWN GOALS AND HABITS/.test(offered), 'the key says how the one thing is picked');
+  assert.ok(!text(offered).includes('PICKED BY A FIXED RULE'), 'and it is not a line of its own any more');
 });
 
 check('19: his own goal comes before the habit', () => {
