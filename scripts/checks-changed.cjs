@@ -138,8 +138,11 @@ function newestStamp(files) {
   return newest;
 }
 
-/** Where the night shift's stamp is: SERVER's sessions folder, and the copy it leaves on the gaming PC. */
-const NIGHT_STAMPS = ['I:\\DEBASER\\sessions\\night\\last-full.json', 'G:\\debaser-worker\\night-last-full.json'];
+/**
+ * Where the night shift's stamp is: SERVER's sessions folder, and the copy it leaves on the gaming PC. Plus the day stamp
+ * (2026-12-02): heavy-step's copy of a daytime full run of origin/main's tip with nothing uncommitted, which counts the same.
+ */
+const NIGHT_STAMPS = ['I:\\DEBASER\\sessions\\night\\last-full.json', 'G:\\debaser-worker\\night-last-full.json', 'I:\\DEBASER\\sessions\\day\\last-full.json'];
 
 /**
  * Why `checks:changed` says a full run is due, in words, or null. `own`: this folder's last full run. `night`: the night
