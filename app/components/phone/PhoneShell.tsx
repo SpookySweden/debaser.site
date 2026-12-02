@@ -11,6 +11,7 @@ import { useNotifications } from '../NotificationsProvider';
 import MiniPlayer from './MiniPlayer';
 import PhonePrivacyFirstLook from './PhonePrivacyFirstLook';
 import PhoneVideoDock from './PhoneVideoDock';
+import PhoneWindowBridge from './PhoneWindowBridge';
 import ThumbBar from './ThumbBar';
 
 /** True while a text field has the keyboard up: the bars tuck away so the field and the keyboard get the screen. */
@@ -99,6 +100,7 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
         <ThumbBar />
       </footer>
       <PhonePrivacyFirstLook />
+      <PhoneWindowBridge />
     </div>
   );
 }

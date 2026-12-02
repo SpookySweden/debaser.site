@@ -901,3 +901,26 @@ a.phone-choice {
 .phone-room-body {
   min-width: 0;
 }
+
+/* FORUM on the phone (step 8a): the board's FEED in one column, a post full width. The rows are the desktop's own cards. */
+.phone-forum-head {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-forum-list,
+.phone-thread {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.phone-forum-list summary {
+  min-height: var(--spacing-tap);
+}
+
+.phone-forum-more {
+  width: 100%;
+  margin-top: calc(var(--spacing) * 3);
+}

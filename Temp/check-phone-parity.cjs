@@ -19,7 +19,7 @@
  *      computers, tablets, bots and a phone with "Desktop site" ticked alone; PHONE and DESKTOP win both ways; an old
  *      saved `phone` is read as AUTO; PHONE VIEW saves AUTO on a phone and PHONE elsewhere; no place's desktop address is
  *      forwarded unless its phone screen is built (the coordinator, 2026-12-01: forwarding /forum would lock a phone out
- *      of the board and all that opens over it); /account goes on for every phone, with both of Google's return shapes;
+ *      of the board and all that opens over it; since step 8a /forum goes on only as the plain board); /account goes on for every phone, with both of Google's return shapes;
  *      /media goes on only when every word of its query is one the phone's MEDIA honours (PHONE_QUERY); `layout=desktop`
  *      keeps one visit on the desktop; and proxy.ts's matcher lists exactly the forwarded addresses.
  *
@@ -210,7 +210,7 @@ check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum', '/forum/', '/users', '/media/', '/media/book/x', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum/', '/forum/x', '/users', '/media/', '/media/book/x', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {
@@ -252,6 +252,19 @@ check('/stream goes on only plain or on its ROOMS tab (step 6); every other tab 
   }
   assert.equal(ask('/stream', { choice: 'desktop' }), null, 'a saved desktop choice keeps the desktop STREAM page');
   assert.deepEqual([...PHONE_QUERY['/stream']], ['tab']);
+});
+check('/forum goes on only as the plain board (FEED, tags, the phone sorts; step 8a); every window over it and every other tab stays on the desktop', () => {
+  assert.equal(ask('/forum'), '/m/forum', 'a shared /forum#thread-x too: the # never reaches the server and the browser keeps it on the 307');
+  assert.equal(ask('/forum', { search: '?tags=lore,art&match=all' }), '/m/forum?tags=lore,art&match=all');
+  assert.equal(ask('/forum', { search: '?sort=top&t=month' }), '/m/forum?sort=top&t=month');
+  assert.equal(ask('/forum', { search: '?view=feed&sort=new' }), '/m/forum?view=feed&sort=new');
+  for (const search of ['?music=1', '?search=1', '?search=moon', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?queues=1', '?desk=1', '?letter=l1', '?reports=1', '?history=1', '?watch=abc', '?view=gallery', '?view=streams', '?view=activity', '?sort=title', '?sort=tags', '?sort=replies', '?tags=lore&music=1', '?layout=desktop']) {
+    assert.equal(ask('/forum', { search }), null, search);
+    assert.equal(ask('/forum', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
+  }
+  assert.equal(ask('/forum', { choice: 'desktop' }), null, 'a saved desktop choice keeps the desktop board');
+  assert.equal(ask('/forum', { mobile: false }), null, 'a computer keeps the desktop board');
+  assert.deepEqual([...PHONE_QUERY['/forum']].sort(), ['match', 'sort', 't', 'tags', 'view']);
 });
 check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
   const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');

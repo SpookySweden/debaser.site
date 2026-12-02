@@ -7,8 +7,8 @@ import { PHONE_ROOT } from './paths';
  *
  * Only a desktop address whose phone screen is BUILT is forwarded (the coordinator, 2026-12-01): every other desktop
  * address opened on a phone (a shared link to the board, a lore page, `/forum?music=1`) is the desktop page exactly as
- * before, until its phone screen lands and its step adds it here. `/forum` is NOT a front door: the board and everything
- * that opens over it (`/forum?music=1`, `?search=1`, `?arcade=1`...) stays reachable on a phone.
+ * before, until its phone screen lands and its step adds it here. `/forum` goes on since step 8a only as the plain board
+ * (a tag, a sort): everything that opens over it (`/forum?music=1`, `?search=1`, `?arcade=1`...) stays the desktop page.
  */
 export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // The site's front door. On the desktop `/` hands over to the board; on a phone HOME is the front page.
@@ -19,6 +19,10 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   '/media': `${PHONE_ROOT}/media`,
   // STREAM (step 6): /m/stream is built, its ROOMS tab only. A plain address or `?tab=live` is forwarded (PHONE_QUERY below).
   '/stream': `${PHONE_ROOT}/stream`,
+  // FORUM (step 8a): /m/forum is built, its FEED. Only a plain board, a tag pick or a sort is forwarded (PHONE_QUERY below);
+  // GALLERY, STREAMS, ACTIVITY and every window that opens over the board (`?music=1`, `?search=1`, `?arcade=1`...) stay on
+  // the desktop board. A shared `/forum#thread-x` keeps its `#` across the 307 and /m/forum opens that post.
+  '/forum': `${PHONE_ROOT}/forum`,
 };
 
 /**
@@ -38,6 +42,8 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/media': new Set(['q', 'in', 'type', 'from', 'vibe', 'lang', 'live', 'sort', 'dir', 'home']),
   // /stream (step 6): only its tab word. CANVASES and ABOUT, and every window word (`join`, `watch`, `room`...), stay on the desktop.
   '/stream': new Set(['tab']),
+  // /forum (step 8a): the board's place (`view`, `tags`, `match`: board-address.ts) and its sort (`sort`, `t`: board-sort.ts).
+  '/forum': new Set(['view', 'tags', 'match', 'sort', 't']),
 };
 
 /**
@@ -47,6 +53,8 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
 const PHONE_VALUES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   '/media': { home: ['youtube'] },
   '/stream': { tab: ['live'] },
+  // FEED is the phone's board; the sorts the phone's sort row offers (BY TAG, MOST REPLIES and TITLE stay on the desktop).
+  '/forum': { view: ['feed'], sort: ['hot', 'new', 'top'], t: ['hour', 'day', 'week', 'month', 'year', 'all'], match: ['any', 'all'] },
 };
 
 /**

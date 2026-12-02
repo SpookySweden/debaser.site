@@ -1,0 +1,74 @@
+/**
+ * Where a desktop link goes on the phone (SPEC-android-app.md step 8; app/lib/phone/phone-href.ts): the table PhoneLinks
+ * asks on every tap inside a desktop card the phone mounts. Pure, held against phone-href.ts itself.
+ *
+ * Steps (above the fold, because `run-checks.cjs` only reads the first 20 lines for these):
+ *   npx tsc app/lib/phone/phone-href.ts --rootDir app --outDir Temp/phone-href-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *
+ * What it holds:
+ *   1. a post, a reply and a tag on the board go to the phone's post, the board (which finds the reply) and the board
+ *      narrowed to the tag, whatever else the address says;
+ *   2. the plain board, a tag pick and the phone's sorts go to /m/forum with their words; a window over the board
+ *      (`?music=1`, `?search=1`...), GALLERY and a sort the phone does not offer stay on the desktop page;
+ *   3. other built places follow the proxy's rule (MEDIA's search, STREAM's ROOMS, the front door, ACCOUNT);
+ *   4. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
+ */
+const assert = require('node:assert/strict');
+const { phoneHref, phoneThreadHref } = require('./phone-href-out/lib/phone/phone-href.js');
+
+// Tapped on a phone post's screen, as PhoneLinks asks (window.location.href).
+const PAGE = 'https://debaser.site/m/thread/here';
+const at = (href) => phoneHref(href, PAGE);
+let passed = 0;
+const failed = [];
+function check(name, run) {
+  try {
+    run();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    failed.push(name);
+    console.log(`  FAIL  ${name}\n        ${error.message}`);
+  }
+}
+
+check('a post, a reply and a tag on the board', () => {
+  assert.equal(at('/forum#thread-abc'), '/m/thread/abc');
+  assert.equal(at('https://debaser.site/forum#thread-abc'), '/m/thread/abc', 'a full address on this site');
+  assert.equal(at('/forum?music=1#thread-abc'), '/m/thread/abc', 'the post wins over a window word');
+  assert.equal(at('/forum#thread-a%20b'), '/m/thread/a%20b', 'decoded, then encoded once');
+  assert.equal(at('/forum#comment-c1'), '/m/forum#comment-c1', 'the board finds the reply');
+  assert.equal(at('/forum#tag-lore'), '/m/forum?tags=lore');
+  assert.equal(at('/forum#tag-user%3Alore'), '/m/forum?tags=user%3Alore');
+  assert.equal(phoneThreadHref('t1', 'c 2'), '/m/thread/t1#comment-c%202');
+});
+check('the board itself: plain, tags and the phone sorts go on; windows, other tabs and other sorts stay', () => {
+  assert.equal(at('/forum'), '/m/forum');
+  assert.equal(at('/forum?tags=lore,art&match=all'), '/m/forum?tags=lore,art&match=all');
+  assert.equal(at('/forum?sort=top&t=month'), '/m/forum?sort=top&t=month');
+  assert.equal(at('/forum?view=feed'), '/m/forum?view=feed');
+  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?arcade=1', '/forum?letter=l1', '/forum?reports=1', '/forum?view=gallery', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?layout=desktop']) {
+    assert.equal(at(away), null, away);
+  }
+});
+check('other built places follow the proxy rule', () => {
+  assert.equal(at('/media?q=moon'), '/m/media?q=moon');
+  assert.equal(at('/media?watch=x'), null);
+  assert.equal(at('/stream'), '/m/stream');
+  assert.equal(at('/stream?tab=canvases'), null);
+  assert.equal(at('/'), '/m');
+  assert.equal(at('/account'), '/m/account');
+  assert.equal(at('/users/someone'), null, 'a profile has no phone screen yet');
+  assert.equal(at('/comms'), null, 'COMMS has none yet (8c)');
+});
+check('only this site’s own pages are taken', () => {
+  for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {
+    assert.equal(at(away), null, JSON.stringify(away));
+  }
+});
+
+if (failed.length > 0) {
+  console.log(`check-phone-href: ${failed.length} FAILED, ${passed} passed`);
+  process.exit(1);
+}
+console.log(`check-phone-href: ${passed} passed`);

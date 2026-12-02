@@ -90,7 +90,8 @@ test('shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME
   const html = draw(el(PhoneShell, null, el('p', { id: 'inside' }, 'INSIDE')));
   // Step 6: STREAM is built (its ROOMS), so its key opens the phone screen.
   assert.match(html, /href="\/m\/stream"[^>]*>STREAM</, 'STREAM goes to its phone screen');
-  assert.match(html, /href="\/forum"[^>]*>FORUM</, 'a key for a place not built yet goes to its desktop page');
+  // Step 8a: FORUM is built (its FEED), so its key opens the phone screen.
+  assert.match(html, /href="\/m\/forum"[^>]*>FORUM</, 'FORUM goes to its phone screen');
   // Step 5: MY MUSIC is built, so its key opens the phone screen.
   assert.match(html, /href="\/m\/music"[^>]*>MY MUSIC</, 'MY MUSIC goes to its phone screen');
   assert.deepEqual(texts(html, 'phone-thumb-key'), ['HOME', 'MEDIA', 'STREAM', 'MY MUSIC', 'FORUM']);
@@ -238,6 +239,9 @@ test('DESKTOP on the top line: saves DESKTOP VIEW, goes to the desktop page of t
   // At the press the address bar's search goes along where the desktop page reads the same words (MEDIA), and only those.
   assert.equal(desktopAddressFor('/m/media', '?q=moon&in=web&zzz=1'), '/media?q=moon&in=web');
   assert.equal(desktopAddressFor('/m/media', ''), '/media');
+  // Step 8a: the phone's board carries its tags and sort to the desktop board; a post's screen goes to the board.
+  assert.equal(desktopAddressFor('/m/forum', '?tags=lore&sort=new&zzz=1'), '/forum?tags=lore&sort=new');
+  assert.equal(desktopAddressFor('/m/forum', ''), '/forum');
   assert.equal(desktopAddressFor('/m/settings', '?q=moon'), '/account');
   assert.equal(desktopAddressFor('/m/', ''), '/forum');
 });
