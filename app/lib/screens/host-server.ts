@@ -179,6 +179,29 @@ export function claimedAccount(token: string): string | null {
 }
 
 /** Whether the request comes from the owner of this PC's screen. Everything else in this file hangs off this. */
+/**
+ * The page's hint for REMOTE's "here I am" (devices.ts; coordinator 2026-12-02: every member's console showed a 403 from
+ * POST /api/screens/devices, the share gate being on every page). app/layout.tsx puts it in <meta name="debaser-remote">,
+ * and a tab asks only when its own account hashes to it. It only spares everyone else the request: it grants nothing,
+ * and ownerIsAsking below still decides every answer, unchanged.
+ *   - the SHA-256 (hex) of SCREENS_OWNER_ID, never the id itself;
+ *   - 'open' for the local proof (mock accounts with SCREENS_DEV_OPEN=1, never production: devOpen);
+ *   - null (no meta, nobody asks) when no owner is set.
+ * WHAT IT GIVES AWAY (accepted by the coordinator, 2026-12-02): anyone can hash the account ids the site shows and so
+ * find which account owns REMOTE. The hash cannot be turned back into the id and opens nothing.
+ */
+export function remoteHint(env: ScreensEnv): string | null {
+  if (!authIsSupabase(env)) return devOpen(env) ? 'open' : null;
+  const owner = ownerId(env);
+  return owner === null ? null : createHash('sha256').update(owner).digest('hex');
+}
+let hintKept: string | null | undefined;
+/** remoteHint for this server, worked out once (the settings do not change while it runs). */
+export function remoteHintOnce(): string | null {
+  if (hintKept === undefined) hintKept = remoteHint(realDeps().env);
+  return hintKept;
+}
+
 export async function ownerIsAsking(request: Request, deps: ScreensDeps): Promise<boolean> {
   // For this site's own pages only: another site's page asking through a visitor's browser is not the owner.
   const site = request.headers.get('sec-fetch-site');

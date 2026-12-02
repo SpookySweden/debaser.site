@@ -55,6 +55,7 @@ import CornerShelf from './components/CornerShelf';
 import DesktopOnly from './components/phone/DesktopOnly';
 import { themeBootScript } from './lib/ui/theme-slot';
 import { FACE_VARIABLES } from './theme/fonts';
+import { remoteHintOnce } from './lib/screens/host-server';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -86,6 +87,12 @@ export const viewport: Viewport = {
  * what smears it.
  */
 export default function RootLayout({ children }: LayoutProps<'/'>) {
+  // REMOTE's owner, as a SHA-256 worked out once on the server (host-server.ts remoteHint), so only the owner's tabs send
+  // "here I am" and nobody else's console shows a 403 (coordinator, 2026-12-02). It decides only whether the browser
+  // asks; the route still checks the owner itself and this grants nothing. WHAT IT GIVES AWAY (accepted by the
+  // coordinator): anyone can hash the account ids the site shows and so find which account owns REMOTE. The hash cannot
+  // be turned back into the id and opens nothing.
+  const remoteHint = remoteHintOnce();
   return (
     // `suppressHydrationWarning`: the script below marks <html> (theme, cursor, background) before React loads, on purpose, so
     // this one element differs from what the server sent. It covers <html> alone, nothing inside it.
@@ -96,6 +103,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           too late: a reader who chose the dark theme saw a white flash first. */}
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() }} />
+        {/* Whose tabs may tell REMOTE "here I am" (the hash of the owner's account, see above): asks nothing, opens nothing. */}
+        {remoteHint ? <meta name="debaser-remote" content={remoteHint} /> : null}
       </head>
       <body className="min-h-full flex flex-col">
         {/* The keyboard's first listener, for CONTROL of the PC from a room (SPEC-screens.md): first here, so it is first to hear. Draws nothing. */}

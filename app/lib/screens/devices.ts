@@ -91,6 +91,34 @@ function noteRefused(account: string): void {
   }
 }
 
+/** The page's word on whose tabs may ask (app/layout.tsx, `<meta name="debaser-remote">`): the SHA-256 of the owner's
+ * account, "open" for the local proof, or null when REMOTE is off. Decided on the server; the route still checks the
+ * owner itself, so this only spares everybody else a refused request. */
+function remoteHintOnPage(): string | null {
+  try {
+    return document.querySelector('meta[name="debaser-remote"]')?.getAttribute('content') ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function sha256Hex(text: string): Promise<string | null> {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return null;
+  }
+}
+
+/** Whether this account's tab asks at all (coordinator, 2026-12-02): only the owner's, by the page's hash. */
+export async function mayAsk(hint: string | null, account: string): Promise<boolean> {
+  if (hint === null || hint === '') return false;
+  if (hint === 'open') return true;
+  if (account === '') return false;
+  return (await sha256Hex(account)) === hint;
+}
+
 async function hereIAm(): Promise<void> {
   if (stopped) return;
   const headers = await sessionHeaders();
@@ -101,6 +129,12 @@ async function hereIAm(): Promise<void> {
     return;
   }
   const account = accountIn(headers);
+  // Not the owner's account by the page's hash (or REMOTE is off): nothing is sent, so no 403 in this reader's console.
+  if (!(await mayAsk(remoteHintOnPage(), account))) {
+    stopped = true;
+    set({ on: false, others: [] });
+    return;
+  }
   // Refused a little while ago in this browser (not the owner): this page does not ask (R1130-48, R1201-03).
   if (refusedLately(account)) {
     stopped = true;

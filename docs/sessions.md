@@ -425,6 +425,13 @@ the first try.
 - **Off:** at once, everything: make the file `I:\DEBASER\sessions\remote\off` (one device: `off-pc` or `off-server`);
   the tool lets go within half a second. For good: delete the `SCREENS_HEADLESS_KEY_SHA256` line from
   `G:\DEBASER-HOST\site.env` (Luke's file), which stops counting at the next rebuild.
+- **Only the owner's tabs say "here I am"** (coordinator, 2026-12-02; it was a 403 in every member's console): every page
+  carries `<meta name="debaser-remote">`, the SHA-256 of the owner's account worked out once on the server (`remoteHint` in
+  `app/lib/screens/host-server.ts`), and `devices.ts` sends only when the signed-in account hashes to it. It decides only
+  whether the browser asks; `/api/screens/devices` still checks the owner itself. **What it gives away** (accepted by the
+  coordinator): anyone can hash the account ids the site shows and so find which account owns REMOTE. The hash cannot be
+  turned back into the id and opens nothing, and since account ids are already public on the site (FRIEND_PAIRS in
+  `app/lib/character/friends.ts` among them), it leaks nothing new. A new owner id in `site.env` takes the next rebuild. Proof: `check-remote-hint.cjs`.
 
 ## Which machine does what (Luke, 2026-11-27, typed to the coordinator: "splitting the workload intelligently between my active devices … utilise the thing we set up that allows the devices to communicate … make sure this also works when prompting on my laptop"; his choices the same day: "Tailscale", "On SERVER", "Heavy lane", "Only for reading work")
 - **SERVER runs every session**, whichever device Luke prompts from. It alone has the code with its notes, the
