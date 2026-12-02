@@ -125,8 +125,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   Step 2 A STAR TO CLICK is live (61041c75, 2026-12-02): a far coloured star clicked flies to that system; in a visit another
   star clicked is flown to; the star followed, clicked out in the PULL-BACK, flies back down to it; the wheel jumps to a far
   star only from the open sky or the PULL-BACK. Speed: judged on the gaming PC (check-starfieldplus, green); the SERVER
-  figures in the SPEC were taken under load and are for reference only. Next: R1201-40 push 3 (SKYLINE + ATMOSPHERES, his
-  answers in; the bracket stays small) and push 4 (RIPPLE, BOUNCE, EYE ADJUSTING), then steps 3-6.
+  figures in the SPEC were taken under load and are for reference only. R1201-40 push 3 is live (c73d2a9f, 2026-12-02; Luke's
+  "Skyline (Recommended)" and "Thin, thicker on giants (Recommended)"): following a planet the wheel goes on past 0.2 to 1.1
+  radii out, the view tipping up so its edge lies a third of the way down; close up it is drawn at its true size and lit as the
+  cap truly seen (day under you: lit ground, glowing skyline; night: dark); air by size (giants 3-5% of the radius, middling
+  1.7%, small 0.8% or none) as a sunny-side rim in three shades, a haze and a thin twilight band, only once 3/4 of a cell thick.
+  Speed on SERVER (machine alone, same planets): SKYLINE 8.7-9.2 ms a frame against live's 11 ms at 0.2; every view is over
+  8 ms on SERVER, old code too; a small planet at 0.2 costs about +1.4 ms (now drawn at its true, bigger size). Next: push 4
+  (RIPPLE, BOUNCE, EYE ADJUSTING), then steps 3-6; a faint texture on the night side is a backlog card.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
