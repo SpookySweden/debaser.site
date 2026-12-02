@@ -217,6 +217,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   as POP on GRID 3 (the old start is frozen as its UNIVERSE look, so picking UNIVERSE brings the old sky back; a locked knob
   keeps its own). A browser copy or account that had moved a STARFIELDPLUS knob keeps those numbers (stamped when saved
   again); everyone else moves to POP, Luke's account too (no account row held STARFIELDPLUS numbers on 2026-12-02).
+- THE INSTALLED APP OPENS FULLSCREEN (R1202-10, built 2026-12-02; Luke: "Installed app opens fullscreen";
+  `app/lib/ui/installed-fullscreen.ts`, mounted by `SiteFullscreenKey.tsx`; scout `I:\DEBASER\sessions\scouts\R1202-10.md`):
+  desktop Chrome and Edge give an installed site a title bar whatever the manifest says, so the manifest stays standalone. An
+  installed DESKTOP window (not a tab, not a touch screen, not /m) grows to the screen when it opens, and its first click or key
+  (not Esc, not F11, not a fullscreen key) puts the whole site fullscreen while the press still does its job; Esc, F11 or
+  [ LEAVE FULLSCREEN ] keeps it a window until the app is reopened. `Temp/check-installed-fullscreen.cjs` (rules, 4 planted
+  faults caught) and `scripts/drive-installed-fullscreen.cjs` (13 checks; the drive answers display-mode "standalone" itself,
+  so a real installed window on Windows is Luke's to see).
 - THE KEYBOARD'S RING (R1130-59, live 6c64c034, 2026-12-02; `docs/theming.md` "The keyboard's ring"): every key and typing box
   shows the house dotted ring under Tab, in two new tokens (`focus-ring`, `focus-ring-accent`) that read 3:1 against paper and
   sun-pale in all 19 themes (the accent ink on the nine light ones, where bubble faded; CRUMB was 1.80:1); bracket keys,

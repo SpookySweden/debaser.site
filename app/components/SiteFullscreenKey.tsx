@@ -1,6 +1,7 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { armInstalledFullscreen } from '../lib/ui/installed-fullscreen';
 import { KEY_FOCUS } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { siteCanFullscreen, siteIsFullscreen, subscribeToSiteFullscreen, toggleSiteFullscreen } from '../lib/ui/whole-site-fullscreen';
@@ -15,6 +16,8 @@ const never = () => () => undefined;
 export default function SiteFullscreenKey() {
   const on = useSyncExternalStore(subscribeToSiteFullscreen, siteIsFullscreen, () => false);
   const can = useSyncExternalStore(never, siteCanFullscreen, () => true);
+  // The installed desktop app opens fullscreen (R1202-10): mounted here because this key is on every desktop page.
+  useEffect(() => armInstalledFullscreen(), []);
   if (!can) return null;
   return (
     <button
