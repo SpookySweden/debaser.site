@@ -13,7 +13,7 @@
  *   6. FRAMES (--frames): frames a second and the main thread's busy share at 1366 and 1920, for today's pair (NIGROSINE,
  *      ORIGINAL, FLUID), the new look with STARFIELDPLUS as it comes, and the new look with Luke's POP numbers.
  *
- *   node scripts/drive-new-defaults.cjs [--only fresh|old|two|fit|phone|frames] [--frames]
+ *   node scripts/drive-new-defaults.cjs [--only fresh,old,two,fit,phone,frames] [--frames]
  *       starts its own mock dev server (every data source mock, sign-in mock, Supabase address empty) and stops it after,
  *       so heavy-step can send it to a worker
  *   node scripts/drive-new-defaults.cjs --base http://localhost:<port> ...   a mock dev server already up
@@ -62,7 +62,8 @@ function stopServer(server) {
 }
 const OUT = opt('--out', join('Temp', 'browse', 'new-defaults'));
 const ONLY = opt('--only', null);
-const FRAMES = args.includes('--frames') || ONLY === 'frames';
+const want = (name) => ONLY === null || ONLY.split(',').includes(name);
+const FRAMES = args.includes('--frames') || (ONLY !== null && want('frames'));
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -366,11 +367,11 @@ async function frames(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
   try {
-    if (ONLY === null || ONLY === 'fresh') await fresh(browser);
-    if (ONLY === null || ONLY === 'old') await oldKeys(browser);
-    if (ONLY === null || ONLY === 'two') await twoBrowsers(browser);
-    if (ONLY === null || ONLY === 'fit') await fit(browser);
-    if (ONLY === null || ONLY === 'phone') await phone(browser);
+    if (want('fresh')) await fresh(browser);
+    if (want('old')) await oldKeys(browser);
+    if (want('two')) await twoBrowsers(browser);
+    if (want('fit')) await fit(browser);
+    if (want('phone')) await phone(browser);
     if (FRAMES) await frames(browser);
   } finally {
     await browser.close();
