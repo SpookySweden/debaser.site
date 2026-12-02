@@ -29,6 +29,15 @@ colours, the swatches MODULOS offers) is worked out against the glass at its wor
 `app/lib/ui/glass.ts`, which copies each theme's fill and the sheen from `app/theme/constitution.css` (change a fill in both;
 `Temp/check-constitution.cjs` fails if they differ). Solid-bar colours are unchanged. Proof: `Temp/check-topbar-word.cjs`.
 
+## The keyboard's ring (R1130-59, 2026-12-02)
+Whatever the keyboard is on wears a 2px dotted ring one pixel out: plates, fields (with the pale panel), and every bracket key
+(`.key:focus-visible`; a key on a surface that sets `--key-ink` rings in that ink). Its colour is the theme's `focus-ring`:
+`bubble` where it stands off the window and the pale panel 3:1, the theme's `accent-ink` where it doesn't (CRUMB, the SHERBET
+PINK and MINT, the MARMALADE lights, CLEMENTINE). A key filled in the accent rings in `focus-ring-accent` (Emerald on the dark
+themes, the accent ink elsewhere). A component's own ring asks for `outline-focus-ring`, never `outline-bubble`.
+`Temp/check-focus-ring.cjs` reads every ring rule and class and holds each to 3:1 in every theme;
+`scripts/drive-spoken-names.cjs` proves it in a browser and lists any key with no spoken name.
+
 ## Change a colour
 - **A dye in both themes** (say Royal Blue): edit it in `DYES` at the top of `themes.ts`. Not quite
   everywhere: `app/lib/profile/name-colours.ts` keeps its own copy of the swatch for people's chosen name
