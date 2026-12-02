@@ -659,6 +659,8 @@ class MockMusicRepository implements MusicRepository {
       createdAt: existing?.createdAt ?? new Date().toISOString(),
       // An edit keeps whatever is in the list; only a caller that passes items replaces them.
       items: input.items ?? existing?.items ?? [],
+      // An edit keeps PUBLIC too, as the database's upsert leaves `is_public` alone.
+      ...(existing?.isPublic === true ? { isPublic: true } : {}),
     };
 
     const playlists = existing === undefined
@@ -683,6 +685,26 @@ class MockMusicRepository implements MusicRepository {
       : [...list.items, { trackId: input.trackId, addedAt: new Date().toISOString(), ...(input.link === undefined ? {} : { link: input.link }) }];
 
     const next: Playlist = { ...list, items };
+    writeRecord(input.ownerId, {
+      ...record,
+      playlists: record.playlists.map((entry) => (entry.id === next.id ? next : entry)),
+    });
+
+    return next;
+  }
+
+  async listPublicPlaylists(ownerId: string): Promise<LibraryRead<Playlist>> {
+    // The same rule as the database's: another account reads only the lists their owner made public.
+    return { items: recordFor(ownerId).playlists.filter((list) => list.isPublic === true), answered: true };
+  }
+
+  async setPlaylistPublic(input: { ownerId: string; playlistId: string; isPublic: boolean }): Promise<Playlist> {
+    const record = recordFor(input.ownerId);
+    const list = record.playlists.find((entry) => entry.id === input.playlistId);
+
+    if (list === undefined) throw new Error('THERE IS NO PLAYLIST BY THAT NAME.');
+
+    const next: Playlist = { ...list, isPublic: input.isPublic };
     writeRecord(input.ownerId, {
       ...record,
       playlists: record.playlists.map((entry) => (entry.id === next.id ? next : entry)),

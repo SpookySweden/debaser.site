@@ -151,6 +151,13 @@ export type MusicRepository = {
   /** Takes a list away. Only its owner may, which the policy enforces rather than this code. */
   removePlaylist(ownerId: string, playlistId: string): Promise<void>;
   /**
+   * Someone's PUBLIC lists, oldest first, for their profile (SPEC-downloads-playlists.md part 1). Anyone may read
+   * these, signed out included; a private list never comes back, which the database's read rule enforces. Never throws.
+   */
+  listPublicPlaylists(ownerId: string): Promise<LibraryRead<Playlist>>;
+  /** Turns a list PUBLIC or PRIVATE. Only its owner may (the owner's update rule). Hands back the list as it stands. */
+  setPlaylistPublic(input: { ownerId: string; playlistId: string; isPublic: boolean }): Promise<Playlist>;
+  /**
    * The songs this account barred (SPEC-vanity.md: BARR), as file addresses. Personal: nobody else can
    * read them, which the policy on `music_barrs` enforces. Never throws, like `listLikes`.
    */

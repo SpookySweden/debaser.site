@@ -50,6 +50,8 @@ const OWN_PLAYS_LIMIT = 2000;
 const REASONS: ReadonlySet<string> = new Set<Reason>(['replies', 'messages', 'together', 'visits']);
 /** The lists one account made, and their items, in the same migration. */
 const PLAYLISTS_TABLE = 'music_playlists';
+/** `is_public` since 20261202003000_playlists_public.sql (SPEC-downloads-playlists.md part 1). */
+const PLAYLIST_COLUMNS = 'id, owner_id, name, created_at, items, is_public';
 
 /**
  * The published queues table, added by `supabase/migrations/20260930000028_music_queues.sql`.
@@ -154,6 +156,7 @@ type PlaylistRow = {
   name: string;
   created_at: string;
   items: PlaylistItem[] | null;
+  is_public?: boolean | null;
 };
 
 function toPlaylist(row: PlaylistRow): Playlist {
@@ -163,6 +166,7 @@ function toPlaylist(row: PlaylistRow): Playlist {
     name: row.name,
     createdAt: row.created_at,
     items: Array.isArray(row.items) ? row.items : [],
+    isPublic: row.is_public === true,
   };
 }
 
@@ -669,7 +673,7 @@ class SupabaseMusicRepository implements MusicRepository {
   async listPlaylists(userId: string): Promise<LibraryRead<Playlist>> {
     const { data, error } = await this.client()
       .from(PLAYLISTS_TABLE)
-      .select('id, owner_id, name, created_at, items')
+      .select(PLAYLIST_COLUMNS)
       .eq('owner_id', userId)
       .order('created_at', { ascending: true })
       .limit(LIST_LIMIT);
@@ -701,7 +705,7 @@ class SupabaseMusicRepository implements MusicRepository {
         },
         { onConflict: 'id' },
       )
-      .select('id, owner_id, name, created_at, items')
+      .select(PLAYLIST_COLUMNS)
       .single();
 
     if (error !== null) throw new Error(error.message.toUpperCase());
@@ -727,7 +731,38 @@ class SupabaseMusicRepository implements MusicRepository {
       .from(PLAYLISTS_TABLE)
       .update({ items })
       .eq('id', input.playlistId)
-      .select('id, owner_id, name, created_at, items');
+      .select(PLAYLIST_COLUMNS);
+
+    if (error !== null) throw new Error(error.message.toUpperCase());
+    if ((data ?? []).length === 0) throw new Error("THE DATABASE REFUSED THAT - A PLAYLIST IS ITS OWNER'S.");
+
+    return toPlaylist((data as PlaylistRow[])[0]);
+  }
+
+  async listPublicPlaylists(ownerId: string): Promise<LibraryRead<Playlist>> {
+    // Asked for public ones by name as well as left to the read rule, so the owner's own private lists never come back
+    // here either.
+    const { data, error } = await this.client()
+      .from(PLAYLISTS_TABLE)
+      .select(PLAYLIST_COLUMNS)
+      .eq('owner_id', ownerId)
+      .eq('is_public', true)
+      .order('created_at', { ascending: true })
+      .limit(LIST_LIMIT);
+
+    if (error !== null) return { items: [], answered: false };
+
+    return { items: ((data ?? []) as PlaylistRow[]).map(toPlaylist), answered: true };
+  }
+
+  async setPlaylistPublic(input: { ownerId: string; playlistId: string; isPublic: boolean }): Promise<Playlist> {
+    // Handed back, so a write the owner's rule refused is told rather than shown as done (as togglePlaylistTrack).
+    const { data, error } = await this.client()
+      .from(PLAYLISTS_TABLE)
+      .update({ is_public: input.isPublic })
+      .eq('id', input.playlistId)
+      .eq('owner_id', input.ownerId)
+      .select(PLAYLIST_COLUMNS);
 
     if (error !== null) throw new Error(error.message.toUpperCase());
     if ((data ?? []).length === 0) throw new Error("THE DATABASE REFUSED THAT - A PLAYLIST IS ITS OWNER'S.");

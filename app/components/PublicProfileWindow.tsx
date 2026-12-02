@@ -341,7 +341,7 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
 
       {/* Letters (SPEC-letters.md): all of the owner's for the owner, the public ones for anyone else. */}
       <ProfileLetters userId={userId} owner={owner} />
-      <ProfilePlaylists owner={owner} />
+      <ProfilePlaylists userId={userId} owner={owner} />
 
       <CommentsSection
         owner={owner}

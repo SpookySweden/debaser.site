@@ -11,7 +11,11 @@
  *   a. the owner's own profile: PLAYLISTS is there, straight after LETTERS, with both playlists by name and PLAY / QUEUE;
  *   b. a playlist's name opens it to its songs, and folds it again;
  *   c. [ + QUEUE ] answers in words under the playlist (what it did, or why not);
- *   d. someone else's profile: no PLAYLISTS shelf (their LETTERS title or name is there, so the page did draw);
+ *   c2. the owner's PRIVATE / PUBLIC switch: LATE NIGHT starts [ PRIVATE ], one press makes it [ PUBLIC ], and it holds
+ *       after a reload;
+ *   d. someone else's profile, signed in: only their PUBLIC playlist shows (their private one does not), with PLAY and
+ *      QUEUE, opening to its songs with no [ × ], and no switch;
+ *   d2. the same profile signed out: their public playlist shows, PLAY and QUEUE give way to [ LOG IN ] TO PLAY THESE;
  *   e. at 390 wide the owner's profile does not scroll sideways.
  * Screenshots in Temp/browse/profile-playlists/.
  */
@@ -47,7 +51,7 @@ const OWNER = { id: 'playlists-owner', name: 'PLAYLIST OWNER' };
 const OTHER = { id: 'playlists-other', name: 'SOMEONE ELSE' };
 
 /** Runs in the page before anything else: the mock stores, filled. */
-function seed({ owner, other }) {
+function seed({ owner, other, signedIn }) {
   if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
   const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
   const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(5000), salt: '', secretHash: '', hidden: true });
@@ -55,7 +59,7 @@ function seed({ owner, other }) {
   window.localStorage.setItem('debaser.tour.v2', 'skipped');
   window.sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
   if (window.localStorage.getItem('debaser.auth.mock.v1') === null) {
-    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user(owner), user(other)], sessionUserId: owner.id, bannedIds: [] }));
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user(owner), user(other)], sessionUserId: signedIn ? owner.id : null, bannedIds: [] }));
   }
   const profile = (person) => ({
     userId: person.id,
@@ -72,7 +76,7 @@ function seed({ owner, other }) {
     // Sound files on this local server (never fetched: the shelf lists and queues them, nothing plays), so the drive names
     // no outside address and can run on a worker.
     const item = (slug, title) => ({ trackId: `song:${slug}`, addedAt: at(60), link: { url: `${window.location.origin}/drive-audio/${slug}.mp3`, kind: 'audio', title } });
-    const list = (person, slug, name, items) => ({ id: `${person.id}:${slug}`, ownerId: person.id, name, createdAt: at(120), items });
+    const list = (person, slug, name, items, isPublic = false) => ({ id: `${person.id}:${slug}`, ownerId: person.id, name, createdAt: at(120), items, isPublic });
     window.localStorage.setItem(
       'debaser.audio.library.v1',
       JSON.stringify({
@@ -86,21 +90,27 @@ function seed({ owner, other }) {
             list(owner, 'morning', 'MORNING', [item('early-light', 'Early Light')]),
           ],
         },
-        [other.id]: { likes: [], playlists: [list(other, 'theirs', 'THEIR SECRET LIST', [item('not-for-you', 'Not For You')])] },
+        [other.id]: {
+          likes: [],
+          playlists: [
+            list(other, 'theirs', 'THEIR SECRET LIST', [item('not-for-you', 'Not For You')]),
+            list(other, 'shared', 'THEIR SHARED LIST', [item('open-road', 'Open Road'), item('far-shore', 'Far Shore')], true),
+          ],
+        },
       }),
     );
   }
 }
 
 let supabaseHit = false;
-async function open(browser, viewport = { width: 1440, height: 900 }) {
+async function open(browser, viewport = { width: 1440, height: 900 }, signedIn = true) {
   const context = await browser.newContext({ viewport });
   await context.route(/supabase\.(co|in)\/|api\.debaser\.site/, (route) => {
     supabaseHit = true;
     return route.abort();
   });
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => route.abort());
-  await context.addInitScript(seed, { owner: OWNER, other: OTHER });
+  await context.addInitScript(seed, { owner: OWNER, other: OTHER, signedIn });
   const page = await context.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.setDefaultNavigationTimeout(180000);
@@ -161,17 +171,53 @@ async function run(browser) {
   assert.ok(words.trim().length > 0, 'QUEUE says what it did');
   if (/ADDED TO|IS YOUR QUEUE NOW|PUT ON YOUR LIST/.test(words)) pass(`QUEUE adds the playlist to the queue: "${words.trim()}"`);
   else note(`QUEUE answered "${words.trim()}" (the mock room may not be up on a cold profile; the QUEUE window's own rule)`);
+
+  // c2. the owner's switch: PRIVATE to start, PUBLIC on a press, still PUBLIC after a reload.
+  const lateSwitch = () => shelf.locator('[data-playlist="LATE NIGHT"] [data-playlist-public]');
+  assert.equal(await lateSwitch().getAttribute('data-playlist-public'), 'private', 'LATE NIGHT starts PRIVATE');
+  assert.equal((await lateSwitch().textContent())?.trim(), '[ PRIVATE ]', 'the switch reads [ PRIVATE ]');
+  await lateSwitch().click();
+  await page.waitForFunction(() => document.querySelector('[data-playlist="LATE NIGHT"] [data-playlist-public]')?.getAttribute('data-playlist-public') === 'public', null, { timeout: 10000 });
+  assert.equal(await lateSwitch().getAttribute('aria-pressed'), 'true', 'PUBLIC is pressed');
+  assert.equal(await shelf.locator('[data-playlist="MORNING"] [data-playlist-public]').getAttribute('data-playlist-public'), 'private', 'MORNING stays PRIVATE');
+  await shelf.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SHOTS, 'owner-switch-1440.png'), fullPage: false });
+  await profile(page, OWNER);
+  await page.waitForFunction(() => document.querySelector('[data-playlist="LATE NIGHT"] [data-playlist-public]')?.getAttribute('data-playlist-public') === 'public', null, { timeout: 30000 });
+  pass('the switch: LATE NIGHT starts [ PRIVATE ], one press makes it [ PUBLIC ] (MORNING stays private), and it holds after a reload');
   await context.close();
 
-  // d. someone else's profile.
+  // d. someone else's profile, signed in: their public playlist only, read-only.
   const second = await open(browser);
   await profile(second.page, OTHER);
-  const drawn = await second.page.evaluate((name) => document.body.innerText.includes(name), OTHER.name);
-  assert.ok(drawn, "the other person's profile drew (their name is on it)");
-  assert.equal(await second.page.locator('[data-profile-playlists]').count(), 0, "no PLAYLISTS shelf on someone else's profile");
+  const visiting = second.page.locator('[data-profile-playlists="visitor"]');
+  await visiting.waitFor({ timeout: 30000 });
+  const theirNames = await visiting.locator('[data-playlist-open]').allTextContents();
+  assert.deepEqual(theirNames.map((name) => name.replace(/^[▸▾]\s*/, '').trim()), ['THEIR SHARED LIST (2)'], `only their public playlist: ${theirNames.join(' | ')}`);
   assert.ok(!(await second.page.evaluate(() => document.body.innerText.includes('THEIR SECRET LIST'))), 'their private playlist is not shown');
-  pass("someone else's profile shows no PLAYLISTS shelf, and none of their playlists");
+  assert.equal(await visiting.locator('[data-playlist-play]').count(), 1, 'PLAY on it');
+  assert.equal(await visiting.locator('[data-playlist-queue]').count(), 1, 'QUEUE on it');
+  assert.equal(await visiting.locator('[data-playlist-public]').count(), 0, 'no switch for a visitor');
+  await visiting.locator('[data-playlist-open]').click();
+  await visiting.locator('[data-playlist-item]').first().waitFor({ timeout: 10000 });
+  const theirSongs = await visiting.locator('[data-playlist-item]').allTextContents();
+  assert.ok(theirSongs.length === 2 && /Open Road/.test(theirSongs[0]) && /Far Shore/.test(theirSongs[1]), `its songs: ${theirSongs.join(' | ')}`);
+  assert.ok(!theirSongs.some((song) => song.includes('×')), 'no [ × ] on someone else\'s songs');
+  await visiting.scrollIntoViewIfNeeded();
+  await second.page.screenshot({ path: join(SHOTS, 'visitor-1440.png'), fullPage: false });
+  pass("someone else's profile shows only their PUBLIC playlist, with PLAY and QUEUE, its songs with no [ × ], and no switch");
   await second.context.close();
+
+  // d2. the same profile, signed out.
+  const outside = await open(browser, undefined, false);
+  await profile(outside.page, OTHER);
+  const outShelf = outside.page.locator('[data-profile-playlists="visitor"]');
+  await outShelf.waitFor({ timeout: 30000 });
+  assert.equal(await outShelf.locator('[data-playlist-open]').count(), 1, 'signed out, their public playlist shows');
+  assert.equal(await outShelf.locator('[data-playlist-play], [data-playlist-queue]').count(), 0, 'signed out, no PLAY or QUEUE');
+  assert.match((await outShelf.locator('[data-playlists-log-in]').textContent()) ?? '', /\[ LOG IN \]\s*TO PLAY THESE/, 'signed out, it says to log in to play them');
+  pass('signed out, their public playlist shows, and PLAY / QUEUE give way to [ LOG IN ] TO PLAY THESE');
+  await outside.context.close();
 
   // e. phone width: nothing scrolls sideways.
   const phone = await open(browser, { width: 390, height: 844 });

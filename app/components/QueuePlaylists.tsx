@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Playlist, PlaylistItem } from '../lib/audio/library';
 import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useCatalogue } from '../lib/media/catalogue';
@@ -30,8 +30,13 @@ import { NOTE, explain } from '../lib/ui/explain';
  *
  * Making one is SAVE AS PLAYLIST under any queue (the QUEUE tab), or the PLAYLIST key on a song or a MEDIA row. Naming,
  * and deleting a whole playlist, are in MY MUSIC.
+ *
+ * On a profile (ProfilePlaylists.tsx, SPEC-downloads-playlists.md part 1) it is drawn two more ways: `lists` hands it
+ * someone else's PUBLIC playlists, shown the same but read-only (no `[ × ]`; signed out, they open but PLAY and QUEUE
+ * ask you to log in), and `rowKeys` puts the owner's PUBLIC / PRIVATE switch on each row. Without either it is the
+ * queue window's tab exactly as it was.
  */
-export default function QueuePlaylists() {
+export default function QueuePlaylists({ lists, rowKeys }: { lists?: Playlist[]; rowKeys?: (list: Playlist) => ReactNode } = {}) {
   const { user } = useAuth();
   const library = useMusicLibrary();
   const player = useMusicPlayer();
@@ -50,7 +55,11 @@ export default function QueuePlaylists() {
   const inLiveRoom = player.room !== null;
   const waitingAtHome = ownRead === undefined || ownRead === null ? 0 : upcoming(ownRead.queue).length;
 
-  if (user === null || !library.canWrite) {
+  const theirs = lists !== undefined;
+  const shownLists = lists ?? library.playlists;
+  const canPlay = user !== null;
+
+  if (!theirs && (user === null || !library.canWrite)) {
     return (
       <p className="p-3 text-label font-bold text-ink" data-queue-playlists="signed-out">
         <Link href="/account" className={PLATE_LINK} {...explain('Goes to the account page to log in or make an account.', 'Playlists are kept on your account.')}>
@@ -60,7 +69,7 @@ export default function QueuePlaylists() {
       </p>
     );
   }
-  const userId = user.id;
+  const userId = user?.id ?? '';
 
   /** A song is marked with a note, as the queue marks it; a file by its title in FILES. */
   const titleOf = (item: PlaylistItem): string => {
@@ -124,7 +133,8 @@ export default function QueuePlaylists() {
     }
   }
 
-  if (library.playlists.length === 0) {
+  if (shownLists.length === 0) {
+    if (theirs) return null;
     return (
       <p className="p-3 text-label font-bold text-ink" data-queue-playlists="none">
         NO PLAYLISTS YET. [ SAVE AS PLAYLIST ] IS UNDER YOUR QUEUE, ON THE QUEUE TAB.
@@ -133,9 +143,17 @@ export default function QueuePlaylists() {
   }
 
   return (
-    <section aria-label="Playlists" className="text-label text-ink" data-queue-playlists="some">
+    <section aria-label="Playlists" className="text-label text-ink" data-queue-playlists={theirs ? 'theirs' : 'some'}>
+      {canPlay ? null : (
+        <p className="px-2 py-1 font-bold" data-playlists-log-in>
+          <Link href="/account" className={PLATE_LINK} {...explain('Goes to the account page to log in or make an account.', 'Playing a playlist puts it in your own queue, which is kept on your account.')}>
+            [ LOG IN ]
+          </Link>{' '}
+          TO PLAY THESE
+        </p>
+      )}
       <ul className="divide-y divide-dotted divide-ink">
-        {library.playlists.map((list) => {
+        {shownLists.map((list) => {
           const shown = open === list.id;
           const replaces = armed === list.id;
           return (
@@ -144,7 +162,7 @@ export default function QueuePlaylists() {
                 <button type="button" className="min-w-0 flex-1 cursor-pointer truncate text-left font-bold hover:underline max-sm:min-h-tap" aria-expanded={shown} {...explain(shown ? 'Folds this playlist shut.' : 'Opens this playlist to show what is in it.', 'To see, play or take out its things one by one.')} onClick={() => setOpen(shown ? null : list.id)} data-playlist-open>
                   {shown ? '▾' : '▸'} {list.name} ({list.items.length})
                 </button>
-                {inLiveRoom ? null : (
+                {inLiveRoom || !canPlay ? null : (
                   <button
                     type="button"
                     className={replaces ? PLATE_PRESSED : PLATE}
@@ -159,6 +177,7 @@ export default function QueuePlaylists() {
                     {replaces ? '[ REPLACE YOUR QUEUE? ]' : '[ ▶ PLAY ]'}
                   </button>
                 )}
+                {canPlay ? (
                 <button
                   type="button"
                   className={PLATE}
@@ -171,6 +190,8 @@ export default function QueuePlaylists() {
                 >
                   [ + QUEUE ]
                 </button>
+                ) : null}
+                {rowKeys?.(list)}
               </div>
               {said !== null && said.list === list.id ? (
                 <p className="font-bold" role="status" data-playlist-said>
@@ -187,6 +208,7 @@ export default function QueuePlaylists() {
                         <span className="min-w-0 flex-1 truncate" title={titleOf(item)}>
                           {titleOf(item)}
                         </span>
+                        {theirs ? null : (
                         <ConfirmKey
                           label="[ × ]"
                           question="[ TAKE OUT? ]"
@@ -199,6 +221,7 @@ export default function QueuePlaylists() {
                           askingWhat="Press again to take this out of the playlist."
                           why="Only the playlist changes; anything already queued stays. Leaving the key keeps it in the list."
                         />
+                        )}
                       </li>
                     ))}
                   </ol>

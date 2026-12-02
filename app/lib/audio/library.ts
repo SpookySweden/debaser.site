@@ -23,10 +23,16 @@ export type LikedTrack = {
 /** A list an account made. */
 export type Playlist = {
   id: string;
-  /** The account that owns it. Nobody else may write to it, and only they see it. */
+  /** The account that owns it. Nobody else may write to it, and only they see it unless it is public. */
   ownerId: string;
   name: string;
   createdAt: string;
+  /**
+   * PUBLIC (true): anyone who opens the owner's profile sees it under PLAYLISTS and may play it; PRIVATE (false or
+   * missing, every playlist's start): the owner's alone (SPEC-downloads-playlists.md part 1; Luke, 2026-12-01: "Private
+   * or public each (Recommended)"). Only the owner turns it either way; the database's read rule enforces it.
+   */
+  isPublic?: boolean;
   /**
    * The tracks in it, oldest first. Kept *with* the list rather than in a third table because a
    * playlist is short, ordered, and always read whole - the same reasoning `PROJECT_SECTIONS` uses
