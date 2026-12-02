@@ -186,7 +186,7 @@ stood idle; neither showed the lane what ran inside). A step under your own clai
 holds the turn (a wrapper script), runs at once under it, or on a worker; a speed step (`--alone`) that waits for its
 worker lends SERVER's turn to the queue at once and takes it back, first in line, before your job carries on (2026-12-01,
 card R1201-01: STARFIELD's wrapper held the turn 21 minutes with nothing running; the tool before it:
-`heavy-step.before-lend.cjs`). A lent turn is in `heavy-step.lock.lent` (`--who` shows it); if the lending step is killed,
+`archive\heavy-step.before-lend.cjs`). A lent turn is in `heavy-step.lock.lent` (`--who` shows it); if the lending step is killed,
 its job's own heavy-step takes it back within seconds; a claim lent and then `--release`d is not taken back, but a claim
 whose lending step was killed outright is simply gone (claim again). A job that lends in a loop goes first once each time.
 `--live`/`--live-check` steps inside your own job's turn run at once too, after the live gap. Live steps: `--live`
@@ -195,7 +195,7 @@ has the turn; never delete a lock by hand. A wait can be long: run it in the bac
 no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-only `db`.
 Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
 ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
-stuck one (3 minutes) is passed over. The tool as it was: `heavy-step.before-fifo.cjs`.
+stuck one (3 minutes) is passed over. The tool as it was: `archive\heavy-step.before-fifo.cjs`.
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, the night shift's included, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
@@ -209,7 +209,7 @@ too) that finds every worker full keeps its ticket and asks again every 20 s (ev
 moves the moment one can take it. A step that MEASURES speed (60 fps drives, frame timing, a benchmark) gets a worker alone:
 `--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed`. Every step adds
 a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool. The tool as it
-was: `heavy-step.before-many-lanes.cjs` and `remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
+was: `archive\heavy-step.before-many-lanes.cjs` and `archive\remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
 **The local model gives way (2026-11-30, R1130-36; the coordinator's decision, Luke may turn it round):** when a step waits
 for the PC, one or more jobs already run there, and only memory stops it, the PC unloads its local model through Ollama's
 own way (keep_alive 0; never by stopping a process) and the step starts once the memory is back. Since 21:09Z the same day
@@ -230,7 +230,7 @@ to empty. A step that touches the database (`db:*`, `web:fetch`, a live step) ne
 WRITES to the live database is never light unless its caller says `--light`. Since 20:45Z the same day a `bash -c` chain
 (`;`, `&&`) or `for c in ...; do npm run checks -- --only $c; done` loop of up to six single-check runs is light by itself
 too (`only-series.cjs` beside the tool), and `--who` says how long the holder has run and waited. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
-it was: `heavy-step.before-light-lane.cjs`.
+it was: `archive\heavy-step.before-light-lane.cjs`.
 **The laptop as a worker (2026-11-30, R1130-36; on the lane since 21:00Z):** Luke ran
 `C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo): OpenSSH
 with SERVER's key only, port 22 open to SERVER only, `C:\debaser-worker` with the same worker scripts as the PC's. The lane
@@ -275,7 +275,7 @@ hint to ask them as separate heavy-step calls; add `--server` before the `--` to
 anyway. `--server` binds only such a wrapper: a single movable step (`npm run verify:clean`, the full `checks`), alone or
 in a wrapper that holds just it, still goes to a worker; `node scripts/verify-clean.cjs <sha>` is not recognised as movable
 and runs on SERVER (2026-12-01). A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
-steps could have moved. The files as they were: `heavy-step.before-split-swap.cjs`, `remote-lane.before-split-swap.cjs`.
+steps could have moved. The files as they were: `archive\heavy-step.before-split-swap.cjs`, `archive\remote-lane.before-split-swap.cjs`.
 **The wrapper guard (P1, live 2026-12-01 16:50:55Z):** the rule above is now enforced when you ask, in the first second,
 before any queue. A wrapper (`bash -c "..."`, or a `.sh` file of any length, with or without arguments) whose commands run
 `npm run verify`, `verify:clean`, `checks:changed`, `typecheck` or a project-wide `tsc` (`--noEmit`, `-p`, bare; also
@@ -285,8 +285,8 @@ seen through and allowed. It reads commands, not words: a comment, an `echo`, `d
 `check-private-streams`, `npm run verify-site` and a `tsc` given source files (`npx tsc a.ts --outDir Temp/x`) are not
 hits. If it truly must run as one, add `--because "<reason>"` before the `--` (in a claim, after `--claim`): it runs, and
 the reason goes in the ledger. Refusals are ledger lines with machine `refused`, started null. Every ledger line now
-also carries `freeMB`, SERVER's free memory at that moment. The files as they were: `heavy-step.prev-p1.cjs`,
-`remote-lane.prev-p1.cjs`, `wrapped-steps.prev-p1.cjs`.
+also carries `freeMB`, SERVER's free memory at that moment. The files as they were: `archive\heavy-step.prev-p1.cjs`,
+`archive\remote-lane.prev-p1.cjs`, `archive\wrapped-steps.prev-p1.cjs`.
 **Whole runs and the database-checks lock (live 2026-12-01 05:55:40Z, R1201-04):** when SERVER's queue is deep (2 or
 more steps ahead) and no verify:clean waits, a bare `npm run checks:changed` goes WHOLE to the gaming PC, which has the
 env files and the database tunnel. It sends a snapshot of your folder (the repository itself is untouched), runs every
@@ -302,7 +302,7 @@ While the lock is held it gives the turn back, so the steps behind it run meanwh
 second whole run goes before it (`--who`: "given back: …"). A lock whose process has ended, or that is older than 90
 minutes, is stale and gets taken over. The full `checks` on the PC holds the lock too, and so does the night shift's
 run (`free-models/night-run.cjs`): it waits while SERVER runs the checks, and after 40 minutes it skips that night. The files as they were:
-`heavy-step.before-whole.cjs` and `remote-lane.before-whole.cjs` beside heavy-step.cjs, and
+`archive\heavy-step.before-whole.cjs` and `archive\remote-lane.before-whole.cjs` in the lane's archive, and
 `G:\debaser-worker\run-job-many.before-changed.cjs` on the PC. The tests: `whole/` in the lane tests.
 **A change to the check runner itself (2026-12-01, R1201-15, the coordinator's ruling):** a change to
 `scripts/run-checks.cjs`, `scripts/checks-changed.cjs` or anything else that makes `checks:changed` run every check holds
@@ -334,7 +334,7 @@ runs alone, last. Stays on
 SERVER: `capture`, `read`, `deploy-status`, `db*`, `--live`, `--claim`, `--attach`/`--signin` shots, drives that start
 servers or read `.env`/the database, anything the PC cannot reproduce. Falls back to SERVER by itself when the PC is off,
 busy, in a League match, `remote-lane.off` exists, or the PC run could not start or finish. The old scripts are kept as
-`heavy-step.before-wide-lane.cjs` and `remote-lane.before-wide-lane.cjs`. Which machine, and what never goes: "Which machine
+`archive\heavy-step.before-wide-lane.cjs` and `archive\remote-lane.before-wide-lane.cjs`. Which machine, and what never goes: "Which machine
 does what" below.
 
 ## Builders' setup and loop
@@ -394,7 +394,7 @@ does what" below.
   `heavy-step.cjs` and `remote-lane.cjs`; Luke: "an even split... leave the server at no more than 60%"; on the PC "Full
   speed"; League match or PC off: "Run on the server instead"). Since 2026-11-28 the PC is the FIRST choice and SERVER the
   fallback (Luke, to "should the gaming PC become the FIRST choice, with SERVER as the fallback, instead of today's taking
-  turns?": "PC first (Recommended)"; the old taking-turns rule is kept beside it as `remote-lane.before-pc-first.cjs`).
+  turns?": "PC first (Recommended)"; the old taking-turns rule is kept in the lane's archive as `archive\remote-lane.before-pc-first.cjs`).
   How a session uses it: "The heavy-step turn" above.
   - **Goes to the PC:** `verify:clean`, the full `npm run checks`, and (2026-11-30) `npm run verify`, `checks:changed`
     and local drives/shots on uncommitted work, as in "The gaming PC lane" above; those wide-lane jobs take no SERVER turn.
@@ -440,4 +440,8 @@ does what" below.
   repeated recipes (`brief`, `interview`, `handoff`, `verify-site`, `add-web-adapter`); hooks for the guards; memory
   for Luke's standing rules about Claude itself.
 - `heavy-step.cjs`, `remote-lane.cjs` and their locks live in the coordinator's first notes folder (`local_4199eda8-…`), outside the repo,
-  on SERVER: sessions on SERVER reach it by that path.
+  on SERVER: sessions on SERVER reach it by that path. Since 2026-12-02 that folder is a git repository of its own, its
+  history in `I:\DEBASER\sessions\lane.git` (no remote; the coordinator's yes, 2026-12-01): a swap is a commit there
+  (what, the coordinator's word, the md5), its undo `git restore --source=<commit> -- <file>` plus its own commit, never a
+  hand-made copy; the old copies are in its `archive\` (moved, nothing deleted); the live state (locks, queue, ledgers,
+  stamps, off switches) is never committed.
