@@ -313,6 +313,20 @@ router) and tests what it draws, including that every key carries its words for 
   on a phone; a shared `/forum#thread-x` keeps its `#` across the 307 and opens the post. Every window word (`music`,
   `search`, `arcade`, `letter`, `reports`...), the other tabs and the other sorts stay on the desktop board.
 
+## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
+On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
+- **Links the app opens** (`PhoneShellHookups.tsx`, in the phone shell): a debaser.site link tapped in another app, or
+  a notification, goes to its phone screen by the same rule as the phone links (`phoneHref`), without a page load. An
+  address with no phone screen opens its desktop page. Before the shell is drawn the bridge says no and the app loads it.
+- **The SHARED sheet** (same file): something shared INTO DEBASER (a link from Chrome, words from another app) opens a
+  sheet showing the title, the text and the link as plain text, nothing clickable. OPEN (only for a link): a debaser.site
+  address on its phone screen, any other https site in the phone's browser. FIND IN MEDIA searches MEDIA for the link
+  (else the title, else the text). The rest of BRIDGE.md's list (QUEUE IN MY ROOM, ADD TO A LETTER, SEND TO A PERSON,
+  POST, KEEP TO READ) comes as those phone screens are built.
+- **Outside links** (`OutsideLink.tsx`): MEDIA's four links to another website (READ ON, OPEN ON, the card's way out,
+  the ... sheet's OPEN ON) ask the app to open the phone's browser; if the app says no, a new tab as on a browser.
+- **SHARE**: no phone screen has a SHARE key yet, so `shareOut` is not used. `useInShell`: nothing to hide yet.
+
 ## Drawings Luke makes (placeholders now; no art drawn by code)
 Each slot shows an empty dithered square until its file exists (`PhoneArtSlot.tsx`, which asks for the file only once
 `next.config.ts` has seen it on disk, so a missing drawing costs no failed load). Draw at the size below; the screen
@@ -404,5 +418,12 @@ whenever the art registry should list them.
   sheet and BACK closes it; no sideways scroll at 390 and 360, keys 44 px, no desktop window on `/m`. Red first
   (`--red`: tag taps swallowed before the phone's catcher): step 4 fails ("no page load" false), the phone steps
   otherwise pass. `Temp/check-phone-href.cjs` holds the link table; the forward in `check-phone-parity.cjs`.
+- The app hook-ups (2026-12-02, `Temp/check-phone-hookups-render.cjs`, 8 tests, the real bridge and a pretend app): on
+  a browser an outside link is exactly the plain new-tab link and the press is the browser's; the SHARED sheet draws a
+  `<script>` title as text, keeps line breaks, has no link in it, OPEN only for a link; inside the app a link goes to its
+  phone screen (`/forum#thread-t1` to `/m/thread/t1`, `/stream` to `/m/stream`, `/docs` stays) and `//evil...` is
+  refused; an outside link asks the app and opens a tab only on its no; OPEN sends debaser.site to its phone screen,
+  example.com to the app, `javascript:` and `http:` nowhere. Red first: a link pushed as it came fails the link test; an
+  outside link that never asks the app fails the outside-link test. Not proved: the real app (the app lane's install).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

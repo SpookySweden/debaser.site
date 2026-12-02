@@ -7,6 +7,7 @@ import { sourceGroups, sortOf, type SourceValue, type WebSearch } from '../../..
 import { canSort, ORDER_KEYS, type SortChoice } from '../../../lib/web/web-sort';
 import { useAuth } from '../../AuthProvider';
 import type { CardDetails } from './PhoneMediaCard';
+import OutsideLink from '../OutsideLink';
 
 type Press = 'not_for_me' | 'less' | 'more';
 
@@ -48,9 +49,9 @@ export function ItemSheetBody({ details, onCreator }: { details: CardDetails; on
     <>
       <h2 className="phone-card-title phone-sheet-title">{item.title}</h2>
       {link ? (
-        <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="phone-key phone-key-main" data-explain={`Opens this on ${linkLabel}, in a new tab.`}>
+        <OutsideLink href={link} className="phone-key phone-key-main" data-explain={`Opens this on ${linkLabel}, in a new tab.`}>
           {`OPEN ON ${linkLabel} ↗`}
-        </a>
+        </OutsideLink>
       ) : null}
       {user !== null ? (
         <div className="phone-sheet-group" role="group" aria-label="More or less like this">

@@ -28,6 +28,7 @@ import { useQueueHalf } from '../../QueueHalf';
 import { canWatch } from '../../WebBridgeKeys';
 import { useMusicPlayer } from '../../MusicPlayerProvider';
 import type { Half } from '../../SplitKey';
+import OutsideLink from '../OutsideLink';
 
 /** WebStream.tsx `WEB_ORIGIN`: where the bar's globe sends a listener back to. The phone's MEDIA is the same place. */
 const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
@@ -207,9 +208,9 @@ export default function PhoneMediaCard({
     );
   } else if (reading && link) {
     main = (
-      <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="phone-key phone-key-main phone-media-play" onClick={opened} data-explain={`Opens this on ${outletKey ?? source}, in a new tab.`} data-play="reading">
+      <OutsideLink href={link} className="phone-key phone-key-main phone-media-play" onClick={opened} data-explain={`Opens this on ${outletKey ?? source}, in a new tab.`} data-play="reading">
         {`READ ON ${outletKey ?? source} ↗`}
-      </a>
+      </OutsideLink>
     );
   } else if (inBar) {
     main = (
@@ -240,9 +241,9 @@ export default function PhoneMediaCard({
     );
   } else if (link) {
     main = (
-      <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="phone-key phone-key-main phone-media-play" onClick={opened} data-play="out" data-explain={`Opens this on ${source}, in a new tab.`}>
+      <OutsideLink href={link} className="phone-key phone-key-main phone-media-play" onClick={opened} data-play="out" data-explain={`Opens this on ${source}, in a new tab.`}>
         {`OPEN ON ${source} ↗`}
-      </a>
+      </OutsideLink>
     );
   } else main = null;
 
@@ -292,7 +293,7 @@ export default function PhoneMediaCard({
           NO PLAYABLE FILE{link ? (
             <>
               {' · '}
-              <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="phone-way-out-link">{`OPEN ON ${source} ↗`}</a>
+              <OutsideLink href={link} className="phone-way-out-link">{`OPEN ON ${source} ↗`}</OutsideLink>
             </>
           ) : null}
         </p>

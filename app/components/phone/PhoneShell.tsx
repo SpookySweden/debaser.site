@@ -10,6 +10,7 @@ import { useOptionalAuth } from '../AuthProvider';
 import { useNotifications } from '../NotificationsProvider';
 import MiniPlayer from './MiniPlayer';
 import PhonePrivacyFirstLook from './PhonePrivacyFirstLook';
+import PhoneShellHookups from './PhoneShellHookups';
 import PhoneVideoDock from './PhoneVideoDock';
 import PhoneWindowBridge from './PhoneWindowBridge';
 import ThumbBar from './ThumbBar';
@@ -101,6 +102,7 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
       </footer>
       <PhonePrivacyFirstLook />
       <PhoneWindowBridge />
+      <PhoneShellHookups />
     </div>
   );
 }

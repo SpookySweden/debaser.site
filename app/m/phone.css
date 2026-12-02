@@ -689,6 +689,14 @@ a.phone-choice {
   gap: calc(var(--spacing) * 2);
 }
 
+/* A share from another app, shown as the plain text it is: its own line breaks kept, a long link broken anywhere. */
+.phone-shared-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
 .phone-media-details {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
