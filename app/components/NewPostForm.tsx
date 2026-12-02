@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 import { TRACK_TARGET_GROUP, forumTrackFromArchive, trackTargetKey, trackTargets } from '../lib/audio/forum-tracks';
 import { useCatalogue } from '../lib/media/catalogue';
@@ -44,7 +44,22 @@ type NewPostFormProps = {
    * rather than onto the board with the file attached.
    */
   initialTarget?: string;
+  /**
+   * The form without its window (the phone's NEW POST sheet, SPEC-android-app.md step 8: the sheet draws its own title
+   * and close): the same fields, with the submit key and any ERROR under them. Absent, the window as before.
+   */
+  bare?: boolean;
 };
+
+/** `bare`: what the window would hold, in a plain column, its foot (`actions`) last. */
+function BareFrame({ actions, children }: { title: string; onClose: () => void; maxWidth?: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2" data-new-post-bare>
+      <div>{children}</div>
+      {actions !== undefined ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null}
+    </div>
+  );
+}
 
 /**
  * The composer, presented as a Win95 pop-up window.
@@ -68,7 +83,8 @@ type NewPostFormProps = {
  * artwork - a sheet is a file in the project assets folder, and the picker only points at it
  * (CLAUDE.md).
  */
-export default function NewPostForm({ onClose, onCreated, initialTrack = null, initialTarget }: NewPostFormProps) {
+export default function NewPostForm({ onClose, onCreated, initialTrack = null, initialTarget, bare = false }: NewPostFormProps) {
+  const Frame = bare ? BareFrame : PopoutWindow;
   const forum = useForum();
   const { status: signIn } = useAuth();
   const { accounts } = useComms();
@@ -254,14 +270,14 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
   // would take it all and then lose it. `loading` is left alone: the session has not been read yet.
   if (signIn !== 'signed-in' && signIn !== 'loading') {
     return (
-      <PopoutWindow title="NEW POST" onClose={onClose}>
+      <Frame title="NEW POST" onClose={onClose}>
         <p className="p-2 text-label font-bold text-ink">
           LOG IN FIRST TO POST.{' '}
           <Link href="/account" onClick={onClose} className="key px-1 py-1 text-label" {...explain('Goes to the ACCOUNT page to log in or make an account.', 'Posting needs an account. Open + NEW POST again afterwards.')}>
             [ LOG IN ]
           </Link>
         </p>
-      </PopoutWindow>
+      </Frame>
     );
   }
 
@@ -279,7 +295,7 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
       };
 
   return (
-    <PopoutWindow
+    <Frame
       title="NEW POST"
       onClose={onClose}
       maxWidth="max-w-2xl"
@@ -382,6 +398,6 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
             </div>
           }
         />
-    </PopoutWindow>
+    </Frame>
   );
 }
