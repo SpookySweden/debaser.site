@@ -105,7 +105,12 @@ const DEAF_TAGS = `(() => {
 
 const rows = (page) => page.locator('[data-phone-forum] article[id^="thread-"]');
 const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const desktopWindow = (page) => page.evaluate(() => document.querySelector('[data-dock-window], .z-popout') !== null);
+const desktopWindow = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-dock-window], body > div > [role="dialog"].frame')]
+      .filter((node) => node.getClientRects().length > 0)
+      .map((node) => node.getAttribute('data-dock-window') ?? (node.textContent ?? '').slice(0, 30)),
+  );
 const waitPath = (page, test, timeout = 20000) =>
   page
     .waitForURL((url) => test(url), { timeout })
@@ -168,13 +173,22 @@ async function waitForServer() {
     const deskPage = await desk.newPage();
     await deskPage.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
     try {
-      await deskPage.getByRole('button', { name: /\+ NEW POST/ }).first().click({ timeout: 60000 });
-      await deskPage.locator('.z-popout [role="dialog"]').waitFor({ timeout: 15000 });
-      const bare = await deskPage.locator('[data-new-post-bare]').count();
-      const title = await deskPage.locator('.z-popout [role="dialog"]').innerText();
-      ok('1 desktop: + NEW POST opens the NEW POST window, not the bare form', bare === 0 && /NEW POST/.test(title) && new URL(deskPage.url()).pathname === '/forum', `bare=${bare}`);
+      const key = deskPage.locator('button[data-main-key]', { hasText: '+ NEW POST' }).first();
+      await key.waitFor({ timeout: 60000 });
+      for (let tries = 0; tries < 10 && (await key.getAttribute('aria-expanded')) !== 'true'; tries += 1) {
+        await key.click({ timeout: 10000 });
+        await deskPage.waitForTimeout(1000);
+      }
+      const field = deskPage.locator('#new-post-body, #new-post-title').first();
+      await field.waitFor({ timeout: 20000 });
+      const where = await field.evaluate((node) => {
+        const dialog = node.closest('[role="dialog"]');
+        return { window: dialog !== null && dialog.classList.contains('frame') && dialog.parentElement?.parentElement === document.body, bare: node.closest('[data-new-post-bare]') !== null, words: dialog?.textContent.slice(0, 40) ?? '' };
+      });
+      ok('1 desktop: + NEW POST opens the NEW POST window, not the bare form', where.window && !where.bare && /NEW POST/.test(where.words) && new URL(deskPage.url()).pathname === '/forum', JSON.stringify(where));
     } catch (error) {
-      ok('1 desktop: + NEW POST opens the NEW POST window, not the bare form', false, error.message.split('\n')[0]);
+      const said = await deskPage.evaluate(() => ({ expanded: document.querySelector('button[data-main-key]')?.getAttribute('aria-expanded'), dialogs: [...document.querySelectorAll('[role="dialog"]')].map((d) => d.textContent.slice(0, 30)) })).catch(() => null);
+      ok('1 desktop: + NEW POST opens the NEW POST window, not the bare form', false, `${error.message.split('\n')[0]} ${JSON.stringify(said)}`);
     }
     await desk.close();
 
@@ -262,10 +276,16 @@ async function waitForServer() {
     await page.goto(`${BASE}/m/thread/phone-forum-2`, { waitUntil: 'domcontentloaded' });
     let replied = false;
     let inView = false;
+    let attachOpens = false;
     try {
       await page.locator('[data-phone-thread] button', { hasText: '[ REPLY ]' }).first().click({ timeout: 30000 });
       const box = page.locator('[data-phone-thread] textarea[placeholder="Reply..."]').first();
       await box.waitFor({ timeout: 10000 });
+      const attach = page.locator('[data-phone-thread] summary', { hasText: '[ + ATTACH ]' }).first();
+      if ((await attach.count()) > 0) {
+        await attach.click();
+        attachOpens = await attach.evaluate((node) => node.parentElement.open === true);
+      } else attachOpens = 'none';
       await page.setViewportSize({ width: 390, height: 420 });
       await box.focus();
       await sleep(400);
@@ -284,7 +304,7 @@ async function waitForServer() {
       console.log(`      reply: ${error.message.split('\n')[0]}`);
     }
     await page.setViewportSize({ width: 390, height: 800 });
-    ok('6 REPLY: the box is on screen and uncovered with the keyboard up (390 x 420), and FILE REPLY files it', inView && replied, `inView=${inView} replied=${replied}`);
+    ok('6 REPLY: [ + ATTACH ] opens inside the post, the box is on screen and uncovered with the keyboard up (390 x 420), and FILE REPLY files it', attachOpens === true && inView && replied, `attach=${attachOpens} inView=${inView} replied=${replied}`);
 
     /* 7. Shared links. */
     await page.goto(`${BASE}/forum#thread-phone-forum-7`, { waitUntil: 'domcontentloaded' });
@@ -319,8 +339,9 @@ async function waitForServer() {
     const boardWide360 = await noSideways(page);
     await page.screenshot({ path: join(SHOTS, 'board-360.png') });
     await page.setViewportSize({ width: 390, height: 800 });
-    const noWindow = !(await desktopWindow(page));
-    ok('9 no sideways scroll (board 390/360, post 390/360), keys 44 px, no desktop window on /m', boardWide390 && boardWide360 && threadWide390 && threadWide360 && keysTall && noWindow, `board ${boardWide390}/${boardWide360} post ${threadWide390}/${threadWide360} keys=${keysTall} noWindow=${noWindow}`);
+    const windowsFound = await desktopWindow(page);
+    const noWindow = windowsFound.length === 0;
+    ok('9 no sideways scroll (board 390/360, post 390/360), keys 44 px, no desktop window on /m', boardWide390 && boardWide360 && threadWide390 && threadWide360 && keysTall && noWindow, `board ${boardWide390}/${boardWide360} post ${threadWide390}/${threadWide360} keys=${keysTall} windows=${JSON.stringify(windowsFound)}`);
     await phone.close();
   } finally {
     await browser.close();

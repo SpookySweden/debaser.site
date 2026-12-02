@@ -17,7 +17,9 @@ export function useRowTap(then: ((threadId: string) => void) | null) {
       if (row === null || !event.currentTarget.contains(row)) return;
       if (event.target.closest('a, button, input, select, textarea, label') !== null) return;
       const article = row.closest(`article[id^="${THREAD_PREFIX}"]`);
-      if (article === null) return;
+      // Only the card's own title row (article > details > summary): a fold inside the post (the reply box's
+      // [ + ATTACH ]) opens as it does on the desktop.
+      if (article === null || row.parentElement?.parentElement !== article) return;
       event.preventDefault();
       then?.(article.id.slice(THREAD_PREFIX.length));
     },

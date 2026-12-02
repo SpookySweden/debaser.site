@@ -18,7 +18,7 @@ import { useRowTap } from './row-tap';
 
 /** The sorts the phone offers (the desktop's menu has BY TAG, MOST REPLIES and TITLE too: desktop only for now). */
 const SORTS: readonly BoardSort[] = ['hot', 'new', 'top'];
-const FRAMES: readonly TopFrame[] = ['day', 'week', 'month', 'year', 'all'];
+const FRAMES: readonly TopFrame[] = ['hour', 'day', 'week', 'month', 'year', 'all'];
 /** Posts shown at first, and how many more each MORE adds. */
 const STEP = 20;
 

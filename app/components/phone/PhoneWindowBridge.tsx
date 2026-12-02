@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { closeReport, reportWindowServerState, reportWindowState, subscribeToReportWindow } from '../../lib/moderation/moderation-windows';
 import PhoneSheet, { usePhoneSheet } from './PhoneSheet';
 
@@ -17,6 +17,13 @@ export default function PhoneWindowBridge() {
   const report = useSyncExternalStore(subscribeToReportWindow, reportWindowState, reportWindowServerState);
   const open = report.target !== null;
   const close = usePhoneSheet(open, closeReport);
+  // Shut by something other than the sheet (the slot cleared elsewhere): its history step goes too, so the next back is
+  // not a dead one. Shut by the sheet or the back gesture, that step is already gone and nothing more is taken.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open && (window.history.state as { phoneSheet?: boolean } | null)?.phoneSheet === true) window.history.back();
+    wasOpen.current = open;
+  }, [open]);
 
   if (!open || report.target === null) return null;
   return (
