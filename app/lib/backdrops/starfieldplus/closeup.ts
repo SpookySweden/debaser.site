@@ -218,10 +218,51 @@ export function sunClose(pixels: Uint32Array, w: number, h: number, cx: number, 
 }
 
 /**
+ * ATMOSPHERES (R1201-40 push 3; Luke, 2026-12-02, to "how thick should planet atmospheres look?": "Thin, thicker on giants
+ * (Recommended)"): how thick a planet's air is, as a share of its radius. Giants (radius over 0.5) the thickest, the middling
+ * banded ones thinner, the small rocky ones a hairline or none at all (about half of them have no air).
+ */
+export function airOf(radius: number, tone: number): number {
+  if (radius > 0.5) return 0.03 + (radius - 0.5) * 0.05;
+  if (radius > 0.36) return 0.017;
+  return (tone * 37.1) % 1 < 0.45 ? 0 : 0.008;
+}
+
+/** An atmosphere thinner than this many cells is not drawn (a planet just past `CLOSE.planet` looks as it did). */
+const AIR_LEAST = 0.75;
+
+/**
+ * How a disc is lit when less than half the ball can be seen (SKYLINE: from 1.1 radii out only a cap about 25 degrees across):
+ * the cap is spread over the whole disc, so a point that far from its middle is lit as the true ground there is. Per share of the
+ * disc's radius squared, `sin(a) / d` and `cos(a)` of the true angle `a` from the middle of what is seen; made for one `cap`
+ * at a time.
+ */
+const CAP_BINS = 512;
+const capSin = new Float32Array(CAP_BINS + 1);
+const capCos = new Float32Array(CAP_BINS + 1);
+let capMade = -1;
+function makeCap(cap: number): void {
+  if (cap === capMade) return;
+  capMade = cap;
+  const k = cap / (Math.PI / 2);
+  for (let b = 0; b <= CAP_BINS; b += 1) {
+    const d = Math.sqrt(Math.min(1, (b + 0.5) / CAP_BINS));
+    const a = Math.asin(d) * k;
+    capSin[b] = Math.sin(a) / d;
+    capCos[b] = Math.cos(a);
+  }
+}
+
+/**
  * A big planet, lit on the side facing its sun (`lx, ly, lz`, as `litDisc`): `bands` stripes across it, tipped by `tilt`
  * (0 for none: then dark patches turning with `spin`, like seas and land). Same lit and night sides and dithered edge as `litDisc`.
+ * With `air` (a share of the radius, `airOf`): a lit haze inside the edge on the sunny side, a dim twilight band where day turns
+ * to night, and outside the edge a rim against space in three stepped shades, dithered only where it fades into the dark. All
+ * in the planet's own colour paled, and the rim only on empty cells, the stars behind showing through.
+ * With `cap` (the angle from the middle of what is seen to its edge, under a right angle when closer than a few radii): lit as
+ * that much of the ball, so close up the ground under the camera is lit when it is day there.
  */
-export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number): void {
+export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2): void {
   const black = pixel(0, 0, 0);
   const dark = mix(black, colour, 0.74);
   const darker = mix(black, colour, 0.55);
@@ -230,10 +271,21 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
   const shift = hash(which) * MAP_W;
   const turn = (spin / (Math.PI * 2)) * MAP_W;
-  const x0 = Math.max(0, Math.floor(cx - r));
-  const x1 = Math.min(w - 1, Math.ceil(cx + r));
-  const y0 = Math.max(0, Math.floor(cy - r));
-  const y1 = Math.min(h - 1, Math.ceil(cy + r));
+  // The air, when it is thick enough on the screen to be seen: how far out it reaches, and its shades.
+  const thick = air * r >= AIR_LEAST ? air : 0;
+  const reach = r * (1 + thick);
+  const haze = mix(colour, white, 0.5);
+  const airShades = [haze, mix(black, haze, 0.62), mix(black, haze, 0.34)];
+  const dusk = mix(night, haze, 0.25);
+  // Seen whole (half the ball) unless `cap` says less; then its edge is lit as the true edge, and the rest by the table.
+  const capped = cap < Math.PI / 2 - 1e-9;
+  if (capped) makeCap(cap);
+  const edgeSin = capped ? Math.sin(cap) : 1;
+  const edgeCos = capped ? Math.cos(cap) : 0;
+  const x0 = Math.max(0, Math.floor(cx - reach));
+  const x1 = Math.min(w - 1, Math.ceil(cx + reach));
+  const y0 = Math.max(0, Math.floor(cy - reach));
+  const y1 = Math.min(h - 1, Math.ceil(cy + reach));
   for (let y = y0; y <= y1; y += 1) {
     const ny = (y + 0.5 - cy) / r;
     const lat = Math.asin(Math.max(-1, Math.min(1, ny)));
@@ -242,9 +294,40 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
     for (let x = x0; x <= x1; x += 1) {
       const nx = (x + 0.5 - cx) / r;
       const d2 = nx * nx + ny * ny;
-      if (d2 > 1) continue;
-      const brightness = nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
+      if (d2 > 1) {
+        if (thick === 0) continue;
+        // The rim against space: on the side toward the sun (a little round the edge, as air scatters), fading outward.
+        const d = Math.sqrt(d2);
+        const out = (d - 1) / thick;
+        if (out >= 1) continue;
+        const i = y * w + x;
+        if (pixels[i] !== 0) continue;
+        const sun = Math.min(1, Math.max(0, ((edgeSin * (nx * lx + ny * ly)) / d - edgeCos * lz + 0.18) / 0.5));
+        const k = (1 - out) * sun;
+        if (k <= 0) continue;
+        const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
+        if (k > 0.62) pixels[i] = airShades[0];
+        else if (k > 0.34) pixels[i] = airShades[1];
+        else if (k > bayer * 0.34) pixels[i] = airShades[2];
+        continue;
+      }
+      const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
+      const brightness = capped ? capSin[bin] * (nx * lx + ny * ly) - capCos[bin] * lz : nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
+      if (thick > 0) {
+        // Inside the edge on the sunny side, the air seen edge-on: a lit haze band, its inner edge dithered.
+        const inward = (1 - Math.sqrt(d2)) / (thick * 0.6);
+        if (inward < 1 && brightness > 0.12 && (inward < 0.7 || bayer < 0.5)) {
+          pixels[y * w + x] = haze;
+          continue;
+        }
+        // Where day turns to night: a dim, thin band in the air's colour, dithered on both sides.
+        const band = (-0.12 - brightness) / (thick * 1.2);
+        if (band > 0 && band < 1 && (band > 0.2 && band < 0.8 ? true : bayer < 0.5)) {
+          pixels[y * w + x] = dusk;
+          continue;
+        }
+      }
       let body = colour;
       if (bands > 0) {
         // Stripes across the planet's tipped axis, their edges wobbling a little and dithered.

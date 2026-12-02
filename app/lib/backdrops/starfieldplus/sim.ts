@@ -4,7 +4,7 @@ import { line } from '../starfield/sim';
 import { atlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { bandedDisc, CLOSE, sunClose } from './closeup';
+import { airOf, bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
@@ -634,6 +634,30 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
   return Math.max(ZOOM_SYSTEM, (state.rushing ? PULL_FAR_RUSH : PULL_FAR) / Math.max(1e-6, unit));
 }
 
+/**
+ * SKYLINE (R1201-40 push 3; Luke, 2026-12-01: "make it so planets have atmospheres and you can zoom up real close", and
+ * 2026-12-02, to "how close can you zoom on a planet?": "Skyline (Recommended)"). On a planet the wheel goes on past the old
+ * nearest zoom (0.2) until the camera is SKYLINE planet radii from its middle: the planet then reaches past the screen's edges
+ * and the view tips up as it comes, so its curved edge, the air glowing on it, lies across the top third with space above.
+ * The tipping starts at SKY_FROM radii. A sun's nearest zoom stays 0.2.
+ */
+export const SKYLINE = 1.1;
+const SKY_FROM = 2.4;
+const ZOOM_NEAREST = 0.2;
+/** From this many radii in, the planet followed is drawn at its true size close up (blended over one radius). */
+const LIMB_FROM = 4;
+
+/** A planet's radius as drawn (its SIZE knob counted). */
+const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * (0.5 + 0.5 * num(values, 'size'));
+
+/** How near the wheel may take this visit: 0.2 for a sun, and for a planet as near as SKYLINE (nearer than 0.2). */
+export function zoomLeast(state: StarState, visit: Visit, values: Values): number {
+  if (visit.planet < 0) return ZOOM_NEAREST;
+  const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+  const unit = visitDistance(state, visit, values, room) / visit.zoom;
+  return Math.min(ZOOM_NEAREST, (SKYLINE * radiusOf(state, visit, values)) / Math.max(1e-6, unit));
+}
+
 /** How far into the PULL-BACK a visit is, 0 (at ZOOM_SYSTEM or nearer) to 1 (three times as far out and on). */
 const pulledBack = (visit: Visit | null): number => (visit === null || visit.planet >= 0 || visit.zoom <= ZOOM_SYSTEM ? 0 : Math.min(1, Math.log(visit.zoom / ZOOM_SYSTEM) / Math.log(3)));
 
@@ -678,6 +702,39 @@ function bareSpot(w: number, h: number, solids: readonly Box[]): typeof spot {
 }
 
 const aimAt: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** The camera's frame turned to look straight at a point: forward to it, right and up as near the camera's as can be. */
+const face = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+function facingFrame(camera: Camera, x: number, y: number, z: number): void {
+  let [fx, fy, fz] = [x - camera.x, y - camera.y, z - camera.z];
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  [fx, fy, fz] = [fx / fl, fy / fl, fz / fl];
+  const rf = camera.rx * fx + camera.ry * fy + camera.rz * fz;
+  let [rx, ry, rz] = [camera.rx - fx * rf, camera.ry - fy * rf, camera.rz - fz * rf];
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  [rx, ry, rz] = [rx / rl, ry / rl, rz / rl];
+  const uf = camera.ux * fx + camera.uy * fy + camera.uz * fz;
+  const ur = camera.ux * rx + camera.uy * ry + camera.uz * rz;
+  const [ux, uy, uz] = [camera.ux - fx * uf - rx * ur, camera.uy - fy * uf - ry * ur, camera.uz - fz * uf - rz * ur];
+  const ul = Math.hypot(ux, uy, uz) || 1;
+  Object.assign(face, { rx, ry, rz, ux: ux / ul, uy: uy / ul, uz: uz / ul, fx, fy, fz });
+}
+
+/** Nearer than this (and behind) nothing is placed on the screen, even by `projectNear`. */
+const NEAR_LEAST = 1e-3;
+/**
+ * As `project`, but also nearer than NEAR_PLANE: for the planet followed, which SKYLINE brings closer than that when it is a
+ * small one (before, the smallest vanished at the nearest zoom). Only what is behind the camera, or at it, is left unplaced.
+ */
+function projectNear(camera: Camera, x: number, y: number, z: number, w: number, h: number, out: Projected): Projected {
+  project(camera, x, y, z, w, h, out);
+  if (out.depth >= NEAR_PLANE || out.depth <= NEAR_LEAST) return out;
+  const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
+  const scale = camera.focal / out.depth;
+  out.sx = w / 2 + (dx * camera.rx + dy * camera.ry + dz * camera.rz) * scale;
+  out.sy = h / 2 - (dx * camera.ux + dy * camera.uy + dz * camera.uz) * scale;
+  return out;
+}
 
 /** Sets off for a system (and, from inside one, a planet of it or its sun), from wherever the camera is now. */
 /** The atlas as it was kept: those systems are marked (when it arrives, which may be a moment after the start). */
@@ -896,7 +953,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       return;
     case 'zoom-in':
     case 'zoom-out':
-      if (visit !== null) visit.zoom = Math.max(0.2, Math.min(zoomMost(state, visit, values), visit.zoom * (action === 'zoom-in' ? 0.82 : 1.22)));
+      if (visit !== null) visit.zoom = Math.max(zoomLeast(state, visit, values), Math.min(zoomMost(state, visit, values), visit.zoom * (action === 'zoom-in' ? 0.82 : 1.22)));
       return;
     case 'wheel-in':
     case 'wheel-out':
@@ -945,7 +1002,13 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     bare.y += (spotNow.y - bare.y) * 0.06;
     bare.r += (spotNow.r - bare.r) * 0.06;
   }
-  const distance = visitDistance(state, visit, values, bare.r);
+  // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
+  const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
+  const distance = Math.max(visitDistance(state, visit, values, bare.r), SKYLINE * radius);
+  // Nearer than SKY_FROM radii the view tips up as it comes: at SKYLINE the planet's edge lies a third of the way down the
+  // bare patch (its middle far below the screen, `limb` cells down from that edge: the true size of a ball seen this close).
+  const near = radius > 0 ? Math.min(1, Math.max(0, (SKY_FROM - distance / radius) / (SKY_FROM - SKYLINE))) : 0;
+  const limb = near > 0 ? camera.focal / Math.sqrt(Math.max(1e-4, (distance / radius) ** 2 - 1)) : 0;
   // Where the orbit puts the camera: out from the target, against the way it looks.
   const cos = Math.cos(visit.pitch);
   const fx = Math.sin(visit.yaw) * cos;
@@ -967,10 +1030,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.pitch = from.pitch + (lookPitch - from.pitch) * facing;
   aimCamera(camera);
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
-  const [wantX, wantY] = [state.w / 2 + (bare.x - state.w / 2) * facing, state.h / 2 + (bare.y - state.h / 2) * facing];
+  const [wantX, wantY] = [state.w / 2 + (bare.x - state.w / 2) * facing, state.h / 2 + (bare.y - state.h / 2 + near * (limb - bare.r / 3)) * facing];
   for (let n = 0; n < 2 && facing > 0; n += 1) {
-    project(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
-    if (aimAt.depth <= NEAR_PLANE) break;
+    projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
+    if (aimAt.depth <= NEAR_LEAST) break;
     camera.yaw += Math.atan((aimAt.sx - wantX) / camera.focal);
     camera.pitch = Math.max(-1.5, Math.min(1.5, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
     aimCamera(camera);
@@ -1341,7 +1404,7 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
     if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked);
     else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1]);
-    else visit.zoom = Math.max(0.2, visit.zoom * 0.82);
+    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom * 0.82);
     return;
   }
   // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
@@ -1545,6 +1608,8 @@ const scratch = {
   /** Close up (`./closeup.ts`): stripes on a big planet (0: patches instead), their tilt, and which one it is for its own turn. */
   bands: new Uint8Array(MOST_DRAWN),
   tilt: new Float32Array(MOST_DRAWN),
+  air: new Float32Array(MOST_DRAWN),
+  cap: new Float32Array(MOST_DRAWN),
   which: new Int32Array(MOST_DRAWN),
   system: new Int32Array(MOST_DRAWN),
   wx: new Float32Array(MOST_DRAWN),
@@ -1808,6 +1873,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let bodiesInView = 0;
   const s = scratch;
   const visiting = state.visit === null ? -1 : state.visit.system;
+  const followedPlanet = state.visit === null ? -1 : state.visit.planet;
   // The PULL-BACK's bracket round the sun followed (NEVER LOST): where that sun is on the screen, NaN while it is not drawn.
   const bracket = pulledBack(state.visit);
   let bracketX = Number.NaN;
@@ -1953,9 +2019,16 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       }
       placeOnOrbit(planet, state.t, at);
       const px = bx + at.x, py = by + at.y, pz = bz + at.z;
-      project(camera, px, py, pz, w, h, where);
-      if (where.depth < NEAR_PLANE || where.depth > farSys || drawn >= MOST_DRAWN) continue;
-      const rad = (planet.radius * size * focal) / where.depth;
+      // The planet followed is placed however near it is (SKYLINE brings a small one nearer than NEAR_PLANE).
+      const followed = k === visiting && p === followedPlanet;
+      if (followed) projectNear(camera, px, py, pz, w, h, where);
+      else project(camera, px, py, pz, w, h, where);
+      if ((followed ? where.depth <= NEAR_LEAST : where.depth < NEAR_PLANE) || where.depth > farSys || drawn >= MOST_DRAWN) continue;
+      let rad = (planet.radius * size * focal) / where.depth;
+      // SKYLINE: close up, the true size of a ball seen this near (bigger than its depth says), blended in from LIMB_FROM
+      // radii away, so farther out it is drawn as it always was.
+      const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size) : Infinity;
+      if (away < LIMB_FROM) rad += (focal / Math.sqrt(Math.max(1e-4, away * away - 1)) - rad) * Math.min(1, LIMB_FROM - away);
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
       if (near && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
       if (k === visiting && p < MOST_PICKED) {
@@ -1974,13 +2047,27 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.rad[drawn] = rad;
       s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
       s.night[drawn] = mix(black, col, 0.22 * fade);
-      s.lx[drawn] = (tx * camera.rx + ty * camera.ry + tz * camera.rz) / length;
-      s.ly[drawn] = -(tx * camera.ux + ty * camera.uy + tz * camera.uz) / length;
-      s.lz[drawn] = (tx * camera.fx + ty * camera.fy + tz * camera.fz) / length;
+      if (away < LIMB_FROM) {
+        // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
+        // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.
+        facingFrame(camera, px, py, pz);
+        s.lx[drawn] = (tx * face.rx + ty * face.ry + tz * face.rz) / length;
+        s.ly[drawn] = -(tx * face.ux + ty * face.uy + tz * face.uz) / length;
+        s.lz[drawn] = (tx * face.fx + ty * face.fy + tz * face.fz) / length;
+        // And only the cap of it nearer than its horizon can be seen (from `away` radii, an angle of acos(1 / away) from the
+        // middle of the cap to its edge), blended in like its size.
+        s.cap[drawn] = Math.PI / 2 + (Math.acos(1 / Math.max(1, away)) - Math.PI / 2) * Math.min(1, LIMB_FROM - away);
+      } else {
+        s.lx[drawn] = (tx * camera.rx + ty * camera.ry + tz * camera.rz) / length;
+        s.ly[drawn] = -(tx * camera.ux + ty * camera.uy + tz * camera.uz) / length;
+        s.lz[drawn] = (tx * camera.fx + ty * camera.fy + tz * camera.fz) / length;
+        s.cap[drawn] = Math.PI / 2;
+      }
       s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
       s.which[drawn] = k * 16 + p + 1;
       s.bands[drawn] = planet.radius > 0.36 ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
       s.tilt[drawn] = (((planet.tone * 53.3) % 1) - 0.5) * 0.9;
+      s.air[drawn] = airOf(planet.radius, planet.tone);
       s.system[drawn] = k;
       s.wx[drawn] = px;
       s.wy[drawn] = py;
@@ -2118,7 +2205,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
     const ring = s.ring[n];
     if (ring >= 0) drawRing(pixels, state, n, ring, size, true);
-    if (s.kind[n] === 1 && s.rad[n] > CLOSE.planet) bandedDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white);
+    if (s.kind[n] === 1 && s.rad[n] > CLOSE.planet) bandedDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
     else litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
     if (ring >= 0) drawRing(pixels, state, n, ring, size, false);
   }

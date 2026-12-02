@@ -792,6 +792,46 @@ far stars as well as suns. `Temp/prove-star-to-click.cjs` breaks it five ways (n
 doing nothing, the wheel jumping nearer in, the wheel not jumping from the PULL-BACK, the empty-sky click in the PULL-BACK doing
 nothing) and each is caught.
 
+### R1201-40 push 3, SKYLINE and ATMOSPHERES (2026-12-02)
+Luke, 2026-12-01: "for the starfield, make it so that zooming with lods is much cooler with a slighly rippling or bouncing
+affect and an eye adjusting affect, make it so planets have atmospheres and you can zoom up real close this is where the lods
+take most affect, they load in ripples kind of/". This push is the second half of that sentence; push 4 is the ripple, the
+bounce and the eye adjusting.
+
+**His answers (2026-12-02, through the coordinator):** to "how close can you zoom on a planet?": "Skyline (Recommended)"; to
+"how thick should planet atmospheres look?": "Thin, thicker on giants (Recommended)".
+
+**What you see now** (`sim.ts`: `SKYLINE`, `zoomLeast()`, `LIMB_FROM`, `projectNear()`, `facingFrame()`; `closeup.ts`:
+`airOf()`, `bandedDisc(..., air, cap)`):
+- **Following a planet, the wheel goes past the old nearest zoom (0.2)** and stops when the camera is 1.1 of the planet's radii
+  from its middle. On the way in the view tips up, so the planet's curved edge ends a third of the way down the screen with space
+  above and the planet filling everything below, like standing just over its horizon. Rolling back out undoes it. A sun still
+  stops at 0.2. A window closing (more bare desk to fit into) never takes the camera inside the planet.
+- **Close up it is drawn at its true size**: from four radii in, the planet is drawn as big as a ball that near really looks,
+  blended in so nothing jumps; farther out it is drawn as it always was. Small planets no longer vanish when you come very close.
+- **Lit as what you really see**: close up only the cap of the ball nearer than its horizon is visible (from 1.1 radii, about
+  25 degrees of it), and it is lit as that cap, facing its sun. So when it is day under you the ground is lit and the air glows
+  along the skyline; at night the ground is dark and so is the skyline, unless the sun is just under the horizon.
+- **Atmospheres**: giants (radius over 0.5) have the thickest air (3 to 5% of the radius, the bigger the thicker), the middling
+  banded planets thinner (1.7%), the small rocky ones a hairline (0.8%) or none at all (about half of them). Drawn only once it
+  is at least three quarters of a cell thick on the screen, so a planet seen from afar looks as it did. Where drawn: a rim
+  against space on the side toward the sun, in three stepped shades of the planet's own colour paled, dithered only where it
+  fades out; a lit haze just inside the edge on the sunny side; a thin, dim twilight band where day turns to night. The rim only
+  lands on empty sky, so stars behind it show through.
+- **Unchanged:** no settings row, no saved setting; the bracket round the sun stays small (Luke, 2026-12-02: "Keep it small
+  (Recommended)").
+
+**Proof** (`Temp/check-starfieldplus-skyline.cjs`, called from `Temp/check-starfieldplus.cjs` as 5k): a big planet rolled all
+the way in passes 0.2, stops 1.1 radii out, reaches past the screen's edges with its edge a third of the way down, fills the
+bottom row and leaves the top row mostly space; a sun stops at 0.2; with a window gone the camera stays outside; a small planet
+SKYLINE close is drawn and fills the lower screen; ten big planets at SKYLINE: every one whose sun is up over its skyline has its
+air glowing there, every one whose sun is down a dark skyline, day under the camera lights the ground, night darkens it; the air's
+thickness by size; the rim on the sunny side only, three shades, the haze, the twilight band, nothing black added, air thinner
+than a cell not drawn, stars behind the rim kept. `Temp/prove-p3.cjs` breaks it eleven ways (the wheel stopping at 0.2, no
+floor on the camera distance, no tip, the near plane clipping, no true size, the rim on the night side, air however thin, every
+small planet with air, lit in the tipped camera frame, lit as half the ball, no twilight band) and each is caught. Pictures:
+`Temp/p3-look.cjs` (a giant, a middling and a small planet at zoom 1, 0.2, half way and SKYLINE, and a giant in daylight).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

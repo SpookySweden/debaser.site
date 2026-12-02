@@ -2581,6 +2581,9 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 5k. SKYLINE and ATMOSPHERES (R1201-40 push 3): Temp/check-starfieldplus-skyline.cjs */
+require('./check-starfieldplus-skyline.cjs')({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT });
+
 /* ------------------------------------------------------------------ 5j. THE FAR STAGES (R1201-11): Temp/check-starfieldplus-stages.cjs */
 require('./check-starfieldplus-stages.cjs')({ assert, ST, U, SG, engine, palette, W, H, envOf, fresh, picture, vals, lit, close, timed });
 
@@ -2601,5 +2604,6 @@ console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 do
 console.log('  flybys    : (STARFIELDPLUS-3 step 3) FLY-BYS 0 is the rush of step 2 dot for dot, the knob, far more systems passed close, beside not through, the slingshot, backwards too, STEER wins, a warp jump carries straight on, DRIFT untouched');
 console.log('  dustlight : (STARFIELDPLUS-3 step 4) DUST LIGHT 0 is step 3 dot for dot, the knob, the dust near a sun takes its colour (more at 100), none in the dark between, no dust streak through the middle (drawn every step or every 3rd), the cost');
 console.log('  afterglow : (STARFIELDPLUS-3 step 5) AFTERGLOW 0 is step 4 dot for dot in motion (four sequences of drawings), the knob, what moves glows on (more at 100), never darker, the same fade however often it is drawn, a faint glow goes sooner than a bright one, back to bare, off at once, a gap or a new size starts afresh, the cost');
+console.log('  skyline   : (R1201-40 push 3) a planet rolled in past the old nearest zoom to SKYLINE radii, its edge across the top third, past the screen below, a sun still stops at 0.2, never inside when a window goes, a small planet still drawn close; air thicker on giants, none on half the small, a rim on the sunny side in three shades, haze, twilight, too thin is not drawn, the stars behind show through');
 console.log('  stages    : (R1201-11) lit to 4000 where it stopped at 1100, no pop from step to step, WHOLE dot for dot, HALO, SPARK, DISTANT STAR, a twinkle running and none in the still frame, nothing kept by AFTERGLOW, the cost; older pinned pictures held with the stages off');
 console.log('  engine    : picture, ORBITS, SYSTEMS, PLANETS, FAR STARS, COLOURS, planets move, DRIFT, TIME, warp jump, long runs');
