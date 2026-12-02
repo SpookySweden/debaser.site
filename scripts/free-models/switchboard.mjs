@@ -101,21 +101,24 @@ const isEnvName = (path) => /(^|[\\/])(\.env($|\.)|[^\\/]*\.env$)/i.test(path) &
 /**
  * What of a diff a review may see: filler.mjs's mayGoOut (program code; no SQL, fixtures or mocks), and no drive scripts,
  * which name accounts. Plus (the coordinator, 2026-12-02) the code every lane relies on: .claude/hooks, the scripts in
- * .claude/skills and Temp/check-*. Of those, one that names a test account or signs in, like a drive script, is left out
- * by its text (`namesAccounts`), whatever it is called.
+ * .claude/skills and Temp/check-*. Of those, a live check (the word "live" in its name) and one whose text names a test
+ * account or signs in (`namesAccounts`), like a drive script, are left out.
  */
 const reviewable = (path) =>
   /^(app\/|scripts\/|extension\/|engine\/|\.claude\/(hooks|skills)\/|Temp\/check-[^/]*$)/.test(path) &&
   /\.(ts|tsx|js|mjs|cjs)$/.test(path) &&
   !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
-  !/^scripts\/drive-/.test(path);
-/** A .claude or Temp script whose whole text, at either end of the range, names a test account or signs in. */
-const namesAccounts = (top, ends, path) =>
-  /^(\.claude|Temp)\//.test(path) &&
-  ends.some((end) => {
-    const out = git(top, ['show', '--no-textconv', `${end}:${path}`]);
-    return out.status === 0 && /TEST[ _-]?ACCOUNT|signInWithPassword|\bpassword\b/i.test(out.stdout);
-  });
+  !/^scripts\/drive-/.test(path) &&
+  !/^Temp\/check-([^/]*-)?live[-.]/.test(path);
+/**
+ * A .claude or Temp script whose whole text, at either end of the range, names a test account or signs in. One that
+ * cannot be read at either end counts as naming them: it stays home.
+ */
+const namesAccounts = (top, ends, path) => {
+  if (!/^(\.claude|Temp)\//.test(path)) return false;
+  const texts = ends.map((end) => git(top, ['show', '--no-textconv', `${end}:${path}`])).filter((out) => out.status === 0);
+  return texts.length === 0 || texts.some((out) => /TEST[ _-]?(ACCOUNT|USER)|signInWith|\bpassword\b/i.test(out.stdout));
+};
 
 /**
  * What a review would send (R1201-17): `target` is a plan file Claude wrote (.md or .txt), or a commit or range of this
