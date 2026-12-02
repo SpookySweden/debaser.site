@@ -7,7 +7,9 @@
  * only through the debugger with `userGesture: false`, so B stays untouched until a step says otherwise. Each tab has its own
  * "touched" state, as two devices do.
  *
- *   node scripts/drive-device-wake.cjs --base http://localhost:3341 [--only file|server|bar|youtube|allowed|gap|kept|lining]
+ *   node scripts/drive-device-wake.cjs --base http://localhost:3341 [--only file|server|bar|youtube|allowed|gap|kept|lining|reload]
+ *
+ * `--only reload` (R1202-06): B reloads, its room open and then folded, while A plays: A and the room never pause, B follows.
  *
  * `--only gap` (not in the plain run: it takes minutes) reads how far apart the two play, once a second for a minute.
  *
@@ -415,6 +417,68 @@ async function roomKind(browser, kind, errors) {
   }
 }
 
+/**
+ * R1202-06 (`--only reload`): another device of yours is playing the room while this page reloads. This one follows it and nothing
+ * is paused: not A, not the room's record, not this page once it has heard who is in the room. Both with the room window open and
+ * folded ([ _ ]). R1201-45 made a reloaded page that is ALONE in its room wait paused; this is the other half of that decision.
+ */
+async function reloadKind(browser, errors) {
+  for (const folded of [false, true]) {
+    const label = folded ? 'reload (room folded)' : 'reload (room open)';
+    console.log(`\n== ${label.toUpperCase()}: B reloads while A plays`);
+    const context = await newContext(browser);
+    const shape = shapes.file;
+    try {
+      const a = await openA(context, '/files?kind=video', errors);
+      const ra = readerOf(a);
+      await pressPlayInFiles(a);
+      if (!(await until(ra, 'file', true, 60000))) throw new Error('A never played the first file');
+      const b = await openB(context, '/files?kind=video', errors);
+      await b.page.mouse.click(5, 450);
+      await sleep(4000);
+      let now = await watch('B opened and touched', ra, b.run, 4, shape);
+      check(running.file(now.a) && running.file(now.b), `${label}: before the reload both play`, `A ${shape(now.a)} | B ${shape(now.b)}`);
+      if (folded) {
+        await b.page.locator('[data-dock-window="stream"] button[aria-label^="Fold"]').first().click({ timeout: 8000 });
+        await sleep(1500);
+        const min = await b.run(() => document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') ?? null);
+        check(min === 'true', `${label}: B's room is folded before the reload`, String(min));
+      }
+
+      // From the moment B starts loading again: A, the room's record and B, every 400 ms for 16 s.
+      const samples = [];
+      const reload = b.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
+      const start = Date.now();
+      while (Date.now() - start < 16000) {
+        const one = await look(ra);
+        const two = await look(b.run).catch(() => null);
+        samples.push({ t: ((Date.now() - start) / 1000).toFixed(1), a: one, b: two });
+        await sleep(400);
+      }
+      await reload;
+      const line = (s) => `${s.t}s A ${shape(s.a)} room ${s.a.room === null ? 'none' : s.a.room.playing ? 'playing' : 'PAUSED'} | B ${s.b === null ? 'loading' : shape(s.b)}`;
+      const aStopped = samples.filter((s) => !running.file(s.a));
+      const roomPaused = samples.filter((s) => s.a.room === null || !s.a.room.playing);
+      check(aStopped.length === 0, `${label}: A never stops while B reloads`, aStopped.slice(0, 3).map(line).join(' || '));
+      check(roomPaused.length === 0, `${label}: the room's record never goes paused`, roomPaused.slice(0, 3).map(line).join(' || '));
+      const last = samples[samples.length - 1];
+      const gap = last.b?.video && last.a.video ? Math.abs(last.b.video.time - last.a.video.time) : null;
+      check(last.b !== null && running.file(last.b), `${label}: B comes back following, running`, line(last));
+      check(gap !== null && gap < 3, `${label}: B runs near A's place (within 3 s)`, `gap ${gap} :: ${line(last)}`);
+      if (folded) {
+        const min = await b.run(() => document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') ?? null);
+        check(min === 'true', `${label}: B came back folded`, String(min));
+      }
+      if (aStopped.length > 0 || roomPaused.length > 0 || !running.file(last.b ?? { video: null })) {
+        console.log('    -- the samples');
+        for (const s of samples) console.log(`       ${line(s)}`);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 /** A second device whose film is slow to arrive says LINING UP, and stops saying it once it plays in step (--only lining). */
 async function liningKind(browser, errors) {
   console.log('\n== LINING UP: the second device gets its film late');
@@ -640,6 +704,12 @@ async function keptKind(browser, errors) {
       await barKind(browser, errors).catch((error) => {
         failed.push(`bar: ${error.message}`);
         console.log(`  FAIL  bar: ${error.stack}`);
+      });
+    }
+    if (ONLY === null || ONLY === 'reload') {
+      await reloadKind(browser, errors).catch((error) => {
+        failed.push(`reload: ${error.message}`);
+        console.log(`  FAIL  reload: ${error.stack}`);
       });
     }
     if (ONLY === null || ONLY === 'lining') {
