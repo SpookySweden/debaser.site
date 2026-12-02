@@ -5,7 +5,7 @@
  * (off until two presses on the SITES page), and what a tool the reader pressed there asks for (0.8.2). REAL PAGE (0.9.0): sends BROWSER's
  * own tab to a page, puts BROWSER's bar on it, and hands BROWSER the addresses and titles that tab went to; never a page's words.
  */
-import { findMedia, findWatchers, putLens } from './act.js';
+import { findMedia, findWatchers, putLens, showMachine } from './act.js';
 import { copySignIn, followOriginals, forgetLanding, frameLanded, guardOwnRequests, sweepCopies, takeCopies } from './signin.js';
 import { hearFromOff, hearLine, hearOnPress, wantsHearing } from './hear.js';
 import { handedOver, handOver, refusedTabWatch, settleTabWatch, startTabWatch, stopTabWatch, tabWatchOn, watched } from './tabwatch.js';
@@ -268,7 +268,7 @@ export function newer(one, other) {
 
 export async function openMachine(address) {
   const read = address === undefined ? null : readAddress(address);
-  await chrome.tabs.create({ url: chrome.runtime.getURL('machine.html') + (read === null ? '' : '#see=' + encodeURIComponent(read)) });
+  await showMachine(read === null ? '' : '#see=' + encodeURIComponent(read));
 }
 
 /**
@@ -710,7 +710,7 @@ function fromSite(message, sender, answer) {
       .then((kept) => answer({ see: 'settings', settings: settingsFrom(kept.settings) ?? { lens: 'standard', wear: true } }));
     return true;
   } else if (message.see === 'sites') {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('machine.html') + '#sites' });
+    void showMachine('#sites').catch(() => undefined);
     answer({ ok: true });
   } else if (message.see === 'keep') {
     // OWN WEB's switch for OWN EYE's pages: read, or switched OFF. Never on from here: that is two presses on the SITES page.

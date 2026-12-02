@@ -10,6 +10,7 @@
  */
 import { takeCopies } from './signin.js';
 import { unnamedSites } from './sites.js';
+import { showMachine } from './act.js';
 
 export const READ = 'read';
 const SITE = 'youtube.com';
@@ -264,7 +265,7 @@ export async function readYouTubeLists() {
   // Its own press only: leave kept apart for something else (MEDIA IN ORDINARY TABS' *.youtube.com) never reads the lists.
   const apart = (await unnamedSites())[SITE];
   if (!(await mayReadYouTube()) || (apart !== undefined && !(apart.for ?? []).includes(READ))) {
-    await chrome.tabs.create({ url: chrome.runtime.getURL('machine.html#youtube') }).catch(() => undefined);
+    await showMachine('#youtube').catch(() => undefined);
     return { see: 'youtube-lists', ok: false, why: 'leave' };
   }
   const [watchLater, history] = await Promise.all([readPage(PAGES.watchLater), readPage(PAGES.history)]);

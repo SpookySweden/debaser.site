@@ -12,7 +12,9 @@
  *   T7  REMOVE on the SITES page sets a site aside (not shown, not copied, no trip); [ ADD ] under SET ASIDE brings it back, no box;
  *   T8  [ TAKE IT BACK ]: a site never added is back behind ADD and its copies go; a site added by name still shows; [ ALLOW EVERY SITE ]
  *       turns it on again with no box;
- *   F   a browser that withholds the leave (site access "on click"): the SITES page says so and offers the one key that asks;
+ *   T9  (0.9.8, R1201-39) SITES from debaser.site, pressed twice, and the panel's machine key bring the one open SEEING MACHINE tab forward,
+ *       loaded afresh at the part asked for; an open first-run page counts; never a second tab;
+ *   F  a browser that withholds the leave (site access "on click"): the SITES page says so and offers the one key that asks;
  *   U   a profile with 0.9.6 updated to this folder's version: still enabled, every site held, no box, no first-run page.
  *
  *   node scripts/drive-see-everysite.cjs
@@ -25,6 +27,7 @@
  *   node scripts/drive-see-everysite.cjs --mutant again     the first-run page on an update too (must FAIL)
  *   node scripts/drive-see-everysite.cjs --mutant frame     frame.js still on a set-aside site (must FAIL)
  *   node scripts/drive-see-everysite.cjs --mutant media     MEDIA IN ORDINARY TABS still on a set-aside site (must FAIL)
+ *   node scripts/drive-see-everysite.cjs --mutant pile      a new SEEING MACHINE tab at every press, as before R1201-39 (must FAIL)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -77,6 +80,7 @@ function prepare(into, ref) {
     };
     // The partition is a site: the pretend BROWSER page's is machinesite.test.
     if (file === 'signin.js') mutate('export const PARTITION = { topLevelSite: SITE };', "export const PARTITION = { topLevelSite: 'https://machinesite.test' };");
+    if (file === 'act.js' && mutant === 'pile') mutate('  if (found !== undefined) {\n', '  if (false) {\n');
     if (file === 'tabwatch.js' && mutant === 'media') mutate('  const aside = await asideSites();\n  const granted', '  const aside = [];\n  const granted');
     if (file === 'sites.js' && mutant === 'never') mutate('export function neverFramed(address) {\n', 'export function neverFramed(address) {\n  return false;\n');
     if (file === 'sites.js' && mutant === 'aside') mutate("  if ((await keptList('aside')).includes(site)) return false;\n", '');
@@ -212,7 +216,7 @@ function prepare(into, ref) {
     console.log('\nT7: REMOVE sets a site aside; ADD under SET ASIDE brings it back');
     await say({ see: 'signin', address: SHOP });
     await worker.evaluate(() => chrome.storage.local.set({ named: ['shoptrial.test'] }));
-    const machine = await context.newPage();
+    let machine = await context.newPage();
     await machine.goto(`chrome-extension://${id}/machine.html`);
     const sites = async () => {
       await machine.locator('#sites').click();
@@ -254,6 +258,42 @@ function prepare(into, ref) {
     await machine.waitForFunction(() => document.querySelector('#every span')?.textContent.startsWith('EVERY SITE: ON FROM INSTALL'), null, { timeout: 8000 });
     ok((await say({ see: 'has', address: OTHER }))?.on === true, '[ ALLOW EVERY SITE ]: every site again, with no box');
 
+    if (fs.readFileSync(path.join(extension, 'act.js'), 'utf8').includes('export async function showMachine(')) {
+      console.log('\nT9: one SEEING MACHINE tab, brought forward at every press (R1201-39)');
+      const ours = () => context.pages().filter((each) => /^chrome-extension:\/\/[a-p]+\/(machine|welcome)\.html/.test(each.url()));
+      // Settled: as many of the machine's tabs as `count`, the first at an address ending `end`, loaded afresh (no mark left) and drawn.
+      const settled = async (count, end) => {
+        const until = Date.now() + 8000;
+        while (Date.now() < until) {
+          const [first] = ours();
+          if (ours().length === count && first.url().replace(/\?n=\d+/, '').endsWith(end) && (await first.evaluate(() => window.mark === undefined && document.querySelector('#every, #sites') !== null).catch(() => false))) return first;
+          await page.waitForTimeout(150);
+        }
+        return null;
+      };
+      ok(ours().length === 1, 'one machine tab open before the presses');
+      await machine.evaluate(() => { window.mark = 1; });
+      await say({ see: 'sites' });
+      let shown = await settled(1, '/machine.html#sites');
+      ok(shown === machine && (await machine.waitForSelector('#every', { timeout: 6000 }).catch(() => null)) !== null, `SITES from debaser.site brings the open tab forward at its SITES page, no second tab (${ours().map((each) => each.url().split('/').pop())})`);
+      await machine.evaluate(() => { window.mark = 1; });
+      await say({ see: 'sites' });
+      shown = await settled(1, '/machine.html#sites');
+      ok(shown === machine, `pressed again: the same tab, at SITES afresh (${ours().map((each) => each.url().split('/').pop())})`);
+      await machine.evaluate(() => { window.mark = 1; });
+      await machine.evaluate(() => chrome.runtime.sendMessage({ see: 'machine' }));
+      shown = await settled(1, '/machine.html');
+      ok(shown === machine, `the panel's machine key: the same tab again (${ours().map((each) => each.url().split('/').pop())})`);
+      const first = await context.newPage();
+      await first.goto(`chrome-extension://${id}/welcome.html`);
+      await machine.close();
+      await say({ see: 'sites' });
+      shown = await settled(1, '/machine.html#sites');
+      ok(shown === first, `an open first-run page counts: it becomes the SITES page, no new tab (${ours().map((each) => each.url().split('/').pop())})`);
+      machine = shown ?? (await context.newPage());
+      if (shown === null) await machine.goto(`chrome-extension://${id}/machine.html#sites`);
+    }
+
     console.log('\nF: a browser that withholds the leave');
     const access = async (hostAccess) => {
       const settings = await context.newPage();
@@ -262,12 +302,12 @@ function prepare(into, ref) {
       await settings.close();
     };
     await access('ON_CLICK');
-    await machine.reload();
+    await machine.goto(`chrome-extension://${id}/machine.html`); // the plain page: SITES opened by the key below, not by a #sites
     await sites();
     const line = await machine.locator('#every').innerText();
     ok(line.includes('EVERY SITE: NOT ALLOWED IN THIS BROWSER (ITS SITE ACCESS SETTING)') && line.includes('[ ALLOW EVERY SITE ]'), `the SITES page says so, with the one key that asks (${line.replace(/\s+/g, ' ')})`);
     await access('ON_ALL_SITES');
-    await machine.reload();
+    await machine.goto(`chrome-extension://${id}/machine.html`);
     await sites();
     ok((await machine.locator('#every').innerText()).includes('EVERY SITE: ON FROM INSTALL'), 'given back in the browser\'s setting: on again by itself');
     await context.close();

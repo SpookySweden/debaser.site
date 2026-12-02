@@ -168,7 +168,8 @@ const pageOf = (data, loggedIn, account) =>
     const before = counted();
     const none = await say({ see: 'youtube-lists' });
     ok(none?.ok === false && none.why === 'leave', `the site is told the extension may not read youtube.com (${JSON.stringify(none)})`);
-    const opened = await waitFor(async () => context.pages().find((each) => each.url().endsWith('machine.html#youtube')));
+    // (0.9.8, R1201-39) The one machine tab: an open first-run page becomes it, at a fresh ?n=.
+    const opened = await waitFor(async () => context.pages().find((each) => /machine\.html(\?n=\d+)?#youtube$/.test(each.url())));
     ok(opened !== null && counted() === before + 1, 'the SITES page opened at its YouTube row');
     await opened.waitForSelector('#youtube', { timeout: 10000 });
     ok(/YOUTUBE\.COM: NOT READ/.test(await opened.locator('#youtube').innerText()) && /\[ LET IT READ YOUTUBE\.COM \]/.test(await opened.locator('#youtube').innerText()), 'it says not read, with the key');

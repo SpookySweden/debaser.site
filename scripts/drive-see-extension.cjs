@@ -153,7 +153,14 @@ const STORY = `<title>Shop</title><nav>menu</nav><article><h1>The shop</h1>${'<p
     await say({ see: 'newest', version: manifest.version });
     await page.waitForTimeout(200);
     ok((await worker.evaluate(() => chrome.action.getBadgeText({}))) === '', 'and stops when there is not');
-    const [sitesPage] = await Promise.all([context.waitForEvent('page'), say({ see: 'sites' })]);
+    // (0.9.8, R1201-39) The one machine tab: the first-run page still open becomes the SITES page, so no new tab need come.
+    await say({ see: 'sites' });
+    let sitesPage;
+    for (let i = 0; i < 40 && sitesPage === undefined; i += 1) {
+      sitesPage = context.pages().find((each) => /machine\.html(\?n=\d+)?#sites$/.test(each.url()));
+      if (sitesPage === undefined) await page.waitForTimeout(250);
+    }
+    ok(sitesPage !== undefined && sitesPage !== page, `SITES opens the machine's page at its SITES part (${context.pages().map((each) => each.url().split('/').pop()).join(', ')})`);
     await sitesPage.waitForTimeout(1200);
     ok(/shoptrial\.test/.test(await sitesPage.locator('#beside').innerText()), 'its sites are listed in its own page, not told to the site');
     await sitesPage.close();

@@ -34,6 +34,27 @@ export const toRoom = (address, title) => chrome.tabs.create({ url: `${SITE}/bro
 /** The same page through the server's eye, signed out. */
 export const toServerEye = (address) => chrome.tabs.create({ url: `${SITE}/browser#see=${encodeURIComponent(address)}` });
 
+/**
+ * (R1201-39) The machine's own page at `part` (#sites, #youtube, #see=...): a SEEING MACHINE tab already open (the machine or its first-run
+ * page) is brought forward and put there, so presses over days never pile up tabs; a new tab only when none is open. The extension's own
+ * open pages are found by `runtime.getContexts`, which needs no permission; a browser without it opens a new tab, as before.
+ */
+export async function showMachine(part = '') {
+  const url = chrome.runtime.getURL('machine.html') + part;
+  const ours = ['machine.html', 'welcome.html'].map((page) => chrome.runtime.getURL(page));
+  const open = typeof chrome.runtime.getContexts === 'function' ? await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []) : [];
+  const found = open.find((each) => each.tabId >= 0 && ours.some((page) => (each.documentUrl ?? '').split(/[?#]/)[0] === page));
+  if (found !== undefined) {
+    // The machine reads its #part as it loads, so the tab loads afresh (a new ?n; a #part alone would not load it again; measured).
+    const put = await chrome.tabs.update(found.tabId, { url: `${chrome.runtime.getURL('machine.html')}?n=${Date.now()}${part}`, active: true }).catch(() => null);
+    if (put !== null) {
+      if (found.windowId >= 0) await chrome.windows.update(found.windowId, { focused: true }).catch(() => undefined);
+      return;
+    }
+  }
+  await chrome.tabs.create({ url });
+}
+
 export const LENSES = [
   ['standard', 'STANDARD'],
   ['reader', 'READER'],

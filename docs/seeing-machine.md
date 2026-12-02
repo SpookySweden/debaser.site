@@ -321,6 +321,9 @@ everybody (SIGN-IN COPY included, on until switched off). What changed with it:
 - **The first-run page** (`welcome.html`): opened once on a first install, never on an update; the two lines and the SIGN-IN COPY switch.
   Where the browser withholds the leave, its first line says so instead. Only ↻ on the extensions page (or a store update) makes an update:
   a cold start on new files in an unpacked folder fires no install event at all (measured in the drive's U).
+- **One SEEING MACHINE tab** (0.9.8, R1201-39): SITES from debaser.site, the panel's machine key and YOUR YOUTUBE without leave all go
+  through `showMachine` (act.js): an open machine or first-run tab, found by `runtime.getContexts` (no permission), is brought forward and
+  loaded afresh at the part asked for; a new tab only when none is open, or in a browser without getContexts. Drive: everysite T9, mutant `pile`.
 - Drive: `scripts/drive-see-everysite.cjs`.
 
 ## ALLOW EVERY SITE, and what the frame rule does to a page's headers (extension 0.8.1)

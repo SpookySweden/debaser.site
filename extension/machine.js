@@ -13,6 +13,8 @@ const frame = at('page');
 let address = null;
 let lens = (await settings()).lens;
 let beside = null;
+// (0.9.8) Which opening of the part beside is the latest: an earlier one still under way draws nothing more.
+let opening = 0;
 
 const say = (words, fault = false) => {
   at('status').textContent = words;
@@ -143,6 +145,8 @@ async function wearLens() {
 }
 
 async function open(which) {
+  const turn = ++opening;
+  const stale = () => turn !== opening;
   beside = which;
   for (const id of ['media', 'watchers', 'sites']) at(id).setAttribute('aria-expanded', String(which === id));
   at('beside').hidden = which === null;
@@ -150,6 +154,7 @@ async function open(which) {
   const into = at('beside');
   if (which === 'sites') {
     const sites = await allowedSites();
+    if (stale()) return;
     list(into, sites.map((site) => ({ words: site, keys: [['REMOVE', async () => {
       // Its sign-in copies go first, while the browser still lets the extension reach that site's cookies.
       await chrome.runtime.sendMessage({ see: 'uncopy', site });
@@ -309,6 +314,7 @@ async function open(which) {
         }),
       );
     }
+    if (stale()) return;
     into.prepend(all, cost, kept, copy, watch, reading);
     // SET ASIDE (0.9.7): a site REMOVE took off is never shown, framed, copied or followed, even with EVERY SITE on, until ADD here.
     const aside = await asideSites();
@@ -321,6 +327,7 @@ async function open(which) {
         if (await addByName([site])) await chrome.runtime.sendMessage({ see: 'rules' });
         await open('sites');
       }, KEY_WORDS.add]] })), '');
+      if (stale()) return;
       into.append(asideHeading, asideList);
     }
     // Sign-ins, each a whole company's sites in one press; and IMPORT, the sites this browser has been to.
@@ -345,13 +352,22 @@ async function open(which) {
     importing.title = 'Lists the sites this browser has been to in the last 30 days, by name only, each ticked, so you can add them all in one press instead of one at a time. Your browser asks leave to read its history; it is read once, here, given back at once, and nothing of it leaves this page.';
     importing.addEventListener('click', () => void importSites(offers));
     offers.append(document.createElement('br'), importing);
+    if (stale()) return;
     into.append(offers);
     return;
   }
   const where = await target();
+  if (stale()) return;
   if (where === null) return list(into, [], 'NOTHING SHOWN.');
-  if (which === 'media') list(into, ((await findMedia(where).catch(() => null)) ?? []).map(({ address: media, title }) => ({ words: title, small: media, keys: [['TO THE ROOM ↗', () => toRoom(media, title), KEY_WORDS.toRoom]] })), 'NOTHING FOUND.');
-  else list(into, ((await findWatchers(where).catch(() => null)) ?? []).map(({ host, count }) => ({ words: host, small: String(count) })), 'NOBODY.');
+  if (which === 'media') {
+    const found = (await findMedia(where).catch(() => null)) ?? [];
+    if (stale()) return;
+    list(into, found.map(({ address: media, title }) => ({ words: title, small: media, keys: [['TO THE ROOM ↗', () => toRoom(media, title), KEY_WORDS.toRoom]] })), 'NOTHING FOUND.');
+    return;
+  }
+  const watching = (await findWatchers(where).catch(() => null)) ?? [];
+  if (stale()) return;
+  list(into, watching.map(({ host, count }) => ({ words: host, small: String(count) })), 'NOBODY.');
 }
 
 /**
