@@ -20,6 +20,7 @@ import {
   SHARD_ROWS,
   SHARDS_PATCH,
   type RuneDraft,
+  type RunePage,
   type RunePath,
   type Step,
 } from '../lib/leaguebot/runes/rune-page';
@@ -31,8 +32,13 @@ import LeagueIcon from './LeagueIcon';
 const SHELF = runePagesKey(LEAGUEBOT_DATA_SOURCE);
 const ROW_WORDS = ['KEYSTONE', 'ROW 1', 'ROW 2', 'ROW 3'];
 
-export default function LeagueRunePages({ paths }: { paths: RunePath[] }) {
-  const [pages, setPages] = useState(() => savedPages(browserStorage(), SHELF));
+/** `onPages` (R1201-38): told the kept pages each time they change, so the planner's RUNES IN THE STATS keys follow. */
+export default function LeagueRunePages({ paths, onPages }: { paths: RunePath[]; onPages?: (pages: RunePage[]) => void }) {
+  const [pages, setShelf] = useState(() => savedPages(browserStorage(), SHELF));
+  const setPages = (next: RunePage[]) => {
+    setShelf(next);
+    onPages?.(next);
+  };
   const [draft, setDraft] = useState<RuneDraft>(emptyDraft);
   const [said, setSaid] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);

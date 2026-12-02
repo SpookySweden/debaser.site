@@ -6,14 +6,20 @@
  * Pure: no fetching, no React, nothing remembered (that is `build-store.ts`).
  */
 
-import { PANEL_NOTE, statPanel, type ItemStatKey, type StatRow } from './champion-stats';
+import { PANEL_NOTE, statPanel, sumItemStats, type ItemStatKey, type RuneAdds, type StatRow } from './champion-stats';
 import type { ItemEntry, StaticData } from './static-data';
 import type { ReviewFrame } from './review-types';
 import { BAG, median } from './timescale';
-import { MINUTE_MAX } from './usual-minute';
+import { MINUTE_MAX, START_MINUTE } from './usual-minute';
+import type { RunePage } from './runes/rune-page';
+import { adaptiveIsAp, cleanSteps, runeLayer, type RuneLayer, type RuneSettings } from './runes/rune-stats';
 
-/** `minute` is the planner's GAME MINUTE (R1202-01); a build kept before it had one reads as START_MINUTE. */
-export type Build = { name: string; championId: number; level: number; items: number[]; minute?: number };
+/**
+ * `minute` is the planner's GAME MINUTE (R1202-01); a build kept before it had one reads as START_MINUTE. `runePage`,
+ * `runesOn` and `runeSteps` are R1201-38's RUNES IN THE STATS: the saved rune page counted, whether it is counted, and
+ * the steps set by hand for the runes that vary (none set is NONE).
+ */
+export type Build = { name: string; championId: number; level: number; items: number[]; minute?: number; runePage?: string; runesOn?: boolean; runeSteps?: Record<number, number> };
 
 export const BUILD_NAME_MAX = 30;
 export const LEVEL_MAX = 18;
@@ -24,14 +30,39 @@ const whole = (value: unknown): value is number => typeof value === 'number' && 
 /** A build read back through one door (this browser's storage): anything that isn't a whole build is nothing. */
 export function cleanBuild(value: unknown): Build | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, championId, level, items, minute } = value as Record<string, unknown>;
+  const { name, championId, level, items, minute, runePage, runesOn, runeSteps } = value as Record<string, unknown>;
   if (typeof name !== 'string' || !whole(championId) || championId <= 0 || !whole(level) || !Array.isArray(items)) return null;
   const clean: number[] = [];
   for (const id of items) if (whole(id) && id > 0 && !clean.includes(id) && clean.length < BAG) clean.push(id);
   const build: Build = { name: name.replace(/\s+/g, ' ').trim().slice(0, BUILD_NAME_MAX), championId, level: Math.min(LEVEL_MAX, Math.max(1, level)), items: clean };
   // GAME MINUTE (R1202-01): kept when it is a whole minute; anything else is left off, and reads as the start minute.
   if (whole(minute)) build.minute = Math.min(MINUTE_MAX, Math.max(0, minute));
+  // RUNES IN THE STATS (R1201-38): a page id is a short string; the steps are whole numbers by rune id.
+  if (typeof runePage === 'string' && runePage.length > 0 && runePage.length <= 64) build.runePage = runePage;
+  if (typeof runesOn === 'boolean') build.runesOn = runesOn;
+  const steps = cleanSteps(runeSteps);
+  if (Object.keys(steps).length > 0) build.runeSteps = steps;
   return build;
+}
+
+/**
+ * RUNES IN THE STATS (R1201-38): the layer for the page the build counts, or null when none is counted (no page picked,
+ * RUNES COUNTED: OFF, or the page was since removed). Adaptive Force follows the items, and the champion's lean on a tie.
+ */
+export function buildRunes(build: Build, data: StaticData, pages: RunePage[]): { page: RunePage; layer: RuneLayer } | null {
+  if (!build.runesOn || !build.runePage) return null;
+  const page = pages.find((p) => p.id === build.runePage);
+  if (!page) return null;
+  const champion = data.champions.get(build.championId);
+  const items = sumItemStats(build.items.map((id) => data.items.get(id)?.stats ?? {}));
+  const settings: RuneSettings = {
+    level: build.level,
+    minute: build.minute ?? START_MINUTE,
+    steps: build.runeSteps ?? {},
+    ranged: champion?.ranged ?? false,
+    adaptiveAp: adaptiveIsAp(items.ad ?? 0, items.ap ?? 0, champion?.leansAp ?? false),
+  };
+  return { page, layer: runeLayer(page, settings, data.runes) };
 }
 
 /**
@@ -90,7 +121,7 @@ export function buildGold(items: number[], data: StaticData): number {
 }
 
 /** The stat panel of a build, or null when Riot's file has no base stats for the champion. */
-export function buildPanel(build: Build, data: StaticData): StatRow[] | null {
+export function buildPanel(build: Build, data: StaticData, runes: RuneAdds = {}): StatRow[] | null {
   const champion = data.champions.get(build.championId);
   if (!champion?.stats) return null;
   return statPanel(
@@ -98,6 +129,7 @@ export function buildPanel(build: Build, data: StaticData): StatRow[] | null {
     build.level,
     build.items.map((id) => data.items.get(id)?.stats ?? {}),
     champion.usesMana,
+    runes,
   );
 }
 

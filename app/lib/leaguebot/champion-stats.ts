@@ -44,6 +44,15 @@ export type ItemStatKey =
   | 'armorPenPct';
 
 export const PANEL_NOTE = 'Worked out from level and items. No runes or temporary effects.';
+/** The note where runes are counted (R1201-38): the panel says the runes are in it, and they are marked FROM RUNES. */
+export const PANEL_NOTE_RUNES = 'Worked out from level, items and the runes counted (each marked FROM RUNES). No temporary effects.';
+
+/**
+ * What runes add (R1201-38, `runes/rune-stats.ts`): flat amounts, and `hpPct` / `armorPct` / `mrPct` as per cent of the
+ * whole. Kept here as a plain shape so the panel needs nothing from the runes' files; empty gives exactly the panel
+ * without runes.
+ */
+export type RuneAdds = Partial<Record<'ad' | 'ap' | 'hp' | 'hpPct' | 'armor' | 'mr' | 'armorPct' | 'mrPct' | 'asPct' | 'msFlat' | 'msPct' | 'haste' | 'mana', number>>;
 
 /** Riot's growth: what `perLevel` adds by level `level` (1 to 18). Level 1 adds nothing; level 18 adds 17 × perLevel. */
 export function growth(perLevel: number, level: number): number {
@@ -111,26 +120,29 @@ const round = (value: number, places = 0) => {
  * Attack speed: base × (1 + (growth + items' bonus) / 100), with the base as the growth ratio (Data Dragon doesn't publish
  * the ratio). Move speed: (base + flat) × (1 + per cent); the game's slow-down above 415 isn't applied.
  */
-export function statPanel(base: ChampionBaseStats, level: number, items: ItemStats[], usesMana: boolean): StatRow[] {
+export function statPanel(base: ChampionBaseStats, level: number, items: ItemStats[], usesMana: boolean, runes: RuneAdds = {}): StatRow[] {
   const it = sumItemStats(items);
+  const ru = (key: keyof RuneAdds) => runes[key] ?? 0;
   const rows: StatRow[] = [];
   const add = (key: string, label: string, value: number, text: string) => rows.push({ key, label, value, text });
-  const ad = base.attackdamage + growth(base.attackdamageperlevel, level) + (it.ad ?? 0);
+  const ad = base.attackdamage + growth(base.attackdamageperlevel, level) + (it.ad ?? 0) + ru('ad');
   add('ad', 'Attack damage', round(ad), String(round(ad)));
-  add('ap', 'Ability power', round(it.ap ?? 0), String(round(it.ap ?? 0)));
-  const hp = base.hp + growth(base.hpperlevel, level) + (it.hp ?? 0);
+  const ap = (it.ap ?? 0) + ru('ap');
+  add('ap', 'Ability power', round(ap), String(round(ap)));
+  const hp = (base.hp + growth(base.hpperlevel, level) + (it.hp ?? 0) + ru('hp')) * (1 + ru('hpPct') / 100);
   add('hp', 'Health', round(hp), String(round(hp)));
-  const armor = base.armor + growth(base.armorperlevel, level) + (it.armor ?? 0);
+  const armor = (base.armor + growth(base.armorperlevel, level) + (it.armor ?? 0) + ru('armor')) * (1 + ru('armorPct') / 100);
   add('armor', 'Armour', round(armor), String(round(armor)));
-  const mr = base.spellblock + growth(base.spellblockperlevel, level) + (it.mr ?? 0);
+  const mr = (base.spellblock + growth(base.spellblockperlevel, level) + (it.mr ?? 0) + ru('mr')) * (1 + ru('mrPct') / 100);
   add('mr', 'Magic resist', round(mr), String(round(mr)));
-  const as = base.attackspeed * (1 + (growth(base.attackspeedperlevel, level) + (it.asPct ?? 0)) / 100);
+  const as = base.attackspeed * (1 + (growth(base.attackspeedperlevel, level) + (it.asPct ?? 0) + ru('asPct')) / 100);
   add('as', 'Attack speed', round(as, 2), round(as, 2).toFixed(2));
-  const ms = (base.movespeed + (it.msFlat ?? 0)) * (1 + (it.msPct ?? 0) / 100);
+  const ms = (base.movespeed + (it.msFlat ?? 0) + ru('msFlat')) * (1 + ((it.msPct ?? 0) + ru('msPct')) / 100);
   add('ms', 'Move speed', round(ms), String(round(ms)));
-  add('haste', 'Ability haste', round(it.haste ?? 0), String(round(it.haste ?? 0)));
+  const haste = (it.haste ?? 0) + ru('haste');
+  add('haste', 'Ability haste', round(haste), String(round(haste)));
   if (usesMana) {
-    const mana = base.mp + growth(base.mpperlevel, level) + (it.mana ?? 0);
+    const mana = base.mp + growth(base.mpperlevel, level) + (it.mana ?? 0) + ru('mana');
     add('mana', 'Mana', round(mana), String(round(mana)));
   }
   if (it.critPct) add('crit', 'Crit chance', round(it.critPct), `${round(it.critPct)}%`);

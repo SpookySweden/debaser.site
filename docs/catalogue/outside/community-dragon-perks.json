@@ -1,0 +1,17 @@
+{
+  "id": "community-dragon-perks",
+  "name": "Community Dragon perks.json (rune and shard numbers)",
+  "kind": "feed",
+  "url": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/perks.json",
+  "what": "Every rune and shard with its long description and the numbers inside it, shards included, which Data Dragon's runesReforged leaves out.",
+  "licence": "unknown",
+  "maintenance": "Community-run copy of the game client's files; unofficial, can change without notice",
+  "stackFit": "plain fetch; no key, no install",
+  "status": "rejected",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1201-38, 2026-12-02. Not read: the coordinator's ruling keeps Community Dragon to Riot's pictures under the art.md exception, never data. Instead one hand-kept table (app/lib/leaguebot/runes/rune-numbers.ts) read from Data Dragon's own rune text for the patch written on it, and a live script (Temp/leaguebot-20-rune-patch-live.cjs) that fails when Data Dragon moves past it. The shards' numbers, which Data Dragon does not carry, stay as set out in 14.10 and say so on the page; this entry is where they would come from if the ruling changes. Licence: a community copy of Riot's game files, unclear; it would go to Luke before any use.",
+  "checked": "2026-12-02",
+  "licenceClass": "ask"
+}

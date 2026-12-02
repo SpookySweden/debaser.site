@@ -38,6 +38,10 @@
  *   4g. ITEM SETS (R1201-37), by keyboard alone: a set of blocks named, CORE chosen, two items found and put in, the
  *      same one refused in words, saved, applied to the planner; then on LIVE the set applied to the champion in the
  *      game and the planner opened with it;
+ *   4h. RUNES IN THE STATS on BUILD (R1201-38), by keyboard alone: a saved page counted (the note says so, each amount
+ *      names its rune, the rows it moved are marked *), Conqueror raised three stacks then FULL and no further, GAME
+ *      MINUTE at 60:00 gives Gathering Storm its 60-minute amount and table, OFF puts the panel back exactly as it was,
+ *      and the draft keeps the page, OFF and the stacks;
  *   5. with Community Dragon's icon folders refused: every word still there, the icon boxes empty, and nothing on the
  *      page has moved by a pixel;
  *   6. the bright look and the dark look at 1366x768 and 1920x1080 (shots with --shots), nothing scrolls sideways;
@@ -1131,6 +1135,51 @@ async function drive() {
     check((await plannerItems()) === 2 && (await page.locator('[data-chunk="build:plan"] [data-build-take-out]').first().isVisible()), 'Enter opens BUILD with the set in the planner');
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with ITEM SETS');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'build-sets-dark-1366.png'), fullPage: true });
+
+    console.log('4h. RUNES IN THE STATS on BUILD (R1201-38), by keyboard');
+    // A page with a stack rune (Conqueror), a time-based one (Gathering Storm), a two-state one (Absolute Focus), a
+    // listed one (Triumph) and the shards, kept the way RUNE PAGES keeps one. Riot's rune ids are game data, not a person.
+    const STATS_PAGE = { id: 'p9', name: 'Stats page', primary: 8000, keystone: 8010, minors: [9111, 9104, 8014], secondary: 8200, second: [8236, 8233], shards: [5008, 5008, 5001] };
+    await page.evaluate((kept) => {
+      const key = 'debaser.leaguebot.runepages.mock.v1';
+      const list = JSON.parse(localStorage.getItem(key) ?? '[]');
+      localStorage.setItem(key, JSON.stringify([...list.filter((p) => p.id !== kept.id), kept]));
+    }, STATS_PAGE);
+    await openPlayer(page);
+    await openTab(page, 'build', '[data-leaguebot-build]');
+    const panelText = () => oneLine('[data-build-panel]');
+    const runeRows = () => page.locator('[data-build-rune-row]').allInnerTexts();
+    const conquerorSaid = () => oneLine('[data-build-rune-steps="8010"] [data-build-rune-said]');
+    const plainPanel = await panelText();
+    check(/^WORKED OUT FROM LEVEL AND ITEMS\. NO RUNES/.test(await oneLine('[data-build-panel-note]')) && !/\*/.test(plainPanel), 'no page counted: the panel is from level and items, nothing marked');
+    check((await tabTo(page, '[data-build-rune-page="p9"]', 400)) > 0, 'Tab reaches the saved page’s key under RUNES IN THE STATS');
+    await page.keyboard.press('Enter');
+    const shards = (await runeRows()).filter((row) => / · ADAPTIVE FORCE SHARD$/.test(row));
+    check((await page.locator('[data-build-runes-counted]').count()) === 1 && /RUNES COUNTED/.test(await oneLine('[data-build-panel-note]')) && /\*/.test(await panelText()) && shards.length === 2, `Enter counts it: the note says so, the rows it moved are marked *, each amount names its rune ("${shards[0] ?? ''}")`);
+    check((await conquerorSaid()) === 'CONQUEROR STACKS 0 OF 12' && /RUNES COUNTED: ON/.test(await oneLine('[data-build-runes-on]')), `a stack rune begins at NONE: "${await conquerorSaid()}"`);
+    check((await tabTo(page, '[data-build-rune-more="8010"]', 20)) > 0, 'Tab reaches Conqueror’s [ + ]');
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Enter');
+    check((await conquerorSaid()) === 'CONQUEROR STACKS 3 OF 12' && (await runeRows()).some((row) => / · CONQUEROR$/.test(row)), `Enter three times: three stacks, and Conqueror’s amount is in the rows: "${await conquerorSaid()}"`);
+    check((await tabTo(page, '[data-build-rune-full="8010"]', 4)) > 0, 'Tab reaches [ FULL ]');
+    await page.keyboard.press('Enter');
+    check((await conquerorSaid()) === 'CONQUEROR STACKS 12 OF 12', `FULL goes to the end and no further: "${await conquerorSaid()}"`);
+    check((await backTo(page, '[data-build-minute-slider]', 120)) > 0, 'Shift+Tab goes back up to GAME MINUTE');
+    await page.keyboard.press('End');
+    await page.waitForTimeout(200);
+    const storm = (await runeRows()).find((row) => / · GATHERING STORM$/.test(row)) ?? '';
+    const stormTable = await oneLine('[data-build-rune-timed="8236"]');
+    check(/^\+(101 AD|168 AP) · GATHERING STORM$/.test(storm) && /10:00 .+ 20:00 .+ 30:00 .+ 40:00 /.test(stormTable), `GAME MINUTE at 60:00: Gathering Storm gives its 60-minute amount, and its table shows 10, 20, 30 and 40: "${storm}"`);
+    if (SHOTS) {
+      await page.locator('[data-build-runes]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'build-rune-stats-1366.png') });
+    }
+    check((await tabTo(page, '[data-build-runes-on]', 120)) > 0, 'Tab reaches [ RUNES COUNTED: ON ]');
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-build-runes-counted]').count()) === 0 && (await page.locator('[data-build-runes-off]').count()) === 1 && (await panelText()) === plainPanel, 'Enter switches it OFF: the panel is exactly as it was before the page was counted, and a line says so');
+    check(/RUNES COUNTED: OFF/.test(await oneLine('[data-build-runes-on]')) && (await page.evaluate(() => document.activeElement?.matches('[data-build-runes-on]') ?? false)), 'the key says OFF and the keyboard stays on it');
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.build.draft.v1') ?? 'null'));
+    check(kept?.runePage === 'p9' && kept?.runesOn === false && kept?.runeSteps?.['8010'] === 12, 'the planner’s draft keeps the page, OFF and the 12 stacks');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with RUNES IN THE STATS');
 
     console.log('5. the icon folders refused');
     const blocked = await browser.newContext({ viewport: { width: 1366, height: 768 } });

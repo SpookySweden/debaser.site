@@ -528,7 +528,7 @@ three ticked: "Keys, not typing (Recommended),One card first,Three numbered step
   with keys (`[ + ]` one step), sees the card move on to step 3, opens the steps in order and shows another
   champion's records by its key, by keyboard alone.
 
-## Runes in the stats (R1201-38; SPEC first, not built yet)
+## Runes in the stats (R1201-38; part A, BUILD, built; parts B, TIME, and C, LIVE, next, each its own push)
 LUKE, 2026-12-01: "find a way to in another step, have assumed runes for enemy combatants in live games, and to be able
 to consider runes in the timeline, own runes and the runes of other players champ timelines, find a way to get real
 rune selection data, and properly incorporate runes into the stats in the timeline and in the build planner, with it
@@ -584,6 +584,26 @@ ON once a page is picked; damage and healing runes are listed, not summed.
 
 **Settled by the coordinator (2026-12-01, not Luke):** the per-champion "most picked page" ask for LIVE's guesses, on
 the four conditions above, with the hand-kept common choice as its fallback.
+
+**Built, part A (BUILD), 2026-12-02**
+- The table (`runes/rune-numbers.ts`, `RUNE_NUMBERS_PATCH` 16.23.1) has a line for all 62 runes on Data Dragon's list,
+  read from Riot's own rune text for that patch: 47 give a number (flat, by level, by step, by a level reached or by
+  game minute), the rest are listed (damage, healing, gold) or NOT COUNTED with the reason ("Riot's text gives no
+  number this patch" for two). A rune on a saved page that the table lacks says "not in the table yet"; one Riot has
+  removed says "no longer in the game this patch".
+- The shards' numbers (`SHARD_NUMBERS`) are as set out in 14.10, the patch the shard list was last set out in: Data
+  Dragon does not list shards, and Community Dragon stays unread as data (the coordinator's ruling). The page says so
+  in words under the rows; the staleness script leaves the shards out.
+- What it looks like is as written above, with one change: the amounts are not a column in the panel but a marked list
+  right under it ("+22.3 AD · CONQUEROR"), and each stat the runes moved carries `*` in the panel. Adaptive Force goes
+  to AP (1 each) or AD (0.6 each) by the items, a tie going to the champion's lean. Percent health, armour and magic
+  resist are of the whole, runes and items included.
+- Kept in the planner's draft: the page counted, ON/OFF and every step (`build.ts`: `runePage`, `runesOn`,
+  `runeSteps`). Picking a page sets ON; the varying runes start at NONE; time-based runes follow GAME MINUTE.
+- Proof: `Temp/check-leaguebot-20-rune-stats.cjs` (7 sections; red first on five breaks: OFF still counting, a step
+  past its end, Gathering Storm a step early, the panel dropping the rune AD, the 3% of the base only); drive step 4h
+  on BUILD by keyboard alone; `Temp/leaguebot-20-rune-patch-live.cjs`, its own script and never in the suite (it asks
+  Data Dragon), FAILS when Data Dragon's patch is past the table's or a rune has no line (proven with an older copy).
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is

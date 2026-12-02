@@ -16,7 +16,15 @@ import type { ItemBook } from './timescale';
 export type Named = { name: string; icon: string };
 
 /** A champion: its Data Dragon alias, and its base stats and growth for TIME's stat panel (null when the file lacks them). */
-export type ChampionFacts = Named & { alias: string; stats: ChampionBaseStats | null; usesMana: boolean };
+export type ChampionFacts = Named & {
+  alias: string;
+  stats: ChampionBaseStats | null;
+  usesMana: boolean;
+  /** R1201-38: attacks from range (Riot's attack range over 300), for the runes that give a ranged champion less. */
+  ranged?: boolean;
+  /** R1201-38: Riot's own rating leans to magic over attack, which settles Adaptive Force when items give neither. */
+  leansAp?: boolean;
+};
 
 /**
  * An item. `completed`: a finished item worth naming in a build (nothing builds from it, 900 gold or more, not a
@@ -77,6 +85,8 @@ export function buildStaticData(patch: string, champion: Json, item: Json, summo
         icon: `${DDRAGON}/cdn/${patch}/img/champion/${image}`,
         stats: baseStats(entry.stats),
         usesMana: entry.partype === 'Mana',
+        ranged: Number((entry.stats as Json | undefined)?.attackrange ?? 0) > 300,
+        leansAp: Number((entry.info as Json | undefined)?.magic ?? 0) > Number((entry.info as Json | undefined)?.attack ?? 0),
       });
     }
   }

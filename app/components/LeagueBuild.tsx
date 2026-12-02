@@ -20,6 +20,7 @@ import {
   buildGold,
   buildHeadline,
   buildPanel,
+  buildRunes,
   buildText,
   BUILD_NAME_MAX,
   cleanBuild,
@@ -41,7 +42,12 @@ import {
   type GoldCurve,
 } from '../lib/leaguebot/build';
 import { BUILD_DRAFT_KEY, BUILD_START_LEVEL, BUILDS_KEPT, deleteBuild, saveBuild, savedBuilds } from '../lib/leaguebot/build-store';
-import { PANEL_NOTE, type ItemStatKey } from '../lib/leaguebot/champion-stats';
+import { PANEL_NOTE, PANEL_NOTE_RUNES, type ItemStatKey } from '../lib/leaguebot/champion-stats';
+import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
+import { RUNE_NUMBERS_PATCH, SHARD_NUMBERS_PATCH } from '../lib/leaguebot/runes/rune-numbers';
+import type { RunePage } from '../lib/leaguebot/runes/rune-page';
+import { runePagesKey, savedPages } from '../lib/leaguebot/runes/rune-store';
+import { stepAfter, type PanelAddKey } from '../lib/leaguebot/runes/rune-stats';
 import { lookUpTimeGames, lookUpTopPlayers } from '../lib/leaguebot/client';
 import { summarisePlayerChamp } from '../lib/leaguebot/player-champ';
 import type { RegionId } from '../lib/leaguebot/regions';
@@ -63,6 +69,8 @@ const DRAFT_KEY = BUILD_DRAFT_KEY;
 /** How many found items are listed before MORE. */
 const SHOWN = 8;
 const START_LEVEL = BUILD_START_LEVEL;
+/** Which rune amounts land in which panel row (R1201-38), so a row the runes changed is marked with *. */
+const RUNE_KEYS: Record<string, PanelAddKey[]> = { ad: ['ad'], ap: ['ap'], hp: ['hp', 'hpPct'], armor: ['armor', 'armorPct'], mr: ['mr', 'mrPct'], as: ['asPct'], ms: ['msFlat', 'msPct'], haste: ['haste'], mana: ['mana'] };
 
 const thousands = (value: number) => Math.round(value).toLocaleString('en-GB');
 
@@ -113,6 +121,8 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   const [sideA, setSideA] = useState('');
   const [sideB, setSideB] = useState<string | null>(null);
   const [worthId, setWorthId] = useState<number | null>(null);
+  // R1201-38: the rune pages kept in this browser (RUNE PAGES below tells this list when it changes).
+  const [runePages, setRunePages] = useState<RunePage[]>(() => savedPages(browserStorage(), runePagesKey(LEAGUEBOT_DATA_SOURCE)));
   const chunks = useChunks('build', who, [{ id: 'plan' }, { id: 'spikes' }, { id: 'versus', mark: String(saved.length) }, { id: 'worth' }, { id: 'runes' }, { id: 'sets' }], ['plan']);
   const book = useMemo(() => (data ? itemBook(data) : null), [data]);
   const rates = useMemo(() => (data ? statRates(data) : null), [data]);
@@ -298,7 +308,18 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   };
 
   const found = findItems(data, typed, stat === '' ? null : stat);
-  const panel = buildPanel(now, data);
+  // RUNES IN THE STATS (R1201-38): the page counted, as one more marked layer on the panel; OFF or no page gives the
+  // panel from level and items alone.
+  const counted = buildRunes(now, data, runePages);
+  const panel = buildPanel(now, data, counted?.layer.adds ?? {});
+  const pickPage = (pageId: string) => change({ ...now, runePage: pageId, runesOn: true });
+  const setStep = (runeId: number, max: number, press: 'less' | 'more' | 'none' | 'full') => {
+    const step = stepAfter(now.runeSteps?.[runeId] ?? 0, max, press);
+    const steps = { ...(now.runeSteps ?? {}) };
+    if (step === 0) delete steps[runeId];
+    else steps[runeId] = step;
+    change({ ...now, runeSteps: steps });
+  };
   const gold = buildGold(now.items, data);
   const myCurve = curve && curve.championId === now.championId ? curve : null;
   const finishes = myCurve ? finishMinutes(now.items, myCurve.curve, data) : [];
@@ -602,14 +623,161 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                     <dt>
                       <StatLabel label={row.label} />
                     </dt>
-                    <dd className="tabular-nums">{row.text}</dd>
+                    <dd className="tabular-nums">
+                      {row.text}
+                      {counted && (RUNE_KEYS[row.key] ?? []).some((key) => (counted.layer.adds[key] ?? 0) !== 0) ? '*' : ''}
+                    </dd>
                   </div>
                 ))}
               </dl>
             ) : (
               <p className="text-label text-ink">RIOT&apos;S FILE HAS NO BASE STATS FOR THIS CHAMPION, SO THERE IS NO PANEL.</p>
             )}
-            <p className="text-label text-ink">{PANEL_NOTE.toUpperCase()}</p>
+            <p className="text-label text-ink" data-build-panel-note>
+              {(counted ? PANEL_NOTE_RUNES : PANEL_NOTE).toUpperCase()}
+            </p>
+          </section>
+
+          {/* RUNES IN THE STATS (R1201-38; Luke: "properly incorporate runes into the stats ... clearly marked and
+              switchable"): a saved page counted as one marked layer; the runes that vary are set by hand, starting at
+              NONE; the time-based ones follow GAME MINUTE; a number that is not a stat is listed, never added. */}
+          <section aria-labelledby="lb-build-runes" className="space-y-1" data-build-runes>
+            <h4 id="lb-build-runes" className="text-label text-ink">
+              RUNES IN THE STATS
+            </h4>
+            {runePages.length === 0 ? (
+              <p className="text-label text-ink" data-build-runes-none>
+                NO RUNE PAGE IS SAVED IN THIS BROWSER YET. MAKE ONE IN RUNE PAGES BELOW, AND IT CAN BE COUNTED HERE.
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="The rune page counted in the stats">
+                <span className="text-label text-ink">PAGE:</span>
+                <button
+                  type="button"
+                  className={!counted && !now.runePage ? PLATE_PRESSED : PLATE}
+                  aria-pressed={!now.runePage}
+                  onClick={() => change({ ...now, runePage: undefined, runesOn: false })}
+                  data-build-rune-page="none"
+                  {...explain('Counts no rune page: the panel is from level and items alone.')}
+                >
+                  [ NO PAGE ]
+                </button>
+                {runePages.map((page) => (
+                  <button
+                    key={page.id}
+                    type="button"
+                    className={now.runePage === page.id ? PLATE_PRESSED : PLATE}
+                    aria-pressed={now.runePage === page.id}
+                    onClick={() => pickPage(page.id)}
+                    data-build-rune-page={page.id}
+                    {...explain(`Counts ${page.name} in the stats, each amount marked with its rune.`, 'RUNES COUNTED: OFF takes them out again without forgetting the page.')}
+                  >
+                    [ {page.name.toUpperCase()} ]
+                  </button>
+                ))}
+                {now.runePage && runePages.some((page) => page.id === now.runePage) ? (
+                  <button
+                    type="button"
+                    className={now.runesOn ? PLATE_PRESSED : PLATE}
+                    aria-pressed={!!now.runesOn}
+                    onClick={() => change({ ...now, runesOn: !now.runesOn })}
+                    data-build-runes-on
+                    {...explain(now.runesOn ? 'Takes the runes out of the panel: level and items only.' : 'Puts the page back into the panel, each amount marked with its rune.')}
+                  >
+                    [ RUNES COUNTED: {now.runesOn ? 'ON' : 'OFF'} ]
+                  </button>
+                ) : null}
+              </div>
+            )}
+            {now.runePage && !counted && runePages.some((page) => page.id === now.runePage) ? (
+              <p className="text-label text-ink" data-build-runes-off>
+                RUNES COUNTED: OFF, SO THE PANEL ABOVE IS FROM LEVEL AND ITEMS ONLY.
+              </p>
+            ) : null}
+            {counted ? (
+              <div className="space-y-1" data-build-runes-counted>
+                <p className="text-label text-ink">* FROM RUNES ({counted.page.name.toUpperCase()}), ALREADY IN THE PANEL ABOVE:</p>
+                {counted.layer.rows.length > 0 ? (
+                  <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2" data-build-rune-rows>
+                    {counted.layer.rows.map((row, at) => (
+                      <li key={`${row.id}-${row.key}-${at}`} className="text-label tabular-nums text-ink" data-build-rune-row={row.id}>
+                        {row.text}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-label text-ink" data-build-rune-rows-none>
+                    NOTHING YET: THE RUNES THAT VARY ARE AT NONE, AND NO OTHER RUNE ON THIS PAGE GIVES A STAT AT LEVEL {now.level}, {minute}:00.
+                  </p>
+                )}
+                {counted.layer.varying.length > 0 ? (
+                  <ul className="space-y-1" aria-label="Runes that vary, set by hand">
+                    {counted.layer.varying.map((rune) => (
+                      <li key={rune.id} className="flex flex-wrap items-center gap-1 text-label text-ink" data-build-rune-steps={rune.id}>
+                        <span className="tabular-nums" data-build-rune-said>
+                          {rune.said}
+                        </span>
+                        {rune.max === 1 ? (
+                          <button
+                            type="button"
+                            className={rune.step === 1 ? PLATE_PRESSED : PLATE}
+                            aria-pressed={rune.step === 1}
+                            onClick={() => setStep(rune.id, 1, rune.step === 1 ? 'none' : 'full')}
+                            data-build-rune-switch={rune.id}
+                            {...explain(`Switches ${rune.rune} between its two states; its amounts follow.`)}
+                          >
+                            [ SWITCH ]
+                          </button>
+                        ) : (
+                          <>
+                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'less')} data-build-rune-less={rune.id} {...explain(`One step less of ${rune.rune}.`, 'Never below NONE.')}>
+                              [ - ]
+                            </button>
+                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'more')} data-build-rune-more={rune.id} {...explain(`One step more of ${rune.rune}.`, `Never past ${rune.max}.`)}>
+                              [ + ]
+                            </button>
+                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'none')} data-build-rune-none={rune.id} {...explain(`${rune.rune} back to none.`)}>
+                              [ NONE ]
+                            </button>
+                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'full')} data-build-rune-full={rune.id} {...explain(`${rune.rune} all the way, ${rune.max} of ${rune.max}.`)}>
+                              [ FULL ]
+                            </button>
+                          </>
+                        )}
+                        {rune.beyond ? <span>({rune.beyond})</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {counted.layer.timed.map((rune) => (
+                  <p key={rune.id} className="text-label tabular-nums text-ink" data-build-rune-timed={rune.id}>
+                    {rune.rune.toUpperCase()} BY GAME MINUTE (FOLLOWS GAME MINUTE ABOVE): {rune.at.map((at) => `${at.minute}:00 ${at.text}`).join(' · ')}
+                    {rune.note ? `; ${rune.note.toUpperCase()}` : ''}
+                  </p>
+                ))}
+                {counted.layer.listed.length > 0 ? (
+                  <div data-build-rune-listed>
+                    <p className="text-label text-ink">NOT ADDED TO A STAT (DAMAGE, HEALING AND THE LIKE), AT LEVEL {now.level}:</p>
+                    <ul>
+                      {counted.layer.listed.map((rune) => (
+                        <li key={rune.id} className="text-label text-ink">
+                          {rune.rune.toUpperCase()}: {rune.text}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {counted.layer.uncounted.length > 0 ? (
+                  <p className="text-label text-ink" data-build-rune-uncounted>
+                    NOT COUNTED: {counted.layer.uncounted.map((rune) => `${rune.rune.toUpperCase()} (${rune.why})`).join(' · ')}
+                  </p>
+                ) : null}
+                <p className="text-label text-ink" data-build-rune-patch>
+                  RUNE NUMBERS READ FROM RIOT&apos;S OWN TEXT FOR PATCH {RUNE_NUMBERS_PATCH}; SHARD NUMBERS AS SET OUT IN {SHARD_NUMBERS_PATCH}.
+                  {data.patch !== RUNE_NUMBERS_PATCH ? ` RIOT IS NOW ON ${data.patch}, SO A FEW MAY HAVE MOVED.` : ''}
+                </p>
+              </div>
+            ) : null}
           </section>
 
           <section aria-labelledby="lb-build-keep" className="space-y-1" data-build-keep>
@@ -795,7 +963,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
       </Chunk>
 
       <Chunk tab="build" id="runes" title="RUNE PAGES" note="made, named and saved like in the game, in this browser only" chunks={chunks}>
-        <LeagueRunePages paths={data.runePaths} />
+        <LeagueRunePages paths={data.runePaths} onPages={setRunePages} />
       </Chunk>
 
       <Chunk tab="build" id="sets" title="ITEM SETS" note="blocks like the game's, or six items; applied to the planner here or from LIVE" chunks={chunks}>
