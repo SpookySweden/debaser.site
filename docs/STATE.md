@@ -118,9 +118,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
-  Speed: judged on the gaming PC (check-starfieldplus, green); the SERVER figures in the SPEC were taken under load and are
-  for reference only. Next: push 2 A STAR TO CLICK (the coordinator asks Luke whether the bracket, about 8 px, should grow),
-  then R1201-40 pushes 3-4 (wait on his three answers), then steps 3-6.
+  Step 2 A STAR TO CLICK is live (61041c75, 2026-12-02): a far coloured star clicked flies to that system; in a visit another
+  star clicked is flown to; the star followed, clicked out in the PULL-BACK, flies back down to it; the wheel jumps to a far
+  star only from the open sky or the PULL-BACK. Speed: judged on the gaming PC (check-starfieldplus, green); the SERVER
+  figures in the SPEC were taken under load and are for reference only. Next: R1201-40 pushes 3-4 (wait on his three
+  answers and the bracket size, about 8 px), then steps 3-6.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
@@ -473,6 +475,10 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   window is three columns, and the KNOWN SHORT list is empty: 21/0 in NIGROSINE, and every window's title line whole (31-33px)
   under MARMALADE NECTARINE and TIGERBREAD CRUMB. Still red in those two themes: PREFERENCES (the worn theme's family rows
   open: 751 of 654 at 1366 in CRUMB). Fixed inside R1201-34, which makes CRUMB everyone's starting look.
+- The whole suite on the gaming PC, 2026-12-02 (61041c75): 335/337, only `check-hidden-accounts` red; `check-build-trace` not
+  judged there (green in verify:clean's fresh build). The PC ignored server-only.json in a full run (until TOOLING's split is
+  in), so five server-only checks (app-install, auth-at-once, modules, signup-confirm, topbar-word) passed against its old
+  build of 2026-12-01 19:54Z: those passes do not count (TOOLING re-runs them on SERVER against a fresh build).
 - The whole suite on the gaming PC, 2026-12-02 (9f999a98): 334/337. Red: `check-hidden-accounts` (on purpose) and
   `check-remote-eye` (ENOENT making `I:\DEBASER\sessions\remote`: the PC has no I: drive; passes where I: exists); not
   judged: `check-build-trace` (stale build there; green in verify:clean's fresh build of the same commit).
