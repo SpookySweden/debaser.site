@@ -225,10 +225,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   you and kept in this browser). Said plainly: the notebook's list holding still has no drive step, only the static
   check; and what 16 shows at the moment of the press (the state it holds then) is checked by the drive only, not by
   a static check. Known, left as is (the coordinator's word): COMPARE's own status line and LeagueTwoPlayers' status
-  headline both show beside each other. Next, built and checked locally, not driven or pushed yet: R1201-36 RUNE PAGES and R1201-37 ITEM
-  SETS on BUILD (sets also applied from LIVE), R1201-35 IMPROVE made friendlier (keys, not typing; one card first;
-  three numbered steps); R1201-38's SPEC (runes in the stats) is written; then 15, and 12 last (its new route waits
-  for the coordinator's word).
+  headline both show beside each other. R1201-35, -36 and -37 are live (2026-12-02, a8315aa0; drive 253 passed on
+  mock data, keyboard only): BUILD has RUNE PAGES (made, named, saved, copied and removed like the game's, up to 20 in
+  this browser) and ITEM SETS (the game's blocks or six items; applied to the planner from BUILD, and from LIVE to the
+  champion in the game); IMPROVE has no typing or lists left, ONE THING first, three numbered steps and a step card
+  always directly under ONE THING. Known: at 1366x768 that step card starts 136 px below the window's bottom on first
+  open, because the shared player header fills the top (the coordinator asks Luke about a shorter header). R1201-38's
+  SPEC (runes in the stats) is written, not built; R1202-01 (YOUR USUAL by level, time and gold) is scouted; then 15,
+  and 12 last (its new route waits for the coordinator's word).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
