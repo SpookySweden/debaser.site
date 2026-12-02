@@ -48,7 +48,7 @@ export type RuneLine = {
   steps?: Steps;
   /** Stats from a level on (Transcendence): the highest level reached counts. */
   levels?: { level: number; gives: Gain[] }[];
-  /** Time-based: from a game minute on. `table` is Gathering Storm's own: [minute, AP, AD]; beyond its last line it adds each ten minutes as Riot's does. */
+  /** Time-based: from a game minute on. `table` is Gathering Storm's own: [minute, AP, AD]; its last line is minute 60, where GAME MINUTE stops (MINUTE_MAX), so nothing past it is needed. */
   minute?: { from: number; gives: Gain[]; note?: string } | { table: [number, number, number][] };
   /** A number that is not a stat: `text` is said as it stands, with `[a-b]` worked out at the planner's level. */
   listed?: string;
