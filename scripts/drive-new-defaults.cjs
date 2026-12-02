@@ -11,7 +11,8 @@
  *   4. PREFERENCES at 1366 x 768 in the look: fits the screen, scrolls inside, nothing cut off, Tab reaches every control.
  *   5. 390 wide: no sideways scroll.
  *   6. FRAMES (--frames): frames a second and the main thread's busy share at 1366 and 1920, for today's pair (NIGROSINE,
- *      ORIGINAL, FLUID), the new look with STARFIELDPLUS as it comes, and the new look with Luke's POP numbers.
+ *      ORIGINAL, FLUID), the new look with STARFIELDPLUS as it comes, and the new look with Luke's POP numbers, and those two under ORIGINAL (what the glass
+ *      itself costs).
  *
  *   node scripts/drive-new-defaults.cjs [--only fresh,old,two,fit,phone,frames] [--frames]
  *       starts its own mock dev server (every data source mock, sign-in mock, Supabase address empty) and stops it after,
@@ -344,6 +345,9 @@ async function frames(browser) {
     ['today (NIGROSINE, ORIGINAL, FLUID)', { [KEYS.theme]: 'dark', [KEYS.constitution]: 'original', [KEYS.backdrop]: 'fluid' }],
     ['new look, STARFIELDPLUS as it comes', {}],
     ['new look, STARFIELDPLUS with POP', { 'debaser.site.backdrop.starfieldplus.v1': JSON.stringify(POP) }],
+    // The same two under ORIGINAL, so what the glass itself costs is read apart from what STARFIELDPLUS and POP cost.
+    ['as it comes, but ORIGINAL', { [KEYS.constitution]: 'original' }],
+    ['with POP, but ORIGINAL', { [KEYS.constitution]: 'original', 'debaser.site.backdrop.starfieldplus.v1': JSON.stringify(POP) }],
   ];
   const rows = [];
   for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
