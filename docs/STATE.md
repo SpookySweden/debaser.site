@@ -170,8 +170,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   forwards to its QUEUE tab; the phone's art slots are watched. Then FROM YOUR BROWSING in the phone feed (after
   MEDIA's R1201-19, being built), ROOMS (step 6); the install file (step 7) waits for Luke.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
-  has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
-  GLASS, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
+  has a CONSTITUTION row above THEME with eight materials (ORIGINAL, pixel-for-pixel the old look; LIQUID GLASS, the starting
+  one since R1201-34, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
   halo on glass alone, R1201-13 live a3139bff, not on a document being edited (the lore editor), R1201-09 live 158f4d05; DITHERED; BEVEL; PHOSPHOR; BLUEPRINT; RISOGRAPH; SOFT PLASTIC), every theme and
   background on each, read for contrast across all 8 x 19 (`npm run contrast -- --constitution all`); `/specimen` has a
   CONSTITUTIONS section to try one on. The eight are keys in two columns with one small live preview under them, in the
@@ -181,6 +181,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   choice (`docs/theming.md`). BEVEL, RISOGRAPH and SOFT PLASTIC were made to read as their own look at a glance
   (R1201-06, live ed5357c0). LIQUID GLASS's clearness is Luke's "Clear per theme" (2026-12-01); the halo is the
   coordinator's reversible default (one rule in `constitution.css`).
+- THE STARTING LOOK (R1201-34, live 71264160, 2026-12-02; `docs/theming.md` "The starting look"): Luke's "default them for all
+  users", "The look only", "Everyone once". A visitor with nothing chosen sees TIGERBREAD CRUMB, LIQUID GLASS and STARFIELDPLUS
+  (ORIGINAL where a browser can't wear glass); the theme, material and background keys and their account names moved, so every
+  browser and account lands on it once and can choose again. Top-bar words under glass: Luke's "(a) Words adjust" (2026-12-02),
+  each module's colour worked out against the glass at its worst (`app/lib/ui/glass.ts`), 4.5:1 in all 19 themes at first paint
+  and live (check-topbar-word). The starting POP for STARFIELDPLUS (Luke's "(A) Bigger dots") is STARFIELD's half.
 - FORUM ACTIVITY (R1130-62, live 4b551846 + e8fe04d, 2026-12-01; `SPEC-forum-v3.md` M-answers): a fourth board tab
   `[ ACTIVITY ]` holds the MADE rows and every item's own COMMENTS ON thread; FEED is only posts people wrote (a post
   FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
@@ -477,8 +483,8 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
 - `scripts/drive-settings-sheet.cjs` (a drive, not in the runner's list): since R1201-10 (live 5f93f83, 2026-12-01) [ THEME ]
   and the meters sit on each settings window's title line (STARFIELDPLUS as numbers only, THEME atop its first column), every
   window is three columns, and the KNOWN SHORT list is empty: 21/0 in NIGROSINE, and every window's title line whole (31-33px)
-  under MARMALADE NECTARINE and TIGERBREAD CRUMB. Still red in those two themes: PREFERENCES (the worn theme's family rows
-  open: 751 of 654 at 1366 in CRUMB). Fixed inside R1201-34, which makes CRUMB everyone's starting look.
+  under MARMALADE NECTARINE and TIGERBREAD CRUMB. PREFERENCES in those two themes (the worn theme's family rows open: was 751
+  of 654 at 1366 in CRUMB) fits since R1201-34 (live 71264160): frame 81-656, bar at 674, Tab 45/45.
 - The whole suite on the gaming PC, 2026-12-02 (61041c75): 335/337, only `check-hidden-accounts` red; `check-build-trace` not
   judged there (green in verify:clean's fresh build). The PC ignored server-only.json in a full run (until TOOLING's split is
   in), so five server-only checks (app-install, auth-at-once, modules, signup-confirm, topbar-word) passed against its old
