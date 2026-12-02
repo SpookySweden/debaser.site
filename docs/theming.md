@@ -24,6 +24,11 @@ Known limit (accepted): a tab left open from before still knows only the old nam
 person one fresh browser signing in later shows the starting look instead of their new choice. No old look ever comes back.
 Proof: `Temp/check-new-defaults.cjs`, `scripts/drive-new-defaults.cjs`.
 
+**Top-bar words on glass.** Under LIQUID GLASS the band is see-through, so a module's colour (the page you're on, the hover
+colours, the swatches MODULOS offers) is worked out against the glass at its worst, not the solid bar: `glassBar`/`glassBars` in
+`app/lib/ui/glass.ts`, which copies each theme's fill and the sheen from `app/theme/constitution.css` (change a fill in both;
+`Temp/check-constitution.cjs` fails if they differ). Solid-bar colours are unchanged. Proof: `Temp/check-topbar-word.cjs`.
+
 ## Change a colour
 - **A dye in both themes** (say Royal Blue): edit it in `DYES` at the top of `themes.ts`. Not quite
   everywhere: `app/lib/profile/name-colours.ts` keeps its own copy of the swatch for people's chosen name
