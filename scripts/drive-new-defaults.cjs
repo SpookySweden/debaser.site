@@ -13,16 +13,53 @@
  *   6. FRAMES (--frames): frames a second and the main thread's busy share at 1366 and 1920, for today's pair (NIGROSINE,
  *      ORIGINAL, FLUID), the new look with STARFIELDPLUS as it comes, and the new look with Luke's POP numbers.
  *
- *   node scripts/drive-new-defaults.cjs --base http://localhost:<port> [--only fresh|old|two|fit|phone|frames] [--frames]
+ *   node scripts/drive-new-defaults.cjs [--only fresh|old|two|fit|phone|frames] [--frames]
+ *       starts its own mock dev server (every data source mock, sign-in mock, Supabase address empty) and stops it after,
+ *       so heavy-step can send it to a worker
+ *   node scripts/drive-new-defaults.cjs --base http://localhost:<port> ...   a mock dev server already up
  */
 const { chromium } = require('playwright-core');
+const { spawn, spawnSync } = require('node:child_process');
 const { mkdirSync, writeFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { join, resolve } = require('node:path');
 const { findChrome } = require('./browser.cjs');
 
+const ROOT = resolve(__dirname, '..');
+const PORT = 3352;
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const BASE = opt('--base', 'http://localhost:3341');
+const OWN_SERVER = !args.includes('--base');
+const BASE = opt('--base', `http://localhost:${PORT}`);
+
+/** Every data-source switch the app reads, set to mock, with the Supabase address and key empty (Next keeps an empty name). */
+function mockEnv() {
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+  // The app's switches on 2026-12-02 (a new one left out falls back to mock anyway with no Supabase address).
+  const switches = 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS';
+  for (const name of switches.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
+  return env;
+}
+
+/** Its own `next dev` on PORT, ready once /forum answers (the first compile is slow). */
+async function startServer() {
+  const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: 'ignore', windowsHide: true });
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    try {
+      if ((await fetch(`${BASE}/forum`)).ok) return server;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((done) => setTimeout(done, 2000));
+  }
+  stopServer(server);
+  throw new Error(`its own dev server never answered on ${BASE}`);
+}
+
+function stopServer(server) {
+  if (server === null || server.pid === undefined) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+  else server.kill();
+}
 const OUT = opt('--out', join('Temp', 'browse', 'new-defaults'));
 const ONLY = opt('--only', null);
 const FRAMES = args.includes('--frames') || ONLY === 'frames';
@@ -320,6 +357,7 @@ async function frames(browser) {
 }
 
 (async () => {
+  const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
   try {
     if (ONLY === null || ONLY === 'fresh') await fresh(browser);
@@ -330,6 +368,7 @@ async function frames(browser) {
     if (FRAMES) await frames(browser);
   } finally {
     await browser.close();
+    stopServer(server);
   }
   check(live === 0, 'nothing reached a live host', `${live} asked`);
   console.log(`DRIVE NEW DEFAULTS: ${passed} passed, ${failed} failed`);
