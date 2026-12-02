@@ -276,6 +276,13 @@ anyway. `--server` binds only such a wrapper: a single movable step (`npm run ve
 in a wrapper that holds just it, still goes to a worker; `node scripts/verify-clean.cjs <sha>` is not recognised as movable
 and runs on SERVER (2026-12-01). A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
 steps could have moved. The files as they were: `archive\heavy-step.before-split-swap.cjs`, `archive\remote-lane.before-split-swap.cjs`.
+**The full-run split (live 2026-12-02 ~06:40Z, lane ac8d1df, Luke's yes):** a bare `npm run checks` now splits the same
+way: the checks on `server-only.json`, the ones the lane's scan flags, and group B run on SERVER by `--names`, and the rest
+run on the gaming PC as `checks --skip-names ...`. Until then a full run went whole to the PC, so the SERVER-only checks
+there tested its old build. If the PC's runner can't take `--skip-names` with `checks` (its probe lacks
+`skipNamesChecks`), the run goes whole to it as before, never whole on SERVER. Undo: in the lane folder,
+`git restore --source=HEAD~1 -- heavy-step.cjs remote-lane.cjs` plus a commit; on the PC,
+`run-job-many.before-fullsplit.cjs` back over `run-job-many.cjs`.
 **The wrapper guard (P1, live 2026-12-01 16:50:55Z):** the rule above is now enforced when you ask, in the first second,
 before any queue. A wrapper (`bash -c "..."`, or a `.sh` file of any length, with or without arguments) whose commands run
 `npm run verify`, `verify:clean`, `checks:changed`, `typecheck` or a project-wide `tsc` (`--noEmit`, `-p`, bare; also
