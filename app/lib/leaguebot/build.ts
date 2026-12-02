@@ -10,8 +10,10 @@ import { PANEL_NOTE, statPanel, type ItemStatKey, type StatRow } from './champio
 import type { ItemEntry, StaticData } from './static-data';
 import type { ReviewFrame } from './review-types';
 import { BAG, median } from './timescale';
+import { MINUTE_MAX } from './usual-minute';
 
-export type Build = { name: string; championId: number; level: number; items: number[] };
+/** `minute` is the planner's GAME MINUTE (R1202-01); a build kept before it had one reads as START_MINUTE. */
+export type Build = { name: string; championId: number; level: number; items: number[]; minute?: number };
 
 export const BUILD_NAME_MAX = 30;
 export const LEVEL_MAX = 18;
@@ -22,11 +24,14 @@ const whole = (value: unknown): value is number => typeof value === 'number' && 
 /** A build read back through one door (this browser's storage): anything that isn't a whole build is nothing. */
 export function cleanBuild(value: unknown): Build | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, championId, level, items } = value as Record<string, unknown>;
+  const { name, championId, level, items, minute } = value as Record<string, unknown>;
   if (typeof name !== 'string' || !whole(championId) || championId <= 0 || !whole(level) || !Array.isArray(items)) return null;
   const clean: number[] = [];
   for (const id of items) if (whole(id) && id > 0 && !clean.includes(id) && clean.length < BAG) clean.push(id);
-  return { name: name.replace(/\s+/g, ' ').trim().slice(0, BUILD_NAME_MAX), championId, level: Math.min(LEVEL_MAX, Math.max(1, level)), items: clean };
+  const build: Build = { name: name.replace(/\s+/g, ' ').trim().slice(0, BUILD_NAME_MAX), championId, level: Math.min(LEVEL_MAX, Math.max(1, level)), items: clean };
+  // GAME MINUTE (R1202-01): kept when it is a whole minute; anything else is left off, and reads as the start minute.
+  if (whole(minute)) build.minute = Math.min(MINUTE_MAX, Math.max(0, minute));
+  return build;
 }
 
 /**

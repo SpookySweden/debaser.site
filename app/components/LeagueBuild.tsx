@@ -3,8 +3,10 @@
 /**
  * LEAGUEBOT's BUILD tab (SPEC-leaguebot-20.md, push 2: features 5 to 8). One sentence first, then four sections behind
  * their folds:
- *   BUILD PLANNER       a champion, a level and up to six items; the stat panel and the gold follow every change;
- *                       start from your own usual build or what top players build; save by name, copy as text
+ *   BUILD PLANNER       a champion, a level, a game minute and up to six items; the stat panel and the gold follow
+ *                       every change; start from your own usual build (what you held at that minute, R1202-01) or
+ *                       what top players build; save by name, copy as text. Once your games are read, LEVEL and GAME
+ *                       MINUTE each set the other (Luke: "Each sets the other", `usual-minute.ts`)
  *   SPIKES BY MINUTE    the minute each item would be finished on your usual gold on that champion
  *   SIDE BY SIDE        this build against a saved one, or two saved ones, stat by stat in signs and words
  *   WHAT AN ITEM IS WORTH   an item's stats priced in gold from Riot's basic items, against its price
@@ -46,7 +48,8 @@ import type { RegionId } from '../lib/leaguebot/regions';
 import { browserStorage } from '../lib/leaguebot/review-store';
 import type { RiotId } from '../lib/leaguebot/riot-id';
 import { championName, itemBook, type StaticData } from '../lib/leaguebot/static-data';
-import { BAG, finishTimes } from '../lib/leaguebot/timescale';
+import { BAG, finishTimes, type TimeGame } from '../lib/leaguebot/timescale';
+import { MINUTE_MAX, moveLevel, moveMinute, START_MINUTE, unlinkedLine, usualAtMinute, usualSentence, USUAL_MIN_GAMES } from '../lib/leaguebot/usual-minute';
 import type { Lane, MatchSummary } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
@@ -97,8 +100,14 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   const [shown, setShown] = useState(SHOWN);
   const [said, setSaid] = useState('');
   const [saved, setSaved] = useState<Build[]>(() => savedBuilds(browserStorage()));
-  const [asking, setAsking] = useState<'' | 'top' | 'curve'>('');
+  const [asking, setAsking] = useState<'' | 'top' | 'curve' | 'usual'>('');
   const [curve, setCurve] = useState<{ championId: number; whose: string; curve: GoldCurve } | null>(null);
+  // R1202-01: the player's games on a champion minute by minute (TIME's own ten, read on a press), which tie GAME
+  // MINUTE and LEVEL together; and the line under GAME MINUTE saying what the last move of either did.
+  const [timeGames, setTimeGames] = useState<{ championId: number; games: TimeGame[] } | null>(null);
+  const [linkSaid, setLinkSaid] = useState<{ championId: number; text: string } | null>(null);
+  // YOUR USUAL's sentence, shown beside the result under START FROM; only while the champion and minute it was for stand.
+  const [usualSaid, setUsualSaid] = useState<{ championId: number; minute: number; text: string } | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [sideA, setSideA] = useState('');
@@ -186,11 +195,61 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
         .map(([c]) => c)
     : played.filter((c) => data.champions.has(c));
   const mine = summarisePlayerChamp(matches ?? [], now.championId, (item) => book.get(item));
-  const startFromMine = () => {
-    if (!mine) return;
-    const items = fitting([...mine.items.slice(0, 1), ...mine.boots.slice(0, 1), ...mine.items.slice(1)].map((share) => share.id));
-    change({ ...now, items }, `Started from what you built most in your ${mine.games} ${mine.games === 1 ? 'game' : 'games'} on ${champText}.`);
+  const minute = now.minute ?? START_MINUTE;
+  const games = timeGames && timeGames.championId === now.championId ? timeGames.games : null;
+  const linkLine = linkSaid && linkSaid.championId === now.championId ? linkSaid.text : unlinkedLine(games, champText);
+  // Luke, "Each sets the other": the control moved keeps its value; the other is set once from it (usual-minute.ts).
+  const setLevel = (level: number) => {
+    const moved = moveLevel(now, level, games, champText);
+    change(moved.build);
+    setLinkSaid({ championId: now.championId, text: moved.line });
   };
+  const setMinute = (to: number) => {
+    const moved = moveMinute(now, to, games, champText);
+    change(moved.build);
+    setLinkSaid({ championId: now.championId, text: moved.line });
+  };
+  /** The games read for a champion are kept, and from then on GAME MINUTE and LEVEL follow each other. */
+  const keepGames = (championId: number, read: TimeGame[]) => {
+    setTimeGames({ championId, games: read });
+    const name = championName(data, championId);
+    setLinkSaid({ championId, text: read.length >= USUAL_MIN_GAMES ? `GAME MINUTE and LEVEL now follow each other, from your ${read.length} games on ${name}.` : unlinkedLine(read, name) });
+  };
+  /** The old YOUR USUAL: what was finished most in the history already read, at any minute. */
+  const mostFinished = (base: Build): number[] => (mine ? fitting([...mine.items.slice(0, 1), ...mine.boots.slice(0, 1), ...mine.items.slice(1)].map((share) => share.id), base) : []);
+  // R1202-01 (Luke: "make "your usual" account for the level/ time / gold"): what you held at GAME MINUTE in most of
+  // your games, in the order bought, within your usual gold by then; LEVEL is set once to your usual level then.
+  const startFromMine = async () => {
+    if (!mine) return;
+    const asked = { championId: now.championId, minute };
+    setAsking('usual');
+    setUsualSaid({ ...asked, text: `Reading your games on ${champText} minute by minute...` });
+    try {
+      const sample = await lookUpTimeGames(id, region, now.championId, matches);
+      const current = settle(latest.current);
+      if (current.championId !== now.championId) {
+        setAsking('');
+        setUsualSaid(null);
+        return;
+      }
+      keepGames(current.championId, sample.games);
+      const at = current.minute ?? START_MINUTE;
+      const usual = usualAtMinute(sample.games, at, book);
+      if (usual.kind === 'few') {
+        change({ ...current, items: mostFinished(current) });
+      } else {
+        const next = { ...current, level: usual.level ?? current.level };
+        change({ ...next, items: fitting(usual.items, next) });
+      }
+      setUsualSaid({ championId: current.championId, minute: at, text: usualSentence(usual, champText) });
+    } catch {
+      const current = settle(latest.current);
+      change({ ...current, items: mostFinished(current) });
+      setUsualSaid({ championId: current.championId, minute: current.minute ?? START_MINUTE, text: `Your games on ${champText} could not be read minute by minute just now, so this is what you finish most, at any minute.` });
+    }
+    setAsking('');
+  };
+  const usualLine = usualSaid && usualSaid.championId === now.championId && usualSaid.minute === minute ? usualSaid.text : '';
   const startFromTop = async () => {
     setAsking('top');
     setSaid(`Reading what top ${champText} players build...`);
@@ -223,6 +282,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
     setAsking('curve');
     try {
       const sample = await lookUpTimeGames(id, region, now.championId, matches);
+      if (sample.games.length > 0) keepGames(now.championId, sample.games);
       if (sample.games.length === 0) setSaid(`No games on ${champText} could be read minute by minute, so there is no gold to lay the build against.`);
       else setCurve({ championId: now.championId, whose: `your usual gold on ${champText} (${sample.games.length} ${sample.games.length === 1 ? 'game' : 'games'})`, curve: usualCurve(sample.games) });
     } catch {
@@ -337,13 +397,45 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
               max={LEVEL_MAX}
               step={1}
               value={now.level}
-              onChange={(event) => change({ ...now, level: Number(event.target.value) })}
+              onChange={(event) => setLevel(Number(event.target.value))}
               aria-label="Champion level"
               aria-valuetext={`Level ${now.level}`}
               className="h-5 w-full cursor-pointer accent-bubble"
               data-build-level-slider
-              {...explain('The level the stat panel is worked out at.', 'Arrows step a level; Home and End go to 1 and 18.')}
+              {...explain('The level the stat panel is worked out at.', 'Arrows step a level; Home and End go to 1 and 18.', 'Once your games are read, GAME MINUTE moves to when you usually reach this level.')}
             />
+          </section>
+
+          {/* R1202-01 (Luke: "c for leaguebot", then "Each sets the other"): the game minute YOUR USUAL fills from,
+              tied to LEVEL once the games are read. R1201-38's time-based runes will follow this same control. */}
+          <section aria-labelledby="lb-build-minute" className="space-y-1">
+            <h4 id="lb-build-minute" className="text-label tabular-nums text-ink" data-build-minute>
+              <StatLabel label="GAME MINUTE" /> {minute}:00
+            </h4>
+            <input
+              type="range"
+              min={0}
+              max={MINUTE_MAX}
+              step={1}
+              value={minute}
+              onChange={(event) => setMinute(Number(event.target.value))}
+              aria-label="Game minute"
+              aria-valuetext={`Minute ${minute}`}
+              className="h-5 w-full cursor-pointer accent-bubble"
+              data-build-minute-slider
+              {...explain('The minute of the game YOUR USUAL fills from: what you usually held then.', 'Arrows step a minute; Home and End go to 0 and 60.', 'Once your games are read, LEVEL moves to your usual level at this minute.')}
+            />
+            {/* What the last move did. Always two lines tall, so a longer line moves nothing below it. */}
+            <div className="grid text-label text-ink">
+              <p className="col-start-1 row-start-1" role="status" aria-live="polite" data-build-link>
+                {linkLine}
+              </p>
+              <p className="invisible col-start-1 row-start-1" aria-hidden="true">
+                &nbsp;
+                <br />
+                &nbsp;
+              </p>
+            </div>
           </section>
 
           <section aria-labelledby="lb-build-items" className="space-y-1">
@@ -397,8 +489,8 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
             <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Start the build from">
               <span className="text-label text-ink">START FROM:</span>
               {mine && mine.items.length > 0 ? (
-                <button type="button" className={PLATE} onClick={startFromMine} data-build-start="mine" {...explain(`Fills the build with the items you finished most on ${champText}.`, `From your ${mine.games} games on it in the history already read. Nothing is asked for.`)}>
-                  [ YOUR USUAL ]
+                <button type="button" className={PLATE} onClick={() => void startFromMine()} disabled={asking !== ''} data-build-start="mine" {...explain(`Fills the build with what you usually held at ${minute}:00 on ${champText}, within your usual gold by then, and puts LEVEL at your usual level then.`, 'Reads your last games on it minute by minute: up to ten, the same ones TIME reads; kept a day after that.', 'With fewer than 3 of them it fills what you finished most, at any minute, and says so.')}>
+                  {asking === 'usual' ? '[ READING... ]' : '[ YOUR USUAL ]'}
                 </button>
               ) : null}
               <button type="button" className={PLATE} onClick={() => void startFromTop()} disabled={asking !== ''} data-build-start="top" {...explain(`Reads what this server's top ${champText} players build and fills the build with it.`, 'One ask on this press, the same one TIME makes; kept after that.')}>
@@ -408,6 +500,20 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                 [ EMPTY ]
               </button>
             </div>
+            {/* R1202-01: YOUR USUAL's sentence beside what it filled (the minute, the games, the gold, the level). Two
+                lines tall whether empty or not, so it arriving moves nothing below. */}
+            {mine && mine.items.length > 0 ? (
+              <div className="grid text-label text-ink">
+                <p className="col-start-1 row-start-1" role="status" aria-live="polite" data-build-usual>
+                  {usualLine}
+                </p>
+                <p className="invisible col-start-1 row-start-1" aria-hidden="true">
+                  &nbsp;
+                  <br />
+                  &nbsp;
+                </p>
+              </div>
+            ) : null}
           </section>
 
           <section aria-labelledby="lb-build-find" className="space-y-1" data-build-finder>

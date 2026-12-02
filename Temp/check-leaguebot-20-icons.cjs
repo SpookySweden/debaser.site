@@ -115,6 +115,7 @@ const ALSO = {
   'FIRST DRAGON': 'dragon',
   'BARON NASHOR': 'baron',
   INHIBITOR: 'inhibitor',
+  'GAME MINUTE': 'clock',
 };
 for (const [word, key] of Object.entries(ALSO)) assert.equal(statIconKey(word), key, `${word} takes the ${key} icon`);
 // Every word in the table is written out above, in one list or the other: none slipped in unlisted.

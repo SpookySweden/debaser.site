@@ -16,7 +16,8 @@
  *   4b. BUILD (push 2), by keyboard alone: the level scale, the item finder (typed words, one stat cheapest first), ADD
  *      and its refusal in words, SAVE, COPY AS TEXT, the build still there after a reload, WORTH, SIDE BY SIDE, TAKE OUT,
  *      LOAD, SPIKES on your usual gold, START FROM, moving an item (the keyboard follows it), the two-press DELETE;
- *      nothing below the build moves when an item is added;
+ *      nothing below the build moves when an item is added; R1202-01: GAME MINUTE apart from LEVEL before the games are
+ *      read, then each sets the other (both directions, the no-data hold at level 18), YOUR USUAL at 10:00 and 30:00;
  *   4c. IMPROVE (push 5), by keyboard alone, after five games were opened in REVIEW: six tabs on one row, the arrows
  *      round to the new tab, its one sentence, three numbered steps (GOALS, HABITS, TODAY), nothing typed or picked
  *      from a list (R1201-35), the step card seen under ONE THING and its key, ONE THING kept and let go, a goal made with keys ([ + ] one step) and removed (two
@@ -615,6 +616,11 @@ async function drive() {
     const hpAt18 = await panelRow('HEALTH');
     const adAt18 = await panelRow('ATTACK DAMAGE');
     check(/ at level 18 /.test(await buildLine()) && hpAt18 > hpAt11, `End: level 18; the sentence and the stat panel follow (health ${hpAt11} to ${hpAt18})`);
+    // R1202-01: before the player's games are read, LEVEL and GAME MINUTE are apart: the minute stayed at 20:00.
+    const minuteNow = () => oneLine('[data-build-minute]').then((t) => Number((t.match(/(\d+):00/) ?? [])[1] ?? NaN));
+    const levelNow = () => oneLine('[data-build-level]').then((t) => Number((t.match(/(\d+)\s*$/) ?? [])[1] ?? NaN));
+    const linkNow = () => oneLine('[data-build-link]');
+    check((await minuteNow()) === 20 && /^GAME MINUTE and LEVEL follow each other once your games on .+ are read: press YOUR USUAL\.$/.test(await linkNow()), `before the games are read, GAME MINUTE stays at 20:00 when LEVEL moves: "${await linkNow()}"`);
     const finderAt = await topOf('[data-build-find]');
     check((await tabTo(page, '[data-build-find]', 40)) > 0, 'Tab goes on to the item finder');
     await page.keyboard.type('long sword');
@@ -702,11 +708,66 @@ async function drive() {
     check(/^Started from /.test(await said()) && fromTop.length >= 2 && fromTop.length <= 6 && new Set(fromTop).size === fromTop.length, `one press, one ask: "${await said()}" (${fromTop.length} items, none twice)`);
     const spikesAfter = await page.locator('[data-build-spike]').count();
     check(spikesAfter === fromTop.length, `and SPIKES follows the new build without asking again (${spikesAfter} rows)`);
-    if ((await page.locator('[data-build-start="mine"]').count()) > 0) {
-      await backTo(page, '[data-build-start="mine"]', 4);
+    // R1202-01 (Luke: "c for leaguebot", then "Each sets the other"). YOUR USUAL GOLD above read the games, so the two
+    // controls are tied now. GAME MINUTE first: each step sets LEVEL once to the usual level then.
+    check(/^GAME MINUTE and LEVEL now follow each other, from your \d+ games on .+\.$/.test(await linkNow()), `once the games are read, the line says the two follow each other: "${await linkNow()}"`);
+    const setSlider = async (selector, home, steps) => {
+      await page.locator(selector).focus();
+      await page.keyboard.press(home);
+      for (let i = 0; i < steps; i += 1) await page.keyboard.press(home === 'Home' ? 'ArrowRight' : 'ArrowLeft');
+      await page.waitForTimeout(200);
+    };
+    const usualPress = async () => {
+      await page.locator('[data-build-start="mine"]').focus();
       await page.keyboard.press('Enter');
-      check(/^Started from what you built most in your \d+ games? on /.test(await said()), `YOUR USUAL, from the history already read: "${await said()}" (${(await itemsNow()).length} items)`);
+      await page.waitForFunction(() => /^(At |Only |Fewer |Your games)/.test(document.querySelector('[data-build-usual]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    };
+    const USUAL_AT = /^(?:Fewer than 3 of your games lasted to (\d+):00, so this is what you held at (\d+):00\. )?At (\d+):00 on .+ you usually held (?:these (\d) items?|no items yet) \((\d+) of (\d+) games still going\)(?:, on about [\d,]+ gold)?(?:; your usual level then was (\d+))?\.(?: \d left out: more than your usual gold by then\.)?$/;
+    check((await page.locator('[data-build-start="mine"]').count()) === 1, 'YOUR USUAL is offered (the mock player has games on this champion)');
+    await setSlider('[data-build-minute-slider]', 'Home', 10);
+    const lineAt10 = await linkNow();
+    const levelAt10 = Number((lineAt10.match(/^LEVEL (\d+): your usual level at 10:00 on .+ \((\d+) games\)\.$/) ?? [])[1] ?? NaN);
+    check((await minuteNow()) === 10 && levelAt10 >= 1 && (await levelNow()) === levelAt10, `GAME MINUTE to 10:00 by keyboard sets LEVEL once to the usual then (LEVEL ${await levelNow()}), and the minute keeps 10:00: "${lineAt10}"`);
+    await usualPress();
+    const usualNow = () => oneLine('[data-build-usual]');
+    const at10 = (await usualNow()).match(USUAL_AT);
+    const items10 = await itemsNow();
+    check(!!at10 && at10[3] === '10' && Number(at10[4] ?? 0) === items10.length && (await levelNow()) === levelAt10, `YOUR USUAL at 10:00 fills what you held then, in the order bought, the sentence beside it under START FROM: "${await usualNow()}" (${items10.length} items, LEVEL ${await levelNow()})`);
+    if (SHOTS) {
+      // YOUR USUAL's sentence at the bottom of the window, so GAME MINUTE, the items and the sentence all show.
+      await page.evaluate(() => {
+        const el = document.querySelector('[data-build-usual]');
+        el?.scrollIntoView({ block: 'end' });
+        let box = el?.parentElement;
+        while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+        (box ?? document.scrollingElement)?.scrollBy(0, 8);
+      });
+      await page.screenshot({ path: join(SHOTS, 'build-minute-1366.png') });
     }
+    await setSlider('[data-build-minute-slider]', 'End', 30);
+    // The sentence is for the minute it was read at: moving GAME MINUTE leaves its place blank (the place stays).
+    check((await usualNow()) === '', `moving GAME MINUTE blanks YOUR USUAL's old sentence, which was for 10:00`);
+    await usualPress();
+    const at30 = (await usualNow()).match(USUAL_AT);
+    const items30 = await itemsNow();
+    // The mock games end between minute 20 and 29, so fewer than 3 last to 30:00: the sentence says which minute it read.
+    check(!!at30 && Number(at30[3]) <= 30 && (at30[3] === '30' || at30[1] === '30') && Number(at30[4] ?? 0) === items30.length && items30.length >= items10.length, `YOUR USUAL at 30:00: "${await usualNow()}" (${items30.length} items, at 10:00 ${items10.length})`);
+    // LEVEL next: each step sets GAME MINUTE once to when you usually reach it, and the level keeps what was set.
+    await setSlider('[data-build-level-slider]', 'Home', 8);
+    const lineAt9 = await linkNow();
+    const minuteFor9 = Number((lineAt9.match(/^GAME MINUTE (\d+):00: when you usually reach level 9 on .+ \(\d+ games\)\.$/) ?? [])[1] ?? NaN);
+    check((await levelNow()) === 9 && minuteFor9 >= 0 && (await minuteNow()) === minuteFor9, `LEVEL to 9 by keyboard sets GAME MINUTE once to when you usually reach it (${await minuteNow()}:00), and LEVEL keeps 9: "${lineAt9}"`);
+    const minuteBefore18 = await minuteNow();
+    await page.keyboard.press('End');
+    await page.waitForTimeout(200);
+    const lineAt18 = await linkNow();
+    const held = /^Fewer than 3 of your games on .+ reached level 18, so GAME MINUTE stays at (\d+):00\.$/.exec(lineAt18);
+    const snapped = /^GAME MINUTE (\d+):00: when you usually reach level 18 on /.exec(lineAt18);
+    check((await levelNow()) === 18 && ((held && (await minuteNow()) === minuteBefore18 && Number(held[1]) === minuteBefore18) || (snapped && (await minuteNow()) === Number(snapped[1]))), `LEVEL 18: GAME MINUTE ${held ? 'holds where it was, and the line says why' : 'follows'}: "${lineAt18}"`);
+    const keptDraft = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.build.draft.v1') ?? 'null'));
+    check(keptDraft === null || keptDraft.minute === (await minuteNow()), `the minute is kept with the build in this browser (${keptDraft ? keptDraft.minute : 'no draft key'})`);
+    // Back on YOUR USUAL, where the steps below have always started (they Shift+Tab up to the item rows from it).
+    await page.locator('[data-build-start="mine"]').focus();
     const before = await itemsNow();
     if (before.length >= 2) {
       await backTo(page, '[data-build-move="0:1"]', 60);

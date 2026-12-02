@@ -434,7 +434,15 @@ Word for word, then what each means for the build:
   CONQUEROR STACKS 6 OF 12 [ - ] [ + ] [ NONE ] [ FULL ].
 - LUKE, 2026-12-01, Gathering Storm in the planner: **"A game minute control (Recommended)"**. Means (R1201-38): a
   GAME MINUTE control from 0 to 60 in steps of 5 that every time-based rune follows, with a small table at minutes
-  10, 20, 30 and 40 beside it.
+  10, 20, 30 and 40 beside it. CHANGED 2026-12-02 (R1202-01, the coordinator's OK): steps of 1, not 5. The same
+  control now also picks the minute YOUR USUAL fills from (Luke: "c for leaguebot"), and items change minute by
+  minute, so 5-minute steps would skip what he held between them. The runes' table at 10/20/30/40 is unchanged.
+- LUKE, 2026-12-02, R1202-01: "make "your usual" account for the level/ time / gold  when listing items"; to how:
+  **"c for leaguebot"** (a GAME MINUTE control, YOUR USUAL matched by minute); to how GAME MINUTE and LEVEL go
+  together: **"Each sets the other"**. Built in `usual-minute.ts`: YOUR USUAL fills what he held at that minute in at
+  least half his games still going, in the order bought, within his usual gold by then. The control moved keeps its
+  value and the other is set once from it (a median, rounded to a whole minute or level), never back, so no loop.
+  Fewer than 3 games: the other control holds and a line says so; before his games are read the two are apart.
 - From the measure (2026-12-01 22:20Z, one live game, shape only): in LIVE, U.GG gives every player the keystone and
   both paths: REAL; the other five runes and the three shards are ASSUMED and marked with their source. An opened
   game carries the looked-up player's three shards: REAL in REVIEW and TIME games; the 100-game list: shards unknown.
@@ -537,7 +545,8 @@ reused).
 - **Runes that vary, in their own words** (his "Steps in its own words"): a line per such rune on the page counted,
   for example `CONQUEROR STACKS 6 OF 12 [ - ] [ + ] [ NONE ] [ FULL ]`. Each starts at NONE, so a number is never
   shown that the visitor did not ask for. Level-based amounts (the shards, for one) follow the planner's level.
-- **Game minute** (his "A game minute control"): `GAME MINUTE 20 [ - ] [ + ]`, 0 to 60 in steps of 5, starting at 20;
+- **Game minute** (his "A game minute control"): the planner's GAME MINUTE slider (built by R1202-01, under LEVEL), 0
+  to 60 in steps of 1 (was 5; see Luke's answers above), starting at 20;
   every time-based rune (Gathering Storm and its like) follows it, with a small table beside it of what each gives at
   minutes 10, 20, 30 and 40.
 - **NOT COUNTED:** a rune with no line in the table says NOT COUNTED in words where its amount would be. A rune that

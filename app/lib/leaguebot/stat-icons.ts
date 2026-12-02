@@ -96,6 +96,7 @@ const WORDS: Record<string, StatIconKey> = {
   'VISION A MINUTE': 'vision',
   'MIN A GAME': 'clock',
   'GAME CLOCK': 'clock',
+  'GAME MINUTE': 'clock',
   TOWER: 'tower',
   TOWERS: 'tower',
   DRAGON: 'dragon',
