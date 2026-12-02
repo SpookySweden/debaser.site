@@ -401,8 +401,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `SCREENS_HEADLESS_KEY_SHA256` line in `G:\DEBASER-HOST\site.env` (Luke's own line to add, never a session's) the
   tool's way in stays shut: everyone but the owner gets `{ available: false }`, as before. No key has been made. Proved locally by `Temp/check-remote-eye.cjs` and
   `Temp/check-screens-headless.cjs` (both SERVER-only in the lane's list) and the local proof (GATE, c1/c2) on the
-  moved code. Owed, tool only: four robustness fixes from a second opinion (pointer channel awaited, watcher re-entry,
-  lock stealing, CRLF mid-text).
+  moved code. The four robustness fixes from a second opinion (pointer channel awaited, watcher re-entry, lock
+  stealing, CRLF mid-text) are on `main` since 9c31d21f (tool only, nothing live).
 
 ## Waiting on Luke
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
