@@ -4,6 +4,7 @@ import { BACKDROPS, DEFAULT_BACKDROP, backdropState, setBackdrop, subscribeToBac
 import { createWindowSlot } from '../ui/window-slot';
 import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type Values } from './knobs';
 import { BACKDROP_DEFS, backdropDef } from './registry';
+import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
 
 /**
  * Every background's settings as the site holds them (SPEC-aquarium-settings.md, then SPEC-backgrounds.md): a store outside
@@ -39,10 +40,24 @@ export type BackdropStore = {
 
 export const NO_EXTRAS: Extras = { locks: [], sway: {} };
 
+/**
+ * The backgrounds whose defaults have moved since settings were first saved lean (R1201-34, 2026-12-02: STARFIELDPLUS now
+ * comes as POP on a 3 px grid), with what they came as before. A stored copy leaves out every value that was the default
+ * when it was written, so each copy written since carries the stamp `_d: 2`: a copy without it, holding knobs, is filled out
+ * from the old defaults, and the knobs its owner never moved stay as they had them. A copy without the stamp and without
+ * knobs (nothing moved, or nothing saved) starts on the new defaults. The limit: somebody who chose exactly the old defaults
+ * saved nothing, so they move to POP too.
+ */
+const MOVED_DEFAULTS: Readonly<Record<string, Values>> = { starfieldplus: STARFIELD_PLUS_OLD_DEFAULTS };
+const DEFAULTS_STAMP = 2;
+
 /** A background's stored object read back: its values, and its locks and sways. */
 function parseScene(def: BackdropDef, raw: unknown): Scene {
   const held = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  return { values: parseValues(def, raw), extras: { locks: parseLocks(def, held._locks), sway: parseSway(def, held._sway) } };
+  const old = MOVED_DEFAULTS[def.id];
+  const before = old !== undefined && held._d !== DEFAULTS_STAMP && def.knobs.some((knob) => knob.key in held);
+  // Over the registry's defaults, which carry what every background is given beside its own knobs ([ THEME ]).
+  return { values: parseValues(before ? { ...def, defaults: { ...def.defaults, ...old } } : def, raw), extras: { locks: parseLocks(def, held._locks), sway: parseSway(def, held._sway) } };
 }
 
 /**
@@ -55,6 +70,9 @@ function sceneObject(scene: Scene, lean?: BackdropDef): Record<string, unknown> 
   for (const [key, value] of Object.entries(scene.values)) if (lean === undefined || lean.defaults[key] !== value) stored[key] = value;
   if (scene.extras.locks.length > 0) stored._locks = scene.extras.locks;
   if (Object.keys(scene.extras.sway).length > 0) stored._sway = scene.extras.sway;
+  // Written against the new defaults (see MOVED_DEFAULTS), so it is never read against the old ones. A copy holding no knob
+  // needs no stamp: it reads as the new defaults either way, and the row of somebody who moved nothing stays two words.
+  if (lean !== undefined && MOVED_DEFAULTS[lean.id] !== undefined && lean.knobs.some((knob) => knob.key in stored)) stored._d = DEFAULTS_STAMP;
   return stored;
 }
 

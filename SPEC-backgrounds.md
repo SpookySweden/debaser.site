@@ -259,6 +259,16 @@ As built, step 3 (locate and orbit; Luke: "allow also the ability to orbit syste
   AROUND -40, TIME 1x, SYSTEMS 320, PLANETS 7, MOONS on, ORBITS 35, FAR STARS 360, TWINKLE 100, GLOW 100, SIZE 5, GRID 2px,
   COLOURS RAINBOW, and no DUST or NEBULAE (his were set before those came). Named POP, not VIVID: a five-letter name left it
   alone on a third line of LOOKS.
+- **The starting look since R1201-34 (2026-12-02)** (Luke: "identify these preferances and default them for all users", "The
+  look only", "Everyone once"; to "Everyone's starting starfield (what first-time visitors see): which POP?": "(A) Bigger dots
+  (Recommended)"): STARFIELDPLUS comes as POP on a 3 px grid (GRID 3, so its dots are bigger and it draws fewer of them than
+  POP's own GRID 2); AFTERGLOW stays 10. The POP look itself is unchanged (GRID 2). What it came as before is frozen
+  (`STARFIELD_PLUS_OLD_DEFAULTS` in `def.ts`): it is the UNIVERSE look, and CROWDED, RUSH and QUIET are still built on it.
+  Saved settings keep what they had (`store.ts`, `MOVED_DEFAULTS`): a copy leaves out the values that were the default when it
+  was written, so a copy written since carries the stamp `_d: 2`, and a copy without it that holds knobs is filled out from the
+  old defaults. With nothing saved for STARFIELDPLUS (or only locks), you get POP on GRID 3. **The limit:** somebody who chose
+  exactly the old defaults saved nothing, so they move to POP too. On 2026-12-02 no account row held any STARFIELDPLUS numbers,
+  so every signed-in account moves to the new start; only browser copies with a moved knob keep the old ground.
 
 As built, step 4 (sandbox powers; Luke: "the other interactions need to be massively reworked to be more fun powerful and
 meaningfully interactive"; `app/lib/backdrops/starfieldplus/powers.ts`):

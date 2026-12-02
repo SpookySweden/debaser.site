@@ -6,7 +6,12 @@ import { parseValues, type BackdropDef, type Values } from '../knobs';
  * A background of its own beside STARFIELD, which stays as it was (Luke, 2026-11-29: "make sure the new one is a separate starfield called starfieldplus").
  */
 
-const DEFAULTS: Values = {
+/**
+ * STARFIELDPLUS as it came until R1201-34 (2026-12-02), frozen: the UNIVERSE look, the ground every other look is built on,
+ * and what a setting saved before then is filled out from (`../store.ts`: a stored copy without the `_d: 2` stamp left out
+ * every value that was one of these). Never changed again: change DEFAULTS instead.
+ */
+export const STARFIELD_PLUS_OLD_DEFAULTS: Values = {
   mode: 'drift',
   drift: 25,
   speed: 55,
@@ -42,6 +47,30 @@ const DEFAULTS: Values = {
   size: 2,
   cell: 3,
   colours: 'sky',
+};
+
+/**
+ * STARFIELDPLUS as it comes since R1201-34 (Luke, 2026-12-02: the starting look for everyone, "The look only", "Everyone
+ * once"; and to "Everyone's starting starfield (what first-time visitors see): which POP?": "(A) Bigger dots (Recommended)"):
+ * the POP look on a 3 px grid. AFTERGLOW stays 10 (R1201-31).
+ */
+const DEFAULTS: Values = {
+  ...STARFIELD_PLUS_OLD_DEFAULTS,
+  drift: 76,
+  spin: -40,
+  time: 1,
+  systems: 320,
+  planets: 7,
+  moons: true,
+  orbits: 35,
+  stars: 360,
+  twinkle: 100,
+  glow: 100,
+  size: 5,
+  cell: 3,
+  colours: 'rainbow',
+  dust: 0,
+  nebulae: 0,
 };
 
 const BASE: BackdropDef = {
@@ -164,12 +193,13 @@ const BASE: BackdropDef = {
   ],
 };
 
-const look = (changes: Values): Values => parseValues(BASE, { ...DEFAULTS, ...changes });
+// The looks stay as they were before the starting look moved (R1201-34): built on the old defaults, not on POP.
+const look = (changes: Values): Values => parseValues(BASE, { ...STARFIELD_PLUS_OLD_DEFAULTS, ...changes });
 
 export const STARFIELD_PLUS_DEF: BackdropDef = {
   ...BASE,
   looks: [
-    { id: 'universe', label: 'UNIVERSE', tip: 'THE UNIVERSE AS IT COMES', values: DEFAULTS },
+    { id: 'universe', label: 'UNIVERSE', tip: 'THE UNIVERSE AS IT CAME BEFORE POP WAS EVERYONE’S START', values: STARFIELD_PLUS_OLD_DEFAULTS },
     { id: 'crowded', label: 'CROWDED', tip: 'EVERY SYSTEM, BRIGHT ORBITS, A FASTER DRIFT', values: look({ systems: 320, orbits: 75, drift: 45, stars: 900, glow: 70 }) },
     { id: 'rush', label: 'RUSH', tip: 'FLYING ON THROUGH AN ENDLESS COSMOS, STREAKING', values: look({ mode: 'rush', speed: 70, warp: 55, dust: 70, nebulae: 45 }) },
     { id: 'quiet', label: 'QUIET', tip: 'A FEW WHITE SUNS, FAINT PATHS, SLOW TIME', values: look({ systems: 70, orbits: 15, drift: 10, time: 0.5, colours: 'white', glow: 25, twinkle: 40 }) },

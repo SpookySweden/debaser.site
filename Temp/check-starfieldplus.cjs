@@ -19,7 +19,7 @@ const path = require('node:path');
 const OUT = path.join(__dirname, 'starfieldplus-out');
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const U = require(path.join(OUT, 'starfieldplus/universe.js'));
-const { STARFIELD_PLUS_DEF } = require(path.join(OUT, 'starfieldplus/def.js'));
+const { STARFIELD_PLUS_DEF, STARFIELD_PLUS_OLD_DEFAULTS } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const SG = require(path.join(OUT, 'starfieldplus/stages.js'));
@@ -38,7 +38,9 @@ const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 9
 const W = 320;
 const H = 180;
 const envOf = (w = W, h = H) => ({ w, h, pointer: null, solids: [], random: Math.random });
-const SD = STARFIELD_PLUS_DEF.defaults;
+// Updated on purpose 2026-12-02 (R1201-34): STARFIELDPLUS now comes as POP on a 3 px grid; the pinned skies and every rule
+// here are drawn from what it came as before, frozen as STARFIELD_PLUS_OLD_DEFAULTS.
+const SD = STARFIELD_PLUS_OLD_DEFAULTS;
 // The speed rules (ms a picture) judge the machine as much as the code. SFP_TIMING=0 prints them without judging, only for
 // STARFIELDPLUS's own mutation proofs run beside other sessions' work on SERVER (STARFIELDPLUS-3 step 5); every ordinary run
 // judges them, and nothing shared may set it (the coordinator's rule, 2026-12-01, as R1201-08: proved just below).
@@ -369,7 +371,10 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  assert.ok(K.sameValues(STARFIELD_PLUS_DEF, STARFIELD_PLUS_DEF.looks[0].values, SD), 'the first look is STARFIELDPLUS as it comes');
+  assert.ok(K.sameValues(STARFIELD_PLUS_DEF, STARFIELD_PLUS_DEF.looks[0].values, SD), 'the first look, UNIVERSE, is STARFIELDPLUS as it came before R1201-34');
+  const POPV = STARFIELD_PLUS_DEF.looks.find((look) => look.id === 'pop').values;
+  assert.deepEqual(STARFIELD_PLUS_DEF.defaults, { ...POPV, cell: 3 }, 'as it comes now: POP on a 3 px grid (R1201-34, "(A) Bigger dots")');
+  assert.equal(engine.cell(STARFIELD_PLUS_DEF.defaults), 3, 'whose dot is three screen pixels');
   assert.deepEqual(STARFIELD_PLUS_DEF.looks.map((look) => look.label), ['UNIVERSE', 'CROWDED', 'RUSH', 'QUIET', 'POP'], 'its looks');
   assert.equal(engine.cell(SD), 3, 'a dot is three screen pixels as it comes');
   for (const values of [...STARFIELD_PLUS_DEF.looks.map((look) => look.values), ...Array.from({ length: 8 }, (_, n) => K.partyValues(STARFIELD_PLUS_DEF, seeded(n + 1)))]) {
@@ -381,7 +386,7 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const old = K.parseValues(STARFIELD_PLUS_DEF, { stars: 600, speed: 80, warp: 50, originX: 30, colours: 'rainbow', twinkle: 40, time: 2, touch: 'laser' });
   assert.equal(old.stars, 600, 'an old STARS count is kept as the far stars');
   assert.equal(old.colours, 'rainbow', 'an old COLOURS kept');
-  assert.equal(old.drift, SD.drift, 'the rest as the universe comes');
+  assert.equal(old.drift, STARFIELD_PLUS_DEF.defaults.drift, 'the rest as the universe comes (since R1201-34, POP on GRID 3)');
   assert.equal(old.speed, 80, 'an old SPEED is the rush speed');
   assert.equal(old.mode, 'drift', 'and it drifts until RUSH is chosen');
   assert.equal(old.originX, undefined, 'the rushing stars` other knobs gone');

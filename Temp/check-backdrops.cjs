@@ -149,7 +149,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
     for (const knob of def.knobs) assert.ok(knob.key in def.defaults && (def.tabs.some((tab) => tab.id === knob.tab) || (knob.key === 'theme' && knob.tab === '')), `${def.label}: ${knob.key} has a default and a tab`);
     for (const widget of def.widgets) for (const key of widget.kind === 'pad' ? [widget.x, widget.y] : [widget.low, widget.high]) assert.ok(def.knobs.some((knob) => knob.key === key && knob.kind === 'range'), `${def.label}: ${widget.label} is made of sliders that exist`);
     for (const look of def.looks) assert.deepEqual(K.parseValues(def, look.values), look.values, `${def.label}: the ${look.label} look is in range`);
-    assert.ok(def.looks.length === 0 || K.sameValues(def, def.looks[0].values, def.defaults), `${def.label}: its first look is the background as it comes`);
+    // Updated on purpose 2026-12-02 (R1201-34): STARFIELDPLUS now comes as POP on a 3 px grid and its first look, UNIVERSE,
+    // stays what it came as before (held in Temp/check-starfieldplus.cjs).
+    if (def.id !== 'starfieldplus') assert.ok(def.looks.length === 0 || K.sameValues(def, def.looks[0].values, def.defaults), `${def.label}: its first look is the background as it comes`);
     for (let seed = 1; seed <= 50; seed += 1) assert.deepEqual(K.parseValues(def, K.partyValues(def, seeded(seed))), K.partyValues(def, seeded(seed)), `${def.label}: a party is in range`);
     assert.ok(JSON.stringify(def.defaults).length < 1200, `${def.label}: its settings are a small thing to save`);
   }
@@ -246,7 +248,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   store = fresh('lib/backdrops/store.js');
   for (const def of defs) store.setBackdropValues(def.id, K.withValue(def, def.defaults, ...offDefault(def)));
   const browserCopy = (def) => JSON.parse(stored.get(def.id === 'aquarium' ? 'debaser.site.aquarium.v1' : `debaser.site.backdrop.${def.id}.v1`));
-  for (const def of defs) assert.deepEqual(browserCopy(def), Object.fromEntries([offDefault(def)]), `${def.label}: this browser keeps only the knob that was moved (R1201-31)`);
+  for (const def of defs) assert.deepEqual(browserCopy(def), { ...Object.fromEntries([offDefault(def)]), ...(def.id === 'starfieldplus' ? { _d: 2 } : {}) }, `${def.label}: this browser keeps only the knob that was moved (R1201-31)`);
   store = fresh('lib/backdrops/store.js');
   for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: a moved knob comes back after a reload`);
   await store.setBackdropAccount('person-d');
@@ -256,7 +258,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   store = fresh('lib/backdrops/store.js');
   await store.setBackdropAccount('person-d');
   for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: and after signing in on another machine`);
-  for (const def of defs) assert.deepEqual(browserCopy(def), Object.fromEntries([offDefault(def)]), `${def.label}: whose browser copy, written at sign-in, is lean too`);
+  for (const def of defs) assert.deepEqual(browserCopy(def), { ...Object.fromEntries([offDefault(def)]), ...(def.id === 'starfieldplus' ? { _d: 2 } : {}) }, `${def.label}: whose browser copy, written at sign-in, is lean too`);
   store = fresh('lib/backdrops/store.js');
   for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: and after a reload there`);
 
@@ -264,10 +266,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   // new 10; a 30 somebody sets after that stays 30 (a marker says the change was made), and nothing else of the copy moves.
   const SFP_KEY = 'debaser.site.backdrop.starfieldplus.v1';
   stored.clear();
-  stored.set(SFP_KEY, JSON.stringify({ ...registry.backdropDef('starfieldplus').defaults, afterglow: 30, twinkle: 75 }));
+  // What STARFIELDPLUS came as before R1201-34, frozen (its own knobs), and as the site reads it (with [ THEME ] on).
+  const SFP_OLD_OWN = require(path.join(OUT, 'lib/backdrops/starfieldplus/def.js')).STARFIELD_PLUS_OLD_DEFAULTS;
+  const SFP_OLD = { ...registry.backdropDef('starfieldplus').defaults, ...SFP_OLD_OWN };
+  stored.set(SFP_KEY, JSON.stringify({ ...SFP_OLD_OWN, afterglow: 30, twinkle: 75 }));
   store = fresh('lib/backdrops/store.js');
   assert.deepEqual([store.backdropValues('starfieldplus').afterglow, store.backdropValues('starfieldplus').twinkle], [10, 75], 'a kept AFTERGLOW 30 reads as 10 once; the rest of the copy is as it was');
-  assert.deepEqual(JSON.parse(stored.get(SFP_KEY)), { twinkle: 75 }, 'and the copy is written back lean');
+  // Updated on purpose 2026-12-02 (R1201-34): written back lean against the new defaults, so it holds what differs from POP, stamped.
+  const glowCopy = JSON.parse(stored.get(SFP_KEY));
+  assert.deepEqual([glowCopy.afterglow, glowCopy.twinkle, glowCopy.drift, glowCopy._d], [undefined, 75, SFP_OLD.drift, 2], 'and the copy is written back lean, stamped');
+  assert.deepEqual(fresh('lib/backdrops/store.js').backdropValues('starfieldplus'), { ...SFP_OLD, twinkle: 75 }, 'and reads back as the same settings');
   store.setBackdropValues('starfieldplus', { ...store.backdropValues('starfieldplus'), afterglow: 30 });
   store = fresh('lib/backdrops/store.js');
   assert.equal(store.backdropValues('starfieldplus').afterglow, 30, 'a 30 set after that stays 30');
@@ -281,6 +289,51 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   store.setBackdropValues('starfieldplus', { ...store.backdropValues('starfieldplus'), afterglow: 30 });
   store = fresh('lib/backdrops/store.js');
   assert.equal(store.backdropValues('starfieldplus').afterglow, 30, 'a browser that held no STARFIELD copy: a 30 set on its first visit stays 30');
+
+  // R1201-34 (Luke, 2026-12-02: "(A) Bigger dots (Recommended)"): STARFIELDPLUS comes as POP on a 3 px grid. A copy saved
+  // before then left out every value that was the OLD default, so a copy without the stamp _d: 2 that holds knobs is filled out
+  // from the old defaults: the knobs its owner never moved stay as they had them. Nothing saved, or no knob saved: POP.
+  {
+    const sfp = registry.backdropDef('starfieldplus');
+    const POP = sfp.looks.find((look) => look.id === 'pop').values;
+    assert.deepEqual(sfp.defaults, { ...POP, cell: 3 }, 'STARFIELDPLUS comes as the POP look on a 3 px grid');
+    assert.equal(sfp.defaults.afterglow, 10, 'with AFTERGLOW still 10');
+    assert.ok(!K.sameValues(sfp, SFP_OLD, sfp.defaults), 'which is not what it came as before');
+    stored.clear();
+    store = fresh('lib/backdrops/store.js');
+    assert.deepEqual(store.backdropValues('starfieldplus'), sfp.defaults, 'a browser with nothing stored: POP');
+    stored.set(SFP_KEY, JSON.stringify({}));
+    store = fresh('lib/backdrops/store.js');
+    assert.ok(K.sameValues(sfp, store.backdropValues('starfieldplus'), sfp.defaults), 'an empty copy (nothing moved): POP');
+    stored.set(SFP_KEY, JSON.stringify({ _locks: ['drift'] }));
+    store = fresh('lib/backdrops/store.js');
+    assert.ok(K.sameValues(sfp, store.backdropValues('starfieldplus'), sfp.defaults), 'a copy with only a lock: POP');
+    stored.set(SFP_KEY, JSON.stringify({ twinkle: 75 }));
+    store = fresh('lib/backdrops/store.js');
+    assert.deepEqual(store.backdropValues('starfieldplus'), { ...SFP_OLD, twinkle: 75 }, 'an old copy with one knob moved: that knob, the rest as it came then (not POP)');
+    store.setBackdropValues('starfieldplus', { ...store.backdropValues('starfieldplus'), glow: 80 });
+    const kept = JSON.parse(stored.get(SFP_KEY));
+    assert.deepEqual([kept._d, kept.twinkle, kept.glow, kept.drift, kept.cell], [2, 75, 80, SFP_OLD.drift, undefined], 'its next save is stamped and lean against POP (its GRID 3 is the same in both)');
+    store = fresh('lib/backdrops/store.js');
+    assert.deepEqual(store.backdropValues('starfieldplus'), { ...SFP_OLD, twinkle: 75, glow: 80 }, 'and reads back as the same settings');
+    stored.set(SFP_KEY, JSON.stringify({ _d: 2, twinkle: 75 }));
+    store = fresh('lib/backdrops/store.js');
+    assert.deepEqual(store.backdropValues('starfieldplus'), { ...sfp.defaults, twinkle: 75 }, 'a stamped copy fills out from POP');
+    // The account's row, the same way.
+    const before = store.parseSavedBackdrops({ v: 1, backdrop: 'mystify', scenes: { starfieldplus: { drift: 40 } } });
+    assert.deepEqual(before.scenes.starfieldplus.values, { ...SFP_OLD, drift: 40 }, 'an account row from before: its STARFIELDPLUS as it was');
+    const none = store.parseSavedBackdrops({ v: 1, backdrop: 'mystify' });
+    assert.deepEqual(none.scenes.starfieldplus.values, sfp.defaults, 'an account row with no STARFIELDPLUS: POP');
+    const rowAgain = store.rowObject({ scenes: before.scenes, backdrop: 'starfieldplus' });
+    assert.equal(rowAgain.scenes.starfieldplus._d, 2, 'saved again, it is stamped');
+    assert.deepEqual(store.parseSavedBackdrops(JSON.parse(JSON.stringify(rowAgain))).scenes.starfieldplus.values, before.scenes.starfieldplus.values, 'and reads back as the same settings');
+    assert.deepEqual(store.rowObject({ scenes: { starfieldplus: { values: sfp.defaults, extras: { locks: [], sway: {} } } }, backdrop: 'starfieldplus' }), { v: 2, backdrop: 'starfieldplus' }, 'POP untouched: no stamp, the row is two words');
+    // The other looks did not move with the default.
+    assert.deepEqual(sfp.looks[0].values, SFP_OLD, 'UNIVERSE is what it came as before');
+    assert.deepEqual([sfp.looks.find((look) => look.id === 'quiet').values.drift, sfp.looks.find((look) => look.id === 'rush').values.glow], [10, SFP_OLD.glow], 'the other looks are built on the old defaults, not on POP');
+    stored.clear();
+    console.log('  ok    R1201-34: STARFIELDPLUS comes as POP on GRID 3; a copy or row saved before keeps what it had (the old defaults fill it), stamped _d 2 from its next save; nothing saved: POP');
+  }
 
   /* ---------------------------------------------------------------- 4. the runtime */
   stored.clear();

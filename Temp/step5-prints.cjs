@@ -24,7 +24,10 @@ if (process.argv.includes('--stages-off')) {
 }
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const [W, H] = [320, 180];
-const SD = STARFIELD_PLUS_DEF.defaults;
+// Updated on purpose 2026-12-02 (R1201-34): STARFIELDPLUS now comes as POP on a 3 px grid; the pinned skies and every rule
+// here are drawn from what it came as before, frozen as STARFIELD_PLUS_OLD_DEFAULTS.
+// An engine compiled from before R1201-34 has no old defaults: its defaults were them.
+const SD = require(path.join(OUT, 'starfieldplus/def.js')).STARFIELD_PLUS_OLD_DEFAULTS ?? STARFIELD_PLUS_DEF.defaults;
 const env = () => ({ w: W, h: H, pointer: null, solids: [], random: () => 0.5 });
 
 /** Steps `from` frames, then draws every `every`th step up to `to`, hashing every drawing into one print. */

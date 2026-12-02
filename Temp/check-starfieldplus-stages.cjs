@@ -264,11 +264,12 @@ if (require.main === module) {
   const SG = require(path.join(OUT, 'starfieldplus/stages.js'));
   const K = require(path.join(OUT, 'knobs.js'));
   const E = require(path.join(OUT, 'engine.js'));
-  const { STARFIELD_PLUS_DEF } = require(path.join(OUT, 'starfieldplus/def.js'));
+  const { STARFIELD_PLUS_DEF, STARFIELD_PLUS_OLD_DEFAULTS } = require(path.join(OUT, 'starfieldplus/def.js'));
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const [W, H] = [320, 180];
   const envOf = (w = W, h = H) => ({ w, h, pointer: null, solids: [], random: Math.random });
-  const vals = (changes = {}) => K.parseValues(STARFIELD_PLUS_DEF, { ...STARFIELD_PLUS_DEF.defaults, twinkle: 0, ...changes });
+  // Updated on purpose 2026-12-02 (R1201-34): drawn from what STARFIELDPLUS came as before POP on GRID 3 became its start.
+  const vals = (changes = {}) => K.parseValues(STARFIELD_PLUS_DEF, { ...STARFIELD_PLUS_OLD_DEFAULTS, twinkle: 0, ...changes });
   const engine = ST.starfieldplusEngine;
   const picture = (state, values) => {
     const pixels = new Uint32Array(state.w * state.h);
