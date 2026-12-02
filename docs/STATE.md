@@ -140,7 +140,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   forward to `/m`; `/forum` and every other address stays the desktop page; Chrome's "Desktop site" box gets the
   desktop. A DESKTOP key on every phone screen's top line, LAYOUT (AUTOMATIC / PHONE VIEW / DESKTOP VIEW) in the
   phone's SETTINGS, [ PHONE VIEW ] in the desktop's title bar; a sign-in that does not finish shows a screen with ways
-  on, never a dead end. The LAYOUT row in the desktop PREFERENCES (R1201-18 commit 3) is not built yet. The layout
+  on, never a dead end. The LAYOUT row in the desktop PREFERENCES (R1201-18 commit 3, live 0807315b, 2026-12-02): one
+  line under BACKGROUND, [ AUTO ] [ PHONE ] [ DESKTOP ], kept in this browser only. The layout
   presses forwarded to https://localhost:3000 on the live site until 4764bc7b (live and read 2026-12-01; the cookie was
   written, the press landed on an error page). Tiles for places not built yet (DESKTOP tag) open the desktop
   page in one tap. Step 4a (2026-12-01): MEDIA on the
@@ -149,8 +150,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   opening `/media` (or a search) lands there, any other `/media?...` link stays the desktop page. Step 4b (live
   29a07e59): KINO and media server titles are cards with their facts and WATCH ON THE DESKTOP PAGE, and a YOUR YOUTUBE
   chip shows the channels and likes (LINK / IMPORT / REFRESH / UNLINK). The phone screens don't wear the constitution
-  yet (readable in all eight). Then FROM YOUR BROWSING (after MEDIA's R1201-19), MUSIC, ROOMS (steps 5-6); the
-  install file (step 7) waits for Luke.
+  yet (readable in all eight). Step 5 (live 9128864d, read 2026-12-02): MY MUSIC on the phone, `/m/music`, seven
+  tabs (NOW PLAYING, QUEUE with move up/down and take out, FILES AUDIO with PLAY and QUEUE, and the rest); `/m/queue`
+  forwards to its QUEUE tab; the phone's art slots are watched. Then FROM YOUR BROWSING in the phone feed (after
+  MEDIA's R1201-19, being built), ROOMS (step 6); the install file (step 7) waits for Luke.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, the default and pixel-for-pixel unchanged; LIQUID
   GLASS, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
