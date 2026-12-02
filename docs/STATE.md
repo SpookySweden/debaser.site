@@ -251,10 +251,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   mock data, keyboard only): BUILD has RUNE PAGES (made, named, saved, copied and removed like the game's, up to 20 in
   this browser) and ITEM SETS (the game's blocks or six items; applied to the planner from BUILD, and from LIVE to the
   champion in the game); IMPROVE has no typing or lists left, ONE THING first, three numbered steps and a step card
-  always directly under ONE THING. Known: at 1366x768 that step card starts 136 px below the window's bottom on first
-  open, because the shared player header fills the top (the coordinator asks Luke about a shorter header). R1201-38's
-  SPEC (runes in the stats) is written, not built; R1202-01 (YOUR USUAL by level, time and gold) is scouted; then 15,
-  and 12 last (its new route waits for the coordinator's word).
+  always directly under ONE THING. R1202-02 is live (2026-12-02, b0e06629; Luke: "Yes, shorten it (Recommended)"):
+  the shared header on every LEAGUEBOT tab is packed tighter with nothing taken away, so at 1366x768 IMPROVE's step
+  card is whole inside the window on first open (593-633 px, the window's 656; it was 792-874); the drive checks it.
+  Next: R1202-01 (Luke chose a GAME MINUTE control, "c for leaguebot", and "Each sets the other" with LEVEL; YOUR
+  USUAL fills what he held at that minute), then R1201-38 (runes in the stats; SPEC written), then 15, and 12 last
+  (its new route waits for the coordinator's word).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
