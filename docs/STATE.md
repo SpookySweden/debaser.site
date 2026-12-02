@@ -125,8 +125,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   Step 2 A STAR TO CLICK is live (61041c75, 2026-12-02): a far coloured star clicked flies to that system; in a visit another
   star clicked is flown to; the star followed, clicked out in the PULL-BACK, flies back down to it; the wheel jumps to a far
   star only from the open sky or the PULL-BACK. Speed: judged on the gaming PC (check-starfieldplus, green); the SERVER
-  figures in the SPEC were taken under load and are for reference only. Next: R1201-40 pushes 3-4 (wait on his three
-  answers and the bracket size, about 8 px), then steps 3-6.
+  figures in the SPEC were taken under load and are for reference only. Next: R1201-40 push 3 (SKYLINE + ATMOSPHERES, his
+  answers in; the bracket stays small) and push 4 (RIPPLE, BOUNCE, EYE ADJUSTING), then steps 3-6.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
@@ -190,7 +190,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (ORIGINAL where a browser can't wear glass); the theme, material and background keys and their account names moved, so every
   browser and account lands on it once and can choose again. Top-bar words under glass: Luke's "(a) Words adjust" (2026-12-02),
   each module's colour worked out against the glass at its worst (`app/lib/ui/glass.ts`), 4.5:1 in all 19 themes at first paint
-  and live (check-topbar-word). The starting POP for STARFIELDPLUS (Luke's "(A) Bigger dots") is STARFIELD's half.
+  and live (check-topbar-word). STARFIELD's half, Luke's "(A) Bigger dots", live d5c8d5ce (2026-12-02): STARFIELDPLUS comes
+  as POP on GRID 3 (the old start is frozen as its UNIVERSE look, so picking UNIVERSE brings the old sky back; a locked knob
+  keeps its own). A browser copy or account that had moved a STARFIELDPLUS knob keeps those numbers (stamped when saved
+  again); everyone else moves to POP, Luke's account too (no account row held STARFIELDPLUS numbers on 2026-12-02).
 - FORUM ACTIVITY (R1130-62, live 4b551846 + e8fe04d, 2026-12-01; `SPEC-forum-v3.md` M-answers): a fourth board tab
   `[ ACTIVITY ]` holds the MADE rows and every item's own COMMENTS ON thread; FEED is only posts people wrote (a post
   FILED UNDER an item stays), its NEW count posts only; HIDE MADE is gone (a saved value is carried, ignored). GALLERY and
