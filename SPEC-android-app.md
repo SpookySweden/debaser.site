@@ -129,9 +129,9 @@ Last updated 2026-12-01 (R1201-18).
 | 7 | Player bar, the one audio element | DONE (step 5): the mini-player, and NOW PLAYING on `/m/music` (scrub, back, play/pause, skip, LOOP, the heart, UP NEXT) |
 | 8 | MY MUSIC, library, FILES audio | DONE (step 5): the MY MUSIC and FILES AUDIO tabs; uploading stays on the desktop (R8) |
 | 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | DONE (step 5): tabs of `/m/music`; QUEUE reorders by handles, ▲ ▼ and ×. HISTORY's PLAY on a video waits for ROOMS (step 6) |
-| 10 | Stream rooms, watch together | NEXT, step 6 |
-| 11 | STREAM page | NEXT, step 6 |
-| 12 | SCREENS / REMOTE | NEXT, step 6 (sharing a phone's screen may stay desktop-only: said there) |
+| 10 | Stream rooms, watch together | DONE (step 6): `/m/room/<id>` mounts the desktop's own `WatchRoom` and `RoomDoor`; JOIN never opens the desktop window |
+| 11 | STREAM page | DONE (step 6): `/m/stream`, the live rooms as cards from the desktop's own list, and GO LIVE (your room on WHO CAN JOIN); `/stream` and `?tab=live` forward |
+| 12 | SCREENS / REMOTE | Desktop only for now (Q4's default, "Desktop only for now (Recommended)") |
 | 13 | MEDIA feed and search | ON THE PHONE (/m/media, step 4a) |
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING and KEPT IN BROWSER fold into the phone feed in the desktop's places (`foldFeed`, R1201-19); UP NEXT is the rooms' (step 6) |
 | 15 | DISCOVER | desktop page for now; step 10 |

@@ -88,7 +88,9 @@ const test = (name, fn) => {
 test('shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME marked here on /m', () => {
   pathname = '/m';
   const html = draw(el(PhoneShell, null, el('p', { id: 'inside' }, 'INSIDE')));
-  assert.match(html, /href="\/stream"[^>]*>STREAM</, 'a key for a place not built yet goes to its desktop page');
+  // Step 6: STREAM is built (its ROOMS), so its key opens the phone screen.
+  assert.match(html, /href="\/m\/stream"[^>]*>STREAM</, 'STREAM goes to its phone screen');
+  assert.match(html, /href="\/forum"[^>]*>FORUM</, 'a key for a place not built yet goes to its desktop page');
   // Step 5: MY MUSIC is built, so its key opens the phone screen.
   assert.match(html, /href="\/m\/music"[^>]*>MY MUSIC</, 'MY MUSIC goes to its phone screen');
   assert.deepEqual(texts(html, 'phone-thumb-key'), ['HOME', 'MEDIA', 'STREAM', 'MY MUSIC', 'FORUM']);

@@ -17,6 +17,8 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   '/account': `${PHONE_ROOT}/account`,
   // MEDIA (step 4): /m/media is built. Only a plain address or a search is forwarded (PHONE_QUERY below).
   '/media': `${PHONE_ROOT}/media`,
+  // STREAM (step 6): /m/stream is built, its ROOMS tab only. A plain address or `?tab=live` is forwarded (PHONE_QUERY below).
+  '/stream': `${PHONE_ROOT}/stream`,
 };
 
 /**
@@ -34,11 +36,17 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
  */
 export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/media': new Set(['q', 'in', 'type', 'from', 'vibe', 'lang', 'live', 'sort', 'dir', 'home']),
+  // /stream (step 6): only its tab word. CANVASES and ABOUT, and every window word (`join`, `watch`, `room`...), stay on the desktop.
+  '/stream': new Set(['tab']),
 };
 
-/** Words the phone honours with only some values: `home=youtube` is YOUR YOUTUBE's view (step 4b); nothing else is. */
+/**
+ * Words the phone honours with only some values: `home=youtube` is YOUR YOUTUBE's view (step 4b); `tab=live` is STREAM's
+ * ROOMS tab (step 6, its key in CytubePage.tsx's TABS); nothing else is.
+ */
 const PHONE_VALUES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   '/media': { home: ['youtube'] },
+  '/stream': { tab: ['live'] },
 };
 
 /**

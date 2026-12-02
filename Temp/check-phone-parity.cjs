@@ -243,6 +243,16 @@ check('/media goes on only when the phone screen honours every word of its addre
   }
   assert.deepEqual([...PHONE_QUERY['/media']].sort(), ['dir', 'from', 'home', 'in', 'lang', 'live', 'q', 'sort', 'type', 'vibe']);
 });
+check('/stream goes on only plain or on its ROOMS tab (step 6); every other tab and every window word stays on the desktop', () => {
+  assert.equal(ask('/stream'), '/m/stream');
+  assert.equal(ask('/stream', { search: '?tab=live' }), '/m/stream?tab=live');
+  for (const search of ['?tab=canvases', '?tab=about', '?tab=', '?join=r1', '?watch=abc', '?room=r1', '?tab=live&join=r1', '?music=1', '?layout=desktop']) {
+    assert.equal(ask('/stream', { search }), null, search);
+    assert.equal(ask('/stream', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
+  }
+  assert.equal(ask('/stream', { choice: 'desktop' }), null, 'a saved desktop choice keeps the desktop STREAM page');
+  assert.deepEqual([...PHONE_QUERY['/stream']], ['tab']);
+});
 check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
   const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');
   const listed = /matcher:\s*\[([^\]]*)\]/.exec(source);

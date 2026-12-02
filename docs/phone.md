@@ -120,9 +120,9 @@ router) and tests what it draws, including that every key carries its words for 
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
 | 8 | MY MUSIC, library, FILES audio | 5 | `/m/music`: MY MUSIC and FILES AUDIO tabs (step 5); uploading stays on the desktop | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
 | 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | 5 | `/m/music` tabs; QUEUE reorders by handles (step 5) | `QueueWindow.tsx`, `QueueHalf`, `QueuePlaylists` |
-| 10 | Stream rooms, watch together | 6 | none yet | `WatchWindow.tsx`, `WatchRoom.tsx`, `RoomScreen`, `RoomCanvas` |
-| 11 | STREAM page | 6 | card | `CytubePage.tsx`, `CytubeLayout`, `CytubeLiveStreams` |
-| 12 | SCREENS / REMOTE | 6 | none yet | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
+| 10 | Stream rooms, watch together | 6 | `/m/room/<id>`: the desktop's own `WatchRoom` (step 6) | `WatchWindow.tsx`, `WatchRoom.tsx`, `RoomScreen`, `RoomCanvas` |
+| 11 | STREAM page | 6 | `/m/stream`: the live rooms as cards (step 6) | `CytubePage.tsx`, `CytubeLayout`, `CytubeLiveStreams` |
+| 12 | SCREENS / REMOTE | 6 | desktop only for now (Q4) | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
 | 13 | MEDIA feed and search | 4 | card | `WebStream.tsx`, `WebMediaRow`, `WebFilterFold` |
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | none yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
 | 15 | DISCOVER | 10 | card | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
@@ -250,13 +250,40 @@ router) and tests what it draws, including that every key carries its words for 
 - **The desktop's own insides** (no window frame; they already lay out for a narrow screen): PLAYLISTS is
   `QueuePlaylists`, RADI-OH `RadioLoops`, HISTORY `HistoryLog` (from `HistoryWindow.tsx`), MY MUSIC `PersonalLibrary`.
   Not edited from this lane. Their keys are the desktop's size, smaller than the phone's 44 px; HISTORY's PLAY on a
-  video puts it in your room, which the phone draws from step 6 (until then nothing shows on the phone for it).
+  video puts it in your room and opens the desktop's room window, which the phone does not draw (nothing shows on the
+  phone for it yet; see STREAM and ROOMS below).
 - **QUEUE** is your own room's queue, the same copy the desktop's QUEUE window and the music bar read; in a live room,
   that room's. Each row still to play has a handle (≡: hold and drag; the arrow keys with a keyboard), ▲ ▼ and ×; the
   moves are the desktop's (`placeInQueue`, `moveInQueue`, the room's repository). A series that has started keeps
   its next episodes on top, as on the desktop. Signed out it is kept in this browser, with LOG IN.
 - **The music bar** (`MiniPlayer.tsx`): its NEXT works while your queue has something next, not only the shelf.
 - **Not on the phone yet:** uploading and folders in FILES (the desktop page; default, Luke may change: SPEC R8).
+
+## STREAM and ROOMS (step 6, `/m/stream`, `/m/room/<id>`)
+- **STREAM** (`PhoneStream.tsx`): the live rooms as cards, one column, from the very list the desktop's STREAM page
+  reads (`useLiveStreams`, `usePrivateRoomLines` in `CytubeLiveStreams.tsx`), so a room shows on both or on neither,
+  in the same order. Each card: LIVE · MUSIC or STREAM · the host, the room's name, what is on, and JOIN. A private
+  room shows its counts and no key, as on the desktop. Signed out it says so, with LOG IN; joining needs no account.
+- **The forward:** `/stream` and `/stream?tab=live` go to `/m/stream` on a phone. Every other tab (CANVASES, ABOUT) and
+  every window word (`join`, `watch`, `room`, `music`...) stays on the desktop page (`PHONE_QUERY`, `PHONE_VALUES` in
+  `forward.ts`; held by `Temp/check-phone-parity.cjs`).
+- **A room** (`PhoneRoom.tsx`): JOIN opens `/m/room/<id>`, the room's own phone address. The desktop's own room is
+  mounted there, not copied: `WatchRoom` (the picture, sync, presence, chat, the queue's crowns, moderation) and
+  `RoomDoor` (a room that asks for a name or a password first), so a rule the WATCH lane changes changes here too. What
+  the desktop's room window does around it (`RoomWindow` in `WatchWindow.tsx`: entering, being removed, the leave
+  question) is done the same way without the window; the room's columns stack below 640 px by themselves
+  (`ROOM_COLUMNS`). The phone never calls `openWatch`, so no desktop window opens.
+- **GO LIVE** (accounts only, as on the desktop; `app/lib/phone/go-live.ts`): the desktop's GO LIVE announces the room
+  you are already in by opening its window on WHO CAN JOIN. The phone waits for your main room the same way, makes sure
+  it is saved, leaves the room the desktop's own ask (`returnGoLiveAsk`, which `WatchRoom` takes as it is drawn) and opens
+  the room's phone address: the room with its settings open on WHO CAN JOIN. No desktop file edited.
+- **HISTORY's PLAY on a video** (MY MUSIC) and MEDIA's WATCH IN A ROOM: not yet. HISTORY's PLAY is the desktop's own
+  component and opens the desktop room window itself (`playInMainRoom`), which the phone does not draw; how the phone
+  answers it waits on the coordinator.
+- **LEAVE:** your own main room is not left by it (it plays on, as when its window is folded on a computer); anybody
+  else is asked about an unsaved canvas first, and a live room's host who hosts next.
+- **Not on the phone (desktop only for now, Q4's default):** SCREENS and REMOTE (sharing a screen or a device into a
+  room). The picture's float key (PIP) does nothing on the phone: the picture already fills the screen.
 
 ## Drawings Luke makes (placeholders now; no art drawn by code)
 Each slot shows an empty dithered square until its file exists (`PhoneArtSlot.tsx`, which asks for the file only once
@@ -324,5 +351,16 @@ whenever the art registry should list them.
   bar's MY MUSIC open the screen. `Temp/check-phone-music-render.cjs` holds the screen in a server render (16 tests).
   The art slots: `Temp/check-phone-art.cjs` (red first) proves a picture placed at `assets/phone/tile-<key>.png`, the
   NOW PLAYING and DESKTOP ONLY files turns its slot on, from the keys `next.config.ts` watches (they must match HOME's).
+- The fold (2026-12-02, `drive-phone-media.cjs --serve --fold-only`, its own mock server with BROWSER's history on mock):
+  a signed-in reader with a YouTube video in BROWSER history sees FROM YOUR BROWSING at the 6th place on desktop `/media`
+  and phone `/m/media` alike, the first thirteen the same items in the same order on both.
+- Step 6 (2026-12-02, `scripts/drive-phone-rooms.cjs --serve`, run on the gaming PC, 18 of 18): one account, a desktop
+  tab and a phone tab (390x700, a phone's user agent and mobile hint). The desktop plays a video in its room; `/stream`
+  forwards to `/m/stream`, which lists the room as a card; JOIN opens `/m/room/<id>` with the same video playing at the
+  same place (within 0.1 s); a jump to 1:30 on the desktop moves the phone's picture there; a chat line crosses each
+  way; nothing scrolls sideways at 390 and 360; LEAVE is 44 px; with the keyboard up (390x420, the box tapped) the chat
+  box is on screen and nothing covers it; LEAVE goes back to STREAM; GO LIVE opens your room with its settings on WHO
+  CAN JOIN, fitting 390; no desktop room window opens at any point. Red first (`--red`: the drive stops the phone tab
+  hearing the room): the jump step fails, everything else passes.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

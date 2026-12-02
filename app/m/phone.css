@@ -849,3 +849,55 @@ a.phone-choice {
 .phone-files-said {
   font-size: var(--text-label);
 }
+
+/* STREAM on the phone (step 6): the live rooms as cards. */
+.phone-stream-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.phone-stream-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1.5);
+  padding-bottom: calc(var(--spacing) * 4);
+  margin-bottom: calc(var(--spacing) * 4);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+}
+
+.phone-stream-facts,
+.phone-stream-note,
+.phone-room-note {
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.phone-stream-note {
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-stream-live {
+  color: var(--color-ink-plate);
+  background: var(--color-acid);
+  padding: 0 calc(var(--spacing) * 1);
+}
+
+.phone-stream-name,
+.phone-stream-title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  color: var(--color-accent-ink);
+  overflow-wrap: anywhere;
+}
+
+/* A room on the phone (step 6): the desktop's own room, its columns stacked below 640 px wide. */
+.phone-room-keys {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.phone-room-body {
+  min-width: 0;
+}
