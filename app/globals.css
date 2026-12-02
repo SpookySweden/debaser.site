@@ -8,11 +8,11 @@
 @import "./features/beatbox/theme/beatbox.css";
 @import "./features/beatbox/theme/tailwind.css";
 
-/* The fallback theme is dark (`FALLBACK_THEME` in app/lib/ui/themes.ts; its colours are the generated block
-   in app/theme/tokens.css), so the browser's own parts - a select's popup, the caret - are drawn dark before
-   the boot script runs; the script writes the chosen theme's scheme over this. */
+/* The fallback theme is light (TIGERBREAD CRUMB since 2026-12-01, R1201-34: `FALLBACK_THEME` in app/lib/ui/themes.ts; its
+   colours are the generated block in app/theme/tokens.css), so the browser's own parts - a select's popup, the caret - are
+   drawn light before the boot script runs; the script writes the chosen theme's scheme over this. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html {

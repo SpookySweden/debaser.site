@@ -134,33 +134,33 @@
   --dye-pith-white: #fff3d6;
 }
 
-/* The colours by job, as the fallback theme (dark) sets them. The theme switcher writes the
+/* The colours by job, as the fallback theme (tigerbread-crumb) sets them. The theme switcher writes the
    chosen theme over these on <html>. Tailwind's own palette is switched off: only these names exist. */
 @theme {
   --color-*: initial;
-  --color-ink: #ffffff;
+  --color-ink: #2a1607;
   --color-ink-plate: #000000;
   --color-ink-bar: #ffffff;
-  --color-accent-ink: #fff000;
-  --color-ink-quiet: #e1ff00;
-  --color-paper: #1a1525;
-  --color-chrome: #000000;
-  --color-chrome-dark: #000000;
+  --color-accent-ink: #8a390a;
+  --color-ink-quiet: #55331a;
+  --color-paper: #fbefd9;
+  --color-chrome: #3a1f0c;
+  --color-chrome-dark: #f2ddb9;
   --color-hardware: #000000;
-  --color-ena: #1d3ca6;
-  --color-ena-deep: #000000;
-  --color-sun: #fff000;
-  --color-pointed: #1d3ca6;
-  --color-pointed-quiet: #1d3ca6;
-  --color-sun-pale: #1a1525;
-  --color-ice: #1a1525;
-  --color-ice-pale: #000000;
-  --color-bubble: #ff00a0;
+  --color-ena: #76370f;
+  --color-ena-deep: #1a1525;
+  --color-sun: #e9a34e;
+  --color-pointed: #f6d08f;
+  --color-pointed-quiet: #ffffff;
+  --color-sun-pale: #f2ddb9;
+  --color-ice: #f2ddb9;
+  --color-ice-pale: #f2ddb9;
+  --color-bubble: #ee9152;
   --color-bubble-pale: #e6004c;
   --color-barred: #e6004c;
-  --color-queue-played-ink: #ff5c7a;
-  --color-queue-now-ink: #28c745;
-  --color-queue-next-ink: #7ea6ff;
+  --color-queue-played-ink: #8c0027;
+  --color-queue-now-ink: #0b521b;
+  --color-queue-next-ink: #1d3ca6;
   --color-cover-card: #3d3c44;
   --color-cover-card-title: #e1ff00;
   --color-cover-card-ink: #ffb7e6;
@@ -175,11 +175,11 @@
   --color-mark-green: #28c745;
   --color-mark-blue: #7ea6ff;
   --color-mark-red: #ff5c7a;
-  --color-acid: #28c745;
-  --color-acid-pale: #1a1525;
-  --color-desktop: #1a1525;
-  --color-desktop-dither: #000000;
-  --color-accent: #fff000;
+  --color-acid: #f0c062;
+  --color-acid-pale: #f2ddb9;
+  --color-desktop: #b5622a;
+  --color-desktop-dither: #5c2b0f;
+  --color-accent: #8a390a;
 }
 /* END GENERATED COLOURS */
 

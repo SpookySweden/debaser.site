@@ -74,18 +74,21 @@ function boot(script, throws = false) {
 install();
 {
   const c = fresh('lib/ui/constitution-slot.js');
-  assert.equal(c.DEFAULT_CONSTITUTION, 'original', 'ORIGINAL is the default');
+  // Updated on purpose 2026-12-01 (R1201-34; Luke: "default them for all users", "The look only", "Everyone once"): LIQUID GLASS
+  // is the default; ORIGINAL stays the first option and what a browser that can't wear a material shows (section 7 below).
+  assert.equal(c.DEFAULT_CONSTITUTION, 'glass', 'LIQUID GLASS is the default');
+  assert.equal(c.PLAIN_CONSTITUTION, 'original', 'ORIGINAL is what a browser that can\'t wear one shows');
   assert.equal(c.CONSTITUTIONS[0].id, 'original', 'and the first option');
   assert.equal(c.CONSTITUTIONS[0].label, 'ORIGINAL');
   const doc = root();
   c.initConstitution(doc);
-  assert.equal(doc.dataset.constitution, 'original', 'a new browser is ORIGINAL on <html>');
-  assert.equal(boot(c.constitutionBootScript()), 'original', 'and in the boot script, before the first paint');
-  assert.equal(boot(c.constitutionBootScript(), true), 'original', 'also when storage throws');
-  stored.set('debaser.site.constitution.v1', 'no-such-material');
-  assert.equal(boot(c.constitutionBootScript()), 'original', 'an unknown stored id paints ORIGINAL');
+  assert.equal(doc.dataset.constitution, 'glass', 'a new browser is LIQUID GLASS on <html>');
+  assert.equal(boot(c.constitutionBootScript()), 'glass', 'and in the boot script, before the first paint');
+  assert.equal(boot(c.constitutionBootScript(), true), 'glass', 'also when storage throws');
+  stored.set('debaser.site.constitution.v2', 'no-such-material');
+  assert.equal(boot(c.constitutionBootScript()), 'glass', 'an unknown stored id paints the default');
   c.initConstitution(doc);
-  assert.equal(doc.dataset.constitution, 'original', 'and the store falls back to it too');
+  assert.equal(doc.dataset.constitution, 'glass', 'and the store falls back to it too');
   stored.clear();
 }
 
@@ -93,21 +96,24 @@ install();
 install();
 {
   const bus = fresh('lib/settings/settings-bus.js');
-  assert.equal(bus.SYNCED_KEYS.constitution, 'debaser.site.constitution.v1', 'the choice follows the account (no database change)');
+  assert.equal(bus.SYNCED_KEYS.constitution2, 'debaser.site.constitution.v2', 'the choice follows the account (no database change)');
   const c = require(path.join(OUT, 'lib/ui/constitution-slot.js'));
   const heard = [];
   const stop = bus.onSettingChanged((name) => heard.push(name));
   const doc = root();
   const dispose = c.initConstitution(doc);
-  const other = c.CONSTITUTIONS.find((x) => x.id !== 'original');
+  const other = c.CONSTITUTIONS.find((x) => x.id !== c.DEFAULT_CONSTITUTION && x.id !== 'original');
   if (other !== undefined) {
     c.setConstitution(other.id);
     assert.equal(doc.dataset.constitution, other.id, 'a choice is written onto <html> at once');
-    assert.equal(stored.get('debaser.site.constitution.v1'), other.id, 'and remembered');
-    assert.deepEqual(heard, ['constitution'], 'and handed to the account sync');
+    assert.equal(stored.get('debaser.site.constitution.v2'), other.id, 'and remembered');
+    assert.deepEqual(heard, ['constitution2'], 'and handed to the account sync');
     assert.equal(boot(c.constitutionBootScript()), other.id, 'the next visit paints it before the first paint');
     c.setConstitution('original');
     assert.equal(doc.dataset.constitution, 'original', 'and ORIGINAL can be picked back');
+    // Back to the default (LIQUID GLASS since R1201-34), so the sections below start from a browser with nothing chosen.
+    c.setConstitution(c.DEFAULT_CONSTITUTION);
+    stored.clear();
   } else {
     // Step 1 offers ORIGINAL only: pressing it again changes nothing and tells nobody...
     c.setConstitution('original');
@@ -115,9 +121,9 @@ install();
     // ...and the write path is held with an id no row offers yet (plain JS: no type to refuse it).
     c.setConstitution('probe');
     assert.equal(doc.dataset.constitution, 'probe', 'a choice is written onto <html> at once');
-    assert.equal(stored.get('debaser.site.constitution.v1'), 'probe', 'and remembered');
-    assert.deepEqual(heard, ['constitution'], 'and handed to the account sync');
-    assert.equal(boot(c.constitutionBootScript()), 'original', 'an id not offered still paints ORIGINAL on the next visit');
+    assert.equal(stored.get('debaser.site.constitution.v2'), 'probe', 'and remembered');
+    assert.deepEqual(heard, ['constitution2'], 'and handed to the account sync');
+    assert.equal(boot(c.constitutionBootScript()), 'glass', 'an id not offered still paints the default on the next visit');
     c.setConstitution('original');
     stored.clear();
   }
@@ -276,7 +282,7 @@ install();
   // Trying one on the style sheet is for this visit only: it never writes the reader's saved choice.
   assert.doesNotMatch(specimen, /setConstitution|localStorage|noteSettingChanged/, 'trying one there saves nothing');
   // And it really draws them: the server render (what the page paints first) has one key per constitution, the
-  // reader's own (ORIGINAL with nothing stored) pressed, each with the words the EXPLAIN box shows.
+  // reader's own (LIQUID GLASS with nothing stored since R1201-34, 2026-12-01) pressed, each with the words the EXPLAIN box shows.
   const { renderToStaticMarkup } = require('react-dom/server');
   const React = require('react');
   const { CONSTITUTIONS } = require(path.join(OUT, 'lib/ui/constitution-slot.js'));
@@ -285,7 +291,7 @@ install();
   const keys = [...html.matchAll(/<button[^>]*data-specimen-constitution="([^"]+)"[^>]*>/g)];
   assert.deepEqual(keys.map((k) => k[1]), CONSTITUTIONS.map((c) => c.id), 'one key per constitution, in order');
   const pressed = keys.filter((k) => /aria-pressed="true"/.test(k[0])).map((k) => k[1]);
-  assert.deepEqual(pressed, ['original'], 'with nothing stored, ORIGINAL is the one worn');
+  assert.deepEqual(pressed, ['glass'], 'with nothing stored, LIQUID GLASS is the one worn');
   assert.ok(keys.every((k) => /data-explain="[^"]+"/.test(k[0])), 'every key carries its explanation');
   console.log('  specimen   : a CONSTITUTIONS section that lists every one and saves nothing');
 }
@@ -345,7 +351,7 @@ install();
 /* 8. a browser that can't wear one wears ORIGINAL, and keeps the choice (step 5) */
 {
   install();
-  stored.set('debaser.site.constitution.v1', 'glass');
+  stored.set('debaser.site.constitution.v2', 'bevel');
   for (const [what, set] of [
     ['a contrast theme is on', () => (browser.contrast = true)],
     ["the browser can't mix colours", () => (browser.mixes = false)],
@@ -356,7 +362,7 @@ install();
     c.initConstitution(doc);
     assert.equal(doc.dataset.constitution, 'original', `${what}: <html> wears ORIGINAL`);
     assert.equal(boot(c.constitutionBootScript()), 'original', `${what}: so does the first paint`);
-    assert.equal(c.constitutionState().id, 'glass', `${what}: the choice is kept`);
+    assert.equal(c.constitutionState().id, 'bevel', `${what}: the choice is kept`);
     assert.notEqual(c.constitutionFallback(), null, `${what}: and PREFERENCES is told why`);
     browser.contrast = false;
     browser.mixes = true;
@@ -364,8 +370,17 @@ install();
   const c = fresh('lib/ui/constitution-slot.js');
   const doc = root();
   c.initConstitution(doc);
-  assert.equal(doc.dataset.constitution, 'glass', 'a browser that can wears the choice again');
-  assert.equal(boot(c.constitutionBootScript()), 'glass', 'from the first paint');
+  assert.equal(doc.dataset.constitution, 'bevel', 'a browser that can wears the choice again');
+  assert.equal(boot(c.constitutionBootScript()), 'bevel', 'from the first paint');
+  // And with nothing stored, a browser that can't wear one shows ORIGINAL, not the default glass (R1201-34, PLAIN).
+  stored.clear();
+  browser.mixes = false;
+  const plain = fresh('lib/ui/constitution-slot.js');
+  const bare = root();
+  plain.initConstitution(bare);
+  assert.equal(bare.dataset.constitution, 'original', 'nothing stored, can\'t mix: <html> wears ORIGINAL');
+  assert.equal(boot(plain.constitutionBootScript()), 'original', 'and so does the first paint');
+  browser.mixes = true;
   stored.clear();
   const prefs = fs.readFileSync('app/components/PreferencesWindow.tsx', 'utf8');
   assert.match(prefs, /data-constitution-fallback={fallback}/, 'PREFERENCES says why ORIGINAL is showing');
@@ -389,4 +404,4 @@ install();
   console.log('  fallbacks  : a contrast theme or no colour mixing wears ORIGINAL from the first paint, choice kept; previews sandboxed');
 }
 
-console.log('constitution: ORIGINAL by default and no rule of its own; a choice is on <html>, remembered and synced; the setting is above THEME');
+console.log('constitution: LIQUID GLASS by default, ORIGINAL with no rule of its own; a choice is on <html>, remembered and synced; the setting is above THEME');

@@ -172,7 +172,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
   await store.setBackdropAccount('person-a');
   const row = JSON.parse(stored.get('debaser.aquarium.mock.v1'))['person-a'];
-  assert.deepEqual([row._locks, row._sway, row.backdrop, row.count], [['count'], { speed: [0.5, 2] }, 'fluid', undefined], 'signing in carries the locks and sways to the account (a knob that is as it comes is left out of the row; the background saved is the one on, FLUID by default since 2026-11-16)');
+  assert.deepEqual([row._locks, row._sway, row.backdrop, row.count], [['count'], { speed: [0.5, 2] }, 'starfieldplus', undefined], 'signing in carries the locks and sways to the account (a knob that is as it comes is left out of the row; the background saved is the one on, STARFIELDPLUS by default since 2026-12-01, R1201-34)');
   store.setBackdropSway('aquarium', 'speed', null);
   store.setBackdropLock('aquarium', 'size', true);
   store.flushBackdropSave();
@@ -192,7 +192,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   const defs = registry.BACKDROP_DEFS;
   const scenesOf = (make) => Object.fromEntries(defs.map((def) => [def.id, make(def)]));
   const plain = store.rowObject({ scenes: scenesOf((def) => ({ values: def.defaults, extras: { locks: [], sway: {} } })), backdrop: 'aquarium' });
-  assert.deepEqual(plain, { v: 1, backdrop: 'aquarium' }, 'every background as it comes: the row is two words');
+  assert.deepEqual(plain, { v: 2, backdrop: 'aquarium' }, 'every background as it comes: the row is two words');
   const busy = { scenes: scenesOf((def) => ({ values: K.partyValues(def, seeded(def.id.length + 3)), extras: { locks: def.knobs.slice(0, 3).map((knob) => knob.key), sway: Object.fromEntries(def.knobs.filter((knob) => knob.kind === 'range').slice(0, 4).map((knob) => [knob.key, [knob.min, knob.max]])) } })), backdrop: 'sand' };
   const busyRow = store.rowObject(busy);
   assert.ok(JSON.stringify(busyRow).length < 2600, `a party on all five, with locks and sways on each: ${JSON.stringify(busyRow).length} characters of the 4096 the table allows`);
@@ -228,7 +228,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
   // A row from before there were other backgrounds: the aquarium's knobs at the top level, nothing else.
   const old = store.parseSavedBackdrops({ v: 1, size: 3, rainbow: true, backdrop: 'tile' });
-  assert.deepEqual([old.scenes.aquarium.values.size, old.scenes.aquarium.values.rainbow, old.backdrop], [3, true, 'tile'], 'an account row from before reads as it did');
+  assert.deepEqual([old.scenes.aquarium.values.size, old.scenes.aquarium.values.rainbow], [3, true], 'an account row from before: its numbers read as they did');
+  // Updated on purpose 2026-12-01 (R1201-34, "Everyone once"): a row from before v 2 keeps its numbers, but its background choice
+  // is left unread, so a signed-in visitor lands on the starting look once.
+  assert.notEqual(old.backdrop, 'tile', 'and its background choice is left unread');
   for (const def of registry.BACKDROP_DEFS) assert.ok(old.scenes[def.id] !== undefined, `and gives ${def.label} its defaults`);
   const junk = store.parseSavedBackdrops({ scenes: 'no', backdrop: 7, _locks: 'x', _sway: [] });
   assert.deepEqual(junk.scenes.aquarium.extras, { locks: [], sway: {} }, 'junk in a row is read as nothing');

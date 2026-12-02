@@ -34,10 +34,11 @@ const fresh = (file) => {
 /* ------------------------------------------------------------------ 1. the background choice */
 const backdropFile = 'lib/ui/backdrop-slot.js';
 const slot = fresh(backdropFile);
-// Updated on purpose 2026-11-16 (Luke: "new defaults ... FLUID background", reset for everyone by the new .v2 key).
-assert.equal(slot.DEFAULT_BACKDROP, 'fluid', 'a browser with nothing stored gets FLUID');
+// Updated on purpose 2026-11-16 (Luke: "new defaults ... FLUID background", reset for everyone by the new .v2 key), and again
+// 2026-12-01 (R1201-34; Luke: "default them for all users", "The look only", "Everyone once"): STARFIELDPLUS, by the .v3 key.
+assert.equal(slot.DEFAULT_BACKDROP, 'starfieldplus', 'a browser with nothing stored gets STARFIELDPLUS');
 assert.deepEqual([slot.BACKDROPS[0].id, slot.BACKDROPS[slot.BACKDROPS.length - 1].id], ['aquarium', 'tile'], 'AQUARIUM first, TILE last, the simulated backgrounds between');
-assert.equal(slot.backdropState().id, 'fluid', 'the store starts on the default');
+assert.equal(slot.backdropState().id, 'starfieldplus', 'the store starts on the default');
 
 // A browser: storage that keeps what it is given, and the document the choice is written onto.
 const stored = new Map();
@@ -58,14 +59,14 @@ const browser = () => ({
 global.window = browser();
 const root = { dataset: {} };
 const stop = slot.initBackdrop(root);
-assert.equal(root.dataset.backdrop, 'fluid', 'nothing stored: FLUID goes on the document');
+assert.equal(root.dataset.backdrop, 'starfieldplus', 'nothing stored: STARFIELDPLUS goes on the document');
 slot.setBackdrop('tile');
 assert.equal(root.dataset.backdrop, 'tile', 'pressing TILE puts the tile on at once');
-assert.equal(stored.get('debaser.site.backdrop.v2'), 'tile', 'and remembers it');
+assert.equal(stored.get('debaser.site.backdrop.v3'), 'tile', 'and remembers it');
 stop();
 assert.equal(fresh(backdropFile).backdropState().id, 'tile', 'a reload starts on the stored choice');
-stored.set('debaser.site.backdrop.v2', 'nonsense');
-assert.equal(fresh(backdropFile).backdropState().id, 'fluid', 'a stored id that is no longer offered falls back to the default');
+stored.set('debaser.site.backdrop.v3', 'nonsense');
+assert.equal(fresh(backdropFile).backdropState().id, 'starfieldplus', 'a stored id that is no longer offered falls back to the default');
 stored.clear();
 delete global.window;
 
@@ -83,10 +84,10 @@ function boot(storedValue, storageThrows = false) {
   vm.runInNewContext(slot.backdropBootScript(), sandbox);
   return attrs['data-backdrop'];
 }
-assert.equal(boot(null), 'fluid', 'boot: nothing stored writes FLUID');
+assert.equal(boot(null), 'starfieldplus', 'boot: nothing stored writes STARFIELDPLUS');
 assert.equal(boot('tile'), 'tile', 'boot: TILE stored writes the tile');
-assert.equal(boot('fishbowl'), 'fluid', 'boot: junk writes the default');
-assert.equal(boot(null, true), 'fluid', 'boot: storage that throws still writes the default');
+assert.equal(boot('fishbowl'), 'starfieldplus', 'boot: junk writes the default');
+assert.equal(boot(null, true), 'starfieldplus', 'boot: storage that throws still writes the default');
 const layout = fs.readFileSync('app/layout.tsx', 'utf8');
 assert.match(layout, /backdropBootScript\(\)/, 'the boot script is in the page head');
 assert.match(layout, /<Aquarium \/>/, 'the shell draws the aquarium once');
@@ -469,7 +470,7 @@ const HELD = { ...D, theme: true };
   await store.setAquariumAccount('person-b');
   assert.equal(JSON.parse(stored.get('debaser.aquarium.mock.v1'))['person-a'].size, 3, 'somebody else signing in here leaves the first account`s copy alone');
   assert.deepEqual(store.aquariumSettings(), HELD, 'and, having saved nothing, starts on the default sea rather than the first person`s');
-  assert.equal(require(path.join(OUT, backdropFile)).backdropState().id, 'fluid', 'and the default background (FLUID since 2026-11-16, Luke; it was the aquarium)');
+  assert.equal(require(path.join(OUT, backdropFile)).backdropState().id, 'starfieldplus', 'and the default background (STARFIELDPLUS since 2026-12-01, R1201-34; FLUID before, the aquarium before that)');
   assert.equal(JSON.parse(stored.get('debaser.aquarium.mock.v1'))['person-b'], undefined, 'nothing of the first person`s is saved as theirs');
   await store.setAquariumAccount(null);
   await store.setAquariumAccount('person-a');
@@ -528,7 +529,7 @@ const HELD = { ...D, theme: true };
   assert.equal(typeof windowModule.default, 'function', 'the AQUARIUM window is a component');
   const key = renderToString(React.createElement(windowModule.BackdropKey));
   assert.match(key, /class="aquarium-key /, 'the sea key is placed by the stylesheet');
-  assert.match(key.replace(/<!-- -->/g, ''), /\[ FLUID \]/, 'and says what it opens: the background that is on, FLUID by default since 2026-11-16 (Luke)');
+  assert.match(key.replace(/<!-- -->/g, ''), /\[ STARFIELDPLUS \]/, 'and says what it opens: the background that is on, STARFIELDPLUS by default since 2026-12-01 (Luke, R1201-34)');
   const knobs = renderToString(React.createElement(windowModule.BackdropKnobs, { id: 'aquarium' })).replace(/<!-- -->/g, '');
   // One sheet since 2026-11-17 (Luke: no scrolling to see all the settings): each of the four is a section with its title line, all in sight.
   for (const tab of S.TABS) assert.ok(knobs.includes(`data-backdrop-section="${tab.id}"`) && knobs.includes(`<span>${tab.label}</span>`), `the window has a ${tab.label} section`);

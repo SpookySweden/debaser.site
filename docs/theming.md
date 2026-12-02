@@ -13,6 +13,17 @@ and motion, with the measured value beside each.
 | The faces themselves (which fonts load) | `app/theme/fonts.ts` | `--face-pixel` (only tokens.css reads it) |
 | Colours: the nine dyes, and which dye plays which part in each theme | `app/lib/ui/themes.ts` | `bg-paper`, `text-ink`, `border-ink-plate` |
 
+## The starting look (R1201-34, 2026-12-01)
+Luke: "identify these preferances and default them for all users", then "The look only" and "Everyone once". A visitor with
+nothing chosen sees **TIGERBREAD CRUMB** (`FALLBACK_THEME` in `themes.ts`, first in the picker), **LIQUID GLASS** (`DEFAULT_CONSTITUTION`;
+ORIGINAL, `PLAIN_CONSTITUTION`, where a browser can't wear glass) and **STARFIELDPLUS** (`DEFAULT_BACKDROP`). "Everyone once": the
+three browser keys moved (`theme.v3`, `constitution.v2`, `backdrop.v3`) and so did their account names (`theme3`, `constitution2`,
+`backdrop3`; the backgrounds row reads its choice only from `v: 2`), so every browser and account landed on it once and can choose
+again; STARFIELDPLUS numbers were never touched. Change the starting theme: `FALLBACK_THEME`, then `npm run tokens -- --write`.
+Known limit (accepted): a tab left open from before still knows only the old names; if it saves a synced setting, at most once a
+person one fresh browser signing in later shows the starting look instead of their new choice. No old look ever comes back.
+Proof: `Temp/check-new-defaults.cjs`, `scripts/drive-new-defaults.cjs`.
+
 ## Change a colour
 - **A dye in both themes** (say Royal Blue): edit it in `DYES` at the top of `themes.ts`. Not quite
   everywhere: `app/lib/profile/name-colours.ts` keeps its own copy of the swatch for people's chosen name
@@ -80,7 +91,7 @@ To change one size rather than all: edit its token (`--text-label: calc(13px * v
 
 ## Constitutions: what the surfaces are made of (SPEC-constitution.md, 2026-12-01)
 A theme picks the colours; a **constitution** picks the material: outline, depth, see-through, texture, corners. Eight,
-chosen in PREFERENCES above THEME and saved to the account: ORIGINAL (the default), LIQUID GLASS, DITHERED, BEVEL,
+chosen in PREFERENCES above THEME and saved to the account: ORIGINAL, LIQUID GLASS (the default since 2026-12-01), DITHERED, BEVEL,
 PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC. Every theme and background works on every one.
 - **Where:** the list is `app/lib/ui/constitution-slot.ts` (`CONSTITUTIONS`); the materials are `app/theme/constitution.css`,
   one block each, every rule under `html[data-constitution='<id>']`. ORIGINAL has no rule at all, so it is the site as

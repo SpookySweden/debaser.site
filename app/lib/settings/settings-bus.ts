@@ -10,11 +10,18 @@
 
 /** Which of the browser's keys follow the account, by the short name they are saved under in `user_settings.settings`. */
 export const SYNCED_KEYS = {
-  theme: 'debaser.site.theme.v2',
+  // The look (R1201-34, 2026-12-01; Luke: "default them for all users", "The look only", "Everyone once"): the theme, the
+  // CONSTITUTION and the background are saved under new names (`theme3`, `constitution2`, `backdrop3`; they were `theme`,
+  // `constitution` and `backdrop`), so an account's old choices are left as they lie, unread, and everyone starts on the new
+  // look once. No row is changed or removed.
+  // The known limit, accepted by the coordinator (2026-12-01): a tab left open from before this change still knows only the
+  // old names. If it saves any synced setting, the account's row loses the three new names, so at most once a person, one
+  // fresh browser signing in later shows the starting look instead of their new choice. No old look ever comes back.
+  theme3: 'debaser.site.theme.v3',
   cursor: 'debaser.site.cursor.v2',
-  backdrop: 'debaser.site.backdrop.v2',
+  backdrop3: 'debaser.site.backdrop.v3',
   // CONSTITUTION, what the surfaces are made of (SPEC-constitution.md; `../ui/constitution-slot.ts`).
-  constitution: 'debaser.site.constitution.v1',
+  constitution2: 'debaser.site.constitution.v2',
   forumPlace: 'debaser.forum.board.v1',
   forumSort: 'debaser.forum.sort',
   wirePaused: 'debaser.forum.wire-paused.v1',

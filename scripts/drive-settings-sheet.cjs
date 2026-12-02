@@ -14,7 +14,8 @@
  *      words in it are under 13px.
  *   2. PREFERENCES, reopened from a layout saved under its old name at the old 384 x 620: it opens taller ("make sure the
  *      prefereances window that shows the site themes ect is taller by default"), within the screen and above the music bar,
- *      and its THEME list shows whole without scrolling (on 1920 x 1080 its BACKGROUND list too).
+ *      its content scrolls inside with nothing cut off, and Tab reaches every control (R1201-34: TIGERBREAD CRUMB's open
+ *      family made "the THEME list whole without scrolling" impossible at 768 for everyone).
  *   3. RESET apart from THEME (item 3, Luke: "the "theme" button ... should be a toggle separate to the "reset" button, the
  *      reset button resets according to wether theme is on or off"), each background, under OVERDRIVE EMBER (a theme that
  *      sets and nudges knobs): with THEME on, knobs moved then RESET give back the theme's tuned look and THEME stays on;
@@ -246,15 +247,62 @@ async function preferences(browser, screen) {
   }
   assert.ok(height > saved.h + 30 || height >= room - 1, `${where}: opens taller than the old ${saved.h}px, or fills the ${room}px under the top bar (${Math.round(height)}px)`);
   assert.ok(m.win.top >= 0 && m.win.bottom <= m.musicTop, `${where}: within the screen and above the music bar (${Math.round(m.win.top)} to ${Math.round(m.win.bottom)}, bar at ${m.musicTop})`);
-  // A 768 screen has 602px above the music bar: the whole THEME list (a family's options open) shows there; 1080 shows BACKGROUND too.
-  const whole = screen.h >= 1000 ? ['THEME', 'BACKGROUND'] : ['THEME'];
-  for (const name of whole) {
-    const s = m.sections.find((each) => each.name === name);
-    assert.ok(s !== undefined, `${where}: has its ${name} list`);
-    assert.ok(s.bottom <= m.body.bottom + 1, `${where}: the whole ${name} list shows without scrolling (its foot ${Math.round(s.bottom)}, the window's ${Math.round(m.body.bottom)})`);
-  }
-  pass(`${where}: ${Math.round(height)}px tall (was ${saved.h}), ${whole.join(' and ')} whole`);
+  // R1201-34 (2026-12-01): with TIGERBREAD CRUMB everyone's starting look, its family's three rows stand open above the
+  // rest, so the THEME list (and at 1080 BACKGROUND) no longer shows whole without scrolling. The coordinator's rule since:
+  // the window fits the screen, its content scrolls inside, nothing is cut off, and the keyboard still reaches every control.
+  for (const name of ['THEME', 'BACKGROUND']) assert.ok(m.sections.some((each) => each.name === name), `${where}: has its ${name} list`);
+  const fit = await keyboardReach(page, selector);
+  assert.ok(!fit.wide, `${where}: nothing runs past the window's side (content ${fit.scrollW}px in ${fit.clientW}px)`);
+  assert.deepEqual(fit.missed, [], `${where}: Tab reaches every control, each shown whole inside the window as it is reached`);
+  assert.ok(fit.lastWhole, `${where}: scrolled to its foot, the last section ends inside the window`);
+  pass(`${where}: ${Math.round(height)}px tall (was ${saved.h}), ${fit.scrolls ? `scrolls inside (${fit.scrollH}px in ${fit.clientH}px)` : 'nothing scrolls'}, Tab reached all ${fit.reached} controls`);
   await context.close();
+}
+
+/**
+ * Tab from the window's first control to its last: each control focused in turn must sit whole inside the scrolling body
+ * once the browser has scrolled it into view, and every visible control must be reached. Also: no sideways overflow, and the
+ * body scrolled to its foot shows the last section's foot.
+ */
+async function keyboardReach(page, selector) {
+  const tabbable = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+  const all = await page.evaluate(([sel, q]) => {
+    const body = document.querySelector(sel).querySelector('.overflow-y-auto');
+    const list = [...body.querySelectorAll(q)].filter((el) => el.offsetParent !== null && el.getAttribute('tabindex') !== '-1');
+    list.forEach((el, i) => el.setAttribute('data-reach', String(i)));
+    list[0]?.focus();
+    return list.length;
+  }, [selector, tabbable]);
+  const seen = new Set();
+  const cut = [];
+  for (let step = 0; step < all + 5; step += 1) {
+    const now = await page.evaluate((sel) => {
+      const el = document.activeElement;
+      const body = document.querySelector(sel).querySelector('.overflow-y-auto');
+      if (el === null || !body.contains(el)) return null;
+      const r = el.getBoundingClientRect();
+      const b = body.getBoundingClientRect();
+      return { at: el.getAttribute('data-reach'), name: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40), whole: r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.right <= b.right + 1 };
+    }, selector);
+    if (now === null) break;
+    if (now.at !== null) {
+      seen.add(now.at);
+      if (!now.whole) cut.push(`${now.name} (shown cut as it was reached)`);
+    }
+    await page.keyboard.press('Tab');
+  }
+  const missed = [...cut];
+  const names = await page.evaluate(() => [...document.querySelectorAll('[data-reach]')].map((el) => [el.getAttribute('data-reach'), (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)]));
+  for (const [at, name] of names) if (!seen.has(at)) missed.push(`${name} (never reached)`);
+  const rest = await page.evaluate((sel) => {
+    const body = document.querySelector(sel).querySelector('.overflow-y-auto');
+    body.scrollTop = body.scrollHeight;
+    const sections = [...body.querySelectorAll('section')].filter((s) => s.offsetParent !== null);
+    const last = sections[sections.length - 1];
+    const b = body.getBoundingClientRect();
+    return { scrollH: body.scrollHeight, clientH: body.clientHeight, scrollW: body.scrollWidth, clientW: body.clientWidth, lastWhole: last === undefined || last.getBoundingClientRect().bottom <= b.bottom + 1 };
+  }, selector);
+  return { ...rest, wide: rest.scrollW > rest.clientW + 1, scrolls: rest.scrollH > rest.clientH + 1, missed, reached: seen.size };
 }
 
 /** Everything the sheet says a knob is: each slider's place, each key's pressed state, each written value. */

@@ -33,10 +33,20 @@ export const CONSTITUTIONS: readonly Constitution[] = [
   { id: 'plastic', label: 'SOFT PLASTIC', note: 'MOULDED PLASTIC: ROUND CORNERS, NO HARD OUTLINE, SOFT SHADOWS; KEYS ARE RUBBER BUTTONS' },
 ];
 
-/** What a browser with no choice stored gets, and what an unknown stored id falls back to. */
-export const DEFAULT_CONSTITUTION: ConstitutionId = 'original';
+/**
+ * What a browser with no choice stored gets, and what an unknown stored id falls back to: LIQUID GLASS since 2026-12-01 (R1201-34;
+ * Luke, of his own settings: "default them for all users", "The look only", "Everyone once"). ORIGINAL before.
+ */
+export const DEFAULT_CONSTITUTION: ConstitutionId = 'glass';
 
-const STORAGE_KEY = 'debaser.site.constitution.v1';
+/** What a browser that can't wear a material shows whatever is chosen (`constitutionFallback`): the site as it was made. */
+export const PLAIN_CONSTITUTION: ConstitutionId = 'original';
+
+/**
+ * `.v2` (2026-12-01, R1201-34, "Everyone once"): the `.v1` choice is left behind on purpose, so every browser lands on LIQUID
+ * GLASS once and can then choose again. The account follows under a new name too (`SYNCED_KEYS.constitution2`).
+ */
+const STORAGE_KEY = 'debaser.site.constitution.v2';
 
 export type ConstitutionState = { id: ConstitutionId };
 
@@ -100,7 +110,7 @@ export function subscribeToConstitutionFallback(listener: () => void): () => voi
 
 /** What `<html>` wears for a choice: the choice, or ORIGINAL where this browser can't wear it. */
 export function wornConstitution(id: ConstitutionId): ConstitutionId {
-  return constitutionFallback() === null ? id : DEFAULT_CONSTITUTION;
+  return constitutionFallback() === null ? id : PLAIN_CONSTITUTION;
 }
 
 /** Puts the stored constitution on the document and applies every later write, as `initCursor` does. */
@@ -141,13 +151,13 @@ export function setConstitution(id: ConstitutionId): void {
   } catch {
     // It still applies for this visit; it just will not be remembered.
   }
-  noteSettingChanged('constitution');
+  noteSettingChanged('constitution2');
 }
 
 /**
  * The stored constitution, as JavaScript for `<head>`, so the first paint is already made of it (a glass window that
- * flashed paper first would read as a glitch). An unknown or missing choice writes the default, and so does a browser
- * that can't wear one (`constitutionFallback`).
+ * flashed paper first would read as a glitch). An unknown or missing choice writes the default; a browser that can't wear
+ * a material (`constitutionFallback`, a failed question counting as can't) writes ORIGINAL, whatever is chosen or default.
  */
 export function constitutionBootScript(): string {
   return [
@@ -155,10 +165,12 @@ export function constitutionBootScript(): string {
     JSON.stringify(DEFAULT_CONSTITUTION),
     ';try{',
     `var c=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});`,
-    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0`,
-    `&&!(window.matchMedia&&matchMedia(${JSON.stringify(CONTRAST_QUERY)}).matches)`,
-    `&&window.CSS&&CSS.supports&&CSS.supports("color",${JSON.stringify(MIX_PROBE)}))b=c;`,
+    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0)b=c;`,
     '}catch(e){}',
+    'try{',
+    `if((window.matchMedia&&matchMedia(${JSON.stringify(CONTRAST_QUERY)}).matches)`,
+    `||!(window.CSS&&CSS.supports&&CSS.supports("color",${JSON.stringify(MIX_PROBE)})))b=${JSON.stringify(PLAIN_CONSTITUTION)};`,
+    `}catch(e){b=${JSON.stringify(PLAIN_CONSTITUTION)}}`,
     'document.documentElement.setAttribute("data-constitution",b);',
     '})();',
   ].join('');

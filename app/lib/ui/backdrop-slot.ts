@@ -30,13 +30,14 @@ export const BACKDROPS: readonly Backdrop[] = [
 ];
 
 /**
- * What a browser with no choice stored gets. FLUID since 2026-11-16 (Luke: "new defaults ... FLUID background"; the sea was
- * the default from 2026-11-15 to then), and "reset everyone" is the key below going from `.v1` to `.v2`.
+ * What a browser with no choice stored gets. STARFIELDPLUS since 2026-12-01 (R1201-34; Luke, of his own settings: "default them
+ * for all users", "The look only", "Everyone once"); FLUID from 2026-11-16, the sea before. "Everyone once" is the key below
+ * going from `.v2` to `.v3`, as "reset everyone" was `.v1` to `.v2`. Its starting numbers are STARFIELDPLUS's own (`def.ts`).
  */
-export const DEFAULT_BACKDROP: BackdropId = 'fluid';
+export const DEFAULT_BACKDROP: BackdropId = 'starfieldplus';
 
-/** `.v2`: everyone's old `.v1` choice is left behind on purpose, so each browser lands on the new default once and can choose again. */
-const STORAGE_KEY = 'debaser.site.backdrop.v2';
+/** `.v3`: everyone's `.v2` choice is left behind on purpose, so each browser lands on the new default once and can choose again. */
+const STORAGE_KEY = 'debaser.site.backdrop.v3';
 
 export type BackdropState = { id: BackdropId };
 
@@ -92,7 +93,7 @@ export function setBackdrop(id: BackdropId): void {
   } catch {
     // The background still applies for this session; it just will not be remembered.
   }
-  noteSettingChanged('backdrop');
+  noteSettingChanged('backdrop3');
 }
 
 /**

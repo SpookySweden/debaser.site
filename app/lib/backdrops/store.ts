@@ -64,7 +64,10 @@ export function parseSavedBackdrops(raw: unknown): SavedBackdrops {
   const nested = typeof held.scenes === 'object' && held.scenes !== null ? (held.scenes as Record<string, unknown>) : {};
   const scenes: Record<string, Scene> = {};
   for (const def of BACKDROP_DEFS) scenes[def.id] = parseScene(def, def.id === 'aquarium' ? raw : nested[def.id]);
-  const backdrop = BACKDROPS.find((option) => option.id === held.backdrop)?.id ?? backdropState().id;
+  // The choice is read only from a row written since the starting look moved (`v: 2`, R1201-34, "Everyone once"): an older
+  // row's choice is left as it lies, so a signed-in visitor lands on the starting look once. Its numbers (`scenes`) are always read.
+  const fresh = typeof held.v === 'number' && held.v >= 2;
+  const backdrop = (fresh ? BACKDROPS.find((option) => option.id === held.backdrop)?.id : undefined) ?? backdropState().id;
   return { scenes, backdrop };
 }
 
@@ -88,7 +91,7 @@ export function rowObject(saved: SavedBackdrops): Record<string, unknown> {
       if (def.id === 'aquarium') top = stored;
       else if (Object.keys(stored).length > 0) scenes[def.id] = stored;
     }
-    return { v: 1, ...top, backdrop: saved.backdrop, ...(Object.keys(scenes).length > 0 ? { scenes } : {}) };
+    return { v: 2, ...top, backdrop: saved.backdrop, ...(Object.keys(scenes).length > 0 ? { scenes } : {}) };
   };
   const fits = (row: Record<string, unknown>) => JSON.stringify(row).length <= ROW_ROOM;
   const off = (id: string) => id !== saved.backdrop;

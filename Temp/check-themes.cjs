@@ -107,7 +107,8 @@ assert.ok(THEMES.length >= 2, 'there is a default and at least one other');
 // The fallback - what a visitor who never chose gets, the dark theme since SPEC-readability.md - is first,
 // so the picker opens on what the site opens in. (Until 2026-10-22 this asked for the bright `default`.)
 assert.equal(THEMES[0].id, FALLBACK_THEME.id, 'the fallback is first, so the picker opens on it');
-assert.equal(FALLBACK_THEME.id, 'dark', 'a visitor who never chose a theme gets the dark one');
+// Updated on purpose 2026-12-01 (R1201-34; Luke: "default them for all users", "The look only", "Everyone once"): TIGERBREAD CRUMB.
+assert.equal(FALLBACK_THEME.id, 'tigerbread-crumb', 'a visitor who never chose a theme gets TIGERBREAD CRUMB');
 
 for (const theme of THEMES) {
   const keys = Object.keys(theme.tokens);

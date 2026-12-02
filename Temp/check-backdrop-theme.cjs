@@ -63,7 +63,7 @@ assert.equal(registry.backdropDef('tile'), null, 'TILE has no settings, so no sw
 store.setBackdropValues('fluid', { ...store.backdropValues('fluid'), theme: false });
 assert.equal(JSON.parse(stored.get('debaser.site.backdrop.fluid.v1')).theme, false, 'switched off, this browser keeps it off');
 const scenes = Object.fromEntries(DEFS.map((def) => [def.id, { values: def.defaults, extras: { locks: [], sway: {} } }]));
-assert.deepEqual(store.rowObject({ scenes, backdrop: 'fluid' }), { v: 1, backdrop: 'fluid' }, 'on (as it comes) is not written into the account`s row');
+assert.deepEqual(store.rowObject({ scenes, backdrop: 'fluid' }), { v: 2, backdrop: 'fluid' }, 'on (as it comes) is not written into the account`s row');
 const offRow = store.rowObject({ scenes: { ...scenes, sand: { values: { ...scenes.sand.values, theme: false }, extras: { locks: [], sway: {} } } }, backdrop: 'sand' });
 assert.deepEqual(offRow.scenes, { sand: { theme: false } }, 'off is, and only that');
 assert.equal(store.parseSavedBackdrops(JSON.parse(JSON.stringify(offRow))).scenes.sand.values.theme, false, 'and reads back off on another machine');

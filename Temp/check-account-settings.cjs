@@ -47,41 +47,43 @@ function loadSync() {
   const { SYNCED_KEYS } = bus;
 
   /* The rules ------------------------------------------------------------------------------------------------------ */
-  const parsed = rules.parseAccountSettings({ keys: { theme: 'dark', cursor: 7, nonsense: 'x', backdrop: 'y'.repeat(5000) }, made: { tracks: false, files: 'no' } });
-  assert.deepEqual(parsed.keys, { theme: 'dark' }, 'only known settings, as text, under the length cap');
+  const parsed = rules.parseAccountSettings({ keys: { theme3: 'dark', cursor: 7, nonsense: 'x', backdrop3: 'y'.repeat(5000) }, made: { tracks: false, files: 'no' } });
+  assert.deepEqual(parsed.keys, { theme3: 'dark' }, 'only known settings, as text, under the length cap');
+  // R1201-34 (2026-12-01, "Everyone once"): the look's old names are no longer known, so an account's old choices lie unread.
+  assert.deepEqual(rules.parseAccountSettings({ keys: { theme: 'dark', backdrop: 'tile', constitution: 'bevel' } }).keys, {}, 'the old names of the look are not read');
   assert.equal(parsed.made.tracks, false, 'a switch turned off stays off');
   assert.equal(parsed.made.files, true, 'anything but false is on (M1A: on by default)');
   assert.deepEqual(rules.parseAccountSettings(null).made, rules.DEFAULT_MADE, 'no row: every switch on');
 
-  const ordered = rules.settingsForSaving({ keys: { cursor: 'cat', theme: 'dark' }, made: rules.DEFAULT_MADE });
-  assert.deepEqual(Object.keys(ordered.keys), ['theme', 'cursor'], 'saved in a fixed order, so the same choices are the same text');
+  const ordered = rules.settingsForSaving({ keys: { cursor: 'cat', theme3: 'dark' }, made: rules.DEFAULT_MADE });
+  assert.deepEqual(Object.keys(ordered.keys), ['theme3', 'cursor'], 'saved in a fixed order, so the same choices are the same text');
   const huge = Object.fromEntries(Object.keys(SYNCED_KEYS).map((name) => [name, 'z'.repeat(1400)]));
   const capped = rules.settingsForSaving({ keys: huge, made: rules.DEFAULT_MADE });
   assert.ok(JSON.stringify(capped).length <= rules.MAX_SETTINGS_LENGTH, 'the row stays under the table size check');
-  assert.ok(capped.keys.theme !== undefined, 'the first settings survive the cap');
+  assert.ok(capped.keys.theme3 !== undefined, 'the first settings survive the cap');
 
-  const after = rules.valuesAfterSignIn({ theme: 'sherbet-pink', cursor: 'cat' }, { theme: 'dark', cursor: 'white', backdrop: 'tile' }, new Set(['cursor']));
-  assert.equal(after.theme, 'sherbet-pink', "signed in, the account's choice wins (F2A)");
+  const after = rules.valuesAfterSignIn({ theme3: 'sherbet-pink', cursor: 'cat' }, { theme3: 'dark', cursor: 'white', backdrop3: 'tile' }, new Set(['cursor']));
+  assert.equal(after.theme3, 'sherbet-pink', "signed in, the account's choice wins (F2A)");
   assert.equal(after.cursor, 'white', 'except a setting pressed while the account was being read');
-  assert.equal(after.backdrop, 'tile', 'a setting the account never saved keeps the browser\'s');
+  assert.equal(after.backdrop3, 'tile', 'a setting the account never saved keeps the browser\'s');
 
   /* The sync, on the mock store ---------------------------------------------------------------------------------- */
   const storage = global.window.localStorage;
   const rowOf = (person) => JSON.parse(storage.getItem(sync.MOCK_SETTINGS_KEY) ?? '{}')[person];
-  storage.setItem(SYNCED_KEYS.theme, 'sherbet-pink');
+  storage.setItem(SYNCED_KEYS.theme3, 'sherbet-pink');
   storage.setItem(SYNCED_KEYS.cursor, 'cat');
   await sync.setSettingsAccount('p1');
-  assert.equal(rowOf('p1')?.settings?.keys?.theme, 'sherbet-pink', "an account with no row starts from the browser's choices, saved at once");
+  assert.equal(rowOf('p1')?.settings?.keys?.theme3, 'sherbet-pink', "an account with no row starts from the browser's choices, saved at once");
   assert.equal(sync.accountSettingsLoaded(), true);
 
   storage.setItem(SYNCED_KEYS.wirePaused, '1');
   bus.noteSettingChanged('wirePaused');
-  storage.setItem(SYNCED_KEYS.backdrop, 'tile');
-  bus.noteSettingChanged('backdrop');
+  storage.setItem(SYNCED_KEYS.backdrop3, 'tile');
+  bus.noteSettingChanged('backdrop3');
   assert.equal(rowOf('p1').settings.keys.wirePaused, undefined, 'a change is gathered, not saved on the press');
   await sleep(1200);
   assert.equal(rowOf('p1').settings.keys.wirePaused, '1', 'and saved a second later');
-  assert.equal(rowOf('p1').settings.keys.backdrop, 'tile', 'both presses in the one save');
+  assert.equal(rowOf('p1').settings.keys.backdrop3, 'tile', 'both presses in the one save');
 
   sync.setMadeSwitch('tracks', false);
   await sleep(1200);
@@ -118,7 +120,7 @@ function loadSync() {
   const database = storage.getItem(sync.MOCK_SETTINGS_KEY);
   storage.clear();
   storage.setItem(sync.MOCK_SETTINGS_KEY, database);
-  storage.setItem(SYNCED_KEYS.theme, 'dark');
+  storage.setItem(SYNCED_KEYS.theme3, 'dark');
   storage.setItem(SYNCED_KEYS.mediaView, 'grid');
   // This machine read a post the first did not, and an older opening of one it did.
   storage.setItem('debaser.forum.read.v1', JSON.stringify({ version: 1, accounts: { p1: { 'post-d': later, 'post-a': new Date(Date.now() - 7200000).toISOString() } } }));
@@ -138,7 +140,7 @@ function loadSync() {
   bus.noteSettingChanged('cursor');
   await signingIn;
   assert.equal(heard, 1, 'every setting is told to read its key again');
-  assert.equal(storage.getItem(SYNCED_KEYS.theme), 'sherbet-pink', "the account's theme is written over this browser's");
+  assert.equal(storage.getItem(SYNCED_KEYS.theme3), 'sherbet-pink', "the account's theme is written over this browser's");
   assert.equal(storage.getItem(SYNCED_KEYS.wirePaused), '1', 'and the newswire stop');
   assert.equal(storage.getItem(SYNCED_KEYS.cursor), 'white', 'but not over a press made meanwhile');
   assert.equal(sync.madeSwitches().tracks, false, 'the MADE switches come with the account');
@@ -155,8 +157,8 @@ function loadSync() {
   // Signed out: the browser keeps its own, nothing is saved.
   await sync.setSettingsAccount(null);
   const before = storage.getItem(sync.MOCK_SETTINGS_KEY);
-  storage.setItem(SYNCED_KEYS.theme, 'default');
-  bus.noteSettingChanged('theme');
+  storage.setItem(SYNCED_KEYS.theme3, 'default');
+  bus.noteSettingChanged('theme3');
   await sleep(1200);
   assert.equal(storage.getItem(sync.MOCK_SETTINGS_KEY), before, 'signed out, a change stays in this browser');
   sync.setMadeSwitch('files', false);
@@ -164,11 +166,11 @@ function loadSync() {
 
   /* Each synced setting is wired: its key is the one its code keeps, it says when it changed, and it reads again ---- */
   const owners = {
-    theme: 'app/lib/ui/theme-slot.ts',
+    theme3: 'app/lib/ui/theme-slot.ts',
     cursor: 'app/lib/ui/cursor-slot.ts',
-    backdrop: 'app/lib/ui/backdrop-slot.ts',
+    backdrop3: 'app/lib/ui/backdrop-slot.ts',
     // CONSTITUTION (2026-11-30, SPEC-constitution.md): what the surfaces are made of.
-    constitution: 'app/lib/ui/constitution-slot.ts',
+    constitution2: 'app/lib/ui/constitution-slot.ts',
     forumPlace: 'app/lib/forum/board-address.ts',
     forumSort: 'app/lib/forum/board-sort.ts',
     wirePaused: 'app/components/NewsTicker.tsx',

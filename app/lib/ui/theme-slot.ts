@@ -14,10 +14,11 @@ import { createWindowSlot } from './window-slot';
 import { FALLBACK_THEME, THEMES, THEME_TOKEN_NAMES, themeById, type Theme, type ThemeId } from './themes';
 
 /**
- * `.v2` (2026-11-16, Luke: "new defaults ... NIGROSINE theme ... reset everyone, including people who chose something else"):
- * the old `.v1` choice is left behind on purpose, so every browser lands on NIGROSINE (`dark`, `FALLBACK_THEME`) once and can then choose again.
+ * `.v3` (2026-12-01, R1201-34; Luke: "default them for all users", "The look only", "Everyone once"): the `.v2` choice is left
+ * behind on purpose, so every browser lands on TIGERBREAD CRUMB (`FALLBACK_THEME`) once and can then choose again. (`.v2` was the
+ * same move to NIGROSINE on 2026-11-16.) The account follows under a new name too (`SYNCED_KEYS.theme3`).
  */
-const STORAGE_KEY = 'debaser.site.theme.v2';
+const STORAGE_KEY = 'debaser.site.theme.v3';
 
 /** The stored key, exported so the browser tooling can seed a theme without guessing at a string. */
 export const THEME_STORAGE_KEY = STORAGE_KEY;
@@ -135,7 +136,7 @@ export function setTheme(id: ThemeId): void {
   } catch {
     // The theme still applies for this session; it just will not be remembered.
   }
-  noteSettingChanged('theme');
+  noteSettingChanged('theme3');
 }
 
 /** The theme the store is on. */
