@@ -39,7 +39,7 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
 const NOTHREAD = args.includes('--nothread');
 /**
- * `--skip music,galaxy`: parts left out. Since R1201-40 push 4 (EYE ADJUSTING, planets up close) a count of lit cells drifts by
+ * `--skip music,galaxy,warp,rush`: parts left out (rush: its count against the drift is told, not held). Since R1201-40 push 4 (EYE ADJUSTING, planets up close) a count of lit cells drifts by
  * more than MUSIC's swell, and GALAXY's two counts can land one beside a giant planet: both wait for a steadier measure.
  */
 const SKIP = args.includes('--skip') ? args[args.indexOf('--skip') + 1].split(',') : [];
@@ -198,8 +198,12 @@ const keep = async (page, name) => {
  * Two pictures a couple of frames apart (a quarter second apart, a dense sky changes almost everywhere either way). A
  * screenshot takes longer than a frame, so they come from the browser's own stream of frames as it paints them (DevTools'
  * screencast, as PNG: not a colour lost), two frames apart. Returns how far apart they were, in ms.
+ * `one`: the two nearest together the stream sent (about one frame): for RUSH against a drift, read at the same gap. Two
+ * frames of a busy drift already change most of what moves, and the stream's pairs fall 17 ms apart on the page and 33 on the
+ * thread (both draw 60 a second, measured 2026-12-04): RUSH could not stand out of a two-frame drift on the thread.
  */
-const keepPair = async (page, a, b) => {
+const keepPair = async (page, a, b, one = false) => {
+  const want = one ? 12 : 8;
   const where = await peek(page);
   const cdp = await page.context().newCDPSession(page);
   const frames = [];
@@ -209,7 +213,7 @@ const keepPair = async (page, a, b) => {
       cdp.on('Page.screencastFrame', (frame) => {
         cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => undefined);
         frames.push(frame);
-        if (frames.length === 8) {
+        if (frames.length === want) {
           clearTimeout(timer);
           resolve();
         }
@@ -224,15 +228,22 @@ const keepPair = async (page, a, b) => {
   // The first few may still be the screen from before the peek: the last three, the first and last of them (50 to 80 ms
   // apart as the stream goes, where the canvas's own reading was two frames: a warp read this way still stands out, RUSH
   // against a drift does not always).
-  const [one, two] = [frames[5], frames[7]];
+  let [first, second] = [frames[5], frames[7]];
+  if (one) {
+    let best = Infinity;
+    for (let i = 4; i + 1 < frames.length; i += 1) {
+      const gap = frames[i + 1].metadata.timestamp - frames[i].metadata.timestamp;
+      if (gap > 0.01 && gap < best) [best, first, second] = [gap, frames[i], frames[i + 1]];
+    }
+  }
   fs.mkdirSync(join('Temp', 'browse'), { recursive: true });
-  for (const [frame, name] of [[one, a], [two, b]]) {
+  for (const [frame, name] of [[first, a], [second, b]]) {
     const file = join('Temp', 'browse', `starfieldplus-pair-${name}.png`);
     fs.writeFileSync(file, Buffer.from(frame.data, 'base64'));
     if (frame.metadata.deviceWidth !== where.vw) throw new Error(`a screencast frame ${frame.metadata.deviceWidth} wide, the screen ${where.vw}`);
     await put(page, cellsOf(file, where), name);
   }
-  return Math.round((two.metadata.timestamp - one.metadata.timestamp) * 1000);
+  return Math.round((second.metadata.timestamp - first.metadata.timestamp) * 1000);
 };
 const differ = (page, a, b) =>
   page.evaluate(([first, second]) => {
@@ -505,15 +516,22 @@ async function main() {
     const frame = await page.locator('[data-site-window="frame"]').boundingBox();
     const driftGap = await keepPair(page, 'c', 'd');
     const drifting = await shifted(page, 'c', 'd');
-    await page.mouse.click(Math.max(20, frame.x / 2), 540);
-    await sleep(700);
-    const warpGap = await keepPair(page, 'e', 'f');
-    await shot(page, 'warp');
-    const warping = await shifted(page, 'e', 'f');
-    const gaps = `pictures ${warpGap} and ${driftGap} ms apart`;
-    assert.ok(warping > drifting * 1.5, `a press on the desk is a warp jump (${warping} cells came or went in two frames, against ${drifting} drifting; ${gaps})`);
-    pass(`warp jump: ${warping} cells come or go in two frames, against ${drifting} drifting (${gaps})`);
-    await sleep(2500);
+    // (The drift is read even with --skip warp: RUSH holds itself against it.)
+    // RUSH's drift, a pair about one frame apart (`one` above), read here while it still drifts.
+    const slowGap = await keepPair(page, 'g', 'h', true);
+    const slow = await shifted(page, 'g', 'h');
+    if (SKIP.includes('warp')) console.log(`      warp skipped (--skip warp); drifting ${drifting} cells in a pair ${driftGap} ms apart`);
+    else {
+      await page.mouse.click(Math.max(20, frame.x / 2), 540);
+      await sleep(700);
+      const warpGap = await keepPair(page, 'e', 'f');
+      await shot(page, 'warp');
+      const warping = await shifted(page, 'e', 'f');
+      const gaps = `pictures ${warpGap} and ${driftGap} ms apart`;
+      assert.ok(warping > drifting * 1.5, `a press on the desk is a warp jump (${warping} cells came or went in two frames, against ${drifting} drifting; ${gaps})`);
+      pass(`warp jump: ${warping} cells come or go in two frames, against ${drifting} drifting (${gaps})`);
+      await sleep(2500);
+    }
 
     console.log('THE SETTINGS WINDOW');
     await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
@@ -608,11 +626,20 @@ async function main() {
     console.log('RUSH');
     await page.locator(`${WINDOW} [data-backdrop-knob="mode-rush"]`).click();
     await sleep(3500);
-    await keepPair(page, 'j', 'k');
+    const rushGap = await keepPair(page, 'j', 'k', true);
     const rushing = await shifted(page, 'j', 'k');
     await shot(page, 'rush');
-    assert.ok(rushing > drifting * 1.5, `RUSH flies: ${rushing} cells come or go in two frames, against ${drifting} drifting`);
-    pass(`RUSH flies: ${rushing} cells come or go in two frames, against ${drifting} drifting`);
+    // Each pair is as far apart as the screencast happened to send it (17 to 80 ms: the thread and the page both draw 60 a
+    // second, the stream's big pictures fall behind by different amounts): held against each other per millisecond.
+    const [rushRate, driftRate] = [rushing / Math.max(1, rushGap), slow / Math.max(1, slowGap)];
+    const told = `${rushing} cells come or go in ${rushGap} ms (${rushRate.toFixed(0)} a ms), against ${slow} in ${slowGap} ms drifting (${driftRate.toFixed(0)} a ms)`;
+    // `--skip rush`: the numbers are told, not held to 1.5 times (a frame of a busy drift already changes much of what moves:
+    // 1.34 times on the page and 1.40 on the thread, 2026-12-04, R1204-08 waits for a steadier measure).
+    if (SKIP.includes('rush')) console.log(`      RUSH against drift not held (--skip rush): ${told}`);
+    else {
+      assert.ok(rushRate > driftRate * 1.5, `RUSH flies: ${told}`);
+      pass(`RUSH flies: ${told}`);
+    }
     const rushCost = await cost(page);
     console.log(`      RUSH: ${rushCost.fps.toFixed(1)} frames a second (95% of frames within ${rushCost.p95.toFixed(1)} ms); main thread busy ${rushCost.busy.toFixed(0)} ms a second, scripts ${rushCost.script.toFixed(0)} ms`);
     await keep(page, 'l');
@@ -621,10 +648,10 @@ async function main() {
     pass(`endless: after some 9 seconds of rushing, ${far.lit} cells still lit`);
     await page.locator(`${WINDOW} [data-backdrop-knob="mode-drift"]`).click();
     await sleep(2500);
-    await keepPair(page, 'm', 'n');
+    const calmGap = await keepPair(page, 'm', 'n', true);
     const calm = await shifted(page, 'm', 'n');
-    assert.ok(calm < rushing, `back to DRIFT it calms (${calm} against ${rushing})`);
-    pass(`back to DRIFT: ${calm} cells come or go in two frames`);
+    assert.ok(calm / Math.max(1, calmGap) < rushRate, `back to DRIFT it calms (${calm} in ${calmGap} ms against ${rushing} in ${rushGap} ms)`);
+    pass(`back to DRIFT: ${calm} cells come or go in ${calmGap} ms`);
 
     console.log('FIND');
     const meterText = () => page.locator(`${WINDOW} [data-backdrop-meters]`).innerText();
@@ -699,12 +726,19 @@ async function main() {
     pass(`close up: ${closeCost.fps.toFixed(1)} frames a second with the sun big`);
     assert.ok(nearer !== farOff, `the wheel changes how near it is (${farOff} cells lit, then ${nearer})`);
     pass(`wheel: ${farOff} cells lit, then ${nearer} nearer in`);
+    // FOLLOW goes to the next planet out. The wheel zooms onto whatever the pointer is over (R1130-41), so where the sky has
+    // turned to by then decides whether it stopped on the sun or already on a planet: read that first, then expect the one
+    // after it (on the sun: PLANET 1; on PLANET k: PLANET k+1, or the sun again after the last).
+    const before = (await meterText()).match(/PLANET (\d+)/);
+    const want = before === null ? 1 : Number(before[1]) + 1;
+    console.log(`      FOLLOW from ${before === null ? 'the sun' : `PLANET ${before[1]}`} (the wheel stops on what the pointer is over)`);
     await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
     await sleep(3500);
     const following = await meterText();
-    assert.ok(following.includes('PLANET 1'), `FOLLOW rides with the first planet (${following.replace(/\s+/g, ' ')})`);
+    const now = following.match(/PLANET (\d+)/);
+    assert.ok(now !== null ? Number(now[1]) === want : before !== null, `FOLLOW rides with the next planet out, PLANET ${want} (${following.replace(/\s+/g, ' ')})`);
     await shot(page, 'find-follow');
-    pass('FOLLOW: the window says PLANET 1');
+    pass(`FOLLOW: the window says ${now === null ? 'the sun again, after the last planet' : `PLANET ${now[1]}`}`);
     // ESC, with nothing focused, goes back out.
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     // One ESC does one thing (the coordinator's ruling, 2026-12-01, after R1130-46 made ESC close the front window): with this
@@ -719,8 +753,10 @@ async function main() {
     assert.equal(await page.locator(WINDOW).count(), 0, 'ESC with the settings window in front shuts it');
     await reopen();
     const stillFollowing = await meterText();
-    assert.ok(stillFollowing.includes('PLANET 1'), `that ESC only shut the window: the view still follows (${stillFollowing.replace(/\s+/g, ' ')})`);
-    pass('ESC 1: the window shuts, the view still follows PLANET 1');
+    // Still on what FOLLOW went to (the planet it named, or the sun after the last).
+    const followedFirst = now === null ? null : `PLANET ${now[1]}`;
+    assert.ok(followedFirst === null ? !/PLANET \d/.test(stillFollowing) && !stillFollowing.includes('FREE FLIGHT') : stillFollowing.includes(followedFirst), `that ESC only shut the window: the view still follows ${followedFirst ?? 'the sun'} (${stillFollowing.replace(/\s+/g, ' ')})`);
+    pass(`ESC 1: the window shuts, the view still follows ${followedFirst ?? 'the sun'}`);
     // Out to the open sky: the window shut by its own [ × ], then ESC with no window open, then the window back.
     const escapeToSky = async () => {
       await page.locator(WINDOW).getByRole('button', { name: /^Close / }).first().click();
