@@ -306,6 +306,12 @@ export type ProfileRepository = {
   readonly source: ProfileDataSource;
   /** Null when nobody has set that profile up yet. */
   getProfile(userId: string): Promise<PublicProfile | null>;
+  /**
+   * Several accounts in one read (R1130-53: a board page used to make one request per author). Every id asked comes
+   * back in the map: the row `getProfile` would give for it, or null where `getProfile` would give null (no row, or one
+   * this visitor may not read). Optional so a hand-made stand-in store still works: `readProfile` then asks one by one.
+   */
+  getProfiles?(userIds: readonly string[]): Promise<Map<string, PublicProfile | null>>;
   saveProfile(userId: string, patch: ProfilePatch): Promise<PublicProfile>;
   addAvatarVersion(userId: string, input: AddAvatarVersionInput): Promise<PublicProfile>;
   /** Append-only restore: keeps the old drawings and their comments intact. */

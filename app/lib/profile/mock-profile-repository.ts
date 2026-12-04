@@ -348,6 +348,12 @@ class MockProfileRepository implements ProfileRepository {
     return ensureState()[userId] ?? null;
   }
 
+  async getProfiles(userIds: readonly string[]): Promise<Map<string, PublicProfile | null>> {
+    const profiles = ensureState();
+
+    return new Map(userIds.map((userId) => [userId, profiles[userId] ?? null]));
+  }
+
   /** Reads the row (creating an empty one on first write), applies `mutate`, saves. */
   private write(userId: string, mutate: (profile: PublicProfile) => PublicProfile): PublicProfile {
     const current = ensureState()[userId] ?? emptyProfile(userId, 'Anonymous');

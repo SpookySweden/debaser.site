@@ -311,19 +311,45 @@ class SupabaseProfileRepository implements ProfileRepository {
     return profile;
   }
 
-  async getProfile(userId: string): Promise<PublicProfile | null> {
-    const client = this.client();
+  /** What a profile read asks for: the same for one account and for several, so the two can never drift apart. */
+  private async profileSelect(client: ReturnType<SupabaseProfileRepository['client']>): Promise<string> {
     const { data: session } = await client.auth.getSession();
     const columns = session.session === null ? PROFILE_COLUMNS_FOR_ANYONE : `${PROFILE_COLUMNS_FOR_ANYONE}, ${PROFILE_COLUMNS_WITH_A_SESSION}`;
+
+    return `${columns}, ${PROFILE_CHILDREN}`;
+  }
+
+  async getProfile(userId: string): Promise<PublicProfile | null> {
+    const client = this.client();
     const { data, error } = await client
       .from(PROFILES_TABLE)
-      .select(`${columns}, ${PROFILE_CHILDREN}`)
+      .select(await this.profileSelect(client))
       .eq('id', userId)
       .maybeSingle();
 
     if (error !== null) this.fail(error.message);
 
     return data === null ? null : toProfile(data as unknown as ProfileRow);
+  }
+
+  async getProfiles(userIds: readonly string[]): Promise<Map<string, PublicProfile | null>> {
+    const ids = [...new Set(userIds)];
+    const found = new Map<string, PublicProfile | null>(ids.map((id) => [id, null]));
+    if (ids.length === 0) return found;
+
+    const client = this.client();
+    const { data, error } = await client
+      .from(PROFILES_TABLE)
+      .select(await this.profileSelect(client))
+      .in('id', ids);
+
+    if (error !== null) this.fail(error.message);
+
+    for (const row of (data ?? []) as unknown as ProfileRow[]) {
+      if (found.has(row.id)) found.set(row.id, toProfile(row));
+    }
+
+    return found;
   }
 
   /**

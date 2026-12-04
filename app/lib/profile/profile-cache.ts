@@ -81,9 +81,69 @@ export function forgetProfiles(): void {
 }
 
 /**
+ * Accounts asked for within this long of each other go to the store in one read (R1130-53: a cold board page asked for
+ * its nine or ten authors one request each). Components that mount together ask in the same moment, so a few
+ * milliseconds catch them all; a reader never waits more than this for its first answer.
+ */
+export const PROFILE_BATCH_MS = 10;
+/** At most this many accounts in one read, so the address of the request stays short. */
+export const PROFILE_BATCH_MAX = 50;
+
+type Waiter = { promise: Promise<PublicProfile | null>; resolve: (profile: PublicProfile | null) => void; reject: (failure: unknown) => void };
+/** The accounts waiting to be asked for, per store (there is one store per tab; the checks make several). */
+const batches = new Map<ProfileRepository, Map<string, Waiter>>();
+
+function sendBatch(repository: ProfileRepository, waiting: Map<string, Waiter>): void {
+  if (batches.get(repository) === waiting) batches.delete(repository);
+  const entries = [...waiting];
+
+  for (let start = 0; start < entries.length; start += PROFILE_BATCH_MAX) {
+    const part = entries.slice(start, start + PROFILE_BATCH_MAX);
+
+    Promise.resolve()
+      .then(() => repository.getProfiles!(part.map(([userId]) => userId)))
+      .then(
+        (found) => {
+          for (const [userId, waiter] of part) waiter.resolve(found.get(userId) ?? null);
+        },
+        (failure: unknown) => {
+          for (const [, waiter] of part) waiter.reject(failure);
+        },
+      );
+  }
+}
+
+/** One account from the store: gathered with the others asked for in the same moment when the store can read several. */
+function askStore(repository: ProfileRepository, userId: string): Promise<PublicProfile | null> {
+  if (typeof repository.getProfiles !== 'function') return repository.getProfile(userId);
+
+  let waiting = batches.get(repository);
+  if (waiting === undefined) {
+    const fresh = new Map<string, Waiter>();
+    batches.set(repository, fresh);
+    setTimeout(() => sendBatch(repository, fresh), PROFILE_BATCH_MS);
+    waiting = fresh;
+  }
+
+  const queued = waiting.get(userId);
+  if (queued !== undefined) return queued.promise;
+
+  let resolve!: Waiter['resolve'];
+  let reject!: Waiter['reject'];
+  const promise = new Promise<PublicProfile | null>((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  waiting.set(userId, { promise, resolve, reject });
+
+  return promise;
+}
+
+/**
  * Reads again everything this tab holds. For a visitor who has just signed in: what they were sent with no session
  * leaves some columns out (the country), and the owner's customiser saves what it was drawn from, so a stale read of
- * their own row must not stand. The old rows stay on screen until the new ones land.
+ * their own row must not stand. The old rows stay on screen until the new ones land. They all go in one read (or one
+ * per PROFILE_BATCH_MAX), not one per account.
  */
 export function rereadProfiles(repository: ProfileRepository): void {
   for (const userId of records.keys()) void readProfile(repository, userId, { force: true });
@@ -112,7 +172,7 @@ export function readProfile(
   const request: Promise<PublicProfile | null> = Promise.resolve()
     // Wrapped so a store that throws on the way out is a refusal like any other, rather than
     // an exception thrown through this call.
-    .then(() => repository.getProfile(userId))
+    .then(() => askStore(repository, userId))
     .then((profile) => {
       // A later read has taken over (`rereadProfiles`, the customiser), and this one may have been asked with an older session.
       if (inFlight.has(userId) && inFlight.get(userId) !== request) return profile;
