@@ -25,6 +25,7 @@ import { createClient } from '@supabase/supabase-js';
 import { judge, readLockWith } from './local-tagging-rules.mjs';
 import { localModel } from './free-models/providers.mjs';
 import { makeState } from './free-models/state.mjs';
+import { cardTooHot } from './free-models/pc.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -118,10 +119,13 @@ async function main() {
   if (tasks.status !== 0) notFree('its task list could not be read');
   if (/League of Legends\.exe/i.test(tasks.stdout)) notFree('a League match is on');
   if (/ollama\.exe/i.test(tasks.stdout)) notFree('Ollama is already running there');
-  const gpu = ssh('nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits');
-  const used = Number((gpu.stdout ?? '').trim().split(/\r?\n/)[0]);
+  const gpu = ssh('nvidia-smi --query-gpu=memory.used,temperature.gpu,fan.speed --format=csv,noheader,nounits');
+  const [used, temp, fan] = (gpu.stdout ?? '').trim().split(/\r?\n/)[0].split(',').map((s) => (/^\s*\d+(\.\d+)?\s*$/.test(s) ? Number(s) : NaN));
   if (gpu.status !== 0 || !Number.isFinite(used)) notFree('the graphics card could not be read');
   if (used > MAX_VRAM_MB) notFree(`the graphics card already holds ${used} MiB (over ${MAX_VRAM_MB})`);
+  // The card's heat (2026-12-04; the same rule as the PC's guard and the heavy-step lane).
+  const hot = cardTooHot({ gpuTemp: Number.isFinite(temp) ? temp : null, gpuFan: Number.isFinite(fan) ? fan : null });
+  if (hot) notFree(hot);
   say(`PC free (graphics card ${used} MiB). Limit ${LIMIT}${DRY ? ', dry run' : ''}.`);
 
   stage = 'loading the site code';

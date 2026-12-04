@@ -208,6 +208,14 @@ const put = (path, content) => {
   ok('the off switch stops only what the guard started', plan({ off: true }).stop === 'own' && !plan({ off: true }).serve);
   ok('lent: the guard stands aside', plan({ lent: true }).stop === 'own' && !plan({ lent: true }).serve);
   ok('otherwise it serves', plan({}).serve && plan({}).stop === null);
+  // The card's heat (2026-12-04: the PC hung nine times, the RTX 3060 at 94 °C with its fan reading 0%). Faked readings.
+  ok('heat: 94 °C with the fan at 0% stops every model, a lent one too', plan({ gpu: { temp: 94, fan: 0 }, lent: true }).state === 'paused-for-heat' && plan({ gpu: { temp: 94, fan: 0 } }).stop === 'all' && !plan({ gpu: { temp: 94, fan: 0 } }).serve);
+  ok('heat: 83 °C (fan 40%) serves nothing and stops its own model', plan({ gpu: { temp: 83, fan: 40 } }).state === 'paused-for-heat' && plan({ gpu: { temp: 83, fan: 40 } }).stop === 'own' && !plan({ gpu: { temp: 83, fan: 40 } }).serve);
+  ok('heat: 65 °C with the fan reading 0% serves nothing; 65 °C with the fan turning serves', !plan({ gpu: { temp: 65, fan: 0 } }).serve && plan({ gpu: { temp: 65, fan: 30 } }).serve);
+  ok('heat: once paused it serves again only at 75 °C or under (78 waits, 74 serves)', !plan({ gpu: { temp: 78, fan: 50 }, wasHot: true }).serve && plan({ gpu: { temp: 74, fan: 50 }, wasHot: true }).serve && plan({ gpu: { temp: 78, fan: 50 } }).serve);
+  ok('heat: a card that cannot be read changes nothing; a game still wins', plan({ gpu: null }).serve && plan({ gpu: { temp: 95, fan: 0 }, league: true }).state === 'paused-for-game');
+  const { cardTooHot } = await load('pc.mjs');
+  ok('heat: cardTooHot reads the probe the same way', /94 °C/.test(cardTooHot({ gpuTemp: 94, gpuFan: 0 })) && /0%/.test(cardTooHot({ gpuTemp: 65, gpuFan: 0 })) && cardTooHot({ gpuTemp: 65, gpuFan: 30 }) === '' && cardTooHot({ gpuTemp: 70, gpuFan: null }) === '' && cardTooHot({}) === '' && cardTooHot(null) === '');
 
   for (const [state, expect] of [['paused-for-game', /game/], ['off', /free-models\.off/], ['lent', /another job/]]) {
     pcDid.length = 0;
@@ -218,7 +226,15 @@ const put = (path, content) => {
   behaviour = () => chat;
   await localProvider({ pc: pcWith({ ollama: true, vram: 10_000, guard: { state: 'busy', age: 2 } }), stateDir }).ask(request);
   ok('with the guard serving, its Ollama is used, never started or stopped here', pcDid.join() === 'close', pcDid.join());
+  const warm = await localProvider({ pc: pcWith({ ollama: true, vram: 10_000, gpuTemp: 70, gpuFan: 41, guard: { state: 'busy', age: 2 } }), stateDir }).ask(request);
+  ok('heat: a local answer carries the card\'s temperature and fan, for its ledger line', warm.gpu && warm.gpu.temp === 70 && warm.gpu.fan === 41, JSON.stringify(warm.gpu));
   ok('the filler only takes a card a fresh guard calls free', cardFree({ guard: { state: 'idle', age: 1 } }) && !cardFree({ guard: { state: 'idle', age: 90 } }) && !cardFree({ guard: null }) && !cardFree({ guard: { state: 'paused-for-game', age: 1 } }) && !cardFree(null));
+  ok('heat: the filler leaves a hot card alone, the guard idle or not', !cardFree({ guard: { state: 'idle', age: 1 }, gpuTemp: 94, gpuFan: 0 }) && !cardFree({ guard: { state: 'paused-for-heat', age: 1 } }) && cardFree({ guard: { state: 'idle', age: 1 }, gpuTemp: 55, gpuFan: 0 }));
+  for (const over of [{ ollama: true, vram: 9000, guard: { state: 'paused-for-heat', age: 1 } }, { ollama: true, vram: 9000, gpuTemp: 94, gpuFan: 0, guard: { state: 'idle', age: 1 } }, { ollama: false, vram: 300, gpuTemp: 85, gpuFan: 30, guard: null }]) {
+    pcDid.length = 0;
+    const why = await skipWhy(localProvider({ pc: pcWith(over), stateDir }));
+    ok(`heat: the local model is not asked (${over.guard ? `guard ${over.guard.state}` : 'no guard'}${over.gpuTemp ? `, ${over.gpuTemp} °C` : ''}), and nothing is started`, /hot|°C/.test(why) && !pcDid.includes('start'), `${why} ${pcDid}`);
+  }
 
   const lends = [];
   const roundPc = (guardState) => ({ lend: async (s) => (lends.push(s), true), probe: async () => ({ ollama: false, guard: { state: guardState, age: 1 } }) });
@@ -227,6 +243,8 @@ const put = (path, content) => {
   ok('a tagging round borrows the card, tags, and gives it back', (await round('lent', 'Saved 12 tagged, 3 rejected')) === true && ran === 1 && lends.at(-1) === 0);
   ran = 0;
   ok('no tagging once a game starts, and the card is still given back', (await round('paused-for-game', '')) === false && ran === 0 && lends.at(-1) === 0);
+  ran = 0;
+  ok('heat: no tagging while the guard is paused for heat, and the card is still given back', (await round('paused-for-heat', '')) === false && ran === 0 && lends.at(-1) === 0);
   ok('a round that saved nothing says so', (await round('lent', 'PC not free: x')) === false && state.ledger().at(-1).why.startsWith('PC not free'));
 
   const { makeJobs, mapRound } = await load('filler.mjs');

@@ -18,7 +18,7 @@ import { GEMINI_DAY, geminiProvider, groqProvider, OPENROUTER_DAY, openRouterPro
 import { nightShift } from './night.mjs';
 import { bugHunt, changelog, lore } from './nightly.mjs';
 import { saveMapStatus, watchCard } from './ops-record.mjs';
-import { gamingPc, jobsHold } from './pc.mjs';
+import { cardTooHot, gamingPc, jobsHold } from './pc.mjs';
 import { localProvider, Skip, takeGpu } from './providers.mjs';
 import { makeState } from './state.mjs';
 import { envValue, makeSwitchboard, ROOT } from './switchboard.mjs';
@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const MINUTE = 60_000;
 
 /** Is the card the filler's to use? Only with a fresh guard saying so: no guard, no filling. */
-export const cardFree = (probe) => !!probe && !!probe.guard && probe.guard.age < 20 && (probe.guard.state === 'idle' || probe.guard.state === 'busy') && !jobsHold(probe);
+export const cardFree = (probe) => !!probe && !!probe.guard && probe.guard.age < 20 && (probe.guard.state === 'idle' || probe.guard.state === 'busy') && !jobsHold(probe) && !cardTooHot(probe);
 
 /**
  * One round of MEDIA tagging (LOCAL-TAGGING). It runs its own Ollama, so the guard is asked to stand aside for the round
@@ -43,7 +43,7 @@ export async function taggingRound({ pc, state, run = () => spawnSync(process.ex
     for (let tries = 0; tries < 10; tries += 1) {
       await pause(3000);
       const now = await pc.probe();
-      if (now?.guard?.state === 'paused-for-game' || !now) return false;
+      if (now?.guard?.state === 'paused-for-game' || now?.guard?.state === 'paused-for-heat' || !now) return false;
       if (now.guard?.state === 'lent' && !now.ollama) break;
     }
     out = String(run().stdout ?? '');

@@ -428,7 +428,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           // The idle filler's own calls (the code map) save nothing until a session reads them.
           // A review is extra work, not work Claude was spared.
           const saved = caller === 'filler' || secondLook(kind) ? 0 : kind === 'code' ? answer.tokensOut : Math.max(0, (answer.tokensIn || estTokens) - answer.tokensOut);
-          state.record({ ...entry, model: answer.model, ok: true, seconds, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut, savedClaudeTokens: saved, ...(answer.usd > 0 ? { usd: answer.usd } : {}) });
+          state.record({ ...entry, model: answer.model, ok: true, seconds, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut, savedClaudeTokens: saved, ...(answer.usd > 0 ? { usd: answer.usd } : {}), ...(answer.gpu ? { gpu: answer.gpu } : {}) });
           // A review also says who was passed over before this answer, and why.
           return { ok: true, text: answer.text, provider: name, model: answer.model, seconds, privacy: seen.privacy, ...(answer.usd > 0 ? { usd: answer.usd } : {}), ...(secondLook(kind) ? { tried } : {}) };
         } catch (error) {

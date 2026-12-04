@@ -20,12 +20,43 @@ const EVERY_MS = 3000;
 const OLLAMA = join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Ollama', 'ollama.exe');
 const URL = 'http://127.0.0.1:11434';
 
+/*
+ * THE GRAPHICS CARD'S HEAT (2026-12-04, coordinator-1204: the PC hung nine times from 2026-12-03 23:38Z, the RTX 3060 at
+ * 94 °C with its fan reading 0%, this guard's Ollama holding it at 100%). The same numbers as the heavy-step lane
+ * (worker-slots.cjs): over HOT_MAX °C, or over FAN_DEAD_MAX °C with the fan reading 0%, the guard serves nothing and stops
+ * its own Ollama; at STOP °C it stops every Ollama, a lent one too (LOCAL-TAGGING's). Once paused, it serves again only at
+ * COOL °C or under (no flapping round 80). A card that cannot be read has no heat rule.
+ */
+const HOT_MAX = 80;
+const FAN_DEAD_MAX = 60;
+const STOP = 88;
+const COOL = 75;
+
+/** 'stop' (every Ollama), 'hot' (none of ours), or '' for the card `gpu` = { temp, fan }; `wasHot`: paused for heat before. */
+function heatOf(gpu, wasHot) {
+  if (!gpu || typeof gpu.temp !== 'number') return '';
+  if (gpu.temp >= STOP) return 'stop';
+  if (gpu.temp > HOT_MAX || (gpu.fan === 0 && gpu.temp > FAN_DEAD_MAX) || (wasHot && gpu.temp > COOL)) return 'hot';
+  return '';
+}
+
 /** What should be true now. Pure, so SERVER's checker can try every case. */
-function decide({ steam, league, off, lent }) {
+function decide({ steam, league, off, lent, gpu = null, wasHot = false }) {
   if (steam || league) return { state: 'paused-for-game', why: league ? 'a League match' : `Steam game ${steam}`, serve: false, stop: 'all' };
+  const heat = heatOf(gpu, wasHot);
+  const hotWhy = heat ? `the graphics card is at ${gpu.temp} °C, fan ${gpu.fan ?? '?'}%` : '';
+  if (heat === 'stop') return { state: 'paused-for-heat', why: `${hotWhy} (every Ollama stops at ${STOP} °C)`, serve: false, stop: 'all' };
   if (off) return { state: 'off', why: 'free-models.off', serve: false, stop: 'own' };
+  if (heat === 'hot') return { state: 'paused-for-heat', why: `${hotWhy} (serves again at ${COOL} °C or under${gpu.fan === 0 ? ', with the fan turning' : ''})`, serve: false, stop: 'own' };
   if (lent) return { state: 'lent', why: 'another job runs its own model', serve: false, stop: 'own' };
   return { state: 'free', why: '', serve: true, stop: null };
+}
+
+/** The card now: { temp, fan } (°C, %; fan null when it says [N/A]), or null. Test only: DEBASER_GUARD_FAKE_GPU = "temp, fan". */
+async function gpuNow() {
+  const text = process.env.DEBASER_GUARD_FAKE_GPU ?? (await run('nvidia-smi', ['--query-gpu=temperature.gpu,fan.speed', '--format=csv,noheader,nounits']));
+  const [temp, fan] = String(text).trim().split(/\r?\n/)[0].split(',').map((s) => (/^\s*\d+(\.\d+)?\s*$/.test(s) ? Number(s) : null));
+  return typeof temp === 'number' ? { temp, fan: fan ?? null } : null;
 }
 
 const run = (file, args) =>
@@ -92,7 +123,8 @@ function log(line) {
 
 async function tick() {
   const running = await processes();
-  const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow() });
+  const gpu = await gpuNow();
+  const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat' });
   if (plan.stop) await stopOllama(plan.stop, running);
   let model = '';
   if (plan.serve) {
@@ -102,7 +134,7 @@ async function tick() {
   }
   const state = plan.state === 'free' ? (model ? 'busy' : 'idle') : plan.state;
   try {
-    writeFileSync(join(HERE, 'status.json'), JSON.stringify({ state, why: plan.why, model, at: Date.now(), pid: process.pid }));
+    writeFileSync(join(HERE, 'status.json'), JSON.stringify({ state, why: plan.why, model, at: Date.now(), pid: process.pid, gpuTemp: gpu?.temp ?? null, gpuFan: gpu?.fan ?? null }));
   } catch {
     // Read by SERVER; it treats an old file as "no guard".
   }
@@ -128,5 +160,5 @@ async function main() {
   }
 }
 
-module.exports = { decide };
+module.exports = { decide, heatOf, HOT_MAX, FAN_DEAD_MAX, STOP, COOL };
 if (require.main === module) main();

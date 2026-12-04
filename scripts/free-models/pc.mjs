@@ -18,6 +18,10 @@ $steam = (Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').RunningAppID
 $league = [bool](Get-Process 'League of Legends')
 $ollama = [bool](Get-Process 'ollama')
 $vram = (nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1)
+$heat = "$(nvidia-smi --query-gpu=temperature.gpu,fan.speed --format=csv,noheader,nounits | Select-Object -First 1)" -split ','
+$gpuTemp = $heat[0].Trim() -as [int]
+$gpuFan = $null
+if ($heat.Count -gt 1) { $gpuFan = $heat[1].Trim() -as [int] }
 $guard = $null
 $s = Get-Content 'G:\\debaser-worker\\free-models\\status.json' -Raw | ConvertFrom-Json
 if ($s) { $guard = @{ state = $s.state; age = [int](([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $s.at) / 1000) } }
@@ -26,7 +30,7 @@ foreach ($f in @(Get-ChildItem 'G:\\debaser-worker\\slots\\*.lock') + @(Get-Item
 $away = Get-Content 'G:\\debaser-worker\\model-given-away.json' -Raw | ConvertFrom-Json
 $awayLeft = 0
 if ($away -and $away.until) { $awayLeft = [int](($away.until - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000) }
-Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; ollama = $ollama; vram = [int]$vram; guard = $guard; jobs = $jobs; awayLeft = $awayLeft } | ConvertTo-Json -Compress))
+Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; ollama = $ollama; vram = [int]$vram; gpuTemp = $gpuTemp; gpuFan = $gpuFan; guard = $guard; jobs = $jobs; awayLeft = $awayLeft } | ConvertTo-Json -Compress))
 `;
 
 const ssh = (command, input, timeout = 20_000) => spawnSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', HOST, command], { encoding: 'utf8', timeout, windowsHide: true, input });
@@ -48,6 +52,18 @@ const freePort = () =>
  * jobs. A session's own question may still load it. '' when not.
  */
 export const jobsHold = (probe) => (!probe ? '' : (probe.jobs ?? 0) >= 2 ? `the heavy-step lane (${probe.jobs} jobs on the PC)` : (probe.awayLeft ?? 0) > 0 ? 'the heavy-step lane (the model gave way to a waiting job)' : '');
+
+/**
+ * Why the PC's graphics card is too hot for the local model, or '' (2026-12-04; the same numbers as the PC's guard and the
+ * heavy-step lane: over 80 °C, or over 60 °C with the fan reading 0%). A card that could not be read: ''.
+ */
+export const cardTooHot = (probe) => {
+  const temp = probe?.gpuTemp;
+  if (typeof temp !== 'number') return '';
+  if (temp > 80) return `the graphics card on the PC is at ${temp} °C (fan ${probe.gpuFan ?? '?'}%)`;
+  if (probe.gpuFan === 0 && temp > 60) return `the graphics card on the PC is at ${temp} °C with its fan reading 0%`;
+  return '';
+};
 
 export const gamingPc = {
   /**

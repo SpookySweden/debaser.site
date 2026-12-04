@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gamingPc } from './pc.mjs';
+import { cardTooHot, gamingPc } from './pc.mjs';
 
 export const LOCAL_MODEL = 'gemma4:12b';
 const LOCAL_CTX = 12288;
@@ -114,6 +114,10 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
         // With the GPU guard running (step 2) Ollama is its to start and stop; the guard says whether the card is ours.
         const guard = state.guard && state.guard.age < 20 ? state.guard.state : null;
         if (guard === 'paused-for-game') throw new Skip('a game is on', 60);
+        // The card's heat (2026-12-04): the guard's own pause, or, guard or not, the card read by the probe.
+        if (guard === 'paused-for-heat') throw new Skip('the graphics card on the PC is too hot', 300);
+        const hot = cardTooHot(state);
+        if (hot) throw new Skip(hot, 300);
         if (guard === 'off') throw new Skip('free-models.off is set on the PC', 300);
         if (guard === 'lent') throw new Skip('another job is using the local model', 30);
         if (guard) {
@@ -137,7 +141,8 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
           signal,
         );
         if (!response.ok) throw new Skip(`the local model answered ${response.status}`, 60);
-        return { ...(await chatBody(response)), model };
+        // The card's heat as the probe read it before the answer, for the ledger line (2026-12-04).
+        return { ...(await chatBody(response)), model, ...(typeof state.gpuTemp === 'number' ? { gpu: { temp: state.gpuTemp, fan: state.gpuFan ?? null } } : {}) };
       } finally {
         if (tunnel) tunnel.close();
         if (started) await pc.stop();
