@@ -110,14 +110,69 @@ const reviewable = (path) =>
   !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
   !/^Temp\/check-([^/]*[-_.])?live[-_.]/i.test(path);
 /**
- * A drive or check script, a .claude or Temp script, or android-app Kotlin (a signing password in a Gradle file), whose whole text at either end of the range names a test account
- * or signs in (the coordinator, 2026-12-02: drive scripts are reviewed, but not those). One that cannot be read at both
- * ends counts as naming them: it stays home. (Only one end missing is a file the range adds or removes: the other is read.)
+ * A script's text without its comments (// and slash-star), strings kept whole, so a word in a comment doesn't count. A // inside a
+ * string or a regex is not a comment, and a quote inside a regex opens no string. null when it can't be sure (a ' or "
+ * string or a regex open at a line's end, a comment never closed): then the whole text is judged, comments and all.
+ */
+const withoutComments = (text) => {
+  let out = '';
+  let quote = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\') { out += c + (text[i + 1] ?? ''); i += 1; continue; }
+    if (quote) {
+      if (c === '\n' && quote !== '`') return null;
+      if (c === quote) quote = '';
+      out += c;
+      continue;
+    }
+    // A regex literal: a / where a value starts (after an operator, a bracket, a comma or return), kept as code.
+    if (c === '/' && text[i + 1] !== '/' && text[i + 1] !== '*' && /(^|[(,=:[!&|?{};+\-*%<>~^]|\breturn|\btypeof|\bcase)\s*$/.test(out.slice(-12))) {
+      let j = i + 1;
+      let inClass = false;
+      for (; j < text.length; j += 1) {
+        const r = text[j];
+        if (r === '\n') return null;
+        if (r === '\\') { j += 1; continue; }
+        if (r === '[') inClass = true;
+        else if (r === ']') inClass = false;
+        else if (r === '/' && !inClass) break;
+      }
+      out += text.slice(i, j + 1);
+      i = j;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '/') {
+      const end = text.indexOf('\n', i);
+      i = end === -1 ? text.length : end - 1;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      if (end === -1) return null;
+      out += ' ';
+      i = end + 1;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    out += c;
+  }
+  return quote && quote !== '`' ? null : out;
+};
+/**
+ * A drive or check script, a .claude or Temp script, or android-app Kotlin (a signing password in a Gradle file), whose
+ * code at either end of the range names a test account, signs in or holds a password (the coordinator, 2026-12-02: drive
+ * scripts are reviewed, but not those). Comments don't count (R1204-09, the coordinator 2026-12-04: a drive that only
+ * mentioned test accounts in a comment was refused as "no program code"). One that cannot be read at both ends counts
+ * as naming them: it stays home. (Only one end missing is a file the range adds or removes: the other is read.)
  */
 const namesAccounts = (top, ends, path) => {
   if (!/^(\.claude\/|Temp\/|android-app\/|scripts\/(drive|check)-)/.test(path)) return false;
   const texts = ends.map((end) => git(top, ['show', '--no-textconv', `${end}:${path}`])).filter((out) => out.status === 0);
-  return texts.length === 0 || texts.some((out) => /TEST[ _-]?(ACCOUNT|USER)|signInWith|password/i.test(out.stdout));
+  return texts.length === 0 || texts.some((out) => {
+    const code = withoutComments(out.stdout) ?? out.stdout;
+    return /TEST[ _-]?(ACCOUNT|USER)|password|signInWith/i.test(code) || /\bsignIn[A-Z]\w*/.test(code);
+  });
 };
 
 /**

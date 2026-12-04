@@ -62,7 +62,7 @@ const commit = (message, files) => {
     'app/lib/lore/mock-lore.ts': 'export const lore = "the secret of the tower";\n',
     'app/lib/ops/fixtures/people.ts': 'export const people = ["Mara"];\n',
     'supabase/migrations/1.sql': "insert into posts values ('a real row');\n",
-    'scripts/drive-something.cjs': `const visitor = 'static moth'; // signs in as ${['TEST', 'ACCOUNT', 'B'].join(' ')}\n`,
+    'scripts/drive-something.cjs': `const visitor = 'static moth', who = '${['TEST', 'ACCOUNT', 'B'].join(' ')}';\n`,
   });
   const make = (more) => reviewInput({ root: repo, cwd: repo, secrets, ...more });
   const refusedWhy = (more) => {
@@ -143,6 +143,31 @@ const commit = (message, files) => {
     ok(`${kind} gets reviewed, and what names accounts or was built stays home`, got && got.files.join() === sent && got.left.join() === left, why || JSON.stringify(got && { files: got.files, left: got.left }));
     from = to;
   }
+  // R1204-09 (the coordinator, 2026-12-04): a drive that only MENTIONS test accounts in a comment was refused as "no program
+  // code" (drive-settings-sheet.cjs, whose one match is a doc comment). What keeps a script home is a real account name in
+  // code, a sign-in call or a password field; comments don't count, and a // inside a string is not a comment.
+  const pinned = (() => {
+    try { return execFileSync('git', ['-C', ROOT, 'show', '153123fc:scripts/drive-settings-sheet.cjs'], { encoding: 'utf8' }); } catch { return readFileSync(join(ROOT, 'scripts', 'drive-settings-sheet.cjs'), 'utf8'); }
+  })();
+  const acct = ['TEST', 'ACCOUNT', 'C'].join(' ');
+  const mentions = commit('mentions', {
+    'scripts/drive-settings-sheet.cjs': pinned,
+    'scripts/drive-block-comment.cjs': `/* runs as a guest, not as a ${acct}; no signInWithPassword here, no password */\nconsole.log(1);\n`,
+    'scripts/drive-line-comment.cjs': `const n = 1; // like ${acct}, but signs in as nobody\n`,
+    'scripts/drive-names-one.cjs': `const url = 'http://localhost:3000/'; const who = '${acct}';\n`,
+    'scripts/drive-calls-sign-in.cjs': 'const s = "a // b"; await client.auth.signInWithPassword({});\n',
+    'scripts/drive-password-field.cjs': "const form = { email: 'x', password: process.env.X };\n",
+  });
+  const mentionsLater = commit('mentions later', { 'scripts/drive-settings-sheet.cjs': `${pinned}\n// one more line\n` });
+  const mWhy = refusedWhy({ target: `${from}..${mentions}` });
+  const mDiff = mWhy ? null : make({ target: `${from}..${mentions}` });
+  ok('a drive that only mentions test accounts in comments gets reviewed; one naming an account in code, signing in or with a password field stays home',
+    mDiff && mDiff.files.join() === 'scripts/drive-block-comment.cjs,scripts/drive-line-comment.cjs,scripts/drive-settings-sheet.cjs'
+      && mDiff.left.join() === 'scripts/drive-calls-sign-in.cjs,scripts/drive-names-one.cjs,scripts/drive-password-field.cjs',
+    mWhy || JSON.stringify(mDiff && { files: mDiff.files, left: mDiff.left }));
+  const sheetWhy = refusedWhy({ target: `${mentions}..${mentionsLater}` });
+  ok('a change to drive-settings-sheet.cjs alone is reviewed, not refused as "no program code"', sheetWhy === '' && make({ target: `${mentions}..${mentionsLater}` }).files.join() === 'scripts/drive-settings-sheet.cjs', sheetWhy);
+  from = mentionsLater;
   ok('something that looks like a git option is refused', refusedWhy({ target: '--output=x' }) !== '' && refusedWhy({ target: 'nonsense..more' }) !== '');
 
   const other = join(base, 'other');
