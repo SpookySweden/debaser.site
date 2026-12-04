@@ -236,13 +236,17 @@ Each unload is a line in `G:\debaser-worker\model-gives-way.log`. Off switch (jo
 in a one-at-a-time side lane instead of waiting behind a long check run: `npm run db:backup`, `read`, `deploy-status`, and
 `checks -- --only <name>` when the name picks exactly one check, by themselves; a small scratch script or a read-only
 `--live-check` when you add `--light` before the `--`. Never light, whatever is said: builds, verify, dev servers, drives,
-shots, captures, audits, `db:push`, migrations. Only while SERVER has at least 1.5 GB of memory available; never beside a
+shots, captures and audits (but see below), `db:push`, migrations. Only while SERVER has at least 1.5 GB of memory available; never beside a
 `db:push` or a speed-measuring step holding the turn, never two live steps at once, and a `db:push` waits for the light lane
 to empty. A step that touches the database (`db:*`, `web:fetch`, a live step) never runs beside another one; a step that
 WRITES to the live database is never light unless its caller says `--light`. Since 20:45Z the same day a `bash -c` chain
 (`;`, `&&`) or `for c in ...; do npm run checks -- --only $c; done` loop of up to six single-check runs is light by itself
 too (`only-series.cjs` beside the tool), and `--who` says how long the holder has run and waited. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
-it was: `archive\heavy-step.before-light-lane.cjs`.
+it was: `archive\heavy-step.before-light-lane.cjs`. Since 12:02Z on 2026-12-04 (heavy-step 18477ada, coordinator-1204) a
+step that is ONLY `npm run capture` and/or `npm run audit` (with `-s` or chained by `&&`) is light when its folder's `.next` build
+is of its HEAD; with no build, or a build older than HEAD, it stays in SERVER's turn and its ledger `stay` says why. Every
+capture, light or inside a heavy `build && capture`, now waits its turn at `capture.lock` beside the tool, because they all
+use port 3210. The tool as it was: `heavy-step.before-capture.cjs`.
 **SERVER's second heavy lane (2026-12-04; Luke: "we can significantly ramp up usage now on the pc and server", relayed by
 the coordinator, who set the rule):** SERVER now runs TWO heavy steps at once: the turn, and a second lane beside it
 (`heavy-step.second.lock`; its ledger lines say machine `SERVER-2`, and `--who` names its holder). A step takes the second
