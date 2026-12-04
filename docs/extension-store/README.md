@@ -22,6 +22,9 @@ in `firefox-listing.json`, and what each permission is for there).
 - **The words**: under Store listing and Privacy tab, below.
 
 ## Edge Add-ons: Luke's steps (on a phone or a computer; free)
+**The quick way on SERVER (2026-12-04, Luke: "do it all with all the methods we have for me")**: double-click
+**`C:\DEBASER-SETUP\RUN-ME-edge-upload.cmd`**. It fetches the newest store zip to `C:\DEBASER-SETUP\edge-store\` (with the logo, tile,
+screenshots and this page as `WHAT-TO-PASTE.md`), opens Partner Center and that folder, and shows four steps; the steps below are the long form.
 1. Open https://partner.microsoft.com/dashboard/microsoftedge and sign in with a Microsoft account. Register as a developer: there is no fee.
 2. Press **Create new extension**. Upload the zip: download https://debaser.site/api/extension/store-zip first, then choose that file.
 3. **Availability**: choose **Hidden** (only people with the link find it: the EXTENSION window on debaser.site gives the link). Markets: all.

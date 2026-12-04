@@ -11,7 +11,11 @@ robot checks each version in minutes; Mozilla's people may also review it, which
 2. On the Developer Hub, accept the **Firefox Add-on Distribution Agreement** if it asks (it asks once, before your first add-on).
 3. Go to **https://addons.mozilla.org/developers/addon/api/key/** ("Manage API Keys" in the Developer Hub's menu) and press
    **Generate new credentials**. It shows two values: a **JWT issuer** (looks like `user:12345:678`) and a **JWT secret** (a long string).
-4. On SERVER, open the file **`C:\DRIVES\G\debaser.site\.env.local`** in Notepad and add these two lines at the end, each value pasted from
+   **The quick way (2026-12-04, Luke: "do it all with all the methods we have for me")**: on SERVER, double-click
+   **`C:\DEBASER-SETUP\RUN-ME-mozilla-key.cmd`**. It opens that page, asks for the two values in its own window (nothing shows as you
+   paste), writes them into `.env.local` in place of step 4, empties the clipboard, and leaves `C:\DEBASER-SETUP\mozilla-key-done.txt`
+   (the time only) so the session knows. Steps 4 and 5 are then done.
+4. By hand instead: on SERVER, open the file **`C:\DRIVES\G\debaser.site\.env.local`** in Notepad and add these two lines at the end, each value pasted from
    that page in place of the dots:
    ```
    AMO_JWT_ISSUER=...
