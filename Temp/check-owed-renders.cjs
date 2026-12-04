@@ -1293,13 +1293,16 @@ test('WebSiteFiles: a long list stops at the limit behind ALL n FILES, which sho
 
 // --- WebStream
 /** The list as it stands once these rows have arrived and nobody is being waited on. */
-const arrived = (items, order = { kind: 'date', dir: 'desc' }) => ({
-  WebStream: (initial) => {
+// Updated on purpose 2026-12-04 (R1204-10 step 2): the list and what is being asked are held by the search hook the page
+// calls (app/lib/web/use-media-search.ts, useMediaSearch), so the same seed starts them there too.
+const arrived = (items, order = { kind: 'date', dir: 'desc' }) => {
+  const seed = (initial) => {
     if (initial && typeof initial === 'object' && 'shown' in initial && 'held' in initial) return arrive(emptyLive(order), items);
     if (Array.isArray(initial) && initial.length > 0) return [];
     return undefined;
-  },
-});
+  };
+  return { WebStream: seed, useMediaSearch: seed };
+};
 
 test('WebStream: the plain stream draws the search box and every filter, says it is reading, and asks only the saved stream', async () => {
   const html = draw(el(WebStream));

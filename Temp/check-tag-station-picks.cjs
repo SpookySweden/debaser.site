@@ -126,7 +126,8 @@ const big = (rows, counted) => buildIndex(buildStationGraph(rows, [], { counted,
   // (Luke, 2026-11-10, SPEC-recommendations.md) The RECOMMENDATIONS page replaces the row's own key: it's gone from MEDIA rows,
   // and people's picks in RECOMMENDED come from public recommendations instead (the database's web_recommendations_feed).
   assert.ok(!/WebRecommendKey|\[ RECOMMEND \]/.test(stream), 'MEDIA rows no longer have their own RECOMMEND key');
-  const restartBody = /const restart = useCallback\([\s\S]*?\[start\],/.exec(stream)[0];
+  // Updated on purpose 2026-12-04 (R1204-10 step 2): the search's own restart is the shared hook's; the page's wraps it.
+  const restartBody = /const restart = useCallback\([\s\S]*?\[(start|restartSearch)\],?/.exec(stream)[0];
   assert.ok(restartBody.includes('setPicked(null)'), 'a search leaves the list, or its results would sit behind it');
   assert.ok(/if \(picked !== null\) \{\s*setDraft\(withFilter\(draft, 'sort', word\)\);/.test(stream), 'but the SORT keys keep it, and only change its order');
   const recSource = fs.readFileSync(path.join(ROOT, 'app/lib/web/recommendations.ts'), 'utf8');

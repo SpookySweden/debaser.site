@@ -16,7 +16,7 @@ const read = (path) => readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '
 const HOOK = 'app/lib/web/use-ranked-feed.ts';
 const SCREENS = ['app/components/WebStream.tsx', 'app/lib/phone/media/use-media-feed.ts'];
 // The phone's copy file (app/lib/phone/media/feed.ts) is gone since R1204-10; the shared search rules must not grow a copy either.
-const COPIES = [...SCREENS, 'app/lib/web/media-request.ts'];
+const COPIES = [...SCREENS, 'app/lib/web/media-request.ts', 'app/lib/web/use-media-search.ts'];
 
 let failures = 0;
 function test(name, run) {

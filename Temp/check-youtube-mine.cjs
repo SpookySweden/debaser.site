@@ -175,7 +175,9 @@ const google = (over = {}) => {
   assert.match(auth, /auth\.linkIdentity\(/, 'an email account links Google, so it stays the same account');
   assert.match(auth, /queryParams\.login_hint = google\.identity_data\.email/, "a Google account is offered its own address, so Google picks the same one");
   assert.match(fs.readFileSync('app/lib/auth/mock-auth.ts', 'utf8'), /linkYouTube/, 'the mock answers too');
-  const page = fs.readFileSync('app/components/WebStream.tsx', 'utf8');
+  const pageText = fs.readFileSync('app/components/WebStream.tsx', 'utf8');
+  // R1204-10 step 2: its search state and live merge (subscribed rows first included) live in app/lib/web/use-media-search.ts, which it calls.
+  const page = /from '\.\.\/lib\/web\/use-media-search'/.test(pageText) ? `${pageText}\n${fs.readFileSync('app/lib/web/use-media-search.ts', 'utf8')}` : pageText;
   // Updated on purpose 2026-11-14 (Luke: "the youtube homepage as header options"): YOUR YOUTUBE is a top-row key opening a
   // view of its own, which holds LINK, REFRESH, UNLINK and MORE; the key shows only with the switch on.
   assert.match(page, /\{YOUTUBE_LINK_ON \? \(\n?\s*<button type="button" onClick=\{toggleHome\}/, 'the key shows only with the switch on');

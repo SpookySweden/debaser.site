@@ -78,7 +78,8 @@ for (const kind of ['paper', 'news', 'longread', 'tech']) {
 
 /* ---------------------------------------------------------------- the page's wiring */
 // R1204-10: the page's search rules (sourcesFor, readSource, readingAware) live in app/lib/web/media-request.ts, which it imports.
-const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(__dirname, '..', 'app', 'lib', 'web', 'media-request.ts'), 'utf8')}` : text))(readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8'));
+// R1204-10 step 2: its search state and live merge (settle, ask, LOAD MORE...) live in app/lib/web/use-media-search.ts, which it calls.
+const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(__dirname, '..', 'app', 'lib', 'web', 'media-request.ts'), 'utf8')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${readFileSync(join(__dirname, '..', 'app', 'lib', 'web', 'use-media-search.ts'), 'utf8')}` : ''}` : text))(readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8'));
 ok(/if \(isReadingSource\(shown\.filters\.source\)\) return canSort\(shown\.filters\.source, sortOf\(shown\.filters\)\) \? \[shown\.filters\.source\] : \[\];/.test(page), 'a READING kind reads the brief alone, words or none, and not under POPULAR');
 ok(/isReadingSource\(source\) && what\.kind !== 'link'\) \{[\s\S]{0,200}askBrief\(\)\.then[\s\S]{0,400}readingPage\(rows, source,/.test(page), 'its rows come from the brief the page already holds');
 ok(/!isReadingSource\(browsed\.source\)\s*\n?\s*\? pickSeed\(/.test(page), 'an empty READING kind never searches elsewhere with a picked word');

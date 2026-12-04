@@ -68,8 +68,10 @@ for (const screen of ['app/components/WebStream.tsx', 'app/lib/phone/media/use-m
 }
 
 test("the phone asks each source the main list's way (in SORT order, no keyword), as before", () => {
+  // Since R1204-10 step 2 the phone asks through the search hook it shares with the desktop (use-media-search.ts).
   const phone = read('app/lib/phone/media/use-media-feed.ts');
-  const calls = phone.match(/readSource\([^)]*\)/g) ?? [];
+  const asker = /from '\.\.\/\.\.\/web\/use-media-search'/.test(phone) ? read('app/lib/web/use-media-search.ts') : phone;
+  const calls = asker.match(/readSource\([^)]*\)/g) ?? [];
   assert.ok(calls.length > 0, 'the phone never calls readSource');
   for (const call of calls) assert.match(call, /, undefined, true\)$/, `${call} is not the main list's way`);
 });

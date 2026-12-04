@@ -33,7 +33,8 @@ assert.match(mine, /playlistId: `UULF\$\{id\.slice\(2\)\}`/, "YOUR YOUTUBE reads
 // Updated on purpose 2026-11-14 (YOUTUBE session: the read now hands back uploads and likes apart, so the helper answers null): same rule.
 assert.match(mine, /if \(taggedShort\(snippet\.title, snippet\.description\)\) return null;/, '... and drops a tagged Short among the likes');
 // R1204-10: the page's search rules (readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
-const stream = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${read('app/lib/web/media-request.ts')}` : text))(read('app/components/WebStream.tsx'));
+// R1204-10 step 2: its search state and live merge (settle, ask, LOAD MORE...) live in app/lib/web/use-media-search.ts, which it calls.
+const stream = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${read('app/lib/web/media-request.ts')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${read('app/lib/web/use-media-search.ts')}` : ''}` : text))(read('app/components/WebStream.tsx'));
 assert.match(stream, /page\.items\.filter\(\(item\) => !isShort\(item\) && matchesFilters/, 'the page leaves out Shorts arriving from any source, older saved rows included');
 assert.match(read('app/components/ForYou.tsx'), /!item\.seenOnly && !isShort\(item\)/, "FOR YOU's MEDIA lane too");
 
@@ -236,8 +237,14 @@ assert.equal(keep.keptFor('q=dracula', T + 1000), null, '... and forgotten');
 assert.doesNotMatch(read('app/lib/web/media-keep.ts'), /localStorage|sessionStorage|indexedDB|fetch\(|supabase/, 'memory only: a reload starts fresh');
 assert.match(stream, /const \[restored\] = useState\(\(\) => \(typeof window === 'undefined' \? null : keptFor<KeptMedia>\(params\.toString\(\)\)\)\);/, 'read once, in the browser');
 assert.match(stream, /const \[asking, setAsking\] = useState<Source\[\]>\(\(\) => \(back !== undefined \? \[\] :/, 'back as it was: nothing is waited on');
-assert.match(stream, /if \(restored !== null\) \{\n[\s\S]{0,900}?return;\n    \}\n    for \(const source of sourcesFor\(shown\)\) ask\(/, '... and none of the sources is asked');
-assert.match(stream, /if \(restored\.state\.related === null\) askRelated\(generation\.current, restored\.state\.shown\);/, '... but RELATED is, when it had not answered before the page went (review, 2026-11-14)');
+// Updated on purpose 2026-12-04 (R1204-10 step 2): the sources are asked by the shared search hook, which is handed the kept
+// search (`initial: back`) and asks nothing for it; the page's own first-answer effect returns before RELATED for it.
+assert.ok(
+  /if \(restored !== null\) \{\n[\s\S]{0,900}?return;\n    \}\n    for \(const source of sourcesFor\(shown\)\) ask\(/.test(stream) ||
+    (/initial: back,/.test(stream) && /const kept = back !== undefined;\s*useEffect\(\(\) => \{\s*if \(kept\) return;\s*for \(const source of sourcesFor\(shown\)\) ask\(/.test(stream) && /if \(restored !== null\) \{\n[\s\S]{0,900}?return;\n    \}\n    askRelated\(/.test(stream)),
+  '... and none of the sources is asked',
+);
+assert.match(stream, /if \(restored\.state\.related === null\) askRelated\(generation\.current, restored\.state\.shown(, isCurrent)?\);/,'... but RELATED is, when it had not answered before the page went (review, 2026-11-14)');
 assert.match(stream, /if \(last !== null && last\.asking === 0\) keepMedia<KeptMedia>/, 'kept when the page goes, unless a source was still being asked');
 assert.match(stream, /document\.addEventListener\('scroll', note, \{ capture: true, passive: true \}\);/, 'every scroll is heard, whichever box scrolls (the list is empty when the page opens; review, 2026-11-14)');
 assert.match(stream, /latest\.current\.scroll = scrollBox\(root\.current\)\.scrollTop;/, '... read from the box that scrolls now');

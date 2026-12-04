@@ -100,7 +100,9 @@ assert.doesNotMatch(community, /user_history|readHistory\(/, "no one else's hist
 assert.doesNotMatch(community, /\{[^{}]*\.(score|plays|closeness|weight)[^{}]*\}\s*<\//, 'no score, play count, closeness or weight is drawn');
 
 // 7. Step 3: MEDIA's lists on the same engine; YouTube on DISCOVER behind its switch and never sent to the tagger.
-const stream = fs.readFileSync('app/components/WebStream.tsx', 'utf8');
+const streamText = fs.readFileSync('app/components/WebStream.tsx', 'utf8');
+// R1204-10 step 2: the plain stream's picks order (NOT FOR ME included) lives in app/lib/web/use-media-search.ts, which it calls.
+const stream = /from '\.\.\/lib\/web\/use-media-search'/.test(streamText) ? `${streamText}\n${fs.readFileSync('app/lib/web/use-media-search.ts', 'utf8')}` : streamText;
 assert.match(stream, /tasteFromHistory\(historyUsed \?\? \[\], historyNow, savedTaste\)/, "PICKED FOR YOU orders by the reader's history too");
 assert.match(
   stream,

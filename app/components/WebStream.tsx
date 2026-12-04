@@ -8,11 +8,12 @@ import { pictureLink } from '../lib/watch/pictures';
 import { seriesMark } from '../lib/watch/series';
 import { useArchiveRowSubtitles, useSeriesCount } from '../lib/watch/series-client';
 import type { WebStreamItem } from '../lib/web/dedupe';
-import { pickSeed, recommendOrder, subscribedFirst } from '../lib/web/recommend';
+import { pickSeed } from '../lib/web/recommend';
 import { noteOpened, readTaste } from '../lib/web/taste-store';
 import { useYourYouTube } from '../lib/web/use-your-youtube';
 import { plainFilters, useRankedFeed } from '../lib/web/use-ranked-feed';
-import { MAX_PULLS, MORE_ROWS, orderFor, readingAware, readSource, requestFor, searchWordsShown, sourceLabel, sourcesFor, swapsOnly, unsortedFor, type Filters, type Shown, type Source } from '../lib/web/media-request';
+import { readingAware, readSource, requestFor, searchWordsShown, sourceLabel, sourcesFor, unsortedFor, type Filters, type Shown, type Source } from '../lib/web/media-request';
+import { useMediaSearch, usePicksOrder } from '../lib/web/use-media-search';
 import type { FeedLane, Person } from '../lib/web/feed-rank';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import ProfileAvatarLink from './ProfileAvatarLink';
@@ -21,9 +22,9 @@ import { isReadingKind, openLinkSite } from '../lib/web/brief/feeds';
 import { readingRowAddresses } from '../lib/web/brief/addresses';
 import { YOUTUBE_LINK_ON } from '../lib/web/youtube-link';
 import WebYouTubeHome from './WebYouTubeHome';
-import { EverywhereError, loadPeertubeHosts, loadRelated, needsPeertubeHosts, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
+import { loadRelated, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
-import { arrive, compareIn, EMPTY_LIVE, emptyLive, freeze, heldBack, lanesToAsk, release, type LiveList } from '../lib/web/live-merge';
+import { arrive, EMPTY_LIVE, type LiveList } from '../lib/web/live-merge';
 import { rowAddresses, startingEmbed, type ExtraHosts } from '../lib/web/row-addresses';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { closeFloatingIfMine, placeOf, playFloating } from '../lib/ui/floating-player';
@@ -43,7 +44,6 @@ import { splitYear } from '../lib/web/search-intent';
 import {
   activeFilter,
   authorsOf,
-  boxFromAddress,
   formatWebSearch,
   hasFilters,
   isReadingSource,
@@ -87,13 +87,12 @@ const KIND_WORDS: Record<string, string> = {
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterRow, FOLD_KEY } from './WebFilterFold';
 import { noteHistory } from '../lib/recommender/history';
-import { isShort } from '../lib/web/shorts';
 import { useHiddenShort } from '../lib/web/use-hidden-short';
 import { useAuth } from './AuthProvider';
 import { useMediaView, viewLabel, viewListClass, type MediaView } from '../lib/web/media-view';
 import { forgetMedia, keepMedia, keptFor } from '../lib/web/media-keep';
 import WebViewKey from './WebViewKey';
-import { hiddenKeys, keyOf, tasteFromHistory } from '../lib/recommender/engine';
+import { hiddenKeys, tasteFromHistory } from '../lib/recommender/engine';
 import { useHistoryRows } from '../lib/recommender/use-history';
 import type { HistoryRow } from '../lib/recommender/types';
 import { contentLanguage } from '../lib/web/language';
@@ -364,40 +363,6 @@ export default function WebStream() {
     const list = params.get('list');
     return list === 'recommended' || list === 'discover' ? list : null;
   });
-  /** What is in the field (the one truth for the filters too), and what the list shows. */
-  const [draft, setDraft] = useState(() => back?.draft ?? boxFromAddress(params));
-  const [shown, setShown] = useState<Shown>(() => back?.shown ?? requestFor(boxFromAddress(params)));
-  /** The rows, as they arrive from each source (live-merge.ts: once each, nothing moving under the reader). */
-  const [list, setList] = useState<LiveList>(() => back?.list ?? emptyLive(orderFor(requestFor(boxFromAddress(params)))));
-  /** By date, LOAD MORE keeps asking the source holding rows back until this many rows show (null: not loading). */
-  const [target, setTarget] = useState<number | null>(null);
-  /** Pages asked by date for this search (`MAX_PULLS` per LOAD MORE); `null` once the first top-up is spent. */
-  const [pulls, setPulls] = useState(() => back?.pulls ?? 0);
-  const [toppedUp, setToppedUp] = useState(() => back?.toppedUp ?? false);
-  /** The sources a by-date top-up has just asked (the effect below sends the requests). */
-  const [pulled, setPulled] = useState<{ sources: Source[] } | null>(null);
-  /** The pages being asked for are the reader's own LOAD MORE (focus moves to the first new row), not a top-up. */
-  const readerAsked = useRef(false);
-  /** Results found live rather than read from the stream: opening one asks for it to be saved. */
-  const [liveIds, setLiveIds] = useState<ReadonlySet<string>>(() => back?.liveIds ?? new Set());
-  /** Bumped by every new search, so a slow answer to an old one is dropped rather than shown. */
-  const generation = useRef(0);
-  /** Each source's next page; a source with none has no more. */
-  const [cursors, setCursors] = useState<Partial<Record<Source, string>>>(() => back?.cursors ?? {});
-  /** The sources still being asked, in the order they were asked. */
-  const [asking, setAsking] = useState<Source[]>(() => (back !== undefined ? [] : sourcesFor(requestFor(boxFromAddress(params)))));
-  /** One plain line per live source that failed ("OPENVERSE: NO ANSWER"); a pasted link's outcome. */
-  const [problems, setProblems] = useState<ProviderLine[]>(() => back?.problems ?? []);
-  const [linkOutcome, setLinkOutcome] = useState<LinkOutcome | null>(() => back?.linkOutcome ?? null);
-  /** The stream itself could not be read; or the route's own refusal ("Too many searches..."). */
-  const [failed, setFailed] = useState(() => back?.failed ?? false);
-  const [refusal, setRefusal] = useState<string | null>(() => back?.refusal ?? null);
-  /** PeerTube instances from the public index, read once some row needs them (`rowAddresses`). */
-  const [peertubeHosts, setPeertubeHosts] = useState<readonly string[]>([]);
-  /** What a screen reader is told when more rows arrive; the visible list is the sighted reader's answer. */
-  const [announcement, setAnnouncement] = useState('');
-  /** The first row a LOAD MORE or MORE RESULTS added: focus moves there. */
-  const [focusId, setFocusId] = useState<string | null>(null);
   /** The suggestion list under the box while a filter's value is typed (`in:you|`), and its highlighted row. */
   const [caret, setCaret] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
@@ -417,6 +382,29 @@ export default function WebStream() {
   const [mineShown, setMineShown] = useState(() => back?.mineShown ?? MINE_STEP);
   /** The names of the channels that stand, for `subscribedFirst` while a search's rows arrive (read from a ref, so asking never restarts). */
   const subscribed = youtube.standing;
+
+  /** Asks for the search's suggestion and related topics; a new search drops a late answer (`isCurrent`, the search hook's). */
+  const askRelated = useCallback((asked: number, what: Shown, isCurrent: (asked: number) => boolean) => {
+    if (what.kind !== 'search' || what.query === '' || what.picked) return;
+    void loadRelated(what.query, what.filters.source === 'kino').then((answer) => {
+      if (isCurrent(asked)) setRelated(answer);
+    });
+  }, []);
+
+  // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
+  // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
+  // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, browseWith, loadMore, showMore } = useMediaSearch(params, {
+    subscribed,
+    initial: back,
+    onStart: (asked, next, current) => {
+      setArt(false);
+      setHome(false);
+      setRelated(null);
+      setFirstRoundDone(false);
+      askRelated(asked, next, current);
+    },
+  });
   // The reader's own FOR YOU history too (SPEC-recommender.md step 3): what they opened, played and read anywhere on the site.
   const history = useHistoryRows();
   const [historyNow] = useState(() => Date.now());
@@ -431,8 +419,6 @@ export default function WebStream() {
   const teach = youtube.teach;
   const taste = useMemo(() => teach(tasteFromHistory(historyUsed ?? [], historyNow, savedTaste)), [teach, savedTaste, historyUsed, historyNow]);
   const [openedAt] = useState(() => Date.now());
-  /** The words already tried for this filter when the stream had nothing (recommend.ts `pickSeed`). */
-  const [tried, setTried] = useState<ReadonlySet<string>>(() => back?.tried ?? new Set());
   /** The site's own files the search finds (DEBASER.SITE), from the catalogue the whole site shares. */
   const catalogue = useCatalogue();
   // The tagged catalogue's rows for this search: their own request, so the outside sites are neither waited on nor slowed.
@@ -443,137 +429,16 @@ export default function WebStream() {
     [catalogue.entries, shown],
   );
 
-  /** Asks for the search's suggestion and related topics; a new search drops a late answer. */
-  const askRelated = useCallback((asked: number, what: Shown) => {
-    if (what.kind !== 'search' || what.query === '' || what.picked) return;
-    void loadRelated(what.query, what.filters.source === 'kino').then((answer) => {
-      if (asked === generation.current) setRelated(answer);
-    });
-  }, []);
-
-  /** One source answered: its rows (those the filters allow) join the list, and it is no longer waited on. */
-  const settle = useCallback(
-    (
-      asked: number,
-      source: Source,
-      what: Shown,
-      page: { items: WebStreamItem[]; nextCursor: string | null; problems?: ProviderLine[]; link?: LinkOutcome | null } | null,
-      end: boolean,
-    ) => {
-      if (asked !== generation.current) return;
-      setAsking((current) => current.filter((waiting) => waiting !== source));
-      if (page === null) {
-        // A source that failed holds nothing back any more.
-        if (what.kind === 'search') setList((current) => arrive(current, [], end, { lane: source, more: false }));
-        return;
-      }
-      // No YouTube Shorts (shorts.ts; Luke, 2026-11-14), older saved rows included. A pasted link shows what was pasted.
-      const items = what.kind === 'link' ? page.items : page.items.filter((item) => !isShort(item) && matchesFilters(item, readingAware(source, what.filters), source === 'stream'));
-      if (source !== 'stream') setLiveIds((current) => new Set([...current, ...items.map((item) => item.id)]));
-      setList((current) => {
-        let next: LiveList;
-        if (what.kind !== 'search') next = arrive(current, items, end);
-        else {
-          // The media servers' titles that come with the first live answer (wildcard-search.ts) are a source of their
-          // own, with no more pages, so they never stand in for that platform's place by date.
-          // A READING kind's rows are all its own, the news videos (YOUTUBE rows) and lectures (ARCHIVE rows) included.
-          const ownLane = (item: WebItem) => source === 'stream' || item.platform === source || isReadingSource(source);
-          const ownRows = items.filter(ownLane);
-          // Under BEST MATCH, rows by channels the reader subscribes to lead their site's page (recommend.ts).
-          const own = sortOf(what.filters).sort === 'best' ? subscribedFirst(ownRows, subscribed.current) : ownRows;
-          const servers = items.filter((item) => !ownLane(item));
-          const sent = page.items.filter(ownLane);
-          next = arrive(current, own, end, { lane: source, more: page.nextCursor !== null, swapOnly: swapsOnly(source, what), page: sent });
-          if (servers.length > 0) next = arrive(next, servers, end, { lane: 'servers', more: false });
-        }
-        if (end && readerAsked.current && next.shown.length > current.shown.length) {
-          readerAsked.current = false;
-          setFocusId(next.shown[current.shown.length].id);
-        }
-        return next;
-      });
-      setCursors((current) => {
-        const next = { ...current };
-        if (page.nextCursor === null) delete next[source];
-        else next[source] = page.nextCursor;
-        return next;
-      });
-      if (page.problems && page.problems.length > 0) setProblems((current) => [...current, ...(page.problems ?? [])]);
-      if (page.link !== undefined) setLinkOutcome(page.link);
-      if (end) setAnnouncement(`${items.length} MORE FROM ${sourceLabel(source)}.`);
-    },
-    // `subscribed` is a ref the YouTube hook keeps for the whole visit: it never changes, so asking never restarts.
-    [subscribed],
-  );
-
-  /** Asks one source (a page of it), and settles it whatever happens. */
-  const ask = useCallback(
-    (asked: number, source: Source, what: Shown, after: string | null, end: boolean) => {
-      void readSource(source, what, after, undefined, true)
-        .then((page) => settle(asked, source, what, page, end))
-        .catch((failure: unknown) => {
-          if (asked !== generation.current) return;
-          if (source === 'stream' || what.kind === 'link') setFailed(true);
-          else setProblems((current) => [...current, { platform: source, label: PLATFORM_LABELS[source], problem: 'COULD NOT READ' }]);
-          if (failure instanceof EverywhereError) setRefusal(failure.message.toUpperCase());
-          settle(asked, source, what, null, end);
-        });
-    },
-    [settle],
-  );
-
-  /** Starts over with what a box says, and puts it in the address so the search can be shared. */
-  const start = useCallback(
-    (next: Shown, box: string | null) => {
-      setArt(false);
-      setHome(false);
-      generation.current += 1;
-      const asked = generation.current;
-      setShown(next);
-      setLiveIds(new Set());
-      setList(emptyLive(orderFor(next)));
-      setTarget(null);
-      setPulls(0);
-      setToppedUp(false);
-      readerAsked.current = false;
-      setCursors({});
-      setProblems([]);
-      setLinkOutcome(null);
-      setFailed(false);
-      setRefusal(null);
-      setFocusId(null);
-      setAnnouncement('');
-      setRelated(null);
-      setFirstRoundDone(false);
-      const sources = sourcesFor(next);
-      setAsking(sources);
-      for (const source of sources) ask(asked, source, next, null, false);
-      askRelated(asked, next);
-      if (box !== null) window.history.replaceState(window.history.state, '', next.kind === 'link' ? searchAddress({ text: next.link, source: 'all', type: 'all' }) : searchAddress(parseWebSearch(box)));
-    },
-    [ask, askRelated],
-  );
-
+  /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
   const restart = useCallback(
     (box: string) => {
-      setTried(new Set());
-      // Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list.
       setPicked(null);
-      start(requestFor(box), box);
+      restartSearch(box);
     },
-    [start],
+    [restartSearch],
   );
 
-  /** Shows what a word finds, without touching the box or the address: the reader has not searched for anything. */
-  const browseWith = useCallback(
-    (seed: string, filters: Filters) => {
-      setTried((current) => new Set([...current, seed]));
-      start({ kind: 'search', query: seed, filters: { ...filters, ...(filters.source === 'kino' ? { vibe: true as const } : {}) }, picked: true }, null);
-    },
-    [start],
-  );
-
-  // The first answer: the address's search, or the stream. The state above already starts as "asking" them. Back on the page
+  // The first answer: the address's search, or the stream, asked by the search hook; RELATED beside it, here. Back on the page
   // as it was left (M14): nothing is asked; plain /media takes back the address it left at, and the page its scroll.
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -589,14 +454,13 @@ export default function WebStream() {
       };
       window.requestAnimationFrame(put);
       // RELATED and DID YOU MEAN had not answered when the page went: asked for again (only they; askRelated skips a non-search).
-      if (restored.state.related === null) askRelated(generation.current, restored.state.shown);
+      if (restored.state.related === null) askRelated(generation.current, restored.state.shown, isCurrent);
       return;
     }
-    for (const source of sourcesFor(shown)) ask(generation.current, source, shown, null, false);
-    askRelated(generation.current, shown);
+    askRelated(generation.current, shown, isCurrent);
     // Once, for what the page opened with; later searches go through restart.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ask, askRelated]);
+  }, [askRelated, isCurrent]);
 
   // M14: what the page shows, kept up to date, and left in media-keep.ts when the page goes (unless a source is still being
   // asked: half a list is not "as it was"). The address and the scroll are read while the page is here.
@@ -624,34 +488,6 @@ export default function WebStream() {
       else forgetMedia();
     };
   }, []);
-
-  // Once the reader scrolls or presses anything in a list that has rows, later arrivals wait behind
-  // "N MORE RESULTS" instead of slotting in above what they are looking at.
-  const searching = shown.kind === 'search';
-  useEffect(() => {
-    if (!searching) return;
-    const hold = () => setList((current) => (current.shown.length > 0 ? freeze(current) : current));
-    const events = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
-    for (const name of events) document.addEventListener(name, hold, { capture: true, passive: true });
-    return () => {
-      for (const name of events) document.removeEventListener(name, hold, { capture: true });
-    };
-  }, [searching]);
-
-  // A PeerTube row from an instance outside the fixed three draws its link, picture and player only once
-  // the index's hosts are here; until then it shows its name and words alone.
-  const needHosts = peertubeHosts.length === 0 && list.shown.some(needsPeertubeHosts);
-  useEffect(() => {
-    if (!needHosts) return;
-    let live = true;
-    void loadPeertubeHosts().then((hosts) => {
-      if (live) setPeertubeHosts(hosts);
-    });
-    return () => {
-      live = false;
-    };
-  }, [needHosts]);
-  const extraHosts = useMemo<ExtraHosts>(() => ({ peertube: peertubeHosts }), [peertubeHosts]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -710,55 +546,6 @@ export default function WebStream() {
   useEffect(() => {
     if (focusId !== null) document.getElementById(rowTitleId(focusId))?.focus();
   }, [focusId]);
-
-  /** Asks the next page of each source given (those that have one). */
-  const askNext = (sources: Source[]) => {
-    const asking = sources.filter((source) => cursors[source] !== undefined);
-    setAsking(asking);
-    for (const source of asking) ask(generation.current, source, shown, cursors[source] ?? null, true);
-  };
-
-  const loadMore = () => {
-    readerAsked.current = true;
-    // By date: page by page from whichever source holds the rest back, until a page's worth more shows.
-    if (list.order.kind === 'date' && shown.kind === 'search') {
-      setPulls(0);
-      setTarget(list.shown.length + list.held.length + MORE_ROWS);
-      return;
-    }
-    askNext(Object.keys(cursors) as Source[]);
-  };
-
-  // By date: once the first answers are in, rows held back by a source with more are fetched (up to a page's worth),
-  // and a LOAD MORE goes on asking until its rows show. One source at a time (live-merge.ts `lanesToAsk`). The
-  // decisions are made while drawing (as `firstRoundDone` is); the effect below only asks.
-  const sortedByDate = shown.kind === 'search' && list.order.kind === 'date';
-  const settledRound = asking.length === 0;
-  const rows = list.shown.length + list.held.length;
-  const pullable = (lanesToAsk(list) as Source[]).filter((source) => cursors[source] !== undefined);
-  // Once, when the first answers are all in (before the related sections may start: they wait on `firstRoundDone`).
-  if (sortedByDate && settledRound && !toppedUp) {
-    setToppedUp(true);
-    if (target === null && rows < MORE_ROWS && heldBack(list) > 0) setTarget(MORE_ROWS);
-  }
-  if (target !== null && settledRound && (!sortedByDate || rows >= target || pulls >= MAX_PULLS || pullable.length === 0)) setTarget(null);
-  if (target !== null && settledRound && sortedByDate && rows < target && pulls < MAX_PULLS && pullable.length > 0) {
-    // Marked as asking now, so this runs once per settled round; the requests go out from the effect.
-    setAsking(pullable);
-    setPulls(pulls + 1);
-    setPulled({ sources: pullable });
-  }
-  useEffect(() => {
-    if (pulled === null) return;
-    for (const source of pulled.sources) ask(generation.current, source, shown, cursors[source] ?? null, true);
-    // Only when a top-up was decided: `shown` and `cursors` are this render's, unchanged until those pages settle.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pulled]);
-
-  const showMore = () => {
-    if (list.held.length > 0) setFocusId([...list.held].sort(compareIn(list))[0].id);
-    setList(release);
-  };
 
   /** A SORT key or the flip key: the order written into the box (`sort:`), and the search runs again. */
   const pickSort = (choice: SortChoice) => {
@@ -871,22 +658,9 @@ export default function WebStream() {
   /** VIEW (media-view.ts): how the lists below are laid out, kept in this browser. */
   const view = useMediaView();
   const boxSort = sortOf(boxFilters);
-  const busy = asking.length > 0 || target !== null;
   const unsorted = unsortedFor(shown);
-  // The plain stream under BEST MATCH, ordered for this reader a page at a time, so LOAD MORE adds below and never moves
-  // a row they are looking at. DATE and POPULAR keep their own order.
-  const picksOrdered = shown.kind === 'stream' && sortOf(shown.filters).sort === 'best';
-  const drawn = useMemo(() => {
-    if (!picksOrdered) return list.shown;
-    // By the page each row came in, not by counting: filters can leave a page with any number of rows.
-    const pages = new Map<string, WebStreamItem[]>();
-    for (const item of list.shown) {
-      const key = item.pickPage ?? '';
-      pages.set(key, [...(pages.get(key) ?? []), item]);
-    }
-    const words = new Map(list.shown.map((item) => [item.id, item.pickWords ?? []]));
-    return [...pages.values()].flatMap((page) => recommendOrder(page, taste, (id) => words.get(id) ?? [], openedAt)).filter((item) => !notForMe.has(keyOf('media', item.id)));
-  }, [picksOrdered, list.shown, taste, openedAt, notForMe]);
+  // The plain stream under BEST MATCH, ordered for this reader a page at a time (use-media-search.ts `usePicksOrder`).
+  const { picksOrdered, drawn } = usePicksOrder(shown, list.shown, taste, openedAt, notForMe);
 
   // MEDIA's default feed, version 2 (SPEC-media-feed-v2.md; Luke, 2026-11-17: "All A"): with nothing searched and no
   // filter, every saved row, the reader's YouTube, the reading, the DISCOVER catalogue and people's picks, ranked for this
@@ -922,7 +696,6 @@ export default function WebStream() {
   useEffect(() => {
     if (nextSeed === null || browsed === null) return;
     // Starting a fetch is what this effect is for: the list's state moves to "asking" as it does, as `restart` does.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     browseWith(nextSeed, browsed);
     // Runs when the next word changes; the filters are read as they stand then.
     // eslint-disable-next-line react-hooks/exhaustive-deps

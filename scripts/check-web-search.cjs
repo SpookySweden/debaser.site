@@ -214,7 +214,8 @@ const walk = async (repo, query, size) => {
 
   /* ---------------------------------------------------------------- the page */
   // R1204-10: the page's search rules (requestFor, readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
-  const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(ROOT, 'app', 'lib', 'web', 'media-request.ts'), 'utf8')}` : text))(readFileSync(join(ROOT, 'app', 'components', 'WebStream.tsx'), 'utf8'));
+  // R1204-10 step 2: its search state and live merge (settle, ask, LOAD MORE...) live in app/lib/web/use-media-search.ts, which it calls.
+  const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(ROOT, 'app', 'lib', 'web', 'media-request.ts'), 'utf8')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${readFileSync(join(ROOT, 'app', 'lib', 'web', 'use-media-search.ts'), 'utf8')}` : ''}` : text))(readFileSync(join(ROOT, 'app', 'components', 'WebStream.tsx'), 'utf8'));
   ok(/<form role="search"/.test(page), 'the page has a search form');
   ok(/<label htmlFor="web-search"/.test(page) && /id="web-search"[\s\S]{0,40}type="search"/.test(page), 'its field is labelled and is a search field');
   // Since search everywhere (SPEC-web-search.md) the field also takes a pasted address, so it is capped at the

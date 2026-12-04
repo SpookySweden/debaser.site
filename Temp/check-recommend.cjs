@@ -76,7 +76,8 @@ assert.deepEqual(Object.keys(trimCounts({ a: 1, b: 3, c: 2 }, 2)), ['b', 'c'], '
 
 // 8. The page: it orders the stream, asks a word when there is nothing, and says so only at the end. The box is untouched.
 // R1204-10: the page's search rules (readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
-const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${fs.readFileSync('app/lib/web/media-request.ts', 'utf8')}` : text))(fs.readFileSync('app/components/WebStream.tsx', 'utf8'));
+// R1204-10 step 2: its search state and live merge (settle, ask, LOAD MORE...) live in app/lib/web/use-media-search.ts, which it calls.
+const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${fs.readFileSync('app/lib/web/media-request.ts', 'utf8')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${fs.readFileSync('app/lib/web/use-media-search.ts', 'utf8')}` : ''}` : text))(fs.readFileSync('app/components/WebStream.tsx', 'utf8'));
 assert.match(page, /recommendOrder\(page, taste,/, 'the page orders its rows with this');
 // Updated on purpose 2026-11-16 (list 3, MEDIA): since fccc05e (SPEC-media-feed.md) the default feed mixes these rows with
 // other places (mixed.map), and every other list still draws this order as it is.
