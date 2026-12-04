@@ -1,7 +1,7 @@
 import { downloadMember, type MemberVerifier } from '../web/download-member';
 import { clientAddress, makeRateLimiter } from '../web/search/rate-limit';
 import type { SourceSong } from './match';
-import { findMatches, makeAnswerCache, searchByHand, youtubeSource, type AnswerCache, type SearchSource } from './match-sources';
+import { defaultSources, findMatches, makeAnswerCache, onlySource, searchByHand, type AnswerCache, type SearchSource, type SongSource } from './match-sources';
 
 /**
  * `POST /api/playlists/match` (SPEC-downloads-playlists.md part 3: "signed-in only, songs in batches, a rate limit,
@@ -29,7 +29,9 @@ const shared = ((globalThis as { __debaserPlaylistMatch?: Shared }).__debaserPla
 export type MatchDeps = {
   verifier?: MemberVerifier;
   env?: Record<string, string | undefined>;
+  /** The checks' fake YouTube, as the one source asked. */
   source?: SearchSource;
+  sources?: SongSource[];
   cache?: AnswerCache;
   limits?: { account: ReturnType<typeof makeRateLimiter>; server: ReturnType<typeof makeRateLimiter> };
 };
@@ -77,7 +79,7 @@ export async function matchSongs(request: Request, deps: MatchDeps = {}): Promis
   if (!limits.account.allow(`${userId}|${clientAddress(request.headers)}`) || !limits.server.allow('all')) return answer({ error: TOO_MANY }, 429);
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const source = deps.source ?? youtubeSource();
+  const sources = deps.sources ?? (deps.source ? onlySource(deps.source) : defaultSources());
   const cache = deps.cache ?? (shared.cache ??= makeAnswerCache());
 
   if (typeof body?.search === 'string') {
@@ -85,9 +87,9 @@ export async function matchSongs(request: Request, deps: MatchDeps = {}): Promis
     const song = songFromBody(body.song);
     if (!words || song === null) return answer({ error: BAD_ASK }, 400);
     try {
-      return answer({ matches: await searchByHand(words, song, source, cache) }, 200);
+      return answer({ matches: await searchByHand(words, song, sources, cache) }, 200);
     } catch {
-      return answer({ error: 'YOUTUBE DID NOT ANSWER. TRY AGAIN.' }, 502);
+      return answer({ error: 'NOTHING ANSWERED THAT SEARCH. TRY AGAIN.' }, 502);
     }
   }
 
@@ -97,7 +99,7 @@ export async function matchSongs(request: Request, deps: MatchDeps = {}): Promis
 
   const results = await inTurns(songs as SourceSong[], AT_ONCE, async (song) => {
     try {
-      return { matches: await findMatches(song, source, cache) };
+      return { matches: await findMatches(song, sources, cache) };
     } catch {
       return { failed: true as const };
     }

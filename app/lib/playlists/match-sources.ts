@@ -1,15 +1,36 @@
 import { innertubeSearch } from '../web/search/providers/youtube-innertube';
 import type { FetchLike } from '../web/safe-fetch';
-import { MAX_MATCHES, rankCandidates, searchWordsFor, type MatchCandidate, type ScoredMatch, type SourceSong } from './match';
+import { MAX_MATCHES, rankCandidates, searchWordsFor, type MatchCandidate, type MatchSource, type ScoredMatch, type SourceSong } from './match';
+import { archiveSearch, archiveWords } from './source-archive';
+import { ytMusicSearch } from './source-youtube-music';
 
 /**
- * Where a song's versions are looked for (SPEC-downloads-playlists.md part 3; server-only). IMPORT 1 asks YouTube, through
- * the keyless InnerTube search MEDIA already uses (`youtube-innertube.ts`: no Shorts, live streams left out); IMPORT 2
- * adds YouTube Music, the Internet Archive, Luke's server and the site's own songs. Answers are kept in this server's
- * memory for half an hour, so the same song asked again (a re-opened draft, MATCH AGAIN) asks YouTube once.
+ * Where a song's versions are looked for (SPEC-downloads-playlists.md part 3; server-only). IMPORT 1 asked YouTube,
+ * through the keyless InnerTube search MEDIA already uses (`youtube-innertube.ts`: no Shorts, live streams left out).
+ * IMPORT 2 asks YouTube Music first (`source-youtube-music.ts`: a release's tracks with artists and album, spotDL's own
+ * first choice), YouTube, and the Internet Archive (`source-archive.ts`), all at once; the site's own songs are matched
+ * in the browser, which already has them (`source-debaser.ts`). Luke's Jellyfin server is not asked (Luke, 2026-12-04:
+ * "Later, not now").
+ *
+ * Each source has its own deadline, so a slow one never holds a song: the song goes on with what the others found, and a
+ * song only fails when every source failed. Answers are kept in this server's memory for half an hour, per source, so
+ * the same song asked again (a re-opened draft, MATCH AGAIN) asks each place once; a search cut off by its deadline
+ * goes on and is kept, so MATCH AGAIN finds it.
  */
 
 export type SearchSource = (words: string) => Promise<MatchCandidate[]>;
+
+/** One place to look. */
+export type SongSource = {
+  name: MatchSource;
+  /** How long one song waits for this source before going on without it. */
+  deadlineMs: number;
+  /** Whether a search by hand (the person's own words) asks it too. */
+  byHand: boolean;
+  /** The words a song is looked for by here: also the memory's key. */
+  words: (song: SourceSong) => string;
+  search: SearchSource;
+};
 
 /** YouTube's search, read as candidates. Throws when YouTube does not answer in the known shape. */
 export function youtubeSource(fetchImpl: FetchLike = fetch): SearchSource {
@@ -17,8 +38,26 @@ export function youtubeSource(fetchImpl: FetchLike = fetch): SearchSource {
     const page = await innertubeSearch(words, null, fetchImpl, new Date().toISOString());
     return page.items
       .filter((item) => item.platform === 'youtube' && item.live !== true)
-      .map((item) => ({ id: item.externalId, title: item.title, channel: item.creator ?? '', ...(item.durationSeconds !== undefined ? { durationSeconds: item.durationSeconds } : {}) }));
+      .map((item) => ({ id: item.externalId, title: item.title, channel: item.creator ?? '', ...(item.durationSeconds !== undefined ? { durationSeconds: item.durationSeconds } : {}), source: 'youtube' as const }));
   };
+}
+
+/**
+ * The places asked, YouTube Music first: a video both have keeps YouTube Music's row (its artists and album). A batch
+ * of 6 runs 3 songs at a time (`match-route.ts`), so its worst case is two of the longest deadlines: 20 s, inside the
+ * window's 30 s (`import-client.ts`).
+ */
+export function defaultSources(fetchImpl: FetchLike = fetch): SongSource[] {
+  return [
+    { name: 'youtube-music', deadlineMs: 8_000, byHand: true, words: searchWordsFor, search: (words) => ytMusicSearch(words, fetchImpl) },
+    { name: 'youtube', deadlineMs: 8_000, byHand: true, words: searchWordsFor, search: youtubeSource(fetchImpl) },
+    { name: 'archive', deadlineMs: 10_000, byHand: false, words: archiveWords, search: (words) => archiveSearch(words, { fetch: fetchImpl }) },
+  ];
+}
+
+/** A bare search (the checks' fake YouTube) as the one source asked. */
+export function onlySource(search: SearchSource, name: MatchSource = 'youtube'): SongSource[] {
+  return [{ name, deadlineMs: 8_000, byHand: true, words: searchWordsFor, search }];
 }
 
 const KEEP_MS = 30 * 60_000;
@@ -49,21 +88,58 @@ export function makeAnswerCache(keepMs = KEEP_MS, maxKept = MAX_KEPT) {
 
 export type AnswerCache = ReturnType<typeof makeAnswerCache>;
 
-/** A song's versions, best first. */
-export async function findMatches(song: SourceSong, source: SearchSource, cache: AnswerCache): Promise<ScoredMatch[]> {
-  return rankCandidates(song, await cache.read(searchWordsFor(song), source));
+/** `work`, or a rejection once `ms` have passed; the work itself goes on (and stays in the memory if it ends well). */
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('deadline')), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (failure) => {
+        clearTimeout(timer);
+        reject(failure);
+      },
+    );
+  });
+}
+
+/** One source's candidates for these words, through the memory, held to its deadline, each marked with where it came from. */
+async function askSource(source: SongSource, words: string, cache: AnswerCache): Promise<MatchCandidate[]> {
+  if (!words) return [];
+  const found = await withDeadline(
+    cache.read(`${source.name}|${words}`, () => source.search(words)),
+    source.deadlineMs,
+  );
+  return found.map((candidate) => (candidate.source ? candidate : { ...candidate, source: source.name }));
+}
+
+/** Every source asked at once; what answered, in the sources' order. Throws only when every source failed. */
+async function askAll(sources: SongSource[], wordsFor: (source: SongSource) => string, cache: AnswerCache): Promise<MatchCandidate[]> {
+  const settled = await Promise.allSettled(sources.map((source) => askSource(source, wordsFor(source), cache)));
+  if (settled.length > 0 && settled.every((one) => one.status === 'rejected')) throw new Error('no source answered');
+  return settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : []));
+}
+
+/** A song's versions from every source, best first. */
+export async function findMatches(song: SourceSong, sources: SongSource[], cache: AnswerCache): Promise<ScoredMatch[]> {
+  return rankCandidates(song, await askAll(sources, (source) => source.words(song), cache));
 }
 
 /**
- * A search by hand in a song's section: what passes the matcher first, then the rest of what YouTube found, marked
- * YOUR SEARCH (the person chose the words, so nothing they asked for is hidden); at most `MAX_MATCHES`.
+ * A search by hand in a song's section: what passes the matcher first, then the rest of what was found, marked YOUR
+ * SEARCH (the person chose the words, so nothing they asked for is hidden); at most `MAX_MATCHES`.
  */
-export async function searchByHand(words: string, song: SourceSong, source: SearchSource, cache: AnswerCache): Promise<ScoredMatch[]> {
-  const candidates = await cache.read(words, source);
+export async function searchByHand(words: string, song: SourceSong, sources: SongSource[], cache: AnswerCache): Promise<ScoredMatch[]> {
+  const candidates = await askAll(sources.filter((source) => source.byHand), () => words, cache);
   const ranked = rankCandidates(song, candidates);
   const shown = new Set(ranked.map((m) => m.id));
-  const rest: ScoredMatch[] = candidates
-    .filter((c) => !shown.has(c.id))
-    .map((c) => ({ ...c, score: 0, official: / - topic$/i.test(c.channel), reasons: ['YOUR SEARCH'] }));
+  const rest: ScoredMatch[] = [];
+  for (const c of candidates) {
+    if (shown.has(c.id)) continue;
+    shown.add(c.id);
+    rest.push({ ...c, score: 0, official: c.source === 'youtube-music' || / - topic$/i.test(c.channel), reasons: ['YOUR SEARCH'] });
+  }
   return [...ranked, ...rest].slice(0, MAX_MATCHES);
 }

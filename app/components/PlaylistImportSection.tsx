@@ -2,7 +2,7 @@
 
 import { useState, type DragEvent } from 'react';
 import { clock } from '../lib/playlists/import-view';
-import { SHOWN_MATCHES, type ScoredMatch } from '../lib/playlists/match';
+import { SHOWN_MATCHES, type MatchSource, type ScoredMatch } from '../lib/playlists/match';
 import type { DraftSection } from '../lib/playlists/import-draft';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -165,11 +165,11 @@ export default function PlaylistImportSection({
             </button>
           ) : null}
           {section.state !== 'waiting' && section.matches.length > 0 && section.matches.every(isOwnVideo) ? (
-            <button type="button" className={PLATE} onClick={() => actions.again(key)} data-import-find-others {...explain('Looks for other versions of this song on YouTube, keeping this one.', 'You pick between them as with any song.')}>
+            <button type="button" className={PLATE} onClick={() => actions.again(key)} data-import-find-others {...explain('Looks for other versions of this song on YouTube Music, YouTube, the Internet Archive and the site, keeping this one.', 'You pick between them as with any song.')}>
               [ FIND OTHER VERSIONS ]
             </button>
           ) : null}
-          <button type="button" className={searching ? PLATE_PRESSED : PLATE} aria-expanded={searching} onClick={() => setSearching(!searching)} data-import-search-open {...explain('Search YouTube with your own words for this song.', 'When the right version is not among those found.')}>
+          <button type="button" className={searching ? PLATE_PRESSED : PLATE} aria-expanded={searching} onClick={() => setSearching(!searching)} data-import-search-open {...explain('Search YouTube Music and YouTube with your own words for this song.', 'When the right version is not among those found.')}>
             [ SEARCH BY HAND ]
           </button>
         </div>
@@ -191,7 +191,7 @@ export default function PlaylistImportSection({
               maxLength={200}
               data-import-search-words
             />
-            <button type="submit" className={PLATE} disabled={asking || words.trim() === ''} data-import-search-go {...explain('Searches YouTube with these words; what fits this song best comes first.', 'The rest follow, marked YOUR SEARCH.')}>
+            <button type="submit" className={PLATE} disabled={asking || words.trim() === ''} data-import-search-go {...explain('Searches YouTube Music and YouTube with these words; what fits this song best comes first.', 'The rest follow, marked YOUR SEARCH.')}>
               {asking ? '[ SEARCHING… ]' : '[ SEARCH ]'}
             </button>
           </form>
@@ -212,18 +212,36 @@ const isOwnVideo = (match: ScoredMatch): boolean => match.reasons.includes('FROM
 /** The floating player's id for a version in the IMPORT window. */
 export const importPlayId = (videoId: string): string => `import:${videoId}`;
 
+/** Where each version was found, as its line names it. */
+const SOURCE_NAMES: Record<MatchSource, string> = { youtube: 'YOUTUBE', 'youtube-music': 'YOUTUBE MUSIC', archive: 'INTERNET ARCHIVE', debaser: 'DEBASER' };
+const PLAY_WORDS: Record<MatchSource, string> = {
+  youtube: 'Plays this version in YouTube’s own player, so you can choose.',
+  'youtube-music': 'Plays this version in YouTube’s own player, so you can choose.',
+  archive: 'Plays this file from the Internet Archive, so you can choose.',
+  debaser: 'Plays this song from the site’s own shelf, so you can choose.',
+};
+
 /**
  * One version found. PLAY starts it in the site's one floating player (a video is never drawn in its row,
  * SPEC-floating-player.md), sitting in a box under the line while the line is on screen. It is not handed to your room.
+ * A video (YouTube, YouTube Music) plays in YouTube's own player; a file (the Archive, the site's own songs) in a plain
+ * player one strip high.
  */
 function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked: boolean; song: string; onPick: () => void }) {
   const playId = importPlayId(match.id);
   const playing = usePlayingHere(playId);
-  const source = match.official ? 'YOUTUBE · OFFICIAL AUDIO' : 'YOUTUBE';
+  const from: MatchSource = match.source ?? 'youtube';
+  const isFile = from === 'archive' || from === 'debaser';
+  const source = match.official ? `${SOURCE_NAMES[from]} · OFFICIAL AUDIO` : SOURCE_NAMES[from];
   const reasons = match.reasons.filter((reason) => !(match.official && reason === 'OFFICIAL AUDIO'));
-  const embed = officialEmbedUrl(`https://www.youtube-nocookie.com/embed/${match.id}`);
+  const embed = isFile ? null : officialEmbedUrl(`https://www.youtube-nocookie.com/embed/${match.id}`);
+  const fileSrc = isFile && match.url ? match.url : null;
 
   const start = () => {
+    if (fileSrc !== null) {
+      playFloating({ id: playId, title: match.title, shape: 'audio', player: { kind: 'file', src: fileSrc } });
+      return;
+    }
     if (embed === null) return;
     playFloating({
       id: playId,
@@ -246,12 +264,12 @@ function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked
   };
 
   return (
-    <li className={`flex flex-col gap-1 py-1 ${picked ? 'bg-sun-pale' : ''}`} data-import-match={match.id} data-import-picked={picked ? 'yes' : 'no'}>
+    <li className={`flex flex-col gap-1 py-1 ${picked ? 'bg-sun-pale' : ''}`} data-import-match={match.id} data-import-source={from} data-import-picked={picked ? 'yes' : 'no'}>
       <div className="flex items-start gap-2 px-1">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-label font-bold text-ink">{match.title}</span>
           <span className="block truncate text-label text-ink">
-            {[source, match.channel.replace(/\s+-\s+topic$/i, ''), match.durationSeconds !== undefined ? clock(match.durationSeconds) : null].filter(Boolean).join(' · ')}
+            {[source, match.channel.replace(/\s+-\s+topic$/i, ''), match.album ?? null, match.durationSeconds !== undefined ? clock(match.durationSeconds) : null].filter(Boolean).join(' · ')}
           </span>
           {reasons.length > 0 ? (
             <span className="block truncate text-label text-ink" data-import-reasons>
@@ -268,7 +286,7 @@ function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked
               <PipKey id={playId} title={match.title} />
             </>
           ) : (
-            <button type="button" className={PLATE} disabled={embed === null} onClick={start} aria-label={`Play "${match.title}"`} data-import-play {...explain('Plays this version in YouTube’s own player, so you can choose.', 'One plays at a time: another PLAY takes its place.')}>
+            <button type="button" className={PLATE} disabled={embed === null && fileSrc === null} onClick={start} aria-label={`Play "${match.title}"`} data-import-play {...explain(PLAY_WORDS[from],'One plays at a time: another PLAY takes its place.')}>
               [ ▶ PLAY ]
             </button>
           )}
@@ -277,7 +295,7 @@ function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked
           </button>
         </span>
       </div>
-      {playing ? <PlayerBox id={playId} title={match.title} className="mx-1 aspect-video w-full max-w-sm border border-ink-plate bg-paper" /> : null}
+      {playing ? <PlayerBox id={playId} title={match.title} className={`mx-1 w-full max-w-sm border border-ink-plate bg-paper ${isFile ? 'h-11' : 'aspect-video'}`} /> : null}
     </li>
   );
 }

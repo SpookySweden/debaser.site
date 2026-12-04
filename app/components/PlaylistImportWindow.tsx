@@ -22,6 +22,8 @@ import {
 import { askByHand, askMatches, dropDraft, keepDraft, loadDraft, readYouTubePlaylist } from '../lib/playlists/import-client';
 import { MAX_IMPORT_SONGS, readImport, songFromLine } from '../lib/playlists/import-parse';
 import { progressWords } from '../lib/playlists/import-view';
+import type { MatchCandidate } from '../lib/playlists/match';
+import { siteCandidates, withSiteMatches } from '../lib/playlists/source-debaser';
 import { closeImport, importWindowServerState, importWindowState, settleImportPlaylist, subscribeToImportWindow } from '../lib/playlists/import-window';
 import { MAX_PLAYLIST_NAME, playlistId as playlistIdFor } from '../lib/audio/library';
 import { closeFloating, floatingState } from '../lib/ui/floating-player';
@@ -132,6 +134,16 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
     [],
   );
 
+  // The site's own songs, matched here (source-debaser.ts): the shelf is read once, when the first batch goes.
+  const siteShelf = useRef<Promise<MatchCandidate[]> | null>(null);
+  const readSiteShelf = useCallback(
+    () =>
+      (siteShelf.current ??= getMusicRepository()
+        .listTracks()
+        .then(siteCandidates, () => [])),
+    [],
+  );
+
   // The matching: one batch in flight at a time, the next sent when it answers.
   const inFlight = useRef(false);
   const [wake, setWake] = useState(0);
@@ -141,7 +153,7 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
     const batch = draftRef.current.sections.filter((one) => one.state === 'waiting').slice(0, 6);
     const asked = round.current;
     inFlight.current = true;
-    void askMatches(batch.map((one) => one.song), userId).then((answer) => {
+    void Promise.all([askMatches(batch.map((one) => one.song), userId), readSiteShelf()]).then(([answer, site]) => {
       inFlight.current = false;
       // START OVER or a new import came first: this answer belongs to a draft that is gone.
       if (round.current !== asked) return setWake((n) => n + 1);
@@ -151,18 +163,25 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
           return;
         }
         setProblem(answer.words);
-        change((current) => batch.reduce((next, one) => withFailed(next, one.key), current));
+        // The site's own songs still answer when the server did not.
+        change((current) =>
+          batch.reduce((next, one) => {
+            const ours = withSiteMatches(one.song, [], site);
+            return ours.length > 0 ? withMatches(next, one.key, ours) : withFailed(next, one.key);
+          }, current),
+        );
         return;
       }
       setProblem(null);
       change((current) =>
         batch.reduce((next, one, index) => {
           const result = answer.results[index];
-          return 'matches' in result ? withMatches(next, one.key, result.matches) : withFailed(next, one.key);
+          const ours = withSiteMatches(one.song, 'matches' in result ? result.matches : [], site);
+          return 'matches' in result || ours.length > 0 ? withMatches(next, one.key, ours) : withFailed(next, one.key);
         }, current),
       );
     });
-  }, [waiting, wake, userId, change]);
+  }, [waiting, wake, userId, change, readSiteShelf]);
 
   const startFrom = (next: ImportDraft) => {
     round.current += 1;
@@ -375,7 +394,7 @@ function ImportFrom({ userId, notice, onRead }: { userId: string; notice: string
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={PLATE_MAIN} disabled={reading || text.trim() === ''} onClick={() => void read(text)} data-import-read {...explain('Reads what you pasted: a playlist link or a list of songs.', 'Then each song is looked for on YouTube, and you choose.')}>
+        <button type="button" className={PLATE_MAIN} disabled={reading || text.trim() === ''} onClick={() => void read(text)} data-import-read {...explain('Reads what you pasted: a playlist link or a list of songs.', 'Then each song is looked for on YouTube Music, YouTube, the Internet Archive and the site’s own songs, and you choose.')}>
           {reading ? '[ READING… ]' : '[ READ ]'}
         </button>
         <label className={PLATE} data-import-file-key {...explain('Reads a playlist file: a CSV (Exportify makes one from a Spotify playlist), an .m3u or a .txt list.', 'The file stays on your computer: only its words are read, here in your browser.')}>

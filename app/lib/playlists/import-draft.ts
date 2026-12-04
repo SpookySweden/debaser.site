@@ -1,8 +1,10 @@
 import { MAX_PLAYLIST_NAME, type Playlist, type PlaylistItem } from '../audio/library';
 import { youtubeIdOf, youtubeWatchUrl } from '../watch/links';
+import { songLink } from '../watch/songs';
+import { parseWebTrackId, webAudioFilePath } from '../web/web-audio';
 import type { ImportRead } from './import-parse';
 import { MAX_IMPORT_SONGS } from './import-parse';
-import { MAX_MATCHES, type ScoredMatch, type SourceSong } from './match';
+import { MAX_MATCHES, type MatchSource, type ScoredMatch, type SourceSong } from './match';
 
 /**
  * An import in progress (SPEC-downloads-playlists.md part 3, step 3: "customizable from the whole process"): one section
@@ -33,7 +35,7 @@ export type ImportDraft = {
   sections: DraftSection[];
   /** The saved playlist this draft re-opens, when it was opened from one. */
   playlistId?: string;
-  /** That playlist's items that are not YouTube videos (the site's songs, other links): kept as they are, after the rest. */
+  /** That playlist's items that were not imported (songs added by hand, other links): kept as they are, after the rest. */
   others?: PlaylistItem[];
 };
 
@@ -65,18 +67,42 @@ export function draftFromVideos(name: string, videos: { song: SourceSong; id: st
   return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(name) || 'YOUTUBE PLAYLIST', sections };
 }
 
-/** A saved playlist opened in the IMPORT window again to re-pick: its songs, each with its current video picked. */
+/**
+ * A file source's match as a playlist keeps it: an Archive file by its MEDIA id, one of the site's own songs by its
+ * track id. Null for any other id.
+ */
+function fileMatch(trackId: string, url: string | undefined, title: string): ScoredMatch | null {
+  const web = parseWebTrackId(trackId);
+  if (web !== null && web.platform !== 'internet_archive') return null;
+  const source: MatchSource = web !== null ? 'archive' : 'debaser';
+  if (web === null && (trackId.length > 500 || /^(youtube|link|file|web):/.test(trackId))) return null;
+  return {
+    id: web !== null ? `ia:${web.externalId}:${web.index}` : `site:${trackId}`,
+    title: title.slice(0, 300),
+    channel: '',
+    source,
+    trackId,
+    ...(web !== null ? { url: webAudioFilePath('internet_archive', web.externalId, web.index) } : url ? { url } : {}),
+    score: 100,
+    official: false,
+    reasons: ['IN THE PLAYLIST NOW'],
+  };
+}
+
+/** A saved playlist opened in the IMPORT window again to re-pick: its songs, each with its current version picked. */
 export function draftFromPlaylist(playlist: Playlist): ImportDraft {
   const sections: DraftSection[] = [];
   const others: PlaylistItem[] = [];
   for (const item of playlist.items) {
     const id = item.link ? youtubeIdOf(item.link) : null;
-    if (!item.link || id === null) {
+    // An imported song that was picked from the Archive or the site's own songs (it has its original beside it).
+    const file = id === null && item.from && item.link?.kind === 'audio' ? fileMatch(item.trackId, item.link.url, item.link.title) : null;
+    if (!item.link || (id === null && file === null)) {
       others.push(item);
       continue;
     }
     const song: SourceSong = item.from ? { title: item.from.title, artists: item.from.artist ? [item.from.artist] : [] } : { title: item.link.title, artists: [] };
-    sections.push(section(song, [{ id, title: item.link.title, channel: '', score: 100, official: false, reasons: ['IN THE PLAYLIST NOW'] }]));
+    sections.push(section(song, [file ?? { id: id as string, title: item.link.title, channel: '', score: 100, official: false, reasons: ['IN THE PLAYLIST NOW'] }]));
   }
   return { version: IMPORT_DRAFT_VERSION, ownerId: playlist.ownerId, name: playlist.name, sections, playlistId: playlist.id, ...(others.length > 0 ? { others } : {}) };
 }
@@ -162,20 +188,29 @@ export function pickedMatch(one: DraftSection): ScoredMatch | null {
   return one.matches.find((m) => m.id === one.picked) ?? null;
 }
 
-/** What SAVE stores: the included sections with a pick, in order, each the picked video with the original beside it. */
+const isFileSource = (match: ScoredMatch): boolean => match.source === 'archive' || match.source === 'debaser';
+
+/**
+ * What SAVE stores: the included sections with a pick, in order, each with the original beside it. A video (YouTube,
+ * YouTube Music) is kept as its link; an Archive file or one of the site's own songs by its track id, with a song link
+ * (`songLink`, the way a stored queue keeps a song) for its title, so the music library plays it like any other.
+ */
 export function playlistItems(draft: ImportDraft, now: string): PlaylistItem[] {
   const items: PlaylistItem[] = [];
   const seen = new Set<string>();
   for (const one of draft.sections) {
     const chosen = one.included ? pickedMatch(one) : null;
-    if (!chosen || seen.has(chosen.id)) continue;
-    seen.add(chosen.id);
-    items.push({
-      trackId: `youtube:${chosen.id}`,
-      addedAt: now,
-      link: { url: youtubeWatchUrl(chosen.id), kind: 'youtube', title: chosen.title.slice(0, 200) },
-      from: { title: one.song.title, artist: one.song.artists.join(', ') },
-    });
+    if (!chosen) continue;
+    const file = isFileSource(chosen) && chosen.trackId !== undefined;
+    const trackId = file ? (chosen.trackId as string) : `youtube:${chosen.id}`;
+    if (seen.has(trackId)) continue;
+    seen.add(trackId);
+    const from = { title: one.song.title, artist: one.song.artists.join(', ') };
+    if (file) {
+      items.push({ trackId, addedAt: now, ...(chosen.url ? { link: songLink({ src: chosen.url, title: chosen.title }) } : {}), from });
+      continue;
+    }
+    items.push({ trackId, addedAt: now, link: { url: youtubeWatchUrl(chosen.id), kind: 'youtube', title: chosen.title.slice(0, 200) }, from });
   }
   for (const other of draft.others ?? []) {
     if (!seen.has(other.trackId)) items.push(other);
@@ -186,15 +221,33 @@ export function playlistItems(draft: ImportDraft, now: string): PlaylistItem[] {
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const isText = (value: unknown): value is string => typeof value === 'string';
 
+const SOURCES: readonly MatchSource[] = ['youtube', 'youtube-music', 'archive', 'debaser'];
+/** A site address (`/audio/...`) or a plain https one: what a site song's PLAY may be given. */
+const playable = (url: unknown): url is string => isText(url) && url.length <= 2048 && (/^\/(?!\/)/.test(url) || /^https:\/\//.test(url));
+
 function readMatch(value: unknown): ScoredMatch | null {
   if (!value || typeof value !== 'object') return null;
   const m = value as Record<string, unknown>;
-  if (!isText(m.id) || !VIDEO_ID.test(m.id) || !isText(m.title) || typeof m.score !== 'number') return null;
+  if (!isText(m.id) || !isText(m.title) || typeof m.score !== 'number') return null;
+  const source = SOURCES.find((one) => one === m.source);
+  if (m.source !== undefined && source === undefined) return null;
+  let file: ScoredMatch | null = null;
+  if (source === 'archive' || source === 'debaser') {
+    // A file source's id, track id and address must agree, as `fileMatch` makes them.
+    file = isText(m.trackId) ? fileMatch(m.trackId, playable(m.url) ? m.url : undefined, m.title) : null;
+    if (file === null || file.id !== m.id || file.source !== source) return null;
+  } else if (!VIDEO_ID.test(m.id)) return null;
+  const artists = Array.isArray(m.artists) ? m.artists.filter(isText).map((a) => a.slice(0, 200)).slice(0, 8) : [];
   return {
     id: m.id,
     title: m.title.slice(0, 300),
     channel: isText(m.channel) ? m.channel.slice(0, 200) : '',
     ...(typeof m.durationSeconds === 'number' && Number.isFinite(m.durationSeconds) ? { durationSeconds: m.durationSeconds } : {}),
+    ...(source !== undefined ? { source } : {}),
+    ...(artists.length > 0 ? { artists } : {}),
+    ...(isText(m.album) ? { album: m.album.slice(0, 200) } : {}),
+    ...(file?.trackId !== undefined ? { trackId: file.trackId } : {}),
+    ...(file?.url !== undefined ? { url: file.url } : {}),
     score: Math.max(0, Math.min(100, Math.round(m.score))),
     official: m.official === true,
     reasons: Array.isArray(m.reasons) ? m.reasons.filter(isText).slice(0, 4) : [],

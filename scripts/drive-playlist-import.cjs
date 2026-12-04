@@ -25,7 +25,10 @@
  *      pick; a song added and still being looked for when SAVE is pressed is not lost (the draft stays, STILL LOOKING
  *      FOR 1), and a second SAVE adds it; START OVER asks first, then drops the draft; a song the site never answers
  *      is given up on within the window's 30 s: it says THE SITE TOOK TOO LONG and offers MATCH AGAIN;
- *   i. at 390 wide with the window open, nothing scrolls sideways.
+ *   i. at 390 wide with the window open, nothing scrolls sideways;
+ *   j. IMPORT 2: a song only the site's own shelf has is matched by it (DEBASER); another shows a YOUTUBE MUSIC line with
+ *      its album and an INTERNET ARCHIVE line; each file PLAYs in the floating player (from the site's own address, answered
+ *      here); SAVE keeps both by track id with a song link; RE-PICK opens them picked.
  * Screenshots in Temp/browse/playlist-import/.
  */
 const assert = require('node:assert/strict');
@@ -79,6 +82,11 @@ function seed({ owner }) {
     privacySeen: true,
   };
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile } }));
+  // One of the site's own songs on the mock shelf, for IMPORT 2's DEBASER source.
+  if (window.localStorage.getItem('debaser.audio.mock.v1') === null) {
+    const gridlock = { id: 'hexham-gridlock', title: 'Gridlock', credit: 'Hexham', kind: 'theme', src: `${window.location.origin}/drive-audio/gridlock.wav`, length: '3:07', tags: [], folderPath: null };
+    window.localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [gridlock] }));
+  }
   if (window.localStorage.getItem('debaser.audio.library.v1') === null) {
     const item = { trackId: 'song:harbour-walk', addedAt: at(60), link: { url: `${window.location.origin}/drive-audio/harbour-walk.mp3`, kind: 'audio', title: 'Harbour Walk' } };
     window.localStorage.setItem(
@@ -105,6 +113,32 @@ const ANSWERS = {
   'Nowhere Song': [],
 };
 const HAND = [version('handFind', 1, 'Nowhere Song (found by hand)', 'Somebody', 150)];
+// IMPORT 2: a YouTube Music row and an Internet Archive file for one song; "Gridlock" is answered by nobody here, so
+// only the site's own shelf (seeded above) can match it.
+ANSWERS['Old Tune'] = [
+  { id: id('oldTuneYtm', 1), title: 'Old Tune', channel: 'Archive Band', durationSeconds: 180, source: 'youtube-music', artists: ['Archive Band'], album: 'Old Album', score: 93, official: true, reasons: ['OFFICIAL AUDIO', 'SAME ARTIST'] },
+  { id: 'ia:oldtunes:2', title: 'Old Tune', channel: 'Archive Band', durationSeconds: 182, source: 'archive', artists: ['Archive Band'], album: 'Old Tunes 1931', trackId: 'web:internet_archive:oldtunes:2', url: '/api/web/audio/internet_archive/oldtunes/2', score: 90, official: false, reasons: ['2S APART', 'SAME ARTIST'] },
+];
+/** Half a second of silence as a WAV, made here: what a file PLAY is given instead of anything from outside. */
+function silentWav() {
+  const rate = 8000;
+  const samples = rate / 2;
+  const wav = Buffer.alloc(44 + samples, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(samples, 40);
+  return wav;
+}
+const fileAsks = [];
 ANSWERS['Slow Song'] = [version('slowSong', 1, 'Slow Song', 'Slow Band - Topic', 240, true)];
 /** A batch holding "Slow Song" is answered this late, so SAVE can be pressed while it is still being looked for. */
 const SLOW_MS = 6000;
@@ -118,6 +152,11 @@ async function open(browser, viewport = { width: 1440, height: 900 }) {
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => {
     offSite += 1;
     return route.abort();
+  });
+  // A file's PLAY (the Archive's site address, the shelf's song): answered here, so the dev server asks the Archive nothing.
+  await context.route((url) => ['localhost', '127.0.0.1'].includes(url.hostname) && (url.pathname.startsWith('/api/web/audio/') || url.pathname.startsWith('/drive-audio/')), (route) => {
+    fileAsks.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() });
   });
   // The match route, answered here (registered last, so it is asked first).
   await context.route('**/api/playlists/match', async (route) => {
@@ -330,6 +369,50 @@ async function run(browser) {
   assert.equal(await sectionOf(page, 'Stuck Song').locator('[data-import-failed] button').count(), 1, 'MATCH AGAIN offered');
   pass('a song the site never answers is given up on within 30 s: THE SITE TOOK TOO LONG TO ANSWER, and MATCH AGAIN');
   await context.close();
+
+  // j. IMPORT 2's sources, in a fresh browser.
+  const fresh = await open(browser);
+  const p2 = fresh.page;
+  await profile(p2);
+  await p2.locator('[data-playlists-import]').click();
+  const w2 = p2.locator('[data-dock-window="playlist-import"]');
+  await w2.locator('[data-import-text]').fill('Hexham - Gridlock\nArchive Band - Old Tune');
+  await w2.locator('[data-import-read]').click();
+  await p2.waitForFunction(() => document.querySelectorAll('[data-import-section]').length === 2 && document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0, null, { timeout: 20000 });
+  const grid = sectionOf(p2, 'Gridlock').locator('[data-import-match]').first();
+  assert.equal(await grid.getAttribute('data-import-source'), 'debaser', "Gridlock is matched by the site's own song (the route found nothing)");
+  assert.match((await grid.textContent()) ?? '', /DEBASER · Hexham · 3:07/, 'its line names the source, credit and length');
+  const tune = sectionOf(p2, 'Old Tune');
+  assert.match((await tune.locator('[data-import-match]').first().textContent()) ?? '', /YOUTUBE MUSIC · OFFICIAL AUDIO · Archive Band · Old Album · 3:00/, 'a YouTube Music line: source, artist, album, length');
+  const ia = tune.locator('[data-import-match="ia:oldtunes:2"]');
+  assert.match((await ia.textContent()) ?? '', /INTERNET ARCHIVE · Archive Band · Old Tunes 1931 · 3:02/, 'an Internet Archive line');
+  await p2.screenshot({ path: join(SHOTS, 'sources-1440.png') });
+  await ia.locator('[data-import-play]').click();
+  await ia.locator('[data-import-play="playing"]').waitFor({ timeout: 10000 });
+  await p2.waitForFunction(() => [...document.querySelectorAll('video')].some((v) => (v.currentSrc || v.src).endsWith('/api/web/audio/internet_archive/oldtunes/2')), null, { timeout: 10000 });
+  assert.ok(fileAsks.includes('/api/web/audio/internet_archive/oldtunes/2'), "the Archive file plays from the site's own address for it");
+  await ia.locator('[data-import-play="playing"]').click();
+  await grid.locator('[data-import-play]').click();
+  await p2.waitForFunction(() => [...document.querySelectorAll('video')].some((v) => (v.currentSrc || v.src).endsWith('/drive-audio/gridlock.wav')), null, { timeout: 10000 });
+  await grid.locator('[data-import-play="playing"]').click();
+  pass('IMPORT 2: the site\'s own song matches Gridlock (DEBASER), Old Tune shows a YOUTUBE MUSIC line with its album and an INTERNET ARCHIVE line; each file PLAYs in the floating player');
+  await ia.locator('[data-import-pick]').click();
+  await w2.locator('[data-import-name]').fill('Mixed Sources');
+  await w2.locator('[data-import-name]').blur();
+  await w2.locator('[data-import-save]').click();
+  await w2.locator('[data-import-saved]').waitFor({ timeout: 10000 });
+  const mixed = await p2.evaluate((owner) => {
+    const all = JSON.parse(window.localStorage.getItem('debaser.audio.library.v1') ?? '{}');
+    return (all[owner]?.playlists ?? []).find((list) => list.name === 'Mixed Sources')?.items.map((item) => [item.trackId, item.link?.kind ?? '', item.from?.title ?? '']) ?? [];
+  }, OWNER.id);
+  assert.deepEqual(mixed, [['hexham-gridlock', 'audio', 'Gridlock'], ['web:internet_archive:oldtunes:2', 'audio', 'Old Tune']], `saved by track id with a song link: ${JSON.stringify(mixed)}`);
+  await p2.getByRole('button', { name: 'Close IMPORT A PLAYLIST', exact: true }).click();
+  await p2.locator('[data-profile-playlists] [data-playlist="Mixed Sources"] [data-playlist-repick]').click();
+  await w2.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  assert.equal(await sectionOf(p2, 'Gridlock').locator('[data-import-match="site:hexham-gridlock"]').getAttribute('data-import-picked'), 'yes', "RE-PICK: the site's song picked");
+  assert.equal(await sectionOf(p2, 'Old Tune').locator('[data-import-match="ia:oldtunes:2"]').getAttribute('data-import-picked'), 'yes', 'RE-PICK: the Archive file picked');
+  pass('IMPORT 2: SAVE keeps the site song and the Archive file by their track ids with song links, and RE-PICK opens them picked');
+  await fresh.context.close();
 
   // i. phone width.
   const phone = await open(browser, { width: 390, height: 844 });

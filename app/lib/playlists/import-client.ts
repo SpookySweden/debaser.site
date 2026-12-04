@@ -32,9 +32,9 @@ export type BatchAnswer =
   | { refused: 'signed-out' | 'busy' | 'broken'; words: string };
 
 /**
- * How long one ask may take before the window gives up on it. The server's own worst case is about 12 s (a batch of 6, 3
- * at a time, each search held to 6 s), so this is only reached when the site itself never answers; the sections then
- * say so and offer MATCH AGAIN instead of LOOKING… for ever.
+ * How long one ask may take before the window gives up on it. The server's own worst case is about 20 s (a batch of 6, 3
+ * at a time, each source held to its deadline, the longest 10 s: `match-sources.ts`), so this is only reached when the
+ * site itself never answers; the sections then say so and offer MATCH AGAIN instead of LOOKING… for ever.
  */
 const ASK_TIMEOUT_MS = 30_000;
 const SLOW_WORDS = 'THE SITE TOOK TOO LONG TO ANSWER. TRY AGAIN IN A MOMENT.';

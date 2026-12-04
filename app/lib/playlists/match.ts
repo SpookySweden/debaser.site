@@ -19,6 +19,10 @@
  *   (spelling 85 or more), that is the artist score, rather than an average that counts the others as missing.
  * - A length missing on either side (pasted lines rarely have one) skips the length rules instead of failing them.
  * - Ties lean to official audio: two points for a Topic upload when sorting, never in the score shown.
+ * - IMPORT 2 adds sources (`match-sources.ts`). A YouTube Music song row comes with its artists and album, as spotDL's own
+ *   YouTube Music results do, and counts as "verified" (spotDL's word for a song row there); so does one of the site's
+ *   own songs, with its credit as the artist. An Internet Archive file has its item's creator as the artist, not
+ *   verified. The album is a reason line (SAME ALBUM), never part of the score.
  * - Each kept result carries a short reason line for the review window ("SAME LENGTH · OFFICIAL AUDIO").
  */
 
@@ -32,14 +36,28 @@ export type SourceSong = {
   explicit?: boolean;
 };
 
-/** One YouTube result, as the match source read it. */
+/** Where a version was found. Left out on what IMPORT 1 kept: that was YouTube. */
+export type MatchSource = 'youtube' | 'youtube-music' | 'archive' | 'debaser';
+
+/** One result, as the match source read it. */
 export type MatchCandidate = {
-  /** The YouTube video id. */
+  /**
+   * YouTube and YouTube Music: the video id. The Internet Archive: `ia:<item>:<file number>`. The site's own songs:
+   * `site:<track id>`.
+   */
   id: string;
   title: string;
-  /** The channel's name as shown. */
+  /** The channel's name (YouTube), the artists (YouTube Music), the item's creator (Archive), the credit (the site). */
   channel: string;
   durationSeconds?: number;
+  source?: MatchSource;
+  /** The artists as the source lists them (YouTube Music, the Archive's creator, the site's credit). */
+  artists?: string[];
+  album?: string;
+  /** What a playlist stores for a file source: `web:internet_archive:<item>:<n>`, or the site's own track id. */
+  trackId?: string;
+  /** Where the browser plays a file source: the site's own address for it. */
+  url?: string;
 };
 
 export type ScoredMatch = MatchCandidate & {
@@ -156,12 +174,17 @@ function songTitle(title: string, artists: readonly string[]): string {
  * What spotDL calls a Result, read from a YouTube result. A Topic upload is a release: its channel is the artist. Any
  * other video has no artist list, as in spotDL's YouTube source; its channel is only the `author` the fallback compares.
  */
-type Result = { name: string; artists: string[]; author: string; verified: boolean; duration?: number };
+type Result = { name: string; artists: string[]; author: string; verified: boolean; official: boolean; duration?: number };
 
 function resultOf(candidate: MatchCandidate): Result {
   const topic = TOPIC_SUFFIX.test(candidate.channel);
   const channel = candidate.channel.replace(TOPIC_SUFFIX, '').replace(/vevo$/i, '').trim();
-  return { name: candidate.title, artists: topic && channel ? [channel] : [], author: channel, verified: topic, duration: candidate.durationSeconds };
+  const listed = (candidate.artists ?? []).map((artist) => artist.trim()).filter(Boolean);
+  if (listed.length > 0) {
+    const songRow = candidate.source === 'youtube-music' || candidate.source === 'debaser';
+    return { name: candidate.title, artists: listed, author: listed.join(', '), verified: songRow, official: candidate.source === 'youtube-music', duration: candidate.durationSeconds };
+  }
+  return { name: candidate.title, artists: topic && channel ? [channel] : [], author: channel, verified: topic, official: topic, duration: candidate.durationSeconds };
 }
 
 function checkCommonWord(song: SourceSong, result: Result): boolean {
@@ -339,7 +362,7 @@ export function scoreCandidate(song: SourceSong, candidate: MatchCandidate): Sco
     if (average <= 85) average = (average + time) / 2;
   }
   const score = Math.max(0, Math.min(average, 100));
-  return { ...candidate, score: Math.round(score), official: result.verified, reasons: reasonsFor(song, candidate, result, artists, forbidden) };
+  return { ...candidate, score: Math.round(score), official: result.official, reasons: reasonsFor(song, candidate, result, artists, forbidden) };
 }
 
 function reasonsFor(song: SourceSong, candidate: MatchCandidate, result: Result, artists: number, forbidden: string[]): string[] {
@@ -351,10 +374,13 @@ function reasonsFor(song: SourceSong, candidate: MatchCandidate, result: Result,
     else reasons.push(`${apart}S ${candidate.durationSeconds > song.durationSeconds ? 'LONGER' : 'SHORTER'}`);
   }
   const title = slugify(candidate.title);
-  if (result.verified || containsWords('official-audio', title)) reasons.push('OFFICIAL AUDIO');
-  else if (/vevo$/i.test(candidate.channel.trim()) || containsWords('official-video', title) || containsWords('official-music-video', title)) reasons.push('OFFICIAL VIDEO');
-  else if (containsWords('lyrics', title) || containsWords('lyric-video', title)) reasons.push('LYRIC VIDEO');
+  // A file from the Archive or the site is no video: none of YouTube's video kinds is said of it.
+  const video = candidate.source === undefined || candidate.source === 'youtube' || candidate.source === 'youtube-music';
+  if (result.official || (video && containsWords('official-audio', title))) reasons.push('OFFICIAL AUDIO');
+  else if (video && (/vevo$/i.test(candidate.channel.trim()) || containsWords('official-video', title) || containsWords('official-music-video', title))) reasons.push('OFFICIAL VIDEO');
+  else if (video && (containsWords('lyrics', title) || containsWords('lyric-video', title))) reasons.push('LYRIC VIDEO');
   if (song.artists.length > 0 && artists >= 90) reasons.push('SAME ARTIST');
+  if (song.album && candidate.album && ratio(slugify(song.album), slugify(candidate.album)) >= 90) reasons.push('SAME ALBUM');
   for (const word of forbidden.slice(0, 2)) reasons.push(word.toUpperCase());
   return reasons.slice(0, 4);
 }

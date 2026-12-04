@@ -1,7 +1,7 @@
 /*
  * Importing a playlist (SPEC-downloads-playlists.md part 3, build order 4, IMPORT 1; Luke, 2026-12-01: "import
  * playlists from other platforms, if its something like spotify use a pristine alogrithm to find the alternatives").
- *   npx tsc app/lib/playlists/import-parse.ts app/lib/playlists/match.ts app/lib/playlists/import-draft.ts app/lib/playlists/match-route.ts --outDir Temp/out-playlist-import --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
+ *   npx tsc app/lib/playlists/import-parse.ts app/lib/playlists/match.ts app/lib/playlists/import-draft.ts app/lib/playlists/match-route.ts app/lib/playlists/source-debaser.ts --outDir Temp/out-playlist-import --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
  *
  * - reading: pasted "Artist - Title" lines (numbered, timed, en dash, "Title by Artist", tabs, featured artists), an
  *   .m3u, an Exportify CSV (quotes, commas and newlines inside fields, Duration (ms), Explicit; Popularity never read),
@@ -16,6 +16,12 @@
  * - the match route: signed out refused; a batch answered in order; too big or malformed refused; the same song asked
  *   twice searched once (the half-hour memory); one song's failed search said for that song only; the rate limit; a
  *   search by hand shows what passes first, then the rest marked YOUR SEARCH
+ * - IMPORT 2's sources: YouTube Music's song rows read from a trimmed real answer (title, video id, artists, album,
+ *   length; the play-count column never read) and ranked with SAME ALBUM; the Internet Archive's words, query and files
+ *   (a file per candidate, its MEDIA track id and the site's own address for it); the site's own songs matched in the
+ *   browser and ranked with the rest; all sources asked at once, YouTube Music winning a video both found, a slow source
+ *   left behind at its deadline, a song failed only when every source failed; an Archive or site pick saved by its track
+ *   id with a song link, re-opened and kept; a stored draft's file match checked
  */
 const { join } = require('node:path');
 
@@ -25,6 +31,10 @@ const match = require(join(OUT, 'match.js'));
 const draftLib = require(join(OUT, 'import-draft.js'));
 const routeLib = require(join(OUT, 'match-route.js'));
 const sources = require(join(OUT, 'match-sources.js'));
+const ytMusic = require(join(OUT, 'source-youtube-music.js'));
+const archive = require(join(OUT, 'source-archive.js'));
+const site = require(join(OUT, 'source-debaser.js'));
+const YTM_FIXTURE = require(join(__dirname, 'fixtures', 'playlists', 'ytmusic-search-radiohead-weird-fishes.json'));
 
 // Failing until the last line says otherwise (an early end is a failure, never a silent pass).
 process.exitCode = 1;
@@ -246,6 +256,97 @@ const queen = [
   same(draftLib.readDraft(JSON.parse(JSON.stringify(reopened)), 'user-1').others.length, 1, 'and so does the kept draft');
 }
 
+// ---- IMPORT 2: YouTube Music, read from a trimmed real answer (2026-12-04)
+const weird = { title: 'Weird Fishes/Arpeggi', artists: ['Radiohead'], album: 'In Rainbows', durationSeconds: 318 };
+{
+  const rows = ytMusic.parseYtMusic(YTM_FIXTURE);
+  same(rows.length, 8, 'every song row read');
+  same(rows[0], { id: 'LUjGtyYEi90', title: 'Weird Fishes / Arpeggi', channel: 'Radiohead', durationSeconds: 319, source: 'youtube-music', artists: ['Radiohead'], album: 'In Rainbows' }, 'a row: title, video id, artist, album, length');
+  ok(!JSON.stringify(rows).includes('PLAYS-NEVER-READ'), 'the play-count column is never read');
+  same(ytMusic.ytMusicRow({ flexColumns: [{ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'No Id' }] } } }] }), null, 'a row with no video id is dropped');
+  let threw = false;
+  try {
+    ytMusic.parseYtMusic({ error: 'changed' });
+  } catch {
+    threw = true;
+  }
+  ok(threw, 'an answer of another shape throws (so the other sources carry the song)');
+  const ranked = match.rankCandidates(weird, rows);
+  same(ranked[0].id, 'LUjGtyYEi90', 'the album track first');
+  ok(ranked[0].official && ranked[0].reasons.includes('SAME ALBUM') && ranked[0].reasons.includes('SAME ARTIST'), `with SAME ALBUM and SAME ARTIST: ${ranked[0].reasons}`);
+  ok(!ranked.some((m) => m.id === 's2-9nUsDlxs'), 'the same title by another artist (MiLANE) left out');
+  ok(ranked.every((m) => m.source === 'youtube-music'), 'each marked YOUTUBE MUSIC');
+}
+
+// ---- IMPORT 2: the Internet Archive
+const ARCHIVE_ITEM = { title: 'Radiohead Live 2008-06-01', creator: 'Radiohead', files: [{ title: '15 Step', seconds: 240, url: 'https://archive.org/download/rh2008/01.mp3' }, { title: 'Weird Fishes/Arpeggi', seconds: 330.4, url: 'https://archive.org/download/rh2008/02.mp3' }, { title: '', seconds: 12, url: 'https://archive.org/download/rh2008/03.mp3' }] };
+async function archiveChecks() {
+  same(archive.archiveWords({ title: 'Weird Fishes/Arpeggi (Remastered 2011) - Live', artists: ['Radiohead', 'Other'] }), 'weird fishes arpeggi|radiohead', "the Archive's words: the bare name and the main artist");
+  same(archive.archiveWords({ title: '???', artists: ['X'] }), '', 'nothing left: not asked');
+  same(archive.archiveQuery('weird fishes|radiohead'), '(title:(weird AND fishes) OR description:(weird AND fishes)) AND creator:(radiohead) AND mediatype:(audio OR etree) AND NOT access-restricted-item:true', 'the query: title or description, by the artist, audio only');
+  same(archive.archiveQuery('gymnopedie|'), '(title:(gymnopedie) OR description:(gymnopedie)) AND mediatype:(audio OR etree) AND NOT access-restricted-item:true', 'no artist: no creator part');
+  const asked = [];
+  const fakeFetch = async (url) => {
+    asked.push(url);
+    return new Response(JSON.stringify({ response: { numFound: 2, docs: [{ identifier: 'rh2008', title: 'Radiohead Live 2008-06-01', creator: 'Radiohead', mediatype: 'etree', publicdate: '2008-06-02T00:00:00Z' }, { identifier: 'gone', title: 'Gone', mediatype: 'audio', publicdate: '2008-06-02T00:00:00Z' }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const resolve = async (id) => {
+    if (id === 'gone') throw new Error('metadata failed');
+    return ARCHIVE_ITEM;
+  };
+  const found = await archive.archiveSearch('weird fishes arpeggi|radiohead', { fetch: fakeFetch, resolve });
+  ok(asked.length === 1 && new URL(asked[0]).hostname === 'archive.org' && new URL(asked[0]).searchParams.get('q').includes('creator:(radiohead)'), 'one search, at the Archive, by the artist');
+  same(found.map((c) => c.id), ['ia:rh2008:0', 'ia:rh2008:1'], 'a candidate per titled file; an item that failed to read left out, an untitled file in an album too');
+  same(found[1], { id: 'ia:rh2008:1', title: 'Weird Fishes/Arpeggi', channel: 'Radiohead', durationSeconds: 330, source: 'archive', artists: ['Radiohead'], album: 'Radiohead Live 2008-06-01', trackId: 'web:internet_archive:rh2008:1', url: '/api/web/audio/internet_archive/rh2008/1' }, "a file: its MEDIA track id and the site's own address");
+  const ranked = match.rankCandidates(weird, found);
+  same(ranked[0].id, 'ia:rh2008:1', 'the right file first');
+  ok(!ranked[0].reasons.includes('OFFICIAL AUDIO') && !ranked[0].official, 'an Archive file is never called official audio');
+}
+
+// ---- IMPORT 2: the site's own songs
+const SHELF = [
+  { id: 'hexham-gridlock', title: 'Gridlock', credit: 'Hexham', kind: 'theme', src: '/audio/gridlock.mp3', length: '3:07', tags: [], folderPath: null },
+  { id: 'web:internet_archive:x:0', title: 'Gridlock', credit: 'Hexham', kind: '', src: '/api/web/audio/internet_archive/x/0', length: '3:07', tags: [], folderPath: null },
+  { id: 'other', title: 'Something Else', credit: 'Nobody', kind: '', src: '/audio/else.mp3', length: '--:--', tags: [], folderPath: null },
+];
+{
+  const candidates = site.siteCandidates(SHELF);
+  same(candidates.map((c) => c.id), ['site:hexham-gridlock', 'site:other'], "the shelf's own uploads only (a MEDIA track is not one)");
+  same(candidates[0], { id: 'site:hexham-gridlock', title: 'Gridlock', channel: 'Hexham', durationSeconds: 187, source: 'debaser', artists: ['Hexham'], trackId: 'hexham-gridlock', url: '/audio/gridlock.mp3' }, 'a site song as a candidate');
+  const gridlock = { title: 'Gridlock', artists: ['Hexham'], durationSeconds: 188 };
+  const fromServer = [{ id: 'abcdefghijk', title: 'Gridlock (cover)', channel: 'Someone', score: 70, official: false, reasons: [], source: 'youtube' }];
+  const joined = site.withSiteMatches(gridlock, fromServer, candidates);
+  same(joined.map((m) => m.id), ['site:hexham-gridlock', 'abcdefghijk'], "the site's song ranked with what the server found");
+  ok(joined[0].reasons.includes('SAME ARTIST') && !joined[0].official, 'SAME ARTIST, not official audio');
+  same(site.withSiteMatches(gridlock, fromServer, []).map((m) => m.id), ['abcdefghijk'], 'no shelf: the server alone');
+}
+
+// ---- IMPORT 2: saving a file pick, re-opening it
+{
+  let draft = draftLib.draftFromRead(parse.readLines('Radiohead - Weird Fishes/Arpeggi\nHexham - Gridlock\nQueen - Bohemian Rhapsody'), 'user-1');
+  const archiveMatch = { id: 'ia:rh2008:1', title: 'Weird Fishes/Arpeggi', channel: 'Radiohead', source: 'archive', trackId: 'web:internet_archive:rh2008:1', url: '/api/web/audio/internet_archive/rh2008/1', score: 90, official: false, reasons: [] };
+  const siteMatch = { id: 'site:hexham-gridlock', title: 'Gridlock', channel: 'Hexham', source: 'debaser', trackId: 'hexham-gridlock', url: '/audio/gridlock.mp3', score: 95, official: false, reasons: [] };
+  draft = draftLib.withMatches(draft, draft.sections[0].key, [archiveMatch]);
+  draft = draftLib.withMatches(draft, draft.sections[1].key, [siteMatch]);
+  draft = draftLib.withMatches(draft, draft.sections[2].key, [{ id: 'fJ9rUzIMcZQ', title: 'Bohemian Rhapsody', channel: 'Queen', source: 'youtube-music', artists: ['Queen'], score: 99, official: true, reasons: [] }]);
+  const items = draftLib.playlistItems(draft, '2026-12-04T10:00:00.000Z');
+  same(items[0], { trackId: 'web:internet_archive:rh2008:1', addedAt: '2026-12-04T10:00:00.000Z', link: { url: '/api/web/audio/internet_archive/rh2008/1', kind: 'audio', title: 'Weird Fishes/Arpeggi' }, from: { title: 'Weird Fishes/Arpeggi', artist: 'Radiohead' } }, 'an Archive pick: its MEDIA track id, a song link, the original beside it');
+  same(items[1].trackId, 'hexham-gridlock', "a site pick: the song's own track id");
+  same(items[1].link, { url: '/audio/gridlock.mp3', kind: 'audio', title: 'Gridlock' }, 'with a song link');
+  same(items[2].trackId, 'youtube:fJ9rUzIMcZQ', 'a YouTube Music pick: a YouTube link, as before');
+  const reopened = draftLib.draftFromPlaylist({ id: 'p2', ownerId: 'user-1', name: 'Mixed', createdAt: '2026-12-04', items: [...items, { trackId: 'hexham-gridlock', addedAt: '2026-12-01T00:00:00.000Z' }] });
+  same(reopened.sections.map((s) => s.picked), ['ia:rh2008:1', 'site:hexham-gridlock', 'fJ9rUzIMcZQ'], 're-opened: each imported song with its current pick, whatever the source');
+  same(reopened.sections[0].matches[0].url, '/api/web/audio/internet_archive/rh2008/1', 'the Archive file still plays');
+  same(reopened.others.length, 1, 'a song added by hand stays as it is');
+  same(draftLib.playlistItems(reopened, '2026-12-05T00:00:00.000Z').map((i) => i.trackId), ['web:internet_archive:rh2008:1', 'hexham-gridlock', 'youtube:fJ9rUzIMcZQ'], 'saved again: the same songs, the hand-added copy of one already there not doubled');
+  const stored = JSON.parse(JSON.stringify(draft));
+  same(draftLib.readDraft(stored, 'user-1').sections[0].matches[0].trackId, 'web:internet_archive:rh2008:1', "a kept draft keeps the Archive file's track id");
+  stored.sections[0].matches[0].id = 'ia:other:1';
+  same(draftLib.readDraft(stored, 'user-1').sections[0].matches.length, 0, 'a kept file match whose id and track id disagree is dropped');
+  stored.sections[1].matches[0].source = 'spotify';
+  same(draftLib.readDraft(stored, 'user-1').sections[1].matches.length, 0, 'an unknown source is dropped');
+}
+
 // ---- the match route
 async function routeChecks() {
   const env = { NODE_ENV: 'test' };
@@ -296,9 +397,48 @@ async function routeChecks() {
   same(handBody.matches[0].id, 'topic', 'a search by hand: what passes first');
   ok(handBody.matches.some((m) => m.id === 'cover' && m.reasons.includes('YOUR SEARCH')), 'then the rest, marked YOUR SEARCH');
   ok(handBody.matches.length <= match.MAX_MATCHES, 'at most 8');
+
+  // IMPORT 2: every source at once.
+  const ytmRows = ytMusic.parseYtMusic(YTM_FIXTURE);
+  const shared2 = sources.makeAnswerCache();
+  const asked = { ytm: [], yt: [], ia: [] };
+  const ytm = { name: 'youtube-music', deadlineMs: 500, byHand: true, words: match.searchWordsFor, search: async (w) => (asked.ytm.push(w), /dead/i.test(w) ? Promise.reject(new Error('gone')) : ytmRows) };
+  // YouTube finds the album track too, under its own channel name: YouTube Music's row (with the album) must win it.
+  const yt = { name: 'youtube', deadlineMs: 500, byHand: true, words: match.searchWordsFor, search: async (w) => (asked.yt.push(w), /dead/i.test(w) ? Promise.reject(new Error('gone')) : [{ id: 'LUjGtyYEi90', title: 'Weird Fishes / Arpeggi', channel: 'Radiohead - Topic', durationSeconds: 319 }]) };
+  const slow = { name: 'archive', deadlineMs: 50, byHand: false, words: archive.archiveWords, search: (w) => (asked.ia.push(w), new Promise(() => {})) };
+  const many = (list) => deps({ sources: list, cache: shared2 });
+  const started = Date.now();
+  const mixed = await (await routeLib.matchSongs(ask({ songs: [weird] }), many([ytm, yt, slow]))).json();
+  ok(Date.now() - started < 400, `a source that never answers is left behind at its deadline (${Date.now() - started} ms)`);
+  same(mixed.results[0].matches[0].id, 'LUjGtyYEi90', 'the song still matched by the others');
+  same(mixed.results[0].matches[0].source, 'youtube-music', 'a video both found keeps YouTube Music’s row');
+  ok(mixed.results[0].matches[0].reasons.includes('SAME ALBUM'), 'and its album');
+  same([asked.ytm.length, asked.yt.length, asked.ia.length], [1, 1, 1], 'each source asked once');
+  same(asked.ia[0], 'weird fishes arpeggi|radiohead', 'the Archive with its own words');
+  const deadSong = { title: 'Dead Song', artists: ['Nobody'] };
+  const dead = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([ytm, yt]))).json();
+  same(dead.results[0], { failed: true }, 'a song fails only when every source failed');
+  const half = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([ytm, yt, { ...ytm, name: 'archive', words: () => 'dead|', search: async () => [] }]))).json();
+  same(half.results[0], { matches: [] }, 'one source answering (with nothing) is an answer: NOTHING FOUND, not failed');
+  const handMixed = await (await routeLib.matchSongs(ask({ search: 'weird fishes radiohead', song: weird }), many([ytm, yt, slow]))).json();
+  same(asked.ia.length, 1, 'a search by hand does not ask the Archive');
+  same(handMixed.matches[0].id, 'LUjGtyYEi90', 'a search by hand asks YouTube Music and YouTube');
+
+  // The real YouTube Music request, against a fake YouTube Music.
+  let seen = null;
+  const fakeYtm = async (url, init) => {
+    seen = { url, init };
+    return new Response(JSON.stringify(YTM_FIXTURE), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const fetched = await ytMusic.ytMusicSearch('Radiohead - Weird Fishes', fakeYtm);
+  same(new URL(seen.url).hostname, 'music.youtube.com', 'YouTube Music is asked at its own address');
+  const sent = JSON.parse(seen.init.body);
+  same([seen.init.method, sent.query, sent.params, sent.context.client.clientName], ['POST', 'Radiohead - Weird Fishes', ytMusic.YT_MUSIC_SONGS, 'WEB_REMIX'], 'as its web player, songs only, with the words alone');
+  ok(seen.init.credentials === 'omit' && !('cookie' in (seen.init.headers ?? {})), 'with no cookies');
+  same(fetched[0].id, 'LUjGtyYEi90', 'and read');
 }
 
-routeChecks().then(() => {
+Promise.all([archiveChecks(), routeChecks()]).then(() => {
 console.log(`PASS check-playlist-import: ${passed} checks`);
 process.exitCode = 0;
 }, (error) => fail(error && error.stack ? error.stack : String(error)));
