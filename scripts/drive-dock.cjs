@@ -784,6 +784,15 @@ async function forumWindow(browser) {
   now = await waitForForum(page, (n) => n !== null && n.chosen === 'dock-one', 'the oldest post chosen, over MEDIA');
   await openOnBoard('thread-dock-one', 'OPEN IN OS from MEDIA: the board opens onto the post it was reading');
 
+  // Opened by its address on another page: OPEN IN OS still lands on the post (the window spending `?forum=1` as it shuts
+  // must not undo the link's move; step 4 review point 1).
+  await page.goto(`${BASE}/media?forum=1`, { waitUntil: 'load', timeout: 120000 });
+  now = await waitForForum(page, (n) => n !== null && n.tier !== null, '?forum=1 opens it over MEDIA');
+  if (now !== null && now.tier === 'small') await page.click('[data-dock-window="forum"] [data-window-maximise]');
+  await page.click('[data-dock-window="forum"] [data-forum-window-post="dock-two"]');
+  now = await waitForForum(page, (n) => n !== null && n.chosen === 'dock-two', 'a post chosen, opened by ?forum=1');
+  await openOnBoard('thread-dock-two', 'OPEN IN OS after ?forum=1 opened it: the board opens onto the post, the address move kept');
+
   // The address opens it; shutting it spends the address and keeps the rest.
   await page.goto(`${BASE}/forum?sort=new&forum=1`, { waitUntil: 'load', timeout: 120000 });
   now = await waitForForum(page, (n) => n !== null, '?forum=1 opens it');
@@ -793,6 +802,48 @@ async function forumWindow(browser) {
   const left = await page.evaluate(() => location.search);
   check(left === '?sort=new', 'shut, the address is spent and the board\'s own part kept', left);
   await context.close();
+
+  // Signed in (a mock account): the board's own NEW POST form and the window's open at once share no page id (step 4
+  // review point 3: the form's title, words, filing and picture ids wear the window's prefix inside it).
+  const signed = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await signed.addInitScript(seed);
+  await signed.addInitScript(() => {
+    const at = new Date().toISOString();
+    localStorage.setItem(
+      'debaser.auth.mock.v1',
+      JSON.stringify({ users: [{ id: 'drive-dock-a', email: 'drive-dock-a@debaser.site', displayName: 'DRIVE DOCK', createdAt: at, salt: '', secretHash: '', hidden: false }], bannedIds: [], sessionUserId: 'drive-dock-a' }),
+    );
+  });
+  const me = await signed.newPage();
+  await me.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  const boardKey = me.locator('button:has-text("+ NEW POST"):not([data-forum-window-new-post])').first();
+  await boardKey.waitFor({ timeout: 90000 });
+  // A signed-in account's first visit shows the PRIVACY first look over the board: shut it (other drives' way).
+  const privacy = me.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  for (let i = 0; i < 20 && (await privacy.count()) === 0; i += 1) await sleep(250);
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+  for (let attempt = 0; attempt < 6 && (await me.locator('#new-post-title').count()) === 0; attempt += 1) {
+    await boardKey.click();
+    for (let i = 0; i < 12 && (await me.locator('#new-post-title').count()) === 0; i += 1) await sleep(250);
+  }
+  for (let attempt = 0; attempt < 6 && (await forumWindowNow(me)) === null; attempt += 1) {
+    await me.click(tile('FORUM'));
+    for (let i = 0; i < 12 && (await forumWindowNow(me)) === null; i += 1) await sleep(250);
+  }
+  now = await waitForForum(me, (n) => n !== null && n.tier !== null, 'opened, signed in');
+  if (now !== null && now.tier === 'small') await me.click('[data-dock-window="forum"] [data-window-maximise]');
+  await me.locator('[data-forum-window-new-post]').click();
+  for (let i = 0; i < 20 && (await me.locator('#forum-window-new-post-title').count()) === 0; i += 1) await sleep(250);
+  const forms = await me.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => id !== '');
+    return {
+      board: document.querySelector('#new-post-title') !== null,
+      window: document.querySelector('#forum-window-new-post-title') !== null,
+      twice: ids.filter((id, at) => ids.indexOf(id) !== at),
+    };
+  });
+  check(forms.board && forms.window && forms.twice.length === 0, 'both NEW POST forms open, signed in: no page id twice', JSON.stringify(forms));
+  await signed.close();
 }
 
 async function phone(browser) {

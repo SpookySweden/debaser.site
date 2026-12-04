@@ -48,6 +48,9 @@ const ROW = 'block w-full min-w-0 px-1 py-1 text-left text-ink hover:bg-pointed'
 const FIRST = 'flex min-w-0 items-baseline gap-2 text-prose';
 const SECOND = 'mt-0.5 block truncate text-label';
 
+/** Set by OPEN IN OS as its link moves the page, so the window shutting under it leaves the address to that move. */
+let leavingForOs = false;
+
 /**
  * THE FORUM window (R1202-12 THE DOCK step 4; `app/lib/forum/forum-window.ts` says what each size shows). Reads the forum
  * the board reads (`useForum`, `useNotifications`): nothing new is fetched or stored. The board page itself is not drawn
@@ -75,6 +78,11 @@ export default function ForumWindow() {
     }
     if (!wasOpen.current) return;
     wasOpen.current = false;
+    // OPEN IN OS is already moving to an address without `?forum=1`: a replace now would land after it and undo it.
+    if (leavingForOs) {
+      leavingForOs = false;
+      return;
+    }
     if (!forumWindowRequested(asked)) return;
     const rest = new URLSearchParams(asked);
     rest.delete(FORUM_WINDOW_PARAM);
@@ -102,7 +110,7 @@ export default function ForumWindow() {
 /** The window's inside. `width`: what to draw before the body is first measured (a server render, `check-forum-window-render`). */
 export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
   const forum = useForum();
-  const { items } = useNotifications();
+  const { items, markRead } = useNotifications();
 
   // The window's size, read off its own body as it is resized (a ResizeObserver reports once as it starts watching).
   const root = useRef<HTMLDivElement>(null);
@@ -131,8 +139,11 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
   );
   const listed = tier === 'small' ? posts.slice(0, FORUM_SMALL_POSTS) : posts;
   const replies = useMemo(() => unreadRepliesToYou(items), [items]);
-  // The post read beside the list: the one chosen, or the newest until one is.
-  const shown: ForumThread | null = forum.threads.find((thread) => thread.id === chosen) ?? listed[0] ?? null;
+  // The post read beside the list: the one chosen, or the newest until one is. A chosen post the forum has not loaded here
+  // (a reply on a post not read in yet) is never swapped for another: the reader says so and OPEN IN OS goes to it.
+  const shown: ForumThread | null =
+    chosen === null ? (listed[0] ?? null) : (forum.threads.find((thread) => thread.id === chosen) ?? null);
+  const missing = chosen !== null && shown === null;
 
   const choose = useCallback(
     (threadId: string) => {
@@ -143,13 +154,22 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
     },
     [forum],
   );
+  // A reply chosen from REPLIES TO YOU is read, as the bell's are when pressed.
+  const chooseReply = useCallback(
+    (item: AppNotification) => {
+      if (item.threadId !== null) choose(item.threadId);
+      void markRead(item.id);
+    },
+    [choose, markRead],
+  );
 
   // OPEN IN OS: the board page in the site window, onto the post read here when there is one; the window shuts. A link,
   // not a button, because the board hears a press on a link to one of its posts when it is already up (ForumBoard's
   // own click listener: a router move fires no `hashchange`) and reads the address when it opens from another page.
-  const osHref = tier !== 'small' && shown !== null ? boardThreadHref(shown.id) : '/forum';
+  const osHref = tier === 'small' ? '/forum' : shown !== null ? boardThreadHref(shown.id) : chosen !== null ? boardThreadHref(chosen) : '/forum';
   const openInOs = useCallback(() => {
     setSiteHidden(false);
+    leavingForOs = true;
     closeForumWindow();
   }, []);
 
@@ -231,7 +251,7 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
           {replies.length > 0 ? (
             <Part title="REPLIES TO YOU" fresh={replies.length}>
               {replies.map((item) => (
-                <ReplyRow key={item.id} item={item} tier={tier} onChoose={choose} />
+                <ReplyRow key={item.id} item={item} tier={tier} onChoose={chooseReply} />
               ))}
             </Part>
           ) : null}
@@ -253,7 +273,11 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
 
         {tier === 'small' ? null : (
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-forum-window-preview>
-            {shown === null ? (
+            {missing ? (
+              <p className="px-1 text-label" data-forum-window-missing>
+                THIS POST IS NOT READ IN HERE YET. OPEN IN OS READS IT ON THE BOARD.
+              </p>
+            ) : shown === null ? (
               <p className="px-1 text-label">CHOOSE A POST TO READ IT HERE.</p>
             ) : shown.privateRecord !== undefined ? (
               <PrivateRecordRow thread={shown} isOpen={cardOpen} onToggle={(_, open) => setCardOpen(open)} />
@@ -346,7 +370,7 @@ function PostRow({ thread, read, chosen, tier, onChoose }: { thread: ForumThread
 }
 
 /** A reply or tag to you, not read yet: onto its post on the board (small), or read beside the list (wider, big). */
-function ReplyRow({ item, tier, onChoose }: { item: AppNotification; tier: ForumTier; onChoose: (threadId: string) => void }) {
+function ReplyRow({ item, tier, onChoose }: { item: AppNotification; tier: ForumTier; onChoose: (item: AppNotification) => void }) {
   const lines = (
     <>
       <span className={FIRST}>
@@ -364,12 +388,20 @@ function ReplyRow({ item, tier, onChoose }: { item: AppNotification; tier: Forum
   const threadId = item.threadId ?? '';
   if (tier === 'small')
     return (
-      <Link href={boardThreadHref(threadId)} onClick={() => setSiteHidden(false)} className={ROW} data-forum-window-reply={item.id}>
+      <Link
+        href={boardThreadHref(threadId)}
+        onClick={() => {
+          setSiteHidden(false);
+          onChoose(item);
+        }}
+        className={ROW}
+        data-forum-window-reply={item.id}
+      >
         {lines}
       </Link>
     );
   return (
-    <button type="button" onClick={() => onChoose(threadId)} className={ROW} data-forum-window-reply={item.id} {...explain('Reads the post this reply is on, beside the list.')}>
+    <button type="button" onClick={() => onChoose(item)} className={ROW} data-forum-window-reply={item.id} {...explain('Reads the post this reply is on, beside the list.')}>
       {lines}
     </button>
   );

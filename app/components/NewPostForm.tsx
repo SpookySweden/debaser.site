@@ -14,6 +14,7 @@ import { deriveTags, mergeTags } from '../lib/forum/tags';
 import type { ForumThread, ForumTrack } from '../lib/forum/types';
 import CommentComposer from './CommentComposer';
 import { useComms } from './CommsProvider';
+import { useForumIdPrefix } from './ForumIdScope';
 import { useForum } from './ForumProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import { useNotifications } from './NotificationsProvider';
@@ -86,6 +87,9 @@ function BareFrame({ actions, children }: { title: string; onClose: () => void; 
 export default function NewPostForm({ onClose, onCreated, initialTrack = null, initialTarget, bare = false }: NewPostFormProps) {
   const Frame = bare ? BareFrame : PopoutWindow;
   const forum = useForum();
+  // Inside the FORUM window its ids wear the window's prefix, so the board's own form open beneath is never its twin.
+  const ids = useForumIdPrefix();
+  const formId = `${ids}${FORM_ID}`;
   const { status: signIn } = useAuth();
   const { accounts } = useComms();
   const notifications = useNotifications();
@@ -152,8 +156,8 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
 
   // Focus the title field as the window opens.
   useEffect(() => {
-    document.getElementById('new-post-title')?.focus();
-  }, []);
+    document.getElementById(`${ids}new-post-title`)?.focus();
+  }, [ids]);
 
   async function handleSubmit() {
     const trimmedTitle = title.trim();
@@ -308,7 +312,7 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
           ) : status !== null ? (
             <span className="min-w-0 break-words text-label font-bold text-ink-quiet">OK: {status}</span>
           ) : null}
-          <button type="submit" form={FORM_ID} disabled={busy} className={`${PLATE_MAIN} shrink-0`} {...explainFrom(submitWords)}>
+          <button type="submit" form={formId} disabled={busy} className={`${PLATE_MAIN} shrink-0`} {...explainFrom(submitWords)}>
             {busy ? '[ WORKING... ]' : submitLabel}
           </button>
         </>
@@ -318,11 +322,11 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
             for on a post of the board's own. */}
         {isBoardPost ? (
           <>
-            <label htmlFor="new-post-title" className="block text-label font-bold text-ink">
+            <label htmlFor={`${ids}new-post-title`} className="block text-label font-bold text-ink">
               TITLE:
             </label>
             <input
-              id="new-post-title"
+              id={`${ids}new-post-title`}
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -332,8 +336,8 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
         ) : null}
 
         <CommentComposer
-          id="new-post-body"
-          formId={FORM_ID}
+          id={`${ids}new-post-body`}
+          formId={formId}
           value={body}
           onChange={setBody}
           onSubmit={handleSubmit}
@@ -356,7 +360,7 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
                   type="button"
                   className={`${PLATE} max-w-full text-left`}
                   aria-expanded={filingOpen}
-                  aria-controls="new-post-filing"
+                  aria-controls={`${ids}new-post-filing`}
                   onClick={() => setFilingOpen((open) => !open)}
                   {...explain('Opens or shuts the list of places this can be filed.', 'The key names the one picked.')}
                 >
@@ -367,7 +371,7 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
                     type="button"
                     className={`${PLATE} max-w-full text-left`}
                     aria-expanded={pictureOpen}
-                    aria-controls="new-post-picture"
+                    aria-controls={`${ids}new-post-picture`}
                     onClick={() => setPictureOpen((open) => !open)}
                     {...explain('Opens or shuts the pictures this post can carry.', media === undefined ? 'A post needs none.' : 'The key names the one picked.')}
                   >
@@ -381,9 +385,9 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
                   {existingThread === undefined ? 'NEW THREAD' : countReplies(existingThread.comments.length)}
                 </p>
               )}
-              <div id="new-post-filing" hidden={!filingOpen} className="fold-body mt-2">
+              <div id={`${ids}new-post-filing`} hidden={!filingOpen} className="fold-body mt-2">
                 <TreePicker
-                  id="new-post-target"
+                  id={`${ids}new-post-target`}
                   groups={targetTree}
                   value={targetKey}
                   onChange={setTargetKey}
@@ -391,8 +395,8 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
                 />
               </div>
               {isBoardPost ? (
-                <div id="new-post-picture" hidden={!pictureOpen} className="fold-body mt-2">
-                  <PicturePicker id="new-post-media" value={mediaId} onChange={setMediaId} author={forum.author} heightClass="h-28" />
+                <div id={`${ids}new-post-picture`} hidden={!pictureOpen} className="fold-body mt-2">
+                  <PicturePicker id={`${ids}new-post-media`} value={mediaId} onChange={setMediaId} author={forum.author} heightClass="h-28" />
                 </div>
               ) : null}
             </div>
