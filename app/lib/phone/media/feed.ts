@@ -2,9 +2,6 @@ import type { WebStreamItem } from '../../web/dedupe';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../web/paging';
 import { askBrief } from '../../web/use-brief';
 import { readingPage } from '../../web/brief/reading-search';
-import type { Lane, ReadingRow } from '../../web/feed-mix';
-import type { Person, SharedRow } from '../../web/feed-rank';
-import type { FeedPeopleSignals, FiledThing } from '../../web/use-feed-signals';
 import { loadLiveNow, searchEverywhere, type LinkOutcome, type ProviderLine } from '../../web/everywhere-client';
 import { looksLikeLink } from '../../web/link-shape';
 import type { ListOrder } from '../../web/live-merge';
@@ -18,8 +15,10 @@ import { canSort, searchOrder, type SortChoice } from '../../web/web-sort';
  * MEDIA's search and feed rules, for the phone's MEDIA screen (SPEC-android-app.md, step 4). A COPY of the glue the
  * desktop keeps inline in `app/components/WebStream.tsx` (the coordinator, 2026-12-01: "copy now, with a same-order proof,
  * lift later as its own card"). Every function names the desktop lines it mirrors; `docs/phone.md` lists them, and the
- * drive `scripts/drive-phone-media.cjs` proves the two lists come out in the same order on the same data. When MEDIA's
- * owner lifts the glue into one hook in `app/lib`, both screens use it and this file goes.
+ * drive `scripts/drive-phone-media.cjs` proves the two lists come out in the same order on the same data. The default
+ * feed's loading and ranking, with its helpers (`plainFilters`, `MixLanes`, `filedWithMaker`, `sharedInPool`, the feed's
+ * constants), is no longer copied: both screens use `app/lib/web/use-ranked-feed.ts` (R1201-12). What is left here is the
+ * search's.
  *
  * Everything the glue calls (the repository, the ranker, the profile, the live merge, the filters) is imported, never
  * copied.
@@ -34,61 +33,11 @@ export type Shown = { kind: 'stream'; filters: Filters } | { kind: 'search'; que
 /** Who a search is still waiting on: the saved stream, or a live source. WebStream.tsx `Source`. */
 export type Source = 'stream' | WebPlatform;
 
-/** The default feed's sources other than the saved stream. WebStream.tsx `MixLanes`. */
-export type MixLanes = {
-  reading?: Lane<ReadingRow<WebStreamItem>>;
-  youtube?: Lane<WebStreamItem>;
-  discover?: Lane<WebStreamItem>;
-  peopleNow?: Lane<SharedRow<WebStreamItem>>;
-  peopleFound?: Lane<SharedRow<WebStreamItem>>;
-  live?: Lane<WebStreamItem>;
-};
-
 export type SourcePage = { items: WebStreamItem[]; nextCursor: string | null; problems?: ProviderLine[]; link?: LinkOutcome | null };
 
-/** WebStream.tsx `FEED_FIRST_BLOCKS`, `FEED_MORE_BLOCKS`, `LIVE_WAIT_MS`, `MORE_ROWS`, `MAX_PULLS`. */
-export const FEED_FIRST_BLOCKS = 4;
-export const FEED_MORE_BLOCKS = 4;
-export const LIVE_WAIT_MS = 3000;
+/** WebStream.tsx `MORE_ROWS`, `MAX_PULLS`. */
 export const MORE_ROWS = 20;
 export const MAX_PULLS = 8;
-
-/** No filter at all: the only view the default feed mixes. WebStream.tsx `plainFilters`. */
-export function plainFilters(filters: Filters): boolean {
-  return filters.source === 'all' && filters.type === 'all' && authorsOf(filters).length === 0 && filters.vibe !== true && filters.sort === undefined && filters.lang === undefined && filters.live !== true;
-}
-
-/** What a person filed, with the maker and title the saved stream knows for it. WebStream.tsx `filedWithMaker`. */
-export function filedWithMaker(things: readonly FiledThing[], byId: ReadonlyMap<string, WebStreamItem>): { ref: string; title: string; maker?: string }[] {
-  return things.map((thing) => {
-    const known = byId.get(thing.ref);
-    return { ref: thing.ref, title: thing.title || known?.title || '', ...(known?.creator ? { maker: known.creator } : {}) };
-  });
-}
-
-/** People's picks found in the saved stream itself. WebStream.tsx `sharedInPool`. */
-export function sharedInPool(pool: readonly WebStreamItem[], signals: FeedPeopleSignals, me: string | null): SharedRow<WebStreamItem>[] {
-  const byId = new Map(pool.map((item) => [item.id, item]));
-  const rows: SharedRow<WebStreamItem>[] = [];
-  const add = (ref: string, people: readonly Person[], how: SharedRow<WebStreamItem>['how']) => {
-    const item = byId.get(ref);
-    if (item !== undefined && people.length > 0 && !rows.some((row) => row.item.id === ref)) rows.push({ item, people, how });
-  };
-  for (const thing of signals.sent) add(thing.ref, thing.people.filter((person) => person.id !== me), 'sent');
-  const gather = (into: Map<string, Person[]>, ref: string, person: Person) => {
-    if (person.id === me) return;
-    const people = into.get(ref) ?? [];
-    if (!people.some((one) => one.id === person.id)) people.push(person);
-    into.set(ref, people);
-  };
-  const queued = new Map<string, Person[]>();
-  for (const thing of signals.queued) if (thing.by !== null) gather(queued, thing.ref, { id: thing.by, name: '' });
-  for (const [ref, people] of queued) add(ref, people, 'queued');
-  const picked = new Map<string, Person[]>();
-  for (const pick of signals.picks) gather(picked, pick.itemId, { id: pick.person, name: pick.displayName });
-  for (const [ref, people] of picked) add(ref, people, 'recommended');
-  return rows;
-}
 
 /** What the box asks for. WebStream.tsx `requestFor`. */
 export function requestFor(box: string): Shown {

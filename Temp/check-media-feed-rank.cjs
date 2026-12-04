@@ -432,17 +432,22 @@ ok(JSON.stringify(ids(tomorrow.slice(0, 12))) !== JSON.stringify(ids(first)), 't
   {
     // R1201-19: no row of BROWSER above the feed; its cards are folded among it, marked in words.
     const page = readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8');
-    ok(!/<BrowsedLane/.test(page) && /foldFeed\(feedRows, browsedLane, keptLane\)/.test(page), 'MEDIA folds BROWSER into the feed, with no row above it');
+    // R1201-12: the fold lives in the shared feed hook (app/lib/web/use-ranked-feed.ts), which the page calls.
+    const hook = readFileSync(join(__dirname, '..', 'app', 'lib', 'web', 'use-ranked-feed.ts'), 'utf8');
+    ok(!/<BrowsedLane/.test(page) && /useRankedFeed\(/.test(page) && /foldFeed\(feedRows, browsedLane, keptLane\)/.test(hook), 'MEDIA folds BROWSER into the feed, with no row above it');
     ok(/<KeptPagesLane key=\{shown\.query\} search=\{shown\.query\} \/>/.test(page) && /\{shown\.kind === 'search' && shown\.filters\.live !== true/.test(page), 'kept pages a search finds stay under the search');
     ok(/mark: 'FROM YOUR BROWSING'/.test(page) && /mark: 'KEPT IN BROWSER'/.test(page) && /data-fold-mark/.test(page), 'each folded card says in words where it is from');
   }
+  // R1201-12: the page's default feed is ranked in the shared hook it calls (useRankedFeed), the phone's too.
   const page = readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8');
-  const call = page.match(/rankFeed<WebStreamItem>\(\{[\s\S]*?\r?\n {4}\}\);[\s\S]{0,400}?\r?\n {2}\}, \[([^\]]*)\]\);/);
+  const feed = readFileSync(join(__dirname, '..', 'app', 'lib', 'web', 'use-ranked-feed.ts'), 'utf8');
+  ok(/useRankedFeed\(/.test(page), 'the page takes its default feed from the shared hook (useRankedFeed)');
+  const call = feed.match(/rankFeed<WebStreamItem>\(\{[\s\S]*?\r?\n {4}\}\);[\s\S]{0,400}?\r?\n {2}\}, \[([^\]]*)\]\);/);
   ok(call !== null, 'the page ranks the default feed with rankFeed');
   ok(call && /dropped: \(item\) => [^\n]*hiddenShortNow\(item\)/.test(call[0]), 'the feed drops a Short YouTube has confirmed (hiddenShortNow)');
   ok(call && /\bshortsSeen\b/.test(call[1]), 'and ranks again when YouTube answers (shortsSeen)');
-  ok(!/setTimeout\(\(\) => setMixGate\(true\), 2500\)/.test(page), 'the first screen no longer gives up on the history after 2.5 seconds');
-  ok(/mixGate[^\n]*history !== null/.test(page) || /history !== null[^\n]*mixGate/.test(page), 'the first screen waits for the history');
+  ok(!/setTimeout\(\(\) => setMixGate\(true\), 2500\)/.test(page + feed), 'the first screen no longer gives up on the history after 2.5 seconds');
+  ok(/mixGate[^\n]*history !== null/.test(feed) || /history !== null[^\n]*mixGate/.test(feed), 'the first screen waits for the history');
 }
 
 console.log(`check-media-feed-rank: ${count} passed`);

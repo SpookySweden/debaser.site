@@ -229,13 +229,14 @@ router) and tests what it draws, including that every key carries its words for 
 - **Sound** (the desktop's rule, from `MusicRoomKeeper`, which runs on `/m` too): a video starting pauses the bar's song;
   a song starting asks the video to pause (YouTube, Vimeo, Twitch and own files take the order; other frames don't). No
   service worker and no claim about playing with the screen off (Luke's Q1 is still open).
-- **Mirrored from the desktop** (copied, not shared, until the lift card puts one hook in `app/lib` for both, after
-  BROWSER's stage 5; never edit `WebStream.tsx` from this lane). Each copy names its source lines in its own comment:
-  `app/lib/phone/media/feed.ts` (WebStream.tsx's `Filters`, `Shown`, `Source`, `MixLanes`, `FEED_FIRST_BLOCKS` and the
-  other constants, `plainFilters`, `filedWithMaker`, `sharedInPool`, the request and order helpers, `readSource`) and
-  `app/lib/phone/media/use-media-feed.ts` (WebStream.tsx 574-640 the state and the reader's taste, 662-807 `settle`,
-  `ask`, `start`, `browseWith` and the first answer, 839-864 the hold and PeerTube hosts, 929-963 LOAD MORE, 1086-1246
-  the ranked feed and its empty state, 1219-1245 the fold (`foldFeed` and its two lanes), 1629 the rows drawn). The card copies `WebRow`'s `WEB_ORIGIN`, `EMBED_SANDBOX`,
+- **Mirrored from the desktop** (the search and live merge are copied, not shared, until R1204-10 lifts them into
+  `app/lib` for both, as R1201-12 did the ranked feed; never edit `WebStream.tsx` from this lane). Each copy names its source lines in its own comment:
+  `app/lib/phone/media/feed.ts` (WebStream.tsx's `Filters`, `Shown`, `Source`, `MORE_ROWS`, `MAX_PULLS`, the request and
+  order helpers, `readSource`) and `app/lib/phone/media/use-media-feed.ts` (WebStream.tsx's state and the reader's taste,
+  `settle`, `ask`, `start`, `browseWith` and the first answer, the hold and PeerTube hosts, LOAD MORE, the picks order and
+  the empty state, the rows drawn). The ranked default feed itself is no longer copied (R1201-12, 2026-12-04): its loading,
+  first-screen gate, profile, ranking, late lanes, BROWSER fold and LOAD MORE live in `app/lib/web/use-ranked-feed.ts`,
+  which both screens call; `Temp/check-feed-glue-shared.cjs` fails if either ranks the feed itself again. The card copies `WebRow`'s `WEB_ORIGIN`, `EMBED_SANDBOX`,
   `embedReferrer`, `KIND_LABELS`, `readingKeyLabel` and `useBarPlay`; the sheet copies `FeedbackKey`'s presses. When
   any of those desktop lines change, carry the change over. `scripts/drive-phone-media.cjs` holds the copy to the
   desktop: both pages, the same recorded answers, the first dozen ids in the same order.

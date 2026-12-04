@@ -635,7 +635,9 @@ assert.deepEqual(trailOf([]), { places: [], steps: [] });
   const foldedCard = stream.slice(stream.indexOf('function browsedFold('), stream.indexOf("/** Where the bar's globe sends"));
   assert.ok(foldedCard.includes('function FoldedCard('), 'the folded card is found');
   assert.ok(/if \(me === null\) return \[\];/.test(lane) && /if \(!read\.on\) return \[\];/.test(lane) && /if \(me === null \|\| cards === null \|\| picks\.length === 0\) return null;/.test(laneRow), 'signed out or switched off, no cards');
-  assert.ok(!/<BrowsedLane/.test(stream) && /foldFeed\(feedRows, browsedLane, keptLane\)/.test(stream) && /useBrowsed\(\)/.test(stream), "MEDIA's feed folds them in, with no row above it");
+  // R1201-12: the fold is MEDIA's shared feed hook (use-ranked-feed.ts), which WebStream.tsx and the phone's MEDIA both call.
+  const rankedFeed = fs.readFileSync(path.join(__dirname, '..', 'app/lib/web/use-ranked-feed.ts'), 'utf8');
+  assert.ok(!/<BrowsedLane/.test(stream) && /useRankedFeed\(/.test(stream) && /foldFeed\(feedRows, browsedLane, keptLane\)/.test(rankedFeed) && /useBrowsed\(\)/.test(rankedFeed), "MEDIA's feed folds them in, with no row above it");
   assert.ok(![lane, laneRow, foldedCard].some((text) => /target=|_blank|window\.open/.test(text)) && /openInside\(/.test(lane) && /keys\.open\(card\)/.test(foldedCard), 'it opens only inside the site');
   assert.ok(/sendFind\(item, place, me\)/.test(lane), "the room key is BROWSER's own send");
   // Note C: a hidden list that can't be read draws no lane (fail closed), as the switch off does.
