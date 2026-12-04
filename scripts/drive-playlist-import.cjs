@@ -13,7 +13,8 @@
  *      sign-in; MATCHED 2 OF 3; the song nothing matched says so;
  *   c. a section shows the best 3, MORE shows all 5 and FEWER folds them; PICK moves the pick; the search by hand fills
  *      the empty section;
- *   d. PLAY starts that version in the floating player (STOP in its place), and STOP ends it;
+ *   d. PLAY starts that version in the floating player, in the window (not handed to your room), STOP in its place, and
+ *      STOP ends it;
  *   e. ▼ moves a song down; SKIP leaves one out (LEFT OUT in the head, the SAVE count drops); the name is changed;
  *   f. the draft is kept: after a reload the window opens to the same name, order and picks; a change made just before
  *      the window is closed (inside the half second) is kept too;
@@ -201,10 +202,11 @@ async function run(browser) {
   await earlyFirst.locator('[data-import-play="playing"]').waitFor({ timeout: 10000 });
   const frame = await page.evaluate(() => [...document.querySelectorAll('iframe')].map((one) => one.getAttribute('src') ?? '').find((src) => src.includes('/embed/')) ?? '');
   assert.ok(frame.includes(id('earlyLgt', 1)), `the floating player holds that version (${frame.slice(0, 80)})`);
+  assert.equal(await page.locator('[data-dock-window="stream"]').count(), 0, 'it stays in the IMPORT window: your room does not open');
   await page.screenshot({ path: join(SHOTS, 'play-1440.png') });
   await earlyFirst.locator('[data-import-play="playing"]').click();
   await earlyFirst.locator('[data-import-play]:not([data-import-play="playing"])').waitFor({ timeout: 10000 });
-  pass('PLAY starts that version in the floating player, STOP in its place, and STOP ends it');
+  pass('PLAY starts that version in the floating player in the IMPORT window (your room does not open), STOP in its place, and STOP ends it');
 
   // e. move, skip, rename.
   await sectionOf(page, 'Pier Song').locator('[data-import-down]').click();

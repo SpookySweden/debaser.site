@@ -7,7 +7,6 @@ import type { DraftSection } from '../lib/playlists/import-draft';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { closeFloatingIfMine, placeOf, playFloating } from '../lib/ui/floating-player';
-import { youtubeWatchUrl } from '../lib/watch/links';
 import { embedWithPlace } from '../lib/web/embed-time';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { startingEmbed } from '../lib/web/row-addresses';
@@ -212,7 +211,7 @@ export const importPlayId = (videoId: string): string => `import:${videoId}`;
 
 /**
  * One version found. PLAY starts it in the site's one floating player (a video is never drawn in its row,
- * SPEC-floating-player.md), sitting in a box under the line while the line is on screen.
+ * SPEC-floating-player.md), sitting in a box under the line while the line is on screen. It is not handed to your room.
  */
 function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked: boolean; song: string; onPick: () => void }) {
   const playId = importPlayId(match.id);
@@ -227,7 +226,8 @@ function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked
       id: playId,
       title: match.title,
       shape: 'video',
-      room: { link: { url: youtubeWatchUrl(match.id), kind: 'youtube', title: match.title.slice(0, 200) } },
+      // No room: a version heard to choose between stays here, in this window's box. With one, the site's rule for a
+      // row's PLAY (SPEC-rooms-perpetual.md) would open your room's window over this one and put it on your room's screen.
       player: {
         kind: 'frame',
         src: embedWithPlace(startingEmbed(embed, 'youtube'), 'youtube', placeOf(playId), window.location.origin),
