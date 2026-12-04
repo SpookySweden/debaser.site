@@ -92,7 +92,7 @@ assert.doesNotMatch(matched, /Harbour Band - Topic/, 'never " - Topic"');
 assert.match(matched, /data-import-reasons="true">SAME LENGTH</, 'its reasons (OFFICIAL AUDIO said once, in the source)');
 assert.match(matched, /YOUTUBE · Channel 2 · 3:22/, 'a plain video: YOUTUBE, its channel, length');
 assert.equal((matched.match(/\[ ▶ PLAY \]/g) ?? []).length, 3, 'PLAY on each');
-assert.match(matched, /data-import-match="abcdefghij2" data-import-picked="yes"/, 'the pick marked');
+assert.match(matched, /data-import-match="abcdefghij2" data-import-source="youtube" data-import-picked="yes"/, 'the pick marked, with its source');
 assert.equal((matched.match(/\[ PICKED ✓ \]/g) ?? []).length, 1, 'one PICKED ✓');
 assert.match(matched, /\[ MORE \(5\) \]/, 'MORE (5)');
 assert.match(matched, /\[ SEARCH BY HAND \]/, 'SEARCH BY HAND');
@@ -102,7 +102,7 @@ console.log('  ok    matched: the best 3 of 5 with source, channel, length, reas
 
 const further = draw({ state: 'matched', matches: five, picked: five[3].id });
 assert.equal((further.match(/data-import-match="/g) ?? []).length, 4, 'folded, a pick further down shows after the best 3');
-assert.match(further, /data-import-match="abcdefghij4" data-import-picked="yes"/, 'and it is the pick');
+assert.match(further, /data-import-match="abcdefghij4" data-import-source="youtube" data-import-picked="yes"/, 'and it is the pick');
 console.log('  ok    folded, a pick further down than the best 3 stays in view');
 
 const own = draw({ state: 'matched', matches: [match(7, { reasons: ['FROM THE PLAYLIST'] })], picked: 'abcdefghij7' });
