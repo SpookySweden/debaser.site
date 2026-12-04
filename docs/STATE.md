@@ -168,8 +168,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   after); live, `/api/web/download/jobs` answers 401 signed out. The side panel's [ ⤓ DOWNLOADS ] key shows how far
   it has got with the window shut (R1204-14, live f2e9f681, 2026-12-04): "42%", "…" before the server knows, "2 · 30%"
   for two (the slowest); gone when the job ends (`check-download-badge`, 5 mutants red; `drive-download-badge` 13/0).
-  LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now"). Next: R1201-42/43,
-  the playlist store and import.
+  LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now").
+  IMPORT 1 (R1201-43, build 4) is live (f724a0d1, 2026-12-04). The owner's PLAYLISTS shelf has [ IMPORT A PLAYLIST ]:
+  paste a YouTube playlist link, "Artist - Title" lines or an Exportify CSV, READ, and each song becomes a numbered
+  section with the best 3 YouTube versions (spotDL-style matcher, `app/lib/playlists/match.ts`; through the keyless
+  InnerTube search MEDIA uses), each with PLAY (floating player, in the window) and PICK; MORE, SEARCH BY HAND, ▲▼,
+  INCLUDE/SKIP, a name; SAVE PLAYLIST puts it on the shelf PRIVATE, with [ RE-PICK ]. The draft is kept in this browser
+  until saved. A failed ask says so with MATCH AGAIN; one the site never answers is given up on after 30 s. No database
+  change (`from` rides in the playlist's items). Proof: `check-playlist-import` (110, 23 planted bugs red),
+  `drive-playlist-import` 12/12 on mock data; live, `/api/playlists/match` answers 401 signed out. Not proved: real
+  YouTube answers through the route (the drive answers from fixtures). Next: build 5 (IMPORT 2), 6, 7.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
