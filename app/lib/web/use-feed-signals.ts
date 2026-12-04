@@ -83,6 +83,8 @@ const POOL_KEPT_VERSION = 2;
 export type KeptPool = { rows: WebStreamItem[]; whole: boolean };
 /** A read behind a kept copy, which nobody waits for, may take this long before it stops where it got to. */
 const BEHIND_LIMIT_MS = 60_000;
+/** ...and each of its pages this long (a slow connection still keeps the pool for the next visit). */
+const BEHIND_PAGE_MS = 15_000;
 
 /** The copy kept under that name for whoever this browser's session is now, if it is younger than KEPT_FOR_MS: with its age. */
 async function keptFor<T>(name: string, usable: (data: T) => boolean, version = KEPT_VERSION): Promise<{ data: T; age: number } | null> {
@@ -95,7 +97,7 @@ async function keptFor<T>(name: string, usable: (data: T) => boolean, version = 
 }
 
 /** A read that takes too long, or fails, gives `fallback` (and calls `missed`, so a partial answer is never kept). */
-function within<T>(read: Promise<T>, fallback: T, missed?: () => void): Promise<T> {
+function within<T>(read: Promise<T>, fallback: T, missed?: () => void, ms = LIMIT_MS): Promise<T> {
   let settled = false;
   const miss = (): T => {
     if (!settled) missed?.();
@@ -110,7 +112,7 @@ function within<T>(read: Promise<T>, fallback: T, missed?: () => void): Promise<
       },
       () => miss(),
     ),
-    new Promise<T>((resolve) => window.setTimeout(() => resolve(settled ? fallback : miss()), LIMIT_MS)),
+    new Promise<T>((resolve) => window.setTimeout(() => resolve(settled ? fallback : miss()), ms)),
   ]);
 }
 
@@ -260,6 +262,7 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
 export async function readStreamPool(
   going: () => boolean = () => true,
   limitMs = POOL_LIMIT_MS,
+  pageMs = LIMIT_MS,
 ): Promise<{ rows: WebStreamItem[]; failed: boolean; missed: boolean; whole: boolean }> {
   const repository = getWebRepository();
   const rows: WebStreamItem[] = [];
@@ -277,6 +280,7 @@ export async function readStreamPool(
         () => {
           missedPage = true;
         },
+        pageMs,
       );
       const start = rows.length;
       rows.push(...page.items);
@@ -291,7 +295,15 @@ export async function readStreamPool(
       );
       cursor = page.nextCursor;
     } while (cursor !== null && rows.length < POOL_MAX && going() && Date.now() < deadline);
-    await within(Promise.all(wordReads), []);
+    // Words that did not come in time would leave the kept rows without them: such a read is not kept either.
+    await within(
+      Promise.all(wordReads),
+      [],
+      () => {
+        missedPage = true;
+      },
+      pageMs,
+    );
   } catch {
     // A failed page keeps what came before it: the feed weighs what it has.
     failed = true;
@@ -310,9 +322,10 @@ export async function readStreamPool(
 export async function readAndKeepPool(
   going: () => boolean = () => true,
   limitMs = POOL_LIMIT_MS,
+  pageMs = LIMIT_MS,
 ): Promise<{ rows: WebStreamItem[]; failed: boolean; missed: boolean; whole: boolean }> {
   const account = keptSessionAccount();
-  const read = await readStreamPool(going, limitMs);
+  const read = await readStreamPool(going, limitMs, pageMs);
   if (account !== null && !read.failed && !read.missed) {
     void writeKept<KeptPool>(account, POOL_KEPT, POOL_KEPT_VERSION, { rows: read.rows, whole: read.whole });
   }
@@ -328,7 +341,7 @@ export function keptPool(): Promise<{ data: KeptPool; age: number } | null> {
 export const poolWantsRead = (kept: { data: KeptPool; age: number } | null): boolean => kept === null || !kept.data.whole || kept.age >= KEPT_FRESH_MS;
 
 /** The read behind a kept copy (or MEDIA's warm-up): nobody waits on it, so it has the longer limit. */
-export const readAndKeepPoolBehind = () => readAndKeepPool(() => true, BEHIND_LIMIT_MS);
+export const readAndKeepPoolBehind = () => readAndKeepPool(() => true, BEHIND_LIMIT_MS, BEHIND_PAGE_MS);
 
 /**
  * The whole saved stream, once a visit: the ranker weighs every saved row, not just the newest page (SPEC-media-feed-v2.md,

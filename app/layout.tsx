@@ -54,6 +54,7 @@ import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
 import DockMount from './components/dock/DockMount';
 import DesktopOnly from './components/phone/DesktopOnly';
+import MediaWarm from './components/MediaWarm';
 import { themeBootScript } from './lib/ui/theme-slot';
 import { FACE_VARIABLES } from './theme/fonts';
 import { remoteHintOnce } from './lib/screens/host-server';
@@ -160,6 +161,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <DockMount />
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}
                       <Companion />
+                      {/* MEDIA made ready before the press, after FORUM's own read and when the browser is idle (R1130-64). Draws nothing. */}
+                      <MediaWarm />
                       </DesktopOnly>
                       {/* A music broadcast is a room now (SPEC-music-queues.md): the room window keeps it
                           going, and this opens yours again after a reload while it is public. PLAY FOR YOU

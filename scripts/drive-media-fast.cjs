@@ -10,12 +10,15 @@
  *   FRESH   a browser that has never been here: /media opened by its address, to the first ranked feed row;
  *   REPEAT  the same browser opening /media again later (what a kept copy can serve);
  *   DESKTOP the same browser on /forum first, left idle `--idle` ms, then MEDIA pressed on the top bar (what a warm-up
- *           before the press can serve), from the press to the first ranked feed row.
+ *           before the press can serve), from the press to the first ranked feed row;
+ *   FIRSTDESK a browser that has never been here, on /forum first, idle, then MEDIA pressed (what step 3's warm-up,
+ *           app/components/MediaWarm.tsx, serves on a first visit), from the press.
+ * `--without-warm` takes `<MediaWarm />` out of app/layout.tsx for the run (restored after), for the before numbers.
  * `/api/web/live` (lives come from outside sites) answers no lives after `--live-ms`, so runs compare. Nothing reaches
  * Supabase (any try is aborted and fails the run). It asserts only that each first screen came: the numbers are the
  * point, before and after each R1130-64 push (`--json <file>` keeps them).
  *
- *   node scripts/drive-media-fast.cjs [--runs 2] [--idle 8000] [--live-ms 1500] [--trip-ms 300] [--json Temp/media-fast.json]
+ *   node scripts/drive-media-fast.cjs [--runs 2] [--idle 8000] [--live-ms 1500] [--trip-ms 300] [--json Temp/media-fast.json] [--without-warm]
  *
  * With no --base it starts its own mock server on 3351 (every data source on mock, the Supabase address and key empty,
  * NEXT_PUBLIC_MOCK_DELAY_MS = --trip-ms, NEXT_PUBLIC_WEB_MOCK_PAGE=1) and stops it after. `--base <address>` times a
@@ -37,6 +40,10 @@ const RUNS = Math.max(1, Number(opt('--runs', '2')) || 2);
 const IDLE_MS = Number(opt('--idle', '8000')) || 8000;
 const LIVE_MS = Number(opt('--live-ms', '1500')) || 1500;
 const JSON_OUT = opt('--json', null);
+const WITHOUT_WARM = args.includes('--without-warm');
+const LAYOUT = require('node:path').join(__dirname, '..', 'app', 'layout.tsx');
+const WARM_LINE = '<MediaWarm />';
+let layoutBefore = null;
 
 const ROW = 'ul[aria-label="Items picked for you"] > li[data-feed-lane]';
 const PERSON = 'mock-test-account';
@@ -108,6 +115,12 @@ const median = (values) => {
 
 let server = null;
 (async () => {
+  if (WITHOUT_WARM) {
+    assert.ok(OWN_SERVER, '--without-warm needs the drive\'s own server');
+    layoutBefore = fs.readFileSync(LAYOUT, 'utf8');
+    assert.equal(layoutBefore.split(WARM_LINE).length, 2, `${WARM_LINE} once in app/layout.tsx`);
+    fs.writeFileSync(LAYOUT, layoutBefore.replace(WARM_LINE, '{null}'));
+  }
   if (OWN_SERVER) {
     server = startServer();
     if (!(await waitForServer())) throw new Error(`the mock server on ${PORT} never answered`);
@@ -161,6 +174,8 @@ let server = null;
     const page = await warmup.newPage();
     await byAddress(page);
     await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180_000 });
+    // ...and the warm-up's own code, loaded only once FORUM's read is in and the browser is idle.
+    await page.waitForTimeout(IDLE_MS);
     await warmup.close();
   }
 
@@ -168,8 +183,15 @@ let server = null;
     ['visitor', null],
     ['member', PERSON],
   ]) {
-    const timings = { fresh: [], repeat: [], desktop: [] };
+    const timings = { fresh: [], repeat: [], desktop: [], firstdesk: [] };
     for (let run = 0; run < RUNS; run += 1) {
+      {
+        const first = await contextFor(person);
+        const page = await first.newPage();
+        page.on('pageerror', (error) => problems.push(`${who}: ${String(error)}`));
+        timings.firstdesk.push(await byPress(page));
+        await first.close();
+      }
       const context = await contextFor(person);
       const page = await context.newPage();
       page.on('pageerror', (error) => problems.push(`${who}: ${String(error)}`));
@@ -180,7 +202,7 @@ let server = null;
       await context.close();
     }
     results[who] = Object.fromEntries(Object.entries(timings).map(([name, values]) => [name, { median: Math.round(median(values)), runs: values.map(Math.round) }]));
-    for (const [name, { median: ms, runs }] of Object.entries(results[who])) console.log(`  ${who.padEnd(7)} ${name.toUpperCase().padEnd(7)} first ranked row after ${String(ms).padStart(6)} ms  (runs: ${runs.join(', ')})`);
+    for (const [name, { median: ms, runs }] of Object.entries(results[who])) console.log(`  ${who.padEnd(7)} ${name.toUpperCase().padEnd(9)} first ranked row after ${String(ms).padStart(6)} ms  (runs: ${runs.join(', ')})`);
   }
 
   await browser.close();
@@ -194,4 +216,7 @@ let server = null;
     console.error(`DRIVE MEDIA FAST FAILED: ${error.message}`);
     process.exitCode = 1;
   })
-  .finally(() => stopServer(server));
+  .finally(() => {
+    stopServer(server);
+    if (layoutBefore !== null) fs.writeFileSync(LAYOUT, layoutBefore);
+  });
