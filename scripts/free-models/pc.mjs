@@ -24,7 +24,7 @@ $gpuFan = $null
 if ($heat.Count -gt 1) { $gpuFan = $heat[1].Trim() -as [int] }
 $guard = $null
 $s = Get-Content 'G:\\debaser-worker\\free-models\\status.json' -Raw | ConvertFrom-Json
-if ($s) { $guard = @{ state = $s.state; age = [int](([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $s.at) / 1000) } }
+if ($s) { $guard = @{ state = $s.state; age = [int](([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $s.at) / 1000); fan = $s.fan; fanSince = $s.fanSince } }
 $jobs = 0
 foreach ($f in @(Get-ChildItem 'G:\\debaser-worker\\slots\\*.lock') + @(Get-Item 'G:\\debaser-worker\\job.lock')) { if ($f) { $j = Get-Content $f.FullName -Raw | ConvertFrom-Json; if ($j -and $j.pid -and (Get-Process -Id $j.pid)) { $jobs++ } } }
 $away = Get-Content 'G:\\debaser-worker\\model-given-away.json' -Raw | ConvertFrom-Json
@@ -67,7 +67,8 @@ export const cardTooHot = (probe) => {
 
 export const gamingPc = {
   /**
-   * `{ steam, league, ollama, vram, guard: { state, age } | null, jobs, awayLeft }`, or null when the PC cannot be reached.
+   * `{ steam, league, ollama, vram, guard: { state, age, fan, fanSince } | null, jobs, awayLeft }`, or null when the PC cannot be
+   * reached. fan: the guard's fan watch, 'ok' or 'stopped' since fanSince (R1204-22).
    * jobs: heavy-step jobs running on the PC now; awayLeft: seconds the lane's "model gives way" hold has left (R1130-36).
    */
   async probe() {

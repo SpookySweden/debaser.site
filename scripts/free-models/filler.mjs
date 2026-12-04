@@ -9,7 +9,8 @@
  * program code only, one file a minute, and never past half of a provider's free day, so sessions keep theirs.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { codeFiles, mapOne, staleFiles } from './code-map.mjs';
@@ -26,6 +27,49 @@ import { envValue, makeSwitchboard, ROOT } from './switchboard.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const MINUTE = 60_000;
+// The PC guard's own pop-up, so both desks show the same one (requiring it starts nothing).
+const guardService = createRequire(import.meta.url)('./pc-guard/guard-service.cjs');
+
+/**
+ * The PC's fan, on SERVER's desk too (R1204-22; Luke, 2026-12-04: "Phone push + desk pop-up (Recommended)"). The PC's guard
+ * keeps the fan watch; each probe carries it (guard.fan, guard.fanSince). `marker` = { state, since }: what this desk was
+ * last shown (fan-popup.json in the state folder). Returns the new marker and the event to show, or null. A stale or
+ * missing guard changes nothing; the first look shows a stop already on, and only notes a fan that is fine.
+ */
+export function fanPopupStep(marker, probe) {
+  const guard = probe?.guard;
+  if (!guard || !(guard.age < 60) || (guard.fan !== 'ok' && guard.fan !== 'stopped')) return { marker, event: null };
+  const now = { state: guard.fan, since: guard.fanSince ?? null };
+  if (marker && marker.state === now.state && marker.since === now.since) return { marker, event: null };
+  const event =
+    now.state === 'stopped'
+      ? { kind: 'fan-stopped', at: now.since, temp: probe.gpuTemp ?? '?' }
+      : marker?.state === 'stopped'
+        ? { kind: 'fan-back', at: now.since, temp: probe.gpuTemp ?? '?', fan: probe.gpuFan ?? null }
+        : null;
+  return { marker: now, event };
+}
+
+/** Shows the fan's pop-up on SERVER when the PC's fan watch changed; the marker is kept only once Windows took it. */
+async function fanPopup(probe, dir, say, show = guardService.showToast) {
+  const file = join(dir, 'fan-popup.json');
+  let marker = null;
+  try {
+    marker = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    // Nothing shown on this desk yet.
+  }
+  const step = fanPopupStep(marker, probe);
+  if (step.marker === marker) return;
+  if (step.event && !(await show(step.event))) return say(`filler: the fan pop-up could not be shown (${step.event.kind}); tried again next round`);
+  if (step.event) say(`filler: ${new Date().toISOString().slice(11, 19)}Z the fan pop-up was shown (${step.event.kind})`);
+  try {
+    writeFileSync(`${file}.tmp`, JSON.stringify(step.marker));
+    renameSync(`${file}.tmp`, file);
+  } catch {
+    // Shown again next round, never not at all.
+  }
+}
 
 /** Is the card the filler's to use? Only with a fresh guard saying so: no guard, no filling. */
 export const cardFree = (probe) => !!probe && !!probe.guard && probe.guard.age < 20 && (probe.guard.state === 'idle' || probe.guard.state === 'busy') && !jobsHold(probe) && !cardTooHot(probe);
@@ -247,6 +291,7 @@ export async function fill({ state, pc, jobs, duringGame, once = false, pause = 
       if (now && !game) say(`filler: ${clock()} ${now} has taken the card`);
       if (!now && game) say(`filler: ${clock()} ${game.startsWith('the heavy-step lane') ? 'the heavy-step lane' : 'the game'} has given the card back`);
       game = now;
+      await fanPopup(probe, state.dir, say);
     }
     if (!cardFree(probe)) {
       if (once) return say('filler: the card is not free (no guard, a game, or the PC is off).');

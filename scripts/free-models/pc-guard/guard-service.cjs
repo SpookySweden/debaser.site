@@ -68,6 +68,93 @@ function fanWatch(latch, gpu, now) {
   return { latch: { state, since: now, count: 0, last: now }, event };
 }
 
+/*
+ * TELLING LUKE (R1204-22 step 2; Luke, 2026-12-04: "Phone push + desk pop-up (Recommended)"). Each event in
+ * fan-alerts.jsonl goes out on two channels, each with its own marker in fan-sent.json (the `at` of the last event it
+ * delivered), tried again a minute after a failure until it goes:
+ *   phone  a plain HTTPS POST to ntfy.sh/<topic>, the topic read from ntfy-topic.txt beside this script (it works like a
+ *          password: never logged). Only the title and the temperature leave the house.
+ *   desk   a Windows pop-up on this PC: a stop is an alarm that rings until dismissed; the fan back is a plain one.
+ * SERVER shows the same pop-ups through the filler (filler.mjs, from status.json). A first start with no fan-sent.json
+ * counts every earlier event as told, so old events are never replayed.
+ */
+const FAN_SENT = 'fan-sent.json';
+const NTFY_TOPIC = 'ntfy-topic.txt';
+const RETRY_MS = 60_000;
+const CHANNELS = ['phone', 'desk'];
+// PowerShell's own app id: a pop-up needs a sender Windows knows, and this one needs nothing installed or registered.
+const TOAST_APP = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';
+
+/** What the phone is sent for `event`: the title and the temperature, nothing else. */
+const fanMessage = (event) => ({ title: event.kind === 'fan-stopped' ? 'PC fan stopped' : 'PC fan back', body: `${event.temp} °C`, priority: event.kind === 'fan-stopped' ? '5' : '3' });
+
+/** The events `channel` still owes: those after its marker in `sent`, oldest first. */
+const owed = (events, sent, channel) => events.filter((event) => event.at > (sent?.[channel] ?? 0)).sort((a, b) => a.at - b.at);
+
+/** The pop-up for `event`: a stop rings (the alarm kind, looping sound, until dismissed); the fan back is a plain one. */
+function toastXml(event) {
+  const when = event.at ? `${new Date(event.at).toISOString().slice(11, 16)}Z` : 'just now';
+  if (event.kind === 'fan-stopped') {
+    return `<toast scenario="alarm"><visual><binding template="ToastGeneric"><text>PC FAN STOPPED</text><text>The gaming PC's graphics-card fan reads 0% at ${event.temp} °C (${when}). Check the fan.</text></binding></visual><actions><action content="Dismiss" arguments="dismiss" activationType="system"/></actions><audio src="ms-winsoundevent:Notification.Looping.Alarm" loop="true"/></toast>`;
+  }
+  return `<toast><visual><binding template="ToastGeneric"><text>PC FAN BACK</text><text>The gaming PC's graphics-card fan reads ${event.fan ?? '?'}% at ${event.temp} °C (${when}).</text></binding></visual></toast>`;
+}
+
+/** Shows `event`'s pop-up on this machine (the signed-in desktop). Resolves true once Windows took it. */
+function showToast(event) {
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    '[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]',
+    '[void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]',
+    '$x = New-Object Windows.Data.Xml.Dom.XmlDocument',
+    "$x.LoadXml(@'",
+    toastXml(event),
+    "'@)",
+    `[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('${TOAST_APP}').Show([Windows.UI.Notifications.ToastNotification]::new($x))`,
+  ].join('\n');
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  return new Promise((done) => execFile('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true, timeout: 20_000 }, (error) => done(!error)));
+}
+
+/** Sends `event` to Luke's phone through ntfy.sh. Resolves true once ntfy took it; false with no topic file. */
+async function sendPhone(event) {
+  let topic = '';
+  try {
+    topic = readFileSync(join(HERE, NTFY_TOPIC), 'utf8').trim();
+  } catch {
+    return false;
+  }
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) return false;
+  const { title, body, priority } = fanMessage(event);
+  return fetch(`https://ntfy.sh/${topic}`, { method: 'POST', headers: { Title: title, Priority: priority }, body, signal: AbortSignal.timeout(10_000) }).then(
+    (response) => response.ok,
+    () => false,
+  );
+}
+
+/** Written whole or not at all: a kill mid-write leaves the old file, never a half one (an alarm must not forget a stop). */
+function saveJson(name, value) {
+  const file = join(HERE, name);
+  writeFileSync(`${file}.tmp`, JSON.stringify(value));
+  renameSync(`${file}.tmp`, file);
+}
+
+function readEvents() {
+  try {
+    return readFileSync(join(HERE, FAN_EVENTS), 'utf8')
+      .split(/\r?\n/)
+      .flatMap((line) => {
+        try {
+          return line ? [JSON.parse(line)] : [];
+        } catch {
+          return [];
+        }
+      });
+  } catch {
+    return [];
+  }
+}
+
 /**
  * 'stop' (every Ollama), 'hot' (none of ours), or '' for the card `gpu` = { temp, fan }; `wasHot`: paused for heat before,
  * for `pausedMs`.
@@ -171,11 +258,38 @@ function watchFan(gpu) {
       fanPending = [];
     }
     if (fanUnsaved) {
-      writeFileSync(join(HERE, FAN_ALERT), JSON.stringify({ state: fanLatch.state, since: fanLatch.since }));
+      saveJson(FAN_ALERT, { state: fanLatch.state, since: fanLatch.since });
       fanUnsaved = false;
     }
   } catch {
     // Tried again at the next reading.
+  }
+}
+
+let fanSent = null; // { phone, desk }: the `at` of the last event each channel delivered (fan-sent.json)
+const fanFailedAt = { phone: 0, desk: 0 };
+const fanSenders = { phone: sendPhone, desk: showToast };
+let fanTelling = false;
+
+/** Tells each channel the events it still owes, oldest first; a channel that fails waits RETRY_MS. Never blocks the guard. */
+async function tellFan(now = Date.now()) {
+  const events = readEvents();
+  for (const channel of CHANNELS) {
+    if (now - fanFailedAt[channel] < RETRY_MS) continue;
+    for (const event of owed(events, fanSent, channel)) {
+      if (!(await fanSenders[channel](event))) {
+        fanFailedAt[channel] = now;
+        log(`fan alert: the ${channel} could not be told (${event.kind}); tried again in a minute${channel === 'phone' && !existsSync(join(HERE, NTFY_TOPIC)) ? ` (no ${NTFY_TOPIC})` : ''}`);
+        break;
+      }
+      fanSent = { ...fanSent, [channel]: event.at };
+      log(`fan alert: the ${channel} was told (${event.kind})`);
+      try {
+        saveJson(FAN_SENT, fanSent);
+      } catch {
+        // Kept in memory; a restart before the next save can tell this channel once more, never not at all.
+      }
+    }
   }
 }
 
@@ -193,6 +307,12 @@ async function tick() {
   const running = await processes();
   const gpu = await gpuNow();
   watchFan(gpu);
+  if (!fanTelling) {
+    fanTelling = true;
+    tellFan()
+      .catch((error) => log(`fan alert failed: ${error.name}`))
+      .finally(() => (fanTelling = false));
+  }
   const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat', pausedMs: Date.now() - hotSince });
   if (plan.stop) await stopOllama(plan.stop, running);
   let model = '';
@@ -229,6 +349,18 @@ async function main() {
   } catch {
     // The fan was fine, or this guard has never seen it stop.
   }
+  try {
+    fanSent = JSON.parse(readFileSync(join(HERE, FAN_SENT), 'utf8'));
+  } catch {
+    // First start with the telling: everything already in fan-alerts.jsonl counts as told.
+    const last = Math.max(0, ...readEvents().map((event) => event.at || 0));
+    fanSent = { phone: last, desk: last };
+    try {
+      saveJson(FAN_SENT, fanSent);
+    } catch {
+      // Kept in memory.
+    }
+  }
   log(`guard started (pid ${process.pid})${fanLatch ? `; the fan was stopped when it last ran (since ${new Date(fanLatch.since ?? 0).toISOString()})` : ''}`);
   for (;;) {
     await tick().catch((error) => log(`tick failed: ${error.name}`));
@@ -236,5 +368,5 @@ async function main() {
   }
 }
 
-module.exports = { decide, heatOf, fanWatch, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
+module.exports = { decide, heatOf, fanWatch, fanMessage, owed, toastXml, showToast, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
 if (require.main === module) main();

@@ -251,6 +251,22 @@ const put = (path, content) => {
   const fanKept = JSON.parse(JSON.stringify(ten.latch));
   const restarted = feed({ state: fanKept.state, since: fanKept.since }, [...times(20, dead), ...times(10, turning)], ten.t + 60_000);
   ok('fan: after a restart that kept the stop, no second stop; the fan coming back still says so', restarted.events.length === 1 && restarted.events[0].kind === 'fan-back' && restarted.events[0].since === ten.events[0].at, JSON.stringify(restarted.events));
+  // Telling Luke (R1204-22 step 2: "Phone push + desk pop-up (Recommended)"): the phone gets the title and the temperature
+  // only; each channel owes the events after its own marker; a stop rings until dismissed, the fan back does not.
+  const { fanMessage, owed, toastXml } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
+  const stopEvent = { kind: 'fan-stopped', at: 5000, temp: 71, fan: 0, since: null };
+  const backEvent = { kind: 'fan-back', at: 9000, temp: 64, fan: 58, since: 5000 };
+  ok('fan alert: the phone is sent only "PC fan stopped" / "PC fan back" and the temperature', JSON.stringify(fanMessage(stopEvent)) === JSON.stringify({ title: 'PC fan stopped', body: '71 °C', priority: '5' }) && JSON.stringify(fanMessage(backEvent)) === JSON.stringify({ title: 'PC fan back', body: '64 °C', priority: '3' }), JSON.stringify([fanMessage(stopEvent), fanMessage(backEvent)]));
+  ok('fan alert: each channel owes the events after its own marker, oldest first', owed([backEvent, stopEvent], null, 'phone').map((e) => e.kind).join() === 'fan-stopped,fan-back' && owed([stopEvent, backEvent], { phone: 5000, desk: 0 }, 'phone').map((e) => e.kind).join() === 'fan-back' && owed([stopEvent, backEvent], { phone: 9000 }, 'phone').length === 0 && owed([stopEvent, backEvent], { phone: 9000 }, 'desk').length === 2);
+  ok('fan alert: a stop is the alarm pop-up that rings until dismissed; the fan back is a plain one', /scenario="alarm"/.test(toastXml(stopEvent)) && /loop="true"/.test(toastXml(stopEvent)) && /71 °C/.test(toastXml(stopEvent)) && !/scenario|loop/.test(toastXml(backEvent)) && /58% at 64 °C/.test(toastXml(backEvent)));
+  const { fanPopupStep } = await load('filler.mjs');
+  const probeFan = (fan, fanSince, age = 2) => ({ gpuTemp: 66, gpuFan: fan === 'stopped' ? 0 : 55, guard: { state: 'idle', age, fan, fanSince } });
+  const firstOk = fanPopupStep(null, probeFan('ok', null));
+  const firstStop = fanPopupStep(null, probeFan('stopped', 7000));
+  const againStep = fanPopupStep(firstStop.marker, probeFan('stopped', 7000));
+  const backStep = fanPopupStep(firstStop.marker, probeFan('ok', 8000));
+  ok('fan alert (SERVER): a fan that is fine is only noted; a stop shows once; the fan back shows once', firstOk.event === null && firstOk.marker.state === 'ok' && firstStop.event?.kind === 'fan-stopped' && firstStop.event.temp === 66 && againStep.event === null && againStep.marker === firstStop.marker && backStep.event?.kind === 'fan-back' && backStep.event.fan === 55 && fanPopupStep(backStep.marker, probeFan('ok', 8000)).event === null, JSON.stringify({ firstOk, firstStop, againStep, backStep }));
+  ok('fan alert (SERVER): a stale guard, no guard or an old guard with no fan watch changes nothing', fanPopupStep(firstOk.marker, probeFan('stopped', 7000, 300)).event === null && fanPopupStep(firstOk.marker, null).event === null && fanPopupStep(firstOk.marker, { guard: { state: 'idle', age: 2 } }).event === null && fanPopupStep(firstOk.marker, { guard: { state: 'idle', age: 2 } }).marker === firstOk.marker);
   const { cardTooHot } = await load('pc.mjs');
   ok('heat: cardTooHot reads the probe the same way', /94 °C/.test(cardTooHot({ gpuTemp: 94, gpuFan: 0 })) && /0%/.test(cardTooHot({ gpuTemp: 65, gpuFan: 0 })) && cardTooHot({ gpuTemp: 65, gpuFan: 30 }) === '' && cardTooHot({ gpuTemp: 70, gpuFan: null }) === '' && cardTooHot({}) === '' && cardTooHot(null) === '');
 
