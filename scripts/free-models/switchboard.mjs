@@ -186,7 +186,9 @@ export function secondOpinionInput({ question, target, root = ROOT, cwd = proces
   if (!target) return { question: about, diff: null };
   const code = reviewInput({ target, root, cwd, secrets });
   if (code.what !== 'diff') throw new Refused('after the question comes a commit or a range, not another file');
-  const data = code.left.find(holdsData);
+  // Every file of the range, the ones a review may see too: since 2026-12-04 a drive script with no account in it is
+  // reviewed, but a second opinion still stays away from all of them.
+  const data = [...code.files, ...code.left].find(holdsData);
   if (data) throw new Refused(`the range touches ${data}, which holds data or accounts: nothing is sent`);
   return { question: about, diff: { range: target, text: code.text, md5: md5(code.text), files: code.files, left: code.left } };
 }
