@@ -131,7 +131,9 @@ The tools (push 3; installed only then, on the coordinator's word):
   in the account's two and is deleted once fetched. Two jobs being made at a time per account and three on the server
   (SERVER's processor is the slow part; a default anyone can change). YouTube's player is read with SERVER's own Node
   (`--js-runtimes node:<path>`). The page asks once a second from the press until the job ends; a job still going when
-  the page closed is picked up again when its line shows in the DOWNLOADS window. Not in push 3: the percentage on the
+  the page closed is picked up again when its line shows in the DOWNLOADS window. Another tab asking after the file
+  went hears it was handed over (its line says sent, not lost); a server hiccup while watching is asked again; a ticket
+  that dies before its first byte puts the file back for the next ask. Not in push 3: the percentage on the
   side panel's DOWNLOADS key (`DesktopSidebar.tsx` is FRONTEND's file: the MEDIA row's DOWNLOAD key and the DOWNLOADS window show it today).
 
 Jellyfin (decision 3; push 3, after his setting):

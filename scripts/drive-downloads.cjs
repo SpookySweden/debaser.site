@@ -395,7 +395,6 @@ async function runChromium(browser) {
   });
   await yt.page.waitForSelector('[data-more-keys]', { timeout: 180_000 });
   await yt.page.waitForTimeout(1500);
-  const ytRow = await openRow(yt.page, 'youtube');
   const one = (names) => (got) => got.length === 1 && names.includes(got[0]);
   const none = (got) => got.length === 0;
   for (const [choice, word, want] of [
@@ -404,9 +403,19 @@ async function runChromium(browser) {
     ['audio', 'AUDIO', { audio: one(['aac', 'opus']), video: none }],
   ]) {
     await step(`j. a YouTube row as ${word}: the job's words and bar while the server makes it, then the file saved and deleted from the server`, async () => {
+      // DOWNLOADS opens beside the side panel (R1204-04), over the stream: shut it before pressing the row's key, as a
+      // reader would, and open the row's keys again if they folded.
+      if (await yt.page.locator(WINDOW).isVisible()) {
+        await pressJ(yt.page);
+        await yt.page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
+      }
+      const ytRow = await openRow(yt.page, 'youtube');
       assert.ok(ytRow !== null, 'a YouTube row');
       const startedAt = Date.now();
-      await ytRow.locator('[data-download-key]').click();
+      await ytRow.locator('[data-download-key]').click({ timeout: 10_000 }).catch(async (error) => {
+        await yt.page.screenshot({ path: join(SHOTS, `j-${choice}-key.png`) }).catch(() => undefined);
+        throw new Error(String(error.message).replace(/\u001b\[[0-9;]*m/g, '').split('\n').slice(0, 8).join(' | '));
+      });
       const offered = await ytRow.locator('[data-download-choice]').evaluateAll((keys) => keys.map((key) => key.getAttribute('data-download-choice')));
       assert.deepEqual(offered, ['video', 'audio', 'mp3'], 'VIDEO, AUDIO and MP3 offered');
       const download = yt.page.waitForEvent('download', { timeout: 600_000 });
@@ -449,7 +458,8 @@ async function runChromium(browser) {
       assert.ok(seen.key.size > 0 && [...seen.key].every((one) => words.test(one)), `the key said the job's words: ${[...seen.key].join(' / ')}`);
       assert.ok(seen.line.size > 0 && [...seen.line].every((one) => words.test(one)), `the line said them too: ${[...seen.line].join(' / ')}`);
       assert.ok(seen.bar, 'the line had its bar while it was made');
-      assert.ok([...seen.line].some((one) => /FETCHING FROM YOUTUBE \d+%/.test(one)), 'and how far it had got');
+      // The film's sound alone (about 1 MB) arrives inside one second's ask; its picture is big enough to be seen going.
+      if (choice === 'video') assert.ok([...seen.line].some((one) => /FETCHING FROM YOUTUBE \d+%/.test(one)), `and how far it had got (${[...seen.line].join(' / ')})`);
       const path = await file.path();
       const probe = JSON.parse(execSync(`"${FFPROBE}" -v error -show_entries format=duration:stream=codec_type,codec_name -of json "${path}"`, { encoding: 'utf8' }));
       const codecs = (type) => probe.streams.filter((one) => one.codec_type === type).map((one) => one.codec_name);
