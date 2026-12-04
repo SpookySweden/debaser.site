@@ -365,8 +365,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (2026-12-04, cf0bc1ee): TIME's RUNES IN THE STATS offers your own pages really taken in the games read (REAL, the
   most taken first with how often, none counted until pressed), the same marked layer and ON/OFF as BUILD, Gathering
   Storm by the timeline's minute; the shards come in the light ask TIME already makes (`statShards`). Other players'
-  pages in a past game are not whole on U.GG (keystone and second path only), so TIME offers only your own. Next:
-  part C (LIVE), then 15, and 12 last.
+  pages in a past game are not whole on U.GG (keystone and second path only), so TIME offers only your own. R1201-38 part C is live
+  (2026-12-04, ad991c94): picking a player on LIVE shows THEIR RUNES (YOUR RUNES for you): the keystone and both paths
+  REAL from the game, the rest ASSUMED and each line saying from where: OP.GG's most-played page for that champion and
+  lane against its lane opponent (the matchup guide the panel already asks for: no new ask), used only where it fits
+  the real keystone and second path, else the usual choice kept by hand (17 keystones, 5 paths, checked against Riot's
+  rows by `Temp/leaguebot-20-rune-patch-live.cjs`); a rune not on Riot's rows says NOT KNOWN. Capture cannot reach
+  LIVE's champion panel: the drive's picture (step 4a2) stands in. Next: 15, and 12 last.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
