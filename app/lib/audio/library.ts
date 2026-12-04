@@ -49,6 +49,11 @@ export type PlaylistItem = {
    * address and title, or a video link. A list made by hand has none; a video has no track on any shelf.
    */
   link?: WatchLink;
+  /**
+   * An imported song's original, as the other platform listed it (SPEC-downloads-playlists.md part 3, step 4: "the
+   * original's title and artist kept beside it"), so the IMPORT window can re-open the playlist and re-pick.
+   */
+  from?: { title: string; artist: string };
 };
 
 /** Longest a playlist name may be, shared by the form and the store. */
