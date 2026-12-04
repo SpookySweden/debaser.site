@@ -43,7 +43,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-kino-sources.md` | KINO: where else a title can be watched | 2230 |
 | `SPEC-live-streams.md` | live streams from Twitch and YouTube in MEDIA and in rooms | 5106 |
 | `SPEC-media-catalogue.md` | the media catalogue (`/media`) | 2455 |
-| `SPEC-media-feed-v2.md` | MEDIA's default feed, version 2: a real ranking (FEEDALGO, 2026-11-17) | 4867 |
+| `SPEC-media-feed-v2.md` | MEDIA's default feed, version 2: a real ranking (FEEDALGO, 2026-11-17) | 5812 |
 | `SPEC-media-feed.md` | MEDIA's default feed (Luke's second list, 2026-11-16) | 5761 |
 | `SPEC-media-picks.md` | MEDIA picks (Luke, 2026-11-04) | 1471 |
 | `SPEC-media-servers.md` | media servers in WEB (/web) | 1912 |
@@ -130,7 +130,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
-| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 21708 |
+| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 23446 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
@@ -143,7 +143,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 14650 |
+| `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 14769 |
 | `SPEC-leaguebot-live-champs.md` | LEAGUEBOT LIVE, pick any champion (2026-11-22) | 3319 |
 | `SPEC-leaguebot-timescale.md` | LEAGUEBOT TIME, a scale of game time, then a friendlier LEAGUEBOT (card R1130-31; 2026-11-30) | 5473 |
 | `SPEC-leaguebot.md` | LEAGUEBOT (League of Legends stats, scouting and advice; 2026-11-17) | 3498 |
@@ -155,11 +155,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 18262 |
+| `docs/STATE.md` | State of the site (the one current picture) | 18589 |
 | `docs/commands.md` | Commands | 4303 |
 | `docs/decisions.md` | Luke's standing decisions | 4404 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 13585 |
+| `docs/sessions.md` | How sessions are run | 13699 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -174,6 +174,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 6784 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 5001 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
+| `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 2614 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
 | `docs/phone.md` | The phone layout (`/m`) | 12140 |
