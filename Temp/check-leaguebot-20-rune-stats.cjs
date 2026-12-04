@@ -72,7 +72,13 @@ const sum = (rows, key) => Math.round(rows.filter((r) => r.key === key).reduce((
   assert.ok(counted >= 40, `about 45 runes with a number (Luke's "Every rune that can be a number"): ${counted}`);
   for (const row of SHARD_ROWS) for (const shard of row) assert.ok(numbers.SHARD_NUMBERS.has(shard.id), `shard ${shard.id} has a number line`);
   assert.equal(numbers.RUNE_NUMBERS_PATCH, '16.23.1');
-  ok(`A. the table: ${ids.length} runes, ${counted} with a number, every shard; patch ${numbers.RUNE_NUMBERS_PATCH} written on it`);
+  // The shards brought from 14.10 to the table's patch by Riot's official patch notes 14.11 to 26.23 (the
+  // coordinator's ruling, 2026-12-04): the only Summoner's Rift shard changes were in 25.22, Movement Speed 2% to 2.5%
+  // and Tenacity and Slow Resist 10% to 15%.
+  assert.equal(numbers.SHARD_NUMBERS_PATCH, numbers.RUNE_NUMBERS_PATCH, 'the shards are on the same patch as the runes, so the patch script covers both');
+  assert.deepEqual(numbers.SHARD_NUMBERS.get(5010).gives[0].amount, { flat: 2.5 }, 'Movement Speed shard: 2.5% since 25.22');
+  assert.match(numbers.SHARD_NUMBERS.get(5013).listed, /^15% tenacity and 15% slow resist$/, 'Tenacity shard: 15% since 25.22');
+  ok(`A. the table: ${ids.length} runes, ${counted} with a number, every shard; patch ${numbers.RUNE_NUMBERS_PATCH} written on it, shards on it too`);
 }
 
 // --- B. OFF is the panel without runes; counted moves it by the marked amounts ---

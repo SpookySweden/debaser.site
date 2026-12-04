@@ -773,7 +773,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                   </p>
                 ) : null}
                 <p className="text-label text-ink" data-build-rune-patch>
-                  RUNE NUMBERS READ FROM RIOT&apos;S OWN TEXT FOR PATCH {RUNE_NUMBERS_PATCH}; SHARD NUMBERS AS SET OUT IN {SHARD_NUMBERS_PATCH}.
+                  RUNE NUMBERS READ FROM RIOT&apos;S OWN TEXT FOR PATCH {RUNE_NUMBERS_PATCH}; SHARD NUMBERS FROM RIOT&apos;S PATCH NOTES UP TO THE SAME PATCH ({SHARD_NUMBERS_PATCH}).
                   {data.patch !== RUNE_NUMBERS_PATCH ? ` RIOT IS NOW ON ${data.patch}, SO A FEW MAY HAVE MOVED.` : ''}
                 </p>
               </div>

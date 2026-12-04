@@ -11,10 +11,8 @@
  * A rune on Riot's list with no line at all is NOT COUNTED too, and the check names it.
  *
  * The stat shards are not in Data Dragon: their numbers are kept by hand beside their names (`SHARD_NUMBERS`), with the
- * patch they were last set out in (`SHARDS_PATCH`). Pure data: no fetching, no React.
+ * table's patch, brought there from Riot's patch notes (see `SHARD_NUMBERS`). Pure data: no fetching, no React.
  */
-
-import { SHARDS_PATCH } from './rune-page';
 
 export const RUNE_NUMBERS_PATCH = '16.23.1';
 
@@ -210,16 +208,22 @@ export const RUNE_NUMBERS: readonly RuneLine[] = [
   },
 ];
 
-/** The stat shards, by id (the ids Riot uses, as `SHARD_ROWS` names them), set out in `SHARDS_PATCH`. */
+/**
+ * The stat shards, by id (the ids Riot uses, as `SHARD_ROWS` names them). Data Dragon does not carry them, so their
+ * numbers were set out in `SHARDS_PATCH` (14.10) and brought to this table's patch by reading Riot's official patch
+ * notes 14.11 to 26.23 (Data Dragon's 16.23) by hand, 2026-12-04 (the coordinator's ruling; Community Dragon stays
+ * unread). The only Summoner's Rift shard changes in them: 25.22, Movement Speed 2% to 2.5% and Tenacity and Slow
+ * Resist 10% to 15%. Read each new patch's notes when `RUNE_NUMBERS_PATCH` moves.
+ */
 export const SHARD_NUMBERS: ReadonlyMap<number, Omit<RuneLine, 'id'>> = new Map<number, Omit<RuneLine, 'id'>>([
   [5008, { name: 'Adaptive Force', gives: [{ stat: 'adaptive', amount: flat(9) }] }],
   [5005, { name: 'Attack Speed', gives: [{ stat: 'asPct', amount: flat(10) }] }],
   [5007, { name: 'Ability Haste', gives: [{ stat: 'haste', amount: flat(8) }] }],
-  [5010, { name: 'Move Speed', gives: [{ stat: 'msPct', amount: flat(2) }] }],
+  [5010, { name: 'Move Speed', gives: [{ stat: 'msPct', amount: flat(2.5) }] }],
   [5001, { name: 'Health Scaling', gives: [{ stat: 'hp', amount: byLevel(10, 180) }] }],
   [5011, { name: 'Health', gives: [{ stat: 'hp', amount: flat(65) }] }],
   [5013, { name: 'Tenacity and Slow Resist', listed: '15% tenacity and 15% slow resist' }],
 ]);
-export const SHARD_NUMBERS_PATCH = SHARDS_PATCH;
+export const SHARD_NUMBERS_PATCH = RUNE_NUMBERS_PATCH;
 
 export const RUNE_LINES: ReadonlyMap<number, RuneLine> = new Map(RUNE_NUMBERS.map((line) => [line.id, line]));

@@ -1156,6 +1156,7 @@ async function drive() {
     await page.keyboard.press('Enter');
     const shards = (await runeRows()).filter((row) => / · ADAPTIVE FORCE SHARD$/.test(row));
     check((await page.locator('[data-build-runes-counted]').count()) === 1 && /RUNES COUNTED/.test(await oneLine('[data-build-panel-note]')) && /\*/.test(await panelText()) && shards.length === 2, `Enter counts it: the note says so, the rows it moved are marked *, each amount names its rune ("${shards[0] ?? ''}")`);
+    check(/SHARD NUMBERS FROM RIOT’?'?S PATCH NOTES UP TO THE SAME PATCH \(16\.23\.1\)/.test(await oneLine('[data-build-rune-patch]')), `the shards are on the runes' patch, from Riot's patch notes: "${await oneLine('[data-build-rune-patch]')}"`);
     check((await conquerorSaid()) === 'CONQUEROR STACKS 0 OF 12' && /RUNES COUNTED: ON/.test(await oneLine('[data-build-runes-on]')), `a stack rune begins at NONE: "${await conquerorSaid()}"`);
     check((await tabTo(page, '[data-build-rune-more="8010"]', 20)) > 0, 'Tab reaches Conqueror’s [ + ]');
     for (let i = 0; i < 3; i += 1) await page.keyboard.press('Enter');

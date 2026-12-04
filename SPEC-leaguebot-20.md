@@ -591,9 +591,13 @@ the four conditions above, with the hand-kept common choice as its fallback.
   game minute), the rest are listed (damage, healing, gold) or NOT COUNTED with the reason ("Riot's text gives no
   number this patch" for two). A rune on a saved page that the table lacks says "not in the table yet"; one Riot has
   removed says "no longer in the game this patch".
-- The shards' numbers (`SHARD_NUMBERS`) are as set out in 14.10, the patch the shard list was last set out in: Data
-  Dragon does not list shards, and Community Dragon stays unread as data (the coordinator's ruling). The page says so
-  in words under the rows; the staleness script leaves the shards out.
+- The shards' numbers (`SHARD_NUMBERS`): Data Dragon does not list shards, and Community Dragon stays unread as data.
+  Part A shipped them as set out in 14.10; on 2026-12-04 (the coordinator's ruling, taking the recommended default)
+  they were brought to the table's patch by reading Riot's official patch notes 14.11 to 26.23 by hand. The only
+  Summoner's Rift shard changes: 25.22, Movement Speed 2% to 2.5% and Tenacity and Slow Resist 10% to 15% (Arena's
+  stat anvils, skin shards and the shard transfer service are other things). The page now says "SHARD NUMBERS FROM
+  RIOT'S PATCH NOTES UP TO THE SAME PATCH", `SHARD_NUMBERS_PATCH` is the table's patch, so the staleness script
+  covers the shards too: when it fails, read that patch's notes for the shards as well.
 - What it looks like is as written above, with one change: the amounts are not a column in the panel but a marked list
   right under it ("+22.3 AD · CONQUEROR"), and each stat the runes moved carries `*` in the panel. Adaptive Force goes
   to AP (1 each) or AD (0.6 each) by the items, a tie going to the champion's lean. Percent health, armour and magic
