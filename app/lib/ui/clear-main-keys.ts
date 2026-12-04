@@ -98,8 +98,11 @@ export function clearMainKeys(id: string, highest?: number): void {
   if (live === undefined || !live.open || live.restore !== null) return;
 
   const { viewport, top: layoutTop } = windowLayoutState();
-  const top = Math.max(layoutTop, highest ?? layoutTop);
-  const bottom = Math.max(top + live.rect.h, Math.min(viewport.h, floor()));
-  const place = clearPlace(live.rect, mainKeyBoxes(), { left: 0, top, right: viewport.w, bottom });
+  const keys = mainKeyBoxes();
+  const within = (top: number) =>
+    clearPlace(live.rect, keys, { left: 0, top, right: viewport.w, bottom: Math.max(top + live.rect.h, Math.min(viewport.h, floor())) });
+  // Never above where the window stands now either, so it is always inside the area searched. With nowhere free below
+  // `highest`, the whole screen is searched as before: covering a key is worse than riding up.
+  const place = highest === undefined ? within(layoutTop) : (within(Math.max(layoutTop, Math.min(highest, live.rect.y))) ?? within(layoutTop));
   if (place !== null) setWindowRect(id, place);
 }
