@@ -266,6 +266,8 @@ async function run(browser) {
   pass('a name with the same address as one already used (late-night!) is refused; SAVE PLAYLIST puts HARBOUR PICKS on the shelf, PRIVATE, with RE-PICK, holding the picked versions in order');
 
   // h. RE-PICK, then START OVER.
+  // The open window sits over the shelf: put it away first, as a person would.
+  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST', exact: true }).click();
   await made.locator('[data-playlist-repick]').click();
   await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
   assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song'], 'RE-PICK opens its songs');
@@ -297,6 +299,8 @@ async function run(browser) {
   assert.equal(await shelf.locator('[data-playlist="Harbour Picks"]').count(), 1, 'still one HARBOUR PICKS');
   pass('FIND OTHER VERSIONS finds others and keeps the pick; SAVE while a song is still being looked for keeps the draft (STILL LOOKING FOR 1), and a second SAVE adds it to the same playlist');
   // START OVER, on a re-pick again.
+  // The open window sits over the shelf: put it away first, as a person would.
+  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST', exact: true }).click();
   await made.locator('[data-playlist-repick]').click();
   await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
   const startOver = window.locator('[data-import-start-over]');
