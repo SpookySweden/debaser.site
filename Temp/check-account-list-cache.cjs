@@ -96,7 +96,12 @@ const ok = (what) => { passed += 1; console.log(`  ok  ${what}`); };
   assert.notEqual(lists[0], lists[1], 'each caller its own copy');
   lists[0].reverse();
   assert.equal(lists[1][0].displayName, 'AMY', 'one caller re-ordering its copy changes nobody else');
-  ok('three callers at once: one account_list read, a copy each');
+  lists[2][0].displayName = 'CHANGED';
+  assert.equal(lists[1][0].displayName, 'AMY', 'one caller changing an account in its copy changes nobody else');
+  const again = await auth.listAccounts();
+  assert.equal(reads(), 1, 'a later caller is handed the held answer');
+  assert.equal(again[0].displayName, 'AMY', 'and the held answer was not changed by a caller (free-model review, 2026-12-04)');
+  ok('three callers at once: one account_list read, a copy each (of the list and of every account)');
 
   // 2.
   shift += 20_000;

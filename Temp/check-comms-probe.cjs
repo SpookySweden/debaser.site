@@ -12,7 +12,8 @@
  *      no probe either (the read already answered);
  *   2. the group schema MISSING: the threads are still listed (readThreads' own fallback to the pair-only read), the
  *      channel does not listen to comms_members, no probe read; making a group says GROUPS_NEED_MIGRATION, writing nothing;
- *   3. a channel with no thread read to wait for probes after GROUPS_PROBE_AFTER_MS (the old behaviour, late).
+ *   3. a channel with no thread read to wait for probes after GROUPS_PROBE_AFTER_MS (the old behaviour, late);
+ *   4. a store closed within that wait asks no late probe and opens no channel.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -140,6 +141,19 @@ const ok = (what) => { passed += 1; console.log(`  ok  ${what}`); };
     assert.ok(listened.includes('comms_members'));
     stop();
     ok(`no thread read: the channel probes after ${mod.GROUPS_PROBE_AFTER_MS} ms`);
+  }
+
+  // 4. Closed before the late probe: nothing is asked for a channel that will not open (free-model review, 2026-12-04).
+  {
+    missing = false; reads = []; listened = [];
+    const { mod, store } = freshStore();
+    const stop = store.subscribe(() => undefined);
+    await sleep(100);
+    stop();
+    await sleep(mod.GROUPS_PROBE_AFTER_MS + 200);
+    assert.equal(probes(), 0, `no probe once nothing listens (reads: ${JSON.stringify(reads)})`);
+    assert.equal(listened.length, 0, 'and no channel opened');
+    ok('closed within the wait: no late probe and no channel');
   }
 
   console.log(`comms probe checks passed (${passed})`);

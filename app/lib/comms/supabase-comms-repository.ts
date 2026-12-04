@@ -269,13 +269,13 @@ class SupabaseCommsRepository implements CommsRepository {
    * Whether the channel should also listen to the membership table. The page's first thread read answers it for free
    * (the group-aware read either works or is refused for the missing schema), so the channel waits for that read rather
    * than probing with two reads of its own at page load (R1130-53). Only if no read has answered within
-   * GROUPS_PROBE_AFTER_MS does it probe.
+   * GROUPS_PROBE_AFTER_MS does it probe, and not at all if nothing listens any more by then (the channel will not open).
    */
   private groupsForChannel(): Promise<boolean> {
     if (this.groups !== null) return Promise.resolve(this.groups);
 
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), GROUPS_PROBE_AFTER_MS));
-    return Promise.race([this.groupsKnown, late]).then((known) => known ?? this.groupsSupported());
+    return Promise.race([this.groupsKnown, late]).then((known) => known ?? (listeners.size === 0 ? false : this.groupsSupported()));
   }
 
   /**

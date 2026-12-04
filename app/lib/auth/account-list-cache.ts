@@ -19,9 +19,9 @@ let held: Held | null = null;
 /**
  * The account list for `who` (the signed-in account's id, or null): the held answer when it is theirs and fresh,
  * otherwise `read()`, shared with anybody asking while it runs. A refused read is not kept. Each caller gets its own copy
- * of the list, so one caller sorting it changes nobody else's.
+ * of the list and of each account in it, so one caller sorting the list or changing an account changes nobody else's.
  */
-export function sharedAccountList<T>(who: string | null, read: () => Promise<T[]>, now: number = Date.now()): Promise<T[]> {
+export function sharedAccountList<T extends object>(who: string | null, read: () => Promise<T[]>, now: number = Date.now()): Promise<T[]> {
   if (held === null || held.who !== who || now - held.at >= ACCOUNT_LIST_KEEP_MS) {
     const mine: Held = { who, at: now, answer: Promise.resolve().then(read) };
     held = mine;
@@ -30,7 +30,7 @@ export function sharedAccountList<T>(who: string | null, read: () => Promise<T[]
     });
   }
 
-  return (held.answer as Promise<T[]>).then((list) => list.slice());
+  return (held.answer as Promise<T[]>).then((list) => list.map((account) => ({ ...account })));
 }
 
 /** Drops the held answer: the next caller reads again. */
