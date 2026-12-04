@@ -138,8 +138,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   and Ctrl+J opens and shuts it from anywhere (taken from the browser; signed out it is left to the browser). The window
   lists what came down through the site in this browser, newest first (500 kept, KEPT per account, cleared on sign-out):
   the title (opens it on MEDIA), where from, as what, when, SENT or FAILED with the reason, and FETCH AGAIN, ×, CLEAR ALL
-  (asks first; only the list, never the files). It opens over the side panel as HISTORY's does, covering its own key (a
-  FRONTEND card for later). Proof: `drive-downloads` 13/13 (Chromium and Firefox 161), `check-downloads-log` (28, 11
+  (asks first; only the list, never the files). Like MUSIC, QUEUE and HISTORY it opens to the left of the side panel with
+  its key in sight (R1204-04, live 3427828f, 2026-12-04: `app/lib/ui/beside-panel.ts`, the DESK's pattern; a window
+  dragged by hand stays put; `drive-shelf-windows` 24/0, red on the old code). Proof: `drive-downloads` 13/13 (Chromium and Firefox 161), `check-downloads-log` (28, 11
   mutants red), `check-downloads-render` (3 mutants red), b5 red with `--mutant noaddress`. A sign-out without a reload
   emptying the list is reasoned from the code, not driven. Next: push 3, YouTube, Vimeo and Twitch through the tools
   (installs on the coordinator's word); LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now").
