@@ -96,7 +96,7 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
       </button>
       {choosing && plan.kind === 'file'
         ? plan.choices.map((choice) => (
-            <button key={choice} type="button" onClick={() => void start(choice)} className={PLATE} data-download-choice={choice}>
+            <button key={choice} type="button" onClick={() => void start(choice)} className={PLATE} data-download-choice={choice} {...explain(`Saves it as ${CHOICE_WORDS[choice].toLowerCase()}: the platform's own file, through the site.`, "Pick the one you want; your browser's own download bar shows how far it has got.")}>
               {`[ ${CHOICE_WORDS[choice]} ]`}
             </button>
           ))
