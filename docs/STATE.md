@@ -159,8 +159,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the browser saves it through the same one-use ticket. Limits: 2 jobs per account, 3 on the server, the folder capped
   at 20 GB, a finished file kept 30 minutes and deleted once fetched; another tab hears it was handed over. Proof:
   `check-download-jobs` (89, 13 mutants red), `drive-downloads` a-j with the real tools on a CC BY film (tmp empty
-  after); live, `/api/web/download/jobs` answers 401 signed out. Not yet: the percentage on the side panel's key
-  (FRONTEND's file, carded). LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now"). Next: R1201-42/43,
+  after); live, `/api/web/download/jobs` answers 401 signed out. The side panel's [ ⤓ DOWNLOADS ] key shows how far
+  it has got with the window shut (R1204-14, live f2e9f681, 2026-12-04): "42%", "…" before the server knows, "2 · 30%"
+  for two (the slowest); gone when the job ends (`check-download-badge`, 5 mutants red; `drive-download-badge` 13/0).
+  LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now"). Next: R1201-42/43,
   the playlist store and import.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
