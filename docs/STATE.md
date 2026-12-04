@@ -41,6 +41,12 @@ working sessions' status notes.
   Since 2026-12-01 03:00Z (R1201-01) a job holding SERVER's turn lends it to the queue while its speed step waits for a
   worker and takes it back first in line; the lane's tests: `I:\DEBASER\sessions\tools\lane-tests\`. The night shift's
   first real run (R1201-02, 2026-12-01 on the PC): 301 of 302, only the on-purpose red `check-hidden-accounts`.
+  The filler (which runs the night shift) loads its code only when it starts (SERVER's sign-in), so the 12-02 and 12-03
+  night stamps said commit "". Since 562315f3 (R1204-18), a stamp whose log names no commit takes the commit the night
+  asked for; it takes effect at the filler's next start. The night shift runs only on the PC, never on SERVER: a hot card
+  (over 80 °C, or over 60 °C with the fan at 0%) means no run that night. 2026-12-04 17:27Z: a daytime full run of
+  562315f3 passed 368/369 (only the known red). The day stamp was written by hand on the coordinator's word, because main
+  moved mid-run (R1204-20 fixes that in heavy-step).
   Since 2026-12-01 05:55Z (R1201-04) a plain `checks:changed` goes whole to the gaming PC when SERVER's queue is deep and
   nothing it picks needs SERVER itself; database checks there hold a lock that SERVER's checks give their turn back for.
   Since 10:16Z (bf41cd28) check-screens no longer keeps it on SERVER, and a worker's run gets SERVER's newest night stamp
