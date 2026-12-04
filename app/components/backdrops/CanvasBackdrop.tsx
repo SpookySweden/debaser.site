@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
+import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { backdropThread } from '../../lib/backdrops/threads';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
@@ -238,7 +239,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       held = true;
       // A star held and dragged must not paint a text selection across whatever it passes (STARFIELD's PRESS A STAR).
       if (engine.id === 'starfield' && values.touch !== 'off') document.addEventListener('selectstart', noSelect);
-      if (thread !== null) tell({ type: 'press', x: event.clientX / cell, y: event.clientY / cell });
+      if (thread !== null) tell({ type: 'press', x: event.clientX / cell, y: event.clientY / cell, move: event.shiftKey });
       else if (state !== null) engine.press?.(state, event.clientX / cell, event.clientY / cell, sized(), env, event.shiftKey);
     };
     const release = () => {
@@ -422,6 +423,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           pointer: env.pointer,
           trail: env.trail,
           meters,
+          // STARFIELDPLUS's MUSIC, read off the page's sound graph here (only while the knob is up, as the engine reads it).
+          loud: universe && Number(values.music) > 0 ? loudness.current() : undefined,
         });
         sent = { values, palette, ground, solids: env.solids };
         env.trail = undefined;

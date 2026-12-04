@@ -1,4 +1,6 @@
 import { fluidEngine } from './fluid/sim';
+import { loudness } from './starfieldplus/music';
+import { starfieldplusEngine } from './starfieldplus/sim';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
 
@@ -9,7 +11,10 @@ import type { Values } from './knobs';
  * this moves the world on, colours it and draws it straight onto the page's canvas (handed over as an OffscreenCanvas), so a
  * dragged window never waits for the water. The engine is the very same one the page runs where there are no workers.
  *
- * Only FLUID runs here: it is the one background heavy enough to need it (60% of the page's time on a 3440-wide screen).
+ * FLUID runs here: it is the one background heavy enough to need it (60% of the page's time on a 3440-wide screen).
+ * STARFIELDPLUS can too (STARFIELD DESCENT push 2, SPEC-starfield-descent.md; Luke, 2026-12-04: "Move all to a worker first"):
+ * the page sends what only a page can read (its sound graph's loudness for MUSIC, SHIFT with a press) and the engine is told
+ * the theme's ground as the page tells it (`Temp/check-starfieldplus-worker.cjs` holds every picture the page's, dot for dot).
  */
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
@@ -25,14 +30,19 @@ export type ToBackdropThread =
       pointer: EngineEnv['pointer'];
       trail?: readonly { x: number; y: number }[];
       meters: boolean;
+      /** STARFIELDPLUS's MUSIC: the page's reading of the sound graph (a thread has no page to read it from); kept until the next. */
+      loud?: number | null;
     }
   | { type: 'action'; name: string }
-  | { type: 'press'; x: number; y: number };
+  | { type: 'press'; x: number; y: number; move?: boolean };
 
 /** What comes back: a step drawn (with the meters when they were asked for), or that the thread could not go on. */
 export type FromBackdropThread = { type: 'drawn'; meters: Reading[] | null } | { type: 'failed'; message: string };
 
-const ENGINES: Readonly<Record<string, Engine<unknown>>> = { fluid: fluidEngine as Engine<unknown> };
+const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
+  fluid: fluidEngine as Engine<unknown>,
+  starfieldplus: starfieldplusEngine as Engine<unknown>,
+};
 
 let engine: Engine<unknown> | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
@@ -44,12 +54,18 @@ let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.rando
 let values: Values = {};
 let palette: Palette = {};
 let ground = 0;
+let loud: number | null = null;
+// MUSIC reads the song's loudness here from what the page last sent (`./starfieldplus/music.ts` reads the page's sound graph).
+loudness.current = () => loud;
 
 const say = (message: FromBackdropThread) => self.postMessage(message);
 
 /** The same picture the page paints: the engine's colours, and the empty background in the theme's ground. */
 function draw(): void {
   if (engine === null || context === null || image === null || state === null) return;
+  // The ground the empty cells get, for a background whose faintest light must stand off it (STARFIELDPLUS's far stages), as
+  // the page tells its engine.
+  env.ground = ground;
   engine.render(state, values, pixels, palette, env);
   if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
   context.putImageData(image, 0, 0);
@@ -81,6 +97,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.values !== undefined) values = message.values;
       if (message.palette !== undefined) palette = message.palette;
       if (message.ground !== undefined) ground = message.ground;
+      if (message.loud !== undefined) loud = message.loud;
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
@@ -92,7 +109,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       draw();
       say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null });
     } else if (message.type === 'action') engine.action?.(state, message.name, values, env);
-    else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env);
+    else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env, message.move === true);
   } catch (failure) {
     say({ type: 'failed', message: failure instanceof Error ? failure.message : String(failure) });
   }
