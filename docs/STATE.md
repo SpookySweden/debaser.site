@@ -120,8 +120,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
   public ones, read-only; signed out, they show with [ LOG IN ] TO PLAY THESE. Guest accounts see no playlists, even public
   ones ("guests stay out"). af81ba88 (the shelf keeps whose lists it read) is a defensive guard, not proved red: Next
-  remounts the page per profile address, so the stale list can't show through the site. Next: the DOWNLOAD key on MEDIA
-  rows (push 2), waiting on the coordinator's reply.
+  remounts the page per profile address, so the stale list can't show through the site.
+  DOWNLOAD (push 2a) is live (dfa22cb3, 2026-12-04). Signed in, a MEDIA row's opened area has [ DOWNLOAD ] beside
+  LETTER│PLAYLIST. Archive, Commons, Openverse, podcast, LibriVox, PeerTube and book files pass through the server
+  (`/api/web/download`, kept nowhere) to the browser's own download. An audiobook in chapters comes down as its Archive zip.
+  YouTube, Vimeo and Twitch say they come with the tools (push 3). A press gets a one-use ticket (2 minutes, only with the
+  short claim cookie its press left; on /privacy). Limits: 2 at a time per account, 6 on the server, 4 GB and 60 minutes
+  each. Every hop is held to the platform's hosts, and every socket to public addresses as it is dialled (no SSRF into
+  SERVER's network). Proof: `check-web-download` (169), 24 mutants red, `drive-web-download`. Next: 2b (the DOWNLOADS
+  window, Ctrl+J, the side-bar key), its four FRONTEND files and THE DOCK's layout line being cleared.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
