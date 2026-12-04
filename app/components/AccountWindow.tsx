@@ -178,6 +178,8 @@ function GuestCard({ onLogIn }: { onLogIn: (event: MouseEvent<HTMLAnchorElement>
 function SignedIn({ user, tier }: { user: AccountUser; tier: AccountTier }) {
   const { signOut } = useAuth();
   const [leaving, setLeaving] = useState(false);
+  // Here, not in the big column, so the editor (and what is typed in it) stays open if the window changes size under it.
+  const [customising, setCustomising] = useState(false);
   const wider = tier !== 'small';
   const big = tier === 'big';
 
@@ -205,7 +207,15 @@ function SignedIn({ user, tier }: { user: AccountUser; tier: AccountTier }) {
     </div>
   );
 
-  if (!wider) return <div className="flex min-h-0 flex-1">{card}</div>;
+  const editor = customising ? <ProfileCustomiserWindow userId={user.id} onClose={() => setCustomising(false)} /> : null;
+
+  if (!wider)
+    return (
+      <div className="flex min-h-0 flex-1">
+        {card}
+        {editor}
+      </div>
+    );
 
   return (
     <div className="flex min-h-0 flex-1 gap-3">
@@ -215,9 +225,10 @@ function SignedIn({ user, tier }: { user: AccountUser; tier: AccountTier }) {
       </div>
       {big ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-account-window-column="page">
-          <AccountPage user={user} />
+          <AccountPage user={user} onCustomise={() => setCustomising(true)} />
         </div>
       ) : null}
+      {editor}
     </div>
   );
 }
@@ -287,15 +298,14 @@ function Settings() {
  * the PRIVACY switches. Left on the page (OPEN IN OS): EDIT ACCOUNT's name, email and password, the Google link, the danger
  * zone, and the PRIVACY tab's history, thumbs and tab lists.
  */
-function AccountPage({ user }: { user: AccountUser }) {
+function AccountPage({ user, onCustomise }: { user: AccountUser; onCustomise: () => void }) {
   const forum = useForum();
   const { profile } = usePublicProfile(user.id);
-  const [customising, setCustomising] = useState(false);
   return (
     <>
       <Part title="PUBLIC PROFILE" mark="profile">
         <div className="flex flex-wrap items-center gap-1 px-1">
-          <button type="button" onClick={() => setCustomising(true)} aria-haspopup="dialog" className={PLATE_MAIN} data-account-window-edit-profile {...explain('Opens the profile editor: your picture, track, name, bio, name colour, tags, character and privacy.', 'Changes are kept when you press SAVE or file a version; it asks before closing on unsaved work.')}>
+          <button type="button" onClick={onCustomise} aria-haspopup="dialog" className={PLATE_MAIN} data-account-window-edit-profile {...explain('Opens the profile editor: your picture, track, name, bio, name colour, tags, character and privacy.', 'Changes are kept when you press SAVE or file a version; it asks before closing on unsaved work.')}>
             [ EDIT PROFILE ]
           </button>
           <Link href={`/profile/${encodeURIComponent(user.id)}`} onClick={() => setSiteHidden(false)} className={PLATE_LINK} {...explain('Goes to your profile page, as other people see it.', 'To check how your picture, track and words look to visitors.')}>
@@ -322,7 +332,6 @@ function AccountPage({ user }: { user: AccountUser }) {
           <PrivacySwitches userId={user.id} />
         </div>
       </Part>
-      {customising ? <ProfileCustomiserWindow userId={user.id} onClose={() => setCustomising(false)} /> : null}
     </>
   );
 }

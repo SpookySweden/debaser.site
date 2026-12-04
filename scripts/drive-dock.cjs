@@ -1205,6 +1205,20 @@ async function accountWindow(browser) {
   const opened = await me.locator('[role="dialog"]').count();
   const reached = await pageOnlyParts(me, 'page');
   check(opened > 0 && reached.length === 0, 'EDIT PROFILE from the window: the editor opens, and none of the four is on the page', `${opened} dialog(s); ${reached.join(', ')}`);
+  // The window changing size under the editor (the screen narrower, so it is no longer big) leaves the editor, and what is
+  // typed in it, where it was: it belongs to the window's account half, not to the big column.
+  await me.setViewportSize({ width: 800, height: 900 });
+  let shrunk = null;
+  for (let i = 0; i < 20; i += 1) {
+    shrunk = await accountWindowNow(me);
+    if (shrunk !== null && shrunk.tier !== 'big') break;
+    await sleep(250);
+  }
+  await sleep(500);
+  const kept = await me.locator('[role="dialog"]').count();
+  check(shrunk !== null && shrunk.tier !== 'big' && kept > 0, 'EDIT PROFILE: the editor stays open when the window drops below big', `${shrunk?.tier} :: ${kept} dialog(s)`);
+  await me.setViewportSize({ width: 1366, height: 900 });
+  await sleep(500);
   await me.keyboard.press('Escape');
   for (let i = 0; i < 20 && (await me.locator('[role="dialog"]').count()) > 0; i += 1) await sleep(250);
   const editorClose = me.locator('[role="dialog"]').getByRole('button', { name: /^Close/ });
