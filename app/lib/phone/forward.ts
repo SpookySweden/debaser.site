@@ -23,6 +23,9 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // GALLERY, STREAMS, ACTIVITY and every window that opens over the board (`?music=1`, `?search=1`, `?arcade=1`...) stay on
   // the desktop board. A shared `/forum#thread-x` keeps its `#` across the 307 and /m/forum opens that post.
   '/forum': `${PHONE_ROOT}/forum`,
+  // COMMS (step 8c): /m/comms is built, the desktop's own console in its narrow mode. Only the plain address is forwarded
+  // (PHONE_QUERY below): COMMS reads no words, so any word is somebody else's (a window's) and stays on the desktop page.
+  '/comms': `${PHONE_ROOT}/comms`,
 };
 
 /**
@@ -44,6 +47,8 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/stream': new Set(['tab']),
   // /forum (step 8a): the board's place (`view`, `tags`, `match`: board-address.ts) and its sort (`sort`, `t`: board-sort.ts).
   '/forum': new Set(['view', 'tags', 'match', 'sort', 't']),
+  // /comms (step 8c): no words at all.
+  '/comms': new Set(),
 };
 
 /**

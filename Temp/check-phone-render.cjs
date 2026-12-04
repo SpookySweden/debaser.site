@@ -41,6 +41,9 @@ stub('./phone-render/components/MusicPlayerProvider.js', {
   useMusicPlayer: () => ({ ...player, toggle: () => undefined, next: () => undefined }),
 });
 stub('./phone-render/components/NotificationsProvider.js', { useNotifications: () => ({ unread }) });
+// The comms line (step 8c) draws nothing until a message arrives, which a server render never sees.
+stub('./phone-render/components/CommsProvider.js', { useComms: () => ({ ready: false, userId: null, threads: [], nameById: new Map(), setActiveThreadId: () => undefined }) });
+stub('./phone-render/lib/comms/repository.js', { getCommsRepository: () => ({ subscribe: () => () => undefined }) });
 stub('./phone-render/components/PrivacySwitches.js', {
   default: () => el('div', { 'data-switches': 'yes' }),
   PRIVACY_SWITCHES,

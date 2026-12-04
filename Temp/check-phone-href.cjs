@@ -59,7 +59,9 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/'), '/m');
   assert.equal(at('/account'), '/m/account');
   assert.equal(at('/users/someone'), null, 'a profile has no phone screen yet');
-  assert.equal(at('/comms'), null, 'COMMS has none yet (8c)');
+  assert.equal(at('/comms'), '/m/comms', 'COMMS (8c)');
+  assert.equal(at('/comms/x'), null, 'only the plain address');
+  assert.equal(at('/comms?music=1'), null, 'and no words');
 });
 check('only this site’s own pages are taken', () => {
   for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {

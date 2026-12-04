@@ -9,6 +9,7 @@ import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
 import { useOptionalAuth } from '../AuthProvider';
 import { useNotifications } from '../NotificationsProvider';
 import MiniPlayer from './MiniPlayer';
+import PhoneCommsBanner from './PhoneCommsBanner';
 import PhonePrivacyFirstLook from './PhonePrivacyFirstLook';
 import PhoneShellHookups from './PhoneShellHookups';
 import PhoneVideoDock from './PhoneVideoDock';
@@ -102,6 +103,7 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
           </Link>
         </span>
       </header>
+      <PhoneCommsBanner />
       <div className="phone-body">{children}</div>
       <footer ref={foot} className="phone-foot">
         <PhoneVideoDock />

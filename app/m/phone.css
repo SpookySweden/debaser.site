@@ -98,6 +98,13 @@
   min-height: var(--spacing-tap);
 }
 
+/* COMMS (step 8c): [ <- LIST ] over the open conversation, a thumb's height like the rest. */
+.phone-comms .title-line button.key {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* DESKTOP (R1201-18): a small word key, as wide as its word, before who is signed in. */
 .phone-top-desktop {
   display: inline-flex;
@@ -975,4 +982,32 @@ a.phone-choice {
 .phone-forum-more {
   width: 100%;
   margin-top: calc(var(--spacing) * 3);
+}
+
+/* COMMS (step 8c): a message arriving elsewhere on /m shows one line just under the top line, over the screen. */
+.phone-comms-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--top-bar, 0px);
+  z-index: var(--z-index-menu);
+  display: flex;
+  align-items: stretch;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border-bottom: var(--border-width-line) solid var(--color-ink);
+}
+
+.phone-comms-banner-open {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--spacing-tap);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--color-ink);
 }

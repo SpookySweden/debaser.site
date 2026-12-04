@@ -327,6 +327,24 @@ router) and tests what it draws, including that every key carries its words for 
 - **Outside links in the app**: a new-tab link to another https site inside the phone links (SEARCH's OUTSIDE group)
   opens in the phone's browser inside DEBASER's app; on a browser it is the plain new-tab link.
 
+## COMMS (step 8c, `/m/comms`)
+- **COMMS** (`PhoneComms.tsx`): the desktop's own `CommsConsole` inside the phone links. At phone width it is already
+  one pane at a time: the list of conversations, then the open one with `[ ← LIST ]` (a thumb's height in phone.css) and
+  the reply box (ENTER sends). A phone asking for `/comms` is sent here (`PHONE_FORWARDS`); `/comms/...` and `/comms?<any word>` are not (COMMS reads
+  no words, so a word is a window's and stays on the desktop page).
+- **The comms line** (`PhoneCommsBanner.tsx`, drawn by the phone shell on every /m screen): a message from somebody
+  else that arrives while the reader is elsewhere on /m shows one line under the top line: who (the group's name for a
+  group), and the first 80 characters. A press opens COMMS with that conversation picked; × hides it; it goes by itself
+  after 8 seconds (a newer message starts the clock again; nothing else does). The rule for what is news is the desktop pop-up's (`commsNews` in `app/lib/phone/comms-line.ts` asks
+  `threadsWithNewMessages`): what is stored when the page opens is history, the reader's own words are never news, and
+  on COMMS itself nothing shows. Another account signed in on the same page starts from nothing known: its first
+  snapshot is its history (one message landing at that very moment would be taken as history too). Unlike the desktop pop-up it marks nothing read. The desktop's pop-up window is never
+  drawn on /m.
+- **Known limit**: OPEN picks the conversation, but the console opens on its list (its one-pane choice lives inside
+  `CommsConsole`, a desktop file); the picked conversation is the highlighted row at the top. One more tap opens it.
+- **The mock store and other tabs**: the mock comms store now hears a write by another tab of the same browser (the
+  browser's `storage` event), which is how the drive makes a message arrive.
+
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
 - **Links the app opens** (`PhoneShellHookups.tsx`, in the phone shell): a debaser.site link tapped in another app, or
@@ -455,5 +473,16 @@ whenever the art registry should list them.
   `chrome={false}`), `check-phone-render.cjs` (the bell and ⌕ links, quiet bell, no bell signed out). Not run: a SEARCH
   slot opened from a desktop inside on /m (nothing on /m opens one yet; the bridge's code is read, not driven), and
   the outside-link catch inside the app (no app in a drive).
+- COMMS and the comms line (step 8c, 2026-12-04): `scripts/drive-phone-comms.cjs` 7/7 on a mock dev server (on
+  SERVER): a phone asking for `/comms` lands on `/m/comms` with the list alone; a tap opens the conversation on its own pane;
+  with the keyboard up (390 x 420) the box, scrolled into view as a phone does, is all on screen and uncovered; a sent
+  message is drawn; `[ ← LIST ]` goes back; a message filed from a second tab shows the line on the FORUM (who, the first
+  words cut with …, no desktop pop-up); a press opens COMMS without a page load with that conversation picked; × hides
+  it; on COMMS and on a freshly loaded page no line; no sideways scroll at 390 and 360, keys 44 px (red first:
+  `[ ← LIST ]` 21 px before its phone.css rule), no page errors. Red by hand: with the line drawing nothing, steps 4 to
+  7 fail. Server renders: `check-phone-screens-render.cjs` (the console inside the link catcher, the line's words as
+  text with two explained keys, the news rule `commsNews`), `check-phone-parity.cjs` and `check-phone-href.cjs`
+  (`/comms` forwarded, `/comms/x`, a desktop phone and `?layout=desktop` not). Not run: a group's line (the rule is
+  checked, the drive seeds a dm), the line's 8-second fade (code read, not timed).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

@@ -1,7 +1,7 @@
 /*
- * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH and NOTIFICATIONS screens and the phone's link catcher (SPEC-android-app.md
- * steps 6, 8a and 8b, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS and COMMS screens and the phone's link catcher (SPEC-android-app.md
+ * steps 6, 8a, 8b and 8c, card R1130-71), run from the root:
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -72,6 +72,9 @@ stub(`${OUT}/components/PrivateRecordRow.js`, { default: ({ thread, isOpen }) =>
 let given = [];
 stub(`${OUT}/components/SearchWindow.js`, { SearchBody: (props) => (given.push(['search', props]), el('div', { 'data-desktop-inside': 'search', 'data-initial': props.initial }, el('a', { href: '/forum#thread-x' }, 'A POST'))) });
 stub(`${OUT}/components/NotificationMenu.js`, { default: (props) => (given.push(['bell', props]), el('div', { 'data-desktop-inside': 'bell', 'data-chrome': String(props.chrome) })) });
+stub(`${OUT}/components/CommsConsole.js`, { default: () => el('div', { 'data-desktop-inside': 'comms' }) });
+stub(`${OUT}/components/CommsProvider.js`, { useComms: () => ({ ready: false, userId: null, threads: [], nameById: new Map(), setActiveThreadId: noop }) });
+stub(`${OUT}/lib/comms/repository.js`, { getCommsRepository: () => ({ subscribe: () => noop }) });
 stub(`${OUT}/components/NewPostForm.js`, { default: () => el('form', { 'data-desktop-inside': 'composer' }) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
@@ -82,6 +85,8 @@ const PhoneThread = require('./phone-screens-render/components/phone/forum/Phone
 const PhoneLinks = require('./phone-screens-render/components/phone/PhoneLinks.js').default;
 const PhoneSearch = require('./phone-screens-render/components/phone/PhoneSearch.js').default;
 const PhoneNotifications = require('./phone-screens-render/components/phone/PhoneNotifications.js').default;
+const PhoneComms = require('./phone-screens-render/components/phone/PhoneComms.js').default;
+const { default: PhoneCommsBanner, CommsBannerBody } = require('./phone-screens-render/components/phone/PhoneCommsBanner.js');
 
 /* --- helpers --------------------------------------------------------------------------------------- */
 let failures = 0;
@@ -269,6 +274,46 @@ test("NOTIFICATIONS: the desktop's bell list without its title bar, inside the l
   assert.equal(given.at(-1)[0], 'bell');
   assert.equal(given.at(-1)[1].chrome, false);
   assert.equal(typeof given.at(-1)[1].onClose, 'function');
+});
+
+/* --- COMMS (step 8c) --------------------------------------------------------------------------------- */
+test("COMMS: the desktop's console inside the link catcher, under the screen's title", () => {
+  reset();
+  const html = render(el(PhoneScreen, { title: 'COMMS' }, el(PhoneComms)));
+  assert.match(html, /<h1 class="phone-title">COMMS<\/h1>/);
+  assert.match(html, /<div class="phone-comms" data-phone-links="true"><div data-desktop-inside="comms"><\/div><\/div>/);
+});
+
+test('COMMS line: nothing before a message arrives; the line names who and the words as text, with OPEN and a close key, both explained', () => {
+  reset();
+  assert.equal(render(el(PhoneCommsBanner)), '');
+  const html = render(el(CommsBannerBody, { who: 'OTHER ACCOUNT', words: '<b>hi</b> there', onOpen: noop, onClose: noop }));
+  assert.match(html, /role="status"/);
+  assert.match(html, /<strong>OTHER ACCOUNT<\/strong> <span>&lt;b&gt;hi&lt;\/b&gt; there<\/span>/);
+  assert.equal(count(html, '<button'), 2);
+  assert.equal(count(html, 'data-explain='), 2);
+  assert.match(html, /aria-label="Close"/);
+});
+
+test('COMMS line rule (commsNews): history and own words are not news; a new message from somebody else is, except on COMMS', () => {
+  const { commsNews } = require(`${OUT}/lib/phone/comms-line.js`);
+  const msg = (id, authorId, at) => ({ id, threadId: 't', authorId, authorName: authorId, body: id, createdAt: at });
+  const thread = (messages, participants = ['me', 'you']) => ({ id: 'dm:me|you', participants, kind: 'dm', name: '', ownerId: null, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', messages, readAt: {} });
+  const old = [thread([msg('a', 'you', '2026-12-01T00:01:00Z')])];
+  const unseeded = commsNews(old, 'me', null, false);
+  assert.equal(unseeded.show, null, 'before the seed nothing is news');
+  assert.deepEqual([...unseeded.known], ['a']);
+  assert.equal(commsNews(old, 'me', new Set(['a']), false).show, null, 'history');
+  const mine = [thread([msg('a', 'you', '2026-12-01T00:01:00Z'), msg('b', 'me', '2026-12-01T00:02:00Z')])];
+  assert.equal(commsNews(mine, 'me', new Set(['a']), false).show, null, 'own words');
+  const theirs = [thread([msg('a', 'you', '2026-12-01T00:01:00Z'), msg('c', 'you', '2026-12-01T00:03:00Z')])];
+  const news = commsNews(theirs, 'me', new Set(['a']), false);
+  assert.equal(news.show, 'dm:me|you');
+  assert.deepEqual([...news.known].sort(), ['a', 'c']);
+  const onComms = commsNews(theirs, 'me', new Set(['a']), true);
+  assert.equal(onComms.show, null, 'on COMMS no line');
+  assert.ok(onComms.known.has('c'), 'but it counts as seen');
+  assert.equal(commsNews([thread([msg('c', 'you', '2026-12-01T00:03:00Z')], ['you', 'them'])], 'me', new Set(), false).show, null, 'not my conversation');
 });
 
 if (failures > 0) {

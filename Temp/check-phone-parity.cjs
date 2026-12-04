@@ -200,6 +200,13 @@ check('/account (where Google sends a sign-in back) goes on for every phone, bot
   assert.equal(ask('/account', { search: '?error=access_denied&error_description=Nope' }), '/m/account?error=access_denied&error_description=Nope', 'a failed return, words kept for the screen');
   assert.equal(ask('/account', { mobile: false }), null, 'a computer');
 });
+check('/comms (step 8c) goes to /m/comms on a phone; a computer and DESKTOP keep the desktop console', () => {
+  assert.equal(ask('/comms'), '/m/comms');
+  assert.equal(ask('/comms', { mobile: false }), null);
+  assert.equal(ask('/comms', { choice: 'desktop' }), null);
+  assert.equal(ask('/comms', { search: '?layout=desktop' }), null);
+  assert.equal(ask('/comms', { search: '?music=1' }), null, 'COMMS reads no words: any word stays on the desktop page');
+});
 check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   needs('desktopOnce', desktopOnce);
   assert.equal(desktopOnce('/account'), '/account?layout=desktop');
@@ -210,7 +217,7 @@ check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum/', '/forum/x', '/users', '/media/', '/media/book/x', '/files', '/comms', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum/', '/forum/x', '/users', '/media/', '/media/book/x', '/files', '/comms/', '/comms/x', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {

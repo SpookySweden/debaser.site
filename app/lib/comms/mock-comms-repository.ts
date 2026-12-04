@@ -15,8 +15,8 @@ import { MAX_GROUP_MEMBERS, MAX_GROUP_NAME_LENGTH } from './types';
  *
  *   1. this store is per browser, so two accounts only ever talk to each other
  *      here if they are both accounts of this browser, one signed in at a time;
- *   2. only the tab that wrote hears about it - a second tab sees the change on
- *      its next read.
+ *   2. another tab of this browser hears a write through the browser's `storage`
+ *      event (below), which carries no more than the stored threads.
  *
  * `listThreads` filters to the signed-in account, which is the same rule the RLS
  * policies enforce on the real thing. Group conversations are the same shape as
@@ -157,6 +157,17 @@ function commit(threads: CommsThread[]): void {
   state = threads;
   persist();
   notify();
+}
+
+// A write by another tab of this browser (the same accounts, one signed in at a time) reaches this one as the
+// browser's `storage` event: read the store again and tell every listener, as a write here does. This is how the
+// phone's comms line (step 8c) is driven: a second page of the drive files a message (scripts/drive-phone-comms.cjs).
+if (hasStorage()) {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY) return;
+    state = loadThreads();
+    notify();
+  });
 }
 
 
