@@ -832,6 +832,68 @@ floor on the camera distance, no tip, the near plane clipping, no true size, the
 small planet with air, lit in the tipped camera frame, lit as half the ball, no twilight band) and each is caught. Pictures:
 `Temp/p3-look.cjs` (a giant, a middling and a small planet at zoom 1, 0.2, half way and SKYLINE, and a giant in daylight).
 
+### R1201-40 push 4, BOUNCE, RIPPLE and EYE ADJUSTING (2026-12-02)
+The first half of Luke's sentence (push 3 above): "zooming with lods is much cooler with a slighly rippling or bouncing affect
+and an eye adjusting affect ... they load in ripples kind of/".
+
+**His answer (2026-12-02, through the coordinator):** to "how much should the zoom bounce when you roll the wheel?": "Gentle
+(Recommended)" (about 4%, settled in about 0.6 s).
+
+**What you see now** (`zoomfx.ts`, new; `sim.ts`: `Visit.shown`, `Visit.swing`, `state.rungs`, `state.eye`, `EYE_GAP`):
+- **BOUNCE:** a roll of the wheel sets where the zoom is going at once; the camera follows on a gentle spring, so one roll goes
+  about 4% past and settles back in about 0.6 s. However far a roll (or a string of rolls) goes, never more than 4% past. The
+  limits (SKYLINE, the PULL-BACK's end) are where it is going, so the spring only swings round them briefly. Everything that
+  decides what is drawn (the PULL-BACK, the far stages, which planet is followed) reads where the zoom is going, not the swing.
+- **RIPPLE:** every sun and planet drawn has its level of detail (a sun's surface close up; a planet's bands, its true-size
+  close look, its SKYLINE look), chosen from where the zoom is going with 5% of slack either way, so the bounce's swing never
+  flips a look twice. When a body's look changes it spreads from its middle over 0.4 s: inside a ring the new look, outside it
+  the old, and a lighter seam at the ring's front. The ring crosses only what is on the screen (at SKYLINE, the planet's middle
+  is far under the screen, and the ring still takes the whole 0.4 s to cross what is seen). A body covering more than a quarter
+  of the screen ripples by its seam alone (drawing it twice there would cost too much). A body not drawn for half a second is
+  seen fresh next time, with no ripple; the free bodies of POWERS and bodies under 2 cells never ripple.
+- **The far stages ripple too** (the coordinator, 2026-12-02: "The far stages' hand-over ripple: YES, include it ... if it
+  holds the 8 ms budget"): zoomed onto a system, each far system's look (HALO, SPARK and its glint, the whole system) follows its
+  size on screen from the middle out: one near the middle catches up in a few hundredths of a second, one at the edge in about
+  a third of a second, so a roll's hand-overs spread across the sky as a ring. Out of a visit, under reduced motion, after a
+  pause, or the first time a system comes on screen, each is as it is at once. Only the look follows: where it is and whether it
+  is drawn never lag. What it costs, measured on the gaming PC (Ryzen 5 3600; the sky is drawn by the processor, so no graphics card is
+  involved) at 1920 x 1080 in the PULL-BACK with the wheel rolled every half second, on and off in turn: nothing measurable
+  (median 15.9 against 16.4 ms a picture, the slowest twentieth 19.1 against 19.9).
+- **EYE ADJUSTING:** only while zoomed onto a system (the eye is for zooming). The screen suddenly much brighter (zooming into a
+  lit giant, a sun close up): the picture dims
+  one to three steps at once and comes back a step at a time over about 1.2 s. Suddenly much darker (pulled back out of a bright
+  close-up): it starts two to five steps dim and brightens in over about 1.5 s. Measured as how many times brighter or darker
+  (1.3 times is noticed), so it works on a screen that is mostly black; a change has to last two drawings, so one bright frame is
+  not a glare; a slow change (under about 1.5 times a second) never adjusts it. It never flashes: the brightness changes at most
+  once every 0.2 s, down or up (the coordinator, 2026-12-02: "Keep any change to at most one per 0.2 s in both directions, so it
+  stays far under three flashes a second"); light flickering every frame waits out the 0.2 s. The far stages' cells are left as drawn, so the distant stars keep their floor of light. A tab
+  asleep or the still sky starts it afresh. Out in the wide view and in RUSH it never adjusts (a full rush's light swings between
+  suns several times a second, and adjusting to it kept the rush dimmed nearly the whole time); a dimming begun goes on back up
+  a step at a time, so leaving a system never flashes.
+- **Under reduced motion none of the three runs:** the camera is where the roll set it, looks change at once, no exposure.
+- **Unchanged:** no settings row, no saved setting.
+
+**Proof** (`Temp/check-starfieldplus-zoomfx.cjs`, called from `Temp/check-starfieldplus.cjs` as 5l): one roll overshoots
+3.8% and is within 0.05% at 0.6 s; a big jump never past 4%; reduced motion is there at once; in the engine a roll changes
+where it is going at once and the camera follows, resting where the roll set it; the ring half way (new inside, one seam
+cell, old outside), the same look shows only the seam, a ripple done is the new look; at SKYLINE the seam is half way up the
+screen half way through; a body over a quarter of the screen is drawn once; a planet rolled from 4.1 to 4.95 cells (the bounce
+carrying it past the 5-cell edge) does not ripple, rolled to 6 ripples once from its first step, rolled back to 4.9 stays
+(the slack); mid-ripple its middle is new and its edge old; still: no ripple. The eye: a slow brightening and a slow darkening
+never adjust it, one bright frame does not, the measured real zooms (0.17 to 0.37 of light in 0.6 s into a giant; 0.23 to 0.09
+in 1 s pulled back out) do; suddenly bright it dims at least 2 steps and is back in 1.0 to 1.4 s; suddenly dark at least 3 and
+back in 1.33 to 1.67 s; five hostile lights (flicker every 1, 2 or 3 frames, big jumps, noise; 3000 drawings each) never
+change it twice within 0.2 s, though they move it over 100 times; the far stages: a frame after a roll a system at the middle
+is far further on its way than one at the edge, every one on its way and none there yet, all there within 1.5 s, and under
+reduced motion at once; a gap and reduced motion start it afresh; not zoomed onto a system, light
+swinging six times over never adjusts it, and a dimming begun comes back a step at a time; a full rush in the engine (600
+drawings) never dims it; dimmed in the PULL-BACK the far stages' stars keep their light. AFTERGLOW's pinned prints of four sequences in motion were re-taken: with BOUNCE, RIPPLE,
+the slack and the eye switched off in a copy of the compiled code (`Temp/p4-neutral.cjs`) all four come back as they were, dot
+for dot. `Temp/prove-p4.cjs` breaks it 23 ways and each is caught. Speed, on the gaming PC (Ryzen 5 3600, 2026-12-04): a full rush 5.4 ms a frame at 1920 x 1080
+(under its 8 ms line); DUST LIGHT 22.6 against 22.7 ms; the far ripple nothing measurable (above). At the defaults push 4
+costs what push 3 did; while a followed planet ripples and the eye adjusts, a picture costs about 3 ms more at SKYLINE and
+7 ms more at zoom 0.2, for the 0.4 s it lasts (SERVER, 2026-12-02).
+
 ## Out of scope
 Sound, sharing a background with other people, drawing pictures, 3D Pipes (reads as drawn objects, and heavy), a phone layout
 (desktop first; nothing may break at phone width).

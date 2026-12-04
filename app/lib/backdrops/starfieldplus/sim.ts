@@ -8,6 +8,7 @@ import { airOf, bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
+import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
@@ -174,6 +175,12 @@ export type StarState = {
   glowAt: number;
   glowBase: Float32Array | null;
   glowBaseAt: number;
+  /** RIPPLE and EYE ADJUSTING (R1201-40 push 4, `./zoomfx.ts`): each sun's and planet's rung and its ripple; the exposure. */
+  rungs: Rungs;
+  eye: Eye;
+  /** The far stages' RIPPLE: each system's size on screen as its stage shows it (catching up from the middle out), and when. */
+  stageShown: Float32Array;
+  stageAt: number;
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -277,6 +284,10 @@ export function newStars(w: number, h: number): StarState {
     glowAt: 0,
     glowBase: null,
     glowBaseAt: 0,
+    rungs: new Map(),
+    eye: newEye(),
+    stageShown: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
+    stageAt: Number.NaN,
   };
   placeCamera(state);
   loadAtlas(state);
@@ -537,10 +548,13 @@ export function starsPress(state: StarState): void {
 export type Visit = {
   system: number;
   planet: number;
-  /** Which way round, how high, and how far out (1: the whole system just in view). */
+  /** Which way round, how high, and how far out (1: the whole system just in view): where the wheel has set it going. */
   yaw: number;
   pitch: number;
   zoom: number;
+  /** BOUNCE (R1201-40 push 4, `./zoomfx.ts`): the zoom drawn, following `zoom` on a spring, and how fast it moves (its log, a second). */
+  shown: number;
+  swing: number;
   /** Which repeat of the system it went to (in RUSH the cosmos repeats), so the camera never jumps to another. */
   ox: number;
   oy: number;
@@ -596,7 +610,7 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
 }
 
 /** How far out the camera sits: the whole system in view for a sun, the planet and its moons for a planet; times the zoom. */
-function visitDistance(state: StarState, visit: Visit, values: Values, room: number): number {
+function visitDistance(state: StarState, visit: Visit, values: Values, room: number, zoom = visit.zoom): number {
   const system = state.systems[visit.system];
   const size = 0.5 + 0.5 * num(values, 'size');
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
@@ -608,7 +622,7 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
   }
   // Far enough out that it fits the bare patch of desk it is shown in (`room`: that patch's half-width, in dots).
-  return ((extent * state.camera.focal) / Math.max(8, room)) * visit.zoom;
+  return ((extent * state.camera.focal) / Math.max(8, room)) * zoom;
 }
 
 /**
@@ -659,7 +673,11 @@ export function zoomLeast(state: StarState, visit: Visit, values: Values): numbe
 }
 
 /** How far into the PULL-BACK a visit is, 0 (at ZOOM_SYSTEM or nearer) to 1 (three times as far out and on). */
-const pulledBack = (visit: Visit | null): number => (visit === null || visit.planet >= 0 || visit.zoom <= ZOOM_SYSTEM ? 0 : Math.min(1, Math.log(visit.zoom / ZOOM_SYSTEM) / Math.log(3)));
+const pulledBack = (visit: Visit | null, drawn = false): number => {
+  if (visit === null || visit.planet >= 0) return 0;
+  const zoom = drawn ? visit.shown : visit.zoom;
+  return zoom <= ZOOM_SYSTEM ? 0 : Math.min(1, Math.log(zoom / ZOOM_SYSTEM) / Math.log(3));
+};
 
 /**
  * Where on the screen a visit is shown: the middle of the biggest bare square of desk, clear of the site window, the windows
@@ -792,6 +810,8 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
     pitch,
     // The wheel's nearness is kept only while it stays on the same body: a new one starts where it fits the view.
     zoom: same && was.planet === planet ? was.zoom : 1,
+    shown: same && was.planet === planet ? was.shown : 1,
+    swing: same && was.planet === planet ? was.swing : 0,
     // Which repeat: where it is seen, less where it is (POWERS may have pushed it).
     ox: visitAt.x - system.x - state.sb.off[k * 3],
     oy: visitAt.y - system.y - state.sb.off[k * 3 + 1],
@@ -992,6 +1012,8 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
+  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion).
+  springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
   const spotNow = bareSpot(state.w, state.h, env.solids);
@@ -1004,7 +1026,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
-  const distance = Math.max(visitDistance(state, visit, values, bare.r), SKYLINE * radius);
+  const distance = Math.max(visitDistance(state, visit, values, bare.r, visit.shown), SKYLINE * radius);
   // Nearer than SKY_FROM radii the view tips up as it comes: at SKYLINE the planet's edge lies a third of the way down the
   // bare patch (its middle far below the screen, `limb` cells down from that edge: the true size of a ball seen this close).
   const near = radius > 0 ? Math.min(1, Math.max(0, (SKY_FROM - distance / radius) / (SKY_FROM - SKYLINE))) : 0;
@@ -1380,7 +1402,7 @@ function farStarUnder(x: number, y: number): number {
 function comeBack(state: StarState, values: Values): void {
   const visit = state.visit as Visit;
   goTo(state, visit.system, values, -1);
-  (state.visit as Visit).zoom = 1;
+  Object.assign(state.visit as Visit, { zoom: 1, shown: 1, swing: 0 });
 }
 
 /**
@@ -1875,7 +1897,17 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const visiting = state.visit === null ? -1 : state.visit.system;
   const followedPlanet = state.visit === null ? -1 : state.visit.planet;
   // The PULL-BACK's bracket round the sun followed (NEVER LOST): where that sun is on the screen, NaN while it is not drawn.
-  const bracket = pulledBack(state.visit);
+  const bracket = pulledBack(state.visit, true);
+  // RIPPLE: the body followed is picked a rung by where the zoom is going (its size there: `ahead` times its size now), and
+  // the planet followed by how many radii off it is (`followedAway`; Infinity: none).
+  const ahead = state.visit === null ? 1 : state.visit.shown / state.visit.zoom;
+  // The far stages' RIPPLE: zoomed onto a system (not under reduced motion), a far system's look follows its size from the
+  // middle of the screen out, so a roll's hand-overs spread as a ring (`stageSize`).
+  const stageDt = state.clock - state.stageAt;
+  state.stageAt = state.clock;
+  const stageWatching = staged && state.visit !== null && !still;
+  const halfDiagonal = Math.hypot(w / 2, h / 2);
+  let followedAway = Infinity;
   let bracketX = Number.NaN;
   let bracketY = Number.NaN;
   state.pickX.fill(Number.NaN);
@@ -1887,6 +1919,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const how = sb.how[k];
     if (how === GONE) {
       state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
       continue;
     }
     // Where it is (pushed about by POWERS): in RUSH the nearest of its repeats, so the cosmos never ends.
@@ -1900,13 +1933,18 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // Behind the camera and not reaching round it, or too far: not drawn.
     if (depth < -system.reach || depth > farSys) {
       state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
       continue;
     }
     if (depth > NEAR_PLANE && (where.sx < -reachOnScreen || where.sx > w + reachOnScreen || where.sy < -reachOnScreen || where.sy > h + reachOnScreen)) {
       state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
       continue;
     }
     const sunInFront = depth > NEAR_PLANE;
+    // Its size as its stage shows it (fresh, or off the screen last time: as it is).
+    const middleOut = Math.min(1, Math.hypot(where.sx - w / 2, where.sy - h / 2) / halfDiagonal);
+    const stageR = stageSize(state.stageShown, k, reachOnScreen, middleOut, stageDt, stageWatching);
     if (k === visiting && bracket > 0 && sunInFront) [bracketX, bracketY] = [where.sx, where.sy];
     // Inside the old reach a sun is a body as it always was (counted, clicked, glowing); past it, a far stage's cell.
     const near = depth <= far;
@@ -1916,8 +1954,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
     const fade = near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth);
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
-    const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(reachOnScreen, k);
-    const spark = sunInFront && staged ? sparkWeight(reachOnScreen, k) : 0;
+    const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(stageR, k);
+    const spark = sunInFront && staged ? sparkWeight(stageR, k) : 0;
     let signature = sunCol;
     if (spark > 0 && how !== DWARF) {
       let biggest = -1;
@@ -1937,7 +1975,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           farPick.sy[farPick.n] = where.sy;
           farPick.n += 1;
         }
-        const arm = ARM_LIGHT * shine * spark * armReach(reachOnScreen, k);
+        const arm = ARM_LIGHT * shine * spark * armReach(stageR, k);
         if (arm >= ARM_FLOOR) {
           const armCol = mix(farGround, signature, arm);
           farCell(farCells, pixels, w, h, cx - 1, cy, armCol);
@@ -1946,10 +1984,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           farCell(farCells, pixels, w, h, cx, cy + 1, armCol);
         }
       }
-    } else if (sunInFront && ARM_LIGHT * fade * spark * armReach(reachOnScreen, k) >= ARM_FLOOR) {
+    } else if (sunInFront && ARM_LIGHT * fade * spark * armReach(stageR, k) >= ARM_FLOOR) {
       // A SPARK inside the old reach: the sun is the body it always was, in the system's own colour, with the glint round it.
       const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-      const armCol = mix(farGround, signature, ARM_LIGHT * fade * spark * armReach(reachOnScreen, k));
+      const armCol = mix(farGround, signature, ARM_LIGHT * fade * spark * armReach(stageR, k));
       farCell(farCells, pixels, w, h, cx - 1, cy, armCol);
       farCell(farCells, pixels, w, h, cx + 1, cy, armCol);
       farCell(farCells, pixels, w, h, cx, cy - 1, armCol);
@@ -1990,7 +2028,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastY[k] = where.sy;
       if (k === visiting) state.sunR = s.rad[drawn - 1];
     } else state.lastX[k] = Number.NaN;
-    if (reachOnScreen < WHOLE_FROM || how === DWARF) continue;
+    if (stageR < WHOLE_FROM || how === DWARF) continue;
 
     const planets = Math.min(most, system.planets.length);
     for (let p = 0; p < planets; p += 1) {
@@ -2029,6 +2067,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // radii away, so farther out it is drawn as it always was.
       const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size) : Infinity;
       if (away < LIMB_FROM) rad += (focal / Math.sqrt(Math.max(1e-4, away * away - 1)) - rad) * Math.min(1, LIMB_FROM - away);
+      if (followed) followedAway = away;
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
       if (near && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
       if (k === visiting && p < MOST_PICKED) {
@@ -2189,11 +2228,22 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       dotsTo(lensDepth[k]);
       bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
     }
+    // RIPPLE (R1201-40 push 4): suns and planets of a system are drawn at their rung (`rungOf`, with slack, from where the
+    // zoom is going for the body followed), and a change of rung spreads across the disc (`rippleDraw`).
+    const mine = s.system[n] >= 0 && s.system[n] === visiting && (s.kind[n] === 0 ? followedPlanet < 0 : s.which[n] === visiting * 16 + followedPlanet + 1);
+    const ah = mine ? ahead : 1;
     if (s.kind[n] === 0) {
       const r = s.rad[n];
-      if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
-      else if (r > CLOSE.sun) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
-      else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
+      const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
+      const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
+      const drawSun = (close: boolean) => {
+        if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
+        else if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
+        else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
+      };
+      const part = entry === null ? 1 : rippleOf(entry, state.clock);
+      if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
+      else drawSun(level >= 1);
       // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
       if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), mix(black, white, 0.32));
       continue;
@@ -2204,10 +2254,30 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       continue;
     }
     const ring = s.ring[n];
-    if (ring >= 0) drawRing(pixels, state, n, ring, size, true);
-    if (s.kind[n] === 1 && s.rad[n] > CLOSE.planet) bandedDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
-    else litDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
-    if (ring >= 0) drawRing(pixels, state, n, ring, size, false);
+    const r = s.rad[n];
+    const away = mine ? followedAway / ah : Infinity;
+    // A planet's rungs: banded close up (CLOSE.planet), and for the planet followed, drawn true size (LIMB_FROM radii) and
+    // tipped to its skyline (SKY_FROM): those two look as they did, so only the ripple's seam shows them coming in.
+    const entry =
+      s.kind[n] !== 1 || s.system[n] < 0 || r < 2
+        ? null
+        : rungOf(state.rungs, s.which[n] * 2 + 1, state.clock, still, (was) => {
+            const fresh = was < 0;
+            let rung = over(fresh ? null : was >= 1, r * ah, CLOSE.planet) ? 1 : 0;
+            if (over(fresh ? null : was >= 2, LIMB_FROM / away, 1)) rung = 2;
+            if (over(fresh ? null : was >= 3, SKY_FROM / away, 1)) rung = 3;
+            return rung;
+          });
+    const level = entry === null ? (s.kind[n] === 1 && r > CLOSE.planet ? 1 : 0) : entry.rung;
+    const drawPlanet = (close: boolean) => {
+      if (ring >= 0) drawRing(pixels, state, n, ring, size, true, close);
+      if (close) bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
+      else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
+      if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);
+    };
+    const part = entry === null ? 1 : rippleOf(entry, state.clock);
+    if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
+    else drawPlanet(level >= 1);
   }
   // Holes with nothing in front of them: bent over everything drawn (not the sparks, flashes and dust close by).
   for (; lensNext < lensOrder.length; lensNext += 1) {
@@ -2238,6 +2308,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
   }
   hideFar(farCells, pixels);
+  // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
+  // it adjusts only while zoomed onto a system.
+  expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
@@ -2261,6 +2334,8 @@ export function afterglowHalf(values: Values): number {
  * thread draws after at most three steps (0.05 s).
  */
 export const GLOW_GAP = 0.25;
+/** EYE ADJUSTING: a gap longer than this between two drawings (the tab asleep, the still sky) starts the eye afresh. */
+const EYE_GAP = 0.5;
 /**
  * Each colour fades toward this far below black and stops at black, as a phosphor's light does: a faint dot is gone in about a
  * third of the time a bright one takes, so the faint galaxy band does not smear into dashes while a planet leaves its tail.
@@ -2369,12 +2444,11 @@ function keepGlow(state: StarState, values: Values, pixels: Uint32Array): void {
 }
 
 /** A planet's ring, dotted, in the plane of its orbit: the half behind it (`behind`) before the planet, the half in front after. */
-function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, size: number, behind: boolean): void {
+function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, size: number, behind: boolean, close: boolean): void {
   const { w, h, camera } = state;
   const s = scratch;
   const planet = state.systems[s.system[n]].planets[p];
   // Close up (closeup.ts) a ring is three, a gap between them, the middle one the brightest.
-  const close = s.rad[n] > CLOSE.planet;
   for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
     const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
     const dots = Math.max(12, Math.min(close ? 220 : 90, Math.round(s.rad[n] * (close ? 6 + band * 3 : 9))));
