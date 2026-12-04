@@ -48,6 +48,10 @@ working sessions' status notes.
   Since 14:12Z (63f0c2ab, R1201-08) a stale or missing build makes `check-build-trace` "not judged" (named on the last
   line, never passed) instead of red, and verify:clean judges the build it just made (a fault there fails it). Until the
   workers' runner is swapped, a verify:clean the lane sends to a worker still skips that step.
+  Since 2026-12-04 14:4xZ (R1204-16, lane heavy-step 9ae637a5, remote-lane e7d8133c): a speed-measuring step that waits
+  for SERVER's second lane keeps its place without holding the turn, and the steps behind it go first; a waiting step or
+  claim ends when the command that asked for it is stopped (ledger machine "gone"; with Git Bash it watches the shell above
+  bash's own helper); `npm run -s checks` splits like `npm run checks`. Tests: `I:\DEBASER\sessions\handovers\tooling-1204-files\`.
 - The PC also runs a free local model (Ollama, gemma4:12b). `npm run local-tagging` words the old untagged search results
   and saved items with it (Luke, 2026-11-30: "Local model tags the old backlog"), run by the free models' idle filler
   (below), which lends it the card; it always stops Ollama after. Until 2026-12-01 every filler round failed ("SyntaxError
