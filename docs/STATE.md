@@ -138,6 +138,13 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- VISITOR 16, the member's slower board (R1130-53): part (a) is live (500cfec, 2026-12-04), with nothing changed on screen.
+  A page reads its profiles in one batched request instead of one per author: live 3-4 reads, down from 9-10. It reads the
+  account list once, held 30 s and dropped on the member's own save, a ban or unban: live 1, down from 5 for a member.
+  The conversations are read once, with no group probe: comms_threads 1 (was 3), comms_members 0 (was 2). Point 3, the
+  watch rooms' first-join refresh, was kept: it closes the gap between the first read and the channel joining. Open
+  question for the coordinator: the member's ended stream room is read twice about 250 ms apart with no channel joined
+  (round 3 of the watch reads).
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
