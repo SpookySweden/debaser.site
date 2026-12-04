@@ -109,7 +109,12 @@ async function up() {
       3,
       'CREATIVE holds three modules',
     );
-    const tick = (name) => list.getByRole('checkbox', { name: new RegExp(name) });
+    // The top bar's ticks. MODULOS also lists THE DOCK's buttons (R1202-12, its DOCK section, `data-dock-ticks`), with a
+    // FORUM and a MEDIA of their own: those are read apart, below.
+    const tick = (name) => list.locator('section:not([data-dock-ticks])').getByRole('checkbox', { name: new RegExp(name) });
+    const dockTicks = list.locator('[data-dock-ticks]');
+    assert.equal(await dockTicks.getByRole('checkbox', { name: /FORUM/ }).count(), 1, 'the DOCK section has its own FORUM tick');
+    assert.equal(await dockTicks.getByRole('checkbox', { name: /FORUM/ }).getAttribute('aria-checked'), 'true', 'and the dock\'s FORUM starts ticked');
     assert.equal(await tick('STREAM').getAttribute('aria-checked'), 'true', 'STREAM starts ticked');
     assert.equal(await tick('BEATBOX').getAttribute('aria-checked'), 'false', 'BEATBOX starts unticked');
     assert.equal(await tick('ANIMATE').getAttribute('aria-checked'), 'false', 'ANIMATE starts unticked');

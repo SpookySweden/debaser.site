@@ -5,6 +5,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 import { useWindowDrag } from '../lib/ui/use-window-drag';
+import { WindowKey, WindowKeys } from './WindowKey';
 import {
   beginMove,
   beginResize,
@@ -345,64 +346,47 @@ export default function DockWindow({
           <span className="truncate">{title}</span>
           <span className="flex items-center gap-2">
             {badge === undefined ? null : <span>{badge}</span>}
-            {/* The key way out of a group, for a hand that cannot shake a mouse. Drawn only while the
-                window is grouped: a key that is always there and always disabled is a key nobody can use. */}
-            {grouped ? (
-              <button
-                type="button"
-                onPointerDown={(event) => event.stopPropagation()}
-                onDoubleClick={(event) => event.stopPropagation()}
-                onClick={() => detachWindow(id)}
-                aria-label={`Detach ${title} from its group`}
-                title="Detach from group"
-                {...explain(`Takes the ${title} window out of its group, so it stands and moves on its own again.`, 'Windows dropped onto each other join into a group that moves together. Shaking a window while you drag it does the same as this key.')}
-                className="hidden cursor-pointer key px-1 py-0.75 text-label font-bold leading-none sm:inline-block"
-              >
-                ⇲
-              </button>
-            ) : null}
-            {titleKeys}
-            {onMinimize === undefined ? null : (
-              <button
-                type="button"
-                onPointerDown={(event) => event.stopPropagation()}
-                onDoubleClick={(event) => event.stopPropagation()}
-                onClick={onMinimize}
-                aria-label={`Fold ${title} away`}
-                title={minimizeTip}
-                {...explainFrom(minimizeWords ?? { what: `Folds the ${title} window out of sight without closing it.`, why: 'Whatever is playing or loading in it keeps going. Open it again from the key that opened it.' })}
-                className="cursor-pointer key px-1 py-0.75 text-label font-bold leading-none max-sm:min-h-tap max-sm:min-w-tap max-sm:text-sm"
-              >
-                [ _ ]
-              </button>
-            )}
-            {maximisable && managed ? (
-              <button
-                type="button"
-                onPointerDown={(event) => event.stopPropagation()}
-                onDoubleClick={(event) => event.stopPropagation()}
-                onClick={() => toggleMaximise(id)}
-                aria-label={live.restore === null ? `Fill the page with ${title}` : `${title} back to its size`}
-                aria-pressed={live.restore !== null}
-                title={live.restore === null ? 'Fill the page' : 'Back to its size'}
-                {...explain(live.restore === null ? `Makes the ${title} window fill the page.` : `Puts the ${title} window back to the size and place it had.`, 'For more room inside the window. Press it again, or drag the title line, to have it back as it was.')}
-                className="cursor-pointer key px-1 py-0.75 text-label font-bold leading-none"
-                data-window-maximise={live.restore === null ? 'off' : 'on'}
-              >
-                {live.restore === null ? '[ □ ]' : '[ ❐ ]'}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onPointerDown={(event) => event.stopPropagation()}
-              onDoubleClick={(event) => event.stopPropagation()}
-              onClick={onClose}
-              aria-label={`Close ${title}`}
-              {...explainFrom(closeWords ?? { what: `Closes the ${title} window.`, why: 'Puts it away so the page behind shows. Open it again from the key that opened it.' })}
-              className="cursor-pointer key px-1 py-0.75 text-label font-bold leading-none max-sm:min-h-tap max-sm:min-w-tap max-sm:text-sm"
-            >
-              [ × ]
-            </button>
+            <WindowKeys>
+              {/* The key way out of a group, for a hand that cannot shake a mouse. Drawn only while the
+                  window is grouped: a key that is always there and always disabled is a key nobody can use. */}
+              {grouped ? (
+                <WindowKey
+                  mark="detach"
+                  onClick={() => detachWindow(id)}
+                  aria-label={`Detach ${title} from its group`}
+                  title="Detach from group"
+                  {...explain(`Takes the ${title} window out of its group, so it stands and moves on its own again.`, 'Windows dropped onto each other join into a group that moves together. Shaking a window while you drag it does the same as this key.')}
+                  className="max-sm:hidden"
+                />
+              ) : null}
+              {titleKeys}
+              {onMinimize === undefined ? null : (
+                <WindowKey
+                  mark="fold"
+                  onClick={onMinimize}
+                  aria-label={`Fold ${title} away`}
+                  title={minimizeTip}
+                  {...explainFrom(minimizeWords ?? { what: `Folds the ${title} window out of sight without closing it.`, why: 'Whatever is playing or loading in it keeps going. Open it again from the key that opened it.' })}
+                />
+              )}
+              {maximisable && managed ? (
+                <WindowKey
+                  mark={live.restore === null ? 'fill' : 'restore'}
+                  onClick={() => toggleMaximise(id)}
+                  aria-label={live.restore === null ? `Fill the page with ${title}` : `${title} back to its size`}
+                  aria-pressed={live.restore !== null}
+                  title={live.restore === null ? 'Fill the page' : 'Back to its size'}
+                  {...explain(live.restore === null ? `Makes the ${title} window fill the page.` : `Puts the ${title} window back to the size and place it had.`, 'For more room inside the window. Press it again, or drag the title line, to have it back as it was.')}
+                  data-window-maximise={live.restore === null ? 'off' : 'on'}
+                />
+              ) : null}
+              <WindowKey
+                mark="close"
+                onClick={onClose}
+                aria-label={`Close ${title}`}
+                {...explainFrom(closeWords ?? { what: `Closes the ${title} window.`, why: 'Puts it away so the page behind shows. Open it again from the key that opened it.' })}
+              />
+            </WindowKeys>
           </span>
         </div>
 

@@ -225,6 +225,24 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   motion. Its colour swap is the house hover.
 - The dock reserves its height (`--stream-box`, and `--music-top` while the bar is folded) so no window's foot or the
   stream box stands under it. New bottom furniture joins the dock rather than standing beside it.
+- **Short screens tuck it away** (Luke, 2026-12-04: "Tuck away (A)"; `DOCK_SHORT_SCREEN` in `app/lib/ui/dock.ts`, under
+  800 px tall, e.g. a 1366x768 laptop): the dock reserves nothing, and only a thin lip shows just above the bar (on the
+  bottom edge while the bar is folded). Pointing at the lip or tabbing into the dock raises it over the windows, which
+  don't move; the pointer leaving tucks it again. The part not yet risen is clipped away, so it can't be pressed through
+  the windows. It rises in three whole steps, or at once under reduced motion. Tall screens keep the standing dock.
+- **The marks** (step 2; Luke's exception in `.claude/rules/art.md`): the dock's buttons and the window keys carry
+  pixel-block marks that code builds from a grid (`app/lib/ui/art/pixel-marks.ts`, drawn by `PixelMark.tsx`): the key's
+  ink, a 1-pixel glint on the top and left edges, a shadow one block down and right. The constitution sets the glint and
+  shadow (constitution.css, THE MARKS). Each mark is an art slot (`mark-key-*`, `mark-dock-*`): Luke's drawing replaces
+  it. A new window key or dock button gets a grid there and a slot, never a glyph and never a drawing of anything else.
+- **The window keys** (`WindowKey.tsx`): every DockWindow and PopoutWindow key is a `WindowKey` inside `WindowKeys`, a
+  chunky tile named by its full word (`Close FORUM`). They sit flat in the title line. Pointed at or tabbed into, their
+  tab takes a plate and rises out above the window's top edge in three whole steps, and the pointed key lifts further.
+  The pointer is read on the box that never moves, a raised key keeps the place it rose from, and nothing around it
+  moves. None of it under reduced motion. A caller's own title keys (`titleKeys`) ride on the same tab. A window pushed up
+  under the top bar has no room above it, so there the keys take their plate where they stand and don't rise (measured as
+  the pointer or keyboard arrives, `KEYS_RISE_ROOM`). The keys stack above the window's resize grips, so a risen key takes
+  the press.
 
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES

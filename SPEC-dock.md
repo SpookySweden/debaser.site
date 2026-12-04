@@ -131,3 +131,21 @@ The text above is the coordinator's draft, word for word. What the build found:
   glyph until his drawing exists; PLAYER wears the TV while a stream is on, as the folded tile did.
 - The old keys' `data-*` hooks (`data-room-shelf-key`, `data-own-room-door`, `data-restore-window`, `data-corner-shelf`)
   ride on the dock's ROOM and OS buttons, so every drive that pressed the old keys presses the dock.
+
+## Facts the code proved different (step 2, the marks and the keys, 2026-12-04)
+- RoomFloatChrome has no keys to change: BACK, FULL and GO LIVE came off it on Luke's word (2026-11-16), so step 2 changes
+  every DockWindow and PopoutWindow key. The floating player's own `[ POP OUT ]` and `[ × ]` (`FloatingPlayer.tsx`) are its
+  own bar, not a window's title line, and stay words for now (a candidate for step 7).
+- OS and ROOM keep the slots they already had (`mark-globe`, `mark-tv`); their pixel marks stand in until those land. The
+  other 15 dock marks and the 5 window key marks are new slots (`mark-dock-*`, `mark-key-*`), all 2x.
+- A raised key keeps the place it rose from as part of itself (unseen), or the key you pointed at would rise out from
+  under the pointer and drop its own lift.
+- Short screens (found by LEAGUEBOT, 2026-12-04: the always-there dock took 77 px off every window at 1366x768). Luke,
+  2026-12-04, to "On a short screen like a 1366x768 laptop, the always-there dock takes 77 px off every window. How should
+  the dock behave on short screens?": "Tuck away (A)". Built in step 2: under 800 px tall the dock reserves nothing and
+  tucks to a lip above the bar, rising over the windows when pointed at or tabbed into (design.md, The dock). Proved by
+  drive-dock's short-screen step, red first with the tuck taken out (site window 492 px against 569 px with no dock).
+- "Pop out somewhat sometimes": windows may sit flush under the top bar (YOUR ROOM opens there), and the bar stands over
+  them, so keys risen there were half hidden (the drive caught it, red: the bar over the top of all three keys). Under the
+  bar the keys now stay in the title line with their plate; with room above they pop out. And a risen key stood on the
+  window's top resize grip, which took the press: the keys now stack above the grips.

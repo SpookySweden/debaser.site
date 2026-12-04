@@ -1460,7 +1460,8 @@ async function lenses(browser) {
   await say(page, 'LENS: READER');
   ok(true, 'SITE MEMORY: the site opens in the lens it was last looked at through');
 
-  await page.locator('[data-dock-window="preferences"]').getByRole('button').filter({ hasText: '×' }).first().click();
+  // THE DOCK step 2: the close key is a pixel mark named by its full word, no `×` text (R1202-12).
+  await page.locator('[data-dock-window="preferences"] [data-window-key="close"]').first().click();
   // The tray (Phase 4): what the test page says it plays, and the Room's own halves.
   await go(page, 'see:test');
   await say(page, 'DOCUMENT RECONSTRUCTED');

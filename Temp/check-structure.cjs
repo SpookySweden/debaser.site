@@ -222,9 +222,14 @@ for (const [file, text] of sources) {
 const DATA_CHARTS = new Set(['app/components/LeagueChart.tsx']);
 // (2026-11-23) BROWSER's kept copy (SPEC-seeing-machine.md): a web page's own pictures, shrunk while the site runs, not artwork in the code.
 const PAGE_COPIES = new Set(['app/lib/seeing/server/keep.ts']);
+// (2026-12-04) The window keys' and the dock's pixel-block marks (Luke's exception, .claude/rules/art.md, SPEC-dock.md step 2):
+// square blocks on a grid from app/lib/ui/art/pixel-marks.ts, so this one may draw only `<rect>` blocks, nothing else.
+const PIXEL_MARKS = new Set(['app/components/PixelMark.tsx']);
 for (const [file, text] of sources) {
   if (DATA_CHARTS.has(file)) {
     if (/<(path|circle|rect|ellipse|polygon|image|text)[\s>]/.test(text)) fail(file, 'a data chart may draw only lines');
+  } else if (PIXEL_MARKS.has(file)) {
+    if (/<(path|circle|ellipse|polygon|polyline|line|image|text|use|foreignObject)[\s>]/.test(text)) fail(file, 'a pixel mark may draw only square blocks');
   } else if (/<svg[\s>]/.test(text)) fail(file, 'draws an `<svg>`');
   if (/data:image\//.test(text) && !PAGE_COPIES.has(file)) fail(file, 'inlines a `data:` image');
 }

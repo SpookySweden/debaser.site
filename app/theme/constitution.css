@@ -560,3 +560,51 @@ html[data-constitution='plastic'] .key-fill:disabled:not(.key-on) {
 html[data-constitution='plastic'] [data-surface='shell'] {
   box-shadow: inset 0 1px 0 var(--con-plastic-light), 0 -4px 12px var(--con-plastic-shade);
 }
+
+/* THE MARKS (SPEC-dock.md step 2; Luke, 2026-12-02: "suiting with each theme and consistitution"): each material's pixel marks
+   and window key tiles (app/components/PixelMark.tsx, WindowKey.tsx; the base look is globals.css, THE MARKS). GLASS catches a
+   bright rim and throws a soft shadow; BEVEL and PLASTIC are lit hard from the top left; PHOSPHOR glows and throws none;
+   BLUEPRINT is flat line; RISO prints its shadow in a second ink, off register; DITHERED keeps its shadow hard and dark. */
+html[data-constitution='glass'] .pixel-mark {
+  --pm-glint: color-mix(in srgb, currentColor 25%, var(--dye-white));
+  --pm-shade: color-mix(in srgb, var(--dye-black) 18%, transparent);
+}
+
+html[data-constitution='glass'] .window-key {
+  --wk-face: color-mix(in srgb, var(--color-sun-pale) 70%, transparent);
+  --wk-foot: color-mix(in srgb, var(--dye-black) 25%, transparent);
+}
+
+html[data-constitution='bevel'] .pixel-mark,
+html[data-constitution='plastic'] .pixel-mark {
+  --pm-glint: color-mix(in srgb, currentColor 20%, var(--dye-white));
+  --pm-shade: color-mix(in srgb, var(--dye-black) 55%, transparent);
+}
+
+html[data-constitution='phosphor'] .pixel-mark {
+  --pm-glint: currentColor;
+  --pm-shade: transparent;
+  filter: drop-shadow(0 0 var(--border-width-line) currentColor);
+}
+
+html[data-constitution='phosphor'] .window-key {
+  --wk-foot: transparent;
+}
+
+html[data-constitution='blueprint'] .pixel-mark {
+  --pm-glint: currentColor;
+  --pm-shade: transparent;
+}
+
+html[data-constitution='riso'] .pixel-mark {
+  --pm-glint: currentColor;
+  --pm-shade: color-mix(in srgb, var(--color-bubble) 85%, transparent);
+}
+
+html[data-constitution='riso'] .window-key {
+  --wk-foot: var(--color-bubble);
+}
+
+html[data-constitution='dithered'] .pixel-mark {
+  --pm-shade: var(--color-ink);
+}

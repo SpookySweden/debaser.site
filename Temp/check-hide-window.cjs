@@ -60,8 +60,8 @@ const dock = read('app/components/dock/Dock.tsx');
 assert.match(dock, /os: \(\) => setSiteHidden\(!hidden\)/, 'OS puts the window away and brings it back');
 assert.match(dock, /hook=\{hidden \? \{ 'data-restore-window': '' \} : \{\}\}/, 'wearing the old WINDOW key\'s hook only while it is away');
 assert.match(dock, /name=\{hidden \? 'OS: BRING BACK THE SITE WINDOW' : 'OS: PUT THE SITE WINDOW AWAY'\}/, 'its name says which');
-// The globe is Luke's drawing (art.md): a slot, the OS glyph standing in until the file exists, never drawn by code.
-assert.match(dock, /<ArtMark src=\{GLOBE_SRC\} size=\{SHELF_MARK\} fallback=\{def\.glyph\} \/>/, 'OS wears the globe slot');
+// The globe is Luke's drawing (art.md): a slot, the OS pixel-block mark standing in until the file exists (R1202-12 step 2, art.md's dock exception).
+assert.match(dock, /<ArtMark src=\{GLOBE_SRC\} size=\{SHELF_MARK\} fallback=\{pixel\('os'\)\} \/>/,'OS wears the globe slot');
 assert.equal((dock.match(/<ArtMark src=\{TV_SRC\}/g) ?? []).length, 2, 'ROOM, and PLAYER while a stream is on, wear the TV slot');
 assert.match(dock, /folded\.live \? folded\.state : 'ENDED'/, 'a folded room\'s button still says how the room is');
 const watch = read('app/components/WatchWindow.tsx');

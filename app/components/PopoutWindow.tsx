@@ -3,9 +3,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { STATUS_BAR, TITLE_BAR, TITLE_BAR_BUTTON } from '../lib/ui/controls';
+import { STATUS_BAR, TITLE_BAR } from '../lib/ui/controls';
 import { explainFrom, type Explanation } from '../lib/ui/explain';
 import { useWindowDrag } from '../lib/ui/use-window-drag';
+import { WindowKey, WindowKeys } from './WindowKey';
 
 type PopoutWindowProps = {
   title: string;
@@ -130,16 +131,14 @@ export default function PopoutWindow({
           </span>
           <span className="flex items-center gap-2">
             {badge === undefined ? null : <span>{badge}</span>}
-            <button
-              type="button"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={onClose}
-              aria-label="Close window"
-              {...explainFrom(closeWords ?? { what: `Closes the ${title} window.`, why: dismissOnBackdrop ? 'Back to the page behind it. Esc, or a click outside the window, does the same.' : 'Back to the page behind it. Esc does the same.' })}
-              className={`${TITLE_BAR_BUTTON} max-sm:min-h-tap max-sm:min-w-tap`}
-            >
-              [ × ]
-            </button>
+            <WindowKeys>
+              <WindowKey
+                mark="close"
+                onClick={onClose}
+                aria-label="Close window"
+                {...explainFrom(closeWords ?? { what: `Closes the ${title} window.`, why: dismissOnBackdrop ? 'Back to the page behind it. Esc, or a click outside the window, does the same.' : 'Back to the page behind it. Esc does the same.' })}
+              />
+            </WindowKeys>
           </span>
         </div>
 

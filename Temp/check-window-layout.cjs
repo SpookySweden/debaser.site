@@ -402,7 +402,8 @@ assert.doesNotMatch(sheet, /resize/, 'and no resize grips');
 assert.doesNotMatch(sheet, /aria-label="Detach T from its group"/, 'an ungrouped window draws no detach key');
 assert.match(
   fs.readFileSync('app/components/DockWindow.tsx', 'utf8'),
-  /\{grouped \? \([\s\S]*?className="hidden [^"]*sm:inline-block"[\s\S]*?⇲/,
+  // Updated on purpose 2026-12-04 (THE DOCK step 2, SPEC-dock.md): the ⇲ is the detach key's pixel mark now.
+  /\{grouped \? \([\s\S]*?mark="detach"[\s\S]*?className="max-sm:hidden"/,
   'and a grouped one draws it from sm up only',
 );
 assert.equal(typeof WindowLayoutHost, 'function', 'the host is a component');

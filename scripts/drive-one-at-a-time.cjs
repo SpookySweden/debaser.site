@@ -150,7 +150,7 @@ async function oneAtATime(browser) {
     await page.screenshot({ path: join(OUT, 'video-on.png') });
 
     // The other way round: the room folded away to get at the list (it plays on), then the audio row's PLAY again.
-    await page.locator('[data-dock-window="stream"] button', { hasText: '[ _ ]' }).first().click();
+    await page.locator('[data-dock-window="stream"] [data-window-key="fold"]').first().click();
     await sleep(800);
     await audioRow(page).getByRole('button', { name: /in the music player/ }).click();
     await until('the bar plays again', () => barSounding(page), (v) => v === true, 10000).catch(async (error) => {

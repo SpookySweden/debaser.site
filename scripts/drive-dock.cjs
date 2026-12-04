@@ -1,5 +1,5 @@
 /**
- * THE DOCK, step 1 (SPEC-dock.md, R1202-12; Luke, 2026-12-02). A real Chrome on a mock dev server of its own, 1366 x 768.
+ * THE DOCK, step 1 (SPEC-dock.md, R1202-12; Luke, 2026-12-02). A real Chrome on a mock dev server of its own, 1366 x 900 (a tall screen; short screens tuck the dock away, step 10b).
  *   1. The dock is centred on the bottom edge, in order OS ROOM PLAYER MEDIA FORUM ACCOUNT MODULES, each a real button with
  *      its full word as its name; the page window's foot and the bar stay clear of it.
  *   2. OS puts the site window away and brings it back (wearing the old WINDOW key's hook while it is away).
@@ -11,6 +11,13 @@
  *   7. Pointed at, a tile rises (transform only); with reduced motion it doesn't.
  *   8. Pictures at 1366, one per theme family and material, into --shots (default I:\DEBASER\sessions\shots\dock).
  *   9. Phone 390: no sideways scroll.
+ *  10. THE WINDOW KEYS (step 2): a window's keys are real buttons carrying pixel-block marks, flat in the title line; pointed at
+ *      or tabbed into, their tab takes a plate and rises out above the window's top edge and the pointed key lifts further;
+ *      the window, its title line and its title never move; with reduced motion nothing moves. `--keys-only` runs just this
+ *      and the pictures (which then show each look's window keys popped out, keys-<look>.png), with 10b.
+ *  10b. SHORT SCREENS (Luke, 2026-12-04: "Tuck away (A)"): at 1366 x 768 the dock is a lip that takes no room (the site window
+ *      as tall as with no dock), rises over the windows when pointed at or tabbed into, tucks again; at 1366 x 900 step 1's
+ *      dock stands. `--short-only` runs just this.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -113,10 +120,10 @@ async function waitFor(page, test, what, tries = 40) {
 }
 
 async function desktop(browser) {
-  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   await context.addInitScript(seed);
   const page = await context.newPage();
-  await page.goto(`${BASE}/forum`, { waitUntil: 'load' });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   let now = await waitFor(page, (n) => n.words.length >= 7, 'the dock is drawn');
 
   // 1. Where it stands and what it holds.
@@ -164,7 +171,7 @@ async function desktop(browser) {
     await page.click(tile('ROOM'));
     now = await waitFor(page, (n) => n.lit.includes('room') && n.roomShelf === null, 'pressed again, the room comes back');
   } else check(true, 'ROOM with no room of yours went to the rooms');
-  await page.goto(`${BASE}/forum`, { waitUntil: 'load' });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await waitFor(page, (n) => n.words.length >= 7, 'back on the forum');
 
   // 6. MODULES and its DOCK part.
@@ -178,7 +185,7 @@ async function desktop(browser) {
   await tick('SEARCH').click();
   now = await waitFor(page, (n) => !n.words.includes('room') && n.words.includes('search'), 'ROOM hidden, SEARCH on');
   check(now.words.indexOf('search') > now.words.indexOf('modules'), 'SEARCH stands after MODULES', now.words.join(' '));
-  await page.reload({ waitUntil: 'load' });
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
   // The server draws the first-visit dock; the browser's saved ticks apply as the page wakes.
   now = await waitFor(page, (n) => !n.words.includes('room') && n.words.includes('search'), 'a reload keeps both');
   check(!now.words.includes('room') && now.words.includes('search'), 'a reload keeps both', now.words.join(' '));
@@ -199,10 +206,10 @@ async function desktop(browser) {
   await page.mouse.move(5, 5);
   await context.close();
 
-  const calm = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  const calm = await browser.newContext({ viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' });
   await calm.addInitScript(seed);
   const still = await calm.newPage();
-  await still.goto(`${BASE}/forum`, { waitUntil: 'load' });
+  await still.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await waitFor(still, (n) => n.words.length >= 7, 'drawn with reduced motion');
   await still.hover(tile('MEDIA'));
   await sleep(400);
@@ -243,7 +250,7 @@ function recordFrames() {
 async function steadyLoad(browser) {
   const stored = JSON.stringify({ on: {}, colours: {}, dock: { room: false, search: true } });
   for (const [name, set] of [['the first-visit dock', null], ['a dock of your own (ROOM off, SEARCH on)', stored]]) {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     await context.addInitScript(seed);
     if (set !== null) await context.addInitScript((value) => window.localStorage.setItem('debaser-modules-v2', value), set);
     await context.addInitScript(recordFrames);
@@ -262,6 +269,228 @@ async function steadyLoad(browser) {
   }
 }
 
+/**
+ * Short screens (Luke, 2026-12-04: "Tuck away (A)"): at 1366 x 768 the dock is a thin lip on the bottom edge that takes no room,
+ * so the site window is as tall as with no dock at all; pointed at or tabbed into, it rises over the windows; at 1366 x 900
+ * nothing changed from step 1.
+ */
+async function shortScreen(browser) {
+  const measure = (page) =>
+    page.evaluate(() => {
+      const dock = document.querySelector('[data-dock]');
+      const site = document.querySelector('[data-site-window="frame"]');
+      const root = document.documentElement;
+      const media = dock.querySelector('[data-dock-key="media"]').getBoundingClientRect();
+      const hit = document.elementFromPoint(media.left + media.width / 2, media.top + media.height / 2);
+      const bar = Number.parseFloat(getComputedStyle(root).getPropertyValue('--music-top')) || 0;
+      return {
+        reserve: root.style.getPropertyValue('--stream-box'),
+        siteHeight: Math.round(site.getBoundingClientRect().height),
+        siteBottom: Math.round(site.getBoundingClientRect().bottom),
+        dockTop: Math.round(dock.getBoundingClientRect().top),
+        barTop: Math.round(window.innerHeight - bar),
+        mediaShows: hit !== null && hit.closest('[data-dock-key="media"]') !== null,
+        hitWhat: hit === null ? 'nothing' : `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`,
+        mediaTop: Math.round(media.top),
+      };
+    });
+  for (const height of [768, 900]) {
+    const context = await browser.newContext({ viewport: { width: 1366, height } });
+    await context.addInitScript(seed);
+    const page = await context.newPage();
+    await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+    await waitFor(page, (n) => n.words.length >= 7, `1366x${height}: the dock is drawn`);
+    await page.waitForSelector('[data-dock][data-dock-settled]', { state: 'attached', timeout: 120000 });
+    await sleep(1500);
+    const rest = await measure(page);
+    // The same page with the dock taken out: how tall the site window is with nothing to keep clear of.
+    const bare = await page.evaluate(async () => {
+      const dock = document.querySelector('[data-dock]');
+      const root = document.documentElement;
+      const kept = root.style.getPropertyValue('--stream-box');
+      dock.style.display = 'none';
+      root.style.removeProperty('--stream-box');
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const tall = Math.round(document.querySelector('[data-site-window="frame"]').getBoundingClientRect().height);
+      dock.style.display = '';
+      if (kept !== '') root.style.setProperty('--stream-box', kept);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return tall;
+    });
+    if (height === 768) {
+      check(rest.reserve === '' && rest.siteHeight === bare, '1366x768: the tucked dock takes no room, the site window is as tall as with no dock', `site ${rest.siteHeight} px, ${bare} px with no dock, reserve "${rest.reserve}"`);
+      check(!rest.mediaShows && rest.dockTop >= rest.siteBottom - 2, 'tucked: only a lip shows on the bottom edge, its tiles cut away', `dock top ${rest.dockTop}, site foot ${rest.siteBottom}, MEDIA hit ${rest.mediaShows}`);
+      check(rest.dockTop <= rest.barTop && rest.dockTop >= rest.barTop - 14, 'the lip sits just above the bar', `lip ${rest.dockTop}, bar ${rest.barTop}`);
+      await page.mouse.move(683, rest.dockTop + 3);
+      await sleep(600);
+      const up = await measure(page);
+      check(up.mediaShows && up.dockTop < rest.siteBottom - 30 && up.mediaTop < up.barTop, 'pointed at, it rises over the windows, its tiles pressable', `dock top ${up.dockTop}, MEDIA hit ${up.mediaShows}`);
+      check(up.siteHeight === rest.siteHeight && up.reserve === '', 'and the windows don\'t move', `${rest.siteHeight} -> ${up.siteHeight}`);
+      await page.mouse.move(683, up.dockTop + 30);
+      await sleep(400);
+      check((await measure(page)).mediaShows, 'the pointer moving up over it keeps it up');
+      await page.mouse.move(400, 300);
+      await sleep(500);
+      check(!(await measure(page)).mediaShows, 'pointer gone, it tucks away again');
+      // The keyboard reaches it too.
+      await page.evaluate(() => document.querySelector('[data-dock-key="os"]').focus({ focusVisible: true }));
+      await page.keyboard.press('Tab');
+      await sleep(600);
+      const keyed = await measure(page);
+      const focus = await page.evaluate(() => document.activeElement?.getAttribute('data-dock-key') ?? null);
+      check(focus !== null && keyed.mediaShows, 'tabbed into, it rises', `focus ${focus}, MEDIA hit ${keyed.mediaShows}`);
+      await page.screenshot({ path: join(SHOTS, 'dock-short-tucked-and-tabbed.png') });
+    } else {
+      check(rest.reserve !== '' && rest.mediaShows && rest.siteHeight < bare, '1366x900: a tall screen keeps step 1\'s dock, standing and reserved', `reserve "${rest.reserve}", site ${rest.siteHeight} of ${bare}, MEDIA's middle shows ${rest.hitWhat}`);
+    }
+    await context.close();
+  }
+}
+
+/** A window's keys now:the tab's box and how it is drawn, each key's box, the window's title line and frame. */
+// The keys are read on your room's window (the mock visitor has a room): it carries fold, fill and close, where the
+// ARCADE has only close.
+const KEYS_WINDOW = '[data-dock-window="stream"]';
+/** Opens your room's window by the dock's ROOM button, by the keyboard (on a short screen the dock is tucked away). */
+async function openRoomWindow(page) {
+  // Until the page has found your room, ROOM goes to the rooms on /stream instead: then come back and press again.
+  for (let attempt = 1; ; attempt += 1) {
+    await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+    await waitFor(page, (n) => n.words.length >= 7, 'the dock drawn');
+    await page.waitForSelector('[data-dock][data-dock-settled]', { state: 'attached', timeout: 120000 });
+    await sleep(attempt * 2000);
+    await page.locator(tile('ROOM')).focus();
+    await page.keyboard.press('Enter');
+    const opened = await page.waitForSelector(`${KEYS_WINDOW} [data-window-keys]`, { timeout: 8000 }).then(() => true, () => false);
+    if (opened) break;
+    if (attempt === 4) throw new Error(`ROOM never opened your room's window (now on ${new URL(page.url()).pathname})`);
+  }
+  await page.locator(tile('ROOM')).blur();
+  await page.mouse.move(400, 300);
+  await sleep(1500);
+}
+const keysNow = (page) =>
+  page.evaluate((win) => {
+    const keys = document.querySelector(`${win} [data-window-keys]`);
+    if (keys === null) return null;
+    const tab = keys.querySelector('.window-keys-tab');
+    const frame = keys.closest('[data-surface="window"]');
+    const line = keys.closest('.title-line');
+    const box = (element) => {
+      const r = element.getBoundingClientRect();
+      return { top: Math.round(r.top * 10) / 10, left: Math.round(r.left * 10) / 10, height: Math.round(r.height * 10) / 10, width: Math.round(r.width * 10) / 10 };
+    };
+    const look = getComputedStyle(tab);
+    return {
+      tab: box(tab),
+      plate: look.backgroundColor !== 'rgba(0, 0, 0, 0)',
+      stay: keys.hasAttribute('data-keys-stay'),
+      transform: look.transform,
+      frame: box(frame),
+      line: box(line),
+      title: box(line.firstElementChild),
+      keys: [...keys.querySelectorAll('[data-window-key]')].map((key) => ({
+        mark: key.getAttribute('data-window-key'),
+        name: key.getAttribute('aria-label'),
+        button: key.tagName === 'BUTTON' && key.getAttribute('type') === 'button',
+        pixel: key.querySelector('svg[data-pixel-mark]') !== null,
+        words: key.innerText.trim(),
+        box: box(key),
+      })),
+      focused: document.activeElement?.getAttribute('data-window-key') ?? null,
+    };
+  }, KEYS_WINDOW);
+
+/** THE WINDOW KEYS (SPEC-dock.md step 2): pixel-mark tiles that pop out above the window when pointed at or tabbed into. */
+async function windowKeys(browser) {
+  for (const motion of ['no-preference', 'reduce']) {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: motion });
+    await context.addInitScript(seed);
+    const page = await context.newPage();
+    await openRoomWindow(page);
+    const flat = await keysNow(page);
+    if (motion === 'no-preference') {
+      check(flat.keys.length >= 2 && flat.keys.every((key) => key.button), 'the window keys are real buttons', flat.keys.map((key) => key.mark).join(' '));
+      check(flat.keys.every((key) => key.pixel && key.words === ''), 'each carries its pixel-block mark, no bracket words', flat.keys.map((key) => `${key.mark}:${key.words || 'mark'}`).join(' '));
+      check(flat.keys.every((key) => /^(Close|Fold|Fill|Detach) |back to its size$/.test(key.name ?? '')), 'each named by its full word', flat.keys.map((key) => key.name).join(' | '));
+      check(flat.keys.every((key) => key.box.width >= 18 && key.box.height >= 18), 'each a chunky tile', flat.keys.map((key) => `${key.box.width}x${key.box.height}`).join(' '));
+    }
+    check(!flat.plate && flat.transform === 'none' && flat.tab.top > flat.frame.top, `${motion}: flat in the title line until pointed at`, `plate ${flat.plate}, ${flat.transform}, tab ${flat.tab.top} frame ${flat.frame.top}`);
+    const close = page.locator(`${KEYS_WINDOW} [data-window-key="close"]`).first();
+    // Each key's middle (the resize grips stand on the window's top edge) and its top row (the top bar stands over a window
+    // pushed up under it): all of a key shows and takes a press.
+    const keysWhole = () =>
+      page.evaluate((win) => [...document.querySelectorAll(`${win} [data-window-key]`)].map((key) => {
+        const r = key.getBoundingClientRect();
+        const what = (y) => {
+          const hit = document.elementFromPoint(r.left + r.width / 2, y);
+          return hit?.closest('[data-window-key]') === key ? 'key' : `${hit?.tagName.toLowerCase() ?? 'nothing'}.${String(hit?.className ?? '').slice(0, 40)}`;
+        };
+        return `${key.getAttribute('data-window-key')}:${what(r.top + r.height / 2)}/${what(r.top + 1)}@${Math.round(r.top)}`;
+      }), KEYS_WINDOW);
+    let rest = flat;
+    if (motion === 'no-preference') {
+      // YOUR ROOM opens pushed up under the top bar, with no room above it: pointed at, its keys stay in the title line.
+      await close.hover();
+      await sleep(600);
+      const stay = await keysNow(page);
+      const whole = await keysWhole();
+      check(stay.stay && stay.plate && stay.transform === 'none' && whole.every((entry) => /:key\/key@/.test(entry)), 'under the top bar: pointed at, the keys take their plate where they stand, and all of each key shows and takes its press', `stay ${stay.stay}, ${stay.transform}, ${whole.join(' ')}`);
+      check(JSON.stringify([stay.frame, stay.line, stay.title]) === JSON.stringify([flat.frame, flat.line, flat.title]), 'and the window, its title line and its title don\'t move');
+      // Dragged down by its title line, it has room above, and the keys pop out.
+      await page.mouse.move(400, 400);
+      await sleep(400);
+      const grab = await page.locator(`${KEYS_WINDOW} .title-line`).first().boundingBox();
+      await page.mouse.move(grab.x + 30, grab.y + grab.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(grab.x + 30, grab.y + grab.height / 2 + 160, { steps: 12 });
+      await page.mouse.up();
+      await page.mouse.move(400, 600);
+      await sleep(800);
+      rest = await keysNow(page);
+      check(rest.frame.top > flat.frame.top + 40 && !rest.plate, 'dragged down by its title line, the window has room above it', `frame ${flat.frame.top} -> ${rest.frame.top}`);
+    }
+    await close.hover();
+    await sleep(600);
+    const up = await keysNow(page);
+    const closeUp = up.keys.find((key) => key.mark === 'close');
+    const other = up.keys.find((key) => key.mark !== 'close');
+    const flatOther = rest.keys.find((key) => key.mark === other.mark);
+    if (motion === 'no-preference') {
+      check(!up.stay && up.plate && up.tab.top < up.frame.top - 4, 'pointed at, the tab takes a plate and rises out above the window\'s top edge', `tab top ${up.tab.top}, frame top ${up.frame.top}`);
+      check(closeUp.box.top < other.box.top - 2, 'and the pointed key lifts further', `close ${closeUp.box.top}, ${other.mark} ${other.box.top}`);
+      const whole = await keysWhole();
+      check(whole.every((entry) => /:key\/key@/.test(entry)), 'risen, all of each key shows and takes its own press, above the window\'s resize grips', whole.join(' '));
+    } else {
+      check(up.plate && up.transform === 'none' && Math.abs(other.box.top - flatOther.box.top) < 0.5, 'reduced motion: the plate shows where the keys stand, nothing moves', `${up.transform}, ${other.mark} ${flatOther.box.top} -> ${other.box.top}`);
+    }
+    check(JSON.stringify([up.frame, up.line, up.title]) === JSON.stringify([rest.frame, rest.line, rest.title]), `${motion}: the window, its title line and its title don't move`, `line ${rest.line.height} -> ${up.line.height}, title ${rest.title.left} -> ${up.title.left}`);
+    await page.mouse.move(400, 400);
+    await sleep(500);
+    const back = await keysNow(page);
+    check(!back.plate && back.transform === 'none', `${motion}: pointer gone, the tab sits back down`, `${back.plate} ${back.transform}`);
+    if (motion === 'no-preference') {
+      // The keyboard: Tab into the keys, and the tab pops out as it does for the pointer.
+      await page.locator(`${KEYS_WINDOW} .title-line`).first().click({ position: { x: 20, y: 6 } });
+      let focus = null;
+      for (let i = 0; i < 80 && focus === null; i += 1) {
+        await page.keyboard.press('Tab');
+        focus = (await keysNow(page)).focused;
+      }
+      await sleep(600);
+      const keyed = await keysNow(page);
+      check(focus !== null && keyed.plate && keyed.tab.top < keyed.frame.top - 4, 'tabbed into, it pops out too', `focus ${focus}, tab ${keyed.tab.top} frame ${keyed.frame.top}`);
+      // A press still does its job, and starts no drag.
+      await page.mouse.move(400, 400);
+      await close.click();
+      await sleep(800);
+      // Your own room's close key folds it away and it plays on (SPEC-rooms-perpetual.md): the window goes, ROOM unlit.
+      check((await page.locator(tile('ROOM')).getAttribute('aria-pressed')) === 'false', 'the close key does its job: your room folds away, ROOM unlit', await page.locator(tile('ROOM')).getAttribute('aria-pressed'));
+    }
+    await context.close();
+  }
+}
+
 const LOOKS = [
   ['default', null, null],
   ['dark-original', 'dark', 'original'],
@@ -269,19 +498,22 @@ const LOOKS = [
   ['marmalade-kiwi-bevel', 'marmalade-kiwi', 'bevel'],
   ['overdrive-volt-phosphor', 'overdrive-volt', 'phosphor'],
   ['clementine-dithered', 'clementine', 'dithered'],
+  ['tigerbread-toasted-blueprint', 'tigerbread-toasted', 'blueprint'],
+  ['sherbet-mint-riso', 'sherbet-mint', 'riso'],
+  ['sherbet-night-glass', 'sherbet-night', 'glass'],
 ];
 
 async function pictures(browser) {
   mkdirSync(SHOTS, { recursive: true });
   for (const [name, theme, constitution] of LOOKS) {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     await context.addInitScript(seed);
     await context.addInitScript(([themeId, material]) => {
       if (themeId !== null) window.localStorage.setItem('debaser.site.theme.v3', themeId);
       if (material !== null) window.localStorage.setItem('debaser.site.constitution.v2', material);
     }, [theme, constitution]);
     const page = await context.newPage();
-    await page.goto(`${BASE}/forum`, { waitUntil: 'load' });
+    await page.goto(`${BASE}/forum?arcade=1`, { waitUntil: 'load', timeout: 120000 });
     await waitFor(page, (n) => n.words.length >= 7, `${name}: drawn`);
     await sleep(1500);
     await page.hover(tile('MEDIA'));
@@ -289,7 +521,25 @@ async function pictures(browser) {
     await page.screenshot({ path: join(SHOTS, `dock-${name}.png`) });
     const dock = await page.$('[data-dock]');
     const box = await dock.boundingBox();
-    await page.screenshot({ path: join(SHOTS, `dock-${name}-close.png`), clip: { x: Math.max(0, box.x - 40), y: Math.max(0, box.y - 40), width: Math.min(1366, box.width + 80), height: Math.min(768 - Math.max(0, box.y - 40), box.height + 120) } });
+    await page.screenshot({ path: join(SHOTS, `dock-${name}-close.png`), clip: { x: Math.max(0, box.x - 40), y: Math.max(0, box.y - 40), width: Math.min(1366, box.width + 80), height: Math.min(900 - Math.max(0, box.y - 40), box.height + 120) } });
+    await page.click(tile('ROOM'));
+    await page.waitForSelector(`${KEYS_WINDOW} [data-window-keys]`, { timeout: 30000 });
+    await sleep(1000);
+    // Down from under the top bar, so its keys have room to pop out.
+    const grab = await page.locator(`${KEYS_WINDOW} .title-line`).first().boundingBox();
+    await page.mouse.move(grab.x + 30, grab.y + grab.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + 30, grab.y + grab.height / 2 + 160, { steps: 12 });
+    await page.mouse.up();
+    await sleep(600);
+    const close = page.locator(`${KEYS_WINDOW} [data-window-key="close"]`).first();
+    await close.hover();
+    await sleep(600);
+    const keys = await page.locator(`${KEYS_WINDOW} [data-window-keys]`).first().boundingBox();
+    const left = Math.max(0, keys.x - 200);
+    const top = Math.max(0, keys.y - 50);
+    await page.screenshot({ path: join(SHOTS, `keys-${name}.png`), clip: { x: left, y: top, width: Math.min(1366, keys.x + keys.width + 40) - left, height: 120 } });
+    if (name === 'default') await page.screenshot({ path: join(SHOTS, 'keys-default-full.png') });
     console.log(`  shot ${name}`);
     await context.close();
   }
@@ -299,7 +549,7 @@ async function phone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
   const page = await context.newPage();
-  await page.goto(`${BASE}/forum`, { waitUntil: 'load' });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await sleep(2500);
   const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }));
   check(wide.scroll <= wide.view, 'phone 390: no sideways scroll', `${wide.scroll} in ${wide.view}`);
@@ -311,11 +561,32 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    console.log('load');
-    await steadyLoad(browser);
-    if (!args.includes('--load-only')) {
+    const only = ['--keys-only', '--short-only', '--keys-alone'].some((flag) => args.includes(flag));
+    if (!only) {
+      console.log('load');
+      await steadyLoad(browser);
+    }
+    if (args.includes('--keys-alone')) {
+      // The window keys' asserts alone, no pictures: for a red-first run.
+      console.log('window keys');
+      await windowKeys(browser);
+    } else if (args.includes('--short-only')) {
+      console.log('short screens');
+      await shortScreen(browser);
+    } else if (args.includes('--keys-only')) {
+      console.log('short screens');
+      await shortScreen(browser);
+      console.log('window keys');
+      await windowKeys(browser);
+      console.log('pictures');
+      await pictures(browser);
+    } else if (!args.includes('--load-only')) {
       console.log('desktop 1366');
       await desktop(browser);
+      console.log('short screens');
+      await shortScreen(browser);
+      console.log('window keys');
+      await windowKeys(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');

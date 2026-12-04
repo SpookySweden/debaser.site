@@ -9,7 +9,7 @@ import { arcadeAddressSpentByClose, arcadeWindowState, subscribeToArcadeWindow, 
 import { historyAddressSpentByClose, historyWindowState, subscribeToHistoryWindow, toggleHistory } from '../../lib/history/history-window';
 import { searchWindowState, subscribeToSearchWindow, toggleSearch } from '../../lib/search/site-search';
 import { GLOBE_SRC, SHELF_MARK, TV_SRC } from '../../lib/ui/corner-shelf';
-import { dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
+import { DOCK_SHORT_SCREEN, dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
 import { dockRoomServerState, dockRoomState, setDockPlayerAnchor, subscribeToDockRoom } from '../../lib/ui/dock-live';
 import { explain } from '../../lib/ui/explain';
 import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
@@ -17,7 +17,9 @@ import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } 
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
 import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
 import { collapseWatch, expandWatch, openWatch, subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../../lib/watch/watch-window';
+import { DOCK_GRID, DOCK_MARKS, dockMarkFile } from '../../lib/ui/art/pixel-marks';
 import ArtMark from '../ArtMark';
+import PixelMark from '../PixelMark';
 import { setBarOpen, usePlayerDock } from '../MusicPlayer';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { SIDE_MUSIC } from '../SiteNav';
@@ -64,6 +66,11 @@ const PAGES: Partial<Record<DockKey, string>> = {
   leaguebot: '/leaguebot',
 };
 
+/** A button's pixel-block mark (THE MARKS, SPEC-dock.md step 2), the stand-in of its art slot. */
+const pixel = (key: DockKey) => <PixelMark grid={DOCK_MARKS[key]} blocks={DOCK_GRID} />;
+/** Luke's drawing for the button where it has landed (`mark-dock-*`, slots.ts), its pixel mark until then. */
+const drawnOrPixel = (key: DockKey) => <ArtMark src={dockMarkFile(key)} size={SHELF_MARK} fallback={pixel(key)} />;
+
 const onPage = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 export default function Dock() {
@@ -87,7 +94,17 @@ export default function Dock() {
   const router = useRouter();
   const dock = useRef<HTMLDivElement>(null);
   const playerTile = useRef<HTMLButtonElement>(null);
-  useEdgeReserve(dock, '--stream-box', true);
+  // A short screen tucks the dock away (globals.css), and then it takes no room from the windows (Luke: "Tuck away (A)").
+  // Read in a layout effect, whose update lands before the first paint, so the windows' foot never moves in view.
+  const [short, setShort] = useState(false);
+  useLayoutEffect(() => {
+    const media = window.matchMedia(DOCK_SHORT_SCREEN);
+    const sync = () => setShort(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  useEdgeReserve(dock, '--stream-box', !short);
   // No jump on load (SPEC-dock.md, Fixed): the server can't know this browser's set, its folded bar or how high the bar
   // stands, so the dock holds its place unseen (`visibility: hidden`, globals.css) until the page has woken and read them,
   // then shows once, where it stays. Its space is reserved from the first paint by the script beside it (DockMount.tsx).
@@ -191,7 +208,7 @@ export default function Dock() {
                 onPress={press.room}
                 name={tip}
                 hook={folded !== null ? { 'data-room-shelf-key': folded.live ? 'live' : 'ended' } : room.door !== null && !roomOpen ? { 'data-own-room-door': room.door } : {}}
-                mark={<ArtMark src={TV_SRC} size={SHELF_MARK} fallback={def.glyph} />}
+                mark={<ArtMark src={TV_SRC} size={SHELF_MARK} fallback={pixel('room')} />}
                 note={word}
               />
             );
@@ -206,7 +223,7 @@ export default function Dock() {
                 name={hidden ? 'OS: BRING BACK THE SITE WINDOW' : 'OS: PUT THE SITE WINDOW AWAY'}
                 // `data-restore-window`: the globe key's hook, while the window is away.
                 hook={hidden ? { 'data-restore-window': '' } : {}}
-                mark={<ArtMark src={GLOBE_SRC} size={SHELF_MARK} fallback={def.glyph} />}
+                mark={<ArtMark src={GLOBE_SRC} size={SHELF_MARK} fallback={pixel('os')} />}
               />
             );
           }
@@ -222,12 +239,12 @@ export default function Dock() {
                 tileRef={playerTile}
                 // In a room the folded player wiggles, as its tile did, until pointed at.
                 wiggle={player.folded && player.inRoom}
-                mark={player.streamOn ? <ArtMark src={TV_SRC} size={SHELF_MARK} fallback={def.glyph} /> : def.glyph}
+                mark={player.streamOn ? <ArtMark src={TV_SRC} size={SHELF_MARK} fallback={pixel('room')} /> : drawnOrPixel('player')}
                 note={word}
               />
             );
           }
-          return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={def.glyph} />;
+          return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={drawnOrPixel(def.key)} />;
         })}
       </nav>
     </div>

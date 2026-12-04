@@ -36,8 +36,11 @@ global.window = {
   addEventListener: () => {},
   removeEventListener: () => {},
 };
+// The window's keys (R1202-12 THE DOCK step 2: WindowKey -> ArtMark -> next/image) load Next's deployment-id, which reads
+// `document.documentElement.dataset` as soon as a `window` exists. A browser always has both; this fake window needs the one line.
+global.document = { documentElement: { dataset: {} } };
 
-const K = load('lib/backdrops/knobs.js');
+const K =load('lib/backdrops/knobs.js');
 const registry = load('lib/backdrops/registry.js');
 const store = load('lib/backdrops/store.js');
 const T = load('lib/backdrops/theme.js');

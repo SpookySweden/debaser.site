@@ -64,6 +64,14 @@ export const DOCK: readonly DockDef[] = [
   { key: 'desk', label: 'DESK', core: false, glyph: '▭', what: 'Opens YOUR DESK: what is waiting for you.' },
 ];
 
+/**
+ * A short screen (Luke, 2026-12-04, to "On a short screen like a 1366x768 laptop, the always-there dock takes 77 px off every
+ * window. How should the dock behave on short screens?": "Tuck away (A)"): under this height the dock tucks into a thin strip on
+ * the bottom edge, rises over the windows when pointed at or tabbed into, and takes no room from them. The same height is in
+ * globals.css (THE DOCK, short screens) and in the dock's pre-paint script (DockMount.tsx); check-dock holds the three together.
+ */
+export const DOCK_SHORT_SCREEN = '(max-height: 800px)';
+
 /** Only what somebody changed from the start: a core button hidden (false), an extra ticked on (true). */
 export type DockChoices = Partial<Record<DockKey, boolean>>;
 

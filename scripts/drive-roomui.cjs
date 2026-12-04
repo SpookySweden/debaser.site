@@ -186,8 +186,8 @@ const rectOf = (page, selector) =>
     const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
     return { left, top, right, bottom, width, height };
   }, selector);
-/** The room's title-line keys, left to right. */
-const titleKeys = (page) => page.evaluate((room) => [...document.querySelectorAll(`${room} .title-line button`)].map((key) => key.innerText.trim()), ROOM);
+/** The room's title-line keys, left to right: a window key by its mark (THE DOCK step 2: fold, fill, restore, close), any other by its words. */
+const titleKeys = (page) => page.evaluate((room) => [...document.querySelectorAll(`${room} .title-line button`)].map((key) => key.dataset.windowKey ?? key.innerText.trim()), ROOM);
 /** Adds a link through the room's queue window (opened from the bar or the side column), and shuts it again. */
 async function queueLink(page, url) {
   await page.evaluate(() => (document.querySelector('[data-stream-bar-queue]') ?? document.querySelector('[data-watch-queue-key]')).click());
@@ -262,8 +262,8 @@ async function queueLink(page, url) {
       assert.ok(start.width < viewport.width * 0.8, `it starts narrower than the page (${Math.round(start.width)} of ${viewport.width})`);
       assert.ok(start.left > viewport.width * 0.15, `in the upper right corner, the page showing to its left (${Math.round(start.left)})`);
       const keys = await titleKeys(page);
-      const fold = keys.indexOf('[ _ ]');
-      assert.ok(fold >= 0 && keys[fold + 1] === '[ □ ]' && keys[fold + 2] === '[ × ]', `the title line has [ _ ] [ □ ] [ × ] together (${keys.join(' ')})`);
+      const fold = keys.indexOf('fold');
+      assert.ok(fold >= 0 && keys[fold + 1] === 'fill' && keys[fold + 2] === 'close', `the title line has fold, fill and close together (${keys.join(' ')})`);
       await page.screenshot({ path: join(SHOTS, '1-start.png') });
       await page.locator(`${ROOM} [data-window-maximise="off"]`).click();
       await page.waitForSelector(`${ROOM} [data-window-maximise="on"]`, { timeout: 5000 });
@@ -273,7 +273,7 @@ async function queueLink(page, url) {
       assert.ok(full.left <= 1 && full.width >= viewport.width - 1, `[ □ ]: it is the page's whole width (${Math.round(full.left)}, ${Math.round(full.width)})`);
       assert.ok(full.bottom <= barTop + 1 && full.bottom >= barTop - 12, `down to the music bar, not under it (foot ${Math.round(full.bottom)}, bar ${Math.round(barTop)})`);
       assert.equal(await page.locator(`${ROOM} [data-window-maximise="on"]`).getAttribute('aria-pressed'), 'true', 'the key says it is pressed in');
-      assert.equal((await titleKeys(page)).includes('[ ❐ ]'), true, 'and shows the way back');
+      assert.equal((await titleKeys(page)).includes('restore'), true, 'and shows the way back');
       await page.screenshot({ path: join(SHOTS, '1-filled.png') });
       await page.locator(`${ROOM} [data-window-maximise="on"]`).click();
       await page.waitForSelector(`${ROOM} [data-window-maximise="off"]`, { timeout: 5000 });

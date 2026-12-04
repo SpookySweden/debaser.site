@@ -1,3 +1,4 @@
+import { DOCK_SHORT_SCREEN } from '../../lib/ui/dock';
 import Dock from './Dock';
 
 /**
@@ -10,7 +11,8 @@ import Dock from './Dock';
  *
  * Nothing here runs after the page wakes: the reserves then belong to the components, which write the same names.
  */
-const DOCK_RESERVE_SCRIPT = `(function(){try{var r=document.documentElement,h=window.innerHeight,d=document.querySelector('[data-dock]');if(d===null)return;var b=document.querySelector('[data-tour="music"],[data-stream-bar]');if(b!==null){var t=b.getBoundingClientRect();if(t.height>0)r.style.setProperty('--music-top',Math.ceil(Math.max(0,h-t.top))+'px');}var k=d.getBoundingClientRect();if(k.height>0)r.style.setProperty('--stream-box',Math.ceil(Math.max(0,h-k.top))+'px');}catch(e){}})();`;
+// On a short screen the dock is tucked away and takes no room (Luke: "Tuck away (A)"), so it writes no `--stream-box`.
+const DOCK_RESERVE_SCRIPT = `(function(){try{var r=document.documentElement,h=window.innerHeight,d=document.querySelector('[data-dock]');if(d===null)return;var b=document.querySelector('[data-tour="music"],[data-stream-bar]');if(b!==null){var t=b.getBoundingClientRect();if(t.height>0)r.style.setProperty('--music-top',Math.ceil(Math.max(0,h-t.top))+'px');}if(window.matchMedia('${DOCK_SHORT_SCREEN}').matches)return;var k=d.getBoundingClientRect();if(k.height>0)r.style.setProperty('--stream-box',Math.ceil(Math.max(0,h-k.top))+'px');}catch(e){}})();`;
 
 export default function DockMount() {
   return (

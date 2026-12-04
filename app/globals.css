@@ -2621,3 +2621,179 @@ img {
     transform: translateY(-4px) scale(1.06);
   }
 }
+
+/* THE MARKS and THE WINDOW KEYS (SPEC-dock.md step 2; Luke, 2026-12-02: "make the buttons on the top right of the window much
+   more neat and graphical and suiting with each theme and consistitution, have them pop out somewhat sometimes of the window to
+   be looking modular"; "Pixel-block marks, swappable", "Only when pointed at"; app/components/PixelMark.tsx, WindowKey.tsx).
+   A pixel mark is the key's ink in hard blocks, with a one-pixel glint on its top and left edges and a shadow one block down and
+   right; how strong each is comes from the CONSTITUTION (constitution.css, THE MARKS), the inks from the theme. */
+.pixel-mark {
+  --pm-glint: color-mix(in srgb, currentColor 45%, var(--dye-white));
+  --pm-shade: color-mix(in srgb, var(--dye-black) 35%, transparent);
+  display: block;
+  overflow: visible;
+}
+
+.pixel-mark-ink {
+  fill: currentColor;
+}
+
+.pixel-mark-glint {
+  fill: var(--pm-glint);
+}
+
+.pixel-mark-shade {
+  fill: var(--pm-shade);
+}
+
+/* A window key: a chunky tile, its outline in the key's ink and a hard one-pixel foot, on the window's colour. It overhangs the
+   title line's padding (negative margin) so the line keeps its height: nothing around it moves. Under the pointer it fills
+   with the ink, as a key does. */
+.window-key {
+  --wk-face: var(--color-sun-pale);
+  --wk-foot: var(--color-ink);
+  margin-block: calc(var(--spacing) * -0.5);
+  padding: calc(var(--spacing) * 0.5);
+  background-color: var(--wk-face);
+  box-shadow:
+    inset 0 0 0 var(--border-width-line) currentColor,
+    var(--border-width-line) var(--border-width-line) 0 0 var(--wk-foot);
+}
+
+.window-key:hover:not(:disabled),
+.window-key:focus-visible {
+  background-color: var(--key-ink, var(--color-accent-ink));
+  color: var(--key-hover-ink, var(--color-paper));
+}
+
+/* (Its keyboard ring is the house one every `.key` wears: check-focus-ring.) */
+.window-key:active {
+  background-color: var(--color-bubble);
+  color: var(--color-ink-plate);
+}
+
+/* The keys ride on a tab inside a box that never moves. Flat, the tab is invisible and the keys sit in the title line. Pointed
+   at or tabbed into, it takes a plate of its own and rises out above the window's top edge in three whole frames, overshooting
+   then settling (stepped, design.md, Feel), and the key under the pointer lifts a little further. The pointer is read on the
+   box, so a tab rising out from under it can't flicker; the tab's padding is cancelled by its margin, so it takes no room.
+   None of the motion under reduced motion: there the plate shows where the keys stand. Risen, the keys stand over the window's
+   top edge, where its resize grips are: they are stacked above the grips (`relative z-10`, WindowKey.tsx) so a press lands on
+   the key. */
+.window-keys {
+  display: inline-flex;
+}
+
+.window-keys-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.5);
+  margin: calc(var(--spacing) * -1) calc(var(--spacing) * -1.5);
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  background-color: transparent;
+}
+
+.window-keys:hover .window-keys-tab,
+.window-keys:has(:focus-visible) .window-keys-tab {
+  background-color: var(--color-sun-pale);
+  box-shadow:
+    inset 0 0 0 var(--border-width-line) var(--color-ink),
+    0 var(--border-width-line) 0 0 var(--color-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only with room above (WindowKey.tsx marks a window pushed up under the top bar `data-keys-stay`): there the tab takes its
+     plate where it stands and the pointed key's small lift stays inside the title line. */
+  .window-keys:not([data-keys-stay]):hover .window-keys-tab,
+  .window-keys:not([data-keys-stay]):has(:focus-visible) .window-keys-tab {
+    animation: window-keys-rise 180ms steps(3, jump-none) 1 forwards;
+  }
+
+  .window-keys-tab .window-key:is(:hover, :focus-visible):not(:active) {
+    animation: window-key-lift 120ms steps(2, jump-none) 1 forwards;
+  }
+
+  /* A raised key keeps the place it rose from as part of itself (unseen), so the key you pointed at stays under the pointer as
+     it rises out from under it, and a press where it stood still presses it. */
+  .window-keys:hover .window-key::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: calc(var(--spacing) * 5);
+  }
+}
+
+@keyframes window-keys-rise {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(calc(var(--spacing) * -5));
+  }
+  100% {
+    transform: translateY(calc(var(--spacing) * -4));
+  }
+}
+
+@keyframes window-key-lift {
+  0% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(calc(var(--spacing) * -1));
+  }
+}
+
+/* THE DOCK, short screens (Luke, 2026-12-04, to "On a short screen like a 1366x768 laptop, the always-there dock takes 77 px off
+   every window. How should the dock behave on short screens?": "Tuck away (A)"; DOCK_SHORT_SCREEN in app/lib/ui/dock.ts).
+   Under 800 px tall the dock tucks down into a thin lip on the bottom edge, in the gap just above the music bar (or on the edge
+   itself while the bar is folded), and takes no room from the windows (Dock.tsx writes no reserve). Pointed at, or tabbed
+   into, it unfolds up over the windows in whole frames; the part not yet risen stays cut away, so it never covers the bar.
+   Its own place is read on the dock, and an unseen lip below it fills the gap it rose from, so the pointer can't lose it. */
+@media (max-height: 800px) {
+  .dock {
+    --dock-lip: calc(var(--spacing) * 2.5);
+    /* The dock's gap above the bar or the edge (its `bottom`, Dock.tsx: 0.5rem). */
+    --dock-gap: calc(var(--spacing) * 2);
+    --dock-fold: 1;
+    transform: translateY(calc((100% - var(--dock-lip) + var(--dock-gap)) * var(--dock-fold)));
+    /* Folded, only the lip shows; risen, the cut reaches past its foot by the gap, so the unseen lip below stays pointable. On
+       the other three sides the cut stands well off the dock, so a constitution's shadow or glow (GLASS's reaches 28px) shows. */
+    --dock-shadow-room: calc(var(--spacing) * -9);
+    clip-path: inset(var(--dock-shadow-room) var(--dock-shadow-room) calc((100% - var(--dock-lip) + var(--dock-gap)) * var(--dock-fold) - var(--dock-gap)) var(--dock-shadow-room));
+  }
+
+  .dock:hover,
+  .dock:has(:focus-visible) {
+    --dock-fold: 0;
+  }
+
+  .dock::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: var(--dock-gap);
+  }
+}
+
+@media (max-height: 800px) and (prefers-reduced-motion: no-preference) {
+  .dock:hover,
+  .dock:has(:focus-visible) {
+    animation: dock-unfold 160ms steps(3, jump-none) 1 forwards;
+  }
+}
+
+@keyframes dock-unfold {
+  0% {
+    --dock-fold: 1;
+  }
+  50% {
+    --dock-fold: 0.35;
+  }
+  100% {
+    --dock-fold: 0;
+  }
+}
