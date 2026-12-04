@@ -48,6 +48,8 @@ stub('./phone-render/components/PrivacySwitches.js', {
   default: () => el('div', { 'data-switches': 'yes' }),
   PRIVACY_SWITCHES,
 });
+// Step 9b: SETTINGS draws the desktop's own NOTIFICATIONS switches (their reads and saves are the desktop's, tested there).
+stub('./phone-render/components/NotificationSwitches.js', { default: () => el('section', { 'data-notification-switches': 'yes' }, 'NOTIFICATIONS') });
 stub('./phone-render/lib/profile/use-public-profile.js', {
   usePublicProfile: () => ({ ...profile, repository: { saveProfile: async () => undefined }, refresh: () => undefined }),
 });
@@ -212,6 +214,13 @@ test('ACCOUNT: signed out, Google and the email form; signed in, SIGN OUT and th
   html = draw(el(PhoneAccount));
   assert.match(html, />SIGN OUT</);
   assert.match(html, /href="\/account\?layout=desktop"[^>]*>PROFILE AND SECURITY \(DESKTOP PAGE\)</,'profile and security: one visit');
+  // Step 9b: YOUR PROFILE opens the phone profile (EDIT PROFILE is there); PRIVACY holds the desktop's own switches, as the
+  // PRIVACY first look promises ("later in ACCOUNT, under PRIVACY").
+  assert.match(html, /href="\/m\/profile\/u1"[^>]*>YOUR PROFILE</);
+  const privacy = /<section[^>]*data-phone-account-privacy="true"[^>]*>([\s\S]*?)<\/section>/.exec(html);
+  assert.ok(privacy !== null, 'a PRIVACY card');
+  assert.match(privacy[1], />PRIVACY</);
+  assert.match(privacy[1], /data-switches="yes"/, 'the desktop switches inside it');
   allExplained(html, 'account signed in');
   auth = { status: 'loading', user: null, googleSignInAvailable: true };
   assert.match(draw(el(PhoneAccount)), /CHECKING WHO YOU ARE/);
@@ -221,7 +230,9 @@ test('SETTINGS: one choice per theme, and LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP
   const { THEMES } = require('./phone-render/lib/ui/theme-slot.js');
   const { LAYOUT_OPTIONS, LAYOUT_KEPT } = require('./phone-render/lib/phone/layout-options.js');
   const html = draw(el(PhoneSettings));
-  const themes = [...html.matchAll(/<button[^>]*class="phone-choice"[^>]*aria-pressed=/g)].length;
+  const themeCard = /<section[^>]*aria-labelledby="phone-theme-title"[^>]*>([\s\S]*?)<\/section>/.exec(html);
+  assert.ok(themeCard !== null, 'the THEME card');
+  const themes = [...themeCard[1].matchAll(/<button[^>]*class="phone-choice"[^>]*aria-pressed=/g)].length;
   assert.equal(themes, Object.keys(THEMES).length);
   const row = /<section[^>]*data-layout-row="true"[^>]*>([\s\S]*?)<\/section>/.exec(html);
   assert.ok(row !== null, 'the LAYOUT row');
@@ -237,6 +248,28 @@ test('SETTINGS: one choice per theme, and LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP
   // The server cannot see this browser's cookie: nothing is marked ON until the page is in the browser (the drive sees it).
   assert.doesNotMatch(row[1], /aria-current|- ON</);
   allExplained(html, 'settings');
+});
+
+test('SETTINGS (step 9b): NOTIFICATIONS, OUTSIDE PICTURES with its three choices, and the desktop-only settings named with the way there', () => {
+  const { OUTSIDE_MODES } = require('./phone-render/lib/watch/outside-pictures.js');
+  auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
+  assert.doesNotMatch(draw(el(PhoneSettings)), /data-phone-notify-words/, 'signed out: no switches, so no line about them');
+  auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
+  const html = draw(el(PhoneSettings));
+  assert.match(html, /data-phone-settings-notify="true"[^>]*>\s*<section data-notification-switches="yes">/, 'the desktop NOTIFICATIONS inside the phone card');
+  // Q9 (phone pings) is Luke's open question: the phone's line says the switches are on-site notices, nothing pings the phone.
+  assert.match(html, /data-phone-notify-words="true"[^>]*>[^<]*reaches NOTIFICATIONS; nothing pings the phone itself/);
+  const outside = /<section[^>]*data-phone-outside-pictures="([a-z]+)"[^>]*>([\s\S]*?)<\/section>/.exec(html);
+  assert.ok(outside !== null, 'an OUTSIDE PICTURES card');
+  assert.equal(outside[1], 'ask', 'covered until SHOW, as a browser that kept nothing');
+  assert.match(outside[2], />OUTSIDE PICTURES</);
+  const modes = [...outside[2].matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*data-outside-mode="([a-z]+)"/g)].map((m) => `${m[2]}:${m[1]}`);
+  assert.deepEqual(modes, OUTSIDE_MODES.map((mode) => `${mode.value}:${mode.value === 'ask'}`));
+  const desk = /<section[^>]*data-phone-desktop-settings="true"[^>]*>([\s\S]*?)<\/section>/.exec(html);
+  assert.ok(desk !== null, 'an ON THE DESKTOP card');
+  for (const word of ['CONSTITUTION', 'BACKGROUND', 'COMPANION', 'CURSOR', 'WINDOWS', 'EXPLAIN']) assert.match(desk[1], new RegExp(word));
+  assert.match(desk[1], /href="\/forum\?layout=desktop"[^>]*>OPEN THE DESKTOP SITE</, 'the desktop for one visit, nothing saved');
+  allExplained(html, 'settings 9b');
 });
 
 test('DESKTOP on the top line: saves DESKTOP VIEW, goes to the desktop page of this screen, says the way back', () => {

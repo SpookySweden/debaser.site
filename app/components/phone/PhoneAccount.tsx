@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
+import PrivacySwitches from '../PrivacySwitches';
+import { PHONE_ROOT } from '../../lib/phone/paths';
 import { USING_MOCK_AUTH } from '../../lib/auth/auth-repository';
 import { desktopOnce } from '../../lib/phone/forward';
 import { switchHref } from '../../lib/phone/layout-choice';
@@ -71,9 +74,20 @@ export default function PhoneAccount() {
         <button type="button" className="phone-key phone-key-main" onClick={() => void auth.signOut()} data-explain="Signs you out of your account on this phone.">
           SIGN OUT
         </button>
+        <Link href={`${PHONE_ROOT}/profile/${encodeURIComponent(auth.user.id)}`} className="phone-key" data-explain="Opens your profile as other people see it; EDIT PROFILE there changes your name, bio, tags, picture and track.">
+          YOUR PROFILE
+        </Link>
         <a href={desktopOnce('/account')} className="phone-key" data-explain="Opens the desktop account page for this visit, where your profile, password and security settings live.">
           PROFILE AND SECURITY (DESKTOP PAGE)
         </a>
+      </section>
+      {/* Step 9b: the desktop account page's own switches, which the PRIVACY first look points to ("later in ACCOUNT,
+          under PRIVACY"). Each saves as it is pressed; phone.css gives them a thumb's height. */}
+      <section className="phone-card phone-account-privacy" aria-labelledby="phone-account-privacy-title" data-phone-account-privacy>
+        <h2 id="phone-account-privacy-title" className="phone-card-title">
+          PRIVACY
+        </h2>
+        <PrivacySwitches userId={auth.user.id} />
       </section>
       </>
     );

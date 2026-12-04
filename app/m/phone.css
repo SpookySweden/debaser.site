@@ -129,6 +129,14 @@
   min-height: var(--spacing-tap);
 }
 
+/* SETTINGS' NOTIFICATIONS and ACCOUNT's PRIVACY (step 9b): the desktop's own switches, a thumb's height on the phone. */
+.phone-settings-notify :is(a[href], button),
+.phone-account-privacy :is(a[href], button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* A profile's comment wire and comment line (step 9a): a row's picture and remark (each a link, 20 px on the desktop) are a
    thumb's height. */
 .phone-profile :is(.crawl, [data-comment-slider]) :is(a[href], button) {

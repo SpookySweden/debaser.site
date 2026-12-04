@@ -133,7 +133,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 19 | DOCS and lore | 10 | card | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
 | 20 | Projects, concepts, notes, links | 10 | card | `app/projects/**`, `app/concepts`, `app/notes`, `app/links` |
 | 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
-| 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); the customiser is the profile's own EDIT PROFILE pop-up until 9b | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
+| 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); EDIT PROFILE's customiser, PROFILE and PRIVACY tabs (step 9b; CHAR waits on Q10) | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
 | 23 | Character workbench | 9 | none yet | `CharacterScene.tsx`, `CharacterViewport` |
 | 24 | USERS | 9 | card | `UserDirectory.tsx`, `UserDirectoryRow` |
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
@@ -143,12 +143,12 @@ router) and tests what it draws, including that every key carries its words for 
 | 29 | ANIMATE | 11 | card | `app/components/animate/*` |
 | 30 | BROWSER | 12 | card | `app/components/seeing/*` |
 | 31 | LEAGUEBOT | 11 | card | `LeagueBot.tsx` |
-| 32 | PREFERENCES, themes | 2 / 9 | SETTINGS: theme | `PreferencesWindow.tsx`, `ThemeHost.tsx` |
+| 32 | PREFERENCES, themes | 2 / 9 | SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there (step 9b) | `PreferencesWindow.tsx`, `ThemeHost.tsx` |
 | 33 | Backgrounds | 2 | off on the phone (flat paper) | `Aquarium.tsx`, `backdrops/*` |
 | 34 | MODULOS | 2 | HOME follows the ticks | `ModulesWindow.tsx`, `SiteNav.tsx` |
 | 35 | Shell chrome | 2 | the phone shell | `WindowLayoutHost.tsx`, `SiteWindow.tsx` |
-| 36 | Account, sign-in | 2 / 9 | `/m/account`: sign in, new account, Google, sign out; lost account via the desktop page | `AccountConsole.tsx`, `AccountForms` |
-| 37 | Privacy | 9 | the PRIVACY first look | `PrivacyFirstLook.tsx`, `PrivacySwitches` |
+| 36 | Account, sign-in | 2 / 9 | `/m/account`: sign in, new account, Google, sign out; lost account via the desktop page; YOUR PROFILE and PRIVACY (step 9b) | `AccountConsole.tsx`, `AccountForms` |
+| 37 | Privacy | 9 | the PRIVACY first look; PRIVACY on `/m/account` and EDIT PROFILE's PRIVACY tab (step 9b) | `PrivacyFirstLook.tsx`, `PrivacySwitches` |
 | 38 | First visit tour, EXPLAIN | 9 | none yet | `FirstVisitTour.tsx`, `ExplainLayer.tsx` |
 | 39 | OPS desk | 12 | desktop only | `OpsDesk.tsx` |
 | 40 | Specimen page | 12 | desktop only | `app/specimen/page.tsx` |
@@ -401,7 +401,22 @@ router) and tests what it draws, including that every key carries its words for 
   as written); a word on either (a window over the page) keeps the desktop page, and `?letter=` over a profile is the
   letter's own screen. Inside the phone, every profile link on a card, a comment or a row (`/profile/<id>`) now opens
   the phone profile (`phoneHref`).
-- **Not yet**: the customiser as phone steps and every SETTINGS section (step 9b); the character workbench waits for Q10.
+- **Not yet**: the character workbench waits for Q10.
+
+## SETTINGS, ACCOUNT and EDIT PROFILE (step 9b, `/m/settings`, `/m/account`)
+- **SETTINGS** (`PhoneSettings.tsx`) gains the rest of PREFERENCES that changes something on a phone: NOTIFICATIONS (the
+  desktop's own `NotificationSwitches`, saved to the account; signed out it draws nothing, as on the desktop; a phone line
+  under them says they decide what reaches NOTIFICATIONS and that nothing pings the phone itself, since phone pings are
+  Luke's open question Q9, and the desktop's shared words are unchanged) and OUTSIDE
+  PICTURES (the same three choices as the desktop's row, kept in this browser only, `outside-pictures.ts`).
+- **ON THE DESKTOP**: CONSTITUTION, BACKGROUND, THE COMPANION, CURSOR, WINDOWS and EXPLAIN change only the desktop (the
+  phone has no moving backgrounds, no companion, no pointer and no windows, and does not wear the constitution yet), so
+  one card names them, with OPEN THE DESKTOP SITE (the desktop for this visit, nothing saved) to set them there.
+- **ACCOUNT** (`PhoneAccount.tsx`), signed in: YOUR PROFILE (opens your phone profile, where EDIT PROFILE is) and PRIVACY
+  (the desktop's own `PrivacySwitches`, as the PRIVACY first look promises: "later in ACCOUNT, under PRIVACY").
+- **EDIT PROFILE**: the desktop's own customiser in the shared pop-up window (9a): the PROFILE and PRIVACY tabs work as
+  on the desktop, unsaved work asks before a tab change or a close. The CHAR tab is the workbench (Q10).
+- On the phone (`phone.css`) the NOTIFICATIONS and PRIVACY keys are a thumb's height. No desktop file was changed.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -568,5 +583,16 @@ whenever the art registry should list them.
   wire's and comment line's 20 px links) failed step 7 before `phone.css` gave them a thumb's height. The desktop's
   `drive-new-letter.cjs` 5 proofs and `drive-phone-forum.cjs` 9/9 on the same server. `check-phone-href`,
   `check-phone-parity` (19) and `check-phone-screens-render` green.
+- SETTINGS, ACCOUNT and EDIT PROFILE (step 9b, 2026-12-04): `scripts/drive-phone-settings.cjs` 9/9 on a mock dev server:
+  SETTINGS shows NOTIFICATIONS (with the phone's no-pings line), OUTSIDE PICTURES and ON THE DESKTOP inside 390 and 360;
+  a NOTIFICATIONS switch is still the other way after a reload; OUTSIDE PICTURES' ALWAYS is kept after a reload; OPEN THE
+  DESKTOP SITE lands on `/forum?layout=desktop`; ACCOUNT's PRIVACY fits, and ONLINE LAMP is saved to the profile and kept
+  after a reload; YOUR PROFILE opens the phone profile with no page load; EDIT PROFILE (from the profile's address) fits
+  390 and 360, a new bio then [ PRIVACY ] asks, [ KEEP EDITING ] and [ SAVE ] keep the bio, [ PRIVACY ] shows the
+  switches, another bio then the close key asks and [ DISCARD ] closes it with the saved bio kept; keys 44 px, no desktop
+  window, no page errors. Red with PhoneSettings.tsx and PhoneAccount.tsx as before 9b: 0/9 (7 and 8 too: EDIT PROFILE
+  did not show within 30 s on the profile's address in that run, not explained; the profile is 9a's, unchanged, and green
+  on the same path). The desktop's `drive-notify.cjs` 31 passed on the same server. `check-phone-render` 14/14, red on
+  the old screens at ACCOUNT's YOUR PROFILE.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).
