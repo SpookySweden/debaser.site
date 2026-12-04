@@ -20,9 +20,15 @@
  *      (UNSAVED CHANGES); [ KEEP EDITING ] and [ SAVE ] keep the bio on C's profile; [ PRIVACY ] then shows the switches.
  *   8. Back on [ PROFILE ], another bio and the window's close key ask again; [ DISCARD ] closes it and the saved bio stays.
  *   9. Keys 44 px on /m/settings and /m/account, no desktop window on /m, no page errors.
+ *  10. EDIT PROFILE on the phone offers [ PROFILE ] and [ PRIVACY ] only (no workbench, Luke 2026-12-04: "Full sideways
+ *      editor, later"), with a line that CHAR is built on the desktop, on the screen at 390/360.
+ *  11. A computer's EDIT PROFILE on /profile/drive-c is unchanged: [ PROFILE ] [ CHAR 🐰 ] [ PRIVACY ], no phone line; the
+ *      window is kept as Temp/drive-phone-settings/desktop-customiser.png, to compare with one taken before the change.
  * Proved red (docs/phone.md): with PhoneSettings.tsx and PhoneAccount.tsx as before 9b, 0/9: steps 1 to 6 for want of the
- * new cards and keys, and 7 and 8 because [ EDIT PROFILE ] did not show within 30 s on the profile's address in that run
- * (not explained: the profile is 9a's and unchanged; green on the same address path, 9/9).
+ * new cards and keys, and 7 and 8 because [ EDIT PROFILE ] did not show within 30 s on the profile's address in that run.
+ * R1204-21: not seen again in two exact reruns of that red (7 and 8 green both times) or a cold-server probe (EDIT PROFILE
+ * at 4.3 s); a miss now prints what the screen held and saves edit-profile-missing.png. Step 10 red with the customiser
+ * as before its phone branch; 11 green on both, the two desktop pictures pixel-for-pixel the same.
  */
 const { chromium } = require('playwright-core');
 const { spawn, spawnSync, execSync } = require('node:child_process');
@@ -42,7 +48,8 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
 }
 const SHOTS = join('Temp', 'drive-phone-settings');
 mkdirSync(SHOTS, { recursive: true });
-const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const PHONE_UA ='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const HOUSE = 'debaser-site';
 const C = 'drive-c';
 const BIO = 'drive: a bio written on a phone';
@@ -304,6 +311,18 @@ async function phoneSteps(browser) {
     privacyTab = await editor.locator('[aria-label^="ONLINE LAMP:"]').waitFor({ timeout: 10000 }).then(() => true, () => false);
   } catch (error) {
     console.log(`      edit profile: ${error.message.split('\n').slice(0, 8).join('\n        ')}`);
+    // R1204-21: what the screen held when EDIT PROFILE did not come (once, on the 9b red run, unexplained).
+    const held = await page
+      .evaluate(() => ({
+        at: window.location.pathname,
+        who: document.querySelector('.phone-top-who')?.textContent ?? null,
+        profile: document.querySelector('.phone-profile')?.textContent?.replace(/\s+/g, ' ').slice(0, 240) ?? '(no .phone-profile)',
+        dialogs: [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].map((node) => `${node.className}`.slice(0, 80)),
+        buttons: [...document.querySelectorAll('.phone-profile button')].map((node) => node.textContent.trim()).slice(0, 12),
+      }))
+      .catch((why) => ({ unreadable: why.message.split('\n')[0] }));
+    console.log(`      edit profile, the screen: ${JSON.stringify(held)}`);
+    await page.screenshot({ path: join(SHOTS, 'edit-profile-missing.png') }).catch(() => null);
   }
   ok(
     '7 [ EDIT PROFILE ] opens its pop-up on the screen at 390/360; a new bio then [ PRIVACY ] asks; [ KEEP EDITING ] and [ SAVE ] keep the bio; [ PRIVACY ] shows the switches',
@@ -328,6 +347,28 @@ async function phoneSteps(browser) {
   }
   ok('8 another bio, then the close key, asks; [ DISCARD ] closes the pop-up and the saved bio stays', askedClose && closed && kept, `asked=${askedClose} closed=${closed} kept=${kept}`);
 
+  /* 10. No workbench on the phone: EDIT PROFILE offers [ PROFILE ] and [ PRIVACY ], and a line says CHAR is built on the desktop. */
+  let tabKeys = [];
+  let charLine = false;
+  try {
+    await page.goto(`${BASE}/m/profile/${C}`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.phone-profile').getByRole('button', { name: '[ EDIT PROFILE ]' }).click({ timeout: 30000 });
+    await editor.locator('#customise-bio').waitFor({ timeout: 20000 });
+    tabKeys = (await editor.locator('button').allTextContents()).map((w) => w.trim()).filter((w) => /^\[ (PROFILE|CHAR|PRIVACY)/.test(w));
+    const line = editor.locator('[data-phone-char-desktop]');
+    charLine = (await line.isVisible().catch(() => false)) && /built on the desktop/.test((await line.textContent()) ?? '') && (await fitsBoth(page, [line]));
+    await page.screenshot({ path: join(SHOTS, 'edit-profile-no-char-390.png') });
+    await editor.getByRole('button', { name: 'Close window' }).click({ timeout: 10000 });
+    await page.locator('#customise-bio').waitFor({ state: 'detached', timeout: 10000 }).catch(() => null);
+  } catch (error) {
+    console.log(`      no char: ${error.message.split('\n')[0]}`);
+  }
+  ok(
+    '10 EDIT PROFILE on the phone: [ PROFILE ] and [ PRIVACY ], no [ CHAR ]; a line says CHAR is built on the desktop, on the screen at 390/360',
+    JSON.stringify(tabKeys) === JSON.stringify(['[ PROFILE ]', '[ PRIVACY ]']) && charLine,
+    `tabs=${JSON.stringify(tabKeys)} line=${charLine}`,
+  );
+
   const windowsHere = await desktopWindow(page);
   ok(
     '9 keys 44 px on /m/settings and /m/account, no desktop window on /m, no page errors',
@@ -335,6 +376,42 @@ async function phoneSteps(browser) {
     `settings short=${JSON.stringify(settingsShort)} account short=${JSON.stringify(accountShort)} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`,
   );
   await phone.close();
+}
+
+/** 11. The desktop's EDIT PROFILE is unchanged: [ CHAR 🐰 ] between PROFILE and PRIVACY, no phone line; the window kept as a picture. */
+async function desktopSteps(browser) {
+  const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  const desk = await browser.newContext({ viewport: { width: 1366, height: 768 }, userAgent: DESKTOP_UA, reducedMotion: 'reduce' });
+  await desk.route(outside, (route) => route.abort());
+  const page = await desk.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  let tabKeys = [];
+  let noLine = false;
+  try {
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate((seed) => {
+      window.localStorage.clear();
+      for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    }, SEED);
+    await page.goto(`${BASE}/profile/${C}`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '[ EDIT PROFILE ]' }).first().click({ timeout: 30000 });
+    const editor = page.locator('[role="dialog"][data-popout-window]').filter({ has: page.locator('#customise-bio') }).first();
+    await editor.locator('#customise-bio').waitFor({ timeout: 20000 });
+    tabKeys = (await editor.locator('button').allTextContents()).map((w) => w.trim()).filter((w) => /^\[ (PROFILE|CHAR|PRIVACY)/.test(w));
+    noLine = (await page.locator('[data-phone-char-desktop]').count()) === 0;
+    await page.mouse.move(0, 0);
+    await sleep(500);
+    await editor.screenshot({ path: join(SHOTS, 'desktop-customiser.png'), animations: 'disabled', caret: 'hide' });
+  } catch (error) {
+    console.log(`      desktop: ${error.message.split('\n')[0]}`);
+  }
+  ok(
+    '11 a computer\'s EDIT PROFILE is unchanged: [ PROFILE ] [ CHAR 🐰 ] [ PRIVACY ], no phone line, no page errors (the window kept as desktop-customiser.png)',
+    JSON.stringify(tabKeys) === JSON.stringify(['[ PROFILE ]', '[ CHAR 🐰 ]', '[ PRIVACY ]']) && noLine && errors.length === 0,
+    `tabs=${JSON.stringify(tabKeys)} noLine=${noLine} errors=${JSON.stringify(errors.slice(0, 3))}`,
+  );
+  await desk.close();
 }
 
 (async () => {
@@ -349,6 +426,7 @@ async function phoneSteps(browser) {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
     try {
       await phoneSteps(browser);
+      await desktopSteps(browser);
     } finally {
       await browser.close();
     }

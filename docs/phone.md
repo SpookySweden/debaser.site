@@ -133,7 +133,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 19 | DOCS and lore | 10 | card | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
 | 20 | Projects, concepts, notes, links | 10 | card | `app/projects/**`, `app/concepts`, `app/notes`, `app/links` |
 | 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
-| 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); EDIT PROFILE's customiser, PROFILE and PRIVACY tabs (step 9b; CHAR waits on Q10) | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
+| 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); EDIT PROFILE's customiser, PROFILE and PRIVACY tabs (step 9b); no CHAR on the phone, a line says it is built on the desktop (Q10: "Full sideways editor, later") | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
 | 23 | Character workbench | 9 | none yet | `CharacterScene.tsx`, `CharacterViewport` |
 | 24 | USERS | 9 | card | `UserDirectory.tsx`, `UserDirectoryRow` |
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
@@ -415,7 +415,11 @@ router) and tests what it draws, including that every key carries its words for 
 - **ACCOUNT** (`PhoneAccount.tsx`), signed in: YOUR PROFILE (opens your phone profile, where EDIT PROFILE is) and PRIVACY
   (the desktop's own `PrivacySwitches`, as the PRIVACY first look promises: "later in ACCOUNT, under PRIVACY").
 - **EDIT PROFILE**: the desktop's own customiser in the shared pop-up window (9a): the PROFILE and PRIVACY tabs work as
-  on the desktop, unsaved work asks before a tab change or a close. The CHAR tab is the workbench (Q10).
+  on the desktop, unsaved work asks before a tab change or a close. On the phone there is no CHAR tab (the workbench
+  needs a mouse and the window's whole width): a line under the tabs says your character is built on the desktop site,
+  with DESKTOP on the top line as the way there. Luke, 2026-12-04, to what the workbench should be on a phone: "Full
+  sideways editor, later" (a backlog card, after the rest of the phone layout). The branch is `isPhonePath` in
+  `ProfileCustomiserWindow.tsx`, as `LetterWindow.tsx` does it; the desktop window is unchanged.
 - On the phone (`phone.css`) the NOTIFICATIONS and PRIVACY keys are a thumb's height. No desktop file was changed.
 
 ## The first-visit welcome (step 9c, every `/m` screen)
@@ -622,5 +626,15 @@ whenever the art registry should list them.
   `Temp/check-phone-welcome.cjs` 9/9: red 2/7 with the desktop tour not counted, red 1/8 with the scripted-browser rule
   out, red 1/9 with the shown-this-visit latch out (the review's point: the account's tour mark landing after sign-in
   no longer takes the sheet away mid-read). `check-phone-screens-render` draws the sheet (1 OF 3, NEXT and SKIP with their EXPLAIN words, signed in and out).
+- No CHAR on the phone (2026-12-04): `drive-phone-settings` 11/11 on a mock dev server, with `drive-phone-people` 7/7
+  beside it. Step 10: the phone's EDIT PROFILE offers [ PROFILE ] and [ PRIVACY ] only, and the line says CHAR is built
+  on the desktop, inside 390 and 360. Step 11: a computer's EDIT PROFILE still has [ PROFILE ] [ CHAR 🐰 ] [ PRIVACY ] and
+  no phone line. Red with the customiser as before: 10/11, step 10 alone failing (CHAR there, no line), 11 passing. The
+  desktop window's picture before and after the change, pixel by pixel: 768x602, 0 pixels differ.
+- R1204-21 (2026-12-04, the 9b red's unexplained steps 7 and 8): not seen again. Two exact reruns of that red (the old
+  SETTINGS and ACCOUNT planted) passed 7 and 8 both times, and so did the CHAR red-green's runs. A cold-server probe drew
+  the owner's EDIT PROFILE 4.3 s after the profile's first full load (2.4 to 2.6 s warm). The first red's step 7 also came
+  to the profile by its address, as now. Most likely a slow moment on SERVER, not proved. A miss now prints what the
+  screen held and saves `edit-profile-missing.png`.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

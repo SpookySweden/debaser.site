@@ -30,6 +30,7 @@ import ProfileCustomiserSongTab from './ProfileCustomiserSongTab';
 import { ProfileTagsTab } from './ProfileCustomiserTagsTab';
 import CharacterEditorPanel from './CharacterEditorPanel';
 import { explain, NOTE, type Explanation } from '../lib/ui/explain';
+import { isPhonePath } from '../lib/phone/paths';
 
 type TabKey = 'profile' | 'character' | 'privacy';
 
@@ -119,6 +120,10 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
   const auth = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  // On the phone layout the workbench is not offered: it needs a mouse and the window's whole width, and a sideways
+  // phone editor is for later (Luke, 2026-12-04: "Full sideways editor, later"). The desktop is unchanged.
+  const onPhone = isPhonePath(pathname);
+  const shownTabs = onPhone ? TABS.filter((entry) => entry.key !== 'character') : TABS;
   const profileHref = `/profile/${encodeURIComponent(userId)}`;
 
   const [tab, setTab] = useState<TabKey>('profile');
@@ -599,7 +604,7 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
   const panel = (
     <div className="space-y-3 text-ink">
       <div className="flex flex-wrap gap-1">
-        {TABS.map((entry) => (
+        {shownTabs.map((entry) => (
           <button
             key={entry.key}
             type="button"
@@ -613,6 +618,11 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
           </button>
         ))}
       </div>
+      {onPhone ? (
+        <p className="text-label text-ink" data-phone-char-desktop>
+          Your character (CHAR) is built on the desktop site: DESKTOP on the top line takes you there.
+        </p>
+      ) : null}
 
       {/* The tab that dresses the page: the name and bio, then the picture and track, then the
           tags other people gave. They were three tabs; seeing them together is what
