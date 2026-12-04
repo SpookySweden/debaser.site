@@ -1,0 +1,15 @@
+{
+  "id": "fuzzball",
+  "name": "fuzzball",
+  "kind": "library",
+  "url": "https://github.com/nol13/fuzzball.js",
+  "what": "rapidfuzz-like ratio, token_sort_ratio, partial_ratio",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "media"
+  ],
+  "notes": "R1201-43: an Indel ratio is ~15 lines; no dependency for one function. 0.x was GPL.",
+  "checked": "2026-12-04",
+  "licenceClass": "permissive"
+}

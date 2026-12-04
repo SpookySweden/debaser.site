@@ -1,0 +1,15 @@
+{
+  "id": "fastest-levenshtein",
+  "name": "fastest-levenshtein",
+  "kind": "library",
+  "url": "https://github.com/ka-weihe/fastest-levenshtein",
+  "what": "Edit distance",
+  "licence": "MIT",
+  "status": "rejected",
+  "areas": [
+    "media"
+  ],
+  "notes": "R1201-43: distance only, last 2022; written in the matcher instead.",
+  "checked": "2026-12-04",
+  "licenceClass": "permissive"
+}

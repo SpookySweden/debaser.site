@@ -1,0 +1,15 @@
+{
+  "id": "ytmusic-api",
+  "name": "ytmusic-api",
+  "kind": "library",
+  "url": "https://github.com/zS1L3NT/ts-npm-ytmusic-api",
+  "what": "YouTube Music search",
+  "licence": "GPL-3.0",
+  "status": "rejected",
+  "areas": [
+    "media"
+  ],
+  "notes": "R1201-43: GPL; a YouTube Music client entry beside youtube-innertube.ts instead (IMPORT 2).",
+  "checked": "2026-12-04",
+  "licenceClass": "ask"
+}

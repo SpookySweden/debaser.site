@@ -1,0 +1,15 @@
+{
+  "id": "papaparse",
+  "name": "PapaParse",
+  "kind": "library",
+  "url": "https://github.com/mholt/PapaParse",
+  "what": "CSV parser for the browser",
+  "licence": "MIT",
+  "status": "candidate",
+  "areas": [
+    "media"
+  ],
+  "notes": "R1201-43: not now; Exportify CSV is plain RFC 4180, a small parser covers it. Bring in if real files break it.",
+  "checked": "2026-12-04",
+  "licenceClass": "permissive"
+}

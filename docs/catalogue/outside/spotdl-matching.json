@@ -1,0 +1,15 @@
+{
+  "id": "spotdl-matching",
+  "name": "spotDL matching",
+  "kind": "algorithm",
+  "url": "https://github.com/spotDL/spotify-downloader",
+  "what": "How spotDL scores a YouTube result against a track: sorted-token name ratio, artist score, forbidden-word penalty, cut-offs, exp time match",
+  "licence": "MIT",
+  "status": "candidate",
+  "areas": [
+    "media"
+  ],
+  "notes": "Adapt the idea in TypeScript, credited (R1201-43 IMPORT 1, app/lib/playlists/match.ts). Constants re-read from spotdl/utils/matching.py at v4.6.0.",
+  "checked": "2026-12-04",
+  "licenceClass": "permissive"
+}
