@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getMusicRepository } from '../audio/repository';
+import { keptAccountOf, keptSessionAccount, readKept, writeKept } from '../kept/kept';
 import { getLettersRepository } from '../letters/repository';
 import { getRecommendationsRepository } from '../recommendations/repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
@@ -24,7 +25,14 @@ import type { WebStreamItem } from './dedupe';
  * stream once a visit, and the person's openly shared signals. Every read is one the person may already make elsewhere on
  * the site (their letters, recommendations sent to and by them, VANITY's closeness, the queues of rooms they joined), through
  * the existing stores, so the mock and Supabase sites both answer. Each read has a short time limit; one that fails or is
- * slow leaves its signal out for this visit. Nothing here is sent anywhere or kept.
+ * slow leaves its signal out for this visit. Nothing here is sent anywhere.
+ *
+ * KEPT (R1130-64; Luke, 2026-11-30: "Store history locally and have it cached ready for quick results before someone
+ * clicks media"): the whole stream and the signals as last read are kept in this browser, per account or `guest`
+ * (app/lib/kept/kept.ts: only the account signed in may write, a sign-out forgets them). A copy younger than KEPT_FOR_MS
+ * answers at once and is held for the visit, as the one answer always was, so nothing on screen reshuffles; the fresh read
+ * still runs and keeps itself for the next visit. A row saved, or a site saved, since then joins on the visit after; a
+ * row removed since then can stay for the visit it was kept for.
  */
 
 /** Things a person filed or shared: a MEDIA row's id and the title it was filed with. */
@@ -60,6 +68,24 @@ const POOL_LIMIT_MS = 6000;
 const NEWEST = 8;
 /** The most saved rows the feed weighs (SPEC-media-feed-v2.md, "The candidates"). */
 export const POOL_MAX = 1000;
+
+/** A kept copy older than this is not used (it is read afresh, and kept again). */
+export const KEPT_FOR_MS = 6 * 60 * 60_000;
+/** A kept copy younger than this is not read again behind it (MEDIA warmed it moments ago, R1130-64 step 3). */
+export const KEPT_FRESH_MS = 10 * 60_000;
+export const POOL_KEPT = 'media.pool';
+export const SIGNALS_KEPT = 'media.signals';
+const KEPT_VERSION = 1;
+
+/** The copy kept under that name for whoever this browser's session is now, if it is younger than KEPT_FOR_MS: with its age. */
+async function keptFor<T>(name: string, usable: (data: T) => boolean): Promise<{ data: T; age: number } | null> {
+  const account = keptSessionAccount();
+  if (account === null) return null;
+  const kept = await readKept<T>(account, name, KEPT_VERSION);
+  if (kept === null) return null;
+  const age = Date.now() - Date.parse(kept.at);
+  return Number.isFinite(age) && age >= 0 && age < KEPT_FOR_MS && usable(kept.data) ? { data: kept.data, age } : null;
+}
 
 /** A read that takes too long, or fails, gives `fallback`. */
 function within<T>(read: Promise<T>, fallback: T): Promise<T> {
@@ -129,46 +155,116 @@ async function readCloseness(userId: string): Promise<FeedPeopleSignals['closene
   return [...best].map(([id, closeness]) => ({ id, closeness }));
 }
 
-/**
- * The person's shared signals: null until read, empty at once for a visitor. `roomIds`: the rooms their history says they
- * joined (null while the history is unread).
- */
-export function useFeedSignals(on: boolean, userId: string | null, signedOut: boolean, roomIds: readonly string[] | null): FeedPeopleSignals | null {
-  const [signals, setSignals] = useState<FeedPeopleSignals | null>(null);
-  const rooms = roomIds === null ? null : roomIds.join(',');
-  useEffect(() => {
-    if (!on || signals !== null) return;
-    if (!signedOut && (userId === null || rooms === null)) return;
-    let live = true;
-    void (async () => {
-      if (signedOut || userId === null) {
-        // A visitor: public picks only, without names (the store answers ANON); nothing about them is read or kept.
-        const picks = await within(getRecommendationStore().feed(300), []);
-        if (live) setSignals({ ...NO_PEOPLE_SIGNALS, picks });
-        return;
-      }
-      const [letters, recommendations, queued, closeness, picks, presetWords, learned] = await Promise.all([
-        within(readLetters(userId), []),
-        within(readRecommendations(), { sent: [], recommended: [] }),
-        within(readQueued(rooms === null || rooms === '' ? [] : rooms.split(',')), []),
-        within(readCloseness(userId), []),
-        within(getRecommendationStore().feed(300), []),
-        within(readPresetWords(), []),
-        within(readFeedLearned(userId), undefined),
-      ]);
-      if (live) setSignals({ letters, recommended: recommendations.recommended, sent: recommendations.sent, queued, closeness, picks, presetWords, learned });
-    })();
-    return () => {
-      live = false;
-    };
-  }, [on, userId, signedOut, rooms, signals]);
+/** The person's shared signals, read now: public picks only for a visitor (nothing about them is read). */
+export async function readPeopleSignals(userId: string | null, roomIds: readonly string[]): Promise<FeedPeopleSignals> {
+  if (userId === null) {
+    // A visitor: public picks only, without names (the store answers ANON).
+    const picks = await within(getRecommendationStore().feed(300), []);
+    return { ...NO_PEOPLE_SIGNALS, picks };
+  }
+  const [letters, recommendations, queued, closeness, picks, presetWords, learned] = await Promise.all([
+    within(readLetters(userId), []),
+    within(readRecommendations(), { sent: [], recommended: [] }),
+    within(readQueued(roomIds), []),
+    within(readCloseness(userId), []),
+    within(getRecommendationStore().feed(300), []),
+    within(readPresetWords(), []),
+    within(readFeedLearned(userId), undefined),
+  ]);
+  return { letters, recommended: recommendations.recommended, sent: recommendations.sent, queued, closeness, picks, presetWords, learned };
+}
+
+/** Reads the signals afresh and keeps them for the next visit (writeKept refuses unless that account is signed in now). */
+export async function readAndKeepSignals(userId: string | null, roomIds: readonly string[]): Promise<FeedPeopleSignals> {
+  const signals = await readPeopleSignals(userId, roomIds);
+  void writeKept(keptAccountOf(userId), SIGNALS_KEPT, KEPT_VERSION, signals);
   return signals;
 }
 
 /**
- * The whole saved stream (up to `POOL_MAX` rows) with Claude's words, read once a visit: the ranker weighs every saved row,
- * not just the newest page (SPEC-media-feed-v2.md, fix 2). Pages are read one after another through the same `listItems`
+ * The person's shared signals: null until read, empty at once for a visitor. `roomIds`: the rooms their history says they
+ * joined (null while the history is unread). A copy kept for this account answers first and is held for the visit.
+ */
+export function useFeedSignals(on: boolean, userId: string | null, signedOut: boolean, roomIds: readonly string[] | null): FeedPeopleSignals | null {
+  const [signals, setSignals] = useState<FeedPeopleSignals | null>(null);
+  const [freshDone, setFreshDone] = useState(false);
+  const rooms = roomIds === null ? null : roomIds.join(',');
+  // The kept copy, before the sign-in state or the history are read: it is whoever the stored session names now.
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    void keptFor<FeedPeopleSignals>(SIGNALS_KEPT, (data) => data !== null && typeof data === 'object' && Array.isArray(data.picks)).then((kept) => {
+      if (live && kept !== null) setSignals((current) => current ?? kept.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [on]);
+  useEffect(() => {
+    if (!on || freshDone) return;
+    if (!signedOut && (userId === null || rooms === null)) return;
+    let live = true;
+    void readAndKeepSignals(signedOut ? null : userId, rooms === null || rooms === '' ? [] : rooms.split(',')).then((fresh) => {
+      if (!live) return;
+      setSignals((current) => current ?? fresh);
+      setFreshDone(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [on, userId, signedOut, rooms, freshDone]);
+  return signals;
+}
+
+/**
+ * The whole saved stream (up to `POOL_MAX` rows) with Claude's words, read now: page after page through the same `listItems`
  * the stream uses (so Shorts are left out and copies are folded as everywhere); each page's words are asked as it comes.
+ * `failed`: a page failed, or nothing came. `going` false stops it between pages.
+ */
+export async function readStreamPool(going: () => boolean = () => true): Promise<{ rows: WebStreamItem[]; failed: boolean }> {
+  const repository = getWebRepository();
+  const rows: WebStreamItem[] = [];
+  const wordReads: Promise<void>[] = [];
+  let cursor: string | null = null;
+  let failed = false;
+  // The whole read has a limit too: past it the feed weighs the pages it has, so the first screen never waits for ever.
+  const deadline = Date.now() + POOL_LIMIT_MS;
+  try {
+    do {
+      const page: { items: WebStreamItem[]; nextCursor: string | null } = await within(repository.listItems({ cursor, limit: MAX_PAGE_SIZE }), { items: [], nextCursor: null });
+      const start = rows.length;
+      rows.push(...page.items);
+      const ids = page.items.map((item) => item.id);
+      wordReads.push(
+        repository
+          .itemWords(ids)
+          .then((words) => {
+            for (let i = start; i < start + ids.length; i += 1) rows[i] = { ...rows[i], pickWords: words.get(rows[i].id) ?? rows[i].pickWords };
+          })
+          .catch(() => undefined),
+      );
+      cursor = page.nextCursor;
+    } while (cursor !== null && rows.length < POOL_MAX && going() && Date.now() < deadline);
+    await within(Promise.all(wordReads), []);
+  } catch {
+    // A failed page keeps what came before it: the feed weighs what it has.
+    failed = true;
+  }
+  return { rows, failed: failed || rows.length === 0 };
+}
+
+/** Reads the whole stream afresh and keeps it for the next visit, under whoever is signed in now (a whole read only). */
+export async function readAndKeepPool(going: () => boolean = () => true): Promise<{ rows: WebStreamItem[]; failed: boolean }> {
+  const account = keptSessionAccount();
+  const read = await readStreamPool(going);
+  if (account !== null && !read.failed) void writeKept(account, POOL_KEPT, KEPT_VERSION, read.rows);
+  return read;
+}
+
+/**
+ * The whole saved stream, once a visit: the ranker weighs every saved row, not just the newest page (SPEC-media-feed-v2.md,
+ * fix 2). A copy kept in this browser answers at once and is held for the visit (read again behind it unless it is only
+ * minutes old); with none, the read as it always was.
  */
 export function useStreamPool(on: boolean, retry: number): readonly WebStreamItem[] | null {
   const [pool, setPool] = useState<readonly WebStreamItem[] | null>(null);
@@ -185,36 +281,16 @@ export function useStreamPool(on: boolean, retry: number): readonly WebStreamIte
     if (pool !== null) return;
     let live = true;
     void (async () => {
-      const repository = getWebRepository();
-      const rows: WebStreamItem[] = [];
-      const wordReads: Promise<void>[] = [];
-      let cursor: string | null = null;
-      let failed = false;
-      // The whole read has a limit too: past it the feed weighs the pages it has, so the first screen never waits for ever.
-      const deadline = Date.now() + POOL_LIMIT_MS;
-      try {
-        do {
-          const page: { items: WebStreamItem[]; nextCursor: string | null } = await within(repository.listItems({ cursor, limit: MAX_PAGE_SIZE }), { items: [], nextCursor: null });
-          const start = rows.length;
-          rows.push(...page.items);
-          const ids = page.items.map((item) => item.id);
-          wordReads.push(
-            repository
-              .itemWords(ids)
-              .then((words) => {
-                for (let i = start; i < start + ids.length; i += 1) rows[i] = { ...rows[i], pickWords: words.get(rows[i].id) ?? rows[i].pickWords };
-              })
-              .catch(() => undefined),
-          );
-          cursor = page.nextCursor;
-        } while (cursor !== null && rows.length < POOL_MAX && live && Date.now() < deadline);
-        await within(Promise.all(wordReads), []);
-      } catch {
-        // A failed page keeps what came before it: the feed weighs what it has.
-        failed = true;
-      }
+      const kept = failedAt === null ? await keptFor<WebStreamItem[]>(POOL_KEPT, (data) => Array.isArray(data) && data.length > 0) : null;
       if (!live) return;
-      if (rows.length === 0) failed = true;
+      if (kept !== null) {
+        setPool(kept.data);
+        // Kept again for the next visit, unless it was kept minutes ago; this visit holds what it drew with.
+        if (kept.age >= KEPT_FRESH_MS) void readAndKeepPool();
+        return;
+      }
+      const { rows, failed } = await readAndKeepPool(() => live);
+      if (!live) return;
       setFailedAt(failed ? retry : null);
       setPool(rows);
     })();
