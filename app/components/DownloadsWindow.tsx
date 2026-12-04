@@ -45,17 +45,10 @@ export default function DownloadsWindow() {
     if (member && downloadsRequested(query)) openDownloads();
   }, [member, query]);
 
+  // Signed out (or not yet signed in), the list held in memory goes too, so a sign-out without a reload cannot show
+  // the last account's lines again, nor write them back, when someone signs in (KEPT's sign-out rule).
   useEffect(() => {
-    if (!member) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'j' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat) return;
-      const target = event.target instanceof Element ? event.target : null;
-      if (target !== null && target.closest('[data-own-undo], .debaser-beatbox') !== null) return;
-      event.preventDefault();
-      toggleDownloads();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    if (!member) void loadDownloadLog(null);
   }, [member]);
 
   const close = useCallback(() => {
@@ -67,6 +60,21 @@ export default function DownloadsWindow() {
       router.replace(left.length === 0 ? pathname : `${pathname}?${left}`);
     }
   }, [asked, pathname, query, router]);
+
+  useEffect(() => {
+    if (!member) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'j' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target !== null && target.closest('[data-own-undo], .debaser-beatbox') !== null) return;
+      event.preventDefault();
+      // Shutting spends `?downloads=1` as the close key does, so the window does not reopen from the address.
+      if (downloadsWindowState().open) close();
+      else toggleDownloads();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [member, close]);
 
   if (!state.open || !member) return null;
   return (

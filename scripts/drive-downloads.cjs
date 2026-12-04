@@ -232,11 +232,17 @@ async function runChromium(browser) {
     await pressJ(page);
     await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
   });
-  await step('b5. ?downloads=1 opens it', async () => {
+  await step('b5. ?downloads=1 opens it; shut by Ctrl+J or its close key, the address drops downloads=1', async () => {
+    await page.goto(`${BASE}/forum?downloads=1`, { waitUntil: 'domcontentloaded' });
+    await page.locator(WINDOW).waitFor({ timeout: 60_000 });
+    assert.equal(await pressJ(page), true, 'taken');
+    await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForFunction(() => !new URLSearchParams(window.location.search).has('downloads'), null, { timeout: 5000 });
     await page.goto(`${BASE}/forum?downloads=1`, { waitUntil: 'domcontentloaded' });
     await page.locator(WINDOW).waitFor({ timeout: 60_000 });
     await page.locator(`${WINDOW} button[aria-label*="Close" i], ${WINDOW} [data-dock-close]`).first().click();
     await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForFunction(() => !new URLSearchParams(window.location.search).has('downloads'), null, { timeout: 5000 });
   });
 
   /* c. a press on MEDIA */
