@@ -6,11 +6,25 @@
 const { spawn, spawnSync } = require('node:child_process');
 const { join } = require('node:path');
 
+const net = require('node:net');
+
 const ROOT = join(__dirname, '..');
-const PORT = 3362;
-const BASE = `http://localhost:${PORT}`;
 const [drive, ...rest] = process.argv.slice(2);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Whether nothing listens on `port` yet: two drives at once (the heavy-step's lanes) each need their own server. */
+const free = (port) =>
+  new Promise((done) => {
+    const probe = net.createServer();
+    probe.once('error', () => done(false));
+    probe.once('listening', () => probe.close(() => done(true)));
+    probe.listen(port);
+  });
+
+async function freePort() {
+  for (let port = 3362; port < 3400; port += 1) if (await free(port)) return port;
+  throw new Error('no free port from 3362 to 3399');
+}
 
 function mockEnv() {
   const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
@@ -25,6 +39,9 @@ function stop(server) {
 }
 
 (async () => {
+  const PORT = await freePort();
+  const BASE = `http://localhost:${PORT}`;
+  console.log(`mock dev server on ${BASE}`);
   const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: 'ignore', windowsHide: true });
   let up = false;
   for (let attempt = 0; attempt < 120 && !up; attempt += 1) {
