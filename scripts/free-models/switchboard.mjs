@@ -99,23 +99,23 @@ const gitFolder = (dir, which) => {
 };
 const isEnvName = (path) => /(^|[\\/])(\.env($|\.)|[^\\/]*\.env$)/i.test(path) && !/\.env\.example$/i.test(path);
 /**
- * What of a diff a review may see: filler.mjs's mayGoOut (program code; no SQL, fixtures or mocks), and no drive scripts,
- * which name accounts. Plus (the coordinator, 2026-12-02) the code every lane relies on: .claude/hooks, the scripts in
- * .claude/skills and Temp/check-*. Of those, a live check (the word "live" in its name) and one whose text names a test
- * account or signs in (`namesAccounts`), like a drive script, are left out.
+ * What of a diff a review may see: filler.mjs's mayGoOut (program code; no SQL, fixtures or mocks). Plus (the
+ * coordinator, 2026-12-02) the code every lane relies on: .claude/hooks, the scripts in .claude/skills and Temp/check-*,
+ * and android-app's Kotlin (not what a build made). A live check (the word "live" in its name) is left out, and so is a
+ * drive, check, .claude or Temp script whose text names a test account or signs in (`namesAccounts`).
  */
 const reviewable = (path) =>
-  /^(app\/|scripts\/|extension\/|engine\/|\.claude\/(hooks|skills)\/|Temp\/check-[^/]*$)/.test(path) &&
-  /\.(ts|tsx|js|mjs|cjs)$/.test(path) &&
+  (/^(app\/|scripts\/|extension\/|engine\/|\.claude\/(hooks|skills)\/|Temp\/check-[^/]*$)/.test(path) && /\.(ts|tsx|js|mjs|cjs)$/.test(path)
+    || (/^android-app\//.test(path) && /\.kts?$/.test(path) && !/(^|\/)build\//.test(path))) &&
   !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
-  !/^scripts\/drive-/.test(path) &&
   !/^Temp\/check-([^/]*[-_.])?live[-_.]/i.test(path);
 /**
- * A .claude or Temp script whose whole text, at either end of the range, names a test account or signs in. One that
- * cannot be read at either end counts as naming them: it stays home.
+ * A drive or check script, or a .claude or Temp script, whose whole text at either end of the range names a test account
+ * or signs in (the coordinator, 2026-12-02: drive scripts are reviewed, but not those). One that cannot be read at either
+ * end counts as naming them: it stays home.
  */
 const namesAccounts = (top, ends, path) => {
-  if (!/^(\.claude|Temp)\//.test(path)) return false;
+  if (!/^(\.claude\/|Temp\/|scripts\/(drive|check)-)/.test(path)) return false;
   const texts = ends.map((end) => git(top, ['show', '--no-textconv', `${end}:${path}`])).filter((out) => out.status === 0);
   return texts.length === 0 || texts.some((out) => /TEST[ _-]?(ACCOUNT|USER)|signInWith|\bpassword\b/i.test(out.stdout));
 };

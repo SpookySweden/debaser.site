@@ -62,7 +62,7 @@ const commit = (message, files) => {
     'app/lib/lore/mock-lore.ts': 'export const lore = "the secret of the tower";\n',
     'app/lib/ops/fixtures/people.ts': 'export const people = ["Mara"];\n',
     'supabase/migrations/1.sql': "insert into posts values ('a real row');\n",
-    'scripts/drive-something.cjs': "const visitor = 'static moth';\n",
+    'scripts/drive-something.cjs': `const visitor = 'static moth'; // signs in as ${['TEST', 'ACCOUNT', 'B'].join(' ')}\n`,
   });
   const make = (more) => reviewInput({ root: repo, cwd: repo, secrets, ...more });
   const refusedWhy = (more) => {
@@ -121,6 +121,27 @@ const commit = (message, files) => {
       && !/ACCOUNT|signIn|live site/.test(hooksDiff.text),
     hooksWhy || JSON.stringify(hooksDiff && { files: hooksDiff.files, left: hooksDiff.left }));
   ok('a change far from the account line still leaves that check out', /no program code/.test(refusedWhy({ target: `${hooks}..${later}` })), refusedWhy({ target: `${hooks}..${later}` }));
+  // The coordinator, 2026-12-02: ANDROID APP's Kotlin and FRONTEND's drive-only range were refused as "no program code".
+  // One range per kind; each sends its code and keeps home what names accounts or was built.
+  let from = later;
+  for (const [kind, files, sent, left] of [
+    ['a Kotlin-only range', {
+      'android-app/app/src/main/java/a/Main.kt': 'fun main() = 1\n',
+      'android-app/app/build.gradle.kts': 'plugins {}\n',
+      'android-app/app/build/generated/X.kt': 'object X\n',
+    }, 'android-app/app/build.gradle.kts,android-app/app/src/main/java/a/Main.kt', 'android-app/app/build/generated/X.kt'],
+    ['a drive and check script range', {
+      'scripts/drive-thing.cjs': 'console.log(1);\n',
+      'scripts/check-thing.cjs': 'console.log(2);\n',
+      'scripts/drive-signs-in.cjs': 'await client.auth.signInWithPassword({});\n',
+    }, 'scripts/check-thing.cjs,scripts/drive-thing.cjs', 'scripts/drive-signs-in.cjs'],
+  ]) {
+    const to = commit(kind, files);
+    const why = refusedWhy({ target: `${from}..${to}` });
+    const got = why ? null : make({ target: `${from}..${to}` });
+    ok(`${kind} gets reviewed, and what names accounts or was built stays home`, got && got.files.join() === sent && got.left.join() === left, why || JSON.stringify(got && { files: got.files, left: got.left }));
+    from = to;
+  }
   ok('something that looks like a git option is refused', refusedWhy({ target: '--output=x' }) !== '' && refusedWhy({ target: 'nonsense..more' }) !== '');
 
   const other = join(base, 'other');
