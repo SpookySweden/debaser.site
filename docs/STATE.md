@@ -166,7 +166,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   kind, parent, orbit layer, air, rings, day, axis and distance from its sun (`app/lib/backdrops/starfieldplus/bodies.ts`, a
   seed of its own), and five odd systems are set by hand: 0 a ringed giant with 9 moons, 7 a bare metal world, 14 an anomaly,
   29 a twin star, 3 a double planet. The sky doesn't read it yet; `node scripts/starfield-bodies.cjs <n>` prints system n.
-  Next: push 2 (STARFIELDPLUS into the background worker); R1201-14 steps 3-6 after.
+  DESCENT push 2 is live (bef9a742, read on debaser.site 2026-12-04; nothing on screen changes): STARFIELDPLUS runs on its
+  own background thread, as FLUID does (the page keeps the clock, pointer, keys and MUSIC's loudness; the still frame stays on
+  the page; a browser that can't hand a canvas over draws on the page as before). PHOTO's picture is made on the thread and
+  saved by the page through the app's own save; the 800 ms guard stays on the page. The page's main thread, measured ALONE
+  on SERVER (i5-8500, heavy-step claim alone:true, nothing beside it): 1920x1080 663 -> 31 ms of work a second; 1366x768
+  430 -> 29 (60 frames a second both ways, thread and page). drive-starfieldplus reads the screen now (a handed-over canvas
+  can't be read): `--nothread`, `--skip music,galaxy,warp,rush` (its counts drift since push 4: R1204-08).
+  Next: push 3 (orbit layers, the first visible push: the 1366x768 frame budget taken alone first, every later push at most
+  4 ms over it); R1201-14 steps 3-6 after.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
