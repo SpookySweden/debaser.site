@@ -124,7 +124,7 @@ function ThemeRow({
  * The THEME list: one row per template. A template with options (SHERBET) is one row that picks its
  * first option, and while any of its options is on they are listed under it, the one on filled.
  */
-function ThemeList({ id }: { id: ThemeId }) {
+export function ThemeList({ id }: { id: ThemeId }) {
   const current = THEMES.find((theme) => theme.id === id);
   const rows: ReactNode[] = [];
   const seen = new Set<ThemeFamily>();
@@ -264,7 +264,7 @@ function OutsidePicturesChoice() {
  * window's foot). The preview shows the key under the pointer, else the key the keyboard is on, else the one that is on;
  * touch has no pointing, so there it shows the one that is on and changes as you pick.
  */
-function ConstitutionChoice() {
+export function ConstitutionChoice() {
   const { id } = useSyncExternalStore(subscribeToConstitution, constitutionState, constitutionState);
   // A browser that can't wear one wears ORIGINAL and says why here (step 5); the choice is kept for one that can.
   const fallback = useSyncExternalStore(subscribeToConstitutionFallback, constitutionFallback, () => null);

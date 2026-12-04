@@ -50,7 +50,7 @@ export const DOCK: readonly DockDef[] = [
   { key: 'player', label: 'PLAYER', core: true, glyph: '♪', what: 'Opens the music bar along the foot of the screen. Pressed again, it folds away.' },
   { key: 'media', label: 'MEDIA', core: true, glyph: '▦', what: 'Opens the MEDIA window: what is playing, your playlists and the newest finds, more as you make it bigger.' },
   { key: 'forum', label: 'FORUM', core: true, glyph: '▤', what: 'Opens the FORUM window: the newest posts and your replies, more as you make it bigger.' },
-  { key: 'account', label: 'ACCOUNT', core: true, glyph: '⚿', what: 'Opens your ACCOUNT: your card, notifications and settings.' },
+  { key: 'account', label: 'ACCOUNT', core: true, glyph: '⚿', what: 'Opens the ACCOUNT window: your card, notifications and settings, more as you make it bigger.' },
   { key: 'modules', label: 'MODULES', core: true, always: true, glyph: '⊞', what: 'Opens MODULES: which pages are on the top bar, and which buttons are on this dock.' },
   { key: 'comms', label: 'COMMS', core: false, glyph: '✉', what: 'Opens COMMS, your messages.' },
   { key: 'users', label: 'USERS', core: false, glyph: '☻', what: 'Opens USERS, everybody on the site.' },

@@ -193,3 +193,20 @@ The text above is the coordinator's draft, word for word. What the build found:
 - Small and wider searches go to MEDIA's own search on the page (the site window), and the window shuts; only the big
   window searches in place, and its OPEN IN OS carries the words to the page.
 - MEDIA on the dock lights only while its window is open, as FORUM does; the MEDIA page being up lights nothing.
+
+## Facts the code proved different (step 6, the ACCOUNT window, 2026-12-04)
+- The account page's security parts stay on the page (the coordinator, 2026-12-04: "password, the Google link, delete
+  account and the lost-account window stay on /account, reached by OPEN IN OS, never in the floating window"). So the
+  big window is "nearly" the page: EDIT ACCOUNT (name, email, password, the Google link), the danger zone and the PRIVACY
+  tab's history, thumbs and tab lists are the page's. A guest's sign-in form has a password field and the lost-account
+  line, so the window's guest card only goes to the page.
+- "Status" on the card is the line the account wrote for itself (`profile.status`), with the lamp's ONLINE NOW beside
+  it: the two are different things on this site (`app/lib/profile/types.ts`).
+- The theme and constitution switches are PREFERENCES' own (`ThemeList`, `ConstitutionChoice`, now exported), so the
+  window and PREFERENCES can never disagree; the windows' reset is the layout store's `resetLayout`.
+- The window reads only what the page and PREFERENCES read and stores nothing new: the session (auth repository), the
+  profile (profile repository), the bell (notifications repository), presence, the board (forum repository), the
+  privacy switches (profile repository), the theme and constitution slots, the window layouts. Each has its mock and
+  its Supabase repository already; nothing of either changed.
+- `?account` was free, but `accountwin` matches MEDIA's `mediawin`, so the window's word is `?accountwin=1`.
+- ACCOUNT on the dock lights only while its window is open, as FORUM and MEDIA do; the account page lights nothing.

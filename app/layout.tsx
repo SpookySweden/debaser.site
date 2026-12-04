@@ -23,6 +23,7 @@ import PlaylistImportWindow from './components/PlaylistImportWindow';
 import DeskWindow from './components/DeskWindow';
 import ForumWindow from './components/ForumWindow';
 import MediaWindow from './components/MediaWindow';
+import AccountWindow from './components/AccountWindow';
 import SearchWindow from './components/SearchWindow';
 import PlayHistoryKeeper from './components/PlayHistoryKeeper';
 import TabWatchKeeper from './components/TabWatchKeeper';
@@ -206,6 +207,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                         {/* THE FORUM window (SPEC-dock.md step 4): the dock's FORUM key, a board that shows more as it grows. */}
                         <ForumWindow />
                         <MediaWindow />
+                        <AccountWindow />
                         {/* The stream room (SPEC-watch-together.md): drawn here so a stream keeps
                             playing while the reader walks the site. */}
                         <WatchWindow />

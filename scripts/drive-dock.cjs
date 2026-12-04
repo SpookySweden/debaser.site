@@ -4,8 +4,8 @@
  *      its full word as its name; the page window's foot and the bar stay clear of it.
  *   2. OS puts the site window away and brings it back (wearing the old WINDOW key's hook while it is away).
  *   3. PLAYER folds the bar and opens it again; the dock moves down to the edge and back above the bar.
- *   4. ACCOUNT goes to its page; the tile of the page you are on is lit. FORUM and MEDIA are unlit on the board: each lights
- *      only while its own window is open (steps 12, 13).
+ *   4. ACCOUNT opens its window (lit) and shuts it again (step 14). FORUM and MEDIA are unlit on the board: each lights only
+ *      while its own window is open (steps 12, 13).
  *   5. ROOM with no room of yours goes to /stream.
  *   6. MODULES opens MODULES, whose DOCK part hides ROOM and ticks SEARCH on (after MODULES); a reload keeps both; MODULES'
  *      own tick can't be pressed off; ticking back leaves the first-visit dock.
@@ -29,6 +29,12 @@
  *      no finds; wider: the newest finds with pictures beside them (six at most); filled: a screen of finds, a search run in
  *      the window; OPEN IN OS goes to /media and shuts it; `?mediawin=1` opens it and closing spends only that; no page id
  *      twice over the MEDIA page. `--media-only`.
+ *  14. THE ACCOUNT WINDOW (step 6): ACCOUNT opens a window over the page you are on (lit). A guest, at every size: the LOG IN
+ *      card alone. Signed in, small: your card, NOTIFICATIONS, SIGN OUT; wider: the constitution and theme switches and RESET
+ *      LAYOUT; filled: the page's parts, its foot above the bar. At no size, signed in or not, a password field, the Google
+ *      link, the danger zone or the lost account in it, nor on the page after EDIT PROFILE; SIGN OUT leaves the guest's card
+ *      with nothing of the account, opened again too; OPEN IN OS goes to /account and shuts it; `?accountwin=1` opens it and
+ *      closing spends only that. `--account-only`.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -165,12 +171,11 @@ async function desktop(browser) {
   now = await waitFor(page, (n) => n.where === before, 'pressed again, back as it was');
   if (now.where === 'bar') check(now.bottom >= now.musicTop && now.lit.includes('player'), 'above the open bar again, PLAYER lit', `bottom ${now.bottom}, bar ${now.musicTop}`);
 
-  // 4. The page buttons (MEDIA opens its own window since step 5: step 13).
-  for (const [label, path] of [['ACCOUNT', '/account']]) {
-    await page.click(tile(label));
-    now = await waitFor(page, (n) => n.path === path, `${label} goes to ${path}`);
-    check(now.lit.includes(label.toLowerCase()), `${label} lit there`, now.lit.join(' '));
-  }
+  // 4. ACCOUNT opens its own window since step 6 (step 14), lit while it shows; pressed again, it shuts.
+  await page.click(tile('ACCOUNT'));
+  now = await waitFor(page, (n) => n.lit.includes('account'), 'ACCOUNT opens its window, lit');
+  await page.click(tile('ACCOUNT'));
+  now = await waitFor(page, (n) => !n.lit.includes('account'), 'pressed again, it shuts');
 
   // 5. ROOM: your room if you have one (the mock visitor does), else the rooms.
   await page.click(tile('ROOM'));
@@ -1031,6 +1036,201 @@ async function mediaWindow(browser) {
   await context.close();
 }
 
+/** The ACCOUNT window as it stands: its box, its size, who it is for, and any of the account page's own parts in it. */
+const accountWindowNow = (page) =>
+  page.evaluate(() => {
+    const frame = document.querySelector('[data-dock-window="account-window"]');
+    if (frame === null) return null;
+    const box = frame.getBoundingClientRect();
+    const text = frame.innerText;
+    return {
+      left: Math.round(box.left),
+      top: Math.round(box.top),
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+      tier: frame.querySelector('[data-account-window-tier]')?.getAttribute('data-account-window-tier') ?? null,
+      who: frame.querySelector('[data-account-window-who]')?.getAttribute('data-account-window-who') ?? null,
+      parts: [...frame.querySelectorAll('[data-account-window-part]')].map((part) => part.getAttribute('data-account-window-part')),
+      card: frame.querySelector('[data-account-window-card]')?.getAttribute('data-account-window-card') ?? null,
+      signOut: frame.querySelector('[data-account-window-sign-out]') !== null,
+      logIn: frame.querySelector('[data-account-window-log-in]') !== null,
+      reset: frame.querySelector('[data-account-window-reset]') !== null,
+      page: frame.querySelector('[data-account-window-column="page"]') !== null,
+      text,
+      path: location.pathname,
+      search: location.search,
+    };
+  });
+
+async function waitForAccount(page, test, what, tries = 60) {
+  for (let i = 0; i < tries; i += 1) {
+    const now = await accountWindowNow(page);
+    if (test(now)) return now;
+    await sleep(250);
+  }
+  const now = await accountWindowNow(page);
+  check(false, what, JSON.stringify(now && { ...now, text: now.text.slice(0, 200) }));
+  return now;
+}
+
+/**
+ * The account page's own parts (the coordinator, 2026-12-04: "password, the Google link, delete account and the lost-account
+ * window stay on /account, reached by OPEN IN OS, never in the floating window"), looked for in `scope` (the window, or the
+ * whole page over a page that holds none of them): by their marks and by the words on their keys.
+ */
+const pageOnlyParts = (page, scope) =>
+  page.evaluate((where) => {
+    const root = where === 'window' ? document.querySelector('[data-dock-window="account-window"]') : document.body;
+    if (root === null) return ['no window'];
+    const found = [];
+    if (root.querySelector('input[type="password"]') !== null) found.push('a password field');
+    if (/PASSWORD/.test(root.innerText)) found.push('PASSWORD');
+    if (root.querySelector('[data-account-google]') !== null || /LINK GOOGLE|UNLINK GOOGLE/.test(root.innerText)) found.push('the Google link');
+    if (root.querySelector('#danger-zone') !== null || /DELETE ACCOUNT|CLEAR LOCAL ACCOUNTS|DANGER ZONE/.test(root.innerText)) found.push('the danger zone');
+    if (root.querySelector('[data-lost-account]') !== null || /GET IT BACK|OLD ACCOUNT IS WAITING/.test(root.innerText)) found.push('the lost account');
+    return found;
+  }, scope);
+
+async function openAccount(page) {
+  for (let attempt = 0; attempt < 6 && (await accountWindowNow(page)) === null; attempt += 1) {
+    await page.click(tile('ACCOUNT'));
+    for (let i = 0; i < 12 && (await accountWindowNow(page)) === null; i += 1) await sleep(250);
+  }
+}
+
+/** Small, then pulled wider by its left edge, then filled: `at(tier, now)` runs at each. */
+async function accountSizes(page, at) {
+  let now = await waitForAccount(page, (n) => n !== null && n.tier === 'small' && n.who !== null, 'small on its first opening');
+  if (now === null) return null;
+  await at('small', now);
+  await pressDrag(page, { x: now.left + 1, y: now.top + Math.round(now.h / 2) }, { x: -320, y: 0 });
+  now = await waitForAccount(page, (n) => n !== null && n.tier === 'wider', 'pulled wider, it shows more');
+  if (now !== null) await at('wider', now);
+  await page.click('[data-dock-window="account-window"] [data-window-maximise]');
+  now = await waitForAccount(page, (n) => n !== null && n.tier === 'big', 'filled, it is nearly the whole account page');
+  if (now !== null) await at('big', now);
+  return now;
+}
+
+/**
+ * 14. THE ACCOUNT WINDOW (step 6; Luke, 2026-12-02: "have them each open uniquely curated windows suiting to their purpose and
+ * contents"): the dock's ACCOUNT key opens a window that shows more as it grows; the keys that change how you get in or end
+ * the account stay on the page at every size; SIGN OUT in it leaves nothing of the account. `--account-only` runs just this.
+ */
+async function accountWindow(browser) {
+  // A guest: one card that goes to the page, at every size.
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(seed);
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  let dock = await waitFor(page, (n) => n.words.length >= 7, 'the dock is up');
+  check(!dock.lit.includes('account'), 'ACCOUNT unlit with its window shut', dock.lit.join(' '));
+  await openAccount(page);
+  let now = await waitForAccount(page, (n) => n !== null && n.who === 'guest', 'ACCOUNT opens its window, a guest\'s');
+  if (now === null) return context.close();
+  dock = await dockNow(page);
+  check(dock.lit.includes('account') && now.path === '/forum', 'over the page you were on, ACCOUNT lit', `${now.path}; lit ${dock.lit.join(' ')}`);
+  await accountSizes(page, async (tier, n) => {
+    check(n.who === 'guest' && n.logIn && n.card === null && !n.signOut && !n.parts.includes('NOTIFICATIONS'), `a guest, ${tier}: the LOG IN card alone`, JSON.stringify(n.parts));
+    const found = await pageOnlyParts(page, 'window');
+    check(found.length === 0, `a guest, ${tier}: no password field, Google link, danger zone or lost account in the window`, found.join(', '));
+  });
+  const guestFoot = await footAboveBar(page, 'account-window');
+  check(guestFoot?.ok === true, 'filled: its foot stays above the music bar', JSON.stringify(guestFoot));
+
+  // OPEN IN OS: the account page, in the site window; the window shuts and stays shut.
+  await page.click('[data-account-window-open-in-os]');
+  now = await waitForAccount(page, (n) => n === null, 'OPEN IN OS shuts the window');
+  let here = null;
+  for (let i = 0; i < 40; i += 1) {
+    here = await page.evaluate(() => ({ path: location.pathname, search: location.search, hidden: document.documentElement.getAttribute('data-site-hidden') }));
+    if (here.path === '/account') break;
+    await sleep(250);
+  }
+  await sleep(1000);
+  check(here.path === '/account' && here.hidden === null && (await accountWindowNow(page)) === null, 'OPEN IN OS: the account page in the site window, the window shut', JSON.stringify(here));
+
+  // The address opens it; ACCOUNT shuts it and spends only its own part.
+  await page.goto(`${BASE}/forum?sort=new&accountwin=1`, { waitUntil: 'load', timeout: 120000 });
+  now = await waitForAccount(page, (n) => n !== null, '?accountwin=1 opens it');
+  await page.click(tile('ACCOUNT'));
+  now = await waitForAccount(page, (n) => n === null, 'ACCOUNT again shuts it');
+  let left = '';
+  for (let i = 0; i < 40; i += 1) {
+    left = await page.evaluate(() => location.search);
+    if (left === '?sort=new') break;
+    await sleep(250);
+  }
+  check(left === '?sort=new', 'shut, its address is spent and the board\'s own part kept', left);
+  await context.close();
+
+  // Signed in (a mock account): the card, notifications, SIGN OUT; wider: the switches; filled: the page's parts. Then SIGN OUT.
+  const signed = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await signed.addInitScript(seed);
+  await signed.addInitScript(() => {
+    if (sessionStorage.getItem('dock-account-seeded') !== null) return;
+    sessionStorage.setItem('dock-account-seeded', '1');
+    const at = new Date().toISOString();
+    localStorage.setItem(
+      'debaser.auth.mock.v1',
+      JSON.stringify({ users: [{ id: 'drive-dock-a', email: 'drive-dock-a@debaser.site', displayName: 'DRIVE DOCK', createdAt: at, salt: '', secretHash: '', hidden: false }], bannedIds: [], sessionUserId: 'drive-dock-a' }),
+    );
+  });
+  const me = await signed.newPage();
+  await me.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await waitFor(me, (n) => n.words.length >= 7, 'the dock is up, signed in');
+  const privacy = me.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  for (let i = 0; i < 20 && (await privacy.count()) === 0; i += 1) await sleep(250);
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+  await openAccount(me);
+  now = await waitForAccount(me, (n) => n !== null && n.who === 'account', 'ACCOUNT opens its window, signed in');
+  if (now === null) return signed.close();
+  await accountSizes(me, async (tier, n) => {
+    check(n.card === 'drive-dock-a' && /DRIVE DOCK/.test(n.text) && n.parts.includes('NOTIFICATIONS') && n.signOut, `signed in, ${tier}: your card, NOTIFICATIONS and SIGN OUT`, JSON.stringify(n.parts));
+    if (tier === 'small') check(!n.reset && !n.parts.includes('THEME') && !n.page, 'small: no switches, no page parts', JSON.stringify(n.parts));
+    if (tier !== 'small') check(n.reset && n.parts.includes('CONSTITUTION') && n.parts.includes('THEME'), `${tier}: the constitution and theme switches and RESET LAYOUT`, JSON.stringify(n.parts));
+    if (tier === 'wider') check(!n.page, 'wider: not the page parts yet', JSON.stringify(n.parts));
+    if (tier === 'big')
+      check(n.page && ['PUBLIC PROFILE', 'ACCOUNT DETAILS', 'PRIVACY'].every((part) => n.parts.includes(part)) && /drive-dock-a@debaser\.site/.test(n.text), 'big: your profile\'s keys, the details, your activity, PRIVACY', JSON.stringify(n.parts));
+    const found = await pageOnlyParts(me, 'window');
+    check(found.length === 0, `signed in, ${tier}: no password field, Google link, danger zone or lost account in the window`, found.join(', '));
+  });
+  const signedFoot = await footAboveBar(me, 'account-window');
+  check(signedFoot?.ok === true, 'signed in, filled: its foot stays above the music bar', JSON.stringify(signedFoot));
+
+  // Nor one press away: EDIT PROFILE opens the profile editor, and nothing on the page then is one of the four (over the board,
+  // which holds none of them).
+  await me.click('[data-account-window-edit-profile]');
+  for (let i = 0; i < 40 && (await me.locator('[role="dialog"]').count()) === 0; i += 1) await sleep(250);
+  const opened = await me.locator('[role="dialog"]').count();
+  const reached = await pageOnlyParts(me, 'page');
+  check(opened > 0 && reached.length === 0, 'EDIT PROFILE from the window: the editor opens, and none of the four is on the page', `${opened} dialog(s); ${reached.join(', ')}`);
+  await me.keyboard.press('Escape');
+  for (let i = 0; i < 20 && (await me.locator('[role="dialog"]').count()) > 0; i += 1) await sleep(250);
+  const editorClose = me.locator('[role="dialog"]').getByRole('button', { name: /^Close/ });
+  if ((await editorClose.count()) > 0) await editorClose.first().click().catch(() => undefined);
+  for (let i = 0; i < 20 && (await me.locator('[role="dialog"]').count()) > 0; i += 1) await sleep(250);
+
+  // SIGN OUT in the window: signed out, and the window shows the guest's card with nothing of the account left in it.
+  await me.click('[data-account-window-sign-out]');
+  now = await waitForAccount(me, (n) => n !== null && n.who === 'guest', 'SIGN OUT: the window turns to the guest\'s card');
+  const session = await me.evaluate(() => JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{}').sessionUserId ?? null);
+  check(session === null, 'SIGN OUT signed the account out', String(session));
+  if (now !== null) {
+    const leftOver = ['DRIVE DOCK', 'drive-dock-a@', '[ SIGN OUT ]', 'PUBLIC PROFILE', 'ACCOUNT DETAILS', 'PRIVACY'].filter((word) => now.text.includes(word));
+    check(now.logIn && now.card === null && !now.signOut && !now.parts.includes('NOTIFICATIONS') && leftOver.length === 0, 'signed out: the LOG IN card, nothing of the old account in the window', `${leftOver.join(', ')} :: ${JSON.stringify(now.parts)}`);
+    const found = await pageOnlyParts(me, 'window');
+    check(found.length === 0, 'signed out: no page-only part either', found.join(', '));
+  }
+  // Shut and opened again, still nobody's.
+  await me.click(tile('ACCOUNT'));
+  await waitForAccount(me, (n) => n === null, 'ACCOUNT shuts it');
+  await openAccount(me);
+  now = await waitForAccount(me, (n) => n !== null && n.who === 'guest', 'opened again: the guest\'s card');
+  check(now !== null && !/DRIVE DOCK|drive-dock-a@/.test(now.text), 'opened again after SIGN OUT: nothing of the old account', now?.text.slice(0, 120));
+  await signed.close();
+}
+
 async function phone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
@@ -1047,12 +1247,15 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only'].some((flag) => args.includes(flag));
+    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only', '--account-only'].some((flag) => args.includes(flag));
     if (!only) {
       console.log('load');
       await steadyLoad(browser);
     }
-    if (args.includes('--media-only')) {
+    if (args.includes('--account-only')) {
+      console.log('account window');
+      await accountWindow(browser);
+    } else if (args.includes('--media-only')) {
       console.log('media window');
       await mediaWindow(browser);
     } else if (args.includes('--forum-only')) {
@@ -1088,6 +1291,8 @@ async function phone(browser) {
       await forumWindow(browser);
       console.log('media window');
       await mediaWindow(browser);
+      console.log('account window');
+      await accountWindow(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');

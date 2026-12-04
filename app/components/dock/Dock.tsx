@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { musicAddressSpentByClose, musicScreenForHref, musicWindowState, subscribeToMusicWindow, toggleMusic } from '../../lib/audio/music-window';
 import { queueWindowState, queuesAddressSpentByClose, subscribeToQueueWindow, toggleQueues } from '../../lib/audio/queue-window';
 import { deskWindowState, subscribeToDeskWindow, toggleDesk } from '../../lib/desk/desk-window';
+import { accountWindowState, subscribeToAccountWindow, toggleAccountWindow } from '../../lib/auth/account-window';
 import { forumWindowState, subscribeToForumWindow, toggleForumWindow } from '../../lib/forum/forum-window';
 import { arcadeAddressSpentByClose, arcadeWindowState, subscribeToArcadeWindow, toggleArcade } from '../../lib/games/arcade-window';
 import { historyAddressSpentByClose, historyWindowState, subscribeToHistoryWindow, toggleHistory } from '../../lib/history/history-window';
@@ -55,13 +56,13 @@ const historyOpen = () => historyWindowState().open;
 const deskOpen = () => deskWindowState().open;
 const forumOpen = () => forumWindowState().open;
 const mediaOpen = () => mediaWindowState().open;
+const accountOpen = () => accountWindowState().open;
 const searchOpen = () => searchWindowState().open;
 const ownRoomIdNow = () => ownRoomState().roomId;
 const noRoomId = () => null;
 
-/** The pages ACCOUNT and the page extras go to, in the site window (FORUM and MEDIA open their own windows, steps 4-5). */
+/** The pages the page extras go to, in the site window (FORUM, MEDIA and ACCOUNT open their own windows, steps 4-6). */
 const PAGES: Partial<Record<DockKey, string>> = {
-  account: '/account',
   comms: '/comms',
   users: '/users',
   files: '/files',
@@ -92,6 +93,7 @@ export default function Dock() {
     desk: useOpen(subscribeToDeskWindow, deskOpen),
     forum: useOpen(subscribeToForumWindow, forumOpen),
     media: useOpen(subscribeToMediaWindow, mediaOpen),
+    account: useOpen(subscribeToAccountWindow, accountOpen),
     search: useOpen(subscribeToSearchWindow, searchOpen),
   };
   const pathname = usePathname();
@@ -162,7 +164,8 @@ export default function Dock() {
     media: () => pressShelf(mediaWindowState().open, no, toggleMediaWindow),
     // THE FORUM window (step 4) spends only `?forum=1` itself when it shuts (ForumWindow.tsx), as the DESK does.
     forum: () => pressShelf(forumWindowState().open, no, toggleForumWindow),
-    account: () => goTo('/account'),
+    // THE ACCOUNT window (step 6) spends only `?accountwin=1` itself when it shuts (AccountWindow.tsx), as the FORUM's does.
+    account: () => pressShelf(accountWindowState().open, no, toggleAccountWindow),
     modules: toggleModulesWindow,
     comms: () => goTo('/comms'),
     users: () => goTo('/users'),

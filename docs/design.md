@@ -265,6 +265,12 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   - MEDIA (step 5): small, what is playing (the floating player first, else the music bar, with PLAY or PAUSE) and your
     playlists, with a search line that searches MEDIA on its page; wider, the newest finds with pictures beside them;
     big, a screen of finds with MORE, the live rooms, and the search run in the window. `?mediawin=1` opens it.
+  - ACCOUNT (step 6): small, your card (picture, name with its lamp, the status line you wrote, ONLINE NOW), your
+    notifications (the bell's own list) and SIGN OUT; wider, PREFERENCES' constitution and theme switches and RESET
+    LAYOUT; big, the account page's own parts (EDIT PROFILE, VIEW PROFILE, the details, your board activity, PRIVACY). A
+    guest gets one card whose LOG IN goes to the page. Never in it, at any size: a password field, the Google link, the
+    danger zone, the lost account (`ACCOUNT_PAGE_ONLY`): a window over any page is the wrong place for the keys that
+    change how you get in or end the account. `?accountwin=1` opens it.
   - A window that shuts to move the page (OPEN IN OS, a search sent to the page) leaves the address to that move: it
     never spends its own word after it.
 
