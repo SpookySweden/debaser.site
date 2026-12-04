@@ -289,8 +289,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   R1202-01 is live (2026-12-02, 681b415c; Luke: "c for leaguebot", "Each sets the other"): BUILD has GAME MINUTE
   (0-60) under LEVEL; once your games are read, moving one snaps the other once to your usual (fewer than 3 games
   holds it and says so), and YOUR USUAL fills what you usually held at that minute, inside your usual gold then. Not
-  driven: the fewer-than-3 hold in a browser (its check covers it). Next: R1201-38 (runes in the stats; part A, BUILD,
-  built locally), then 15, and 12 last (its new route waits for the coordinator's word).
+  driven: the fewer-than-3 hold in a browser (its check covers it). R1201-38 part A is live (2026-12-04, 1dd9f4b2):
+  BUILD's RUNES IN THE STATS counts a saved rune page as a marked layer (each moved stat *, each amount named by its
+  rune), stack runes set by hand from NONE, Gathering Storm by GAME MINUTE, OFF gives the panel back exactly; one
+  hand-kept table of all 62 runes of 16.23.1 (`Temp/leaguebot-20-rune-patch-live.cjs` fails when Riot moves past
+  it). The shards' numbers are as set out in 14.10 and say so. Next: the shards brought to today's patch from the
+  official patch notes, R1204-01 (light mode made calmer), parts B (TIME) and C (LIVE), then 15, and 12 last.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
