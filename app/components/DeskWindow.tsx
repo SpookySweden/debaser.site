@@ -163,8 +163,9 @@ function useDeskFit(open: boolean) {
         const floor = window.innerHeight - (Number.isFinite(reach) ? reach : 0);
         const rect = deskFitRect({ current: live.rect, fresh, panel, contentHeight: chrome + padding + body.offsetHeight, top, floor });
         setWindowRect(DESK_LAYOUT, rect);
-        // Never over the board's own main keys (+ NEW POST): it hops clear of them, as PREFERENCES does.
-        clearMainKeys(DESK_LAYOUT);
+        // Never over the board's own main keys (+ NEW POST): it hops clear of them, as PREFERENCES does, but never higher
+        // than where it was set down, so never up over the site's top lines (R1204-05).
+        clearMainKeys(DESK_LAYOUT, rect.y);
         const placed = liveWindow(DESK_LAYOUT)?.rect;
         if (placed === undefined) return;
         try {

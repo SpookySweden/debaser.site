@@ -37,6 +37,9 @@ const SHELF = [
   { label: 'DESK', window: 'desk' },
 ];
 
+/** The line the docked windows start on (window-layout.ts defaultRect: 64px down). */
+const TOP_LINE = 64;
+
 const SEED = `(() => {
   try {
     const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
@@ -125,6 +128,10 @@ async function screen(browser, { name, width, height }) {
       const where = `window ${Math.round(box.left)}-${Math.round(box.right)} across, ${Math.round(box.top)}-${Math.round(box.bottom)} down; key at ${Math.round(keyBox.left)},${Math.round(keyBox.top)}`;
       if (box.right > panel.left + 1) fail(`${name} ${label}: the window reaches over the side panel (${where})`);
       else pass(`${name} ${label}: the window opens beside the side panel, not over it (${where})`);
+      // R1204-05: stepping off the page's main keys (+ NEW POST), a window never goes up over the site's own top lines:
+      // its top stays at or below the line the docked windows start on (64px, window-layout.ts defaultRect).
+      if (box.top < TOP_LINE - 1) fail(`${name} ${label}: the window rides up over the site's top lines (top at ${Math.round(box.top)}, the docked windows start at ${TOP_LINE})`);
+      else pass(`${name} ${label}: its top is under the site's top lines (${Math.round(box.top)})`);
       if (onTop !== 'the key') {
         fail(`${name} ${label}: its key is covered, by ${onTop}`);
         await page.screenshot({ path: join(SHOTS, `${name}-${label.toLowerCase()}-covered.png`) });

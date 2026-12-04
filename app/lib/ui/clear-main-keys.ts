@@ -87,13 +87,18 @@ export function clearPlace(
   return best;
 }
 
-/** Moves the window `id` off the page's main keys, if it is on one (see the top of this file). */
-export function clearMainKeys(id: string): void {
+/**
+ * Moves the window `id` off the page's main keys, if it is on one (see the top of this file). `highest`, when given, is the
+ * highest it may go: a window the site set down itself (the DESK, the side panel's windows) steps aside or below a key,
+ * never up over the site's own top lines (R1204-05: the DESK went to the screen's top edge, over the OS window's title).
+ */
+export function clearMainKeys(id: string, highest?: number): void {
   if (!layoutReady() || handMoving()) return;
   const live = liveWindow(id);
   if (live === undefined || !live.open || live.restore !== null) return;
 
-  const { viewport, top } = windowLayoutState();
+  const { viewport, top: layoutTop } = windowLayoutState();
+  const top = Math.max(layoutTop, highest ?? layoutTop);
   const bottom = Math.max(top + live.rect.h, Math.min(viewport.h, floor()));
   const place = clearPlace(live.rect, mainKeyBoxes(), { left: 0, top, right: viewport.w, bottom });
   if (place !== null) setWindowRect(id, place);

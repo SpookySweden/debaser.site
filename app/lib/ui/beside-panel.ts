@@ -89,8 +89,9 @@ export function useBesidePanel(id: string, spec: BesideSpec, open: boolean): voi
         if (panel === undefined || panel.width === 0) return;
         const rect = besidePanelRect(live.rect, panel.left, min.w);
         if (!sameRect(live.rect, rect)) setWindowRect(id, rect);
-        // Never over the page's own main keys (+ NEW POST): it hops clear of them, as the DESK does.
-        clearMainKeys(id);
+        // Never over the page's own main keys (+ NEW POST): it hops clear of them, as the DESK does, never higher than it
+        // opened (R1204-05).
+        clearMainKeys(id, rect.y);
         const placed = liveWindow(id)?.rect;
         if (placed !== undefined) keepFit(id, placed);
       });
