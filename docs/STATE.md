@@ -199,8 +199,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   its track id. No database change. Real answers proved on a local dev server as TEST ACCOUNT A: 3 songs, the right
   top match each, 1.4 s a batch, 0.2 s asked again (`Temp/ip2-real-proof.cjs`); `check-playlist-import` 167 (12
   planted bugs red), drive 14/14. The archive.org load (about 4 requests a song, held by the route's limits and its
-  half-hour memory) is a risk named, not changed. Jellyfin left out ("Later, not now"). Next: build 6 (Spotify and Apple
-  Music links), 7 (playlist download).
+  half-hour memory) is a risk named, not changed. Jellyfin left out ("Later, not now").
+  Build 6 LINKS is live (aae6550e, 2026-12-04): a public Spotify or Apple Music playlist or album link pasted into IMPORT
+  is read by SERVER from the platform's own page (`app/lib/playlists/read-pages.ts`, Spotify's embed ported from
+  spotify-url-info, MIT, not installed; `/api/playlists/read`, signed in only, kept 10 minutes) and matched as any list.
+  The risk is named once on the FROM screen (their pages can change; pasting lines or a CSV always works) and every
+  refusal ends with that way. Spotify's page shows 100 songs at most (a note says so); Apple's tells its full count.
+  No database change. Real answers on local :3374 as TEST ACCOUNT A: 50 songs in 0.26 s (Spotify) and 1.3 s (Apple),
+  100 of 150 marked partial, 0.15 s asked again; `check-playlist-import` 226 (14 planted bugs red), drive 16/16; live,
+  `/api/playlists/read` answers 401 signed out. The extension half (private lists) is a brief held for BROWSER after
+  Luke's store steps, with 2 questions for him. Next: build 7 (playlist download).
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
