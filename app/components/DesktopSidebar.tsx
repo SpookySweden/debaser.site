@@ -32,6 +32,7 @@ import type { AccountUser } from '../lib/auth/types';
 import { deskWindowServerState, deskWindowState, subscribeToDeskWindow, toggleDesk } from '../lib/desk/desk-window';
 import { historyAddressSpentByClose, historyWindowServerState, historyWindowState, subscribeToHistoryWindow, toggleHistory } from '../lib/history/history-window';
 import { downloadsAddressSpentByClose, downloadsWindowServerState, downloadsWindowState, subscribeToDownloadsWindow, toggleDownloads } from '../lib/downloads/downloads-window';
+import { useDownloadBadge } from '../lib/downloads/use-download-badge';
 import { TITLE_BAR_BUTTON, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { pagePanelOpen, setPagePanelOpen, subscribeToPagePanel } from '../lib/ui/side-panel-page';
 import { ICON_BROWSER, ICON_LEAGUE, ICON_LIVE, ICON_READ, ICON_REMOTE } from '../lib/ui/icons';
@@ -131,6 +132,7 @@ function ShelfKey({
   onPress,
   deskKey = false,
   words,
+  badge = null,
 }: {
   item: NavItem;
   isOpen: boolean;
@@ -139,6 +141,8 @@ function ShelfKey({
   deskKey?: boolean;
   /** What the key explains on hover while EXPLAIN is on (`../lib/ui/explain.ts`). */
   words: Explanation;
+  /** A few words beside the label, where RECOMMENDATIONS shows "n NEW" (DOWNLOADS' running figure, R1204-14). */
+  badge?: string | null;
 }) {
   return (
     <button
@@ -157,7 +161,26 @@ function ShelfKey({
 <span className="min-w-0 flex-1 truncate text-left">
         [ <span aria-hidden="true">{item.mark}</span> {item.label} ]
       </span>
+      {badge === null ? null : (
+        <span className="shrink-0 bg-sun px-1 text-ink-plate" data-shelf-badge>
+          {badge}
+        </span>
+      )}
     </button>
+  );
+}
+
+/** The DOWNLOADS key, with a running download's figure beside its word (R1204-14). Signed-in members only, like the key. */
+function DownloadsKey({ userId, isOpen, onPress }: { userId: string; isOpen: boolean; onPress: () => void }) {
+  const badge = useDownloadBadge(userId);
+  return (
+    <ShelfKey
+      item={SIDE_DOWNLOADS}
+      isOpen={isOpen}
+      onPress={onPress}
+      badge={badge}
+      words={{ what: 'Opens DOWNLOADS, the list of what you downloaded through the site in this browser.', why: 'Fetch a file again, or clear a line (never the file on your computer). While the site is making a file, the key shows how far it has got. Ctrl+J opens it too. Press again to close it.' }}
+    />
   );
 }
 
@@ -430,7 +453,7 @@ export default function DesktopSidebar({ foldedOnThisPage = false }: { foldedOnT
             <ShelfKey item={SIDE_QUEUES} isOpen={queuesOpen} onPress={pressQueues} words={{ what: 'Opens the QUEUE window: your queue, your playlists, and RADI-OH.', why: 'The QUEUE tab is your own room\'s queue: search, add, reorder and take things out. PLAYLISTS are queues you saved; RADI-OH is what you played lately. Press again to close it.' }} />
             <ShelfKey item={SIDE_HISTORY} isOpen={historyOpen} onPress={pressHistory} words={{ what: 'Opens HISTORY, the log of what you played, how it reached you, and when.', why: 'Find something you heard or watched again: press a line to see more, or jump back in where you left off. Only you see it. Press again to close it.' }} />
             {/* DOWNLOADS (R1201-44): signed-in members only, like the downloads themselves (decision 1). */}
-            {user === null || status !== 'signed-in' ? null : <ShelfKey item={SIDE_DOWNLOADS} isOpen={downloadsOpen} onPress={pressDownloads} words={{ what: 'Opens DOWNLOADS, the list of what you downloaded through the site in this browser.', why: 'Fetch a file again, or clear a line (never the file on your computer). Ctrl+J opens it too. Press again to close it.' }} />}
+            {user === null || status !== 'signed-in' ? null : <DownloadsKey userId={user.id} isOpen={downloadsOpen} onPress={pressDownloads} />}
             {/* DESK (Luke, 2026-11-21: "have the desk be accessible near where notifications are accessible"): the shelf's last
                 key, straight above the COMMS line that carries the bell. Signed in only: a visitor has no desk. */}
             {user === null ? null : <ShelfKey item={SIDE_DESK} isOpen={deskOpen} onPress={pressDesk} deskKey words={{ what: 'Opens YOUR DESK: what is waiting for you, gathered in one window.', why: 'Continue reading, replies to you, who is live now, news from people you talk to, and what is waiting for you. Press again to close it.' }} />}
