@@ -12,7 +12,12 @@
  *
  *   node scripts/drive-roomfix.cjs --base http://localhost:3315 [--only 1,3] [--no-youtube]
  *
- * Start the server with Temp/browse/dev-mock-rooms.cjs (every data source on mock, Supabase empty): nothing reaches the
+ * Since 2026-11-16 your room is the live room's own window, and since 2026-12-04 every step here drives that window (THE DOCK's
+ * ROOM key for the folded room; OwnRoomWindow.tsx, which this drive was first written for, is unused).
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-roomfix.cjs     (starts a mock dev server, runs this, stops it)
+ *
+ * Or start the server yourself with every data source on mock and Supabase empty: nothing reaches the
  * live database, and the "account" is a made-up one in the browser's mock store. From the network it asks a five-second
  * public test video, and YouTube itself for item 3 (`--no-youtube` skips that).
  */
@@ -174,24 +179,33 @@ async function queueLink(page, key, url, straight = false) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('#stream-queue-search') === null, null, { timeout: 10000 });
 }
-/** The side column's width and the picture's, in a room window. */
-const columns = (page, side, picture) =>
-  page.evaluate(
-    ([sideSel, pictureSel]) => {
-      const sideBox = document.querySelector(sideSel).getBoundingClientRect();
-      const pictureBox = document.querySelector(pictureSel).getBoundingClientRect();
-      const grip = document.querySelector(`${sideSel} [data-room-side-grip]`);
-      return { side: sideBox.width, sideLeft: sideBox.left, picture: pictureBox.width, pictureRight: pictureBox.right, grip: grip === null ? null : grip.getBoundingClientRect() };
-    },
-    [side, picture],
-  );
-/** Drags a room's side-column edge by `dx` and says what it did. */
-async function dragGrip(page, side, picture, dx) {
-  const before = await columns(page, side, picture);
+/**
+ * The side column's width and the picture's, in the room window: the column is the one the edge (`RoomSideGrip`) stands
+ * first in, the picture is the room's own (2026-12-04: your room is the live room's window, so these are WatchRoom's).
+ */
+const columns = (page) =>
+  page.evaluate((room) => {
+    const grip = document.querySelector(`${room} [data-room-side-grip]`);
+    const sideBox = grip.parentElement.getBoundingClientRect();
+    const pictureBox = document.querySelector(`${room} [data-room-picture]`).getBoundingClientRect();
+    return { side: sideBox.width, sideLeft: sideBox.left, picture: pictureBox.width, pictureRight: pictureBox.right, grip: grip.getBoundingClientRect() };
+  }, ROOM);
+/** Drags the room's side-column edge by `dx` and says what it did. */
+async function dragGrip(page, dx) {
+  const before = await columns(page);
   assert.ok(before.grip !== null, 'the side column has its edge to drag');
   assert.ok(before.grip.left >= before.pictureRight - 1 && before.grip.right <= before.sideLeft + 1, 'the edge lies in the gap between the picture and the column, over neither');
   await dragBy(page, before.grip.left + before.grip.width / 2, before.grip.top + before.grip.height / 2, dx, 0);
-  return { before, after: await columns(page, side, picture) };
+  return { before, after: await columns(page) };
+}
+/** A key on the room's own bar under the picture. */
+const roomKey = (page, label) => page.locator(`${ROOM} [data-watch-bar] button[aria-label="${label}"], [data-stream-bar] button[aria-label="${label}"]`).first();
+/** The room's own video element, in its picture. */
+const ROOM_VIDEO = `${ROOM} [data-room-picture] video[data-watch-video]`;
+async function closeCog(page) {
+  if ((await page.locator('[data-room-settings]').count()) === 0) return;
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('[data-room-settings]') === null, null, { timeout: 5000 });
 }
 
 (async () => {
@@ -222,141 +236,142 @@ async function dragGrip(page, side, picture, dx) {
     await songMenu(page, 'ADD TO QUEUE');
     await page.waitForSelector('[data-own-room-door="shut"]', { timeout: 10000 });
     await page.locator('[data-own-room-door] button').click();
-    await page.waitForSelector('[data-own-room-window="account"]', { timeout: 20000 });
+    // Your room is the live room's own window (SPEC-rooms-perpetual.md, 2026-11-16); OwnRoomWindow.tsx, the look-alike this
+    // drive was written for, is unused. Updated on purpose 2026-12-04 (R1202-12 follow-up): every step drives that window.
+    await page.waitForSelector(`${ROOM} [data-room-picture]`, { timeout: 20000 });
+    await page.waitForSelector('[data-main-room-live="private"]', { timeout: 20000 });
+    assert.equal(await page.locator('[data-own-room-window]').count(), 0, 'your room opens in the live room\'s window, not the old look-alike');
+    assert.ok(/ROOM/.test(await page.locator(ROOM).getAttribute('aria-label')), 'the window is your room, private (its GO LIVE badge on the room\'s bar)');
 
     if (wants(1)) {
       console.log('1. THE CHAT COLUMN\'S EDGE DRAGS');
-      const wider = await dragGrip(page, '[data-own-room-side]', '[data-own-room-screen]', -150);
+      const wider = await dragGrip(page, -150);
       assert.ok(near(wider.after.side, wider.before.side + 150, 3), `dragged left, the column is wider by the drag (${Math.round(wider.before.side)} -> ${Math.round(wider.after.side)})`);
       assert.ok(near(wider.after.picture, wider.before.picture - 150, 3), `and the picture narrower by the same (${Math.round(wider.before.picture)} -> ${Math.round(wider.after.picture)})`);
       assert.equal(await page.evaluate(() => localStorage.getItem('debaser.site.room-side.v1')), String(Math.round(wider.after.side)), 'remembered in this browser');
-      const narrower = await dragGrip(page, '[data-own-room-side]', '[data-own-room-screen]', 2000);
+      const narrower = await dragGrip(page, 2000);
       assert.equal(Math.round(narrower.after.side), 240, `dragged far right, it stops at its least width (${Math.round(narrower.after.side)})`);
-      const greedy = await dragGrip(page, '[data-own-room-side]', '[data-own-room-screen]', -3000);
+      const greedy = await dragGrip(page, -3000);
       assert.ok(greedy.after.picture >= 318, `dragged far left, the picture keeps its room (${Math.round(greedy.after.picture)} wide)`);
       // Arrow keys move it too.
-      const keyed = await columns(page, '[data-own-room-side]', '[data-own-room-screen]');
-      await page.locator('[data-own-room-side] [data-room-side-grip]').focus();
+      const keyed = await columns(page);
+      await page.locator(`${ROOM} [data-room-side-grip]`).focus();
       await page.keyboard.press('ArrowRight');
       await sleep(200);
-      assert.ok(near((await columns(page, '[data-own-room-side]', '[data-own-room-screen]')).side, keyed.side - 24, 2), 'an arrow key moves the edge');
-      await page.locator('[data-own-room-side] [data-room-side-grip]').dblclick();
+      assert.ok(near((await columns(page)).side, keyed.side - 24, 2), 'an arrow key moves the edge');
+      await page.locator(`${ROOM} [data-room-side-grip]`).dblclick();
       await sleep(300);
       assert.equal(await page.evaluate(() => localStorage.getItem('debaser.site.room-side.v1')), null, 'a double press puts it back to the usual width');
-      assert.ok(near((await columns(page, '[data-own-room-side]', '[data-own-room-screen]')).side, wider.before.side, 2), 'and the column is its usual width again');
-      await dragGrip(page, '[data-own-room-side]', '[data-own-room-screen]', -100);
+      assert.ok(near((await columns(page)).side, wider.before.side, 2), 'and the column is its usual width again');
+      await dragGrip(page, -100);
       pass('YOUR ROOM: the edge between picture and column drags the column wider and narrower, within limits, by keys too, remembered; a double press resets it');
       await page.screenshot({ path: join(SHOTS, '1-your-room-wider.png') });
     }
 
     if (wants(7)) {
       console.log('7. [ _ ] WITH A SONG: A KEY ABOVE THE PLAYER, NOTHING FLOATS');
-      const fold = page.locator(`${ROOM} button[aria-label="Fold YOUR ROOM away"]`);
+      const fold = page.locator(`${ROOM} button[aria-label^="Fold "]`);
       assert.equal(await fold.count(), 1, 'a song on: YOUR ROOM can be folded (folding floats nothing, so it needs no picture)');
       await fold.click();
-      await page.waitForSelector('[data-own-room-door="folded"]', { timeout: 10000 });
+      await page.waitForSelector('[data-room-shelf-key]', { timeout: 10000 });
       assert.equal(await page.locator(ROOM).getAttribute('data-minimized'), 'true', 'the window is tucked away');
-      assert.equal(await page.locator('[data-corner-shelf] [data-own-room-door="folded"]').count(), 1, 'its key is on the corner shelf above the player');
+      assert.equal(await page.locator('[data-dock-slot="room"][data-room-shelf-key]').count(), 1, 'its key is the dock\'s ROOM button (THE DOCK, R1202-12)');
       assert.equal((await audio(page)).paused, false, 'the song plays on');
-      await page.locator('[data-own-room-door="folded"] button').click();
+      await page.locator('[data-room-shelf-key] [data-dock-key="room"]').click();
       await page.waitForFunction(() => document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') !== 'true', null, { timeout: 10000 });
-      assert.equal(await page.locator('[data-own-room-door]').count(), 0, 'back, and the key goes');
+      assert.equal(await page.locator('[data-room-shelf-key]').count(), 0, 'back, and the key goes');
       pass('[ _ ] with a song: the window folds to [ ▲ ROOM ] above the player, the song plays on, the key brings it back');
     }
 
     let videoUp = false;
     if (wants(6) || wants(7) || wants(8) || wants(4)) {
       console.log('6. YOUR ROOM, BLANK: SOMETHING ADDED STARTS BY ITSELF');
-      await queueLink(page, '[data-own-room-queue-key]', PICTURE);
-      // The song queued at the start is ahead of it: NEXT until the picture is on.
+      // Straight into the queue, behind the song queued at the start; then past the song until the picture is held.
+      await queueLink(page, `${ROOM} [data-watch-queue-key]`, PICTURE, true);
       let pictured = false;
       for (let presses = 0; presses < 4 && !pictured; presses += 1) {
-        await page.locator('[data-own-room-next]').click();
-        pictured = await page.waitForFunction(() => /PICTURE/.test(document.querySelector('[data-own-room-now]')?.innerText ?? ''), null, { timeout: 6000 }).then(() => true, () => false);
+        await roomKey(page, 'Skip to the next video').click({ timeout: 5000 }).catch(() => undefined);
+        pictured = await page.waitForSelector(`${ROOM} [data-room-picture-held]`, { timeout: 6000 }).then(() => true, () => false);
       }
       if (!pictured) note('the test picture would not queue or show: the blank screen was not reached that way');
       else {
-        assert.equal(await page.evaluate(() => document.querySelector('[data-own-room-now]').innerText.includes('NOTHING QUEUED')), true, 'nothing waits behind the picture');
-        await page.locator('[data-own-room-next]').click();
-        await page.waitForFunction(() => document.querySelector('[data-own-room-screen]')?.getAttribute('data-own-room-screen') === 'empty', null, { timeout: 30000 });
-        // The bar's song may still be on its shelf: the screen is blank, which is what the three keys show.
-        assert.ok(await page.locator('[data-own-room-screen="empty"] button').count() >= 3, 'the blank screen with its three keys');
+        // NEXT on the picture with nothing behind it: the screen goes blank, with its three keys.
+        await page.locator(`${ROOM} [data-room-picture-next]`).click();
+        await page.waitForFunction((room) => document.querySelector(`${room} [data-room-picture] [data-room-picture-held]`) === null && document.querySelectorAll(`${room} [data-room-picture] button`).length >= 3 && document.querySelector(`${room} [data-room-picture] video[data-watch-video]`) === null, ROOM, { timeout: 30000 });
         await page.screenshot({ path: join(SHOTS, '6-your-room-blank.png') });
-        await queueLink(page, '[data-own-room-queue-key]', VIDEO);
-        videoUp = await page.waitForFunction(() => document.querySelector('[data-own-room-screen]')?.getAttribute('data-own-room-screen') === 'video', null, { timeout: 30000 }).then(() => true, () => false);
-        assert.ok(videoUp, 'the video added to a blank screen is on, with no NEXT pressed');
-        await page.waitForFunction(() => document.querySelector('[data-floating-player] video') !== null, null, { timeout: 30000 });
-        await page.waitForFunction(() => !document.querySelector('[data-floating-player] video').paused, null, { timeout: 15000 });
+        await queueLink(page, `${ROOM} [data-watch-queue-key]`, VIDEO);
+        videoUp = await page.waitForFunction((sel) => { const video = document.querySelector(sel); return video !== null && !video.paused && video.currentTime > 0.2; }, ROOM_VIDEO, { timeout: 30000 }).then(() => true, () => false);
+        assert.ok(videoUp, 'the video added to a blank screen is on and playing, with no NEXT pressed');
         pass('YOUR ROOM: a video added while the screen is blank starts by itself');
       }
       if (!videoUp) {
         // Without the blank path, the video goes in the usual way so the folding steps can still run.
-        await queueLink(page, '[data-own-room-queue-key]', VIDEO);
+        await queueLink(page, `${ROOM} [data-watch-queue-key]`, VIDEO, true);
         for (let presses = 0; presses < 4 && !videoUp; presses += 1) {
-          await page.locator('[data-own-room-next]').click();
-          videoUp = await page.waitForFunction(() => document.querySelector('[data-floating-player] video') !== null, null, { timeout: 6000 }).then(() => true, () => false);
+          await roomKey(page, 'Skip to the next video').click({ timeout: 5000 }).catch(() => undefined);
+          videoUp = await page.waitForSelector(ROOM_VIDEO, { timeout: 6000 }).then(() => true, () => false);
         }
-        videoUp = videoUp && await page.waitForFunction(() => document.querySelector('[data-own-room-screen]')?.getAttribute('data-own-room-screen') === 'video', null, { timeout: 30000 }).then(() => true, () => false);
       }
       if (videoUp) {
-        await page.waitForFunction(() => document.querySelector('[data-floating-player] video') !== null, null, { timeout: 30000 });
-        await page.evaluate(() => {
-          const video = document.querySelector('[data-floating-player] video');
+        await page.evaluate((sel) => {
+          const video = document.querySelector(sel);
           video.loop = true;
           window.__sameVideo = video;
-        });
+        }, ROOM_VIDEO);
+        assert.equal(await page.locator('[data-floating-player] video').count(), 0, 'nothing floats: the room has its own player');
       } else note('no video on the screen (no network to the test video?): the video steps were skipped');
     }
 
     const playingOn = async (what) => {
       const t0 = await page.evaluate(() => window.__sameVideo.currentTime);
       await sleep(1200);
-      const now = await page.evaluate(() => ({ t: window.__sameVideo.currentTime, paused: window.__sameVideo.paused, same: document.querySelector('[data-floating-player] video') === window.__sameVideo }));
+      const now = await page.evaluate((sel) => ({ t: window.__sameVideo.currentTime, paused: window.__sameVideo.paused, same: document.querySelector(sel) === window.__sameVideo }), ROOM_VIDEO);
       assert.ok(now.same && !now.paused && now.t !== t0, `${what}: the same video, still playing (${t0.toFixed(1)} -> ${now.t.toFixed(1)})`);
     };
 
     if (videoUp && (wants(7) || wants(8))) {
       console.log('7. [ _ ] WITH A VIDEO: IT PLAYS ON OUT OF SIGHT, NOT AS PIP');
-      await page.locator(`${ROOM} button[aria-label="Fold YOUR ROOM away"]`).click();
-      await page.waitForSelector('[data-own-room-door="folded"]', { timeout: 10000 });
+      await page.locator(`${ROOM} button[aria-label^="Fold "]`).click();
+      await page.waitForSelector('[data-room-shelf-key]', { timeout: 10000 });
       await sleep(500);
-      const tucked = await page.evaluate(() => {
-        const layer = document.querySelector('[data-floating-player]');
-        return { state: layer.getAttribute('data-floating-player'), tucked: layer.getAttribute('data-floating-tucked'), seen: window.getComputedStyle(layer).visibility };
-      });
-      assert.deepEqual(tucked, { state: 'in-box', tucked: 'true', seen: 'hidden' }, 'the video does not float: it is out of sight with the window');
+      // The player stays in its box in the folded window (it was the floating layer's `data-floating-tucked` before 11-16).
+      const tucked = await page.evaluate((room) => ({
+        minimized: document.querySelector(room).getAttribute('data-minimized'),
+        picture: document.querySelector(`${room} [data-room-picture]`)?.getAttribute('data-room-picture') ?? null,
+        floats: document.querySelectorAll('[data-floating-player] video, [data-room-picture="floating"]').length,
+      }), ROOM);
+      assert.deepEqual(tucked, { minimized: 'true', picture: 'in-room', floats: 0 }, 'the video does not float: it stays in its box, out of sight with the window');
       await playingOn('folded');
       await page.screenshot({ path: join(SHOTS, '7-your-room-folded.png') });
-      await page.locator('[data-own-room-door="folded"] button').click();
-      await page.waitForFunction(() => document.querySelector('[data-floating-player]')?.getAttribute('data-floating-tucked') === 'false' && document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') !== 'true', null, { timeout: 10000 });
-      const back = await page.evaluate(() => {
-        const layer = document.querySelector('[data-floating-player]').getBoundingClientRect();
-        const box = document.querySelector('[data-own-room-screen] [data-player-box]').getBoundingClientRect();
-        return Math.abs(layer.left - box.left) < 3 && Math.abs(layer.top - box.top) < 3 && window.getComputedStyle(document.querySelector('[data-floating-player]')).visibility === 'visible';
-      });
-      assert.ok(back, 'back: the video is over its box in the window, in sight');
+      await page.locator('[data-room-shelf-key] [data-dock-key="room"]').click();
+      await page.waitForFunction(() => document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') !== 'true', null, { timeout: 10000 });
+      const back = await page.evaluate((sel) => {
+        const video = document.querySelector(sel);
+        const box = video.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return box.width > 50 && box.height > 30 && hit !== null && (hit === video || video.closest('[data-room-picture]').contains(hit));
+      }, ROOM_VIDEO);
+      assert.ok(back, 'back: the video is in its box in the window, in sight, nothing over it');
       await playingOn('unfolded');
-      pass('[ _ ] with a video: the window folds to [ ▲ ROOM ] and the video plays on out of sight (no PIP); the key brings both back');
+      pass('[ _ ] with a video: the window folds to the dock\'s ROOM key and the video plays on out of sight (no PIP); the key brings both back');
 
-      console.log('7/8. [ PIP ]: THE VIDEO FLOATS, WITH NO BACK, FULL OR GO LIVE ON IT');
-      await page.locator('[data-own-room-pip]').click();
-      await page.waitForFunction(() => document.querySelector('[data-floating-player]')?.getAttribute('data-floating-player') === 'floating', null, { timeout: 10000 });
-      assert.equal(await page.locator('[data-own-room-door="folded"]').count(), 1, 'the window is folded with its key above the player');
-      const keys = await page.evaluate(() => [...document.querySelectorAll('[data-floating-player] button')].map((key) => key.innerText.trim()));
-      assert.ok(!keys.some((key) => /BACK|FULL|GO LIVE|WATCH IN ROOM|ADD TO ROOM/.test(key)), `the floating picture has no BACK, FULL or GO LIVE (${keys.join(' ')})`);
-      assert.ok(keys.includes('[ × ]'), 'its close key stays');
-      await playingOn('floating');
-      await page.screenshot({ path: join(SHOTS, '8-your-room-pip.png') });
-      // A double press on its title line is still fullscreen.
-      const strip = await rectOf(page, '[data-floating-player] .cursor-move');
-      await page.mouse.dblclick(strip.left + 30, strip.top + 8);
-      await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
-      await page.evaluate(() => document.exitFullscreen());
-      await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 8000 });
-      await page.locator('[data-own-room-door="folded"] button').click();
-      await page.waitForFunction(() => document.querySelector('[data-floating-player]')?.getAttribute('data-floating-player') === 'in-box' && document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') !== 'true', null, { timeout: 10000 });
-      await playingOn('back from PIP');
-      pass('[ PIP ] floats the video with only its close key (and a double press for fullscreen); [ ▲ ROOM ] brings the window and the video back');
+      // A file of our own pops out by the browser's own picture-in-picture (`data-room-pip`); the room's floating picture is for
+      // another site's player, driven with YouTube in the live room below (item 3's video).
+      console.log('7/8. [ PIP ] ON A FILE: THE BROWSER\'S OWN PICTURE-IN-PICTURE');
+      const pip = page.locator(`${ROOM} [data-room-pip]`);
+      if ((await pip.count()) === 0) note('no [ PIP ] key on the file (this browser has no picture-in-picture): skipped');
+      else {
+        await pip.click();
+        const popped = await page.waitForFunction(() => document.pictureInPictureElement === window.__sameVideo, null, { timeout: 8000 }).then(() => true, () => false);
+        if (!popped) note('[ PIP ] pressed, but this headless browser opened no picture-in-picture window');
+        else {
+          await playingOn('in picture-in-picture');
+          await page.evaluate(() => document.exitPictureInPicture());
+          await page.waitForFunction(() => document.pictureInPictureElement === null, null, { timeout: 8000 });
+          await playingOn('back from picture-in-picture');
+          pass('[ PIP ] on a file: the browser\'s own picture-in-picture, the same video playing on; back in its box after');
+        }
+      }
     }
 
     if (wants(5)) {
@@ -401,38 +416,39 @@ async function dragGrip(page, side, picture, dx) {
         window.__noReload = 'still here';
       });
       // The room folded away, as a reader puts it to reach the page under it; the video plays on out of sight.
-      await page.locator(`${ROOM} button[aria-label="Fold YOUR ROOM away"]`).click();
-      await page.waitForSelector('[data-own-room-door="folded"]', { timeout: 10000 });
+      await page.locator(`${ROOM} button[aria-label^="Fold "]`).click();
+      await page.waitForSelector('[data-room-shelf-key]', { timeout: 10000 });
       await page.locator('a[href="/media"]').first().click();
       await page.waitForURL(/\/media/, { timeout: 30000 });
       await page.waitForSelector('[data-own-book-key]', { timeout: 60000 });
       await page.locator('[data-own-book-key]').click();
       await page.waitForURL(/\/read$/, { timeout: 30000 });
       await sleep(1500);
-      const kept = await page.evaluate(() => ({ same: window.__noReload === 'still here', room: document.querySelector('[data-own-room-window]') !== null, key: document.querySelector('[data-own-room-door="folded"]') !== null }));
+      const kept = await page.evaluate(() => ({ same: window.__noReload === 'still here', room: document.querySelector('[data-dock-window="stream"][data-minimized="true"] [data-room-picture]') !== null, key: document.querySelector('[data-room-shelf-key]') !== null }));
       assert.ok(kept.same, 'no fresh page load: the page that was there is still there');
       assert.ok(kept.room && kept.key, 'the room is still open, folded, with its key above the player');
       await playingOn('on the reader page');
       await page.screenshot({ path: join(SHOTS, '4-read-page.png') });
-      await page.locator('[data-own-room-door="folded"] button').click();
+      await page.locator('[data-room-shelf-key] [data-dock-key="room"]').click();
       await page.waitForFunction(() => document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') !== 'true', null, { timeout: 10000 });
       await playingOn('the room unfolded on the reader page');
       pass('READ YOUR OWN BOOK: the reader opens in the page; the room and its video carry on, and come back from its key');
-      await page.locator(`${ROOM} button[aria-label="Fold YOUR ROOM away"]`).click();
+      await page.locator(`${ROOM} button[aria-label^="Fold "]`).click();
       await page.locator('a[href="/forum"]').first().click().catch(() => undefined);
       await page.waitForURL(/\/forum/, { timeout: 30000 }).catch(() => undefined);
-      await page.locator('[data-own-room-door="folded"] button').click();
+      await page.locator('[data-room-shelf-key] [data-dock-key="room"]').click();
       await sleep(1500);
     }
 
     if (wants(2) || wants(3) || wants(5) || wants(6) || wants(7) || wants(8) || wants(1)) {
       console.log('GO LIVE');
-      await page.locator('[data-own-room-go-live]').click();
-      await page.waitForSelector('[data-go-live-window]', { timeout: 10000 });
-      await page.locator('[data-go-live-window]').getByText('[ START ]', { exact: false }).click();
-      await page.waitForFunction(() => (document.querySelector('[data-dock-window="stream"]')?.getAttribute('aria-label') ?? '').startsWith('STREAM ::'), null, { timeout: 30000 });
+      // GO LIVE in place: the badge opens the room settings on who can join, and its key goes live (MainRoomKeys.tsx).
+      await page.locator('[data-main-room-live="private"]').first().click();
+      await page.waitForSelector('[data-main-room-who]', { timeout: 10000 });
+      await page.locator('[data-main-room-start]').click();
+      await page.waitForSelector('[data-main-room-live="live"]', { timeout: 15000 });
+      await closeCog(page);
       await page.waitForSelector('[data-room-picture="in-room"]', { timeout: 30000 });
-      await page.waitForSelector('#watch-chat', { timeout: 20000 });
       await sleep(1500);
       const roomVideo = videoUp ? await page.waitForSelector('[data-room-picture] video', { timeout: 20000 }).then(() => true, () => false) : false;
       if (roomVideo) await page.evaluate(() => (document.querySelector('[data-room-picture] video').loop = true));
@@ -485,7 +501,7 @@ async function dragGrip(page, side, picture, dx) {
         await page.waitForSelector('[data-room-shelf-key="live"]', { timeout: 10000 });
         assert.equal(await page.locator(ROOM).getAttribute('data-minimized'), 'true', 'the window is tucked away');
         assert.equal(await page.locator('[data-room-picture="floating"]').count(), 0, 'and its picture does not float');
-        assert.equal(await page.locator('[data-corner-shelf] [data-room-shelf-key]').count(), 1, 'its key is on the corner shelf above the player');
+        assert.equal(await page.locator('[data-corner-shelf] [data-room-shelf-key]').count(), 1, 'its key is the dock\'s ROOM button (THE DOCK, R1202-12)');
         if (roomVideo) {
           const t0 = await page.evaluate(() => document.querySelector('[data-room-picture] video').currentTime);
           await sleep(1200);
