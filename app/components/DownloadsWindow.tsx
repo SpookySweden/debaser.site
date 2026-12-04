@@ -16,6 +16,7 @@ import {
   toggleDownloads,
 } from '../lib/downloads/downloads-window';
 import { keptAccountOf } from '../lib/kept/kept';
+import { useBesidePanel } from '../lib/ui/beside-panel';
 import { PLATE } from '../lib/ui/controls';
 import { NOTE, explain } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
@@ -31,6 +32,9 @@ import DockWindow from './DockWindow';
  * Ctrl+J is left to the browser. Signed in, Ctrl+J opens and shuts it from anywhere, also while typing in a box (it types
  * nothing there), but not on a page that keeps its own keys (the beat box, the workbench), as Ctrl+K is not.
  */
+/** Its first size, and the smallest it goes; it opens beside the side panel, not over its key (R1204-04). */
+const DOWNLOADS_WINDOW = { size: { w: 640, h: 480 }, min: { w: 400, h: 240 } };
+
 export default function DownloadsWindow() {
   const state = useSyncExternalStore(subscribeToDownloadsWindow, downloadsWindowState, downloadsWindowServerState);
   const { user, status } = useAuth();
@@ -76,9 +80,10 @@ export default function DownloadsWindow() {
     return () => window.removeEventListener('keydown', onKey);
   }, [member, close]);
 
+  useBesidePanel('downloads', DOWNLOADS_WINDOW, state.open && member);
   if (!state.open || !member) return null;
   return (
-    <DockWindow title="DOWNLOADS" onClose={close} id="downloads" defaultSize={{ w: 640, h: 480 }} minSize={{ w: 400, h: 240 }} status="IN THIS BROWSER">
+    <DockWindow title="DOWNLOADS" onClose={close} id="downloads" defaultSize={DOWNLOADS_WINDOW.size} minSize={DOWNLOADS_WINDOW.min} status="IN THIS BROWSER">
       <DownloadsList userId={user.id} />
     </DockWindow>
   );
