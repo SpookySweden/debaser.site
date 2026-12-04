@@ -15,6 +15,7 @@ import {
   type MusicScreen,
 } from '../lib/audio/music-window';
 import DockWindow from './DockWindow';
+import { useBesidePanel } from '../lib/ui/beside-panel';
 import PersonalLibrary from './PersonalLibrary';
 import VanityView from './VanityView';
 import { explain } from '../lib/ui/explain';
@@ -42,6 +43,9 @@ const TAB = 'key px-2 py-1 text-label max-sm:min-h-tap max-sm:px-3 max-sm:text-s
  * who reaches for it still gets the shelf, on the page that holds it. `/forum?music=1` and
  * `/forum?music=mine` both open this window.
  */
+/** Its first size, and the smallest it goes; it opens beside the side panel, not over its key (R1204-04). */
+const MUSIC_WINDOW = { size: { w: 576, h: 700 }, min: { w: 380, h: 260 } };
+
 export default function MusicWindow() {
   const state = useSyncExternalStore(subscribeToMusicWindow, musicWindowState, musicWindowState);
   const search = useSearchParams();
@@ -67,6 +71,7 @@ export default function MusicWindow() {
     if (musicRequested(query)) router.replace(pathname);
   }, [pathname, query, router]);
 
+  useBesidePanel('music', MUSIC_WINDOW, state.open);
   if (!state.open) return null;
 
   return (
@@ -75,8 +80,8 @@ export default function MusicWindow() {
       title="MUSIC"
       onClose={close}
       id="music"
-      defaultSize={{ w: 576, h: 700 }}
-      minSize={{ w: 380, h: 260 }}
+      defaultSize={MUSIC_WINDOW.size}
+      minSize={MUSIC_WINDOW.min}
     >
       {/* FILES is the link to the page the shelf moved to (the catalogue's music); MY MUSIC and VANITY
           are this window's screens. It said CATALOGUE until that page was named FILES (Luke, 2026-11-04). */}

@@ -13,6 +13,7 @@ import { openLetter } from '../lib/letters/letter-window';
 import { getLettersRepository } from '../lib/letters/repository';
 import type { Letter, LetterItem } from '../lib/letters/types';
 import { ICON_LIVE, ICON_MEDIA, ICON_MUSIC } from '../lib/ui/icons';
+import { useBesidePanel } from '../lib/ui/beside-panel';
 import { PLATE, PLATE_LINK, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { recognizeLink, twitchOf } from '../lib/watch/links';
 import { playInMainRoom, type MainRoomSource } from '../lib/watch/main-room-play';
@@ -43,6 +44,9 @@ const STEP = 50;
 /** A room's fold shows what it played this long either side of your plays: the rest of that listening session. */
 const AROUND_MS = 30 * 60_000;
 
+/** Its first size, and the smallest it goes; it opens beside the side panel, not over its key (R1204-04). */
+const HISTORY_WINDOW = { size: { w: 736, h: 600 }, min: { w: 420, h: 260 } };
+
 export default function HistoryWindow() {
   const state = useSyncExternalStore(subscribeToHistoryWindow, historyWindowState, historyWindowServerState);
   const search = useSearchParams();
@@ -60,9 +64,10 @@ export default function HistoryWindow() {
     if (historyRequested(query)) router.replace(pathname);
   }, [pathname, query, router]);
 
+  useBesidePanel('history', HISTORY_WINDOW, state.open);
   if (!state.open) return null;
   return (
-    <DockWindow title="HISTORY" onClose={close} id="history" defaultSize={{ w: 736, h: 600 }} minSize={{ w: 420, h: 260 }} status="YOUR LOG">
+    <DockWindow title="HISTORY" onClose={close} id="history" defaultSize={HISTORY_WINDOW.size} minSize={HISTORY_WINDOW.min} status="YOUR LOG">
       <HistoryLog />
     </DockWindow>
   );

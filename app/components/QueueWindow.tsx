@@ -17,6 +17,7 @@ import {
 import { useCatalogue } from '../lib/media/catalogue';
 import { PLATE_LINK } from '../lib/ui/controls';
 import { useNow } from '../lib/ui/use-now';
+import { useBesidePanel } from '../lib/ui/beside-panel';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
 import { roomIsLive } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
@@ -50,6 +51,9 @@ import { explain } from '../lib/ui/explain';
  * gives: the browser keeps a search box, a filter and a scroll position, and unmounting to switch would
  * throw all of it away.
  */
+/** Its first size, and the smallest it goes; it opens beside the side panel, not over its key (R1204-04). */
+const QUEUE_WINDOW = { size: { w: 736, h: 600 }, min: { w: 420, h: 260 } };
+
 export default function QueueWindow() {
   const state = useSyncExternalStore(subscribeToQueueWindow, queueWindowState, queueWindowServerState);
   const search = useSearchParams();
@@ -89,6 +93,7 @@ export default function QueueWindow() {
     [pathname, router],
   );
 
+  useBesidePanel('queue', QUEUE_WINDOW, state.open);
   if (!state.open) return null;
 
   // The middle tab (`third` in the store, `?queues=playlists` in the address) is PLAYLISTS: your saved queues.
@@ -99,8 +104,8 @@ export default function QueueWindow() {
       title="QUEUE"
       onClose={close}
       id="queue"
-      defaultSize={{ w: 736, h: 600 }}
-      minSize={{ w: 420, h: 260 }}
+      defaultSize={QUEUE_WINDOW.size}
+      minSize={QUEUE_WINDOW.min}
       status="YOUR ROOM"
     >
       <div className="mb-2 flex items-stretch gap-1" role="tablist" aria-label="Queue screens">

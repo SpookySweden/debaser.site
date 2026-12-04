@@ -86,7 +86,9 @@ async function screen(browser, { name, width, height }) {
     if (await notNow.count()) await notNow.first().click().catch(() => undefined);
     await sleep(2500);
     // A new account's first visit opens PRIVACY over the panel; it is answered as a person would.
+    // On a cold server it can come some seconds late, so it is waited for.
     const keep = page.getByRole('button', { name: /KEEP THESE SETTINGS/ });
+    await keep.first().waitFor({ state: 'visible', timeout: 12000 }).catch(() => undefined);
     if (await keep.count()) {
       await keep.first().click();
       await sleep(800);
@@ -136,6 +138,33 @@ async function screen(browser, { name, width, height }) {
       const gone = shut && (await win.waitFor({ state: 'hidden', timeout: 5000 }).then(() => true, () => false));
       if (gone) pass(`${name} ${label}: its key is in sight, and pressed again it shuts the window`);
       else fail(`${name} ${label}: its key could not be pressed again to shut the window`);
+    }
+    // Moved by hand, a window stays where it was put: shut and opened again, it does not jump back beside the panel.
+    const queueKey = shelfKey(page, 'QUEUE');
+    if ((await queueKey.count()) === 1) {
+      await queueKey.click();
+      const win = page.locator('[data-dock-window="queue"]');
+      await win.waitFor({ state: 'visible', timeout: 15000 });
+      await sleep(900);
+      const bar = await boxOf(win.locator('.cursor-move').first());
+      await page.mouse.move(bar.left + 40, bar.top + bar.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(bar.left - 60, bar.top + bar.height / 2 + 40, { steps: 8 });
+      await page.mouse.up();
+      await sleep(900);
+      const moved = await boxOf(win);
+      await queueKey.click();
+      await win.waitFor({ state: 'hidden', timeout: 5000 });
+      await queueKey.click();
+      await win.waitFor({ state: 'visible', timeout: 15000 });
+      await sleep(1200);
+      const again = await boxOf(win);
+      const near = Math.abs(again.left - moved.left) < 3 && Math.abs(again.top - moved.top) < 3;
+      const where = `put at ${Math.round(moved.left)},${Math.round(moved.top)}; opened again at ${Math.round(again.left)},${Math.round(again.top)}`;
+      if (near && Math.abs(moved.left - bar.left) > 50) pass(`${name} QUEUE moved by hand stays where it was put (${where})`);
+      else fail(`${name} QUEUE moved by hand did not stay where it was put (${where})`);
+      await queueKey.click();
+      await win.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => undefined);
     }
     if (errors.length) fail(`${name}: page errors: ${errors.slice(0, 3).join(' | ')}`);
     else pass(`${name}: no page errors`);
