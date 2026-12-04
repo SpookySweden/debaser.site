@@ -161,17 +161,20 @@ const withoutComments = (text) => {
 };
 /**
  * A drive or check script, a .claude or Temp script, or android-app Kotlin (a signing password in a Gradle file), whose
- * code at either end of the range names a test account, signs in or holds a password (the coordinator, 2026-12-02: drive
- * scripts are reviewed, but not those). Comments don't count (R1204-09, the coordinator 2026-12-04: a drive that only
- * mentioned test accounts in a comment was refused as "no program code"). One that cannot be read at both ends counts
+ * code at either end of the range names a test account or signs in, or whose text says password anywhere (the
+ * coordinator, 2026-12-02: drive scripts are reviewed, but not those). An account or sign-in in a comment doesn't count
+ * (R1204-09, the coordinator 2026-12-04: a drive that only mentioned test accounts in a comment was refused as "no
+ * program code"); a password in a comment does. One that cannot be read at both ends counts
  * as naming them: it stays home. (Only one end missing is a file the range adds or removes: the other is read.)
  */
 const namesAccounts = (top, ends, path) => {
   if (!/^(\.claude\/|Temp\/|android-app\/|scripts\/(drive|check)-)/.test(path)) return false;
   const texts = ends.map((end) => git(top, ['show', '--no-textconv', `${end}:${path}`])).filter((out) => out.status === 0);
   return texts.length === 0 || texts.some((out) => {
+    // "password" counts even in a comment, which can hold a real one (the free-model review, 2026-12-04).
+    if (/password/i.test(out.stdout)) return true;
     const code = withoutComments(out.stdout) ?? out.stdout;
-    return /TEST[ _-]?(ACCOUNT|USER)|password|signInWith/i.test(code) || /\bsignIn[A-Z]\w*/.test(code);
+    return /TEST[ _-]?(ACCOUNT|USER)|signInWith/i.test(code) || /\bsignIn[A-Z]\w*/.test(code);
   });
 };
 

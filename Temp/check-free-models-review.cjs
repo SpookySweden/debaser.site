@@ -145,14 +145,17 @@ const commit = (message, files) => {
   }
   // R1204-09 (the coordinator, 2026-12-04): a drive that only MENTIONS test accounts in a comment was refused as "no program
   // code" (drive-settings-sheet.cjs, whose one match is a doc comment). What keeps a script home is a real account name in
-  // code, a sign-in call or a password field; comments don't count, and a // inside a string is not a comment.
+  // code, a sign-in call, or the word password anywhere; an account or sign-in in a comment doesn't count, and a // inside
+  // a string is not a comment.
   const pinned = (() => {
     try { return execFileSync('git', ['-C', ROOT, 'show', '153123fc:scripts/drive-settings-sheet.cjs'], { encoding: 'utf8' }); } catch { return readFileSync(join(ROOT, 'scripts', 'drive-settings-sheet.cjs'), 'utf8'); }
   })();
   const acct = ['TEST', 'ACCOUNT', 'C'].join(' ');
   const mentions = commit('mentions', {
     'scripts/drive-settings-sheet.cjs': pinned,
-    'scripts/drive-block-comment.cjs': `/* runs as a guest, not as a ${acct}; no signInWithPassword here, no password */\nconsole.log(1);\n`,
+    'scripts/drive-block-comment.cjs': `/* runs as a guest, not as a ${acct}; no signInWithOtp here */\nconsole.log(1);\n`,
+    // A comment can hold a real password (the review's point, 2026-12-04): "password" keeps a script home even there.
+    'scripts/drive-password-comment.cjs': `// signs in as ${acct}, pass${'word'} Abc123\nconsole.log(1);\n`,
     'scripts/drive-line-comment.cjs': `const n = 1; // like ${acct}, but signs in as nobody\n`,
     'scripts/drive-names-one.cjs': `const url = 'http://localhost:3000/'; const who = '${acct}';\n`,
     'scripts/drive-calls-sign-in.cjs': 'const s = "a // b"; await client.auth.signInWithPassword({});\n',
@@ -161,9 +164,9 @@ const commit = (message, files) => {
   const mentionsLater = commit('mentions later', { 'scripts/drive-settings-sheet.cjs': `${pinned}\n// one more line\n` });
   const mWhy = refusedWhy({ target: `${from}..${mentions}` });
   const mDiff = mWhy ? null : make({ target: `${from}..${mentions}` });
-  ok('a drive that only mentions test accounts in comments gets reviewed; one naming an account in code, signing in or with a password field stays home',
+  ok('a drive that only mentions test accounts in comments gets reviewed; one naming an account in code, signing in or saying password (comments too) stays home',
     mDiff && mDiff.files.join() === 'scripts/drive-block-comment.cjs,scripts/drive-line-comment.cjs,scripts/drive-settings-sheet.cjs'
-      && mDiff.left.join() === 'scripts/drive-calls-sign-in.cjs,scripts/drive-names-one.cjs,scripts/drive-password-field.cjs',
+      && mDiff.left.join() === 'scripts/drive-calls-sign-in.cjs,scripts/drive-names-one.cjs,scripts/drive-password-comment.cjs,scripts/drive-password-field.cjs',
     mWhy || JSON.stringify(mDiff && { files: mDiff.files, left: mDiff.left }));
   const sheetWhy = refusedWhy({ target: `${mentions}..${mentionsLater}` });
   ok('a change to drive-settings-sheet.cjs alone is reviewed, not refused as "no program code"', sheetWhy === '' && make({ target: `${mentions}..${mentionsLater}` }).files.join() === 'scripts/drive-settings-sheet.cjs', sheetWhy);
