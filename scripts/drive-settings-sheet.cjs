@@ -20,6 +20,8 @@
  *      reset button resets according to wether theme is on or off"), each background, under OVERDRIVE EMBER (a theme that
  *      sets and nudges knobs): with THEME on, knobs moved then RESET give back the theme's tuned look and THEME stays on;
  *      with THEME off, knobs moved then RESET give back the plain defaults and THEME stays off.
+ *   `--signed-in` runs 1 signed in, as a made-up account in the browser's mock store (nothing reaches the database; R1201-10
+ *   re-measure, coordinator 2026-12-04: "as a guest and signed in"); 2 and 3 are a guest's and are left out.
  *   `--only resets` runs just 3, `--only windows` just 1 and 2 (for a second theme: `--theme marmalade-nectarine`, the longest
  *   name on the title line). 1 measures each window after its meters have filled (their strips widen over the first
  *   half-minute, so the title line is fullest then), three windows at a time; `--settle 600` measures at once.
@@ -36,6 +38,13 @@ const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const BASE = opt('--base', 'http://localhost:3330');
 const OUT = opt('--out', join('Temp', 'browse', 'settings-sheet'));
 const THEME = opt('--theme', 'dark');
+const SIGNED_IN = args.includes('--signed-in');
+/** The made-up account a --signed-in run is signed in as (the mock store's shape, mock-auth.ts; hidden like the test accounts). */
+const MOCK_ACCOUNT = JSON.stringify({
+  users: [{ id: 'settings-drive', email: 'settings-drive', displayName: 'SETTINGS DRIVE', createdAt: '2026-12-04T00:00:00.000Z', salt: '', secretHash: '', hidden: true }],
+  sessionUserId: 'settings-drive',
+  bannedIds: [],
+});
 // How long to let a background run before measuring: its meters' strips widen as they fill (about half a minute), and the
 // title line is at its fullest only then.
 const SETTLE = Number(opt('--settle', '33000'));
@@ -166,7 +175,7 @@ const oneAtATime = (step) => {
 async function settings(browser, screen, id) {
   const selector = '[data-dock-window="aquarium"]';
   const { context, page } = await oneAtATime(async () => {
-    const opened = await open(browser, screen, { 'debaser.site.backdrop.v3': id, 'debaser.site.theme.v3': THEME });
+    const opened = await open(browser, screen, { 'debaser.site.backdrop.v3': id, 'debaser.site.theme.v3': THEME, ...(SIGNED_IN ? { 'debaser.auth.mock.v1': MOCK_ACCOUNT } : {}) });
     await opened.page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     // A press before the page has hydrated (or while a dev server compiles the window) opens nothing: one second press
     // after 15 s, said in the output, so a slow first compile is not read as the code (coordinator, 2026-12-01).
@@ -179,9 +188,11 @@ async function settings(browser, screen, id) {
     return opened;
   });
   await sleep(SETTLE);
+  // Signed in for real: the guest strip (GuestPrompt.tsx, drawn only while nobody is signed in) is gone.
+  if (SIGNED_IN) assert.equal(await page.locator('[data-top-bar]').count(), 0, `${id.toUpperCase()} at ${screen.w} x ${screen.h}: signed in (no guest strip)`);
   const m = await measure(page, selector);
   await page.screenshot({ path: join(OUT, `${id}-${screen.w}x${screen.h}-${THEME}.png`) });
-  const where = `${id.toUpperCase()} at ${screen.w} x ${screen.h}`;
+  const where = `${id.toUpperCase()} at ${screen.w} x ${screen.h}${SIGNED_IN ? ', signed in' : ''}`;
   // The last key of every column whole inside the window (first: a head taller than counted shows as a cut or a scroll).
   const cut = m.lastKeys.filter((key) => key === null || key.bottom > m.inner + 0.5);
   const listed = screen.h < 1000 ? CHECK.short[id] : undefined;
@@ -393,10 +404,10 @@ async function resets(browser, id) {
       for (let n = 0; n < BACKGROUNDS.length; n += AT_ONCE) {
         await Promise.all(BACKGROUNDS.slice(n, n + AT_ONCE).map((id) => run(`${id} ${screen.w}`, () => settings(browser, screen, id))));
       }
-      await run(`preferences ${screen.w}`, () => preferences(browser, screen));
+      if (!SIGNED_IN) await run(`preferences ${screen.w}`, () => preferences(browser, screen));
     }
   }
-  if (only !== 'windows') {
+  if (only !== 'windows' && !SIGNED_IN) {
     console.log('RESET apart from THEME, under OVERDRIVE EMBER');
     for (const id of BACKGROUNDS) await run(`${id} reset`, () => resets(browser, id));
   }

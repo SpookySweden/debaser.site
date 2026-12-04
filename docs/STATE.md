@@ -627,7 +627,9 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   and the meters sit on each settings window's title line (STARFIELDPLUS as numbers only, THEME atop its first column), every
   window is three columns, and the KNOWN SHORT list is empty: 21/0 in NIGROSINE, and every window's title line whole (31-33px)
   under MARMALADE NECTARINE and TIGERBREAD CRUMB. PREFERENCES in those two themes (the worn theme's family rows open: was 751
-  of 654 at 1366 in CRUMB) fits since R1201-34 (live 71264160): frame 81-656, bar at 674, Tab 45/45.
+  of 654 at 1366 in CRUMB) fits since R1201-34 (live 71264160): frame 81-656, bar at 674, Tab 45/45. Re-measured on 888bb3e
+  (2026-12-04, R1201-10's close): as a guest 15/0, and signed in (`--signed-in`, a made-up account in the mock store) 12/0;
+  every settings window whole at 1366 x 768 both ways (AQUARIUM 554 tall, STARFIELDPLUS 546, STARFIELD 376), nothing short.
 - The whole suite, split (f348c9a7, 2026-12-02 08:13-08:44Z, lane 3748407): 337/340. The gaming PC took its 340 at once;
   SERVER ran its 14 (the 10 listed, check-free-models-agy and check-seeing flagged, check-build-trace and check-not-judged
   needing a build) after building first (no build of HEAD on record). Red: `check-hidden-accounts` (on purpose);
