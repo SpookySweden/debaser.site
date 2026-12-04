@@ -111,8 +111,8 @@ const reviewable = (path) =>
   !/^Temp\/check-([^/]*[-_.])?live[-_.]/i.test(path);
 /**
  * A drive or check script, a .claude or Temp script, or android-app Kotlin (a signing password in a Gradle file), whose whole text at either end of the range names a test account
- * or signs in (the coordinator, 2026-12-02: drive scripts are reviewed, but not those). One that cannot be read at either
- * end counts as naming them: it stays home.
+ * or signs in (the coordinator, 2026-12-02: drive scripts are reviewed, but not those). One that cannot be read at both
+ * ends counts as naming them: it stays home. (Only one end missing is a file the range adds or removes: the other is read.)
  */
 const namesAccounts = (top, ends, path) => {
   if (!/^(\.claude\/|Temp\/|android-app\/|scripts\/(drive|check)-)/.test(path)) return false;
