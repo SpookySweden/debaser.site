@@ -127,7 +127,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   YouTube, Vimeo and Twitch say they come with the tools (push 3). A press gets a one-use ticket (2 minutes, only with the
   short claim cookie its press left; on /privacy). Limits: 2 at a time per account, 6 on the server, 4 GB and 60 minutes
   each. Every hop is held to the platform's hosts, and every socket to public addresses as it is dialled (no SSRF into
-  SERVER's network). Proof: `check-web-download` (169), 24 mutants red, `drive-web-download`. Next: 2b (the DOWNLOADS
+  SERVER's network). Proof: `check-web-download` (169), 22 mutants red, `drive-web-download`. Next: 2b (the DOWNLOADS
   window, Ctrl+J, the side-bar key), its four FRONTEND files and THE DOCK's layout line being cleared.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
