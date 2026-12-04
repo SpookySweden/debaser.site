@@ -454,7 +454,7 @@ async function run(browser) {
   assert.deepEqual(readAsks.map((ask) => [ask.who, ask.body.link]), [[OWNER.id, 'https://music.apple.com/us/playlist/pl.gone00000000'], [OWNER.id, 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M']], `the read route was asked with the reader's sign-in and only the link's parts (${JSON.stringify(readAsks)})`);
   assert.deepEqual(await sectionTitles(p3), ['Lantern Walk', 'Tide Clock', 'Salt Air'], 'one section a song from the page, in order');
   assert.equal(await w3.locator('[data-import-name]').inputValue(), 'Harbour Mix', "the list's name");
-  assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /SPOTIFY'S PAGE SHOWED ONLY THE FIRST 3 SONGS/, 'the note says the page held only part of the list');
+  assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /SPOTIFY'S PAGE SHOWS AT MOST 3 SONGS, SO A LONGER LIST STOPS HERE/, 'the note says the page may hold only part of the list');
   const sent = matchAsks.slice(asksBefore).flatMap((ask) => ask.body.songs ?? []);
   assert.deepEqual(sent.map((song) => [song.title, song.artists.join('|'), song.album ?? '']), [['Lantern Walk', 'Harbour Band', ''], ['Tide Clock', 'Quiet Room|Guest Singer', 'Shore Lines'], ['Salt Air', 'Pier Choir', '']], 'and each song is looked for with its artists and album');
   await p3.screenshot({ path: join(SHOTS, 'spotify-link-1440.png') });
@@ -463,7 +463,7 @@ async function run(browser) {
   await profile(p3);
   await p3.locator('[data-playlists-import]').click();
   await w3.locator('[data-import-draft]').waitFor({ timeout: 20000 });
-  assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /FIRST 3 SONGS/, 'the note after a reload');
+  assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /AT MOST 3 SONGS/, 'the note after a reload');
   pass('the partial note is kept with the draft through a reload');
   await linked.context.close();
 

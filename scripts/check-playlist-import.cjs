@@ -499,7 +499,7 @@ async function pageChecks() {
   data.props.pageProps.state.data.entity.trackList = Array.from({ length: 100 }, (_, i) => ({ ...list[i % 3] }));
   const hundred = pages.parseSpotifyEmbed(SPOTIFY_PAGE.replace(/(<script id="__NEXT_DATA__"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => `${a}${JSON.stringify(data)}${b}`));
   ok(hundred.partial === true && hundred.read.songs.length === 100, 'Spotify: 100 songs (the embed’s cap) is marked partial');
-  ok(/FIRST 100 SONGS/.test(draftLib.pageNote(hundred.read, { platform: 'spotify', partial: true })), 'and the window’s note says only the first 100 were read');
+  ok(/AT MOST 100 SONGS, SO A LONGER LIST STOPS HERE/.test(draftLib.pageNote(hundred.read, { platform: 'spotify', partial: true })), 'and the window’s note says the page shows at most 100 (a list of exactly 100 is never told it has more)');
   data.props.pageProps.state.data.entity.trackList = [{ title: '', subtitle: 'X' }, list[0]];
   same(pages.parseSpotifyEmbed(SPOTIFY_PAGE.replace(/(<script id="__NEXT_DATA__"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => `${a}${JSON.stringify(data)}${b}`)).read.dropped, 1, 'Spotify: a song with no title is left out and counted');
   same(pages.parseSpotifyEmbed('<html><script id="__NEXT_DATA__">{"props":{}}</script></html>'), null, 'Spotify: a page of another shape reads nothing (never a made-up list)');
@@ -560,6 +560,13 @@ async function pageChecks() {
   const ap = await readRoute.readPlaylistPage(ask({ link: 'https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb' }), deps());
   const apBody = await ap.json();
   same([ap.status, apBody.platform, apBody.songs[0].artists, asked.length], [200, 'apple', ['KAROL G', 'Judeline', 'rusowsky'], 2], 'an Apple link is read, its redirect to the named page followed on the same host');
+  asked.length = 0;
+  const thinPage = APPLE_PAGE.replace('id="serialized-server-data"', 'id="gone"');
+  const thinDeps = deps({ fetchImpl: async (url) => (asked.push(url), new Response(thinPage, { status: 200 })) });
+  const thinLink = { link: 'https://music.apple.com/us/playlist/x/pl.f4d106fed2bd41149aaacabb233eb5eb' };
+  const thinBody = await (await readRoute.readPlaylistPage(ask(thinLink), thinDeps)).json();
+  await readRoute.readPlaylistPage(ask(thinLink), thinDeps);
+  same([thinBody.thin, asked.length], [true, 2], 'a THIN read is not kept: the next ask tries the full page again');
   asked.length = 0;
   const elsewhere = await readRoute.readPlaylistPage(ask({ link: 'https://music.apple.com/us/playlist/x/pl.f4d106fed2bd41149aaacabb233eb5eb' }), deps({ fetchImpl: async (url) => (asked.push(url), url.startsWith('https://evil.example/') ? new Response(APPLE_PAGE, { status: 200 }) : new Response('', { status: 302, headers: { Location: 'https://evil.example/' } })) }));
   same([elsewhere.status, asked.some((url) => url.includes('evil.example'))], [502, false], 'a redirect off the platform’s host is never followed');

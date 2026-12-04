@@ -69,8 +69,12 @@ export function pageNote(read: ImportRead, info: PageReadInfo): string | null {
   const notes: string[] = [];
   if (info.partial) {
     const held = read.songs.length + read.dropped;
-    const of = info.total !== undefined ? ` OF ITS ${info.total}` : '';
-    notes.push(`${name}'S PAGE SHOWED ONLY THE FIRST ${held}${of} SONGS: THESE ARE THEM. ADD THE REST BELOW, OR UPLOAD A CSV (EXPORTIFY MAKES ONE).`);
+    // Spotify's embed says no total: a list of exactly 100 looks the same as a longer one, so it says "AT MOST".
+    notes.push(
+      info.total !== undefined
+        ? `${name}'S PAGE SHOWED ONLY THE FIRST ${held} OF ITS ${info.total} SONGS: THESE ARE THEM. ADD THE REST BELOW, OR UPLOAD A CSV (EXPORTIFY MAKES ONE).`
+        : `${name}'S PAGE SHOWS AT MOST ${held} SONGS, SO A LONGER LIST STOPS HERE. IF YOURS HAS MORE, ADD THE REST BELOW, OR UPLOAD A CSV (EXPORTIFY MAKES ONE).`,
+    );
   }
   if (info.thin) notes.push(`${name}'S PAGE GAVE THE TITLES BUT NOT THE ARTISTS THIS TIME: THE MATCHES MAY BE LOOSER, SO CHECK EACH PICK.`);
   return notes.length > 0 ? notes.join(' ') : null;

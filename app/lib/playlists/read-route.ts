@@ -67,6 +67,8 @@ export async function readPlaylistPage(request: Request, deps: ReadDeps = {}): P
     return status === 404 || status === 403 || status === 400 ? answer({ error: PAGE_UNREAD }, 404) : answer({ error: PAGE_UNREACHED }, 502);
   }
   if (read === null) return answer({ error: PAGE_UNREAD }, 422);
+  // A THIN read came from Apple's fallback block: not kept, so the next ask tries the full page again.
+  if (read.thin) return answer(out(read), 200);
   kept.delete(key);
   kept.set(key, { at: now, read });
   while (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value as string);
