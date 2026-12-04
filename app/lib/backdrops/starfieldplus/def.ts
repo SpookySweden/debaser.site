@@ -183,7 +183,7 @@ const BASE: BackdropDef = {
     { id: 'big', tab: 'find', label: 'A BIG ONE', tip: 'FLY TO THE NEAREST SUN WITH A FULL FAMILY OF PLANETS' },
     { id: 'unseen', tab: 'find', label: 'UNVISITED', tip: 'FLY TO THE NEAREST SUN YOU HAVE NEVER BEEN TO. THE SUNS YOU HAVE BEEN TO WEAR A FAINT DOTTED RING, REMEMBERED IN THIS BROWSER' },
     { id: 'follow', tab: 'find', label: 'FOLLOW', tip: 'RIDE ALONG WITH EACH PLANET IN TURN, THEN BACK TO THE SUN. OR CLICK ONE (OR ROLL THE WHEEL OVER IT) TO FOLLOW IT' },
-    { id: 'wide', tab: 'find', label: 'WIDE', tip: 'LEAVE: BACK OUT TO THE OPEN SKY (ESC DOES IT TOO)' },
+    { id: 'wide', tab: 'find', label: 'WIDE', tip: 'LEAVE: BACK OUT TO THE OPEN SKY (ESC DOES IT TOO). DOWN IN A PLANET\'S AIR, IT CLIMBS BACK UP FIRST' },
     { id: 'forget', tab: 'find', label: 'FORGET ATLAS', tip: 'WIPE THE ATLAS OF SYSTEMS YOU HAVE VISITED, FROM THIS BROWSER: THE RINGS GO AND THE SKY IS AS IT WAS' },
     { id: 'photo', tab: 'look', label: 'PHOTO', tip: 'SAVE A PICTURE OF THE SKY AS IT IS NOW, WITHOUT THE WINDOWS, TO YOUR DOWNLOADS. NOTHING IS SENT ANYWHERE' },
     { id: 'nova', tab: 'powers', label: 'NOVA', tip: 'THE SUN YOU ARE AT, OR THE NEAREST AHEAD, BLOWS APART' },

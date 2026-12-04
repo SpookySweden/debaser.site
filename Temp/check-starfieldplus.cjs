@@ -24,17 +24,20 @@ const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const SG = require(path.join(OUT, 'starfieldplus/stages.js'));
 const LY = require(path.join(OUT, 'starfieldplus/layers.js'));
-// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11) and THE ORBIT LAYERS (STARFIELD DESCENT push 3,
-// held by Temp/check-starfieldplus-descent.cjs): they are held with both off, as each step's own new thing is held at 0.
-// Everything else runs with them on, as the site does.
+const AI = require(path.join(OUT, 'starfieldplus/air.js'));
+// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11), THE ORBIT LAYERS and INTO THE AIR (STARFIELD
+// DESCENT pushes 3 and 4, held by Temp/check-starfieldplus-descent.cjs): they are held with all three off, as each step's own
+// new thing is held at 0. Everything else runs with them on, as the site does.
 const stagesOff = (draw) => {
   SG.STAGES.on = false;
   LY.LAYERS.on = false;
+  AI.AIR.on = false;
   try {
     return draw();
   } finally {
     SG.STAGES.on = true;
     LY.LAYERS.on = true;
+    AI.AIR.on = true;
   }
 };
 

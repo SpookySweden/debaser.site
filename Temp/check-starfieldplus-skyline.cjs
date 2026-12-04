@@ -7,7 +7,18 @@
  */
 const path = require('node:path');
 
-module.exports = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) => {
+// SKYLINE is held as it was made, with INTO THE AIR (STARFIELD DESCENT push 4, which takes the wheel on down past it) off:
+// that push is held by Temp/check-starfieldplus-descent.cjs.
+module.exports = (helpers) => {
+  const A = require(path.join(helpers.OUT, 'starfieldplus/air.js'));
+  A.AIR.on = false;
+  try {
+    held(helpers);
+  } finally {
+    A.AIR.on = true;
+  }
+};
+const held = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) => {
   const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
   const E = require(path.join(OUT, 'engine.js'));
   const [CW, CH] = [640, 360];

@@ -7,6 +7,7 @@ import { photographer } from './photo';
 import { airOf, bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
+import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
@@ -669,9 +670,16 @@ const radiusOf = (state: StarState, visit: Visit, values: Values): number => sta
 /** How near the wheel may take this visit: 0.2 for a sun, and for a planet as near as SKYLINE (nearer than 0.2). */
 export function zoomLeast(state: StarState, visit: Visit, values: Values): number {
   if (visit.planet < 0) return ZOOM_NEAREST;
+  // INTO THE AIR (DESCENT push 4): on down past SKYLINE to AIR_LOW (`air.ts`: the height over the ground follows the zoom).
+  if (AIR.on) return skylineZoom(state, visit, values) * AIR_SHARE_LEAST;
+  return Math.min(ZOOM_NEAREST, skylineZoom(state, visit, values));
+}
+
+/** The zoom that puts the camera SKYLINE radii from the planet visited's middle. */
+function skylineZoom(state: StarState, visit: Visit, values: Values): number {
   const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const unit = visitDistance(state, visit, values, room) / visit.zoom;
-  return Math.min(ZOOM_NEAREST, (SKYLINE * radiusOf(state, visit, values)) / Math.max(1e-6, unit));
+  return (SKYLINE * radiusOf(state, visit, values)) / Math.max(1e-6, unit);
 }
 
 /** How far into the PULL-BACK a visit is, 0 (at ZOOM_SYSTEM or nearer) to 1 (three times as far out and on). */
@@ -722,6 +730,26 @@ function bareSpot(w: number, h: number, solids: readonly Box[]): typeof spot {
 }
 
 const aimAt: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/**
+ * Turns the camera (no roll) so a point shows exactly at a spot on the screen: the ray through the spot, f + a·right + b·up,
+ * points at it. Its rise fixes the pitch (sin p + b·cos p, over the ray's length, is the point's rise); then the yaw turns
+ * what is left round to it. A point too nearly straight up or down to reach gets as near as the pitch's ±1.5 allows.
+ */
+function aimExactly(camera: Camera, at: Vec, sx: number, sy: number, w: number, h: number): void {
+  const a = (sx - w / 2) / camera.focal;
+  const b = -(sy - h / 2) / camera.focal;
+  const [dx, dy, dz] = [at.x - camera.x, at.y - camera.y, at.z - camera.z];
+  const away = Math.hypot(dx, dy, dz);
+  if (away <= 0) return;
+  const rise = ((dy / away) * Math.sqrt(1 + a * a + b * b)) / Math.sqrt(1 + b * b);
+  const pitch = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, rise))) - Math.atan(b)));
+  const yaw = Math.atan2(dx, dz) - Math.atan2(a, Math.cos(pitch) - b * Math.sin(pitch));
+  // The same way round as before (the yaw is never wrapped elsewhere: a flight away turns from it).
+  camera.yaw += Math.atan2(Math.sin(yaw - camera.yaw), Math.cos(yaw - camera.yaw));
+  camera.pitch = pitch;
+  aimCamera(camera);
+}
 
 /** The camera's frame turned to look straight at a point: forward to it, right and up as near the camera's as can be. */
 const face = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
@@ -971,6 +999,14 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       return;
     }
     case 'wide':
+      // INTO THE AIR: down in a planet's air, ESC (WIDE) climbs back up to SKYLINE first; the next one leaves.
+      if (AIR.on && visit !== null && visit.planet >= 0) {
+        const skyline = skylineZoom(state, visit, values);
+        if (visit.zoom < skyline * 0.999) {
+          visit.zoom = skyline;
+          return;
+        }
+      }
       leaveVisit(state);
       return;
     case 'zoom-in':
@@ -1028,7 +1064,11 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
-  const distance = Math.max(visitDistance(state, visit, values, bare.r, visit.shown), SKYLINE * radius);
+  const plain = visitDistance(state, visit, values, bare.r, visit.shown);
+  // INTO THE AIR (DESCENT push 4): nearer than SKYLINE the height over the ground follows the zoom, down to AIR_LOW.
+  const distance = AIR.on && radius > 0 ? airDistance(plain, radius) : Math.max(plain, SKYLINE * radius);
+  // And the view tips to look across the planet as it goes down: the horizon from a third of the way down toward the middle.
+  const across = AIR.on && radius > 0 ? 1 - TILT * descentOf(distance / radius) : 1;
   // Nearer than SKY_FROM radii the view tips up as it comes: at SKYLINE the planet's edge lies a third of the way down the
   // bare patch (its middle far below the screen, `limb` cells down from that edge: the true size of a ball seen this close).
   const near = radius > 0 ? Math.min(1, Math.max(0, (SKY_FROM - distance / radius) / (SKY_FROM - SKYLINE))) : 0;
@@ -1054,13 +1094,21 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.pitch = from.pitch + (lookPitch - from.pitch) * facing;
   aimCamera(camera);
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
-  const [wantX, wantY] = [state.w / 2 + (bare.x - state.w / 2) * facing, state.h / 2 + (bare.y - state.h / 2 + near * (limb - bare.r / 3)) * facing];
+  const [wantX, wantY] = [state.w / 2 + (bare.x - state.w / 2) * facing, state.h / 2 + (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing];
   for (let n = 0; n < 2 && facing > 0; n += 1) {
     projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
     if (aimAt.depth <= NEAR_LEAST) break;
     camera.yaw += Math.atan((aimAt.sx - wantX) / camera.focal);
     camera.pitch = Math.max(-1.5, Math.min(1.5, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));
     aimCamera(camera);
+  }
+  // Close up beside a window (SKYLINE and the air: the planet's middle far below a narrow bare patch at the side) the two fall
+  // short, since a turn sideways while looking steeply up moves it less than it says: the horizon missed the screen and the
+  // whole sky was the planet's face (DESCENT push 4's drive, 2026-12-04). There (close up only: farther out the two did as
+  // they always have) it is turned exactly instead.
+  if (facing > 0 && near > 0) {
+    projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
+    if (aimAt.depth > NEAR_LEAST && (Math.abs(aimAt.sx - wantX) >= 0.5 || Math.abs(aimAt.sy - wantY) >= 0.5)) aimExactly(camera, target, wantX, wantY, state.w, state.h);
   }
   // How fast the camera moves, for the dust and the streaks.
   state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
@@ -2369,6 +2417,20 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
     if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
+    // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
+    // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
+    // so a new band ripples in from the horizon.
+    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0) {
+      const d = descentOf(followedAway);
+      if (d > 0) {
+        const going = descentOf(1 + (followedAway - 1) / ah);
+        const sky = rungOf(state.rungs, -1 - s.which[n], state.clock, still, (was) => AIR_RUNGS.reduce((count, edge, i) => (over(was < 0 ? null : was > i, going, edge) ? i + 1 : count), 0));
+        const drawSky = () => airSky(pixels, w, h, s.sx[n], s.sy[n], r, d, sky.rung, s.colour[n], s.air[n], dayOf(s.lz[n]), black, white);
+        const skyPart = rippleOf(sky, state.clock);
+        if (skyPart < 1) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r + h * 2, skyPart, null, drawSky);
+        else drawSky();
+      }
+    }
   }
   // Holes with nothing in front of them: bent over everything drawn (not the sparks, flashes and dust close by).
   for (; lensNext < lensOrder.length; lensNext += 1) {

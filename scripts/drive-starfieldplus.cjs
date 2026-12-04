@@ -28,6 +28,8 @@
  *   4e. THE ORBIT LAYERS (STARFIELD DESCENT push 3): a MAN-MADE switch, off at first; on, at a planet followed, the sky goes
  *       on drawing; it is saved, still on after a reload, and off again goes back to the default (what it draws, cell for
  *       cell, is Temp/check-starfieldplus-descent.cjs's: a browser's sky can't be held still) (--skip layers);
+ *   4f. INTO THE AIR (STARFIELD DESCENT push 4): at a planet followed, the wheel (the = key) rolls on past SKYLINE into its
+ *       air; ESC then climbs back up and stays on the planet, and only the next ESC leaves (--skip air);
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -42,7 +44,7 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
 const NOTHREAD = args.includes('--nothread');
 /**
- * `--skip music,galaxy,warp,rush,pan,powers,layers`: parts left out (rush: its count against the drift is told, not held). Since R1201-40 push 4 (EYE ADJUSTING, planets up close) a count of lit cells drifts by
+ * `--skip music,galaxy,warp,rush,pan,powers,layers,air`: parts left out (rush: its count against the drift is told, not held). Since R1201-40 push 4 (EYE ADJUSTING, planets up close) a count of lit cells drifts by
  * more than MUSIC's swell, and GALAXY's two counts can land one beside a giant planet: both wait for a steadier measure.
  */
 const SKIP = args.includes('--skip') ? args[args.indexOf('--skip') + 1].split(',') : [];
@@ -1031,6 +1033,94 @@ async function main() {
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.site.backdrop.starfieldplus.v1') ?? '{}').manmade), undefined, 'off again: the default, so the lean copy drops it');
       pass(`THE ORBIT LAYERS: MAN-MADE off at first; on at ${(where.match(/AT [A-Z0-9-]+/) ?? [''])[0]}, the sky draws on (${alive} cells in 0.7 s); saved, still on after a reload, off again back to the default`);
       assert.deepEqual(errors, [], 'no page errors');
+      await context.close();
+    }
+
+    if (SKIP.includes('air')) console.log('INTO THE AIR skipped (--skip air)');
+    else {
+      console.log('INTO THE AIR (DESCENT push 4)');
+      // The wheel (here the = key) goes on past SKYLINE into a planet's air; ESC then climbs back up to SKYLINE and stays on
+      // the planet, and only the next ESC leaves. (What the air draws, cell for cell, and how far down it goes, are
+      // Temp/check-starfieldplus-descent.cjs's: a browser's sky can't be held still, and the thread's picture is the page's.)
+      ({ context, page, errors } = await open(browser, { scene: { drift: 0, spin: 0, twinkle: 0, moments: 0, afterglow: 0, _d: 2 } }));
+      const sheet = async () => {
+        await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+        await page.locator(WINDOW).waitFor({ timeout: 30000 });
+      };
+      const shut = async () => {
+        await page.keyboard.press('Escape');
+        await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+        await sleep(300);
+      };
+      // The sky's keys are heard only with nothing in focus (the page itself).
+      const sky = async (key) => {
+        await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+        await page.keyboard.press(key);
+      };
+      const meter = async () => {
+        await sheet();
+        const text = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+        await shut();
+        return text;
+      };
+      await sheet();
+      await page.locator(`${WINDOW} [data-backdrop-knob="nearest"]`).click();
+      await sleep(5000);
+      await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
+      await sleep(4000);
+      await shut();
+      const at = await meter();
+      const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
+      assert.ok(planet !== null, `a planet followed (${at.slice(0, 70)})`);
+      await sleep(1000);
+      await keep(page, 'a0');
+      // Bare sky: the cells in the empty sky's own colour (the commonest in the open view before going in).
+      const bare = (name) =>
+        page.evaluate(([first, second]) => {
+          const counts = new Map();
+          for (const c of window.__kept[first].cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+          const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+          const cells = window.__kept[second].cells;
+          let all = 0;
+          for (const c of cells) if (c === ground) all += 1;
+          return all / cells.length;
+        }, ['a0', name]);
+      // Down: every notch the wheel has, and a few seconds for the spring to land. The = key, not +: Playwright reads a
+      // lone '+' as the joint of a key chord and presses nothing (2026-12-04, this section's first run went nowhere).
+      for (let n = 0; n < 24; n += 1) {
+        await sky('=');
+        await sleep(150);
+      }
+      await sleep(5000);
+      await keep(page, 'a1');
+      const went = await differ(page, 'a0', 'a1');
+      const cellCount = await page.evaluate(() => window.__kept.a1.cells.length);
+      const [openBare, lowBare] = [await bare('a0'), await bare('a1')];
+      assert.ok(went > cellCount * 0.4, `the wheel rolls in: ${went} of ${cellCount} cells changed`);
+      assert.ok(lowBare < openBare / 2, `down in the air the bare sky is mostly gone (${(openBare * 100).toFixed(0)}% bare in the open, ${(lowBare * 100).toFixed(0)}% at the bottom)`);
+      await shot(page, 'air-bottom');
+      const low = await cost(page, 3);
+      console.log(`      IN THE AIR: ${low.fps.toFixed(1)} frames a second at the bottom (95% of frames within ${low.p95.toFixed(1)} ms); main thread busy ${low.busy.toFixed(0)} ms a second`);
+      const down = await meter();
+      assert.ok(down.includes(planet), `rolled all the way in, still on the planet (${down.slice(0, 70)})`);
+      // ESC: climbs back up to SKYLINE, still on the planet (before push 4 the first ESC left).
+      await sleep(1000);
+      await sky('Escape');
+      await sleep(5000);
+      await keep(page, 'a2');
+      const climbed = await differ(page, 'a1', 'a2');
+      const upBare = await bare('a2');
+      assert.ok(climbed > cellCount * 0.1, `ESC climbs: ${climbed} of ${cellCount} cells changed on the way up`);
+      assert.ok(upBare > lowBare, `back at SKYLINE more bare sky shows than down in the air (${(lowBare * 100).toFixed(0)}% -> ${(upBare * 100).toFixed(0)}%)`);
+      const up = await meter();
+      assert.ok(up.includes(planet), `ESC down in the air climbs back up and stays on the planet (${up.slice(0, 70)})`);
+      await sleep(1000);
+      await sky('Escape');
+      await sleep(3000);
+      const left = await meter();
+      assert.ok(/FREE FLIGHT/.test(left), `the next ESC leaves (${left.slice(0, 50)})`);
+      assert.deepEqual(errors, [], 'no page errors');
+      pass(`INTO THE AIR: rolled in at ${planet} (${went} cells changed; bare sky ${(openBare * 100).toFixed(0)}% -> ${(lowBare * 100).toFixed(0)}%), ESC climbed back up still on it (${climbed} cells changed; bare ${(upBare * 100).toFixed(0)}%), the next ESC left; ${low.fps.toFixed(1)} frames a second at the bottom`);
       await context.close();
     }
 

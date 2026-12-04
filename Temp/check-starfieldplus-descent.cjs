@@ -10,7 +10,12 @@
  * the system visited, fading in by their size on the screen; satellites and stations, each a light on its ring, only with
  * MAN-MADE on (off by default); their rails the same every time from a seed of their own; the groundwork's print unchanged.
  *
- *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-descent-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ * Push 4, into the air (Luke, 2026-12-04: "Keep scrolling (Recommended)", "Gradual, dithered (Recommended)"), held at the end:
+ * the wheel goes on past SKYLINE to AIR_LOW, the height over the ground following it notch by notch; the view tips to look
+ * across the planet; the sky over the horizon fills with its air in dithered bands of its colours (thinner by night, none on
+ * a world with no air), gaining its bands as a rung; nothing changes at SKYLINE or farther; ESC climbs back to SKYLINE first.
+ *
+ *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/air.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-descent-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone (`node Temp/check-starfieldplus-descent.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder (its
  * backdrops/ under it, or the backdrops folder itself).
@@ -365,4 +370,269 @@ const ceiling = FIFTH;
   ok(far !== null && far.cells === 0 && near > 0, `the wheel out until its biggest ring reaches under 3 cells from its middle (${far?.biggest.toFixed(2)}): what life has built fades with the rest, none drawn round it (${far?.cells} cells, against ${near} close in)`);
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest})`);
+// ================================================================== PUSH 4: INTO THE AIR
+let airLine = '';
+const A = require(path.join(OUT, 'starfieldplus/air.js'));
+ok(/from '\.\/air'/.test(sim), 'the sky reads the air from air.ts');
+ok(A.AIR.on === true, 'the way into the air is on for everyone (only the checks turn it off, to hold the older pinned pictures)');
+ok(A.AIR_FROM === ST.SKYLINE, `the air starts where SKYLINE stopped (${A.AIR_FROM} radii from the planet's middle)`);
+ok(A.AIR_LOW > 1 && A.AIR_LOW < A.AIR_FROM, `and goes down to ${A.AIR_LOW} radii, still over the ground`);
+
+// ------------------------------------------------------------------ the height follows the wheel
+ok([1.1, 1.5, 3, 10].every((D) => A.airDistance(D * 2, 2) === D * 2), 'at SKYLINE and farther the camera is where the zoom alone puts it (no change there)');
+ok(Math.abs(A.airDistance(0, 2) - A.AIR_LOW * 2) < 1e-9 && Math.abs(A.airDistance(A.AIR_FROM * 2 * A.AIR_SHARE_LEAST, 2) - A.AIR_LOW * 2) < 1e-9, 'never under AIR_LOW');
+{
+  const height = (plain) => A.airDistance(plain, 1) - 1;
+  const shares = [0.95, 0.7, 0.5].map((part) => height(A.AIR_FROM * part * 0.82) / height(A.AIR_FROM * part));
+  ok(shares.every((share) => Math.abs(share - 0.82) < 1e-9), `each step of the wheel takes the same share off the height over the ground (${shares.map((x) => x.toFixed(3))})`);
+}
+ok(A.descentOf(A.AIR_FROM) === 0 && A.descentOf(2) === 0 && A.descentOf(A.AIR_LOW) === 1 && A.descentOf(1) === 1, 'how far down: 0 at SKYLINE and farther, 1 at the bottom');
+
+// ------------------------------------------------------------------ the sky, alone
+{
+  const [AW, AH] = [200, 300];
+  const [black, white, colour, star] = [E.pixel(0, 0, 0), E.pixel(255, 255, 255), E.pixel(200, 120, 60), E.pixel(9, 9, 9)];
+  // The planet's middle far under the screen, its horizon across row 280 in the middle; a star on every cell of the sky first.
+  const [cx, cy, r] = [AW / 2, 680, 400];
+  const sky = ({ d = 1, bands = 3, air = 0.03, day = 1 } = {}) => {
+    const px = new Uint32Array(AW * AH).fill(star);
+    A.airSky(px, AW, AH, cx, cy, r, d, bands, colour, air, day, black, white);
+    return px;
+  };
+  const inDisc = (i) => Math.hypot((i % AW) + 0.5 - cx, Math.floor(i / AW) + 0.5 - cy) <= r;
+  const skyCells = [...Array(AW * AH).keys()].filter((i) => !inDisc(i));
+  const painted = (px) => skyCells.filter((i) => px[i] !== star);
+  const full = sky();
+  ok(painted(sky({ d: 0 })).length === 0 && painted(sky({ air: 0 })).length === 0, 'at SKYLINE (none of the way down), or over a world with no air: no sky drawn');
+  ok(painted(full).length > skyCells.length * 0.35, `down in thick air by day the sky fills (${painted(full).length} of ${skyCells.length} cells)`);
+  ok(painted(full).length < skyCells.length, 'dithered: some stars still show through');
+  ok(new Set(painted(full).map((i) => full[i])).size === 4, 'a haze band and three sky bands, each its own tone');
+  ok([...Array(AW * AH).keys()].filter(inDisc).every((i) => full[i] === star), 'the ground itself is left as drawn');
+  const hazeOnly = sky({ bands: 0 });
+  ok(painted(hazeOnly).length > 0 && painted(hazeOnly).every((i) => Math.hypot((i % AW) + 0.5 - cx, Math.floor(i / AW) + 0.5 - cy) - r < AH * 0.15 + 1),'under the first band: the haze along the horizon alone');
+  const counts = [0.1, 0.3, 0.5, 0.7, 1].map((d) => painted(sky({ d })).length);
+  ok(counts.every((n, k) => k === 0 || n > counts[k - 1]), `no cut: the deeper, the more sky, step by step (${counts})`);
+  const night = sky({ day: 0 });
+  const bright = (px) => painted(px).reduce((sum, i) => sum + Math.max(px[i] & 255, (px[i] >>> 8) & 255, (px[i] >>> 16) & 255), 0) / Math.max(1, painted(px).length);
+  ok(painted(night).length < painted(full).length * 0.7 && bright(night) < bright(full) * 0.6, `by night it is thinner (${painted(night).length} cells) and darker (${bright(night).toFixed(0)} against ${bright(full).toFixed(0)})`);
+  ok(painted(sky({ air: 0.008 })).length < painted(full).length, `thin air, less sky (${painted(sky({ air: 0.008 })).length})`);
+  ok(painted(full).filter((i) => Math.floor(i / AW) < 40).length < painted(full).filter((i) => Math.floor(i / AW) >= 150 && Math.floor(i / AW) < 190).length, 'thicker toward the horizon, thinning upward');
+}
+
+// ------------------------------------------------------------------ on the screen: down into a planet's air and back
+{
+  const size = 0.5 + 0.5 * still.size;
+  const at = { x: 0, y: 0, z: 0 };
+  // How far the camera is from the middle of the planet followed, in its radii, and how its sun stands to the ground under the
+  // camera (+1: straight overhead behind the camera; -1: under the far side).
+  const away = (s, k, p) => {
+    const planet = s.systems[k].planets[p];
+    const sys = s.systems[k];
+    U.placeOnOrbit(planet, s.t, at);
+    const x = sys.x + s.sb.off[k * 3] + s.visit.ox + at.x;
+    const y = sys.y + s.sb.off[k * 3 + 1] + s.visit.oy + at.y;
+    const z = sys.z + s.sb.off[k * 3 + 2] + s.visit.oz + at.z;
+    const length = Math.hypot(x - s.camera.x, y - s.camera.y, z - s.camera.z);
+    const below = ((x - s.camera.x) * at.x + (y - s.camera.y) * at.y + (z - s.camera.z) * at.z) / (length * Math.hypot(at.x, at.y, at.z));
+    return { D: length / (planet.radius * size), below };
+  };
+  const steps = (s, n) => {
+    for (let m = 0; m < n; m += 1) engine.step(s, still, env);
+  };
+  const keptSky = A.airSky;
+  // What the sky over the horizon adds: the picture as drawn, against the same with airSky drawing nothing; and each call's
+  // arguments.
+  const skyOf = (s) => {
+    const calls = [];
+    A.airSky = (...args) => {
+      calls.push(args);
+      keptSky(...args);
+    };
+    try {
+      const real = draw(s, still, true);
+      A.airSky = () => {};
+      const bare = draw(s, still, true);
+      return { real, bare, cells: changed(real, bare), calls };
+    } finally {
+      A.airSky = keptSky;
+    }
+  };
+  const third = SH / 2 - SH / 2 / 3;
+  const looks = [];
+  const seen = new Set();
+  let first = null;
+  for (let tries = 0; tries < 6; tries += 1) {
+    const visit = follow((_, k, i, planet) => planet.radius > 0.55 && !seen.has(`${k}:${i}`));
+    if (visit === null) break;
+    const { s, k, p } = visit;
+    seen.add(`${k}:${p}`);
+    const look = { k, p };
+    if (first === null) {
+      // Far out, as a visit starts: the air adds nothing.
+      ok(changed(draw(s, still, true), (() => {
+        A.AIR.on = false;
+        try {
+          return draw(s, still, true);
+        } finally {
+          A.AIR.on = true;
+        }
+      })()).length === 0, 'a visit as it starts, far out: the air changes nothing');
+      A.AIR.on = false;
+      const skyline = ST.zoomLeast(s, s.visit, still);
+      A.AIR.on = true;
+      const least = ST.zoomLeast(s, s.visit, still);
+      ok(skyline < 0.2 && Math.abs(least / skyline - A.AIR_SHARE_LEAST) < 1e-9, `the wheel goes on past SKYLINE (${skyline.toFixed(4)}) to ${least.toFixed(4)}, SKYLINE's height times ${A.AIR_SHARE_LEAST.toFixed(2)}`);
+      // With the air off the wheel stops at SKYLINE, as push 3 left it; then down a notch at a time with it on: how many notches
+      // from SKYLINE to the bottom, and the sky's bands on the way.
+      A.AIR.on = false;
+      try {
+        for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+        look.offZoom = s.visit.zoom;
+        steps(s, 200);
+      } finally {
+        A.AIR.on = true;
+      }
+      ok(Math.abs(look.offZoom - skyline) < 1e-9, `the air off, the wheel stops at SKYLINE (${look.offZoom.toFixed(4)})`);
+      look.skylineD = away(s, k, p).D;
+      draw(s, still, true);
+      look.skylineEdge = s.pickY[p] - s.pickR[p];
+      let notches = 0;
+      const bands = [];
+      while (notches < 40) {
+        const was = s.visit.zoom;
+        engine.action(s, 'zoom-in', still, env);
+        // At the floor a notch moves it no more than the floor itself drifts (the bare patch easing): under 0.1%.
+        if (s.visit.zoom > was * 0.999) break;
+        notches += 1;
+        steps(s, 60);
+        const { calls } = skyOf(s);
+        bands.push(calls.length > 0 ? calls[calls.length - 1][7] : -1);
+      }
+      look.notches = notches;
+      look.bands = bands;
+      look.rippled = [...s.rungs.keys()].some((key) => key < 0);
+    } else {
+      for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+    }
+    steps(s, 200);
+    const where = away(s, k, p);
+    look.D = where.D;
+    look.below = where.below;
+    const { cells, calls, real, bare } = skyOf(s);
+    look.edge = s.pickY[p] - s.pickR[p];
+    look.cells = cells.length;
+    look.outside = cells.every((i) => Math.hypot((i % SW) + 0.5 - s.pickX[p], Math.floor(i / SW) + 0.5 - s.pickY[p]) > s.pickR[p] - 1);
+    look.day = calls.length > 0 ? calls[calls.length - 1][10] : Number.NaN;
+    look.calls = calls.length;
+    if (first === null) {
+      first = { s, k, p, real, bare };
+      // ESC climbs back up to SKYLINE, still on the planet; the next ESC leaves.
+      engine.action(s, 'wide', still, env);
+      steps(s, 300);
+      look.escD = s.visit !== null && s.visit.planet === p ? away(s, k, p).D : Number.NaN;
+      look.escAir = changed(draw(s, still, true), (() => {
+        A.AIR.on = false;
+        try {
+          return draw(s, still, true);
+        } finally {
+          A.AIR.on = true;
+        }
+      })()).length;
+      engine.action(s, 'wide', still, env);
+      look.left = s.visit === null;
+    }
+    looks.push(look);
+  }
+  const list = looks.map((l) => `s${l.k}p${l.p} ${l.D.toFixed(3)}r ${l.cells}c day ${l.day.toFixed(2)} sun ${l.below.toFixed(2)}`).join('; ');
+  ok(looks.length >= 4, `big planets with air found and followed down (${looks.length})`);
+  const one = looks[0];
+  ok(Math.abs(one.skylineD - ST.SKYLINE) < 0.02, `the wheel in to SKYLINE: ${one.skylineD.toFixed(3)} radii`);
+  ok(Math.abs(one.skylineEdge - third) < 4, `there its horizon lies a third of the way down, as before (row ${one.skylineEdge.toFixed(1)})`);
+  ok(one.notches >= 5 && one.notches <= 8, `about six more notches of the wheel to the bottom (${one.notches})`);
+  ok(looks.every((l) => Math.abs(l.D - A.AIR_LOW) < 0.01), `at the bottom the camera is ${A.AIR_LOW} radii from the middle (${list})`);
+  const tilted = SH / 2 - (SH / 2 / 3) * (1 - A.TILT);
+  ok(looks.every((l) => Math.abs(l.edge - tilted) < 4), `the view tips to look across the planet: its horizon near the middle (rows ${looks.map((l) => l.edge.toFixed(1))}, aimed at ${tilted.toFixed(1)})`);
+  ok(one.bands.length === one.notches && one.bands.every((b, n) => b >= 0 && (n === 0 || b >= one.bands[n - 1])) && one.bands[0] <= 1 && one.bands[one.bands.length - 1] === 3, `on the way down the sky gains its bands one by one (${one.bands})`);
+  ok(one.rippled, 'and they come in as a rung, so they ripple');
+  ok(looks.every((l) => l.calls === 1 && l.outside), 'the sky is drawn once, round the planet followed, never over its ground');
+  ok(looks.every((l) => l.cells > SW * SH * 0.08), `down in thick air the sky over the horizon fills (${list})`);
+  ok(looks.every((l) => Math.abs(l.day - Math.min(1, Math.max(0, (0.25 + l.below) / 0.5))) < 0.05), `bright where it is day under the camera, dark where it is night (${list})`);
+  const days = looks.filter((l) => l.day > 0.7);
+  const nights = looks.filter((l) => l.day < 0.3);
+  if (days.length > 0 && nights.length > 0) ok(Math.max(...nights.map((l) => l.cells)) < Math.min(...days.map((l) => l.cells)), `a night sky is thinner than a day one (${list})`);
+  else console.log(`  (no day and night pair among ${looks.length}: thinner by night held by the sky alone above)`);
+  ok(Math.abs(one.escD - ST.SKYLINE) < 0.02, `ESC climbs back to SKYLINE, still on the planet (${one.escD.toFixed(3)} radii)`);
+  ok(one.escAir === 0, 'and at SKYLINE the air changes nothing (the picture as push 3 drew it)');
+  ok(one.left, 'the next ESC leaves the planet');
+  airLine = `${one.notches} notches from SKYLINE to the bottom, bands ${one.bands}; ${list}`;
+}
+{
+  // A world with no air: the wheel still goes down and the view tips, but no sky is drawn.
+  const visit = follow((_, k, i, planet) => C.airOf(planet.radius, planet.tone) === 0);
+  ok(visit !== null, 'a world with no air is found and followed');
+  const { s, p } = visit;
+  for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+  for (let n = 0; n < 200; n += 1) engine.step(s, still, env);
+  const keptSky = A.airSky;
+  let asked = 0;
+  A.airSky = (...args) => {
+    asked += 1;
+    keptSky(...args);
+  };
+  try {
+    draw(s, still, true);
+  } finally {
+    A.airSky = keptSky;
+  }
+  ok(asked === 0 && Number.isFinite(s.pickR[p]) && s.pickR[p] > SW, `no air, no sky: none drawn over its horizon (drawn ${s.pickR[p].toFixed(0)} cells across its radius)`);
+}
+{
+  // Beside a window (the forum's at 1920x1080: the bare patch a strip down the left, a sixth of the screen wide), at SKYLINE and
+  // down in the air, the planet's middle lies under the strip and its horizon a third of the way down it (tipped across in
+  // the air), on the screen. Before, two small turns fell short there and the planet's face filled the whole screen
+  // (DESCENT push 4's drive, 2026-12-04).
+  env.solids = [{ x0: Math.round(SW * 0.166), y0: Math.round(SH * 0.08), x1: Math.round(SW * 0.834), y1: Math.round(SH * 0.83) }];
+  try {
+    const lines = [];
+    const seen = new Set();
+    for (let tries = 0; tries < 3; tries += 1) {
+      const visit = follow((_, k, i, planet) => planet.radius > 0.55 && !seen.has(`${k}:${i}`));
+      if (visit === null) break;
+      const { s, k, p } = visit;
+      seen.add(`${k}:${p}`);
+      for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+      for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+      draw(s, still, true);
+      const low = { x: s.pickX[p], edge: s.pickY[p] - s.pickR[p], want: s.aim.y - (s.aim.r / 3) * (1 - A.TILT), bare: s.aim.x };
+      engine.action(s, 'wide', still, env);
+      for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+      draw(s, still, true);
+      const high = { x: s.pickX[p], edge: s.pickY[p] - s.pickR[p], want: s.aim.y - s.aim.r / 3, bare: s.aim.x };
+      lines.push({ k, p, low, high });
+    }
+    const said = lines.map((l) => `s${l.k}p${l.p} middle at ${l.low.x.toFixed(1)}/${l.high.x.toFixed(1)} (strip ${l.low.bare.toFixed(0)}), horizon ${l.low.edge.toFixed(1)}/${l.high.edge.toFixed(1)} (wanted ${l.low.want.toFixed(1)}/${l.high.want.toFixed(1)})`).join('; ');
+    ok(lines.length === 3 && lines.every((l) => l.low.bare < SW * 0.17 && l.high.bare < SW * 0.17), `beside a window the bare patch is the strip at the side (${said})`);
+    ok(lines.every((l) => [l.low, l.high].every((v) => Math.abs(v.x - v.bare) < 1.5)), `beside a window the planet's middle lies under the bare strip, in the air and at SKYLINE (${said})`);
+    ok(lines.every((l) => [l.low, l.high].every((v) => Math.abs(v.edge - v.want) < 4 && v.edge > 0 && v.edge < SH)), `and its horizon a third of the way down it, on the screen (${said})`);
+    airLine += `. Beside a window (in the air / at SKYLINE): ${lines.map((l) => `s${l.k}p${l.p} middle ${l.low.x.toFixed(1)}/${l.high.x.toFixed(1)} under the strip at ${l.low.bare.toFixed(0)}, horizon ${l.low.edge.toFixed(1)}/${l.high.edge.toFixed(1)}`).join('; ')}`;
+  } finally {
+    env.solids = [];
+  }
+}
+{
+  // Scrolling back climbs out, every notch higher.
+  const visit = follow((_, k, i, planet) => planet.radius > 0.55);
+  const { s, p } = visit;
+  for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+  for (let n = 0; n < 200; n += 1) engine.step(s, still, env);
+  const heights = [];
+  for (let n = 0; n < 10; n += 1) {
+    engine.action(s, 'zoom-out', still, env);
+    for (let m = 0; m < 120; m += 1) engine.step(s, still, env);
+    draw(s, still, true);
+    heights.push(s.pickR[p]);
+  }
+  ok(heights.every((r, n) => n === 0 || r < heights[n - 1]) && heights[heights.length - 1] < heights[0] * 0.8, `scrolling back climbs out: the planet smaller every notch (${heights.map((r) => r.toFixed(0))})`);
+}
+
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine})`);
