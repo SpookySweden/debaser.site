@@ -351,6 +351,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   lost go-black or next-file write is tried again while the window still hosts and nothing else moved the room, so AUTOPLAY returns;
   THE STREAM COULD NOT BE UPDATED. goes once a write lands (`app/lib/watch/rejoin.ts`, `write-again.ts`; Temp/check-watch-rejoin.cjs).
   Behaviour on a real outage untried live; based on realtime-js 2.116.0 source. Neither seen by Luke yet.
+- THE DOCK (R1202-12, `SPEC-dock.md`, 7 steps): step 1 is live (2026-12-04, c0b23f53; Luke: "Centred dock", "Fixed +
+  hideable", "modulos, to select more"). A centred plate on the bottom edge, above the music bar (on the edge when the bar is
+  folded): OS (the old WINDOW key) · ROOM · PLAYER · MEDIA · FORUM · ACCOUNT · MODULES, then extras ticked on in MODULES' new
+  DOCK part (saved in `user_modules.choices.dock`, no database change). It replaced the corner shelf (`CornerShelf.tsx`
+  deleted), the folded room key and the player's folded tile; the old `data-*` hooks ride on its tiles. No jump on load: drawn
+  unseen until woken, its reserves written before the first paint (`dock/DockMount.tsx`). MEDIA/FORUM/ACCOUNT go to their pages
+  until their own windows (steps 4-6). Proof: drive-dock 29/29 (local mock), Temp/check-dock.cjs. Not seen by Luke yet beyond
+  the pictures. Next: step 2, pixel-block marks and the window keys.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
