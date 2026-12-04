@@ -142,7 +142,8 @@ ok(f.anchorsWildcard('youtube', false) === false, 'a non-first single source (in
 ok(f.anchorsWildcard('kino', false) === true, 'a KINO search runs it on the kino request, so wildcard media servers DO show in KINO');
 
 /* ---------------------------------------------------------------- the page */
-const page = readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8');
+// R1204-10: the page's search rules (readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
+const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(ROOT, 'app/lib/web/media-request.ts'), 'utf8')}` : text))(readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8'));
 // Updated on purpose 2026-11-13 (Luke: "expandable, organised and much clearer"): the SOURCE keys are drawn from
 // sourceGroups(), which every SOURCE choice lands in (held below), plus ALL; the keys are the panel's larger ones.
 ok(/sourceGroups\(\)\.map/.test(page) && /sourceKey\(SOURCE_OPTIONS\[0\]\)/.test(page) && /TYPE_OPTIONS\.map/.test(page), 'the keys are drawn from the choices');

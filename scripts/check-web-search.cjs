@@ -213,7 +213,8 @@ const walk = async (repo, query, size) => {
   for (const m of sql.matchAll(/grant ([^;]+);/g)) ok(m[1] === 'execute on function public.web_tags_text(text[]) to service_role', `the only grant is the helper to service_role (got grant ${m[1]})`);
 
   /* ---------------------------------------------------------------- the page */
-  const page = readFileSync(join(ROOT, 'app', 'components', 'WebStream.tsx'), 'utf8');
+  // R1204-10: the page's search rules (requestFor, readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
+  const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(ROOT, 'app', 'lib', 'web', 'media-request.ts'), 'utf8')}` : text))(readFileSync(join(ROOT, 'app', 'components', 'WebStream.tsx'), 'utf8'));
   ok(/<form role="search"/.test(page), 'the page has a search form');
   ok(/<label htmlFor="web-search"/.test(page) && /id="web-search"[\s\S]{0,40}type="search"/.test(page), 'its field is labelled and is a search field');
   // Since search everywhere (SPEC-web-search.md) the field also takes a pasted address, so it is capped at the

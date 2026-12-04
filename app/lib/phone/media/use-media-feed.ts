@@ -19,7 +19,7 @@ import { useHistoryRows } from '../../recommender/use-history';
 import type { HistoryRow } from '../../recommender/types';
 import type { BrowsedCard } from '../../seeing/browsed';
 import type { SeenPage } from '../../seeing/pages';
-import { MAX_PULLS, MORE_ROWS, orderFor, readingAware, readSource, requestFor, sourcesFor, swapsOnly, unsortedFor, type Filters, type Shown, type Source } from './feed';
+import { MAX_PULLS, MORE_ROWS, orderFor, readingAware, readSource, requestFor, sourcesFor, swapsOnly, unsortedFor, type Filters, type Shown, type Source } from '../../web/media-request';
 
 /** The phone's address for a search: the desktop's words, under /m (`/m/media?q=trains&in=youtube`). */
 export function phoneMediaAddress(desktopAddress: string): string {
@@ -36,8 +36,9 @@ export type MediaEntry = { kind: 'feed'; row: MediaRow } | { kind: 'browsed'; ca
 
 /**
  * MEDIA's list for the phone: the search, the live merge and the ranked default feed. The state and rules are the
- * desktop's own: the ranked default feed is the desktop's own hook, `app/lib/web/use-ranked-feed.ts` (R1201-12); the
- * search and the live merge are still copied from `WebStream.tsx` (lines named beside each part; the coordinator,
+ * desktop's own: the ranked default feed is the desktop's own hook, `app/lib/web/use-ranked-feed.ts` (R1201-12), and the
+ * search's rules are the desktop's own module, `app/lib/web/media-request.ts` (R1204-10); the search's state and the
+ * live merge are still copied from `WebStream.tsx` (lines named beside each part; the coordinator,
  * 2026-12-01: copy now, one hook in app/lib later). Only the drawing differs, so the phone shows the same rows in the same
  * order.
  *
@@ -124,7 +125,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   // WebStream.tsx 717-731 `ask`.
   const ask = useCallback(
     (asked: number, source: Source, what: Shown, after: string | null, end: boolean) => {
-      void readSource(source, what, after)
+      void readSource(source, what, after, undefined, true)
         .then((page) => settle(asked, source, what, page, end))
         .catch((failure: unknown) => {
           if (asked !== generation.current) return;

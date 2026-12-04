@@ -15,7 +15,8 @@ import { noteFirstBlock, readResting } from './passed-over';
 import { hiddenShortNow } from './use-hidden-short';
 import { shortsVersion, subscribeShorts } from './shorts-client';
 import { BROWSED_IN_ALL, feedKeys, foldFeed, linkKey, notInFeed, type FoldLane } from './feed-fold';
-import { authorsOf, type WebSearch } from './web-filters';
+import { authorsOf } from './web-filters';
+import type { Filters } from './media-request';
 import { keyOf } from '../recommender/engine';
 import type { HistoryRow } from '../recommender/types';
 import type { BrowsedCard } from '../seeing/browsed';
@@ -33,8 +34,8 @@ import { useBrowsed } from '../../components/use-browsed';
  * screen moves. Only the drawing differs between the two screens, so both show the same rows in the same order.
  */
 
-/** The SOURCE, TYPE, `from:`, VIBE and SORT filters a list is shown under (web-filters.ts). */
-export type Filters = Pick<WebSearch, 'source' | 'type' | 'authors' | 'vibe' | 'sort' | 'lang' | 'live'>;
+/** The filters a list is shown under: one type for the search and the feed (media-request.ts, R1204-10). */
+export type { Filters };
 
 /** No filter at all: the only view MEDIA's default feed mixes (SPEC-media-feed.md). */
 export function plainFilters(filters: Filters): boolean {

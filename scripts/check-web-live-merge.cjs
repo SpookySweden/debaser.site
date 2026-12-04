@@ -67,7 +67,8 @@ const serverList = [...serverBlock.matchAll(/(\w+Search)/g)].map((m) => NAMES[m[
 same(clientList, serverList, "the page asks exactly the server's live sources");
 ok(/params\.set\('provider', provider\)/.test(client), 'each source is asked on its own');
 
-const page = readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8');
+// R1204-10: the page's search rules (sourcesFor, readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
+const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(ROOT, 'app/lib/web/media-request.ts'), 'utf8')}` : text))(readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8'));
 ok(!/EVERYWHERE \]|\[ STREAM \]|switchScope/.test(page), 'no STREAM / EVERYWHERE switch');
 // Since the SOURCE / TYPE filters, a search asks the stream and every live source the filters allow
 // (web-filters.ts sourcesToAsk, held by check-web-filters.cjs).

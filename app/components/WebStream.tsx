@@ -8,13 +8,11 @@ import { pictureLink } from '../lib/watch/pictures';
 import { seriesMark } from '../lib/watch/series';
 import { useArchiveRowSubtitles, useSeriesCount } from '../lib/watch/series-client';
 import type { WebStreamItem } from '../lib/web/dedupe';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../lib/web/paging';
 import { pickSeed, recommendOrder, subscribedFirst } from '../lib/web/recommend';
 import { noteOpened, readTaste } from '../lib/web/taste-store';
 import { useYourYouTube } from '../lib/web/use-your-youtube';
 import { plainFilters, useRankedFeed } from '../lib/web/use-ranked-feed';
-import { askBrief } from '../lib/web/use-brief';
-import { readingPage } from '../lib/web/brief/reading-search';
+import { MAX_PULLS, MORE_ROWS, orderFor, readingAware, readSource, requestFor, searchWordsShown, sourceLabel, sourcesFor, swapsOnly, unsortedFor, type Filters, type Shown, type Source } from '../lib/web/media-request';
 import type { FeedLane, Person } from '../lib/web/feed-rank';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import ProfileAvatarLink from './ProfileAvatarLink';
@@ -23,10 +21,9 @@ import { isReadingKind, openLinkSite } from '../lib/web/brief/feeds';
 import { readingRowAddresses } from '../lib/web/brief/addresses';
 import { YOUTUBE_LINK_ON } from '../lib/web/youtube-link';
 import WebYouTubeHome from './WebYouTubeHome';
-import { EverywhereError, loadLiveNow, loadPeertubeHosts, loadRelated, needsPeertubeHosts, searchEverywhere, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
-import { looksLikeLink, MAX_LINK_LENGTH } from '../lib/web/link-shape';
-import { arrive, compareIn, EMPTY_LIVE, emptyLive, freeze, heldBack, lanesToAsk, release, type ListOrder, type LiveList } from '../lib/web/live-merge';
-import { getWebRepository } from '../lib/web/repository';
+import { EverywhereError, loadPeertubeHosts, loadRelated, needsPeertubeHosts, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
+import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
+import { arrive, compareIn, EMPTY_LIVE, emptyLive, freeze, heldBack, lanesToAsk, release, type LiveList } from '../lib/web/live-merge';
 import { rowAddresses, startingEmbed, type ExtraHosts } from '../lib/web/row-addresses';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { closeFloatingIfMine, placeOf, playFloating } from '../lib/ui/floating-player';
@@ -41,7 +38,7 @@ import Link from 'next/link';
 import { isReadable } from '../lib/books/types';
 import { editionCount } from '../lib/books/editions';
 import { recordOpened, SAVE_OPENED } from '../lib/web/save-opened';
-import { authorWords, searchText } from '../lib/web/search';
+import { authorWords } from '../lib/web/search';
 import { splitYear } from '../lib/web/search-intent';
 import {
   activeFilter,
@@ -56,7 +53,6 @@ import {
   parseWebSearch,
   searchAddress,
   sortOf,
-  sourcesToAsk,
   SOURCE_OPTIONS,
   sourceGroups,
   suggestFilterValues,
@@ -70,8 +66,8 @@ import {
   type TypeValue,
   type WebSearch,
 } from '../lib/web/web-filters';
-import { PLATFORM_LABELS, type WebItem, type WebPlatform } from '../lib/web/types';
-import { canSort, ORDER_KEYS, orderLabel, searchOrder, type SortChoice } from '../lib/web/web-sort';
+import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
+import { ORDER_KEYS, orderLabel, type SortChoice } from '../lib/web/web-sort';
 import { explain, NOTE } from '../lib/ui/explain';
 
 /** What each ORDER key does, for its explanation (EXPLAIN, Luke 2026-11-27). Counts decide the order on the server only. */
@@ -221,9 +217,6 @@ const TITLE_CLASS: Record<MediaView, string> = {
 const CREATOR_ONE_LINE = 'block max-w-full truncate';
 
 
-/** The SOURCE, TYPE, `from:`, VIBE and SORT filters a list is shown under (web-filters.ts). */
-type Filters = Pick<WebSearch, 'source' | 'type' | 'authors' | 'vibe' | 'sort' | 'lang' | 'live'>;
-
 /** Why a row of the default feed is here (feed-rank.ts), and the people who are the reason. */
 type FeedWhy = { why: string; people: readonly Person[]; block: number };
 
@@ -234,16 +227,6 @@ function FeedFace({ person }: { person: Person }) {
   return <ProfileAvatarLink author={{ id: person.id, displayName: name }} size={20} showName={false} variant="plain" className="shrink-0" />;
 }
 
-/**
- * What the list shows: the stream (no words; filtered when filters are set), one search (the saved stream and
- * every live source the filters allow, together; its words may be none when it names a creator), or one pasted link.
- */
-/** `picked`: a search the page chose because the stream had nothing to show (recommend.ts). The box stays empty. */
-type Shown = { kind: 'stream'; filters: Filters } | { kind: 'search'; query: string; filters: Filters; picked?: boolean } | { kind: 'link'; link: string };
-
-/** Who a search is still waiting on: the saved stream, or a live source. */
-type Source = 'stream' | WebPlatform;
-
 const LINK_WORDS: Record<LinkOutcome, string> = {
   found: 'FROM THE LINK',
   unknown: "MEDIA CAN'T PLAY LINKS FROM THERE.",
@@ -252,34 +235,6 @@ const LINK_WORDS: Record<LinkOutcome, string> = {
 };
 
 const SUGGESTIONS_ID = 'web-search-suggestions';
-const sourceLabel = (source: Source) => (source === 'stream' ? 'THE STREAM' : PLATFORM_LABELS[source]);
-
-/** What the box asks for: a pasted address, the words of a search, or (no words) the stream, with its filters. */
-function requestFor(box: string): Shown {
-  const parsed = parseWebSearch(box);
-  if (looksLikeLink(parsed.text)) return { kind: 'link', link: parsed.text };
-  const filters: Filters = {
-    source: parsed.source,
-    type: parsed.type,
-    ...(parsed.authors ? { authors: parsed.authors } : {}),
-    ...(parsed.vibe ? { vibe: true as const } : {}),
-    ...(parsed.sort ? { sort: parsed.sort } : {}),
-    ...(parsed.lang ? { lang: parsed.lang } : {}),
-    ...(parsed.live ? { live: true as const } : {}),
-  };
-  const query = searchText(parsed.text);
-  // A creator alone is a search too: every source is asked for their items.
-  if (query === null && authorsOf(filters).length === 0) return { kind: 'stream', filters };
-  return { kind: 'search', query: query ?? '', filters };
-}
-
-/** A search in the page's words: `"TRAINS"`, `FROM PRELINGER: "TRAINS"`, `FROM A OR B`. */
-function searchWordsShown(query: string, filters: Filters): string {
-  const authors = authorsOf(filters);
-  const words = query === '' ? '' : `"${query}"`;
-  if (authors.length === 0) return words.toUpperCase();
-  return `FROM ${authors.join(' OR ')}${words === '' ? '' : `: ${words}`}`.toUpperCase();
-}
 
 /** WHERE FROM in plain words: `ALL SOURCES`, `YOUTUBE`. */
 function sourceInWords(source: SourceValue): string {
@@ -349,107 +304,6 @@ function keepFolds(folds: ReadonlySet<string>): void {
   }
 }
 
-/**
- * The filters a source's rows are held to. A READING kind's rows came from the brief under that kind, so its news videos
- * (YOUTUBE rows) and lectures (ARCHIVE rows) count as the kind: only WHAT KIND, CREATOR and LANGUAGE apply to them.
- */
-function readingAware<F extends { source: SourceValue }>(source: Source, filters: F): F {
-  return isReadingSource(source) ? { ...filters, source: 'all' } : filters;
-}
-
-/** The sources a request asks: a link is one live answer; otherwise whatever the filters allow, in the order chosen. */
-function sourcesFor(shown: Shown): Source[] {
-  if (shown.kind === 'link') return ['youtube'];
-  // READING (WHERE FROM's group, SPEC-media-feed.md): the brief alone, words or none; not under POPULAR (no counts).
-  if (isReadingSource(shown.filters.source)) return canSort(shown.filters.source, sortOf(shown.filters)) ? [shown.filters.source] : [];
-  const plan = sourcesToAsk(shown.filters);
-  const stream: Source[] = plan.stream ? ['stream'] : [];
-  // The `[ ● LIVE ]` key with no words: what is on now on Twitch (its own most-watched order); YouTube needs words.
-  if (shown.kind === 'stream' && shown.filters.live === true) return plan.live.includes('twitch') ? ['twitch'] : [];
-  // Live sources need words to search for; with none, the list is the stream alone.
-  if (shown.kind === 'stream') return stream;
-  return [...stream, ...plan.live].filter((source) => canSort(source, sortOf(shown.filters)) || swapsOnly(source, shown));
-}
-
-/** The sources a search leaves out because they have no such order: one plain line each (SPEC-web-sort.md). */
-function unsortedFor(shown: Shown): Source[] {
-  if (shown.kind === 'link') return [];
-  if (isReadingSource(shown.filters.source)) return canSort(shown.filters.source, sortOf(shown.filters)) ? [] : [shown.filters.source];
-  if (shown.kind !== 'search') return [];
-  const plan = sourcesToAsk(shown.filters);
-  return [...(plan.stream ? (['stream'] as Source[]) : []), ...plan.live].filter((source) => !canSort(source, sortOf(shown.filters)) && !swapsOnly(source, shown));
-}
-
-/**
- * Under POPULAR with KINO the saved stream is still read, for the media servers' copies only: a server's row takes
- * its KINO row's place (so it sits where TMDB's rating put it) and never shows on its own.
- */
-function swapsOnly(source: Source, shown: Shown): boolean {
-  return source === 'stream' && shown.kind === 'search' && sortOf(shown.filters).sort === 'popular' && shown.filters.source === 'kino';
-}
-
-/** The order a list is in: a search's SORT; the plain stream and a link, newest first. */
-function orderFor(shown: Shown): ListOrder {
-  // A READING kind takes its SORT with no words too: the brief is in the page, so every order is free.
-  const choice: SortChoice = shown.kind === 'search' || (shown.kind === 'stream' && isReadingSource(shown.filters.source)) ? sortOf(shown.filters) : { sort: 'date', dir: 'desc' };
-  return choice.sort === 'date' ? { kind: 'date', dir: choice.dir } : { kind: 'turns' };
-}
-
-type SourcePage = { items: WebStreamItem[]; nextCursor: string | null; problems?: ProviderLine[]; link?: LinkOutcome | null };
-
-/**
- * One page from one source for a search, a link or the stream (the main list and each related section ask the same
- * way). `sorted`: in the search's SORT order (the main list); a related section asks for each site's best match.
- */
-function readSource(source: Source, what: Shown, after: string | null, keyword?: number, sorted = false): Promise<SourcePage> {
-  const repository = getWebRepository();
-  const order = sorted && what.kind === 'search' ? searchOrder(sortOf(what.filters)) : undefined;
-  if (isReadingSource(source) && what.kind !== 'link') {
-    // READING: one kind of the brief the page already holds (use-brief.ts), searched and paged here; nothing new is asked.
-    const asked = searchOrder(sortOf(what.filters));
-    return askBrief().then((rows) => {
-      const page = readingPage(rows, source, {
-        query: what.kind === 'search' ? what.query : '',
-        from: authorsOf(what.filters),
-        anyWord: what.filters.vibe === true,
-        order: asked === 'popular' ? 'relevance' : asked,
-        cursor: after,
-        limit: DEFAULT_PAGE_SIZE,
-      });
-      // `pickPage`: with no words the list is ordered for the reader a page at a time, so LOAD MORE never moves a row.
-      return { items: page.items.map((item) => ({ ...item, alsoOn: [], pickPage: after ?? '' })), nextCursor: page.nextCursor };
-    });
-  }
-  if (source === 'stream') {
-    return what.kind === 'search'
-      ? repository.searchItems({
-          query: what.query,
-          from: authorsOf(what.filters),
-          cursor: after,
-          limit: DEFAULT_PAGE_SIZE,
-          ...(what.filters.vibe ? { anyWord: true } : {}),
-          ...(order === 'oldest' ? { oldestFirst: true } : {}),
-        })
-      : // A whole page to choose from, since this list is ordered by what suits the reader, with Claude's words for each row.
-        // Words that cannot be read only make the order plainer; they never stop the list.
-        repository.listItems({ cursor: after, limit: MAX_PAGE_SIZE }).then(async (page) => {
-          const words = await repository.itemWords(page.items.map((item) => item.id)).catch(() => new Map<string, string[]>());
-          return { ...page, items: page.items.map((item) => ({ ...item, pickWords: words.get(item.id), pickPage: after ?? '' })) };
-        });
-  }
-  if (what.kind === 'link') return searchEverywhere(what.link, after);
-  // The `[ ● LIVE ]` key with no words: what is on now (`/api/web/live`), one page.
-  if (what.kind === 'stream') return after === null ? loadLiveNow().then((items) => ({ items, nextCursor: null })) : Promise.resolve({ items: [], nextCursor: null });
-  // A live source is asked about one creator at a time: the first.
-  return searchEverywhere(what.kind === 'search' ? what.query : '', after, source, authorsOf(what.filters)[0] ?? null, what.filters.type, {
-    vibe: what.filters.vibe === true,
-    ...(keyword !== undefined ? { keyword } : {}),
-    ...(order !== undefined ? { order } : {}),
-    ...(what.filters.lang !== undefined ? { lang: what.filters.lang } : {}),
-    ...(what.filters.live === true ? { live: true } : {}),
-  });
-}
-
 /** What MEDIA leaves in media-keep.ts when it goes (M14): enough to draw it again as it was, with nothing asked. */
 type KeptMedia = {
   art: boolean;
@@ -480,11 +334,6 @@ function scrollBox(from: HTMLElement | null): HTMLElement {
   }
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
-
-/** How many rows LOAD MORE adds by date before it stops asking (one page's worth). */
-const MORE_ROWS = 20;
-/** How many single-source pages one LOAD MORE may ask by date, so a source with nothing new cannot spin. */
-const MAX_PULLS = 8;
 
 /** The box with its words replaced (a DID YOU MEAN), every filter kept. */
 function withWords(box: string, words: string): string {

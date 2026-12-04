@@ -229,10 +229,13 @@ router) and tests what it draws, including that every key carries its words for 
 - **Sound** (the desktop's rule, from `MusicRoomKeeper`, which runs on `/m` too): a video starting pauses the bar's song;
   a song starting asks the video to pause (YouTube, Vimeo, Twitch and own files take the order; other frames don't). No
   service worker and no claim about playing with the screen off (Luke's Q1 is still open).
-- **Mirrored from the desktop** (the search and live merge are copied, not shared, until R1204-10 lifts them into
-  `app/lib` for both, as R1201-12 did the ranked feed; never edit `WebStream.tsx` from this lane). Each copy names its source lines in its own comment:
-  `app/lib/phone/media/feed.ts` (WebStream.tsx's `Filters`, `Shown`, `Source`, `MORE_ROWS`, `MAX_PULLS`, the request and
-  order helpers, `readSource`) and `app/lib/phone/media/use-media-feed.ts` (WebStream.tsx's state and the reader's taste,
+- **Mirrored from the desktop** (the search's state and live merge are copied, not shared, until R1204-10 lifts them into
+  `app/lib` for both, as R1201-12 did the ranked feed; never edit `WebStream.tsx` from this lane). The search's rules are
+  no longer copied (R1204-10, 2026-12-04): `Filters`, `Shown`, `Source`, `MORE_ROWS`, `MAX_PULLS`, `sourceLabel`, the
+  request and order helpers and `readSource` live in `app/lib/web/media-request.ts`, which both screens import (the
+  phone's copy, `app/lib/phone/media/feed.ts`, is gone; the phone asks `readSource(..., undefined, true)`, the main list's
+  way, as its copy did); `Temp/check-search-shared.cjs` fails if either screen defines one again. Each copy left names
+  its source lines in its own comment: `app/lib/phone/media/use-media-feed.ts` (WebStream.tsx's state and the reader's taste,
   `settle`, `ask`, `start`, `browseWith` and the first answer, the hold and PeerTube hosts, LOAD MORE, the picks order and
   the empty state, the rows drawn). The ranked default feed itself is no longer copied (R1201-12, 2026-12-04): its loading,
   first-screen gate, profile, ranking, late lanes, BROWSER fold and LOAD MORE live in `app/lib/web/use-ranked-feed.ts`,

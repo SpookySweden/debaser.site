@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatWebSearch, parseWebSearch, searchAddress, sortOf, SOURCE_OPTIONS, type SourceValue, type TypeValue } from '../../../lib/web/web-filters';
 import { PLATFORM_LABELS } from '../../../lib/web/types';
 import { orderLabel, type SortChoice } from '../../../lib/web/web-sort';
-import { searchWordsShown } from '../../../lib/phone/media/feed';
+import { searchWordsShown } from '../../../lib/web/media-request';
 import { onMediaAsk } from '../../../lib/phone/media/media-ask';
 import { phoneMediaAddress, useMediaFeed } from '../../../lib/phone/media/use-media-feed';
 import { YOUTUBE_LINK_ON } from '../../../lib/web/youtube-link';

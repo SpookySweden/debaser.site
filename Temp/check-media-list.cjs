@@ -32,7 +32,8 @@ const mine = read('app/lib/web/youtube-mine.ts');
 assert.match(mine, /playlistId: `UULF\$\{id\.slice\(2\)\}`/, "YOUR YOUTUBE reads each channel's uploads without Shorts");
 // Updated on purpose 2026-11-14 (YOUTUBE session: the read now hands back uploads and likes apart, so the helper answers null): same rule.
 assert.match(mine, /if \(taggedShort\(snippet\.title, snippet\.description\)\) return null;/, '... and drops a tagged Short among the likes');
-const stream = read('app/components/WebStream.tsx');
+// R1204-10: the page's search rules (readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
+const stream = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${read('app/lib/web/media-request.ts')}` : text))(read('app/components/WebStream.tsx'));
 assert.match(stream, /page\.items\.filter\(\(item\) => !isShort\(item\) && matchesFilters/, 'the page leaves out Shorts arriving from any source, older saved rows included');
 assert.match(read('app/components/ForYou.tsx'), /!item\.seenOnly && !isShort\(item\)/, "FOR YOU's MEDIA lane too");
 
