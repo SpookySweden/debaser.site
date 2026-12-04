@@ -25,29 +25,35 @@ const URL = 'http://127.0.0.1:11434';
  * 94 °C with its fan reading 0%, this guard's Ollama holding it at 100%). The same numbers as the heavy-step lane
  * (worker-slots.cjs): over HOT_MAX °C, or over FAN_DEAD_MAX °C with the fan reading 0%, the guard serves nothing and stops
  * its own Ollama; at STOP °C it stops every Ollama, a lent one too (LOCAL-TAGGING's). Once paused, it serves again only at
- * COOL °C or under (no flapping round 80). A card that cannot be read has no heat rule.
+ * COOL °C or under AND after MIN_PAUSE_MS paused (no flapping round 80). A card that cannot be read has no heat rule.
+ * 2026-12-04 10:20-10:27Z, coordinator-1204: at 75 °C and no minimum it paused 13 times in 7 minutes (the card falls from
+ * 80 to 75 in seconds and is back over 80 within 20 s of the model reloading), so 70 °C and 2 minutes.
  */
 const HOT_MAX = 80;
 const FAN_DEAD_MAX = 60;
 const STOP = 88;
-const COOL = 75;
+const COOL = 70;
+const MIN_PAUSE_MS = 120_000;
 
-/** 'stop' (every Ollama), 'hot' (none of ours), or '' for the card `gpu` = { temp, fan }; `wasHot`: paused for heat before. */
-function heatOf(gpu, wasHot) {
+/**
+ * 'stop' (every Ollama), 'hot' (none of ours), or '' for the card `gpu` = { temp, fan }; `wasHot`: paused for heat before,
+ * for `pausedMs`.
+ */
+function heatOf(gpu, wasHot, pausedMs = Infinity) {
   if (!gpu || typeof gpu.temp !== 'number') return '';
   if (gpu.temp >= STOP) return 'stop';
-  if (gpu.temp > HOT_MAX || (gpu.fan === 0 && gpu.temp > FAN_DEAD_MAX) || (wasHot && gpu.temp > COOL)) return 'hot';
+  if (gpu.temp > HOT_MAX || (gpu.fan === 0 && gpu.temp > FAN_DEAD_MAX) || (wasHot && (gpu.temp > COOL || pausedMs < MIN_PAUSE_MS))) return 'hot';
   return '';
 }
 
 /** What should be true now. Pure, so SERVER's checker can try every case. */
-function decide({ steam, league, off, lent, gpu = null, wasHot = false }) {
+function decide({ steam, league, off, lent, gpu = null, wasHot = false, pausedMs = Infinity }) {
   if (steam || league) return { state: 'paused-for-game', why: league ? 'a League match' : `Steam game ${steam}`, serve: false, stop: 'all' };
-  const heat = heatOf(gpu, wasHot);
+  const heat = heatOf(gpu, wasHot, pausedMs);
   const hotWhy = heat ? `the graphics card is at ${gpu.temp} °C, fan ${gpu.fan ?? '?'}%` : '';
   if (heat === 'stop') return { state: 'paused-for-heat', why: `${hotWhy} (every Ollama stops at ${STOP} °C)`, serve: false, stop: 'all' };
   if (off) return { state: 'off', why: 'free-models.off', serve: false, stop: 'own' };
-  if (heat === 'hot') return { state: 'paused-for-heat', why: `${hotWhy} (serves again at ${COOL} °C or under${gpu.fan === 0 ? ', with the fan turning' : ''})`, serve: false, stop: 'own' };
+  if (heat === 'hot') return { state: 'paused-for-heat', why: `${hotWhy} (serves again at ${COOL} °C or under after ${MIN_PAUSE_MS / 60_000} min paused${gpu.fan === 0 ? ', with the fan turning' : ''})`, serve: false, stop: 'own' };
   if (lent) return { state: 'lent', why: 'another job runs its own model', serve: false, stop: 'own' };
   return { state: 'free', why: '', serve: true, stop: null };
 }
@@ -110,6 +116,7 @@ const lentNow = () => {
 };
 
 let was = '';
+let hotSince = 0; // when the current pause for heat began
 
 function log(line) {
   const file = join(HERE, 'guard.log');
@@ -124,7 +131,7 @@ function log(line) {
 async function tick() {
   const running = await processes();
   const gpu = await gpuNow();
-  const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat' });
+  const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat', pausedMs: Date.now() - hotSince });
   if (plan.stop) await stopOllama(plan.stop, running);
   let model = '';
   if (plan.serve) {
@@ -139,6 +146,7 @@ async function tick() {
     // Read by SERVER; it treats an old file as "no guard".
   }
   if (state !== was) log(`${state}${plan.why ? ` (${plan.why})` : ''}`);
+  if (state === 'paused-for-heat' && was !== 'paused-for-heat') hotSince = Date.now();
   was = state;
 }
 
@@ -160,5 +168,5 @@ async function main() {
   }
 }
 
-module.exports = { decide, heatOf, HOT_MAX, FAN_DEAD_MAX, STOP, COOL };
+module.exports = { decide, heatOf, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS };
 if (require.main === module) main();

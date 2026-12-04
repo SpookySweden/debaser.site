@@ -212,7 +212,10 @@ const put = (path, content) => {
   ok('heat: 94 °C with the fan at 0% stops every model, a lent one too', plan({ gpu: { temp: 94, fan: 0 }, lent: true }).state === 'paused-for-heat' && plan({ gpu: { temp: 94, fan: 0 } }).stop === 'all' && !plan({ gpu: { temp: 94, fan: 0 } }).serve);
   ok('heat: 83 °C (fan 40%) serves nothing and stops its own model', plan({ gpu: { temp: 83, fan: 40 } }).state === 'paused-for-heat' && plan({ gpu: { temp: 83, fan: 40 } }).stop === 'own' && !plan({ gpu: { temp: 83, fan: 40 } }).serve);
   ok('heat: 65 °C with the fan reading 0% serves nothing; 65 °C with the fan turning serves', !plan({ gpu: { temp: 65, fan: 0 } }).serve && plan({ gpu: { temp: 65, fan: 30 } }).serve);
-  ok('heat: once paused it serves again only at 75 °C or under (78 waits, 74 serves)', !plan({ gpu: { temp: 78, fan: 50 }, wasHot: true }).serve && plan({ gpu: { temp: 74, fan: 50 }, wasHot: true }).serve && plan({ gpu: { temp: 78, fan: 50 } }).serve);
+  // 2026-12-04, coordinator-1204 (it paused 13 times in 7 minutes at 75): it serves again only at 70 °C or under AND after
+  // at least 2 minutes paused.
+  ok('heat: once paused it serves again only at 70 °C or under, after 2 minutes paused (74 waits, 69 after 1 min waits, 69 after 2 min serves)', !plan({ gpu: { temp: 74, fan: 50 }, wasHot: true, pausedMs: 300_000 }).serve && !plan({ gpu: { temp: 69, fan: 50 }, wasHot: true, pausedMs: 60_000 }).serve && plan({ gpu: { temp: 69, fan: 50 }, wasHot: true, pausedMs: 120_000 }).serve && plan({ gpu: { temp: 78, fan: 50 } }).serve);
+  ok('heat: the pause says when it serves again', /70 °C or under/.test(plan({ gpu: { temp: 83, fan: 40 } }).why) && /2 min/.test(plan({ gpu: { temp: 83, fan: 40 } }).why));
   ok('heat: a card that cannot be read changes nothing; a game still wins', plan({ gpu: null }).serve && plan({ gpu: { temp: 95, fan: 0 }, league: true }).state === 'paused-for-game');
   const { cardTooHot } = await load('pc.mjs');
   ok('heat: cardTooHot reads the probe the same way', /94 °C/.test(cardTooHot({ gpuTemp: 94, gpuFan: 0 })) && /0%/.test(cardTooHot({ gpuTemp: 65, gpuFan: 0 })) && cardTooHot({ gpuTemp: 65, gpuFan: 30 }) === '' && cardTooHot({ gpuTemp: 70, gpuFan: null }) === '' && cardTooHot({}) === '' && cardTooHot(null) === '');
