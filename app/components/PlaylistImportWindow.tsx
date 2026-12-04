@@ -70,7 +70,11 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const draftRef = useRef<ImportDraft | null>(null);
-  draftRef.current = draft;
+  // Each new start (READ, RE-PICK, START OVER) begins a new round: a match answer from an older round is dropped.
+  const round = useRef(0);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
 
   const change = useCallback((edit: (current: ImportDraft) => ImportDraft) => {
     setDraft((current) => (current === null ? current : edit(current)));
@@ -93,13 +97,15 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   // asks first (below).
   const reopening = playlistId !== null ? (library.playlists.find((list) => list.id === playlistId) ?? null) : null;
   const askReplace = loaded && reopening !== null && draft !== null && draft.playlistId !== reopening.id;
+  if (loaded && reopening !== null && draft === null) {
+    // Adopted while rendering (React's way to set state from what a render finds), not in an effect. No new round: with
+    // no draft there is nothing in flight (START OVER began one already).
+    setDraft(draftFromPlaylist(reopening));
+  }
+  const adopted = loaded && reopening !== null && draft !== null && draft.playlistId === reopening.id;
   useEffect(() => {
-    if (!loaded || reopening === null) return;
-    if (draft === null || draft.playlistId === reopening.id) {
-      if (draft === null) setDraft(draftFromPlaylist(reopening));
-      settleImportPlaylist();
-    }
-  }, [loaded, reopening, draft]);
+    if (adopted) settleImportPlaylist();
+  }, [adopted]);
 
   // Kept in this browser half a second after each change.
   useEffect(() => {
@@ -115,11 +121,12 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   useEffect(() => {
     if (inFlight.current || waiting === 0 || draftRef.current === null) return;
     const batch = draftRef.current.sections.filter((one) => one.state === 'waiting').slice(0, 6);
+    const asked = round.current;
     inFlight.current = true;
-    let stopped = false;
     void askMatches(batch.map((one) => one.song), userId).then((answer) => {
       inFlight.current = false;
-      if (stopped) return;
+      // START OVER or a new import came first: this answer belongs to a draft that is gone.
+      if (round.current !== asked) return setWake((n) => n + 1);
       if ('refused' in answer) {
         if (answer.refused === 'busy') {
           window.setTimeout(() => setWake((n) => n + 1), BUSY_WAIT_MS);
@@ -137,13 +144,10 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
         }, current),
       );
     });
-    return () => {
-      // A section removed by START OVER must not have its answer written into the next draft.
-      stopped = draftRef.current === null;
-    };
   }, [waiting, wake, userId, change]);
 
   const startFrom = (next: ImportDraft) => {
+    round.current += 1;
     setProblem(null);
     setNotice(null);
     setDraft(next);
@@ -152,6 +156,7 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   const startOver = async () => {
     const playing = floatingState().entry?.id ?? '';
     if (playing.startsWith('import:')) closeFloating();
+    round.current += 1;
     setDraft(null);
     setProblem(null);
     await dropDraft(userId);
@@ -170,11 +175,14 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
     setSaving(true);
     setProblem(null);
     try {
-      await getMusicRepository().savePlaylist({ ownerId: userId, name, items });
+      const saved = await getMusicRepository().savePlaylist({ ownerId: userId, name, items });
       library.reload();
       await dropDraft(userId);
       setDraft(null);
-      setNotice(`SAVED: ${name.toUpperCase()}, ${items.length} SONG${items.length === 1 ? '' : 'S'}. IT IS ON YOUR PLAYLISTS SHELF, PRIVATE.`);
+      // A re-picked list keeps PUBLIC if it was; a re-picked list saved under a new name is a new list, the old one kept.
+      const before = current.playlistId !== null ? library.playlists.find((list) => list.id === current.playlistId) : undefined;
+      const kept = before !== undefined && before.id !== saved.id ? ` ${before.name.toUpperCase()} IS STILL THERE AS IT WAS.` : '';
+      setNotice(`SAVED: ${saved.name.toUpperCase()}, ${items.length} SONG${items.length === 1 ? '' : 'S'}. IT IS ON YOUR PLAYLISTS SHELF, ${saved.isPublic === true ? 'PUBLIC' : 'PRIVATE'}.${kept}`);
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : 'IT COULD NOT BE SAVED. TRY AGAIN.');
     } finally {
@@ -211,6 +219,7 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
             label="[ RE-PICK INSTEAD ]"
             question="[ YES, DROP THE OTHER IMPORT ]"
             onConfirm={() => {
+              round.current += 1;
               setDraft(draftFromPlaylist(reopening));
               settleImportPlaylist();
             }}

@@ -1,0 +1,312 @@
+/*
+ * IMPORT A PLAYLIST (SPEC-downloads-playlists.md part 3, card R1201-43, build 4) in a real browser on a LOCAL dev server
+ * running on MOCK data and mock sign-in. It touches no database and asks YouTube nothing: the account and its playlists
+ * are seeded into that browser's own storage, `/api/playlists/match` is answered by this script (the matcher itself is
+ * proved by `npm run checks -- --only check-playlist-import`), and any request off this computer fails or is cut.
+ * Not in `npm run checks`.
+ *
+ *   node scripts/drive-playlist-import.cjs --serve [--port 3372] [--headed]
+ *   node scripts/drive-playlist-import.cjs --base http://localhost:<port>   (a mock server already running)
+ *
+ *   a. the owner's PLAYLISTS shelf has [ IMPORT A PLAYLIST ]; it opens the window at FROM;
+ *   b. three pasted songs, READ: one section each, in order; the match route was asked once, with the reader's mock
+ *      sign-in; MATCHED 2 OF 3; the song nothing matched says so;
+ *   c. a section shows the best 3, MORE shows all 5 and FEWER folds them; PICK moves the pick; the search by hand fills
+ *      the empty section;
+ *   d. PLAY starts that version in the floating player (STOP in its place), and STOP ends it;
+ *   e. ▼ moves a song down; SKIP leaves one out (LEFT OUT in the head, the SAVE count drops); the name is changed;
+ *   f. the draft is kept: after a reload the window opens to the same name, order and picks;
+ *   g. a name already used is refused; SAVE PLAYLIST saves the included, picked songs in order: the shelf shows the new
+ *      playlist, PRIVATE, with [ RE-PICK ], and its songs are the picked versions;
+ *   h. RE-PICK opens it again with each song's saved version picked; START OVER asks first, then drops the draft;
+ *   i. at 390 wide with the window open, nothing scrolls sideways.
+ * Screenshots in Temp/browse/playlist-import/.
+ */
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const { spawn, execSync } = require('node:child_process');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const flag = (name) => args.includes(name);
+const PORT = Number(opt('--port', '3372'));
+const BASE = opt('--base', `http://localhost:${PORT}`).replace(/\/$/, '');
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) throw new Error('Local mock servers only.');
+const SERVE = flag('--serve');
+const SHOTS = join('Temp', 'browse', 'playlist-import');
+mkdirSync(SHOTS, { recursive: true });
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let passed = 0;
+const failed = [];
+const pageErrors = [];
+const pass = (what) => {
+  passed += 1;
+  console.log(`  ok  ${what}`);
+};
+
+const OWNER = { id: 'import-owner', name: 'IMPORT OWNER' };
+
+/** Runs in the page before anything else: the mock stores, filled once. */
+function seed({ owner }) {
+  if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
+  const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
+  window.localStorage.setItem('debaser.lost-account.never.v1', '1');
+  window.localStorage.setItem('debaser.tour.v2', 'skipped');
+  window.sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
+  if (window.localStorage.getItem('debaser.auth.mock.v1') === null) {
+    const user = { id: owner.id, email: `${owner.id}@debaser.site`, displayName: owner.name, createdAt: at(5000), salt: '', secretHash: '', hidden: true };
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: owner.id, bannedIds: [] }));
+  }
+  const profile = {
+    userId: owner.id,
+    displayName: owner.name,
+    bio: '',
+    visibility: { showTags: true, showProfileComments: true, showAvatarComments: true, showSongComments: true },
+    tags: [],
+    comments: [],
+    updatedAt: at(10),
+    privacySeen: true,
+  };
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile } }));
+  if (window.localStorage.getItem('debaser.audio.library.v1') === null) {
+    const item = { trackId: 'song:harbour-walk', addedAt: at(60), link: { url: `${window.location.origin}/drive-audio/harbour-walk.mp3`, kind: 'audio', title: 'Harbour Walk' } };
+    window.localStorage.setItem(
+      'debaser.audio.library.v1',
+      JSON.stringify({ [owner.id]: { likes: [], playlists: [{ id: `${owner.id}:late-night`, ownerId: owner.id, name: 'LATE NIGHT', createdAt: at(120), items: [item] }] } }),
+    );
+  }
+}
+
+/** The versions the stand-in match route answers, 11-character ids like YouTube's. */
+const id = (stem, n) => `${stem}${String(n)}`.padEnd(11, 'x').slice(0, 11);
+const version = (stem, n, title, channel, seconds, official = false) => ({
+  id: id(stem, n),
+  title,
+  channel,
+  durationSeconds: seconds,
+  score: 95 - n * 3,
+  official,
+  reasons: official ? ['OFFICIAL AUDIO', 'SAME LENGTH'] : ['TITLE MATCHES'],
+});
+const ANSWERS = {
+  'Pier Song': [1, 2, 3, 4, 5].map((n) => version('pierSong', n, `Pier Song (take ${n})`, n === 1 ? 'Harbour Band - Topic' : `Channel ${n}`, 200 + n, n === 1)),
+  'Early Light': [1, 2].map((n) => version('earlyLgt', n, `Early Light (version ${n})`, `Quiet Room ${n}`, 180 + n)),
+  'Nowhere Song': [],
+};
+const HAND = [version('handFind', 1, 'Nowhere Song (found by hand)', 'Somebody', 150)];
+const matchAsks = [];
+
+let offSite = 0;
+async function open(browser, viewport = { width: 1440, height: 900 }) {
+  const context = await browser.newContext({ viewport });
+  await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => {
+    offSite += 1;
+    return route.abort();
+  });
+  // The match route, answered here (registered last, so it is asked first).
+  await context.route('**/api/playlists/match', async (route) => {
+    const request = route.request();
+    const body = JSON.parse(request.postData() ?? '{}');
+    matchAsks.push({ who: request.headers()['x-debaser-mock-user'] ?? null, body });
+    if (typeof body.search === 'string') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ matches: HAND }) });
+    const results = (body.songs ?? []).map((song) => ({ matches: ANSWERS[song.title] ?? [] }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+  });
+  await context.addInitScript(seed, { owner: OWNER });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.setDefaultNavigationTimeout(180000);
+  return { context, page };
+}
+
+async function profile(page) {
+  await page.goto(`${BASE}/profile/${OWNER.id}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction((name) => document.body.innerText.includes(name), OWNER.name, { timeout: 180000 });
+  for (const words of ['NOT NOW', '[ KEEP THESE SETTINGS ]']) {
+    const key = page.getByText(words, { exact: false });
+    if (await key.count()) await key.first().click().catch(() => undefined);
+  }
+  await page.locator('[data-playlists-import]').waitFor({ timeout: 60000 });
+  await sleep(800);
+}
+
+const sectionTitles = (page) => page.locator('[data-import-section] [data-import-song-title]').allTextContents();
+const sectionOf = (page, title) => page.locator('[data-import-section]').filter({ has: page.locator('[data-import-song-title]', { hasText: title }) });
+
+async function run(browser) {
+  const { context, page } = await open(browser);
+  await profile(page);
+
+  // a. the key and the window.
+  await page.locator('[data-playlists-import]').click();
+  const window = page.locator('[data-dock-window="playlist-import"]');
+  await window.locator('[data-import-from]').waitFor({ timeout: 20000 });
+  await page.screenshot({ path: join(SHOTS, 'from-1440.png') });
+  pass('[ IMPORT A PLAYLIST ] on the owner\'s shelf opens the IMPORT window at FROM');
+
+  // b. paste, READ, sections.
+  await window.locator('[data-import-text]').fill('Harbour Band - Pier Song\nQuiet Room - Early Light (3:01)\nNobody - Nowhere Song');
+  await window.locator('[data-import-read]').click();
+  await window.locator('[data-import-draft]').waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0 && document.querySelectorAll('[data-import-section]').length === 3, null, { timeout: 20000 });
+  assert.deepEqual(await sectionTitles(page), ['Pier Song', 'Early Light', 'Nowhere Song'], 'one section a song, in order');
+  assert.equal(matchAsks.length, 1, `one batch asked for all three (${matchAsks.length})`);
+  assert.equal(matchAsks[0].who, OWNER.id, 'the match route was asked with the reader\'s sign-in');
+  assert.deepEqual(matchAsks[0].body.songs.map((song) => [song.title, song.artists.join('|')]), [['Pier Song', 'Harbour Band'], ['Early Light', 'Quiet Room'], ['Nowhere Song', 'Nobody']], 'the songs as read');
+  assert.equal(matchAsks[0].body.songs[1].durationSeconds, 181, 'a length in brackets is read');
+  const progressText = (await window.locator('[data-import-progress]').textContent()) ?? '';
+  assert.match(progressText, /MATCHED 2 OF 3/, `the head counts the matches: ${progressText}`);
+  assert.equal(await sectionOf(page, 'Nowhere Song').locator('[data-import-none]').count(), 1, 'the song nothing matched says so');
+  assert.equal(await sectionOf(page, 'Pier Song').getAttribute('data-import-state'), 'matched');
+  await page.screenshot({ path: join(SHOTS, 'sections-1440.png') });
+  pass(`three pasted songs make three sections in order, one batch asked with the sign-in; "${progressText.trim()}"; the empty one says NOTHING FOUND`);
+
+  // c. best 3, MORE, PICK, search by hand.
+  const pier = sectionOf(page, 'Pier Song');
+  assert.equal(await pier.locator('[data-import-match]').count(), 3, 'the best 3 shown');
+  assert.equal(await pier.locator('[data-import-match]').first().getAttribute('data-import-picked'), 'yes', 'the best is picked to start');
+  assert.match((await pier.locator('[data-import-match]').first().textContent()) ?? '', /YOUTUBE · OFFICIAL AUDIO · Harbour Band · 3:21/, 'source, channel without "- Topic", length');
+  await pier.locator('[data-import-more]').click();
+  assert.equal(await pier.locator('[data-import-match]').count(), 5, 'MORE shows all 5');
+  await pier.locator(`[data-import-match="${id('pierSong', 4)}"] [data-import-pick]`).click();
+  assert.equal(await pier.locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'PICK moves the pick');
+  assert.equal(await pier.locator('[data-import-picked="yes"]').count(), 1, 'one pick a song');
+  await pier.locator('[data-import-more]').click();
+  assert.equal(await pier.locator('[data-import-match]').count(), 3, 'FEWER folds them');
+  const nowhere = sectionOf(page, 'Nowhere Song');
+  await nowhere.locator('[data-import-search-open]').click();
+  await nowhere.locator('[data-import-search-words]').fill('nowhere song live');
+  await nowhere.locator('[data-import-search-go]').click();
+  await nowhere.locator(`[data-import-match="${id('handFind', 1)}"]`).waitFor({ timeout: 10000 });
+  assert.equal(matchAsks.at(-1).body.search, 'nowhere song live', 'the search by hand sends its words');
+  assert.equal(await nowhere.getAttribute('data-import-state'), 'matched');
+  pass('a section shows the best 3, MORE all 5 and FEWER folds; PICK moves the one pick; a search by hand fills the empty section');
+
+  // d. PLAY in the floating player.
+  const earlyFirst = sectionOf(page, 'Early Light').locator('[data-import-match]').first();
+  await earlyFirst.locator('[data-import-play]').click();
+  await earlyFirst.locator('[data-import-play="playing"]').waitFor({ timeout: 10000 });
+  const frame = await page.evaluate(() => [...document.querySelectorAll('iframe')].map((one) => one.getAttribute('src') ?? '').find((src) => src.includes('/embed/')) ?? '');
+  assert.ok(frame.includes(id('earlyLgt', 1)), `the floating player holds that version (${frame.slice(0, 80)})`);
+  await page.screenshot({ path: join(SHOTS, 'play-1440.png') });
+  await earlyFirst.locator('[data-import-play="playing"]').click();
+  await earlyFirst.locator('[data-import-play]:not([data-import-play="playing"])').waitFor({ timeout: 10000 });
+  pass('PLAY starts that version in the floating player, STOP in its place, and STOP ends it');
+
+  // e. move, skip, rename.
+  await sectionOf(page, 'Pier Song').locator('[data-import-down]').click();
+  assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song', 'Nowhere Song'], '▼ moves Pier Song down one');
+  await sectionOf(page, 'Nowhere Song').locator('[data-import-include]').click();
+  assert.equal(await sectionOf(page, 'Nowhere Song').getAttribute('data-import-included'), 'no', 'SKIP leaves it out');
+  assert.match((await window.locator('[data-import-progress]').textContent()) ?? '', /1 LEFT OUT/, 'the head says one is left out');
+  assert.match((await window.locator('[data-import-save]').textContent()) ?? '', /SAVE PLAYLIST \(2\)/, 'SAVE counts two');
+  await window.locator('[data-import-name]').fill('Harbour Picks');
+  await window.locator('[data-import-name]').blur();
+  pass('▼ moves a song down, SKIP leaves one out (1 LEFT OUT, SAVE PLAYLIST (2)), and the name changes');
+
+  // f. kept in this browser.
+  await sleep(1200);
+  await profile(page);
+  await page.locator('[data-playlists-import]').click();
+  await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  assert.equal(await window.locator('[data-import-name]').inputValue(), 'Harbour Picks', 'the name kept');
+  assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song', 'Nowhere Song'], 'the order kept');
+  assert.equal(await sectionOf(page, 'Pier Song').locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the pick kept');
+  assert.equal(await sectionOf(page, 'Nowhere Song').getAttribute('data-import-included'), 'no', 'the skip kept');
+  pass('after a reload the window opens to the same name, order, pick and skip (kept in this browser)');
+
+  // g. a used name refused, then SAVE.
+  await window.locator('[data-import-name]').fill('late night');
+  await window.locator('[data-import-name]').blur();
+  await window.locator('[data-import-save]').click();
+  assert.match((await window.locator('[data-import-problem]').textContent()) ?? '', /ALREADY HAVE A PLAYLIST CALLED LATE NIGHT/, 'a used name is refused');
+  await window.locator('[data-import-name]').fill('Harbour Picks');
+  await window.locator('[data-import-name]').blur();
+  await window.locator('[data-import-save]').click();
+  const saved = window.locator('[data-import-saved]');
+  await saved.waitFor({ timeout: 10000 });
+  assert.match((await saved.textContent()) ?? '', /SAVED: HARBOUR PICKS, 2 SONGS\. IT IS ON YOUR PLAYLISTS SHELF, PRIVATE\./, 'it says what it saved');
+  const shelf = page.locator('[data-profile-playlists]');
+  const made = shelf.locator('[data-playlist="Harbour Picks"]');
+  await made.waitFor({ timeout: 15000 });
+  assert.equal(await made.locator('[data-playlist-public]').getAttribute('data-playlist-public'), 'private', 'it starts PRIVATE');
+  assert.equal(await made.locator('[data-playlist-repick]').count(), 1, 'it has RE-PICK');
+  const stored = await page.evaluate((owner) => {
+    const all = JSON.parse(window.localStorage.getItem('debaser.audio.library.v1') ?? '{}');
+    return (all[owner]?.playlists ?? []).find((list) => list.name === 'Harbour Picks')?.items.map((item) => [item.trackId, item.from?.title ?? '']) ?? [];
+  }, OWNER.id);
+  assert.deepEqual(stored, [[`youtube:${id('earlyLgt', 1)}`, 'Early Light'], [`youtube:${id('pierSong', 4)}`, 'Pier Song']], `the saved songs are the picked versions, in order, the skipped one left out: ${JSON.stringify(stored)}`);
+  await made.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SHOTS, 'saved-1440.png') });
+  pass('a name already used is refused; SAVE PLAYLIST puts HARBOUR PICKS on the shelf, PRIVATE, with RE-PICK, holding the picked versions in order');
+
+  // h. RE-PICK, then START OVER.
+  await made.locator('[data-playlist-repick]').click();
+  await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song'], 'RE-PICK opens its songs');
+  assert.equal(await window.locator('[data-import-name]').inputValue(), 'Harbour Picks');
+  assert.equal(await sectionOf(page, 'Pier Song').locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the saved version is picked');
+  const startOver = window.locator('[data-import-start-over]');
+  await startOver.click();
+  assert.match((await startOver.textContent()) ?? '', /YES, DROP THIS IMPORT/, 'START OVER asks first');
+  assert.equal(await window.locator('[data-import-draft]').count(), 1, 'nothing dropped on the first press');
+  await startOver.click();
+  await window.locator('[data-import-from]').waitFor({ timeout: 10000 });
+  assert.equal(await made.count(), 1, 'the saved playlist is untouched');
+  pass('RE-PICK opens the playlist with its saved versions picked; START OVER asks first, then drops only the draft');
+  await context.close();
+
+  // i. phone width.
+  const phone = await open(browser, { width: 390, height: 844 });
+  await profile(phone.page);
+  await phone.page.locator('[data-playlists-import]').click();
+  await phone.page.locator('[data-import-from]').waitFor({ timeout: 20000 });
+  const wide = await phone.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await phone.page.screenshot({ path: join(SHOTS, 'from-390.png') });
+  assert.ok(wide <= 1, `no sideways scroll at 390 wide (${wide}px over)`);
+  pass('at 390 wide with the window open, nothing scrolls sideways');
+  await phone.context.close();
+}
+
+(async () => {
+  let server = null;
+  let browser = null;
+  try {
+    if (SERVE) {
+      const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+      for (const name of 'AQUARIUM BEATBOX BOOKS COMMS DOCS FORUM GAMES HISTORY LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) {
+        env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
+      }
+      server = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '-p', String(PORT)], { env, stdio: 'ignore' });
+      let status = 0;
+      for (let i = 0; i < 120 && status !== 200; i += 1) {
+        status = await new Promise((resolve) => {
+          http.get(`${BASE}/forum`, { timeout: 180000 }, (res) => (res.resume(), resolve(res.statusCode))).on('error', () => resolve(0));
+        });
+        if (status !== 200) await sleep(2000);
+      }
+      assert.equal(status, 200, 'the dev server answers');
+    }
+    browser = await chromium.launch({ executablePath: findChrome(), headless: !flag('--headed'), args: ['--no-first-run', '--mute-audio'] });
+    await run(browser);
+  } catch (error) {
+    failed.push(String(error.message ?? error).split('\n')[0]);
+    console.log(`  STOPPED ${String(error.stack ?? error).slice(0, 1200)}`);
+  } finally {
+    if (browser !== null) await browser.close();
+    if (server !== null) {
+      try {
+        execSync(`taskkill /PID ${server.pid} /T /F`, { stdio: 'ignore' });
+      } catch {}
+    }
+  }
+  for (const line of pageErrors.slice(0, 8)) console.log(`  page error: ${line}`);
+  console.log(`\n${passed} passed, ${failed.length} failed (${offSite} requests off this computer cut). Screenshots in ${SHOTS}`);
+  for (const what of failed) console.log(`  failed: ${what}`);
+  process.exitCode = failed.length === 0 && pageErrors.length === 0 ? 0 : 1;
+})();
