@@ -323,9 +323,10 @@ async function waitForServer() {
     let reportGone = false;
     try {
       await page.locator('[data-phone-thread] button', { hasText: '[ REPORT ]' }).first().click({ timeout: 30000 });
-      reportSheet = await page.locator('.phone-sheet [data-phone-report-later]').waitFor({ timeout: 10000 }).then(() => true, () => false);
+      // Step 8d: the sheet holds the real REPORT form (signed in) or SIGN IN TO REPORT. (signed out); either way the sheet itself.
+      reportSheet = await page.locator('.phone-sheet').filter({ hasText: 'REPORT' }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
       await page.goBack();
-      reportGone = await page.locator('[data-phone-report-later]').waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false);
+      reportGone = await page.locator('.phone-sheet').waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false);
     } catch (error) {
       console.log(`      report: ${error.message.split('\n')[0]}`);
     }

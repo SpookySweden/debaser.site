@@ -21,7 +21,7 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   HOME (OPEN THE DESKTOP SITE, through the switch so the choice is kept). The way back into an account lost on 6 November
   is a key on `/m/account` to the desktop's LOG IN page (its window is not drawn for the phone yet).
 - **Not on the phone yet** (accepted until their steps): COMMS's pop-up for a new message (the bell still counts it,
-  step 8), REPORT and REPORTS (step 8), the desktop stream room (step 6), the first-visit tour (step 9).
+  step 8), the desktop stream room (step 6), the first-visit tour (step 9).
 - **The shell** (`PhoneShell.tsx`): the top line (DEBASER, the bell count, DESKTOP, who is signed in), the screen, and the foot
   fixed to the bottom: the mini-player over the thumb bar. The foot steps aside while the keyboard is up (`data-typing`).
 - **HOME** (`PhoneHome.tsx`): one tile per destination (`app/lib/phone/destinations.ts`): the modules the reader ticked
@@ -116,7 +116,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 3 | COMMS | 8 | `/m/comms` and the comms line (step 8c) | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
 | 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER wait for PEOPLE (step 9) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
 | 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
-| 6 | Moderation | 8 | REPORT: a sheet saying where to report from (step 8a; the form is 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
+| 6 | Moderation | 8 | REPORT and REPORT / BLOCK as a sheet, `/m/reports` for moderators (step 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
 | 8 | MY MUSIC, library, FILES audio | 5 | `/m/music`: MY MUSIC and FILES AUDIO tabs (step 5); uploading stays on the desktop | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
 | 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | 5 | `/m/music` tabs; QUEUE reorders by handles (step 5) | `QueueWindow.tsx`, `QueueHalf`, `QueuePlaylists` |
@@ -308,7 +308,7 @@ router) and tests what it draws, including that every key carries its words for 
   left alone (its desktop page opens). `Temp/check-phone-href.cjs` holds the table.
 - **The window bridge** (`PhoneWindowBridge.tsx`, in the phone shell only): the desktop's windows are not drawn on /m,
   so a slot a card sets there (REPORT) would wait for nobody. The bridge reads it and answers the phone's way: REPORT
-  opens a phone sheet that says where to report from for now (the form itself is step 8d).
+  opens a phone sheet holding the desktop's own form (step 8d, below).
 - **The forward:** `/forum` plain, `?view=feed`, `?tags=`/`?match=`, and `?sort=hot|new|top` with `?t=` go to `/m/forum`
   on a phone; a shared `/forum#thread-x` keeps its `#` across the 307 and opens the post. Every window word (`music`,
   `search`, `arcade`, `letter`, `reports`...), the other tabs and the other sorts stay on the desktop board.
@@ -360,6 +360,20 @@ router) and tests what it draws, including that every key carries its words for 
   does not forward `?letter=` (a phone opening a shared letter link to a desktop page gets the desktop letter window
   over that page) until the page under it has a phone screen. Carrying a letter onto a person (the desktop's drag) has
   no phone form: SEND TO does the same.
+
+## REPORT and REPORTS (step 8d, the sheet and `/m/reports`)
+- **REPORT** (in `PhoneWindowBridge.tsx`): a card's REPORT (a post, a reply, a message, a person) opens a phone sheet
+  holding the desktop report window's own form, `ReportForm` (and `BlockPart` for REPORT / BLOCK), exported from
+  `ReportWindow.tsx` with the window itself unchanged (the coordinator's ASK 4): the reasons, a line of detail, SEND
+  REPORT, then REPORT SENT; BLOCK where the desktop offers it. A fresh form for each person or line, as the window does.
+  Signed out, the sheet says SIGN IN TO REPORT. CLOSE or BACK shuts it.
+- **REPORTS** (`PhoneReports.tsx`, `/m/reports`): the moderators' window's own insides, `ReportsBody` (exported from
+  `ReportsWindow.tsx`, the window unchanged): OPEN, DONE, LOG and MODERATORS, each report with HIDE, BAN, UNBAN and
+  DISMISS, full width. Anyone else sees REPORTS IS FOR MODERATORS. (the desktop draws nothing for them).
+- **The ways in**: the bell's report alert and any link naming `?reports=1` on a desktop page goes to `/m/reports`
+  (`phoneHref`, pages only); REPORTS opened by a desktop part inside the phone mounts goes there through the window
+  bridge. Every key in both is a thumb's height (`phone.css`). The proxy does not forward `?reports=` (a phone that
+  opens such an address on a desktop page gets the desktop window), as for letters.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -508,5 +522,13 @@ whenever the art registry should list them.
   `drive-new-letter.cjs` 5/5 and `drive-letter-drag.cjs --mock` 26/26 (that drive still typed into the profile's old
   open name field, gone since the NEW LETTER window of 2026-11-15; it now presses the key first). `check-phone-href`
   and `check-phone-parity` green.
+- REPORT and REPORTS (step 8d, 2026-12-04): `scripts/drive-phone-reports.cjs` 6/6 on a mock dev server (the gaming PC):
+  [ REPORT ] on a post opens the sheet with the desktop's form (the person, the reasons, SEND REPORT) inside 390 and
+  360, REPORT SENT stores the report, [ CLOSE ] leaves no dead BACK step; somebody who is not a moderator is told so on
+  `/m/reports`; the house account reaches it from a `?reports=1` link without a page load, sees the report, DISMISSes
+  it, and DONE and LOG show it; keys and names 44 px, no sideways scroll, no desktop window. Red with the `?reports`
+  rule out of phone-href.ts and the form out of the sheet: 1/6 (steps 1, 2, 4, 5 and 6 fail). The desktop's
+  `drive-moderation.cjs` 22 passed and `drive-phone-forum.cjs` 9/9 (its REPORT step now waits for the real sheet) on
+  the same server. `check-phone-href` and `check-phone-parity` green.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

@@ -268,7 +268,7 @@ function Moderators({ names, accounts, me, owner }: { names: Names; accounts: Ac
   );
 }
 
-function ReportsBody({ me, owner }: { me: string; owner: boolean }) {
+export function ReportsBody({ me, owner }: { me: string; owner: boolean }) {
   const [tab, setTab] = useState<Tab>('open');
   const [reports, setReports] = useState<ModerationReport[]>([]);
   const [log, setLog] = useState<ModerationLogEntry[]>([]);

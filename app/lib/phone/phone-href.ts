@@ -23,6 +23,9 @@ export function phoneLetterHref(letterId: string): string {
   return `${PHONE_ROOT}/letters/${encodeURIComponent(letterId)}`;
 }
 
+/** REPORTS on the phone (step 8d): the moderators' list, where `?reports=1` (the bell's report alert) lands. */
+export const PHONE_REPORTS_HREF = `${PHONE_ROOT}/reports`;
+
 /** A page's address, not `/api/...`, a build file (`/_next/...`) or a file with an extension (`/assets/x.png`). */
 function isPageAddress(pathname: string): boolean {
   return !pathname.startsWith('/api/') && !pathname.startsWith('/_next/') && !/\.[A-Za-z0-9]+$/.test(pathname);
@@ -64,6 +67,8 @@ export function phoneHref(href: string, base: string): string | null {
   // to carry the word keeps its own job.
   const letter = isPageAddress(pathname) ? letterIdFromSearch(search) : null;
   if (letter !== null) return phoneLetterHref(letter);
+  // REPORTS (step 8d): `?reports` opens the moderators' window over any desktop page (`ReportsAddress`); here its screen.
+  if (isPageAddress(pathname) && new URLSearchParams(search).has('reports')) return PHONE_REPORTS_HREF;
 
   if (pathname === '/forum') {
     // One post, one reply, one tag: the board's own anchors (app/lib/forum/anchors.ts), whatever the query says.

@@ -21,7 +21,7 @@ import { explain } from '../lib/ui/explain';
  * a line (a post, a reply, a comment, a chat line, a message), it carries that line: the database copies it itself, and only when
  * the reporter could read it. Moderators see it in REPORTS; nobody tells the person who reported them.
  */
-function ReportForm({ target, me }: { target: ReportTarget; me: string }) {
+export function ReportForm({ target, me }: { target: ReportTarget; me: string }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState(target.note ?? '');
   const [busy, setBusy] = useState(false);
@@ -107,7 +107,7 @@ function ReportForm({ target, me }: { target: ReportTarget; me: string }) {
  * disappears for you, they can't message you, comment on your profile or join your room, and they are never told. Once blocked,
  * their profile behind becomes YOU BLOCKED THIS PERSON and this part offers UNBLOCK.
  */
-function BlockPart({ target }: { target: ReportTarget }) {
+export function BlockPart({ target }: { target: ReportTarget }) {
   const { isBlocked, block, unblock } = useModeration();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);

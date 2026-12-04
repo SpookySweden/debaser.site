@@ -113,6 +113,15 @@
   min-height: var(--spacing-tap);
 }
 
+/* REPORT in the sheet and REPORTS on its screen (step 8d): the reasons, SEND REPORT, CLOSE, BLOCK, the tabs and each
+   report's keys and the names in it (each a link to that person), a thumb's height. */
+.phone-report button,
+.phone-reports :is(a[href], button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* DESKTOP (R1201-18): a small word key, as wide as its word, before who is signed in. */
 .phone-top-desktop {
   display: inline-flex;

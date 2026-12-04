@@ -5,9 +5,20 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { closeDesk, DESK_HREF, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
 import { arcadeHref, arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
 import { closeLetter, letterWindowState, subscribeToLetterWindow } from '../../lib/letters/letter-window';
-import { phoneLetterHref } from '../../lib/phone/phone-href';
-import { closeReport, reportWindowServerState, reportWindowState, subscribeToReportWindow } from '../../lib/moderation/moderation-windows';
+import { PHONE_REPORTS_HREF, phoneLetterHref } from '../../lib/phone/phone-href';
+import {
+  closeReport,
+  closeReports,
+  reportsWindowServerState,
+  reportsWindowState,
+  reportWindowServerState,
+  reportWindowState,
+  subscribeToReportsWindow,
+  subscribeToReportWindow,
+} from '../../lib/moderation/moderation-windows';
 import { closeSearch, searchWindowServerState, searchWindowState, subscribeToSearchWindow } from '../../lib/search/site-search';
+import { useAuth } from '../AuthProvider';
+import { BlockPart, ReportForm } from '../ReportWindow';
 import PhoneSheet, { usePhoneSheet } from './PhoneSheet';
 
 /**
@@ -17,9 +28,11 @@ import PhoneSheet, { usePhoneSheet } from './PhoneSheet';
  * wait for nobody; this reads the same slots, inside the phone shell only, and answers them the phone's way. A slot set
  * on the desktop is never touched: this is never mounted there.
  *
- * REPORT: the phone's own sheet with the report form is step 8d; until then the sheet says where to report from.
+ * REPORT (step 8d): the desktop window's own form (`ReportForm`, with `BlockPart` under it when opened as REPORT / BLOCK)
+ * in the phone's sheet; REPORT SENT's [ CLOSE ] clears the slot, which shuts the sheet and takes its history step back.
  */
 export default function PhoneWindowBridge() {
+  const { user } = useAuth();
   const report = useSyncExternalStore(subscribeToReportWindow, reportWindowState, reportWindowServerState);
   const open = report.target !== null;
   const close = usePhoneSheet(open, closeReport);
@@ -40,17 +53,24 @@ export default function PhoneWindowBridge() {
   const desk = useSyncExternalStore(subscribeToDeskWindow, deskWindowState, deskWindowServerState);
   // A LETTER (step 8c): its own phone screen, `/m/letters/<id>` (a letter opened from HISTORY on MY MUSIC, say).
   const letter = useSyncExternalStore(subscribeToLetterWindow, letterWindowState, letterWindowState);
-  const seen = useRef<{ search: boolean; arcade: boolean; desk: boolean; letter: string | null } | null>(null);
+  // REPORTS (step 8d): the moderators' list on its own phone screen, `/m/reports`.
+  const reports = useSyncExternalStore(subscribeToReportsWindow, reportsWindowState, reportsWindowServerState);
+  const seen = useRef<{ search: boolean; arcade: boolean; desk: boolean; letter: string | null; reports: boolean } | null>(null);
   useEffect(() => {
     const before = seen.current;
     const letterId = letter.open ? letter.letterId : null;
-    seen.current = { search: search.open, arcade: arcade.open, desk: desk.open, letter: letterId };
+    seen.current = { search: search.open, arcade: arcade.open, desk: desk.open, letter: letterId, reports: reports.open };
     if (before === null) {
       if (search.open) closeSearch();
       if (arcade.open) closeArcade();
       if (desk.open) closeDesk();
       if (letter.open) closeLetter();
+      if (reports.open) closeReports();
       return;
+    }
+    if (reports.open && !before.reports) {
+      closeReports();
+      router.push(PHONE_REPORTS_HREF);
     }
     if (letterId !== null && letterId !== before.letter) {
       closeLetter();
@@ -69,15 +89,21 @@ export default function PhoneWindowBridge() {
       closeDesk();
       window.location.assign(DESK_HREF);
     }
-  }, [search, arcade, desk, letter, router]);
+  }, [search, arcade, desk, letter, reports, router]);
 
   if (!open || report.target === null) return null;
   return (
-    <PhoneSheet label="REPORT" onClose={() => close()}>
-      <div className="phone-card-title">REPORT {report.target.name}</div>
-      <p className="phone-card-words" data-phone-report-later>
-        REPORTING FROM THE PHONE IS COMING NEXT. FOR NOW, PRESS DESKTOP AT THE TOP AND REPORT IT FROM THE SAME POST THERE.
-      </p>
+    <PhoneSheet label={report.target.block === true ? 'REPORT / BLOCK' : 'REPORT'} onClose={() => close()}>
+      <div className="phone-card-title">{report.target.block === true ? 'REPORT / BLOCK' : 'REPORT'}</div>
+      {user === null ? (
+        <p className="phone-card-words">SIGN IN TO REPORT.</p>
+      ) : (
+        <div className="phone-report" data-phone-report>
+          {/* A new form for each person or line, as the desktop window does, so nothing typed for one carries over. */}
+          <ReportForm key={`${report.target.accountId}:${report.target.context?.id ?? ''}`} target={report.target} me={user.id} />
+          {report.target.block === true ? <BlockPart key={report.target.accountId} target={report.target} /> : null}
+        </div>
+      )}
     </PhoneSheet>
   );
 }
