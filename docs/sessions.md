@@ -297,7 +297,12 @@ same scrub (lane fe3011ca, 2026-12-04; the file as it was: `remote-lane.before-m
 127cadcb) a drive's own helpers (`require('./x')`) no longer keep it on SERVER by themselves: each must be in git and pass the
 drive's rules, three deep, and the reason names the helper that fails. `./marionette.cjs` (it starts Firefox found on the
 machine) always keeps a drive on SERVER, except `drive-downloads --no-firefox`, which skips the Firefox steps (the
-coordinator's call: no starting Luke's own Firefox on his PC); the file as it was: `remote-lane.before-helpers.cjs`. A step the lane cannot move says why in its first lines
+coordinator's call: no starting Luke's own Firefox on his PC); the file as it was: `remote-lane.before-helpers.cjs`. The host's own site build (`G:\DEBASER-HOST\self-update.cjs`, group
+HOSTING-UPDATE) goes through heavy-step since heavy-step 5c489b62 (2026-12-04): it takes SERVER's turn or second lane, but
+waits for them at most 5 minutes (`--wait-max 5`, honoured for HOSTING-UPDATE only), then builds beside them (ledger
+machine `SERVER-beside`), so a deploy is never half an hour late; before, it named a folder that does not exist on SERVER
+and skipped the turn unseen (the files as they were: `heavy-step.before-waitmax.cjs`,
+`G:\DEBASER-HOST\self-update.cjs.before-heavy`). A step the lane cannot move says why in its first lines
 ("remote lane: running on SERVER (...)"); a step that started before a lane change keeps the old rules, so ask again.
 `node <notes>\pc-slots.cjs` (beside heavy-step.cjs) shows every worker's slots, memory, League and the clean clone,
 read only. When a speed-measuring (`--alone`) step is refused because jobs run, the worker starts no new job until it

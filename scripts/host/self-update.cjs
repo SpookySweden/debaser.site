@@ -1,12 +1,19 @@
 /*
  * The PC-hosted site follows main by itself (SPEC-self-hosting.md, Stage 5; Luke: "PC rebuilds itself").
  *
- * Run every 5 minutes by the scheduled task "DebaserUpdate" (hidden). Two copies of the site live on G:
+ * Run every 5 hours by the scheduled task "DebaserUpdate" (hidden), and at once when asked (scripts/deploy-status.cjs runs
+ * the task when a pushed commit isn't live yet). Two copies of the site live on G:
  * (G:\DEBASER-HOST\site and G:\DEBASER-HOST\site-b). services.json says which one "site" serves from. When origin/main has
- * a commit the served copy doesn't, this builds it in the OTHER copy (through heavy-step.cjs when it is there, so it takes
- * its turn with the sessions' builds), then points services.json at that copy and stops the running site; keep-running.cjs
- * starts it again from the new copy within seconds. A failed build changes nothing, is written to logs\update.log, and is
- * not retried until a newer commit arrives. One run at a time (update.lock).
+ * a commit the served copy doesn't, this builds it in the OTHER copy, then points services.json at that copy and stops the
+ * running site; keep-running.cjs starts it again from the new copy within seconds. A failed build changes nothing, is
+ * written to logs\update.log, and is not retried until a newer commit arrives. One run at a time (update.lock): a run
+ * asked while another builds is skipped, with a line in the log, and deploy-status asks again when the lock has gone.
+ *
+ * The build goes through the sessions' heavy-step.cjs (HEAVY below), so it takes SERVER's turn or second lane with their
+ * builds and drives, but waits for them at most 5 minutes (--wait-max 5), then builds beside them: a deploy is never half an
+ * hour late behind a claimed drive (coordinator-1204, 2026-12-04). When HEAVY is missing, or is an older heavy-step that
+ * does not know --wait-max, it builds at once, as before 2026-12-04, and says so in the log. (Until 2026-12-04 HEAVY named a
+ * folder of a user that does not exist on SERVER, so every build skipped the turn without a word.)
  *
  * After a switch it asks the new site for DISCOVER's packed map once (R1130-54, Luke 2026-12-02: "Yes, add it"), so the first reader
  * does not wait for it. That never fails or delays an update: it runs after the lock is let go, and every problem is only a line in the log.
@@ -29,7 +36,9 @@ const SETTINGS = join(HOST, 'site.env');
 const LOG = join(HOST, 'logs', 'update.log');
 const STATUS = join(HOST, 'logs', 'update-status.json');
 const LOCK = join(HOST, 'update.lock');
-const HEAVY = 'C:\\Users\\luke keating\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\side-session-notes\\local_27370d78-4644-44af-a1d7-9888cfb5e583\\heavy-step.cjs';
+// The lane folder every session's brief names (docs/sessions.md); a real folder, not under the Claude app's Packages box.
+const HEAVY = 'C:\\Users\\lukek\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\side-session-notes\\local_4199eda8-86da-45a4-a7de-3c7b0c1c4383\\heavy-step.cjs';
+const WAIT_MAX_MIN = '5';
 const REPO = 'https://github.com/SpookySweden/debaser.site.git';
 const NPM = join(require('node:path').dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 const force = process.argv.includes('--force');
@@ -47,7 +56,13 @@ function run(cwd, command, args, env) {
 function main() {
   let switched = false;
   // One run at a time; a lock older than 40 minutes is a run that died.
-  if (existsSync(LOCK) && Date.now() - statSync(LOCK).mtimeMs < 40 * 60 * 1000) return;
+  let lockAge = null;
+  try { lockAge = Date.now() - statSync(LOCK).mtimeMs; } catch { /* no lock */ }
+  if (lockAge !== null && lockAge < 40 * 60 * 1000) {
+    let holder = '?';
+    try { holder = readFileSync(LOCK, 'utf8').trim() || '?'; } catch { /* gone just now */ }
+    return log(`asked while a build runs (update.lock, pid ${holder}, ${Math.round(lockAge / 60000)} min old): skipped; that build finishes first`);
+  }
   writeFileSync(LOCK, String(process.pid));
   try {
     const services = readJson(SERVICES, []);
@@ -82,8 +97,14 @@ function main() {
 
     copyFileSync(SETTINGS, join(other, '.env.production.local'));
     const env = { DEBASER_BUILD_COMMIT: target, DEBASER_HOST: 'pc', NEXT_TELEMETRY_DISABLED: '1' };
-    const build = existsSync(HEAVY)
-      ? run(other, process.execPath, [HEAVY, 'HOSTING-UPDATE', '--', process.execPath, NPM, 'run', 'build'], env)
+    // Through heavy-step only when it knows --wait-max (an older one refuses the flag, exit 2, which would read as a failed
+    // build); otherwise at once, as before, said in the log so a bypass is never silent again.
+    let knowsWaitMax = false;
+    try { knowsWaitMax = readFileSync(HEAVY, 'utf8').includes("'--wait-max'"); } catch { /* not there */ }
+    if (!existsSync(HEAVY)) log(`HEAVY not found at ${HEAVY}: built at once`);
+    else if (!knowsWaitMax) log(`HEAVY at ${HEAVY} does not know --wait-max: built at once`);
+    const build = knowsWaitMax
+      ? run(other, process.execPath, [HEAVY, 'HOSTING-UPDATE', '--wait-max', WAIT_MAX_MIN, '--', process.execPath, NPM, 'run', 'build'], env)
       : run(other, process.execPath, [NPM, 'run', 'build'], env);
     if (!build) {
       writeFileSync(STATUS, JSON.stringify({ failed: target, at: new Date().toISOString(), serving: current }, null, 1));
