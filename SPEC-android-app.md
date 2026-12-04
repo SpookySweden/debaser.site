@@ -116,16 +116,16 @@ The 43 features of the scout's inventory (`I:\DEBASER\sessions\scouts\R1130-71-i
 mirror for each: docs/phone.md, "The 43 features"). ON THE PHONE: a phone screen draws it. NEXT: the step that draws it.
 DESKTOP PAGE FOR NOW: a phone opens the desktop page (a HOME tile with a DESKTOP tag), never a dead end.
 NEEDS LUKE: it waits on something only he can decide (the reason; also on FOR LUKE AT THE END).
-Last updated 2026-12-01 (R1201-18).
+Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 
 | # | Feature | Status |
 |---|---|---|
-| 1 | Forum board, threads, comments, tags | `/m/forum` (the FEED), `/m/thread/<id>`, + NEW POST as a sheet (step 8a); GALLERY, STREAMS, ACTIVITY desktop for now |
-| 2 | SEARCH | desktop page for now; step 8 |
-| 3 | COMMS | desktop page for now; step 8 |
-| 4 | Letters | desktop page for now; step 8 |
-| 5 | Notifications and presence | on the phone: the bell's count. Phone pings: NEEDS LUKE (a new database table, D3) |
-| 6 | Moderation | desktop page for now; step 8 |
+| 1 | Forum board, threads, comments, tags | ON THE PHONE (step 8a): `/m/forum` (the FEED), `/m/thread/<id>`, + NEW POST as a sheet; GALLERY, STREAMS, ACTIVITY desktop for now |
+| 2 | SEARCH | ON THE PHONE (step 8b): `/m/search`, the desktop SEARCH body |
+| 3 | COMMS | ON THE PHONE (step 8c): `/m/comms` and the comms line |
+| 4 | Letters | ON THE PHONE (step 8c, 9a): `/m/letters/<id>`; a profile's letter list and NEW LETTER |
+| 5 | Notifications and presence | ON THE PHONE (step 8b): the bell, a link to `/m/notifications`. Phone pings: Luke chose "Site's own web pings" (Q9, 2026-12-04); the plan (one new table) waits on his OK |
+| 6 | Moderation | ON THE PHONE (step 8d): REPORT and REPORT / BLOCK as a sheet, `/m/reports` for moderators |
 | 7 | Player bar, the one audio element | DONE (step 5): the mini-player, and NOW PLAYING on `/m/music` (scrub, back, play/pause, skip, LOOP, the heart, UP NEXT) |
 | 8 | MY MUSIC, library, FILES audio | DONE (step 5): the MY MUSIC and FILES AUDIO tabs; uploading stays on the desktop (R8) |
 | 9 | QUEUE, PLAYLISTS, RADI-OH, HISTORY | DONE (step 5): tabs of `/m/music`; QUEUE reorders by handles, ▲ ▼ and ×. HISTORY's PLAY on a video goes to your room's phone address (step 6, `onRoom`) |
@@ -141,9 +141,9 @@ Last updated 2026-12-01 (R1201-18).
 | 19 | DOCS and lore | desktop page for now; step 10 |
 | 20 | Projects, concepts, notes, links | desktop page for now; step 10 |
 | 21 | COMIC reader (the studio stays desktop) | desktop page for now; step 10 |
-| 22 | Profile and customiser | desktop page for now; step 9 |
-| 23 | Character workbench | desktop page for now; step 9 |
-| 24 | USERS | desktop page for now; step 9 |
+| 22 | Profile and customiser | ON THE PHONE (step 9a, 9b): `/m/profile/<id>`; EDIT PROFILE with PROFILE and PRIVACY; no CHAR on the phone, a line says it is built on the desktop |
+| 23 | Character workbench | LATER: Luke, Q10 (2026-12-04): "Full sideways editor, later" (a backlog card, after the rest of the phone layout) |
+| 24 | USERS | ON THE PHONE (step 9a): `/m/users`, the desktop's own directory |
 | 25 | Companion, CAT cursor | left out on the phone on purpose: no pointer to follow (default, Luke may change) |
 | 26 | Arcade | desktop page for now; step 11 |
 | 27 | YOUR DESK | desktop page for now; step 11 |
@@ -151,13 +151,13 @@ Last updated 2026-12-01 (R1201-18).
 | 29 | ANIMATE | desktop page for now; step 11 |
 | 30 | BROWSER | desktop page for now (D4: Android Chrome has no extensions); a scoped phone version NEEDS LUKE |
 | 31 | LEAGUEBOT | desktop page for now; step 11 |
-| 32 | PREFERENCES, themes | on the phone: SETTINGS (theme); LAYOUT row R1201-18; the rest step 9 |
+| 32 | PREFERENCES, themes | ON THE PHONE (step 9b): SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there |
 | 33 | Backgrounds | off on the phone, flat paper (default, Luke may change) |
 | 34 | MODULOS | ON THE PHONE: HOME follows the ticks |
 | 35 | Shell chrome | ON THE PHONE: the phone shell |
-| 36 | Account, sign-in | ON THE PHONE: sign in, new account, Google, sign out; profile and security on the desktop page (one visit). Google on a real phone: NEEDS LUKE's own try |
-| 37 | Privacy | ON THE PHONE: the PRIVACY first look |
-| 38 | First visit tour, EXPLAIN | step 9 |
+| 36 | Account, sign-in | ON THE PHONE: sign in, new account, Google, sign out, YOUR PROFILE and PRIVACY (step 9b); lost account via the desktop page. Google on a real phone: NEEDS LUKE's own try |
+| 37 | Privacy | ON THE PHONE: the PRIVACY first look; PRIVACY on `/m/account` and EDIT PROFILE (step 9b) |
+| 38 | First visit tour, EXPLAIN | ON THE PHONE (step 9c): the first-visit welcome, three screens with SKIP; EXPLAIN is desktop-only (its words ride on every phone key) |
 | 39 | OPS desk | desktop only (an admin desk) |
 | 40 | Specimen page | desktop only (a design page) |
 | 41 | Installable app / install file | step 7: NEEDS LUKE (downloads, a signing key). STOP before it |

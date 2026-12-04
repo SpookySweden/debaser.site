@@ -1,0 +1,386 @@
+/*
+ * READING AND MAKING on the phone (SPEC-android-app.md, step 10; android-step10-plan.md), against a LOCAL mock dev server only:
+ *   node scripts/drive-phone-reading.cjs --serve [--port 3379] [--also scripts/drive-phone-people.cjs]
+ *   node scripts/drive-phone-reading.cjs --base http://localhost:3379
+ * `--also`: after its own steps, runs those drives against the same mock server (each with `--base <it>`). Never point it at
+ * the live site: every request to another host is stopped.
+ *
+ * Seeded in this browser: DRIVE B and DRIVE C (each has seen the phone's PRIVACY first look), signed in as C. Steps (10a):
+ *   1. The forward: a phone asking for /recommendations (and ?open=x), /projects, /projects/debaser, /concepts, /notes and
+ *      /links is sent (307) to the same address under /m; a computer is not; a window's word (`?music=1`) stays.
+ *   2. PROJECTS: /m/projects lists THE PROJECTS; a tap on the project's row opens /m/projects/debaser without loading a
+ *      page, its shelves listed; both wholly on the screen, no sideways scroll at 390 and 360.
+ *   3. The shelves: the NOTES tile opens /m/notes (no page load) and a note opens under its title; the LINKS chip opens
+ *      /m/links (no page load); its FORUM link opens /m/forum (no page load). No sideways scroll on either.
+ *   4. CONCEPTS: /m/concepts shows the SHEET INDEX and REQUESTS; no sideways scroll at 390 and 360.
+ *   5. RECOMMENDATIONS: /m/recommendations shows PUBLIC, FOR YOU and SENT and MAKE A RECOMMENDATION, which opens its pop-up
+ *      wholly on the screen at 390 and 360; no sideways scroll.
+ *   6. HOME: the PROJECTS and RECOMMENDATIONS tiles open their phone screens (no DESKTOP tag).
+ *   7. Keys 44 px on every screen above, no desktop window on /m, no page errors.
+ *   8. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
+ *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
+ *      byte for byte with the code before the change.
+ */
+const { chromium } = require('playwright-core');
+const { spawn, spawnSync, execSync } = require('node:child_process');
+const { mkdirSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const PORT = opt('--port', '3379');
+const BASE = opt('--base', `http://localhost:${PORT}`).replace(/\/$/, '');
+const SERVE = args.includes('--serve');
+const ALSO = opt('--also', '').split(',').filter(Boolean);
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
+  console.error('drive-phone-reading: local dev servers only');
+  process.exit(2);
+}
+const SHOTS = join('Temp', 'drive-phone-reading');
+mkdirSync(SHOTS, { recursive: true });
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const HOUSE = 'debaser-site';
+const B = 'drive-b';
+const C = 'drive-c';
+const DESKTOP_PAGES = ['/projects', '/projects/debaser', '/concepts', '/notes', '/links', '/recommendations'];
+
+const results = [];
+const ok = (name, pass, detail = '') => {
+  results.push({ name, pass });
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const now = new Date().toISOString();
+const person = (id, name) => ({ id, email: `${id}@example.test`, displayName: name, createdAt: now, salt: 'drive', secretHash: 'drive' });
+const SEED = {
+  'debaser.auth.mock.v1': { users: [person(B, 'DRIVE B'), person(C, 'DRIVE C')], sessionUserId: C, bannedIds: [] },
+  'debaser.tour.v2': 'skipped',
+  'debaser.lost-account.never.v1': '1',
+  'debaser.profile.mock.v1': {
+    version: 1,
+    profiles: Object.fromEntries(
+      [[B, 'DRIVE B'], [C, 'DRIVE C'], [HOUSE, 'DEBASER']].map(([userId, displayName]) => [userId, { userId, displayName, bio: '', tags: [], comments: [], updatedAt: now, privacySeen: true }]),
+    ),
+  },
+};
+
+const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+/** No sideways scroll at 390 and at 360. */
+async function narrowBoth(page) {
+  const at390 = await noSideways(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await sleep(250);
+  const at360 = await noSideways(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  return at390 && at360;
+}
+const desktopWindow = (page) => page.evaluate(() => [...document.querySelectorAll('[data-dock-window]')].filter((node) => node.getClientRects().length > 0).map((node) => node.getAttribute('data-dock-window')));
+const shortKeys = (page, scope) =>
+  page.evaluate((selector) => {
+    const root = document.querySelector(selector);
+    if (root === null) return ['(none)'];
+    return [...root.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea, select, summary')]
+      .filter((node) => node.getClientRects().length > 0)
+      .filter((node) => node.getBoundingClientRect().height < 43.5)
+      .map((node) => `${(node.textContent || node.getAttribute('placeholder') || node.getAttribute('aria-label') || node.tagName).trim().slice(0, 24)}=${Math.round(node.getBoundingClientRect().height)}`);
+  }, scope);
+const onScreen = (page, selector) =>
+  page.evaluate((sel) => {
+    const node = document.querySelector(sel);
+    if (node === null) return false;
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1;
+  }, selector);
+async function fitsBoth(page, selector) {
+  const at390 = await onScreen(page, selector);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await sleep(300);
+  const at360 = await onScreen(page, selector);
+  await page.setViewportSize({ width: 390, height: 800 });
+  return at390 && at360;
+}
+const pathOf = (page) => {
+  const url = new URL(page.url());
+  return url.pathname + url.search + url.hash;
+};
+const mark = (page) => page.evaluate(() => { window.__driveMark = 'kept'; });
+const marked = (page) => page.evaluate(() => window.__driveMark === 'kept').catch(() => false);
+const words = (page, selector) => page.locator(selector).first().textContent({ timeout: 15000 }).then((text) => (text ?? '').replace(/\s+/g, ' ').trim(), () => '');
+/** Until React has taken this element over (its props are on it): a press before that is a plain page load or nothing. */
+const hydrated = (page, selector) =>
+  page
+    .waitForFunction((sel) => {
+      const node = document.querySelector(sel);
+      return node !== null && Object.keys(node).some((key) => key.startsWith('__reactProps'));
+    }, selector, { timeout: 30000 })
+    .then(() => true, () => false);
+const waitPath = (page, path) => page.waitForURL((url) => url.pathname === path, { timeout: 30000 }).then(() => true, () => false);
+
+function startServer() {
+  const switches = 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MODERATION MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ');
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+  for (const s of switches) env[`NEXT_PUBLIC_${s}_DATA_SOURCE`] = 'mock';
+  const child = spawn('npx', ['next', 'dev', '-p', PORT], { env, stdio: ['ignore', 'pipe', 'pipe'], shell: true });
+  child.stdout.on('data', () => {});
+  child.stderr.on('data', () => {});
+  return child;
+}
+function stopServer(child) {
+  if (!child) return;
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' });
+    else child.kill('SIGTERM');
+  } catch {
+    // already gone
+  }
+}
+async function waitForServer() {
+  for (let i = 0; i < 180; i += 1) {
+    try {
+      const response = await fetch(`${BASE}/m`);
+      if (response.ok) {
+        for (const warm of ['/m/projects', '/m/projects/debaser', '/m/notes', '/m/links', '/m/concepts', '/m/recommendations', '/m/forum', ...DESKTOP_PAGES]) await fetch(`${BASE}${warm}`).catch(() => null);
+        return true;
+      }
+    } catch {
+      // not up yet
+    }
+    await sleep(2000);
+  }
+  return false;
+}
+
+/** Where the server sends this address for this browser: the 307's target, or null when it answers the page itself. */
+async function forwardOf(address, userAgent) {
+  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent } });
+  if (response.status !== 307) return null;
+  const to = new URL(response.headers.get('location'), BASE);
+  return to.pathname + to.search;
+}
+
+async function phoneSteps(browser) {
+  /* 1. The forward. */
+  const asked = {};
+  for (const address of DESKTOP_PAGES) {
+    asked[address] = await forwardOf(address, PHONE_UA);
+    asked[`computer ${address}`] = await forwardOf(address, DESKTOP_UA);
+  }
+  asked.open = await forwardOf('/recommendations?open=x', PHONE_UA);
+  asked.windowWord = await forwardOf('/projects?music=1', PHONE_UA);
+  asked.recWord = await forwardOf('/recommendations?arcade=1', PHONE_UA);
+  const forwarded = DESKTOP_PAGES.every((address) => asked[address] === `/m${address}` && asked[`computer ${address}`] === null);
+  ok(
+    '1 a phone asking for /recommendations, /projects, /projects/debaser, /concepts, /notes and /links goes to the same address under /m (?open= kept); a computer and a window\'s word do not',
+    forwarded && asked.open === '/m/recommendations?open=x' && asked.windowWord === null && asked.recWord === null,
+    JSON.stringify(asked),
+  );
+
+  const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  await phone.route(outside, (route) => route.abort());
+  // Next's dev badge sits over bottom-left keys in dev; the live site has none.
+  await phone.addInitScript(() => {
+    const style = document.createElement('style');
+    style.textContent = 'nextjs-portal { display: none !important; }';
+    document.addEventListener('DOMContentLoaded', () => document.head.appendChild(style));
+  });
+  const page = await phone.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate((seed) => {
+    window.localStorage.clear();
+    for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+  }, SEED);
+  const short = {};
+
+  /* 2. PROJECTS and the project. */
+  let projects = false;
+  let project = false;
+  try {
+    await page.goto(`${BASE}/m/projects`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.phone-projects').getByText('THE PROJECTS').first().waitFor({ timeout: 30000 });
+    const fits = await narrowBoth(page);
+    short.projects = await shortKeys(page, 'main.phone-screen');
+    projects = fits && (await page.locator('.phone-projects li a').count()) >= 1;
+    await hydrated(page, 'main.phone-screen');
+    await mark(page);
+    await page.locator('.phone-projects li a').first().click();
+    const arrived = await waitPath(page, '/m/projects/debaser');
+    await page.locator('.phone-projects a[href="/notes"]').first().waitFor({ timeout: 30000 });
+    const kept = await marked(page);
+    const fitsHere = await narrowBoth(page);
+    project = arrived && kept && fitsHere;
+    if (!project) console.log(`      project: arrived=${arrived} kept=${kept} fits=${fitsHere}`);
+    short.project = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'project-390.png') });
+  } catch (error) {
+    console.log(`      projects: ${error.message.split('\n')[0]}`);
+  }
+  ok('2 /m/projects lists THE PROJECTS; its row opens /m/projects/debaser with its shelves, no page load, no sideways scroll at 390/360', projects && project, `projects=${projects} project=${project} at ${pathOf(page)}`);
+
+  /* 3. The shelves. */
+  let notes = false;
+  let links = false;
+  let forum = false;
+  try {
+    await mark(page);
+    await page.locator('.phone-projects a[href="/notes"]').last().click();
+    const atNotes = await waitPath(page, '/m/notes');
+    const summary = page.locator('.phone-projects details summary').first();
+    await summary.waitFor({ timeout: 30000 });
+    await summary.click();
+    const opened = await page.locator('.phone-projects details').first().evaluate((node) => node.open);
+    notes = atNotes && (await marked(page)) && opened && (await narrowBoth(page));
+    short.notes = await shortKeys(page, 'main.phone-screen');
+    await page.locator('.phone-projects a[href="/links"]').first().click();
+    const atLinks = await waitPath(page, '/m/links');
+    await page.locator('.phone-projects').getByText('THE ARCHIVE').first().waitFor({ timeout: 30000 });
+    links = atLinks && (await marked(page)) && (await narrowBoth(page));
+    short.links = await shortKeys(page, 'main.phone-screen');
+    await page.locator('.phone-projects li a[href="/forum"]').first().click();
+    forum = (await waitPath(page, '/m/forum')) && (await marked(page));
+  } catch (error) {
+    console.log(`      shelves: ${error.message.split('\n')[0]}`);
+  }
+  ok('3 NOTES opens /m/notes and a note opens; LINKS opens /m/links; its FORUM opens /m/forum; no page loads, no sideways scroll', notes && links && forum, `notes=${notes} links=${links} forum=${forum} at ${pathOf(page)}`);
+
+  /* 4. CONCEPTS. */
+  let concepts = false;
+  try {
+    await page.goto(`${BASE}/m/concepts`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.phone-projects').getByText('SHEET INDEX:').first().waitFor({ timeout: 30000 });
+    const said = await words(page, '.phone-projects');
+    concepts = said.includes('REQUESTS') && (await narrowBoth(page));
+    short.concepts = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'concepts-390.png') });
+  } catch (error) {
+    console.log(`      concepts: ${error.message.split('\n')[0]}`);
+  }
+  ok('4 /m/concepts shows the SHEET INDEX and REQUESTS, no sideways scroll at 390/360', concepts);
+
+  /* 5. RECOMMENDATIONS. */
+  let recs = false;
+  let composer = false;
+  try {
+    await page.goto(`${BASE}/m/recommendations`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.phone-recommendations [role="tablist"]').first().waitFor({ timeout: 30000 });
+    await page.locator('.phone-recommendations').getByRole('button', { name: 'MAKE A RECOMMENDATION' }).waitFor({ timeout: 30000 });
+    const tabs = await page.locator('.phone-recommendations [role="tab"]').allTextContents();
+    recs = ['PUBLIC', 'FOR YOU', 'SENT'].every((tab) => tabs.some((said) => said.includes(tab))) && (await narrowBoth(page));
+    short.recommendations = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'recommendations-390.png') });
+    await page.locator('.phone-recommendations').getByRole('button', { name: 'MAKE A RECOMMENDATION' }).click();
+    const pop = '[role="dialog"][data-popout-window]';
+    await page.locator(pop).first().waitFor({ timeout: 15000 });
+    composer = await fitsBoth(page, pop);
+    await page.screenshot({ path: join(SHOTS, 'composer-390.png') });
+    await page.keyboard.press('Escape');
+  } catch (error) {
+    console.log(`      recommendations: ${error.message.split('\n')[0]}`);
+  }
+  ok('5 /m/recommendations shows PUBLIC, FOR YOU, SENT and MAKE A RECOMMENDATION, whose pop-up is wholly on the screen at 390/360', recs && composer, `recs=${recs} composer=${composer}`);
+
+  /* 6. HOME's tiles. */
+  let tiles = false;
+  try {
+    await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.phone-tile').first().waitFor({ timeout: 30000 });
+    const more = page.locator('button.phone-fold-key');
+    if ((await more.count()) > 0) {
+      await hydrated(page, 'button.phone-fold-key');
+      if ((await more.first().getAttribute('aria-expanded')) === 'false') await more.first().click();
+    }
+    const said = {};
+    const tile = async (href) => {
+      const node = page.locator(`a.phone-tile[href="${href}"]`).first();
+      await node.waitFor({ timeout: 15000 }).catch(() => null);
+      if ((await node.count()) === 0) {
+        said[href] = 'none';
+        return false;
+      }
+      const built = await node.getAttribute('data-built');
+      const text = (await node.textContent()) ?? '';
+      said[href] = `built=${built} text=${text.replace(/\s+/g, ' ').trim()}`;
+      return built !== null && !text.includes('DESKTOP');
+    };
+    tiles = (await tile('/m/projects')) && (await tile('/m/recommendations'));
+    if (!tiles) console.log(`      home: ${JSON.stringify(said)}`);
+  } catch (error) {
+    console.log(`      home: ${error.message.split('\n')[0]}`);
+  }
+  ok('6 HOME: the PROJECTS and RECOMMENDATIONS tiles open their phone screens, no DESKTOP tag', tiles);
+
+  const windowsHere = await desktopWindow(page);
+  const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);
+  ok('7 keys 44 px on every screen, no desktop window on /m, no page errors', anyShort.length === 0 && windowsHere.length === 0 && errors.length === 0, `short=${JSON.stringify(Object.fromEntries(anyShort))} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  await phone.close();
+}
+
+/** 8. A computer: each desktop page draws its window; its HTML is kept for a red-green comparison. */
+async function desktopSteps(browser) {
+  const computer = await browser.newContext({ viewport: { width: 1366, height: 768 }, userAgent: DESKTOP_UA, reducedMotion: 'reduce' });
+  const page = await computer.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate((seed) => {
+    window.localStorage.clear();
+    for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+  }, SEED);
+  const kept = {};
+  const drawn = [];
+  for (const address of DESKTOP_PAGES) {
+    try {
+      await page.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' });
+      const frame = page.locator('main[data-site-window="desk"] [data-site-window="frame"]').first();
+      await frame.waitFor({ timeout: 30000 });
+      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => null);
+      await sleep(500);
+      const html = await frame.evaluate((node) => node.outerHTML);
+      // React's own ids (useId) follow the tree's shape, not what is drawn.
+      kept[address] = html.replace(/«[^»]*»|:r[0-9a-z]+:|:R[0-9a-zA-Z]+:/g, 'ID');
+      if (new URL(page.url()).pathname === address) drawn.push(address);
+    } catch (error) {
+      console.log(`      desktop ${address}: ${error.message.split('\n')[0]}`);
+    }
+  }
+  writeFileSync(join(SHOTS, 'desktop-html.json'), JSON.stringify(kept, null, 1));
+  ok('8 a computer: the six desktop pages draw their windows (HTML kept for the red-green comparison)', drawn.length === DESKTOP_PAGES.length && errors.length === 0, `drawn=${drawn.length}/${DESKTOP_PAGES.length} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  await computer.close();
+}
+
+(async () => {
+  const server = SERVE ? startServer() : null;
+  if (!(await waitForServer())) {
+    stopServer(server);
+    console.error(`drive-phone-reading: no dev server at ${BASE}`);
+    process.exit(2);
+  }
+  const alsoFailed = [];
+  try {
+    const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
+    try {
+      await phoneSteps(browser);
+      await desktopSteps(browser);
+    } finally {
+      await browser.close();
+    }
+    for (const script of ALSO) {
+      console.log(`\n--- ${script} --base ${BASE}`);
+      const run = spawnSync(process.execPath, [script, '--base', BASE], { stdio: 'inherit' });
+      if (run.status !== 0) alsoFailed.push(`${script} (exit ${run.status})`);
+    }
+  } finally {
+    stopServer(server);
+  }
+  const failed = results.filter((r) => !r.pass).length;
+  console.log(`\ndrive-phone-reading: ${results.length - failed}/${results.length} passed${ALSO.length > 0 ? `; other drives: ${alsoFailed.length === 0 ? 'all green' : `FAILED ${alsoFailed.join(', ')}`}` : ''}`);
+  process.exit(failed > 0 || alsoFailed.length > 0 ? 1 : 0);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

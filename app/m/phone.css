@@ -129,6 +129,14 @@
   min-height: var(--spacing-tap);
 }
 
+/* NOTES (step 10a): an open note's link to its page ([ FORUM ], [ LORE SHELF ]: a line of small text on the desktop) is a
+   thumb's height. */
+.phone-projects details p > a[href] {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* SETTINGS' NOTIFICATIONS and ACCOUNT's PRIVACY (step 9b): the desktop's own switches, a thumb's height on the phone. */
 .phone-settings-notify :is(a[href], button),
 .phone-account-privacy :is(a[href], button) {

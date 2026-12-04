@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import SiteWindow from '../components/SiteWindow';
-import { ARCHIVE_PROJECTS } from '../lib/projects/debaser';
+import ProjectsIndexBody from '../components/projects/ProjectsIndexBody';
 
 export const metadata: Metadata = {
   title: 'DEBASER.SITE - Projects',
@@ -20,6 +19,8 @@ export const metadata: Metadata = {
  * It is *not* a project's page, so it carries no `ProjectSectionNav`: that strip lists the shelves of
  * the debaser project, and offering them here would be offering the shelves of something the reader
  * has not chosen yet. The way in is the project's own row.
+ *
+ * The body is `ProjectsIndexBody`, which the phone's PROJECTS screen draws too (R1130-71 step 10a).
  */
 export default function ProjectsPage() {
   return (
@@ -30,27 +31,7 @@ export default function ProjectsPage() {
     >
       <h1 className="sr-only">DEBASER.SITE // PROJECTS</h1>
 
-      <section>
-        <div className="title-line text-accent-ink">
-          <span>THE PROJECTS</span>
-        </div>
-
-        <ul>
-          {ARCHIVE_PROJECTS.map((project) => (
-            <li key={project.id} className="rule-pixel">
-              <Link
-                href={project.href}
-                className="block p-3 text-label font-bold hover:bg-pointed"
-              >
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-sm">{project.title}</span>
-                </span>
-                <span className="mt-1 block max-w-prose font-normal text-ink">{project.summary}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ProjectsIndexBody />
 
     </SiteWindow>
   );

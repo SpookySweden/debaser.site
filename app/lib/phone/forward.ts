@@ -38,6 +38,15 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // the plain address: a word on it opens a window over the page (`?letter=` is the letter's own screen, phone-href.ts).
   // A shared `#comments` keeps its `#` across the 307.
   [PROFILE_PATTERN]: `${PHONE_ROOT}/profile/:userId`,
+  // RECOMMENDATIONS (step 10a): /m/recommendations is built, the desktop page's own body. A plain address or `?open=<id>`
+  // (a notification's link to one recommendation) is forwarded (PHONE_QUERY below).
+  '/recommendations': `${PHONE_ROOT}/recommendations`,
+  // PROJECTS and its shelves (step 10a): each is the desktop page's own body. Only the plain addresses (they read no words).
+  '/projects': `${PHONE_ROOT}/projects`,
+  '/projects/debaser': `${PHONE_ROOT}/projects/debaser`,
+  '/concepts': `${PHONE_ROOT}/concepts`,
+  '/notes': `${PHONE_ROOT}/notes`,
+  '/links': `${PHONE_ROOT}/links`,
 };
 
 /**
@@ -64,6 +73,14 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   // /users and a profile (step 9a): no words at all (a word on either opens a window over the page).
   '/users': new Set(),
   [PROFILE_PATTERN]: new Set(),
+  // RECOMMENDATIONS (step 10a): `open` only (RecommendationsPage reads it, as on the desktop).
+  '/recommendations': new Set(['open']),
+  // PROJECTS and its shelves (step 10a): no words.
+  '/projects': new Set(),
+  '/projects/debaser': new Set(),
+  '/concepts': new Set(),
+  '/notes': new Set(),
+  '/links': new Set(),
 };
 
 /**

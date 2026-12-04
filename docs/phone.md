@@ -116,7 +116,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 2 | SEARCH | 8 | `/m/search` (step 8b) | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
 | 3 | COMMS | 8 | `/m/comms` and the comms line (step 8c) | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
 | 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER on `/m/profile/<id>` (step 9a) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
-| 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
+| 5 | Notifications and presence | 8 | the top line's bell, a link to `/m/notifications` (step 8b); phone pings: a plan with Luke (Q9: "Site's own web pings") | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
 | 6 | Moderation | 8 | REPORT and REPORT / BLOCK as a sheet, `/m/reports` for moderators (step 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
 | 8 | MY MUSIC, library, FILES audio | 5 | `/m/music`: MY MUSIC and FILES AUDIO tabs (step 5); uploading stays on the desktop | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
@@ -125,17 +125,17 @@ router) and tests what it draws, including that every key carries its words for 
 | 11 | STREAM page | 6 | `/m/stream`: the live rooms as cards (step 6) | `CytubePage.tsx`, `CytubeLayout`, `CytubeLiveStreams` |
 | 12 | SCREENS / REMOTE | 6 | desktop only for now (Q4) | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
 | 13 | MEDIA feed and search | 4 | card | `WebStream.tsx`, `WebMediaRow`, `WebFilterFold` |
-| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | none yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
+| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | part: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU itself not yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
 | 15 | DISCOVER | 10 | card | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
 | 16 | FILES catalogue | 10 | card | `MediaCatalogue.tsx`, `MediaUploadWindow` |
 | 17 | Books and READ | 10 | card | `BookPage.tsx`, `reader/ReaderPage.tsx` |
-| 18 | RECOMMENDATIONS | 10 | card | `RecommendationsPage.tsx`, `RecommendationComposer` |
+| 18 | RECOMMENDATIONS | 10 | `/m/recommendations`: the desktop's own page, its tabs and MAKE A RECOMMENDATION pop-up (step 10a) | `RecommendationsPage.tsx`, `RecommendationComposer` |
 | 19 | DOCS and lore | 10 | card | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
-| 20 | Projects, concepts, notes, links | 10 | card | `app/projects/**`, `app/concepts`, `app/notes`, `app/links` |
+| 20 | Projects, concepts, notes, links | 10 | `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`: the desktop pages' own bodies (step 10a) | `app/components/projects/*Body.tsx` |
 | 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
 | 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); EDIT PROFILE's customiser, PROFILE and PRIVACY tabs (step 9b); no CHAR on the phone, a line says it is built on the desktop (Q10: "Full sideways editor, later") | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
-| 23 | Character workbench | 9 | none yet | `CharacterScene.tsx`, `CharacterViewport` |
-| 24 | USERS | 9 | card | `UserDirectory.tsx`, `UserDirectoryRow` |
+| 23 | Character workbench | later | none: EDIT PROFILE says CHAR is built on the desktop (Q10: "Full sideways editor, later", a backlog card) | `CharacterScene.tsx`, `CharacterViewport` |
+| 24 | USERS | 9 | `/m/users`: the desktop's own directory (step 9a) | `UserDirectory.tsx`, `UserDirectoryRow` |
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
 | 26 | Arcade | 11 | card | `ArcadeWindow.tsx`, `GamesHub`, `GameMatch` |
 | 27 | YOUR DESK | 11 | card | `DeskWindow.tsx` |
@@ -437,6 +437,20 @@ router) and tests what it draws, including that every key carries its words for 
   sheet is never taller than the screen (it scrolls on a short phone).
 - **Where**: `PhoneWelcome.tsx`, mounted in `PhoneShell.tsx` after the PRIVACY first look, so on a first visit that owes
   both, the welcome is in front and PRIVACY follows when it closes. The desktop never mounts it.
+
+## READING AND MAKING (step 10; `android-step10-plan.md`)
+- **The way in, for all of step 10:** a phone asking for a step 10 desktop address is forwarded to its `/m` screen
+  (`PHONE_FORWARDS`), which is also what keeps the desktop components' own `router.push` to a desktop address on the
+  phone (the proxy answers it). A link inside a pop-up (it sits on `document.body`, outside the link catcher) keeps its
+  desktop address and opens the desktop page: never a dead end.
+- **RECOMMENDATIONS** (10a, `/m/recommendations`, `?open=<id>`): the desktop page's own body (`RecommendationsPage`) as it
+  is: PUBLIC, FOR YOU, SENT; a recommendation opens its letter in the shared pop-up; MAKE A RECOMMENDATION opens the
+  composer, whose two halves stack under 768 px (its ▲ ▼ × keys do what dragging does on the desktop).
+- **PROJECTS** (10a, `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`): the desktop pages were
+  inline server content, so each body moved into `app/components/projects/*Body.tsx`, which the desktop page (inside its
+  window, with its own hidden heading) and the phone screen both draw. The desktop windows' HTML is byte for byte what it
+  was (the 10a proof). The shelves' chips link to `/lore` and `/files?kind=audio`, which open their desktop pages until
+  10b and 10c. An outbound link on LINKS is a word with its address only on hover (the list is empty today).
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
