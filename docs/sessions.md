@@ -295,7 +295,9 @@ results either way; SERVER's part took 2,348 s against 2,821 s for all 32). heav
 hint to ask them as separate heavy-step calls; add `--server` before the `--` to run the wrapper on SERVER as one step
 anyway. `--server` binds only such a wrapper: a single movable step (`npm run verify:clean`, the full `checks`), alone or
 in a wrapper that holds just it, still goes to a worker; `node scripts/verify-clean.cjs <sha>` is not recognised as movable
-and runs on SERVER (2026-12-01). A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
+and runs on SERVER (2026-12-01). `npm run -s X` and `npm run --silent X` are judged exactly as `npm run X` (lane
+78c79eba, 2026-12-04: the `-s` spelling had matched nothing, so `npm run -s checks -- --names ...` waited for SERVER, 134
+minutes in 9 steps on 12-03/04; the file as it was: `remote-lane.before-silent.cjs`). A wrapper that changes folder, or mixes movable and SERVER-only steps, runs on SERVER as before, saying which
 steps could have moved. The files as they were: `archive\heavy-step.before-split-swap.cjs`, `archive\remote-lane.before-split-swap.cjs`.
 **The full-run split (live 2026-12-02 ~06:40Z, lane ac8d1df, Luke's yes):** a bare `npm run checks` now splits the same
 way: the checks on `server-only.json`, the ones the lane's scan flags, and group B run on SERVER by `--names`, and the rest
