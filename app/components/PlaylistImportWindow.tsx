@@ -99,7 +99,10 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   const askReplace = loaded && reopening !== null && draft !== null && draft.playlistId !== reopening.id;
   if (loaded && reopening !== null && draft === null) {
     // Adopted while rendering (React's way to set state from what a render finds), not in an effect. No new round: with
-    // no draft there is nothing in flight (START OVER began one already).
+    // no draft there is nothing in flight (START OVER began one already). An old SAVED line or problem belongs to what was
+    // here before, so it goes.
+    setNotice(null);
+    setProblem(null);
     setDraft(draftFromPlaylist(reopening));
   }
   const adopted = loaded && reopening !== null && draft !== null && draft.playlistId === reopening.id;

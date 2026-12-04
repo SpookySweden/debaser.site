@@ -298,11 +298,11 @@ async function run(browser) {
   assert.match((await window.locator('[data-import-saved]').textContent()) ?? '', /SAVED: HARBOUR PICKS, 3 SONGS\. IT IS ON YOUR PLAYLISTS SHELF, PRIVATE\.$/, 'the second SAVE adds it to the same playlist');
   assert.equal(await shelf.locator('[data-playlist="Harbour Picks"]').count(), 1, 'still one HARBOUR PICKS');
   pass('FIND OTHER VERSIONS finds others and keeps the pick; SAVE while a song is still being looked for keeps the draft (STILL LOOKING FOR 1), and a second SAVE adds it to the same playlist');
-  // START OVER, on a re-pick again.
-  // The open window sits over the shelf: put it away first, as a person would.
-  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST', exact: true }).click();
-  await made.locator('[data-playlist-repick]').click();
+  // START OVER, on a re-pick again. This time RE-PICK is pressed with the window still open, as if moved aside (the
+  // press goes to the key under it), so its SAVED line is still up: the re-pick must not carry it over.
+  await made.locator('[data-playlist-repick]').dispatchEvent('click');
   await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  assert.equal(await window.locator('[data-import-saved]').count(), 0, 'RE-PICK opens without the last SAVED line');
   const startOver = window.locator('[data-import-start-over]');
   await startOver.click();
   assert.match((await startOver.textContent()) ?? '', /YES, DROP THIS IMPORT/, 'START OVER asks first');
@@ -310,7 +310,7 @@ async function run(browser) {
   await startOver.click();
   await window.locator('[data-import-from]').waitFor({ timeout: 10000 });
   assert.equal(await made.count(), 1, 'the saved playlist is untouched');
-  pass('START OVER asks first, then drops only the draft');
+  pass('RE-PICK opens without an old SAVED line; START OVER asks first, then drops only the draft');
   await context.close();
 
   // i. phone width.
