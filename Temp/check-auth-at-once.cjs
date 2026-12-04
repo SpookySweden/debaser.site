@@ -8,6 +8,12 @@
  *   node Temp/check-auth-at-once.cjs                 the local build (`npm run build` first); starts its
  *                                                    own `next start` on :3212 if none is up
  *   node Temp/check-auth-at-once.cjs --url <origin>  any deployed copy, e.g. the live site
+ *   ... --cpu-slow <n>                               Chrome runs the page n times slower (a machine under load)
+ *
+ * "At once" is measured against the same page on the same machine a moment before, with the server answering at
+ * once: the silent server may add at most SLACK_MS to that, and nothing is failed under AT_ONCE_MS. Alone, the page
+ * draws in about 2 s, so the limit stays 4 s; under a full run's load it grows with the page (R1204-19, 2026-12-04:
+ * it timed out at 4000 ms in a full run on 360abbbe and passed alone).
  */
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -20,6 +26,11 @@ const PORT = 3212;
 const urlAt = process.argv.indexOf('--url');
 const BASE = urlAt === -1 ? `http://127.0.0.1:${PORT}` : process.argv[urlAt + 1].replace(/\/$/, '');
 const AT_ONCE_MS = 4000;
+const SLACK_MS = 2000;
+// `--cpu-slow <n>`: Chrome runs the page n times slower (its own CPU throttle), standing in for a machine busy with a full run.
+const slowAt = process.argv.indexOf('--cpu-slow');
+const CPU_SLOW = slowAt === -1 ? 1 : Number(process.argv[slowAt + 1]);
+if (!(CPU_SLOW >= 1)) throw new Error(`--cpu-slow wants a number from 1 up (got ${process.argv[slowAt + 1]})`);
 
 // The address the build uses, read in Next's own order (2026-11-22: only `.env.production` was read, which still names the
 // old cloud project, while the self-hosted build takes `api.debaser.site` from `.env.local`, so the stored session sat
@@ -63,6 +74,7 @@ async function open(browser, stored, userReply, where = '/forum', tokenReply = (
   }
 
   const page = await context.newPage();
+  if (CPU_SLOW > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOW });
   let userCalls = 0;
   await page.route('**/auth/v1/user**', async (route) => {
     userCalls += 1;
@@ -82,6 +94,23 @@ async function open(browser, stored, userReply, where = '/forum', tokenReply = (
 const logInKey = (page) => page.getByText('LOG IN', { exact: false }).first();
 const guestBanner = (page) => page.getByText('UNREGISTERED ENTITY', { exact: false }).first();
 const signedOutShows = async (page) => (await logInKey(page).isVisible().catch(() => false)) || (await guestBanner(page).isVisible().catch(() => false));
+
+const named = (page) => page.getByText(/at-once-check@example\.test|AT ONCE CHECK/i).first();
+const answersUser = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session().user) });
+const answersToken = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session()) });
+
+/** How long `shown` takes to appear on this page, on this machine now, with the server answering at once; the limit for
+ *  the same page with the server silent is that plus SLACK_MS (never under AT_ONCE_MS). */
+async function limitFor(browser, stored, where, shown, tokenReply) {
+  const { context, page, started } = await open(browser, stored, answersUser, where, tokenReply);
+  await shown(page).waitFor({ state: 'visible', timeout: 30000 }).catch(() => {
+    throw new Error(`${where} never drew, even with the server answering at once`);
+  });
+  const pace = Date.now() - started;
+  await context.close();
+  return { pace, limit: Math.max(AT_ONCE_MS, pace + SLACK_MS) };
+}
+const against = ({ pace, limit }) => `(server answering at once: ${pace} ms; limit ${limit} ms)`;
 
 async function waitForSignedOut(page, ms) {
   await logInKey(page).waitFor({ state: 'visible', timeout: ms });
@@ -115,17 +144,19 @@ async function neverSignedOut(page, ms) {
 
     // Signed out: nobody stored, and the server never answers. The page must not wait for it.
     {
+      const at = await limitFor(browser, null, '/forum', logInKey);
       const { context, page, started } = await open(browser, null, () => new Promise(() => {}));
-      await waitForSignedOut(page, AT_ONCE_MS);
-      console.log(`  ok    signed out: LOG IN drawn after ${Date.now() - started} ms`);
+      await waitForSignedOut(page, at.limit);
+      console.log(`  ok    signed out: LOG IN drawn after ${Date.now() - started} ms ${against(at)}`);
       await context.close();
     }
 
     // Signed in, server hanging: the account page knows them at once, and the guest state never shows.
     {
+      const at = await limitFor(browser, session(), '/account', named);
       const { context, page, started } = await open(browser, session(), () => new Promise(() => {}), '/account');
-      await page.getByText(/at-once-check@example\.test|AT ONCE CHECK/i).first().waitFor({ state: 'visible', timeout: AT_ONCE_MS });
-      console.log(`  ok    signed in, server silent: named after ${Date.now() - started} ms`);
+      await named(page).waitFor({ state: 'visible', timeout: at.limit });
+      console.log(`  ok    signed in, server silent: named after ${Date.now() - started} ms ${against(at)}`);
       await neverSignedOut(page, 2000);
       console.log('  ok    signed in, server silent: never shown as signed out');
       await context.close();
@@ -136,9 +167,10 @@ async function neverSignedOut(page, ms) {
     {
       const expired = session();
       expired.expires_at = Math.floor(Date.now() / 1000) - 600;
+      const at = await limitFor(browser, expired, '/account', named, answersToken);
       const { context, page, started } = await open(browser, expired, () => new Promise(() => {}), '/account', () => new Promise(() => {}));
-      await page.getByText(/at-once-check@example\.test|AT ONCE CHECK/i).first().waitFor({ state: 'visible', timeout: AT_ONCE_MS });
-      console.log(`  ok    back after an hour, server silent: named after ${Date.now() - started} ms`);
+      await named(page).waitFor({ state: 'visible', timeout: at.limit });
+      console.log(`  ok    back after an hour, server silent: named after ${Date.now() - started} ms ${against(at)}`);
       await context.close();
     }
 
