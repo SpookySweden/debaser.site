@@ -149,7 +149,7 @@ async function pressShelfKey(page) {
   assert.ok(box.onTop, `the key is on top at its middle; covered by ${box.top}`);
   await page.mouse.click(box.x, box.y);
 }
-/** The same key from the keyboard: focused, then Enter (it works while an open window stands over it). */
+/** The same key from the keyboard: focused, then Enter; answers whether it said it was pressed before the Enter. */
 async function enterShelfKey(page) {
   const focused = await page.evaluate(() => {
     const key = [...document.querySelectorAll('[data-side-panel] button')].find((one) => /DOWNLOADS/.test(one.textContent));
@@ -219,7 +219,11 @@ async function runChromium(browser) {
     assert.equal(await pressJ(page), true, 'taken again');
     await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
   });
-  await step('b3. the shelf key opens it (mouse), shuts it (keyboard: the window stands over the panel, as HISTORY does), and the window\'s own close shuts it', async () => {
+  await step('b3. the shelf key opens it and shuts it (mouse: the window opens beside the panel, its key still in sight), the keyboard does too, and the window\'s own close shuts it', async () => {
+    // Standing alone (`--only b3`): the key is drawn once the sign-in has settled, and a first sign-in's PRIVACY window
+    // may still arrive after it.
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-side-panel] button')].some((key) => /DOWNLOADS/.test(key.textContent)), null, { timeout: 15_000 });
+    await page.locator('button[aria-label="Close PRIVACY"]').first().waitFor({ timeout: 3000 }).catch(() => undefined);
     const where = await page.locator('aside button').evaluateAll((keys) =>
       keys
         .filter((key) => /DOWNLOADS|HISTORY/.test(key.textContent))
@@ -234,6 +238,12 @@ async function runChromium(browser) {
     if ((await privacy.count()) > 0) await privacy.first().click();
     await page.screenshot({ path: join(SHOTS, 'b3-before.png') });
     await pressShelfKey(page);
+    await page.locator(WINDOW).waitFor({ timeout: 5000 });
+    await sleep(400);
+    // Beside the panel (R1204-04): the key is still on top and pressable with the window open.
+    await pressShelfKey(page);
+    await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
+    assert.equal(await enterShelfKey(page), 'false', 'from the keyboard: not pressed while shut');
     await page.locator(WINDOW).waitFor({ timeout: 5000 });
     await sleep(400);
     assert.equal(await enterShelfKey(page), 'true', 'the key says it is pressed while the window is open');
@@ -404,23 +414,35 @@ async function runChromium(browser) {
       if (!(await yt.page.locator(WINDOW).isVisible())) await pressJ(yt.page);
       await yt.page.locator(WINDOW).waitFor({ timeout: 5000 });
       // Watched as it goes: the key's words, the window's top line and its bar, until the browser is handed the file.
-      const seen = { key: new Set(), line: new Set(), bar: false };
+      const seen = { key: new Set(), line: new Set(), bar: false, states: new Set() };
       let saved = null;
       download.then((one) => (saved = one)).catch(() => undefined);
       while (saved === null && Date.now() - startedAt < 600_000) {
         const now = await yt.page.evaluate((selector) => {
           const key = document.querySelector('[data-download-said="working"]');
           const top = document.querySelector(`${selector} [data-downloads-line]`);
+          const state = top ? top.getAttribute('data-downloads-state') : null;
           return {
             key: key ? key.textContent : null,
-            line: top && top.getAttribute('data-downloads-state') === 'working' ? top.querySelector('[data-downloads-said]')?.textContent ?? null : null,
+            state,
+            said: top ? top.querySelector('[data-downloads-said]')?.textContent ?? null : null,
             bar: top ? top.querySelector('[data-downloads-bar]') !== null : false,
           };
         }, WINDOW);
         if (now.key) seen.key.add(now.key);
-        if (now.line) seen.line.add(now.line);
+        if (now.state === 'working' && now.said) seen.line.add(now.said);
+        if (now.state) seen.states.add(now.state);
         if (now.bar) seen.bar = true;
+        // A line that ends without a file says why at once, rather than waiting out the ten minutes.
+        if (now.state === 'failed') {
+          await yt.page.screenshot({ path: join(SHOTS, `j-${choice}-failed.png`) }).catch(() => undefined);
+          assert.fail(`the line failed: "${now.said}" (words seen: ${[...seen.line].join(' / ')})`);
+        }
         await yt.page.waitForTimeout(250);
+      }
+      if (saved === null) {
+        await yt.page.screenshot({ path: join(SHOTS, `j-${choice}-stalled.png`) }).catch(() => undefined);
+        assert.fail(`no file in 10 minutes (line states ${[...seen.states].join(' / ')}; words ${[...seen.line].join(' / ')}; key ${[...seen.key].join(' / ')})`);
       }
       const file = await download;
       const words = /^(STARTING|ASKING YOUTUBE|FETCHING FROM YOUTUBE \d{1,3}%|PUTTING IT TOGETHER|MAKING THE MP3)$/;

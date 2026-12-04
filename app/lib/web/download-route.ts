@@ -56,7 +56,16 @@ const KINDS: readonly WebItemKind[] = ['audio', 'video', 'image', 'text', 'other
 const presses = makeRateLimiter(30, 60_000);
 // Asked once a second while a job is watched.
 const polls = makeRateLimiter(180, 60_000);
-const desk = makeTicketDesk<OpenedDownload>((opened) => void opened.body.cancel().catch(() => undefined));
+/**
+ * The ticket desk and the site's job desk live on one global: the press and the job route are separate route files, and
+ * each may be given its own copy of this module, which must still see the same tickets and jobs.
+ */
+type Shared = { desk: ReturnType<typeof makeTicketDesk<OpenedDownload>>; jobs: JobDesk | null };
+const shared: Shared = ((globalThis as { __debaserDownloads?: Shared }).__debaserDownloads ??= {
+  desk: makeTicketDesk<OpenedDownload>((opened) => void opened.body.cancel().catch(() => undefined)),
+  jobs: null,
+});
+const desk = shared.desk;
 
 function said(error: string, status: number): Response {
   return new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', ...NEVER_KEPT } });
@@ -66,14 +75,13 @@ function answered(body: unknown, status: number, extra: Record<string, string> =
 }
 
 /** The site's own job desk, made at the first job after the site starts (which empties the folder of anything old). */
-let siteJobs: JobDesk | null = null;
 function jobsFor(deps: DownloadDeps, tools: ToolPaths): JobDesk {
   if (deps.jobs) return deps.jobs;
-  siteJobs ??= makeJobDesk({
+  shared.jobs ??= makeJobDesk({
     dir: tools.tmp,
     run: ({ request, outBase }, report) => runYtdlp(tools.ytdlp, ytdlpArgs(request.source, request.choice, outBase, tools.ffmpeg), report),
   });
-  return siteJobs;
+  return shared.jobs;
 }
 
 export async function pressDownload(request: Request, deps: DownloadDeps = {}): Promise<Response> {
@@ -197,11 +205,15 @@ export function fetchTicket(request: Request): Response {
 
 const JOB_TYPES: Readonly<Record<string, string>> = { mp4: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', m4a: 'audio/mp4', mp3: 'audio/mpeg', opus: 'audio/ogg', ogg: 'audio/ogg' };
 
-/** A finished job's file as a download that deletes the file once its transfer ends, fails or is stopped, or its ticket dies. */
-function openJobFile(taken: TakenJob): OpenedDownload {
+/**
+ * A finished job's file as a download that deletes the file once its transfer ends, fails or is stopped. If its ticket
+ * dies before a byte was asked for, the file is not deleted but handed to `unused` (the job desk takes it back).
+ */
+export function openJobFile(taken: TakenJob, unused: () => void = () => undefined): OpenedDownload {
   const handle = createReadStream(taken.file);
   const chunks = handle[Symbol.asyncIterator]();
   let gone = false;
+  let started = false;
   const remove = () => {
     if (gone) return;
     gone = true;
@@ -210,6 +222,7 @@ function openJobFile(taken: TakenJob): OpenedDownload {
   };
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
+      started = true;
       try {
         const next = await chunks.next();
         if (next.done) {
@@ -222,9 +235,12 @@ function openJobFile(taken: TakenJob): OpenedDownload {
       }
     },
     cancel() {
-      remove();
+      if (started || gone) return remove();
+      gone = true;
+      handle.destroy();
+      unused();
     },
-  });
+  }, { highWaterMark: 0 });
   return { body, length: taken.size, extension: taken.extension, type: JOB_TYPES[taken.extension] ?? 'application/octet-stream' };
 }
 
@@ -237,9 +253,11 @@ export async function jobStatus(request: Request, deps: DownloadDeps = {}): Prom
   if (userId === null) return said(SIGN_IN_REFUSAL, 401);
   if (!polls.allow(`${userId}|${clientAddress(request.headers)}`)) return said('TOO MANY QUESTIONS: WAIT A MINUTE.', 429);
   const id = new URL(request.url).searchParams.get('job') ?? '';
-  const jobs = deps.jobs ?? siteJobs;
+  const jobs = deps.jobs ?? shared.jobs;
   const view = jobs?.view(userId, id) ?? null;
   if (jobs === null || jobs === undefined || view === null) return said(JOB_LOST, 404);
+  // Another tab (or a second ask) after the file went: it went to this browser, never "lost".
+  if (view.state === 'handed') return answered({ state: 'handed', name: safeFileName(view.title, view.extension) }, 200);
   if (view.state !== 'ready') return answered(view, 200);
 
   // Ready: handed over through the same ticket desk as a straight download, so it counts in the account's two.
@@ -251,7 +269,7 @@ export async function jobStatus(request: Request, deps: DownloadDeps = {}): Prom
     return said(JOB_LOST, 404);
   }
   const name = safeFileName(taken.request.title, taken.extension);
-  const { ticket, claim } = desk.issue(userId, name, openJobFile(taken));
+  const { ticket, claim } = desk.issue(userId, name, openJobFile(taken, () => jobs.giveBack(userId, id, taken)));
   return answered({ state: 'ready', ticket, name }, 200, { 'Set-Cookie': claimCookie(ticket, claim, TICKET_MS / 1000) });
 }
 

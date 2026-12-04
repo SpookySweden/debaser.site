@@ -21,14 +21,18 @@ import type { JobStep, RunOutcome } from './download-ytdlp';
  */
 export type JobRequest = { platform: ToolPlatform; source: string; choice: DownloadChoice; title: string };
 export type JobRunner = (job: { id: string; request: JobRequest; outBase: string }, report: (step: Exclude<JobStep, null>) => void) => Promise<RunOutcome>;
-export type JobView = { state: 'working'; percent: number | null; words: string } | { state: 'ready' } | { state: 'failed'; words: string };
+export type JobView =
+  | { state: 'working'; percent: number | null; words: string }
+  | { state: 'ready' }
+  | { state: 'handed'; title: string; extension: string }
+  | { state: 'failed'; words: string };
 export type TakenJob = { file: string; extension: string; size: number; request: JobRequest };
 
 type Job = {
   id: string;
   userId: string;
   request: JobRequest;
-  state: 'working' | 'ready' | 'failed';
+  state: 'working' | 'ready' | 'handed' | 'failed';
   percent: number | null;
   stage: 'joining' | 'mp3' | null;
   words: string;
@@ -193,16 +197,24 @@ export function makeJobDesk(options: JobDeskOptions) {
       if (job === undefined || job.userId !== userId) return null;
       if (job.state === 'working') return { state: 'working', percent: job.percent, words: job.words };
       if (job.state === 'failed') return { state: 'failed', words: job.words };
+      if (job.state === 'handed') return { state: 'handed', title: job.request.title, extension: job.extension };
       return { state: 'ready' };
     },
-    /** The finished file, once, for the account that started it; the job is forgotten and the file is the taker's to delete. */
+    /**
+     * The finished file, once, for the account that started it; the file is the taker's to delete. The job stays known
+     * as handed over (another tab asking hears it went to this browser, never "lost"), and its file is not swept while
+     * it streams, until 30 minutes after.
+     */
     take(userId: string, id: string): TakenJob | null {
       const job = isJobId(id) ? jobs.get(id) : undefined;
       if (job === undefined || job.userId !== userId || job.state !== 'ready' || job.file === null) return null;
-      jobs.delete(id);
-      return { file: job.file, extension: job.extension, size: job.size, request: job.request };
+      const taken = { file: job.file, extension: job.extension, size: job.size, request: job.request };
+      job.state = 'handed';
+      job.file = null;
+      job.finishedAt = now();
+      return taken;
     },
-    /** Puts a taken file back (the hand-over couldn't start), so the next ask can take it again. */
+    /** Puts a taken file back (its ticket died unfetched), so the next ask can take it again. */
     giveBack(userId: string, id: string, taken: TakenJob): void {
       jobs.set(id, { id, userId, request: taken.request, state: 'ready', percent: 100, stage: null, words: 'READY', file: taken.file, extension: taken.extension, size: taken.size, finishedAt: now() });
     },

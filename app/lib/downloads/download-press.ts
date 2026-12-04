@@ -83,9 +83,13 @@ async function follow(job: string, userId: string, onStep: JobProgress): Promise
     try {
       const response = await fetch(`/api/web/download/jobs?job=${encodeURIComponent(job)}`, { headers: await signIn(userId), cache: 'no-store' });
       const answer = (await response.json().catch(() => null)) as { state?: unknown; words?: unknown; percent?: unknown; ticket?: unknown; name?: unknown; error?: unknown } | null;
+      // A server hiccup (5xx, e.g. while the site restarts) is a miss, asked again; a plain no (signed out, lost) ends it.
+      if (response.status >= 500) throw new Error(`server ${response.status}`);
       if (!response.ok && response.status !== 429) return { state: 'refused', words: typeof answer?.error === 'string' ? answer.error : COULD_NOT };
       misses = 0;
       if (answer?.state === 'failed') return { state: 'refused', words: typeof answer.words === 'string' ? answer.words : COULD_NOT };
+      // Already fetched by another tab or window of this browser: it went there.
+      if (answer?.state === 'handed') return { state: 'sent', name: typeof answer.name === 'string' ? answer.name : '' };
       if (answer?.state === 'ready' && typeof answer.ticket === 'string') {
         const name = typeof answer.name === 'string' ? answer.name : '';
         handOver(answer.ticket, name);

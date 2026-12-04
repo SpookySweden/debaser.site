@@ -12,7 +12,8 @@
  *   prints, a failure said, and one past its time limit stopped
  * - a fake slow job through the routes: started (a job number at once), its own words as it goes, answered only to its
  *   account (another account and no session refused), READY handing a ticket and claim, the file fetched once and then
- *   deleted, a second ask lost; a failed job said and its files gone
+ *   deleted, a second ask (another tab) told it was handed over; a ticket that dies unfetched gives the file back to the
+ *   desk, one stopped mid-transfer deletes it; a failed job said and its files gone
  * - the BUSY guards: two being made per account, three on the server, the folder's 20 GB cap
  * - the 30 minutes: an unfetched file deleted after, and an old file in the folder deleted when the desk starts
  */
@@ -184,7 +185,9 @@ const fetchTicket = (ticket, cookie = '') =>
   ok(/HttpOnly/.test(answer.headers.get('set-cookie') ?? '') && /Path=\/api\/web\/download/.test(answer.headers.get('set-cookie') ?? ''), 'job: with the claim cookie, as a straight download');
   same(answer.headers.get('cache-control'), 'private, no-store', 'job: never kept');
   answer = await status(job, as('member-a'), { jobs: desk });
-  same(answer.status, 404, 'job: once handed over, asking again finds nothing');
+  const again = await answer.json();
+  same([answer.status, again], [200, { state: 'handed', name: 'Big Buck Bunny.mp3' }], 'job: once handed over, another tab hears it went (no second ticket, never "lost")');
+  ok(!answer.headers.get('set-cookie'), 'job: and no second claim');
   same(fetchTicket(ready.ticket, '').status, 410, 'job: the ticket without its claim is refused');
   const file = fetchTicket(ready.ticket, cookie);
   same([file.status, file.headers.get('content-type'), file.headers.get('content-disposition')?.startsWith('attachment')], [200, 'audio/mpeg', true], 'job: the file as an attachment');
@@ -193,6 +196,34 @@ const fetchTicket = (ticket, cookie = '') =>
   same(readdirSync(dir), [], 'job: deleted once fetched');
   same(fetchTicket(ready.ticket, cookie).status, 410, 'job: fetched once only');
   same(route.deskCounts(), { held: 0, running: 0 }, "job: the account's place given back");
+  same((await (await status(job, as('member-a'), { jobs: desk })).json()).state, 'handed', 'job: still "handed" after the fetch');
+
+  // A ticket that dies unfetched gives the file back (not deleted); one stopped mid-transfer deletes it.
+  const spare = join(dir, 'spare.mp3');
+  writeFileSync(spare, 'SPARE');
+  let unused = 0;
+  const idle1 = route.openJobFile({ file: spare, extension: 'mp3', size: 5, request: fake.runs[0].request }, () => (unused += 1));
+  await pause(20);
+  await idle1.body.cancel();
+  await pause(50);
+  same([unused, existsSync(spare)], [1, true], 'ticket died unfetched: the file handed back, not deleted');
+  const used = route.openJobFile({ file: spare, extension: 'mp3', size: 5, request: fake.runs[0].request }, () => (unused += 1));
+  const reader = used.body.getReader();
+  await reader.read();
+  await reader.cancel();
+  await pause(50);
+  same([unused, existsSync(spare)], [1, false], 'stopped mid-transfer: deleted');
+  // And the desk takes a given-back file as ready again, for the next ask to fetch.
+  answer = await press(VIDEO, as('member-g'), { jobs: desk });
+  const back = (await answer.json()).job;
+  fake.gates.get(back)();
+  await pause(20);
+  const taken = desk.take('member-g', back);
+  same(desk.view('member-g', back).state, 'handed', 'give back: taken first');
+  desk.giveBack('member-g', back, taken);
+  same(desk.view('member-g', back), { state: 'ready' }, 'give back: ready again');
+  ok(desk.take('member-g', back)?.file === taken.file, 'give back: the same file taken again');
+  rmSync(taken.file, { force: true });
 
   // A failed job: said plainly, nothing left behind.
   answer = await press({ ...VIDEO, choice: 'video' }, as('member-a'), { jobs: desk });
