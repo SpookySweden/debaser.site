@@ -229,7 +229,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   face), and a MAN-MADE switch (UNIVERSE tab, off by default, Luke's "One MAN-MADE switch (Recommended)") gives rocky and
   metal worlds with air 2-5 satellite rings and sometimes a station ring, each with one moving light (lights and trails
   only). `app/lib/backdrops/starfieldplus/layers.ts`; no measurable frame cost (SYSTEM 3.07, SKYLINE 5.28 ms).
-  Next: DESCENT push 4 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6 after.
+  DESCENT push 4 is live (4b3a9dbd, "Into the air"): at a planet followed, the wheel goes on past SKYLINE about 7 notches,
+  down to 1.03 radii; the view tips to look across the planet, and over the horizon come a haze band and up to 3 dithered
+  bands in its colours (thinner by night and for thin air, none on an airless world), rippling in. ESC down in the air climbs
+  back to SKYLINE first; the next leaves. `app/lib/backdrops/starfieldplus/air.ts` (AIR.on gate). Also fixed there: close up
+  beside a window the planet's face filled the screen (live since SKYLINE); the camera is now aimed exactly, close up only.
+  Alone on SERVER, same 1366x768 window (456x256 cells): OPEN 5.16, RUSH 6.38, SYSTEM 2.97, SKYLINE 5.47; in the air 5.10 by
+  day, 4.04 by night, 6.59 with the wheel moving. The drive's `--skip air` leaves out its section.
+  Next: DESCENT push 5 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6 after.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
