@@ -118,7 +118,7 @@ async function askSource(source: SongSource, words: string, cache: AnswerCache):
 /** Every source asked at once; what answered, in the sources' order, and whether any source failed. */
 async function askAll(sources: SongSource[], wordsFor: (source: SongSource) => string, cache: AnswerCache): Promise<{ found: MatchCandidate[]; anyFailed: boolean }> {
   const settled = await Promise.allSettled(sources.map((source) => askSource(source, wordsFor(source), cache)));
-  return { found: settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])), anyFailed: settled.length === 0 || settled.some((one) => one.status === 'rejected') };
+  return { found: settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])), anyFailed: settled.some((one) => one.status === 'rejected') };
 }
 
 /**

@@ -287,6 +287,8 @@ const weird = { title: 'Weird Fishes/Arpeggi', artists: ['Radiohead'], album: 'I
   const luckyRanked = match.rankCandidates(lucky, luckyRows);
   same(luckyRanked.map((m) => m.id), ['5NV6Rdv1a3I'], 'a YouTube Music title with its "(feat. ...)" credit still matches a pasted title without one; the instrumental and the cover stay out');
   same(match.rankCandidates({ ...lucky, title: 'Get Lucky (feat. Pharrell Williams and Nile Rodgers)' }, luckyRows).map((m) => m.id), ['5NV6Rdv1a3I'], 'and a title with the credit (Spotify) as before');
+  const remastered = match.rankCandidates(lucky, [{ ...luckyRows[0], id: 'remaster001', title: 'Get Lucky ft. Pharrell Williams - Remastered 2023' }]);
+  ok(remastered.length === 0 || remastered[0].reasons.includes('REMASTERED'), `a bare "ft." credit is dropped only up to " - ": the REMASTERED trap after it still counts (${JSON.stringify(remastered.map((m) => m.reasons))})`);
 }
 
 // ---- IMPORT 2: the Internet Archive
@@ -441,6 +443,7 @@ async function routeChecks() {
   const quietYt = { ...yt, name: 'youtube', search: async () => [] };
   const none = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([{ ...ytm, search: async () => [] }, quietYt, emptyArchive]))).json();
   same(none.results[0], { matches: [] }, 'every source answering without the song: NOTHING FOUND');
+  same(await sources.findMatches(deadSong, [], sources.makeAnswerCache()), [], 'no source at all: nothing found, not a failure MATCH AGAIN could never mend');
   const oneDown = await (await routeLib.matchSongs(ask({ songs: [weird] }), many([ytm, { ...yt, search: async () => Promise.reject(new Error('gone')) }, emptyArchive]))).json();
   ok(oneDown.results[0].matches?.length > 0, 'one source down while another found it: matched');
   const handMixed = await (await routeLib.matchSongs(ask({ search: 'weird fishes radiohead', song: weird }), many([ytm, yt, slow]))).json();

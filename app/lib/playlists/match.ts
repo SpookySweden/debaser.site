@@ -327,8 +327,11 @@ export function timeMatch(song: SourceSong, candidate: MatchCandidate): number |
   return Math.exp(-0.1 * Math.abs(song.durationSeconds - candidate.durationSeconds)) * 100;
 }
 
-/** A "(feat. X)", "[with X]" or trailing "ft. X" credit in a title. */
-const FEATURE_CREDIT = /\s*(?:[([]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]|\s(?:feat|ft|featuring)\b.*$)/gi;
+/**
+ * A "(feat. X)", "[with X]" or bare "ft. X" credit in a title. A bare one ends at " - " or a bracket, so what follows it
+ * ("- Remastered", "(Live)") stays in the name and its trap still counts.
+ */
+const FEATURE_CREDIT = /\s*(?:[([]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]|\s(?:feat|ft|featuring)\b(?:(?!\s[-–—]\s)[^()[\]])*)/gi;
 
 /**
  * A DEBASER adaptation (IMPORT 2): a row that lists its artists (YouTube Music, the site's songs) and puts the featured
