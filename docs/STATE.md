@@ -142,9 +142,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   A page reads its profiles in one batched request instead of one per author: live 3-4 reads, down from 9-10. It reads the
   account list once, held 30 s and dropped on the member's own save, a ban or unban: live 1, down from 5 for a member.
   The conversations are read once, with no group probe: comms_threads 1 (was 3), comms_members 0 (was 2). Point 3, the
-  watch rooms' first-join refresh, was kept: it closes the gap between the first read and the channel joining. Open
-  question for the coordinator: the member's ended stream room is read twice about 250 ms apart with no channel joined
-  (round 3 of the watch reads).
+  watch rooms' first-join refresh, was kept: it closes the gap between the first read and the channel joining.
+  Part (b)(i) is live (178c42c1): a stream post's LIVE marker and facts line share one read of its room. Before, the
+  second asked "once more", 4 extra requests per stream post; the stub count went from guest 23 and member 66 to 19 and
+  62. (b)(ii) was left as it is: the 8-20 MEDIA reads on /forum are R1130-64's MediaWarm, after the first post and only
+  when idle. Open: the outside timing (the cloud tester's 12.3 s against 6.2 s) is Q13 to Luke: (a) a new cloud run,
+  (b) the gaming PC, or (c) close on SERVER's numbers. On SERVER the member's first post is no slower than the guest's.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
