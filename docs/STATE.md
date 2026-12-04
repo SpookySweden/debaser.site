@@ -71,7 +71,12 @@ working sessions' status notes.
   refused; database things never leave the house; drafts only. `npm run ask -- review` (R1201-17, 2026-12-01) asks Gemini
   for an optional second opinion on program code or a plan, and `npm run ask -- gemini` (R1201-16 part A) on a written
   question, the answer kept in `I:\DEBASER\sessions\gemini`; Google's own tool on Luke's AI Pro plan is installed on
-  SERVER for it and asked first (switched on once a leak test held, 2026-12-01). Gemini: billing stays off (his choice 2026-11-30, "Keep
+  SERVER for it and asked first (switched on once a leak test held, 2026-12-01). Since R1204-09 (live 501f3027,
+  2026-12-04) the review judges a drive or check script by its code: an account or sign-in named only in a comment no
+  longer keeps the file home, and "password" anywhere still does. Known limits, left on coordinator-1204's word: a made-up
+  secret without the word "password" in a comment is sent (real secrets live only in `.env.local`), and in JSX two
+  apostrophes on one line can hide a sign-in call behind a fake `//` (a pairing across a newline falls back to the whole
+  text). Gemini: billing stays off (his choice 2026-11-30, "Keep
   billing off"); not visible from code, so its plan shown beside the key in AI Studio is the proof. The PC task "DEBASER
   free models guard" takes the model off the graphics card while a Steam or League game runs (proved 2026-11-30 with
   stand-ins, under 3 s). Since 2026-12-04 (the PC hung with the card at 94 °C and its fan at 0%) it also stops for heat:
