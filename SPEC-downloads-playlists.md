@@ -218,6 +218,25 @@ got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
   out (Luke, 2026-12-04: "Later, not now"). Proof: `check-playlist-import` (167), 12 planted bugs red
   (`Temp/ip2-redgreen.cjs`), the drive's step j (14 steps), and real answers on a local dev server as TEST ACCOUNT A
   (`Temp/ip2-real-proof.cjs`): 3 songs, 1.4 s a batch, 0.2 s asked again.
+- As built (links, build 6, 2026-12-04): a pasted `open.spotify.com/playlist|album/...` (also its `intl-xx` and embed
+  forms and `spotify:playlist:` addresses) or `music.apple.com/<cc>/playlist|album/...` link is checked in the browser
+  (`pageLinkOf`) and only its parts go to `POST /api/playlists/read` (`read-route.ts`), which builds the page's address
+  from them. One reader file, `read-pages.ts`, not the two named above: Spotify's embed page `__NEXT_DATA__` (the reading
+  spotify-url-info does, MIT, ported with credit, not installed: title, artists, length, explicit; the embed gives no
+  album), Apple's page `serialized-server-data` (artists from their links, album, length, explicit; the popularity mark
+  never read), and Apple's schema.org block as a THIN fallback (titles and lengths, no artists; the window says matches
+  may be looser). Spotify's embed lists 100 songs at most: a 100-song read is marked partial, and an Apple list longer
+  than its page is marked partial with its own count; the window's note says how many were read and to add the rest by
+  hand or a CSV. Signed-in only, 10 lists a minute an account and 30 for the server, a list kept 10 minutes in memory,
+  redirects followed only on the platform's own host, nothing stored. A song link, a short `spotify.link`, a private or
+  gone list, a changed page and a platform that doesn't answer each say so and end with the paste way (lines or a CSV).
+  FROM says once that both are the platforms' own pages, which can change without warning. The extension half is a
+  brief for the BROWSER lane (the notes folder's `extension-playlist-read-brief.md`, routed by the coordinator after the
+  store uploads); no extension file changed. Proof: `check-playlist-import` (225, fixtures cut from the real pages),
+  12 planted bugs red (`Temp/ip6-redgreen.cjs`), the drive's step k, and real answers on a local dev server as TEST
+  ACCOUNT A (`Temp/ip6-real-proof.cjs`): Today's Top Hits 50 songs in 0.26 s, All Out 80s 100 of 150 (PARTIAL) in
+  0.29 s, Apple Today's Hits 50 in 1.3 s, Apple '80s Hits Essentials 100 in 0.9 s, each 0.16 s asked again; the first
+  three songs then matched through the match route in 2.4 s (two YouTube Music rows at 100, one YouTube video at 93).
 
 ## Part 4 (R1201-44): the DOWNLOADS window, Ctrl+J and the side bar
 What Luke sees: signed in, a `DOWNLOADS` key on the side panel's shelf, under HISTORY (the same kind of switch as
