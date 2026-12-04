@@ -16,18 +16,18 @@
   "files": [
     {
       "path": "app/lib/speech/blip.ts",
-      "summary": "The sound of a character talking, and the reader's choice to hear it (SPEC-character-speech.md; Luke, 2026-11-14).",
-      "source": "file header (code map not there yet)"
+      "summary": "Character speech sound engine: generates per-letter tones in-browser, gated by a site-wide user preference stored in localStorage.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/speech/script.ts",
-      "summary": "What a character may say, and how it is cut into bubbles (SPEC-character-speech.md; Luke, 2026-11-14).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for generating and formatting \"speech bubbles\" for characters in a room.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/speech/voice.ts",
-      "summary": "A character's voice, worked out and never chosen (SPEC-character-speech.md; Luke, 2026-11-14: \"Make our own blip voice\", and of whose voice is whose: \"A: From the character\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file generates deterministic \"blip\" voice parameters for characters based on their physical height and account ID.",
+      "source": "code-map"
     }
   ]
 }

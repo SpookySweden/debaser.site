@@ -55,83 +55,83 @@
     "components/PostRowDetails",
     "components/PresenceProvider"
   ],
-  "usedByMore": 39,
-  "shared": "9 area(s) hold it, 79 other area(s) use it",
+  "usedByMore": 41,
+  "shared": "9 area(s) hold it, 81 other area(s) use it",
   "files": [
     {
       "path": "app/lib/audio/supabase-music-repository.ts",
-      "summary": "The music shelf in Supabase - the production implementation of `MusicRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the `MusicRepository` interface, providing the production logic for interacting with the music \"shelf\" and user library.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/comms/supabase-comms-repository.ts",
-      "summary": "Conversations in Supabase - the production implementation of `CommsRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "Production Supabase implementation of `CommsRepository` for direct and group conversations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/comms/types.ts",
-      "summary": "Direct messages between accounts.",
-      "source": "file header (code map not there yet)"
+      "summary": "Types and storage contract for direct messages and group conversations. Defines the data shapes (threads, messages, game events) and a repository interface that both a mock store and a Supabase backend implement.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/forum/supabase-repository.ts",
-      "summary": "Supabase backed repository - the production implementation of `ForumRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the production Supabase implementation of the `ForumRepository` interface.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/forum/types.ts",
-      "summary": "Domain types for the Debaser forum / message board.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the domain types and repository interface for the forum/message board.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/games/supabase-games-repository.ts",
-      "summary": "Invitations in the project's own database (section 23 of `supabase/schema.sql`).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a repository for managing game invitations using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/games/types.ts",
-      "summary": "The arcade: two games, and the invitations that put two accounts into one of them.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the data models and repository interface for the arcade's invitation system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/media/supabase-media-repository.ts",
-      "summary": "The catalogue in Supabase - the production implementation of `MediaRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the production implementation of the `MediaRepository` using Supabase for storage and database operations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/moderation/supabase-moderation-repository.ts",
-      "summary": "The real moderation store: the moderators' functions and tables on the live database (20261120090000_moderation.sql).",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a repository for moderation actions, including reporting, banning, and moderator management.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/supabase-notifications-repository.ts",
-      "summary": "The notification feed in Supabase - the production implementation of `NotificationsRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the production notification feed using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/types.ts",
-      "summary": "Notifications: who was tagged, who was answered, and who wants a game.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the data structures and repository interface for the notification system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/profile/presence.ts",
-      "summary": "Presence: who is actually at the keyboard.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for determining and displaying a user's real-time presence status (Online, Away, or Offline).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/profile/supabase-profile-repository.ts",
-      "summary": "Profile storage in Supabase - the production implementation of `ProfileRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the production implementation of the `ProfileRepository` using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/profile/types.ts",
-      "summary": "Domain types for public profiles.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the domain types and the storage contract for user profiles and real-time presence.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/watch/supabase-watch-repository.ts",
-      "summary": "Stream rooms on Supabase (supabase/migrations/20261027120000_watch_rooms.sql; additions and crowns, 20261102192043_watch_queue_additions.sql; series, 20261102224336_watch_queue_series.sql; music rooms",
-      "source": "file header (code map not there yet)"
+      "summary": "A Supabase-backed implementation of the watch room repository that syncs live room state, queues, and cross-tab presence for streaming sessions.",
+      "source": "code-map"
     }
   ]
 }

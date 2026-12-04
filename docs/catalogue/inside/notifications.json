@@ -14,69 +14,70 @@
     "components/NotificationMenu",
     "components/NotificationSwitches",
     "components/NotificationsProvider",
-    "components/comic"
+    "components/comic",
+    "lib/shell"
   ],
-  "shared": "1 area(s) hold it, 9 other area(s) use it",
+  "shared": "1 area(s) hold it, 10 other area(s) use it",
   "files": [
     {
       "path": "app/lib/notifications/balloon.ts",
-      "summary": "The balloon's rules (SPEC-notifications.md, answer 4A), as a plain function so a check can hold them.",
-      "source": "file header (code map not there yet)"
+      "summary": "Manages the logic for the \"balloon\" notification popups in the UI.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/digest.ts",
-      "summary": "The weekly email (SPEC-notifications.md, phase 2; answers 6A 7A 8A 9A 10A), as plain functions so a check can hold every rule: when it goes, what is in it, and what never is.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file generates the content and headers for the weekly \"DEBASER_OS\" email digest.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/feed.ts",
-      "summary": "The notification feed's rules, as plain functions.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides pure logic for formatting, sorting, and filtering notification data.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/links.ts",
-      "summary": "Where a notification opens, in one place (the bell's menu, DESK and the balloon all ask here).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides logic for generating internal navigation URLs for notifications.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/mock-notifications-repository.ts",
-      "summary": "The notification feed used while Supabase is not wired up.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a local, persistent mock for the notifications system when Supabase is not connected.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/mock-notify-settings-repository.ts",
-      "summary": "The notification switches and TELL ME WHEN LIVE picks while Supabase isn't wired up: this browser's storage, like every other mock store, keyed by account, so a local drive can seed and read it.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a local-only mock implementation of the notification settings repository for use when Supabase is not connected.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/notify-settings-store.ts",
-      "summary": "One account's notification switches and TELL ME WHEN LIVE picks, read once per sign-in and shared by every screen that shows them (PREFERENCES, a profile's key, the balloon).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the global state and synchronization for user notification preferences and \"Live\" watch lists.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/prefs.ts",
-      "summary": "The NOTIFICATIONS switches (SPEC-notifications.md, answers 5B and 6A): one per kind, covering the site and the weekly email alike, plus BALLOONS (the site's pop-up only) and WEEKLY EMAIL.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the data structures and logic for user notification preferences.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/repository.ts",
-      "summary": "The single switch that decides where the notification feed lives.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file acts as a factory for the notifications data layer, determining whether to use a live database or a local mock.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/supabase-notifications-repository.ts",
-      "summary": "The notification feed in Supabase - the production implementation of `NotificationsRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the production notification feed using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/supabase-notify-settings-repository.ts",
-      "summary": "The notification switches (`notification_prefs`) and TELL ME WHEN LIVE picks (`live_watches`) in Supabase (20261120014611_notifications_phase1.sql).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a repository for managing user notification preferences and \"live watch\" selections in Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/types.ts",
-      "summary": "Notifications: who was tagged, who was answered, and who wants a game.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the data structures and repository interface for the notification system.",
+      "source": "code-map"
     }
   ]
 }

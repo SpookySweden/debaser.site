@@ -29,23 +29,23 @@
   "files": [
     {
       "path": "app/components/ForumPinPanel.tsx",
-      "summary": "One shared audio context for the selector's beep, made lazily on the first click.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides moderator controls for pinning and unpinning forum threads.",
+      "source": "code-map"
     },
     {
       "path": "app/components/RoomVisualiser.tsx",
-      "summary": "A frame of sound as Butterchurn reads it: 1024 bytes resting at 128, for both channels together, left and right.",
-      "source": "file header (code map not there yet)"
+      "summary": "This component renders a WebGL-based music visualizer (Butterchurn) that reacts to the audio from a provided media element.",
+      "source": "code-map"
     },
     {
       "path": "app/components/SoundGraph.tsx",
-      "summary": "The sound graph: one small canvas behind the words on the music bar's black display (Luke, 2026-11-16).",
-      "source": "file header (code map not there yet)"
+      "summary": "Renders a real-time audio frequency spectrum visualizer on an HTML `<canvas>` behind the music control bar.",
+      "source": "code-map"
     },
     {
       "path": "app/features/beatbox/engine/index.ts",
-      "summary": "The small adapter around BeepBox's Synth.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a high-level `Engine` interface to control a BeepBox synthesizer.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/animate/sound.ts",
@@ -53,29 +53,34 @@
       "source": "code-map"
     },
     {
+      "path": "app/lib/audio/shared-audio.ts",
+      "summary": "Singleton `AudioContext` shared across the page so multiple sound features reuse one real-time audio thread instead of each creating their own.",
+      "source": "code-map"
+    },
+    {
       "path": "app/lib/audio/sound-graph.ts",
-      "summary": "The sound graph behind the music bar's black display (Luke, 2026-11-16: \"behind the music player / video player info bar at the bottom of the screen, the black space should have a neat looking colourf",
-      "source": "file header (code map not there yet)"
+      "summary": "This file contains the logic and constants for the music bar's visual sound graph.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/screens/site-way-client.ts",
-      "summary": "REMOTE's slowest way, THROUGH THE SITE: the browser's side (SPEC-screens.md, \"Away from home with no setup\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the \"Site Way\" client, a fallback connection method for streaming video and audio through a web gateway when a direct connection is blocked.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/speech/blip.ts",
-      "summary": "The sound of a character talking, and the reader's choice to hear it (SPEC-character-speech.md; Luke, 2026-11-14).",
-      "source": "file header (code map not there yet)"
+      "summary": "Character speech sound engine: generates per-letter tones in-browser, gated by a site-wide user preference stored in localStorage.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/watch/audio-tap.ts",
-      "summary": "Letting the visualiser and the sound graph hear what plays (Luke, 2026-11-11; the research's \"two technical gotchas\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for capturing and analyzing audio from `<audio>` and `<video>` elements for use in a visualizer.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/watch/butterchurn.d.ts",
-      "summary": "Butterchurn (github.com/jberg/butterchurn, MIT): Milkdrop's visualiser in WebGL 2.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides TypeScript type definitions for the Butterchurn WebGL visualizer library.",
+      "source": "code-map"
     }
   ]
 }

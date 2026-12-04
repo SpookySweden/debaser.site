@@ -19,128 +19,128 @@
   "files": [
     {
       "path": "app/lib/web/adapters/index.ts",
-      "summary": "One adapter per platform.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file serves as a central registry for all web-based streaming platform adapters.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/internet-archive.ts",
-      "summary": "The Internet Archive, through its public, keyless Advanced Search API (archive.org/advancedsearch.php).",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides an adapter for fetching and parsing metadata from the Internet Archive's Advanced Search API.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/openverse.ts",
-      "summary": "Openverse, through its public, keyless anonymous API (api.openverse.org/v1), images or audio.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides an adapter for fetching and parsing media results from the Openverse public API.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/peertube.ts",
-      "summary": "PeerTube, through each instance's public, keyless REST API (`/api/v1/video-channels/{channel}/videos`).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a web adapter for fetching and parsing video data from PeerTube instances.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/podcast.ts",
-      "summary": "Podcasts, through their own public RSS 2.0 feeds.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a specialized adapter for fetching and parsing podcast episodes from RSS 2.0 feeds.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/types.ts",
-      "summary": "What an adapter is handed, so a check can run it offline with a fake fetch and a fixed clock.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the core types for web platform adapters used to fetch and process content.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/xml.ts",
-      "summary": "A small, strict, bounded XML reader for the feeds WEB reads (podcast RSS 2.0, YouTube's Atom feed).",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a strict, bounded XML parser for podcast RSS and YouTube Atom feeds.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/adapters/youtube.ts",
-      "summary": "YouTube, through a channel's public Atom feed (`www.youtube.com/feeds/videos.xml?channel_id=...`).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a YouTube adapter to fetch and parse video data from a channel's public Atom feed.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/hosts.ts",
-      "summary": "A media title's picture: TMDB's poster at the stream's size, or a plain path on the server (no `..`).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the allow-lists and URL patterns for various media platforms and content types.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/safe-fetch.ts",
-      "summary": "The only way WEB reaches another site.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a hardened, server-side fetch utility for making network requests to external sites while enforcing strict security and resource constraints.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/sanitise.ts",
-      "summary": "Third-party text, made safe to show as plain text.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides utilities to sanitize untrusted text and validate date strings for safe display.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/anna.ts",
-      "summary": "ANNA'S ARCHIVE (Luke, 2026-11-13; rearchitected 2026-11-14): search hits a home-run proxy (Luke's desktop, WireGuard-split-tunnelled + Playwright + persistent Anna's cookies at `I:\\debaser-cache\\.browser-profile\\`).",
-      "source": "file header (code map not there yet)"
+      "summary": "**Purpose** – Provides a search provider that queries Anna’s Archive via a private “shadow” proxy and returns results as `WebItem`s.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/audiobooks.ts",
-      "summary": "AUDIOBOOKS (SPEC-books.md, Luke 2026-11-10): LibriVox's own catalogue API (librivox.org/api/feed/audiobooks, keyless, JSON), asked only when AUDIOBOOKS is the SOURCE.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a search provider for LibriVox audiobooks.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/books.ts",
-      "summary": "BOOKS (SPEC-books.md, Luke 2026-11-10): Open Library's search API (openlibrary.org/search.json, keyless, JSON), asked only when BOOKS is the SOURCE.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the `books` search provider, which aggregates book results from multiple sources into a unified list.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/internet-archive.ts",
-      "summary": "Search everywhere: the whole Internet Archive, through the same keyless Advanced Search API as the stream's adapter (`../../adapters/internet-archive.ts`), whose `toWebItem` turns each document into a",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a search provider for the Internet Archive using its keyless Advanced Search API.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/kino.ts",
-      "summary": "KINO (Luke, 2026-11-02: \"include a tmdb search parameter but call it kino, when using kino search it only lists stuff through the tmdb search\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the \"KINO\" search provider, which fetches and processes movie and TV show data from the TMDB API.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/openverse.ts",
-      "summary": "Search everywhere: Openverse, through the same keyless anonymous API as the stream's adapter (`../../adapters/openverse.ts`), whose `toWebItem` turns each result into an item: the same addresses built",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a search provider for the Openverse image API.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/peertube.ts",
-      "summary": "Search everywhere: all of PeerTube, through Sepia Search (sepiasearch.org, Framasoft's keyless index of public PeerTube videos; `GET /api/v1/search/videos`).",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a search provider for PeerTube videos via the Sepia search index.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/twitch.ts",
-      "summary": "Twitch's channels that are live now (SPEC-live-streams.md, Luke 2026-11-17: \"official api keys if they are permenenat and best\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a search provider for Twitch live streams.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/vimeo.ts",
-      "summary": "Vimeo, for a pasted link only: Vimeo's keyless oEmbed (`vimeo.com/api/oembed.json`), asked about the address built from the validated numeric id - never the pasted address itself.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a search provider for fetching Vimeo video metadata via the keyless oEmbed API.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/wikimedia-commons.ts",
-      "summary": "Search everywhere: Wikimedia Commons, through the MediaWiki API (commons.wikimedia.org/w/api.php, keyless): a full-text search of the File namespace with each file's upload time, uploader, type and th",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a search provider for Wikimedia Commons to fetch and parse file metadata.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/youtube-dates.ts",
-      "summary": "YouTube by date (SPEC-web-sort.md, \"YouTube by date\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a mechanism to sort YouTube search results by upload date, bypassing YouTube's default relevance-based sorting.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/youtube-innertube.ts",
-      "summary": "Search everywhere: YouTube the unofficial way, through InnerTube, the JSON API YouTube's own website calls (`POST https://www.youtube.com/youtubei/v1/search`, the WEB client, videos only).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a way to search YouTube using the \"InnerTube\" JSON API (the same one the YouTube website uses) to avoid official API quotas and keys.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/search/providers/youtube.ts",
-      "summary": "Search everywhere: all of YouTube.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the search and retrieval logic for YouTube content.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/urls.ts",
-      "summary": "URL rules WEB shares between the server (safe-fetch, adapters) and the page (which re-checks every link, thumbnail and player address before it draws one).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides shared URL validation and construction logic for both server-side and client-side use.",
+      "source": "code-map"
     }
   ]
 }

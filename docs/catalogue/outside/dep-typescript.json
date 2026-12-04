@@ -13,10 +13,12 @@
   "integrate": "already in package.json: import it; see usedIn for working examples here",
   "status": "integrated",
   "usedIn": [
+    "Temp/check-doomed-requests.cjs",
     "Temp/check-explain.cjs",
     "Temp/check-room-chat-discuss.cjs",
     "Temp/check-seeing.cjs",
     "Temp/check-topbar-word.cjs",
+    "Temp/check-up-next-fixes.cjs",
     "scripts/check-cytube.cjs",
     "scripts/check-tokens.cjs",
     "scripts/drive-bookmark-key.cjs",
@@ -32,6 +34,6 @@
     "scripts"
   ],
   "notes": "",
-  "checked": "2026-11-30",
+  "checked": "2026-12-04",
   "seeded": "package.json"
 }

@@ -18,7 +18,6 @@
     "components/BarUpNext",
     "components/BroadcastHeartbeat",
     "components/Companion",
-    "components/CornerShelf",
     "components/DeskWindow",
     "components/DesktopSidebar",
     "components/ForYou",
@@ -46,211 +45,217 @@
     "components/ProfileCommentWindow",
     "components/ProfileCustomiserSongTab",
     "components/ProfileCustomiserWindow",
+    "components/ProfilePlaylists",
     "components/ProfileRoom",
     "components/ProfileTrackPanel"
   ],
-  "usedByMore": 32,
-  "shared": "3 area(s) hold it, 72 other area(s) use it",
+  "usedByMore": 35,
+  "shared": "3 area(s) hold it, 75 other area(s) use it",
   "files": [
     {
       "path": "app/components/MusicPlayer.tsx",
-      "summary": "The station: the site's player, pinned to the bottom of every page.",
-      "source": "file header (code map not there yet)"
+      "summary": "**What it is for:** The persistent bottom music player bar that appears on every page, which transforms into a room stream bar when a room is open.",
+      "source": "code-map"
     },
     {
       "path": "app/components/MusicPlayerProvider.tsx",
-      "summary": "The site's one audio element, and the queue it plays.",
-      "source": "file header (code map not there yet)"
+      "summary": "**MusicPlayerProvider** — Site-wide audio player context: one `<audio>` element, a queue (bucket tracks first, then archive), and all transport controls. Mounted in `app/layout.tsx` so playback survives page navigation.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/archive-tree.ts",
-      "summary": "The archive listing, as data.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for the music archive's directory structure, search, and filtering.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/attach.ts",
-      "summary": "Getting an MP3 onto a post.",
-      "source": "file header (code map not there yet)"
+      "summary": "Handles the logic for attaching audio tracks to forum posts via direct file uploads or external URLs.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/barrs.ts",
-      "summary": "BARR (SPEC-vanity.md): a personal mark on a song, by its file address.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages \"BARRs,\" which are private, user-specific marks on songs to restrict playback.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/broadcast.ts",
-      "summary": "A queue somebody is broadcasting: what they are playing, and where they were when they said so.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for \"synced playback\" broadcasts, where listeners fetch the same audio files from a public bucket rather than receiving a stream.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/catalogue.ts",
-      "summary": "What the music shelf accepts, in one place.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines validation rules, storage paths, and metadata for music track uploads.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/clip-loop.ts",
-      "summary": "A short file behaves like a GIF.",
-      "source": "file header (code map not there yet)"
+      "summary": "Determines if an audio file should automatically loop based on its duration.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/follow.ts",
-      "summary": "Following somebody's queue: your player stays locked to theirs until you take the controls back.",
-      "source": "file header (code map not there yet)"
+      "summary": "Manages the logic for synchronizing a local audio player with a remote host's broadcast queue.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/for-you.ts",
-      "summary": "VANITY's FOR YOU (SPEC-vanity.md step 5): picks made from what the reader's closest people play.",
-      "source": "file header (code map not there yet)"
+      "summary": "This module generates personalized music recommendations (\"For You\" content) based on a user's social connections and listening habits.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/format.ts",
-      "summary": "The player's arithmetic, kept away from the audio element so it can be read (and checked) on its own: clocks, the volume scale, and what \"next\" and \"previous\" mean at the ends of the queue.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the core arithmetic and formatting logic for the audio player's state.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/forum-tracks.ts",
-      "summary": "Tracks filed on the board, as the rest of the site reads them.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for tracks (audio files) shared within the forum, ensuring consistency between the forum posts and the music directory.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/heartbeat.ts",
-      "summary": "How often a broadcasting host tells the database where they are, while playing.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the heartbeat logic for broadcasting a host's playback progress to the database.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/library.ts",
-      "summary": "A reader's own music: what they liked, and the lists they made.",
-      "source": "file header (code map not there yet)"
+      "summary": "**Per-account music library: types and helpers for a user's likes and playlists, separate from the public track shelf.**",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/listens.ts",
-      "summary": "The listen log's rules (SPEC-vanity.md step 3), kept pure so the mock store and a check share them with the database function `music_play_counts`.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the logic and constants for calculating and capping music play counts.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/loops.ts",
-      "summary": "RADI-OH: everything you have been listening to, kept so you can jump straight back in.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the \"quick access\" history of tracks and playback positions (loops) for the audio player.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/love-buzz.ts",
-      "summary": "LOVE BUZZ on arrival (Luke, 2026-11-16: \"on loading the website play love buzz on loop quietly in the music player\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the \"Love Buzz\" welcome audio logic, ensuring it plays quietly only once per session.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/mirror.ts",
-      "summary": "VANITY's MIRROR (SPEC-vanity.md step 6): an uploader's own songs, how often each is played, and the faces of who plays them.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides the \"Mirror\" view for uploaders to see their own song performance and top listeners.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/mock-music-repository.ts",
-      "summary": "The music shelf used while Supabase is not wired up.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a local-first mock implementation of the music repository for use when Supabase is not connected.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/music-window.ts",
-      "summary": "The music archive as a window beside the board.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the state and logic for a draggable \"music window\" UI component that displays music archives or personal libraries.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/playlist-adding.ts",
-      "summary": "**The one place that says what \"add to a playlist\" means** (Luke's list, 2026-11-14: the song menu's `ADD TO: [ PLAYLIST ]` and MEDIA's `+ LETTER / PLAYLIST` key both come through here).",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the logic and types for adding items (songs, videos, or pictures) to user playlists.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/profile-track.ts",
-      "summary": "A profile's element - a drawing or a track - as the site's player wants it.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a unified translation for converting profile elements into a format the site's audio player can consume.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/queue-window.ts",
-      "summary": "The queue window: the things you can listen *along to*, in three tabs.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the global state and UI logic for the three-tab \"Queue\" window (Radio, Queues, and a placeholder third tab).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/radio.ts",
-      "summary": "PLAY FOR YOU (SPEC-vanity.md step 7): an endless queue drawn from the reader's FOR YOU picks.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the \"PLAY FOR YOU\" endless radio queue logic.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/repository.ts",
-      "summary": "The switch that decides where the music shelf keeps its uploads.",
-      "source": "file header (code map not there yet)"
+      "summary": "**Music repository abstraction and factory.** Chooses between a local mock store and a Supabase-backed store via `NEXT_PUBLIC_MUSIC_DATA_SOURCE` (defaults to mock).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/room-screen-sound.ts",
-      "summary": "What your room's screen is playing, for the sound graph behind the music bar (Luke, list 4, 2026-11-16: \"look into the colourful audio monitor not always appearing in the black in the bottom player bar\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the state and synchronization of audio/video playback for the room's main screen and the music bar.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/audio/shared-audio.ts",
+      "summary": "Singleton `AudioContext` shared across the page so multiple sound features reuse one real-time audio thread instead of each creating their own.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/song-notes.ts",
-      "summary": "A site song's cover card notes (SPEC-music-queues.md step 4): the picture and short description its uploader added, shown on a room's screen while the song plays.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the data structures and logic for managing a song's cover card notes (images and descriptions).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/sorts.ts",
-      "summary": "How a listing of files can be ordered, in the words the browser offers them in.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the sorting options for track listings.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/sound-graph.ts",
-      "summary": "The sound graph behind the music bar's black display (Luke, 2026-11-16: \"behind the music player / video player info bar at the bottom of the screen, the black space should have a neat looking colourf",
-      "source": "file header (code map not there yet)"
+      "summary": "This file contains the logic and constants for the music bar's visual sound graph.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/supabase-music-repository.ts",
-      "summary": "The music shelf in Supabase - the production implementation of `MusicRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the `MusicRepository` interface, providing the production logic for interacting with the music \"shelf\" and user library.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/tab-listen.ts",
-      "summary": "Letting the sound graph hear this tab (Luke, 2026-11-16: \"both and the button to allow it, if not initially allowed, is small and to the right inside the black of the bar at the bottom\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for capturing and listening to the current tab's audio for the sound graph.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/tags.ts",
-      "summary": "The sound's own tags.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides logic for normalizing, counting, and filtering audio track tags.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/track-context.ts",
-      "summary": "The facts a track's details line is built from: who uploaded it, and what larger thing it was heard as part of.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides logic for formatting track metadata and identifying uploader information.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/tracks.ts",
-      "summary": "What the player plays, and where it comes from.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the audio playback queue by merging local \"hand-filed\" tracks with dynamic uploads from a storage bucket.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/up-next.ts",
-      "summary": "The song settings panel's small rules (SPEC-vanity.md), kept pure so a check can hold them.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages logic for the music player's queue and \"shelf\" state.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/use-archive-folders.ts",
-      "summary": "Makes the folder at that whole path (or takes the one that is already there) and re-reads the list, so a path somebody else made while this page was open appears as well.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a React hook to manage and synchronize the archive's folder structure.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/use-queue-name.ts",
-      "summary": "What a queue is called: its owner's display name, upper-cased the way the window writes.",
-      "source": "file header (code map not there yet)"
+      "summary": "This hook retrieves and formats a user's display name to be used as a queue identifier.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/use-song-note.ts",
-      "summary": "A site song's cover card notes, read once per tab and shared by every card showing that song; a save puts the new notes in at once, so the card the uploader is looking at changes as they press SAVE.",
-      "source": "file header (code map not there yet)"
+      "summary": "This hook manages and synchronizes cover card notes for songs across the UI.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/vanity.ts",
-      "summary": "VANITY's browse views (SPEC-vanity.md step 4): the site's MP3s laid out by artist, by album and by song.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines types and logic for organizing and displaying the site's music library.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/youtube-relay.ts",
-      "summary": "YouTube's sound, relayed through the site so the sound graph can measure it (Luke, 2026-11-16: \"both\", the fallback to listening to the tab).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a server-side relay for YouTube audio to allow the site's sound graph to measure audio data without the user's browser fetching it directly from YouTube.",
+      "source": "code-map"
     }
   ]
 }

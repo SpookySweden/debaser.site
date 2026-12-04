@@ -4,6 +4,8 @@
   "name": "The mock / Supabase switch every feature uses",
   "areas": [
     "api/media",
+    "api/music",
+    "api/profile",
     "lib/audio",
     "lib/backdrops",
     "lib/beatbox",
@@ -56,213 +58,223 @@
     "components/HistoryWindow",
     "components/KeptPagesLane",
     "components/LeagueBot",
+    "components/LeagueBuild",
+    "components/LeagueImprove",
+    "components/LeagueItemSets",
+    "components/LeagueLive",
+    "components/LeagueLiveSets",
+    "components/LeagueReview",
+    "components/LeagueRunePages",
+    "components/LeagueStats",
     "components/LetterDragLayer",
     "components/LetterSettings",
     "components/LoreDirectory",
     "components/LostAccountWindow",
     "components/MainRoomKeys",
-    "components/MediaCatalogue",
-    "components/MusicLibraryProvider",
-    "components/MusicPlayerProvider",
-    "components/MusicRoomKeeper",
-    "components/NewArchiveFileWindow",
-    "components/NewArchiveFolderWindow",
-    "components/NewDocFolderWindow",
-    "components/NewDocWindow",
-    "components/NotificationsProvider"
+    "components/MediaCatalogue"
   ],
-  "usedByMore": 40,
-  "shared": "25 area(s) hold it, 80 other area(s) use it",
+  "usedByMore": 53,
+  "shared": "27 area(s) hold it, 93 other area(s) use it",
   "files": [
     {
       "path": "app/api/media/upload/route.ts",
-      "summary": "Receives a catalogue file and files it into the project assets folder - the mock store's half of the media catalogue, used only while `NEXT_PUBLIC_MEDIA_DATA_SOURCE` is not `supabase`.",
-      "source": "file header (code map not there yet)"
+      "summary": "- Local filesystem upload endpoint for media files (images, audio, video) — used only when `NEXT_PUBLIC_MEDIA_DATA_SOURCE` is not `supabase`; the Supabase path uploads directly from the browser.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/api/music/upload/route.ts",
+      "summary": "Handles multipart form uploads to save audio files directly to the local server filesystem.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/api/profile/avatar/route.ts",
+      "summary": "Handles the upload of hand-drawn profile pictures to the local project assets folder.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/mock-music-repository.ts",
-      "summary": "The music shelf used while Supabase is not wired up.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a local-first mock implementation of the music repository for use when Supabase is not connected.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/audio/repository.ts",
-      "summary": "The switch that decides where the music shelf keeps its uploads.",
-      "source": "file header (code map not there yet)"
+      "summary": "**Music repository abstraction and factory.** Chooses between a local mock store and a Supabase-backed store via `NEXT_PUBLIC_MUSIC_DATA_SOURCE` (defaults to mock).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/backdrops/store.ts",
-      "summary": "Every background's settings as the site holds them (SPEC-aquarium-settings.md, then SPEC-backgrounds.md): a store outside React, the MODULOS arrangement (`../ui/modules-slot.ts`).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the persistence and state of background \"backdrops\" and their configuration knobs.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/beatbox/repository.ts",
-      "summary": "Where saved songs live: the table when `NEXT_PUBLIC_BEATBOX_DATA_SOURCE=supabase`, otherwise in memory.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a unified interface for accessing song data.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/books/repository.ts",
-      "summary": "The tables when `NEXT_PUBLIC_BOOKS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the data access layer for book records by switching between mock and live data sources.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/profile-character-repository.ts",
-      "summary": "The character a person shows on their profile (SPEC-profile-characters.md): which of their saved ones, its mood, and its baked picture strip.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the repository and types for managing the character a user displays on their public profile.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/comic/source.ts",
-      "summary": "Where COMIC lives, readable by the server's routes as well as the browser (no browser client imported here): the database when `NEXT_PUBLIC_COMIC_DATA_SOURCE=supabase`, or, with that unset, when the b",
-      "source": "file header (code map not there yet)"
+      "summary": "This file determines the data source for the comic content based on environment variables.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/comms/repository.ts",
-      "summary": "The single switch that decides where conversations live.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file acts as a factory for the communications data layer, switching between local and remote storage.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/comms/supabase-comms-repository.ts",
-      "summary": "Conversations in Supabase - the production implementation of `CommsRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "Production Supabase implementation of `CommsRepository` for direct and group conversations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/cytube/look-repository.ts",
-      "summary": "Where each person's broadcaster look and SHOW THE HOST'S LOOK switch are kept (SPEC-cytube.md, \"Data\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a repository interface for managing user-specific \"look\" preferences (visual settings).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/repository.ts",
-      "summary": "Where DOCS live: the database, or this browser (the mock store).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the data source switching logic for the documentation system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/forum/repository.ts",
-      "summary": "The single switch that decides where the board reads and writes.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file acts as a factory for the forum data access layer, switching between mock and production data sources.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/forum/supabase-repository.ts",
-      "summary": "Supabase backed repository - the production implementation of `ForumRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the production Supabase implementation of the `ForumRepository` interface.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/games/repository.ts",
-      "summary": "The single switch that decides where invitations live.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file acts as a factory to switch between live and mock data sources for game invitations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/history/repository.ts",
-      "summary": "Where HISTORY's lines are kept (SPEC-history.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the data access layer for the application's playback history.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/leaguebot/riot-id-store.ts",
-      "summary": "Where your own Riot ID is kept (SPEC-leaguebot.md, Luke's 3B): on your account, private (`user_league`, owner only by Row Level Security), or, signed out, in this browser alone.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a unified interface for persisting and retrieving a user's Riot ID across different storage backends.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/letters/repository.ts",
-      "summary": "Where letters live: the tables when `NEXT_PUBLIC_LETTERS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase (letters live on a profile, so they follow it, as window layouts do); otherwise in memory.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the data access layer and file uploads for \"letters.\"",
+      "source": "code-map"
     },
     {
       "path": "app/lib/media/repository.ts",
-      "summary": "The switch that decides where the catalogue keeps its records and its files.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a unified interface for managing the media catalog, abstracting the underlying storage logic.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/repository.ts",
-      "summary": "The single switch that decides where the notification feed lives.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file acts as a factory for the notifications data layer, determining whether to use a live database or a local mock.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/notifications/supabase-notifications-repository.ts",
-      "summary": "The notification feed in Supabase - the production implementation of `NotificationsRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements the production notification feed using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/profile/profile-title.ts",
-      "summary": "The browser tab's words for a profile page (list 4, from a test run Luke passed on: the tab read \"Profile 44661640-...\").",
-      "source": "file header (code map not there yet)"
+      "summary": "Generates the browser tab title for a user's profile page.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/profile/repository.ts",
-      "summary": "The single switch that decides where profiles live.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the data source switching for user profiles.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/profile/supabase-profile-repository.ts",
-      "summary": "Profile storage in Supabase - the production implementation of `ProfileRepository`.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the production implementation of the `ProfileRepository` using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/recommendations/repository.ts",
-      "summary": "The tables when `NEXT_PUBLIC_RECOMMENDATIONS_DATA_SOURCE=supabase`, or, with that unset, when profiles are on Supabase.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the repository pattern for fetching recommendation data by switching between mock and production sources.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/seeing/account.ts",
-      "summary": "What BROWSER keeps on the account (SPEC-seeing-machine.md, Phase 5): history, tabs and notes.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the synchronization of user history, tabs, and notes between the local browser and a remote Supabase database.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/seeing/pages-repository.ts",
-      "summary": "Where kept pages are kept.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a local data access layer for managing \"kept\" pages in the browser.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/seeing/pages-store.ts",
-      "summary": "The kept pages this browser may show, held once for everything that draws them (BROWSER, Ctrl+K).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the global state and synchronization of \"kept pages\" for the browser UI.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/seeing/supabase-pages-repository.ts",
-      "summary": "Kept pages on the site.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a Supabase-backed implementation of the `PagesRepository` for managing \"seen\" pages.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/seeing/together-store.ts",
-      "summary": "The room's own channel for SEEN TOGETHER, held once for BROWSER and the Room's window.",
-      "source": "file header (code map not there yet)"
+      "summary": "Manages real-time synchronization of \"seen together\" UI elements (like highlights or markers) across multiple browser tabs or users in a live room.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/supabase/client.ts",
-      "summary": "Supabase client helper.",
-      "source": "file header (code map not there yet)"
+      "summary": "Initializes and provides a singleton Supabase client for browser-side operations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/tag-station/repository.ts",
-      "summary": "Where TAG STATION reads its items and words, by MEDIA's own switch (`NEXT_PUBLIC_WEB_DATA_SOURCE`): the mock unless the site is reading the live stream.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a factory for the `TagStationRepository` interface, which handles data fetching for the tagging system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/watch/canvas-repository.ts",
-      "summary": "Where room canvases live (SPEC-stream-art.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the `CanvasRepository` interface and provides a factory to switch between production and mock data layers for room canvases.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/watch/repository.ts",
-      "summary": "Where stream rooms live (SPEC-watch-together.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the `WatchRepository` interface and provides a factory to switch between a Supabase backend and a local mock.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/recommendations.ts",
-      "summary": "Recommending (Luke, 2026-11-05; SPEC-discover.md): one press of `[ RECOMMEND ]` on a MEDIA row, pressed again to take it back, with no note.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the \"recommend\" functionality for web media items, allowing users to toggle recommendations and view a public feed.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/repository.ts",
-      "summary": "Where /web reads its stream from, by the same switch as the other features.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a unified interface for querying and retrieving web content items from either a mock source or a Supabase database.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/web/seen-items.ts",
-      "summary": "Search results that get Claude's words without being saved (Luke, 2026-11-05; SPEC-tag-station.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the tracking and retrieval of \"seen\" web items to coordinate tagging jobs.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/windows/repository.ts",
-      "summary": "Where one account's window layouts are kept.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the repository pattern for managing and persisting user window layouts.",
+      "source": "code-map"
     }
   ]
 }

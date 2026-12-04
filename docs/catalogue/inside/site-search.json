@@ -10,14 +10,16 @@
     "components/RecommendationComposer",
     "components/SearchWindow",
     "components/SiteNav",
+    "components/dock",
+    "components/phone",
     "components/seeing"
   ],
-  "shared": "1 area(s) hold it, 5 other area(s) use it",
+  "shared": "1 area(s) hold it, 7 other area(s) use it",
   "files": [
     {
       "path": "app/lib/search/site-search.ts",
-      "summary": "ONE SEARCH BOX (SPEC-forum-v3.md, Luke's S1B, S2A, S3A, 2026-11-17): the SEARCH window's open-or-shut and the plain matching it does.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the UI state and logic for the site's search functionality.",
+      "source": "code-map"
     }
   ]
 }

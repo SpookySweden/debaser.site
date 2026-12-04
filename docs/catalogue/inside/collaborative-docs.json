@@ -32,83 +32,83 @@
   "files": [
     {
       "path": "app/components/DocEditor.tsx",
-      "summary": "The gap kept between the typing spot and the edge of what can be seen, in pixels of scroll (not a look value).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the main collaborative document editor interface using Tiptap and Yjs.",
+      "source": "code-map"
     },
     {
       "path": "app/components/DocHistoryWindow.tsx",
-      "summary": "The live document, so KEEP copies what is there now.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a UI for viewing, managing, and restoring previous versions of a document.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/anchors.ts",
-      "summary": "A place in a document's text that survives edits around it: a Yjs relative position, carried as base64.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides utilities to convert between absolute text positions and persistent relative positions for collaborative editing.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/comment-marks.ts",
-      "summary": "The words margin comments are left on, shaded in the document.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines a Tiptap extension for rendering visual highlights on text where margin comments are attached.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/forum.ts",
-      "summary": "DOCS on the forum (SPEC-live-docs.md, decision 8).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for displaying and linking documents on the forum.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/mock-docs-repository.ts",
-      "summary": "DOCS with no database: everything in localStorage, and a `BroadcastChannel` between tabs as the room.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a mock document repository for local development or offline use.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/people.ts",
-      "summary": "Faces for the people in a document: the picture on a caret, the picture on a pointer.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides UI components for rendering user identities (carets and name tags) in a collaborative document.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/picture-node.ts",
-      "summary": "A picture in a document: one block holding the address of a file in our own bucket.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines a custom Tiptap image node and a client-side image processing utility.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/repository.ts",
-      "summary": "Where DOCS live: the database, or this browser (the mock store).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the data source switching logic for the documentation system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/rules.ts",
-      "summary": "The pure facts about DOCS: addresses, labels, who may do what, and the timings live editing keeps.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the core business logic and \"pure facts\" for document handling, independent of any specific database or UI framework.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/session.ts",
-      "summary": "The part of live editing that does not care where the messages come from (it began as the lore pages' provider, and the lore pages are documents now).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the real-time synchronization of a collaborative document using Yjs.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/supabase-docs-repository.ts",
-      "summary": "DOCS in Supabase (supabase/migrations/20261113022846_live_docs.sql).",
-      "source": "file header (code map not there yet)"
+      "summary": "Supabase-backed implementation of the DocsRepository interface for collaborative documents, folders, comments, versions, and realtime editing.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/types.ts",
-      "summary": "DOCS: shared live documents in folders (SPEC-live-docs.md, Luke 2026-11-13).",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the core data models and repository interface for the live document system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/ui.ts",
-      "summary": "DOCS' own look (Luke, 2026-11-13: \"more like google docs ...",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines UI constants and helper functions for the \"DOCS\" interface, specifically tailored for high accessibility and large-scale readability.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/use-doc.ts",
-      "summary": "Whether this reader edits (and so sends on the channel).",
-      "source": "file header (code map not there yet)"
+      "summary": "This hook manages the lifecycle of a collaborative document, including real-time synchronization, state persistence, and peer awareness.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/docs/use-docs-size.ts",
-      "summary": "The reader's TEXT SIZE step for DOCS (./ui.ts says what the steps are): kept in this browser's storage, read by every DOCS screen and window through one small store, so pressing `[ A+ ]` on the page a",
-      "source": "file header (code map not there yet)"
+      "summary": "This hook manages the user's preferred text size for documentation pages.",
+      "source": "code-map"
     }
   ]
 }

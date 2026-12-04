@@ -20,6 +20,7 @@
     "Temp/check-modules.cjs",
     "Temp/check-signup-confirm.cjs",
     "Temp/check-topbar-word.cjs",
+    "Temp/step5-press.cjs",
     "engine/bench/control-check.cjs",
     "engine/bench/fit-check.cjs",
     "engine/bench/network-check.cjs",
@@ -36,8 +37,7 @@
     "scripts/drive-character-friends.cjs",
     "scripts/drive-character-kiss.cjs",
     "scripts/drive-character-speech.cjs",
-    "scripts/drive-companion-grab.cjs",
-    "scripts/drive-companion-life.cjs"
+    "scripts/drive-comms-send.cjs"
   ],
   "areas": [
     "Temp",
@@ -46,6 +46,6 @@
     "scripts/host"
   ],
   "notes": "",
-  "checked": "2026-11-30",
+  "checked": "2026-12-04",
   "seeded": "package.json"
 }

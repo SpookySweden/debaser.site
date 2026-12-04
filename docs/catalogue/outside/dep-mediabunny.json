@@ -22,6 +22,6 @@
     "lib/animate"
   ],
   "notes": "MPL-2.0 is file-level copyleft: using it unmodified from npm is fine; changing its own files means publishing those changes. Installed before reuse-first (2026-11-30); flagged to Luke in the REUSE-FIRST report.",
-  "checked": "2026-11-30",
+  "checked": "2026-12-04",
   "seeded": "package.json"
 }

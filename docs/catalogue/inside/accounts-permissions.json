@@ -46,96 +46,96 @@
     "components/ReportWindow",
     "components/ReportsWindow",
     "components/SiteNav",
-    "lib/audio",
-    "lib/backdrops"
+    "components/phone",
+    "lib/audio"
   ],
-  "usedByMore": 10,
-  "shared": "3 area(s) hold it, 50 other area(s) use it",
+  "usedByMore": 14,
+  "shared": "3 area(s) hold it, 54 other area(s) use it",
   "files": [
     {
       "path": "app/lib/auth/auth-repository.ts",
-      "summary": "The switch that decides where accounts live.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the switch between a local mock authentication system and a production Supabase backend.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/author.ts",
-      "summary": "The author a post is filed under.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides utility functions to map user accounts to forum author identities.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/builtin-account.ts",
-      "summary": "The house account. debaser.site is a real account, not just a label: it can be signed into with the credentials below, it owns the byline on every thread an item's comment box opened (see app/lib/foru",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the \"house account\" (debaser.site) used for system-owned posts and administrative access.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/failure-messages.ts",
-      "summary": "What a sign-up failure says to the visitor.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides user-friendly error messages for sign-up failures.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/google.ts",
-      "summary": "Google sign-in. One place for the two things the button cannot work out for itself: where the hand-drawn retro Google mark lives, and what to say when the backend cannot do OAuth at all.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides configuration constants for the Google sign-in button.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/hidden.ts",
-      "summary": "The accounts a list of people may show: everybody except the site's own test accounts (TEST ACCOUNT A-D, `hidden` on the account - see SPEC-test-accounts.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file filters a list of users to exclude internal test accounts.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/lost-account.ts",
-      "summary": "Somebody who was logged in when the accounts were lost (2026-11-06, about 21:11 UTC).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the \"lost account\" recovery flow for users whose sessions were invalidated during a specific system event.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/mock-auth.ts",
-      "summary": "Mock auth backend: accounts live in this browser only.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a mock authentication backend that stores user accounts and sessions in the browser's `localStorage` instead of a remote database.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/supabase-auth.ts",
-      "summary": "The one Google permission linking YouTube asks for: read only.",
-      "source": "file header (code map not there yet)"
+      "summary": "Supabase authentication backend implementing the `AuthRepository` interface — real accounts, real sessions, enabled by `NEXT_PUBLIC_AUTH_BACKEND=supabase`.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/types.ts",
-      "summary": "Account types. The auth layer is described the same way the forum's storage layer is: one interface, a mock implementation that works today, and a Supabase implementation that drops in once Auth is sw",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the TypeScript types and interface that power the app’s auth layer, abstracting between a local mock and a Supabase-backed implementation.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/auth/validation.ts",
-      "summary": "Credential rules, shared by the forms and both auth backends so a field can never be accepted by one and rejected by the other.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides shared validation logic for user credentials to ensure consistency between frontend forms and backend auth.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/moderation/mock-moderation-repository.ts",
-      "summary": "The mock moderation store: this browser's storage, like every other mock repository, so local drives can see each side.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a mock moderation system for local development and testing.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/moderation/moderation-windows.ts",
-      "summary": "Moderation's two windows (SPEC-moderation.md), each in its own small store so opening one re-renders only that window: REPORT (the form, opened from a profile or from the menu beside a line) and REPOR",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the state and lifecycle of the two moderation-related UI windows (Report and Reports).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/moderation/repository.ts",
-      "summary": "Moderation follows the accounts: the mock accounts get the mock store (this browser's storage), real accounts the database.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a factory for the moderation data store, switching between mock and production environments.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/moderation/supabase-moderation-repository.ts",
-      "summary": "The real moderation store: the moderators' functions and tables on the live database (20261120090000_moderation.sql).",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a repository for moderation actions, including reporting, banning, and moderator management.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/moderation/types.ts",
-      "summary": "Moderation (SPEC-moderation.md, Luke 2026-11-20): report, block, hide.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines types and interfaces for the moderation system (reporting, blocking, hiding, and banning).",
+      "source": "code-map"
     },
     {
       "path": "app/lib/settings/account-settings.ts",
-      "summary": "Settings that follow the account (SPEC-forum-v3.md, F1B and F2A; the table is `user_settings`, Luke's typed OK 2026-11-17: \"Yes, create it\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the synchronization of user settings and \"read marks\" between the local browser and a remote database.",
+      "source": "code-map"
     }
   ]
 }

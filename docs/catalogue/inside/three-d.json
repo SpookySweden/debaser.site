@@ -29,158 +29,158 @@
   "files": [
     {
       "path": "app/components/CharacterPixelRender.tsx",
-      "summary": "The live pixel render, every frame, in each view - the Dead Cells pipeline (see `pixel-render.ts` for the source).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file implements a multi-pass \"Dead Cells\" style pixel rendering pipeline for character models.",
+      "source": "code-map"
     },
     {
       "path": "app/components/CharacterPresetPicker.tsx",
-      "summary": "NEW FIGURE: a card per preset, each with a small still picture of it, its name and a one-line joke.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a UI overlay for selecting and applying character presets.",
+      "source": "code-map"
     },
     {
       "path": "app/components/CharacterScene.tsx",
-      "summary": "One view of the figure: a flat (orthographic) camera, the grid, the shapes, their handles and the skeleton.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides the primary 3D viewport for the character editor, rendering the figure, grid, and interactive overlays.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/bake.ts",
-      "summary": "Baking a character's motions into a picture strip, once, in the owner's browser (SPEC-profile-characters.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a utility to bake a character's animations into a single PNG sprite sheet and a metadata sheet.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/browser-window.ts",
-      "summary": "The character browser as a window: the reader's saved figures, on a shelf.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the global state and actions for the character browser UI.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/drag.ts",
-      "summary": "The two views, as directions in the world, and what a pointer drag in each one means.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides logic for translating 2D pointer interactions (drags) into 3D world-space transformations for figures and skeletons.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/figure.ts",
-      "summary": "A figure: a skeleton, and a free list of shapes that may be pinned to its joints.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the \"Figure\" data structure, which combines a skeletal hierarchy with a list of shapes that can be pinned to those joints.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/friends.ts",
-      "summary": "Characters who are friends (Luke, 2026-11-21: \"make it so that moldavius figtree and swedens characters like eachother and hang out with eachother in a jovial manner\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages social behaviors and animations for \"friend\" characters in the application.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/geometry.ts",
-      "summary": "The seven primitives as Three geometry, each normalised to fill exactly a 1 x 1 x 1 box centred on the origin.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides normalized 3D geometry primitives for character shapes.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/library-sync.ts",
-      "summary": "Saved characters on the account as well as in the browser (`user_characters`, Luke 2026-11-06).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the synchronization of character data between the local browser storage and the remote Supabase database.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/library.ts",
-      "summary": "Saved characters: a reader's figures, kept between sessions.",
-      "source": "file header (code map not there yet)"
+      "summary": "This module manages a local \"shelf\" of saved character figures, persisting them between sessions.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/mock-profile-character-repository.ts",
-      "summary": "The mock accounts' shown characters: one browser's storage, the strip kept as a data address.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides a mock implementation of the `ProfileCharacterRepository` for local testing or development.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/motion.ts",
-      "summary": "Code-made motion for a character (SPEC-profile-characters.md, Luke 2026-11-13).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines and exports the keyframe-based motion data for character animations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/palette.ts",
-      "summary": "The model's own colours, and why they are not the site's nine.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the specific color palette for the 3D model and its interactive elements.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/pixel-render.ts",
-      "summary": "The numbers behind the workbench's live pixel render, kept apart from the scene so a check can hold them in Node.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides the mathematical constants and logic for the workbench's live pixel-art rendering system.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/place.ts",
-      "summary": "ADD's ring: where a new shape may go once its node is picked.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file handles the geometric logic for placing and moving shapes within a \"ring\" around a specific node (joint) in a 3D figure.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/profile-character-repository.ts",
-      "summary": "The character a person shows on their profile (SPEC-profile-characters.md): which of their saved ones, its mood, and its baked picture strip.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the repository and types for managing the character a user displays on their public profile.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/rebake.ts",
-      "summary": "Baking a shown character again when its strip was baked before the newer motions (Luke's OK, 2026-11-14: \"Yes, quietly\").",
-      "source": "file header (code map not there yet)"
+      "summary": "This file handles re-baking a character's visual representation when it becomes stale due to new motion data.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/rig.ts",
-      "summary": "The starting figures: four simple characters, each five shapes on its own small skeleton.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file defines the default character presets and the logic to initialize them.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/sag.ts",
-      "summary": "Sag: shapes that stick out from what holds them up tip downwards, more the further they are from a node.",
-      "source": "file header (code map not there yet)"
+      "summary": "Calculates and applies \"sag\" physics to a figure's shapes based on their weight and position in a structural hierarchy.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/shapes.ts",
-      "summary": "The six primitives a joint's mass can be, declared once.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines the core vocabulary of geometric primitives used for character joint masses.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/sheet.ts",
-      "summary": "The little list that goes with a baked picture strip (`bake.ts`): how big a cell is, how many there are, and which cells each motion plays, tick by tick.",
-      "source": "file header (code map not there yet)"
+      "summary": "Defines and validates character sprite sheet metadata for animations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/show-on-profile.ts",
-      "summary": "Showing a saved character on its owner's profile: bake every motion once in this browser, then save the strip and the choice (SPEC-profile-characters.md).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for displaying a user's character on their public profile.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/skeleton.ts",
-      "summary": "The character's skeleton, as arithmetic.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides the core arithmetic and logic for character skeletons and rig manipulation.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/store.ts",
-      "summary": "The character workbench's state: the figure, the tool in hand, what is selected, and the undo history.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the global state for the character workbench using Zustand.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/structure.ts",
-      "summary": "How a figure hangs together: which shapes touch, how far each is from a node, and what is broken.",
-      "source": "file header (code map not there yet)"
+      "summary": "Calculates the structural integrity and connectivity of a figure's shapes and nodes.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/supabase-profile-character-repository.ts",
-      "summary": "`profile_characters` and the `profile-characters` picture folder (`20261113022903_profile_characters.sql`).",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides a repository for managing user profile characters using Supabase.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/touch.ts",
-      "summary": "Which shapes touch, measured on their real outlines.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file provides geometric collision and physical property calculations for convex shapes.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/turns.ts",
-      "summary": "Rotations as plain numbers.",
-      "source": "file header (code map not there yet)"
+      "summary": "Provides low-level quaternion and Euler angle math for character bone rotations.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/use-shown-character.ts",
-      "summary": "The character `person` shows on their profile, or null.",
-      "source": "file header (code map not there yet)"
+      "summary": "This hook retrieves and tracks the specific character displayed on a user's profile.",
+      "source": "code-map"
     },
     {
       "path": "app/lib/character/walker.ts",
-      "summary": "The profile character's two decisions, kept pure so a check can hold them in Node (SPEC-profile-characters.md): 1.",
-      "source": "file header (code map not there yet)"
+      "summary": "This file manages the logic for a character's movement and behavior on a profile page.",
+      "source": "code-map"
     }
   ]
 }

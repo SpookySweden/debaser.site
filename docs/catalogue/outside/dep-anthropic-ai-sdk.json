@@ -22,14 +22,16 @@
     "app/lib/web/sweep.ts",
     "app/lib/web/tagging.ts",
     "app/lib/web/word-pass.ts",
+    "scripts/free-models/providers.mjs",
     "scripts/leaguebot-advice-batch.mjs"
   ],
   "areas": [
     "api/web",
     "lib/web",
-    "scripts"
+    "scripts",
+    "scripts/free-models"
   ],
   "notes": "",
-  "checked": "2026-11-30",
+  "checked": "2026-12-04",
   "seeded": "package.json"
 }

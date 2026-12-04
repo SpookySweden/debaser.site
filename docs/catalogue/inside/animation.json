@@ -88,7 +88,7 @@
     },
     {
       "path": "app/lib/animate/project-file.ts",
-      "summary": "Handles the creation and parsing of `.animate.zip` files for project portability.",
+      "summary": "Exports utilities for bundling a whole animation project into a single `.animate.zip` file and reading it back.",
       "source": "code-map"
     },
     {
