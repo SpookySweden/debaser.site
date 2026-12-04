@@ -1,7 +1,7 @@
 /*
- * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS and COMMS screens and the phone's link catcher (SPEC-android-app.md
- * steps 6, 8a, 8b and 8c, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS, COMMS, LETTER and REPORTS screens and the phone's link
+ * catcher (SPEC-android-app.md steps 6, 8a, 8b, 8c and 8d, card R1130-71), run from the root:
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -76,6 +76,11 @@ stub(`${OUT}/components/CommsConsole.js`, { default: () => el('div', { 'data-des
 stub(`${OUT}/components/CommsProvider.js`, { useComms: () => ({ ready: false, userId: null, threads: [], nameById: new Map(), setActiveThreadId: noop }) });
 stub(`${OUT}/lib/comms/repository.js`, { getCommsRepository: () => ({ subscribe: () => noop }) });
 stub(`${OUT}/components/NewPostForm.js`, { default: () => el('form', { 'data-desktop-inside': 'composer' }) });
+// LETTER and REPORTS (step 8d): the desktop windows' own insides, recording what the phone hands them.
+let role = { moderator: false, owner: false };
+stub(`${OUT}/components/LetterWindow.js`, { LetterBody: (props) => (given.push(['letter', props]), el('div', { 'data-desktop-inside': 'letter', 'data-letter': props.letterId })) });
+stub(`${OUT}/components/ReportsWindow.js`, { ReportsBody: (props) => (given.push(['reports', props]), el('div', { 'data-desktop-inside': 'reports' })) });
+stub(`${OUT}/components/ModerationProvider.js`, { default: ({ children }) => children, useModeration: () => ({ role }) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
 const PhoneStream = require('./phone-screens-render/components/phone/rooms/PhoneStream.js').default;
@@ -86,6 +91,8 @@ const PhoneLinks = require('./phone-screens-render/components/phone/PhoneLinks.j
 const PhoneSearch = require('./phone-screens-render/components/phone/PhoneSearch.js').default;
 const PhoneNotifications = require('./phone-screens-render/components/phone/PhoneNotifications.js').default;
 const PhoneComms = require('./phone-screens-render/components/phone/PhoneComms.js').default;
+const PhoneLetter = require('./phone-screens-render/components/phone/PhoneLetter.js').default;
+const PhoneReports = require('./phone-screens-render/components/phone/PhoneReports.js').default;
 const { default: PhoneCommsBanner, CommsBannerBody } = require('./phone-screens-render/components/phone/PhoneCommsBanner.js');
 
 /* --- helpers --------------------------------------------------------------------------------------- */
@@ -113,6 +120,7 @@ const reset = () => {
   forum = { threads: [], pins: [], ready: true, loadError: null, markThreadRead: noop };
   asked = [];
   given = [];
+  role = { moderator: false, owner: false };
 };
 
 /* --- STREAM ---------------------------------------------------------------------------------------- */
@@ -314,6 +322,33 @@ test('COMMS line rule (commsNews): history and own words are not news; a new mes
   assert.equal(onComms.show, null, 'on COMMS no line');
   assert.ok(onComms.known.has('c'), 'but it counts as seen');
   assert.equal(commsNews([thread([msg('c', 'you', '2026-12-01T00:03:00Z')], ['you', 'them'])], 'me', new Set(), false).show, null, 'not my conversation');
+});
+
+/* --- LETTER and REPORTS (steps 8c and 8d) ------------------------------------------------------------ */
+test("LETTER: the desktop letter window's insides for that letter, inside the link catcher", () => {
+  reset();
+  const html = render(el(PhoneScreen, { title: 'LETTER' }, el(PhoneLetter, { letterId: 'abc-1' })));
+  assert.match(html, /<h1 class="phone-title">LETTER<\/h1>/);
+  assert.match(html, /<div class="phone-letter" data-phone-links="true"><div data-desktop-inside="letter" data-letter="abc-1"><\/div><\/div>/);
+  assert.equal(given.at(-1)[1].letterId, 'abc-1');
+});
+
+test("REPORTS: a moderator gets the moderators' window insides with who they are and whether they own the site; nobody else does", () => {
+  reset();
+  role = { moderator: true, owner: true };
+  let html = render(el(PhoneScreen, { title: 'REPORTS' }, el(PhoneReports)));
+  assert.match(html, /<div class="phone-reports" data-phone-links="true"><div data-desktop-inside="reports"><\/div><\/div>/);
+  assert.equal(given.at(-1)[0], 'reports');
+  assert.equal(given.at(-1)[1].me, 'user-a');
+  assert.equal(given.at(-1)[1].owner, true);
+  reset();
+  html = render(el(PhoneReports));
+  assert.match(html, /REPORTS IS FOR MODERATORS\./, 'a reader who is not a moderator');
+  assert.equal(given.length, 0);
+  auth = { status: 'anonymous', user: null };
+  role = { moderator: true, owner: false };
+  assert.match(render(el(PhoneReports)), /REPORTS IS FOR MODERATORS\./, 'signed out');
+  assert.equal(given.length, 0);
 });
 
 if (failures > 0) {
