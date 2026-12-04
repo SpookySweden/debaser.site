@@ -8,6 +8,9 @@
  * starts it again from the new copy within seconds. A failed build changes nothing, is written to logs\update.log, and is
  * not retried until a newer commit arrives. One run at a time (update.lock).
  *
+ * After a switch it asks the new site for DISCOVER's packed map once (R1130-54, Luke 2026-12-02: "Yes, add it"), so the first reader
+ * does not wait for it. That never fails or delays an update: it runs after the lock is let go, and every problem is only a line in the log.
+ *
  * The site's settings (server keys, the Supabase address) live in G:\DEBASER-HOST\site.env and are copied into the
  * building copy as .env.production.local before each build.
  *
@@ -42,6 +45,7 @@ function run(cwd, command, args, env) {
 }
 
 function main() {
+  let switched = false;
   // One run at a time; a lock older than 40 minutes is a run that died.
   if (existsSync(LOCK) && Date.now() - statSync(LOCK).mtimeMs < 40 * 60 * 1000) return;
   writeFileSync(LOCK, String(process.pid));
@@ -95,11 +99,50 @@ function main() {
       "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*next*start*-p*3000*' } | ForEach-Object { taskkill /PID $_.ProcessId /T /F | Out-Null }"], { windowsHide: true });
     writeFileSync(STATUS, JSON.stringify({ serving: target, from: other, at: new Date().toISOString() }, null, 1));
     log(`switched to ${target.slice(0, 7)} (${other})`);
+    switched = true;
   } catch (error) {
     log(`UPDATE STOPPED: ${error.message}`);
   } finally {
     rmSync(LOCK, { force: true });
   }
+  return switched;
 }
 
-main();
+/**
+ * One GET of DISCOVER's map on the site that has just been switched to: the first ask after a start builds the map and starts packing it
+ * (app/lib/tag-station/graph-answer.ts), which a reader would otherwise wait for. Waits up to 3 minutes for the new site to answer, asks
+ * for brotli like a browser, then once more a few seconds later (the pack is made after the first answer). Only log lines; never throws.
+ */
+async function warmDiscover(target) {
+  const url = 'http://127.0.0.1:3000/api/tag-station/graph';
+  const say = (text) => log(`warm DISCOVER (${target.slice(0, 7)}): ${text}`);
+  try {
+    const until = Date.now() + 3 * 60 * 1000;
+    for (;;) {
+      try {
+        const first = Date.now();
+        const res = await fetch(url, { headers: { 'Accept-Encoding': 'br' }, signal: AbortSignal.timeout(60_000) });
+        const bytes = (await res.arrayBuffer()).byteLength;
+        say(`asked ${res.status} in ${Date.now() - first} ms, ${bytes} bytes`);
+        if (res.status === 200) break;
+      } catch (error) {
+        if (Date.now() > until) return say(`gave up: ${error.message}`);
+      }
+      if (Date.now() > until) return say('gave up: the new site did not answer in time');
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const second = Date.now();
+    const again = await fetch(url, { headers: { 'Accept-Encoding': 'br' }, signal: AbortSignal.timeout(60_000) });
+    const encoding = again.headers.get('content-encoding');
+    await again.arrayBuffer();
+    say(`asked again ${again.status} in ${Date.now() - second} ms, ${encoding === 'br' ? 'packed' : 'not packed yet'}`);
+  } catch (error) {
+    say(`stopped: ${error.message}`);
+  }
+}
+
+if (main()) {
+  const target = readJson(STATUS, {}).serving;
+  if (target) warmDiscover(String(target));
+}
