@@ -295,8 +295,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   BUILD's RUNES IN THE STATS counts a saved rune page as a marked layer (each moved stat *, each amount named by its
   rune), stack runes set by hand from NONE, Gathering Storm by GAME MINUTE, OFF gives the panel back exactly; one
   hand-kept table of all 62 runes of 16.23.1 (`Temp/leaguebot-20-rune-patch-live.cjs` fails when Riot moves past
-  it). The shards' numbers are as set out in 14.10 and say so. Next: the shards brought to today's patch from the
-  official patch notes, R1204-01 (light mode made calmer), parts B (TIME) and C (LIVE), then 15, and 12 last.
+  it). The shards' numbers are on 16.23.1 too (2026-12-04, b94ccb64), read by hand from Riot's patch notes 14.11 to
+  26.23: only 25.22 moved them (Movement Speed 2.5%, Tenacity 15%), and the patch script now covers them. Next:
+  R1204-01 (light mode made calmer), parts B (TIME) and C (LIVE), then 15, and 12 last.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
