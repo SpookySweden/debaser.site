@@ -335,8 +335,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   made calmer (R1204-01, 2026-12-04, ce7cf8d1): each tab's sections sit under a few named areas with a full ink rule
   (STATS: RIGHT NOW, YOUR CLIMB, WHAT YOU PLAY, DIG DEEPER, WHO YOU FACE; REVIEW, LIVE and BUILD likewise), pairs
   side by side, small print in quiet ink, the fold line on open sections, the top a line shorter once a player is
-  looked up; `scripts/drive-leaguebot-light.cjs` takes every tab in both light looks. Next: parts B (TIME) and C
-  (LIVE), then 15, and 12 last.
+  looked up; `scripts/drive-leaguebot-light.cjs` takes every tab in both light looks. R1201-38 part B is live
+  (2026-12-04, cf0bc1ee): TIME's RUNES IN THE STATS offers your own pages really taken in the games read (REAL, the
+  most taken first with how often, none counted until pressed), the same marked layer and ON/OFF as BUILD, Gathering
+  Storm by the timeline's minute; the shards come in the light ask TIME already makes (`statShards`). Other players'
+  pages in a past game are not whole on U.GG (keystone and second path only), so TIME offers only your own. Next:
+  part C (LIVE), then 15, and 12 last.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
