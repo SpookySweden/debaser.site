@@ -140,7 +140,8 @@ db-backup.cjs
     npm run db:backup
     A copy of every table, as JSON, to Documents/debaser-backups, the 14 newest kept. Reads only (now the live database on
     Luke's PC, through db.cjs). Since 2026-11-18 the 04:00 task DebaserBackup runs scripts/host/backup.cjs instead (a full
-    pg_dump, the files and the server's settings into I:\DEBASER\backups); this one is an extra, by hand.
+    pg_dump, the files and the server's settings into I:\DEBASER\backups on SERVER, 30 kept; it holds addresses and
+    password hashes, so it stays out of the repo); this one is an extra, by hand.
 
 db.cjs
 ------
