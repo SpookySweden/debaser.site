@@ -822,10 +822,8 @@ async function forumWindow(browser) {
   const privacy = me.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
   for (let i = 0; i < 20 && (await privacy.count()) === 0; i += 1) await sleep(250);
   if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
-  for (let attempt = 0; attempt < 6 && (await me.locator('#new-post-title').count()) === 0; attempt += 1) {
-    await boardKey.click();
-    for (let i = 0; i < 12 && (await me.locator('#new-post-title').count()) === 0; i += 1) await sleep(250);
-  }
+  // The window's form first: the board's NEW POST is a pop-up whose backdrop covers the dock, so FORUM can't be pressed
+  // after it. Then the board's key, pressed through the page (the big window stands over it), as a keyboard would.
   for (let attempt = 0; attempt < 6 && (await forumWindowNow(me)) === null; attempt += 1) {
     await me.click(tile('FORUM'));
     for (let i = 0; i < 12 && (await forumWindowNow(me)) === null; i += 1) await sleep(250);
@@ -834,6 +832,10 @@ async function forumWindow(browser) {
   if (now !== null && now.tier === 'small') await me.click('[data-dock-window="forum"] [data-window-maximise]');
   await me.locator('[data-forum-window-new-post]').click();
   for (let i = 0; i < 20 && (await me.locator('#forum-window-new-post-title').count()) === 0; i += 1) await sleep(250);
+  for (let attempt = 0; attempt < 6 && (await me.locator('#new-post-title').count()) === 0; attempt += 1) {
+    await boardKey.evaluate((key) => key.click());
+    for (let i = 0; i < 12 && (await me.locator('#new-post-title').count()) === 0; i += 1) await sleep(250);
+  }
   const forms = await me.evaluate(() => {
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => id !== '');
     return {
