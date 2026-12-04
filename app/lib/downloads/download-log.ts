@@ -1,0 +1,123 @@
+/**
+ * The DOWNLOADS window's list as plain data (SPEC-downloads-playlists.md part 4, card R1201-44; Luke, 2026-12-01: "also
+ * for downloads give a downloads tab accessable with ctrl j, and on the side bar"). No browser, no storage here: the
+ * keeping is `download-log-store.ts`, so a check can run every rule of the list in Node.
+ *
+ * Newest first, at most 500 lines (the oldest dropped), each line enough to show it (title, where from, as what, when,
+ * its state) and to ask for the same file again (`again`, the same body the DOWNLOAD key sent).
+ */
+
+import { CHOICE_WORDS, type DownloadChoice } from '../web/download-plan';
+import { PLATFORM_LABELS, type WebItem } from '../web/types';
+
+export const DOWNLOAD_LOG_CAP = 500;
+/** The version the kept copy is stored under; a copy of another version reads as nothing. */
+export const DOWNLOAD_LOG_VERSION = 1;
+/** The name the list is kept under, per account (`<account>:downloads`). */
+export const DOWNLOAD_LOG_NAME = 'downloads';
+
+/** What the DOWNLOAD key asked the server for, so FETCH AGAIN can ask for it once more. */
+export type DownloadAgain = {
+  platform: WebItem['platform'];
+  externalId: string;
+  kind: WebItem['kind'];
+  title: string;
+  choice: DownloadChoice;
+  live?: boolean;
+};
+
+export type DownloadLineState = 'sent' | 'refused';
+
+export type DownloadLine = {
+  id: string;
+  title: string;
+  /** Where from, as the reader reads it: YOUTUBE, INTERNET ARCHIVE... */
+  from: string;
+  /** As what: VIDEO, AUDIO, EPUB, ZIP... */
+  as: string;
+  /** When (ISO). */
+  at: string;
+  state: DownloadLineState;
+  /** For a refused line, the one plain line why. */
+  words?: string;
+  again: DownloadAgain;
+};
+
+/** The words for a file's extension, as the window shows them. */
+export function asWords(name: string, choice: DownloadChoice): string {
+  const extension = (/\.([A-Za-z0-9]{1,6})$/.exec(name)?.[1] ?? '').toLowerCase();
+  if (extension === 'epub') return 'EPUB';
+  if (extension === 'pdf') return 'PDF';
+  if (extension === 'zip') return 'ZIP';
+  if (extension === 'mp3') return 'MP3';
+  if (extension === 'txt') return 'TEXT';
+  if (/^(mp4|webm|ogv|mkv|mov)$/.test(extension)) return 'VIDEO';
+  if (/^(ogg|oga|opus|m4a|flac|wav|aac)$/.test(extension)) return 'AUDIO';
+  if (/^(jpg|jpeg|png|gif|webp|svg|tif|tiff)$/.test(extension)) return 'PICTURE';
+  return CHOICE_WORDS[choice] ?? 'FILE';
+}
+
+export function fromWords(platform: WebItem['platform']): string {
+  return PLATFORM_LABELS[platform] ?? String(platform).toUpperCase();
+}
+
+/** A new line for a press, sent or refused. `now` and `id` are given so a check can fix them. */
+export function lineFor(
+  again: DownloadAgain,
+  outcome: { state: 'sent'; name: string } | { state: 'refused'; words: string },
+  now: Date = new Date(),
+  id: string = `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+): DownloadLine {
+  return {
+    id,
+    title: again.title.trim() === '' ? 'UNTITLED' : again.title.trim(),
+    from: fromWords(again.platform),
+    as: outcome.state === 'sent' ? asWords(outcome.name, again.choice) : asWords('', again.choice),
+    at: now.toISOString(),
+    state: outcome.state,
+    ...(outcome.state === 'refused' ? { words: outcome.words } : {}),
+    again,
+  };
+}
+
+/** The list with `line` on top, at most `cap` long (the oldest dropped). Never changes the list given. */
+export function addLine(list: readonly DownloadLine[], line: DownloadLine, cap: number = DOWNLOAD_LOG_CAP): DownloadLine[] {
+  return [line, ...list.filter((kept) => kept.id !== line.id)].slice(0, Math.max(0, cap));
+}
+
+/** The list without that line (the file on the computer is never touched). */
+export function removeLine(list: readonly DownloadLine[], id: string): DownloadLine[] {
+  return list.filter((line) => line.id !== id);
+}
+
+/** Only well-formed lines, newest first, at most the cap: what a kept copy is read back as. */
+export function cleanList(value: unknown): DownloadLine[] {
+  if (!Array.isArray(value)) return [];
+  const lines = value.filter(
+    (line): line is DownloadLine =>
+      line !== null &&
+      typeof line === 'object' &&
+      typeof (line as DownloadLine).id === 'string' &&
+      typeof (line as DownloadLine).title === 'string' &&
+      typeof (line as DownloadLine).at === 'string' &&
+      ((line as DownloadLine).state === 'sent' || (line as DownloadLine).state === 'refused') &&
+      typeof (line as DownloadLine).again === 'object' &&
+      (line as DownloadLine).again !== null,
+  );
+  return [...lines].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, DOWNLOAD_LOG_CAP);
+}
+
+/** When, as a line says it, in this browser's own time: `TODAY 14:05`, else `04.12 14:05`. */
+export function whenWords(iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  const clock = `${two(at.getHours())}:${two(at.getMinutes())}`;
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+  return sameDay ? `TODAY ${clock}` : `${two(at.getDate())}.${two(at.getMonth() + 1)} ${clock}`;
+}
+
+/** Where a line opens: the item's title searched on MEDIA (a MEDIA item has no address of its own). */
+export function openHref(line: Pick<DownloadLine, 'title'>): string {
+  return `/media?q=${encodeURIComponent(line.title)}`;
+}
