@@ -35,6 +35,35 @@ const STOP = 88;
 const COOL = 70;
 const MIN_PAUSE_MS = 120_000;
 
+/*
+ * THE FAN STOPPING (R1204-22, 2026-12-04, Luke: "give me a more noticiable notif when the fan stops working"). The heat
+ * rule's own reading: the fan at 0% while the card is over FAN_DEAD_MAX °C. It counts as stopped after FAN_HOLD readings
+ * in a row (30 s), and as back after FAN_HOLD readings in a row over 0%: one event each way, appended to fan-alerts.jsonl
+ * (for whatever tells Luke) and guard.log, the state kept in fan-alert.json so a restart neither repeats nor loses one. A
+ * gap of over three readings between two (the PC slept) or a card that cannot be read starts the count again. A cool
+ * card's fan at 0% is a fan resting by design (Afterburner's auto curve), never a stop.
+ */
+const FAN_HOLD = 10;
+const FAN_ALERT = 'fan-alert.json';
+const FAN_EVENTS = 'fan-alerts.jsonl';
+
+/**
+ * One reading's step: `latch` = { state: 'ok' | 'stopped', since, count, last } (null: the fan was fine), `gpu` = { temp,
+ * fan } or null, `now` in ms. Returns the new latch and an event ({ kind: 'fan-stopped' | 'fan-back', at, temp, fan, since })
+ * or null.
+ */
+function fanWatch(latch, gpu, now, everyMs = EVERY_MS) {
+  const was = latch?.state === 'stopped' ? latch : { state: 'ok', since: latch?.since ?? null, count: latch?.count ?? 0, last: latch?.last ?? 0 };
+  const gap = !was.last || now - was.last > everyMs * 3;
+  const read = !!gpu && typeof gpu.fan === 'number' && typeof gpu.temp === 'number';
+  const toward = read && (was.state === 'ok' ? gpu.fan === 0 && gpu.temp > FAN_DEAD_MAX : gpu.fan > 0);
+  const count = toward ? (gap ? 1 : (was.count || 0) + 1) : 0;
+  if (count < FAN_HOLD) return { latch: { ...was, count, last: now }, event: null };
+  const state = was.state === 'ok' ? 'stopped' : 'ok';
+  const event = { kind: state === 'stopped' ? 'fan-stopped' : 'fan-back', at: now, temp: gpu.temp, fan: gpu.fan, since: was.since };
+  return { latch: { state, since: now, count: 0, last: now }, event };
+}
+
 /**
  * 'stop' (every Ollama), 'hot' (none of ours), or '' for the card `gpu` = { temp, fan }; `wasHot`: paused for heat before,
  * for `pausedMs`.
@@ -117,6 +146,22 @@ const lentNow = () => {
 
 let was = '';
 let hotSince = 0; // when the current pause for heat began
+let fanLatch = null; // fanWatch's state, read back from fan-alert.json when the guard starts
+
+/** Steps the fan watch with this reading; an event goes to guard.log and fan-alerts.jsonl, the new state to fan-alert.json. */
+function watchFan(gpu) {
+  const step = fanWatch(fanLatch, gpu, Date.now());
+  fanLatch = step.latch;
+  if (!step.event) return;
+  const { kind, temp, fan, since } = step.event;
+  log(kind === 'fan-stopped' ? `FAN STOPPED: the graphics card's fan reads 0% at ${temp} °C (${FAN_HOLD} readings in a row)` : `FAN BACK: the fan reads ${fan}% at ${temp} °C (stopped since ${new Date(since ?? 0).toISOString()})`);
+  try {
+    appendFileSync(join(HERE, FAN_EVENTS), `${JSON.stringify(step.event)}\n`);
+    writeFileSync(join(HERE, FAN_ALERT), JSON.stringify({ state: fanLatch.state, since: fanLatch.since }));
+  } catch {
+    // The next event writes the state again.
+  }
+}
 
 function log(line) {
   const file = join(HERE, 'guard.log');
@@ -131,6 +176,7 @@ function log(line) {
 async function tick() {
   const running = await processes();
   const gpu = await gpuNow();
+  watchFan(gpu);
   const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat', pausedMs: Date.now() - hotSince });
   if (plan.stop) await stopOllama(plan.stop, running);
   let model = '';
@@ -141,7 +187,7 @@ async function tick() {
   }
   const state = plan.state === 'free' ? (model ? 'busy' : 'idle') : plan.state;
   try {
-    writeFileSync(join(HERE, 'status.json'), JSON.stringify({ state, why: plan.why, model, at: Date.now(), pid: process.pid, gpuTemp: gpu?.temp ?? null, gpuFan: gpu?.fan ?? null }));
+    writeFileSync(join(HERE, 'status.json'), JSON.stringify({ state, why: plan.why, model, at: Date.now(), pid: process.pid, gpuTemp: gpu?.temp ?? null, gpuFan: gpu?.fan ?? null, fan: fanLatch?.state ?? 'ok', fanSince: fanLatch?.since ?? null }));
   } catch {
     // Read by SERVER; it treats an old file as "no guard".
   }
@@ -161,12 +207,18 @@ async function main() {
   } catch {
     // No guard before this one.
   }
-  log(`guard started (pid ${process.pid})`);
+  try {
+    const kept = JSON.parse(readFileSync(join(HERE, FAN_ALERT), 'utf8'));
+    if (kept?.state === 'stopped') fanLatch = { state: 'stopped', since: kept.since ?? null, count: 0, last: 0 };
+  } catch {
+    // The fan was fine, or this guard has never seen it stop.
+  }
+  log(`guard started (pid ${process.pid})${fanLatch ? `; the fan was stopped when it last ran (since ${new Date(fanLatch.since ?? 0).toISOString()})` : ''}`);
   for (;;) {
     await tick().catch((error) => log(`tick failed: ${error.name}`));
     await new Promise((done) => setTimeout(done, EVERY_MS));
   }
 }
 
-module.exports = { decide, heatOf, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS };
+module.exports = { decide, heatOf, fanWatch, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD };
 if (require.main === module) main();

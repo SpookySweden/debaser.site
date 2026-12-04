@@ -217,6 +217,38 @@ const put = (path, content) => {
   ok('heat: once paused it serves again only at 70 °C or under, after 2 minutes paused (74 waits, 69 after 1 min waits, 69 after 2 min serves)', !plan({ gpu: { temp: 74, fan: 50 }, wasHot: true, pausedMs: 300_000 }).serve && !plan({ gpu: { temp: 69, fan: 50 }, wasHot: true, pausedMs: 60_000 }).serve && plan({ gpu: { temp: 69, fan: 50 }, wasHot: true, pausedMs: 120_000 }).serve && plan({ gpu: { temp: 78, fan: 50 } }).serve);
   ok('heat: the pause says when it serves again', /70 °C or under/.test(plan({ gpu: { temp: 83, fan: 40 } }).why) && /2 min/.test(plan({ gpu: { temp: 83, fan: 40 } }).why));
   ok('heat: a card that cannot be read changes nothing; a game still wins', plan({ gpu: null }).serve && plan({ gpu: { temp: 95, fan: 0 }, league: true }).state === 'paused-for-game');
+  // The fan stopping (R1204-22, Luke 2026-12-04: "give me a more noticiable notif when the fan stops working"): one event
+  // when the fan reads 0% over 60 °C for 10 readings in a row, one when it reads over 0% for 10 in a row; a restart or a
+  // sleep neither repeats nor loses one. Readings 3 s apart; `feed` gives the events of a run of readings.
+  const { fanWatch } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
+  const feed = (latch, readings, start = 1_000_000) => {
+    const events = [];
+    let t = start;
+    for (const gpu of readings) {
+      t += gpu?.gapMs ?? 3000;
+      const step = fanWatch(latch, gpu && { temp: gpu.temp, fan: gpu.fan }, t);
+      latch = step.latch;
+      if (step.event) events.push(step.event);
+    }
+    return { latch, events, t };
+  };
+  const times = (n, gpu) => Array.from({ length: n }, () => gpu);
+  const dead = { temp: 65, fan: 0 };
+  const turning = { temp: 64, fan: 58 };
+  const nine = feed(null, times(9, dead));
+  const ten = feed(null, times(10, dead));
+  const thirty = feed(null, times(30, dead));
+  ok('fan: 0% at 65 °C for 9 readings is not yet a stop; the 10th is, once (30 readings: still one)', nine.events.length === 0 && ten.events.length === 1 && ten.events[0].kind === 'fan-stopped' && ten.events[0].temp === 65 && thirty.events.length === 1, JSON.stringify({ nine: nine.events, ten: ten.events, thirty: thirty.events.length }));
+  const back9 = feed(ten.latch, times(9, turning), ten.t);
+  const back10 = feed(ten.latch, times(10, turning), ten.t);
+  ok('fan: after a stop, 9 readings over 0% are not yet back; the 10th is, once, saying since when it stopped', back9.events.length === 0 && back10.events.length === 1 && back10.events[0].kind === 'fan-back' && back10.events[0].fan === 58 && back10.events[0].since === ten.events[0].at, JSON.stringify(back10.events));
+  ok('fan: 0% on a cool card (55 °C, a fan resting by design) is never a stop', feed(null, times(40, { temp: 55, fan: 0 })).events.length === 0);
+  ok('fan: one reading of the fan turning among the zeros starts the count again', feed(null, [...times(9, dead), turning, ...times(9, dead)]).events.length === 0 && feed(null, [...times(9, dead), turning, ...times(10, dead)]).events.length === 1);
+  ok('fan: a card that cannot be read starts the count again and is never a stop', feed(null, [...times(9, dead), null, ...times(9, dead)]).events.length === 0 && feed(null, times(40, null)).events.length === 0);
+  ok('fan: a sleep between readings (a gap over 9 s) starts the count again', feed(null, [...times(5, dead), { ...dead, gapMs: 600_000 }, ...times(4, dead)]).events.length === 0 && feed(null, [...times(5, dead), { ...dead, gapMs: 600_000 }, ...times(9, dead)]).events.length === 1);
+  const fanKept = JSON.parse(JSON.stringify(ten.latch));
+  const restarted = feed({ state: fanKept.state, since: fanKept.since }, [...times(20, dead), ...times(10, turning)], ten.t + 60_000);
+  ok('fan: after a restart that kept the stop, no second stop; the fan coming back still says so', restarted.events.length === 1 && restarted.events[0].kind === 'fan-back' && restarted.events[0].since === ten.events[0].at, JSON.stringify(restarted.events));
   const { cardTooHot } = await load('pc.mjs');
   ok('heat: cardTooHot reads the probe the same way', /94 °C/.test(cardTooHot({ gpuTemp: 94, gpuFan: 0 })) && /0%/.test(cardTooHot({ gpuTemp: 65, gpuFan: 0 })) && cardTooHot({ gpuTemp: 65, gpuFan: 30 }) === '' && cardTooHot({ gpuTemp: 70, gpuFan: null }) === '' && cardTooHot({}) === '' && cardTooHot(null) === '');
 
