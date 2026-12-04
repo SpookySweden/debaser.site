@@ -1,4 +1,5 @@
 import { getSupabaseBrowserClient } from '../supabase/client';
+import { forgetAccountList } from '../auth/account-list-cache';
 import { DEFAULT_AVATAR_CROP, mergeAvatarCrop, normalizeAvatarCrop } from './avatar-crop';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { isNameColour } from './name-colours';
@@ -426,6 +427,9 @@ class SupabaseProfileRepository implements ProfileRepository {
       if (error !== null) this.fail(error.message);
     }
 
+    // The account list carries the name: the owner's own save must not leave the old one held (R1130-53).
+    forgetAccountList();
+
     return this.requireProfile(userId);
   }
 
@@ -476,6 +480,8 @@ class SupabaseProfileRepository implements ProfileRepository {
     if (insertError !== null) this.fail(insertError.message);
 
     await this.setCurrentVersion(userId, (inserted as { id: string }).id);
+    // A new picture, or an old one restored (restoreAvatarVersion comes through here): nothing held may predate it.
+    forgetAccountList();
 
     return this.requireProfile(userId);
   }

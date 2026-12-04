@@ -143,6 +143,7 @@ function withoutArrived(lines: PendingLine[], threads: CommsThread[]): PendingLi
 export default function CommsProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const userName = user?.displayName ?? null;
   const repository = useMemo(() => getCommsRepository(), []);
 
   const [mine, setMine] = useState<CommsThread[]>([]);
@@ -245,7 +246,9 @@ export default function CommsProvider({ children }: { children: React.ReactNode 
     return () => {
       cancelled = true;
     };
-  }, [attempt, user]);
+    // The account's id and name, not the user object: a new object arrives with every sign-in event (the session found,
+    // the sign-in, the profile loaded), and each used to read the list again (R1130-53). A rename still reads it again.
+  }, [attempt, userId, userName]);
 
   /** The console's `[ RETRY ]`: run the reads above again, once the store is back. */
   const retry = useCallback(() => setAttempt((current) => current + 1), []);

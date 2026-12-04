@@ -1,5 +1,6 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { rememberLostAccount } from './lost-account';
+import { forgetAccountList, sharedAccountList } from './account-list-cache';
 import { getSupabaseBrowserClient, supabaseAuthStorageKey } from '../supabase/client';
 import { resolveSignInAddress } from './builtin-account';
 import { describeSignUpFailure } from './failure-messages';
@@ -287,6 +288,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
     if (error !== null) return { ok: false, error: error.message.toUpperCase() };
     if (data.user === null) return { ok: false, error: 'SIGN IN FIRST.' };
+    forgetAccountList();
 
     return { ok: true, user: toAccount(data.user) };
   }
@@ -360,6 +362,13 @@ class SupabaseAuthRepository implements AuthRepository {
    * answer, so `email` comes back empty - nothing on the site shows one anyway.
    */
   async listAccounts(): Promise<AccountUser[]> {
+    // One read shared by everybody on the page who wants it, for this signed-in account (./account-list-cache.ts).
+    const { data: session } = await this.client().auth.getSession();
+
+    return sharedAccountList(session.session?.user.id ?? null, () => this.readAccounts());
+  }
+
+  private async readAccounts(): Promise<AccountUser[]> {
     const { data, error } = await this.client().rpc('account_list');
 
     if (error !== null) throw new Error(error.message.toUpperCase());
@@ -398,11 +407,13 @@ class SupabaseAuthRepository implements AuthRepository {
     // Through the moderators' function (SPEC-moderation.md), which checks the moderator list and writes the log.
     const { error } = await this.client().rpc('ban_account', { person: userId, why: reason.trim() });
     if (error !== null) throw new Error(/give a reason/i.test(error.message) ? 'GIVE A REASON.' : 'ONLY A MODERATOR CAN BAN.');
+    forgetAccountList();
   }
 
   async unbanAccount(userId: string): Promise<void> {
     const { error } = await this.client().rpc('unban_account', { person: userId });
     if (error !== null) throw new Error('ONLY A MODERATOR CAN LIFT A BAN.');
+    forgetAccountList();
   }
 
   /** Every banned account id, for the `[ BANNED ]` marks on the board and directory. */
