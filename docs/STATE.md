@@ -279,6 +279,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   "Yes, add it"), shown at once with UPDATING... until the fresh one comes; cleared on sign-out (also from another tab);
   a browser that refuses the store loads as before. MEDIA's history (R1130-64) reuses the same store. Drive
   `scripts/drive-kept-board.cjs`, check `Temp/check-kept.cjs`.
+- MEDIA OPENS FAST (R1130-64 steps 1-3, live e9c4db2e, e21daf8a, 77ca3422, 2026-12-04; Luke, 2026-11-30: "Store history
+  locally and have it cached ready for quick results before someone clicks media"): MEDIA's first-screen reads (the
+  member's history, the whole saved stream, people's signals, the lives for 2 minutes) are kept per account in this browser
+  (the same store as the board, cleared on sign-out) and the first screen opens from them, then reads fresh behind for next
+  time; PRIVACY and ERASE MY HISTORY show only the fresh read. On any desktop page but MEDIA, once FORUM's own board has
+  landed and the browser is idle, `app/components/MediaWarm.tsx` makes and keeps those reads, so even a first press of MEDIA
+  opens from them. Alone on the gaming PC at 300 ms a trip: repeat visits ~2.5 s (was ~8 s), first press after FORUM ~2 s
+  (was ~7.5 s); a fresh open of /media itself is unchanged (~9 s). Trade-off: a newly saved site joins the feed one visit
+  later. Drives `scripts/drive-media-fast.cjs` (timings), `drive-media-warm.cjs` (after FORUM; red with `--mutant noready`),
+  `drive-kept-history.cjs`.
 - LEAGUEBOT 20 (R1201-20, `SPEC-leaguebot-20.md`): twenty features in small pushes. Pushes 0, 1 and 2 are live
   (2026-12-01 19:29Z, 6451b7f1). Push 0: every stat word carries Riot's own small icon, loaded from Community Dragon
   (a stat Riot has no icon for keeps its word alone; a failed icon leaves its space empty). Push 1: REVIEW has THE
