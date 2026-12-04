@@ -68,6 +68,18 @@ export function logDownload(line: DownloadLine, replaces?: string): Promise<void
   return change((lines) => addLine(replaces === undefined ? lines : removeLine(lines, replaces), line));
 }
 
+/**
+ * Changes one line where it stands (a job moving on, or ending). `keep` writes the list to this browser too: a job's
+ * start and end are kept, its every step only shown, so storage isn't written once a second.
+ */
+export async function updateLine(id: string, edit: (line: DownloadLine) => DownloadLine, keep: boolean): Promise<void> {
+  const swap = (lines: readonly DownloadLine[]) => lines.map((line) => (line.id === id ? edit(line) : line));
+  if (keep) return change(swap);
+  const account = keptSessionAccount();
+  if (account === null || account === 'guest' || snapshot.account !== account || !snapshot.lines.some((line) => line.id === id)) return;
+  emit({ account, lines: swap(snapshot.lines) });
+}
+
 /** Clears one line from the list (never the file on the computer). */
 export function forgetDownload(id: string): Promise<void> {
   return change((lines) => removeLine(lines, id));

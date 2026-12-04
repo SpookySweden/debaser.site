@@ -1,7 +1,11 @@
-import { downloadPlan, isFilePlatform, safeFileName, type DownloadChoice } from './download-plan';
+import { createReadStream, rm } from 'node:fs';
+import { downloadPlan, isFilePlatform, isToolPlatform, safeFileName, toolsRefusal, TOOL_PLATFORMS } from './download-plan';
 import { downloadMember, type MemberVerifier } from './download-member';
 import { downloadFetch, locateDownload, openDownload, publicOnly, type AddressLookup, type OpenedDownload } from './download-files';
+import { makeJobDesk, type JobDesk, type TakenJob } from './download-jobs';
 import { makeTicketDesk, TICKET_MS } from './download-tickets';
+import { toolPaths, toolsReady, type ToolPaths } from './download-tools';
+import { jobSource, runYtdlp, ytdlpArgs } from './download-ytdlp';
 import { SafeFetchError, type FetchLike } from './safe-fetch';
 import { clientAddress, makeRateLimiter } from './search/rate-limit';
 import type { WebItemKind } from './types';
@@ -18,8 +22,22 @@ import type { WebItemKind } from './types';
  * 5. a ticket for the browser to fetch it with, once, within two minutes, with the claim cookie only that browser holds.
  * Nothing about the account goes to the platform: no cookie, no sign-in, the site's own User-Agent.
  * Every answer is `private, no-store`; nothing is written anywhere.
+ *
+ * YouTube, Vimeo and Twitch (push 3) are made on the server first: the press checks the id, finds the tools (or answers
+ * `toolsRefusal`), starts a job (`download-jobs.ts`, yt-dlp run as `download-ytdlp.ts` says) and answers its number;
+ * `GET /api/web/download/jobs?job=…`, with the session, answers how far it is, and once it is READY the same ticket and
+ * claim as above, so the browser fetches the finished file once and it is deleted after (the only file ever kept, at most
+ * 30 minutes, in the tools' tmp folder).
  */
-export type DownloadDeps = { verifier?: MemberVerifier; fetch?: FetchLike; lookup?: AddressLookup; env?: Record<string, string | undefined> };
+export type DownloadDeps = {
+  verifier?: MemberVerifier;
+  fetch?: FetchLike;
+  lookup?: AddressLookup;
+  env?: Record<string, string | undefined>;
+  /** For a check: a job desk with a stand-in yt-dlp, and whether the tools are there. */
+  jobs?: JobDesk;
+  toolsReady?: (paths: ToolPaths) => boolean;
+};
 
 const NEVER_KEPT = {
   'Cache-Control': 'private, no-store',
@@ -30,13 +48,32 @@ const NEVER_KEPT = {
 export const SIGN_IN_REFUSAL = 'SIGN IN TO DOWNLOAD.';
 export const FETCH_REFUSAL = "THE PLATFORM DIDN'T HAND IT OVER JUST NOW: TRY AGAIN LATER.";
 export const EXPIRED_REFUSAL = 'THAT DOWNLOAD HAS EXPIRED: PRESS DOWNLOAD AGAIN.';
+export const NOT_DOWNLOADABLE = "THAT ISN'T SOMETHING THAT CAN BE DOWNLOADED.";
+export const JOB_LOST = 'LOST WHEN THE SERVER RESTARTED: FETCH AGAIN';
+export const JOB_WAITING = 'READY: WAITING FOR ONE OF YOUR DOWNLOADS TO FINISH';
 
 const KINDS: readonly WebItemKind[] = ['audio', 'video', 'image', 'text', 'other'];
 const presses = makeRateLimiter(30, 60_000);
+// Asked once a second while a job is watched.
+const polls = makeRateLimiter(180, 60_000);
 const desk = makeTicketDesk<OpenedDownload>((opened) => void opened.body.cancel().catch(() => undefined));
 
 function said(error: string, status: number): Response {
   return new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', ...NEVER_KEPT } });
+}
+function answered(body: unknown, status: number, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extra, ...NEVER_KEPT } });
+}
+
+/** The site's own job desk, made at the first job after the site starts (which empties the folder of anything old). */
+let siteJobs: JobDesk | null = null;
+function jobsFor(deps: DownloadDeps, tools: ToolPaths): JobDesk {
+  if (deps.jobs) return deps.jobs;
+  siteJobs ??= makeJobDesk({
+    dir: tools.tmp,
+    run: ({ request, outBase }, report) => runYtdlp(tools.ytdlp, ytdlpArgs(request.source, request.choice, outBase, tools.ffmpeg), report),
+  });
+  return siteJobs;
 }
 
 export async function pressDownload(request: Request, deps: DownloadDeps = {}): Promise<Response> {
@@ -49,13 +86,26 @@ export async function pressDownload(request: Request, deps: DownloadDeps = {}): 
   const externalId = typeof body?.externalId === 'string' ? body.externalId : '';
   const kind = KINDS.find((each) => each === body?.kind);
   const title = typeof body?.title === 'string' ? body.title.slice(0, 300) : '';
-  if (typeof platform !== 'string' || kind === undefined || externalId === '' || externalId.length > 300) return said('THAT ISN\'T SOMETHING THAT CAN BE DOWNLOADED.', 400);
+  if (typeof platform !== 'string' || kind === undefined || externalId === '' || externalId.length > 300) return said(NOT_DOWNLOADABLE, 400);
 
   const plan = downloadPlan({ platform, kind, ...(body?.live === true ? { live: true as const } : {}) });
-  if (plan.kind === 'none') return said('THAT ISN\'T SOMETHING THAT CAN BE DOWNLOADED.', 400);
+  if (plan.kind === 'none') return said(NOT_DOWNLOADABLE, 400);
   if (plan.kind === 'refused') return said(plan.why, 422);
-  const choice = plan.choices.find((each) => each === body?.choice) as DownloadChoice | undefined;
-  if (choice === undefined || !isFilePlatform(platform)) return said('THAT ISN\'T SOMETHING THAT CAN BE DOWNLOADED.', 400);
+  const choice = plan.choices.find((each) => each === body?.choice);
+  if (choice === undefined) return said(NOT_DOWNLOADABLE, 400);
+
+  if (plan.kind === 'job') {
+    if (!isToolPlatform(platform)) return said(NOT_DOWNLOADABLE, 400);
+    const tools = toolPaths(deps.env);
+    if (!(deps.toolsReady ?? toolsReady)(tools)) return said(toolsRefusal(TOOL_PLATFORMS[platform]), 503);
+    const source = jobSource(platform, externalId);
+    if (source === null) return said(NOT_DOWNLOADABLE, 400);
+    const started = jobsFor(deps, tools).start(userId, { platform, source, choice, title: title || externalId });
+    if ('refused' in started) return said(started.refused, 429);
+    return answered({ job: started.id }, 202);
+  }
+
+  if (!isFilePlatform(platform)) return said(NOT_DOWNLOADABLE, 400);
   const busy = desk.reserve(userId);
   if (busy !== null) return said(busy, 429);
 
@@ -143,6 +193,66 @@ export function fetchTicket(request: Request): Response {
       ...NEVER_KEPT,
     },
   });
+}
+
+const JOB_TYPES: Readonly<Record<string, string>> = { mp4: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', m4a: 'audio/mp4', mp3: 'audio/mpeg', opus: 'audio/ogg', ogg: 'audio/ogg' };
+
+/** A finished job's file as a download that deletes the file once its transfer ends, fails or is stopped, or its ticket dies. */
+function openJobFile(taken: TakenJob): OpenedDownload {
+  const handle = createReadStream(taken.file);
+  const chunks = handle[Symbol.asyncIterator]();
+  let gone = false;
+  const remove = () => {
+    if (gone) return;
+    gone = true;
+    handle.destroy();
+    rm(taken.file, { force: true }, () => undefined);
+  };
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await chunks.next();
+        if (next.done) {
+          remove();
+          controller.close();
+        } else controller.enqueue(new Uint8Array(next.value as Buffer));
+      } catch (failure) {
+        remove();
+        controller.error(failure);
+      }
+    },
+    cancel() {
+      remove();
+    },
+  });
+  return { body, length: taken.size, extension: taken.extension, type: JOB_TYPES[taken.extension] ?? 'application/octet-stream' };
+}
+
+/**
+ * `GET /api/web/download/jobs?job=…`: how far a job is, for the account that started it only (anyone else, or a job the
+ * server no longer has, hears it was lost). READY answers the ticket and claim the browser fetches the file with, once.
+ */
+export async function jobStatus(request: Request, deps: DownloadDeps = {}): Promise<Response> {
+  const userId = await downloadMember(request.headers, { verifier: deps.verifier, env: deps.env });
+  if (userId === null) return said(SIGN_IN_REFUSAL, 401);
+  if (!polls.allow(`${userId}|${clientAddress(request.headers)}`)) return said('TOO MANY QUESTIONS: WAIT A MINUTE.', 429);
+  const id = new URL(request.url).searchParams.get('job') ?? '';
+  const jobs = deps.jobs ?? siteJobs;
+  const view = jobs?.view(userId, id) ?? null;
+  if (jobs === null || jobs === undefined || view === null) return said(JOB_LOST, 404);
+  if (view.state !== 'ready') return answered(view, 200);
+
+  // Ready: handed over through the same ticket desk as a straight download, so it counts in the account's two.
+  const busy = desk.reserve(userId);
+  if (busy !== null) return answered({ state: 'working', percent: 100, words: JOB_WAITING }, 200);
+  const taken = jobs.take(userId, id);
+  if (taken === null) {
+    desk.release(userId);
+    return said(JOB_LOST, 404);
+  }
+  const name = safeFileName(taken.request.title, taken.extension);
+  const { ticket, claim } = desk.issue(userId, name, openJobFile(taken));
+  return answered({ state: 'ready', ticket, name }, 200, { 'Set-Cookie': claimCookie(ticket, claim, TICKET_MS / 1000) });
 }
 
 /** For the check: what the desk holds. */

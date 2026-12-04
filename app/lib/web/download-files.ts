@@ -53,6 +53,8 @@ type ArchiveFile = { name: string; format: string; source: string; size: number 
 const ARCHIVE_FORMATS: Readonly<Record<DownloadChoice, readonly string[]>> = {
   video: ['h.264', 'h.264 IA', 'MPEG4', 'HiRes MPEG4', '512Kb MPEG4', 'WebM', 'Ogg Video', 'Matroska'],
   audio: ['VBR MP3', 'MP3', '128Kbps MP3', '64Kbps MP3', 'Flac', '24bit Flac', 'Ogg Vorbis', 'WAVE', 'Apple Lossless Audio'],
+  // Offered only for the platforms the server makes MP3s for (push 3); an Archive item's own MP3s, should it ever be asked.
+  mp3: ['VBR MP3', 'MP3', '128Kbps MP3', '64Kbps MP3'],
   image: ['JPEG', 'PNG', 'TIFF', 'GIF', 'JPEG 2000'],
   book: ['EPUB', 'Text PDF', 'Additional Text PDF', 'Image Container PDF', 'PDF'],
   file: [],

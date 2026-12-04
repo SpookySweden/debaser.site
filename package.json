@@ -46,7 +46,8 @@
     "db:repair:applied": "node scripts/db-repair.cjs --applied",
     "db:repair:list": "node scripts/db-repair.cjs",
     "styles": "node scripts/style-snapshot.cjs",
-    "tokens": "node scripts/check-tokens.cjs"
+    "tokens": "node scripts/check-tokens.cjs",
+    "tools:update": "node scripts/tools-update.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.5.0",

@@ -19,8 +19,11 @@ import { useAuth } from './AuthProvider';
  * YET`). Pressed, it asks the server for the file and hands the browser the answer, so the browser's own download
  * starts and its own bar shows how far it is; the page can't see that bar, so the key only says it was sent. Every press
  * the server answers is written in the DOWNLOADS window's list (`download-press.ts`, part 4).
+ *
+ * YouTube, Vimeo and Twitch (push 3) offer VIDEO, AUDIO and MP3, made on the server first: while it works the key shows
+ * the job's own words (`FETCHING FROM YOUTUBE 41%`, `MAKING THE MP3`), then the browser's own download starts by itself.
  */
-type Said = { state: 'asking' } | { state: 'sent'; name: string } | { state: 'refused'; words: string } | null;
+type Said = { state: 'asking' } | { state: 'working'; words: string } | { state: 'sent'; name: string } | { state: 'refused'; words: string } | null;
 
 export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform' | 'kind' | 'externalId' | 'title' | 'live'> }) {
   const { user, status } = useAuth();
@@ -37,6 +40,8 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
     const outcome = await pressDownload(
       { platform: item.platform, externalId: item.externalId, kind: item.kind, title: item.title, choice, ...(item.live ? { live: true } : {}) },
       user.id,
+      undefined,
+      (words) => setSaid({ state: 'working', words }),
     );
     setSaid(outcome.state === 'sent' ? { state: 'sent', name: outcome.name } : { state: 'refused', words: outcome.words });
   }
@@ -46,29 +51,31 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
       setSaid({ state: 'refused', words: plan.why });
       return;
     }
-    if (plan.kind !== 'file') return;
+    if (plan.kind !== 'file' && plan.kind !== 'job') return;
     if (plan.choices.length > 1) setChoosing(!choosing);
     else void start(plan.choices[0]);
   }
 
-  const asking = said?.state === 'asking';
+  const asking = said?.state === 'asking' || said?.state === 'working';
+  const made = plan.kind === 'job';
+  const how = made ? 'the server makes the file first, then your browser saves it' : "the platform's own file, through the site";
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-download>
       <button
         type="button"
         onClick={press}
         disabled={asking}
-        aria-expanded={plan.kind === 'file' && plan.choices.length > 1 ? choosing : undefined}
+        aria-expanded={(plan.kind === 'file' || plan.kind === 'job') && plan.choices.length > 1 ? choosing : undefined}
         aria-label={`Download "${item.title}"`}
         className={PLATE}
         data-download-key
-        {...explain('Saves this to your computer: the platform\'s own file, through the site.', 'Your browser\'s own download bar shows how far it has got.')}
+        {...explain(`Saves this to your computer: ${how}.`, made ? 'Here and in DOWNLOADS it says how far the server has got; then your browser\'s own bar.' : 'Your browser\'s own download bar shows how far it has got.')}
       >
         {asking ? '[ DOWNLOADING… ]' : '[ DOWNLOAD ]'}
       </button>
-      {choosing && plan.kind === 'file'
+      {choosing && (plan.kind === 'file' || plan.kind === 'job')
         ? plan.choices.map((choice) => (
-            <button key={choice} type="button" onClick={() => void start(choice)} className={PLATE} data-download-choice={choice} {...explain(`Saves it as ${CHOICE_WORDS[choice].toLowerCase()}: the platform's own file, through the site.`, "Pick the one you want; your browser's own download bar shows how far it has got.")}>
+            <button key={choice} type="button" onClick={() => void start(choice)} className={PLATE} data-download-choice={choice} {...explain(`Saves it as ${CHOICE_WORDS[choice].toLowerCase()}: ${how}.`, "Pick the one you want; your browser's own download bar shows how far it has got.")}>
               {`[ ${CHOICE_WORDS[choice]} ]`}
             </button>
           ))

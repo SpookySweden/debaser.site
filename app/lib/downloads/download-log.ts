@@ -26,7 +26,13 @@ export type DownloadAgain = {
   live?: boolean;
 };
 
-export type DownloadLineState = 'sent' | 'refused';
+/** `working`: a download the server is making first (YouTube, Vimeo, Twitch: push 3), its job's words in `words`. */
+export type DownloadLineState = 'sent' | 'refused' | 'working';
+
+export type PressResult =
+  | { state: 'sent'; name: string }
+  | { state: 'refused'; words: string }
+  | { state: 'working'; job: string; words: string; percent: number | null };
 
 export type DownloadLine = {
   id: string;
@@ -38,8 +44,11 @@ export type DownloadLine = {
   /** When (ISO). */
   at: string;
   state: DownloadLineState;
-  /** For a refused line, the one plain line why. */
+  /** For a refused line, the one plain line why; for a working one, the job's own words. */
   words?: string;
+  /** For a working line: the server's job number, and how far it is (null before it knows). */
+  job?: string;
+  percent?: number | null;
   again: DownloadAgain;
 };
 
@@ -64,7 +73,7 @@ export function fromWords(platform: WebItem['platform']): string {
 /** A new line for a press, sent or refused. `now` and `id` are given so a check can fix them. */
 export function lineFor(
   again: DownloadAgain,
-  outcome: { state: 'sent'; name: string } | { state: 'refused'; words: string },
+  outcome: PressResult,
   now: Date = new Date(),
   id: string = `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
 ): DownloadLine {
@@ -76,8 +85,15 @@ export function lineFor(
     at: now.toISOString(),
     state: outcome.state,
     ...(outcome.state === 'refused' ? { words: outcome.words } : {}),
+    ...(outcome.state === 'working' ? { words: outcome.words, job: outcome.job, percent: outcome.percent } : {}),
     again,
   };
+}
+
+/** A line's job ending (or moving on): the same line, same id and time, with its new state. */
+export function settleLine(line: DownloadLine, outcome: PressResult): DownloadLine {
+  const next = lineFor(line.again, outcome, new Date(line.at), line.id);
+  return { ...next, as: outcome.state === 'sent' ? next.as : line.as };
 }
 
 /** The list with `line` on top, at most `cap` long (the oldest dropped). Never changes the list given. */
@@ -100,7 +116,7 @@ export function cleanList(value: unknown): DownloadLine[] {
       typeof (line as DownloadLine).id === 'string' &&
       typeof (line as DownloadLine).title === 'string' &&
       typeof (line as DownloadLine).at === 'string' &&
-      ((line as DownloadLine).state === 'sent' || (line as DownloadLine).state === 'refused') &&
+      ((line as DownloadLine).state === 'sent' || (line as DownloadLine).state === 'refused' || ((line as DownloadLine).state === 'working' && typeof (line as DownloadLine).job === 'string')) &&
       typeof (line as DownloadLine).again === 'object' &&
       (line as DownloadLine).again !== null,
   );

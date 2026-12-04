@@ -19,7 +19,13 @@
  *   d. a refused press puts a FAILED line; its FETCH AGAIN takes the line's place (one line, now sent, the file saved);
  *   e. the list outlives a reload; another account on the same browser sees its own (empty) list; back again, it is there;
  *   f. × clears one line; CLEAR ALL asks, then clears every line; a line's title opens its title searched on MEDIA;
- *   g. at 390 wide the open window does not scroll the page sideways.
+ *   g. at 390 wide the open window does not scroll the page sideways;
+ *   j. (push 3; SERVER, where the tools are; --no-tools skips it) a YouTube row offers VIDEO, AUDIO and MP3; each, pressed,
+ *      is made on the server by the real yt-dlp and FFmpeg: the key and the window's top line say the job's words
+ *      (FETCHING FROM YOUTUBE 41%...) with the line's bar, then the browser saves the file (FFmpeg's ffprobe: the right
+ *      kind, the whole film), the line says SENT, and nothing of the job is left in C:\DEBASER-TOOLS\tmp. The mock row's
+ *      made-up id goes out as a short Creative Commons film (the coordinator's condition, 2026-12-04): "Caminandes 1:
+ *      Llama Drama", 90 s, uploaded by its director, labelled CC BY by YouTube. The saved copies go with the test browser.
  * Firefox (Marionette, `scripts/marionette.cjs`; a firefox.exe already on the machine, none fetched):
  *   h. signed in, Ctrl+J opens the window and the browser's own Library window does not open; again shuts it;
  *   i. signed out, Ctrl+J is not taken (the page leaves it to the browser) and no window is drawn.
@@ -27,7 +33,7 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { spawn, execSync } = require('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright-core');
@@ -52,6 +58,10 @@ const MUTANTS = {
 if (MUTANT !== null && !(MUTANT in MUTANTS)) throw new Error(`no mutant ${MUTANT}; known: ${Object.keys(MUTANTS).join(', ')}`);
 if (MUTANT !== null && !SERVE) throw new Error('a mutant needs --serve (its own dev server reads the planted file)');
 const SHOTS = join('Temp', 'browse', 'downloads');
+// Step j: the short Creative Commons film the YouTube press goes out as, and the tools' folder on SERVER.
+const CC_VIDEO = 'JOhiWY7XmoY';
+const TOOLS_TMP = 'C:\\DEBASER-TOOLS\\tmp';
+const FFPROBE = 'C:\\DEBASER-TOOLS\\ffmpeg\\bin\\ffprobe.exe';
 mkdirSync(SHOTS, { recursive: true });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -360,6 +370,82 @@ async function runChromium(browser) {
     assert.ok(wide <= 1, `${wide}px over`);
   });
   await phone.context.close();
+
+  /* j. a YouTube row, made on the server by the real yt-dlp and FFmpeg (push 3) */
+  if (flag('--no-tools')) return;
+  const yt = await open(browser, { signedIn: true, path: '/media' });
+  const askedFor = [];
+  // The mock row's id is made up: the press goes out as the short Creative Commons film instead (nothing else changes).
+  await yt.context.route('**/api/web/download', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.continue();
+    const body = JSON.parse(request.postData() ?? '{}');
+    askedFor.push(body);
+    return route.continue({ postData: JSON.stringify({ ...body, externalId: CC_VIDEO }) });
+  });
+  await yt.page.waitForSelector('[data-more-keys]', { timeout: 180_000 });
+  await yt.page.waitForTimeout(1500);
+  const ytRow = await openRow(yt.page, 'youtube');
+  const one = (names) => (got) => got.length === 1 && names.includes(got[0]);
+  const none = (got) => got.length === 0;
+  for (const [choice, word, want] of [
+    ['mp3', 'MP3', { audio: one(['mp3']), video: none }],
+    ['video', 'VIDEO', { audio: one(['aac', 'opus']), video: one(['h264', 'av1', 'vp9']) }],
+    ['audio', 'AUDIO', { audio: one(['aac', 'opus']), video: none }],
+  ]) {
+    await step(`j. a YouTube row as ${word}: the job's words and bar while the server makes it, then the file saved and deleted from the server`, async () => {
+      assert.ok(ytRow !== null, 'a YouTube row');
+      const startedAt = Date.now();
+      await ytRow.locator('[data-download-key]').click();
+      const offered = await ytRow.locator('[data-download-choice]').evaluateAll((keys) => keys.map((key) => key.getAttribute('data-download-choice')));
+      assert.deepEqual(offered, ['video', 'audio', 'mp3'], 'VIDEO, AUDIO and MP3 offered');
+      const download = yt.page.waitForEvent('download', { timeout: 600_000 });
+      await ytRow.locator(`[data-download-choice="${choice}"]`).click();
+      if (!(await yt.page.locator(WINDOW).isVisible())) await pressJ(yt.page);
+      await yt.page.locator(WINDOW).waitFor({ timeout: 5000 });
+      // Watched as it goes: the key's words, the window's top line and its bar, until the browser is handed the file.
+      const seen = { key: new Set(), line: new Set(), bar: false };
+      let saved = null;
+      download.then((one) => (saved = one)).catch(() => undefined);
+      while (saved === null && Date.now() - startedAt < 600_000) {
+        const now = await yt.page.evaluate((selector) => {
+          const key = document.querySelector('[data-download-said="working"]');
+          const top = document.querySelector(`${selector} [data-downloads-line]`);
+          return {
+            key: key ? key.textContent : null,
+            line: top && top.getAttribute('data-downloads-state') === 'working' ? top.querySelector('[data-downloads-said]')?.textContent ?? null : null,
+            bar: top ? top.querySelector('[data-downloads-bar]') !== null : false,
+          };
+        }, WINDOW);
+        if (now.key) seen.key.add(now.key);
+        if (now.line) seen.line.add(now.line);
+        if (now.bar) seen.bar = true;
+        await yt.page.waitForTimeout(250);
+      }
+      const file = await download;
+      const words = /^(STARTING|ASKING YOUTUBE|FETCHING FROM YOUTUBE \d{1,3}%|PUTTING IT TOGETHER|MAKING THE MP3)$/;
+      assert.ok(seen.key.size > 0 && [...seen.key].every((one) => words.test(one)), `the key said the job's words: ${[...seen.key].join(' / ')}`);
+      assert.ok(seen.line.size > 0 && [...seen.line].every((one) => words.test(one)), `the line said them too: ${[...seen.line].join(' / ')}`);
+      assert.ok(seen.bar, 'the line had its bar while it was made');
+      assert.ok([...seen.line].some((one) => /FETCHING FROM YOUTUBE \d+%/.test(one)), 'and how far it had got');
+      const path = await file.path();
+      const probe = JSON.parse(execSync(`"${FFPROBE}" -v error -show_entries format=duration:stream=codec_type,codec_name -of json "${path}"`, { encoding: 'utf8' }));
+      const codecs = (type) => probe.streams.filter((one) => one.codec_type === type).map((one) => one.codec_name);
+      assert.ok(want.audio(codecs('audio')) && want.video(codecs('video')), `the file is ${word}: audio ${codecs('audio')}, video ${codecs('video')}`);
+      const seconds = Number(probe.format.duration);
+      assert.ok(seconds > 85 && seconds < 95, `the whole film (${seconds} s)`);
+      assert.match(file.suggestedFilename(), choice === 'mp3' ? /\.mp3$/ : choice === 'video' ? /\.mp4$/ : /\.(m4a|webm|opus)$/, file.suggestedFilename());
+      await yt.page.waitForFunction((selector) => document.querySelector(`${selector} [data-downloads-line]`)?.getAttribute('data-downloads-state') === 'sent', WINDOW, { timeout: 10_000 });
+      assert.match(await lines(yt.page).first().innerText(), new RegExp(`YOUTUBE · ${choice === 'audio' ? 'AUDIO' : word} · TODAY`));
+      await ytRow.locator('[data-download-said="sent"]').waitFor({ timeout: 5000 });
+      // Fetched once, so deleted from the server: nothing of this job is left in the tools' folder.
+      await yt.page.waitForTimeout(1500);
+      const left = readdirSync(TOOLS_TMP).filter((name) => statSync(join(TOOLS_TMP, name)).mtimeMs >= startedAt - 1000);
+      assert.deepEqual(left, [], 'nothing left in the server folder');
+      assert.equal(askedFor.at(-1).choice, choice, 'asked for that choice');
+    });
+  }
+  await yt.context.close();
 }
 
 function findFirefox() {

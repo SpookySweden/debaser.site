@@ -2,8 +2,8 @@
  * DOWNLOAD under a MEDIA item (SPEC-downloads-playlists.md part 2, card R1201-41; Luke, 2026-12-01; run by `npm run checks:web`):
  *   npx tsc app/lib/web/download-route.ts --outDir Temp/out-web-download --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
  *
- * - what each item may come down as: reading rows none, KINO none, a live refused, YouTube/Vimeo/Twitch refused until
- *   the tools are on SERVER, a media server refused until its owner switches it on, the platforms' own files offered
+ * - what each item may come down as: reading rows none, KINO none, a live refused, YouTube/Vimeo/Twitch made on the
+ *   server (push 3; refused while the tools are missing, the jobs in check-download-jobs.cjs), a media server refused until its owner switches it on, the platforms' own files offered
  * - the route: no session, a guest's (anonymous) session and a mock-header-only press on the Supabase sign-in all 401
  *   before anything is fetched; a member's press answers a ticket
  * The coordinator's conditions (2026-12-02), each red first:
@@ -51,7 +51,8 @@ const same = (a, b, message) => ok(JSON.stringify(a) === JSON.stringify(b), `${m
 for (const platform of ['paper', 'news', 'longread', 'tech', 'kino']) same(plan.downloadPlan({ platform, kind: 'text' }), { kind: 'none' }, `plan: no key on ${platform}`);
 same(plan.downloadPlan({ platform: 'internet_archive', kind: 'video', live: true }), { kind: 'refused', why: plan.LIVE_REFUSAL }, 'plan: a live is refused');
 for (const [platform, name] of [['youtube', 'YOUTUBE'], ['vimeo', 'VIMEO'], ['twitch', 'TWITCH']]) {
-  same(plan.downloadPlan({ platform, kind: 'video' }), { kind: 'refused', why: plan.toolsRefusal(name) }, `plan: ${platform} waits on the tools`);
+  same(plan.downloadPlan({ platform, kind: 'video' }), { kind: 'job', choices: ['video', 'audio', 'mp3'] }, `plan: ${platform} is made on the server (${name})`);
+  same(plan.downloadPlan({ platform, kind: 'video', live: true }), { kind: 'refused', why: plan.LIVE_REFUSAL }, `plan: a ${platform} live is still refused`);
 }
 same(plan.downloadPlan({ platform: 'luke_server', kind: 'video' }), { kind: 'refused', why: plan.serverRefusal('LUKE’S SERVER') }, 'plan: a media server waits on its owner');
 same(plan.downloadPlan({ platform: 'ipfs', kind: 'video' }), { kind: 'refused', why: plan.NOT_YET_REFUSAL }, 'plan: anything else is said plainly');
@@ -295,8 +296,8 @@ const as = (who) => ({ authorization: `Bearer ${who}` });
 
   /* --- refusals before any fetch ------------------------------------------------------------------ */
   const before = asked.length;
-  answer = await press({ ...FILM, platform: 'youtube', externalId: 'dQw4w9WgXcQ' }, as('member-r'));
-  same([answer.status, (await answer.json()).error], [422, plan.toolsRefusal('YOUTUBE')], 'refused: YouTube until the tools');
+  answer = await press({ ...FILM, platform: 'youtube', externalId: 'dQw4w9WgXcQ' }, as('member-r'), { toolsReady: () => false });
+  same([answer.status, (await answer.json()).error], [503, plan.toolsRefusal('YOUTUBE')], 'refused: YouTube while the tools are missing (the jobs: check-download-jobs)');
   answer = await press({ ...FILM, live: true }, as('member-r'));
   same(answer.status, 422, 'refused: a live');
   answer = await press({ ...FILM, choice: 'audio' }, as('member-r'));

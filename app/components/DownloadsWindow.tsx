@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { openHref, whenWords, type DownloadLine } from '../lib/downloads/download-log';
 import { clearDownloads, downloadLogServerState, downloadLogState, forgetDownload, loadDownloadLog, subscribeToDownloadLog } from '../lib/downloads/download-log-store';
-import { pressDownload } from '../lib/downloads/download-press';
+import { pressDownload, watchJob } from '../lib/downloads/download-press';
 import {
   closeDownloads,
   downloadsRequested,
@@ -97,6 +97,14 @@ export function DownloadsList({ userId }: { userId: string }) {
     void loadDownloadLog(account);
   }, [account]);
   const lines = log.account === account ? log.lines : null;
+  // A job the server was making when the page last closed is asked about again while its line shows (once per job).
+  const jobs = (lines ?? []).filter((line) => line.state === 'working' && line.job !== undefined).map((line) => `${line.id}|${line.job}`).join(',');
+  useEffect(() => {
+    for (const pair of jobs === '' ? [] : jobs.split(',')) {
+      const [id, job] = pair.split('|');
+      void watchJob({ id, job }, userId);
+    }
+  }, [jobs, userId]);
 
   return (
     <section aria-label="Your downloads" data-downloads-list className="flex flex-col gap-2">
@@ -157,13 +165,33 @@ export function DownloadLineRow({ line, userId }: { line: DownloadLine; userId: 
           {line.from} · {line.as} · {whenWords(line.at)}
         </span>
         <span className="block whitespace-normal text-label text-ink" role="status" data-downloads-said>
-          {asking ? 'ASKING AGAIN…' : line.state === 'sent' ? 'SENT TO YOUR BROWSER ✓' : `FAILED: ${line.words ?? "IT COULDN'T BE DOWNLOADED JUST NOW."}`}
+          {asking
+            ? 'ASKING AGAIN…'
+            : line.state === 'working'
+              ? (line.words ?? 'STARTING')
+              : line.state === 'sent'
+                ? 'SENT TO YOUR BROWSER ✓'
+                : `FAILED: ${line.words ?? "IT COULDN'T BE DOWNLOADED JUST NOW."}`}
         </span>
+        {line.state === 'working' ? (
+          // The job's own bar: how far the server has got making the file (empty until it knows).
+          <span
+            className="mt-1 block h-1 bg-chrome-dark"
+            role="progressbar"
+            aria-label={`How far the server has got with "${line.title}"`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={typeof line.percent === 'number' ? Math.round(line.percent) : undefined}
+            data-downloads-bar
+          >
+            <span className="block h-full bg-sun" style={{ width: `${typeof line.percent === 'number' ? line.percent : 0}%` }} />
+          </span>
+        ) : null}
       </span>
       <button
         type="button"
         onClick={() => void again()}
-        disabled={asking}
+        disabled={asking || line.state === 'working'}
         className={PLATE}
         aria-label={`Fetch "${line.title}" again`}
         data-downloads-again

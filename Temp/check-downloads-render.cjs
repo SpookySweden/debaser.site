@@ -9,6 +9,7 @@
  * - its inside says where the browser's own list is, and reads the list first (no CLEAR ALL until there are lines)
  * - a sent line: its title opens it on MEDIA, where from, as what, SENT, FETCH AGAIN and x, each with its EXPLAIN words
  * - a refused line: FAILED with the server's words, or the plain words when there are none
+ * - a working line (a job the server is making, push 3): the job's own words, its bar at how far, FETCH AGAIN held
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -27,7 +28,7 @@ let auth = { status: 'anonymous', user: null };
 stub(path.join(OUT, 'components/AuthProvider.js'), { useAuth: () => auth });
 stub(path.join(OUT, 'components/DockWindow.js'), { default: ({ title, status, children }) => el('section', { 'data-window': title, 'data-status': status }, children) });
 // The press and the browser's own storage are not here: the drive proves those in a browser.
-stub(path.join(OUT, 'lib/downloads/download-press.js'), { pressDownload: async () => 'sent' });
+stub(path.join(OUT, 'lib/downloads/download-press.js'), { pressDownload: async () => 'sent', watchJob: async () => 'sent' });
 stub(path.join(OUT, 'lib/kept/kept.js'), {
   keptAccountOf: (userId) => `mock:${userId}`,
   keptSessionAccount: () => null,
@@ -74,3 +75,13 @@ assert.match(refused, /FAILED: THE PLATFORM SAID NO\./, "FAILED with the server'
 const plain = renderToStaticMarkup(el(DownloadLineRow, { userId: 'u1', line: { id: 'c', title: 'Gone', from: 'YOUTUBE', as: 'VIDEO', at, state: 'refused', again } }));
 assert.match(plain, /FAILED: IT COULDN&#x27;T BE DOWNLOADED JUST NOW\./, 'or the plain words when there are none');
 console.log('  ok    a sent line and a refused line draw what they say');
+const working = renderToStaticMarkup(
+  el(DownloadLineRow, { userId: 'u1', line: { id: 'd', title: 'Big Buck Bunny', from: 'YOUTUBE', as: 'MP3', at, state: 'working', job: 'J'.repeat(32), words: 'FETCHING FROM YOUTUBE 41%', percent: 41.7, again } }),
+);
+assert.match(working, /data-downloads-state="working"/, 'a working line');
+assert.match(working, /data-downloads-said="true">FETCHING FROM YOUTUBE 41%</, "the job's own words, and only those");
+assert.match(working, /role="progressbar"[^>]*aria-valuenow="42"/, 'its bar says how far');
+assert.match(working, /width:41.7%/, 'and is drawn that far');
+assert.match(working, /<button[^>]*disabled=""[^>]*data-downloads-again/, 'FETCH AGAIN held while it is made');
+assert.doesNotMatch(sent, /progressbar/, 'a sent line has no bar');
+console.log('  ok    a working line shows the job and its bar');

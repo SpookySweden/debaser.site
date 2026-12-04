@@ -124,6 +124,15 @@ The tools (push 3; installed only then, on the coordinator's word):
   go back to, and writes the line in INSTALLED.txt. When YouTube downloads start failing with yt-dlp's "update"
   message, the route logs it and the STATE line says so; a scheduled weekly update would be a standing task on SERVER,
   so it is only added if Luke asks for it.
+- As built (push 3, 2026-12-04): installed on Luke's "Yes, install both (Recommended)" (yt-dlp 2026.11.23, FFmpeg 9.1
+  essentials, both checksums matched). A YouTube, Vimeo or Twitch row offers VIDEO (up to 1080p, MP4), AUDIO (as it
+  comes, M4A first) and MP3. The press starts a job (`download-jobs.ts`); `GET /api/web/download/jobs?job=` answers how
+  far, and READY answers the same once-only ticket and claim cookie as a straight download, so the finished file counts
+  in the account's two and is deleted once fetched. Two jobs being made at a time per account and three on the server
+  (SERVER's processor is the slow part; a default anyone can change). YouTube's player is read with SERVER's own Node
+  (`--js-runtimes node:<path>`). The page asks once a second from the press until the job ends; a job still going when
+  the page closed is picked up again when its line shows in the DOWNLOADS window. Not in push 3: the percentage on the
+  side panel's DOWNLOADS key (`DesktopSidebar.tsx` is FRONTEND's file: the MEDIA row's DOWNLOAD key and the DOWNLOADS window show it today).
 
 Jellyfin (decision 3; push 3, after his setting):
 - Today the bridge's Guest is "can't download" (`G:\MEDIA-HOST\HOW-TO.txt`), and Guest is open to anyone who finds

@@ -10,14 +10,20 @@ import type { WebItem, WebItemKind, WebPlatform } from './types';
  * - `none`: no key at all (the reading rows: papers, news, long reads and tech links are not media).
  * - `refused`: the key shows, and a press says why in one plain line, asking nothing of the server.
  * - `file`: the key fetches the platform's own file, as one of `choices` (more than one unfolds a choice).
+ * - `job`: the server makes the file first with yt-dlp (and FFmpeg), showing how far it has got, then hands it over.
  *
  * Push 2 (no install) covers the platforms whose own files the site already finds. YouTube, Vimeo and Twitch's past
- * broadcasts need yt-dlp and FFmpeg on SERVER (decision 2, "Both (Recommended)"), installed only at push 3 on the
- * coordinator's word; a media server needs its owner's setting first (decision 3, "Jellyfin" in the SPEC).
+ * broadcasts go through yt-dlp and FFmpeg on SERVER (decision 2, "Both (Recommended)"; installed 2026-12-04 on Luke's
+ * "Yes, install both (Recommended)"): push 3. Where the tools are missing, the server answers `toolsRefusal`. A media
+ * server needs its owner's setting first (decision 3, "Jellyfin" in the SPEC).
  */
-export type DownloadChoice = 'video' | 'audio' | 'image' | 'book' | 'file';
+export type DownloadChoice = 'video' | 'audio' | 'mp3' | 'image' | 'book' | 'file';
 
-export type DownloadPlan = { kind: 'none' } | { kind: 'refused'; why: string } | { kind: 'file'; choices: DownloadChoice[] };
+export type DownloadPlan =
+  | { kind: 'none' }
+  | { kind: 'refused'; why: string }
+  | { kind: 'file'; choices: DownloadChoice[] }
+  | { kind: 'job'; choices: DownloadChoice[] };
 
 /** The platforms whose own files are fetched in push 2. */
 export const FILE_PLATFORMS = ['internet_archive', 'podcast', 'openverse', 'audiobooks', 'peertube', 'wikimedia_commons', 'books', 'standard_ebooks'] as const;
@@ -28,8 +34,14 @@ export function isFilePlatform(value: unknown): value is FilePlatform {
 }
 
 const READING: readonly WebPlatform[] = ['paper', 'news', 'longread', 'tech'];
-/** Need yt-dlp (push 3); the name each refusal gives. */
-const TOOL_PLATFORMS: Readonly<Record<string, string>> = { youtube: 'YOUTUBE', vimeo: 'VIMEO', twitch: 'TWITCH' };
+/** Made by yt-dlp on the server (push 3); the name a refusal gives when the tools are missing. */
+export const TOOL_PLATFORMS: Readonly<Record<string, string>> = { youtube: 'YOUTUBE', vimeo: 'VIMEO', twitch: 'TWITCH' };
+export type ToolPlatform = 'youtube' | 'vimeo' | 'twitch';
+export function isToolPlatform(value: unknown): value is ToolPlatform {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(TOOL_PLATFORMS, value);
+}
+/** What a tool platform's video comes down as: the video (up to 1080p, MP4), its sound as it is, or its sound as MP3. */
+export const JOB_CHOICES: readonly DownloadChoice[] = ['video', 'audio', 'mp3'];
 
 export const LIVE_REFUSAL = "THIS ONE CAN'T BE DOWNLOADED: IT'S LIVE.";
 export const NOT_YET_REFUSAL = "THIS ONE CAN'T BE DOWNLOADED THROUGH THE SITE YET.";
@@ -49,8 +61,7 @@ export function downloadPlan(item: Pick<WebItem, 'platform' | 'kind'> & { live?:
   const { platform, kind } = item;
   if (READING.includes(platform)) return { kind: 'none' };
   if (item.live === true) return { kind: 'refused', why: LIVE_REFUSAL };
-  const tool = TOOL_PLATFORMS[platform];
-  if (tool !== undefined) return { kind: 'refused', why: toolsRefusal(tool) };
+  if (isToolPlatform(platform)) return { kind: 'job', choices: [...JOB_CHOICES] };
   // KINO is a film's card, not a file: its WATCH key lists the ways to watch it.
   if (platform === 'kino') return { kind: 'none' };
   switch (platform) {
@@ -79,7 +90,7 @@ export function downloadPlan(item: Pick<WebItem, 'platform' | 'kind'> & { live?:
 }
 
 /** The words on a choice's key. */
-export const CHOICE_WORDS: Readonly<Record<DownloadChoice, string>> = { video: 'VIDEO', audio: 'AUDIO', image: 'PICTURE', book: 'BOOK', file: 'FILE' };
+export const CHOICE_WORDS: Readonly<Record<DownloadChoice, string>> = { video: 'VIDEO', audio: 'AUDIO', mp3: 'MP3', image: 'PICTURE', book: 'BOOK', file: 'FILE' };
 
 /**
  * A file name a computer will take: the title's letters, numbers, spaces and a few marks, at most 120 characters, then the
