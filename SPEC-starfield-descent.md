@@ -60,6 +60,13 @@ Earlier, same day: drawing rule "Lights and trails only (Recommended)"; start "S
    hand-set odd systems** placed among the 320 where a visit can find them: a ringed gas giant with many moons, a metal
    planet, an anomaly system, a twin-star system, a planet with a moon big enough to be a planet. Nothing on screen
    changes: every pinned Temp/check-starfieldplus*.cjs print stays dot for dot.
+   **Built 2026-12-04 (STARFIELD lane):** `app/lib/backdrops/starfieldplus/bodies.ts` (`makeBodies`, seed UNIVERSE_SEED + 11),
+   proved by `Temp/check-starfieldplus-descent.cjs` (red first; print pinned). Kinds: banded worlds (radius over 0.36) are
+   gas, the small ones rocky (6% metal), moons keep one face to their planet; size, ring, air and axis as the sky draws them.
+   The five: system 0's fourth planet the ringed giant (its 3 moons plus 6 data-only ones), system 7's second planet the bare
+   metal world, system 14's second planet the anomaly (pattern 0-7), system 29 the twin star (second sun 0.55 of the mass,
+   1.15 sun-widths apart, well inside the first planet), system 3's third planet the double planet (its moon 0.6 its size,
+   with air). All among the first 220, far apart. Nothing reads it yet.
 2. **STARFIELDPLUS into a background worker** (his "Move all to a worker first"): the simulation and drawing move off the
    page's main thread (OffscreenCanvas), before any climate or descent drawing, on the existing FLUID worker path
    (PERF 1b: `app/lib/backdrops/backdrop.worker.ts`, `threads.ts`, `app/BackdropThreads.tsx`, CanvasBackdrop's thread

@@ -115,7 +115,7 @@ function planeOf(normal: Vec, angle: number): { p: Vec; q: Vec } {
 }
 
 /** A normal tipped a little (up to `by` radians) from another, for planets not quite in their system's plane. */
-function tipped(normal: Vec, by: number, random: () => number): Vec {
+export function tipped(normal: Vec, by: number, random: () => number): Vec {
   const side = direction(random);
   const x = normal.x + side.x * by;
   const y = normal.y + side.y * by;
@@ -124,7 +124,8 @@ function tipped(normal: Vec, by: number, random: () => number): Vec {
   return { x: x / length, y: y / length, z: z / length };
 }
 
-function orbitOf(a: number, e: number, normal: Vec, mass: number, random: () => number): Orbit {
+/** One body's rail round something of mass `mass` (also the DESCENT groundwork's extra moons, `./bodies.ts`). */
+export function orbitOf(a: number, e: number, normal: Vec, mass: number, random: () => number): Orbit {
   const { p, q } = planeOf(normal, random() * Math.PI * 2);
   return { a, e, px: p.x, py: p.y, pz: p.z, qx: q.x, qy: q.y, qz: q.z, m0: random() * Math.PI * 2, n: KEPLER * Math.sqrt(mass / (a * a * a)) };
 }
