@@ -5,7 +5,7 @@ import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/b
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
-import { savePicture, shotHere } from '../../lib/backdrops/starfieldplus/photo';
+import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
@@ -264,7 +264,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     const act = (action: string) => {
       if (thread !== null) {
-        tell({ type: 'action', name: action, shot: action === 'photo' ? shotHere(cell, env.w, env.h) : undefined });
+        // PHOTO: the 800 ms guard is kept here, on the page, where every copy of the sky shares it (a fullscreen copy has a
+        // thread of its own): one key, one file. A copy sent no shot makes no picture.
+        tell({ type: 'action', name: action, shot: action === 'photo' && shutter() ? shotHere(cell, env.w, env.h) : undefined });
         return;
       }
       if (state === null) return;
