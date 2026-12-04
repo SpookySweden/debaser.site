@@ -240,6 +240,15 @@ WRITES to the live database is never light unless its caller says `--light`. Sin
 (`;`, `&&`) or `for c in ...; do npm run checks -- --only $c; done` loop of up to six single-check runs is light by itself
 too (`only-series.cjs` beside the tool), and `--who` says how long the holder has run and waited. Light steps keep their ticket and take the side lane in ticket order. `--who` shows the light lane. The tool as
 it was: `archive\heavy-step.before-light-lane.cjs`.
+**SERVER's second heavy lane (2026-12-04; Luke: "we can significantly ramp up usage now on the pc and server", relayed by
+the coordinator, who set the rule):** SERVER now runs TWO heavy steps at once: the turn, and a second lane beside it
+(`heavy-step.second.lock`; its ledger lines say machine `SERVER-2`, and `--who` names its holder). A step takes the second
+lane only while SERVER has at least 6 GB of memory available (under that it waits for the turn as before), only when no
+earlier heavy ticket is waiting, and never three at once. Never in the second lane, and never beside one there: a
+speed-measuring step (it waits for the second lane to empty and then runs alone), `db:push`, migrations, `verify:clean`, live
+steps, and a database step beside another database step (`db:*`, `web:fetch`). The light lane carries on beside both. A
+claim (`--claim`, a dev server) holds the turn as before; another group's step may now run in the second lane beside it.
+Off switch: none yet; the way back is `heavy-step.before-second-lane.cjs` beside the tool (copy it over the live name).
 **The laptop as a worker (2026-11-30, R1130-36; on the lane since 21:00Z):** Luke ran
 `C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo): OpenSSH
 with SERVER's key only, port 22 open to SERVER only, `C:\debaser-worker` with the same worker scripts as the PC's. The lane
@@ -337,7 +346,7 @@ time, and the lane tests when the lane is touched), and send the full suite to t
 or leave it to the night run; say which in the report. Never a bare `checks:changed` for a runner change.
 
 **The gaming PC lane (live and proved 2026-11-27; widened 2026-11-30, Luke: "Yes, widen the PC lane (Recommended)"):** the
-gaming PC is a second lane beside SERVER's one turn. `verify:clean` and the full `npm run checks` run on a clean copy of a
+gaming PC is a lane beside SERVER's turn (and, since 2026-12-04, SERVER's second lane). `verify:clean` and the full `npm run checks` run on a clean copy of a
 commit (commit first, as before). Since 2026-11-30 it also takes `npm run verify`, `npm run checks:changed` and browser
 drives/shots from your own folder, on your UNCOMMITTED work: heavy-step sends the base commit plus the changed, staged and new
 files (never `.env*`) to a per-group copy on the PC (`G:\debaser-worker\lane\<GROUP>`, node_modules reused until

@@ -13,7 +13,7 @@ working sessions' status notes.
 - Since 2026-12-04 the CPU, not the memory, is SERVER's limit (Luke: "the server now has doubled ram, use most cpu heavy
   tasks on the home pc as the servers cpu is lackluster. also use the pcs ram and gpu"): CPU-heavy steps go to the gaming
   PC first (`docs/sessions.md`). Still as on 16 GB: WSL capped at 6 GB, Supabase Studio off
-  (`C:\DEBASER-SETUP\dashboard-on.cmd` / `-off.cmd`), heavy steps one at a time on SERVER. Gotcha: force-closing
+  (`C:\DEBASER-SETUP\dashboard-on.cmd` / `-off.cmd`), heavy steps two at a time on SERVER while 6 GB is free, else one (2026-12-04, Luke: "we can significantly ramp up usage now on the pc and server"). Gotcha: force-closing
   Docker Desktop leaves `%LOCALAPPDATA%\docker-secrets-engine\engine.sock` stale; delete it and start Docker again.
   2026-11-29 09:18-09:31Z the database was down: Docker Desktop "unable to start" after the watch's own restart, and the
   watch took that error for a working engine. Fixed (05abacc5, installed, keep-running restarted 09:38Z): only a version
