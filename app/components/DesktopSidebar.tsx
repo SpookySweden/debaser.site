@@ -7,7 +7,7 @@ import { useForum } from './ForumProvider';
 import SidebarComms from './SidebarComms';
 import SidebarProfile from './SidebarProfile';
 import UserDirectory from './UserDirectory';
-import { ARCADE_KEY_SHOWN, SIDE_ARCADE, SIDE_DESK, SIDE_HISTORY, SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
+import { ARCADE_KEY_SHOWN, SIDE_ARCADE, SIDE_DESK, SIDE_DOWNLOADS, SIDE_HISTORY, SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
 import type { NavItem } from './SiteNav';
 import {
   arcadeAddressSpentByClose,
@@ -31,6 +31,7 @@ import {
 import type { AccountUser } from '../lib/auth/types';
 import { deskWindowServerState, deskWindowState, subscribeToDeskWindow, toggleDesk } from '../lib/desk/desk-window';
 import { historyAddressSpentByClose, historyWindowServerState, historyWindowState, subscribeToHistoryWindow, toggleHistory } from '../lib/history/history-window';
+import { downloadsAddressSpentByClose, downloadsWindowServerState, downloadsWindowState, subscribeToDownloadsWindow, toggleDownloads } from '../lib/downloads/downloads-window';
 import { TITLE_BAR_BUTTON, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { pagePanelOpen, setPagePanelOpen, subscribeToPagePanel } from '../lib/ui/side-panel-page';
 import { ICON_BROWSER, ICON_LEAGUE, ICON_LIVE, ICON_READ, ICON_REMOTE } from '../lib/ui/icons';
@@ -250,7 +251,8 @@ export default function DesktopSidebar({ foldedOnThisPage = false }: { foldedOnT
   const queuesOpen = queueState.open;
   const historyOpen = useSyncExternalStore(subscribeToHistoryWindow, historyWindowState, historyWindowServerState).open;
   const deskOpen = useSyncExternalStore(subscribeToDeskWindow, deskWindowState, deskWindowServerState).open;
-  const { user } = useAuth();
+  const downloadsOpen = useSyncExternalStore(subscribeToDownloadsWindow, downloadsWindowState, downloadsWindowServerState).open;
+  const { user, status } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -324,6 +326,8 @@ export default function DesktopSidebar({ foldedOnThisPage = false }: { foldedOnT
 
   /** The panel's HISTORY key (SPEC-history.md): the same switch as QUEUE's, for the log window. */
   const pressHistory = useCallback(() => pressShelf(historyWindowState().open, historyAddressSpentByClose, toggleHistory), [pressShelf]);
+  /** The panel's DOWNLOADS key (SPEC-downloads-playlists.md part 4): the same switch, for the downloads window. */
+  const pressDownloads = useCallback(() => pressShelf(downloadsWindowState().open, downloadsAddressSpentByClose, toggleDownloads), [pressShelf]);
   // Never `replace(pathname)` here: the DESK spends only `?desk=1` itself when it shuts (DeskWindow.tsx), so the board keeps
   // its tab and tags.
   const pressDesk = useCallback(() => pressShelf(deskWindowState().open, () => false, toggleDesk), [pressShelf]);
@@ -425,6 +429,8 @@ export default function DesktopSidebar({ foldedOnThisPage = false }: { foldedOnT
             <ShelfKey item={SIDE_MUSIC} isOpen={musicOpen} onPress={pressMusic} words={{ what: 'Opens MY MUSIC, the window with your own music: what you liked, and the lists you made.', why: 'Play and sort your music while the page stays where it is. Every music file on the site is in FILES. Press again to close it.' }} />
             <ShelfKey item={SIDE_QUEUES} isOpen={queuesOpen} onPress={pressQueues} words={{ what: 'Opens the QUEUE window: your queue, your playlists, and RADI-OH.', why: 'The QUEUE tab is your own room\'s queue: search, add, reorder and take things out. PLAYLISTS are queues you saved; RADI-OH is what you played lately. Press again to close it.' }} />
             <ShelfKey item={SIDE_HISTORY} isOpen={historyOpen} onPress={pressHistory} words={{ what: 'Opens HISTORY, the log of what you played, how it reached you, and when.', why: 'Find something you heard or watched again: press a line to see more, or jump back in where you left off. Only you see it. Press again to close it.' }} />
+            {/* DOWNLOADS (R1201-44): signed-in members only, like the downloads themselves (decision 1). */}
+            {user === null || status !== 'signed-in' ? null : <ShelfKey item={SIDE_DOWNLOADS} isOpen={downloadsOpen} onPress={pressDownloads} words={{ what: 'Opens DOWNLOADS, the list of what you downloaded through the site in this browser.', why: 'Fetch a file again, or clear a line (never the file on your computer). Ctrl+J opens it too. Press again to close it.' }} />}
             {/* DESK (Luke, 2026-11-21: "have the desk be accessible near where notifications are accessible"): the shelf's last
                 key, straight above the COMMS line that carries the bell. Signed in only: a visitor has no desk. */}
             {user === null ? null : <ShelfKey item={SIDE_DESK} isOpen={deskOpen} onPress={pressDesk} deskKey words={{ what: 'Opens YOUR DESK: what is waiting for you, gathered in one window.', why: 'Continue reading, replies to you, who is live now, news from people you talk to, and what is waiting for you. Press again to close it.' }} />}

@@ -85,6 +85,9 @@ export const ICON_LOOP = '↻';
 /** The HISTORY window (SPEC-history.md): a clock face, because it is a log of when. A glyph, like the others. */
 export const ICON_HISTORY = '◷';
 
+/** The DOWNLOADS window (SPEC-downloads-playlists.md part 4): an arrow down to a line, a typed glyph like the others. */
+export const ICON_DOWNLOADS = '⤓';
+
 /**
  * The six mass shapes, as glyphs.
  *

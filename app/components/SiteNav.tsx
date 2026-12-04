@@ -21,6 +21,7 @@ import {
   ICON_ARCADE,
   ICON_COMMS,
   ICON_CYTUBE,
+  ICON_DOWNLOADS,
   ICON_FORUM,
   ICON_HOME,
   ICON_HISTORY,
@@ -32,6 +33,7 @@ import {
 } from '../lib/ui/icons';
 import { QUEUES_HREF } from '../lib/audio/queue-window';
 import { HISTORY_HREF } from '../lib/history/history-window';
+import { DOWNLOADS_HREF } from '../lib/downloads/downloads-window';
 import { DESK_HREF } from '../lib/desk/desk-window';
 import { SEARCH_HREF, searchWindowServerState, searchWindowState, subscribeToSearchWindow, toggleSearch } from '../lib/search/site-search';
 import { useModeration } from './ModerationProvider';
@@ -47,7 +49,7 @@ import { explain, explainFrom, NOTE } from '../lib/ui/explain';
  * the home page is what opens it. Pages under a project (or otherwise off the taskbar) pass no
  * `active` key, which leaves every key unlit rather than lighting one that does not own the page.
  */
-export type NavKey = 'home' | 'forum' | 'media' | 'web' | 'comic' | 'read' | 'tagstation' | 'recommendations' | 'beatbox' | 'cytube' | 'animate' | 'leaguebot' | 'browser' | 'games' | 'music' | 'queues' | 'history' | 'desk' | 'search' | 'users' | 'comms' | 'account';
+export type NavKey = 'home' | 'forum' | 'media' | 'web' | 'comic' | 'read' | 'tagstation' | 'recommendations' | 'beatbox' | 'cytube' | 'animate' | 'leaguebot' | 'browser' | 'games' | 'music' | 'queues' | 'history' | 'downloads' | 'desk' | 'search' | 'users' | 'comms' | 'account';
 
 /**
  * A key: a glyph, and the word a screen reader reads it as.
@@ -188,6 +190,14 @@ export const SIDE_HISTORY: NavItem = {
   label: 'HISTORY',
   mark: ICON_HISTORY,
   href: HISTORY_HREF,
+};
+
+/** The DOWNLOADS window's key (SPEC-downloads-playlists.md part 4, R1201-44): right under HISTORY on the shelf, signed in only. Ctrl+J too. */
+export const SIDE_DOWNLOADS: NavItem = {
+  key: 'downloads',
+  label: 'DOWNLOADS',
+  mark: ICON_DOWNLOADS,
+  href: DOWNLOADS_HREF,
 };
 
 /** YOUR DESK and the one SEARCH box (SPEC-forum-v3.md, D1A+ and S2A): windows over the forum, on the top bar and in the Start menu. */
