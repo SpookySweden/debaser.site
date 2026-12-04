@@ -129,8 +129,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   YouTube, Vimeo and Twitch say they come with the tools (push 3). A press gets a one-use ticket (2 minutes, only with the
   short claim cookie its press left; on /privacy). Limits: 2 at a time per account, 6 on the server, 4 GB and 60 minutes
   each. Every hop is held to the platform's hosts, and every socket to public addresses as it is dialled (no SSRF into
-  SERVER's network). Proof: `check-web-download` (169), 22 mutants red, `drive-web-download`. Next: 2b (the DOWNLOADS
-  window, Ctrl+J, the side-bar key), its four FRONTEND files and THE DOCK's layout line being cleared.
+  SERVER's network). Proof: `check-web-download` (169), 22 mutants red, `drive-web-download`.
+  DOWNLOADS (push 2b) is live (c1b6c55c, 2026-12-04). Signed in, [ ⤓ DOWNLOADS ] sits under HISTORY on the side panel,
+  and Ctrl+J opens and shuts it from anywhere (taken from the browser; signed out it is left to the browser). The window
+  lists what came down through the site in this browser, newest first (500 kept, KEPT per account, cleared on sign-out):
+  the title (opens it on MEDIA), where from, as what, when, SENT or FAILED with the reason, and FETCH AGAIN, ×, CLEAR ALL
+  (asks first; only the list, never the files). It opens over the side panel as HISTORY's does, covering its own key (a
+  FRONTEND card for later). Proof: `drive-downloads` 13/13 (Chromium and Firefox 161), `check-downloads-log` (28, 11
+  mutants red), `check-downloads-render` (3 mutants red), b5 red with `--mutant noaddress`. A sign-out without a reload
+  emptying the list is reasoned from the code, not driven. Next: push 3, YouTube, Vimeo and Twitch through the tools
+  (installs on the coordinator's word); LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now").
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
