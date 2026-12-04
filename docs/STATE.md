@@ -442,7 +442,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `app/lib/ui/art/pixel-marks.ts`, swappable for Luke's drawings through slots); the dock's buttons wear pixel marks; on a
   short screen (800 tall or less) the dock tucks into a thin strip and takes no room from the windows. Proof: drive-dock
   (local mock), Temp/check-dock.cjs, read on debaser.site (data-pixel-mark, data-dock-key). Not seen by Luke yet beyond the
-  pictures. Next: step 3, pop-ups remember their size and place.
+  pictures. Step 3 is live (2026-12-04, 4b83265c; Luke: "Your account"): every pop-up (NEW POST, the bell, MESSAGE, COVER
+  CARD and ~40 more) resizes by any edge or corner and opens again where and as big as it was left, after a reload, and
+  signed in on another device (kept in `window_layouts.layouts.popouts`, no database change; a guest's in their browser).
+  Proof: drive-dock `--popouts-only` 11/0 (local mock), Temp/check-window-layout.cjs. Not checked: a second computer.
+  Next: step 4 the FORUM window, step 5 the MEDIA window (both built, proofs running), step 6 ACCOUNT.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
