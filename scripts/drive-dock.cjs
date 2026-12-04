@@ -578,6 +578,16 @@ async function openNewPost(page) {
   return popoutBox(page, 'NEW POST');
 }
 
+/** A filled window's foot against the music bar's top (Luke, 2026-11-20: "fill the whole page ... except the bottom bar"). */
+const footAboveBar = (page, id) =>
+  page.evaluate((which) => {
+    const frame = document.querySelector(`[data-dock-window="${which}"]`);
+    if (frame === null) return null;
+    const bar = Number.parseFloat(document.documentElement.style.getPropertyValue('--music-top')) || 0;
+    const foot = Math.round(frame.getBoundingClientRect().bottom);
+    return { foot, barTop: Math.round(window.innerHeight - bar), ok: bar > 0 && foot <= window.innerHeight - bar };
+  }, id);
+
 async function pressDrag(page, from, by) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -735,6 +745,8 @@ async function forumWindow(browser) {
   await page.click('[data-dock-window="forum"] [data-window-maximise]');
   now = await waitForForum(page, (n) => n !== null && n.tier === 'big', 'filled, it is nearly the whole forum');
   check(now.boards && now.newPost && now.preview !== null, 'big: the boards and sorts, the list, the reader', JSON.stringify(now));
+  const forumFoot = await footAboveBar(page, 'forum');
+  check(forumFoot?.ok === true, 'filled: its foot stays above the music bar', JSON.stringify(forumFoot));
   await page.click('[data-forum-window-boards] button:has-text("ACTIVITY")');
   now = await waitForForum(page, (n) => n !== null && n.parts.includes('ACTIVITY'), 'ACTIVITY lists the activity board');
   await page.click('[data-forum-window-boards] button:has-text("FEED")');

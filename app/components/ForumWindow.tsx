@@ -100,6 +100,7 @@ export default function ForumWindow() {
       defaultSize={FORUM_WINDOW.size}
       minSize={FORUM_WINDOW.min}
       maximisable
+      aboveBottomBar
       status="The board, in a window that shows more as it grows"
     >
       <ForumWindowBody />
