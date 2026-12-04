@@ -32,7 +32,9 @@ import type { WebStreamItem } from './dedupe';
  * (app/lib/kept/kept.ts: only the account signed in may write, a sign-out forgets them). A copy younger than KEPT_FOR_MS
  * answers at once and is held for the visit, as the one answer always was, so nothing on screen reshuffles; the fresh read
  * still runs and keeps itself for the next visit. A row saved, or a site saved, since then joins on the visit after; a
- * row removed since then can stay for the visit it was kept for.
+ * row removed since then can stay for the visit it was kept for. Only a whole answer is kept: signals with a part that
+ * timed out are not, nor a stream read that missed a page; a stream read cut off by its time limit is kept marked not
+ * whole and read again behind it, with a longer limit, on the next visit.
  */
 
 /** Things a person filed or shared: a MEDIA row's id and the title it was filed with. */
@@ -76,20 +78,40 @@ export const KEPT_FRESH_MS = 10 * 60_000;
 export const POOL_KEPT = 'media.pool';
 export const SIGNALS_KEPT = 'media.signals';
 const KEPT_VERSION = 1;
+/** The pool is kept as `{ rows, whole }`: `whole` false (cut off by the time limit) is read again behind it every visit. */
+const POOL_KEPT_VERSION = 2;
+export type KeptPool = { rows: WebStreamItem[]; whole: boolean };
+/** A read behind a kept copy, which nobody waits for, may take this long before it stops where it got to. */
+const BEHIND_LIMIT_MS = 60_000;
 
 /** The copy kept under that name for whoever this browser's session is now, if it is younger than KEPT_FOR_MS: with its age. */
-async function keptFor<T>(name: string, usable: (data: T) => boolean): Promise<{ data: T; age: number } | null> {
+async function keptFor<T>(name: string, usable: (data: T) => boolean, version = KEPT_VERSION): Promise<{ data: T; age: number } | null> {
   const account = keptSessionAccount();
   if (account === null) return null;
-  const kept = await readKept<T>(account, name, KEPT_VERSION);
+  const kept = await readKept<T>(account, name, version);
   if (kept === null) return null;
   const age = Date.now() - Date.parse(kept.at);
   return Number.isFinite(age) && age >= 0 && age < KEPT_FOR_MS && usable(kept.data) ? { data: kept.data, age } : null;
 }
 
-/** A read that takes too long, or fails, gives `fallback`. */
-function within<T>(read: Promise<T>, fallback: T): Promise<T> {
-  return Promise.race([read.catch(() => fallback), new Promise<T>((resolve) => window.setTimeout(() => resolve(fallback), LIMIT_MS))]);
+/** A read that takes too long, or fails, gives `fallback` (and calls `missed`, so a partial answer is never kept). */
+function within<T>(read: Promise<T>, fallback: T, missed?: () => void): Promise<T> {
+  let settled = false;
+  const miss = (): T => {
+    if (!settled) missed?.();
+    settled = true;
+    return fallback;
+  };
+  return Promise.race([
+    read.then(
+      (value) => {
+        settled = true;
+        return value;
+      },
+      () => miss(),
+    ),
+    new Promise<T>((resolve) => window.setTimeout(() => resolve(settled ? fallback : miss()), LIMIT_MS)),
+  ]);
 }
 
 /** MEDIA rows among a letter's or a recommendation's things. */
@@ -157,27 +179,39 @@ async function readCloseness(userId: string): Promise<FeedPeopleSignals['closene
 
 /** The person's shared signals, read now: public picks only for a visitor (nothing about them is read). */
 export async function readPeopleSignals(userId: string | null, roomIds: readonly string[]): Promise<FeedPeopleSignals> {
-  if (userId === null) {
-    // A visitor: public picks only, without names (the store answers ANON).
-    const picks = await within(getRecommendationStore().feed(300), []);
-    return { ...NO_PEOPLE_SIGNALS, picks };
-  }
-  const [letters, recommendations, queued, closeness, picks, presetWords, learned] = await Promise.all([
-    within(readLetters(userId), []),
-    within(readRecommendations(), { sent: [], recommended: [] }),
-    within(readQueued(roomIds), []),
-    within(readCloseness(userId), []),
-    within(getRecommendationStore().feed(300), []),
-    within(readPresetWords(), []),
-    within(readFeedLearned(userId), undefined),
-  ]);
-  return { letters, recommended: recommendations.recommended, sent: recommendations.sent, queued, closeness, picks, presetWords, learned };
+  return (await readSignalsNoted(userId, roomIds)).signals;
 }
 
-/** Reads the signals afresh and keeps them for the next visit (writeKept refuses unless that account is signed in now). */
+/** The signals, and whether every part answered (`whole`): a part that timed out or failed reads as empty. */
+async function readSignalsNoted(userId: string | null, roomIds: readonly string[]): Promise<{ signals: FeedPeopleSignals; whole: boolean }> {
+  let whole = true;
+  const missed = () => {
+    whole = false;
+  };
+  if (userId === null) {
+    // A visitor: public picks only, without names (the store answers ANON).
+    const picks = await within(getRecommendationStore().feed(300), [], missed);
+    return { signals: { ...NO_PEOPLE_SIGNALS, picks }, whole };
+  }
+  const [letters, recommendations, queued, closeness, picks, presetWords, learned] = await Promise.all([
+    within(readLetters(userId), [], missed),
+    within(readRecommendations(), { sent: [], recommended: [] }, missed),
+    within(readQueued(roomIds), [], missed),
+    within(readCloseness(userId), [], missed),
+    within(getRecommendationStore().feed(300), [], missed),
+    within(readPresetWords(), [], missed),
+    within(readFeedLearned(userId), undefined, missed),
+  ]);
+  return { signals: { letters, recommended: recommendations.recommended, sent: recommendations.sent, queued, closeness, picks, presetWords, learned }, whole };
+}
+
+/**
+ * Reads the signals afresh and keeps them for the next visit (writeKept refuses unless that account is signed in now). Only
+ * a whole answer is kept: a part that timed out would otherwise read as empty for the next six hours.
+ */
 export async function readAndKeepSignals(userId: string | null, roomIds: readonly string[]): Promise<FeedPeopleSignals> {
-  const signals = await readPeopleSignals(userId, roomIds);
-  void writeKept(keptAccountOf(userId), SIGNALS_KEPT, KEPT_VERSION, signals);
+  const { signals, whole } = await readSignalsNoted(userId, roomIds);
+  if (whole) void writeKept(keptAccountOf(userId), SIGNALS_KEPT, KEPT_VERSION, signals);
   return signals;
 }
 
@@ -219,19 +253,31 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
 /**
  * The whole saved stream (up to `POOL_MAX` rows) with Claude's words, read now: page after page through the same `listItems`
  * the stream uses (so Shorts are left out and copies are folded as everywhere); each page's words are asked as it comes.
- * `failed`: a page failed, or nothing came. `going` false stops it between pages.
+ * `failed`: a page failed, or nothing came. `missed`: a page timed out or failed and read as empty (such a read is never
+ * kept). `whole`: every page came, to the last one or to `POOL_MAX`. `going` false, or `limitMs` passing, stops it between
+ * pages.
  */
-export async function readStreamPool(going: () => boolean = () => true): Promise<{ rows: WebStreamItem[]; failed: boolean }> {
+export async function readStreamPool(
+  going: () => boolean = () => true,
+  limitMs = POOL_LIMIT_MS,
+): Promise<{ rows: WebStreamItem[]; failed: boolean; missed: boolean; whole: boolean }> {
   const repository = getWebRepository();
   const rows: WebStreamItem[] = [];
   const wordReads: Promise<void>[] = [];
   let cursor: string | null = null;
   let failed = false;
+  let missedPage = false;
   // The whole read has a limit too: past it the feed weighs the pages it has, so the first screen never waits for ever.
-  const deadline = Date.now() + POOL_LIMIT_MS;
+  const deadline = Date.now() + limitMs;
   try {
     do {
-      const page: { items: WebStreamItem[]; nextCursor: string | null } = await within(repository.listItems({ cursor, limit: MAX_PAGE_SIZE }), { items: [], nextCursor: null });
+      const page: { items: WebStreamItem[]; nextCursor: string | null } = await within(
+        repository.listItems({ cursor, limit: MAX_PAGE_SIZE }),
+        { items: [], nextCursor: null },
+        () => {
+          missedPage = true;
+        },
+      );
       const start = rows.length;
       rows.push(...page.items);
       const ids = page.items.map((item) => item.id);
@@ -250,16 +296,37 @@ export async function readStreamPool(going: () => boolean = () => true): Promise
     // A failed page keeps what came before it: the feed weighs what it has.
     failed = true;
   }
-  return { rows, failed: failed || rows.length === 0 };
+  const whole = !failed && !missedPage && rows.length > 0 && (cursor === null || rows.length >= POOL_MAX);
+  return { rows, failed: failed || rows.length === 0, missed: missedPage, whole };
 }
 
-/** Reads the whole stream afresh and keeps it for the next visit, under whoever is signed in now (a whole read only). */
-export async function readAndKeepPool(going: () => boolean = () => true): Promise<{ rows: WebStreamItem[]; failed: boolean }> {
+/**
+ * Reads the whole stream afresh and keeps it for the next visit, under whoever is signed in now. A read that missed a page
+ * is not kept (the next visit would rank a pool with a hole in it); one cut off by the time limit is kept marked not whole,
+ * as the feed drew with it, and the next visit reads it again behind it.
+ */
+export async function readAndKeepPool(
+  going: () => boolean = () => true,
+  limitMs = POOL_LIMIT_MS,
+): Promise<{ rows: WebStreamItem[]; failed: boolean; missed: boolean; whole: boolean }> {
   const account = keptSessionAccount();
-  const read = await readStreamPool(going);
-  if (account !== null && !read.failed) void writeKept(account, POOL_KEPT, KEPT_VERSION, read.rows);
+  const read = await readStreamPool(going, limitMs);
+  if (account !== null && !read.failed && !read.missed) {
+    void writeKept<KeptPool>(account, POOL_KEPT, POOL_KEPT_VERSION, { rows: read.rows, whole: read.whole });
+  }
   return read;
 }
+
+/** The pool kept for whoever this browser's session is now, with its age, or null. */
+export function keptPool(): Promise<{ data: KeptPool; age: number } | null> {
+  return keptFor<KeptPool>(POOL_KEPT, (data) => data !== null && typeof data === 'object' && Array.isArray(data.rows) && data.rows.length > 0, POOL_KEPT_VERSION);
+}
+
+/** Whether a kept pool should be read again behind it: cut off last time, or not kept minutes ago. */
+export const poolWantsRead = (kept: { data: KeptPool; age: number } | null): boolean => kept === null || !kept.data.whole || kept.age >= KEPT_FRESH_MS;
+
+/** The read behind a kept copy (or MEDIA's warm-up): nobody waits on it, so it has the longer limit. */
+export const readAndKeepPoolBehind = () => readAndKeepPool(() => true, BEHIND_LIMIT_MS);
 
 /**
  * The whole saved stream, once a visit: the ranker weighs every saved row, not just the newest page (SPEC-media-feed-v2.md,
@@ -281,12 +348,12 @@ export function useStreamPool(on: boolean, retry: number): readonly WebStreamIte
     if (pool !== null) return;
     let live = true;
     void (async () => {
-      const kept = failedAt === null ? await keptFor<WebStreamItem[]>(POOL_KEPT, (data) => Array.isArray(data) && data.length > 0) : null;
+      const kept = failedAt === null ? await keptPool() : null;
       if (!live) return;
       if (kept !== null) {
-        setPool(kept.data);
-        // Kept again for the next visit, unless it was kept minutes ago; this visit holds what it drew with.
-        if (kept.age >= KEPT_FRESH_MS) void readAndKeepPool();
+        setPool(kept.data.rows);
+        // Kept again for the next visit, unless it was kept whole minutes ago; this visit holds what it drew with.
+        if (poolWantsRead(kept)) void readAndKeepPoolBehind();
         return;
       }
       const { rows, failed } = await readAndKeepPool(() => live);
