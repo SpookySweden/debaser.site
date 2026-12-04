@@ -91,6 +91,8 @@ export type PopoutMemory = { x: number; y: number; w: number | null; h: number |
 
 /** How many pop-ups one screen shape remembers: the latest used win, so a title with a name in it cannot fill the row. */
 export const POPOUT_MEMORY_MAX = 40;
+/** The longest name a pop-up is remembered by (titles are a few words); a longer one is not kept, so the row stays small. */
+export const POPOUT_NAME_MAX = 80;
 
 /** Everything one person (or one guest browser) has saved: one layout per screen shape. */
 export type SavedLayouts = Partial<Record<ScreenBucket, SavedBucket>>;
@@ -606,7 +608,8 @@ function snapshotBucket(): SavedBucket {
 
 /** Where the pop-up called `name` was left on this screen shape, if it was moved or resized before. */
 export function popoutMemory(name: string): PopoutMemory | undefined {
-  return popouts[name];
+  // Its own names only: a pop-up called "constructor" must not find the object's inherited function.
+  return Object.prototype.hasOwnProperty.call(popouts, name) ? popouts[name] : undefined;
 }
 
 /**
@@ -614,7 +617,7 @@ export function popoutMemory(name: string): PopoutMemory | undefined {
  * with the windows. Nothing is kept from a phone-width screen, where pop-ups fill the width (`saveNow` refuses those too).
  */
 export function rememberPopout(name: string, memory: PopoutMemory): void {
-  if (phoneWidthNow()) return;
+  if (phoneWidthNow() || name.length === 0 || name.length > POPOUT_NAME_MAX) return;
   const rest = { ...popouts };
   delete rest[name];
   const names = Object.keys(rest);
@@ -1137,7 +1140,7 @@ export function readSavedLayouts(value: unknown): SavedLayouts | null {
     const popouts: Record<string, PopoutMemory> = {};
     if (typeof raw.popouts === 'object' && raw.popouts !== null) {
       for (const [name, p] of Object.entries(raw.popouts as Record<string, Partial<PopoutMemory>>)) {
-        if (typeof p !== 'object' || p === null || !isNum(p.x) || !isNum(p.y)) continue;
+        if (name.length > POPOUT_NAME_MAX || typeof p !== 'object' || p === null || !isNum(p.x) || !isNum(p.y)) continue;
         popouts[name] = { x: p.x as number, y: p.y as number, w: size(p.w), h: size(p.h) };
       }
     }

@@ -472,6 +472,15 @@ async function popouts() {
   for (let i = 0; i < 60; i += 1) many[`Q${i}`] = { x: 0, y: 0, w: 1, h: 1 };
   assert.equal(Object.keys(L.readSavedLayouts({ standard: { windows: {}, order: [], popouts: many } }).standard.popouts).length, L.POPOUT_MEMORY_MAX, 'an overfull row reads back capped');
 
+  // Review points (I:/DEBASER/sessions/reviews/20261204T123054Z-dock-review-e087a042...md, point 4): a name is the pop-up's
+  // own, never an object's inherited key, and a runaway name is not kept.
+  assert.equal(L.popoutMemory('constructor'), undefined, 'a pop-up called "constructor" finds nothing inherited');
+  assert.equal(L.popoutMemory('toString'), undefined, 'nor "toString"');
+  L.rememberPopout('X'.repeat(L.POPOUT_NAME_MAX + 1), { x: 0, y: 0, w: 400, h: null });
+  assert.equal(L.popoutMemory('X'.repeat(L.POPOUT_NAME_MAX + 1)), undefined, `a name longer than ${L.POPOUT_NAME_MAX} is not kept`);
+  const long = { ['Y'.repeat(L.POPOUT_NAME_MAX + 1)]: { x: 0, y: 0, w: 400, h: null }, OK: { x: 0, y: 0, w: 400, h: null } };
+  assert.deepEqual(Object.keys(L.readSavedLayouts({ standard: { windows: {}, order: [], popouts: long } }).standard.popouts), ['OK'], 'nor read back');
+
   globalThis.window = { innerWidth: 500 };
   L.rememberPopout('PHONE', { x: 5, y: 5, w: 300, h: 300 });
   delete globalThis.window;
@@ -500,6 +509,12 @@ async function popouts() {
   assert.match(popoutSrc, /requestAnimationFrame\(\(\) => \{\s*const memory = window\.innerWidth < PHONE_BELOW \? undefined : popoutMemory\(name\);/, 'it opens where it was left (not on a phone)');
   assert.match(popoutSrc, /useWindowDrag\(\(moved\) => rememberPopout\(name, \{ \.\.\.moved, \.\.\.sizeRef\.current \}\)\)/, 'a finished drag is remembered');
   assert.match(popoutSrc, /rememberPopout\(name, \{ \.\.\.step\.offset, \.\.\.step\.size \}\)/, 'a finished resize is remembered');
+  // Review points 1-3: a press on a grip that never moved saves nothing; a cancelled press keeps what the last move drew
+  // and never reads the cancel's own position; a remembered size opens no smaller than a grip can make it.
+  assert.match(popoutSrc, /const step = cancelled \|\| !moved \? r\.last : resizedAt\(event\);/, 'a click or a cancel uses only what a move drew');
+  assert.match(popoutSrc, /last: null \};/, 'nothing drawn until the pointer moves');
+  assert.match(popoutSrc, /onPointerCancel=\{\(event\) => endGrip\(event, true\)\}/, 'a cancel is told apart from a release');
+  assert.match(popoutSrc, /Math\.max\(min, Math\.min\(n, Math\.max\(min, room - POPOUT_ROOM\)\)\)/, 'a remembered size opens between the minimum and the screen');
   assert.match(popoutSrc, /className=\{`absolute touch-none max-sm:hidden \$\{grip\.className\}`\}/, 'the grips are not drawn on a phone');
   assert.match(popoutSrc, /const name = rememberAs \?\? title;/, 'remembered under its title, or the name its caller gives');
 

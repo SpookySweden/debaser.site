@@ -138,7 +138,16 @@ export default function PopoutWindow({
     setSize(next);
   };
   const { offset, setOffset, dragHandlers } = useWindowDrag((moved) => rememberPopout(name, { ...moved, ...sizeRef.current }));
-  const resizing = useRef<{ pointerId: number; edges: ResizeEdges; x: number; y: number; start: Box; anchor: { x: number; y: number } } | null>(null);
+  // `last`: what the grip last drew; null until the pointer has moved, so a press that never moved changes and saves nothing.
+  const resizing = useRef<{
+    pointerId: number;
+    edges: ResizeEdges;
+    x: number;
+    y: number;
+    start: Box;
+    anchor: { x: number; y: number };
+    last: { size: Size; offset: { x: number; y: number } } | null;
+  } | null>(null);
 
   /** The box a grip at the pointer makes, and the offset that draws it there. */
   function resizedAt(event: ReactPointerEvent<HTMLDivElement>) {
@@ -160,19 +169,30 @@ export default function PopoutWindow({
     const rect = node.getBoundingClientRect();
     const start = { left: rect.left, top: rect.top, w: rect.width, h: rect.height };
     const anchor = { x: start.left + start.w / 2 - offset.x, y: centred ? start.top + start.h / 2 - offset.y : start.top - offset.y };
-    resizing.current = { pointerId: event.pointerId, edges, x: event.clientX, y: event.clientY, start, anchor };
+    resizing.current = { pointerId: event.pointerId, edges, x: event.clientX, y: event.clientY, start, anchor, last: null };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function onGripMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const r = resizing.current;
+    if (r === null || r.pointerId !== event.pointerId || (event.clientX === r.x && event.clientY === r.y && r.last === null)) return;
     const step = resizedAt(event);
     if (step === null) return;
+    r.last = step;
     applySize(step.size);
     setOffset(step.offset);
   }
 
-  function onGripUp(event: ReactPointerEvent<HTMLDivElement>) {
-    const step = resizedAt(event);
+  /**
+   * The grip let go: the box where the pointer ended is drawn and remembered. A cancelled press (a system gesture) keeps what
+   * the last move drew and never reads the cancel's own position, which some browsers report as 0, 0. A press that never
+   * moved changes nothing, so a click on an edge does not pin the pop-up's size.
+   */
+  function endGrip(event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) {
+    const r = resizing.current;
+    if (r === null || r.pointerId !== event.pointerId) return;
+    const moved = event.clientX !== r.x || event.clientY !== r.y;
+    const step = cancelled || !moved ? r.last : resizedAt(event);
     resizing.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     if (step === null) return;
@@ -190,10 +210,9 @@ export default function PopoutWindow({
     const frame = window.requestAnimationFrame(() => {
       const memory = window.innerWidth < PHONE_BELOW ? undefined : popoutMemory(name);
       if (memory !== undefined) {
-        applySize({
-          w: memory.w === null ? null : Math.min(memory.w, Math.max(POPOUT_MIN.w, window.innerWidth - POPOUT_ROOM)),
-          h: memory.h === null ? null : Math.min(memory.h, Math.max(POPOUT_MIN.h, window.innerHeight - POPOUT_ROOM)),
-        });
+        // Between the smallest a grip makes and what this screen has room for: a damaged row can't open it 1 pixel wide.
+        const fit = (n: number | null, min: number, room: number) => (n === null ? null : Math.max(min, Math.min(n, Math.max(min, room - POPOUT_ROOM))));
+        applySize({ w: fit(memory.w, POPOUT_MIN.w, window.innerWidth), h: fit(memory.h, POPOUT_MIN.h, window.innerHeight) });
         setOffset({ x: memory.x, y: memory.y });
       }
       setHost(document.body);
@@ -269,8 +288,8 @@ export default function PopoutWindow({
             className={`absolute touch-none max-sm:hidden ${grip.className}`}
             onPointerDown={(event) => onGripDown(event, grip.edges)}
             onPointerMove={onGripMove}
-            onPointerUp={onGripUp}
-            onPointerCancel={onGripUp}
+            onPointerUp={(event) => endGrip(event, false)}
+            onPointerCancel={(event) => endGrip(event, true)}
           />
         ))}
         {/* Draggable title bar */}
