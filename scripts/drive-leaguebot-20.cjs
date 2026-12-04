@@ -550,6 +550,49 @@ async function drive() {
     check(timeIcons.drawn === timeIcons.boxes && timeIcons.wrong.length === 0, `TIME: ${timeIcons.drawn} of ${timeIcons.boxes} icons drawn${timeIcons.wrong.length ? `: ${timeIcons.wrong.join('; ')}` : ''}`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'time-dark-1366.png'), fullPage: true });
 
+    // R1201-38 part B: the player's own pages from these games, counted in TIME's stat panel by keyboard alone.
+    console.log('3b. TIME: RUNES IN THE STATS (R1201-38 part B), by keyboard');
+    const timeLine = (selector) => page.locator(selector).first().innerText().then((text) => text.replace(/\s+/g, ' ').trim());
+    const timeKeys = await page.locator('[data-time-rune-page]').evaluateAll((keys) => keys.map((key) => `${key.innerText.replace(/\s+/g, ' ').trim()}${key.getAttribute('aria-pressed') === 'true' ? '*' : ''}`));
+    check(
+      timeKeys.length === 3 && timeKeys[0] === '[ NO PAGE ]*' && /ELECTROCUTE · 7 OF 10/.test(timeKeys[1]) && /ARCANE COMET · 3 OF 10/.test(timeKeys[2]),
+      `TIME offers the player's own pages from these games, the most taken first, none counted to begin with: ${timeKeys.join(' | ')}`,
+    );
+    const timePanel = () => page.locator('[data-time-stats] dd').allInnerTexts();
+    const panelBefore = await timePanel();
+    await page.locator('[data-time-rune-page^="game:8200.8229."]').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-time-runes-counted]').waitFor({ timeout: 5000 });
+    const countedTitle = await timeLine('[data-time-runes-counted] > p');
+    check(/ARCANE COMET, REAL: TAKEN IN 3 OF THESE 10 GAMES/.test(countedTitle), `counted by Enter, marked REAL with where it comes from: ${countedTitle}`);
+    const panelCounted = await timePanel();
+    check(panelCounted.some((text) => text.endsWith('*')) && (await timeLine('[data-time-panel-note]')).includes('THE RUNES COUNTED'), `the panel marks the rows the runes moved (${panelCounted.filter((text) => text.endsWith('*')).join(' | ')}) and its note says runes are counted`);
+    const timeStorm = () => page.locator('[data-time-rune-row="8236"]').allInnerTexts().then((rows) => rows.join(' | '));
+    await page.locator('[data-time-slider]').focus();
+    await page.keyboard.press('1');
+    const storm5 = await timeStorm();
+    await page.keyboard.press('2');
+    const storm10 = await timeStorm();
+    await page.keyboard.press('4');
+    const storm20 = await timeStorm();
+    check(storm5 === '' && /^\+8 AP · GATHERING STORM$/.test(storm10) && /^\+24 AP · GATHERING STORM$/.test(storm20), `Gathering Storm follows the timeline's minute: 5:00 "${storm5 || 'nothing'}", 10:00 "${storm10}", 20:00 "${storm20}"`);
+    const band = () => page.locator('[data-time-rune-row="8226"]').allInnerTexts().then((rows) => rows.join(' | '));
+    const bandNone = await band();
+    await page.locator('[data-time-rune-full="8226"]').focus();
+    await page.keyboard.press('Enter');
+    const bandFull = await band();
+    check(bandNone === '' && /250/.test(bandFull), `Manaflow Band starts at NONE ("${bandNone || 'nothing'}") and FULL by keyboard gives "${bandFull}"`);
+    await page.locator('[data-time-runes-on]').focus();
+    await page.keyboard.press('Enter');
+    const panelOff = await timePanel();
+    check((await page.locator('[data-time-runes-counted]').count()) === 0 && (await page.locator('[data-time-runes-off]').count()) === 1 && panelOff.every((text) => !text.endsWith('*')), 'RUNES COUNTED: OFF by keyboard: the amounts go, the panel loses its marks and says it is from level and items only');
+    await page.locator('[data-time-slider]').focus();
+    await page.keyboard.press('3');
+    const panelOff15 = await timePanel();
+    check(JSON.stringify(panelBefore) === JSON.stringify(panelOff15), `back at minute 15 with runes OFF, the panel is exactly the one before any page was counted (${panelOff15.length} rows)`);
+    const keptRunes = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.time.v1') ?? '{}'));
+    check(typeof keptRunes.runePage === 'string' && keptRunes.runePage.startsWith('game:8200.8229.') && keptRunes.runesOn === false && keptRunes.runeSteps?.['8226'] === 10, `kept in this browser with TIME's own memory: the page, OFF and the step (${JSON.stringify({ page: keptRunes.runePage?.slice(0, 16), on: keptRunes.runesOn, steps: keptRunes.runeSteps })})`);
+
     console.log('4. LIVE');
     await openTab(page, 'live', '[data-chunk="live:clock"]');
     await openAll(page, 'live');

@@ -14,7 +14,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lookUpTimeGames, lookUpTopPlayers, type TimeSample } from '../lib/leaguebot/client';
 import type { TopPlayersAnswer } from '../lib/leaguebot/top-players-answer';
-import { PANEL_NOTE, statPanel } from '../lib/leaguebot/champion-stats';
+import { PANEL_NOTE, PANEL_NOTE_RUNES, statPanel, sumItemStats } from '../lib/leaguebot/champion-stats';
+import { gamePages, type GamePage } from '../lib/leaguebot/runes/game-pages';
+import { adaptiveIsAp, cleanSteps, runeLayer, runesMoved, stepAfter } from '../lib/leaguebot/runes/rune-stats';
 import type { RegionId } from '../lib/leaguebot/regions';
 import { formatRiotId, type RiotId } from '../lib/leaguebot/riot-id';
 import { championName, itemBook, type StaticData } from '../lib/leaguebot/static-data';
@@ -25,10 +27,16 @@ import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { AllKey, Figures, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueRuneLayer, { type StepPress } from './LeagueRuneLayer';
 import StatLabel from './LeagueStat';
 
 const MEMORY = 'debaser.leaguebot.time.v1';
-type Remembered = { champion?: number; minute?: number; open?: string[] };
+/**
+ * `runePage`, `runesOn`, `runeSteps` (R1201-38 part B): the page of the player's own counted in the stat panel (its id
+ * names every rune on it, so it is the same page on any visit), ON/OFF, and the varying runes' steps. No page is counted
+ * until one is pressed.
+ */
+type Remembered = { champion?: number; minute?: number; open?: string[]; runePage?: string | null; runesOn?: boolean; runeSteps?: Record<number, number> };
 
 function recall(): Remembered {
   try {
@@ -83,6 +91,15 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
   const [attempt, setAttempt] = useState(0);
   // The minute shown before the last move: `+ NEW` marks what appeared since then (since the last stop after a jump).
   const [from, setFrom] = useState<number | null>(null);
+  // RUNES IN THE STATS (R1201-38 part B): which of the player's own pages is counted, ON/OFF and the steps.
+  const [runes, setRunes] = useState<TimeRunes>(() => {
+    const kept = recall();
+    return { page: typeof kept.runePage === 'string' ? kept.runePage : null, on: kept.runesOn !== false, steps: cleanSteps(kept.runeSteps) };
+  });
+  const keepRunes = (next: TimeRunes) => {
+    setRunes(next);
+    remember({ runePage: next.page, runesOn: next.on, runeSteps: next.steps });
+  };
   const champion = champions.some((c) => c.championId === picked) ? picked : (champions[0]?.championId ?? null);
 
   const key = champion === null ? '' : `${region}:${formatRiotId(id)}:${champion}`;
@@ -102,6 +119,8 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
   const sample = loaded?.key === key ? loaded.sample : null;
   const failed = loaded?.key === key ? loaded.failed : null;
   const games = useMemo(() => sample?.games ?? [], [sample]);
+  // The pages the player really took in these games (each game's own record), the most taken first.
+  const pages = useMemo(() => (data ? gamePages(games, data.runes) : []), [games, data]);
   const book = useMemo<ItemBook>(() => (data ? itemBook(data) : new Map()), [data]);
   const last = useMemo(() => lastMinute(games), [games]);
   const at = Math.min(minute, last);
@@ -284,7 +303,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                 </p>
               </ChunkBox>
 
-              <StatsChunk moment={moment} open={open.has('stats')} onFlip={() => flip('stats')} data={data} champion={champion} />
+              <StatsChunk moment={moment} open={open.has('stats')} onFlip={() => flip('stats')} data={data} champion={champion} minute={at} games={games.length} pages={pages} runes={runes} onRunes={keepRunes} />
 
               <ChunkBox id="skills" title="SKILLS" open={open.has('skills')} onFlip={() => flip('skills')}>
                 <p className="p-2 text-prose tabular-nums text-ink" data-time-skills>
@@ -549,10 +568,50 @@ function ChunkBox({ id, title, open, onFlip, children }: { id: string; title: st
   );
 }
 
-function StatsChunk({ moment, open, onFlip, data, champion }: { moment: Moment; open: boolean; onFlip: () => void; data: StaticData | null; champion: number | null }) {
+type TimeRunes = { page: string | null; on: boolean; steps: Record<number, number> };
+
+function StatsChunk({
+  moment,
+  open,
+  onFlip,
+  data,
+  champion,
+  minute,
+  games,
+  pages,
+  runes,
+  onRunes,
+}: {
+  moment: Moment;
+  open: boolean;
+  onFlip: () => void;
+  data: StaticData | null;
+  champion: number | null;
+  minute: number;
+  games: number;
+  pages: GamePage[];
+  runes: TimeRunes;
+  onRunes: (next: TimeRunes) => void;
+}) {
   const champ = champion === null ? null : data?.champions.get(champion);
   const level = Math.min(18, Math.max(1, Math.round(moment.level.me)));
-  const rows = champ?.stats ? statPanel(champ.stats, level, moment.items.map((item) => data?.items.get(item.id)?.stats ?? {}), champ.usesMana) : [];
+  const itemStats = moment.items.map((item) => data?.items.get(item.id)?.stats ?? {});
+  // RUNES IN THE STATS (R1201-38 part B): a page the player really took in these games, counted as one marked layer;
+  // the time-based runes follow the timeline's minute, the ones that vary start at NONE. OFF or no page: as before.
+  const chosen = pages.find((p) => p.page.id === runes.page) ?? null;
+  const items = sumItemStats(itemStats);
+  const layer =
+    chosen && runes.on && data && champ
+      ? runeLayer(chosen.page, { level, minute, steps: runes.steps, ranged: champ.ranged ?? false, adaptiveAp: adaptiveIsAp(items.ad ?? 0, items.ap ?? 0, champ.leansAp ?? false) }, data.runes)
+      : null;
+  const rows = champ?.stats ? statPanel(champ.stats, level, itemStats, champ.usesMana, layer?.adds ?? {}) : [];
+  const setStep = (runeId: number, max: number, press: StepPress) => {
+    const step = stepAfter(runes.steps[runeId] ?? 0, max, press);
+    const steps = { ...runes.steps };
+    if (step === 0) delete steps[runeId];
+    else steps[runeId] = step;
+    onRunes({ ...runes, steps });
+  };
   return (
     <ChunkBox id="stats" title={`STATS (${rows.length})`} open={open} onFlip={onFlip}>
       {rows.length > 0 ? (
@@ -563,13 +622,89 @@ function StatsChunk({ moment, open, onFlip, data, champion }: { moment: Moment; 
                 <dt>
                   <StatLabel label={row.label}>{row.label.toUpperCase()}</StatLabel>
                 </dt>
-                <dd className="tabular-nums">{row.text}</dd>
+                <dd className="tabular-nums">
+                  {row.text}
+                  {layer && runesMoved(row.key, layer.adds) ? '*' : ''}
+                </dd>
               </div>
             ))}
           </dl>
-          <p className="px-2 pb-1 text-label text-ink">
-            AT LEVEL {level} WITH THE ITEMS ABOVE. {PANEL_NOTE.toUpperCase()}
+          <p className="px-2 pb-1 text-label text-ink" data-time-panel-note>
+            AT LEVEL {level} WITH THE ITEMS ABOVE. {(layer ? PANEL_NOTE_RUNES : PANEL_NOTE).toUpperCase()}
           </p>
+          <section aria-labelledby="lb-time-runes" className="space-y-1 px-2 pb-2" data-time-runes>
+            <h4 id="lb-time-runes" className="text-label font-strong text-ink">
+              RUNES IN THE STATS: YOUR OWN PAGES FROM THESE GAMES (REAL)
+            </h4>
+            {pages.length === 0 ? (
+              <p className="text-label text-ink" data-time-runes-none>
+                THESE GAMES&apos; RECORDS HOLD NO WHOLE RUNE PAGE, SO NONE CAN BE COUNTED.
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="The rune page counted in the stats">
+                <span className="text-label text-ink">PAGE:</span>
+                <button
+                  type="button"
+                  className={!chosen ? PLATE_PRESSED : PLATE}
+                  aria-pressed={!chosen}
+                  onClick={() => onRunes({ ...runes, page: null, on: false })}
+                  data-time-rune-page="none"
+                  {...explain('Counts no rune page: the panel is from level and items alone.')}
+                >
+                  [ NO PAGE ]
+                </button>
+                {pages.map((p) => (
+                  <button
+                    key={p.page.id}
+                    type="button"
+                    className={chosen?.page.id === p.page.id ? PLATE_PRESSED : PLATE}
+                    aria-pressed={chosen?.page.id === p.page.id}
+                    onClick={() => onRunes({ ...runes, page: p.page.id, on: true })}
+                    data-time-rune-page={p.page.id}
+                    {...explain(`Counts the ${p.page.name} page in the stats, each amount marked with its rune.`, `Taken in ${p.games} of these ${games} games; read from each game's own record.`)}
+                  >
+                    [ {p.page.name.toUpperCase()} · {p.games} OF {games} ]
+                  </button>
+                ))}
+                {chosen ? (
+                  <button
+                    type="button"
+                    className={runes.on ? PLATE_PRESSED : PLATE}
+                    aria-pressed={runes.on}
+                    onClick={() => onRunes({ ...runes, on: !runes.on })}
+                    data-time-runes-on
+                    {...explain(runes.on ? 'Takes the runes out of the panel: level and items only.' : 'Puts the page back into the panel, each amount marked with its rune.')}
+                  >
+                    [ RUNES COUNTED: {runes.on ? 'ON' : 'OFF'} ]
+                  </button>
+                ) : null}
+              </div>
+            )}
+            {chosen && !layer ? (
+              <p className="text-label text-ink" data-time-runes-off>
+                RUNES COUNTED: OFF, SO THE PANEL ABOVE IS FROM LEVEL AND ITEMS ONLY.
+              </p>
+            ) : null}
+            {chosen && layer && data ? (
+              <>
+                <LeagueRuneLayer
+                  layer={layer}
+                  title={`* FROM RUNES (${chosen.page.name.toUpperCase()}, REAL: TAKEN IN ${chosen.games} OF THESE ${games} GAMES), ALREADY IN THE PANEL ABOVE:`}
+                  mark="time"
+                  level={level}
+                  minute={minute}
+                  follows="THE TIMELINE'S MINUTE"
+                  patch={data.patch}
+                  onStep={setStep}
+                />
+                {!chosen.shardsKnown ? (
+                  <p className="text-label text-ink" data-time-runes-no-shards>
+                    THESE GAMES&apos; RECORDS DON&apos;T HOLD THIS PAGE&apos;S SHARDS, SO NO SHARD IS COUNTED.
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </section>
         </>
       ) : (
         <p className="p-2 text-label text-ink">RIOT&apos;S NUMBERS FOR THIS CHAMPION DIDN&apos;T LOAD, SO THE PANEL CAN&apos;T BE WORKED OUT.</p>

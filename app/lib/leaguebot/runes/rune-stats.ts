@@ -31,6 +31,12 @@ export type ListedRune = { id: number; rune: string; text: string };
 export type UncountedRune = { id: number; rune: string; why: string };
 export type RuneLayer = { adds: PanelAdds; rows: RuneRow[]; varying: VaryingRune[]; timed: TimedRune[]; listed: ListedRune[]; uncounted: UncountedRune[] };
 
+/** Which rune amounts land in which stat panel row, so a row the runes changed is marked with * (BUILD and TIME). */
+export const RUNE_KEYS: Readonly<Record<string, readonly PanelAddKey[]>> = { ad: ['ad'], ap: ['ap'], hp: ['hp', 'hpPct'], armor: ['armor', 'armorPct'], mr: ['mr', 'mrPct'], as: ['asPct'], ms: ['msFlat', 'msPct'], haste: ['haste'], mana: ['mana'] };
+
+/** True when the runes moved this panel row. */
+export const runesMoved = (rowKey: string, adds: PanelAdds) => (RUNE_KEYS[rowKey] ?? []).some((key) => (adds[key] ?? 0) !== 0);
+
 /** The minutes the time-based runes' small table is set out at (Luke's answer: "with a small table at minutes 10, 20, 30 and 40"). */
 export const TABLE_MINUTES = [10, 20, 30, 40] as const;
 

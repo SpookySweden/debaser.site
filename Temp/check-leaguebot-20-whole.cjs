@@ -65,10 +65,11 @@ if (process.argv.includes('--write')) {
 }
 
 // --- A. the asks ---
-const LIGHT = `query($r:String!,$n:String!,$t:String!,$id:String!,$v:String!){ match(regionId:$r,riotUserName:$n,riotTagLine:$t,matchId:$id,version:$v){ winningTeam
+// `statShards` joined the same ask for R1201-38 part B (the game's own three shards, real in TIME): one field, no new ask.
+const LIGHT =`query($r:String!,$n:String!,$t:String!,$id:String!,$v:String!){ match(regionId:$r,riotUserName:$n,riotTagLine:$t,matchId:$id,version:$v){ winningTeam
  matchSummary { matchDuration }
  historicalData { csDifferenceFrames { timestamp youValue oppValue } goldDifferenceFrames { timestamp youValue oppValue } xpDifferenceFrames { timestamp youValue oppValue }
-  itemPath { itemId timestamp type } skillPath runes primaryStyle subStyle
+  itemPath { itemId timestamp type } skillPath runes primaryStyle subStyle statShards
   teamOneOverview { kills gold towerKills dragonKills baronKills riftHeraldKills bans } teamTwoOverview { kills gold towerKills dragonKills baronKills riftHeraldKills bans }
   postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs gold damage damageTaken visionScore wardsPlaced level items summonerSpells keystone }
   timelineData { eventType timestamp riotUserName riotTagLine victimRiotUserName victimRiotTagLine monsterType buildingType teamId }
@@ -89,6 +90,15 @@ for (const rating of ['performanceScore', 'carryPercentage']) {
   const text = JSON.stringify(toReview(rated, MOCK, GAME));
   assert.ok(!/performanceScore|carryPercentage|9\.87654|87\.6543/.test(text), "no rating of U.GG's comes out of the mapper");
   assert.ok(!/"(score|rating|grade|performance|carry)[A-Za-z]*"\s*:/i.test(text), 'no field of a review is a score or a rating');
+}
+
+{
+  // R1201-38 part B: the game's own three shards come through when the answer carries them, and nothing is made up
+  // when it does not (the recorded answer predates the ask), so the mapped fixture stays as it was.
+  assert.equal('shards' in toReview(raw(), MOCK, GAME), false, 'an answer with no statShards gives a review with no shards');
+  const sharded = raw();
+  sharded.match.historicalData.statShards = [5008, 5010, 5011];
+  assert.deepEqual(toReview(sharded, MOCK, GAME).shards, [5008, 5010, 5011], "the game's statShards come through as the review's shards, in order");
 }
 
 // --- B. the recorded game ---

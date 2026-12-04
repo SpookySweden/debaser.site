@@ -44,10 +44,9 @@ import {
 import { BUILD_DRAFT_KEY, BUILD_START_LEVEL, BUILDS_KEPT, deleteBuild, saveBuild, savedBuilds } from '../lib/leaguebot/build-store';
 import { PANEL_NOTE, PANEL_NOTE_RUNES, type ItemStatKey } from '../lib/leaguebot/champion-stats';
 import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
-import { RUNE_NUMBERS_PATCH, SHARD_NUMBERS_PATCH } from '../lib/leaguebot/runes/rune-numbers';
 import type { RunePage } from '../lib/leaguebot/runes/rune-page';
 import { runePagesKey, savedPages } from '../lib/leaguebot/runes/rune-store';
-import { stepAfter, type PanelAddKey } from '../lib/leaguebot/runes/rune-stats';
+import { RUNE_KEYS, stepAfter } from '../lib/leaguebot/runes/rune-stats';
 import { lookUpTimeGames, lookUpTopPlayers } from '../lib/leaguebot/client';
 import { summarisePlayerChamp } from '../lib/leaguebot/player-champ';
 import type { RegionId } from '../lib/leaguebot/regions';
@@ -61,6 +60,7 @@ import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
 import { AllKey, AREAS, Area, Chunk, useChunks } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueRuneLayer from './LeagueRuneLayer';
 import LeagueItemSets from './LeagueItemSets';
 import LeagueRunePages from './LeagueRunePages';
 import StatLabel from './LeagueStat';
@@ -69,8 +69,6 @@ const DRAFT_KEY = BUILD_DRAFT_KEY;
 /** How many found items are listed before MORE. */
 const SHOWN = 8;
 const START_LEVEL = BUILD_START_LEVEL;
-/** Which rune amounts land in which panel row (R1201-38), so a row the runes changed is marked with *. */
-const RUNE_KEYS: Record<string, PanelAddKey[]> = { ad: ['ad'], ap: ['ap'], hp: ['hp', 'hpPct'], armor: ['armor', 'armorPct'], mr: ['mr', 'mrPct'], as: ['asPct'], ms: ['msFlat', 'msPct'], haste: ['haste'], mana: ['mana'] };
 
 const thousands = (value: number) => Math.round(value).toLocaleString('en-GB');
 
@@ -698,88 +696,16 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
               </p>
             ) : null}
             {counted ? (
-              <div className="space-y-1" data-build-runes-counted>
-                <p className="text-label text-ink">* FROM RUNES ({counted.page.name.toUpperCase()}), ALREADY IN THE PANEL ABOVE:</p>
-                {counted.layer.rows.length > 0 ? (
-                  <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2" data-build-rune-rows>
-                    {counted.layer.rows.map((row, at) => (
-                      <li key={`${row.id}-${row.key}-${at}`} className="text-label tabular-nums text-ink" data-build-rune-row={row.id}>
-                        {row.text}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-label text-ink" data-build-rune-rows-none>
-                    NOTHING YET: THE RUNES THAT VARY ARE AT NONE, AND NO OTHER RUNE ON THIS PAGE GIVES A STAT AT LEVEL {now.level}, {minute}:00.
-                  </p>
-                )}
-                {counted.layer.varying.length > 0 ? (
-                  <ul className="space-y-1" aria-label="Runes that vary, set by hand">
-                    {counted.layer.varying.map((rune) => (
-                      <li key={rune.id} className="flex flex-wrap items-center gap-1 text-label text-ink" data-build-rune-steps={rune.id}>
-                        <span className="tabular-nums" data-build-rune-said>
-                          {rune.said}
-                        </span>
-                        {rune.max === 1 ? (
-                          <button
-                            type="button"
-                            className={rune.step === 1 ? PLATE_PRESSED : PLATE}
-                            aria-pressed={rune.step === 1}
-                            onClick={() => setStep(rune.id, 1, rune.step === 1 ? 'none' : 'full')}
-                            data-build-rune-switch={rune.id}
-                            {...explain(`Switches ${rune.rune} between its two states; its amounts follow.`)}
-                          >
-                            [ SWITCH ]
-                          </button>
-                        ) : (
-                          <>
-                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'less')} data-build-rune-less={rune.id} {...explain(`One step less of ${rune.rune}.`, 'Never below NONE.')}>
-                              [ - ]
-                            </button>
-                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'more')} data-build-rune-more={rune.id} {...explain(`One step more of ${rune.rune}.`, `Never past ${rune.max}.`)}>
-                              [ + ]
-                            </button>
-                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'none')} data-build-rune-none={rune.id} {...explain(`${rune.rune} back to none.`)}>
-                              [ NONE ]
-                            </button>
-                            <button type="button" className={PLATE} onClick={() => setStep(rune.id, rune.max, 'full')} data-build-rune-full={rune.id} {...explain(`${rune.rune} all the way, ${rune.max} of ${rune.max}.`)}>
-                              [ FULL ]
-                            </button>
-                          </>
-                        )}
-                        {rune.beyond ? <span>({rune.beyond})</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {counted.layer.timed.map((rune) => (
-                  <p key={rune.id} className="text-label tabular-nums text-ink" data-build-rune-timed={rune.id}>
-                    {rune.rune.toUpperCase()} BY GAME MINUTE (FOLLOWS GAME MINUTE ABOVE): {rune.at.map((at) => `${at.minute}:00 ${at.text}`).join(' · ')}
-                    {rune.note ? `; ${rune.note.toUpperCase()}` : ''}
-                  </p>
-                ))}
-                {counted.layer.listed.length > 0 ? (
-                  <div data-build-rune-listed>
-                    <p className="text-label text-ink">NOT ADDED TO A STAT (DAMAGE, HEALING AND THE LIKE), AT LEVEL {now.level}:</p>
-                    <ul>
-                      {counted.layer.listed.map((rune) => (
-                        <li key={rune.id} className="text-label text-ink">
-                          {rune.rune.toUpperCase()}: {rune.text}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {counted.layer.uncounted.length > 0 ? (
-                  <p className="text-label text-ink" data-build-rune-uncounted>
-                    NOT COUNTED: {counted.layer.uncounted.map((rune) => `${rune.rune.toUpperCase()} (${rune.why})`).join(' · ')}
-                  </p>
-                ) : null}
-                <p className="text-label text-ink" data-build-rune-patch>
-                  RUNE NUMBERS READ FROM RIOT&apos;S OWN TEXT FOR PATCH {RUNE_NUMBERS_PATCH}; SHARD NUMBERS FROM RIOT&apos;S PATCH NOTES UP TO THE SAME PATCH ({SHARD_NUMBERS_PATCH}).
-                  {data.patch !== RUNE_NUMBERS_PATCH ? ` RIOT IS NOW ON ${data.patch}, SO A FEW MAY HAVE MOVED.` : ''}
-                </p>
-              </div>
+              <LeagueRuneLayer
+                layer={counted.layer}
+                title={`* FROM RUNES (${counted.page.name.toUpperCase()}), ALREADY IN THE PANEL ABOVE:`}
+                mark="build"
+                level={now.level}
+                minute={minute}
+                follows="GAME MINUTE ABOVE"
+                patch={data.patch}
+                onStep={setStep}
+              />
             ) : null}
           </section>
 

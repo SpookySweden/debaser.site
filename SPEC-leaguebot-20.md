@@ -528,7 +528,7 @@ three ticked: "Keys, not typing (Recommended),One card first,Three numbered step
   with keys (`[ + ]` one step), sees the card move on to step 3, opens the steps in order and shows another
   champion's records by its key, by keyboard alone.
 
-## Runes in the stats (R1201-38; part A, BUILD, built; parts B, TIME, and C, LIVE, next, each its own push)
+## Runes in the stats (R1201-38; part A, BUILD, and part B, TIME, built; part C, LIVE, next, its own push)
 LUKE, 2026-12-01: "find a way to in another step, have assumed runes for enemy combatants in live games, and to be able
 to consider runes in the timeline, own runes and the runes of other players champ timelines, find a way to get real
 rune selection data, and properly incorporate runes into the stats in the timeline and in the build planner, with it
@@ -552,9 +552,11 @@ reused).
 - **NOT COUNTED:** a rune with no line in the table says NOT COUNTED in words where its amount would be. A rune that
   deals damage or heals rather than giving a stat is listed under the panel with its number for the planner's level
   (for example, damage at level 11), not added to a stat.
-- **TIME (the champion timelines):** your own runes from the opened game are REAL (all nine, shards included); other
-  players' runes in an opened game are REAL as well (the game's own record holds every player's page). Time-based
-  runes follow the timeline's minute; stack runes use the same steps keys, starting at NONE. The same ON/OFF key.
+- **TIME (the champion timelines):** your own runes from the opened games are REAL (all nine, shards included).
+  Corrected 2026-12-04 while building part B: an earlier line here said the other players' pages in an opened game are
+  REAL as well. They are not: U.GG's record of a game holds the whole page only for the player looked up; the other nine
+  carry their keystone and second path alone, so no page is made for them on TIME. Time-based runes follow the
+  timeline's minute; stack runes use the same steps keys, starting at NONE. The same ON/OFF key.
 - **LIVE:** every player's keystone and both paths are REAL (the live answer carries them: the U.GG measure); their
   other runes and the shards are ASSUMED, each marked with where the guess comes from. The guess is the champion's
   most-picked page, asked on a press (the coordinator's ruling, 2026-12-01, on four conditions): (a) only from a host
@@ -608,6 +610,25 @@ the four conditions above, with the hand-kept common choice as its fallback.
   past its end, Gathering Storm a step early, the panel dropping the rune AD, the 3% of the base only); drive step 4h
   on BUILD by keyboard alone; `Temp/leaguebot-20-rune-patch-live.cjs`, its own script and never in the suite (it asks
   Data Dragon), FAILS when Data Dragon's patch is past the table's or a rune has no line (proven with an older copy).
+
+**Built, part B (TIME), 2026-12-04**
+- Under TIME's stat panel, RUNES IN THE STATS: YOUR OWN PAGES FROM THESE GAMES (REAL): `[ NO PAGE ]` and one key per
+  page really taken in the games read, the most taken first with how often (`[ ELECTROCUTE · 7 OF 10 ]`), two pages on
+  one keystone told apart by a number ("ELECTROCUTE 2"). No page is counted until one is pressed; picking one sets
+  `[ RUNES COUNTED: ON ]`. The amounts are the same marked list as BUILD's (one shared piece, `LeagueRuneLayer.tsx`),
+  titled with where the page comes from ("REAL: TAKEN IN 3 OF THESE 10 GAMES"); the panel marks `*` on the rows the
+  runes moved and its note says so. Time-based runes follow the timeline's minute (the slider), stack runes start at
+  NONE. Kept in TIME's own memory in this browser: the page, ON/OFF, the steps.
+- Where the pages come from: each game's own record (U.GG's `runes`, `primaryStyle`, `subStyle`), plus `statShards`,
+  one field added to the light ask TIME already makes (no new ask, host or route). A game read before the shards were
+  asked for has none: its page says its shards are not known and counts none.
+- Files: `runes/game-pages.ts` (pure: a game's page, the pages of a sample), `LeagueRuneLayer.tsx` (BUILD's list moved
+  here so TIME uses the same), `LeagueTime.tsx`, `review-types.ts` + `sources/review.ts` (`shards`), the mock's ten games
+  now hold two pages (7 and 3) so TIME can be driven locally.
+- Proof: `Temp/check-leaguebot-20-time-runes.cjs` (4 sections; red first: the first path's three read wrongly) and the
+  whole-game check's new block (red first: the shards dropped by the mapper); drive step 3b on TIME by keyboard alone
+  (pick a page by Enter, Gathering Storm at 5, 10 and 20 minutes, Manaflow Band FULL, OFF gives exactly the panel before
+  any page, and the memory kept).
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is

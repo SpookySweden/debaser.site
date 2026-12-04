@@ -28,7 +28,7 @@ const TIMELINE = 'eventType timestamp riotUserName riotTagLine victimRiotUserNam
 const query = (whole: boolean) => `query($r:String!,$n:String!,$t:String!,$id:String!,$v:String!){ match(regionId:$r,riotUserName:$n,riotTagLine:$t,matchId:$id,version:$v){ winningTeam
  matchSummary { matchDuration }
  historicalData { csDifferenceFrames { ${FRAME} } goldDifferenceFrames { ${FRAME} } xpDifferenceFrames { ${FRAME} }
-  itemPath { itemId timestamp type } skillPath runes primaryStyle subStyle
+  itemPath { itemId timestamp type } skillPath runes primaryStyle subStyle statShards
   teamOneOverview { ${TEAM}${whole ? ' inhibitorKills' : ''} } teamTwoOverview { ${TEAM}${whole ? ' inhibitorKills' : ''} }
   postGameData { riotUserName riotTagLine championId teamId role kills deaths assists cs jungleCs gold damage damageTaken visionScore wardsPlaced level items summonerSpells keystone }${whole ? `\n  ${WHOLE_METRICS}` : ''}
   timelineData { ${TIMELINE}${whole ? ` ${WHOLE_TIMELINE}` : ''} }
@@ -141,6 +141,8 @@ export function toReview(data: Json, id: RiotId, matchId: string): MatchReview |
       .map((i) => ({ itemId: num(i.itemId), atSec: Math.round(num(i.timestamp) / 1000) })),
     skills: nums(h.skillPath).map((s) => SKILL[s] ?? '').filter((s) => s !== ''),
     runes: nums(h.runes),
+    // R1201-38 part B: the game's own three shards; left out when U.GG's answer has none, so older kept answers match.
+    ...(nums(h.statShards).length > 0 ? { shards: nums(h.statShards) } : {}),
     primaryStyle: typeof h.primaryStyle === 'number' ? h.primaryStyle : null,
     subStyle: typeof h.subStyle === 'number' ? h.subStyle : null,
     players,

@@ -68,6 +68,11 @@ export type MatchReview = {
   /** Q W E R, level 1 onward. */
   skills: string[];
   runes: number[];
+  /**
+   * The looked-up player's three stat shards, top row first (R1201-38 part B: U.GG's `statShards`, real for this game).
+   * Absent in an answer kept before it was asked for, or when U.GG's answer had none.
+   */
+  shards?: number[];
   primaryStyle: number | null;
   subStyle: number | null;
   players: ReviewPlayer[];

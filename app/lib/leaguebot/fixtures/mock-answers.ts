@@ -150,6 +150,9 @@ export async function mockChampionGames(id: RiotId, championId: number): Promise
  * buy falls off a short game): a name starting `slow` buys at the recorded times in its wins and 2:30 later in its
  * losses (the suggestion shows), one starting `even` buys at the recorded times in every game (it doesn't).
  */
+/** A second rune page for the mock TIME games: Arcane Comet, Manaflow Band, Transcendence, Gathering Storm; Domination. */
+const COMET_PAGE: Pick<MatchReview, 'runes' | 'primaryStyle' | 'subStyle' | 'shards'> = { runes: [8229, 8226, 8210, 8236, 8139, 8106], primaryStyle: 8200, subStyle: 8100, shards: [5008, 5010, 5011] };
+
 export async function mockTimeGames(id: RiotId, championId: number): Promise<{ games: MatchReview[]; asked: number; notes: string[] }> {
   await new Promise((resolve) => setTimeout(resolve, 300));
   const name = id.name.toLowerCase();
@@ -182,6 +185,8 @@ export async function mockTimeGames(id: RiotId, championId: number): Promise<{ g
       buys: base.buys.map((b) => ({ ...b, atSec: b.atSec === 0 ? 0 : buyAt(b.atSec) })).filter((b) => b.atSec <= durationSec),
       skills,
       events: base.events.filter((e) => e.atSec <= durationSec),
+      // R1201-38 part B: every third game on a second page (Arcane Comet with Gathering Storm), so TIME offers two.
+      ...(i % 3 === 2 ? COMET_PAGE : {}),
     });
   }
   return { games, asked: want, notes: [] };
