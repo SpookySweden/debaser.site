@@ -74,7 +74,11 @@ working sessions' status notes.
   SERVER for it and asked first (switched on once a leak test held, 2026-12-01). Gemini: billing stays off (his choice 2026-11-30, "Keep
   billing off"); not visible from code, so its plan shown beside the key in AI Studio is the proof. The PC task "DEBASER
   free models guard" takes the model off the graphics card while a Steam or League game runs (proved 2026-11-30 with
-  stand-ins, under 3 s). While it runs, `local-tagging` by hand refuses ("already running"): the filler lends it the
+  stand-ins, under 3 s). Since 2026-12-04 (the PC hung with the card at 94 °C and its fan at 0%) it also stops for heat:
+  over 80 °C, or over 60 °C with the fan at 0% (every Ollama at 88 °C), serving again only at 70 °C after 2 minutes
+  paused. The card's fan is fixed at 60% in MSI Afterburner 4.6.6 (Luke: "60%"; the auto curve could drop to 0%; way
+  back: the two files in `G:\debaser-worker\backups\afterburner-2026-12-04-before-fixed60`). The cooler is weak (idles
+  60-70 °C, 81 °C within a minute of load): it needs a physical clean before the card can serve long answers. While it runs, `local-tagging` by hand refuses ("already running"): the filler lends it the
   card instead. Ollama's hosted models: his account has no free allowance (every one answered "add usage credits",
   2026-11-30; paid credit is never spent; looked at again daily, his choice "Leave it"). SERVER's sign-in task
   "DebaserFreeModels" (installed 2026-11-30, `G:\DEBASER-HOST\free-models`) keeps the card busy: first the code map
