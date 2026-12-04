@@ -381,8 +381,19 @@ assert.match(dock, /const managed = desktop && /, 'and is never placed by it');
 const host = fs.readFileSync('app/components/WindowLayoutHost.tsx', 'utf8');
 assert.match(host, /if \(!window\.matchMedia\(DESKTOP\)\.matches\) return;/, 'no saved layout is read on a phone');
 assert.match(fs.readFileSync('app/layout.tsx', 'utf8'), /<WindowLayoutHost \/>/, 'the shell draws the host');
+// Written in place (`minSize={{ w: 320, h: 260 }}`) or through the window's own size const (`minSize={MUSIC_WINDOW.min}`, its
+// `min: { w: 380, h: 260 }` in the same file: R1204-04, shared with useBesidePanel). Either way two numbers over 0.
+const declaredMin = (text) => {
+  const inPlace = /minSize=\{\{\s*w:\s*(\d+),\s*h:\s*(\d+)\s*\}\}/.exec(text);
+  if (inPlace !== null) return [Number(inPlace[1]), Number(inPlace[2])];
+  const named = /minSize=\{([A-Z][A-Z0-9_]*)\.min\}/.exec(text);
+  if (named === null) return null;
+  const held = new RegExp(`const ${named[1]} = \\{[^;]*?\\bmin:\\s*\\{\\s*w:\\s*(\\d+),\\s*h:\\s*(\\d+)\\s*\\}`).exec(text);
+  return held === null ? null : [Number(held[1]), Number(held[2])];
+};
 for (const file of ['MusicWindow', 'ArcadeWindow', 'QueueWindow', 'PreferencesWindow']) {
-  assert.match(fs.readFileSync(`app/components/${file}.tsx`, 'utf8'), /minSize=\{\{/, `${file} declares a minimum size`);
+  const min = declaredMin(fs.readFileSync(`app/components/${file}.tsx`, 'utf8'));
+  assert.ok(min !== null && min[0] > 0 && min[1] > 0, `${file} declares a minimum size`);
 }
 // Rendered, not grepped: away from a desktop (the server, and a phone) the frame is the bottom sheet,
 // with no inline box, no resize grips and the detach key hidden.
