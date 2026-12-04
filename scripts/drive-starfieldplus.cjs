@@ -30,6 +30,10 @@
  *       cell, is Temp/check-starfieldplus-descent.cjs's: a browser's sky can't be held still) (--skip layers);
  *   4f. INTO THE AIR (STARFIELD DESCENT push 4): at a planet followed, the wheel (the = key) rolls on past SKYLINE into its
  *       air; ESC then climbs back up and stays on the planet, and only the next ESC leaves (--skip air);
+ *   4g. CLIMATE AND WEATHER (STARFIELD DESCENT push 5): the system visited keeps its planets' weather in the thread; at a
+ *       planet followed, at SKYLINE and down in the air, the sky goes on at speed with the clouds drawn, and no page errors
+ *       (whether the weather comes from the planet, moves and is no loop is Temp/check-starfieldplus-descent.cjs's: a
+ *       browser's sky can't be held still) (--skip weather);
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -1121,6 +1125,55 @@ async function main() {
       assert.ok(/FREE FLIGHT/.test(left), `the next ESC leaves (${left.slice(0, 50)})`);
       assert.deepEqual(errors, [], 'no page errors');
       pass(`INTO THE AIR: rolled in at ${planet} (${went} cells changed; bare sky ${(openBare * 100).toFixed(0)}% -> ${(lowBare * 100).toFixed(0)}%), ESC climbed back up still on it (${climbed} cells changed; bare ${(upBare * 100).toFixed(0)}%), the next ESC left; ${low.fps.toFixed(1)} frames a second at the bottom`);
+      await context.close();
+    }
+
+    if (SKIP.includes('weather')) console.log('CLIMATE AND WEATHER skipped (--skip weather)');
+    else {
+      console.log('CLIMATE AND WEATHER (DESCENT push 5)');
+      ({ context, page, errors } = await open(browser, { scene: { drift: 0, spin: 0, twinkle: 0, moments: 0, afterglow: 0, _d: 2 } }));
+      const sheet = async () => {
+        await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+        await page.locator(WINDOW).waitFor({ timeout: 30000 });
+      };
+      const shut = async () => {
+        await page.keyboard.press('Escape');
+        await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+        await sleep(300);
+      };
+      const sky = async (key) => {
+        await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+        await page.keyboard.press(key);
+      };
+      await sheet();
+      await page.locator(`${WINDOW} [data-backdrop-knob="nearest"]`).click();
+      await sleep(5000);
+      await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
+      await sleep(4000);
+      const at = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+      await shut();
+      const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
+      assert.ok(planet !== null, `a planet followed (${at.slice(0, 70)})`);
+      // To SKYLINE: notches until the air would begin (about ten from where a follow lands), then a few seconds to land
+      // and for the weather of the system to catch up with the clock.
+      for (let n = 0; n < 12; n += 1) {
+        await sky('=');
+        await sleep(150);
+      }
+      await sleep(8000);
+      await shot(page, 'weather-skyline');
+      const high = await cost(page, 5);
+      for (let n = 0; n < 12; n += 1) {
+        await sky('=');
+        await sleep(150);
+      }
+      await sleep(5000);
+      await shot(page, 'weather-air');
+      const low = await cost(page, 5);
+      console.log(`      WEATHER at ${planet}: ${high.fps.toFixed(1)} frames a second near SKYLINE (95% within ${high.p95.toFixed(1)} ms, main thread busy ${high.busy.toFixed(0)} ms a second); ${low.fps.toFixed(1)} in the air (${low.p95.toFixed(1)} ms, busy ${low.busy.toFixed(0)})`);
+      assert.ok(high.fps > 40 && low.fps > 40, `the sky keeps its pace with the weather on (${high.fps.toFixed(1)} and ${low.fps.toFixed(1)} frames a second)`);
+      assert.deepEqual(errors, [], 'no page errors');
+      pass(`CLIMATE AND WEATHER: at ${planet}, near SKYLINE ${high.fps.toFixed(1)} and in the air ${low.fps.toFixed(1)} frames a second with the weather on; no page errors`);
       await context.close();
     }
 

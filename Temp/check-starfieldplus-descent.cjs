@@ -15,6 +15,11 @@
  * across the planet; the sky over the horizon fills with its air in dithered bands of its colours (thinner by night, none on
  * a world with no air), gaining its bands as a rung; nothing changes at SKYLINE or farther; ESC climbs back to SKYLINE first.
  *
+ * Push 5, climate and weather (Luke, 2026-12-04: "Weather needs to be emergent and understandable from the environment",
+ * "Combination of 1 and 3 similar to universe simulator 2"), held after it: a climate grid per planet with air in the system
+ * visited, stepped on the sky's clock from the planet's own conditions; the same clock the same weather, moving, not a loop of
+ * the day; none for a world with no air; the clouds drawn only over a planet with air; the older pinned pictures with it off.
+ *
  *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/air.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-descent-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone (`node Temp/check-starfieldplus-descent.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder (its
@@ -635,4 +640,232 @@ ok(A.descentOf(A.AIR_FROM) === 0 && A.descentOf(2) === 0 && A.descentOf(A.AIR_LO
   ok(heights.every((r, n) => n === 0 || r < heights[n - 1]) && heights[heights.length - 1] < heights[0] * 0.8, `scrolling back climbs out: the planet smaller every notch (${heights.map((r) => r.toFixed(0))})`);
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine})`);
+// ================================================================== PUSH 5: CLIMATE AND WEATHER
+// Luke, 2026-12-04: "Weather needs to be emergent and understandable from the environment"; "Combination of 1 and 3 similar to
+// universe simulator 2": a planet's own conditions (air, how near its sun, day and night, spin) drive a coarse climate grid
+// stepped on the sky's clock in the thread (the visited system's planets), the conditions rule alone for any other drawn close.
+// Not random, not a fixed loop: the same universe at the same clock is the same weather; it moves; a day later it differs.
+const CL = require(path.join(OUT, 'starfieldplus/climate.js'));
+let weatherLine = '';
+{
+  ok(CL.WEATHER.on === true, 'the weather is on for everyone (only the checks turn it off, to hold the older pinned pictures)');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'climate.ts'), 'utf8');
+  ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the climate: only the planet and the sky\'s clock');
+  ok(/stepWeather\(state\.weather, state\.systems, [^;]*state\.clock\)/.test(sim), 'the sky steps the weather on its own steady clock (the one the ground turns by; TIME and BACKWARDS do not speed or turn it back), with the system visited');
+
+  // Air or none: a planet with air has conditions, one without (the metal world among them) has none, so no weather.
+  let airy = 0;
+  let airless = 0;
+  let wrong = [];
+  for (const [k, entry] of all.entries()) {
+    for (const p of systems[k].planets.keys()) {
+      const body = entry.bodies.find((one) => one.id === `s${k}p${p}`);
+      const c = CL.conditionsOf(systems, k, p);
+      if ((c === null) !== (body.air === 0)) wrong.push(`s${k}p${p}`);
+      if (c === null) airless += 1;
+      else airy += 1;
+    }
+  }
+  ok(wrong.length === 0 && airy > 100 && airless > 100, `conditions for every planet with air (${airy}) and none for every one without (${airless})${wrong.length ? `: wrong ${wrong.slice(0, 5)}` : ''}`);
+  // Nearer its sun, more light: within each system, the farther a planet (with air) the less light it gets.
+  let ordered = 0;
+  for (const [k, sys] of systems.entries()) {
+    const lights = sys.planets.map((planet, p) => [planet.a, CL.conditionsOf(systems, k, p)]).filter(([, c]) => c !== null).sort((x, y) => x[0] - y[0]).map(([, c]) => c.light);
+    if (lights.length > 1 && lights.every((l, n) => n === 0 || l <= lights[n - 1] + 1e-9)) ordered += 1;
+    else if (lights.length > 1) wrong.push(`s${k}`);
+  }
+  ok(wrong.length === 0 && ordered > 50, `the nearer its sun the more light a planet has, in every system (${ordered} systems)`);
+
+  // Planets to try: gas and rock, hot and cold, from the first 60 systems.
+  const picks = [];
+  for (let k = 0; k < 60 && picks.length < 10; k += 1) for (const p of systems[k].planets.keys()) {
+    const c = CL.conditionsOf(systems, k, p);
+    if (c !== null && picks.length < 10 && (picks.length % 2 === 0) === c.gas) picks.push({ k, p, c });
+  }
+  ok(picks.length === 10 && picks.some((x) => x.c.light > 1) && picks.some((x) => x.c.light < 0.3), `ten planets with air to try, gas and rock, near and far (${picks.map((x) => `s${x.k}p${x.p} ${x.c.light.toFixed(2)}`)})`);
+  const runTo = (c, from, to, offset = 0) => {
+    const g = CL.startClimate(c, from, offset);
+    while (g.tick < to) CL.stepClimate(g, c, offset);
+    return g;
+  };
+  const most = (a, b) => {
+    let m = 0;
+    for (let n = 0; n < a.length; n += 1) m = Math.max(m, Math.abs(a[n] - b[n]));
+    return m;
+  };
+  const same = (a, b) => a.length === b.length && a.every((v, n) => Object.is(v, b[n]));
+  const T = 4321;
+  // Five days: as near a whole number of steps as a few days come (a loop of the day would come back to within a hair).
+  const day = Math.round((5 * Math.PI * 2) / CL.DAY_TURN / CL.CLIMATE_DT);
+  const lines = [];
+  for (const { k, p, c } of picks) {
+    const a = runTo(c, T, T);
+    const b = runTo(c, T, T);
+    ok(['heat', 'east', 'north', 'wet', 'cloud', 'storm'].every((f) => same(a[f], b[f])), `s${k}p${p}: the same conditions at the same clock, the same weather, dot for dot`);
+    // A visit begun at another moment of the same stretch starts from the same grid, so it is the very same weather.
+    const later = CL.startClimate(c, T - 300, 0);
+    while (later.tick < T) CL.stepClimate(later, c, 0);
+    ok(same(later.cloud, a.cloud) && same(later.heat, a.heat), `s${k}p${p}: a visit begun 30 s earlier in the same stretch has the very same weather now`);
+    // Begun in another stretch entirely: it has forgotten where it started (held to the planet's conditions).
+    const other = runTo(c, T - 2 * CL.WARM, T);
+    const forgot = most(other.cloud, a.cloud);
+    ok(forgot < 0.02, `s${k}p${p}: begun ${2 * CL.WARM} steps further back, the same weather within 0.02 of cover (${forgot.toExponential(1)}): it comes from the planet, not from where it began`);
+    // It moves: five seconds later, cloud has moved.
+    const soon = runTo(c, T, T + 50);
+    const moved = most(soon.cloud, a.cloud);
+    ok(moved > 0.05, `s${k}p${p}: five seconds on, the weather has moved (cover changed by up to ${moved.toFixed(2)})`);
+    // Not a loop of the day: the same hour five days later is other weather.
+    const next = runTo(c, T + day, T + day);
+    const daily = most(next.cloud, a.cloud);
+    ok(daily > 0.02, `s${k}p${p}: the same hour five days later (${day} steps) is other weather (cover differs by up to ${daily.toFixed(2)})`);
+    lines.push(`s${k}p${p} moved ${moved.toFixed(2)} day ${daily.toFixed(2)} forgot ${forgot.toExponential(0)}`);
+  }
+  {
+    delete require.cache[require.resolve(path.join(OUT, 'starfieldplus/climate.js'))];
+    const fresh = require(path.join(OUT, 'starfieldplus/climate.js'));
+    const { k, p } = picks[0];
+    const c = fresh.conditionsOf(U.makeUniverse(), k, p);
+    const g = fresh.startClimate(c, T, 0);
+    while (g.tick < T) fresh.stepClimate(g, c, 0);
+    ok(same(g.cloud, runTo(picks[0].c, T, T).cloud), 'a fresh copy of the climate, from a fresh universe: the same weather (nothing kept from before)');
+  }
+
+  // Understandable from the planet: the clouds sit where its conditions put them.
+  const mean = (a, keep = () => true) => {
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < a.length; i += 1) if (keep(i)) {
+      sum += a[i];
+      n += 1;
+    }
+    return n === 0 ? 0 : sum / n;
+  };
+  const litOf = (g, i) => {
+    const j = Math.floor(i / CL.LON);
+    const lat = ((j + 0.5) / CL.LAT) * Math.PI - Math.PI / 2;
+    const lon = ((i % CL.LON) + 0.5) * ((Math.PI * 2) / CL.LON);
+    return Math.sin(lat) * Math.sin(g.sunNorth) + Math.cos(lat) * Math.cos(g.sunNorth) * Math.cos(lon - g.sunAt);
+  };
+  let towersByDay = 0;
+  let cloudsByNight = 0;
+  let thinner = 0;
+  const hot = [];
+  const cold = [];
+  for (const { k, p, c } of picks) {
+    const g = runTo(c, T, T);
+    // Storms boil up where the sun warms the ground (wet air rising), not on the night side.
+    if (mean(g.storm, (i) => litOf(g, i) > 0.3) > mean(g.storm, (i) => litOf(g, i) < -0.3)) towersByDay += 1;
+    // By night the air cools faster than it dries: cloud there.
+    if (mean(g.cloud, (i) => litOf(g, i) < -0.3) > 0.03) cloudsByNight += 1;
+    // Thinner air, thinner cloud: the same planet with a fifth of the air.
+    const thin = { ...c, thick: c.thick * 0.2 };
+    if (mean(runTo(thin, T, T).cloud) < mean(g.cloud) * 0.85) thinner += 1;
+    let storms = 0;
+    for (const v of g.storm) if (v > 0.2) storms += 1;
+    (c.light > 1 ? hot : c.light < 0.4 ? cold : []).push(storms);
+  }
+  ok(towersByDay === picks.length, `storms boil up on the day side, where the sun warms wet air, on every planet tried (${towersByDay}/${picks.length})`);
+  ok(cloudsByNight === picks.length, `cloud gathers on the night side, where the air cools, on every planet tried (${cloudsByNight}/${picks.length})`);
+  ok(thinner === picks.length, `the same planet with a fifth of the air has thinner cloud (${thinner}/${picks.length})`);
+  const avg = (xs) => xs.reduce((x, y) => x + y, 0) / xs.length;
+  ok(hot.length > 0 && cold.length > 0 && avg(hot) > avg(cold) * 1.5, `livelier near the sun: ${avg(hot).toFixed(0)} storm cells on the hot planets tried, ${avg(cold).toFixed(0)} on the cold`);
+  // The rule alone (for planets drawn close outside the system visited): also only the planet and the clock.
+  {
+    const { c } = picks[1];
+    const r1 = CL.ruleGrid(c, 123.4);
+    const r2 = CL.ruleGrid(c, 123.4);
+    const r3 = CL.ruleGrid(c, 133.4);
+    ok(same(r1.cloud, r2.cloud) && most(r1.cloud, r3.cloud) > 0.05, 'the conditions rule: the same at the same clock, moved ten seconds on');
+  }
+
+  // In the sky: the visited system's planets with air get a climate each, stepped a few at a time, the followed one first;
+  // planets without air none; the clouds drawn only over a planet with air.
+  const visit = follow((sysNow, k, i) => CL.conditionsOf(sysNow, k, i) !== null && sysNow[k].planets.some((_, q) => CL.conditionsOf(sysNow, k, q) === null));
+  ok(visit !== null, 'a system with planets with air and without is visited, one with air followed');
+  {
+    const { s, k, p } = visit;
+    const keys = [...s.weather.grids.keys()];
+    const withAir = systems[k].planets.map((_, q) => q).filter((q) => CL.conditionsOf(systems, k, q) !== null);
+    ok(s.weather.system === k && keys.length === withAir.length && keys.every((key) => Math.floor(key / 16) === k && withAir.includes(key % 16)), `a climate for each planet with air in the system visited (${withAir}), none for the rest (${keys.map((key) => key % 16)})`);
+    ok(CL.ready(s.weather.grids.get(k * 16 + p), s.clock, p), 'the planet followed has caught up with the clock');
+    const before = new Map([...s.weather.grids].map(([key, g]) => [key, g.tick]));
+    engine.step(s, still, env);
+    let stepped = 0;
+    for (const [key, g] of s.weather.grids) stepped += g.tick - before.get(key);
+    ok(stepped >= 1 && stepped <= CL.STEPS_A_FRAME, `a frame steps the weather at most ${CL.STEPS_A_FRAME} times in all (${stepped})`);
+    // Start again (as a fresh visit to this system does): the followed planet catches up first.
+    s.weather.grids.clear();
+    s.weather.system = -1;
+    let firstReady = -1;
+    for (let n = 0; n < 2000 && firstReady < 0; n += 1) {
+      engine.step(s, still, env);
+      for (const [key, g] of s.weather.grids) if (firstReady < 0 && CL.ready(g, s.clock, key % 16)) firstReady = key % 16;
+    }
+    ok(firstReady === p, `starting again, the planet followed catches up first (${firstReady})`);
+    for (let n = 0; n < 2000; n += 1) engine.step(s, still, env);
+    ok([...s.weather.grids].every(([key, g]) => CL.ready(g, s.clock, key % 16)), 'and in time every planet with air in the system');
+
+    // Drawn: at SKYLINE over the planet followed, the clouds are its own grid's, drawn once, over its disc only.
+    for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+    for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+    const kept = C.cloudDisc;
+    const calls = [];
+    C.cloudDisc = (...args) => {
+      calls.push(args);
+      kept(...args);
+    };
+    let on;
+    try {
+      on = draw(s, still, true);
+    } finally {
+      C.cloudDisc = kept;
+    }
+    CL.WEATHER.on = false;
+    let off;
+    try {
+      off = draw(s, still, true);
+    } finally {
+      CL.WEATHER.on = true;
+    }
+    const grid = s.weather.grids.get(k * 16 + p);
+    const mine = calls.filter((args) => args[14] === grid.cloud);
+    const clouded = changed(on, off);
+    ok(mine.length === 1, `at SKYLINE the planet followed is drawn with its own climate's clouds, once (${calls.length} cloud drawings)`);
+    const [, , , cx, cy, r] = mine[0];
+    ok(clouded.length > 0 && clouded.every((i) => Math.hypot((i % SW) + 0.5 - cx, Math.floor(i / SW) + 0.5 - cy) <= r + 0.5), `the weather off, only cells over the planet's disc change (${clouded.length} cells)`);
+    weatherLine = `s${k}p${p} at SKYLINE ${clouded.length} cells of cloud`;
+  }
+  {
+    // A world with no air followed close: no clouds drawn on it, and the weather changes nothing of its picture.
+    const bare = follow((sysNow, k, i, planet) => CL.conditionsOf(sysNow, k, i) === null && planet.radius > 0.3);
+    ok(bare !== null, 'a world with no air is found and followed');
+    const { s, k, p } = bare;
+    for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+    for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+    ok(!s.weather.grids.has(k * 16 + p), 'no climate for it');
+    const kept = C.cloudDisc;
+    let drawnOn = 0;
+    C.cloudDisc = (...args) => {
+      if (Math.hypot(args[3] - s.pickX[p], args[4] - s.pickY[p]) < 1 && Math.abs(args[5] - s.pickR[p]) < 1) drawnOn += 1;
+      kept(...args);
+    };
+    let on;
+    try {
+      on = draw(s, still, true);
+    } finally {
+      C.cloudDisc = kept;
+    }
+    CL.WEATHER.on = false;
+    let off;
+    try {
+      off = draw(s, still, true);
+    } finally {
+      CL.WEATHER.on = true;
+    }
+    const near = changed(on, off).filter((i) => Math.hypot((i % SW) + 0.5 - s.pickX[p], Math.floor(i / SW) + 0.5 - s.pickY[p]) <= s.pickR[p]);
+    ok(drawnOn === 0 && near.length === 0, `no air, no weather: no clouds drawn on it (${drawnOn}), nothing of it changes (${near.length} cells)`);
+  }
+  weatherLine += `; ${lines.join('; ')}`;
+}
+
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine})`);

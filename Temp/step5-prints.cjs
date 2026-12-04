@@ -21,6 +21,12 @@ if (process.argv.includes('--stages-off')) {
   } catch {
     // an engine from before the far stages
   }
+  // And the weather (DESCENT push 5): its FOLLOW comes close enough to a planet to draw its clouds.
+  try {
+    require(path.join(OUT, 'starfieldplus/climate.js')).WEATHER.on = false;
+  } catch {
+    // an engine from before the weather
+  }
 }
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const [W, H] = [320, 180];

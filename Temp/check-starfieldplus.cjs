@@ -25,19 +25,22 @@ const E = require(path.join(OUT, 'engine.js'));
 const SG = require(path.join(OUT, 'starfieldplus/stages.js'));
 const LY = require(path.join(OUT, 'starfieldplus/layers.js'));
 const AI = require(path.join(OUT, 'starfieldplus/air.js'));
-// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11), THE ORBIT LAYERS and INTO THE AIR (STARFIELD
-// DESCENT pushes 3 and 4, held by Temp/check-starfieldplus-descent.cjs): they are held with all three off, as each step's own
-// new thing is held at 0. Everything else runs with them on, as the site does.
+const CL = require(path.join(OUT, 'starfieldplus/climate.js'));
+// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11), THE ORBIT LAYERS, INTO THE AIR and CLIMATE AND
+// WEATHER (STARFIELD DESCENT pushes 3, 4 and 5, held by Temp/check-starfieldplus-descent.cjs): they are held with all four off,
+// as each step's own new thing is held at 0. Everything else runs with them on, as the site does.
 const stagesOff = (draw) => {
   SG.STAGES.on = false;
   LY.LAYERS.on = false;
   AI.AIR.on = false;
+  CL.WEATHER.on = false;
   try {
     return draw();
   } finally {
     SG.STAGES.on = true;
     LY.LAYERS.on = true;
     AI.AIR.on = true;
+    CL.WEATHER.on = true;
   }
 };
 

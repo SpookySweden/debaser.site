@@ -4,7 +4,8 @@ import { line } from '../starfield/sim';
 import { atlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { airOf, bandedDisc, CLOSE, sunClose } from './closeup';
+import { airOf, bandedDisc, cloudDisc, CLOSE, sunClose } from './closeup';
+import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, WEATHER, type Climate, type Weather } from './climate';
 import { drawGalaxy } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
@@ -157,6 +158,8 @@ export type StarState = {
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
   sb: Sandbox;
   clock: number;
+  /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
+  weather: Weather;
   /** The clock at the last roll of the wheel outward (R1130-41: a flick stops at the far zoom). */
   wheelOut: number;
   /** MOMENTS (STARFIELDPLUS-2 step 2, `./moments.ts`): shooting stars, showers, comets, far stars flaring. */
@@ -275,6 +278,7 @@ export function newStars(w: number, h: number): StarState {
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(),
     clock: 0,
+    weather: makeWeather(),
     wheelOut: -1,
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),
@@ -494,6 +498,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const dt = values.backwards === true ? -real : real;
   state.t += dt;
   state.clock += 1 / 60;
+  // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
+  if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, state.clock);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   state.lastCamera.x = state.camera.x;
   state.lastCamera.y = state.camera.y;
@@ -1490,6 +1496,21 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * 1.22);
 }
 
+/** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
+const ruled: { grid: Climate | undefined } = { grid: undefined };
+/**
+ * The weather to draw on planet `planet` of system `system`: its climate grid when the visited system has one caught up with the
+ * clock; else the conditions rule alone at this clock; null for a planet with no air.
+ */
+function weatherOf(state: StarState, system: number, planet: number): Climate | null {
+  const grid = state.weather.system === system ? state.weather.grids.get(system * 16 + planet) : undefined;
+  if (ready(grid, state.clock, planet)) return grid;
+  const conditions = conditionsOf(state.systems, system, planet);
+  if (conditions === null) return null;
+  ruled.grid = ruleGrid(conditions, state.clock, ruled.grid);
+  return ruled.grid;
+}
+
 /** In a visit, which of its bodies is drawn under a spot: a planet's number, -1 the sun, -2 neither. */
 function pickedInVisit(state: StarState, visit: Visit, x: number, y: number): number {
   let best = -2;
@@ -2410,8 +2431,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const level = entry === null ? (s.kind[n] === 1 && r > CLOSE.planet ? 1 : 0) : entry.rung;
     const drawPlanet = (close: boolean) => {
       if (ring >= 0) drawRing(pixels, state, n, ring, size, true, close);
-      if (close) bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
-      else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
+      if (close) {
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
+        // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
+        const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
+        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt);
+      } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
       if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);

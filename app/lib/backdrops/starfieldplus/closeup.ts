@@ -49,6 +49,17 @@ noiseMap(patches, 6, 31415);
   noiseMap(fine, 17, 14142);
   for (let n = 0; n < patches.length; n += 1) patches[n] = patches[n] * 0.62 + fine[n] * 0.38;
 })();
+/**
+ * The ground of planet `which` (as `bandedDisc` turns it: `which` its own shift round) at `angle` radians round from where its
+ * map starts and latitude `lat`: the patch map's value there, low where `bandedDisc` draws its dark patches (seas, for the
+ * weather: `climate.ts`).
+ */
+export function groundAt(which: number, angle: number, lat: number): number {
+  const row = Math.min(MAP_H - 1, Math.max(0, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)));
+  const u = ((Math.floor((angle / (Math.PI * 2)) * MAP_W + hash(which) * MAP_W) % MAP_W) + MAP_W) % MAP_W;
+  return patches[row * MAP_W + u];
+}
+
 /* ------------------------------------------------------------------ the sun's shapes (R1201-27) */
 const SUN_W = 512;
 const SUN_H = 256;
@@ -344,6 +355,93 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
       }
       pixels[y * w + x] = brightness > 0.12 ? body : brightness > -0.12 && bayer < 0.5 ? body : night;
+    }
+  }
+}
+
+/** asin from -1 to 1 by table (the clouds ask it for every cell of a planet filling the screen). */
+const ASIN_STEPS = 2048;
+const ASIN = Float32Array.from({ length: ASIN_STEPS + 1 }, (_, n) => Math.asin(-1 + (2 * n) / ASIN_STEPS));
+const asinOf = (v: number): number => ASIN[Math.round(((v < -1 ? -1 : v > 1 ? 1 : v) + 1) * (ASIN_STEPS / 2))];
+/** A cloud's edge: clear under EDGE_LOW cover, solid from EDGE_LOW + 1 / EDGE_SPAN, dithered between. */
+const EDGE_LOW = 0.12;
+const EDGE_SPAN = 1 / 0.28;
+
+/**
+ * CLIMATE AND WEATHER (DESCENT push 5, `climate.ts`): a planet's clouds and storms over its disc, as `bandedDisc` drew it (same
+ * middle, radius, light, `cap` and, for a banded world, `tilt`). `cloud` and `storm` are its climate grid (`rows` of latitude by
+ * `cols` round), `sunAt` the longitude its sun is over on that grid: the grid is turned so its sun sits where this disc is lit,
+ * so the cloud that forms by day is on the lit side, the cloud of the cooling evening along the line into night. Each cell is
+ * covered or not by a dither on how cloudy it is there (ragged at the edges by the patch map), in the planet's colour paled
+ * toward white by day, faint on the night side; a storm darker, its core solid. Only over the disc (the air's rim stays).
+ */
+export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number): void {
+  const black = pixel(0, 0, 0);
+  const lit = mix(colour, white, 0.72);
+  const shade = mix(colour, white, 0.42);
+  const dusk = mix(night, lit, 0.35);
+  const dark = mix(night, white, 0.1);
+  const stormLit = mix(black, lit, 0.6);
+  const stormCore = mix(black, colour, 0.42);
+  const stormDark = mix(black, night, 0.75);
+  const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
+  // Where the sun is over this disc, round the tipped axis: the grid's `sunAt` goes there.
+  const turn = sunAt - Math.atan2(lx * ct + ly * st, -lz);
+  const perLon = cols / (Math.PI * 2);
+  const perLat = rows / Math.PI;
+  const capped = cap < Math.PI / 2 - 1e-9;
+  if (capped) makeCap(cap);
+  const x0 = Math.max(0, Math.floor(cx - r));
+  const x1 = Math.min(w - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r));
+  const y1 = Math.min(h - 1, Math.ceil(cy + r));
+  for (let y = y0; y <= y1; y += 1) {
+    const ny = (y + 0.5 - cy) / r;
+    if (ny * ny > 1) continue;
+    for (let x = x0; x <= x1; x += 1) {
+      const nx = (x + 0.5 - cx) / r;
+      const d2 = nx * nx + ny * ny;
+      if (d2 > 1) continue;
+      // Latitude and longitude on the grid, round the tipped axis, turned so the grid's sun is over the lit side.
+      const ty = ny * ct - nx * st;
+      const tx = nx * ct + ny * st;
+      const lat = asinOf(ty);
+      const across = Math.sqrt(Math.max(0.0001, 1 - ty * ty));
+      const lon = asinOf(tx / across) + turn;
+      let row = (lat + Math.PI / 2) * perLat - 0.5;
+      row = row < 0 ? 0 : row > rows - 1 ? rows - 1 : row;
+      let col = lon * perLon - 0.5;
+      col -= Math.floor(col / cols) * cols;
+      // A hair below zero wraps to exactly `cols` in doubles: the seam itself, column 0.
+      if (col >= cols) col = 0;
+      const r0 = row | 0;
+      const r1 = r0 + 1 < rows ? r0 + 1 : r0;
+      const c0 = col | 0;
+      const c1 = c0 + 1 < cols ? c0 + 1 : 0;
+      const fr = row - r0;
+      const fc = col - c0;
+      const a = cloud[r0 * cols + c0] * (1 - fc) + cloud[r0 * cols + c1] * fc;
+      const b = cloud[r1 * cols + c0] * (1 - fc) + cloud[r1 * cols + c1] * fc;
+      const cover = a * (1 - fr) + b * fr;
+      if (cover <= 0.02) continue;
+      const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
+      // Ragged: the patch map (turning with the grid) takes a bite out of thin cloud and fills in thick.
+      const u = ((Math.floor((lon / (Math.PI * 2)) * MAP_W * 2) % MAP_W) + MAP_W) % MAP_W;
+      const vrow = Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H));
+      const ragged = cover + (patches[vrow * MAP_W + u] - 0.5) * 0.6 * Math.min(1, cover * 2);
+      // Banks, not a haze of dots: solid where it is cloudy, dithered only across the edge from clear to covered.
+      if (bayer >= (ragged - EDGE_LOW) * EDGE_SPAN) continue;
+      const brightness = capped ? capSin[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * (nx * lx + ny * ly) - capCos[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * lz : nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
+      const day = brightness > 0.12 ? 2 : brightness > -0.12 ? (bayer < 0.5 ? 1 : 0) : 0;
+      const sa = storm[r0 * cols + c0] * (1 - fc) + storm[r0 * cols + c1] * fc;
+      const sb = storm[r1 * cols + c0] * (1 - fc) + storm[r1 * cols + c1] * fc;
+      const fury = sa * (1 - fr) + sb * fr;
+      if (fury > 0.05 && bayer < fury * 1.2) pixels[y * w + x] = day === 0 ? stormDark : fury > 0.55 && bayer < fury * 0.6 ? stormCore : stormLit;
+      else if (day === 2) {
+        // Billows: a finer turn of the patch map shades the hollows between the tops of thick cloud.
+        const fine = patches[Math.min(MAP_H - 1, vrow * 2 % MAP_H) * MAP_W + ((u * 3) % MAP_W)] + (bayer - 0.5) * 0.2;
+        pixels[y * w + x] = cover > 0.35 && fine < 0.42 ? shade : lit;
+      } else pixels[y * w + x] = day === 1 ? dusk : dark;
     }
   }
 }
