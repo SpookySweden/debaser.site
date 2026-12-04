@@ -1,7 +1,7 @@
 /*
  * Importing a playlist (SPEC-downloads-playlists.md part 3, build order 4, IMPORT 1; Luke, 2026-12-01: "import
  * playlists from other platforms, if its something like spotify use a pristine alogrithm to find the alternatives").
- *   npx tsc app/lib/playlists/import-parse.ts app/lib/playlists/match.ts app/lib/playlists/import-draft.ts --outDir Temp/out-playlist-import --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
+ *   npx tsc app/lib/playlists/import-parse.ts app/lib/playlists/match.ts app/lib/playlists/import-draft.ts app/lib/playlists/match-route.ts --outDir Temp/out-playlist-import --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
  *
  * - reading: pasted "Artist - Title" lines (numbered, timed, en dash, "Title by Artist", tabs, featured artists), an
  *   .m3u, an Exportify CSV (quotes, commas and newlines inside fields, Duration (ms), Explicit; Popularity never read),
@@ -13,6 +13,9 @@
  *   rapidfuzz's ratio; one result once; at most 8
  * - the draft: built from a read, a pick changed, skipped, moved, renamed, a song added by hand, the saved playlist's
  *   items (the picked video's link with the original's title and artist beside it; skipped and unmatched left out)
+ * - the match route: signed out refused; a batch answered in order; too big or malformed refused; the same song asked
+ *   twice searched once (the half-hour memory); one song's failed search said for that song only; the rate limit; a
+ *   search by hand shows what passes first, then the rest marked YOUR SEARCH
  */
 const { join } = require('node:path');
 
@@ -20,6 +23,8 @@ const OUT = join(__dirname, '..', 'Temp', 'out-playlist-import', 'lib', 'playlis
 const parse = require(join(OUT, 'import-parse.js'));
 const match = require(join(OUT, 'match.js'));
 const draftLib = require(join(OUT, 'import-draft.js'));
+const routeLib = require(join(OUT, 'match-route.js'));
+const sources = require(join(OUT, 'match-sources.js'));
 
 // Failing until the last line says otherwise (an early end is a failure, never a silent pass).
 process.exitCode = 1;
@@ -232,5 +237,59 @@ const queen = [
   same(draftLib.readDraft({ nonsense: true }, 'user-1'), null, 'a malformed draft is dropped');
 }
 
+// ---- the match route
+async function routeChecks() {
+  const env = { NODE_ENV: 'test' };
+  const searched = [];
+  const source = async (words) => {
+    searched.push(words);
+    if (/broken/i.test(words)) throw new Error('youtube changed shape');
+    return queen;
+  };
+  const roomy = () => ({ allow: () => true });
+  const deps = (extra = {}) => ({ env, source, cache: sources.makeAnswerCache(), limits: { account: roomy(), server: roomy() }, ...extra });
+  const ask = (body, headers = { 'x-debaser-mock-user': 'test-a' }) =>
+    new Request('http://localhost/api/playlists/match', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+  const signedOut = await routeLib.matchSongs(ask({ songs: [song] }, {}), deps());
+  same(signedOut.status, 401, 'signed out is refused');
+  same((await signedOut.json()).error, routeLib.SIGN_IN_TO_IMPORT, 'with words');
+  same(searched.length, 0, 'and nothing is searched');
+  const prod = await routeLib.matchSongs(ask({ songs: [song] }), deps({ env: { NODE_ENV: 'production' } }));
+  same(prod.status, 401, 'a production server without sign-in settings never takes the mock header');
+
+  const shared = deps();
+  const batch = await routeLib.matchSongs(ask({ songs: [song, { title: 'Broken Song', artists: ['X'] }, song] }), shared);
+  same(batch.status, 200, 'a batch is answered');
+  const { results } = await batch.json();
+  same(results.length, 3, 'one answer per song');
+  same(results[0].matches[0].id, 'topic', 'in order, best first');
+  same(results[1], { failed: true }, "one song's failed search is said for that song only");
+  same(results[2].matches[0].id, 'topic', 'and the next still answered');
+  same(searched.filter((w) => w === 'Queen - Bohemian Rhapsody').length, 1, 'the same song asked twice is searched once');
+  await routeLib.matchSongs(ask({ songs: [song] }), shared);
+  same(searched.filter((w) => w === 'Queen - Bohemian Rhapsody').length, 1, 'and again later, from memory');
+  await routeLib.matchSongs(ask({ songs: [{ title: 'Broken Song', artists: ['X'] }] }), shared);
+  same(searched.filter((w) => w === 'X - Broken Song').length, 2, 'a failed search is not remembered: asked again, it searches again');
+
+  const tooMany = await routeLib.matchSongs(ask({ songs: Array.from({ length: routeLib.MAX_BATCH + 1 }, () => song) }), deps());
+  same(tooMany.status, 400, 'a batch over the limit is refused');
+  same((await routeLib.matchSongs(ask({ songs: [{ artists: ['no title'] }] }), deps())).status, 400, 'a song with no title is refused');
+  same((await routeLib.matchSongs(ask({ nothing: 1 }), deps())).status, 400, 'a malformed ask is refused');
+  same(routeLib.songFromBody({ title: ' A B ', artists: ['x', 5, ''], durationSeconds: -3, popularity: 99 }), { title: 'A B', artists: ['x'] }, 'a sent song is cleaned, extra fields dropped');
+
+  let calls = 0;
+  const limited = await routeLib.matchSongs(ask({ songs: [song] }), deps({ limits: { account: { allow: () => (calls += 1) < 1 }, server: roomy() } }));
+  same(limited.status, 429, 'the rate limit refuses');
+
+  const hand = await routeLib.matchSongs(ask({ search: 'bohemian rhapsody queen', song }), deps());
+  const handBody = await hand.json();
+  same(handBody.matches[0].id, 'topic', 'a search by hand: what passes first');
+  ok(handBody.matches.some((m) => m.id === 'cover' && m.reasons.includes('YOUR SEARCH')), 'then the rest, marked YOUR SEARCH');
+  ok(handBody.matches.length <= match.MAX_MATCHES, 'at most 8');
+}
+
+routeChecks().then(() => {
 console.log(`PASS check-playlist-import: ${passed} checks`);
 process.exitCode = 0;
+}, (error) => fail(error && error.stack ? error.stack : String(error)));

@@ -1,0 +1,106 @@
+import { downloadMember, type MemberVerifier } from '../web/download-member';
+import { clientAddress, makeRateLimiter } from '../web/search/rate-limit';
+import type { SourceSong } from './match';
+import { findMatches, makeAnswerCache, searchByHand, youtubeSource, type AnswerCache, type SearchSource } from './match-sources';
+
+/**
+ * `POST /api/playlists/match` (SPEC-downloads-playlists.md part 3: "signed-in only, songs in batches, a rate limit,
+ * answers kept a short while in memory, nothing stored"):
+ *   { songs: [SourceSong, ...] }          -> { results: [{ matches: [...] } | { failed: true }, ...] } in the same order
+ *   { search: "words", song: SourceSong } -> { matches: [...] }   (a search by hand in one song's section)
+ * Signed out (or a guest) is refused. Nothing about the account or the songs is written anywhere.
+ */
+
+export const MAX_BATCH = 6;
+/** Songs searched at once inside a batch: gentle on YouTube, which answers SERVER's home connection. */
+const AT_ONCE = 3;
+
+export const SIGN_IN_TO_IMPORT = 'SIGN IN TO IMPORT A PLAYLIST.';
+export const TOO_MANY = 'TOO MANY ASKED: WAIT A MOMENT.';
+export const BAD_ASK = 'THAT IS NOT A LIST OF SONGS.';
+
+// 30 batches a minute per account (180 songs, a 500-song list in about three minutes); 90 for the whole server.
+const perAccount = makeRateLimiter(30, 60_000);
+const perServer = makeRateLimiter(90, 60_000);
+
+type Shared = { cache?: AnswerCache };
+const shared = ((globalThis as { __debaserPlaylistMatch?: Shared }).__debaserPlaylistMatch ??= {});
+
+export type MatchDeps = {
+  verifier?: MemberVerifier;
+  env?: Record<string, string | undefined>;
+  source?: SearchSource;
+  cache?: AnswerCache;
+  limits?: { account: ReturnType<typeof makeRateLimiter>; server: ReturnType<typeof makeRateLimiter> };
+};
+
+function answer(body: Record<string, unknown>, status: number): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** A song as the browser sent it, checked; null when it has no title. */
+export function songFromBody(value: unknown): SourceSong | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const title = text(raw.title, 200);
+  if (!title) return null;
+  const artists = Array.isArray(raw.artists) ? raw.artists.map((a) => text(a, 200)).filter(Boolean).slice(0, 8) : [];
+  const song: SourceSong = { title, artists };
+  const album = text(raw.album, 200);
+  if (album) song.album = album;
+  if (typeof raw.durationSeconds === 'number' && Number.isFinite(raw.durationSeconds) && raw.durationSeconds > 0 && raw.durationSeconds < 6 * 3600) song.durationSeconds = Math.round(raw.durationSeconds);
+  if (typeof raw.explicit === 'boolean') song.explicit = raw.explicit;
+  return song;
+}
+
+/** Runs `work` over `items`, `limit` at a time, keeping the order. */
+async function inTurns<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      out[index] = await work(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return out;
+}
+
+export async function matchSongs(request: Request, deps: MatchDeps = {}): Promise<Response> {
+  const userId = await downloadMember(request.headers, { verifier: deps.verifier, env: deps.env });
+  if (userId === null) return answer({ error: SIGN_IN_TO_IMPORT }, 401);
+  const limits = deps.limits ?? { account: perAccount, server: perServer };
+  if (!limits.account.allow(`${userId}|${clientAddress(request.headers)}`) || !limits.server.allow('all')) return answer({ error: TOO_MANY }, 429);
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const source = deps.source ?? youtubeSource();
+  const cache = deps.cache ?? (shared.cache ??= makeAnswerCache());
+
+  if (typeof body?.search === 'string') {
+    const words = text(body.search, 200);
+    const song = songFromBody(body.song);
+    if (!words || song === null) return answer({ error: BAD_ASK }, 400);
+    try {
+      return answer({ matches: await searchByHand(words, song, source, cache) }, 200);
+    } catch {
+      return answer({ error: 'YOUTUBE DID NOT ANSWER. TRY AGAIN.' }, 502);
+    }
+  }
+
+  if (!Array.isArray(body?.songs) || body.songs.length === 0 || body.songs.length > MAX_BATCH) return answer({ error: BAD_ASK }, 400);
+  const songs = body.songs.map(songFromBody);
+  if (songs.some((song) => song === null)) return answer({ error: BAD_ASK }, 400);
+
+  const results = await inTurns(songs as SourceSong[], AT_ONCE, async (song) => {
+    try {
+      return { matches: await findMatches(song, source, cache) };
+    } catch {
+      return { failed: true as const };
+    }
+  });
+  return answer({ results }, 200);
+}
