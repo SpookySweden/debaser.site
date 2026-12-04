@@ -98,7 +98,8 @@ export const isThin = (item: Pick<WebItem, 'thumbnailUrl' | 'title' | 'descripti
 
 /**
  * The same video or page however it came (R1201-19 (ii): "one video once"): its YouTube or Vimeo id (`videoKey`, the feed
- * fold's), its PeerTube id (the same on every instance it federated to), else its link (`linkKey`), else its row id.
+ * fold's), a PeerTube row's id (the same on every instance it federated to), else its link (`linkKey`; only a page's own
+ * address, never a bare site address or a link that isn't an address, which many rows can share), else its row id.
  */
 export function sameKeyOf(item: Pick<WebItem, 'id' | 'platform' | 'externalId' | 'url' | 'canonicalUrl'>): string {
   const links = [item.canonicalUrl, item.url].filter((link): link is string => typeof link === 'string' && link !== '');
@@ -107,11 +108,12 @@ export function sameKeyOf(item: Pick<WebItem, 'id' | 'platform' | 'externalId' |
     if (video !== null) return `video:${video}`;
   }
   if (item.platform === 'youtube' && /^[\w-]{11}$/.test(item.externalId ?? '')) return `video:youtube:${item.externalId}`;
-  for (const link of links) {
+  for (const link of item.platform === 'peertube' ? links : []) {
     const peertube = /\/(?:w|videos\/watch|videos\/embed)\/([\w-]{8,})(?:[/?#]|$)/i.exec(link);
     if (peertube) return `video:peertube:${peertube[1]}`;
   }
-  return links.length > 0 ? `link:${linkKey(links[0])}` : `id:${item.id}`;
+  const page = links.find((link) => /^[a-z][\w+.-]*:\/\/[^/?#\s]+[/?#][^\s]/i.test(link.trim()));
+  return page !== undefined ? `link:${linkKey(page)}` : `id:${item.id}`;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -320,7 +322,8 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
     const siteMax = cold ? SITE_MAX_COLD : SITE_MAX;
     const fits = (entry: Entry<T>, siteLimit: boolean, sitOut: boolean, thinOk: boolean) => {
       if (entry.fromBlock > block || !usable(entry.item)) return false;
-      if (!thinOk && block < THIN_AFTER && isThin(entry.item)) return false;
+      // A row sent to the reader personally is never held back as thin: it is on the first screen (decision 2A).
+      if (!thinOk && block < THIN_AFTER && entry.shared?.how !== 'sent' && isThin(entry.item)) return false;
       if (entry.maker !== '') {
         const already = makers.get(entry.maker) ?? 0;
         if (already >= (strong(entry.maker) ? 2 : 1)) return false;

@@ -349,7 +349,13 @@ ok(JSON.stringify(ids(tomorrow.slice(0, 12))) !== JSON.stringify(ids(first)), 't
   const key = (url, extra = {}) => R.sameKeyOf({ id: url, platform: 'web', externalId: '', url, canonicalUrl: '', ...extra });
   ok(key('https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3') === key('https://youtu.be/aqz-KE-bpKQ'), 'a YouTube video is one key however it is linked');
   ok(R.sameKeyOf({ id: 'youtube:aqz-KE-bpKQ', platform: 'youtube', externalId: 'aqz-KE-bpKQ', url: '', canonicalUrl: '' }) === key('https://youtu.be/aqz-KE-bpKQ'), 'a saved YouTube row with no link is known by its id');
-  ok(key('https://tube.example/w/9c9de5e8-0a1b-4c2d') === key('https://other.example/videos/watch/9c9de5e8-0a1b-4c2d'), 'a PeerTube video is one key on every instance');
+  const tube = (url) => key(url, { platform: 'peertube' });
+  ok(tube('https://tube.example/w/9c9de5e8-0a1b-4c2d') === tube('https://other.example/videos/watch/9c9de5e8-0a1b-4c2d'), 'a PeerTube video is one key on every instance');
+  // Found in review: two pages on other sites whose address merely looks like PeerTube's are not one video.
+  ok(key('https://a.example/w/long-article-slug') !== key('https://b.example/w/long-article-slug'), 'a page on another site with a /w/ address is not taken for a PeerTube video');
+  // Found in review: a bare site address is shared by every row that gives it, so it is no row's key.
+  ok(R.sameKeyOf({ id: 'web:1', platform: 'web', externalId: '', url: 'https://news.example/story-1', canonicalUrl: 'https://news.example/' }) === key('https://news.example/story-1') && key('https://news.example') === 'id:https://news.example', 'a bare site address is passed over for the page, else the row id');
+  ok(key('u') === 'id:u' && key('not a link') === 'id:not a link', 'a link that is not an address is no key either (rows given a stand-in link stay apart)');
   ok(key('https://vimeo.com/76979871') === 'video:vimeo:76979871', 'a Vimeo video is known by its id');
   ok(key('https://Example.org/a/') === key('http://example.org/a#top') && key('https://example.org/a') !== key('https://example.org/b'), 'otherwise by its link');
   ok(R.sameKeyOf({ id: 'x:1', platform: 'x', externalId: '', url: '', canonicalUrl: '' }) === 'id:x:1', 'and with no link by its row id');
@@ -372,8 +378,16 @@ ok(JSON.stringify(ids(tomorrow.slice(0, 12))) !== JSON.stringify(ids(first)), 't
   const coldOf = (now) => buildProfile({ ...SIGNALS, now, history: [], browser: { tags: {}, creators: {}, platforms: {} }, youtube: null, closeness: [] });
   const cold = rankFeed(input({ profile: coldOf(NOW) }));
   for (const [who, rows] of [['the seeded person', feed], ['a new person', cold]]) {
-    const thin = rows.map((row, i) => (row.lane !== 'reading' && R.isThin(row.item) ? i : -1)).filter((i) => i >= 0);
+    const thin = rows.map((row, i) => (row.lane !== 'reading' && !/SENT (YOU THIS|TO YOU)$/.test(row.why) && R.isThin(row.item) ? i : -1)).filter((i) => i >= 0);
     ok(thin.length > 0 && thin[0] >= R.THIN_AFTER * BLOCK_SIZE, `${who}: no thin card on screens 1 and 2, and they are still there later (from place ${thin[0] + 1}, ${thin.length} of them)`);
+  }
+
+  // Found in review: a row sent personally is on screen one even when it is thin (decision 2A comes first).
+  {
+    const bare = made('web', { kind: 'link', title: 'look', thumbnailUrl: undefined, url: 'https://friend.example/look' });
+    const rows = rankFeed(input({ people: [lane([{ item: bare, people: [{ id: 'p-sweden', name: 'sweden' }], how: 'sent' }, ...PEOPLE.slice(1)])] }));
+    const at = rows.findIndex((row) => row.item.id === bare.id);
+    ok(R.isThin(bare) && at >= 0 && at < BLOCK_SIZE && rows[at].why === 'SWEDEN SENT YOU THIS', `a thin row sent personally is still on screen one (place ${at + 1})`);
   }
 
   // Nothing to go on: the jitter only breaks ties, so a new person's first two screens mostly hold from one day to the next.
