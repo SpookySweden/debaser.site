@@ -24,6 +24,7 @@ import TimeStamp from './TimeStamp';
 import { PLATE, ROW_READ, ROW_UNREAD } from '../lib/ui/controls';
 import { HiddenNote, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
+import { useForumIdPrefix } from './ForumIdScope';
 import { NOTE, explain } from '../lib/ui/explain';
 
 /** The line a reply's REPORT carries: a reply, or a profile's comment the board gathered (`profile-comment:<id>`). */
@@ -118,6 +119,7 @@ export default function CommentNodeCard({
   children,
 }: CommentNodeCardProps) {
   const moderation = useModeration();
+  const ids = useForumIdPrefix();
   const indent =depth === 0 ? '' : depth <= maxIndentDepth ? 'ml-4 border-l-line border-ink pl-2' : 'ml-2';
   // A matched reply is ringed, so the eye finds it once the post it answers is open. `scroll-mt`
   // keeps the marker clear of the window's own chrome when the board scrolls to it.
@@ -128,7 +130,7 @@ export default function CommentNodeCard({
   const fill = read ? ROW_READ : ROW_UNREAD;
 
   return (
-    <li id={commentDomId(comment.id)} className={`flex items-start gap-2 p-1 ${fill} ${indent}${marker}`}>
+    <li id={`${ids}${commentDomId(comment.id)}`} className={`flex items-start gap-2 p-1 ${fill} ${indent}${marker}`}>
       <ProfileAvatarLink
         author={comment.author}
         size={depth === 0 ? avatarSize : Math.max(30, avatarSize - 12)}
@@ -220,7 +222,7 @@ export default function CommentNodeCard({
         {replyOpen ? (
           <ReplyGate>
             <CommentComposer
-              id={`reply-${comment.id}`}
+              id={`${ids}reply-${comment.id}`}
               value={draft}
               onChange={onDraftChange}
               onSubmit={onSubmit}

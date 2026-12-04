@@ -27,6 +27,7 @@ import ReplyGate from './ReplyGate';
 import CommentThreadList from './CommentThreadList';
 import { useComms } from './CommsProvider';
 import { useForum } from './ForumProvider';
+import { useForumIdPrefix } from './ForumIdScope';
 import { ThreadPinControl } from './ForumPinPanel';
 import { ThreadModeration } from './ForumModerationControls';
 import AddToLetterKey from './AddToLetterKey';
@@ -98,6 +99,8 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
   // from that account and never from whoever commented first. `postCredit` decides
   // which of the two applies (app/lib/forum/site-author.ts).
   const { profile } = usePublicProfile(postCredit(thread).id);
+  // `forum-window-` in the FORUM window, so its copy of a post never shares the board's ids (ForumIdScope.tsx).
+  const ids = useForumIdPrefix();
   const { accounts } = useComms();
   const notifications = useNotifications();
   /** The moderator's pin on this post, if it has one: the card says so in its title row. */
@@ -193,7 +196,7 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
 
     window.requestAnimationFrame(() =>
       window.requestAnimationFrame(() =>
-        document.getElementById(commentDomId(commentId))?.scrollIntoView({ block: 'center' }),
+        document.getElementById(`${ids}${commentDomId(commentId)}`)?.scrollIntoView({ block: 'center' }),
       ),
     );
   }
@@ -217,7 +220,7 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
   const made = madeOf(thread.anchor);
 
   return (
-    <article id={threadDomId(thread.id)} className={`rule-pixel px-2 py-2 ${isRead ? ROW_READ : ROW_UNREAD}`}>
+    <article id={`${ids}${threadDomId(thread.id)}`} className={`rule-pixel px-2 py-2 ${isRead ? ROW_READ : ROW_UNREAD}`}>
       <details
         className="group"
         open={isOpen}
@@ -530,7 +533,7 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
               {replyOpen ? (
                 <ReplyGate>
                   <CommentComposer
-                    id={`reply-${thread.id}`}
+                    id={`${ids}reply-${thread.id}`}
                     value={reply}
                     onChange={setReply}
                     onSubmit={handleReply}

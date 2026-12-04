@@ -188,7 +188,7 @@ assert.match(css, /\.dock-slot:hover \.dock-tile/, 'the pointer is read on the s
   assert.match(html, /<nav aria-label="DOCK"/, 'one named dock');
   assert.doesNotMatch(html, /data-dock-settled/, 'drawn unseen: it shows only once the page has woken and read your set');
   assert.ok(html.indexOf('data-dock=') < html.indexOf('<script>') && html.includes('--stream-box'), 'its reserve script follows it');
-  assert.deepEqual([...html.matchAll(/aria-pressed="true"[^>]*data-dock-key="([a-z]+)"/g)].map((match) => match[1]), ['os', 'player', 'forum'], 'on the board: the site window (OS), the open bar (PLAYER) and FORUM are lit, nothing else');
+  assert.deepEqual([...html.matchAll(/aria-pressed="true"[^>]*data-dock-key="([a-z]+)"/g)].map((match) => match[1]), ['os', 'player'], 'on the board: the site window (OS) and the open bar (PLAYER) are lit, nothing else (FORUM lights only while its own window is open, step 4)');
   // THE MARKS on the dock (step 2, "Yes, the row too"): every tile carries a pixel-block mark, 24 px square, and no glyph.
   const tiles = html.split('data-dock-key="').slice(1);
   for (const tile of tiles) {

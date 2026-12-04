@@ -251,6 +251,17 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   `window_layouts.layouts`; the browser for a guest). At most 40 names are kept, the least recently moved dropping first.
   Phone width neither saves nor reads it. A remembered window that no longer fits is pulled back so its title line stays
   in reach.
+- **Curated windows grow** (steps 4-6; Luke: "have them each open uniquely curated windows suiting to their purpose and
+  contents, os remaining as the old way"): FORUM, MEDIA and ACCOUNT open a DockWindow of their own over whatever page is
+  up, and show more as they are made bigger, at three sizes read off the window's own width (small, wider from 560 px,
+  big from 900 px: `forumTier` in `app/lib/forum/forum-window.ts`), never off the screen's. Each has OPEN IN OS, which
+  shows the full page in the site window and shuts the window. The tile is lit only while its window is open; the page
+  being up lights nothing. A window draws the page's own pieces (the board's `ForumThreadCard` and `NewPostForm`), never
+  the page itself, because a page owns the address. A post drawn in a window wears the window's prefix on its page ids
+  (`ForumIdScope.tsx`), so the board's `#thread-` jumps and reply labels find the board's copy.
+  - FORUM (step 4): small, your unread replies and the 12 newest posts, each a link onto the board; wider, NEW POST and
+    the chosen post read beside the list (choosing it marks it read, as opening it on the board does); big, the boards
+    (FEED, STREAMS, ACTIVITY), the sorts (NEW, HOT, TOP, MOST REPLIES) and a search line too. `?forum=1` opens it.
 
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES

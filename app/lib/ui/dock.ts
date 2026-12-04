@@ -49,7 +49,7 @@ export const DOCK: readonly DockDef[] = [
   { key: 'room', label: 'ROOM', core: true, glyph: '▣', what: 'Opens your room: the screen, the queue and who is here. Pressed again, it folds away.' },
   { key: 'player', label: 'PLAYER', core: true, glyph: '♪', what: 'Opens the music bar along the foot of the screen. Pressed again, it folds away.' },
   { key: 'media', label: 'MEDIA', core: true, glyph: '▦', what: 'Opens MEDIA: videos, music, films, books and live streams.' },
-  { key: 'forum', label: 'FORUM', core: true, glyph: '▤', what: 'Opens the FORUM: the board of posts and threads.' },
+  { key: 'forum', label: 'FORUM', core: true, glyph: '▤', what: 'Opens the FORUM window: the newest posts and your replies, more as you make it bigger.' },
   { key: 'account', label: 'ACCOUNT', core: true, glyph: '⚿', what: 'Opens your ACCOUNT: your card, notifications and settings.' },
   { key: 'modules', label: 'MODULES', core: true, always: true, glyph: '⊞', what: 'Opens MODULES: which pages are on the top bar, and which buttons are on this dock.' },
   { key: 'comms', label: 'COMMS', core: false, glyph: '✉', what: 'Opens COMMS, your messages.' },

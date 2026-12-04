@@ -4,7 +4,8 @@
  *      its full word as its name; the page window's foot and the bar stay clear of it.
  *   2. OS puts the site window away and brings it back (wearing the old WINDOW key's hook while it is away).
  *   3. PLAYER folds the bar and opens it again; the dock moves down to the edge and back above the bar.
- *   4. MEDIA, FORUM, ACCOUNT go to their pages; the tile of the page you are on is lit.
+ *   4. MEDIA and ACCOUNT go to their pages; the tile of the page you are on is lit. FORUM is unlit on the board: it lights
+ *      only while its own window is open (step 12).
  *   5. ROOM with no room of yours goes to /stream.
  *   6. MODULES opens MODULES, whose DOCK part hides ROOM and ticks SEARCH on (after MODULES); a reload keeps both; MODULES'
  *      own tick can't be pressed off; ticking back leaves the first-visit dock.
@@ -20,6 +21,10 @@
  *      dock stands. `--short-only` runs just this.
  *  11. SIZE MEMORY (step 3): a pop-up resizes by its corner and drags by its title line, and opens again where and as big as
  *      it was left, after a close and after a reload; no grips below sm. `--popouts-only` runs just this.
+ *  12. THE FORUM WINDOW (step 4): FORUM opens a window over the page you are on (lit), small: the newest posts as links
+ *      onto the board, no reader; wider: NEW POST and the chosen post read beside the list; filled: the boards and sorts
+ *      too, ACTIVITY lists activity; no page id twice with a post open in it over the board; OPEN IN OS goes to the post on
+ *      the board and shuts it; `?forum=1` opens it and closing spends the address; FORUM again shuts it. `--forum-only`.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -136,7 +141,8 @@ async function desktop(browser) {
   check(now.streamBox >= now.top - 1, 'the page window\'s foot stands clear of it', `reserve ${now.streamBox}, dock top ${now.top}`);
   const barOpen = now.where === 'bar';
   if (barOpen) check(now.bottom >= now.musicTop, 'just above the open bar', `dock bottom ${now.bottom}, bar top ${now.musicTop}`);
-  check(now.lit.includes('forum'), 'FORUM lit on the forum', now.lit.join(' '));
+  // FORUM opens its own window now (step 4): on the board page it is unlit until that window is open (step 12).
+  check(!now.lit.includes('forum'), 'FORUM unlit on the board while its window is shut', now.lit.join(' '));
 
   // 2. OS: the old WINDOW key.
   check(now.lit.includes('os') && !now.restore, 'OS lit while the window is there');
@@ -156,7 +162,7 @@ async function desktop(browser) {
   if (now.where === 'bar') check(now.bottom >= now.musicTop && now.lit.includes('player'), 'above the open bar again, PLAYER lit', `bottom ${now.bottom}, bar ${now.musicTop}`);
 
   // 4. The page buttons.
-  for (const [label, path] of [['MEDIA', '/media'], ['ACCOUNT', '/account'], ['FORUM', '/forum']]) {
+  for (const [label, path] of [['MEDIA', '/media'], ['ACCOUNT', '/account']]) {
     await page.click(tile(label));
     now = await waitFor(page, (n) => n.path === path, `${label} goes to ${path}`);
     check(now.lit.includes(label.toLowerCase()), `${label} lit there`, now.lit.join(' '));
@@ -637,6 +643,158 @@ async function popoutMemory(browser) {
   await phoneContext.close();
 }
 
+/** The FORUM window as it stands: its box, its size's name, what its parts hold. */
+const forumWindowNow = (page) =>
+  page.evaluate(() => {
+    const frame = document.querySelector('[data-dock-window="forum"]');
+    if (frame === null) return null;
+    const box = frame.getBoundingClientRect();
+    const body = frame.querySelector('[data-forum-window-tier]');
+    const preview = frame.querySelector('[data-forum-window-preview]');
+    const ids = [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => id !== '');
+    return {
+      left: Math.round(box.left),
+      top: Math.round(box.top),
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+      tier: body?.getAttribute('data-forum-window-tier') ?? null,
+      posts: frame.querySelectorAll('[data-forum-window-post]').length,
+      links: frame.querySelectorAll('a[data-forum-window-post]').length,
+      newPost: frame.querySelector('[data-forum-window-new-post]') !== null,
+      boards: frame.querySelector('[data-forum-window-boards]') !== null,
+      parts: [...frame.querySelectorAll('[data-forum-window-part]')].map((part) => part.getAttribute('data-forum-window-part')),
+      preview: preview === null ? null : (preview.querySelector('article')?.id ?? ''),
+      chosen: frame.querySelector('[data-forum-window-post][aria-pressed="true"]')?.getAttribute('data-forum-window-post') ?? null,
+      twice: ids.filter((id, at) => ids.indexOf(id) !== at),
+      path: location.pathname,
+      hash: location.hash,
+      search: location.search,
+    };
+  });
+
+async function waitForForum(page, test, what, tries = 40) {
+  for (let i = 0; i < tries; i += 1) {
+    const now = await forumWindowNow(page);
+    if (test(now)) return now;
+    await sleep(250);
+  }
+  const now = await forumWindowNow(page);
+  check(false, what, JSON.stringify(now));
+  return now;
+}
+
+/**
+ * 12. THE FORUM WINDOW (step 4; Luke, 2026-12-02: "have them each open uniquely curated windows suiting to their purpose and
+ * contents"): the dock's FORUM key opens a window that shows more as it grows. `--forum-only` runs just this.
+ */
+async function forumWindow(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(seed);
+  // The mock board ships empty: three posts of its own, in the mock forum's store (drive-desk-search's way).
+  await context.addInitScript(() => {
+    const now = Date.now();
+    const post = (id, title, minutes) => ({
+      id, title, body: `Words of ${title}.`, author: { id: 'drive-other', displayName: 'MARMALADE' },
+      createdAt: new Date(now - minutes * 60000).toISOString(),
+      anchor: { kind: 'board', id: 'board-general', label: 'GENERAL BOARD' }, tags: [], comments: [], origin: 'user',
+    });
+    window.localStorage.setItem('debaser.forum.ugc.v2', JSON.stringify({ version: 2, pins: [], threads: [
+      post('dock-one', 'Panel thumbnails', 60), post('dock-two', 'Marmalade sketches', 30), post('dock-three', 'Corridor theory', 10),
+    ] }));
+  });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/media`, { waitUntil: 'load', timeout: 120000 });
+  let dock = await waitFor(page, (n) => n.words.length >= 7, 'the dock is drawn');
+  check(!dock.lit.includes('forum'), 'FORUM unlit with its window shut', dock.lit.join(' '));
+
+  // Small: the newest posts, each a link onto the board; no reader, no NEW POST.
+  for (let attempt = 0; attempt < 6 && (await forumWindowNow(page)) === null; attempt += 1) {
+    await page.click(tile('FORUM'));
+    for (let i = 0; i < 12 && (await forumWindowNow(page)) === null; i += 1) await sleep(250);
+  }
+  let now = await waitForForum(page, (n) => n !== null && n.posts > 0, 'FORUM opens its window, with posts in it');
+  if (now === null) return context.close();
+  dock = await dockNow(page);
+  check(dock.lit.includes('forum') && now.path === '/media', 'over the page you were on, FORUM lit', `${now.path}; lit ${dock.lit.join(' ')}`);
+  check(now.tier === 'small' && now.preview === null && !now.newPost && !now.boards, 'small: the list alone', JSON.stringify(now));
+  check(now.links === now.posts && now.parts.includes('NEWEST') && now.posts <= 12, 'small: the newest posts, each a link onto the board', `${now.links}/${now.posts}, ${now.parts.join(' ')}`);
+
+  // Wider: drag its left edge out (it opens against the right side of the screen).
+  await pressDrag(page, { x: now.left + 1, y: now.top + Math.round(now.h / 2) }, { x: -320, y: 0 });
+  now = await waitForForum(page, (n) => n !== null && n.tier === 'wider', 'pulled wider, it shows more');
+  check(now.newPost && now.preview !== null && !now.boards, 'wider: NEW POST and a post read beside the list', JSON.stringify(now));
+  check(now.links === 0, 'wider: the posts are presses that read them here', String(now.links));
+  const second = await page.evaluate(() => document.querySelectorAll('[data-dock-window="forum"] [data-forum-window-post]')[1]?.getAttribute('data-forum-window-post') ?? null);
+  if (second !== null) {
+    await page.click(`[data-dock-window="forum"] [data-forum-window-post="${second}"]`);
+    now = await waitForForum(page, (n) => n !== null && n.chosen === second, 'a press on a post chooses it');
+    check(now.preview === `forum-window-thread-${second}`, 'the chosen post is read beside the list, wearing the window\'s own ids', `${now.preview} for ${second}`);
+  } else check(false, 'two posts to choose between', String(now.posts));
+
+  // Filled: the boards and the sorts.
+  await page.click('[data-dock-window="forum"] [data-window-maximise]');
+  now = await waitForForum(page, (n) => n !== null && n.tier === 'big', 'filled, it is nearly the whole forum');
+  check(now.boards && now.newPost && now.preview !== null, 'big: the boards and sorts, the list, the reader', JSON.stringify(now));
+  await page.click('[data-forum-window-boards] button:has-text("ACTIVITY")');
+  now = await waitForForum(page, (n) => n !== null && n.parts.includes('ACTIVITY'), 'ACTIVITY lists the activity board');
+  await page.click('[data-forum-window-boards] button:has-text("FEED")');
+  await waitForForum(page, (n) => n !== null && n.parts.includes('FEED'), 'FEED again');
+
+  // Over the board page with a post open in it: no page id twice.
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await waitFor(page, (n) => n.words.length >= 7, 'on the board');
+  for (let attempt = 0; attempt < 6 && (await forumWindowNow(page)) === null; attempt += 1) {
+    await page.click(tile('FORUM'));
+    for (let i = 0; i < 12 && (await forumWindowNow(page)) === null; i += 1) await sleep(250);
+  }
+  now = await waitForForum(page, (n) => n !== null && n.tier !== null, 'opened over the board');
+  if (now !== null && now.tier === 'small') await page.click('[data-dock-window="forum"] [data-window-maximise]');
+  now = await waitForForum(page, (n) => n !== null && n.preview !== null && n.preview !== '', 'a post read in it, over the board');
+  check(now !== null && now.twice.length === 0, 'no page id twice: the window\'s copy wears its own', JSON.stringify(now?.twice ?? null));
+
+  // OPEN IN OS: onto the post on the board, which stands open there; the window shuts. Once with the board already up (the
+  // board hears the link press), once from another page (the board reads the address as it opens).
+  const openOnBoard = async (reading, what) => {
+    await page.click('[data-forum-window-open-in-os]');
+    await waitForForum(page, (n) => n === null, 'OPEN IN OS shuts the window');
+    let where = null;
+    for (let i = 0; i < 40; i += 1) {
+      where = await page.evaluate((id) => ({
+        path: location.pathname,
+        open: document.querySelector(`#${CSS.escape(id)} details`)?.open ?? null,
+        hidden: document.documentElement.getAttribute('data-site-hidden'),
+      }), reading);
+      if (where.path === '/forum' && where.open === true) break;
+      await sleep(250);
+    }
+    check(where.path === '/forum' && where.open === true && where.hidden === null, what, `${reading}: ${JSON.stringify(where)}`);
+  };
+  await openOnBoard(now?.preview?.replace('forum-window-', '') ?? '', 'OPEN IN OS over the board: the post it was reading opens on the board, in the site window');
+  dock = await dockNow(page);
+  check(!dock.lit.includes('forum'), 'FORUM unlit again', dock.lit.join(' '));
+  await page.goto(`${BASE}/media`, { waitUntil: 'load', timeout: 120000 });
+  await waitFor(page, (n) => n.words.length >= 7, 'back on MEDIA');
+  for (let attempt = 0; attempt < 6 && (await forumWindowNow(page)) === null; attempt += 1) {
+    await page.click(tile('FORUM'));
+    for (let i = 0; i < 12 && (await forumWindowNow(page)) === null; i += 1) await sleep(250);
+  }
+  now = await waitForForum(page, (n) => n !== null && n.tier !== null, 'opened over MEDIA');
+  if (now !== null && now.tier === 'small') await page.click('[data-dock-window="forum"] [data-window-maximise]');
+  await page.click('[data-dock-window="forum"] [data-forum-window-post="dock-one"]');
+  now = await waitForForum(page, (n) => n !== null && n.chosen === 'dock-one', 'the oldest post chosen, over MEDIA');
+  await openOnBoard('thread-dock-one', 'OPEN IN OS from MEDIA: the board opens onto the post it was reading');
+
+  // The address opens it; shutting it spends the address and keeps the rest.
+  await page.goto(`${BASE}/forum?sort=new&forum=1`, { waitUntil: 'load', timeout: 120000 });
+  now = await waitForForum(page, (n) => n !== null, '?forum=1 opens it');
+  await page.click(tile('FORUM'));
+  now = await waitForForum(page, (n) => n === null, 'FORUM again shuts it');
+  await sleep(600);
+  const left = await page.evaluate(() => location.search);
+  check(left === '?sort=new', 'shut, the address is spent and the board\'s own part kept', left);
+  await context.close();
+}
+
 async function phone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
@@ -653,12 +811,15 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only'].some((flag) => args.includes(flag));
+    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only'].some((flag) => args.includes(flag));
     if (!only) {
       console.log('load');
       await steadyLoad(browser);
     }
-    if (args.includes('--popouts-only')) {
+    if (args.includes('--forum-only')) {
+      console.log('forum window');
+      await forumWindow(browser);
+    } else if (args.includes('--popouts-only')) {
       console.log('size memory');
       await popoutMemory(browser);
     } else if (args.includes('--keys-alone')) {
@@ -684,6 +845,8 @@ async function phone(browser) {
       await windowKeys(browser);
       console.log('size memory');
       await popoutMemory(browser);
+      console.log('forum window');
+      await forumWindow(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');

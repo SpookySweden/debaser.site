@@ -160,3 +160,20 @@ The text above is the coordinator's draft, word for word. What the build found:
   name, and the store keeps at most 40 names (`POPOUT_MEMORY_MAX`), the least recently moved dropping first, so the saved
   layout stays small. Proof: Temp/check-window-layout.cjs (red first with the reader and the loader planted out) and
   drive-dock's pop-up step (local mock: red 9 passed, 2 failed with the memory read switched off; green 11 passed).
+
+## Facts the code proved different (step 4, the FORUM window, 2026-12-04)
+- "Boards" are the board page's tabs: the forum has no boards table, its kinds of post are FEED, STREAMS and ACTIVITY (the
+  GALLERY is a way of looking, left to the page), read through the board's own filter (`selectBoardThreads`).
+- The board page (`ForumBoard.tsx`) can't be drawn inside the window: it reads and writes the address (its tab, sort, tags
+  and `#thread-` jumps), so a second copy would fight the page. The window draws the board's own post card and composer and
+  keeps its choices to itself; OPEN IN OS is the way to the whole board.
+- The same post on the board and in the window would have had two elements with one page id (`thread-<id>`,
+  `comment-<id>`, `reply-<id>`), so the board's jump links could land in the window. The window's copies wear a prefix
+  (`forum-window-`, `ForumIdScope.tsx`), read by the post card, its replies and the private record row.
+- FORUM on the dock is lit only while its window is open, not while the board page is up (the page and the window are now
+  two things); MEDIA and ACCOUNT keep lighting for their pages until their windows land.
+- OPEN IN OS is a link, not a button: with the board already up, a router move to `/forum#thread-<id>` fires no
+  `hashchange`, and the board hears only a press on a link to one of its posts (its own click listener). As a link it opens
+  the post on the board from any page, the board up or not (drive-dock step 12, both ways).
+- The mock board ships empty (its placeholder posts were taken out long ago), so the drive files three posts of its own in
+  the mock forum's store before the page loads, as drive-desk-search does.
