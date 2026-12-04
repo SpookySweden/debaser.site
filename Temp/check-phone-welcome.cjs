@@ -125,6 +125,19 @@ test('a browser that refuses storage: closed for this visit all the same, owed a
   }
 });
 
+test('once up, it stays up when the account\'s desktop tour mark lands in this browser after sign-in', () => {
+  kept.clear();
+  const store = fresh();
+  assert.equal(store.welcomeState(), true, 'shown to a fresh browser');
+  kept.set('debaser.tour.v2', 'done');
+  assert.equal(store.welcomeState(), true, 'the sheet does not vanish mid-read');
+  store.finishWelcome('done');
+  assert.equal(store.welcomeState(), false);
+  kept.clear();
+  kept.set('debaser.tour.v2', 'done');
+  assert.equal(fresh().welcomeState(), false, 'a browser holding the mark before it is shown is still never welcomed');
+});
+
 test('a scripted browser (navigator.webdriver) is not welcomed unless it asks, as the desktop tour', () => {
   kept.clear();
   global.window.navigator = { webdriver: true };

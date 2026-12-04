@@ -429,7 +429,8 @@ router) and tests what it draws, including that every key carries its words for 
   closed for the visit and again on the next. The server never draws it (no flash for a returning reader). A browser
   driven by a script (drives, captures, shots) is not welcomed unless it asks with `debaser.tour.drive`, the desktop
   tour's own rule (`automatedWithoutTour`), so a drive about another phone screen never meets the sheet; its own drive
-  asks. The sheet is never taller than the screen (it scrolls on a short phone).
+  asks. Once up it stays until closed, even if the account's desktop tour mark lands in this browser after sign-in. The
+  sheet is never taller than the screen (it scrolls on a short phone).
 - **Where**: `PhoneWelcome.tsx`, mounted in `PhoneShell.tsx` after the PRIVACY first look, so on a first visit that owes
   both, the welcome is in front and PRIVACY follows when it closes. The desktop never mounts it.
 
@@ -618,7 +619,8 @@ whenever the art registry should list them.
   never sees it; no page errors. Red with the welcome out of the phone shell: 2/7 (4 and 7 pass, as they should). On the
   same server `drive-phone-people` 7/7 and `drive-phone-settings` 9/9; with the sheet shown to every scripted browser
   they were 3/7 and 6/9 (the sheet over their screens), which is why scripted browsers are not welcomed unless they ask.
-  `Temp/check-phone-welcome.cjs` 8/8: red 2/7 with the desktop tour not counted, red 1/8 with the scripted-browser rule
-  out. `check-phone-screens-render` draws the sheet (1 OF 3, NEXT and SKIP with their EXPLAIN words, signed in and out).
+  `Temp/check-phone-welcome.cjs` 9/9: red 2/7 with the desktop tour not counted, red 1/8 with the scripted-browser rule
+  out, red 1/9 with the shown-this-visit latch out (the review's point: the account's tour mark landing after sign-in
+  no longer takes the sheet away mid-read). `check-phone-screens-render` draws the sheet (1 OF 3, NEXT and SKIP with their EXPLAIN words, signed in and out).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

@@ -21,6 +21,11 @@ export function welcomeOwed(welcome: string | null, tour: string | null): boolea
 const listeners = new Set<() => void>();
 /** Closed in this visit, so a browser that refuses storage is not asked again until it reloads. */
 let closedThisVisit = false;
+/**
+ * Shown in this visit: it stays until closed, even if the account's desktop tour mark arrives in this browser while it is up
+ * (the account's settings land after sign-in, settings-bus.ts), so it never vanishes while someone is reading it.
+ */
+let shownThisVisit = false;
 
 function read(key: string): string | null {
   try {
@@ -35,7 +40,12 @@ function read(key: string): string | null {
  * it asks (`automatedWithoutTour`, the desktop tour's own rule), so a drive about another screen never meets the sheet.
  */
 export function welcomeState(): boolean {
-  return !closedThisVisit && !automatedWithoutTour() && welcomeOwed(read(WELCOME_KEY), read(TOUR_KEY));
+  if (closedThisVisit || automatedWithoutTour()) return false;
+  const welcome = read(WELCOME_KEY);
+  if (welcome !== null) return false;
+  if (shownThisVisit) return true;
+  shownThisVisit = welcomeOwed(welcome, read(TOUR_KEY));
+  return shownThisVisit;
 }
 
 /** The server never shows it: the page is drawn without it, and the browser adds it once it has read its storage. */
