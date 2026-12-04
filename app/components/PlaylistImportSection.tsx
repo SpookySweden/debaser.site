@@ -188,7 +188,7 @@ export default function PlaylistImportSection({
               maxLength={200}
               data-import-search-words
             />
-            <button type="submit" className={PLATE} disabled={asking || words.trim() === ''} data-import-search-go>
+            <button type="submit" className={PLATE} disabled={asking || words.trim() === ''} data-import-search-go {...explain('Searches YouTube with these words; what fits this song best comes first.', 'The rest follow, marked YOUR SEARCH.')}>
               {asking ? '[ SEARCHING… ]' : '[ SEARCH ]'}
             </button>
           </form>
