@@ -253,7 +253,7 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
 /**
  * The whole saved stream (up to `POOL_MAX` rows) with Claude's words, read now: page after page through the same `listItems`
  * the stream uses (so Shorts are left out and copies are folded as everywhere); each page's words are asked as it comes.
- * `failed`: a page failed, or nothing came. `missed`: a page timed out or failed and read as empty (such a read is never
+ * `failed`: a page failed, or nothing came. `missed`: a page timed out or failed and read as empty, or `going` stopped it (never
  * kept). `whole`: every page came, to the last one or to `POOL_MAX`. `going` false, or `limitMs` passing, stops it between
  * pages.
  */
@@ -296,6 +296,8 @@ export async function readStreamPool(
     // A failed page keeps what came before it: the feed weighs what it has.
     failed = true;
   }
+  // Stopped because the visit left: what came is not the pool a read would give, so it counts as missed (not kept).
+  if (cursor !== null && rows.length < POOL_MAX && !going()) missedPage = true;
   const whole = !failed && !missedPage && rows.length > 0 && (cursor === null || rows.length >= POOL_MAX);
   return { rows, failed: failed || rows.length === 0, missed: missedPage, whole };
 }
