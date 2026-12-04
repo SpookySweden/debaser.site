@@ -19,12 +19,14 @@ import type { LiveGame, LivePlayer, MatchupGuide } from '../lib/leaguebot/live-t
 import { FAULT } from '../lib/leaguebot/look';
 import { CHAMPION_GAMES, playerChampAdvice, summarisePlayerChamp, type Share } from '../lib/leaguebot/player-champ';
 import type { RegionId } from '../lib/leaguebot/regions';
+import { livePage } from '../lib/leaguebot/runes/live-pages';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import type { ChampionGamesAnswer } from '../lib/leaguebot/types';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueIcon from './LeagueIcon';
+import LeagueLiveRunes from './LeagueLiveRunes';
 import StatLabel from './LeagueStat';
 
 function Part({ title, id, note, children }: { title: string; id: string; note?: string; children: React.ReactNode }) {
@@ -134,6 +136,8 @@ export default function LeagueChampion({
   const [advice, setAdvice] = useState<PairAdvice | null>(null);
   const [adviceError, setAdviceError] = useState<string | null>(null);
   const [usual, setUsual] = useState<MatchupGuide | null>(null);
+  // THEIR RUNES waits for OP.GG's guide only when one is asked for (a lane and a lane opponent).
+  const [usualDone, setUsualDone] = useState(!(picked.lane && theirOpponent));
 
   // LIVE gives each pick its own panel (a `key`), so a new pick starts empty and asks again; a late answer is dropped.
   useEffect(() => {
@@ -155,8 +159,13 @@ export default function LeagueChampion({
     );
     if (picked.lane && theirOpponent) {
       lookUpMatchup(picked.lane, picked.championId, theirOpponent.championId).then(
-        (next) => !gone && setUsual(next),
-        () => undefined,
+        (next) => {
+          if (gone) return;
+          setUsual(next);
+          setUsualDone(true);
+        },
+        // No guide: THEIR RUNES falls back to the usual choice kept by hand (the coordinator's condition d).
+        () => !gone && setUsualDone(true),
       );
     }
     return () => {
@@ -225,6 +234,19 @@ export default function LeagueChampion({
               </ul>
             )}
             {kit && advice && advice.cc === null && ccAbilities.length > 0 ? <p className="px-2 pt-1 text-label text-ink">DODGE LINES ARRIVE AS LEAGUEBOT&apos;S BATCHES REACH {champ.toUpperCase()}.</p> : null}
+          </Part>
+
+          <Part title={side === 'self' ? 'YOUR RUNES' : 'THEIR RUNES'} id="lb-champ-runes" note="the keystone and both paths from the game itself; the rest assumed, each line saying from where">
+            {data ? (
+              <LeagueLiveRunes
+                page={livePage(picked, usual?.runes ?? null, data.runePaths)}
+                data={data}
+                reading={!usualDone}
+                opggSays={`OP.GG'S MOST-PLAYED PAGE FOR ${champ.toUpperCase()}${picked.lane ? ` (${LANE_WORDS[picked.lane].toUpperCase()})` : ''}${theirOpponent ? ` AGAINST ${championName(data, theirOpponent.championId).toUpperCase()}` : ''}`}
+              />
+            ) : (
+              <Waiting what="READING RIOT'S RUNES..." />
+            )}
           </Part>
         </div>
 

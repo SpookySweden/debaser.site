@@ -528,7 +528,7 @@ three ticked: "Keys, not typing (Recommended),One card first,Three numbered step
   with keys (`[ + ]` one step), sees the card move on to step 3, opens the steps in order and shows another
   champion's records by its key, by keyboard alone.
 
-## Runes in the stats (R1201-38; part A, BUILD, and part B, TIME, built; part C, LIVE, next, its own push)
+## Runes in the stats (R1201-38; parts A, BUILD, B, TIME, and C, LIVE, built)
 LUKE, 2026-12-01: "find a way to in another step, have assumed runes for enemy combatants in live games, and to be able
 to consider runes in the timeline, own runes and the runes of other players champ timelines, find a way to get real
 rune selection data, and properly incorporate runes into the stats in the timeline and in the build planner, with it
@@ -629,6 +629,27 @@ the four conditions above, with the hand-kept common choice as its fallback.
   whole-game check's new block (red first: the shards dropped by the mapper); drive step 3b on TIME by keyboard alone
   (pick a page by Enter, Gathering Storm at 5, 10 and 20 minutes, Manaflow Band FULL, OFF gives exactly the panel before
   any page, and the memory kept).
+
+**Built, part C (LIVE), 2026-12-04**
+- In LIVE's champion panel (pick any of the ten), THEIR RUNES (YOUR RUNES for your own): a REAL line (the keystone
+  with its picture, both paths in words: "PRECISION FIRST, INSPIRATION SECOND"), then the rest ASSUMED, each line
+  saying where from: "OP.GG'S MOST-PLAYED PAGE FOR LEE SIN (JUNGLE) AGAINST AMBESSA" or "THE USUAL CHOICE WITH ARCANE
+  COMET, KEPT BY HAND (PATCH 16.23)". Shards keep their words (no Riot picture). A place nothing fits is counted as
+  NOT KNOWN in words; a player whose paths the game did not give gets nothing guessed.
+- The four conditions: (a) OP.GG only, through the matchup guide the panel already asked for when a champion is picked
+  (`/api/leaguebot/matchup`, no new route, host or ask); (b) the pick is the press, one guide per pick, kept on the
+  server (six hours, per lane and both champions: finer than champion + lane + patch, so a second pick asks nothing);
+  (c) everything not from the game is marked ASSUMED in words; (d) no guide, or one that does not fit: the usual
+  choice kept by hand (`KEPT_MINORS` for each of the 17 keystones, `KEPT_SECOND` for the 5 paths, `KEPT_SHARDS`).
+- Fitting: OP.GG's first-path runes and shards only when its keystone is the real one; its second-path runes only when
+  its second path is the real one; every guessed rune checked against Riot's rows for the patch, never shown in a row
+  it is not in.
+- Files: `runes/live-pages.ts` (pure), `LeagueLiveRunes.tsx`, `LeagueChampion.tsx` (the part, and a "guide done" flag so
+  a failed guide falls back instead of waiting), the mock live game's keystones (`fixtures/live-game.json`).
+- Proof: `Temp/check-leaguebot-20-live-runes.cjs` (9 sections; red first: OP.GG's first-path runes taken on another
+  keystone); `Temp/leaguebot-20-rune-patch-live.cjs` now also fails when a kept choice is not in Riot's row or a
+  keystone has none (it caught two wrong Inspiration rows on 16.23.1, corrected); drive step 4a2 by keyboard (the
+  enemy jungler from OP.GG, the enemy mid laner kept by hand, the pictures drawn).
 
 ## Defaults taken (the building session's, 2026-12-01; not Luke's words; each is a small change to switch)
 - **Two new tabs, BUILD and IMPROVE** (six in all), rather than everything folded into STATS: one headline per tab is

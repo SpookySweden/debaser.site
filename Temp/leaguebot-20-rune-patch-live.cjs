@@ -12,6 +12,8 @@ const path = require('node:path');
 
 // RUNE_TABLE points it at another copy of the table (how its failing was proven: an older patch and a line taken out).
 const TABLE = process.env.RUNE_TABLE || path.join(__dirname, '..', 'app', 'lib', 'leaguebot', 'runes', 'rune-numbers.ts');
+// KEPT_TABLE points it at another copy of LIVE's usual choices (how that part's failing was proven).
+const KEPT = process.env.KEPT_TABLE || path.join(__dirname, '..', 'app', 'lib', 'leaguebot', 'runes', 'live-pages.ts');
 const DDRAGON = 'https://ddragon.leagueoflegends.com';
 
 async function json(url) {
@@ -48,12 +50,37 @@ const newer = (a, b) => {
       }
     }
   }
-  console.log(`Data Dragon ${live}: ${seen} runes; the table: ${lines.size} lines on ${tablePatch}.`);
+  // LIVE's usual choices kept by hand (R1201-38 part C, `runes/live-pages.ts`): every keystone on Riot's list has three,
+  // one in each row under it; every path has two for when it is the second, from two rows.
+  const kept = fs.readFileSync(KEPT, 'utf8');
+  const block = (name) => {
+    const at = kept.indexOf(`export const ${name}`);
+    const body = at < 0 ? '' : kept.slice(at, kept.indexOf('};', at));
+    return new Map([...body.matchAll(/^\s*(\d{4}): \[([\d, ]+)\]/gm)].map((m) => [Number(m[1]), m[2].split(',').map((v) => Number(v.trim()))]));
+  };
+  const minors = block('KEPT_MINORS');
+  const seconds = block('KEPT_SECOND');
+  const rowOf = (tree, id) => tree.slots.findIndex((slot) => slot.runes.some((rune) => rune.id === id));
+  for (const tree of trees) {
+    for (const keystone of tree.slots[0].runes) {
+      const three = minors.get(keystone.id);
+      if (!three) problems.push(`${keystone.name} (${keystone.id}) has no usual three runes kept for LIVE: its guesses would be "not known".`);
+      else three.forEach((id, i) => rowOf(tree, id) !== i + 1 && problems.push(`the usual rune ${id} kept for ${keystone.name} is not in ${tree.name}'s row ${i + 1} this patch.`));
+    }
+    const two = seconds.get(tree.id);
+    if (!two) problems.push(`${tree.name} (${tree.id}) has no usual two runes kept for when it is the second path.`);
+    else {
+      const rows = two.map((id) => rowOf(tree, id));
+      if (rows.some((row) => row < 1) || rows[0] === rows[1]) problems.push(`the usual second-path runes kept for ${tree.name} (${two.join(', ')}) are not in two of its lower rows this patch.`);
+    }
+  }
+  for (const id of minors.keys()) if (!trees.some((tree) => tree.slots[0].runes.some((rune) => rune.id === id))) problems.push(`${id} is kept as a keystone for LIVE but is not one on Riot's list.`);
+  console.log(`Data Dragon ${live}: ${seen} runes; the table: ${lines.size} lines on ${tablePatch}; LIVE's usual choices: ${minors.size} keystones, ${seconds.size} paths.`);
   if (problems.length) {
     for (const problem of problems) console.log(`FAIL ${problem}`);
     process.exit(1);
   }
-  console.log('ok - the table is on the newest patch and has a line for every rune, each under Riot’s name');
+  console.log('ok - the table is on the newest patch and has a line for every rune, each under Riot’s name; LIVE’s usual choices sit in Riot’s rows');
 })().catch((error) => {
   console.log(`could not ask Data Dragon: ${error.message}`);
   process.exit(2);

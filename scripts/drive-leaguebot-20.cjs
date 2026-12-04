@@ -629,6 +629,56 @@ async function drive() {
     check(champIcons.drawn === champIcons.boxes && champIcons.wrong.length === 0, `the champion panel: ${champIcons.drawn} of ${champIcons.boxes} icons drawn${champIcons.wrong.length ? `: ${champIcons.wrong.join('; ')}` : ''}`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'live-dark-1366.png'), fullPage: true });
 
+    console.log('4a2. LIVE: THEIR RUNES (R1201-38 part C), by keyboard');
+    // The mock game's enemy jungler is the recorded guide's own matchup (OP.GG's page fits); its enemy mid laner is not.
+    const pickByKeys = async (champ) => {
+      await picks.filter({ hasText: champ }).focus();
+      await page.keyboard.press('Enter');
+      await page.locator(`[data-leaguebot-champion] [data-champ-runes]`).waitFor({ timeout: 30000 });
+      await page.waitForFunction(() => !document.querySelector('[data-champ-runes-reading]'), null, { timeout: 30000 }).catch(() => {});
+    };
+    const runeLine = async (mark) => {
+      const line = page.locator(`[data-champ-runes-line="${mark}"]`);
+      if ((await line.count()) === 0) return null;
+      return {
+        label: (await line.locator('> span').first().innerText()).trim(),
+        says: (await line.locator('[data-champ-runes-says]').innerText()).replace(/\s+/g, ' ').trim(),
+        ids: await line.locator('[data-champ-rune]').evaluateAll((els) => els.map((el) => `${el.getAttribute('data-champ-rune')}:${el.getAttribute('data-champ-rune-mark')}`)),
+        words: (await line.locator('[data-champ-rune]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()),
+      };
+    };
+    await pickByKeys('Lee Sin');
+    const leeReal = await runeLine('real');
+    const leeOpgg = await runeLine('opgg');
+    const leeKept = await runeLine('kept');
+    check(leeReal?.label === 'REAL' && /PRECISION FIRST, INSPIRATION SECOND/.test(leeReal.says) && leeReal.ids.join() === '8010:real' && leeReal.words[0] === 'CONQUEROR', `the enemy jungler: keystone and paths REAL, in words (${leeReal?.says} · ${leeReal?.words.join(', ')})`);
+    check(
+      leeOpgg?.label === 'ASSUMED' && /^OP\.GG'S MOST-PLAYED PAGE FOR LEE SIN \(JUNGLE\) AGAINST [A-Z' ]+$/.test(leeOpgg.says) && leeOpgg.ids.join() === '9111:opgg,9104:opgg,8014:opgg,8304:opgg,8347:opgg,5005:opgg,5008:opgg,5001:opgg' && leeKept === null,
+      `and the rest ASSUMED from OP.GG's page, saying where from: "${leeOpgg?.says}" (${leeOpgg?.words.join(', ')})`,
+    );
+    await pickByKeys('Cassiopeia');
+    const cassReal = await runeLine('real');
+    const cassKept = await runeLine('kept');
+    check(/SORCERY FIRST, RESOLVE SECOND/.test(cassReal?.says ?? '') && (await runeLine('opgg')) === null, `the enemy mid laner on another page: none of OP.GG's runes (${cassReal?.says})`);
+    check(
+      cassKept?.label === 'ASSUMED' && /^THE USUAL CHOICE WITH ARCANE COMET, KEPT BY HAND \(PATCH \d+\.\d+\)$/.test(cassKept.says) && cassKept.ids.join() === '8226:kept,8210:kept,8237:kept,8473:kept,8451:kept,5008:kept,5008:kept,5011:kept',
+      `its guesses are the usual choice kept by hand, saying so: "${cassKept?.says}" (${cassKept?.words.join(', ')})`,
+    );
+    check((await page.locator('[data-champ-runes-unknown]').count()) === 0, 'no place left unknown on either page');
+    // Riot's rune pictures (LeagueIcon, not the stat icons `iconsIn` counts): one per rune, none for a shard.
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-champ-runes] [data-champ-rune] img')].every((img) => img.complete), null, { timeout: 15000 }).catch(() => {});
+    const runePics = await page.locator('[data-champ-runes] [data-champ-rune]').evaluateAll((els) =>
+      els.map((el) => {
+        const img = el.querySelector('img');
+        return `${el.getAttribute('data-champ-rune')}:${img ? (img.complete && img.naturalWidth > 0 ? 'drawn' : 'not drawn') : 'word'}`;
+      }),
+    );
+    check(
+      runePics.filter((r) => r.endsWith(':drawn')).length === 6 && runePics.filter((r) => r.endsWith(':word')).length === 3 && !runePics.some((r) => r.endsWith('not drawn')),
+      `Riot's rune pictures drawn beside the words, the shards in words alone (${runePics.join(' ')})`,
+    );
+    if (SHOTS) await page.locator('section[aria-labelledby="lb-champ-runes"]').screenshot({ path: join(SHOTS, 'live-runes-1366.png') });
+
     console.log('4b. BUILD (push 2), by keyboard');
     await page.evaluate(() => {
       localStorage.removeItem('debaser.leaguebot.build.draft.v1');
