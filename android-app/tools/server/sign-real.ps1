@@ -31,6 +31,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "STOP: signing did not work (apksigner exi
 
 Write-Host ''
 Write-Host 'Checking the signed file:'
+# Under 'Stop', Windows PowerShell 5.1 would stop on any warning apksigner prints; its exit code decides instead.
+$ErrorActionPreference = 'Continue'
 $check = & $Java -jar $Signer verify --print-certs $Out 2>&1
 if ($LASTEXITCODE -ne 0) { $check | ForEach-Object { Write-Host "  $_" }; Write-Host 'STOP: the signed file does not check out'; exit 1 }
 $check | Where-Object { $_ -match 'certificate (DN|SHA-256 digest|SHA-1 digest)' } | ForEach-Object { Write-Host "  $_" }
