@@ -182,6 +182,29 @@ const ok = (value, what) => same(Boolean(value), true, what);
   same(await restarted(), true, 'the log is whole: the result is written from it');
   same(read(path.join(nightOf, '2026-01-13.json')).finished, true, 'finished');
 
+  /* ------------------------------------------------------------------ a log that names no commit (R1204-18) */
+  // The 12-02 and 12-03 stamps said commit "" (a filler loaded before the label fix), so nobody could tell what they were
+  // of. The commit the night asked for is known before the run starts: with no line naming one, the stamp says that.
+  const unnamed = '\n> node scripts/run-checks.cjs\n\nok   check-a.cjs  fine\n\n1/1 checks passed\n';
+  const blank = path.join(dir, 'blank');
+  const blankNight = path.join(blank, 'night');
+  head = 'bbbb222';
+  clock = new Date(2026, 0, 14, 2, 0, 0);
+  const unnamedNight = night.nightShift({ ...options, sessions: blank, log: (root, ...args) => (args[0] === 'rev-parse' ? head : '') });
+  same(await unnamedNight(), true, 'no stamp yet: it starts');
+  finish(unnamed);
+  await new Promise((done) => setImmediate(done));
+  same(await unnamedNight(), true, 'and writes the result');
+  same([read(path.join(blankNight, '2026-01-14.json')).commit, read(path.join(blankNight, 'last-full.json')).commit], ['bbbb222', 'bbbb222'], 'a log naming no commit: the commit the night asked for, in the result and the stamp');
+  const late = path.join(dir, 'late');
+  const lateNight = path.join(late, 'night');
+  fs.mkdirSync(lateNight, { recursive: true });
+  fs.writeFileSync(path.join(lateNight, 'tried.json'), JSON.stringify({ date: '2026-01-14', started: new Date(2026, 0, 14, 2).getTime(), commit: 'cccc333' }));
+  fs.writeFileSync(path.join(lateNight, '2026-01-14.log'), unnamed);
+  same(await night.nightShift({ ...options, sessions: late })(), true, 'a restarted filler writes it up from the log');
+  same(read(path.join(lateNight, 'last-full.json')).commit, 'cccc333', "and takes the commit from tried.json when the log names none");
+  head = 'aaaa111';
+
   /* ------------------------------------------------------------------ the lists are read as they are now */
   const copy = path.join(dir, 'copy');
   fs.mkdirSync(path.join(copy, 'scripts'), { recursive: true });

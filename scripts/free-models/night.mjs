@@ -170,11 +170,14 @@ async function explainOne(board, root, failure) {
 }
 
 /** Writes the morning's result, and the stamp (here and on the PC) when the suite really ran to its end. */
-export async function report({ board, root, sessions, text, now, started, knownRed, pc = gamingPc }) {
+export async function report({ board, root, sessions, text, now, started, knownRed, sha = '', pc = gamingPc }) {
   const dir = nightDir(sessions);
   // The night it began, however late the result is written.
   const date = localDate(new Date(started));
   const run = readRun(text);
+  // The log's own line says what the worker really ran; with none, the commit the night asked for (R1204-18: the 12-02
+  // and 12-03 stamps said "", from a filler loaded before the label fix, and nobody could tell what they were of).
+  if (run && !run.commit) run.commit = sha;
   const minutes = Math.round((now.getTime() - started) / 60_000);
   if (!run) {
     const stopped = text.includes(STOPPED);
@@ -218,7 +221,7 @@ export function nightShift({ board, root, sessions, now = () => new Date(), free
       const file = join(dirNow, `${tried.date}.log`);
       const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
       if (!readRun(text) && at.getTime() - tried.started < MOST_MS) return false;
-      return write({ text, started: tried.started, knownRed: lists(root).knownRed });
+      return write({ text, started: tried.started, knownRed: lists(root).knownRed, sha: tried.commit ?? '' });
     }
     const hour = at.getHours();
     if (!force && (hour < NIGHT.from || hour >= NIGHT.to)) return false;
@@ -237,7 +240,7 @@ export function nightShift({ board, root, sessions, now = () => new Date(), free
     if (!(await free())) return false;
     writeJson(join(dir, 'tried.json'), { date, started: at.getTime(), why: why ?? 'asked for', commit: head });
     say(`filler: night shift: running the whole suite on the gaming PC (${why ?? 'asked for'})`);
-    const job = { text: null, started: at.getTime(), knownRed };
+    const job = { text: null, started: at.getTime(), knownRed, sha: head };
     going = job;
     run({ root, sha: head, log: join(dir, `${date}.log`) }).then(
       (text) => (job.text = text),
