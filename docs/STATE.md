@@ -46,7 +46,9 @@ working sessions' status notes.
   asked for; it takes effect at the filler's next start. The night shift runs only on the PC, never on SERVER: a hot card
   (over 80 °C, or over 60 °C with the fan at 0%) means no run that night. 2026-12-04 17:27Z: a daytime full run of
   562315f3 passed 368/369 (only the known red). The day stamp was written by hand on the coordinator's word, because main
-  moved mid-run (R1204-20 fixes that in heavy-step).
+  moved mid-run. Since heavy-step d245f856 (R1204-20, 2026-12-04 18:3xZ) a whole run's day stamp names the commit it
+  started on (origin/main's tip then) if HEAD is still that commit with nothing uncommitted at its end, wherever main is
+  by then; a run of an older commit finishing second never replaces a newer day stamp (`lane-tests\split\test-tip.cjs`).
   Since 2026-12-01 05:55Z (R1201-04) a plain `checks:changed` goes whole to the gaming PC when SERVER's queue is deep and
   nothing it picks needs SERVER itself; database checks there hold a lock that SERVER's checks give their turn back for.
   Since 10:16Z (bf41cd28) check-screens no longer keeps it on SERVER, and a worker's run gets SERVER's newest night stamp
