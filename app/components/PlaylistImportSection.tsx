@@ -46,7 +46,10 @@ export default function PlaylistImportSection({
   const [dragOver, setDragOver] = useState(false);
   const { song, key } = section;
   const artist = song.artists.join(', ');
-  const shown = more ? section.matches : section.matches.slice(0, SHOWN_MATCHES);
+  // Folded, the best 3 show, and the pick with them when it is further down: what goes in the playlist is always in view.
+  const top = section.matches.slice(0, SHOWN_MATCHES);
+  const pickedFurther = section.matches.slice(SHOWN_MATCHES).find((match) => match.id === section.picked);
+  const shown = more ? section.matches : pickedFurther !== undefined ? [...top, pickedFurther] : top;
   const number = String(place + 1).padStart(String(total).length, '0');
   const label = `${song.title}${artist ? ` by ${artist}` : ''}`;
 

@@ -186,7 +186,8 @@ async function run(browser) {
   assert.equal(await pier.locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'PICK moves the pick');
   assert.equal(await pier.locator('[data-import-picked="yes"]').count(), 1, 'one pick a song');
   await pier.locator('[data-import-more]').click();
-  assert.equal(await pier.locator('[data-import-match]').count(), 3, 'FEWER folds them');
+  assert.equal(await pier.locator('[data-import-match]').count(), 4, 'FEWER folds them to the best 3, and the pick (4th) stays in view');
+  assert.equal(await pier.locator('[data-import-match]').nth(3).getAttribute('data-import-match'), id('pierSong', 4), 'the pick shows after the best 3');
   const nowhere = sectionOf(page, 'Nowhere Song');
   await nowhere.locator('[data-import-search-open]').click();
   await nowhere.locator('[data-import-search-words]').fill('nowhere song live');
@@ -194,7 +195,7 @@ async function run(browser) {
   await nowhere.locator(`[data-import-match="${id('handFind', 1)}"]`).waitFor({ timeout: 10000 });
   assert.equal(matchAsks.at(-1).body.search, 'nowhere song live', 'the search by hand sends its words');
   assert.equal(await nowhere.getAttribute('data-import-state'), 'matched');
-  pass('a section shows the best 3, MORE all 5 and FEWER folds; PICK moves the one pick; a search by hand fills the empty section');
+  pass('a section shows the best 3, MORE all 5 and FEWER folds (the pick further down stays in view); PICK moves the one pick; a search by hand fills the empty section');
 
   // d. PLAY in the floating player.
   const earlyFirst = sectionOf(page, 'Early Light').locator('[data-import-match]').first();
