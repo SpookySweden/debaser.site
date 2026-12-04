@@ -6,6 +6,9 @@
  *
  *   node scripts/drive-downloads.cjs --serve [--port 3374] [--firefox <firefox.exe>] [--headed]
  *   node scripts/drive-downloads.cjs --base http://localhost:<port>   (a mock server already running)
+ *   --only <step>        only the steps whose name starts with it (`--only b5`); add --no-firefox to skip h and i
+ *   --mutant noaddress   red first for b5: Ctrl+J goes back to a plain toggle that leaves ?downloads=1 in the address
+ *                        (planted in DownloadsWindow.tsx for the run, the file put back after; never committed). b5 fails.
  *
  * Chromium (Playwright):
  *   a. signed out: no DOWNLOADS key on the shelf, and Ctrl+J is left to the browser (not taken, no window);
@@ -24,7 +27,7 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { spawn, execSync } = require('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright-core');
@@ -37,6 +40,17 @@ const PORT = Number(opt('--port', '3374'));
 const BASE = opt('--base', `http://localhost:${PORT}`).replace(/\/$/, '');
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) throw new Error('Local mock servers only.');
 const SERVE = flag('--serve');
+const ONLY = opt('--only', null);
+const MUTANT = opt('--mutant', null);
+const MUTANTS = {
+  noaddress: {
+    file: 'app/components/DownloadsWindow.tsx',
+    from: '      if (downloadsWindowState().open) close();\n      else toggleDownloads();\n',
+    to: '      toggleDownloads();\n',
+  },
+};
+if (MUTANT !== null && !(MUTANT in MUTANTS)) throw new Error(`no mutant ${MUTANT}; known: ${Object.keys(MUTANTS).join(', ')}`);
+if (MUTANT !== null && !SERVE) throw new Error('a mutant needs --serve (its own dev server reads the planted file)');
 const SHOTS = join('Temp', 'browse', 'downloads');
 mkdirSync(SHOTS, { recursive: true });
 
@@ -49,6 +63,7 @@ const pass = (what) => {
   console.log(`  ok  ${what}`);
 };
 const step = async (what, fn) => {
+  if (ONLY !== null && !what.startsWith(ONLY)) return;
   try {
     await fn();
     pass(what);
@@ -433,7 +448,18 @@ async function runFirefox() {
 (async () => {
   let server = null;
   let browser = null;
+  let planted = null;
   try {
+    if (MUTANT !== null) {
+      const { file, from, to } = MUTANTS[MUTANT];
+      const text = readFileSync(file, 'utf8');
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      const was = from.replace(/\n/g, eol);
+      if (text.split(was).length !== 2) throw new Error(`mutant ${MUTANT}: its line is not in ${file} once`);
+      planted = { file, text };
+      writeFileSync(file, text.replace(was, to.replace(/\n/g, eol)));
+      console.log(`  MUTANT ${MUTANT} planted in ${file} (put back at the end)`);
+    }
     if (SERVE) {
       const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
       for (const name of 'AQUARIUM BEATBOX BOOKS COMMS DOCS FORUM GAMES HISTORY LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) {
@@ -459,6 +485,10 @@ async function runFirefox() {
     failed.push(String(error.message ?? error).split('\n')[0]);
     console.log(`  STOPPED ${String(error.stack ?? error).slice(0, 1200)}`);
   } finally {
+    if (planted !== null) {
+      writeFileSync(planted.file, planted.text);
+      console.log(`  MUTANT ${MUTANT}: ${planted.file} put back`);
+    }
     if (browser !== null) await browser.close();
     if (server !== null) {
       try {
