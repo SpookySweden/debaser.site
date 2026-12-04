@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { closeDesk, DESK_HREF, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
 import { arcadeHref, arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
+import { closeLetter, letterWindowState, subscribeToLetterWindow } from '../../lib/letters/letter-window';
+import { phoneLetterHref } from '../../lib/phone/phone-href';
 import { closeReport, reportWindowServerState, reportWindowState, subscribeToReportWindow } from '../../lib/moderation/moderation-windows';
 import { closeSearch, searchWindowServerState, searchWindowState, subscribeToSearchWindow } from '../../lib/search/site-search';
 import PhoneSheet, { usePhoneSheet } from './PhoneSheet';
@@ -36,15 +38,23 @@ export default function PhoneWindowBridge() {
   const search = useSyncExternalStore(subscribeToSearchWindow, searchWindowState, searchWindowServerState);
   const arcade = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
   const desk = useSyncExternalStore(subscribeToDeskWindow, deskWindowState, deskWindowServerState);
-  const seen = useRef<{ search: boolean; arcade: boolean; desk: boolean } | null>(null);
+  // A LETTER (step 8c): its own phone screen, `/m/letters/<id>` (a letter opened from HISTORY on MY MUSIC, say).
+  const letter = useSyncExternalStore(subscribeToLetterWindow, letterWindowState, letterWindowState);
+  const seen = useRef<{ search: boolean; arcade: boolean; desk: boolean; letter: string | null } | null>(null);
   useEffect(() => {
     const before = seen.current;
-    seen.current = { search: search.open, arcade: arcade.open, desk: desk.open };
+    const letterId = letter.open ? letter.letterId : null;
+    seen.current = { search: search.open, arcade: arcade.open, desk: desk.open, letter: letterId };
     if (before === null) {
       if (search.open) closeSearch();
       if (arcade.open) closeArcade();
       if (desk.open) closeDesk();
+      if (letter.open) closeLetter();
       return;
+    }
+    if (letterId !== null && letterId !== before.letter) {
+      closeLetter();
+      router.push(phoneLetterHref(letterId));
     }
     if (search.open && !before.search) {
       closeSearch();
@@ -59,7 +69,7 @@ export default function PhoneWindowBridge() {
       closeDesk();
       window.location.assign(DESK_HREF);
     }
-  }, [search, arcade, desk, router]);
+  }, [search, arcade, desk, letter, router]);
 
   if (!open || report.target === null) return null;
   return (

@@ -11,7 +11,8 @@
  *   2. the plain board, a tag pick and the phone's sorts go to /m/forum with their words; a window over the board
  *      (`?music=1`, `?search=1`...), GALLERY and a sort the phone does not offer stay on the desktop page;
  *   3. other built places follow the proxy's rule (MEDIA's search, STREAM's ROOMS, the front door, ACCOUNT);
- *   4. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
+ *   4. a letter (`?letter=<id>`, 8c) on any desktop page goes to /m/letters/<id>;
+ *   5. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
  */
 const assert = require('node:assert/strict');
 const { phoneHref, phoneThreadHref } = require('./phone-href-out/lib/phone/phone-href.js');
@@ -47,7 +48,7 @@ check('the board itself: plain, tags and the phone sorts go on; windows, other t
   assert.equal(at('/forum?tags=lore,art&match=all'), '/m/forum?tags=lore,art&match=all');
   assert.equal(at('/forum?sort=top&t=month'), '/m/forum?sort=top&t=month');
   assert.equal(at('/forum?view=feed'), '/m/forum?view=feed');
-  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?arcade=1', '/forum?letter=l1', '/forum?reports=1', '/forum?view=gallery', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?layout=desktop']) {
+  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?arcade=1', '/forum?reports=1', '/forum?view=gallery', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?layout=desktop']) {
     assert.equal(at(away), null, away);
   }
 });
@@ -62,6 +63,12 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/comms'), '/m/comms', 'COMMS (8c)');
   assert.equal(at('/comms/x'), null, 'only the plain address');
   assert.equal(at('/comms?music=1'), null, 'and no words');
+  // LETTERS (8c): a letter's address on any desktop page is its phone screen; a broken id is left alone.
+  assert.equal(at('/forum?letter=abc-1'), '/m/letters/abc-1', 'a letter over the board');
+  assert.equal(at('/profile/someone?letter=abc-1'), '/m/letters/abc-1', 'a letter over a profile');
+  assert.equal(at('/recommendations?tab=sent&letter=abc-1#x'), '/m/letters/abc-1', 'with other words');
+  assert.equal(at('/forum?letter=a%2Fb'), null, 'an id the desktop would not open');
+  assert.equal(at('/m/letters/abc-1'), null, 'already a phone address');
 });
 check('only this site’s own pages are taken', () => {
   for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {

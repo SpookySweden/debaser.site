@@ -44,6 +44,12 @@ const PEOPLE = [
   { id: 'drive-friend', displayName: 'DRIVE FRIEND' },
 ];
 
+/** Types a new letter's name in the NEW LETTER window, which a key on the profile opens (since 2026-11-15; drive-new-letter.cjs). Enter makes it. */
+async function newLetter(page, name) {
+  await page.locator('[data-new-letter-key]').click();
+  await page.fill('#new-letter-name', name);
+}
+
 async function lettersSection(page, profileId) {
   await page.goto(`${BASE}/profile/${profileId}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#profile-letters', { timeout: 60000 });
@@ -96,7 +102,7 @@ async function mock() {
     const section = await lettersSection(page, 'drive-sender');
 
     console.log('[ SEND TO ], from the opened letter');
-    await page.fill('input[aria-label="New letter\'s name"]', 'DRIVE LETTER');
+    await newLetter(page, 'DRIVE LETTER');
     await page.keyboard.press('Enter');
     await page.waitForSelector('input[aria-label="Link address"]', { timeout: 20000 });
     const sendKey = page.getByRole('button', { name: '[ SEND TO ]' });
@@ -162,7 +168,7 @@ async function mock() {
     check('and under the LETTERS title', line.includes('SENT "DRIVE LETTER" TO DRIVE FRIEND'), line.join(' | '));
     await capture(page, { out: path.join(OUT, 'mock-sent-by-dropping.png') });
 
-    await page.fill('input[aria-label="New letter\'s name"]', 'EMPTY ONE');
+    await newLetter(page, 'EMPTY ONE');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-dock-window="letter"]', { timeout: 20000 });
     await page.locator('[data-dock-window="letter"]').getByRole('button', { name: /^Close / }).click();

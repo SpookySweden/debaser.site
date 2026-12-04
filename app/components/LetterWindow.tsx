@@ -20,6 +20,7 @@ import { armPlayContext } from '../lib/history/plays';
 import { accountName } from '../lib/history/names';
 import { fileMade } from '../lib/forum/made-filing';
 import { explain, NOTE } from '../lib/ui/explain';
+import { isPhonePath } from '../lib/phone/paths';
 
 /**
  * One letter, in a window over whatever page it was opened from (SPEC-letters.md). Its name at the top in its own colour,
@@ -48,7 +49,21 @@ export default function LetterWindow() {
 }
 
 function LetterWindowBody({ letterId, onClose }: { letterId: string; onClose: () => void }) {
+  return (
+    <DockWindow id="letter" title="LETTER" onClose={onClose} defaultSize={{ w: 560, h: 520 }} minSize={{ w: 300, h: 300 }}>
+      <LetterBody letterId={letterId} />
+    </DockWindow>
+  );
+}
+
+/**
+ * The letter itself, without the window around it: its name, the owner's keys, SEND TO, the canvas and what opens from it.
+ * The window above draws it (DockWindow keeps its contents mounted while folded, so nothing here starts again); the phone
+ * draws it on its own screen (`/m/letters/<id>`, SPEC-android-app.md step 8c).
+ */
+export function LetterBody({ letterId }: { letterId: string }) {
   const { user } = useAuth();
+  // On the phone (`/m/letters/<id>`) HISTORY files the board's address, which opens the letter on either layout.
   const pathname = usePathname();
   const { letter, items } = useLetter(letterId);
   const [opened, setOpened] = useState<LetterItem | null>(null);
@@ -89,98 +104,96 @@ function LetterWindowBody({ letterId, onClose }: { letterId: string; onClose: ()
   };
 
   return (
-    <DockWindow id="letter" title="LETTER" onClose={onClose} defaultSize={{ w: 560, h: 520 }} minSize={{ w: 300, h: 300 }}>
-      <div className="flex h-full flex-col gap-2 overflow-auto bg-sun-pale p-2">
-        {value === null ? (
-          <p className="p-2 text-label text-ink">{letter.loading ? 'READING THE LETTER...' : (letter.error ?? 'THIS LETTER IS PRIVATE, OR IT HAS BEEN DELETED.')}</p>
-        ) : (
-          <>
-            <header className="flex flex-wrap items-center gap-2">
-              <h2 className="min-w-0 flex-1 break-words text-title">
-                <span className={value.textColour ? 'name-ink' : 'text-ink'} style={value.textColour ? nameInkStyle(value.textColour) : undefined}>
-                  {value.name}
-                </span>
-              </h2>
-              {owner ? (
-                <button type="button" onClick={() => setSettings(true)} {...explain('Opens this letter\'s settings.', 'Its stamp picture, name, description and text colour, and deleting it. Only its owner sees this key.')} aria-label="Letter settings" title="SETTINGS" className={PLATE}>
-                  [ ⚙ ]
+    <div className="flex h-full flex-col gap-2 overflow-auto bg-sun-pale p-2">
+      {value === null ? (
+        <p className="p-2 text-label text-ink">{letter.loading ? 'READING THE LETTER...' : (letter.error ?? 'THIS LETTER IS PRIVATE, OR IT HAS BEEN DELETED.')}</p>
+      ) : (
+        <>
+          <header className="flex flex-wrap items-center gap-2">
+            <h2 className="min-w-0 flex-1 break-words text-title">
+              <span className={value.textColour ? 'name-ink' : 'text-ink'} style={value.textColour ? nameInkStyle(value.textColour) : undefined}>
+                {value.name}
+              </span>
+            </h2>
+            {owner ? (
+              <button type="button" onClick={() => setSettings(true)} {...explain('Opens this letter\'s settings.', 'Its stamp picture, name, description and text colour, and deleting it. Only its owner sees this key.')} aria-label="Letter settings" title="SETTINGS" className={PLATE}>
+                [ ⚙ ]
+              </button>
+            ) : null}
+            {/* SEND TO (SPEC-letter-drag.md): recommending the whole letter without dragging it, for anyone signed in who
+                can see it: its owner, or a reader passing a public letter on. */}
+            {user !== null ? (
+              <button type="button" onClick={() => setSending(true)} {...explain('Opens a box to send this whole letter to people, as a recommendation.', 'Pick who gets it and add a note if you like. Greyed out while the letter is empty.', NOTE.others)} aria-haspopup="dialog" className={PLATE} disabled={held.length === 0} title={held.length === 0 ? EMPTY_LETTER : undefined}>
+                [ SEND TO ]
+              </button>
+            ) : null}
+            {owner ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void flipLock()}
+                  aria-pressed={!value.isPublic}
+                  {...explain(value.isPublic ? 'Makes this letter private, so only you can see it.' : 'Makes this letter public, so anyone can see it.', value.isPublic ? 'It is public now. Pressing locks it at once.' : 'It is private now. Pressing opens it up at once.', value.isPublic ? undefined : NOTE.others)}
+                  aria-label={value.isPublic ? 'Public: anyone can see this letter. Press to make it private.' : 'Private: only you can see this letter. Press to make it public.'}
+                  title={value.isPublic ? 'PUBLIC' : 'PRIVATE'}
+                  className={PLATE}
+                >
+                  {value.isPublic ? '[ 🔓 PUBLIC ]' : '[ 🔒 PRIVATE ]'}
                 </button>
-              ) : null}
-              {/* SEND TO (SPEC-letter-drag.md): recommending the whole letter without dragging it, for anyone signed in who
-                  can see it: its owner, or a reader passing a public letter on. */}
-              {user !== null ? (
-                <button type="button" onClick={() => setSending(true)} {...explain('Opens a box to send this whole letter to people, as a recommendation.', 'Pick who gets it and add a note if you like. Greyed out while the letter is empty.', NOTE.others)} aria-haspopup="dialog" className={PLATE} disabled={held.length === 0} title={held.length === 0 ? EMPTY_LETTER : undefined}>
-                  [ SEND TO ]
+                <button type="button" onClick={() => void shuffle()} {...explain('Throws every card on this letter to a new random spot and tilt.', 'For a fresh layout. Greyed out with fewer than two things.', 'THE NEW PLACES ARE SAVED AT ONCE.')} className={PLATE} disabled={held.length < 2}>
+                  [ SHUFFLE ]
                 </button>
-              ) : null}
-              {owner ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void flipLock()}
-                    aria-pressed={!value.isPublic}
-                    {...explain(value.isPublic ? 'Makes this letter private, so only you can see it.' : 'Makes this letter public, so anyone can see it.', value.isPublic ? 'It is public now. Pressing locks it at once.' : 'It is private now. Pressing opens it up at once.', value.isPublic ? undefined : NOTE.others)}
-                    aria-label={value.isPublic ? 'Public: anyone can see this letter. Press to make it private.' : 'Private: only you can see this letter. Press to make it public.'}
-                    title={value.isPublic ? 'PUBLIC' : 'PRIVATE'}
-                    className={PLATE}
-                  >
-                    {value.isPublic ? '[ 🔓 PUBLIC ]' : '[ 🔒 PRIVATE ]'}
-                  </button>
-                  <button type="button" onClick={() => void shuffle()} {...explain('Throws every card on this letter to a new random spot and tilt.', 'For a fresh layout. Greyed out with fewer than two things.', 'THE NEW PLACES ARE SAVED AT ONCE.')} className={PLATE} disabled={held.length < 2}>
-                    [ SHUFFLE ]
-                  </button>
-                </>
-              ) : null}
-            </header>
-            {value.description ? (
-              <p className="break-words text-label">
-                <span className={value.textColour ? 'name-ink' : 'text-ink'} style={value.textColour ? nameInkStyle(value.textColour) : undefined}>
-                  {value.description}
-                </span>
-              </p>
+              </>
             ) : null}
-            {items.loading && items.value === null ? <p className="text-label text-ink">READING...</p> : <LetterCanvas letter={value} items={held} onOpen={setOpened} />}
-            {owner ? <LetterLinkForm letterId={value.id} /> : null}
-            {fault ? (
-              <p role="status" className="bg-bubble-pale px-2 py-1 text-label text-ink-bar">
-                {fault}
-              </p>
-            ) : null}
-            {sent ? (
-              <p role="status" className="text-label text-ink">
-                {sent}
-              </p>
-            ) : null}
-            {sending && user !== null ? (
-              <LetterSendBox
-                letter={value}
-                items={held}
-                me={user.id}
-                onClose={() => setSending(false)}
-                onSent={(said) => {
-                  setSending(false);
-                  setSent(said);
-                }}
-              />
-            ) : null}
-            {/* HISTORY (SPEC-history.md): a PLAY pressed inside the popout is filed FROM A LETTER BY its owner. Only a press on a
-                PLAY, LISTEN or WATCH key counts, so closing it or picking text never files a later play here. 'contents' adds no box. */}
-            {opened && value !== null ? (
-              <div
-                className="contents"
-                onClickCapture={(event) => {
-                  const key = (event.target as HTMLElement).closest('button, a');
-                  if (key === null || !/PLAY|LISTEN|WATCH/.test(key.textContent ?? '')) return;
-                  armPlayContext({ how: 'letter', letterId: value.id, addedBy: value.owner, addedByName: owner ? (user?.displayName ?? '') : accountName(value.owner), whereLabel: value.name, whereHref: letterHref(pathname, value.id) });
-                }}
-              >
-                <LetterItemPopout item={opened} owner={owner} onClose={() => setOpened(null)} />
-              </div>
-            ) : null}
-            {settings ? <LetterSettings letter={value} items={held} onClose={() => setSettings(false)} /> : null}
-          </>
-        )}
-      </div>
-    </DockWindow>
+          </header>
+          {value.description ? (
+            <p className="break-words text-label">
+              <span className={value.textColour ? 'name-ink' : 'text-ink'} style={value.textColour ? nameInkStyle(value.textColour) : undefined}>
+                {value.description}
+              </span>
+            </p>
+          ) : null}
+          {items.loading && items.value === null ? <p className="text-label text-ink">READING...</p> : <LetterCanvas letter={value} items={held} onOpen={setOpened} />}
+          {owner ? <LetterLinkForm letterId={value.id} /> : null}
+          {fault ? (
+            <p role="status" className="bg-bubble-pale px-2 py-1 text-label text-ink-bar">
+              {fault}
+            </p>
+          ) : null}
+          {sent ? (
+            <p role="status" className="text-label text-ink">
+              {sent}
+            </p>
+          ) : null}
+          {sending && user !== null ? (
+            <LetterSendBox
+              letter={value}
+              items={held}
+              me={user.id}
+              onClose={() => setSending(false)}
+              onSent={(said) => {
+                setSending(false);
+                setSent(said);
+              }}
+            />
+          ) : null}
+          {/* HISTORY (SPEC-history.md): a PLAY pressed inside the popout is filed FROM A LETTER BY its owner. Only a press on a
+              PLAY, LISTEN or WATCH key counts, so closing it or picking text never files a later play here. 'contents' adds no box. */}
+          {opened && value !== null ? (
+            <div
+              className="contents"
+              onClickCapture={(event) => {
+                const key = (event.target as HTMLElement).closest('button, a');
+                if (key === null || !/PLAY|LISTEN|WATCH/.test(key.textContent ?? '')) return;
+                armPlayContext({ how: 'letter', letterId: value.id, addedBy: value.owner, addedByName: owner ? (user?.displayName ?? '') : accountName(value.owner), whereLabel: value.name, whereHref: letterHref(isPhonePath(pathname) ? '/forum' : pathname, value.id) });
+              }}
+            >
+              <LetterItemPopout item={opened} owner={owner} onClose={() => setOpened(null)} />
+            </div>
+          ) : null}
+          {settings ? <LetterSettings letter={value} items={held} onClose={() => setSettings(false)} /> : null}
+        </>
+      )}
+    </div>
   );
 }

@@ -105,6 +105,14 @@
   min-height: var(--spacing-tap);
 }
 
+/* A LETTER (step 8c): the owner's keys and SEND TO at the top, and the add-a-link box under the canvas, a thumb's height. */
+.phone-letter header button,
+.phone-letter form :is(button, input) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* DESKTOP (R1201-18): a small word key, as wide as its word, before who is signed in. */
 .phone-top-desktop {
   display: inline-flex;

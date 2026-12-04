@@ -112,9 +112,9 @@ router) and tests what it draws, including that every key carries its words for 
 | # | Feature | Step | Phone now | Mirrors (desktop drawing) |
 |---|---|---|---|---|
 | 1 | Forum board, threads, comments, tags | 8 | `/m/forum` (FEED), `/m/thread/<id>`, NEW POST as a sheet (step 8a) | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
-| 2 | SEARCH | 8 | card | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
-| 3 | COMMS | 8 | card | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
-| 4 | Letters | 8 | none yet | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
+| 2 | SEARCH | 8 | `/m/search` (step 8b) | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
+| 3 | COMMS | 8 | `/m/comms` and the comms line (step 8c) | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
+| 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER wait for PEOPLE (step 9) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
 | 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
 | 6 | Moderation | 8 | REPORT: a sheet saying where to report from (step 8a; the form is 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
@@ -345,6 +345,22 @@ router) and tests what it draws, including that every key carries its words for 
 - **The mock store and other tabs**: the mock comms store now hears a write by another tab of the same browser (the
   browser's `storage` event), which is how the drive makes a message arrive.
 
+## LETTERS (step 8c, `/m/letters/<id>`)
+- **One letter** (`PhoneLetter.tsx`): the desktop letter window's own insides, `LetterBody` (exported from
+  `LetterWindow.tsx`, the window itself unchanged: the coordinator's ASK 3), full width inside the phone links: its name in
+  its colour, the owner's keys (SETTINGS, SEND TO, PRIVATE/PUBLIC, SHUFFLE, a thumb's height in phone.css), the canvas, the
+  add-a-link box and the pop-ups that open from a card. The canvas keeps its 4:3 shape at the screen's width and its
+  cards shrink at phone width as they already did, so nothing is scaled; SEND TO and a card's pop-up are the shared
+  pop-up window, which fits 390 and 360 as it is (no sheet was needed).
+- **The ways in**: a link naming `?letter=<id>` on any desktop page (a profile, the board, a message) opens
+  `/m/letters/<id>` (`phoneHref`); a letter opened by a desktop inside the phone mounts (HISTORY's OPEN THE LETTER on MY
+  MUSIC, FOR YOU) goes there through the window bridge. A PLAY pressed in a card's pop-up files the board's address
+  (`/forum?letter=<id>`) in HISTORY, which opens the letter on either layout.
+- **Not yet**: a person's list of letters and NEW LETTER are on a profile, so they come with PEOPLE (step 9). The proxy
+  does not forward `?letter=` (a phone opening a shared letter link to a desktop page gets the desktop letter window
+  over that page) until the page under it has a phone screen. Carrying a letter onto a person (the desktop's drag) has
+  no phone form: SEND TO does the same.
+
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
 - **Links the app opens** (`PhoneShellHookups.tsx`, in the phone shell): a debaser.site link tapped in another app, or
@@ -484,5 +500,13 @@ whenever the art registry should list them.
   text with two explained keys, the news rule `commsNews`), `check-phone-parity.cjs` and `check-phone-href.cjs`
   (`/comms` forwarded, `/comms/x`, a desktop phone and `?layout=desktop` not). Not run: a group's line (the rule is
   checked, the drive seeds a dm), the line's 8-second fade (code read, not timed).
+- LETTERS (step 8c, 2026-12-04): `scripts/drive-phone-letters.cjs` 7/7 on a mock dev server (on SERVER): a letter made
+  from a post with [ + LETTER ], a `?letter=` link opening `/m/letters/<id>` without a page load, the owner's keys, a pasted
+  link landing as a second card, the canvas inside 390 and 360 (cards 86-100% on it; the canvas cuts an edge card as on
+  the desktop), a card's pop-up and SEND TO wholly on screen, BACK, a letter nobody can see, keys 44 px, no sideways
+  scroll. Red with the `?letter=` rule out of phone-href.ts: 1/7. The desktop's letter drives on the same server:
+  `drive-new-letter.cjs` 5/5 and `drive-letter-drag.cjs --mock` 26/26 (that drive still typed into the profile's old
+  open name field, gone since the NEW LETTER window of 2026-11-15; it now presses the key first). `check-phone-href`
+  and `check-phone-parity` green.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

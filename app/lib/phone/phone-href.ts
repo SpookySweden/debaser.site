@@ -1,3 +1,4 @@
+import { letterIdFromSearch } from '../letters/letter-window';
 import { phoneForward } from './forward';
 import { PHONE_ROOT, isPhonePath } from './paths';
 
@@ -15,6 +16,11 @@ import { PHONE_ROOT, isPhonePath } from './paths';
 export function phoneThreadHref(threadId: string, commentId?: string): string {
   const base = `${PHONE_ROOT}/thread/${encodeURIComponent(threadId)}`;
   return commentId === undefined ? base : `${base}#comment-${encodeURIComponent(commentId)}`;
+}
+
+/** The phone's address for one letter (step 8c, LETTERS). */
+export function phoneLetterHref(letterId: string): string {
+  return `${PHONE_ROOT}/letters/${encodeURIComponent(letterId)}`;
 }
 
 /** The id after a board address's prefix (`#thread-`), decoded as `readBoardAddress` does, or null. */
@@ -47,6 +53,11 @@ export function phoneHref(href: string, base: string): string | null {
   if (url.origin !== page.origin) return null;
   const { pathname, search, hash } = url;
   if (isPhonePath(pathname)) return null;
+
+  // A letter (step 8c): `?letter=<id>` opens its window over any desktop page; on the phone it is its own screen, from
+  // whatever page the link names (a profile, the board, a message).
+  const letter = letterIdFromSearch(search);
+  if (letter !== null) return phoneLetterHref(letter);
 
   if (pathname === '/forum') {
     // One post, one reply, one tag: the board's own anchors (app/lib/forum/anchors.ts), whatever the query says.

@@ -73,8 +73,8 @@ const WINDOWS = {
   arcade: 'arcade',
   history: 'mymusic',
   watch: 'later: ROOMS (step 6)',
-  letter: 'later: SOCIAL (step 8, LETTERS)',
-  'new-letter': 'later: SOCIAL (step 8, LETTERS)',
+  letter: 'screen: /m/letters/[id]',
+  'new-letter': 'later: PEOPLE (step 9: NEW LETTER is on a profile)',
   preferences: 'settings',
   extension: 'desktop only (the BROWSER extension, step 12)',
   browser: 'later: PEOPLE (step 9, the character browser)',
@@ -96,7 +96,11 @@ check('every desktop window opened from an address is accounted for on the phone
       continue;
     }
     const where = WINDOWS[name];
-    if (!where.startsWith('later') && !where.startsWith('desktop only')) {
+    if (where.startsWith('screen: ')) {
+      // A window that is its own phone screen rather than a place on HOME (a letter): the screen's page must exist.
+      const page = path.resolve(__dirname, '..', 'app', ...where.slice('screen: '.length).split('/').filter(Boolean), 'page.tsx');
+      assert.ok(existsSync(page), `${name}: its phone screen is missing (${where})`);
+    } else if (!where.startsWith('later') && !where.startsWith('desktop only')) {
       assert.ok(DESTINATIONS.some((place) => place.key === where), `${name}: names a phone place that does not exist (${where})`);
     }
   }
