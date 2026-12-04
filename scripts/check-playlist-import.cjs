@@ -20,7 +20,7 @@
  *   length; the play-count column never read) and ranked with SAME ALBUM; the Internet Archive's words, query and files
  *   (a file per candidate, its MEDIA track id and the site's own address for it); the site's own songs matched in the
  *   browser and ranked with the rest; all sources asked at once, YouTube Music winning a video both found, a slow source
- *   left behind at its deadline, a song failed only when every source failed; an Archive or site pick saved by its track
+ *   left behind at its deadline, a song failed when nothing usable came back while a source failed (NOTHING FOUND only when all answered); an Archive or site pick saved by its track
  *   id with a song link, re-opened and kept; a stored draft's file match checked
  */
 const { join } = require('node:path');
@@ -341,6 +341,12 @@ const SHELF = [
   same(draftLib.playlistItems(reopened, '2026-12-05T00:00:00.000Z').map((i) => i.trackId), ['web:internet_archive:rh2008:1', 'hexham-gridlock', 'youtube:fJ9rUzIMcZQ'], 'saved again: the same songs, the hand-added copy of one already there not doubled');
   const stored = JSON.parse(JSON.stringify(draft));
   same(draftLib.readDraft(stored, 'user-1').sections[0].matches[0].trackId, 'web:internet_archive:rh2008:1', "a kept draft keeps the Archive file's track id");
+  same(draftLib.readDraft(stored, 'user-1').sections[1].matches[0].url, '/audio/gridlock.mp3', "a kept draft keeps the site song's address (PLAY works after a reload)");
+  const localShelf = JSON.parse(JSON.stringify(draft));
+  localShelf.sections[1].matches[0].url = 'http://localhost:3000/audio/gridlock.mp3';
+  same(draftLib.readDraft(localShelf, 'user-1').sections[1].matches[0].url, 'http://localhost:3000/audio/gridlock.mp3', 'and a shelf served from a local http address too');
+  localShelf.sections[1].matches[0].url = 'javascript:alert(1)';
+  same(draftLib.readDraft(localShelf, 'user-1').sections[1].matches[0].url, undefined, 'never an address of another kind');
   stored.sections[0].matches[0].id = 'ia:other:1';
   same(draftLib.readDraft(stored, 'user-1').sections[0].matches.length, 0, 'a kept file match whose id and track id disagree is dropped');
   stored.sections[1].matches[0].source = 'spotify';
@@ -417,9 +423,15 @@ async function routeChecks() {
   same(asked.ia[0], 'weird fishes arpeggi|radiohead', 'the Archive with its own words');
   const deadSong = { title: 'Dead Song', artists: ['Nobody'] };
   const dead = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([ytm, yt]))).json();
-  same(dead.results[0], { failed: true }, 'a song fails only when every source failed');
-  const half = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([ytm, yt, { ...ytm, name: 'archive', words: () => 'dead|', search: async () => [] }]))).json();
-  same(half.results[0], { matches: [] }, 'one source answering (with nothing) is an answer: NOTHING FOUND, not failed');
+  same(dead.results[0], { failed: true }, 'a song every source failed on is failed');
+  const emptyArchive = { ...ytm, name: 'archive', words: () => 'dead|', search: async () => [] };
+  const half = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([ytm, yt, emptyArchive]))).json();
+  same(half.results[0], { failed: true }, 'YouTube and YouTube Music down while the Archive answers with nothing: failed (MATCH AGAIN), not NOTHING FOUND');
+  const quietYt = { ...yt, name: 'youtube', search: async () => [] };
+  const none = await (await routeLib.matchSongs(ask({ songs: [deadSong] }), many([{ ...ytm, search: async () => [] }, quietYt, emptyArchive]))).json();
+  same(none.results[0], { matches: [] }, 'every source answering without the song: NOTHING FOUND');
+  const oneDown = await (await routeLib.matchSongs(ask({ songs: [weird] }), many([ytm, { ...yt, search: async () => Promise.reject(new Error('gone')) }, emptyArchive]))).json();
+  ok(oneDown.results[0].matches?.length > 0, 'one source down while another found it: matched');
   const handMixed = await (await routeLib.matchSongs(ask({ search: 'weird fishes radiohead', song: weird }), many([ytm, yt, slow]))).json();
   same(asked.ia.length, 1, 'a search by hand does not ask the Archive');
   same(handMixed.matches[0].id, 'LUjGtyYEi90', 'a search by hand asks YouTube Music and YouTube');

@@ -222,8 +222,11 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const isText = (value: unknown): value is string => typeof value === 'string';
 
 const SOURCES: readonly MatchSource[] = ['youtube', 'youtube-music', 'archive', 'debaser'];
-/** A site address (`/audio/...`) or a plain https one: what a site song's PLAY may be given. */
-const playable = (url: unknown): url is string => isText(url) && url.length <= 2048 && (/^\/(?!\/)/.test(url) || /^https:\/\//.test(url));
+/**
+ * A site address (`/audio/...`) or a plain http(s) one: what a site song's PLAY may be given. http too, so a shelf served
+ * from a local address (a dev server, the drive's mock shelf) keeps PLAY after a reload (the review's point 2).
+ */
+const playable = (url: unknown): url is string => isText(url) && url.length <= 2048 && (/^\/(?!\/)/.test(url) || /^https?:\/\//.test(url));
 
 function readMatch(value: unknown): ScoredMatch | null {
   if (!value || typeof value !== 'object') return null;

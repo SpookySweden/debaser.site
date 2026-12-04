@@ -13,7 +13,7 @@ import { ytMusicSearch } from './source-youtube-music';
  * "Later, not now").
  *
  * Each source has its own deadline, so a slow one never holds a song: the song goes on with what the others found, and a
- * song only fails when every source failed. Answers are kept in this server's memory for half an hour, per source, so
+ * song fails only when nothing usable came back while a source failed. Answers are kept in this server's memory for half an hour, per source, so
  * the same song asked again (a re-opened draft, MATCH AGAIN) asks each place once; a search cut off by its deadline
  * goes on and is kept, so MATCH AGAIN finds it.
  */
@@ -115,16 +115,26 @@ async function askSource(source: SongSource, words: string, cache: AnswerCache):
   return found.map((candidate) => (candidate.source ? candidate : { ...candidate, source: source.name }));
 }
 
-/** Every source asked at once; what answered, in the sources' order. Throws only when every source failed. */
-async function askAll(sources: SongSource[], wordsFor: (source: SongSource) => string, cache: AnswerCache): Promise<MatchCandidate[]> {
+/** Every source asked at once; what answered, in the sources' order, and whether any source failed. */
+async function askAll(sources: SongSource[], wordsFor: (source: SongSource) => string, cache: AnswerCache): Promise<{ found: MatchCandidate[]; anyFailed: boolean }> {
   const settled = await Promise.allSettled(sources.map((source) => askSource(source, wordsFor(source), cache)));
-  if (settled.length > 0 && settled.every((one) => one.status === 'rejected')) throw new Error('no source answered');
-  return settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : []));
+  return { found: settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])), anyFailed: settled.length === 0 || settled.some((one) => one.status === 'rejected') };
+}
+
+/**
+ * Nothing usable while a source failed is a failure (MATCH AGAIN), not NOTHING FOUND: the Archive nearly always answers,
+ * so "failed only when every source failed" would hide a YouTube outage behind its empty answer (the review of
+ * 4dc61662..30436356, point 1). NOTHING FOUND is only for every source answering without the song.
+ */
+function rankedOrFailed(song: SourceSong, asked: { found: MatchCandidate[]; anyFailed: boolean }): ScoredMatch[] {
+  const ranked = rankCandidates(song, asked.found);
+  if (ranked.length === 0 && asked.anyFailed) throw new Error('no source answered');
+  return ranked;
 }
 
 /** A song's versions from every source, best first. */
 export async function findMatches(song: SourceSong, sources: SongSource[], cache: AnswerCache): Promise<ScoredMatch[]> {
-  return rankCandidates(song, await askAll(sources, (source) => source.words(song), cache));
+  return rankedOrFailed(song, await askAll(sources, (source) => source.words(song), cache));
 }
 
 /**
@@ -132,7 +142,9 @@ export async function findMatches(song: SourceSong, sources: SongSource[], cache
  * SEARCH (the person chose the words, so nothing they asked for is hidden); at most `MAX_MATCHES`.
  */
 export async function searchByHand(words: string, song: SourceSong, sources: SongSource[], cache: AnswerCache): Promise<ScoredMatch[]> {
-  const candidates = await askAll(sources.filter((source) => source.byHand), () => words, cache);
+  const asked = await askAll(sources.filter((source) => source.byHand), () => words, cache);
+  const candidates = asked.found;
+  if (candidates.length === 0 && asked.anyFailed) throw new Error('no source answered');
   const ranked = rankCandidates(song, candidates);
   const shown = new Set(ranked.map((m) => m.id));
   const rest: ScoredMatch[] = [];
