@@ -219,7 +219,7 @@ const put = (path, content) => {
   ok('heat: a card that cannot be read changes nothing; a game still wins', plan({ gpu: null }).serve && plan({ gpu: { temp: 95, fan: 0 }, league: true }).state === 'paused-for-game');
   // The fan stopping (R1204-22, Luke 2026-12-04: "give me a more noticiable notif when the fan stops working"): one event
   // when the fan reads 0% over 60 °C for 10 readings in a row, one when it reads over 0% for 10 in a row; a restart or a
-  // sleep neither repeats nor loses one. Readings 3 s apart; `feed` gives the events of a run of readings.
+  // sleep neither repeats nor loses one. Readings 3 s apart unless a reading says gapMs; `feed` gives the events of a run of readings.
   const { fanWatch } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
   const feed = (latch, readings, start = 1_000_000) => {
     const events = [];
@@ -245,7 +245,9 @@ const put = (path, content) => {
   ok('fan: 0% on a cool card (55 °C, a fan resting by design) is never a stop', feed(null, times(40, { temp: 55, fan: 0 })).events.length === 0);
   ok('fan: one reading of the fan turning among the zeros starts the count again', feed(null, [...times(9, dead), turning, ...times(9, dead)]).events.length === 0 && feed(null, [...times(9, dead), turning, ...times(10, dead)]).events.length === 1);
   ok('fan: a card that cannot be read starts the count again and is never a stop', feed(null, [...times(9, dead), null, ...times(9, dead)]).events.length === 0 && feed(null, times(40, null)).events.length === 0);
-  ok('fan: a sleep between readings (a gap over 9 s) starts the count again', feed(null, [...times(5, dead), { ...dead, gapMs: 600_000 }, ...times(4, dead)]).events.length === 0 && feed(null, [...times(5, dead), { ...dead, gapMs: 600_000 }, ...times(9, dead)]).events.length === 1);
+  ok('fan: slow readings (8 s and 40 s apart, a tick waiting on Ollama or Steam) still count to a stop', feed(null, times(10, { ...dead, gapMs: 8000 })).events.length === 1 && feed(null, times(10, { ...dead, gapMs: 40_000 })).events.length === 1);
+  ok('fan: once counting, a dead fan keeps counting while the heat pause cools the card under 60 °C', feed(null, [...times(3, dead), ...times(7, { temp: 55, fan: 0 })]).events.length === 1 && feed(null, [...times(7, { temp: 55, fan: 0 }), ...times(3, dead)]).events.length === 0);
+  ok('fan: a sleep between readings (a gap over 60 s) starts the count again',feed(null, [...times(5, dead), { ...dead, gapMs: 600_000 }, ...times(4, dead)]).events.length === 0 && feed(null, [...times(5, dead), { ...dead, gapMs: 600_000 }, ...times(9, dead)]).events.length === 1);
   const fanKept = JSON.parse(JSON.stringify(ten.latch));
   const restarted = feed({ state: fanKept.state, since: fanKept.since }, [...times(20, dead), ...times(10, turning)], ten.t + 60_000);
   ok('fan: after a restart that kept the stop, no second stop; the fan coming back still says so', restarted.events.length === 1 && restarted.events[0].kind === 'fan-back' && restarted.events[0].since === ten.events[0].at, JSON.stringify(restarted.events));
