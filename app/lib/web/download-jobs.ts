@@ -88,7 +88,8 @@ export function makeJobDesk(options: JobDeskOptions) {
     }
   };
   const removeFilesOf = (id: string) => {
-    for (const name of filesOf(id)) rmSync(join(dir, name), { force: true });
+    // Every join over the tools' folder carries the tracer hint (R1204-17; why: download-tools.ts).
+    for (const name of filesOf(id)) rmSync(join(/* turbopackIgnore: true */ dir, name), { force: true });
   };
 
   /** Forgets jobs finished more than 30 minutes ago and deletes anything in the folder that old no working job owns. */
@@ -110,7 +111,7 @@ export function makeJobDesk(options: JobDeskOptions) {
       const owner = jobs.get(name.split('.')[0]);
       if (owner !== undefined) continue;
       try {
-        if (at - statSync(join(dir, name)).mtimeMs > keepMs) rmSync(join(dir, name), { force: true, recursive: true });
+        if (at - statSync(join(/* turbopackIgnore: true */ dir, name)).mtimeMs > keepMs) rmSync(join(/* turbopackIgnore: true */ dir, name), { force: true, recursive: true });
       } catch {
         // Gone already, or in use: the next sweep tries again.
       }
@@ -122,7 +123,7 @@ export function makeJobDesk(options: JobDeskOptions) {
     try {
       for (const name of readdirSync(dir)) {
         try {
-          total += statSync(join(dir, name)).size;
+          total += statSync(join(/* turbopackIgnore: true */ dir, name)).size;
         } catch {
           // Gone while counting.
         }
@@ -136,7 +137,7 @@ export function makeJobDesk(options: JobDeskOptions) {
   async function work(job: Job): Promise<void> {
     let outcome: RunOutcome;
     try {
-      outcome = await run({ id: job.id, request: job.request, outBase: join(dir, job.id) }, (step) => {
+      outcome = await run({ id: job.id, request: job.request, outBase: join(/* turbopackIgnore: true */ dir, job.id) }, (step) => {
         if ('percent' in step) {
           job.percent = step.percent;
           job.stage = null;
@@ -160,7 +161,7 @@ export function makeJobDesk(options: JobDeskOptions) {
       removeFilesOf(job.id);
       return;
     }
-    job.file = join(dir, made);
+    job.file = join(/* turbopackIgnore: true */ dir, made);
     job.extension = (made.split('.').pop() ?? 'bin').toLowerCase();
     job.size = statSync(job.file).size;
     job.state = 'ready';

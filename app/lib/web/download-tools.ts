@@ -16,10 +16,13 @@ export const TOOLS_ROOT = 'C:\\DEBASER-TOOLS';
 
 export function toolPaths(env: Record<string, string | undefined> = process.env): ToolPaths {
   const root = env.DEBASER_TOOLS || TOOLS_ROOT;
+  // Each join carries the hint that keeps the build's file tracer off it (R1204-17; the upload routes' 2026-10-21 fix,
+  // Temp/check-build-trace.cjs). Unhinted, a path made from a value the build can't know is read as a pattern over the
+  // project folder, so a scratch file under Temp/ lands in the routes' file lists, and one held locked crashes builds.
   return {
-    ytdlp: env.YTDLP_PATH || join(root, 'yt-dlp', 'yt-dlp.exe'),
-    ffmpeg: env.FFMPEG_PATH || join(root, 'ffmpeg', 'bin', 'ffmpeg.exe'),
-    tmp: join(root, 'tmp'),
+    ytdlp: env.YTDLP_PATH || join(/* turbopackIgnore: true */ root, 'yt-dlp', 'yt-dlp.exe'),
+    ffmpeg: env.FFMPEG_PATH || join(/* turbopackIgnore: true */ root, 'ffmpeg', 'bin', 'ffmpeg.exe'),
+    tmp: join(/* turbopackIgnore: true */ root, 'tmp'),
   };
 }
 
