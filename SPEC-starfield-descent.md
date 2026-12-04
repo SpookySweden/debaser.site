@@ -104,6 +104,11 @@ Earlier, same day: drawing rule "Lights and trails only (Recommended)"; start "S
 - At most **4 ms more a frame** than today at 1366x768 (his number). Measure today's frame on that size at the start of
   push 3 and hold every later push to it, on one machine, labelled (SERVER or PC). A screen-filling planet is every cell, so
   close-in drawing can't rely on "skip tiny things"; a body over a quarter of the screen already ripples by its seam alone.
+- **Taken 2026-12-04, 14:07-14:09Z, ALONE on SERVER (i5-8500 x6, node 24; heavy-step --alone, nothing in the second lane),
+  live code bef9a742**: a step and a picture of the engine (what the background thread runs each frame) at 456x256 dots
+  (1366x768 at the default 3 px grid), median of 3 rounds of 600 frames: OPEN SKY 5.30 ms (95% within 7.53), RUSH 6.45
+  (8.10), A SYSTEM VISITED (NEAREST) 3.05 (4.06), A PLANET AT SKYLINE (FOLLOW, zoomed in) 5.39 (7.35). Ceilings for every
+  later push, the same measure on SERVER: 9.30 / 10.45 / 7.05 / 9.39 ms.
 
 ## Rules that hold
 - Art: "Lights and trails only". Planets, weather, terrain and climate are simulation (art.md: "A simulated background isn't
