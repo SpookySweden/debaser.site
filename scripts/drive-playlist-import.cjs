@@ -231,7 +231,7 @@ async function run(browser) {
   assert.equal(await sectionOf(page, 'Nowhere Song').getAttribute('data-import-included'), 'no', 'the skip kept');
   // A change and the window closed at once, inside the half second the draft waits before it is kept.
   await sectionOf(page, 'Early Light').locator(`[data-import-match="${id('earlyLgt', 2)}"] [data-import-pick]`).click();
-  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST' }).click();
+  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST', exact: true }).click();
   await sleep(1200);
   await profile(page);
   await page.locator('[data-playlists-import]').click();
