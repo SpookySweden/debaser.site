@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { getMusicRepository } from '../lib/audio/repository';
 import {
   addSong,
+  draftFromPage,
   draftFromPlaylist,
   draftFromRead,
   draftFromVideos,
@@ -19,7 +20,7 @@ import {
   withWaiting,
   type ImportDraft,
 } from '../lib/playlists/import-draft';
-import { askByHand, askMatches, dropDraft, keepDraft, loadDraft, readYouTubePlaylist } from '../lib/playlists/import-client';
+import { askByHand, askMatches, dropDraft, keepDraft, loadDraft, readPagePlaylist, readYouTubePlaylist } from '../lib/playlists/import-client';
 import { MAX_IMPORT_SONGS, readImport, songFromLine } from '../lib/playlists/import-parse';
 import { progressWords } from '../lib/playlists/import-view';
 import type { MatchCandidate } from '../lib/playlists/match';
@@ -328,6 +329,11 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
         {progressWords(counts)}
         {leftOut > 0 ? ` · ${leftOut} LEFT OUT` : ''}
       </p>
+      {draft.note !== undefined ? (
+        <p className="px-1 text-label text-ink" data-import-note>
+          {draft.note}
+        </p>
+      ) : null}
       {notice !== null ? (
         <p className="px-1 text-label font-bold text-ink" role="status" data-import-saved>
           {notice}
@@ -371,6 +377,13 @@ function ImportFrom({ userId, notice, onRead }: { userId: string; notice: string
       if ('words' in answer) return setSaid(answer.words);
       return onRead(draftFromVideos(answer.name, answer.videos, userId));
     }
+    if (what.kind === 'page') {
+      setReading(true);
+      const answer = await readPagePlaylist(what.link, userId);
+      setReading(false);
+      if ('words' in answer) return setSaid(answer.words);
+      return onRead(draftFromPage(answer.read, answer.info, userId));
+    }
     if (what.read.songs.length === 0) return setSaid('NO SONGS FOUND IN THAT. ONE SONG A LINE, LIKE: ARTIST - TITLE.');
     onRead(draftFromRead(what.read, userId));
   }
@@ -388,7 +401,7 @@ function ImportFrom({ userId, notice, onRead }: { userId: string; notice: string
           className={`${FIELD} min-h-40`}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder={'https://www.youtube.com/playlist?list=...\n\nor\n\nQueen - Bohemian Rhapsody\nDaft Punk - Get Lucky'}
+          placeholder={'https://open.spotify.com/playlist/...\nhttps://music.apple.com/.../playlist/...\nhttps://www.youtube.com/playlist?list=...\n\nor\n\nQueen - Bohemian Rhapsody\nDaft Punk - Get Lucky'}
           spellCheck={false}
           data-import-text
         />
@@ -419,8 +432,8 @@ function ImportFrom({ userId, notice, onRead }: { userId: string; notice: string
           {said}
         </p>
       ) : null}
-      <p className="text-label text-ink">
-        YOUTUBE AND YOUTUBE MUSIC PLAYLIST LINKS ARE READ HERE. FROM SPOTIFY, A CSV FROM EXPORTIFY WORKS TODAY; SPOTIFY AND APPLE MUSIC LINKS COME LATER.
+      <p className="text-label text-ink" data-import-links-said>
+        SPOTIFY, APPLE MUSIC, YOUTUBE AND YOUTUBE MUSIC PLAYLIST (OR ALBUM) LINKS ARE READ HERE, IF THE LIST IS PUBLIC. SPOTIFY AND APPLE MUSIC ARE READ FROM THEIR OWN WEB PAGES, WHICH THEY CAN CHANGE WITHOUT WARNING; IF ONE STOPS READING, PASTE THE SONGS (ONE A LINE) OR UPLOAD A CSV: THAT ALWAYS WORKS.
       </p>
     </div>
   );

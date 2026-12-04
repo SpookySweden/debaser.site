@@ -29,6 +29,10 @@
  *   j. IMPORT 2: a song only the site's own shelf has is matched by it (DEBASER); another shows a YOUTUBE MUSIC line with
  *      its album and an INTERNET ARCHIVE line; each file PLAYs in the floating player (from the site's own address, answered
  *      here); SAVE keeps both by track id with a song link; RE-PICK opens them picked.
+ *   k. build 6: FROM names the links it reads, the risk once and the paste way; an Apple Music list that can't be read
+ *      says so with the paste way and stays at FROM; a Spotify link is sent to `/api/playlists/read` (answered here) as
+ *      its parts only, with the reader's sign-in: the list's name, its songs in order, the partial note (kept through a
+ *      reload), each song looked for with its artists and album.
  * Screenshots in Temp/browse/playlist-import/.
  */
 const assert = require('node:assert/strict');
@@ -145,6 +149,8 @@ const SLOW_MS = 6000;
 /** A batch holding "Stuck Song" is never answered while the window waits (its 30 s), then cut. */
 const STUCK_MS = 60000;
 const matchAsks = [];
+const readAsks = [];
+const PAGE_GONE = 'THAT PAGE COULD NOT BE READ (IT MAY BE PRIVATE, GONE, OR THE PLATFORM CHANGED IT). PASTE THE SONGS INSTEAD (ONE A LINE: ARTIST - TITLE), OR UPLOAD A CSV (EXPORTIFY MAKES ONE FROM A SPOTIFY PLAYLIST).';
 
 let offSite = 0;
 async function open(browser, viewport = { width: 1440, height: 900 }) {
@@ -157,6 +163,19 @@ async function open(browser, viewport = { width: 1440, height: 900 }) {
   await context.route((url) => ['localhost', '127.0.0.1'].includes(url.hostname) && (url.pathname.startsWith('/api/web/audio/') || url.pathname.startsWith('/drive-audio/')), (route) => {
     fileAsks.push(new URL(route.request().url()).pathname);
     return route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() });
+  });
+  // Build 6: the page-reading route, answered here (the reading itself is proved by check-playlist-import's fixtures).
+  await context.route('**/api/playlists/read', async (route) => {
+    const request = route.request();
+    const body = JSON.parse(request.postData() ?? '{}');
+    readAsks.push({ who: request.headers()['x-debaser-mock-user'] ?? null, body });
+    if (String(body.link).includes('pl.gone')) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: PAGE_GONE }) });
+    const songs = [
+      { title: 'Lantern Walk', artists: ['Harbour Band'], durationSeconds: 201 },
+      { title: 'Tide Clock', artists: ['Quiet Room', 'Guest Singer'], album: 'Shore Lines', durationSeconds: 188, explicit: false },
+      { title: 'Salt Air', artists: ['Pier Choir'], durationSeconds: 240 },
+    ];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Harbour Mix', songs, dropped: 0, cut: false, platform: 'spotify', partial: true }) });
   });
   // The match route, answered here (registered last, so it is asked first).
   await context.route('**/api/playlists/match', async (route) => {
@@ -413,6 +432,40 @@ async function run(browser) {
   assert.equal(await sectionOf(p2, 'Old Tune').locator('[data-import-match="ia:oldtunes:2"]').getAttribute('data-import-picked'), 'yes', 'RE-PICK: the Archive file picked');
   pass('IMPORT 2: SAVE keeps the site song and the Archive file by their track ids with song links, and RE-PICK opens them picked');
   await fresh.context.close();
+
+  // k. build 6: a Spotify link read by the server; an Apple Music link that can't be read says the paste way.
+  const linked = await open(browser);
+  const p3 = linked.page;
+  await profile(p3);
+  await p3.locator('[data-playlists-import]').click();
+  const w3 = p3.locator('[data-dock-window="playlist-import"]');
+  await w3.locator('[data-import-from]').waitFor({ timeout: 20000 });
+  assert.match((await w3.locator('[data-import-links-said]').textContent()) ?? '', /SPOTIFY, APPLE MUSIC, YOUTUBE.*CAN CHANGE WITHOUT WARNING.*PASTE THE SONGS/, 'FROM names the links read, the risk once, and the paste way');
+  await w3.locator('[data-import-text]').fill('https://music.apple.com/us/playlist/gone-list/pl.gone00000000');
+  await w3.locator('[data-import-read]').click();
+  await w3.locator('[data-import-said]').waitFor({ timeout: 10000 });
+  assert.equal(((await w3.locator('[data-import-said]').textContent()) ?? '').trim(), PAGE_GONE, 'a list that cannot be read says so, with the paste way');
+  assert.equal(await w3.locator('[data-import-draft]').count(), 0, 'and stays at FROM');
+  const asksBefore = matchAsks.length;
+  await w3.locator('[data-import-text]').fill('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=0123456789abcdef');
+  await w3.locator('[data-import-read]').click();
+  await w3.locator('[data-import-draft]').waitFor({ timeout: 10000 });
+  await p3.waitForFunction(() => document.querySelectorAll('[data-import-section]').length === 3 && document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0, null, { timeout: 20000 });
+  assert.deepEqual(readAsks.map((ask) => [ask.who, ask.body.link]), [[OWNER.id, 'https://music.apple.com/us/playlist/pl.gone00000000'], [OWNER.id, 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M']], `the read route was asked with the reader's sign-in and only the link's parts (${JSON.stringify(readAsks)})`);
+  assert.deepEqual(await sectionTitles(p3), ['Lantern Walk', 'Tide Clock', 'Salt Air'], 'one section a song from the page, in order');
+  assert.equal(await w3.locator('[data-import-name]').inputValue(), 'Harbour Mix', "the list's name");
+  assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /SPOTIFY'S PAGE SHOWED ONLY THE FIRST 3 SONGS/, 'the note says the page held only part of the list');
+  const sent = matchAsks.slice(asksBefore).flatMap((ask) => ask.body.songs ?? []);
+  assert.deepEqual(sent.map((song) => [song.title, song.artists.join('|'), song.album ?? '']), [['Lantern Walk', 'Harbour Band', ''], ['Tide Clock', 'Quiet Room|Guest Singer', 'Shore Lines'], ['Salt Air', 'Pier Choir', '']], 'and each song is looked for with its artists and album');
+  await p3.screenshot({ path: join(SHOTS, 'spotify-link-1440.png') });
+  pass('build 6: a pasted Spotify link is read by the server (only its parts sent, the reader signed in): its name, songs in order, the partial note, matched as any list; an Apple Music list that cannot be read says so, with the paste way');
+  await sleep(1200);
+  await profile(p3);
+  await p3.locator('[data-playlists-import]').click();
+  await w3.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /FIRST 3 SONGS/, 'the note after a reload');
+  pass('the partial note is kept with the draft through a reload');
+  await linked.context.close();
 
   // i. phone width.
   const phone = await open(browser, { width: 390, height: 844 });

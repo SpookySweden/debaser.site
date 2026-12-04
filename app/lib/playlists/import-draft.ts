@@ -37,6 +37,8 @@ export type ImportDraft = {
   playlistId?: string;
   /** That playlist's items that were not imported (songs added by hand, other links): kept as they are, after the rest. */
   others?: PlaylistItem[];
+  /** What the window says above the songs about how the list was read (a page that held only part of it, say). */
+  note?: string;
 };
 
 let counter = 0;
@@ -54,6 +56,31 @@ function section(song: SourceSong, matches: ScoredMatch[] = []): DraftSection {
 /** A fresh draft from what was pasted or uploaded: every section waiting for its matches. */
 export function draftFromRead(read: ImportRead, ownerId: string): ImportDraft {
   return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(read.name) || 'IMPORTED PLAYLIST', sections: read.songs.map((song) => section(song)) };
+}
+
+/** How a Spotify or Apple Music page was read, as the server's `/api/playlists/read` says it. */
+export type PageReadInfo = { platform: 'spotify' | 'apple'; partial?: boolean; total?: number; thin?: boolean };
+
+const PLATFORM_NAME = { spotify: 'SPOTIFY', apple: 'APPLE MUSIC' } as const;
+
+/** The note a page's read leaves above the songs; null when it read the whole list with artists. */
+export function pageNote(read: ImportRead, info: PageReadInfo): string | null {
+  const name = PLATFORM_NAME[info.platform];
+  const notes: string[] = [];
+  if (info.partial) {
+    const held = read.songs.length + read.dropped;
+    const of = info.total !== undefined ? ` OF ITS ${info.total}` : '';
+    notes.push(`${name}'S PAGE SHOWED ONLY THE FIRST ${held}${of} SONGS: THESE ARE THEM. ADD THE REST BELOW, OR UPLOAD A CSV (EXPORTIFY MAKES ONE).`);
+  }
+  if (info.thin) notes.push(`${name}'S PAGE GAVE THE TITLES BUT NOT THE ARTISTS THIS TIME: THE MATCHES MAY BE LOOSER, SO CHECK EACH PICK.`);
+  return notes.length > 0 ? notes.join(' ') : null;
+}
+
+/** A fresh draft from a Spotify or Apple Music page: as `draftFromRead`, with the page's note when it has one. */
+export function draftFromPage(read: ImportRead, info: PageReadInfo, ownerId: string): ImportDraft {
+  const draft = draftFromRead(read, ownerId);
+  const note = pageNote(read, info);
+  return note === null ? draft : { ...draft, note };
 }
 
 /**
@@ -286,5 +313,5 @@ export function readDraft(value: unknown, ownerId: string): ImportDraft | null {
     sections.push({ key: r.key, song, state, matches, picked, included: r.included !== false });
   }
   const others = (Array.isArray(d.others) ? d.others : []).filter((item): item is PlaylistItem => !!item && typeof item === 'object' && isText((item as PlaylistItem).trackId) && isText((item as PlaylistItem).addedAt));
-  return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(d.name), sections, ...(isText(d.playlistId) ? { playlistId: d.playlistId } : {}), ...(others.length > 0 ? { others } : {}) };
+  return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(d.name), sections, ...(isText(d.playlistId) ? { playlistId: d.playlistId } : {}), ...(others.length > 0 ? { others } : {}), ...(isText(d.note) ? { note: d.note.slice(0, 400) } : {}) };
 }

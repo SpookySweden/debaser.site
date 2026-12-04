@@ -3,8 +3,8 @@ import { youtubeId } from '../watch/links';
 import { readSeriesAnswer } from '../watch/series';
 import { webReaderHeaders } from '../web/web-session';
 import { dropKept, keptAccountOf, readKept, writeKept } from '../kept/kept';
-import { songFromVideoTitle } from './import-parse';
-import { IMPORT_DRAFT_VERSION, readDraft, type ImportDraft } from './import-draft';
+import { PASTE_INSTEAD, importRead, songFromVideoTitle, type ImportRead, type PageLink } from './import-parse';
+import { IMPORT_DRAFT_VERSION, readDraft, type ImportDraft, type PageReadInfo } from './import-draft';
 import type { ScoredMatch, SourceSong } from './match';
 
 /**
@@ -81,7 +81,39 @@ export async function askByHand(words: string, song: SourceSong, userId: string)
   }
 }
 
-export type PlaylistVideos = { name: string; videos: { song: SourceSong; id: string; title: string; seconds: number | null }[]; partial: boolean };
+export type PageAnswer = { read: ImportRead; info: PageReadInfo } | { words: string };
+
+/** The platforms' pages can be slow (Apple's is about 700 KB); SERVER gives up on one after 12 s. */
+const PAGE_TIMEOUT_MS = 25_000;
+
+/**
+ * A Spotify or Apple Music playlist or album, read by SERVER from the platform's public page (`/api/playlists/read`).
+ * Only the link's checked parts are sent. A refusal's words always end with the way that always works (paste the songs).
+ */
+export async function readPagePlaylist(link: PageLink, userId: string): Promise<PageAnswer> {
+  const address = link.platform === 'spotify' ? `spotify:${link.what}:${link.id}` : `https://music.apple.com/${link.storefront}/${link.what}/${link.id}`;
+  try {
+    const response = await fetch('/api/playlists/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await memberHeaders(userId)) },
+      body: JSON.stringify({ link: address }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+    });
+    const body = (await response.json().catch(() => null)) as (Partial<ImportRead> & Partial<PageReadInfo> & { error?: string }) | null;
+    if (!response.ok || body === null || !Array.isArray(body.songs)) return { words: body?.error ?? `THAT LIST COULD NOT BE READ. ${PASTE_INSTEAD}` };
+    const songs = body.songs.flatMap((one: SourceSong) => (one && typeof one === 'object' && typeof one.title === 'string' && one.title.trim() && Array.isArray(one.artists) ? [one] : []));
+    if (songs.length === 0) return { words: `THAT LIST HAS NO SONGS THIS CAN READ. ${PASTE_INSTEAD}` };
+    return {
+      read: importRead(typeof body.name === 'string' ? body.name : '', songs, typeof body.dropped === 'number' ? body.dropped : 0),
+      info: { platform: link.platform, ...(body.partial === true ? { partial: true } : {}), ...(typeof body.total === 'number' ? { total: body.total } : {}), ...(body.thin === true ? { thin: true } : {}) },
+    };
+  } catch (failure) {
+    return { words: `${wordsFor(failure)} ${PASTE_INSTEAD}` };
+  }
+}
+
+export type PlaylistVideos ={ name: string; videos: { song: SourceSong; id: string; title: string; seconds: number | null }[]; partial: boolean };
 
 /** A YouTube or YouTube Music playlist's videos, through the series route MEDIA's stream rooms use. */
 export async function readYouTubePlaylist(list: string): Promise<PlaylistVideos | { words: string }> {

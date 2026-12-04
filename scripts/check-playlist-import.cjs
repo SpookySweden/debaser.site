@@ -1,12 +1,12 @@
 /*
  * Importing a playlist (SPEC-downloads-playlists.md part 3, build order 4, IMPORT 1; Luke, 2026-12-01: "import
  * playlists from other platforms, if its something like spotify use a pristine alogrithm to find the alternatives").
- *   npx tsc app/lib/playlists/import-parse.ts app/lib/playlists/match.ts app/lib/playlists/import-draft.ts app/lib/playlists/match-route.ts app/lib/playlists/source-debaser.ts --outDir Temp/out-playlist-import --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
+ *   npx tsc app/lib/playlists/import-parse.ts app/lib/playlists/match.ts app/lib/playlists/import-draft.ts app/lib/playlists/match-route.ts app/lib/playlists/source-debaser.ts app/lib/playlists/read-pages.ts app/lib/playlists/read-route.ts --outDir Temp/out-playlist-import --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
  *
  * - reading: pasted "Artist - Title" lines (numbered, timed, en dash, "Title by Artist", tabs, featured artists), an
  *   .m3u, an Exportify CSV (quotes, commas and newlines inside fields, Duration (ms), Explicit; Popularity never read),
- *   a semicolon table, a file with no title column refused, the 500 cap, a YouTube playlist link, a Spotify link told to
- *   wait, another link refused
+ *   a semicolon table, a file with no title column refused, the 500 cap, a YouTube playlist link, a Spotify or Apple Music link sent to
+ *   the server, another link refused
  * - the matcher (spotDL's scoring, MIT): the official audio first with its reasons; a remaster, a live version, a cover,
  *   karaoke, the same title by another artist, the wrong length and a title with no word in common left out or ranked
  *   below; "Remastered" in the song's own name not held against it; a featured artist; a pasted line with no artist;
@@ -22,6 +22,12 @@
  *   browser and ranked with the rest; all sources asked at once, YouTube Music winning a video both found, a slow source
  *   left behind at its deadline, a song failed when nothing usable came back while a source failed (NOTHING FOUND only when all answered); an Archive or site pick saved by its track
  *   id with a song link, re-opened and kept; a stored draft's file match checked
+ * - build 6, a Spotify or Apple Music link read by SERVER from the public page: links read as their checked parts (song
+ *   links, short links, look-alike hosts and path tricks refused); the Spotify embed's and Apple page's songs read from
+ *   fixtures cut from the real pages (artists, album, length, explicit; Apple's popularity mark never read); 100 Spotify
+ *   songs and an Apple list longer than its page marked partial; Apple's schema block read as THIN; a page of another
+ *   shape reads nothing; the route: signed out refused, the address built from the parts, a redirect off the host never
+ *   followed, a list kept 10 minutes, private / changed / unreachable each said with the paste way, the rate limit
  */
 const { join } = require('node:path');
 
@@ -34,6 +40,9 @@ const sources = require(join(OUT, 'match-sources.js'));
 const ytMusic = require(join(OUT, 'source-youtube-music.js'));
 const archive = require(join(OUT, 'source-archive.js'));
 const site = require(join(OUT, 'source-debaser.js'));
+const pages = require(join(OUT, 'read-pages.js'));
+const readRoute = require(join(OUT, 'read-route.js'));
+const { readFileSync } = require('node:fs');
 const YTM_FIXTURE = require(join(__dirname, 'fixtures', 'playlists', 'ytmusic-search-radiohead-weird-fishes.json'));
 
 // Failing until the last line says otherwise (an early end is a failure, never a silent pass).
@@ -121,8 +130,19 @@ const same = (actual, expected, message) => ok(JSON.stringify(actual) === JSON.s
 {
   same(parse.readImport('https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG'), { kind: 'youtube', list: 'PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG' }, 'a YouTube playlist link');
   same(parse.readImport('https://music.youtube.com/playlist?list=OLAK5uy_kXyz1234567890abc').kind, 'youtube', 'a YouTube Music playlist link');
-  const spotify = parse.readImport('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M');
-  ok(spotify.kind === 'refused' && /EXPORTIFY/.test(spotify.words), 'a Spotify link: told to wait, pointed at a CSV');
+  same(parse.readImport('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc123'), { kind: 'page', link: { platform: 'spotify', what: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M' } }, 'a Spotify playlist link is read by the server (its parts only)');
+  same(parse.pageLinkOf('https://open.spotify.com/intl-de/album/4m2880jivSbbyEGAKfITCa'), { platform: 'spotify', what: 'album', id: '4m2880jivSbbyEGAKfITCa' }, 'a Spotify album link with a country part');
+  same(parse.pageLinkOf('https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M'), { platform: 'spotify', what: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M' }, 'a Spotify embed link');
+  same(parse.pageLinkOf('spotify:playlist:37i9dQZF1DXcBWIGoYBM5M'), { platform: 'spotify', what: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M' }, 'a spotify: address');
+  same(parse.pageLinkOf('https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb'), { platform: 'apple', what: 'playlist', id: 'pl.f4d106fed2bd41149aaacabb233eb5eb', storefront: 'us' }, 'an Apple Music playlist link');
+  same(parse.pageLinkOf('https://music.apple.com/GB/album/in-rainbows/1109714933'), { platform: 'apple', what: 'album', id: '1109714933', storefront: 'gb' }, 'an Apple Music album link');
+  for (const bad of ['https://open.spotify.com/track/3sK8wGT43QFpWrvNQsrQya', 'https://open.spotify.com/playlist/short', 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M/../../x', 'https://music.apple.com/us/playlist/x/notanid', 'https://music.apple.com/../playlist/pl.f4d106fed2bd41149aaacabb233eb5eb', 'https://music.apple.com.evil.example/us/playlist/x/pl.f4d106fed2bd41149aaacabb233eb5eb', 'spotify:track:3sK8wGT43QFpWrvNQsrQya']) {
+    same(parse.pageLinkOf(bad), null, `not a list link: ${bad}`);
+  }
+  const track = parse.readImport('https://open.spotify.com/track/3sK8wGT43QFpWrvNQsrQya');
+  ok(track.kind === 'refused' && track.words.endsWith(parse.PASTE_INSTEAD), 'a Spotify song link: refused, with the paste way');
+  const short = parse.readImport('https://spotify.link/AbCdEf');
+  ok(short.kind === 'refused' && /SHORT SPOTIFY LINK/.test(short.words), 'a short Spotify link: told to open it for the full address');
   same(parse.readImport('https://example.org/list').kind, 'refused', 'another link refused');
   same(parse.readImport('   ').kind, 'refused', 'nothing pasted');
   same(parse.readImport('Queen - Bohemian Rhapsody').kind, 'songs', 'a line is songs');
@@ -464,7 +484,104 @@ async function routeChecks() {
   same(fetched[0].id, 'LUjGtyYEi90', 'and read');
 }
 
-Promise.all([archiveChecks(), routeChecks()]).then(() => {
+// ---- build 6: a Spotify or Apple Music page, read by SERVER (fixtures cut from the real pages, 2026-12-04)
+async function pageChecks() {
+  const SPOTIFY_PAGE = readFileSync(join(__dirname, 'fixtures', 'playlists', 'spotify-embed-playlist.html'), 'utf8');
+  const APPLE_PAGE = readFileSync(join(__dirname, 'fixtures', 'playlists', 'apple-music-playlist.html'), 'utf8');
+
+  const s = pages.parseSpotifyEmbed(SPOTIFY_PAGE);
+  same(s.read.name, 'Today’s Top Hits', 'Spotify: the list’s name');
+  same(s.read.songs[0], { title: 'DtMF', artists: ['Bad Bunny'], durationSeconds: 237, explicit: true }, 'Spotify: a song with its artist, length and explicit mark');
+  same(s.read.songs[1].artists, ['Justice', 'Tame Impala', 'SZA', 'Grand Theft Auto VI', 'King Gizzard & The Lizard Wizard'], 'Spotify: several artists split on ", ", an artist’s own "&" kept');
+  ok(s.partial === undefined, 'a 3-song list is whole');
+  const data = JSON.parse(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(SPOTIFY_PAGE)[1]);
+  const list = data.props.pageProps.state.data.entity.trackList;
+  data.props.pageProps.state.data.entity.trackList = Array.from({ length: 100 }, (_, i) => ({ ...list[i % 3] }));
+  const hundred = pages.parseSpotifyEmbed(SPOTIFY_PAGE.replace(/(<script id="__NEXT_DATA__"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => `${a}${JSON.stringify(data)}${b}`));
+  ok(hundred.partial === true && hundred.read.songs.length === 100, 'Spotify: 100 songs (the embed’s cap) is marked partial');
+  ok(/FIRST 100 SONGS/.test(draftLib.pageNote(hundred.read, { platform: 'spotify', partial: true })), 'and the window’s note says only the first 100 were read');
+  data.props.pageProps.state.data.entity.trackList = [{ title: '', subtitle: 'X' }, list[0]];
+  same(pages.parseSpotifyEmbed(SPOTIFY_PAGE.replace(/(<script id="__NEXT_DATA__"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => `${a}${JSON.stringify(data)}${b}`)).read.dropped, 1, 'Spotify: a song with no title is left out and counted');
+  same(pages.parseSpotifyEmbed('<html><script id="__NEXT_DATA__">{"props":{}}</script></html>'), null, 'Spotify: a page of another shape reads nothing (never a made-up list)');
+  same(pages.parseSpotifyEmbed('<html>no data</html>'), null, 'Spotify: a page with no data reads nothing');
+
+  const a = pages.parseApplePage(APPLE_PAGE);
+  same(a.read.name, 'Today’s Hits', 'Apple: the list’s name');
+  same(a.read.songs[0], { title: 'BbY WOW', artists: ['KAROL G', 'Judeline', 'rusowsky'], album: 'NO ME ARREPIENTO DE SENTIR TANTO', durationSeconds: 226, explicit: false }, 'Apple: a song with each artist from its links, the album, length and explicit mark');
+  ok(!('popularity' in a.read.songs[0]) && !JSON.stringify(a).includes('Popularity'), 'Apple: the popularity mark is never read');
+  ok(a.thin === undefined && a.partial === undefined, 'Apple: whole, with artists');
+  const cut = pages.parseApplePage(APPLE_PAGE.replace('"trackCount":3', '"trackCount":250'));
+  ok(cut.partial === true && cut.total === 250, 'Apple: a list longer than the page holds is marked partial with its size');
+  ok(/FIRST 3 OF ITS 250 SONGS/.test(draftLib.pageNote(cut.read, cut)), 'and the note says how many of how many');
+  same(pages.parseApplePage(APPLE_PAGE.replace('"artistName":"KAROL G, Judeline & rusowsky"', '"artistName":"KAROL G and others"')).read.songs[0].artists, ['KAROL G', 'Judeline', 'rusowsky'], 'Apple: the artists come from their links before the joined line');
+  const noLinks = pages.parseApplePage(APPLE_PAGE.replace(/"subtitleLinks":\[[^\]]*\]/, '"subtitleLinks":[]'));
+  same(noLinks.read.songs[0].artists, ['KAROL G', 'Judeline', 'rusowsky'], 'Apple: with no artist links, the artist line is split');
+  const thin = pages.parseApplePage(APPLE_PAGE.replace('id="serialized-server-data"', 'id="gone"'));
+  same([thin.thin, thin.read.name, thin.read.songs[0]], [true, 'Today’s Hits', { title: 'BbY WOW', artists: [], durationSeconds: 225 }], 'Apple: when that shape is gone, the schema block still gives titles and lengths, marked THIN');
+  ok(/MATCHES MAY BE LOOSER/.test(draftLib.pageNote(thin.read, thin)), 'and the window says the matches may be looser');
+  same(pages.parseApplePage('<html></html>'), null, 'Apple: a page with neither reads nothing');
+  const drafted = draftLib.draftFromPage(thin.read, thin, 'test-a');
+  ok(drafted.sections.length === 3 && /LOOSER/.test(drafted.note), 'a page’s draft has a section a song, with the note');
+  ok(draftLib.readDraft(JSON.parse(JSON.stringify(drafted)), 'test-a').note === drafted.note, 'the note survives the draft kept in this browser');
+  ok(draftLib.draftFromPage(a.read, a, 'test-a').note === undefined, 'a whole list read with artists has no note');
+
+  same(pages.pageAddress({ platform: 'spotify', what: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M' }), 'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M', 'Spotify is read from its embed page');
+  same(pages.pageAddress({ platform: 'apple', what: 'album', id: '1109714933', storefront: 'gb' }), 'https://music.apple.com/gb/album/1109714933', 'Apple from its own page');
+
+  // The route.
+  const env = { NODE_ENV: 'test' };
+  const roomy = () => ({ allow: () => true });
+  const asked = [];
+  const fakePages = async (url) => {
+    asked.push(url);
+    if (url.includes('pl.gone0000000')) return new Response('gone', { status: 404 });
+    if (url.includes('pl.broken00000')) return new Response('<html>changed</html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+    if (url.includes('pl.slow00000000')) return Promise.reject(new TypeError('fetch failed'));
+    if (url.includes('/us/playlist/pl.f4d106fed2bd41149aaacabb233eb5eb')) return new Response('', { status: 301, headers: { Location: 'https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb' } });
+    if (url.includes('music.apple.com/us/playlist/todays-hits/')) return new Response(APPLE_PAGE, { status: 200, headers: { 'Content-Type': 'text/html' } });
+    if (url.startsWith('https://open.spotify.com/embed/')) return new Response(SPOTIFY_PAGE, { status: 200, headers: { 'Content-Type': 'text/html' } });
+    return new Response('?', { status: 500 });
+  };
+  const deps = (extra = {}) => ({ env, fetchImpl: fakePages, kept: new Map(), limits: { account: roomy(), server: roomy() }, ...extra });
+  const ask = (body, headers = { 'x-debaser-mock-user': 'test-a' }) =>
+    new Request('http://localhost/api/playlists/read', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+  const out = await readRoute.readPlaylistPage(ask({ link: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' }, {}), deps());
+  same([out.status, (await out.json()).error, asked.length], [401, routeLib.SIGN_IN_TO_IMPORT, 0], 'the read route: signed out refused, nothing fetched');
+  const prod = await readRoute.readPlaylistPage(ask({ link: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' }), deps({ env: { NODE_ENV: 'production' } }));
+  same(prod.status, 401, 'a production server without sign-in settings never takes the mock header');
+  const kept = deps();
+  const sp = await readRoute.readPlaylistPage(ask({ link: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=x' }), kept);
+  const spBody = await sp.json();
+  same([sp.status, spBody.platform, spBody.name, spBody.songs.length, sp.headers.get('cache-control')], [200, 'spotify', 'Today’s Top Hits', 3, 'no-store'], 'a Spotify link is read, not kept by any cache on the way');
+  same(asked.pop(), 'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M', 'from the address built from its parts (the ?si= part never sent on)');
+  await readRoute.readPlaylistPage(ask({ link: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M' }), kept);
+  same(asked.length, 0, 'the same list asked again is answered from memory: nobody asked');
+  const ap = await readRoute.readPlaylistPage(ask({ link: 'https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb' }), deps());
+  const apBody = await ap.json();
+  same([ap.status, apBody.platform, apBody.songs[0].artists, asked.length], [200, 'apple', ['KAROL G', 'Judeline', 'rusowsky'], 2], 'an Apple link is read, its redirect to the named page followed on the same host');
+  asked.length = 0;
+  const elsewhere = await readRoute.readPlaylistPage(ask({ link: 'https://music.apple.com/us/playlist/x/pl.f4d106fed2bd41149aaacabb233eb5eb' }), deps({ fetchImpl: async (url) => (asked.push(url), url.startsWith('https://evil.example/') ? new Response(APPLE_PAGE, { status: 200 }) : new Response('', { status: 302, headers: { Location: 'https://evil.example/' } })) }));
+  same([elsewhere.status, asked.some((url) => url.includes('evil.example'))], [502, false], 'a redirect off the platform’s host is never followed');
+  for (const [link, status, words, label] of [
+    ['https://example.org/playlist/37i9dQZF1DXcBWIGoYBM5M', 400, readRoute.NOT_A_LINK, 'another site'],
+    ['https://open.spotify.com/track/3sK8wGT43QFpWrvNQsrQya', 400, readRoute.NOT_A_LINK, 'a song link'],
+    ['https://music.apple.com/us/playlist/x/pl.gone0000000', 404, readRoute.PAGE_UNREAD, 'a private or gone list'],
+    ['https://music.apple.com/us/playlist/x/pl.broken00000', 422, readRoute.PAGE_UNREAD, 'a page that changed shape'],
+    ['https://music.apple.com/us/playlist/x/pl.slow00000000', 502, readRoute.PAGE_UNREACHED, 'a platform that does not answer'],
+  ]) {
+    const answer = await readRoute.readPlaylistPage(ask({ link }), deps());
+    const body = await answer.json();
+    same([answer.status, body.error], [status, words], `the read route: ${label}`);
+    ok(body.error.endsWith(parse.PASTE_INSTEAD), `${label}: the words end with the paste way`);
+  }
+  same((await readRoute.readPlaylistPage(ask({ link: 5 }), deps())).status, 400, 'a malformed ask is refused');
+  let calls = 0;
+  const limited = await readRoute.readPlaylistPage(ask({ link: 'spotify:album:4m2880jivSbbyEGAKfITCa' }), deps({ limits: { account: { allow: () => (calls += 1) < 1 }, server: roomy() } }));
+  same(limited.status, 429, 'the read route’s rate limit');
+}
+
+Promise.all([archiveChecks(), routeChecks(), pageChecks()]).then(() => {
 console.log(`PASS check-playlist-import: ${passed} checks`);
 process.exitCode = 0;
 }, (error) => fail(error && error.stack ? error.stack : String(error)));

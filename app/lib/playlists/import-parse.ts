@@ -6,7 +6,8 @@ import type { SourceSong } from './match';
  * What the IMPORT window was given, read (SPEC-downloads-playlists.md part 3, step 1): pasted lines ("Artist - Title",
  * one per line; also "Title by Artist", tab-separated columns, numbered lists and `.m3u` files), a CSV with a header row
  * (Exportify, TuneMyMusic, Soundiiz and the like; RFC 4180 quotes), or a YouTube / YouTube Music playlist link, which is
- * read by the series route (`/api/web/series?list=`). Pure and client-safe. Spotify and Apple Music links come in build 6.
+ * read by the series route (`/api/web/series?list=`), or a Spotify / Apple Music playlist or album link, which SERVER
+ * reads from the platform's public page (`/api/playlists/read`, build 6). Pure and client-safe.
  */
 
 /** The most songs one import takes; the rest are left off and the window says so. */
@@ -24,15 +25,58 @@ export type ImportRead = {
   cut: boolean;
 };
 
+/** A Spotify or Apple Music list the server can read from its public page: the parts it builds the address from. */
+export type PageLink =
+  | { platform: 'spotify'; what: 'playlist' | 'album'; id: string }
+  | { platform: 'apple'; what: 'playlist' | 'album'; id: string; storefront: string };
+
 export type ImportInput =
   | { kind: 'songs'; read: ImportRead }
   | { kind: 'youtube'; list: string }
+  | { kind: 'page'; link: PageLink }
   | { kind: 'refused'; words: string };
 
-const SPOTIFY_OR_APPLE = /^https?:\/\/(?:open\.spotify\.com|music\.apple\.com|spotify\.link)\//i;
+const SPOTIFY_OR_APPLE = /^https?:\/\/(?:open\.spotify\.com|music\.apple\.com|spotify\.link|spotify\.app\.link)\//i;
+
+/** Said wherever a Spotify or Apple Music page cannot be read: the way that always works. */
+export const PASTE_INSTEAD = 'PASTE THE SONGS INSTEAD (ONE A LINE: ARTIST - TITLE), OR UPLOAD A CSV (EXPORTIFY MAKES ONE FROM A SPOTIFY PLAYLIST).';
+
+const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
+const APPLE_PLAYLIST_ID = /^pl\.[A-Za-z0-9-]{8,64}$/;
+const APPLE_ALBUM_ID = /^\d{4,15}$/;
+
+/**
+ * A Spotify or Apple Music playlist or album link (or a `spotify:playlist:` address) as its parts, checked; null for
+ * anything else. Only these parts reach the server, which builds the page's address from them.
+ */
+export function pageLinkOf(text: string): PageLink | null {
+  const uri = /^spotify:(playlist|album):([A-Za-z0-9]{22})$/.exec(text);
+  if (uri) return { platform: 'spotify', what: uri[1] as 'playlist' | 'album', id: uri[2] };
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (url.hostname === 'open.spotify.com') {
+    const rest = parts.filter((part, index) => !(index === 0 && /^intl-[a-z]{2}(?:-[a-z]{2})?$/i.test(part)) && part !== 'embed');
+    if (rest.length === 2 && (rest[0] === 'playlist' || rest[0] === 'album') && SPOTIFY_ID.test(rest[1])) return { platform: 'spotify', what: rest[0] as 'playlist' | 'album', id: rest[1] };
+    return null;
+  }
+  if (url.hostname === 'music.apple.com' || url.hostname === 'embed.music.apple.com') {
+    const [storefront = '', what = '', ...tail] = parts;
+    if (!/^[a-z]{2}$/i.test(storefront) || (what !== 'playlist' && what !== 'album')) return null;
+    const id = tail[tail.length - 1] ?? '';
+    if (tail.length < 1 || tail.length > 2) return null;
+    if (what === 'playlist' ? APPLE_PLAYLIST_ID.test(id) : APPLE_ALBUM_ID.test(id)) return { platform: 'apple', what: what as 'playlist' | 'album', id, storefront: storefront.toLowerCase() };
+  }
+  return null;
+}
 
 /** A field as plain one-line text. */
-function clean(value: string): string {
+export function clean(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_FIELD).trim();
 }
 
@@ -129,10 +173,11 @@ export function readLines(text: string, name = ''): ImportRead {
     if (song) songs.push(song);
     else dropped += 1;
   }
-  return finish(listName, songs, dropped);
+  return importRead(listName, songs, dropped);
 }
 
-function finish(name: string, songs: SourceSong[], dropped: number): ImportRead {
+/** A list's name and songs as one read: the name tidied, the songs capped at `MAX_IMPORT_SONGS`. */
+export function importRead(name: string, songs: SourceSong[], dropped: number): ImportRead {
   return {
     name: (clean(name) || 'IMPORTED PLAYLIST').slice(0, MAX_PLAYLIST_NAME).trim(),
     songs: songs.slice(0, MAX_IMPORT_SONGS),
@@ -242,7 +287,7 @@ export function readTable(text: string, fileName = ''): ImportRead | { words: st
     songs.push(song);
   }
   const fromFile = fileName.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_]+/g, ' ');
-  return finish(listName || fromFile, songs, dropped);
+  return importRead(listName || fromFile, songs, dropped);
 }
 
 /** What was pasted or dropped, read. `fileName` is set for an uploaded file. */
@@ -256,8 +301,11 @@ export function readImport(text: string, fileName?: string): ImportInput {
     return 'words' in table ? { kind: 'refused', words: table.words } : { kind: 'songs', read: table };
   }
   const single = !/\s/.test(trimmed);
-  if (single && SPOTIFY_OR_APPLE.test(trimmed)) {
-    return { kind: 'refused', words: 'SPOTIFY AND APPLE MUSIC LINKS COME LATER. FOR NOW PASTE THE SONGS, OR UPLOAD A CSV (EXPORTIFY MAKES ONE FROM A SPOTIFY PLAYLIST).' };
+  if (single && (SPOTIFY_OR_APPLE.test(trimmed) || trimmed.startsWith('spotify:'))) {
+    const link = pageLinkOf(trimmed);
+    if (link !== null) return { kind: 'page', link };
+    if (/^https?:\/\/spotify\.(?:app\.)?link\//i.test(trimmed)) return { kind: 'refused', words: `THAT IS A SHORT SPOTIFY LINK: OPEN IT, THEN COPY THE FULL OPEN.SPOTIFY.COM/PLAYLIST/... ADDRESS. OR ${PASTE_INSTEAD}` };
+    return { kind: 'refused', words: `ONLY A SPOTIFY OR APPLE MUSIC PLAYLIST OR ALBUM LINK CAN BE READ. OR ${PASTE_INSTEAD}` };
   }
   if (single && /^https?:\/\//i.test(trimmed)) {
     const target = seriesTargetOf(trimmed);
