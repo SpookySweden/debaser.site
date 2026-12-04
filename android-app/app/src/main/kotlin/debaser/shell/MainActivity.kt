@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -14,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -466,6 +468,56 @@ class MainActivity : Activity(), Bridge.Host {
         themes.keep(this, id)
         TestLog.add("theme worn: $id")
     }
+
+    /**
+     * A file the page made (BRIDGE.md section 14): written to the phone's Downloads through Android's own downloads
+     * store (Android 10 and newer, no permission), off the main thread; hidden from other apps until it is whole, and
+     * removed if writing it fails. Android adds " (1)" to a name already there rather than overwrite it.
+     */
+    override fun saveFile(name: String, type: String, bytes: ByteArray, done: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            saveNotDone()
+            done(false)
+            return
+        }
+        Thread {
+            var why: String? = null
+            val resolver = contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, type)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val place = try {
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            } catch (e: RuntimeException) {
+                why = e.javaClass.simpleName
+                null
+            }
+            var saved = false
+            if (place != null) {
+                try {
+                    val out = resolver.openOutputStream(place) ?: throw java.io.IOException("no stream")
+                    out.use { it.write(bytes) }
+                    resolver.update(place, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                    saved = true
+                } catch (e: Exception) {
+                    why = e.javaClass.simpleName
+                    try { resolver.delete(place, null, null) } catch (_: RuntimeException) { }
+                }
+            } else if (why == null) {
+                why = "no place"
+            }
+            runOnUiThread {
+                TestLog.add(if (saved) "file saved: ${bytes.size} bytes" else "file not saved: $why")
+                say(if (saved) R.string.file_saved else R.string.file_not_saved)
+                done(saved)
+            }
+        }.start()
+    }
+
+    override fun saveNotDone() = say(R.string.file_not_saved)
 
     private fun sendKey(what: String, seconds: Double?) {
         val data = JSONObject().put("do", what)

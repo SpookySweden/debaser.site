@@ -53,6 +53,15 @@ export function useShellState(): { visible: boolean; online: boolean };
 export function shareOut(item: { title: string; text: string; href: string }): Promise<boolean>;
 export function openOutside(href: string): Promise<boolean>;
 export function haptic(kind: 'tick' | 'thud'): void;
+
+// A file the page made (a Blob), saved to the phone's Downloads by the app (BRIDGE.md 14, `save-file`). True when the
+// app took it (synchronous: no await), and the caller returns; false on every browser, in an app built before
+// save-file, for an empty file or one over 32 MiB, so the caller goes on to its own download link. Used by BEATBOX's
+// InOut.tsx and the sky's photo.ts.
+export function saveInApp(blob: Blob, name: string): boolean;
+// The same for a caller that reports the save itself (ANIMATE's saveBlobAs, project-file.ts): null where saveInApp is
+// false; otherwise the app's own answer, true only when the phone has written the file.
+export function saveInAppAnswer(blob: Blob, name: string): Promise<boolean> | null;
 ```
 
 **`back` is not exported, on purpose.** The phone layout's sheets already add one history step each and close on

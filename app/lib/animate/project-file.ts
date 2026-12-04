@@ -7,6 +7,7 @@ import { planeFile, planeKey } from './planes';
 import { readFile, writeFile } from './storage';
 import { zipExtract, zipList, zipParts, type ZipEntry } from './zip';
 import type { PlaneName, Project } from './types';
+import { saveInAppAnswer } from '../shell/bridge';
 
 export const FILE_EXTENSION = '.animate.zip';
 
@@ -70,6 +71,9 @@ export async function saveBlobAs(blob: Blob, name: string, description: string, 
       // Anything else (a blocked dialog): fall through to a download.
     }
   }
+  // In the app: its own answer, so FILE SAVED is said only when the phone has the file.
+  const inApp = saveInAppAnswer(blob, name);
+  if (inApp !== null) return inApp;
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

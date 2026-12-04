@@ -233,6 +233,37 @@ fun main() {
     check("theme: none kept wears the default", Rules.themeToWear(null, known, "dark") == "dark")
     check("theme: a kept one this copy lost wears the default", Rules.themeToWear("gone", known, "dark") == "dark")
 
+    // ---- save-file (BRIDGE.md section 14)
+    check("save: not listed unless the phone and web view can", "save-file" !in Rules.canList(false, true) && "save-file" in Rules.canList(false, true, true))
+    check("save: Android 10 with binary messages can", Rules.canSaveFiles(29, true))
+    check("save: Android 9 cannot (it would need a storage permission)", !Rules.canSaveFiles(28, true))
+    check("save: a web view without binary messages cannot", !Rules.canSaveFiles(34, false))
+    check("save: a name of 1 to 200 characters", Rules.saveName("song.mid") == "song.mid" && Rules.saveName("") == null && Rules.saveName("a".repeat(201)) == null && Rules.saveName(7) == null)
+    check("save: a good type is kept", Rules.saveType("application/zip") == "application/zip" && Rules.saveType("audio/x-wav") == "audio/x-wav")
+    check("save: a strange type is a plain stream", Rules.saveType("text/html; charset=x") == Rules.DEFAULT_SAVE_TYPE && Rules.saveType("IMAGE/PNG") == Rules.DEFAULT_SAVE_TYPE && Rules.saveType(null) == Rules.DEFAULT_SAVE_TYPE)
+    check("save: a size is a whole number", Rules.saveSize(5) == 5L && Rules.saveSize(5L) == 5L && Rules.saveSize(5.0) == 5L && Rules.saveSize(5.5) == null && Rules.saveSize("5") == null && Rules.saveSize(Double.NaN) == null)
+    var saveAsked = 0
+    val saveYes = { saveAsked += 1; true }
+    check("save: a pressed, announced file waits for its bytes", Rules.saveWhy(true, 1_000, "a.png", 10, false, saveYes) == null)
+    check("save: not offered here is refused", Rules.saveWhy(false, 1_000, "a.png", 10, false, saveYes) == "refused")
+    check("save: no press is not allowed", Rules.saveWhy(true, null, "a.png", 10, false, saveYes) == "not-allowed")
+    check("save: an old press is not allowed", Rules.saveWhy(true, Rules.SAVE_PRESS_MS + 1, "a.png", 10, false, saveYes) == "not-allowed")
+    check("save: a press from the future is not allowed", Rules.saveWhy(true, -1, "a.png", 10, false, saveYes) == "not-allowed")
+    check("save: no name or no size is refused", Rules.saveWhy(true, 1_000, null, 10, false, saveYes) == "refused" && Rules.saveWhy(true, 1_000, "a", null, false, saveYes) == "refused")
+    check("save: an empty file is refused", Rules.saveWhy(true, 1_000, "a.png", 0, false, saveYes) == "refused")
+    check("save: past 32 MiB is too big", Rules.saveWhy(true, 1_000, "a.png", Rules.MAX_SAVE_BYTES + 1, false, saveYes) == "too-big")
+    check("save: exactly 32 MiB is fine", Rules.saveWhy(true, 1_000, "a.png", Rules.MAX_SAVE_BYTES, false, saveYes) == null)
+    check("save: one already waiting makes the next busy", Rules.saveWhy(true, 1_000, "a.png", 10, true, saveYes) == "busy")
+    saveAsked = 0
+    Rules.saveWhy(true, 1_000, "a.png", Rules.MAX_SAVE_BYTES + 1, false, saveYes)
+    Rules.saveWhy(true, null, "a.png", 10, false, saveYes)
+    check("save: a refused one does not use up the rate", saveAsked == 0)
+    val saveRate = Rules.Rate(1, 2000) { now }
+    check("save: one every 2 seconds", Rules.saveWhy(true, 1_000, "a", 1, false) { saveRate.allow() } == null && Rules.saveWhy(true, 1_000, "a", 1, false) { saveRate.allow() } == "busy")
+    check("save: the bytes must be exactly the size announced", Rules.bytesFit(10, 10, 100) && !Rules.bytesFit(10, 9, 100) && !Rules.bytesFit(10, 11, 100))
+    check("save: the bytes must come within 15 seconds", Rules.bytesFit(10, 10, Rules.SAVE_WAIT_MS) && !Rules.bytesFit(10, 10, Rules.SAVE_WAIT_MS + 1))
+    check("save: a cleaned name cannot leave Downloads", Rules.safeFileName("../../evil.apk") == "evil.apk" && Rules.safeFileName("..\\x.zip") == "x.zip")
+
     // ---- SEND LOG's log
     check("log: a new line becomes a space", Rules.logLine("a\nb\tc") == "a b c")
     check("log: a line is cut to 300", Rules.logLine("x".repeat(400)).length == 300)

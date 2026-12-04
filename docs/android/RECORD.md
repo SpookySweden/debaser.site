@@ -669,3 +669,42 @@ app: saving a page-made file needs its bytes passed over the bridge, a later des
 ### What was used
 The full model for the code; the gaming PC for builds (runs 17, 17r) and, through the shared lane, the two drives.
 No free model (the day's share was used). No agent (the cap is reached).
+
+## Stretch 13, 2026-12-04: the page-made saves go to the phone's Downloads; Luke's sitting in one double-click
+
+### The go, and whose words
+Luke, 2026-12-04, asked which of his steps he would do today: "do it all with all the methods we have for me". The
+coordinator: turn the remaining burst-sheet steps into one `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd` (his key and
+password stay his), and build R1202-13 alongside. Then: "OK: add the one line ... to app/features/beatbox/ui/InOut.tsx
+... app/lib/animate/project-file.ts ... and app/lib/backdrops/starfieldplus/photo.ts", "Plan accepted as written
+(BRIDGE.md section 14 first ... Android 10+ only, browsers unchanged)".
+
+### What was implemented
+- `save-file` (BRIDGE.md section 14): `saveInApp(blob, name)` in `bridge.ts`. In an app whose hello lists it, the page
+  announces the name, type and size, then sends the bytes as one binary message; the app checks a press within 60 s,
+  at most 32 MiB (phone memory), one at a time, one per 2 s, the bytes within 15 s and of exactly the size announced,
+  cleans the name, and writes it to the phone's Downloads (Android 10 and later), then says SAVED or NOT SAVED. Off
+  the app it returns false at once and the button downloads as before. The three page-made saves call it first:
+  BEATBOX's song, MIDI and sound files, ANIMATE's file saves (`saveBlobAs`), the sky's PHOTO (one import and one line
+  in STARFIELD's `photo.ts`).
+  ANIMATE awaits `saveInAppAnswer`, the app's own answer, so its FILE SAVED (and the cleared unsaved mark) comes
+  only when the phone has the file (the Claude review found it said so even when the app refused).
+- `android-app/tools/server/sign-and-send.ps1`, placed as `C:\DEBASER-SETUP\android-sign-and-send.ps1` behind the
+  RUN-ME: makes his key if there is none (keytool asks him), signs, checks, copies to his phone over the test-C route
+  with the sha256 read back, then shows the Google entry with the SHA-1 filled in. Pushed as 034a26b4.
+
+### How it was proved
+`check-shell-bridge` green, red with the bytes message removed, and red with every save reported as written. PC run 19 (live, the sheet on): 180/180 rule checks,
+both builds, lint; 19r (the size and wait rule broken on purpose): exactly its two checks failed.
+`scripts/drive-shell-save.cjs --serve` on a mock dev server: 32/32 (each of the three downloads in a plain browser
+with its old name; with a pretend app it announces name, type and size, sends exactly that many bytes, which are the
+song text, a zip and a PNG, and makes no download). Red: with BEATBOX's line switched off, exactly its six in-app checks failed (26/6), and it downloaded instead.
+The sign tool: `-Check` run, and its sign, verify and SHA-1 steps with a throwaway practice key.
+
+### What remains incomplete
+Nothing has run on a phone; the RUN-ME has not run with his key. The unsigned app is rebuilt with save-file after the
+push, when the gaming PC is back (it crashed on 2026-12-04 around 07:30Z; the Android tools live only there).
+
+### What was used
+The full model for the code; the shared lane (on SERVER, the PC being down) for the drives and checks; the gaming PC
+for runs 19 and 19r before it went down. No agent (the cap is reached).

@@ -216,3 +216,31 @@ icons) always wear the site's default theme, whatever the person picked. This me
   (the Claude review's point, 2026-12-02), nothing on a browser) and by
   `scripts/drive-shell-theme.cjs` (the phone's SETTINGS picks a theme on a mock dev server and the pretend app hears
   its id).
+
+## 14. `save-file`: a file the page made goes to the phone's Downloads (2026-12-04, card R1202-13)
+
+Three of the site's keys make a file in the page and hand it to the browser as a download (beatbox's song, MIDI and
+sound files; an animate project; a starfield photo). A web view cannot fetch such a `blob:` address again, so the app
+has refused them with a toast since 2026-12-02. This message carries the file itself instead.
+
+| `kind` | `data` | What the shell does | What it refuses |
+|---|---|---|---|
+| `save-file` | `{ name, type, size }`: the file's name (text, 1 to 200), its type (`type/subtype`, at most 100, else `application/octet-stream`), its size in bytes (a whole number, 1 to 32 MiB) | Waits for **the next message from the same page: the file's bytes, as one binary message** (an `ArrayBuffer`; the web view's own feature, `WEB_MESSAGE_ARRAY_BUFFER`). When exactly `size` bytes arrive within 15 s, writes them to the phone's Downloads under the cleaned name (`Rules.safeFileName`; Android 10 and newer, through Android's own downloads store, no permission), shows "Saved to Downloads", and only then answers `ok` | no press on the page in the last 60 s (`not-allowed`); a wrong shape or size (`refused`, `too-big` past 32 MiB); a phone older than Android 10 or a web view without binary messages (`refused`: the page keeps its browser way, which the app refuses as before); one already waiting (`busy`); more than 1 every 2 s (`busy`); bytes that do not come in 15 s, or another length (`failed`; nothing is written) |
+
+- **The page cannot choose where.** Only the phone's Downloads folder, only under a cleaned name; Android adds
+  " (1)" rather than overwrite. It cannot read anything back, list the folder or open the file.
+- **A binary message that was not announced is dropped** (counted in the test log), as is one from a frame or another
+  origin, by the same checks as every message.
+- **The page's half** is `saveInApp(blob, name)` in `app/lib/shell/bridge.ts`: false at once on every browser and in
+  an app without `save-file` in `can`, and for an empty file or one past 32 MiB (the caller then keeps its link);
+  otherwise it returns true at once (synchronous, no await) and sends the announcement, then the bytes; the app's
+  own SAVED / NOT SAVED is what the person sees. `saveInAppAnswer(blob, name)` is the same for a caller that reports
+  the save itself: null where `saveInApp` is false, otherwise a promise of the app's own answer (true only on `ok`,
+  false on a refusal, a failure, a file that cannot be read, or no answer in 30 s). BEATBOX's `InOut.tsx` and the
+  sky's `photo.ts` call `saveInApp`; ANIMATE's `saveBlobAs` (`project-file.ts`) awaits `saveInAppAnswer`, so its
+  FILE SAVED (and the cleared unsaved mark) comes only when the phone has the file.
+- **Proved:** `Temp/check-shell-bridge.cjs` (false off the app, before hello and without `save-file`; the
+  announcement then the exact bytes) and `scripts/drive-shell-save.cjs --serve` (on a mock dev server each of the
+  three still downloads in a plain browser, and with a pretend app sends the announcement and exactly that many bytes
+  and makes no download); the app's rules in `RulesCheck.kt`.
+- **Not covered:** the site's MEDIA DOWNLOAD key is an `https` address and already goes to the phone's downloads.

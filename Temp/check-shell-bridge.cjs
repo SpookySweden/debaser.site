@@ -272,6 +272,67 @@ const msg = (o) => JSON.stringify({ v: 1, ...o });
   themeReply = (m) => ({ kind: 'answer', id: m.id, ok: true });
   for (const m of told) assert.deepEqual(Object.keys(m), ['id'], 'never a colour, only the id');
 
+  /* A file the page made (BRIDGE.md section 14) ------------------------------------------------------------------- */
+  const saveApp = (canList, saveAnswer = null) => {
+    const heard = [];
+    const app = {
+      onmessage: null,
+      postMessage(m) {
+        if (typeof m !== 'string') { heard.push({ bytes: m }); return; }
+        const e = JSON.parse(m);
+        heard.push(e);
+        if (e.kind === 'hello') setTimeout(() => app.onmessage({ data: msg({ kind: 'answer', id: e.id, ok: true, data: { can: canList } }) }), 0);
+        if (e.kind === 'save-file' && saveAnswer !== null) setTimeout(() => app.onmessage({ data: msg({ kind: 'answer', id: e.id, ...saveAnswer }) }), 0);
+      },
+    };
+    return { app, heard };
+  };
+  const madeFile = new Blob([new Uint8Array([77, 84, 104, 100, 0, 0])], { type: 'audio/midi' });
+  assert.equal(fresh({}).saveInApp(madeFile, 'debaser-beatbox.mid'), false, 'a browser: false at once, the caller keeps its link');
+  const old = saveApp(['hello', 'theme']);
+  const oldB = fresh({ debaserShell: old.app });
+  oldB.startShell();
+  await tick(5);
+  assert.equal(oldB.saveInApp(madeFile, 'debaser-beatbox.mid'), false, 'an app without save-file: false, the caller keeps its link');
+  await tick(5);
+  assert.equal(old.heard.some((m) => m.kind === 'save-file' || m.bytes), false, 'an older app hears nothing of it');
+  const sv = saveApp(['hello', 'save-file']);
+  const svB = fresh({ debaserShell: sv.app });
+  assert.equal(svB.saveInApp(madeFile, 'x.mid'), false, 'saveBefore hello is answered: false');
+  svB.startShell();
+  await tick(5);
+  assert.equal(svB.saveInApp(madeFile, 'debaser-beatbox.mid'), true, 'an app with save-file: true, the caller does nothing more');
+  await tick(5);
+  const at = sv.heard.findIndex((m) => m.kind === 'save-file');
+  assert.ok(at >= 0, 'the file is announced');
+  assert.deepEqual(sv.heard[at].data, { name: 'debaser-beatbox.mid', type: 'audio/midi', size: 6 }, 'name, type and size only');
+  assert.ok(sv.heard[at + 1] && sv.heard[at + 1].bytes instanceof ArrayBuffer, 'its bytes come right after, as one binary message');
+  assert.deepEqual([...new Uint8Array(sv.heard[at + 1].bytes)], [77, 84, 104, 100, 0, 0], 'the bytes are the file');
+  assert.equal(svB.saveInApp(new Blob([]), 'empty.txt'), false, 'an empty file: false');
+  assert.equal(svB.saveInApp({ size: 32 * 1024 * 1024 + 1, type: '', arrayBuffer: async () => new ArrayBuffer(0) }, 'big.zip'), false, 'past 32 MiB: false');
+  const saveBefore = sv.heard.length;
+  svB.saveInApp(new Blob(['x'], { type: 'text/html; charset=utf-8' }), 'n'.repeat(250));
+  await tick(5);
+  const odd = sv.heard.slice(saveBefore).find((m) => m.kind === 'save-file');
+  assert.equal(odd.data.type, 'application/octet-stream', 'a type with extra parts goes as a plain stream of bytes');
+  assert.equal(odd.data.name.length, 200, 'the name is cut to 200');
+  // The answer, for a caller that reports the save itself (ANIMATE's FILE SAVED): the app's own word, never a guess.
+  assert.equal(fresh({}).saveInAppAnswer(madeFile, 'a.zip'), null, 'saveInAppAnswer on a browser: null at once, the caller keeps its link');
+  const yes = saveApp(['hello', 'save-file'], { ok: true });
+  const yesB = fresh({ debaserShell: yes.app });
+  yesB.startShell();
+  await tick(5);
+  assert.equal(await yesB.saveInAppAnswer(madeFile, 'a.zip'), true, 'the app says written: true');
+  const no = saveApp(['hello', 'save-file'], { ok: false, why: 'busy' });
+  const noB = fresh({ debaserShell: no.app });
+  noB.startShell();
+  await tick(5);
+  assert.equal(await noB.saveInAppAnswer(madeFile, 'a.zip'), false, 'the app refuses (busy): false, so FILE SAVED is not said');
+  const unreadable = { size: 10, type: 'application/zip', arrayBuffer: async () => { throw new Error('gone'); } };
+  assert.equal(await noB.saveInAppAnswer(unreadable, 'a.zip'), false, 'a file that cannot be read: false, nothing thrown');
+  assert.equal(noB.saveInApp(unreadable, 'a.zip'), true, 'saveInApp still hands it over and says nothing more');
+  await tick(5);
+
   // A browser with the same <html>: no app, so no watcher and nothing sent.
   watchers.length = 0;
   const plainT = fresh({});

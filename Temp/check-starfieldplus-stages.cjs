@@ -4,7 +4,7 @@
  * after the main check's compile) it makes the same helpers from the same compiled copy.
  * Run by run-checks it compiles that copy itself first (the same step as the main check's), because it sorts ahead of it
  * and a fresh copy of the repo (a worker, verify:clean, a new worktree) has no Temp/starfieldplus-out yet:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/starfieldplus/music.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/starfieldplus/music.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const path = require('node:path');
 module.exports = (h) => {
@@ -256,7 +256,7 @@ module.exports = (h) => {
 };
 if (require.main === module) {
   const assert = require('node:assert/strict');
-  const OUT = path.join(__dirname, 'starfieldplus-out');
+  const OUT = path.join(__dirname, 'starfieldplus-out', 'backdrops');
   if (!require('node:fs').existsSync(path.join(OUT, 'starfieldplus/sim.js')))
     throw new Error('Temp/starfieldplus-out is not compiled: run `npm run checks -- --only check-starfieldplus` first (it compiles it), or the npx tsc line in this header');
   const ST = require(path.join(OUT, 'starfieldplus/sim.js'));

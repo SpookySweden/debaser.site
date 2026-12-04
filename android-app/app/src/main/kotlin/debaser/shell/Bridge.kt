@@ -55,7 +55,17 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         fun knownThemes(): Set<String>
         /** Wears [id] now and keeps it for the next start. [id] is one of [knownThemes]. */
         fun wearTheme(id: String)
+        /**
+         * Writes [bytes] to the phone's Downloads as [name] (already cleaned) and says so on screen; [done] runs on the
+         * main thread with true once written (BRIDGE.md section 14).
+         */
+        fun saveFile(name: String, type: String, bytes: ByteArray, done: (Boolean) -> Unit)
+        /** A save the page asked for was not done before its bytes were written: says so on screen. */
+        fun saveNotDone()
     }
+
+    /** A "save-file" whose bytes have not come yet. */
+    private class Waiting(val id: String?, val name: String, val type: String, val size: Long, val at: Long, val proxy: JavaScriptReplyProxy)
 
     private val main = Handler(Looper.getMainLooper())
     private var reply: JavaScriptReplyProxy? = null
@@ -69,6 +79,8 @@ class Bridge(private val web: WebView, private val origin: String, private val h
     private val logRate = Rules.Rate(1, 1000) { SystemClock.elapsedRealtime() }
     private val proofRate = Rules.Rate(3, 60_000) { SystemClock.elapsedRealtime() }
     private val themeRate = Rules.Rate(2, 1000) { SystemClock.elapsedRealtime() }
+    private val saveRate = Rules.Rate(1, 2000) { SystemClock.elapsedRealtime() }
+    private var waitingSave: Waiting? = null
     private var proofOpen = false
     private var usedPress = 0L
     private var page = 0
@@ -89,6 +101,7 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         // A frame inside the page (a video player, an embed) never speaks, whatever its address.
         if (!isMainFrame) return dropped("not the top page")
         if (!Site.sameOrigin(from, origin)) return dropped("another address")
+        if (message.type == WebMessageCompat.TYPE_ARRAY_BUFFER) return bytesArrived(message)
         if (message.type != WebMessageCompat.TYPE_STRING) return dropped("not text")
         val text = message.data ?: return dropped("empty")
         if (!Rules.messageFits(text)) return dropped("too long")
@@ -190,6 +203,29 @@ class Bridge(private val web: WebView, private val origin: String, private val h
                 }
                 host.wearTheme(themeId)
                 answer(proxy, id, true)
+            }
+
+            "save-file" -> {
+                val d = data as? JSONObject
+                val name = Rules.saveName(d?.opt("name"))
+                val size = Rules.saveSize(d?.opt("size"))
+                val press = host.lastPressAt()
+                val now = SystemClock.elapsedRealtime()
+                val why = Rules.saveWhy("save-file" in CAN, if (press > 0) now - press else null, name, size, waitingSave != null) { saveRate.allow() }
+                if (why != null || name == null || size == null) {
+                    answer(proxy, id, false, why = why ?: "refused")
+                    host.saveNotDone()
+                    return
+                }
+                val w = Waiting(id, Rules.safeFileName(name), Rules.saveType(d?.opt("type")), size, now, proxy)
+                waitingSave = w
+                main.postDelayed({
+                    if (waitingSave === w) {
+                        waitingSave = null
+                        answer(proxy, id, false, why = "failed")
+                        host.saveNotDone()
+                    }
+                }, Rules.SAVE_WAIT_MS)
             }
 
             // The self-test build only (BRIDGE.md section 11); every other build answers as for a kind it does not know.
@@ -313,8 +349,26 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         }
     }
 
+    /** The bytes of an announced "save-file": written only if exactly the announced number came in time. */
+    private fun bytesArrived(message: WebMessageCompat) {
+        val w = waitingSave ?: return dropped("bytes nobody announced")
+        waitingSave = null
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)) return dropped("no binary messages")
+        val bytes = message.arrayBuffer
+        if (!Rules.bytesFit(w.size, bytes.size, SystemClock.elapsedRealtime() - w.at)) {
+            answer(w.proxy, w.id, false, why = "failed")
+            host.saveNotDone()
+            return
+        }
+        val forPage = page
+        host.saveFile(w.name, w.type, bytes) { saved ->
+            if (forPage == page) answer(w.proxy, w.id, saved, why = if (saved) null else "failed")
+        }
+    }
+
     /** A new page is loading: the old one's answers will never come, and it can no longer be spoken to. */
     fun pageGone() {
+        waitingSave = null
         page += 1
         ready = false
         reply = null
@@ -364,6 +418,10 @@ class Bridge(private val web: WebView, private val origin: String, private val h
         private const val MAX_HELD = 20
 
         /** The page-to-shell kinds this build understands, as `hello` reports them. */
-        val CAN = Rules.canList(BuildConfig.SELF_TEST && TestLog.CAN_SEND, GoogleProof.AVAILABLE)
+        val CAN = Rules.canList(
+            BuildConfig.SELF_TEST && TestLog.CAN_SEND,
+            GoogleProof.AVAILABLE,
+            Rules.canSaveFiles(android.os.Build.VERSION.SDK_INT, WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)),
+        )
     }
 }

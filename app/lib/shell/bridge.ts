@@ -28,7 +28,7 @@ export type ShellPlaying = {
   can: Array<'next' | 'previous' | 'seek'>;
 };
 type Envelope = { kind: string; id: string | null; data: unknown; ok: boolean; why: string | null };
-type Carrier = { postMessage: (text: string) => void; onmessage: ((event: { data: unknown }) => void) | null };
+type Carrier = { postMessage: (message: string | ArrayBuffer) => void; onmessage: ((event: { data: unknown }) => void) | null };
 
 /* The readers: pure, one per kind the app may send. ------------------------------------------------------------- */
 
@@ -328,6 +328,47 @@ function watchTheme() {
   themeWatcher = new MutationObserver(tellTheme);
   themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   tellTheme();
+}
+
+/* A file the page made (BRIDGE.md section 14): the announcement, then its bytes as one binary message. The app writes
+   them to the phone's Downloads and says so itself, saved or not. ------------------------------------------------- */
+
+const SAVE_MAX = 32 * 1024 * 1024;
+const SAVE_ANSWER_MS = 30_000;
+const SAVE_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/;
+
+async function sendFile(c: Carrier, blob: Blob, name: string): Promise<boolean> {
+  try {
+    const bytes = await blob.arrayBuffer();
+    const type = SAVE_TYPE.test(blob.type) ? blob.type : 'application/octet-stream';
+    // ask() posts the announcement before it returns, so the bytes always come right after it.
+    const answered = ask('save-file', { name: name.slice(0, 200) || 'download', type, size: bytes.byteLength }, SAVE_ANSWER_MS);
+    c.postMessage(bytes);
+    return (await answered)?.ok === true;
+  } catch {
+    // The file could not be read, or the app went away: not saved (the app was told nothing, or says so itself).
+    return false;
+  }
+}
+
+/**
+ * Inside an app that offers it, hands a file the page made to the app to save in the phone's Downloads, and resolves
+ * true only when the app says the file is written (false when it refused or failed: the app shows that itself). Null
+ * at once on every browser, in an older app and for an empty or over-large file: the caller keeps its own download
+ * link. For a caller that reports the save itself (ANIMATE's FILE SAVED).
+ */
+export function saveInAppAnswer(blob: Blob, name: string): Promise<boolean> | null {
+  if (!carrier || !inShell || !can.includes('save-file')) return null;
+  if (blob.size < 1 || blob.size > SAVE_MAX) return null;
+  return sendFile(carrier, blob, name);
+}
+
+/** The same, for a caller that says nothing after: true when the app took the file, so the caller does nothing more. */
+export function saveInApp(blob: Blob, name: string): boolean {
+  const answer = saveInAppAnswer(blob, name);
+  if (answer === null) return false;
+  void answer;
+  return true;
 }
 
 /* What the rest of the site uses (HOOKUP.md section 3). ------------------------------------------------------------- */

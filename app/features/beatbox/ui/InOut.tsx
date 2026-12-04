@@ -5,6 +5,7 @@ import type { Engine } from "../engine";
 import { audioToWav, songToMidi } from "../engine/exportFiles";
 import { bigKey, focusOnly, mainKey, smallKey, titleLine } from "./looks";
 import { explain } from '../../../lib/ui/explain';
+import { saveInApp } from '../../../lib/shell/bridge';
 
 // The example song from BeepBox's own README (MIT licence, see CREDITS.md).
 const EXAMPLE_LINK =
@@ -13,7 +14,9 @@ const EXAMPLE_LINK =
 const FILE_NAME = "debaser-beatbox";
 
 function saveFile(content: BlobPart, extension: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const blob = new Blob([content], { type });
+  if (saveInApp(blob, `${FILE_NAME}.${extension}`)) return;
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = `${FILE_NAME}.${extension}`;

@@ -6,6 +6,8 @@
  * Swappable (`photographer`) so the checks can prove the key without a browser.
  */
 
+import { saveInApp } from '../../shell/bridge';
+
 /** Two quick presses, or the page's copy and a fullscreen copy hearing the same key, make one file. */
 let lastShot = 0;
 
@@ -33,6 +35,7 @@ function save(): void {
   context.drawImage(canvas, 0, 0, canvas.width * cell, canvas.height * cell);
   picture.toBlob((blob) => {
     if (blob === null) return;
+    if (saveInApp(blob, `debaser-sky-${stamp(new Date())}.png`)) return;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = `debaser-sky-${stamp(new Date())}.png`;

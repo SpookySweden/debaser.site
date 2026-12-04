@@ -54,10 +54,55 @@ object Rules {
      * The page-to-shell kinds a build understands, as `hello` reports them. SEND LOG only in the self-test build; the
      * Google account sheet only in a build made with Google's sign-in library (`-PdebaserGoogle=on`, SIGN-IN.md).
      */
-    fun canList(selfTest: Boolean, googleSheet: Boolean = false): List<String> =
+    fun canList(selfTest: Boolean, googleSheet: Boolean = false, saveFiles: Boolean = false): List<String> =
         listOf("hello", "playing", "share-out", "open-outside", "haptic", "theme") +
             (if (googleSheet) listOf("google-proof", "google-forget") else emptyList()) +
+            (if (saveFiles) listOf("save-file") else emptyList()) +
             (if (selfTest) listOf("send-log") else emptyList())
+
+    // ------------------------------------------------------------------ a file the page made (BRIDGE.md section 14)
+
+    const val MAX_SAVE_BYTES = 32L * 1024 * 1024
+    const val SAVE_PRESS_MS = 60_000L
+    const val SAVE_WAIT_MS = 15_000L
+    const val DEFAULT_SAVE_TYPE = "application/octet-stream"
+    private val SAVE_TYPE = Regex("^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$")
+
+    /** Only Android 10 and newer write to Downloads with no permission, and only a web view with binary messages can carry the bytes. */
+    fun canSaveFiles(sdk: Int, binaryMessages: Boolean): Boolean = sdk >= 29 && binaryMessages
+
+    /** The name as the page sent it: text of 1 to 200 characters, else missing. It is cleaned by [safeFileName] before use. */
+    fun saveName(v: Any?): String? = (v as? String)?.takeIf { it.isNotEmpty() && it.length <= 200 }
+
+    /** The file's type: `type/subtype` in lowercase, at most 100 characters; anything else is a plain stream of bytes. */
+    fun saveType(v: Any?): String = (v as? String)?.takeIf { it.length <= 100 && SAVE_TYPE.matches(it) } ?: DEFAULT_SAVE_TYPE
+
+    /** The size the page announced: a whole number (JSON may hand it over as Int, Long or Double), else missing. */
+    fun saveSize(v: Any?): Long? = when (v) {
+        is Int -> v.toLong()
+        is Long -> v
+        is Double -> if (v.isFinite() && v % 1.0 == 0.0 && v <= Long.MAX_VALUE.toDouble()) v.toLong() else null
+        else -> null
+    }
+
+    /**
+     * Why a "save-file" is answered no, or null to wait for its bytes: not offered by this build or phone is "refused";
+     * no touch on the page in the last [SAVE_PRESS_MS] is "not-allowed"; a missing name or size, or under 1 byte, is
+     * "refused"; past [MAX_SAVE_BYTES] is "too-big"; one already waiting, or past the rate, is "busy". [allow] is asked
+     * last, so a refused one does not use up the rate.
+     */
+    fun saveWhy(can: Boolean, pressedAgoMs: Long?, name: String?, size: Long?, waiting: Boolean, allow: () -> Boolean): String? = when {
+        !can -> "refused"
+        pressedAgoMs == null || pressedAgoMs < 0 || pressedAgoMs > SAVE_PRESS_MS -> "not-allowed"
+        name == null || size == null || size < 1 -> "refused"
+        size > MAX_SAVE_BYTES -> "too-big"
+        waiting -> "busy"
+        !allow() -> "busy"
+        else -> null
+    }
+
+    /** The bytes are written only if exactly the announced number came, within [SAVE_WAIT_MS] of the announcement. */
+    fun bytesFit(announced: Long, got: Int, waitedMs: Long): Boolean = got.toLong() == announced && waitedMs in 0..SAVE_WAIT_MS
 
     // ------------------------------------------------------------------ the person's theme (BRIDGE.md section 13)
 

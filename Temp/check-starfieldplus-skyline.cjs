@@ -3,7 +3,7 @@
  * can zoom up real close", and 2026-12-02: "Skyline (Recommended)", "Thin, thicker on giants (Recommended)"). Called from
  * Temp/check-starfieldplus.cjs (5k) with its helpers. Alone (`node Temp/check-starfieldplus-skyline.cjs`, the mutation proofs) it
  * makes the same helpers from the same compiled copy. Run by run-checks it compiles that copy itself first, as the stages do:
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/starfieldplus/music.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/starfieldplus/music.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const path = require('node:path');
 
@@ -217,7 +217,7 @@ module.exports = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) =
 };
 if (require.main === module) {
   const assert = require('node:assert/strict');
-  const OUT = path.join(__dirname, 'starfieldplus-out');
+  const OUT = path.join(__dirname, 'starfieldplus-out', 'backdrops');
   if (!require('node:fs').existsSync(path.join(OUT, 'starfieldplus/sim.js')))
     throw new Error('Temp/starfieldplus-out is not compiled: run the npx tsc line in this header first');
   const ST = require(path.join(OUT, 'starfieldplus/sim.js'));

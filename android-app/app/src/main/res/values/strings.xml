@@ -9,5 +9,7 @@
     <string name="send_log_title">DEBASER TEST LOG</string>
     <string name="download_started">DOWNLOADING: your phone\'s notification says when it is done.</string>
     <string name="download_failed">THAT DOWNLOAD DID NOT START.</string>
+    <string name="file_saved">SAVED TO YOUR PHONE\'S DOWNLOADS.</string>
+    <string name="file_not_saved">THAT FILE COULD NOT BE SAVED. TRY AGAIN, OR USE THE SITE IN YOUR BROWSER FOR IT.</string>
     <string name="download_refused">THIS FILE IS MADE BY THE PAGE AND CANNOT BE SAVED IN THE APP YET. USE THE SITE IN YOUR BROWSER FOR IT.</string>
 </resources>

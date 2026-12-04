@@ -186,7 +186,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   script; his whole sitting (key, sign, Google entry, install, 17 test lines, 2 of them optional) is one sheet:
   `I:\DEBASER\sessions\handovers\android-burst-sheet.md`. Then the app learned to wear the person's theme (the
   screen behind the page, ASLEEP and the clock strip follow the theme picked on the site; only the theme's name
-  crosses; the very first moment of a start stays the default colour). The record: `docs/android/RECORD.md`.
+  crosses; the very first moment of a start stays the default colour). R1202-13: the site's own page-made saves
+  (BEATBOX song files, ANIMATE's SAVE FILE, the sky's PHOTO) go to the phone's Downloads in the app (up to 32 MiB,
+  Android 10 and later; a browser downloads as before). Luke signs and installs with one double-click,
+  `C:\DEBASER-SETUP\RUN-ME-android-sign.cmd`. The record: `docs/android/RECORD.md`.
 - PHONE LAYOUT and the Android app (R1130-71, `SPEC-android-app.md`, `docs/phone.md`): steps 1-2 live (2026-12-01):
   `debaser.site/m` is the phone's own layout: an OS home of tiles (every desktop module has one; long press pins it),
   a thumb bar (HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, EDIT BAR changes it), a mini-player, sign-in, the
