@@ -82,7 +82,7 @@ function seed({ owner }) {
     const item = { trackId: 'song:harbour-walk', addedAt: at(60), link: { url: `${window.location.origin}/drive-audio/harbour-walk.mp3`, kind: 'audio', title: 'Harbour Walk' } };
     window.localStorage.setItem(
       'debaser.audio.library.v1',
-      JSON.stringify({ [owner.id]: { likes: [], playlists: [{ id: `${owner.id}:late-night`, ownerId: owner.id, name: 'LATE NIGHT', createdAt: at(120), items: [item] }] } }),
+      JSON.stringify({ [owner.id]: { likes: [], playlists: [{ id: `${owner.id}:LATE-NIGHT` /* as playlistId() makes it */, ownerId: owner.id, name: 'LATE NIGHT', createdAt: at(120), items: [item] }] } }),
     );
   }
 }
