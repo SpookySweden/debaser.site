@@ -203,6 +203,21 @@ got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
   is refused at SAVE (a playlist's address is made from its name, so it would replace that list). Proof:
   `check-playlist-import` (110), 23 planted bugs red (`Temp/playlist-import-red.cjs`), `scripts/drive-playlist-import.cjs`
   (9 steps, the match route answered by the drive).
+- As built (IMPORT 2, build 5, 2026-12-04): each song is also looked for on YouTube Music (InnerTube WEB_REMIX, its
+  songs shelf: title, artists, album, length; the plays column never read; `source-youtube-music.ts`), the Internet
+  Archive (Advanced Search, then the top 3 items' files through MEDIA's audio reader: one candidate per titled file,
+  played from the site's own `/api/web/audio/internet_archive/...`; `source-archive.ts`) and the site's own songs
+  (matched in the browser from the music shelf, `source-debaser.ts`). Server sources are asked at once, each with its own
+  deadline (YouTube Music 8 s, YouTube 8 s, Archive 10 s); a video both YouTube sources found keeps YouTube Music's row.
+  A song is FAILED (MATCH AGAIN) when nothing usable came back while a source failed; NOTHING FOUND only when every
+  source answered without it. A search by hand asks YouTube Music and YouTube only. Reasons add `SAME ALBUM`; a YouTube
+  Music row is `OFFICIAL AUDIO`; a file is never called a video. An Archive or site pick is saved by its track id with a
+  song link (no table change: it fits the items jsonb). Two adaptations past spotDL: a row that lists its artists and
+  names the featured ones in its title is matched without that credit when the pasted title has none ("Daft Punk - Get
+  Lucky"); a classical recording far from the given length is still refused (spotDL's length rule). Jellyfin is left
+  out (Luke, 2026-12-04: "Later, not now"). Proof: `check-playlist-import` (167), 12 planted bugs red
+  (`Temp/ip2-redgreen.cjs`), the drive's step j (14 steps), and real answers on a local dev server as TEST ACCOUNT A
+  (`Temp/ip2-real-proof.cjs`): 3 songs, 1.4 s a batch, 0.2 s asked again.
 
 ## Part 4 (R1201-44): the DOWNLOADS window, Ctrl+J and the side bar
 What Luke sees: signed in, a `DOWNLOADS` key on the side panel's shelf, under HISTORY (the same kind of switch as
