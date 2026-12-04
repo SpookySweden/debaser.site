@@ -171,6 +171,9 @@ function load(fake) {
     const inbox = comms.getSupabaseCommsRepository();
     assert.equal(inbox.isLive(), false, 'not live before anything listens');
     const stop = inbox.subscribe(() => undefined);
+    // As CommsProvider does on load: the inbox read beside the channel. Since R1130-53 the channel waits for that read to
+    // say whether groups exist (check-comms-probe.cjs), and only probes on its own after 4 s with no read.
+    void inbox.listThreads('me');
     for (let n = 0; n < 20 && !fake.channels.some((c) => c.name === 'comms-inbox'); n += 1) await sleep(25);
     const channel = fake.channels.find((c) => c.name === 'comms-inbox');
     assert.ok(channel, 'the inbox channel opened');

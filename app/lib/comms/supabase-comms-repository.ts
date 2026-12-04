@@ -78,6 +78,9 @@ export const GROUP_OWNERSHIP_NEED_MIGRATION =
  */
 const MISSING_SCHEMA_CODES = new Set(['PGRST200', 'PGRST204', 'PGRST205', 'PGRST106', '42P01', '42703']);
 
+/** How long the realtime channel waits for a thread read to say whether groups exist before probing for itself. */
+export const GROUPS_PROBE_AFTER_MS = 4000;
+
 type QueryError = { message: string; code?: string };
 
 /** A thread read, as the caller wants to ask for it: ordered, filtered, or one row. */
@@ -208,6 +211,17 @@ class SupabaseCommsRepository implements CommsRepository {
    * same fact discovered the cheap way.
    */
   private groups: boolean | null = null;
+  private settleGroups: (supported: boolean) => void = () => undefined;
+  /** Settles the first time anything learns `groups` (a thread read, a probe): what the channel waits for. */
+  private readonly groupsKnown = new Promise<boolean>((resolve) => {
+    this.settleGroups = resolve;
+  });
+
+  private learnGroups(supported: boolean): boolean {
+    this.groups = supported;
+    this.settleGroups(supported);
+    return supported;
+  }
 
   private client() {
     const client = getSupabaseBrowserClient();
@@ -241,16 +255,27 @@ class SupabaseCommsRepository implements CommsRepository {
     const members = await this.client().from(MEMBERS_TABLE).select('thread_id').limit(1);
     if (members.error !== null) return this.remember(false, members.error);
 
-    this.groups = true;
-    return true;
+    return this.learnGroups(true);
   }
 
   /** Files what a probe learned, and refuses to blame the reader for a missing table. */
   private remember(supported: boolean, error: QueryError): boolean {
     if (!isMissingSchema(error)) this.fail(error.message);
 
-    this.groups = supported;
-    return supported;
+    return this.learnGroups(supported);
+  }
+
+  /**
+   * Whether the channel should also listen to the membership table. The page's first thread read answers it for free
+   * (the group-aware read either works or is refused for the missing schema), so the channel waits for that read rather
+   * than probing with two reads of its own at page load (R1130-53). Only if no read has answered within
+   * GROUPS_PROBE_AFTER_MS does it probe.
+   */
+  private groupsForChannel(): Promise<boolean> {
+    if (this.groups !== null) return Promise.resolve(this.groups);
+
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), GROUPS_PROBE_AFTER_MS));
+    return Promise.race([this.groupsKnown, late]).then((known) => known ?? this.groupsSupported());
   }
 
   /**
@@ -265,9 +290,11 @@ class SupabaseCommsRepository implements CommsRepository {
     if (this.groups === false) return run(THREAD_SELECT_PAIRS_ONLY);
 
     const full = await run(THREAD_SELECT);
+    // The group-aware read working is the probe's answer too: the `kind` column (in `*`) and the membership table.
+    if (full.error === null) this.learnGroups(true);
     if (full.error === null || !isMissingSchema(full.error)) return full;
 
-    this.groups = false;
+    this.learnGroups(false);
     return run(THREAD_SELECT_PAIRS_ONLY);
   }
 
@@ -623,7 +650,7 @@ class SupabaseCommsRepository implements CommsRepository {
       void this.publish().catch(() => undefined);
     };
 
-    void this.groupsSupported()
+    void this.groupsForChannel()
       .catch(() => false)
       .then((groups) => {
         // Somebody may have closed the store while the probe was in flight.
