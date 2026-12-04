@@ -248,6 +248,8 @@ earlier heavy ticket is waiting, and never three at once. Never in the second la
 speed-measuring step (it waits for the second lane to empty and then runs alone), `db:push`, migrations, `verify:clean`, live
 steps, and a database step beside another database step (`db:*`, `web:fetch`). The light lane carries on beside both. A
 claim (`--claim`, a dev server) holds the turn as before; another group's step may now run in the second lane beside it.
+The gaming PC still comes first: a checks:changed counts the second lane's step when it asks whether SERVER's queue is deep,
+so with both SERVER lanes busy it goes whole to the PC at once, and with the second lane free it runs there.
 Off switch: none yet; the way back is `heavy-step.before-second-lane.cjs` beside the tool (copy it over the live name).
 **The laptop as a worker (2026-11-30, R1130-36; on the lane since 21:00Z):** Luke ran
 `C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo): OpenSSH
