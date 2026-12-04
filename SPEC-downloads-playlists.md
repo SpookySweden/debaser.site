@@ -189,6 +189,20 @@ DOWNLOAD on a playlist (decision 7, push 7): `[ DOWNLOAD ]` unfolds `[ PLAYLIST 
 title and its address, instant; plus a plain `.txt` list inside the same press) and `[ ZIP OF THE SONGS ]` (SERVER
 fetches each song as AUDIO through part 2's route, one at a time, and streams a zip; the window shows how far it has
 got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
+- As built (IMPORT 1, build 4, 2026-12-04): FROM reads pasted lines ("Artist - Title", "Title by Artist", tab-copied
+  rows, a length at the end), `.m3u` / `.m3u8`, a CSV or TSV with a header (Exportify's columns; its Popularity column is
+  never read), and YouTube / YouTube Music playlist links (through the series route MEDIA's stream rooms use: each video
+  starts as its own section, picked, `FROM THE PLAYLIST`). Up to 500 songs. A Spotify or Apple Music link says it comes
+  later and points at Exportify (build 6). The matcher is spotDL's `matching.py` (v4.6.0, 58ced9a, MIT) carried to
+  TypeScript in `match.ts`, with its adaptations in the file's header: no views bonus (MEDIA never weighs popularity), no
+  album or ISRC yet, an "Artist - Topic" upload counts as spotDL's verified song, a plain video has no artists of its own
+  (its channel is only the fallback). Only YouTube is asked in this build (InnerTube search, live streams left out); the
+  other sources are build 5. `POST /api/playlists/match`: signed-in only, 6 songs a batch searched 3 at a time, 30
+  batches a minute an account and 90 for the server, answers kept half an hour in memory, nothing stored. RE-PICK shows
+  on a playlist with imported songs and keeps its other songs (site songs, other links) at the end. A name already used
+  is refused at SAVE (a playlist's address is made from its name, so it would replace that list). Proof:
+  `check-playlist-import` (110), 23 planted bugs red (`Temp/playlist-import-red.cjs`), `scripts/drive-playlist-import.cjs`
+  (9 steps, the match route answered by the drive).
 
 ## Part 4 (R1201-44): the DOWNLOADS window, Ctrl+J and the side bar
 What Luke sees: signed in, a `DOWNLOADS` key on the side panel's shelf, under HISTORY (the same kind of switch as

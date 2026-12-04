@@ -5,7 +5,10 @@
   "url": "https://github.com/spotDL/spotify-downloader",
   "what": "How spotDL scores a YouTube result against a track: sorted-token name ratio, artist score, forbidden-word penalty, cut-offs, exp time match",
   "licence": "MIT",
-  "status": "candidate",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/playlists/match.ts"
+  ],
   "areas": [
     "media"
   ],
