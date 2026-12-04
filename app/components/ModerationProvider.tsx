@@ -12,6 +12,7 @@ import {
   type Standing,
 } from '../lib/moderation/types';
 import { useAuth } from './AuthProvider';
+import { roleKnown } from '../lib/moderation/role-known';
 
 /**
  * Who the reader is to moderation (SPEC-moderation.md): a moderator or not, banned or not, and whom they have blocked.
@@ -24,6 +25,8 @@ import { useAuth } from './AuthProvider';
 
 type ModerationContextValue = {
   role: ModerationRole;
+  /** Whether `role` is this reader's own answer yet (`roleKnown`); always true for nobody signed in. The desktop does not read it. */
+  roleKnown: boolean;
   standing: Standing;
   blocked: ReadonlySet<string>;
   version: number;
@@ -47,6 +50,7 @@ type ModerationContextValue = {
 
 const NOBODY: ModerationContextValue = {
   role: NO_ROLE,
+  roleKnown: true,
   standing: GOOD_STANDING,
   blocked: new Set(),
   version: 0,
@@ -178,6 +182,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
     const isBlocked = (person: string | null | undefined) => person !== null && person !== undefined && blocked.has(person);
     return {
       role,
+      roleKnown: roleKnown(me, read),
       toolsOn,
       setToolsShown,
       standing,
@@ -195,7 +200,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
         return role.moderator || (me !== null && authorId === me);
       },
     };
-  }, [role, standing, blocked, version, block, unblock, refresh, marks, me, toolsOn, setToolsShown]);
+  }, [role, read, standing, blocked, version, block, unblock, refresh, marks, me, toolsOn, setToolsShown]);
 
   return <ModerationContext.Provider value={value}>{children}</ModerationContext.Provider>;
 }

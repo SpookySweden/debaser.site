@@ -78,9 +78,10 @@ stub(`${OUT}/lib/comms/repository.js`, { getCommsRepository: () => ({ subscribe:
 stub(`${OUT}/components/NewPostForm.js`, { default: () => el('form', { 'data-desktop-inside': 'composer' }) });
 // LETTER and REPORTS (step 8d): the desktop windows' own insides, recording what the phone hands them.
 let role = { moderator: false, owner: false };
+let roleKnown = true;
 stub(`${OUT}/components/LetterWindow.js`, { LetterBody: (props) => (given.push(['letter', props]), el('div', { 'data-desktop-inside': 'letter', 'data-letter': props.letterId })) });
 stub(`${OUT}/components/ReportsWindow.js`, { ReportsBody: (props) => (given.push(['reports', props]), el('div', { 'data-desktop-inside': 'reports' })) });
-stub(`${OUT}/components/ModerationProvider.js`, { default: ({ children }) => children, useModeration: () => ({ role }) });
+stub(`${OUT}/components/ModerationProvider.js`, { default: ({ children }) => children, useModeration: () => ({ role, roleKnown }) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
 const PhoneStream = require('./phone-screens-render/components/phone/rooms/PhoneStream.js').default;
@@ -121,6 +122,7 @@ const reset = () => {
   asked = [];
   given = [];
   role = { moderator: false, owner: false };
+  roleKnown = true;
 };
 
 /* --- STREAM ---------------------------------------------------------------------------------------- */
@@ -349,6 +351,22 @@ test("REPORTS: a moderator gets the moderators' window insides with who they are
   role = { moderator: true, owner: false };
   assert.match(render(el(PhoneReports)), /REPORTS IS FOR MODERATORS\./, 'signed out');
   assert.equal(given.length, 0);
+});
+
+test('REPORTS while the reader or their role is still being read: READING..., never the moderators-only words (ASK 5)', () => {
+  reset();
+  // Signed in, role not read yet: a moderator must not be told the screen is not for them.
+  roleKnown = false;
+  let html = render(el(PhoneReports));
+  assert.match(html, /READING\.\.\./);
+  assert.doesNotMatch(html, /FOR MODERATORS/);
+  assert.equal(given.length, 0);
+  // The sign-in itself still being read.
+  reset();
+  auth = { status: 'loading', user: null };
+  html = render(el(PhoneReports));
+  assert.match(html, /READING\.\.\./);
+  assert.doesNotMatch(html, /FOR MODERATORS/);
 });
 
 if (failures > 0) {
