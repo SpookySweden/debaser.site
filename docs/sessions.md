@@ -217,7 +217,11 @@ needs (3 GB for verify/checks, 1.5 GB for a drive or shot). EVERY step the lane 
 too) that finds every worker full keeps its ticket and asks again every 20 s (every 2 minutes while no worker answers), and
 moves the moment one can take it. A step that MEASURES speed (60 fps drives, frame timing, a benchmark) gets a worker alone:
 `--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed|warm|fast|timing`
-(warm, fast and timing since 2026-12-04, heavy-step fed8cd9a: drive-media-warm and -fast had run beside other steps). Every step adds
+(warm, fast and timing since 2026-12-04, heavy-step fed8cd9a: drive-media-warm and -fast had run beside other steps). Since
+12:12Z the same day (heavy-step 21f17f9e) a `--claim` whose words match those, or include `--alone`, counts too: it waits for
+SERVER's second lane to empty before it says it has the turn, keeps new light and second-lane steps out while held, and its 30
+minutes start when it is told (before, a "starfield" claim ran beside a second-lane checks run). Ordinary claims are
+unchanged; the tool as it was: `heavy-step.before-claim.cjs`. Every step adds
 a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool; a step that ran
 on SERVER also says why it stayed (`stay`: "the lane does not know this step", the lane's skip, "no worker took it: ...",
 and so on; heavy-step 19247a33, 2026-12-04, the file as it was: `heavy-step.before-stay.cjs`). The tool as it
