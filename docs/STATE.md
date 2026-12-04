@@ -192,9 +192,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   saved by the page through the app's own save; the 800 ms guard stays on the page. The page's main thread, measured ALONE
   on SERVER (i5-8500, heavy-step claim alone:true, nothing beside it): 1920x1080 663 -> 31 ms of work a second; 1366x768
   430 -> 29 (60 frames a second both ways, thread and page). drive-starfieldplus reads the screen now (a handed-over canvas
-  can't be read): `--nothread`, `--skip music,galaxy,warp,rush` (its counts drift since push 4: R1204-08).
-  Next: push 3 (orbit layers, the first visible push: the 1366x768 frame budget taken alone first, every later push at most
-  4 ms over it); R1201-14 steps 3-6 after.
+  can't be read): `--nothread`, `--skip music,galaxy,warp,rush,pan,powers` (its counts drift since push 4, and PAN's "a
+  click on a sun" and POWERS' "a press makes a sun" are red: all on R1204-08).
+  DESCENT's frame budget (SPEC "Budget", alone on SERVER, 1366x768): OPEN 5.30, RUSH 6.45, SYSTEM 3.05, SKYLINE 5.39 ms;
+  every later push stays within 4 ms of it. DESCENT push 3 is live (0c995ad8, the first visible push): on a visit each moon's
+  path is a faint dotted ring (about a sixth of its planet's colour, fading in by size; at size 5 most cross the planet's
+  face), and a MAN-MADE switch (UNIVERSE tab, off by default, Luke's "One MAN-MADE switch (Recommended)") gives rocky and
+  metal worlds with air 2-5 satellite rings and sometimes a station ring, each with one moving light (lights and trails
+  only). `app/lib/backdrops/starfieldplus/layers.ts`; no measurable frame cost (SYSTEM 3.07, SKYLINE 5.28 ms).
+  Next: DESCENT push 4 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6 after.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
