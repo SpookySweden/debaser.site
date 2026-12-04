@@ -810,8 +810,13 @@ async function forumWindow(browser) {
   now = await waitForForum(page, (n) => n !== null, '?forum=1 opens it');
   await page.click(tile('FORUM'));
   now = await waitForForum(page, (n) => n === null, 'FORUM again shuts it');
-  await sleep(600);
-  const left = await page.evaluate(() => location.search);
+  // The window spends its address as it shuts: a router move, slower on a first compile, so waited for (up to 10 s).
+  let left = '';
+  for (let i = 0; i < 40; i += 1) {
+    left = await page.evaluate(() => location.search);
+    if (left === '?sort=new') break;
+    await sleep(250);
+  }
   check(left === '?sort=new', 'shut, the address is spent and the board\'s own part kept', left);
   await context.close();
 
