@@ -4,7 +4,8 @@
  *
  * There is no hand-kept list of areas, because a list goes stale without saying so. A check is picked when:
  *   1. it IS a changed file;
- *   2. its own text names a changed file (a `codeOf('app/...')` read, or a compiled `render-out/components/X.js`);
+ *   2. its own text names a changed file (a `codeOf('app/...')` read, or a compiled `render-out/components/X.js`), or
+ *      an app/ file's own name when that can only be a name (`'MusicWindow'` in a list, `'WebStream.tsx'` in a join);
  *   3. a changed file is imported, at any depth, by a file its `npx tsc` lines compile;
  *   4. it walks the `app` folder itself, and anything under `app/` changed.
  * When in doubt it runs more, never less: a name that merely contains another picks the check too, and a change to the
@@ -12,7 +13,7 @@
  */
 const { execFileSync } = require('node:child_process');
 const { existsSync, readFileSync, statSync } = require('node:fs');
-const { dirname, join } = require('node:path');
+const { basename, dirname, join } = require('node:path');
 
 const ROOT = join(__dirname, '..');
 
@@ -33,6 +34,9 @@ const CODE = /^(app|scripts|supabase|assets|docs|Temp|\.claude)\//;
 const WALKS_APP = /\b(readdirSync|walk\w*|glob\w*)\b/;
 const NAMES_APP = /['"`](\.\/)?app(\/[\w-]*)?\/?['"`]/;
 
+/** File names under app/ too common to mean one file when a check says them. */
+const COMMON_NAMES = new Set(['not-found', 'global-error', 'opengraph-image', 'twitter-image', 'apple-icon']);
+
 /** The words in a check's text that would mean it is about this file. */
 function needles(file) {
   const found = [file];
@@ -40,6 +44,19 @@ function needles(file) {
   // A folder inside supabase/ (a check that reads every migration), not the word "supabase", which most checks say.
   if (file.startsWith('supabase/') && dirname(file) !== 'supabase') found.push(dirname(file));
   return found;
+}
+
+/**
+ * The file's own name, for a check that reads it without spelling its path out whole (R1204-15, 2026-12-04):
+ * check-window-layout builds `app/components/${file}.tsx` from a list of names, check-media-feed-rank joins
+ * 'app', 'components', 'WebStream.tsx'. Only an app/ name that can only be a name (MusicWindow, use-ranked-feed),
+ * matched whole: a plain word ("feed", "index", "page") is in too many checks to mean this file.
+ */
+function nameNeedle(file) {
+  if (!file.startsWith('app/')) return null;
+  const name = basename(file).replace(/\.\w+$/, '');
+  if (name.length < 6 || !/[A-Z-]/.test(name) || COMMON_NAMES.has(name)) return null;
+  return new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
 }
 
 const isFile = (path) => existsSync(path) && statSync(path).isFile();
@@ -80,13 +97,14 @@ function pickChecks(changed, checks, root = ROOT) {
 
   const code = changed.filter((file) => CODE.test(file));
   const words = code.flatMap(needles);
+  const names = code.map(nameNeedle).filter(Boolean);
   const memo = new Map();
   const picked = new Set();
 
   for (const check of checks) {
     const text = readFileSync(join(root, check.path), 'utf8');
     const own = code.includes(check.path);
-    const named = words.some((word) => text.includes(word));
+    const named = words.some((word) => text.includes(word)) || names.some((name) => name.test(text));
     const walks = code.some((file) => file.startsWith('app/')) && WALKS_APP.test(text) && NAMES_APP.test(text);
     if (own || named || walks) {
       picked.add(check.name);

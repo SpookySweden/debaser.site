@@ -42,6 +42,31 @@ try {
   assert.deepEqual(picked('Temp/check-reader.cjs'), ['check-reader.cjs'], 'a changed check picks itself');
   assert.deepEqual(picked('SPEC-anything.md', 'HANDOFF.md'), [], 'a note changes no check');
 
+  // A check that reads a component by its name and not its whole path (R1204-15): check-window-layout builds
+  // `app/components/${file}.tsx` from a list of names, check-media-feed-rank joins 'app', 'components', 'WebStream.tsx'.
+  write('app/components/MusicWindow.tsx', 'export default () => 4;\n');
+  write('app/components/WebStream.tsx', 'export default () => 5;\n');
+  write('app/components/MusicWindowFrame.tsx', 'export default () => 6;\n');
+  write('app/lib/web/feed.ts', 'export const feed = 7;\n');
+  write('app/lib/web/index.ts', 'export const index = 8;\n');
+  const byList = { name: 'check-by-list.cjs', path: 'Temp/check-by-list.cjs' };
+  const byJoin = { name: 'check-by-join.cjs', path: 'Temp/check-by-join.cjs' };
+  const plainWords = { name: 'check-plain-words.cjs', path: 'Temp/check-plain-words.cjs' };
+  write(byList.path, "for (const file of ['MusicWindow', 'QueueWindow']) min(readFileSync(`app/components/${file}.tsx`, 'utf8'));\n");
+  write(byJoin.path, "const page = readFileSync(join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8');\n");
+  write(plainWords.path, "// the feed, its index and the MusicWindowFrameless sketch\nconst a = feed(index);\n");
+  const named = (...changed) => [...pickChecks(changed, [byList, byJoin, plainWords], root).picked].sort();
+  assert.deepEqual(named('app/components/MusicWindow.tsx'), ['check-by-list.cjs'], 'a component a check names in a list of names picks that check');
+  assert.deepEqual(named('app/components/WebStream.tsx'), ['check-by-join.cjs'], 'a component a check reads through join() picks that check');
+  assert.deepEqual(named('app/components/MusicWindowFrame.tsx'), [], 'a longer name only starting with a named one picks nothing');
+  assert.deepEqual(named('app/lib/web/feed.ts', 'app/lib/web/index.ts'), [], 'a plain short or common file name ("feed", "index") is not a name a check is about');
+
+  // The same two, against the real checks (R1204-04 changed MusicWindow and QueueWindow; R1201-12 changed WebStream.tsx).
+  const real = (file, check) => pickChecks([file], [{ name: check, path: `Temp/${check}` }]).picked.has(check);
+  assert.ok(real('app/components/MusicWindow.tsx', 'check-window-layout.cjs'), 'a MusicWindow change picks check-window-layout');
+  assert.ok(real('app/components/QueueWindow.tsx', 'check-window-layout.cjs'), 'a QueueWindow change picks check-window-layout');
+  assert.ok(real('app/components/WebStream.tsx', 'check-media-feed-rank.cjs'), 'a WebStream.tsx change picks check-media-feed-rank');
+
   // A rule file some check reads (check-reveals and check-post-reel read frontend.md).
   const ruleReader = { name: 'check-rule.cjs', path: 'Temp/check-rule.cjs' };
   write(ruleReader.path, "const rules = read('.claude/rules/frontend.md');\n");
