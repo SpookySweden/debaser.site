@@ -62,7 +62,7 @@ export default function NewArchiveFolderWindow({ parent, author, create, onCreat
 
   return (
     <PopoutWindow
-      title={`NEW FOLDER :: ${folderLabel(parent)}`}
+      rememberAs="NEW ARCHIVE FOLDER" title={`NEW FOLDER :: ${folderLabel(parent)}`}
       onClose={onClose}
       maxWidth="max-w-md"
       actions={

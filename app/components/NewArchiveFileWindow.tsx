@@ -146,7 +146,7 @@ export default function NewArchiveFileWindow({
 
   return (
     <PopoutWindow
-      title={`NEW FILE :: ${folderLabel(parent)}`}
+      rememberAs="NEW FILE" title={`NEW FILE :: ${folderLabel(parent)}`}
       onClose={onClose}
       maxWidth="max-w-2xl"
       actions={

@@ -174,7 +174,7 @@ function PersonPicture({ id, label, size }: { id: string; label: string; size: n
 function ParticipantsWindow({ piece, onClose }: { piece: StreamArtPiece; onClose: () => void }) {
   const people = piece.participants.length > 0 ? piece.participants : [{ id: piece.canvas.hostId, label: piece.canvas.hostLabel, crowned: true }];
   return (
-    <PopoutWindow title={`WHO WAS THERE :: ${piece.canvas.title}`} onClose={onClose} maxWidth="max-w-xl">
+    <PopoutWindow rememberAs="WHO WAS THERE" title={`WHO WAS THERE :: ${piece.canvas.title}`} onClose={onClose} maxWidth="max-w-xl">
       <ul className="flex flex-wrap gap-3 p-3" aria-label="Everybody who was there" data-stream-art-people>
         {people.map((person) => (
           <Participant key={person.id} id={person.id} label={person.label} crowned={person.crowned} />
@@ -236,7 +236,7 @@ function PieceWindow({ piece, onClose, onPeople, past = false }: { piece: Stream
   const whole = useMemo(() => (finalShot === null && inputs !== null && inputs.length > 0 ? { raster: rasterOf(inputs), placements: placementsOf(inputs).map((entry) => entry.place) } : null), [finalShot, inputs]);
 
   return (
-    <PopoutWindow title={piece.canvas.title} badge={past ? 'NOT SAVED' : 'STREAM ART'} onClose={onClose} maxWidth="max-w-3xl">
+    <PopoutWindow rememberAs="STREAM ART" title={piece.canvas.title} badge={past ? 'NOT SAVED' : 'STREAM ART'} onClose={onClose} maxWidth="max-w-3xl">
       <div className="space-y-2 p-2 text-ink" data-stream-art-window>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={replaying ? PLATE : PLATE_PRESSED} aria-pressed={!replaying} onClick={() => setReplaying(false)} {...explain('Shows the finished drawing.', 'The last picture the canvas reached.')}>

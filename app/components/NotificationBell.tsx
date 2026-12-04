@@ -132,7 +132,7 @@ export function NotificationMenuButton({ className = MENU_ITEM }: { className?: 
 
       {!open ? null : (
         <PopoutWindow
-          title={`NOTIFICATIONS :: ${notifications.summary}`}
+          rememberAs="NOTIFICATIONS" title={`NOTIFICATIONS :: ${notifications.summary}`}
           maxWidth="max-w-md"
           onClose={() => setOpen(false)}
         >

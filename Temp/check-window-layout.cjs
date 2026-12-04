@@ -2,7 +2,7 @@
  * Snapping, resizable docked windows (SPEC-windows.md), held where they can fail.
  *
  *   npx tsc app/lib/ui/window-layout.ts --outDir Temp/window-layout-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
- *   npx tsc app/components/WindowLayoutHost.tsx app/components/DockWindow.tsx --outDir Temp/window-layout-host-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/WindowLayoutHost.tsx app/components/DockWindow.tsx app/components/PopoutWindow.tsx --outDir Temp/window-layout-host-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *
  * Drives the real store the windows read, with pointer positions, the way `DockWindow` does:
  *   1. snapping two windows makes a group, and dragging one moves both;
@@ -14,6 +14,7 @@
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 
 const L = require('./window-layout-out/window-layout.js');
 
@@ -422,7 +423,111 @@ assert.equal(typeof WindowLayoutHost, 'function', 'the host is a component');
 const layoutSrc = fs.readFileSync('app/lib/ui/window-layout.ts', 'utf8');
 assert.doesNotMatch(layoutSrc, /createContext|useContext/, 'the layout is a module store, not a context over the board');
 
-buckets().then(
+/* 7. Pop-up windows remember their size and place (R1202-12 THE DOCK step 3; Luke, 2026-12-02: "windows remember how they are
+ *    resized by the user"). `PopoutWindow` keeps them in this store, per screen shape, saved with the docked windows. */
+async function popouts() {
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 1200));
+  fresh({ w: 1440, h: 900 });
+  assert.equal(L.popoutMemory('COMMENTS'), undefined, 'a pop-up nobody moved remembers nothing');
+  L.rememberPopout('COMMENTS', { x: 40, y: -20, w: 700, h: 420 });
+  assert.deepEqual(L.popoutMemory('COMMENTS'), { x: 40, y: -20, w: 700, h: 420 }, 'moved and resized: remembered as left');
+  await wait();
+  assert.deepEqual(saves.at(-1).standard.popouts, { COMMENTS: { x: 40, y: -20, w: 700, h: 420 } }, 'saved with the windows, under its screen shape');
+
+  L.setViewport({ w: 2560, h: 1080 }, 0);
+  assert.equal(L.popoutMemory('COMMENTS'), undefined, 'a wide screen keeps its own pop-up sizes');
+  L.rememberPopout('COMMENTS', { x: 0, y: 0, w: 900, h: null });
+  L.setViewport({ w: 1440, h: 900 }, 0);
+  assert.equal(L.popoutMemory('COMMENTS').w, 700, 'back on 16:10 its 16:10 size returns');
+  L.flushLayoutSave();
+  const all = L.savedLayoutsForTest();
+  assert.deepEqual(all.wide.popouts.COMMENTS, { x: 0, y: 0, w: 900, h: null }, 'and the wide one was kept');
+
+  // The account's row and a guest's browser both come back through the reader.
+  const stored = JSON.parse(JSON.stringify({ standard: { ...all.standard, popouts: { ...all.standard.popouts, BAD: { x: 'no' }, ZERO: { x: 1, y: 2, w: 0, h: -5 } } } }));
+  const read = L.readSavedLayouts(stored);
+  assert.deepEqual(read.standard.popouts.COMMENTS, { x: 40, y: -20, w: 700, h: 420 }, 'read back as saved');
+  assert.equal(read.standard.popouts.BAD, undefined, 'a broken entry is dropped');
+  assert.deepEqual(read.standard.popouts.ZERO, { x: 1, y: 2, w: null, h: null }, 'a size of nothing reads as the size it comes in');
+  assert.equal(L.readSavedLayouts({ standard: { windows: {}, order: [] } }).standard.popouts, undefined, 'none remembered: no field at all');
+  assert.ok(JSON.stringify(read).length < 65536, 'well inside the account row`s 64 KB (window_layouts_small)');
+
+  L.resetLayoutStore();
+  L.setViewport({ w: 1440, h: 900 }, 0);
+  assert.equal(L.popoutMemory('COMMENTS'), undefined, 'forgotten when somebody else signs in');
+  L.adoptLayouts({ ...read, wide: all.wide });
+  assert.equal(L.popoutMemory('COMMENTS').w, 700, 'and back when the saved layouts arrive');
+
+  // A title with a name or a count in it makes a new entry each time: the row keeps the latest only.
+  L.setLayoutSaver(() => {});
+  for (let i = 0; i < 50; i += 1) L.rememberPopout(`P${i}`, { x: i, y: 0, w: null, h: null });
+  let kept = Object.keys(L.savedLayoutsForTest().standard.popouts);
+  assert.equal(kept.length, L.POPOUT_MEMORY_MAX, `at most ${L.POPOUT_MEMORY_MAX} per screen shape`);
+  assert.ok(kept.includes('P49') && !kept.includes('P0') && !kept.includes('COMMENTS'), 'the latest kept, the oldest dropped');
+  L.rememberPopout('P10', { x: 1, y: 1, w: 500, h: null });
+  kept = Object.keys(L.savedLayoutsForTest().standard.popouts);
+  assert.equal(kept.at(-1), 'P10', 'used again, it is the latest');
+  assert.equal(kept.length, L.POPOUT_MEMORY_MAX, 'and the count holds');
+  const many = {};
+  for (let i = 0; i < 60; i += 1) many[`Q${i}`] = { x: 0, y: 0, w: 1, h: 1 };
+  assert.equal(Object.keys(L.readSavedLayouts({ standard: { windows: {}, order: [], popouts: many } }).standard.popouts).length, L.POPOUT_MEMORY_MAX, 'an overfull row reads back capped');
+
+  globalThis.window = { innerWidth: 500 };
+  L.rememberPopout('PHONE', { x: 5, y: 5, w: 300, h: 300 });
+  delete globalThis.window;
+  assert.equal(L.popoutMemory('PHONE'), undefined, 'nothing is remembered from a phone-width screen');
+
+  L.resetLayout();
+  assert.equal(L.popoutMemory('P49'), undefined, 'putting the windows back forgets this shape`s pop-ups too');
+  assert.equal(L.savedLayoutsForTest().wide.popouts.COMMENTS.w, 900, 'other shapes keep theirs');
+
+  // The pop-up's own sums (`PopoutWindow.tsx`): resizing by any edge or corner, and the offset that draws the box there.
+  const P = require('./window-layout-host-out/components/PopoutWindow.js');
+  const start = { left: 400, top: 100, w: 600, h: 400 };
+  const screen = { w: 1440, h: 900 };
+  assert.deepEqual(P.resizeBox(start, { right: true, bottom: true }, 100, 50, screen), { left: 400, top: 100, w: 700, h: 450 }, 'the corner grows it right and down');
+  assert.deepEqual(P.resizeBox(start, { left: true }, -100, 0, screen), { left: 300, top: 100, w: 700, h: 400 }, 'the left edge grows it left, the right edge staying');
+  assert.deepEqual(P.resizeBox(start, { top: true }, 0, 1000, screen), { left: 400, top: 340, w: 600, h: P.POPOUT_MIN.h }, 'it stops at the minimum, the foot staying');
+  assert.equal(P.resizeBox(start, { right: true }, 5000, 0, screen).w, 1440 - 32, 'never wider than the screen');
+  assert.equal(P.resizeBox(start, { bottom: true }, 0, 5000, screen).h, 900 - 32, 'never taller');
+  // Opened centred across at offset 0: its middle (700) and top (100) are where the box opens.
+  assert.deepEqual(P.offsetForBox({ left: 400, top: 100, w: 700, h: 450 }, { x: 700, y: 100 }, false), { x: 50, y: 0 }, 'grown right by 100: the offset moves half that, so the left edge stays put');
+  assert.deepEqual(P.offsetForBox({ left: 400, top: 100, w: 600, h: 450 }, { x: 700, y: 300 }, true), { x: 0, y: 25 }, 'a centred one grown down by 50 moves down by half, so its top stays put');
+  assert.equal(P.POPOUT_GRIPS.length, 8, 'eight grips: four edges, four corners, as a docked window has');
+
+  // Wired: read as it opens, saved as a drag or a resize ends, grips only from sm up.
+  const popoutSrc = fs.readFileSync('app/components/PopoutWindow.tsx', 'utf8');
+  assert.match(popoutSrc, /requestAnimationFrame\(\(\) => \{\s*const memory = window\.innerWidth < PHONE_BELOW \? undefined : popoutMemory\(name\);/, 'it opens where it was left (not on a phone)');
+  assert.match(popoutSrc, /useWindowDrag\(\(moved\) => rememberPopout\(name, \{ \.\.\.moved, \.\.\.sizeRef\.current \}\)\)/, 'a finished drag is remembered');
+  assert.match(popoutSrc, /rememberPopout\(name, \{ \.\.\.step\.offset, \.\.\.step\.size \}\)/, 'a finished resize is remembered');
+  assert.match(popoutSrc, /className=\{`absolute touch-none max-sm:hidden \$\{grip\.className\}`\}/, 'the grips are not drawn on a phone');
+  assert.match(popoutSrc, /const name = rememberAs \?\? title;/, 'remembered under its title, or the name its caller gives');
+
+  // A title that changes with what it shows (a person, a track, a count) would never find its memory again and would fill
+  // the 40 names: every PopoutWindow whose title is not a plain string gives a fixed `rememberAs`, or is a choice of plain
+  // strings (`a ? 'X' : 'Y'`, `LABELS[kind]`), each a name of its own.
+  const changing = [];
+  (function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (file.endsWith('.tsx')) {
+        const text = fs.readFileSync(file, 'utf8');
+        for (let at = text.indexOf('<PopoutWindow'); at >= 0; at = text.indexOf('<PopoutWindow', at + 1)) {
+          const tag = text.slice(at, text.indexOf('>', text.indexOf('title=', at)) + 1);
+          const title = (tag.match(/title=(\{[^\n]*?\}(?=\s|\/?>)|"[^"]*")/) ?? [])[1] ?? '';
+          if (/`/.test(title) && !/rememberAs=/.test(tag)) changing.push(`${file}: ${title}`);
+          if (/^\{[a-z][\w.]*\}$/.test(title) && !/rememberAs=/.test(tag)) changing.push(`${file}: ${title}`);
+        }
+      }
+    }
+  })('app');
+  assert.deepEqual(changing, [], 'every pop-up whose title changes gives a fixed name to remember it by');
+}
+
+buckets()
+  .then(popouts)
+  .then(
   () => console.log('window layout: all checks passed'),
   (error) => {
     console.error(error);

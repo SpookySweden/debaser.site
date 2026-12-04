@@ -124,7 +124,7 @@ export default function CommentWindow({ anchor, onClose, roomChat }: CommentWind
 
   return (
     <PopoutWindow
-      title={`COMMENT WINDOW :: ${anchor.label}`}
+      rememberAs="COMMENT WINDOW" title={`COMMENT WINDOW :: ${anchor.label}`}
       onClose={onClose}
       maxWidth="max-w-2xl"
       bodyClassName="bg-paper"

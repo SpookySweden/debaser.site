@@ -142,7 +142,7 @@ export function SongCardEditor({ track, ownerId, onClose }: { track: AudioTrack;
   }
 
   return (
-    <PopoutWindow title={`COVER CARD :: ${track.title}`} onClose={onClose} maxWidth="max-w-md">
+    <PopoutWindow rememberAs="COVER CARD" title={`COVER CARD :: ${track.title}`} onClose={onClose} maxWidth="max-w-md">
       <form
         className="flex flex-col gap-2 p-2 text-left text-label text-ink"
         onSubmit={(event) => {

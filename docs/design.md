@@ -243,6 +243,14 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   under the top bar has no room above it, so there the keys take their plate where they stand and don't rise (measured as
   the pointer or keyboard arrives, `KEYS_RISE_ROOM`). The keys stack above the window's resize grips, so a risen key takes
   the press.
+- **Pop-ups remember** (step 3; Luke: "windows remember how they are resized by the user", "Your account"): every
+  PopoutWindow resizes by any edge or corner (eight grips like DockWindow's, none below `sm`) and drags by its title
+  line, and where and how big it was left comes back the next time it opens, after a reload and on another device. The
+  memory is kept per window name (its title, or `rememberAs` for a title that changes, such as one naming a person), per
+  screen shape (`tall | standard | wide`), in the same window-layout store as the docked windows (`popouts` in
+  `window_layouts.layouts`; the browser for a guest). At most 40 names are kept, the least recently moved dropping first.
+  Phone width neither saves nor reads it. A remembered window that no longer fits is pulled back so its title line stays
+  in reach.
 
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES

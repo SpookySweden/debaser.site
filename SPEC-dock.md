@@ -149,3 +149,14 @@ The text above is the coordinator's draft, word for word. What the build found:
   them, so keys risen there were half hidden (the drive caught it, red: the bar over the top of all three keys). Under the
   bar the keys now stay in the title line with their plate; with room above they pop out. And a risen key stood on the
   window's top resize grip, which took the press: the keys now stack above the grips.
+
+## Facts the code proved different (step 3, size memory, 2026-12-04)
+- No database change: the memory rides inside the window layouts the account already saves (`window_layouts.layouts`, a
+  jsonb object held under 64 KB by its own constraint), as a `popouts` part of each screen shape's layout, beside the
+  docked windows' boxes (`app/lib/ui/window-layout.ts`). The mock store and a guest's browser hold it the same way.
+- PopoutWindow had no resize at all before, only a drag, so "remember how they are resized" first gave every pop-up the
+  eight grips DockWindow has (`POPOUT_GRIPS`), with a smallest size of 280 x 160.
+- Pop-ups are named by their title, and some titles change (a person's name, a game's): those pass `rememberAs` for one
+  name, and the store keeps at most 40 names (`POPOUT_MEMORY_MAX`), the least recently moved dropping first, so the saved
+  layout stays small. Proof: Temp/check-window-layout.cjs (red first with the reader and the loader planted out) and
+  drive-dock's pop-up step (local mock: red 9 passed, 2 failed with the memory read switched off; green 11 passed).

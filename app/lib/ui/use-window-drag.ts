@@ -9,6 +9,8 @@ type DragState = {
   startY: number;
   originX: number;
   originY: number;
+  /** Where the last move put it, for `onDragEnd` (the state is a render behind the pointer). */
+  at: { x: number; y: number };
 };
 
 export type WindowDragHandlers = {
@@ -22,7 +24,11 @@ export type WindowDragHandlers = {
  * Title-bar drag behaviour shared by the Win95-style pop-up windows
  * (comment windows and the tag creator).
  */
-export function useWindowDrag(): { offset: { x: number; y: number }; dragHandlers: WindowDragHandlers } {
+export function useWindowDrag(onDragEnd?: (offset: { x: number; y: number }) => void): {
+  offset: { x: number; y: number };
+  setOffset: (offset: { x: number; y: number }) => void;
+  dragHandlers: WindowDragHandlers;
+} {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<DragState | null>(null);
 
@@ -35,6 +41,7 @@ export function useWindowDrag(): { offset: { x: number; y: number }; dragHandler
       startY: event.clientY,
       originX: offset.x,
       originY: offset.y,
+      at: offset,
     };
 
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -44,16 +51,18 @@ export function useWindowDrag(): { offset: { x: number; y: number }; dragHandler
     const drag = dragRef.current;
     if (drag === null || drag.pointerId !== event.pointerId) return;
 
-    setOffset({
-      x: drag.originX + (event.clientX - drag.startX),
-      y: drag.originY + (event.clientY - drag.startY),
-    });
+    const next = { x: drag.originX + (event.clientX - drag.startX), y: drag.originY + (event.clientY - drag.startY) };
+    drag.at = next;
+    setOffset(next);
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    if (dragRef.current === null) return;
+    const drag = dragRef.current;
+    if (drag === null) return;
 
     dragRef.current = null;
+    // A press that never moved is not a move to remember (a click on the title line).
+    if (drag.at.x !== drag.originX || drag.at.y !== drag.originY) onDragEnd?.(drag.at);
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -62,6 +71,7 @@ export function useWindowDrag(): { offset: { x: number; y: number }; dragHandler
 
   return {
     offset,
+    setOffset,
     dragHandlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
   };
 }

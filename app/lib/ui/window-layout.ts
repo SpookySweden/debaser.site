@@ -77,7 +77,20 @@ export type SavedBucket = {
   windows: Record<string, SavedWindow>;
   /** Back to front. */
   order: string[];
+  /** The pop-up windows' sizes and places (`PopoutWindow`), by name, oldest first; absent while there are none. */
+  popouts?: Record<string, PopoutMemory>;
 };
+
+/**
+ * Where a pop-up window (`PopoutWindow`, the dialogues) was left: `x`/`y` how far it was dragged from where it opens, `w`/`h`
+ * the size it was resized to, or `null` for the size it comes in (R1202-12 THE DOCK step 3; Luke, 2026-12-02: "windows
+ * remember how they are resized by the user"). Kept per screen shape, beside the docked windows, so it follows an account to
+ * any computer and a guest's stays in the browser.
+ */
+export type PopoutMemory = { x: number; y: number; w: number | null; h: number | null };
+
+/** How many pop-ups one screen shape remembers: the latest used win, so a title with a name in it cannot fill the row. */
+export const POPOUT_MEMORY_MAX = 40;
 
 /** Everything one person (or one guest browser) has saved: one layout per screen shape. */
 export type SavedLayouts = Partial<Record<ScreenBucket, SavedBucket>>;
@@ -497,7 +510,9 @@ export function defaultRect(spec: WindowSpec, viewport: WindowSize, top: number)
 const specs: Record<string, WindowSpec> = {};
 let saved: SavedLayouts = {};
 let order: string[] = [];
-let saver: ((layouts: SavedLayouts) => void) | null = null;
+/** The current screen shape's pop-up memory (`PopoutMemory`), oldest first. */
+let popouts: Record<string, PopoutMemory> = {};
+let saver:((layouts: SavedLayouts) => void) | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let lastSave = 0;
 
@@ -584,7 +599,28 @@ function plain(): Record<string, SavedWindow> {
 
 /** The current bucket, as it would be saved. */
 function snapshotBucket(): SavedBucket {
-  return { screen: { ...state.viewport }, windows: plain(), order: [...order] };
+  const bucket: SavedBucket = { screen: { ...state.viewport }, windows: plain(), order: [...order] };
+  if (Object.keys(popouts).length > 0) bucket.popouts = { ...popouts };
+  return bucket;
+}
+
+/** Where the pop-up called `name` was left on this screen shape, if it was moved or resized before. */
+export function popoutMemory(name: string): PopoutMemory | undefined {
+  return popouts[name];
+}
+
+/**
+ * A pop-up was moved or resized: remember it (the latest at the end, the oldest dropped past `POPOUT_MEMORY_MAX`) and save
+ * with the windows. Nothing is kept from a phone-width screen, where pop-ups fill the width (`saveNow` refuses those too).
+ */
+export function rememberPopout(name: string, memory: PopoutMemory): void {
+  if (phoneWidthNow()) return;
+  const rest = { ...popouts };
+  delete rest[name];
+  const names = Object.keys(rest);
+  for (const old of names.slice(0, Math.max(0, names.length - (POPOUT_MEMORY_MAX - 1)))) delete rest[old];
+  popouts = { ...rest, [name]: { ...memory } };
+  scheduleSave();
 }
 
 /** Everything saved, with the current bucket brought up to date. */
@@ -956,6 +992,7 @@ export function toggleMaximise(id: string): void {
 function loadBucket(bucket: ScreenBucket, viewport: WindowSize, top: number, keepOpen: Record<string, boolean>) {
   const layout = saved[bucket];
   const next: Record<string, SavedWindow> = {};
+  popouts = { ...(layout?.popouts ?? {}) };
 
   if (layout !== undefined) {
     for (const [id, w] of Object.entries(layout.windows)) next[id] = { ...w, open: keepOpen[id] ?? false };
@@ -1041,6 +1078,7 @@ export function resetLayout(): void {
   const rest = { ...saved };
   delete rest[state.bucket];
   saved = rest;
+  popouts = {};
   write(next);
   scheduleSave();
 }
@@ -1053,6 +1091,7 @@ export function resetLayoutStore(): void {
   resize = null;
   saved = {};
   order = [];
+  popouts = {};
   mounted.clear();
   state = { ...state, ready: false, windows: {} };
   for (const listener of listeners) listener();
@@ -1094,6 +1133,17 @@ export function readSavedLayouts(value: unknown): SavedLayouts | null {
     const screen = raw.screen && isNum(raw.screen.w) && isNum(raw.screen.h) ? raw.screen : { w: 0, h: 0 };
     const order = Array.isArray(raw.order) ? raw.order.filter((id): id is string => typeof id === 'string') : [];
     out[bucket] = { screen, windows, order };
+    const size = (n: unknown) => (isNum(n) && (n as number) > 0 ? (n as number) : null);
+    const popouts: Record<string, PopoutMemory> = {};
+    if (typeof raw.popouts === 'object' && raw.popouts !== null) {
+      for (const [name, p] of Object.entries(raw.popouts as Record<string, Partial<PopoutMemory>>)) {
+        if (typeof p !== 'object' || p === null || !isNum(p.x) || !isNum(p.y)) continue;
+        popouts[name] = { x: p.x as number, y: p.y as number, w: size(p.w), h: size(p.h) };
+      }
+    }
+    const names = Object.keys(popouts);
+    for (const old of names.slice(0, Math.max(0, names.length - POPOUT_MEMORY_MAX))) delete popouts[old];
+    if (names.length > 0) out[bucket].popouts = popouts;
   }
 
   return out;

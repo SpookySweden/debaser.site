@@ -54,7 +54,7 @@ export default function IncomingMessageWindow({
 
   return (
     <PopoutWindow
-      title={`MESSAGE :: ${name.toUpperCase()}`}
+      rememberAs="MESSAGE" title={`MESSAGE :: ${name.toUpperCase()}`}
       onClose={onClose}
       maxWidth="max-w-xl"
       actions={

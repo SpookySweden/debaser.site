@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { STATUS_BAR, TITLE_BAR } from '../lib/ui/controls';
 import { explainFrom, type Explanation } from '../lib/ui/explain';
 import { useWindowDrag } from '../lib/ui/use-window-drag';
+import { PHONE_BELOW, popoutMemory, rememberPopout, type ResizeEdges } from '../lib/ui/window-layout';
 import { WindowKey, WindowKeys } from './WindowKey';
 
 type PopoutWindowProps = {
@@ -42,8 +43,60 @@ type PopoutWindowProps = {
   closeWords?: Explanation;
   /** In the middle of the screen rather than near the top. An auto margin, so a tall window still scrolls from its first line. */
   centred?: boolean;
+  /**
+   * The name its size and place are remembered under (`popoutMemory`), when the title changes from one opening to the next
+   * (a name or a count in it) but the window is the same one. The title otherwise.
+   */
+  rememberAs?: string;
   children: ReactNode;
 };
+
+/** Smaller than this a pop-up's title and keys no longer fit (a resize stops here). */
+export const POPOUT_MIN = { w: 280, h: 160 };
+/** What a remembered or resized pop-up leaves free around it: the backdrop's padding and a margin to grab it back by. */
+const POPOUT_ROOM = 32;
+
+/** Its eight grips, as a docked window has (`DockWindow`'s GRIPS): four edges, four corners. Desktop only. */
+export const POPOUT_GRIPS: { edges: ResizeEdges; name: string; className: string }[] = [
+  { edges: { top: true }, name: 'top', className: '-top-1 left-2 right-2 h-2 cursor-ns-resize' },
+  { edges: { bottom: true }, name: 'bottom', className: '-bottom-1 left-2 right-2 h-2 cursor-ns-resize' },
+  { edges: { left: true }, name: 'left', className: '-left-1 top-2 bottom-2 w-2 cursor-ew-resize' },
+  { edges: { right: true }, name: 'right', className: '-right-1 top-2 bottom-2 w-2 cursor-ew-resize' },
+  { edges: { top: true, left: true }, name: 'top-left', className: '-top-1 -left-1 h-3 w-3 cursor-nwse-resize' },
+  { edges: { bottom: true, right: true }, name: 'bottom-right', className: '-bottom-1 -right-1 h-3 w-3 cursor-nwse-resize' },
+  { edges: { top: true, right: true }, name: 'top-right', className: '-top-1 -right-1 h-3 w-3 cursor-nesw-resize' },
+  { edges: { bottom: true, left: true }, name: 'bottom-left', className: '-bottom-1 -left-1 h-3 w-3 cursor-nesw-resize' },
+];
+
+type Size = { w: number | null; h: number | null };
+type Box = { left: number; top: number; w: number; h: number };
+
+/**
+ * The drag offset that puts a pop-up's box at `box`. It opens centred across (the backdrop's `justify-center`) and either
+ * centred down (`centred`) or at a fixed top, so the offset is where the box is less where that box would open.
+ * `anchor` is that opening point, worked out from where the window stood when the resize began.
+ */
+export function offsetForBox(box: Box, anchor: { x: number; y: number }, centred: boolean): { x: number; y: number } {
+  return { x: Math.round(box.left + box.w / 2 - anchor.x), y: Math.round(centred ? box.top + box.h / 2 - anchor.y : box.top - anchor.y) };
+}
+
+/** One resize step: the box the grip's edges make of `start` moved by `dx`/`dy`, kept above the minimum and on screen. */
+export function resizeBox(start: Box, edges: ResizeEdges, dx: number, dy: number, screen: { w: number; h: number }): Box {
+  const maxW = Math.max(POPOUT_MIN.w, screen.w - POPOUT_ROOM);
+  const maxH = Math.max(POPOUT_MIN.h, screen.h - POPOUT_ROOM);
+  let { left, top, w, h } = start;
+  if (edges.right) w = Math.min(maxW, Math.max(POPOUT_MIN.w, start.w + dx));
+  if (edges.left) {
+    w = Math.min(maxW, Math.max(POPOUT_MIN.w, start.w - dx));
+    left = start.left + start.w - w;
+  }
+  if (edges.bottom) h = Math.min(maxH, Math.max(POPOUT_MIN.h, start.h + dy));
+  if (edges.top) {
+    h = Math.min(maxH, Math.max(POPOUT_MIN.h, start.h - dy));
+    top = start.top + start.h - h;
+  }
+  return { left, top, w: Math.round(w), h: Math.round(h) };
+}
 
 /**
  * The shared Win95 pop-up window shell.
@@ -69,21 +122,102 @@ export default function PopoutWindow({
   dismissOnBackdrop = true,
   centred = false,
   closeWords,
+  rememberAs,
   children,
 }: PopoutWindowProps) {
   const titleId = useId();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const windowRef = useRef<HTMLDivElement | null>(null);
-  const { offset, dragHandlers } = useWindowDrag();
+  const name = rememberAs ?? title;
+  // The size it was resized to (`null`: as it comes). The ref is the same size for the drag's end, which saves both; it is
+  // written only where the size is set (`applySize`), never while drawing.
+  const [size, setSize] = useState<Size>({ w: null, h: null });
+  const sizeRef = useRef<Size>({ w: null, h: null });
+  const applySize = (next: Size) => {
+    sizeRef.current = next;
+    setSize(next);
+  };
+  const { offset, setOffset, dragHandlers } = useWindowDrag((moved) => rememberPopout(name, { ...moved, ...sizeRef.current }));
+  const resizing = useRef<{ pointerId: number; edges: ResizeEdges; x: number; y: number; start: Box; anchor: { x: number; y: number } } | null>(null);
+
+  /** The box a grip at the pointer makes, and the offset that draws it there. */
+  function resizedAt(event: ReactPointerEvent<HTMLDivElement>) {
+    const r = resizing.current;
+    if (r === null || r.pointerId !== event.pointerId) return null;
+    const box = resizeBox(r.start, r.edges, event.clientX - r.x, event.clientY - r.y, { w: window.innerWidth, h: window.innerHeight });
+    const was = sizeRef.current;
+    const next: Size = {
+      w: r.edges.left === true || r.edges.right === true ? box.w : was.w,
+      h: r.edges.top === true || r.edges.bottom === true ? box.h : was.h,
+    };
+    return { size: next, offset: offsetForBox(box, r.anchor, centred) };
+  }
+
+  function onGripDown(event: ReactPointerEvent<HTMLDivElement>, edges: ResizeEdges) {
+    const node = windowRef.current;
+    if (event.button !== 0 || node === null) return;
+    event.stopPropagation();
+    const rect = node.getBoundingClientRect();
+    const start = { left: rect.left, top: rect.top, w: rect.width, h: rect.height };
+    const anchor = { x: start.left + start.w / 2 - offset.x, y: centred ? start.top + start.h / 2 - offset.y : start.top - offset.y };
+    resizing.current = { pointerId: event.pointerId, edges, x: event.clientX, y: event.clientY, start, anchor };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onGripMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const step = resizedAt(event);
+    if (step === null) return;
+    applySize(step.size);
+    setOffset(step.offset);
+  }
+
+  function onGripUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const step = resizedAt(event);
+    resizing.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (step === null) return;
+    applySize(step.size);
+    setOffset(step.offset);
+    rememberPopout(name, { ...step.offset, ...step.size });
+  }
 
   // The portal target is only available in the browser. The window also takes focus as it opens: a
   // dialogue nobody is standing in lets a keyboard user tab straight into the page behind it, which
   // is the page the dialogue is covering.
+  // It opens where and as big as it was left last time on this screen shape (R1202-12 step 3), read once as it opens; a
+  // phone-width pop-up fills the width and remembers nothing.
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setHost(document.body));
+    const frame = window.requestAnimationFrame(() => {
+      const memory = window.innerWidth < PHONE_BELOW ? undefined : popoutMemory(name);
+      if (memory !== undefined) {
+        applySize({
+          w: memory.w === null ? null : Math.min(memory.w, Math.max(POPOUT_MIN.w, window.innerWidth - POPOUT_ROOM)),
+          h: memory.h === null ? null : Math.min(memory.h, Math.max(POPOUT_MIN.h, window.innerHeight - POPOUT_ROOM)),
+        });
+        setOffset({ x: memory.x, y: memory.y });
+      }
+      setHost(document.body);
+    });
 
     return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening, under the name it opened with
   }, []);
+
+  // A place remembered on a bigger screen could leave the title line out of reach: once it is drawn, pull it back on screen.
+  useEffect(() => {
+    if (host === null) return;
+    const frame = window.requestAnimationFrame(() => {
+      const node = windowRef.current;
+      if (node === null) return;
+      const box = node.getBoundingClientRect();
+      const reach = 48;
+      const dx = box.left > window.innerWidth - reach ? window.innerWidth - reach - box.left : box.right < reach ? reach - box.right : 0;
+      const dy = box.top < 0 ? -box.top : box.top > window.innerHeight - reach ? window.innerHeight - reach - box.top : 0;
+      if (dx !== 0 || dy !== 0) setOffset({ x: offset.x + dx, y: offset.y + dy });
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it is first drawn
+  }, [host]);
 
   // After the window exists, which is not yet when the host is set. A field inside that asked for focus keeps it.
   useEffect(() => {
@@ -117,9 +251,28 @@ export default function PopoutWindow({
         // A CONSTITUTION's whole-window material reaches it (`app/theme/constitution.css`).
         data-surface="window"
         onMouseDown={(event) => event.stopPropagation()}
-        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
-        className={`${centred ? 'my-auto' : 'mt-6'} w-full ${maxWidth} frame bg-sun-pale outline-none ${windowClassName}`}
+        data-popout-window={name}
+        style={{
+          transform: `translate(${offset.x}px, ${offset.y}px)`,
+          // Resized: its own size over the caller's width class (`maxWidth`) and the body's 70vh cap.
+          ...(size.w === null ? {} : { width: size.w, maxWidth: 'none' }),
+          ...(size.h === null ? {} : { height: size.h }),
+        }}
+        className={`${centred ? 'my-auto' : 'mt-6'} relative flex w-full ${maxWidth} flex-col frame bg-sun-pale outline-none ${windowClassName}`}
       >
+        {/* The grips: drag an edge or a corner to resize. Remembered with its place (`rememberPopout`). Not on a phone. */}
+        {POPOUT_GRIPS.map((grip) => (
+          <div
+            key={grip.name}
+            aria-hidden="true"
+            data-popout-grip={grip.name}
+            className={`absolute touch-none max-sm:hidden ${grip.className}`}
+            onPointerDown={(event) => onGripDown(event, grip.edges)}
+            onPointerMove={onGripMove}
+            onPointerUp={onGripUp}
+            onPointerCancel={onGripUp}
+          />
+        ))}
         {/* Draggable title bar */}
         <div
           {...dragHandlers}
@@ -144,7 +297,7 @@ export default function PopoutWindow({
 
         {/* Window body */}
         <div
-          className={`max-h-[70vh] overflow-y-auto p-3 ${bodyClassName}`}
+          className={`${size.h === null ? 'max-h-[70vh]' : 'min-h-0 flex-1'} overflow-y-auto p-3 ${bodyClassName}`}
         >
           {children}
         </div>

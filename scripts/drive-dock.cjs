@@ -18,6 +18,8 @@
  *  10b. SHORT SCREENS (Luke, 2026-12-04: "Tuck away (A)"): at 1366 x 768 the dock is a lip that takes no room (the site window
  *      as tall as with no dock), rises over the windows when pointed at or tabbed into, tucks again; at 1366 x 900 step 1's
  *      dock stands. `--short-only` runs just this.
+ *  11. SIZE MEMORY (step 3): a pop-up resizes by its corner and drags by its title line, and opens again where and as big as
+ *      it was left, after a close and after a reload; no grips below sm. `--popouts-only` runs just this.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -545,6 +547,96 @@ async function pictures(browser) {
   }
 }
 
+/** A pop-up's box on screen, or null while there is none. */
+const popoutBox = (page, title) =>
+  page.evaluate((name) => {
+    const node = document.querySelector(`[data-popout-window="${name}"]`);
+    if (node === null) return null;
+    const box = node.getBoundingClientRect();
+    return { left: Math.round(box.left), top: Math.round(box.top), w: Math.round(box.width), h: Math.round(box.height), grips: node.querySelectorAll('[data-popout-grip]').length };
+  }, title);
+
+const near = (a, b, slack = 3) => Math.abs(a - b) <= slack;
+const sameBox = (a, b) => a !== null && b !== null && near(a.left, b.left) && near(a.top, b.top) && near(a.w, b.w) && near(a.h, b.h);
+
+/** + NEW POST, signed out: the small LOG IN FIRST pop-up (a `PopoutWindow` any visitor can open). */
+async function openNewPost(page) {
+  const key = page.getByRole('button', { name: '+ NEW POST' }).first();
+  await key.waitFor({ timeout: 90000 });
+  // Right after a load the key is drawn before the page answers presses (hydration): press again until the pop-up shows.
+  for (let attempt = 0; attempt < 6 && (await popoutBox(page, 'NEW POST')) === null; attempt += 1) {
+    await key.click();
+    for (let i = 0; i < 20 && (await popoutBox(page, 'NEW POST')) === null; i += 1) await sleep(150);
+  }
+  await sleep(300);
+  return popoutBox(page, 'NEW POST');
+}
+
+async function pressDrag(page, from, by) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x / 2, from.y + by.y / 2, { steps: 4 });
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 4 });
+  await page.mouse.up();
+  await sleep(200);
+}
+
+/**
+ * 11. SIZE MEMORY (step 3; Luke, 2026-12-02: "windows remember how they are resized by the user"): a pop-up (`PopoutWindow`)
+ * resizes by its corner, drags by its title line, and opens again where and as big as it was left, after a close and after a
+ * reload (a guest's memory is in the browser). On a phone it has no grips and fills the width. `--popouts-only` runs just this.
+ */
+async function popoutMemory(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(seed);
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  const first = await openNewPost(page);
+  const dialogs = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].map((d) => `${d.getAttribute('aria-labelledby') ? document.getElementById(d.getAttribute('aria-labelledby'))?.textContent : '?'}|${d.getAttribute('data-popout-window')}`).join(', '));
+  check(first !== null, 'NEW POST opens as a pop-up', `${JSON.stringify(first)}; dialogs: ${dialogs || 'none'}`);
+  if (first === null) return context.close();
+  check(first.grips === 8, 'it has eight resize grips (four edges, four corners)', String(first.grips));
+
+  await pressDrag(page, { x: first.left + first.w - 1, y: first.top + first.h - 1 }, { x: 120, y: 90 });
+  const grown = await popoutBox(page, 'NEW POST');
+  check(near(grown.w, first.w + 120) && near(grown.h, first.h + 90), 'the corner grip resizes it by what the pointer moved', `${first.w}x${first.h} -> ${grown.w}x${grown.h}`);
+  check(near(grown.left, first.left) && near(grown.top, first.top), 'and its top-left corner stays put', `${first.left},${first.top} -> ${grown.left},${grown.top}`);
+
+  await pressDrag(page, { x: grown.left + 60, y: grown.top + 14 }, { x: -150, y: 60 });
+  const moved = await popoutBox(page, 'NEW POST');
+  check(near(moved.left, grown.left - 150) && near(moved.top, grown.top + 60) && near(moved.w, grown.w) && near(moved.h, grown.h), 'the title line drags it, the size kept', JSON.stringify(moved));
+
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  check((await popoutBox(page, 'NEW POST')) === null, 'Esc closes it');
+  const again = await openNewPost(page);
+  check(sameBox(again, moved), 'opened again, it is where and as big as it was left', `${JSON.stringify(moved)} vs ${JSON.stringify(again)}`);
+
+  await page.keyboard.press('Escape');
+  await sleep(1500);
+  const stored = await page.evaluate(() => JSON.stringify(window.localStorage).includes('NEW POST'));
+  check(stored, 'a guest`s memory is kept in this browser');
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+  const reloaded = await openNewPost(page);
+  check(sameBox(reloaded, moved), 'after a reload too', `${JSON.stringify(moved)} vs ${JSON.stringify(reloaded)}`);
+  await context.close();
+
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await phoneContext.addInitScript(seed);
+  const phonePage = await phoneContext.newPage();
+  await phonePage.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  const onPhone = await openNewPost(phonePage);
+  const seen = await phonePage.evaluate(() => ({
+    view: window.innerWidth,
+    scroll: document.documentElement.scrollWidth,
+    grips: [...document.querySelectorAll('[data-popout-grip]')].filter((grip) => getComputedStyle(grip).display !== 'none').length,
+  }));
+  // A phone is served the desktop zoomed out (a 1280 viewport, frontend.md) until the phone design: grips only go below sm.
+  check(onPhone !== null && (seen.view >= 640 || seen.grips === 0), 'phone 390: it opens, with no grips below sm', JSON.stringify(seen));
+  check(seen.scroll <= seen.view, 'phone 390: no sideways scroll with it open', `${seen.scroll} in ${seen.view}`);
+  await phoneContext.close();
+}
+
 async function phone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
@@ -561,12 +653,15 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    const only = ['--keys-only', '--short-only', '--keys-alone'].some((flag) => args.includes(flag));
+    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only'].some((flag) => args.includes(flag));
     if (!only) {
       console.log('load');
       await steadyLoad(browser);
     }
-    if (args.includes('--keys-alone')) {
+    if (args.includes('--popouts-only')) {
+      console.log('size memory');
+      await popoutMemory(browser);
+    } else if (args.includes('--keys-alone')) {
       // The window keys' asserts alone, no pictures: for a red-first run.
       console.log('window keys');
       await windowKeys(browser);
@@ -587,6 +682,8 @@ async function phone(browser) {
       await shortScreen(browser);
       console.log('window keys');
       await windowKeys(browser);
+      console.log('size memory');
+      await popoutMemory(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');
