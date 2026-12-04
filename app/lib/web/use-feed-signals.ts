@@ -341,7 +341,24 @@ export function keptPool(): Promise<{ data: KeptPool; age: number } | null> {
 export const poolWantsRead = (kept: { data: KeptPool; age: number } | null): boolean => kept === null || !kept.data.whole || kept.age >= KEPT_FRESH_MS;
 
 /** The read behind a kept copy (or MEDIA's warm-up): nobody waits on it, so it has the longer limit. */
-export const readAndKeepPoolBehind = () => readAndKeepPool(() => true, BEHIND_LIMIT_MS, BEHIND_PAGE_MS);
+type PoolRead = { rows: WebStreamItem[]; failed: boolean; missed: boolean; whole: boolean };
+/** The read behind in flight in this tab, if any: MEDIA opened meanwhile (by a press, not a reload) waits for it. */
+let behindRead: Promise<PoolRead> | null = null;
+export function readAndKeepPoolBehind(): Promise<PoolRead> {
+  behindRead ??= readAndKeepPool(() => true, BEHIND_LIMIT_MS, BEHIND_PAGE_MS).finally(() => {
+    behindRead = null;
+  });
+  return behindRead;
+}
+
+/** The read behind already under way, if it answers within the first screen's own limit; else null (MEDIA reads itself). */
+async function behindReadInTime(): Promise<PoolRead | null> {
+  const running = behindRead;
+  if (running === null) return null;
+  const late = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), POOL_LIMIT_MS));
+  const read = await Promise.race([running.catch(() => null), late]);
+  return read !== null && !read.failed ? read : null;
+}
 
 /**
  * The whole saved stream, once a visit: the ranker weighs every saved row, not just the newest page (SPEC-media-feed-v2.md,
@@ -369,6 +386,13 @@ export function useStreamPool(on: boolean, retry: number): readonly WebStreamIte
         setPool(kept.data.rows);
         // Kept again for the next visit, unless it was kept whole minutes ago; this visit holds what it drew with.
         if (poolWantsRead(kept)) void readAndKeepPoolBehind();
+        return;
+      }
+      // MEDIA pressed while the warm-up (step 3) is still reading: its read, started earlier, answers first.
+      const warming = failedAt === null ? await behindReadInTime() : null;
+      if (!live) return;
+      if (warming !== null) {
+        setPool(warming.rows);
         return;
       }
       const { rows, failed } = await readAndKeepPool(() => live);

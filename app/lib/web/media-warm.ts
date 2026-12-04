@@ -29,16 +29,22 @@ export async function warmMedia(): Promise<void> {
     const account = keptSessionAccount();
     if (account === null) return;
     const member = account === 'guest' ? null : account;
-    if (poolWantsRead(await keptPool())) await readAndKeepPoolBehind();
-    if ((await keptAge(account, SIGNALS_KEPT)) < KEPT_FRESH_MS) return;
-    if (member === null) {
-      await readAndKeepSignals(null, []);
-      return;
-    }
-    // The member's history is kept by its own read (history.ts), and names the rooms whose queues the signals read.
-    const history = await readHistoryKnown(3000);
-    if (history === null || keptSessionAccount() !== account) return;
-    await readAndKeepSignals(member, [...new Set(history.filter((row) => row.kind === 'room').map((row) => row.ref))]);
+    // The stream (many pages) and the signals (a few reads) side by side: the quick ones are kept long before the stream.
+    const pool = async () => {
+      if (poolWantsRead(await keptPool())) await readAndKeepPoolBehind();
+    };
+    const signals = async () => {
+      if ((await keptAge(account, SIGNALS_KEPT)) < KEPT_FRESH_MS) return;
+      if (member === null) {
+        await readAndKeepSignals(null, []);
+        return;
+      }
+      // The member's history is kept by its own read (history.ts), and names the rooms whose queues the signals read.
+      const history = await readHistoryKnown(3000);
+      if (history === null || keptSessionAccount() !== account) return;
+      await readAndKeepSignals(member, [...new Set(history.filter((row) => row.kind === 'room').map((row) => row.ref))]);
+    };
+    await Promise.all([pool(), signals()]);
   } catch {
     // A warm-up that fails changes nothing: MEDIA reads as it always did.
   }
