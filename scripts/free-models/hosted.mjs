@@ -184,7 +184,7 @@ async function call(url, headers, body, maxMs, signal) {
 }
 
 /** Tries each model in turn: a model that is gone, refused or over its own limit gives way to the next. */
-function hosted({ name, keyName, key, models, request, read, most, guard, stateDir, dayRequests }) {
+function hosted({ name, keyName, key, models, modelsFor, request, read, most, guard, stateDir, dayRequests }) {
   const bench = benches(stateDir, name);
   const counter = dayCounter(stateDir, name, dayRequests);
   return {
@@ -193,21 +193,24 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
     available: () => (key ? (guard?.held() ?? null) : `no ${keyName} in .env.local`),
     /** Whether an ask this size fits the host's free limit at all (Groq: about 5,500 tokens), so it can be passed over unasked. */
     fits: (estTokens) => !most || estTokens + ANSWER_ROOM <= most,
-    async ask({ system, prompt, maxMs, estTokens, signal }) {
+    async ask({ system, prompt, maxMs, estTokens, signal, kind }) {
       if (most && estTokens + ANSWER_ROOM > most) throw new Skip(`too long for its free limit (about ${estTokens} tokens, it takes ${most - ANSWER_ROOM})`);
       const hold = guard?.held();
       if (hold) throw new Skip(hold, 3600);
       let last = new Skip('no model of the list answered', 600);
       const until = Date.now() + maxMs;
-      const benched = models.map((model) => bench.left(model));
-      if (models.length && benched.every((seconds) => seconds > 0)) throw new Skip('every model is rate limited', Math.min(...benched));
-      const open = models.filter((_, index) => !benched[index]);
+      // R1204-27: a host may keep some of its models for some kinds of job (Cloudflare's DeepSeek distill: second opinions only).
+      const use = modelsFor ? modelsFor(kind) : models;
+      if (use.length === 0) throw new Skip('it has no model for this kind of job');
+      const benched = use.map((model) => bench.left(model));
+      if (use.length && benched.every((seconds) => seconds > 0)) throw new Skip('every model is rate limited', Math.min(...benched));
+      const open = use.filter((_, index) => !benched[index]);
       for (const [index, model] of open.entries()) {
         // A model that hangs must not spend the whole job's time: each gets a share of what is left.
         const left = until - Date.now();
         if (left < 1000) break;
         if (signal?.aborted) throw new Skip('called off: the other answered first');
-        guard?.before(estTokens);
+        guard?.before(estTokens, model);
         counter.before();
         const { url, headers, body } = request(model, system, prompt);
         counter.sent();
@@ -228,7 +231,7 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
             answer = null;
           }
           if (answer?.text) {
-            guard?.used(answer);
+            guard?.used({ ...answer, model });
             return { ...answer, model };
           }
           last = new Skip(`${model} answered nothing`);
@@ -247,8 +250,8 @@ function hosted({ name, keyName, key, models, request, read, most, guard, stateD
         else last = new Skip(`it answered ${response.status}`, 60);
       }
       // Every model now benched: the host waits only until the first comes back.
-      const now = models.map((model) => bench.left(model));
-      if (models.length && now.every((seconds) => seconds > 0)) throw new Skip('rate limited', Math.min(...now));
+      const now = use.map((model) => bench.left(model));
+      if (use.length && now.every((seconds) => seconds > 0)) throw new Skip('rate limited', Math.min(...now));
       throw last;
     },
   };
@@ -291,6 +294,8 @@ export function groqProvider({ key, base = 'https://api.groq.com', models = MODE
     keyName: 'GROQ_API_KEY',
     key,
     models,
+    // The `gpt` second opinion is OpenAI's gpt-oss only (R1204-27): never the Qwen behind it.
+    modelsFor: (kind) => (kind === 'gpt' ? models.filter((model) => model.includes('gpt-oss')) : models),
     most: GROQ_MOST,
     request: (model, system, prompt) => ({
       url: `${base}/openai/v1/chat/completions`,
@@ -316,5 +321,125 @@ export function openRouterProvider({ key, base = 'https://openrouter.ai', models
       body: { model, messages: turns(system, prompt), provider: { max_price: { prompt: 0, completion: 0 } } },
     }),
     read: chat,
+  });
+}
+
+/*
+ * CLOUDFLARE WORKERS AI (R1204-27; Luke, 2026-12-04: "add chatgpt and deepseek free questions to the free pool"). Read on
+ * Cloudflare's own pages 2026-12-04 (developers.cloudflare.com/workers-ai/platform/pricing, /limits, /data-usage):
+ *   The Workers Free plan has 10,000 Neurons a day, reset 00:00 UTC; used up, "further operations will fail with an error",
+ *   not a charge. Text models that are not paid-only: 300 requests a minute. Zero data retention, no training.
+ *   Free: OpenAI's gpt-oss-120b and gpt-oss-20b (the open models, NOT ChatGPT) and DeepSeek-R1 distilled into Qwen 32B.
+ *   PAID ONLY ("Workers Paid or prepaid AI Gateway credits"): deepseek-v4.1-flash and deepseek-v4-pro. They are not named
+ *   anywhere in the list a call can use: whatever a caller passes in, only CLOUDFLARE_FREE is ever sent.
+ * The coordinator's rules (2026-12-04): our own ceiling of 8,000 Neurons a day, counted from the tokens each answer reports
+ * and from the most the next one could cost, so a call that could pass it is never sent (under the free 10,000 on either
+ * plan); an answer naming billing holds Cloudflare back until someone deletes cloudflare-hold.json; the distill answers
+ * second opinions only; the idle filler never uses this provider (switchboard.mjs).
+ */
+export const CLOUDFLARE_GPT_120B = '@cf/openai/gpt-oss-120b';
+export const CLOUDFLARE_GPT_20B = '@cf/openai/gpt-oss-20b';
+export const CLOUDFLARE_R1 = '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b';
+/** Neurons per million tokens, [in, out], from Cloudflare's pricing page of 2026-12-04. Its keys are the whole free list. */
+const CLOUDFLARE_NEURONS = {
+  [CLOUDFLARE_GPT_120B]: [31_818, 68_182],
+  [CLOUDFLARE_GPT_20B]: [18_182, 27_273],
+  [CLOUDFLARE_R1]: [45_170, 443_756],
+};
+export const CLOUDFLARE_FREE = Object.keys(CLOUDFLARE_NEURONS);
+export const CLOUDFLARE_DAY = { neurons: 8000 };
+/** The distill reasons at length before it answers, so it is given more room (and its cost is counted at that most). */
+const cloudflareRoom = (model) => (model === CLOUDFLARE_R1 ? 3500 : ANSWER_ROOM);
+const cloudflareCost = (model, tokensIn, tokensOut) => {
+  // A name with no price here is counted at the dearest, never at nothing.
+  const [pin, pout] = CLOUDFLARE_NEURONS[model] ?? CLOUDFLARE_NEURONS[CLOUDFLARE_R1];
+  return (tokensIn * pin + tokensOut * pout) / 1e6;
+};
+const untilMidnight = () => {
+  const midnight = new Date();
+  midnight.setUTCHours(24, 0, 0, 0);
+  return Math.max(120, Math.ceil((midnight.getTime() - Date.now()) / 1000));
+};
+
+/** Cloudflare's day in Neurons (cloudflare-neurons.json) and the hold (cloudflare-hold.json). Same shape as moneyGuard. */
+function neuronGuard(stateDir, most) {
+  const memory = {};
+  const read = (file) => {
+    if (!stateDir) return memory[file] ?? null;
+    try {
+      return JSON.parse(readFileSync(join(stateDir, file), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  const write = (file, value) => {
+    memory[file] = value;
+    if (!stateDir) return;
+    try {
+      mkdirSync(stateDir, { recursive: true });
+      writeFileSync(join(stateDir, file), JSON.stringify(value));
+    } catch {
+      // Not worth failing a call over.
+    }
+  };
+  const today = () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const kept = read('cloudflare-neurons.json');
+    return kept?.day === day ? kept : { day, neurons: 0 };
+  };
+  return {
+    held() {
+      const hold = read('cloudflare-hold.json');
+      return hold ? `held back since ${hold.at}: ${hold.why}. Check the Cloudflare account's billing, then delete cloudflare-hold.json` : null;
+    },
+    before(estTokens, model) {
+      if (today().neurons + cloudflareCost(model, estTokens, cloudflareRoom(model)) > most.neurons) throw new Skip('our own daily ceiling for it is reached', 3600);
+    },
+    used(answer) {
+      const spent = today();
+      write('cloudflare-neurons.json', { day: spent.day, neurons: spent.neurons + cloudflareCost(answer.model, answer.tokensIn, answer.tokensOut) });
+    },
+    refused(text) {
+      if (/daily free allocation|free allocation|used up/i.test(text)) {
+        // Cloudflare says the free day is gone: nothing more is sent until it resets.
+        write('cloudflare-neurons.json', { day: today().day, neurons: Math.max(today().neurons, most.neurons) });
+        throw new Skip('its free day is used up', untilMidnight());
+      }
+      // A model that wants a paid plan is only passed over (hosted() tries the next one).
+      if (/workers paid|paid (plan|access)|requires? .*(paid|prepaid|credits)|not available .*free/i.test(text)) return;
+      if (/billing|invoice|payment|charge|spending|prepaid|subscription|overdue/i.test(text)) {
+        write('cloudflare-hold.json', { at: new Date().toISOString(), why: 'a refusal that mentions billing' });
+        throw new Skip('held back: a refusal that mentions billing', 6 * 3600);
+      }
+    },
+  };
+}
+
+/** `token` and `account` come from .env.local (CLOUDFLARE_AI_TOKEN, CLOUDFLARE_ACCOUNT_ID); either missing, the provider is simply absent. */
+export function cloudflareProvider({ token, account, base = 'https://api.cloudflare.com', models = CLOUDFLARE_FREE, stateDir, day = CLOUDFLARE_DAY } = {}) {
+  // The account id goes into the address: only a real one (32 hex characters) is ever used.
+  const goodAccount = /^[0-9a-f]{32}$/i.test(String(account ?? ''));
+  const free = models.filter((model) => CLOUDFLARE_FREE.includes(model));
+  return hosted({
+    guard: neuronGuard(stateDir, day),
+    stateDir,
+    name: 'cloudflare',
+    keyName: !token ? 'CLOUDFLARE_AI_TOKEN' : 'CLOUDFLARE_ACCOUNT_ID',
+    key: token && goodAccount ? token : '',
+    models: free,
+    // The DeepSeek-R1 distill answers the `deepseek` second opinion and nothing else; every other kind (the `gpt` second opinion included) gets gpt-oss.
+    modelsFor: (kind) => free.filter((model) => (kind === 'deepseek') === (model === CLOUDFLARE_R1)),
+    most: 100_000,
+    request: (model, system, prompt) => ({
+      url: `${base}/client/v4/accounts/${account}/ai/v1/chat/completions`,
+      headers: { Authorization: `Bearer ${token}` },
+      body: { model, messages: turns(system, prompt), max_tokens: cloudflareRoom(model) },
+    }),
+    read: (body) => ({
+      // The distill may put its reasoning in the answer between <think> tags: that is not the answer.
+      text: String(body.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(),
+      tokensIn: Number(body.usage?.prompt_tokens) || 0,
+      tokensOut: Number(body.usage?.completion_tokens) || 0,
+    }),
   });
 }

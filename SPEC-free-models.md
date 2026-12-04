@@ -78,7 +78,7 @@ did and what it saved (the ledger has the numbers).
 ## The shape (architecture)
 - **Switchboard** (`scripts/free-models/`, on SERVER): one `ask(kind, input, {privacy})` that picks a provider by job kind,
   privacy and what is free right now. Providers: `local` (the gaming PC's Ollama over the SSH tunnel LOCAL-TAGGING uses),
-  `ollama-cloud`, `gemini`, `groq`, `openrouter`. Each provider records its limits from response headers and errors
+  `ollama-cloud`, `gemini`, `groq`, `openrouter`, `cloudflare` (R1204-27, below). Each provider records its limits from response headers and errors
   (429s) and is skipped until it resets; a chain per kind (e.g. explain: local -> groq -> ollama-cloud -> gemini ->
   openrouter; long multi-file reads: gemini first). A provider with no key in `.env.local` is simply absent. Short
   timeouts; on total failure it returns "no free model available" and the caller goes on.
@@ -170,6 +170,34 @@ pays direct API calls only, never a Claude Code session.
   and a WARNING line past $120. No daily cap: only that line.
 - **Check:** `npm run checks -- --only check-claude-rung` (a stand-in client, a made-up key; no network).
 
+## ChatGPT and DeepSeek in the pool (R1204-27, 2026-12-04)
+LUKE, 2026-12-04, typed to the coordinator: "add chatgpt and deepseek free questions to the free pool and ask them when you
+see fit for any purpose." What the official free routes really are (read on their own pages the same day):
+- **GitHub Models was retired on 2026-07-30** (docs.github.com says so; the old address answers 200 "OK" to anything). Not
+  a route. **DeepSeek's own API has no free tier** (prepaid, servers in China). **OpenAI's own free route** (data sharing)
+  needs a prepaid balance and sends prompts to OpenAI to train on: not used. OpenRouter lists no free DeepSeek or OpenAI model
+  today; Ollama Cloud's gpt-oss and deepseek answer nothing on Luke's account (no free allowance).
+- **Cloudflare Workers AI** is the one real route (the `cloudflare` provider, `hosted.mjs`; keys `CLOUDFLARE_AI_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` in `.env.local`; the Workers Free plan, 10,000 Neurons a day, a hard error and not a charge when used
+  up; zero data retention and no training, in Cloudflare's words; US-hosted, never DeepSeek's own servers). Free there: OpenAI's
+  open models `gpt-oss-120b` and `gpt-oss-20b`, and the DeepSeek-R1 distill into Qwen 32B. **Paid only, never named in code:**
+  DeepSeek V4.1 Flash and V4 Pro. So the pool holds an OpenAI open model and an old DeepSeek distill: **neither is ChatGPT or
+  DeepSeek V4**, and every answer says so.
+- **Rules (the coordinator, 2026-12-04):** only those three ids can ever be sent, whatever list a caller hands in (a V4 name is
+  dropped before anything is sent); our own ceiling of 8,000 Neurons a day, counted from the tokens each answer reports and
+  from the most the next could cost (a call that could pass it is not sent), under the free 10,000 on either plan; an answer
+  naming billing holds Cloudflare back until someone deletes `cloudflare-hold.json`; Cloudflare's own "free allocation used"
+  waits for the next UTC day; a paid-only refusal is passed over. Outside-ok only, same guard as the other hosts. Behind Groq and
+  ahead of Ollama Cloud for explain, summarise, question and code; the idle filler never uses it (its small day is for sessions).
+  The distill answers the `deepseek` second opinion only (not routine reads: it reasons at length and spends the day).
+- **`npm run ask -- gpt <question.md> [commit|range]`** (gpt-oss-120b: Cloudflare, then Groq's copy of the same model) **and
+  `ask -- deepseek <question.md> [commit|range]`** (the distill: Cloudflare alone): the `gemini` second opinion made
+  provider-neutral (`secondOpinion`, same gate, SERVER only, one at a time, a draft in `I:DEBASERsessionsgpt` or
+  `deepseek`). Own chains: Gemini, the PC and the paid rung are never asked in their place. Check:
+  `node Temp/check-free-models-cloudflare.cjs` (a stand-in server, no key, no money).
+- **Fragile on purpose:** Cloudflare already moved V4 to paid-only; if it moves a gpt-oss model too, that becomes a Skip, not a
+  failure. Not built (Luke decides): a Codex CLI route on a ChatGPT plan (like `agy`), and real DeepSeek V4 on a prepaid balance.
+
 ## Build steps (each one committed, live and useful on its own)
 1. Switchboard + `local` + `ollama-cloud` providers, ledger, `npm run ask`, the secret/privacy guard with its checker
    (prove: a `.env` path and a planted fake key are refused; a `local-only` job never leaves).
@@ -195,7 +223,7 @@ pays direct API calls only, never a Claude Code session.
 
 ## What waits on Luke
 - Sign up and paste keys into `.env.local` himself: an Ollama account (sign in on the gaming PC's Ollama for cloud
-  models, or an `OLLAMA_API_KEY`), `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. Builders give him the exact
+  models, or an `OLLAMA_API_KEY`), `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, and (R1204-27) `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN`. Builders give him the exact
   page and the line's name, never handle the key.
 - The table for step 7; any MEDIA writes beyond the backlog (step 8).
 

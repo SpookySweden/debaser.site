@@ -88,7 +88,9 @@ working sessions' status notes.
   longer keeps the file home, and "password" anywhere still does. Known limits, left on coordinator-1204's word: a made-up
   secret without the word "password" in a comment is sent (real secrets live only in `.env.local`), and in JSX two
   apostrophes on one line can hide a sign-in call behind a fake `//` (a pairing across a newline falls back to the whole
-  text). Gemini: billing stays off (his choice 2026-11-30, "Keep
+  text). Since R1204-27 (2026-12-04) `ask -- gpt` and `ask -- deepseek` put a second opinion to OpenAI's gpt-oss-120b or a DeepSeek-R1 distill
+  on Cloudflare Workers AI's free plan (not ChatGPT, not DeepSeek V4: GitHub Models is retired, DeepSeek's own API and V4 are paid;
+  absent until Luke pastes `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN`). Gemini: billing stays off (his choice 2026-11-30, "Keep
   billing off"); not visible from code, so its plan shown beside the key in AI Studio is the proof. The PC task "DEBASER
   free models guard" takes the model off the graphics card while a Steam or League game runs (proved 2026-11-30 with
   stand-ins, under 3 s). Since 2026-12-04 (the PC hung with the card at 94 °C and its fan at 0%) it also stops for heat:

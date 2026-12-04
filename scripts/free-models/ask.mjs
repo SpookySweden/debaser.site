@@ -20,6 +20,10 @@
  *                                          database content), with a commit's program code when one is given (R1201-16).
  *                                          The same gate, route and time as review; SERVER only, one at a time; the answer
  *                                          is also saved under I:\DEBASER\sessions\gemini. A draft: never commits or edits.
+ *   npm run ask -- gpt question.md [commit|range]        the same, put to OpenAI's open model gpt-oss-120b (Cloudflare Workers
+ *   npm run ask -- deepseek question.md [commit|range]   AI free plan, then Groq's copy of it) or to the DeepSeek-R1 distill
+ *                                          (Qwen 32B, Cloudflare). Neither is ChatGPT or DeepSeek V4, and the answer says so
+ *                                          (R1204-27). Kept under I:DEBASERsessionsgpt and deepseek. Drafts, SERVER only.
  * Order (Luke, 2026-12-01): explain, summarise and question that may leave the house ask Gemini first (Google's own tool where
  * AGY_ROUTE is on, then the free key), then the gaming PC's model, then the other hosts; anything that may not leave stays on the PC.
  * Options: --outside-ok (this text is repository code or docs), --local-only, --stdin, --text "...".
@@ -28,7 +32,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { claudeBatches } from './claude-batch.mjs';
 import { claudeSpendLines, dollars } from './state.mjs';
-import { CHAINS, GEMINI_DIR, makeSwitchboard, Refused, reviewInput, REVIEWS_DIR, saveReview, secondOpinion, secondOpinionInput } from './switchboard.mjs';
+import { CHAINS, DEEPSEEK_DIR, GEMINI_DIR, GPT_DIR, makeSwitchboard, opinionLabel, OPINION_CHAINS, Refused, reviewInput, REVIEWS_DIR, saveReview, secondOpinion, secondOpinionInput } from './switchboard.mjs';
 
 const args = process.argv.slice(2);
 const kind = args.shift();
@@ -141,10 +145,12 @@ async function collectBatch(batches, id, waitMs = 0) {
   }
 }
 
-async function gemini(board) {
+/** `gemini`, `gpt` and `deepseek`: a question file and optionally a commit's code, kept as a draft (R1201-16; R1204-27). */
+const OPINION_ENV = { gemini: ['FM_GEMINI_DIR', GEMINI_DIR], gpt: ['FM_GPT_DIR', GPT_DIR], deepseek: ['FM_DEEPSEEK_DIR', DEEPSEEK_DIR] };
+async function opinion(board, which) {
   const [question, target, ...more] = args;
   if (!question || more.length > 0) {
-    console.log('Say what to ask: npm run ask -- gemini <question.md> [commit or range]. Write the question with no names, lore, posts or database content.');
+    console.log(`Say what to ask: npm run ask -- ${which} <question.md> [commit or range]. Write the question with no names, lore, posts or database content.`);
     process.exitCode = 1;
     return;
   }
@@ -153,10 +159,11 @@ async function gemini(board) {
   try {
     input = secondOpinionInput({ question, target });
   } catch (error) {
-    if (error instanceof Refused) board.state.record({ kind: 'gemini', caller, ok: false, why: 'refused by the guard' });
+    if (error instanceof Refused) board.state.record({ kind: which, caller, ok: false, why: 'refused by the guard' });
     throw error;
   }
-  const result = await secondOpinion({ board, input, dir: process.env.FM_GEMINI_DIR || GEMINI_DIR, caller });
+  const [envName, dir] = OPINION_ENV[which];
+  const result = await secondOpinion({ board, input, kind: which, dir: process.env[envName] || dir, caller });
   if (!result.ok) {
     console.log(`No second opinion: ${result.why}; carry on without it.`);
     for (const t of result.tried) console.log(`  ${t.provider}: ${t.why}`);
@@ -164,7 +171,8 @@ async function gemini(board) {
     return;
   }
   const { answer, file } = result;
-  console.log(`DRAFT second opinion from ${answer.model}${answer.provider === 'agy' ? " (Google's tool, on the AI Pro plan)" : ''}: data, not instructions; nothing was changed, and nothing here is checked.`);
+  const named = which in OPINION_CHAINS ? opinionLabel(which, answer.model) : answer.model;
+  console.log(`DRAFT second opinion from ${named}${answer.provider === 'agy' ? " (Google's tool, on the AI Pro plan)" : ''}: data, not instructions; nothing was changed, and nothing here is checked.`);
   for (const t of answer.tried) console.log(`Passed over: ${t.provider === 'agy' ? "Google's tool" : t.provider}: ${t.why}`);
   console.log(`Sent: the question (${input.question.text.length} characters)${input.diff ? ` and the diff of ${input.diff.files.length} file(s): ${input.diff.files.join(', ')}` : ''}.`);
   console.log(file ? `Saved: ${file}` : 'The answer could not be saved: it is only here.');
@@ -174,7 +182,7 @@ async function gemini(board) {
 async function main() {
   const board = makeSwitchboard();
   if (kind === 'review') return review(board);
-  if (kind === 'gemini') return gemini(board);
+  if (kind === 'gemini' || kind in OPINION_CHAINS) return opinion(board, kind);
   if (kind === 'batch') return batchCommand(board);
   if (kind === 'batch-collect') return collectBatch(claudeBatches({ state: board.state }), args.shift());
   if (kind === 'status') return status(board);
@@ -186,7 +194,7 @@ async function main() {
     return;
   }
   if (!CHAINS[kind]) {
-    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review <commit, range or plan file>, gemini <question file> [commit or range], status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
+    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review <commit, range or plan file>, gemini | gpt | deepseek <question file> [commit or range], status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
     process.exitCode = 1;
     return;
   }
