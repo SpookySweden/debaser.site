@@ -502,7 +502,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   posts and unread replies to you; wider: NEW POST and a post read beside the list; big: boards, sorts, search). OPEN IN OS
   opens the board onto the post it was reading; `?forum=1` opens it; filled, it stops above the music bar. Proof: drive-dock
   `--forum-only` 16/0 x3 in a clean copy (local mock). Not checked: a real account's unread replies.
-  Next: step 5 the MEDIA window (built, proofs done on the branch), step 6 ACCOUNT.
+  Step 5 is live (2026-12-04, 8ccb3e03): the dock's MEDIA key opens a MEDIA window that shows more as it grows (small: what
+  is playing, your playlists, a search line; wider: the newest finds with pictures; big: the stream searched in the window,
+  the live rooms, MORE). OPEN IN OS goes to /media with its search; `?mediawin=1` opens it; filled, it stops above the music
+  bar. The MEDIA page no longer keeps `?mediawin=1` as the address plain /media takes back (WebStream, pageAddress). Proof:
+  drive-dock `--media-only` 15/0 in a clean copy (local mock). Not checked: the live stream in the window and a real
+  account's playlists.
+  Next: step 6 the ACCOUNT window, step 7 polish with Luke.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
