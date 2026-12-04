@@ -129,7 +129,8 @@ const commit = (message, files) => {
       'android-app/app/src/main/java/a/Main.kt': 'fun main() = 1\n',
       'android-app/app/build.gradle.kts': 'plugins {}\n',
       'android-app/app/build/generated/X.kt': 'object X\n',
-    }, 'android-app/app/build.gradle.kts,android-app/app/src/main/java/a/Main.kt', 'android-app/app/build/generated/X.kt'],
+      'android-app/signing.gradle.kts': 'storePassword = "x"\n',
+    }, 'android-app/app/build.gradle.kts,android-app/app/src/main/java/a/Main.kt', 'android-app/app/build/generated/X.kt,android-app/signing.gradle.kts'],
     ['a drive and check script range', {
       'scripts/drive-thing.cjs': 'console.log(1);\n',
       'scripts/check-thing.cjs': 'console.log(2);\n',

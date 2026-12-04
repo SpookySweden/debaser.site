@@ -110,14 +110,14 @@ const reviewable = (path) =>
   !/(^|\/)(fixtures?\/|mock[-.])/.test(path) &&
   !/^Temp\/check-([^/]*[-_.])?live[-_.]/i.test(path);
 /**
- * A drive or check script, or a .claude or Temp script, whose whole text at either end of the range names a test account
+ * A drive or check script, a .claude or Temp script, or android-app Kotlin (a signing password in a Gradle file), whose whole text at either end of the range names a test account
  * or signs in (the coordinator, 2026-12-02: drive scripts are reviewed, but not those). One that cannot be read at either
  * end counts as naming them: it stays home.
  */
 const namesAccounts = (top, ends, path) => {
-  if (!/^(\.claude\/|Temp\/|scripts\/(drive|check)-)/.test(path)) return false;
+  if (!/^(\.claude\/|Temp\/|android-app\/|scripts\/(drive|check)-)/.test(path)) return false;
   const texts = ends.map((end) => git(top, ['show', '--no-textconv', `${end}:${path}`])).filter((out) => out.status === 0);
-  return texts.length === 0 || texts.some((out) => /TEST[ _-]?(ACCOUNT|USER)|signInWith|\bpassword\b/i.test(out.stdout));
+  return texts.length === 0 || texts.some((out) => /TEST[ _-]?(ACCOUNT|USER)|signInWith|password/i.test(out.stdout));
 };
 
 /**
