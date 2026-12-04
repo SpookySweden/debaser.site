@@ -327,9 +327,24 @@ export function timeMatch(song: SourceSong, candidate: MatchCandidate): number |
   return Math.exp(-0.1 * Math.abs(song.durationSeconds - candidate.durationSeconds)) * 100;
 }
 
+/** A "(feat. X)", "[with X]" or trailing "ft. X" credit in a title. */
+const FEATURE_CREDIT = /\s*(?:[([]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]|\s(?:feat|ft|featuring)\b.*$)/gi;
+
+/**
+ * A DEBASER adaptation (IMPORT 2): a row that lists its artists (YouTube Music, the site's songs) and puts the featured
+ * ones in its title as well ("Get Lucky (feat. Pharrell Williams and Nile Rodgers)") is named without that credit when
+ * the song's own title has none (a pasted "Daft Punk - Get Lucky"). spotDL never meets it: Spotify's title carries the
+ * same credit. The artists are still compared from the row's list. Found by the real answers of 2026-12-04.
+ */
+function nameForMatch(song: SourceSong, result: Result): Result {
+  if (!result.verified || result.artists.length === 0 || FEATURE_SPLIT.test(song.title)) return result;
+  const name = result.name.replace(FEATURE_CREDIT, '').trim();
+  return name && name !== result.name ? { ...result, name } : result;
+}
+
 /** One result scored, or null when spotDL's rules drop it. */
 export function scoreCandidate(song: SourceSong, candidate: MatchCandidate): ScoredMatch | null {
-  const result = resultOf(candidate);
+  const result = nameForMatch(song, resultOf(candidate));
   if (!checkCommonWord(song, result)) return null;
 
   let artists: number;

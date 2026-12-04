@@ -276,6 +276,17 @@ const weird = { title: 'Weird Fishes/Arpeggi', artists: ['Radiohead'], album: 'I
   ok(ranked[0].official && ranked[0].reasons.includes('SAME ALBUM') && ranked[0].reasons.includes('SAME ARTIST'), `with SAME ALBUM and SAME ARTIST: ${ranked[0].reasons}`);
   ok(!ranked.some((m) => m.id === 's2-9nUsDlxs'), 'the same title by another artist (MiLANE) left out');
   ok(ranked.every((m) => m.source === 'youtube-music'), 'each marked YOUTUBE MUSIC');
+  // Real YouTube Music rows for "Daft Punk, Pharrell Williams - Get Lucky" (2026-12-04): the album track names its
+  // featured artists in its title; a pasted "Get Lucky" must still take it, and the karaoke and covers still stay out.
+  const lucky = { title: 'Get Lucky', artists: ['Daft Punk', 'Pharrell Williams', 'Nile Rodgers'], durationSeconds: 369 };
+  const luckyRows = [
+    { id: '5NV6Rdv1a3I', title: 'Get Lucky (feat. Pharrell Williams and Nile Rodgers)', channel: 'Daft Punk, Pharrell Williams, Nile Rodgers', artists: ['Daft Punk', 'Pharrell Williams', 'Nile Rodgers'], album: 'Random Access Memories', durationSeconds: 370, source: 'youtube-music' },
+    { id: 'karaoke0001', title: 'Get Lucky (Originally Performed by Daft Punk & Pharrell Williams) [Instrumental]', channel: 'DJ Cocktail', artists: ['DJ Cocktail'], durationSeconds: 362, source: 'youtube-music' },
+    { id: 'cover000001', title: 'Get Lucky', channel: 'Los del Fuego', artists: ['Los del Fuego'], durationSeconds: 179, source: 'youtube-music' },
+  ];
+  const luckyRanked = match.rankCandidates(lucky, luckyRows);
+  same(luckyRanked.map((m) => m.id), ['5NV6Rdv1a3I'], 'a YouTube Music title with its "(feat. ...)" credit still matches a pasted title without one; the instrumental and the cover stay out');
+  same(match.rankCandidates({ ...lucky, title: 'Get Lucky (feat. Pharrell Williams and Nile Rodgers)' }, luckyRows).map((m) => m.id), ['5NV6Rdv1a3I'], 'and a title with the credit (Spotify) as before');
 }
 
 // ---- IMPORT 2: the Internet Archive
