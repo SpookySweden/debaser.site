@@ -142,9 +142,28 @@ test('a guest, at every size: one card that goes to the page; no card, notificat
   }
 });
 
+// Followed from the window's own compiled file through every local require, not read off the folder: a narrowed checks run
+// keeps the folder, so a file an earlier compile left there must neither fail this nor stand in for a real import.
+function importGraph(entry) {
+  const seen = new Set();
+  const stack = [entry];
+  while (stack.length > 0) {
+    const file = stack.pop();
+    if (seen.has(file) || !fs.existsSync(file)) continue;
+    seen.add(file);
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(/require\("(\.{1,2}\/[^"]+)"\)/g)) {
+      const base = path.resolve(path.dirname(file), match[1]);
+      stack.push(fs.existsSync(`${base}.js`) ? `${base}.js` : path.join(base, 'index.js'));
+    }
+  }
+  return [...seen].map((file) => path.basename(file, '.js'));
+}
+
 test('its whole import graph holds none of the page-only parts', () => {
+  const graph = importGraph(path.join(OUT_DIR, 'components', 'AccountWindow.js'));
+  assert.ok(graph.includes('AccountWindow') && graph.includes('account-window') && graph.length > 10, `the graph was followed (${graph.length} files)`);
   for (const name of ['AccountSecurityPanel', 'AccountGoogleLink', 'AccountForms', 'AccountDetails', 'AccountConsole', 'LostAccountWindow', 'GoogleSignInButton'])
-    assert.equal(fs.existsSync(path.join(OUT_DIR, 'components', `${name}.js`)), false, `${name} is compiled in: something the window imports draws it`);
+    assert.equal(graph.includes(name), false, `${name} is in the import graph: something the window imports draws it`);
 });
 
 console.log(failures === 0 ? 'check-account-window-render: all passed' : `check-account-window-render: ${failures} failed`);
