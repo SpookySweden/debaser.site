@@ -177,3 +177,19 @@ The text above is the coordinator's draft, word for word. What the build found:
   the post on the board from any page, the board up or not (drive-dock step 12, both ways).
 - The mock board ships empty (its placeholder posts were taken out long ago), so the drive files three posts of its own in
   the mock forum's store before the page loads, as drive-desk-search does.
+- A window that shuts to move the page (OPEN IN OS) must not spend its own address word after that move: its shutting
+  ran `router.replace` on the old page and undid the link (step 4 review). The window notes it is leaving for the page
+  and leaves the address to that move. The post form's own ids (title, words, filing, picture, the form) wear the
+  prefix too, so the board's NEW POST and the window's can be open at once.
+
+## Facts the code proved different (step 5, the MEDIA window, 2026-12-04)
+- The MEDIA page's stream (`WebStream`) can't be drawn in the window: it writes the address, keeps one copy of its
+  place in a module and listens to the whole document. The window reads the MEDIA repository itself (the newest finds,
+  a search run in place when big) and draws the parts other windows already share: the queue window's playlists
+  (`QueuePlaylists`), the live rooms (`WebLiveRooms`), MEDIA's kind marks and its own link allow-list (`rowAddresses`).
+- `?media=` is already the stream room's word, so the window's is `?mediawin=1`.
+- "The newest finds with pictures" (the wider size) are only rows with a thumbnail, six at most; the big window shows
+  every row, a screen (12) at a time with MORE.
+- Small and wider searches go to MEDIA's own search on the page (the site window), and the window shuts; only the big
+  window searches in place, and its OPEN IN OS carries the words to the page.
+- MEDIA on the dock lights only while its window is open, as FORUM does; the MEDIA page being up lights nothing.

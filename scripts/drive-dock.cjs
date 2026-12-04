@@ -4,8 +4,8 @@
  *      its full word as its name; the page window's foot and the bar stay clear of it.
  *   2. OS puts the site window away and brings it back (wearing the old WINDOW key's hook while it is away).
  *   3. PLAYER folds the bar and opens it again; the dock moves down to the edge and back above the bar.
- *   4. MEDIA and ACCOUNT go to their pages; the tile of the page you are on is lit. FORUM is unlit on the board: it lights
- *      only while its own window is open (step 12).
+ *   4. ACCOUNT goes to its page; the tile of the page you are on is lit. FORUM and MEDIA are unlit on the board: each lights
+ *      only while its own window is open (steps 12, 13).
  *   5. ROOM with no room of yours goes to /stream.
  *   6. MODULES opens MODULES, whose DOCK part hides ROOM and ticks SEARCH on (after MODULES); a reload keeps both; MODULES'
  *      own tick can't be pressed off; ticking back leaves the first-visit dock.
@@ -25,6 +25,10 @@
  *      onto the board, no reader; wider: NEW POST and the chosen post read beside the list; filled: the boards and sorts
  *      too, ACTIVITY lists activity; no page id twice with a post open in it over the board; OPEN IN OS goes to the post on
  *      the board and shuts it; `?forum=1` opens it and closing spends the address; FORUM again shuts it. `--forum-only`.
+ *  13. THE MEDIA WINDOW (step 5): MEDIA opens a window over the page you are on (lit), small: PLAYING NOW and YOUR PLAYLISTS,
+ *      no finds; wider: the newest finds with pictures beside them (six at most); filled: a screen of finds, a search run in
+ *      the window; OPEN IN OS goes to /media and shuts it; `?mediawin=1` opens it and closing spends only that; no page id
+ *      twice over the MEDIA page. `--media-only`.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -161,8 +165,8 @@ async function desktop(browser) {
   now = await waitFor(page, (n) => n.where === before, 'pressed again, back as it was');
   if (now.where === 'bar') check(now.bottom >= now.musicTop && now.lit.includes('player'), 'above the open bar again, PLAYER lit', `bottom ${now.bottom}, bar ${now.musicTop}`);
 
-  // 4. The page buttons.
-  for (const [label, path] of [['MEDIA', '/media'], ['ACCOUNT', '/account']]) {
+  // 4. The page buttons (MEDIA opens its own window since step 5: step 13).
+  for (const [label, path] of [['ACCOUNT', '/account']]) {
     await page.click(tile(label));
     now = await waitFor(page, (n) => n.path === path, `${label} goes to ${path}`);
     check(now.lit.includes(label.toLowerCase()), `${label} lit there`, now.lit.join(' '));
@@ -805,6 +809,24 @@ async function forumWindow(browser) {
   now = await waitForForum(page, (n) => n !== null && n.chosen === 'dock-two', 'a post chosen, opened by ?forum=1');
   await openOnBoard('thread-dock-two', 'OPEN IN OS after ?forum=1 opened it: the board opens onto the post, the address move kept');
 
+  // The same over the board itself (the coordinator, step 5: the case step 4 left unchecked): opened by `/forum?forum=1`,
+  // OPEN IN OS opens the post on the board, `?forum=1` is gone and the window stays shut.
+  await page.goto(`${BASE}/forum?forum=1`, { waitUntil: 'load', timeout: 120000 });
+  now = await waitForForum(page, (n) => n !== null && n.tier !== null, '?forum=1 opens it over the board');
+  if (now !== null && now.tier === 'small') await page.click('[data-dock-window="forum"] [data-window-maximise]');
+  await page.click('[data-dock-window="forum"] [data-forum-window-post="dock-one"]');
+  now = await waitForForum(page, (n) => n !== null && n.chosen === 'dock-one', 'a post chosen, opened by /forum?forum=1');
+  await openOnBoard('thread-dock-one', 'OPEN IN OS after /forum?forum=1 opened it: the board opens onto the post');
+  let spent = null;
+  for (let i = 0; i < 40; i += 1) {
+    spent = await page.evaluate(() => ({ search: location.search, open: document.querySelector('[data-dock-window="forum"]') !== null }));
+    if (!/forum=1/.test(spent.search)) break;
+    await sleep(250);
+  }
+  await sleep(1000);
+  spent = await page.evaluate(() => ({ search: location.search, open: document.querySelector('[data-dock-window="forum"]') !== null }));
+  check(!/forum=1/.test(spent.search) && !spent.open, 'and ?forum=1 is gone, the window stays shut', JSON.stringify(spent));
+
   // The address opens it; shutting it spends the address and keeps the rest.
   await page.goto(`${BASE}/forum?sort=new&forum=1`, { waitUntil: 'load', timeout: 120000 });
   now = await waitForForum(page, (n) => n !== null, '?forum=1 opens it');
@@ -865,6 +887,150 @@ async function forumWindow(browser) {
   await signed.close();
 }
 
+/** The MEDIA window as it stands: its box, its size's name, what its parts hold. */
+const mediaWindowNow = (page) =>
+  page.evaluate(() => {
+    const frame = document.querySelector('[data-dock-window="media-window"]');
+    if (frame === null) return null;
+    const box = frame.getBoundingClientRect();
+    const ids = [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => id !== '');
+    return {
+      left: Math.round(box.left),
+      w: Math.round(box.width),
+      tier: frame.querySelector('[data-media-window-tier]')?.getAttribute('data-media-window-tier') ?? null,
+      parts: [...frame.querySelectorAll('[data-media-window-part]')].map((part) => part.getAttribute('data-media-window-part')),
+      playing: frame.querySelector('[data-media-window-playing]')?.getAttribute('data-media-window-playing') ?? null,
+      finds: frame.querySelectorAll('[data-media-window-find]').length,
+      findsPart: frame.querySelector('[data-media-window-finds]') !== null,
+      twice: ids.filter((id, at) => ids.indexOf(id) !== at),
+      path: location.pathname,
+      search: location.search,
+    };
+  });
+
+async function waitForMedia(page, test, what, tries = 60) {
+  for (let i = 0; i < tries; i += 1) {
+    const now = await mediaWindowNow(page);
+    if (test(now)) return now;
+    await sleep(250);
+  }
+  const now = await mediaWindowNow(page);
+  check(false, what, JSON.stringify(now));
+  return now;
+}
+
+/**
+ * 13. THE MEDIA WINDOW (step 5; Luke, 2026-12-02: "add a few more like media, forum, account, etc and have them each open
+ * uniquely curated windows suiting to their purpose and contents"). `--media-only` runs just this.
+ */
+async function mediaWindow(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(seed);
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await waitFor(page, (n) => n.words.length >= 7, 'the dock is up');
+  const openIt = async () => {
+    for (let attempt = 0; attempt < 6 && (await mediaWindowNow(page)) === null; attempt += 1) {
+      await page.click(tile('MEDIA'));
+      for (let i = 0; i < 12 && (await mediaWindowNow(page)) === null; i += 1) await sleep(250);
+    }
+  };
+  let dock = await dockNow(page);
+  check(!dock.lit.includes('media'), 'MEDIA unlit on the board (its window is shut)', dock.lit.join(' '));
+  await openIt();
+  let now = await waitForMedia(page, (n) => n !== null && n.tier !== null, 'MEDIA opens its window');
+  dock = await dockNow(page);
+  check(now !== null && now.path === '/forum' && dock.lit.includes('media'), 'over the page you were on, MEDIA lit', `${now?.path}; lit ${dock.lit.join(' ')}`);
+  check(
+    now !== null && now.tier === 'small' && now.parts.includes('PLAYING NOW') && now.parts.includes('YOUR PLAYLISTS') && !now.findsPart && now.playing !== null,
+    'small: what is playing and your playlists, no finds',
+    JSON.stringify(now),
+  );
+
+  // Wider: pulled out by its left edge (the right one meets the screen's edge).
+  const frame = await page.$eval('[data-dock-window="media-window"]', (node) => {
+    const box = node.getBoundingClientRect();
+    return { left: box.left, top: box.top, h: box.height };
+  });
+  await pressDrag(page, { x: frame.left + 1, y: frame.top + frame.h / 2 }, { x: -260, y: 0 });
+  now = await waitForMedia(page, (n) => n !== null && n.tier === 'wider' && n.finds > 0, 'wider: the newest finds come in');
+  check(now !== null && now.tier === 'wider' && now.finds > 0 && now.finds <= 6, 'wider: the newest finds with pictures, six at most', JSON.stringify(now));
+
+  // Filled: a screen of finds, and a search run in the window.
+  await page.click('[data-dock-window="media-window"] [data-window-maximise]');
+  now = await waitForMedia(page, (n) => n !== null && n.tier === 'big' && n.finds > 6, 'filled: a screen of finds');
+  check(now !== null && now.tier === 'big' && now.finds > 6, 'filled: more finds than the wider strip', JSON.stringify(now));
+  const mediaFoot = await footAboveBar(page, 'media-window');
+  check(mediaFoot?.ok === true, 'filled: its foot stays above the music bar', JSON.stringify(mediaFoot));
+  await page.fill('[data-dock-window="media-window"] [data-media-window-search] input', 'podcast');
+  await page.click('[data-dock-window="media-window"] [data-media-window-search] button[type="submit"]');
+  now = await waitForMedia(page, (n) => n !== null && n.parts.some((part) => part.startsWith('FOUND: PODCAST')), 'filled: the search runs in the window');
+  check(now !== null && now.path === '/forum' && now.finds > 0, 'filled: found in the window, the page left where it was', JSON.stringify(now));
+  check(now !== null && now.twice.length === 0, 'no page id twice with it open', JSON.stringify(now?.twice ?? null));
+
+  // Ctrl-pressed, OPEN IN OS opens a new tab: this page and the window stay as they are (step 5 review point 4).
+  const tabs = page.context().pages().length;
+  await page.click('[data-media-window-open-in-os]', { modifiers: ['Control'] });
+  await sleep(1200);
+  for (const extra of page.context().pages().slice(tabs)) await extra.close().catch(() => undefined);
+  now = await mediaWindowNow(page);
+  check(now !== null && now.path === '/forum', 'Ctrl + OPEN IN OS: a new tab, the window still open over the page you were on', JSON.stringify(now));
+
+  // OPEN IN OS: MEDIA's page in the site window, onto the same search; the window shuts.
+  await page.click('[data-media-window-open-in-os]');
+  now = await waitForMedia(page, (n) => n === null, 'OPEN IN OS shuts the window');
+  let where = null;
+  for (let i = 0; i < 40; i += 1) {
+    where = await page.evaluate(() => ({ path: location.pathname, search: location.search, hidden: document.documentElement.getAttribute('data-site-hidden') }));
+    if (where.path === '/media') break;
+    await sleep(250);
+  }
+  check(where.path === '/media' && /podcast/i.test(decodeURIComponent(where.search)) && where.hidden === null, 'OPEN IN OS: the MEDIA page, with the search it ran, in the site window', JSON.stringify(where));
+  dock = await dockNow(page);
+  check(!dock.lit.includes('media'), 'on the MEDIA page with the window shut, MEDIA unlit (it lights for its window)', dock.lit.join(' '));
+
+  // Over the MEDIA page itself: no page id twice.
+  await openIt();
+  now = await waitForMedia(page, (n) => n !== null && n.tier !== null, 'opened over the MEDIA page');
+  check(now !== null && now.twice.length === 0, 'over the MEDIA page: no page id twice', JSON.stringify(now?.twice ?? null));
+
+  // OPEN IN OS on the MEDIA page itself (the coordinator, step 5): the key names the page already up; the window shuts and
+  // the page stays, in the site window. Then opened by `/media?mediawin=1`: the same, with `?mediawin=1` gone for good.
+  const mediaStays = async (what) => {
+    await page.click('[data-media-window-open-in-os]');
+    now = await waitForMedia(page, (n) => n === null, 'OPEN IN OS on MEDIA shuts the window');
+    let here = null;
+    for (let i = 0; i < 40; i += 1) {
+      here = await page.evaluate(() => ({ path: location.pathname, search: location.search, hidden: document.documentElement.getAttribute('data-site-hidden') }));
+      if (here.path === '/media' && !/mediawin/.test(here.search)) break;
+      await sleep(250);
+    }
+    await sleep(1000);
+    const open = (await mediaWindowNow(page)) !== null;
+    check(here.path === '/media' && !/mediawin/.test(here.search) && here.hidden === null && !open, what, JSON.stringify({ ...here, open }));
+  };
+  await mediaStays('OPEN IN OS on the MEDIA page itself: the window shuts, the page stays, in the site window');
+  await page.goto(`${BASE}/media?mediawin=1`, { waitUntil: 'load', timeout: 120000 });
+  now = await waitForMedia(page, (n) => n !== null && n.tier !== null, '/media?mediawin=1 opens it');
+  await mediaStays('OPEN IN OS after /media?mediawin=1 opened it: the page, ?mediawin=1 gone, the window stays shut');
+
+  // The address opens it; shutting it spends only its own part.
+  await page.goto(`${BASE}/forum?sort=new&mediawin=1`, { waitUntil: 'load', timeout: 120000 });
+  now = await waitForMedia(page, (n) => n !== null, '?mediawin=1 opens it');
+  await page.click(tile('MEDIA'));
+  now = await waitForMedia(page, (n) => n === null, 'MEDIA again shuts it');
+  // The window spends its address as it shuts: a router move, slower on a first compile, so waited for (up to 10 s).
+  let left = '';
+  for (let i = 0; i < 40; i += 1) {
+    left = await page.evaluate(() => location.search);
+    if (left === '?sort=new') break;
+    await sleep(250);
+  }
+  check(left === '?sort=new', 'shut, its address is spent and the board\'s own part kept', left);
+  await page.screenshot({ path: join(SHOTS, 'media-window-after.png') });
+  await context.close();
+}
+
 async function phone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
@@ -881,12 +1047,15 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only'].some((flag) => args.includes(flag));
+    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only'].some((flag) => args.includes(flag));
     if (!only) {
       console.log('load');
       await steadyLoad(browser);
     }
-    if (args.includes('--forum-only')) {
+    if (args.includes('--media-only')) {
+      console.log('media window');
+      await mediaWindow(browser);
+    } else if (args.includes('--forum-only')) {
       console.log('forum window');
       await forumWindow(browser);
     } else if (args.includes('--popouts-only')) {
@@ -917,6 +1086,8 @@ async function phone(browser) {
       await popoutMemory(browser);
       console.log('forum window');
       await forumWindow(browser);
+      console.log('media window');
+      await mediaWindow(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');

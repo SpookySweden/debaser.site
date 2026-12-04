@@ -262,6 +262,11 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   - FORUM (step 4): small, your unread replies and the 12 newest posts, each a link onto the board; wider, NEW POST and
     the chosen post read beside the list (choosing it marks it read, as opening it on the board does); big, the boards
     (FEED, STREAMS, ACTIVITY), the sorts (NEW, HOT, TOP, MOST REPLIES) and a search line too. `?forum=1` opens it.
+  - MEDIA (step 5): small, what is playing (the floating player first, else the music bar, with PLAY or PAUSE) and your
+    playlists, with a search line that searches MEDIA on its page; wider, the newest finds with pictures beside them;
+    big, a screen of finds with MORE, the live rooms, and the search run in the window. `?mediawin=1` opens it.
+  - A window that shuts to move the page (OPEN IN OS, a search sent to the page) leaves the address to that move: it
+    never spends its own word after it.
 
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES

@@ -9,6 +9,7 @@ import { forumWindowState, subscribeToForumWindow, toggleForumWindow } from '../
 import { arcadeAddressSpentByClose, arcadeWindowState, subscribeToArcadeWindow, toggleArcade } from '../../lib/games/arcade-window';
 import { historyAddressSpentByClose, historyWindowState, subscribeToHistoryWindow, toggleHistory } from '../../lib/history/history-window';
 import { searchWindowState, subscribeToSearchWindow, toggleSearch } from '../../lib/search/site-search';
+import { mediaWindowState, subscribeToMediaWindow, toggleMediaWindow } from '../../lib/web/media-window';
 import { GLOBE_SRC, SHELF_MARK, TV_SRC } from '../../lib/ui/corner-shelf';
 import { DOCK_SHORT_SCREEN, dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
 import { dockRoomServerState, dockRoomState, setDockPlayerAnchor, subscribeToDockRoom } from '../../lib/ui/dock-live';
@@ -37,8 +38,8 @@ import { SIDE_MUSIC } from '../SiteNav';
  * It replaces three things (SPEC-dock.md, step 1): the corner shelf's WINDOW key (OS now, the same job: show or put away the
  * site window), the room's keys above the player (ROOM: open your room, fold it, bring it back; they still hand their state
  * over, `dock-live.ts`, and the tile wears their old `data-*` hooks), and the player's folded tile (PLAYER: open or fold the
- * bar, PLAYING / STREAM kept). FORUM opens its own window (step 4, ForumWindow.tsx); MEDIA and ACCOUNT go to their pages in
- * the site window until theirs land (steps 5-6). Marks are glyphs, or Luke's drawings where a slot already has one waiting (the globe, the TV), until the
+ * bar, PLAYING / STREAM kept). FORUM and MEDIA open their own windows (steps 4-5, ForumWindow.tsx, MediaWindow.tsx); ACCOUNT
+ * goes to its page in the site window until its own lands (step 6). Marks are glyphs, or Luke's drawings where a slot already has one waiting (the globe, the TV), until the
  * pixel-block marks of step 2.
  *
  * The page window's foot keeps clear of it (`--stream-box`, ./SiteWindow.tsx) as it kept clear of the shelf, and with the bar
@@ -53,13 +54,13 @@ const queueOpen = () => queueWindowState().open;
 const historyOpen = () => historyWindowState().open;
 const deskOpen = () => deskWindowState().open;
 const forumOpen = () => forumWindowState().open;
+const mediaOpen = () => mediaWindowState().open;
 const searchOpen = () => searchWindowState().open;
 const ownRoomIdNow = () => ownRoomState().roomId;
 const noRoomId = () => null;
 
-/** The pages MEDIA, ACCOUNT and the page extras go to, in the site window (FORUM opens its own window, step 4). */
+/** The pages ACCOUNT and the page extras go to, in the site window (FORUM and MEDIA open their own windows, steps 4-5). */
 const PAGES: Partial<Record<DockKey, string>> = {
-  media: '/media',
   account: '/account',
   comms: '/comms',
   users: '/users',
@@ -90,6 +91,7 @@ export default function Dock() {
     history: useOpen(subscribeToHistoryWindow, historyOpen),
     desk: useOpen(subscribeToDeskWindow, deskOpen),
     forum: useOpen(subscribeToForumWindow, forumOpen),
+    media: useOpen(subscribeToMediaWindow, mediaOpen),
     search: useOpen(subscribeToSearchWindow, searchOpen),
   };
   const pathname = usePathname();
@@ -156,7 +158,8 @@ export default function Dock() {
     os: () => setSiteHidden(!hidden),
     room: pressRoom,
     player: () => setBarOpen(player.folded),
-    media: () => goTo('/media'),
+    // THE MEDIA window (step 5) spends only `?mediawin=1` itself when it shuts (MediaWindow.tsx), as the FORUM's does.
+    media: () => pressShelf(mediaWindowState().open, no, toggleMediaWindow),
     // THE FORUM window (step 4) spends only `?forum=1` itself when it shuts (ForumWindow.tsx), as the DESK does.
     forum: () => pressShelf(forumWindowState().open, no, toggleForumWindow),
     account: () => goTo('/account'),
