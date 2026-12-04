@@ -271,7 +271,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   page in one tap. Step 4a (2026-12-01): MEDIA on the
   phone, `/m/media`: a pinned search box, chips, the feed as cards with PLAY, QUEUE and the desktop's NOT FOR ME / MORE
   LIKE THIS presses; a video plays in its card and moves to a small tile above the music bar when scrolled away; a phone
-  opening `/media` (or a search) lands there, any other `/media?...` link stays the desktop page. Step 4b (live
+  opening `/media` (or a search) lands there, any other `/media?...` link stays the desktop page. Its ranked feed, search
+  rules, search state and live merge are the desktop's own code, not a copy (R1201-12 30f064f5, R1204-10 f2582264 and
+  2dda68f5), so both draw the same rows in the same order. Step 4b (live
   29a07e59): KINO and media server titles are cards with their facts and WATCH ON THE DESKTOP PAGE, and a YOUR YOUTUBE
   chip shows the channels and likes (LINK / IMPORT / REFRESH / UNLINK). The phone screens don't wear the constitution
   yet (readable in all eight). Step 5 (live 9128864d, read 2026-12-02): MY MUSIC on the phone, `/m/music`, seven
