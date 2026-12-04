@@ -74,10 +74,13 @@ const WINDOWS = {
   history: 'mymusic',
   watch: 'later: ROOMS (step 6)',
   letter: 'screen: /m/letters/[id]',
-  'new-letter': 'later: PEOPLE (step 9: NEW LETTER is on a profile)',
+  // Step 9a: the profile draws its own NEW LETTER pop-up.
+  'new-letter': 'screen: /m/profile/[userId]',
   preferences: 'settings',
   extension: 'desktop only (the BROWSER extension, step 12)',
   browser: 'later: PEOPLE (step 9, the character browser)',
+  // R1201-41 (SPEC-downloads-playlists.md part 4): a download the site makes; not among SPEC-android-app.md's 43 features yet.
+  downloads: 'later: not in the phone SPEC yet (DOWNLOADS, SPEC-downloads-playlists.md part 4)',
 };
 check('every desktop window opened from an address is accounted for on the phone', () => {
   const lib = path.resolve(__dirname, '..', 'app', 'lib');
@@ -211,6 +214,20 @@ check('/comms (step 8c) goes to /m/comms on a phone; a computer and DESKTOP keep
   assert.equal(ask('/comms', { search: '?layout=desktop' }), null);
   assert.equal(ask('/comms', { search: '?music=1' }), null, 'COMMS reads no words: any word stays on the desktop page');
 });
+check('/users and a profile (step 9a) go to /m/users and /m/profile/<id> on a phone, plain only; a computer, DESKTOP, a word and a deeper address stay', () => {
+  assert.equal(ask('/users'), '/m/users');
+  assert.equal(ask('/profile/drive-b'), '/m/profile/drive-b');
+  assert.equal(ask('/profile/a%20b'), '/m/profile/a%20b', 'the id exactly as written');
+  assert.equal(ask('/profile/$&'), '/m/profile/$&', 'an id that looks like a replacement pattern is carried as written');
+  for (const [pathname, extra] of [['/users', { mobile: false }], ['/users', { choice: 'desktop' }], ['/users', { search: '?arcade=1' }], ['/users', { search: '?layout=desktop' }], ['/profile/drive-b', { mobile: false }], ['/profile/drive-b', { choice: 'desktop' }], ['/profile/drive-b', { search: '?music=1' }], ['/profile/drive-b', { search: '?letter=l1' }], ['/profile/drive-b', { search: '?layout=desktop' }]]) {
+    assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
+  }
+  for (const pathname of ['/profile', '/profile/', '/profile/a/b', '/profile/.', '/profile/..', '/profile/:userId', '/users/x', '/users/']) {
+    assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
+  }
+  assert.deepEqual([...PHONE_QUERY['/users']], []);
+  assert.deepEqual([...PHONE_QUERY['/profile/:userId']], []);
+});
 check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   needs('desktopOnce', desktopOnce);
   assert.equal(desktopOnce('/account'), '/account?layout=desktop');
@@ -221,7 +238,7 @@ check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum/', '/forum/x', '/users', '/media/', '/media/book/x', '/files', '/comms/', '/comms/x', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x', '/files', '/comms/', '/comms/x', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {
@@ -234,7 +251,8 @@ check('only built places are forwarded: the board and everything over it stays r
     if (!sharedWithBuilt) assert.equal(sent, null, `${place.key}: ${place.desktop} is forwarded but its phone screen is not built`);
   }
   for (const [from, to] of Object.entries(PHONE_FORWARDS)) {
-    if (from === '/') continue;
+    // The front door is HOME; a profile is a screen per person (/m/profile/<id>, its own check above), not a HOME tile.
+    if (from === '/' || from === '/profile/:userId') continue;
     const home = DESTINATIONS.find((place) => place.phone === to);
     assert.ok(home !== undefined && home.built, `${from} goes to ${to}, which is not a built phone screen`);
   }

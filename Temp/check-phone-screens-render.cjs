@@ -1,7 +1,7 @@
 /*
- * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS, COMMS, LETTER and REPORTS screens and the phone's link
- * catcher (SPEC-android-app.md steps 6, 8a, 8b, 8c and 8d, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS, COMMS, LETTER, REPORTS, USERS and PROFILE screens and
+ * the phone's link catcher (SPEC-android-app.md steps 6, 8a, 8b, 8c, 8d and 9a, card R1130-71), run from the root:
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -82,6 +82,9 @@ let roleKnown = true;
 stub(`${OUT}/components/LetterWindow.js`, { LetterBody: (props) => (given.push(['letter', props]), el('div', { 'data-desktop-inside': 'letter', 'data-letter': props.letterId })) });
 stub(`${OUT}/components/ReportsWindow.js`, { ReportsBody: (props) => (given.push(['reports', props]), el('div', { 'data-desktop-inside': 'reports' })) });
 stub(`${OUT}/components/ModerationProvider.js`, { default: ({ children }) => children, useModeration: () => ({ role, roleKnown }) });
+// USERS and PROFILE (step 9a): the desktop's own directory and profile, recording what the phone hands them.
+stub(`${OUT}/components/UserDirectory.js`, { default: (props) => (given.push(['users', props]), el('div', { 'data-desktop-inside': 'users' }, el('a', { href: '/profile/drive-b' }, 'DRIVE B'))) });
+stub(`${OUT}/components/PublicProfileWindow.js`, { default: (props) => (given.push(['profile', props]), el('div', { 'data-desktop-inside': 'profile', 'data-user': props.userId })) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
 const PhoneStream = require('./phone-screens-render/components/phone/rooms/PhoneStream.js').default;
@@ -94,6 +97,8 @@ const PhoneNotifications = require('./phone-screens-render/components/phone/Phon
 const PhoneComms = require('./phone-screens-render/components/phone/PhoneComms.js').default;
 const PhoneLetter = require('./phone-screens-render/components/phone/PhoneLetter.js').default;
 const PhoneReports = require('./phone-screens-render/components/phone/PhoneReports.js').default;
+const PhoneUsers = require('./phone-screens-render/components/phone/PhoneUsers.js').default;
+const PhoneProfile = require('./phone-screens-render/components/phone/PhoneProfile.js').default;
 const { default: PhoneCommsBanner, CommsBannerBody } = require('./phone-screens-render/components/phone/PhoneCommsBanner.js');
 
 /* --- helpers --------------------------------------------------------------------------------------- */
@@ -333,6 +338,24 @@ test("LETTER: the desktop letter window's insides for that letter, inside the li
   assert.match(html, /<h1 class="phone-title">LETTER<\/h1>/);
   assert.match(html, /<div class="phone-letter" data-phone-links="true"><div data-desktop-inside="letter" data-letter="abc-1"><\/div><\/div>/);
   assert.equal(given.at(-1)[1].letterId, 'abc-1');
+});
+
+/* --- USERS and PROFILE (step 9a) ------------------------------------------------------------------ */
+test("USERS: the desktop's own directory, the full listing (not the side panel's few), inside the link catcher", () => {
+  reset();
+  const html = render(el(PhoneScreen, { title: 'USERS' }, el(PhoneUsers)));
+  assert.match(html, /<h1 class="phone-title">USERS<\/h1>/);
+  assert.match(html, /<div class="phone-users" data-phone-links="true"><div data-desktop-inside="users"><a href="\/profile\/drive-b">DRIVE B<\/a><\/div><\/div>/);
+  assert.equal(given.at(-1)[0], 'users');
+  assert.notEqual(given.at(-1)[1].compact, true, 'the whole list, with CHALLENGE, not the panel\'s compact one');
+});
+
+test("PROFILE: the desktop's own public profile for that person, inside the link catcher", () => {
+  reset();
+  const html = render(el(PhoneScreen, { title: 'PROFILE' }, el(PhoneProfile, { userId: 'drive b' })));
+  assert.match(html, /<h1 class="phone-title">PROFILE<\/h1>/);
+  assert.match(html, /<div class="phone-profile" data-phone-links="true"><div data-desktop-inside="profile" data-user="drive b"><\/div><\/div>/);
+  assert.equal(given.at(-1)[1].userId, 'drive b');
 });
 
 test("REPORTS: a moderator gets the moderators' window insides with who they are and whether they own the site; nobody else does", () => {

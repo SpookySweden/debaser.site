@@ -102,7 +102,8 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
 A change in `app/lib` reaches both at once. A change to desktop drawing does not, so before each phone step (and once a
 week) read the commits that touched the mirrored files below since the phone screen last changed, and carry over what
 matters. `Temp/check-phone-parity.cjs` (in `npm run checks`) fails if a top-bar module has no phone address, and prints
-a WARN (without failing) when a new desktop window file (`app/lib/*/<name>-window.ts`) has no phone place yet. `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
+a WARN (without failing) when a new desktop window file (`app/lib/*/<name>-window.ts`) has no phone place yet (DOWNLOADS,
+`?downloads=1`, R1201-41, is listed as not in the phone SPEC yet: a phone opening it gets the desktop page). `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
 router) and tests what it draws, including that every key carries its words for EXPLAIN. The phone's pages wear
 `PhoneScreen` (or `PhoneHome`) where a desktop page wears `SiteWindow`: `Temp/check-structure.cjs` holds them to that.
 
@@ -114,7 +115,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 1 | Forum board, threads, comments, tags | 8 | `/m/forum` (FEED), `/m/thread/<id>`, NEW POST as a sheet (step 8a) | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
 | 2 | SEARCH | 8 | `/m/search` (step 8b) | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
 | 3 | COMMS | 8 | `/m/comms` and the comms line (step 8c) | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
-| 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER wait for PEOPLE (step 9) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
+| 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER on `/m/profile/<id>` (step 9a) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
 | 5 | Notifications and presence | 8 | bell count | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
 | 6 | Moderation | 8 | REPORT and REPORT / BLOCK as a sheet, `/m/reports` for moderators (step 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
@@ -132,7 +133,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 19 | DOCS and lore | 10 | card | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
 | 20 | Projects, concepts, notes, links | 10 | card | `app/projects/**`, `app/concepts`, `app/notes`, `app/links` |
 | 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
-| 22 | Profile and customiser | 9 | none yet | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
+| 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); the customiser is the profile's own EDIT PROFILE pop-up until 9b | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
 | 23 | Character workbench | 9 | none yet | `CharacterScene.tsx`, `CharacterViewport` |
 | 24 | USERS | 9 | card | `UserDirectory.tsx`, `UserDirectoryRow` |
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
@@ -360,7 +361,7 @@ router) and tests what it draws, including that every key carries its words for 
   `/m/letters/<id>` (`phoneHref`); a letter opened by a desktop inside the phone mounts (HISTORY's OPEN THE LETTER on MY
   MUSIC, FOR YOU) goes there through the window bridge. A PLAY pressed in a card's pop-up files the board's address
   (`/forum?letter=<id>`) in HISTORY, which opens the letter on either layout.
-- **Not yet**: a person's list of letters and NEW LETTER are on a profile, so they come with PEOPLE (step 9). The proxy
+- **A person's letters** and the owner's NEW LETTER come with the profile (step 9a, below). The proxy
   does not forward `?letter=` (a phone opening a shared letter link to a desktop page gets the desktop letter window
   over that page) until the page under it has a phone screen. Carrying a letter onto a person (the desktop's drag) has
   no phone form: SEND TO does the same.
@@ -378,6 +379,25 @@ router) and tests what it draws, including that every key carries its words for 
   (`phoneHref`, pages only); REPORTS opened by a desktop part inside the phone mounts goes there through the window
   bridge. Every key in both is a thumb's height (`phone.css`). The proxy does not forward `?reports=` (a phone that
   opens such an address on a desktop page gets the desktop window), as for letters.
+
+## USERS and a profile (step 9a, `/m/users`, `/m/profile/<id>`)
+- **USERS** (`PhoneUsers.tsx`): the desktop's own directory, `UserDirectory` as it is (the full listing: every account
+  with its lamp, [ MESSAGE ] and [ CHALLENGE ]), inside the phone links. A name or a picture opens the person's phone
+  profile; [ MESSAGE ] opens the conversation and goes to `/comms`, which the proxy sends to the phone's COMMS.
+- **A profile** (`PhoneProfile.tsx`): the desktop's own `PublicProfileWindow`, which already stacks into one scrolling
+  column below the desktop's wide layout: the picture history, the track, the bio and tags, the person's letters (the
+  owner's [ + NEW LETTER ] and its pop-up; MAKE LETTER opens the phone's letter screen through the window bridge), the
+  comments (comment, then a pop-up per aspect), their room. The title is the person's name (`profileTitle`), as on
+  the desktop. The pop-ups it draws (NEW LETTER, a comment, EDIT PROFILE's customiser) are the shared pop-up window, which
+  is the screen's width less a margin and, under 640 px, keeps no remembered size and shows no edge grips; no desktop
+  file was changed. On the phone (`phone.css`) a USERS row's picture and name, and a comment row's picture and remark
+  on the profile's comment wire and comment line (20 px links on the desktop), are a thumb's height.
+- **The ways in**: a phone asking for `/users` or `/profile/<id>` (the plain address; a shared `#profile-comments` keeps
+  its `#`) is forwarded (`forward.ts`: `/profile/:userId` is the one forward with a varying part, in the proxy's matcher
+  as written); a word on either (a window over the page) keeps the desktop page, and `?letter=` over a profile is the
+  letter's own screen. Inside the phone, every profile link on a card, a comment or a row (`/profile/<id>`) now opens
+  the phone profile (`phoneHref`).
+- **Not yet**: the customiser as phone steps and every SETTINGS section (step 9b); the character workbench waits for Q10.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -534,5 +554,15 @@ whenever the art registry should list them.
   rule out of phone-href.ts and the form out of the sheet: 1/6 (steps 1, 2, 4, 5 and 6 fail). The desktop's
   `drive-moderation.cjs` 22 passed and `drive-phone-forum.cjs` 9/9 (its REPORT step now waits for the real sheet) on
   the same server. `check-phone-href` and `check-phone-parity` green.
+- USERS and a profile (step 9a, 2026-12-04): `scripts/drive-phone-people.cjs` 7/7 on a mock dev server: a phone asking
+  for `/users` and `/profile/<id>` lands on `/m/users` and `/m/profile/<id>` (a computer, a window's word and a deeper
+  address do not); USERS lists the people with [ MESSAGE ] inside 390 and 360; a tap on a name opens the phone profile
+  with no page load; a visitor's comment, then general, opens the comment pop-up inside 390 and 360 and [ FILE COMMENT ]
+  stores it; the owner's [ + NEW LETTER ] pop-up fits and MAKE LETTER opens `/m/letters/<id>`; [ MESSAGE ] opens the
+  phone's COMMS; keys 44 px (with a comment filed), no desktop window, no page errors. Red with the 9a forwards out of
+  forward.ts and proxy.ts: 3/7 (steps 1, 3 and 4 fail); the short keys (a USERS row's 20-28 px links, then the comment
+  wire's and comment line's 20 px links) failed step 7 before `phone.css` gave them a thumb's height. The desktop's
+  `drive-new-letter.cjs` 5 proofs and `drive-phone-forum.cjs` 9/9 on the same server. `check-phone-href`,
+  `check-phone-parity` (19) and `check-phone-screens-render` green.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

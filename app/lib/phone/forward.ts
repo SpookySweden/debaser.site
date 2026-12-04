@@ -10,6 +10,12 @@ import { PHONE_ROOT } from './paths';
  * before, until its phone screen lands and its step adds it here. `/forum` goes on since step 8a only as the plain board
  * (a tag, a sort): everything that opens over it (`/forum?music=1`, `?search=1`, `?arcade=1`...) stays the desktop page.
  */
+/**
+ * The one forwarded address with a part that varies: a profile, `/profile/<id>` (step 9a). Written as proxy.ts's matcher
+ * writes it, so the matcher still lists exactly these keys; `phoneForward` puts the id in place of `:userId`.
+ */
+export const PROFILE_PATTERN = '/profile/:userId';
+
 export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // The site's front door. On the desktop `/` hands over to the board; on a phone HOME is the front page.
   '/': PHONE_ROOT,
@@ -26,6 +32,12 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // COMMS (step 8c): /m/comms is built, the desktop's own console in its narrow mode. Only the plain address is forwarded
   // (PHONE_QUERY below): COMMS reads no words, so any word is somebody else's (a window's) and stays on the desktop page.
   '/comms': `${PHONE_ROOT}/comms`,
+  // USERS (step 9a): /m/users is built, the desktop's own directory. Only the plain address (PHONE_QUERY below).
+  '/users': `${PHONE_ROOT}/users`,
+  // A profile (step 9a): /profile/<id> goes to /m/profile/<id>, the id exactly as written (PROFILE_PATTERN below). Only
+  // the plain address: a word on it opens a window over the page (`?letter=` is the letter's own screen, phone-href.ts).
+  // A shared `#comments` keeps its `#` across the 307.
+  [PROFILE_PATTERN]: `${PHONE_ROOT}/profile/:userId`,
 };
 
 /**
@@ -49,6 +61,9 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/forum': new Set(['view', 'tags', 'match', 'sort', 't']),
   // /comms (step 8c): no words at all.
   '/comms': new Set(),
+  // /users and a profile (step 9a): no words at all (a word on either opens a window over the page).
+  '/users': new Set(),
+  [PROFILE_PATTERN]: new Set(),
 };
 
 /**
@@ -138,12 +153,27 @@ export type ForwardAsk = {
  * page one press away (PhoneAccount.tsx).
  */
 export function phoneForward({ pathname, search, choice, mobile, bot }: ForwardAsk): string | null {
-  if (!Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) return null;
-  const target = PHONE_FORWARDS[pathname];
+  const found = forwardOf(pathname);
+  if (found === null) return null;
+  const { rule, target } = found;
   // A word the phone screen would drop keeps the desktop page, whoever asks (a shared link opens what it pointed at).
-  if (!queryFitsPhone(pathname, search)) return null;
+  if (!queryFitsPhone(rule, search)) return null;
   // A saved choice wins: DESKTOP stays desktop on a phone, PHONE goes on even from a computer or with "Desktop site".
   if (choice === 'desktop') return null;
   if (choice === 'auto' && (!mobile || bot)) return null;
   return `${target}${search}`;
+}
+
+/**
+ * Which forward an address takes: its rule (the PHONE_FORWARDS key, which PHONE_QUERY is read by) and where it goes, or
+ * null. An exact address first; then a profile, `/profile/<one part>` and nothing deeper, its id carried over as written
+ * (already encoded in the address; an empty one or a `.`/`..` part is not a profile).
+ */
+function forwardOf(pathname: string): { rule: string; target: string } | null {
+  if (pathname !== PROFILE_PATTERN && Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) {
+    return { rule: pathname, target: PHONE_FORWARDS[pathname] };
+  }
+  const profile = /^\/profile\/([^/]+)$/.exec(pathname);
+  if (profile === null || profile[1] === '.' || profile[1] === '..' || profile[1].startsWith(':')) return null;
+  return { rule: PROFILE_PATTERN, target: PHONE_FORWARDS[PROFILE_PATTERN].replace(':userId', () => profile[1]) };
 }

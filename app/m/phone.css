@@ -122,6 +122,21 @@
   min-height: var(--spacing-tap);
 }
 
+/* USERS (step 9a): a row's picture and name (each opens the person's profile) are a thumb's height, like its keys. */
+.phone-users :is(a[href], button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
+/* A profile's comment wire and comment line (step 9a): a row's picture and remark (each a link, 20 px on the desktop) are a
+   thumb's height. */
+.phone-profile :is(.crawl, [data-comment-slider]) :is(a[href], button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* DESKTOP (R1201-18): a small word key, as wide as its word, before who is signed in. */
 .phone-top-desktop {
   display: inline-flex;

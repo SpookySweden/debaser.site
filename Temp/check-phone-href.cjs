@@ -11,6 +11,7 @@
  *   2. the plain board, a tag pick and the phone's sorts go to /m/forum with their words; a window over the board
  *      (`?music=1`, `?search=1`...), GALLERY and a sort the phone does not offer stay on the desktop page;
  *   3. other built places follow the proxy's rule (MEDIA's search, STREAM's ROOMS, the front door, ACCOUNT);
+ *   3b. USERS and a profile (9a): /users and /profile/<id>, plain only;
  *   4. a letter (`?letter=<id>`, 8c) on any desktop page goes to /m/letters/<id>, REPORTS (`?reports=1`, 8d) to /m/reports;
  *   5. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
  */
@@ -59,7 +60,14 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/stream?tab=canvases'), null);
   assert.equal(at('/'), '/m');
   assert.equal(at('/account'), '/m/account');
-  assert.equal(at('/users/someone'), null, 'a profile has no phone screen yet');
+  assert.equal(at('/users/someone'), null, 'not an address the desktop has');
+  // PEOPLE (9a): USERS and a profile, plain only; a `?letter=` over a profile is still the letter's own screen (below).
+  assert.equal(at('/users'), '/m/users', 'USERS (9a)');
+  assert.equal(at('/profile/someone'), '/m/profile/someone', 'a profile (9a)');
+  assert.equal(at('/profile/someone#profile-comments'), '/m/profile/someone#profile-comments', 'its comments, # kept');
+  assert.equal(at('/profile/a%20b'), '/m/profile/a%20b', 'the id as written');
+  assert.equal(at('/profile/someone?music=1'), null, 'a window over a profile stays the desktop page');
+  assert.equal(at('/profile/someone/x'), null, 'only one part');
   assert.equal(at('/comms'), '/m/comms', 'COMMS (8c)');
   assert.equal(at('/comms/x'), null, 'only the plain address');
   assert.equal(at('/comms?music=1'), null, 'and no words');
