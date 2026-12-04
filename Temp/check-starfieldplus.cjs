@@ -23,14 +23,18 @@ const { STARFIELD_PLUS_DEF, STARFIELD_PLUS_OLD_DEFAULTS } = require(path.join(OU
 const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const SG = require(path.join(OUT, 'starfieldplus/stages.js'));
-// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11): they are held with the stages off, as each
-// step's own new thing is held at 0. Everything else runs with them on, as the site does.
+const LY = require(path.join(OUT, 'starfieldplus/layers.js'));
+// The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11) and THE ORBIT LAYERS (STARFIELD DESCENT push 3,
+// held by Temp/check-starfieldplus-descent.cjs): they are held with both off, as each step's own new thing is held at 0.
+// Everything else runs with them on, as the site does.
 const stagesOff = (draw) => {
   SG.STAGES.on = false;
+  LY.LAYERS.on = false;
   try {
     return draw();
   } finally {
     SG.STAGES.on = true;
+    LY.LAYERS.on = true;
   }
 };
 

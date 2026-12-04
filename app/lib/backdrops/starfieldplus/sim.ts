@@ -6,10 +6,11 @@ import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { airOf, bandedDisc, CLOSE, sunClose } from './closeup';
 import { drawGalaxy } from './galaxy';
+import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
-import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
+import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
   makeHoles,
@@ -24,6 +25,7 @@ import {
   MOST_SYSTEMS,
   type Camera,
   type Hole,
+  type Orbit,
   type Projected,
   type StarSystem,
   type Vec,
@@ -1662,6 +1664,53 @@ const laterAt: number[] = [];
 const laterCol: number[] = [];
 const laterDepth: number[] = [];
 const laterOrder: number[] = [];
+/**
+ * THE ORBIT LAYERS (DESCENT push 3, `./layers.ts`): what is painted in among the bodies by depth (the near half of each
+ * layer's rings, and the satellites' and stations' lights), so a planet hides what is behind it and what is in front shows:
+ * where, its colour, how far, and `glintOver` how much it lightens a cell already drawn (-1: a light, drawn over whatever is
+ * there).
+ */
+const glintAt: number[] = [];
+const glintCol: number[] = [];
+const glintDepth: number[] = [];
+const glintOver: number[] = [];
+const glintOrder: number[] = [];
+/** The far half of each ring: put down last, on the cells still empty, so it covers nothing (a body, its air, an orbit). */
+const backAt: number[] = [];
+const backCol: number[] = [];
+const layerAt: Vec = { x: 0, y: 0, z: 0 };
+const layerWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/**
+ * One faint dotted ring round a planet at (px, py, pz), `depth` away: `rail` scaled by `scale` (1 for a moon's rail in world
+ * units, the planet's drawn radius for a satellite's), `light` its share of the planet's colour, fading in from 3 cells
+ * across as the planets' orbits do. Its far half on the empty sky only, as every orbit dot is (the planet then covers it);
+ * its near half in among the bodies by depth, so it crosses its planet's face as a faint lighter dotted line (a moon goes
+ * round just outside its world's disc, so most of a moon's ring is in front of it or behind it).
+ */
+function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, focal: number, colour: number, light: number, black: number): void {
+  const onScreen = (rail.a * scale * focal) / depth;
+  const shown = Math.min(1, Math.max(0, (onScreen - 3) / ORBIT_FADE));
+  if (shown <= 0.02) return;
+  const col = mix(black, colour, light * shown);
+  const dots = Math.max(10, Math.min(140, Math.round((onScreen * 6.3) / 4)));
+  for (let d = 0; d < dots; d += 1) {
+    pointOnEllipse(rail, (d / dots) * Math.PI * 2, layerAt);
+    project(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale, w, h, layerWhere);
+    if (layerWhere.depth < NEAR_PLANE) continue;
+    const ox = Math.floor(layerWhere.sx), oy = Math.floor(layerWhere.sy);
+    if (ox < 0 || ox >= w || oy < 0 || oy >= h) continue;
+    if (layerWhere.depth < depth) {
+      glintAt.push(oy * w + ox);
+      glintCol.push(col);
+      glintDepth.push(layerWhere.depth);
+      glintOver.push(light * shown);
+    } else {
+      backAt.push(oy * w + ox);
+      backCol.push(col);
+    }
+  }
+}
 
 /** Keeps the biggest rings, at most MOST_LENSES and about LENS_SCREENS screens of sky bent in all (always the biggest one). */
 function capLenses(w: number, h: number): void {
@@ -1883,6 +1932,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (lensX.length > 1) capLenses(w, h);
   }
   laterAt.length = 0;
+  glintAt.length = 0;
+  glintCol.length = 0;
+  glintDepth.length = 0;
+  glintOver.length = 0;
+  backAt.length = 0;
+  backCol.length = 0;
   laterCol.length = 0;
   laterDepth.length = 0;
 
@@ -2112,6 +2167,30 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.wy[drawn] = py;
       s.wz[drawn] = pz;
       drawn += 1;
+      if (LAYERS.on && k === visiting) {
+        // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
+        // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
+        if (moons) {
+          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade, black);
+          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade, black);
+        }
+        if (values.manmade === true) {
+          const scale = planet.radius * size;
+          for (const rail of railsOf(state.systems, k, p)) {
+            layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade, black);
+            const shown = Math.min(1, Math.max(0, ((rail.a * scale * focal) / where.depth - 3) / ORBIT_FADE));
+            if (shown <= 0.02) continue;
+            placeOnOrbit(rail, state.t, layerAt);
+            project(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale, w, h, layerWhere);
+            const gx = Math.floor(layerWhere.sx), gy = Math.floor(layerWhere.sy);
+            if (layerWhere.depth < NEAR_PLANE || gx < 0 || gx >= w || gy < 0 || gy >= h) continue;
+            glintAt.push(gy * w + gx);
+            glintCol.push(mix(black, white, GLINT_LIGHT[rail.layer] * shown * fade));
+            glintDepth.push(layerWhere.depth);
+            glintOver.push(-1);
+          }
+        }
+      }
       if (!moons || rad < 0.6) continue;
       for (const moon of planet.moons) {
         if (drawn >= MOST_DRAWN) break;
@@ -2221,8 +2300,20 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (pixels[laterAt[d]] === 0) pixels[laterAt[d]] = laterCol[d];
     }
   };
+  glintOrder.length = glintAt.length;
+  for (let k = 0; k < glintAt.length; k += 1) glintOrder[k] = k;
+  glintOrder.sort((a, b) => glintDepth[b] - glintDepth[a]);
+  let glintNext = 0;
+  const glintsTo = (depth: number) => {
+    for (; glintNext < glintOrder.length && glintDepth[glintOrder[glintNext]] >= depth; glintNext += 1) {
+      const g = glintOrder[glintNext];
+      const i = glintAt[g];
+      pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], white, glintOver[g]);
+    }
+  };
   let lensNext = 0;
   for (const n of order) {
+    glintsTo(s.depth[n]);
     while (lensNext < lensOrder.length && lensDepth[lensOrder[lensNext]] >= s.depth[n]) {
       const k = lensOrder[lensNext++];
       dotsTo(lensDepth[k]);
@@ -2286,6 +2377,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
   }
   dotsTo(-Infinity);
+  glintsTo(-Infinity);
+  for (let k = 0; k < backAt.length; k += 1) if (pixels[backAt[k]] === 0) pixels[backAt[k]] = backCol[k];
   if (sb.touched) {
     drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
     drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
