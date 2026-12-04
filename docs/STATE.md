@@ -6,12 +6,14 @@ goes to `docs/handoff-archive.md`, decisions to `docs/decisions.md`, a session's
 working sessions' status notes.
 
 ## Where things run
-- **SERVER** (HP ProDesk 600 G4, Win 11 Pro, 16 GB, 192.168.0.154) hosts debaser.site since 2026-11-22 and runs every
+- **SERVER** (HP ProDesk 600 G4, Win 11 Pro, i5-8500 with 6 threads, 32 GB since 2026-12-04 (16 GB before), 192.168.0.154) hosts debaser.site since 2026-11-22 and runs every
   Claude session: repo `G:\debaser.site` (G: = `C:\DRIVES\G`), host `G:\DEBASER-HOST`, external drive `I:` (backups
   `I:\DEBASER\backups`, 04:00, 30 kept). Rebuilds from `main` every 5 hours and at once after `npm run deploy-status`
   (2026-11-27). Whole setup and its traps: `SPEC-self-hosting.md`.
-- Memory is tight (16 GB holds the site, its database and the media apps): WSL capped at 6 GB, Supabase Studio off
-  (`C:\DEBASER-SETUP\dashboard-on.cmd` / `-off.cmd`), heavy steps one at a time (`docs/sessions.md`). Gotcha: force-closing
+- Since 2026-12-04 the CPU, not the memory, is SERVER's limit (Luke: "the server now has doubled ram, use most cpu heavy
+  tasks on the home pc as the servers cpu is lackluster. also use the pcs ram and gpu"): CPU-heavy steps go to the gaming
+  PC first (`docs/sessions.md`). Still as on 16 GB: WSL capped at 6 GB, Supabase Studio off
+  (`C:\DEBASER-SETUP\dashboard-on.cmd` / `-off.cmd`), heavy steps one at a time on SERVER. Gotcha: force-closing
   Docker Desktop leaves `%LOCALAPPDATA%\docker-secrets-engine\engine.sock` stale; delete it and start Docker again.
   2026-11-29 09:18-09:31Z the database was down: Docker Desktop "unable to start" after the watch's own restart, and the
   watch took that error for a working engine. Fixed (05abacc5, installed, keep-running restarted 09:38Z): only a version

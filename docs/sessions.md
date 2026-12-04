@@ -92,8 +92,9 @@ The recipe is the `batch` skill; these are the rules behind it.
   database), `media` (MEDIA, reader, UP NEXT), `browser`, `tooling` (scripts, checks, both machines, free models), and
   `quick`: every S card, wherever it lives, one small commit each, yielding a file to the lane that owns it when that
   lane is in it. A busy area is split into two lanes only with file lists that don't overlap (the scouts give them). A
-  card that needs another lane's file asks that lane for the change. At most six lanes work at once (SERVER has 16 GB
-  and there are two heavy-step lanes); two sessions never share an area unsplit.
+  card that needs another lane's file asks that lane for the change. At most six lanes work at once (SERVER's CPU has 6
+  threads, its memory 32 GB since 2026-12-04, and there are two heavy-step lanes); two sessions never share an area
+  unsplit.
 - **Why lanes are started at intake:** `start_session` works on a turn Luke's own message started, not on one a
   session's message started. So the coordinator starts every lane the batch needs in the intake turn and feeds later
   cards to the same lanes by message. A lane with nothing left archives itself.
@@ -181,9 +182,11 @@ the new code.
   was proved, and what wasn't. Never "should work".
 
 ## The heavy-step turn (ONE AT A TIME ON SERVER, 2026-11-27)
-SERVER hosts the live site, its database and the media apps in 16 GB, and four heavy steps side by side took it to
-15.5 GB. Heavy: `npm run build`/`verify`/`verify:clean`, `npx tsc --noEmit`, `npm run checks` in any form, `next dev`
-while used, and every browser drive, shot, capture or audit. Run each through the tool in the first coordinator's notes
+SERVER hosts the live site, its database and the media apps. On 2026-11-27, in 16 GB, four heavy steps side by side took it
+to 15.5 GB. Since 2026-12-04 it has 32 GB, and its CPU (an i5-8500, 6 threads) is the limit, so heavy steps still go one at
+a time there, and CPU-heavy ones go to the gaming PC first (Luke, 2026-12-04: "the server now has doubled ram, use most cpu
+heavy tasks on the home pc as the servers cpu is lackluster. also use the pcs ram and gpu"). Heavy: `npm run
+build`/`verify`/`verify:clean`, `npx tsc --noEmit`, `npm run checks` in any form, `next dev` while used, and every browser drive, shot, capture or audit. Run each through the tool in the first coordinator's notes
 folder (`local_4199eda8-…`): `node "<that folder>\heavy-step.cjs" <GROUP> -- <command>`. A dev server plus drives: `--claim
 "<what>"`, do the lot, stop the server, `--release` (a claim is taken back after 30 minutes). **A wrapper or a claim holds
 only what must share SERVER. verify, verify:clean, tsc and checks:changed are their own heavy-step calls: they go to the
@@ -446,8 +449,8 @@ the first try.
   never builds on the laptop: one that finds itself on a machine other than SERVER (`hostname` is not `server`, or
   `G:\debaser.site` is missing) stops and says so.
 - **The gaming PC is the heavy lane** (live and proved 2026-11-27, built by the PC setup session, which owns
-  `heavy-step.cjs` and `remote-lane.cjs`; Luke: "an even split... leave the server at no more than 60%"; on the PC "Full
-  speed"; League match or PC off: "Run on the server instead"). Since 2026-11-28 the PC is the FIRST choice and SERVER the
+  `heavy-step.cjs` and `remote-lane.cjs`; Luke: "an even split... leave the server at no more than 60%", a figure set when
+  SERVER had 16 GB (32 GB since 2026-12-04); on the PC "Full speed"; League match or PC off: "Run on the server instead"). Since 2026-11-28 the PC is the FIRST choice and SERVER the
   fallback (Luke, to "should the gaming PC become the FIRST choice, with SERVER as the fallback, instead of today's taking
   turns?": "PC first (Recommended)"; the old taking-turns rule is kept in the lane's archive as `archive\remote-lane.before-pc-first.cjs`).
   How a session uses it: "The heavy-step turn" above.
