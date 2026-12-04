@@ -1,3 +1,4 @@
+import { sharedAudioContext } from '../audio/shared-audio';
 import { createWindowSlot } from '../ui/window-slot';
 import { blipGain, blipHz, speaks, type Voice } from './voice';
 
@@ -33,12 +34,14 @@ function remembered(): boolean {
   }
 }
 
-/** The one `AudioContext`, made; null in a browser that has none. */
+/**
+ * The page's one sound engine, shared with the music bar's graph (R1130-23, `app/lib/audio/shared-audio.ts`: the same no-options
+ * engine, never closed); null in a browser that has none. `stats.contexts` counts the times speech took it up.
+ */
 function make(): AudioContext | null {
-  const Maker: typeof AudioContext | undefined = window.AudioContext;
-  if (Maker === undefined) return null;
-  stats.contexts += 1;
-  return new Maker();
+  const machinery = sharedAudioContext();
+  if (machinery !== null) stats.contexts += 1;
+  return machinery;
 }
 
 /** Makes the sound machinery, or wakes it. Only ever called from inside a press or a key. */

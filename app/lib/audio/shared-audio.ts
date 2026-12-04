@@ -2,8 +2,8 @@
  * The page's one sound engine (R1130-23, the REUSE-FIRST follow-up: "nine parts of the site each set up their own sound.
  * Sharing one is a reuse-first card"). Every running `AudioContext` is a real-time audio thread of its own, so the parts
  * that can share one ask here instead of making their own. Today: the music bar's sound graph and a room strip's
- * (`app/components/SoundGraph.tsx`). Could join, with the same options and a drive to prove each: the talking blips
- * (`app/lib/speech/blip.ts`), the visualiser (`RoomVisualiser.tsx`), the pin beep, ANIMATE's sound (scout page R1130-23).
+ * (`app/components/SoundGraph.tsx`), and the talking blips (`app/lib/speech/blip.ts`). Could join, with the same options and
+ * a drive to prove each: the visualiser (`RoomVisualiser.tsx`), the pin beep, ANIMATE's sound (scout page R1130-23).
  *
  * - **Made on first use, with no options** (the browser's own rate and latency, as each of those made theirs), and only in a
  *   browser. A part with options of its own (REMOTE's sound, `site-way-client.ts`) keeps its own engine.
