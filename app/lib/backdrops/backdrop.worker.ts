@@ -1,5 +1,6 @@
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
+import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
@@ -33,11 +34,15 @@ export type ToBackdropThread =
       /** STARFIELDPLUS's MUSIC: the page's reading of the sound graph (a thread has no page to read it from); kept until the next. */
       loud?: number | null;
     }
-  | { type: 'action'; name: string }
+  /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
+  | { type: 'action'; name: string; shot?: Shot }
   | { type: 'press'; x: number; y: number; move?: boolean };
 
-/** What comes back: a step drawn (with the meters when they were asked for), or that the thread could not go on. */
-export type FromBackdropThread = { type: 'drawn'; meters: Reading[] | null } | { type: 'failed'; message: string };
+/**
+ * What comes back: a step drawn (with the meters when they were asked for), that the thread could not go on, or a PHOTO's
+ * picture for the page to save (the app's own save lives on the page: `savePicture`).
+ */
+export type FromBackdropThread = { type: 'drawn'; meters: Reading[] | null } | { type: 'failed'; message: string } | { type: 'picture'; blob: Blob };
 
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
@@ -57,8 +62,19 @@ let ground = 0;
 let loud: number | null = null;
 // MUSIC reads the song's loudness here from what the page last sent (`./starfieldplus/music.ts` reads the page's sound graph).
 loudness.current = () => loud;
+/** PHOTO's page half, while an action that brought one is being done. */
+let shot: Shot | null = null;
 
 const say = (message: FromBackdropThread) => self.postMessage(message);
+
+// PHOTO makes the picture here, from the canvas as last drawn (what is on the screen), and posts the file to the page.
+photographer.current = () => {
+  if (shot === null || canvas === null || !shutter()) return;
+  pictureOf(canvas, shot)?.then(
+    (blob) => say({ type: 'picture', blob }),
+    () => undefined,
+  );
+};
 
 /** The same picture the page paints: the engine's colours, and the empty background in the theme's ground. */
 function draw(): void {
@@ -108,8 +124,14 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       }
       draw();
       say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null });
-    } else if (message.type === 'action') engine.action?.(state, message.name, values, env);
-    else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env, message.move === true);
+    } else if (message.type === 'action') {
+      shot = message.shot ?? null;
+      try {
+        engine.action?.(state, message.name, values, env);
+      } finally {
+        shot = null;
+      }
+    } else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env, message.move === true);
   } catch (failure) {
     say({ type: 'failed', message: failure instanceof Error ? failure.message : String(failure) });
   }

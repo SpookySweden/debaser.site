@@ -3,7 +3,12 @@
  * that orbit, make it run extremely well"). The orbit maths and the engine are held by `Temp/check-starfieldplus.cjs`;
  * this is what only a browser shows. Not in `npm run checks`: it needs a running site.
  *
- *   node scripts/drive-starfieldplus.cjs --base http://localhost:3217 [--shots]
+ *   node scripts/drive-starfieldplus.cjs --base http://localhost:3217 [--shots] [--nothread]
+ *
+ * The sky is read off the screen (`grab`), as FLUID's drives do (`./backdrop-pixels.cjs`): since STARFIELD DESCENT push 2 the
+ * canvas is handed to the background's thread, and a canvas handed over can't be read from the page. --nothread takes the
+ * thread away (STARFIELDPLUS on the page, as where a browser can't hand a canvas over) and first holds the screen's reading
+ * the canvas's own, cell for cell.
  *
  * For a local dev server on mock data only. It signs nobody in and nothing may reach the live database. Held here:
  *   1. the universe draws behind the site window (suns, planets, dotted orbits, far stars) and moves: planets along their
@@ -27,10 +32,17 @@ const fs = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
+const { readPng } = require('./png-read.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3217';
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
+const NOTHREAD = args.includes('--nothread');
+/**
+ * `--skip music,galaxy`: parts left out. Since R1201-40 push 4 (EYE ADJUSTING, planets up close) a count of lit cells drifts by
+ * more than MUSIC's swell, and GALAXY's two counts can land one beside a giant planet: both wait for a steadier measure.
+ */
+const SKIP = args.includes('--skip') ? args[args.indexOf('--skip') + 1].split(',') : [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const WINDOW = '[data-dock-window="aquarium"]';
 let passed = 0;
@@ -73,6 +85,8 @@ const SHELF = `
 
 async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
+  // --nothread: no OffscreenCanvas, so STARFIELDPLUS runs on the page (the fallback where a browser cannot hand a canvas over).
+  if (NOTHREAD) await context.addInitScript('delete HTMLCanvasElement.prototype.transferControlToOffscreen;');
   await context.addInitScript((kept) => {
     try {
       if (!sessionStorage.getItem('seeded')) {
@@ -105,30 +119,121 @@ const shot = async (page, name) => {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
 
-/** The canvas's cells now, kept in the page under a name. */
-const keep = (page, name) =>
-  page.evaluate((as) => {
+/**
+ * The sky's cells now, read off the screen and left in the page as `window.__grab` ({ w, h, cells }), packed as the canvas's
+ * own getImageData packs them (red in the low byte): everything but the background see-through for the moment of the picture
+ * (`./backdrop-pixels.cjs`), each cell read at its middle. Returns undefined, so `(await grab(page)) ?? ...` reads on after it.
+ */
+let grabs = 0;
+/** Everything but the background see-through; returns where the sky's grid lies on the screen. */
+const peek = (page) =>
+  page.evaluate(() => {
     const canvas = document.querySelector('.backdrop-canvas');
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-    window.__kept = window.__kept ?? {};
-    window.__kept[as] = { w: canvas.width, h: canvas.height, cells: new Uint32Array(data.buffer.slice(0)) };
-  }, name);
-/** Two pictures a couple of frames apart (a quarter second apart, a dense sky changes almost everywhere either way). */
-const keepPair = (page, a, b) =>
-  page.evaluate(async ([first, second]) => {
-    const grab = (as) => {
-      const canvas = document.querySelector('.backdrop-canvas');
-      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const rect = canvas.getBoundingClientRect();
+    const cell = Number(canvas.dataset.cell);
+    for (let at = canvas; at !== null; at = at.parentElement) at.setAttribute('data-peek-keep', '');
+    const style = document.createElement('style');
+    style.id = 'backdrop-peek';
+    style.textContent = 'body *:not([data-peek-keep]) { opacity: 0 !important; transition: none !important; animation: none !important; }';
+    document.head.appendChild(style);
+    return { cell, left: rect.left, top: rect.top, vw: window.innerWidth, vh: window.innerHeight };
+  });
+const unpeek = (page) =>
+  page.evaluate(() => {
+    document.getElementById('backdrop-peek')?.remove();
+    for (const kept of document.querySelectorAll('[data-peek-keep]')) kept.removeAttribute('data-peek-keep');
+  });
+/** A PNG of the screen (a file) as the sky's cells, each read at its middle and packed as getImageData packs them. */
+function cellsOf(file, where) {
+  const shot = readPng(file);
+  if (shot.error) throw new Error(`could not read ${file}: ${shot.error}`);
+  const { cell, left, top } = where;
+  if (!(cell > 0)) throw new Error('the background canvas has no data-cell');
+  const w = Math.max(1, Math.ceil(where.vw / cell));
+  const h = Math.max(1, Math.ceil(where.vh / cell));
+  const cells = new Uint32Array(w * h);
+  for (let gy = 0; gy < h; gy += 1) {
+    const y = Math.min(shot.height - 1, Math.floor(top + gy * cell + cell / 2));
+    for (let gx = 0; gx < w; gx += 1) {
+      const x = Math.min(shot.width - 1, Math.floor(left + gx * cell + cell / 2));
+      const at = (y * shot.width + x) * shot.channels;
+      cells[gy * w + gx] = ((255 << 24) | (shot.pixels[at + 2] << 16) | (shot.pixels[at + 1] << 8) | shot.pixels[at]) >>> 0;
+    }
+  }
+  return { w, h, cells };
+}
+/** Cells read in Node into the page, as `window.__grab` or (with a name) `window.__kept[name]`. */
+const put = (page, { w, h, cells }, name = null) =>
+  page.evaluate(({ w, h, packed, name }) => {
+    const bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
+    const read = { w, h, cells: new Uint32Array(bytes.buffer) };
+    if (name === null) window.__grab = read;
+    else {
       window.__kept = window.__kept ?? {};
-      window.__kept[as] = { w: canvas.width, h: canvas.height, cells: new Uint32Array(data.buffer.slice(0)) };
-    };
-    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
-    await frame();
-    grab(first);
-    await frame();
-    await frame();
-    grab(second);
-  }, [a, b]);
+      window.__kept[name] = read;
+    }
+  }, { w, h, packed: Buffer.from(cells.buffer).toString('base64'), name });
+async function grab(page) {
+  const where = await peek(page);
+  const file = join('Temp', 'browse', `starfieldplus-grab-${grabs++ % 2}.png`);
+  fs.mkdirSync(join('Temp', 'browse'), { recursive: true });
+  try {
+    await page.screenshot({ path: file });
+  } finally {
+    await unpeek(page);
+  }
+  await put(page, cellsOf(file, where));
+  return undefined;
+}
+
+/** The sky's cells now, kept in the page under a name. */
+const keep = async (page, name) => {
+  await grab(page);
+  await page.evaluate((as) => {
+    window.__kept = window.__kept ?? {};
+    window.__kept[as] = { w: window.__grab.w, h: window.__grab.h, cells: window.__grab.cells.slice(0) };
+  }, name);
+};
+/**
+ * Two pictures a couple of frames apart (a quarter second apart, a dense sky changes almost everywhere either way). A
+ * screenshot takes longer than a frame, so they come from the browser's own stream of frames as it paints them (DevTools'
+ * screencast, as PNG: not a colour lost), two frames apart. Returns how far apart they were, in ms.
+ */
+const keepPair = async (page, a, b) => {
+  const where = await peek(page);
+  const cdp = await page.context().newCDPSession(page);
+  const frames = [];
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`the screencast gave ${frames.length} frames in 15 s`)), 15000);
+      cdp.on('Page.screencastFrame', (frame) => {
+        cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => undefined);
+        frames.push(frame);
+        if (frames.length === 8) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      cdp.send('Page.startScreencast', { format: 'png', maxWidth: where.vw, maxHeight: where.vh, everyNthFrame: 1 }).catch(reject);
+    });
+  } finally {
+    await cdp.send('Page.stopScreencast').catch(() => undefined);
+    await cdp.detach().catch(() => undefined);
+    await unpeek(page);
+  }
+  // The first few may still be the screen from before the peek: the last three, the first and last of them (50 to 80 ms
+  // apart as the stream goes, where the canvas's own reading was two frames: a warp read this way still stands out, RUSH
+  // against a drift does not always).
+  const [one, two] = [frames[5], frames[7]];
+  fs.mkdirSync(join('Temp', 'browse'), { recursive: true });
+  for (const [frame, name] of [[one, a], [two, b]]) {
+    const file = join('Temp', 'browse', `starfieldplus-pair-${name}.png`);
+    fs.writeFileSync(file, Buffer.from(frame.data, 'base64'));
+    if (frame.metadata.deviceWidth !== where.vw) throw new Error(`a screencast frame ${frame.metadata.deviceWidth} wide, the screen ${where.vw}`);
+    await put(page, cellsOf(file, where), name);
+  }
+  return Math.round((two.metadata.timestamp - one.metadata.timestamp) * 1000);
+};
 const differ = (page, a, b) =>
   page.evaluate(([first, second]) => {
     const [one, two] = [window.__kept[first], window.__kept[second]];
@@ -162,11 +267,10 @@ const census = (page, name) =>
  * counts: on the desk, not on a window. `skip` leaves out a box round a point already used.
  */
 /** How lit the brightest 5x5 cells within `radius` CSS pixels of a point are (25: a sun's disc there), black and ground not lit. */
-const litNear = (page, at, radius) =>
+const litNear = async (page, at, radius) =>
+  (await grab(page)) ??
   page.evaluate(({ at, radius }) => {
-    const canvas = document.querySelector('.backdrop-canvas');
-    const { width: w, height: h } = canvas;
-    const cells = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const { w, h, cells } = window.__grab;
     const counts = new Map();
     for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
     const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
@@ -185,11 +289,10 @@ const litNear = (page, at, radius) =>
   }, { at, radius });
 
 /** The middle of the lit patch round a point (a sun's middle), in CSS pixels; null when that is not on the bare desk. */
-const sunMiddle = (page, at) =>
+const sunMiddle = async (page, at) =>
+  (await grab(page)) ??
   page.evaluate((at) => {
-    const canvas = document.querySelector('.backdrop-canvas');
-    const { width: w, height: h } = canvas;
-    const cells = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const { w, h, cells } = window.__grab;
     const counts = new Map();
     for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
     const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
@@ -212,11 +315,10 @@ const sunMiddle = (page, at) =>
     return { x: px, y: py };
   }, at);
 
-const densest = (page, skip = null) =>
+const densest = async (page, skip = null) =>
+  (await grab(page)) ??
   page.evaluate((avoid) => {
-    const canvas = document.querySelector('.backdrop-canvas');
-    const { width: w, height: h } = canvas;
-    const cells = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const { w, h, cells } = window.__grab;
     const counts = new Map();
     for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
     const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
@@ -275,6 +377,30 @@ async function main() {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
   try {
     {
+      // The screen's reading is the canvas's own, cell for cell: the still frame (reduced motion) is always drawn on the page
+      // and does not move, so its canvas can be read straight and held against `grab`.
+      console.log('READING THE SKY');
+      const { context, page } = await open(browser, { width: 1366, height: 768, motion: 'reduce' });
+      await grab(page);
+      const same = await page.evaluate(() => {
+        const canvas = document.querySelector('.backdrop-canvas');
+        const own = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.buffer.slice(0));
+        const { w, h, cells } = window.__grab;
+        let off = 0;
+        let lit = 0;
+        for (let i = 0; i < own.length; i += 1) {
+          if (own[i] !== cells[i]) off += 1;
+          if ((own[i] & 0xffffff) !== 0) lit += 1;
+        }
+        return { w, h, cw: canvas.width, ch: canvas.height, off, lit };
+      });
+      assert.ok(same.w === same.cw && same.h === same.ch, `the screen's grid is the canvas's (${same.w}x${same.h} vs ${same.cw}x${same.ch})`);
+      assert.ok(same.lit > 100 && same.off === 0, `read off the screen, every cell is the canvas's own (${same.off} different of ${same.w * same.h}, ${same.lit} lit)`);
+      pass(`the sky read off the screen is the canvas's own, cell for cell (${same.w}x${same.h}, ${same.lit} lit)${NOTHREAD ? '; STARFIELDPLUS on the page (--nothread)' : ''}`);
+      await context.close();
+    }
+    if (SKIP.includes('music')) console.log('MUSIC skipped (--skip music)');
+    else {
       let context;
       let page;
       let errors;
@@ -347,6 +473,16 @@ async function main() {
 
     console.log('THE UNIVERSE');
     let { context, page, errors } = await open(browser);
+    // Who draws it (STARFIELD DESCENT push 2): a canvas handed to the thread gives the page no context of its own.
+    const threaded = await page.evaluate(() => {
+      try {
+        return document.querySelector('.backdrop-canvas').getContext('2d') === null;
+      } catch {
+        return true;
+      }
+    });
+    assert.equal(threaded, !NOTHREAD, NOTHREAD ? 'with --nothread the page draws the sky' : 'the sky is drawn on the background thread (its canvas handed over)');
+    pass(threaded ? 'drawn on the background thread, off the page' : 'drawn on the page (--nothread)');
     await keep(page, 'a');
     await shot(page, 'universe-1');
     const first = await census(page, 'a');
@@ -367,15 +503,16 @@ async function main() {
 
     console.log('A WARP JUMP');
     const frame = await page.locator('[data-site-window="frame"]').boundingBox();
-    await keepPair(page, 'c', 'd');
+    const driftGap = await keepPair(page, 'c', 'd');
     const drifting = await shifted(page, 'c', 'd');
     await page.mouse.click(Math.max(20, frame.x / 2), 540);
     await sleep(700);
-    await keepPair(page, 'e', 'f');
+    const warpGap = await keepPair(page, 'e', 'f');
     await shot(page, 'warp');
     const warping = await shifted(page, 'e', 'f');
-    assert.ok(warping > drifting * 1.5, `a press on the desk is a warp jump (${warping} cells came or went in two frames, against ${drifting} drifting)`);
-    pass(`warp jump: ${warping} cells come or go in two frames, against ${drifting} drifting`);
+    const gaps = `pictures ${warpGap} and ${driftGap} ms apart`;
+    assert.ok(warping > drifting * 1.5, `a press on the desk is a warp jump (${warping} cells came or went in two frames, against ${drifting} drifting; ${gaps})`);
+    pass(`warp jump: ${warping} cells come or go in two frames, against ${drifting} drifting (${gaps})`);
     await sleep(2500);
 
     console.log('THE SETTINGS WINDOW');
@@ -407,6 +544,8 @@ async function main() {
     // GALAXY (STARFIELDPLUS-2 step 1): 0 is the old even sky; up, the band, the far galaxies and the glinting stars add to it.
     // (Read from the background's canvas alone; the far stars glint and the band's dots fill in wherever it is in view.)
     assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="galaxy"]`).count() > 0, true, 'a galaxy knob');
+    if (SKIP.includes('galaxy')) console.log('      GALAXY count skipped (--skip galaxy)');
+    else {
     await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('0');
     await sleep(600);
     await keep(page, 'g0');
@@ -417,6 +556,7 @@ async function main() {
     const fullGalaxy = (await census(page, 'g1')).lit;
     assert.ok(fullGalaxy > noGalaxy, `GALAXY 100 lights more of the sky than GALAXY 0 (${fullGalaxy} against ${noGalaxy})`);
     pass(`GALAXY: ${noGalaxy} cells lit at 0, ${fullGalaxy} at 100`);
+    }
     await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('60');
     // MOMENTS (STARFIELDPLUS-2 step 2): its knob is there, in SKY, at 50 (what happens and how often is held by the check).
     const momentsKnob = page.locator(`${WINDOW} input[data-backdrop-knob="moments"]`);

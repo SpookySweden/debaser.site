@@ -7,16 +7,18 @@
  *
  * Held here: the thread takes STARFIELDPLUS; every picture and every reading of the meters is the page's, in motion; with the
  * theme's ground under it (the far stars fade toward it); a SHIFT-press that moves one system; the wheel, the keys and FIND;
- * a resize starts afresh as on the page; MUSIC's loudness sent with a step lights the sky as the page's own reading does.
+ * a resize starts afresh as on the page; MUSIC's loudness sent with a step lights the sky as the page's own reading does;
+ * PHOTO makes the page's picture on the thread (screen-sized, on the black, dots square) and posts it back as one PNG file
+ * for the page to save (the app's own save, `saveInApp`, lives on the page: `app/lib/backdrops/starfieldplus/photo.ts`).
  *
  * Compiled with the other sky checks' line (`--rootDir app/lib`; the run-checks header compiles it):
- * npx tsc app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/starfieldplus-worker-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ * npx tsc app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/starfieldplus-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
 
-const OUT = path.join(__dirname, 'starfieldplus-worker-out', 'backdrops');
+const OUT = path.join(__dirname, 'starfieldplus-out', 'backdrops');
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const { STARFIELD_PLUS_DEF } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
@@ -200,4 +202,81 @@ told.push(`resize ${same('a resize', [['init', W, H], ...steps(6), ['init', W + 
   ok(quiet.some((picture, n) => picture !== loud[n]), 'the loudness changes the picture (so the thread must be given it)');
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 2: STARFIELDPLUS on the thread is the page's picture, dot for dot: ${told.join(', ')} pictures)`);
+// 6. PHOTO: the thread makes the picture from its own canvas with what the page sent (cell, screen size, black) and posts the
+// file back; the page's 800 ms guard holds on the thread too; with nothing from the page (no `shot`), no picture.
+async function photo() {
+  const made = [];
+  global.OffscreenCanvas = class {
+    constructor(width, height) {
+      this.width = width;
+      this.height = height;
+      this.calls = [];
+      made.push(this);
+    }
+    getContext() {
+      const calls = this.calls;
+      return {
+        set fillStyle(value) {
+          calls.push(['fillStyle', value]);
+        },
+        fillRect: (...a) => calls.push(['fillRect', ...a]),
+        set imageSmoothingEnabled(value) {
+          calls.push(['smoothing', value]);
+        },
+        drawImage: (source, ...a) => calls.push(['drawImage', source, ...a]),
+      };
+    }
+    convertToBlob(options) {
+      return Promise.resolve({ type: options?.type, from: this });
+    }
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const canvas = {
+    width: 300,
+    height: 150,
+    getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }), putImageData: () => undefined }),
+  };
+  const shot = { cell: 4, width: 937, height: 521, black: 'rgb(9, 8, 7)' };
+  replies.length = 0;
+  thread({ type: 'init', engine: 'starfieldplus', canvas, w: W, h: H, values: vals(), solids: [], palette, ground: GROUND });
+  thread({ type: 'step', steps: 1, pointer: null, meters: false });
+  thread({ type: 'action', name: 'photo' });
+  await settle();
+  ok(!replies.some((reply) => reply.type === 'picture') && made.length === 0, 'PHOTO with nothing from the page makes no picture');
+  thread({ type: 'action', name: 'photo', shot });
+  await settle();
+  const pictures = replies.filter((reply) => reply.type === 'picture');
+  ok(pictures.length === 1, `PHOTO on the thread posts one picture to the page (${pictures.length})`);
+  ok(!replies.some((reply) => reply.type === 'failed'), 'and the thread goes on');
+  const blob = pictures[0].blob;
+  ok(blob.type === 'image/png', `as a PNG file (${blob.type})`);
+  const picture = blob.from;
+  ok(picture.width === shot.width && picture.height === shot.height, `the size the page sent (the screen's at most): ${picture.width} x ${picture.height}`);
+  const calls = picture.calls.map((call) => call.map((part) => (part === canvas ? 'THE SKY' : part)).join(' '));
+  assert.deepEqual(
+    calls,
+    ['fillStyle rgb(9, 8, 7)', `fillRect 0 0 ${shot.width} ${shot.height}`, 'smoothing false', `drawImage THE SKY 0 0 ${W * shot.cell} ${H * shot.cell}`],
+    "the page's picture: the black, then the sky's own canvas at the cell's size, dots kept square",
+  );
+  passed += 1;
+  thread({ type: 'action', name: 'photo', shot });
+  await settle();
+  ok(replies.filter((reply) => reply.type === 'picture').length === 1, 'two quick presses make one file (the 800 ms guard)');
+  // A step after a PHOTO is still answered as a step (the page counts a step's reply to send the next).
+  replies.length = 0;
+  thread({ type: 'step', steps: 1, pointer: null, meters: false });
+  ok(replies.at(-1)?.type === 'drawn', 'and a step after it is answered as a step');
+  delete global.OffscreenCanvas;
+  return 'photo 1';
+}
+
+photo().then(
+  (said) => {
+    told.push(said);
+    console.log(`ok: ${passed} assertions (DESCENT push 2: STARFIELDPLUS on the thread is the page's picture, dot for dot: ${told.join(', ')} pictures)`);
+  },
+  (failure) => {
+    console.error(failure);
+    process.exit(1);
+  },
+);

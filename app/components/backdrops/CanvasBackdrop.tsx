@@ -5,6 +5,7 @@ import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/b
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
+import { savePicture, shotHere } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
@@ -186,6 +187,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           restart(true);
           return;
         }
+        // PHOTO's picture, made on the thread: saved from here, where the app's own save is. Not a step's reply.
+        if (reply.type === 'picture') {
+          savePicture(reply.blob);
+          return;
+        }
         working = false;
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...reply.meters, { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
@@ -258,7 +264,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     const act = (action: string) => {
       if (thread !== null) {
-        tell({ type: 'action', name: action });
+        tell({ type: 'action', name: action, shot: action === 'photo' ? shotHere(cell, env.w, env.h) : undefined });
         return;
       }
       if (state === null) return;
