@@ -274,11 +274,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the newswire unchanged; opening their ACTIVITY rows or an old link lands on ACTIVITY. Live at the push: FEED 12, ACTIVITY 11.
   Open: Luke on whether ACTIVITY lines should leave the newswire too (7 of its 12 newest).
 - THE BOARD OPENS AT ONCE (R1130-65, live c083ec07, 2026-12-01; Luke: "Yes, per account (Recommended)"): the board seen
-- A COMMS MESSAGE SHOWS AT ONCE (R1130-52, live a179dd46, 2026-12-01; VISITOR TEST item 17: about 3.5 s on SENDING...): the line is drawn the moment Enter is pressed, with a dashed edge while it travels, and the stored row replaces it by the id the browser made (`CommsProvider` pending lines). A send not confirmed in 15 s says NOT SENT with [ TRY AGAIN ] and [ REMOVE ]; a duplicate id is answered by one read of the inbox; double Enter sends once. The id decides nothing about who may write (the insert policy still checks the author). Live check: one send TEST ACCOUNT A to B stored in 166 ms (message df390583, 17:36Z). Drive `scripts/drive-comms-send.cjs`, check `Temp/check-comms-send.cjs`.
   last time is kept per account in that browser (`app/lib/kept/kept.ts`, IndexedDB `debaser-kept` through idb-keyval, his
   "Yes, add it"), shown at once with UPDATING... until the fresh one comes; cleared on sign-out (also from another tab);
   a browser that refuses the store loads as before. MEDIA's history (R1130-64) reuses the same store. Drive
   `scripts/drive-kept-board.cjs`, check `Temp/check-kept.cjs`.
+- A COMMS MESSAGE SHOWS AT ONCE (R1130-52, live a179dd46, 2026-12-01; VISITOR TEST item 17: about 3.5 s on SENDING...): the line is drawn the moment Enter is pressed, with a dashed edge while it travels, and the stored row replaces it by the id the browser made (`CommsProvider` pending lines). A send not confirmed in 15 s says NOT SENT with [ TRY AGAIN ] and [ REMOVE ]; a duplicate id is answered by one read of the inbox; double Enter sends once. The id decides nothing about who may write (the insert policy still checks the author). Live check: one send TEST ACCOUNT A to B stored in 166 ms (message df390583, 17:36Z). Drive `scripts/drive-comms-send.cjs`, check `Temp/check-comms-send.cjs`.
 - MEDIA OPENS FAST (R1130-64 steps 1-3, live e9c4db2e, e21daf8a, 77ca3422, 2026-12-04; Luke, 2026-11-30: "Store history
   locally and have it cached ready for quick results before someone clicks media"): MEDIA's first-screen reads (the
   member's history, the whole saved stream, people's signals, the lives for 2 minutes) are kept per account in this browser
