@@ -462,9 +462,10 @@ async function queueLink(page, url) {
           localStorage.setItem('debaser.watch.v1', JSON.stringify(store));
         }, embed);
         await open(page, '/forum');
-        const back = page.locator('[data-room-shelf-key] button, [data-own-room-door] button');
-        await back.first().waitFor({ timeout: 30000 });
-        await back.first().click();
+        // THE DOCK (R1202-12): the dock's ROOM button opens your room or brings a folded one back; already open, it is left.
+        const back = page.locator('[data-dock-key="room"]');
+        await back.waitFor({ timeout: 30000 });
+        if ((await back.getAttribute('aria-pressed')) !== 'true') await back.click();
         await page.waitForFunction(() => document.querySelector('[data-dock-window="stream"]')?.getAttribute('data-minimized') !== 'true', null, { timeout: 10000 });
       };
       if ((await page.locator('[data-main-room-live]').count()) === 0) {

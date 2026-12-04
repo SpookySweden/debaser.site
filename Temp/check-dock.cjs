@@ -2,6 +2,7 @@
  * THE DOCK (SPEC-dock.md, R1202-12; Luke, 2026-12-02): the centred dock's buttons, their fixed order, hiding and ticking on,
  * how the ticks are saved with the modules, and the dock standing where the corner shelf and the folded player tile were.
  *   npx tsc app/lib/ui/dock.ts app/lib/ui/dock-live.ts app/lib/ui/modules.ts --rootDir app --outDir Temp/dock-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/dock/DockMount.tsx app/components/MusicPlayerProvider.tsx --rootDir app --outDir Temp/dock-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -140,5 +141,27 @@ const css = read('app/globals.css');
 const motion = css.slice(css.indexOf('@media (prefers-reduced-motion: no-preference) {\n  .dock-slot'));
 assert.match(motion, /animation: dock-rise 160ms steps\(2, jump-none\)/, 'the rise is in whole frames, and only for those who allow motion');
 assert.match(css, /\.dock-slot:hover \.dock-tile/, 'the pointer is read on the slot, which never moves');
+
+// 9. The dock as the server draws it (the first paint): the real DockMount, with the player's provider stubbed (a real one
+// mounts an audio element) and a stub router, as check-audio does.
+{
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const providerPath = require.resolve('./dock-render/components/MusicPlayerProvider.js');
+  require.cache[providerPath] = { id: providerPath, filename: providerPath, loaded: true, exports: { __esModule: true, default: ({ children }) => children, useMusicPlayer: () => ({ playing: false, barrAsk: null }) } };
+  const DockMount = require('./dock-render/components/dock/DockMount.js').default;
+  const { AppRouterContext } = require('next/dist/shared/lib/app-router-context.shared-runtime.js');
+  const router = { push: () => undefined, replace: () => undefined, refresh: () => undefined, back: () => undefined, forward: () => undefined, prefetch: () => undefined };
+  const { PathnameContext } = require('next/dist/shared/lib/hooks-client-context.shared-runtime.js');
+  const html = renderToStaticMarkup(
+    React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(PathnameContext.Provider, { value: '/forum' }, React.createElement(DockMount))),
+  );
+  const drawn = [...html.matchAll(/data-dock-key="([a-z]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(drawn, ['os', 'room', 'player', 'media', 'forum', 'account', 'modules'], 'the first paint draws the first-visit set, in order');
+  assert.match(html, /<nav aria-label="DOCK"/, 'one named dock');
+  assert.doesNotMatch(html, /data-dock-settled/, 'drawn unseen: it shows only once the page has woken and read your set');
+  assert.ok(html.indexOf('data-dock=') < html.indexOf('<script>') && html.includes('--stream-box'), 'its reserve script follows it');
+  assert.deepEqual([...html.matchAll(/aria-pressed="true"[^>]*data-dock-key="([a-z]+)"/g)].map((match) => match[1]), ['os', 'player', 'forum'], 'on the board: the site window (OS), the open bar (PLAYER) and FORUM are lit, nothing else');
+}
 
 console.log('dock: fixed order, hideable, MODULES always, extras after it, saved with the modules, where the shelf was: OK');

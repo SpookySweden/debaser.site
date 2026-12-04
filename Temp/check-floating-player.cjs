@@ -503,7 +503,9 @@ const roomWindow = read('app/components/WatchWindow.tsx');
 const ownWindow = read('app/components/OwnRoomWindow.tsx');
 const watchStore = read('app/lib/watch/watch-window.ts');
 ok(/function FoldedRoomKey/.test(roomWindow) && /\{collapsed && drawn && read \? \(\s*<FoldedRoomKey/.test(roomWindow), 'a folded live room has its key above the player');
-ok(/createPortal\([\s\S]*?data-room-shelf-key[\s\S]*?shelf,\s*\)/.test(roomWindow), 'on the corner shelf');
+// THE DOCK (R1202-12, SPEC-dock.md) replaced the corner shelf: the folded key hands its word to the dock, whose ROOM button
+// wears the old hook and is the way back.
+ok(/setDockRoomFolded\(\{ live, state, label \}\)/.test(roomWindow) && /'data-room-shelf-key'/.test(read('app/components/dock/Dock.tsx')), "on the dock's ROOM button");
 // Updated on purpose 2026-11-16 (list 3, ROOMS item 1): your own room, a signed-out visitor's included, is the live room's
 // window (RoomWindow), so folded it has that same key; the visitor-only window and its folded door are gone from here.
 ok(/<RoomWindow[\s\S]*?mainRoom=\{state\.focus\.roomId === ownRoomId\}/.test(roomWindow) && !/<OwnRoomWindow/.test(roomWindow), 'and so has your own room, a visitor\'s too: it is a RoomWindow, folded to the same key');

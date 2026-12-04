@@ -361,7 +361,8 @@ ok('the wiring: the room presence carries it, no new channel, clicks pass throug
   assert.match(strip, /data-companion-figure="character"/, "the SHOWN character's baked strip otherwise");
   assert.doesNotMatch(strip, /<svg|<canvas/, 'the code never draws a character');
 
-  for (const file of ['app/components/MusicPlayer.tsx', 'app/components/WatchWindow.tsx']) {
+  // THE DOCK (R1202-12) took over the folded room's key and your room's door from WatchWindow, and wears the hook for them.
+  for (const file of ['app/components/MusicPlayer.tsx', 'app/components/dock/Dock.tsx']) {
     assert.match(read(file), /data-companion-avoid/, `${file} marks what the companion steps around`);
   }
   assert.match(read('app/layout.tsx'), /<Companion \/>/);
