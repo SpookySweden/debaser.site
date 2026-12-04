@@ -50,7 +50,8 @@ stub(`${OUT}/lib/ui/theme-slot.js`, { subscribeToTheme: () => () => undefined, t
 stub('next/link', { default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) });
 stub('next/navigation', { usePathname: () => '/forum', useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams('') });
 
-const Module = require(`${OUT}/components/AccountWindow.js`);
+// Spelled out (not `${OUT}`), so check-structure sees that this check renders the window.
+const Module = require('./account-window-render/components/AccountWindow.js');
 const AccountWindow = Module.default;
 const { AccountWindowBody } = Module;
 const { ACCOUNT_TIER_WIDER, ACCOUNT_TIER_BIG, ACCOUNT_PAGE_ONLY } = require(`${OUT}/lib/auth/account-window.js`);
