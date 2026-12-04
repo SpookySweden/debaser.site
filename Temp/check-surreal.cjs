@@ -445,8 +445,10 @@ assert.ok(
   fs.existsSync('app/projects/page.tsx'),
   'and the index is a page, built from the list it presents',
 );
+// (R1130-71 step 10a) The index's body is ProjectsIndexBody, which the phone's PROJECTS screen draws too.
+assert.match(read('app/projects/page.tsx'), /<ProjectsIndexBody \/>/, 'the page draws the shared body');
 assert.match(
-  read('app/projects/page.tsx'),
+  read('app/components/projects/ProjectsIndexBody.tsx'),
   /ARCHIVE_PROJECTS\.map/,
   'drawn from `ARCHIVE_PROJECTS` rather than from an href typed out beside it',
 );

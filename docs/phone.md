@@ -650,5 +650,14 @@ whenever the art registry should list them.
   the owner's EDIT PROFILE 4.3 s after the profile's first full load (2.4 to 2.6 s warm). The first red's step 7 also came
   to the profile by its address, as now. Most likely a slow moment on SERVER, not proved. A miss now prints what the
   screen held and saves `edit-profile-missing.png`.
+- PROJECTS, its shelves and RECOMMENDATIONS (step 10a, 2026-12-04): `scripts/drive-phone-reading.cjs` 8/8 on a mock dev
+  server, with `drive-phone-people` 7/7 beside it: the six addresses forward from a phone only (`?open=` kept, a window's
+  word not); the project's row, NOTES, a note, LINKS and its FORUM each open their screen with no page load and no
+  sideways scroll at 390 and 360; CONCEPTS' SHEET INDEX and REQUESTS; RECOMMENDATIONS' tabs and its MAKE A
+  RECOMMENDATION pop-up wholly on the screen; HOME's two tiles built; keys 44 px; no page errors. Red with forward,
+  proxy, BUILT and the desktop pages as before 10a and the phone screens moved aside: 2/8 (7 and 8 pass, as they
+  should). The six desktop windows' HTML before and after, byte for byte: identical. `Temp/check-projects-bodies.cjs`
+  renders the five bodies (red with NotesBody drawing no notes); `check-phone-parity` takes a forward to a shelf with
+  its own phone page (red with `/m/notes` moved aside).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

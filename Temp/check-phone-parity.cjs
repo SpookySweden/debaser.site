@@ -254,7 +254,10 @@ check('only built places are forwarded: the board and everything over it stays r
     // The front door is HOME; a profile is a screen per person (/m/profile/<id>, its own check above), not a HOME tile.
     if (from === '/' || from === '/profile/:userId') continue;
     const home = DESTINATIONS.find((place) => place.phone === to);
-    assert.ok(home !== undefined && home.built, `${from} goes to ${to}, which is not a built phone screen`);
+    // (step 10a) A shelf reached from a built screen (PROJECTS' /m/projects/debaser, /m/concepts, /m/notes, /m/links) is
+    // no HOME tile of its own: it counts when its own phone page is on disk, so the catch-all's card is never the landing.
+    const ownPage = path.join(__dirname, '..', 'app', ...to.split('/').filter(Boolean), 'page.tsx');
+    assert.ok((home !== undefined && home.built) || (home === undefined && existsSync(ownPage)), `${from} goes to ${to}, which is not a built phone screen`);
   }
 });
 check('/media goes on only when the phone screen honours every word of its address (a shared link never loses what it pointed at)', () => {
