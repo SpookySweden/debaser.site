@@ -218,7 +218,9 @@ too) that finds every worker full keeps its ticket and asks again every 20 s (ev
 moves the moment one can take it. A step that MEASURES speed (60 fps drives, frame timing, a benchmark) gets a worker alone:
 `--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed|warm|fast|timing`
 (warm, fast and timing since 2026-12-04, heavy-step fed8cd9a: drive-media-warm and -fast had run beside other steps). Every step adds
-a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool. The tool as it
+a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool; a step that ran
+on SERVER also says why it stayed (`stay`: "the lane does not know this step", the lane's skip, "no worker took it: ...",
+and so on; heavy-step 19247a33, 2026-12-04, the file as it was: `heavy-step.before-stay.cjs`). The tool as it
 was: `archive\heavy-step.before-many-lanes.cjs` and `archive\remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
 **The local model gives way (2026-11-30, R1130-36; the coordinator's decision, Luke may turn it round):** when a step waits
 for the PC, one or more jobs already run there, and only memory stops it, the PC unloads its local model through Ollama's
@@ -281,7 +283,9 @@ min, `find-phone.cjs` beside heavy-step.cjs) and accepts only the same host key.
 `C:\DEBASER-SETUP\phone-worker\README.txt`.
 **What the lane moves, and seeing the workers (2026-11-30, R1130-36):** besides `verify`, `verify:clean` and the checks,
 since 21:03Z verify's parts on their own (`npx tsc --noEmit [-p .]`, `npm run typecheck`, `lint`, `tokens`) and
-self-contained drives that use openssl (the PC has it). A step the lane cannot move says why in its first lines
+self-contained drives that use openssl (the PC has it). `node Temp/run-mock-drive.cjs scripts/drive-X.cjs ...` (a drive
+on its own mock dev server) goes as one self-contained drive, judged as a `--base` drive to the wrapper's port, inside the
+same scrub (lane fe3011ca, 2026-12-04; the file as it was: `remote-lane.before-mock.cjs`). A step the lane cannot move says why in its first lines
 ("remote lane: running on SERVER (...)"); a step that started before a lane change keeps the old rules, so ask again.
 `node <notes>\pc-slots.cjs` (beside heavy-step.cjs) shows every worker's slots, memory, League and the clean clone,
 read only. When a speed-measuring (`--alone`) step is refused because jobs run, the worker starts no new job until it
