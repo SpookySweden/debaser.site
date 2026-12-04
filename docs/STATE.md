@@ -143,8 +143,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   cap truly seen (day under you: lit ground, glowing skyline; night: dark); air by size (giants 3-5% of the radius, middling
   1.7%, small 0.8% or none) as a sunny-side rim in three shades, a haze and a thin twilight band, only once 3/4 of a cell thick.
   Speed on SERVER (machine alone, same planets): SKYLINE 8.7-9.2 ms a frame against live's 11 ms at 0.2; every view is over
-  8 ms on SERVER, old code too; a small planet at 0.2 costs about +1.4 ms (now drawn at its true, bigger size). Next: push 4
-  (RIPPLE, BOUNCE, EYE ADJUSTING), then steps 3-6; a faint texture on the night side is a backlog card.
+  8 ms on SERVER, old code too; a small planet at 0.2 costs about +1.4 ms (now drawn at its true, bigger size). R1201-40 push 4 is live
+  (c9d0b184, read on debaser.site 2026-12-04; Luke's "Gentle (Recommended)"): the zoom follows the wheel on a spring (4%
+  overshoot at most); each body's detail changes as a ripple from its middle out over 0.4 s; the far systems ripple from the
+  screen's middle out; zoomed onto a system the eye adjusts (dims on a sudden bright change, at most one step per 0.2 s, back
+  in 1.2-1.5 s). Speed judged on the gaming PC (check-starfieldplus green; full rush 5.4 ms at 1920). R1201-40's close-zoom
+  rest and the night-side texture (R1202-08) are folded into STARFIELD DESCENT (R1204-02, `SPEC-starfield-descent.md`, Luke
+  2026-12-04 "Plan is right"): STARFIELD builds push 1 (hidden planet data and five odd systems, nothing visible) next;
+  R1201-14 steps 3-6 after.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
@@ -382,7 +388,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   or PLAY, as the tray remembers) and NOT FOR ME. No database change. Proved on a local mock server (`drive-see.cjs` browsing
   phase); not seen by Luke yet. Since R1201-19 (i) (b4159b80, 2026-12-01) MEDIA's row is gone: up to 2 browsed cards
   sit among each screen of 12 feed cards (6 in all) and kept pages 1 a screen, marked KEPT IN BROWSER, so at 1366x768 the first
-  whole row of feed cards is on the first screen (289-558 px; it started at 899 under the row). FOR YOU keeps the row. Stage 5, the ADHD pass, is live (e4f57376, 2026-12-01): the strip and MORE are gone; after
+  whole row of feed cards is on the first screen (289-558 px; it started at 899 under the row). FOR YOU keeps the row. R1201-19 (ii) is live (c2119545 + review fix 4bca9275, read 2026-12-04): a new
+  person's first two screens hold steadier from day to day, picture-less near-empty cards wait until screen 3 (a card sent
+  to you never waits), a video shows once however it came (its own id, else its page address), at most 2 DISCOVER in the
+  NEW places. Stage 5, the ADHD pass, is live (e4f57376, 2026-12-01): the strip and MORE are gone; after
   [ MEDIA (n) ] come three ways in, [ PAGE (n) ▾ ] [ MARK (n) ▾ ] [ GO (n) ▾ ], each laying its tools out under the row with their words
   beside them (one at a time, never with the MEDIA tray; Tab, Enter, arrows, Escape). What is left on is one chip: [ ✕ GRAFFITI ] turns
   it off in one press, [ ✕ 3 ON ▾ ] lists just those first. [ ALL ] is now [ ALL THREE ] at the top of the engine list, and the lens key
