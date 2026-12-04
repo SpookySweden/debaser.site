@@ -7,8 +7,8 @@
  *
  * Since 2026-11-18 the live site is debaser.site on Luke's PC (SPEC-self-hosting.md), which rebuilds itself from main
  * every 5 hours, and at once when asked (scripts/host/self-update.cjs; Luke, 2026-11-27: "every 5 hours automatically if its pulling
- * from main, but also rebuilding when told"). On the PC this asks for that rebuild itself, once, when the commit isn't live yet, so a
- * pushed change still goes live in minutes. It asks https://debaser.site/api/version which commit it runs; a
+ * from main, but also rebuilding when told"). On the PC this asks for that rebuild itself when the commit isn't live yet (after any build
+ * already running ends, and again each minute it still isn't live), so a pushed change still goes live in minutes. It asks https://debaser.site/api/version which commit it runs; a
  * newer commit that contains this one counts as live too. On the PC itself it also reads the self-update's status file,
  * so a failed build stops the wait at once (exit 1) instead of running out the clock.
  *
@@ -37,7 +37,14 @@ const viaVercel = args.includes('--vercel');
 const timeoutAt = args.indexOf('--timeout');
 const timeoutSeconds = timeoutAt === -1 ? (viaVercel ? 600 : 900) : Number(args[timeoutAt + 1]);
 const SITE_VERSION = process.env.DEPLOY_STATUS_URL ?? 'https://debaser.site/api/version';
-const PC_STATUS = 'G:\\DEBASER-HOST\\logs\\update-status.json';
+// DEPLOY_STATUS_PC_DIR and DEPLOY_STATUS_ASK only for proving the rebuild asks (scratch/deploy-status test, 2026-12-04):
+// a fake host folder, and a command run in place of `schtasks /Run /TN DebaserUpdate`, so a test never touches the real ones.
+const PC_DIR = process.env.DEPLOY_STATUS_PC_DIR ?? 'G:\\DEBASER-HOST';
+const PC_STATUS = require('node:path').join(PC_DIR, 'logs', 'update-status.json');
+const PC_LOCK = require('node:path').join(PC_DIR, 'update.lock'); // held by self-update while it builds
+const LOCK_STALE_MS = 40 * 60 * 1000; // the age at which self-update itself stops honouring a lock
+const ASK_AGAIN_MS = 60_000;
+const ASK = process.env.DEPLOY_STATUS_ASK ? [process.execPath, ['-e', process.env.DEPLOY_STATUS_ASK]] : ['schtasks', ['/Run', '/TN', 'DebaserUpdate']];
 const shaArg = args.find((arg, index) => !arg.startsWith('--') && (timeoutAt === -1 || index !== timeoutAt + 1));
 
 function git(...gitArgs) {
@@ -103,10 +110,18 @@ function contains(served, sha) {
 }
 
 async function waitForSite(sha) {
-  const { existsSync, readFileSync } = require('node:fs');
+  const { existsSync, readFileSync, statSync } = require('node:fs');
   const deadline = Date.now() + timeoutSeconds * 1000;
   let failures = 0;
-  let asked = false;
+  let lastAsk = -Infinity;
+  let saidLock = false;
+  const lockAge = () => {
+    try {
+      return Date.now() - statSync(PC_LOCK).mtimeMs;
+    } catch {
+      return null;
+    }
+  };
   for (;;) {
     let served = null;
     try {
@@ -122,15 +137,25 @@ async function waitForSite(sha) {
       console.log(`could not ask debaser.site (${failures}/${MAX_FAILURES_IN_A_ROW}): ${error.message}`);
       if (failures >= MAX_FAILURES_IN_A_ROW) finish(3, `COULD NOT ASK debaser.site ${MAX_FAILURES_IN_A_ROW} times in a row (is Luke's PC on?): stopping rather than waiting blind.`);
     }
-    // On the PC that serves the site: not live yet, so it is asked to rebuild now rather than at its next turn (once; a build
-    // already running just finishes, and a second ask while it runs is ignored by self-update's own lock).
-    if (!asked && existsSync(PC_STATUS) && !(served && contains(served, sha))) {
-      asked = true;
-      try {
-        execFileSync('schtasks', ['/Run', '/TN', 'DebaserUpdate'], { stdio: 'ignore', windowsHide: true });
-        console.log('asked the PC to rebuild from main now (task DebaserUpdate)');
-      } catch {
-        console.log('could not ask the PC to rebuild now: it will at its next 5-hourly turn');
+    // On the PC that serves the site: not live yet, so it is asked to rebuild now rather than at its next 5-hourly turn.
+    // Never while a build holds update.lock: self-update drops that ask without a word, and the running build may have
+    // fetched main before this commit landed (2026-12-04: FRONTEND's ask at 12:28:53 fell on the 12:27 build's lock, and
+    // nothing asked again for 15 minutes). So it waits for the lock to go, then asks; again at most once a minute while the
+    // site still isn't live. A lock older than 40 minutes is a stale one, which self-update ignores too.
+    if (existsSync(PC_STATUS) && !(served && contains(served, sha))) {
+      const lock = lockAge();
+      if (lock !== null && lock < LOCK_STALE_MS) {
+        if (!saidLock) console.log('a build is running on the PC (update.lock): asking again when it ends');
+        saidLock = true;
+      } else if (Date.now() - lastAsk >= ASK_AGAIN_MS) {
+        lastAsk = Date.now();
+        saidLock = false;
+        try {
+          execFileSync(ASK[0], ASK[1], { stdio: 'ignore', windowsHide: true });
+          console.log('asked the PC to rebuild from main now (task DebaserUpdate)');
+        } catch {
+          console.log('could not ask the PC to rebuild now: it will at its next 5-hourly turn');
+        }
       }
     }
     if (existsSync(PC_STATUS)) {
@@ -139,7 +164,7 @@ async function waitForSite(sha) {
         if (status.failed && contains(status.failed, sha)) finish(1, `BUILD FAILED on the PC for ${status.failed.slice(0, 7)} (still serving ${String(status.serving).slice(0, 7)}): see G:\\DEBASER-HOST\\logs\\update.log`);
       } catch { /* a status file being written is read again next round */ }
     }
-    if (Date.now() + EVERY_MS > deadline) finish(4, `NOT LIVE after ${timeoutSeconds}s (debaser.site runs ${served ? served.slice(0, 7) : 'unknown'}). The PC checks main every 5 minutes, then builds for a few. Do not treat the site as updated.`);
+    if (Date.now() + EVERY_MS > deadline) finish(4, `NOT LIVE after ${timeoutSeconds}s (debaser.site runs ${served ? served.slice(0, 7) : 'unknown'}). The PC rebuilds from main every 5 hours, and at once when asked (this asks it), then builds for a few minutes. Do not treat the site as updated.`);
     await new Promise((resolve) => setTimeout(resolve, EVERY_MS));
   }
 }
