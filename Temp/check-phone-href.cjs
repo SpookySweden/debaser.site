@@ -69,6 +69,10 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/recommendations?tab=sent&letter=abc-1#x'), '/m/letters/abc-1', 'with other words');
   assert.equal(at('/forum?letter=a%2Fb'), null, 'an id the desktop would not open');
   assert.equal(at('/m/letters/abc-1'), null, 'already a phone address');
+  // Pages only (review, 2026-12-04): an API or file address carrying the word keeps its own job.
+  assert.equal(at('/api/x?letter=abc-1'), null, 'an API address');
+  assert.equal(at('/assets/x.png?letter=abc-1'), null, 'a file');
+  assert.equal(at('/_next/static/x?letter=abc-1'), null, 'a build file');
 });
 check('only this site’s own pages are taken', () => {
   for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {

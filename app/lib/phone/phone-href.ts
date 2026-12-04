@@ -23,6 +23,11 @@ export function phoneLetterHref(letterId: string): string {
   return `${PHONE_ROOT}/letters/${encodeURIComponent(letterId)}`;
 }
 
+/** A page's address, not `/api/...`, a build file (`/_next/...`) or a file with an extension (`/assets/x.png`). */
+function isPageAddress(pathname: string): boolean {
+  return !pathname.startsWith('/api/') && !pathname.startsWith('/_next/') && !/\.[A-Za-z0-9]+$/.test(pathname);
+}
+
 /** The id after a board address's prefix (`#thread-`), decoded as `readBoardAddress` does, or null. */
 function idAfter(hash: string, prefix: string): string | null {
   if (!hash.startsWith(prefix)) return null;
@@ -55,8 +60,9 @@ export function phoneHref(href: string, base: string): string | null {
   if (isPhonePath(pathname)) return null;
 
   // A letter (step 8c): `?letter=<id>` opens its window over any desktop page; on the phone it is its own screen, from
-  // whatever page the link names (a profile, the board, a message).
-  const letter = letterIdFromSearch(search);
+  // whatever page the link names (a profile, the board, a message). Pages only: an `/api/...` or file address that happens
+  // to carry the word keeps its own job.
+  const letter = isPageAddress(pathname) ? letterIdFromSearch(search) : null;
   if (letter !== null) return phoneLetterHref(letter);
 
   if (pathname === '/forum') {
