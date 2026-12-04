@@ -1207,6 +1207,10 @@ async function accountWindow(browser) {
   check(opened > 0 && reached.length === 0, 'EDIT PROFILE from the window: the editor opens, and none of the four is on the page', `${opened} dialog(s); ${reached.join(', ')}`);
   // The window changing size under the editor (the screen narrower, so it is no longer big) leaves the editor, and what is
   // typed in it, where it was: it belongs to the window's account half, not to the big column.
+  const field = me.locator('[role="dialog"] textarea:visible, [role="dialog"] input[type="text"]:visible').first();
+  const hadField = (await field.count()) > 0;
+  const before = hadField ? await field.inputValue() : '';
+  if (hadField) await field.fill(`${before} KEPT`);
   await me.setViewportSize({ width: 800, height: 900 });
   let shrunk = null;
   for (let i = 0; i < 20; i += 1) {
@@ -1216,7 +1220,9 @@ async function accountWindow(browser) {
   }
   await sleep(500);
   const kept = await me.locator('[role="dialog"]').count();
-  check(shrunk !== null && shrunk.tier !== 'big' && kept > 0, 'EDIT PROFILE: the editor stays open when the window drops below big', `${shrunk?.tier} :: ${kept} dialog(s)`);
+  const typed = kept > 0 && hadField ? await field.inputValue().catch(() => '') : '';
+  check(shrunk !== null && shrunk.tier !== 'big' && kept > 0 && hadField && typed === `${before} KEPT`, 'EDIT PROFILE: the editor stays open, with what was typed in it, when the window drops below big', `${shrunk?.tier} :: ${kept} dialog(s) :: field ${hadField} :: ${JSON.stringify(typed.slice(-12))}`);
+  if (hadField && kept > 0) await field.fill(before).catch(() => undefined);
   await me.setViewportSize({ width: 1366, height: 900 });
   await sleep(500);
   await me.keyboard.press('Escape');

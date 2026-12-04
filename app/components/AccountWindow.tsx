@@ -209,27 +209,24 @@ function SignedIn({ user, tier }: { user: AccountUser; tier: AccountTier }) {
 
   const editor = customising ? <ProfileCustomiserWindow userId={user.id} onClose={() => setCustomising(false)} /> : null;
 
-  if (!wider)
-    return (
-      <div className="flex min-h-0 flex-1">
-        {card}
-        {editor}
-      </div>
-    );
-
+  // One shape at every size, the editor always in the same place beside the columns, so a size change never remounts it.
   return (
-    <div className="flex min-h-0 flex-1 gap-3">
-      {card}
-      <div className={`min-h-0 overflow-y-auto ${big ? 'w-80 shrink-0' : 'min-w-0 flex-1'}`} data-account-window-column="settings">
-        <Settings />
+    <>
+      <div className={`flex min-h-0 flex-1 ${wider ? 'gap-3' : ''}`}>
+        {card}
+        {wider ? (
+          <div className={`min-h-0 overflow-y-auto ${big ? 'w-80 shrink-0' : 'min-w-0 flex-1'}`} data-account-window-column="settings">
+            <Settings />
+          </div>
+        ) : null}
+        {big ? (
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-account-window-column="page">
+            <AccountPage user={user} onCustomise={() => setCustomising(true)} />
+          </div>
+        ) : null}
       </div>
-      {big ? (
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-account-window-column="page">
-          <AccountPage user={user} onCustomise={() => setCustomising(true)} />
-        </div>
-      ) : null}
       {editor}
-    </div>
+    </>
   );
 }
 
