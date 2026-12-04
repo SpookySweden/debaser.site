@@ -85,7 +85,7 @@ export default function DownloadsWindow() {
 }
 
 /** The window's inside: the list for this account, read from this browser. */
-function DownloadsList({ userId }: { userId: string }) {
+export function DownloadsList({ userId }: { userId: string }) {
   const log = useSyncExternalStore(subscribeToDownloadLog, downloadLogState, downloadLogServerState);
   const account = keptAccountOf(userId);
   useEffect(() => {
@@ -131,7 +131,7 @@ function DownloadsList({ userId }: { userId: string }) {
   );
 }
 
-function DownloadLineRow({ line, userId }: { line: DownloadLine; userId: string }) {
+export function DownloadLineRow({ line, userId }: { line: DownloadLine; userId: string }) {
   const [asking, setAsking] = useState(false);
   const again = async () => {
     setAsking(true);
