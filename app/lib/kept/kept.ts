@@ -99,6 +99,17 @@ export async function writeKept<T>(account: string, name: string, version: numbe
   }
 }
 
+/** Forgets the one copy kept under that account and name (MEDIA's history after an ERASE, R1130-64). Never throws. */
+export async function dropKept(account: string, name: string): Promise<void> {
+  const db = keptStore();
+  if (db === null) return;
+  try {
+    await del(keyOf(account, name), db);
+  } catch {
+    // Nothing kept that can be reached, so nothing to drop.
+  }
+}
+
 /** Forgets every copy kept under that account. Never throws. */
 export async function forgetKept(account: string): Promise<void> {
   const db = keptStore();

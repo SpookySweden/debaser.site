@@ -1,5 +1,6 @@
 'use client';
 
+import { dropKept, keptSessionAccount, readKept, writeKept } from '../kept/kept';
 import { mockWait } from '../mock-wait';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { removeSummary } from './watch-summary';
@@ -33,6 +34,10 @@ const cleanWords = (words: readonly string[] | undefined) =>
 
 function changed(): void {
   lastRead = null;
+  // What this browser kept goes too, so an ERASE, a forgotten row or NOT FOR ME never comes back from it (R1130-64).
+  generation += 1;
+  const account = keptSessionAccount();
+  if (account !== null && account !== 'guest') void dropKept(account, KEPT_NAME);
   listeners.forEach((listener) => listener());
 }
 
@@ -162,9 +167,46 @@ let lastRead: { limit: number; at: number; rows: Promise<HistoryRow[] | null> } 
 /** The same read as `readHistory`, but `null` when it could not be done (an error, or not signed in) instead of an empty list that looks like a person with no history. */
 export function readHistoryKnown(limit = 3000): Promise<HistoryRow[] | null> {
   if (lastRead !== null && lastRead.limit === limit && Date.now() - lastRead.at < SAME_READ_MS) return lastRead.rows;
+  const account = keptSessionAccount();
+  const startedAt = generation;
   const rows = readHistoryNow(limit).catch(() => null);
   lastRead = { limit, at: Date.now(), rows };
+  void rows.then((found) => {
+    if (found !== null && account !== null && account !== 'guest' && startedAt === generation) void keepHistory(account, limit, found, startedAt);
+  });
   return rows;
+}
+
+/*
+ * KEPT (R1130-64; Luke, 2026-11-30: "Store history locally and have it cached ready for quick results before someone
+ * clicks media"): the last fresh read of a member's history is kept in this browser (app/lib/kept/kept.ts, per account,
+ * dropped on sign-out and on every change above), so MEDIA's rankers can start from it before the fresh read answers.
+ * Only the rankers read it (`readHistoryKept`, through useHistoryRows): PRIVACY, and anything that lists the history to
+ * the person, reads `readHistory` alone, so a row erased on another device is never shown from this copy (the
+ * coordinator's condition, 2026-12-02).
+ */
+const KEPT_NAME = 'media.history';
+const KEPT_VERSION = 1;
+/** Counts the changes; a read that started before one is not kept. */
+let generation = 0;
+type KeptHistory = { limit: number; rows: HistoryRow[] };
+
+async function keepHistory(account: string, limit: number, rows: HistoryRow[], startedAt: number): Promise<void> {
+  const kept = await writeKept<KeptHistory>(account, KEPT_NAME, KEPT_VERSION, { limit, rows });
+  // A change that landed while it was being written takes it back out.
+  if (kept && startedAt !== generation) await dropKept(account, KEPT_NAME);
+}
+
+/** The history this browser kept for the signed-in member, newest first, or null (none kept, a visitor, can't tell). For ranking only, never for showing. */
+export async function readHistoryKept(limit = 3000): Promise<HistoryRow[] | null> {
+  const account = keptSessionAccount();
+  if (account === null || account === 'guest') return null;
+  const startedAt = generation;
+  const kept = await readKept<KeptHistory>(account, KEPT_NAME, KEPT_VERSION);
+  if (kept === null || startedAt !== generation || !Array.isArray(kept.data?.rows) || typeof kept.data.limit !== 'number') return null;
+  // A copy read with a smaller limit than asked is whole only if it came back short of that limit.
+  if (kept.data.limit < limit && kept.data.rows.length >= kept.data.limit) return null;
+  return kept.data.rows.slice(0, limit);
 }
 
 /** The person's own history, newest first (at most `limit` rows). Signed out: nothing. */
