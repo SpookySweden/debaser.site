@@ -1,0 +1,386 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getMusicRepository } from '../lib/audio/repository';
+import {
+  addSong,
+  draftFromPlaylist,
+  draftFromRead,
+  draftFromVideos,
+  move,
+  moveTo,
+  pick,
+  playlistItems,
+  progress,
+  rename,
+  setIncluded,
+  withFailed,
+  withMatches,
+  withWaiting,
+  type ImportDraft,
+} from '../lib/playlists/import-draft';
+import { askByHand, askMatches, dropDraft, keepDraft, loadDraft, readYouTubePlaylist } from '../lib/playlists/import-client';
+import { MAX_IMPORT_SONGS, readImport, songFromLine } from '../lib/playlists/import-parse';
+import { progressWords } from '../lib/playlists/import-view';
+import { closeImport, importWindowServerState, importWindowState, settleImportPlaylist, subscribeToImportWindow } from '../lib/playlists/import-window';
+import { MAX_PLAYLIST_NAME } from '../lib/audio/library';
+import { closeFloating, floatingState } from '../lib/ui/floating-player';
+import { FIELD, FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
+import { NOTE, explain } from '../lib/ui/explain';
+import { useAuth } from './AuthProvider';
+import ConfirmKey from './ConfirmKey';
+import DockWindow from './DockWindow';
+import { useMusicLibrary } from './MusicLibraryProvider';
+import PlaylistImportSection, { type SectionActions } from './PlaylistImportSection';
+
+/**
+ * IMPORT A PLAYLIST (SPEC-downloads-playlists.md part 3, card R1201-43; Luke, 2026-12-01: "you can now also import
+ * playlists from other platforms, if its something like spotify use a pristine alogrithm to find the alternatives, list
+ * them and give options on which to include, with the ability to play each to choose one, make the list orgaNised and
+ * neatly sectioned for eahc while stilly being user friednly and aesthettic, imported playlists are customizable from the
+ * whole process").
+ *
+ * FROM: paste a YouTube / YouTube Music playlist link or songs ("Artist - Title" a line), or choose a CSV, .m3u or .txt
+ * file. Then one section per song (PlaylistImportSection.tsx), filled in as matches arrive, the window's head saying how
+ * far it has got; rename, reorder, skip, re-pick, search by hand and add songs throughout. The draft stays in this
+ * browser (closing keeps it; START OVER drops it). SAVE PLAYLIST saves it to the account, PRIVATE, onto the PLAYLISTS
+ * shelf. Drawn once in `layout.tsx`; signed-in members only.
+ */
+const IMPORT_WINDOW = { size: { w: 760, h: 640 }, min: { w: 460, h: 320 } };
+/** How long a busy match route is left before it is asked again. */
+const BUSY_WAIT_MS = 8000;
+
+export default function PlaylistImportWindow() {
+  const state = useSyncExternalStore(subscribeToImportWindow, importWindowState, importWindowServerState);
+  const { user, status } = useAuth();
+  const member = user !== null && status === 'signed-in';
+  if (!state.open || !member) return null;
+  return (
+    <DockWindow title="IMPORT A PLAYLIST" onClose={closeImport} id="playlist-import" defaultSize={IMPORT_WINDOW.size} minSize={IMPORT_WINDOW.min} status="KEPT IN THIS BROWSER UNTIL SAVED">
+      <ImportBody key={user.id} userId={user.id} playlistId={state.playlistId} />
+    </DockWindow>
+  );
+}
+
+function ImportBody({ userId, playlistId }: { userId: string; playlistId: string | null }) {
+  const library = useMusicLibrary();
+  const [draft, setDraft] = useState<ImportDraft | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const draftRef = useRef<ImportDraft | null>(null);
+  draftRef.current = draft;
+
+  const change = useCallback((edit: (current: ImportDraft) => ImportDraft) => {
+    setDraft((current) => (current === null ? current : edit(current)));
+  }, []);
+
+  // The draft left in this browser, read once when the window opens.
+  useEffect(() => {
+    let live = true;
+    void loadDraft(userId).then((kept) => {
+      if (!live) return;
+      setDraft((current) => current ?? kept);
+      setLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+
+  // Opened from a saved playlist's RE-PICK: with no draft in progress it becomes the draft at once; with one, the window
+  // asks first (below).
+  const reopening = playlistId !== null ? (library.playlists.find((list) => list.id === playlistId) ?? null) : null;
+  const askReplace = loaded && reopening !== null && draft !== null && draft.playlistId !== reopening.id;
+  useEffect(() => {
+    if (!loaded || reopening === null) return;
+    if (draft === null || draft.playlistId === reopening.id) {
+      if (draft === null) setDraft(draftFromPlaylist(reopening));
+      settleImportPlaylist();
+    }
+  }, [loaded, reopening, draft]);
+
+  // Kept in this browser half a second after each change.
+  useEffect(() => {
+    if (!loaded || draft === null) return;
+    const timer = window.setTimeout(() => void keepDraft(draft), 500);
+    return () => window.clearTimeout(timer);
+  }, [draft, loaded]);
+
+  // The matching: one batch in flight at a time, the next sent when it answers.
+  const inFlight = useRef(false);
+  const [wake, setWake] = useState(0);
+  const waiting = draft?.sections.filter((one) => one.state === 'waiting').length ?? 0;
+  useEffect(() => {
+    if (inFlight.current || waiting === 0 || draftRef.current === null) return;
+    const batch = draftRef.current.sections.filter((one) => one.state === 'waiting').slice(0, 6);
+    inFlight.current = true;
+    let stopped = false;
+    void askMatches(batch.map((one) => one.song), userId).then((answer) => {
+      inFlight.current = false;
+      if (stopped) return;
+      if ('refused' in answer) {
+        if (answer.refused === 'busy') {
+          window.setTimeout(() => setWake((n) => n + 1), BUSY_WAIT_MS);
+          return;
+        }
+        setProblem(answer.words);
+        change((current) => batch.reduce((next, one) => withFailed(next, one.key), current));
+        return;
+      }
+      setProblem(null);
+      change((current) =>
+        batch.reduce((next, one, index) => {
+          const result = answer.results[index];
+          return 'matches' in result ? withMatches(next, one.key, result.matches) : withFailed(next, one.key);
+        }, current),
+      );
+    });
+    return () => {
+      // A section removed by START OVER must not have its answer written into the next draft.
+      stopped = draftRef.current === null;
+    };
+  }, [waiting, wake, userId, change]);
+
+  const startFrom = (next: ImportDraft) => {
+    setProblem(null);
+    setNotice(null);
+    setDraft(next);
+  };
+
+  const startOver = async () => {
+    const playing = floatingState().entry?.id ?? '';
+    if (playing.startsWith('import:')) closeFloating();
+    setDraft(null);
+    setProblem(null);
+    await dropDraft(userId);
+  };
+
+  async function save() {
+    const current = draftRef.current;
+    if (current === null) return;
+    const name = current.name.trim();
+    if (!name) return setProblem('THE PLAYLIST NEEDS A NAME.');
+    const items = playlistItems(current, new Date().toISOString());
+    if (items.length === 0) return setProblem('NOTHING TO SAVE YET: PICK A VERSION FOR AT LEAST ONE INCLUDED SONG.');
+    // A playlist's address is made from its name, so saving under a name already used would replace that list.
+    const clash = library.playlists.find((list) => list.name.trim().toLowerCase() === name.toLowerCase() && list.id !== current.playlistId);
+    if (clash !== undefined) return setProblem(`YOU ALREADY HAVE A PLAYLIST CALLED ${clash.name.toUpperCase()}. RENAME THIS ONE FIRST.`);
+    setSaving(true);
+    setProblem(null);
+    try {
+      await getMusicRepository().savePlaylist({ ownerId: userId, name, items });
+      library.reload();
+      await dropDraft(userId);
+      setDraft(null);
+      setNotice(`SAVED: ${name.toUpperCase()}, ${items.length} SONG${items.length === 1 ? '' : 'S'}. IT IS ON YOUR PLAYLISTS SHELF, PRIVATE.`);
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : 'IT COULD NOT BE SAVED. TRY AGAIN.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const actions: SectionActions = {
+    pick: (key, matchId) => change((current) => pick(current, key, matchId)),
+    include: (key, included) => change((current) => setIncluded(current, key, included)),
+    move: (key, by) => change((current) => move(current, key, by)),
+    dropOn: (dragged, target) => change((current) => moveTo(current, dragged, current.sections.findIndex((one) => one.key === target))),
+    again: (key) => change((current) => withWaiting(current, key)),
+    search: async (key, words) => {
+      const section = draftRef.current?.sections.find((one) => one.key === key);
+      if (!section) return null;
+      const answer = await askByHand(words, section.song, userId);
+      if ('words' in answer) return answer.words;
+      if (answer.matches.length === 0) return 'NOTHING FOUND FOR THOSE WORDS.';
+      change((current) => withMatches(current, key, answer.matches));
+      return null;
+    },
+  };
+
+  if (!loaded) return <p className="p-2 text-label font-bold text-ink">READING YOUR IMPORT…</p>;
+
+  if (askReplace && reopening !== null) {
+    return (
+      <div className="flex flex-col gap-2 p-2" data-import-replace>
+        <p className="text-label font-bold text-ink">ANOTHER IMPORT IS IN PROGRESS: {draft?.name.toUpperCase()}.</p>
+        <p className="text-label text-ink">RE-PICKING {reopening.name.toUpperCase()} REPLACES IT.</p>
+        <div className="flex flex-wrap gap-1">
+          <ConfirmKey
+            label="[ RE-PICK INSTEAD ]"
+            question="[ YES, DROP THE OTHER IMPORT ]"
+            onConfirm={() => {
+              setDraft(draftFromPlaylist(reopening));
+              settleImportPlaylist();
+            }}
+            what="Asks first, then drops the import in progress and opens this playlist to re-pick."
+            askingWhat="Drops the import in progress now."
+            why="One import at a time is kept in this browser."
+            note={NOTE.undo}
+            className={PLATE}
+            data-import-replace-yes
+          />
+          <button type="button" className={PLATE} onClick={() => settleImportPlaylist()} data-import-replace-no {...explain('Keeps the import in progress; the playlist stays as it is.')}>
+            [ KEEP THE OTHER ONE ]
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (draft === null) {
+    return <ImportFrom userId={userId} notice={notice} onRead={startFrom} />;
+  }
+
+  const counts = progress(draft);
+  const picked = playlistItems(draft, '').length;
+  return (
+    <div className="flex flex-col gap-2" data-import-draft>
+      <div className="flex flex-wrap items-end gap-2 px-1">
+        <label className="min-w-0 flex-1 text-label font-bold text-ink">
+          NAME
+          <input
+            type="text"
+            className={FIELD}
+            value={draft.name}
+            maxLength={MAX_PLAYLIST_NAME}
+            onChange={(event) => change((current) => ({ ...current, name: event.target.value.slice(0, MAX_PLAYLIST_NAME) }))}
+            onBlur={(event) => change((current) => rename(current, event.target.value))}
+            data-import-name
+          />
+        </label>
+        <button type="button" className={PLATE_MAIN} disabled={saving || picked === 0} onClick={() => void save()} data-import-save {...explain('Saves the included songs, each as the version picked, as a playlist of yours.', 'It starts PRIVATE on your PLAYLISTS shelf; you can make it public there.')}>
+          {saving ? '[ SAVING… ]' : `[ SAVE PLAYLIST (${picked}) ]`}
+        </button>
+        <ConfirmKey
+          label="[ START OVER ]"
+          question="[ YES, DROP THIS IMPORT ]"
+          onConfirm={() => void startOver()}
+          what="Asks first, then drops this import and its picks."
+          askingWhat="Drops this import now."
+          why="Nothing saved is touched: only the import in progress."
+          note={NOTE.undo}
+          className={PLATE}
+          data-import-start-over
+        />
+      </div>
+      <p className="px-1 text-label font-bold text-ink" role="status" aria-live="polite" data-import-progress>
+        {progressWords(counts)}
+        {draft.sections.length - picked > 0 ? ` · ${draft.sections.length - picked} LEFT OUT` : ''}
+      </p>
+      {problem !== null ? (
+        <p className="px-1 text-label font-bold text-ink" role="alert" data-import-problem>
+          {problem}
+        </p>
+      ) : null}
+      {draft.sections.length === 0 ? <p className="px-1 text-label text-ink">NO SONGS YET: ADD ONE BELOW.</p> : null}
+      {draft.others !== undefined && draft.others.length > 0 ? (
+        <p className="px-1 text-label text-ink" data-import-others>
+          {draft.others.length} MORE IN THIS PLAYLIST (THE SITE&apos;S OWN SONGS OR OTHER LINKS) STAY AS THEY ARE, AT THE END.
+        </p>
+      ) : null}
+      <ol aria-label="The songs, in order" data-import-sections>
+        {draft.sections.map((one, index) => (
+          <PlaylistImportSection key={one.key} section={one} place={index} total={draft.sections.length} actions={actions} />
+        ))}
+      </ol>
+      <AddSong full={draft.sections.length >= MAX_IMPORT_SONGS} onAdd={(song) => change((current) => addSong(current, song))} />
+    </div>
+  );
+}
+
+/** FROM: a link, pasted songs, or a file. */
+function ImportFrom({ userId, notice, onRead }: { userId: string; notice: string | null; onRead: (draft: ImportDraft) => void }) {
+  const [text, setText] = useState('');
+  const [said, setSaid] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+
+  async function read(input: string, fileName?: string) {
+    setSaid(null);
+    const what = readImport(input, fileName);
+    if (what.kind === 'refused') return setSaid(what.words);
+    if (what.kind === 'youtube') {
+      setReading(true);
+      const answer = await readYouTubePlaylist(what.list);
+      setReading(false);
+      if ('words' in answer) return setSaid(answer.words);
+      return onRead(draftFromVideos(answer.name, answer.videos, userId));
+    }
+    if (what.read.songs.length === 0) return setSaid('NO SONGS FOUND IN THAT. ONE SONG A LINE, LIKE: ARTIST - TITLE.');
+    onRead(draftFromRead(what.read, userId));
+  }
+
+  return (
+    <div className="flex flex-col gap-2 p-1" data-import-from>
+      {notice !== null ? (
+        <p className="text-label font-bold text-ink" role="status" data-import-saved>
+          {notice}
+        </p>
+      ) : null}
+      <label className="text-label font-bold text-ink">
+        PASTE A PLAYLIST LINK, OR SONGS (ONE A LINE: ARTIST - TITLE)
+        <textarea
+          className={`${FIELD} min-h-40`}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={'https://www.youtube.com/playlist?list=...\n\nor\n\nQueen - Bohemian Rhapsody\nDaft Punk - Get Lucky'}
+          spellCheck={false}
+          data-import-text
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={PLATE_MAIN} disabled={reading || text.trim() === ''} onClick={() => void read(text)} data-import-read {...explain('Reads what you pasted: a playlist link or a list of songs.', 'Then each song is looked for on YouTube, and you choose.')}>
+          {reading ? '[ READING… ]' : '[ READ ]'}
+        </button>
+        <label className={PLATE} data-import-file-key {...explain('Reads a playlist file: a CSV (Exportify makes one from a Spotify playlist), an .m3u or a .txt list.', 'The file stays on your computer: only its words are read, here in your browser.')}>
+          [ CHOOSE A FILE ]
+          <input
+            type="file"
+            accept=".csv,.tsv,.txt,.m3u,.m3u8,text/csv,text/plain"
+            className="sr-only"
+            data-import-file
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              if (file.size > 2_000_000) return setSaid('THAT FILE IS OVER 2 MB: TOO BIG FOR A PLAYLIST LIST.');
+              void file.text().then((body) => read(body, file.name));
+            }}
+          />
+        </label>
+      </div>
+      {said !== null ? (
+        <p className="text-label font-bold text-ink" role="alert" data-import-said>
+          {said}
+        </p>
+      ) : null}
+      <p className="text-label text-ink">
+        YOUTUBE AND YOUTUBE MUSIC PLAYLIST LINKS ARE READ HERE. FROM SPOTIFY, A CSV FROM EXPORTIFY WORKS TODAY; SPOTIFY AND APPLE MUSIC LINKS COME LATER.
+      </p>
+    </div>
+  );
+}
+
+/** A song added by hand at the end of the list. */
+function AddSong({ full, onAdd }: { full: boolean; onAdd: (song: NonNullable<ReturnType<typeof songFromLine>>) => void }) {
+  const [line, setLine] = useState('');
+  return (
+    <form
+      className="flex flex-wrap items-center gap-1 px-1 pb-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const song = songFromLine(line);
+        if (song === null) return;
+        onAdd(song);
+        setLine('');
+      }}
+      data-import-add
+    >
+      <input type="text" className={`${FIELD_TIGHT} min-w-0 flex-1`} value={line} onChange={(event) => setLine(event.target.value)} placeholder="ADD A SONG: ARTIST - TITLE" aria-label="Add a song: artist - title" maxLength={300} disabled={full} data-import-add-line />
+      <button type="submit" className={PLATE} disabled={full || line.trim() === ''} data-import-add-go {...explain('Adds this song at the end of the list and looks for it.')}>
+        [ ADD ]
+      </button>
+    </form>
+  );
+}

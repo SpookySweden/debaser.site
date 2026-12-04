@@ -26,6 +26,11 @@ const WATCH_AT_MOST_MS = 35 * 60_000;
 /** Questions in a row that may go unanswered (a dropped connection) before the line says so. */
 const MISSES_ALLOWED = 10;
 
+/** The headers that prove who is asking to a members-only route (also the IMPORT window's match route). */
+export async function memberHeaders(userId: string): Promise<Record<string, string>> {
+  return signIn(userId);
+}
+
 async function signIn(userId: string): Promise<Record<string, string>> {
   if (AUTH_BACKEND !== 'supabase') return { 'x-debaser-mock-user': userId };
   const client = getSupabaseBrowserClient();

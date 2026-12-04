@@ -33,6 +33,8 @@ export type ImportDraft = {
   sections: DraftSection[];
   /** The saved playlist this draft re-opens, when it was opened from one. */
   playlistId?: string;
+  /** That playlist's items that are not YouTube videos (the site's songs, other links): kept as they are, after the rest. */
+  others?: PlaylistItem[];
 };
 
 let counter = 0;
@@ -66,13 +68,17 @@ export function draftFromVideos(name: string, videos: { song: SourceSong; id: st
 /** A saved playlist opened in the IMPORT window again to re-pick: its songs, each with its current video picked. */
 export function draftFromPlaylist(playlist: Playlist): ImportDraft {
   const sections: DraftSection[] = [];
+  const others: PlaylistItem[] = [];
   for (const item of playlist.items) {
     const id = item.link ? youtubeIdOf(item.link) : null;
-    if (!item.link || id === null) continue;
+    if (!item.link || id === null) {
+      others.push(item);
+      continue;
+    }
     const song: SourceSong = item.from ? { title: item.from.title, artists: item.from.artist ? [item.from.artist] : [] } : { title: item.link.title, artists: [] };
     sections.push(section(song, [{ id, title: item.link.title, channel: '', score: 100, official: false, reasons: ['IN THE PLAYLIST NOW'] }]));
   }
-  return { version: IMPORT_DRAFT_VERSION, ownerId: playlist.ownerId, name: playlist.name, sections, playlistId: playlist.id };
+  return { version: IMPORT_DRAFT_VERSION, ownerId: playlist.ownerId, name: playlist.name, sections, playlistId: playlist.id, ...(others.length > 0 ? { others } : {}) };
 }
 
 function change(draft: ImportDraft, key: string, edit: (section: DraftSection) => DraftSection): ImportDraft {
@@ -171,6 +177,9 @@ export function playlistItems(draft: ImportDraft, now: string): PlaylistItem[] {
       from: { title: one.song.title, artist: one.song.artists.join(', ') },
     });
   }
+  for (const other of draft.others ?? []) {
+    if (!seen.has(other.trackId)) items.push(other);
+  }
   return items;
 }
 
@@ -220,5 +229,6 @@ export function readDraft(value: unknown, ownerId: string): ImportDraft | null {
     const state: SectionState = matches.length > 0 ? 'matched' : r.state === 'none' ? 'none' : 'waiting';
     sections.push({ key: r.key, song, state, matches, picked, included: r.included !== false });
   }
-  return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(d.name), sections, ...(isText(d.playlistId) ? { playlistId: d.playlistId } : {}) };
+  const others = (Array.isArray(d.others) ? d.others : []).filter((item): item is PlaylistItem => !!item && typeof item === 'object' && isText((item as PlaylistItem).trackId) && isText((item as PlaylistItem).addedAt));
+  return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(d.name), sections, ...(isText(d.playlistId) ? { playlistId: d.playlistId } : {}), ...(others.length > 0 ? { others } : {}) };
 }

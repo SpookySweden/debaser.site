@@ -19,6 +19,7 @@ import MusicWindow from './components/MusicWindow';
 import QueueWindow from './components/QueueWindow';
 import HistoryWindow from './components/HistoryWindow';
 import DownloadsWindow from './components/DownloadsWindow';
+import PlaylistImportWindow from './components/PlaylistImportWindow';
 import DeskWindow from './components/DeskWindow';
 import SearchWindow from './components/SearchWindow';
 import PlayHistoryKeeper from './components/PlayHistoryKeeper';
@@ -195,6 +196,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                         <HistoryWindow />
                         {/* DOWNLOADS (SPEC-downloads-playlists.md part 4): under HISTORY on the shelf, and Ctrl+J. */}
                         <DownloadsWindow />
+                        {/* IMPORT A PLAYLIST (SPEC-downloads-playlists.md part 3): from the PLAYLISTS shelf on your profile. */}
+                        <PlaylistImportWindow />
                         {/* YOUR DESK and the one SEARCH box (SPEC-forum-v3.md): windows over the forum, from the top bar. */}
                         <DeskWindow />
                         <SearchWindow />

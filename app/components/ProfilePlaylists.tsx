@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Playlist } from '../lib/audio/library';
 import { getMusicRepository } from '../lib/audio/repository';
+import { openImport } from '../lib/playlists/import-window';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
@@ -19,7 +20,8 @@ import QueuePlaylists from './QueuePlaylists';
  * - The owner sees all of theirs, each with a PRIVATE / PUBLIC switch (every playlist starts PRIVATE).
  * - Anyone else sees only the owner's PUBLIC ones, read-only, and no shelf at all when there are none. The database's
  *   read rule is the lock; this only asks for the public ones.
- * Importing and downloading join this shelf later (parts 3 and 4).
+ * The owner also has `[ IMPORT A PLAYLIST ]` (part 3: the IMPORT window), and `[ RE-PICK ]` on a playlist that was
+ * imported, which opens it in the IMPORT window again. Downloading a playlist joins this shelf later (push 7).
  */
 export default function ProfilePlaylists({ userId, owner }: { userId: string; owner: boolean }) {
   const { user } = useAuth();
@@ -60,7 +62,21 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
 
   const switchKey = (list: Playlist) => {
     const isPublic = list.isPublic === true;
+    const imported = list.items.some((item) => item.from !== undefined);
     return (
+      <>
+      {imported ? (
+        <button
+          type="button"
+          className={PLATE}
+          onClick={() => openImport(list.id)}
+          aria-label={`Re-pick the songs of ${list.name}`}
+          data-playlist-repick
+          {...explain('Opens this imported playlist in the IMPORT window, to pick other versions, reorder or add songs.', 'SAVE PLAYLIST there writes the changes back to it.')}
+        >
+          [ RE-PICK ]
+        </button>
+      ) : null}
       <button
         type="button"
         className={isPublic ? PLATE_PRESSED : PLATE}
@@ -76,6 +92,7 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
       >
         {isPublic ? '[ PUBLIC ]' : '[ PRIVATE ]'}
       </button>
+      </>
     );
   };
 
@@ -84,6 +101,19 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
       <div className="title-line text-accent-ink">
         <h2 id="profile-playlists">PLAYLISTS</h2>
       </div>
+      {owner ? (
+        <div className="flex justify-end px-2 py-1">
+          <button
+            type="button"
+            className={PLATE}
+            onClick={() => openImport()}
+            data-playlists-import
+            {...explain('Opens the IMPORT window: bring in a playlist from YouTube, a Spotify CSV, an .m3u or a list of songs.', 'Each song is looked for here, and you choose which version goes in.')}
+          >
+            [ IMPORT A PLAYLIST ]
+          </button>
+        </div>
+      ) : null}
       {problem === null ? null : (
         <p className="px-2 py-1 text-label font-bold text-ink" role="status" data-playlists-problem>
           {problem}

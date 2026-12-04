@@ -235,6 +235,15 @@ const queen = [
   same(draftLib.readDraft(JSON.parse(JSON.stringify(draft)), 'user-1')?.sections.length, 4, 'a stored draft is read back');
   same(draftLib.readDraft(JSON.parse(JSON.stringify(draft)), 'user-2'), null, "another account's draft is not");
   same(draftLib.readDraft({ nonsense: true }, 'user-1'), null, 'a malformed draft is dropped');
+  // RE-PICK: a saved import opened again, with one of the site's own songs in it.
+  const realId = 'fJ9rUzIMcZQ';
+  const savedVideo = { trackId: `youtube:${realId}`, addedAt: '2026-12-04T10:00:00.000Z', link: { url: `https://www.youtube.com/watch?v=${realId}`, kind: 'youtube', title: 'Queen – Bohemian Rhapsody (Official Video)' }, from: { title: 'Bohemian Rhapsody', artist: 'Queen' } };
+  const saved = { id: 'p1', ownerId: 'user-1', name: 'Road Trip', createdAt: '2026-12-04', items: [savedVideo, { trackId: 'site:song-1', addedAt: '2026-12-01T00:00:00.000Z' }] };
+  const reopened = draftLib.draftFromPlaylist(saved);
+  same(reopened.playlistId, 'p1', 'a saved playlist re-opened knows which');
+  same(reopened.sections.map((s) => [s.song.title, s.song.artists, s.picked]), [['Bohemian Rhapsody', ['Queen'], realId]], 'its songs from the originals, the current video picked');
+  same(draftLib.playlistItems(reopened, '2026-12-05T00:00:00.000Z').map((i) => i.trackId), [`youtube:${realId}`, 'site:song-1'], 'saving it again keeps the site own song, after the rest');
+  same(draftLib.readDraft(JSON.parse(JSON.stringify(reopened)), 'user-1').others.length, 1, 'and so does the kept draft');
 }
 
 // ---- the match route
