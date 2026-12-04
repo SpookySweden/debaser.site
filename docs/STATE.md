@@ -191,8 +191,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   INCLUDE/SKIP, a name; SAVE PLAYLIST puts it on the shelf PRIVATE, with [ RE-PICK ]. The draft is kept in this browser
   until saved. A failed ask says so with MATCH AGAIN; one the site never answers is given up on after 30 s. No database
   change (`from` rides in the playlist's items). Proof: `check-playlist-import` (110, 23 planted bugs red),
-  `drive-playlist-import` 12/12 on mock data; live, `/api/playlists/match` answers 401 signed out. Not proved: real
-  YouTube answers through the route (the drive answers from fixtures). Next: build 5 (IMPORT 2), 6, 7.
+  `drive-playlist-import` 12/12 on mock data; live, `/api/playlists/match` answers 401 signed out.
+  IMPORT 2 (build 5) is live (bdfb2c93, 2026-12-04): each song's versions now come from YOUTUBE MUSIC (official audio,
+  with the album: SAME ALBUM), YOUTUBE, the INTERNET ARCHIVE (a sound file, played from the site's own address) and
+  DEBASER (the site's own songs, matched in the browser), each line naming its source; asked at once, each held to its
+  own deadline; a song with nothing while a source failed says FAILED with MATCH AGAIN. An Archive or site pick saves by
+  its track id. No database change. Real answers proved on a local dev server as TEST ACCOUNT A: 3 songs, the right
+  top match each, 1.4 s a batch, 0.2 s asked again (`Temp/ip2-real-proof.cjs`); `check-playlist-import` 167 (12
+  planted bugs red), drive 14/14. The archive.org load (about 4 requests a song, held by the route's limits and its
+  half-hour memory) is a risk named, not changed. Jellyfin left out ("Later, not now"). Next: build 6 (Spotify and Apple
+  Music links), 7 (playlist download).
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
