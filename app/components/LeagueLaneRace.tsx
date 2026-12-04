@@ -138,7 +138,7 @@ export default function LeagueLaneRace({ review, data, chunks }: { review: Match
             ))}
           </ol>
         )}
-        <p className="text-label text-ink">FROM ONE READING A MINUTE: A LEAD THAT CAME AND WENT INSIDE A MINUTE IS NOT SEEN. YOUR TRIPS TO BASE ARE KNOWN FROM YOUR BUYS; {them.toUpperCase()}&apos;S ARE NOT KNOWN.</p>
+        <p className="text-label text-ink-quiet">FROM ONE READING A MINUTE: A LEAD THAT CAME AND WENT INSIDE A MINUTE IS NOT SEEN. YOUR TRIPS TO BASE ARE KNOWN FROM YOUR BUYS; {them.toUpperCase()}&apos;S ARE NOT KNOWN.</p>
       </div>
     </Chunk>
   );

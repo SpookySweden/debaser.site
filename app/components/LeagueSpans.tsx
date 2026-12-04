@@ -108,7 +108,7 @@ export default function LeagueSpans({ matches, data, chunks }: { matches: MatchS
       <Chunk tab="stats" id="winloss" title="WINS AGAINST LOSSES" count={winRows.length} note={`${wins.games.length} won, ${losses.games.length} lost`} chunks={chunks}>
         <Sentence id="stats-winloss" text={winLossHeadline(wins, losses, winRows)} longest={winLossHeadline(wins, losses, winRows)} />
         <Rows rows={winRows} a={wins} b={losses} kind="winloss" heads={['WINS', 'LOSSES', 'WINS AGAINST LOSSES']} />
-        <p className="px-2 py-1 text-label text-ink">
+        <p className="px-2 py-1 text-label text-ink-quiet">
           YOUR OWN GAMES ONLY. MORE AND LESS, NOT BETTER AND WORSE: WHAT IS DIFFERENT IN THE GAMES YOU WIN. {FEW_NOTE}
         </p>
       </Chunk>
@@ -162,7 +162,7 @@ export default function LeagueSpans({ matches, data, chunks }: { matches: MatchS
               </div>
             </div>
             <Rows rows={rows} a={a} b={b} kind="spans" heads={['FIRST', 'SECOND', 'FIRST AGAINST SECOND']} />
-            <p className="px-2 py-1 text-label text-ink">{FEW_NOTE}</p>
+            <p className="px-2 py-1 text-label text-ink-quiet">{FEW_NOTE}</p>
           </>
         ) : (
           <p className="px-2 py-1 text-prose text-ink" data-headline="stats-spans">

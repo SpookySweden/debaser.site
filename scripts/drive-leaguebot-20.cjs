@@ -269,7 +269,7 @@ const chipsSaid = (chips) => `${chips.pale.length} pale icons on a chip of lumin
 /** Where everything in STATS' top block and open chunks sits, to the pixel. */
 const placesOf = (page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll('[data-leaguebot-stats] dt, [data-leaguebot-stats] dd, [data-leaguebot-stats] th, [data-leaguebot-stats] td, [data-leaguebot-stats] h3')]
+    [...document.querySelectorAll('[data-leaguebot-stats] dt, [data-leaguebot-stats] dd, [data-leaguebot-stats] th, [data-leaguebot-stats] td, [data-leaguebot-stats] h3, [data-leaguebot-stats] h4')]
       .filter((el) => el.offsetParent !== null)
       .map((el) => {
         const r = el.getBoundingClientRect();

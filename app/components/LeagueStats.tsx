@@ -22,7 +22,7 @@ import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import LeagueDuo from './LeagueDuo';
-import { AllKey, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
+import { AllKey, AREAS, Area, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueNotebook from './LeagueNotebook';
 import LeagueSpans, { spanPlan } from './LeagueSpans';
@@ -44,7 +44,7 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
         <StatLabel label={label} />
       </dt>
       <dd className="text-heading tabular-nums text-ink">{value}</dd>
-      {sub ? <dd className="text-label text-ink">{sub}</dd> : null}
+      {sub ? <dd className="text-label text-ink-quiet">{sub}</dd> : null}
     </div>
   );
 }
@@ -227,7 +227,7 @@ export default function LeagueStats({
   );
 
   return (
-    <div className="space-y-3" data-leaguebot-stats>
+    <div className={AREAS} data-leaguebot-stats>
       <div className="space-y-2 px-2 pt-1">
         <p className="text-heading text-ink" data-headline="stats">
           {headline}
@@ -236,8 +236,7 @@ export default function LeagueStats({
         <AllKey tab="stats" chunks={chunks} />
       </div>
 
-      <div className="grid gap-x-4 gap-y-3 xl:grid-cols-2">
-        <div className="min-w-0 space-y-3">
+      <Area tab="stats" id="now" title="RIGHT NOW" pair>
           <Section title="ADVICE" id="advice" count={advice.length} note={`from your ${sample}`} chunks={chunks}>
             <LeagueAdvice lines={advice} empty="NOTHING STANDS OUT: KEEP DOING WHAT YOU'RE DOING." />
           </Section>
@@ -312,11 +311,10 @@ export default function LeagueStats({
               <div className="px-2 py-1">{toTop}</div>
             </Section>
           ) : null}
+      </Area>
 
-          <LeagueSpans matches={matches} data={data} chunks={chunks} />
-        </div>
-
-        <div className="min-w-0 space-y-3">
+      {profile ? (
+        <Area tab="stats" id="climb" title="YOUR CLIMB" pair>
           {profile ? (
             <Section title="LP OVER TIME" id="lp" count={lpPoints.length} note={lpCaption(profile.lpHistory, profile.lpFrom)} chunks={chunks}>
               {lpPoints.length >= 2 ? (
@@ -338,7 +336,10 @@ export default function LeagueStats({
               </ul>
             </Section>
           ) : null}
+        </Area>
+      ) : null}
 
+      <Area tab="stats" id="play" title="WHAT YOU PLAY" pair>
           <Section title="CHAMPIONS" id="champions" count={Math.min(10, stats.champions.length)} note={sample} chunks={chunks}>
             <div className="overflow-x-auto">
               <table className="w-full text-label text-ink">
@@ -423,7 +424,14 @@ export default function LeagueStats({
               </table>
             </div>
           </Section>
+      </Area>
 
+      <Area tab="stats" id="deeper" title="DIG DEEPER" pair>
+          <LeagueSpans matches={matches} data={data} chunks={chunks} />
+      </Area>
+
+      {/* WHO YOU FACE stays last so its MATCHUP NOTEBOOK is the page's last chunk: a growing notebook moves nothing above it. */}
+      <Area tab="stats" id="face" title="WHO YOU FACE" pair>
           {stats.opponents.length > 0 ? (
             <Section title="HARDEST LANE OPPONENTS" id="opponents" count={Math.min(6, stats.opponents.length)} note="met at least twice" chunks={chunks}>
               <div className="overflow-x-auto">
@@ -473,8 +481,7 @@ export default function LeagueStats({
           <Section title="MATCHUP NOTEBOOK" id="notebook" note="your own notes, kept in this browser only" chunks={chunks}>
             <LeagueNotebook source={LEAGUEBOT_DATA_SOURCE} champions={noteChampions} />
           </Section>
-        </div>
-      </div>
+      </Area>
     </div>
   );
 }

@@ -59,7 +59,7 @@ import { MINUTE_MAX, moveLevel, moveMinute, START_MINUTE, unlinkedLine, usualAtM
 import type { Lane, MatchSummary } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
-import { AllKey, Chunk, useChunks } from './LeagueChunks';
+import { AllKey, AREAS, Area, Chunk, useChunks } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueItemSets from './LeagueItemSets';
 import LeagueRunePages from './LeagueRunePages';
@@ -364,7 +364,8 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   };
 
   return (
-    <div className="space-y-3 py-2" data-leaguebot-build>
+    <div className={`${AREAS} py-2`} data-leaguebot-build>
+      <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2 px-2">
         <p className="min-w-0 flex-1 text-heading text-ink" data-headline="build">
           {buildHeadline(now, data)}
@@ -383,7 +384,9 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
           &nbsp;
         </p>
       </div>
+      </div>
 
+      <Area tab="build" id="plan" title="PLAN">
       <Chunk tab="build" id="plan" title="BUILD PLANNER" count={now.items.length} note={`a champion, a level and up to ${BAG} items`} chunks={chunks}>
         <div className="space-y-3 px-2 py-2">
           <section aria-labelledby="lb-build-champ" className="space-y-1" data-build-champions>
@@ -853,10 +856,12 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
               ))}
             </ol>
           ) : null}
-          <p className="text-label text-ink">ABOUT: EVERY COIN GOES INTO THE BUILD, IN ORDER. WARDS, POTIONS AND A STARTING ITEM ARE NOT COUNTED, SO A REAL GAME RUNS A LITTLE LATER.</p>
+          <p className="text-label text-ink-quiet">ABOUT: EVERY COIN GOES INTO THE BUILD, IN ORDER. WARDS, POTIONS AND A STARTING ITEM ARE NOT COUNTED, SO A REAL GAME RUNS A LITTLE LATER.</p>
         </div>
       </Chunk>
+      </Area>
 
+      <Area tab="build" id="compare" title="COMPARE" pair>
       <Chunk tab="build" id="versus" title="TWO BUILDS SIDE BY SIDE" count={saved.length} note="stat by stat" chunks={chunks}>
         <p className="px-2 pt-1 text-prose text-ink" data-headline="build-versus">
           {right && leftPanel && rightPanel
@@ -957,11 +962,13 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                 ))}
               </p>
             ) : null}
-            <p className="text-label text-ink">RAW STATS ONLY. WHAT AN ITEM DOES (ITS PASSIVES AND ACTIVES), AND LIFE STEAL, REGENERATION AND TENACITY, ARE NOT PRICED.</p>
+            <p className="text-label text-ink-quiet">RAW STATS ONLY. WHAT AN ITEM DOES (ITS PASSIVES AND ACTIVES), AND LIFE STEAL, REGENERATION AND TENACITY, ARE NOT PRICED.</p>
           </div>
         ) : null}
       </Chunk>
+      </Area>
 
+      <Area tab="build" id="keep" title="KEEP">
       <Chunk tab="build" id="runes" title="RUNE PAGES" note="made, named and saved like in the game, in this browser only" chunks={chunks}>
         <LeagueRunePages paths={data.runePaths} onPages={setRunePages} />
       </Chunk>
@@ -969,6 +976,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
       <Chunk tab="build" id="sets" title="ITEM SETS" note="blocks like the game's, or six items; applied to the planner here or from LIVE" chunks={chunks}>
         <LeagueItemSets data={data} build={now} champion={champText} onApply={(next, words) => change(next, words)} />
       </Chunk>
+      </Area>
     </div>
   );
 }

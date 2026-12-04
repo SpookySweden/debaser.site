@@ -218,7 +218,7 @@ export default function LeagueWholeGame({ review, data, chunks }: { review: Matc
             </tbody>
           </table>
         </div>
-        <p className="px-2 py-1 text-label text-ink">
+        <p className="px-2 py-1 text-label text-ink-quiet">
           EVERY NUMBER IS THE TOTAL SO FAR AT THAT MINUTE, FROM U.GG, WHICH SAMPLES EACH PLAYER ONCE A MINUTE. ALL DAMAGE COUNTS MINIONS AND MONSTERS TOO; DAMAGE TO CHAMPIONS ALONE IS ON THE SCOREBOARDS.
         </p>
       </Chunk>
@@ -257,7 +257,7 @@ export default function LeagueWholeGame({ review, data, chunks }: { review: Matc
           })}
         </ol>
         {deaths.length > 0 ? (
-          <p className="px-2 py-1 text-label text-ink">
+          <p className="px-2 py-1 text-label text-ink-quiet">
             &quot;ABOUT&quot;: WHO WAS NEAR COMES FROM WHERE EACH PLAYER STOOD AT THE NEAREST MINUTE MARK, AND UNSPENT GOLD FROM WHAT YOUR ITEMS COST (SELLING IS NOT IN THE DATA).
           </p>
         ) : null}
@@ -312,7 +312,7 @@ export default function LeagueWholeGame({ review, data, chunks }: { review: Matc
             </tbody>
           </table>
         </div>
-        <p className="px-2 py-1 text-label text-ink">U.GG GIVES THE KIND AND THE TIME OF EACH WARD BUT NOT ITS PLACE, SO WHERE THEY WENT CAN&apos;T BE SHOWN.</p>
+        <p className="px-2 py-1 text-label text-ink-quiet">U.GG GIVES THE KIND AND THE TIME OF EACH WARD BUT NOT ITS PLACE, SO WHERE THEY WENT CAN&apos;T BE SHOWN.</p>
       </Chunk>
 
       <Chunk tab="review" id="damage" title="FIGHTS & DAMAGE" count={fights.length} note="the damage you took each minute, and your fights" chunks={chunks}>
@@ -350,7 +350,7 @@ export default function LeagueWholeGame({ review, data, chunks }: { review: Matc
         ) : (
           <p className="px-2 py-1 text-label text-ink">NO FIGHT STOOD OUT IN THIS GAME.</p>
         )}
-        <p className="px-2 py-1 text-label text-ink">
+        <p className="px-2 py-1 text-label text-ink-quiet">
           &quot;DEALT IN ALL&quot; COUNTS MINIONS AND MONSTERS TOO: U.GG GIVES DAMAGE TO CHAMPIONS ALONE ONLY FOR THE WHOLE GAME (THE SCOREBOARDS).
         </p>
       </Chunk>

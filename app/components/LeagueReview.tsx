@@ -24,7 +24,7 @@ import type { MatchSummary, SourceName } from '../lib/leaguebot/types';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
-import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
+import { AllKey, AREAS, Area, Chunk, Figures, SMALL_PRINT, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueLaneRace, { racePlan } from './LeagueLaneRace';
 import LeagueMet from './LeagueMet';
@@ -62,9 +62,9 @@ function Scoreboard({ title, id, players, me, data }: { title: string; id: strin
   return (
     <section aria-labelledby={id} className="min-w-0">
       {/* Focusable from the [ BOTH SCOREBOARDS ] key under the numbers at the top. */}
-      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} focus-visible:outline-2 focus-visible:outline-current`}>
+      <h4 id={id} tabIndex={-1} className={`${TITLE_BAR} focus-visible:outline-2 focus-visible:outline-current`}>
         {title}
-      </h3>
+      </h4>
       <div className="overflow-x-auto">
         <table className="w-full text-label text-ink">
           <thead>
@@ -198,7 +198,8 @@ function Detail({
   }.`;
 
   return (
-    <div className="space-y-3" data-leaguebot-review-detail>
+    <div className={AREAS} data-leaguebot-review-detail>
+      <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 px-2">
         <LeagueIcon src={data?.champions.get(me.championId)?.icon} name={champ} size="lg" />
         <div className="min-w-0">
@@ -246,9 +247,9 @@ function Detail({
           <AllKey tab="review" chunks={chunks} />
         </div>
       </div>
+      </div>
 
-      <div className="grid gap-x-4 gap-y-3 xl:grid-cols-2">
-        <div className="min-w-0 space-y-3">
+      <Area tab="review" id="glance" title="AT A GLANCE" pair>
           <Section title="WHAT TO CHANGE" id="advice" count={advice.length} note="from this game's numbers" chunks={chunks}>
             <LeagueAdvice lines={advice} empty="A CLEAN GAME: NOTHING STANDS OUT." />
           </Section>
@@ -287,7 +288,7 @@ function Detail({
                   </tbody>
                 </table>
               </div>
-              <p className="px-2 pt-2 text-label text-ink">GOLD AHEAD (ABOVE THE LINE) OR BEHIND, EACH MINUTE</p>
+              <p className={`px-2 pt-2 ${SMALL_PRINT}`}>GOLD AHEAD (ABOVE THE LINE) OR BEHIND, EACH MINUTE</p>
               <LeagueChart
                 series={[{ label: 'Gold difference', points: goldLine, tone: 'ink' }]}
                 label="Gold ahead of or behind your lane opponent, each minute"
@@ -347,19 +348,22 @@ function Detail({
               ))}
             </ol>
           </Section>
-        </div>
+      </Area>
 
+      <Area tab="review" id="went" title="HOW IT WENT">
+        <LeagueLaneRace key={review.id} review={review} data={data} chunks={chunks} />
+        <LeagueWholeGame review={review} data={data} chunks={chunks} />
+      </Area>
+
+      <Area tab="review" id="there" title="WHO WAS THERE" pair>
+        <Section title="MET BEFORE" id="met" note="from your own last games, this one left out" chunks={chunks}>
+          <LeagueMet history={matches} me={id} players={review.players} myTeam={me.team} data={data} exceptGameId={review.id} />
+        </Section>
         <div className="min-w-0 space-y-3">
-          <Section title="MET BEFORE" id="met" note="from your own last games, this one left out" chunks={chunks}>
-            <LeagueMet history={matches} me={id} players={review.players} myTeam={me.team} data={data} exceptGameId={review.id} />
-          </Section>
           <Scoreboard title="YOUR TEAM" id="lb-review-allies" players={allies} me={me} data={data} />
           <Scoreboard title="ENEMY TEAM" id="lb-review-enemies" players={enemies} me={me} data={data} />
         </div>
-      </div>
-
-      <LeagueLaneRace key={review.id} review={review} data={data} chunks={chunks} />
-      <LeagueWholeGame review={review} data={data} chunks={chunks} />
+      </Area>
     </div>
   );
 }

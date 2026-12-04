@@ -23,7 +23,7 @@ import { rankText, type MatchSummary } from '../lib/leaguebot/types';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import LeagueChampion from './LeagueChampion';
 import LeagueAdvice from './LeagueAdvice';
-import { AllKey, Chunk, Figures, useChunks, type Chunks, type Figure } from './LeagueChunks';
+import { AllKey, AREAS, Area, Chunk, Figures, SMALL_PRINT, useChunks, type Chunks, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueLiveSets from './LeagueLiveSets';
 import LeagueMet from './LeagueMet';
@@ -102,10 +102,10 @@ function Team({ title, id, players, me, data, picked, onPick }: { title: string;
   return (
     <section aria-labelledby={id} className="min-w-0">
       {/* Focusable from the [ BOTH TEAMS ] key under the numbers at the top. */}
-      <h3 id={id} tabIndex={-1} className={`${TITLE_BAR} focus-visible:outline-2 focus-visible:outline-current`}>
+      <h4 id={id} tabIndex={-1} className={`${TITLE_BAR} focus-visible:outline-2 focus-visible:outline-current`}>
         {title}
-      </h3>
-      <p className="px-2 pt-1 text-label text-ink">PICK A CHAMPION TO READ IT BELOW</p>
+      </h4>
+      <p className="px-2 pt-1 text-label text-ink-quiet">PICK A CHAMPION TO READ IT BELOW</p>
       {/* A narrow screen scrolls the table inside its strip, never the page. */}
       <div className="overflow-x-auto">
         <table className="w-full text-label text-ink">
@@ -370,7 +370,8 @@ export default function LeagueLive({
   const pickedPlayer = game.players.find((p) => pickOf(p) === picked) ?? me ?? game.players[0] ?? null;
 
   return (
-    <div className="space-y-4" data-leaguebot-live="playing">
+    <div className={AREAS} data-leaguebot-live="playing">
+      <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-2">
         <p className="text-display tabular-nums text-ink" data-leaguebot-clock>
           <span className="sr-only">Game time </span>
@@ -427,8 +428,9 @@ export default function LeagueLive({
           <AllKey tab="live" chunks={chunks} />
         </div>
       </div>
+      </div>
 
-      <div className="grid gap-x-5 gap-y-4 xl:grid-cols-2">
+      <Area tab="live" id="game" title="THIS GAME" pair>
         {me && opponent ? (
           <Section title="YOUR LANE" id="lane" note={`${name(me.championId)} against ${name(opponent.championId)}, from OP.GG`} chunks={chunks}>
             <div className="flex flex-wrap items-center gap-4 px-2 py-2">
@@ -490,22 +492,9 @@ export default function LeagueLive({
           </Section>
         )}
 
-        <div className="min-w-0 space-y-4">
           <Section title="ADVICE" id="advice" count={advice.length} note="from the ten players' public records" chunks={chunks}>
             <LeagueAdvice lines={advice} empty="NOTHING STANDS OUT ABOUT THE ENEMY TEAM." />
           </Section>
-
-          {me && matches && matches.length > 0 ? (
-            <Section title="MET BEFORE" id="met" note="from your own last games: nobody is asked" chunks={chunks}>
-              <LeagueMet history={matches} me={id} players={game.players} myTeam={me.team} data={data} />
-            </Section>
-          ) : null}
-
-          {me ? (
-            <Section title="ITEM SETS" id="sets" note={`your saved sets, applied to ${name(me.championId)} in BUILD PLANNER`} chunks={chunks}>
-              <LeagueLiveSets data={data} championId={me.championId} champion={name(me.championId)} onGo={onGo} />
-            </Section>
-          ) : null}
 
           {rift ? (
             <Section title="MATCH CLOCK" id="clock" count={RIFT_SPAWNS.length} note="spawn times, patch 26.1 on" chunks={chunks}>
@@ -523,25 +512,40 @@ export default function LeagueLive({
                   );
                 })}
               </ol>
-              <p className="px-2 pt-1 text-label text-ink">After a kill: dragon back in 5:00, Baron in 6:00. Kills can&apos;t be seen here.</p>
+              <p className={`px-2 pt-1 ${SMALL_PRINT}`}>After a kill: dragon back in 5:00, Baron in 6:00. Kills can&apos;t be seen here.</p>
             </Section>
           ) : null}
-        </div>
-      </div>
 
-      <Team title="YOUR TEAM" id="lb-allies" players={allies} me={me} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
-      <Team title="ENEMY TEAM" id="lb-enemies" players={enemies} me={null} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
-      {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} onGo={onGo} /> : null}
-      {game.bans.length > 0 ? (
-        <Section title="BANS" id="bans" count={game.bans.length} chunks={chunks}>
-          <ul className="flex flex-wrap gap-2 px-2 py-2">
-            {game.bans.map((ban, i) => (
-              <li key={`${ban}-${i}`}>
-                <LeagueIcon src={data?.champions.get(ban)?.icon} name={`${name(ban)} (banned)`} size="md" />
-              </li>
-            ))}
-          </ul>
-        </Section>
+          {game.bans.length > 0 ? (
+            <Section title="BANS" id="bans" count={game.bans.length} chunks={chunks}>
+              <ul className="flex flex-wrap gap-2 px-2 py-2">
+                {game.bans.map((ban, i) => (
+                  <li key={`${ban}-${i}`}>
+                    <LeagueIcon src={data?.champions.get(ban)?.icon} name={`${name(ban)} (banned)`} size="md" />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+      </Area>
+
+      <Area tab="live" id="players" title="THE PLAYERS">
+        <Team title="YOUR TEAM" id="lb-allies" players={allies} me={me} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
+        <Team title="ENEMY TEAM" id="lb-enemies" players={enemies} me={null} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
+        {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} onGo={onGo} /> : null}
+      </Area>
+
+      {me ? (
+        <Area tab="live" id="prep" title="YOUR PREP" pair>
+          {matches && matches.length > 0 ? (
+            <Section title="MET BEFORE" id="met" note="from your own last games: nobody is asked" chunks={chunks}>
+              <LeagueMet history={matches} me={id} players={game.players} myTeam={me.team} data={data} />
+            </Section>
+          ) : null}
+          <Section title="ITEM SETS" id="sets" note={`your saved sets, applied to ${name(me.championId)} in BUILD PLANNER`} chunks={chunks}>
+            <LeagueLiveSets data={data} championId={me.championId} champion={name(me.championId)} onGo={onGo} />
+          </Section>
+        </Area>
       ) : null}
     </div>
   );

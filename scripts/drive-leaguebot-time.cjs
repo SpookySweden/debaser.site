@@ -132,7 +132,7 @@ const ringText = (ring) => `focus-visible ${ring.focus}, outline ${ring.style} $
 
 /** The chunks open on a tab, in their order. */
 const expandedOn = (page, tab) =>
-  page.locator(`[data-chunk^="${tab}:"] h3 button[aria-expanded="true"]`).evaluateAll((keys) => keys.map((key) => key.closest('[data-chunk]').dataset.chunk.split(':')[1]));
+  page.locator(`[data-chunk^="${tab}:"] :is(h3,h4) button[aria-expanded="true"]`).evaluateAll((keys) => keys.map((key) => key.closest('[data-chunk]').dataset.chunk.split(':')[1]));
 
 /** The tab's headline and numbers come before its first chunk. */
 const headlineFirst = (page, tab) =>
@@ -146,7 +146,7 @@ const headlineFirst = (page, tab) =>
  * screen and every clipping box around it, and nothing (the music bar) lies over its middle. */
 async function fits(page, label) {
   const bad = await page.evaluate(() => {
-    const keys = [...document.querySelectorAll('[data-chunk] h3 button, [data-chunk-all], [data-go]')].filter((key) => key.offsetParent !== null);
+    const keys = [...document.querySelectorAll('[data-chunk] :is(h3,h4) button, [data-chunk-all], [data-go]')].filter((key) => key.offsetParent !== null);
     const out = [];
     for (const key of keys) {
       key.scrollIntoView({ block: 'center', inline: 'nearest' });

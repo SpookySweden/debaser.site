@@ -12,7 +12,7 @@
  * Another place that shows a chunk's number keeps a key straight to it: `go` on the same tab, `goToChunk` from another.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { versusWords, type Versus } from '../lib/leaguebot/compare';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -192,14 +192,44 @@ export function useChunks(tab: string, who: string, plan: readonly ChunkPlan[], 
 /** The header key's look: the title line's own words, with the keyboard ring in the title's ink (readable in every look). */
 const CHUNK_KEY = 'w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current';
 
+/** Set by an `Area`: its chunks' titles sit one heading level under the area's own. */
+const InArea = createContext(false);
+
+/**
+ * R1204-01 (Luke, 2026-12-04: "respond to critisize of feeling overwhelmed and not being able to clearly siacern the
+ * information sectors"; "Yes, build it"): a named area that gathers a tab's chunks that belong together, read top to bottom.
+ * No box and no fill (docs/design.md, flat sections): what sets it apart is its larger heading in the field ink over a full
+ * rule, and the space above it (`AREAS`). `pair` lays its chunks two to a row from `xl` up, each row's tops in line, so the
+ * eye reads area by area instead of zigzagging between two columns of their own.
+ */
+export function Area({ tab, id, title, pair = false, children }: { tab: string; id: string; title: string; pair?: boolean; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={`lb-${tab}-area-${id}`} className="min-w-0 space-y-3" data-area={`${tab}:${id}`}>
+      <h3 id={`lb-${tab}-area-${id}`} className="border-b-line border-ink px-2 pb-1 text-heading font-strong text-ink">
+        {title}
+      </h3>
+      <InArea.Provider value={true}>
+        <div className={pair ? 'grid items-start gap-x-6 gap-y-4 xl:grid-cols-2' : 'space-y-4'}>{children}</div>
+      </InArea.Provider>
+    </section>
+  );
+}
+
+/** The space between a tab's areas: plainly more than between the chunks inside one. */
+export const AREAS = 'space-y-8';
+
+/** Small print (where numbers come from, what a sample is, what is kept where): the quiet ink, so the numbers lead. */
+export const SMALL_PRINT = 'text-label text-ink-quiet';
+
 /** One named chunk: `[+] TITLE (count)` that opens and closes; `· NEW` on it while closed when its content changed. */
 export function Chunk({ tab, id, title, count, note, chunks, children }: { tab: string; id: string; title: string; count?: number; note?: string; chunks: Chunks; children: React.ReactNode }) {
   const open = chunks.isOpen(id);
   const fresh = chunks.isNew(id);
   const head = count === undefined ? title : `${title} (${count})`;
+  const Heading = useContext(InArea) ? 'h4' : 'h3';
   return (
     <section aria-labelledby={`lb-${tab}-${id}`} className="min-w-0" data-chunk={`${tab}:${id}`}>
-      <h3 id={`lb-${tab}-${id}`} className={TITLE_BAR}>
+      <Heading id={`lb-${tab}-${id}`} className={TITLE_BAR}>
         <button
           type="button"
           id={chunkKeyId(tab, id)}
@@ -218,9 +248,11 @@ export function Chunk({ tab, id, title, count, note, chunks, children }: { tab: 
             </span>
           ) : null}
         </button>
-      </h3>
-      <div id={`lb-${tab}-${id}-body`} hidden={!open}>
-        {note ? <p className="px-2 pt-1 text-label text-ink">{note.toUpperCase()}</p> : null}
+      </Heading>
+      {/* `.fold-body`: the site's one line down an opened area's left side (globals.css, "THIS IS OPEN"), so it is plain
+          what belongs to this title and where it ends. */}
+      <div id={`lb-${tab}-${id}-body`} hidden={!open} className="fold-body">
+        {note ? <p className={`px-2 pt-1 ${SMALL_PRINT}`}>{note.toUpperCase()}</p> : null}
         {children}
       </div>
     </section>
@@ -256,7 +288,7 @@ export function Figures({ id, cells }: { id: string; cells: Figure[] }) {
               <StatLabel label={cell.label} />
             </dt>
             <dd className="text-display tabular-nums text-ink">{cell.value}</dd>
-            <dd className="text-label text-ink" data-figure-sample>
+            <dd className={SMALL_PRINT} data-figure-sample>
               {cell.sample}
             </dd>
             {vs ? (

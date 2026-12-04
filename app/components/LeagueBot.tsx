@@ -20,7 +20,7 @@ import { rankText, type PlayerAnswer } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
 import LeagueBuild from './LeagueBuild';
-import { goToChunk } from './LeagueChunks';
+import { goToChunk, SMALL_PRINT } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueImprove from './LeagueImprove';
 import LeagueLive from './LeagueLive';
@@ -262,7 +262,9 @@ export default function LeagueBot() {
     // content starts higher: labels beside their boxes, smaller gaps, and the sources line inside the player's block.
     <div className="space-y-2" data-leaguebot>
       <section aria-labelledby="lb-find">
-        <h2 id="lb-find" className={TITLE_BAR}>
+        {/* R1204-01: once a player is on screen the search row speaks for itself (RIOT ID, LOOK UP), so its title line
+            is heard but not drawn, and the tab's own content starts a line higher. */}
+        <h2 id="lb-find" className={looked ? 'sr-only' : TITLE_BAR}>
           FIND A PLAYER
         </h2>
         <form onSubmit={submit} className="flex flex-wrap items-center gap-2 px-2 py-1" data-leaguebot-find>
@@ -390,7 +392,7 @@ export default function LeagueBot() {
                   </button>
                 )}
               </div>
-              <p className="text-label text-ink">
+              <p className={SMALL_PRINT}>
                 {answer.profileSource ? `RANK FROM ${answer.profileSource}` : 'NO RANK'} · {answer.matchesSource ? `GAMES FROM ${answer.matchesSource}` : 'NO GAMES'}
               </p>
             </div>
@@ -464,7 +466,7 @@ export default function LeagueBot() {
           </div>
 
           <div role="tabpanel" id={`lb-panel-${tab}`} aria-labelledby={`lb-tab-${tab}`} tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-focus-ring">
-            <p className="px-2 text-label text-ink" data-leaguebot-whats-here>
+            <p className={`px-2 ${SMALL_PRINT}`} data-leaguebot-whats-here>
               WHAT&apos;S HERE: {TAB_WORDS[tab].what.toUpperCase()}
             </p>
             {tab === 'stats' ? (

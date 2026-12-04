@@ -92,7 +92,7 @@ export default function LeagueNotebook({ source, champions, notebook }: { source
           ))}
         </ul>
       ) : null}
-      <p className="text-label text-ink">KEPT IN THIS BROWSER ONLY: NOT ON YOUR ACCOUNT, AND NOT ON ANOTHER DEVICE.</p>
+      <p className="text-label text-ink-quiet">KEPT IN THIS BROWSER ONLY: NOT ON YOUR ACCOUNT, AND NOT ON ANOTHER DEVICE.</p>
     </div>
   );
 }

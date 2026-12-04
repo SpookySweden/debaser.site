@@ -30,9 +30,9 @@ import StatLabel from './LeagueStat';
 function Part({ title, id, note, children }: { title: string; id: string; note?: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
-      <h4 id={id} className={TITLE_BAR}>
+      <h5 id={id} className={TITLE_BAR}>
         {title}
-      </h4>
+      </h5>
       {note ? <p className="px-2 pt-1 text-label text-ink">{note.toUpperCase()}</p> : null}
       {children}
     </section>
@@ -174,9 +174,9 @@ export default function LeagueChampion({
 
   return (
     <section aria-labelledby="lb-champ" className="min-w-0 space-y-4" data-leaguebot-champion={champion?.alias ?? picked.championId}>
-      <h3 id="lb-champ" className={TITLE_BAR}>
+      <h4 id="lb-champ" className={TITLE_BAR}>
         CHAMPION · {champ.toUpperCase()} · {who}
-      </h3>
+      </h4>
       <div className="flex flex-wrap items-center gap-4 px-2">
         <LeagueIcon src={champion?.icon} name={champ} size="lg" decorative />
         <div className="text-label text-ink">
