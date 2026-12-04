@@ -161,8 +161,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   screen's middle out; zoomed onto a system the eye adjusts (dims on a sudden bright change, at most one step per 0.2 s, back
   in 1.2-1.5 s). Speed judged on the gaming PC (check-starfieldplus green; full rush 5.4 ms at 1920). R1201-40's close-zoom
   rest and the night-side texture (R1202-08) are folded into STARFIELD DESCENT (R1204-02, `SPEC-starfield-descent.md`, Luke
-  2026-12-04 "Plan is right"): STARFIELD builds push 1 (hidden planet data and five odd systems, nothing visible) next;
-  R1201-14 steps 3-6 after.
+  2026-12-04 "Plan is right"). DESCENT push 1 is live (8435ddeb, nothing on screen changes): every planet and moon has its
+  kind, parent, orbit layer, air, rings, day, axis and distance from its sun (`app/lib/backdrops/starfieldplus/bodies.ts`, a
+  seed of its own), and five odd systems are set by hand: 0 a ringed giant with 9 moons, 7 a bare metal world, 14 an anomaly,
+  29 a twin star, 3 a double planet. The sky doesn't read it yet; `node scripts/starfield-bodies.cjs <n>` prints system n.
+  Next: push 2 (STARFIELDPLUS into the background worker); R1201-14 steps 3-6 after.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
