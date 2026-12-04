@@ -216,7 +216,8 @@ The first job always starts as before; a 2nd or 3rd only while the worker's avai
 needs (3 GB for verify/checks, 1.5 GB for a drive or shot). EVERY step the lane can move (`verify:clean` and the full checks
 too) that finds every worker full keeps its ticket and asks again every 20 s (every 2 minutes while no worker answers), and
 moves the moment one can take it. A step that MEASURES speed (60 fps drives, frame timing, a benchmark) gets a worker alone:
-`--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed`. Every step adds
+`--alone` before the `--`, automatic when the command matches `fps|frame|perf|bench|starfield|smooth|speed|warm|fast|timing`
+(warm, fast and timing since 2026-12-04, heavy-step fed8cd9a: drive-media-warm and -fast had run beside other steps). Every step adds
 a line (who, what, asked, started, ended, machine, exit code) to `heavy-step.ledger.jsonl` beside the tool. The tool as it
 was: `archive\heavy-step.before-many-lanes.cjs` and `archive\remote-lane.before-many-lanes.cjs` (way back: copy each over the live name).
 **The local model gives way (2026-11-30, R1130-36; the coordinator's decision, Luke may turn it round):** when a step waits
