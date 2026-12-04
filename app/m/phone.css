@@ -533,6 +533,17 @@ a.phone-choice {
   }
 }
 
+/* The first-visit welcome (step 9c): never taller than the screen, its keys reached by scrolling it on a short phone.
+   Its title takes the focus on each screen for a screen reader; it is not a key, so it draws no focus box. */
+.phone-welcome {
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+
+.phone-welcome #phone-welcome-title:focus {
+  outline: none;
+}
+
 /* The video tile above the music bar (PhoneVideoDock): a playing video whose card has scrolled away, or another screen.
    It sits in the foot, so it grows --bottom-bar and never covers a card or the thumb bar. */
 .phone-video-dock {

@@ -1,7 +1,7 @@
 /*
  * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS, COMMS, LETTER, REPORTS, USERS and PROFILE screens and
  * the phone's link catcher (SPEC-android-app.md steps 6, 8a, 8b, 8c, 8d and 9a, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx app/components/phone/PhoneWelcome.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -99,6 +99,11 @@ const PhoneLetter = require('./phone-screens-render/components/phone/PhoneLetter
 const PhoneReports = require('./phone-screens-render/components/phone/PhoneReports.js').default;
 const PhoneUsers = require('./phone-screens-render/components/phone/PhoneUsers.js').default;
 const PhoneProfile = require('./phone-screens-render/components/phone/PhoneProfile.js').default;
+// Step 9c: the welcome's store faked (whether this browser owes it; its own check is check-phone-welcome.cjs). A server
+// render asks the server's answer, so the fake gives the same to both.
+let welcomeOwedNow = false;
+stub(`${OUT}/lib/phone/welcome.js`, { welcomeState: () => welcomeOwedNow, welcomeServerState: () => welcomeOwedNow, subscribeToWelcome: () => noop, finishWelcome: noop });
+const PhoneWelcome = require('./phone-screens-render/components/phone/PhoneWelcome.js').default;
 const { default: PhoneCommsBanner, CommsBannerBody } = require('./phone-screens-render/components/phone/PhoneCommsBanner.js');
 
 /* --- helpers --------------------------------------------------------------------------------------- */
@@ -390,6 +395,24 @@ test('REPORTS while the reader or their role is still being read: READING..., ne
   html = render(el(PhoneReports));
   assert.match(html, /READING\.\.\./);
   assert.doesNotMatch(html, /FOR MODERATORS/);
+});
+
+test('the first-visit welcome (step 9c): nothing once had; owed, its first screen as a sheet, NEXT and SKIP explained, no BACK', () => {
+  reset();
+  welcomeOwedNow = false;
+  assert.equal(render(el(PhoneWelcome)), '', 'had, or toured the desktop: nothing');
+  welcomeOwedNow = true;
+  for (const who of [{ status: 'signed-out', user: null }, { status: 'signed-in', user: { id: 'user-a', displayName: 'TEST ACCOUNT A' } }]) {
+    auth = who;
+    const html = render(el(PhoneWelcome));
+    assert.match(html, /role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="phone-welcome-title"[^>]*data-phone-welcome="1"/);
+    assert.match(html, /1 OF 3/);
+    assert.match(html, /id="phone-welcome-title"[^>]*>WELCOME TO DEBASER_OS</);
+    const keys = [...html.matchAll(/<(button|a)\b([^>]*)>([^<]*)</g)].map((m) => ({ attrs: m[2], word: m[3] }));
+    assert.deepEqual(keys.map((k) => k.word), ['NEXT', 'SKIP'], 'the first screen: NEXT and SKIP, no BACK');
+    for (const key of keys) assert.match(key.attrs, /data-explain="[^"]+"/, `${key.word} carries its words`);
+  }
+  welcomeOwedNow = false;
 });
 
 if (failures > 0) {

@@ -11,6 +11,7 @@ import { useNotifications } from '../NotificationsProvider';
 import MiniPlayer from './MiniPlayer';
 import PhoneCommsBanner from './PhoneCommsBanner';
 import PhonePrivacyFirstLook from './PhonePrivacyFirstLook';
+import PhoneWelcome from './PhoneWelcome';
 import PhoneShellHookups from './PhoneShellHookups';
 import PhoneVideoDock from './PhoneVideoDock';
 import PhoneWindowBridge from './PhoneWindowBridge';
@@ -111,6 +112,8 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
         <ThumbBar />
       </footer>
       <PhonePrivacyFirstLook />
+      {/* After PRIVACY, so on a first visit that owes both the welcome is in front (step 9c). */}
+      <PhoneWelcome />
       <PhoneWindowBridge />
       <PhoneShellHookups />
     </div>

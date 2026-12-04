@@ -149,7 +149,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 35 | Shell chrome | 2 | the phone shell | `WindowLayoutHost.tsx`, `SiteWindow.tsx` |
 | 36 | Account, sign-in | 2 / 9 | `/m/account`: sign in, new account, Google, sign out; lost account via the desktop page; YOUR PROFILE and PRIVACY (step 9b) | `AccountConsole.tsx`, `AccountForms` |
 | 37 | Privacy | 9 | the PRIVACY first look; PRIVACY on `/m/account` and EDIT PROFILE's PRIVACY tab (step 9b) | `PrivacyFirstLook.tsx`, `PrivacySwitches` |
-| 38 | First visit tour, EXPLAIN | 9 | none yet | `FirstVisitTour.tsx`, `ExplainLayer.tsx` |
+| 38 | First visit tour, EXPLAIN | 9 | the first-visit welcome, three screens with SKIP (step 9c); EXPLAIN is desktop-only (its words ride on every phone key) | `FirstVisitTour.tsx`, `ExplainLayer.tsx` |
 | 39 | OPS desk | 12 | desktop only | `OpsDesk.tsx` |
 | 40 | Specimen page | 12 | desktop only | `app/specimen/page.tsx` |
 | 41 | Installable app / install file | 7 | the web app as before | `app/manifest.ts` |
@@ -418,6 +418,21 @@ router) and tests what it draws, including that every key carries its words for 
   on the desktop, unsaved work asks before a tab change or a close. The CHAR tab is the workbench (Q10).
 - On the phone (`phone.css`) the NOTIFICATIONS and PRIVACY keys are a thumb's height. No desktop file was changed.
 
+## The first-visit welcome (step 9c, every `/m` screen)
+- **What**: the first time a browser opens the phone layout, a sheet over the screen shows three short screens, words
+  only: WELCOME TO DEBASER_OS (what the site is), GETTING AROUND (the thumb bar, the top line, SETTINGS) and YOUR
+  ACCOUNT. NEXT and BACK move between them, "N OF 3" says where you are, SKIP is on the first two. The last screen,
+  signed out: SIGN IN (opens ACCOUNT) and LOOK AROUND; signed in: DONE. The title takes the focus on each screen.
+- **Once per browser** (`app/lib/phone/welcome.ts`): SKIP, DONE, LOOK AROUND and SIGN IN keep `debaser.phone-welcome.v1`
+  in this browser and it never shows again; another tab finishing it closes it here too. A browser that has had the
+  desktop's tour (`debaser.tour.v2`, kept by FirstVisitTour) is never welcomed. A browser that refuses storage sees it
+  closed for the visit and again on the next. The server never draws it (no flash for a returning reader). A browser
+  driven by a script (drives, captures, shots) is not welcomed unless it asks with `debaser.tour.drive`, the desktop
+  tour's own rule (`automatedWithoutTour`), so a drive about another phone screen never meets the sheet; its own drive
+  asks. The sheet is never taller than the screen (it scrolls on a short phone).
+- **Where**: `PhoneWelcome.tsx`, mounted in `PhoneShell.tsx` after the PRIVACY first look, so on a first visit that owes
+  both, the welcome is in front and PRIVACY follows when it closes. The desktop never mounts it.
+
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
 - **Links the app opens** (`PhoneShellHookups.tsx`, in the phone shell): a debaser.site link tapped in another app, or
@@ -594,5 +609,16 @@ whenever the art registry should list them.
   did not show within 30 s on the profile's address in that run, not explained; the profile is 9a's, unchanged, and green
   on the same path). The desktop's `drive-notify.cjs` 31 passed on the same server. `check-phone-render` 14/14, red on
   the old screens at ACCOUNT's YOUR PROFILE.
+- The first-visit welcome (step 9c, 2026-12-04): `scripts/drive-phone-welcome.cjs` 7/7 on a mock dev server, each step
+  in a fresh phone browser: the first screen (1 OF 3) inside 390 and 360 with keys 44 px; NEXT, BACK, NEXT, NEXT walk the
+  three screens (signed out the last offers SIGN IN, LOOK AROUND and BACK), LOOK AROUND closes it for good (kept, gone
+  after a reload and on `/m/forum`); SKIP on the first screen is kept as skipped; a browser that had the desktop tour is
+  never welcomed; signed in for the first time the welcome is in front of the PRIVACY first look, its last screen says
+  DONE, and PRIVACY follows; SIGN IN opens `/m/account` with the welcome gone for good; a computer on the desktop board
+  never sees it; no page errors. Red with the welcome out of the phone shell: 2/7 (4 and 7 pass, as they should). On the
+  same server `drive-phone-people` 7/7 and `drive-phone-settings` 9/9; with the sheet shown to every scripted browser
+  they were 3/7 and 6/9 (the sheet over their screens), which is why scripted browsers are not welcomed unless they ask.
+  `Temp/check-phone-welcome.cjs` 8/8: red 2/7 with the desktop tour not counted, red 1/8 with the scripted-browser rule
+  out. `check-phone-screens-render` draws the sheet (1 OF 3, NEXT and SKIP with their EXPLAIN words, signed in and out).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).
