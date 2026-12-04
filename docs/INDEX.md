@@ -8,10 +8,10 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | Loads | ≈ tokens |
 |---|---|---|
-| `.claude/rules/art.md` | when a file in its area is opened | 1183 |
+| `.claude/rules/art.md` | when a file in its area is opened | 1543 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
 | `.claude/rules/browser.md` | when a file in its area is opened | 2619 |
-| `.claude/rules/core.md` | every session | 3764 |
+| `.claude/rules/core.md` | every session | 3737 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
 | `.claude/rules/media.md` | when a file in its area is opened | 3045 |
 
@@ -137,13 +137,13 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3277 |
 | `SPEC-themes-marmalade.md` | the orange and green themes (MARMALADE, OVERDRIVE, TIGERBREAD, CLEMENTINE) | 4920 |
 | `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1654 |
-| `docs/design.md` | DEBASER_OS design guide | 5483 |
+| `docs/design.md` | DEBASER_OS design guide | 6664 |
 
 ## GAMES
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 14769 |
+| `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 15802 |
 | `SPEC-leaguebot-live-champs.md` | LEAGUEBOT LIVE, pick any champion (2026-11-22) | 3319 |
 | `SPEC-leaguebot-timescale.md` | LEAGUEBOT TIME, a scale of game time, then a friendlier LEAGUEBOT (card R1130-31; 2026-11-30) | 5473 |
 | `SPEC-leaguebot.md` | LEAGUEBOT (League of Legends stats, scouting and advice; 2026-11-17) | 3498 |
@@ -155,11 +155,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 18921 |
-| `docs/commands.md` | Commands | 4303 |
+| `docs/STATE.md` | State of the site (the one current picture) | 23670 |
+| `docs/commands.md` | Commands | 4549 |
 | `docs/decisions.md` | Luke's standing decisions | 4404 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 13699 |
+| `docs/sessions.md` | How sessions are run | 14791 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -170,13 +170,13 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 12152 |
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
-| `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 3181 |
-| `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 6784 |
+| `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 4739 |
+| `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 8106 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 5001 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
-| `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 2643 |
+| `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 2990 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
-| `docs/phone.md` | The phone layout (`/m`) | 12932 |
+| `docs/phone.md` | The phone layout (`/m`) | 17185 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

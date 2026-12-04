@@ -146,6 +146,6 @@ if (Ask 'Open that page now?') { Start-Process 'https://console.cloud.google.com
 Say ''
 Say "INSTALL, on your phone: Files > Downloads > $PhoneName > Install. If asked, let Files install apps; if Play Protect"
 Say 'warns about an unknown app, choose "Install anyway". An app called DEBASER appears with your yellow icon.'
-Say 'Then the test lines: the coordinator has them (17 short yes/no checks).'
+Say 'Then the test lines: the coordinator has them (18 short yes/no checks).'
 Say ''
 Say "Done. What happened is written in $Result (nothing secret in it): tell the coordinator ""signed""."
