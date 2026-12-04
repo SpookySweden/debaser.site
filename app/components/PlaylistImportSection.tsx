@@ -162,6 +162,11 @@ export default function PlaylistImportSection({
               {more ? '[ FEWER ]' : `[ MORE (${section.matches.length}) ]`}
             </button>
           ) : null}
+          {section.state !== 'waiting' && section.matches.length > 0 && section.matches.every(isOwnVideo) ? (
+            <button type="button" className={PLATE} onClick={() => actions.again(key)} data-import-find-others {...explain('Looks for other versions of this song on YouTube, keeping this one.', 'You pick between them as with any song.')}>
+              [ FIND OTHER VERSIONS ]
+            </button>
+          ) : null}
           <button type="button" className={searching ? PLATE_PRESSED : PLATE} aria-expanded={searching} onClick={() => setSearching(!searching)} data-import-search-open {...explain('Search YouTube with your own words for this song.', 'When the right version is not among those found.')}>
             [ SEARCH BY HAND ]
           </button>
@@ -198,6 +203,9 @@ export default function PlaylistImportSection({
     </li>
   );
 }
+
+/** The version a section started with: the YouTube playlist's own video, or the one a saved playlist holds now. */
+const isOwnVideo = (match: ScoredMatch): boolean => match.reasons.includes('FROM THE PLAYLIST') || match.reasons.includes('IN THE PLAYLIST NOW');
 
 /** The floating player's id for a version in the IMPORT window. */
 export const importPlayId = (videoId: string): string => `import:${videoId}`;
@@ -240,7 +248,7 @@ function MatchLine({ match, picked, song, onPick }: { match: ScoredMatch; picked
         <span className="min-w-0 flex-1">
           <span className="block truncate text-label font-bold text-ink">{match.title}</span>
           <span className="block truncate text-label text-ink">
-            {[source, match.channel.replace(/s+-s+topic$/i, ''), match.durationSeconds !== undefined ? clock(match.durationSeconds) : null].filter(Boolean).join(' · ')}
+            {[source, match.channel.replace(/\s+-\s+topic$/i, ''), match.durationSeconds !== undefined ? clock(match.durationSeconds) : null].filter(Boolean).join(' · ')}
           </span>
           {reasons.length > 0 ? (
             <span className="block truncate text-label text-ink" data-import-reasons>

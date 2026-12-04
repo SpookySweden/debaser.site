@@ -23,7 +23,7 @@ import { askByHand, askMatches, dropDraft, keepDraft, loadDraft, readYouTubePlay
 import { MAX_IMPORT_SONGS, readImport, songFromLine } from '../lib/playlists/import-parse';
 import { progressWords } from '../lib/playlists/import-view';
 import { closeImport, importWindowServerState, importWindowState, settleImportPlaylist, subscribeToImportWindow } from '../lib/playlists/import-window';
-import { MAX_PLAYLIST_NAME } from '../lib/audio/library';
+import { MAX_PLAYLIST_NAME, playlistId as playlistIdFor } from '../lib/audio/library';
 import { closeFloating, floatingState } from '../lib/ui/floating-player';
 import { FIELD, FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { NOTE, explain } from '../lib/ui/explain';
@@ -108,11 +108,26 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   }, [adopted]);
 
   // Kept in this browser half a second after each change.
+  // A change not yet kept when the window closes is kept then.
+  const unkept = useRef<ImportDraft | null>(null);
   useEffect(() => {
-    if (!loaded || draft === null) return;
-    const timer = window.setTimeout(() => void keepDraft(draft), 500);
+    if (!loaded || draft === null) {
+      unkept.current = null;
+      return;
+    }
+    unkept.current = draft;
+    const timer = window.setTimeout(() => {
+      unkept.current = null;
+      void keepDraft(draft);
+    }, 500);
     return () => window.clearTimeout(timer);
   }, [draft, loaded]);
+  useEffect(
+    () => () => {
+      if (unkept.current !== null) void keepDraft(unkept.current);
+    },
+    [],
+  );
 
   // The matching: one batch in flight at a time, the next sent when it answers.
   const inFlight = useRef(false);
@@ -169,20 +184,30 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
     if (!name) return setProblem('THE PLAYLIST NEEDS A NAME.');
     const items = playlistItems(current, new Date().toISOString());
     if (items.length === 0) return setProblem('NOTHING TO SAVE YET: PICK A VERSION FOR AT LEAST ONE INCLUDED SONG.');
-    // A playlist's address is made from its name, so saving under a name already used would replace that list.
-    const clash = library.playlists.find((list) => list.name.trim().toLowerCase() === name.toLowerCase() && list.id !== current.playlistId);
+    // A playlist's address is made from its name (LATE NIGHT and late-night! are one address), so saving under a name
+    // already used would replace that list.
+    const address = playlistIdFor(userId, name);
+    const clash = library.playlists.find((list) => list.id === address && list.id !== current.playlistId);
     if (clash !== undefined) return setProblem(`YOU ALREADY HAVE A PLAYLIST CALLED ${clash.name.toUpperCase()}. RENAME THIS ONE FIRST.`);
     setSaving(true);
     setProblem(null);
     try {
       const saved = await getMusicRepository().savePlaylist({ ownerId: userId, name, items });
       library.reload();
-      await dropDraft(userId);
-      setDraft(null);
       // A re-picked list keeps PUBLIC if it was; a re-picked list saved under a new name is a new list, the old one kept.
-      const before = current.playlistId !== null ? library.playlists.find((list) => list.id === current.playlistId) : undefined;
+      const before = current.playlistId !== undefined ? library.playlists.find((list) => list.id === current.playlistId) : undefined;
       const kept = before !== undefined && before.id !== saved.id ? ` ${before.name.toUpperCase()} IS STILL THERE AS IT WAS.` : '';
-      setNotice(`SAVED: ${saved.name.toUpperCase()}, ${items.length} SONG${items.length === 1 ? '' : 'S'}. IT IS ON YOUR PLAYLISTS SHELF, ${saved.isPublic === true ? 'PUBLIC' : 'PRIVATE'}.${kept}`);
+      const said = `SAVED: ${saved.name.toUpperCase()}, ${items.length} SONG${items.length === 1 ? '' : 'S'}. IT IS ON YOUR PLAYLISTS SHELF, ${saved.isPublic === true ? 'PUBLIC' : 'PRIVATE'}.${kept}`;
+      const looking = current.sections.filter((one) => one.state === 'waiting').length;
+      if (looking > 0) {
+        // Songs still being looked for are not dropped: the draft stays, now this playlist's, so a second SAVE adds them.
+        change((now) => ({ ...now, playlistId: saved.id }));
+        setNotice(`${said} STILL LOOKING FOR ${looking}: SAVE AGAIN WHEN THEY ARE IN.`);
+      } else {
+        await dropDraft(userId);
+        setDraft(null);
+        setNotice(said);
+      }
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : 'IT COULD NOT BE SAVED. TRY AGAIN.');
     } finally {
@@ -243,7 +268,10 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
   }
 
   const counts = progress(draft);
+  // SAVE counts everything it would save (with the playlist's other songs on a RE-PICK); LEFT OUT counts the sections
+  // skipped or with nothing picked.
   const picked = playlistItems(draft, '').length;
+  const leftOut = draft.sections.filter((one) => !one.included || one.picked === null).length;
   return (
     <div className="flex flex-col gap-2" data-import-draft>
       <div className="flex flex-wrap items-end gap-2 px-1">
@@ -276,8 +304,13 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
       </div>
       <p className="px-1 text-label font-bold text-ink" role="status" aria-live="polite" data-import-progress>
         {progressWords(counts)}
-        {draft.sections.length - picked > 0 ? ` · ${draft.sections.length - picked} LEFT OUT` : ''}
+        {leftOut > 0 ? ` · ${leftOut} LEFT OUT` : ''}
       </p>
+      {notice !== null ? (
+        <p className="px-1 text-label font-bold text-ink" role="status" data-import-saved>
+          {notice}
+        </p>
+      ) : null}
       {problem !== null ? (
         <p className="px-1 text-label font-bold text-ink" role="alert" data-import-problem>
           {problem}

@@ -15,10 +15,14 @@
  *      the empty section;
  *   d. PLAY starts that version in the floating player (STOP in its place), and STOP ends it;
  *   e. ▼ moves a song down; SKIP leaves one out (LEFT OUT in the head, the SAVE count drops); the name is changed;
- *   f. the draft is kept: after a reload the window opens to the same name, order and picks;
- *   g. a name already used is refused; SAVE PLAYLIST saves the included, picked songs in order: the shelf shows the new
- *      playlist, PRIVATE, with [ RE-PICK ], and its songs are the picked versions;
- *   h. RE-PICK opens it again with each song's saved version picked; START OVER asks first, then drops the draft;
+ *   f. the draft is kept: after a reload the window opens to the same name, order and picks; a change made just before
+ *      the window is closed (inside the half second) is kept too;
+ *   g. a name with the same address as one already used (late-night! for LATE NIGHT) is refused; SAVE PLAYLIST saves the
+ *      included, picked songs in order: the shelf shows the new playlist, PRIVATE, with [ RE-PICK ], and its songs are
+ *      the picked versions;
+ *   h. RE-PICK opens it again with each song's saved version picked; FIND OTHER VERSIONS looks for others and keeps the
+ *      pick; a song added and still being looked for when SAVE is pressed is not lost (the draft stays, STILL LOOKING
+ *      FOR 1), and a second SAVE adds it; START OVER asks first, then drops the draft;
  *   i. at 390 wide with the window open, nothing scrolls sideways.
  * Screenshots in Temp/browse/playlist-import/.
  */
@@ -99,6 +103,9 @@ const ANSWERS = {
   'Nowhere Song': [],
 };
 const HAND = [version('handFind', 1, 'Nowhere Song (found by hand)', 'Somebody', 150)];
+ANSWERS['Slow Song'] = [version('slowSong', 1, 'Slow Song', 'Slow Band - Topic', 240, true)];
+/** A batch holding "Slow Song" is answered this late, so SAVE can be pressed while it is still being looked for. */
+const SLOW_MS = 6000;
 const matchAsks = [];
 
 let offSite = 0;
@@ -115,6 +122,7 @@ async function open(browser, viewport = { width: 1440, height: 900 }) {
     matchAsks.push({ who: request.headers()['x-debaser-mock-user'] ?? null, body });
     if (typeof body.search === 'string') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ matches: HAND }) });
     const results = (body.songs ?? []).map((song) => ({ matches: ANSWERS[song.title] ?? [] }));
+    if ((body.songs ?? []).some((song) => song.title === 'Slow Song')) await sleep(SLOW_MS);
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
   });
   await context.addInitScript(seed, { owner: OWNER });
@@ -218,10 +226,19 @@ async function run(browser) {
   assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song', 'Nowhere Song'], 'the order kept');
   assert.equal(await sectionOf(page, 'Pier Song').locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the pick kept');
   assert.equal(await sectionOf(page, 'Nowhere Song').getAttribute('data-import-included'), 'no', 'the skip kept');
-  pass('after a reload the window opens to the same name, order, pick and skip (kept in this browser)');
+  // A change and the window closed at once, inside the half second the draft waits before it is kept.
+  await sectionOf(page, 'Early Light').locator(`[data-import-match="${id('earlyLgt', 2)}"] [data-import-pick]`).click();
+  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST' }).click();
+  await sleep(1200);
+  await profile(page);
+  await page.locator('[data-playlists-import]').click();
+  await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  assert.equal(await sectionOf(page, 'Early Light').locator(`[data-import-match="${id('earlyLgt', 2)}"]`).getAttribute('data-import-picked'), 'yes', 'a pick made just before closing is kept');
+  await sectionOf(page, 'Early Light').locator(`[data-import-match="${id('earlyLgt', 1)}"] [data-import-pick]`).click();
+  pass('after a reload the window opens to the same name, order, pick and skip (kept in this browser), and a pick made just before closing the window is kept');
 
   // g. a used name refused, then SAVE.
-  await window.locator('[data-import-name]').fill('late night');
+  await window.locator('[data-import-name]').fill('late-night!');
   await window.locator('[data-import-name]').blur();
   await window.locator('[data-import-save]').click();
   assert.match((await window.locator('[data-import-problem]').textContent()) ?? '', /ALREADY HAVE A PLAYLIST CALLED LATE NIGHT/, 'a used name is refused');
@@ -243,7 +260,7 @@ async function run(browser) {
   assert.deepEqual(stored, [[`youtube:${id('earlyLgt', 1)}`, 'Early Light'], [`youtube:${id('pierSong', 4)}`, 'Pier Song']], `the saved songs are the picked versions, in order, the skipped one left out: ${JSON.stringify(stored)}`);
   await made.scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(SHOTS, 'saved-1440.png') });
-  pass('a name already used is refused; SAVE PLAYLIST puts HARBOUR PICKS on the shelf, PRIVATE, with RE-PICK, holding the picked versions in order');
+  pass('a name with the same address as one already used (late-night!) is refused; SAVE PLAYLIST puts HARBOUR PICKS on the shelf, PRIVATE, with RE-PICK, holding the picked versions in order');
 
   // h. RE-PICK, then START OVER.
   await made.locator('[data-playlist-repick]').click();
@@ -251,6 +268,34 @@ async function run(browser) {
   assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song'], 'RE-PICK opens its songs');
   assert.equal(await window.locator('[data-import-name]').inputValue(), 'Harbour Picks');
   assert.equal(await sectionOf(page, 'Pier Song').locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the saved version is picked');
+  pass('RE-PICK opens the playlist with its saved versions picked');
+  // FIND OTHER VERSIONS: a re-picked song holds only its saved version until asked.
+  const pierAgain = sectionOf(page, 'Pier Song');
+  assert.equal(await pierAgain.locator('[data-import-match]').count(), 1, 'a re-picked song starts with its saved version only');
+  await pierAgain.locator('[data-import-find-others]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0, null, { timeout: 20000 });
+  await pierAgain.locator('[data-import-more]').click();
+  assert.equal(await pierAgain.locator('[data-import-match]').count(), 5, 'the others found join it (the saved one among them)');
+  assert.equal(await pierAgain.locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the pick stays');
+  assert.equal(await pierAgain.locator('[data-import-find-others]').count(), 0, 'FIND OTHER VERSIONS goes once others are found');
+  // SAVE while a song is still being looked for.
+  await window.locator('[data-import-add-line]').fill('Slow Band - Slow Song');
+  await window.locator('[data-import-add-go]').click();
+  await sectionOf(page, 'Slow Song').waitFor({ timeout: 5000 });
+  assert.equal(await sectionOf(page, 'Slow Song').getAttribute('data-import-state'), 'waiting', 'the added song is being looked for');
+  await window.locator('[data-import-save]').click();
+  await window.locator('[data-import-saved]').waitFor({ timeout: 10000 });
+  assert.match((await window.locator('[data-import-saved]').textContent()) ?? '', /SAVED: HARBOUR PICKS, 2 SONGS\..*STILL LOOKING FOR 1/, 'it says one is still being looked for');
+  assert.equal(await window.locator('[data-import-draft]').count(), 1, 'the draft stays');
+  await page.waitForFunction(() => document.querySelector('[data-import-section][data-import-state="waiting"]') === null, null, { timeout: 20000 });
+  await window.locator('[data-import-save]').click();
+  await window.locator('[data-import-from] [data-import-saved]').waitFor({ timeout: 10000 });
+  assert.match((await window.locator('[data-import-saved]').textContent()) ?? '', /SAVED: HARBOUR PICKS, 3 SONGS\. IT IS ON YOUR PLAYLISTS SHELF, PRIVATE\.$/, 'the second SAVE adds it to the same playlist');
+  assert.equal(await shelf.locator('[data-playlist="Harbour Picks"]').count(), 1, 'still one HARBOUR PICKS');
+  pass('FIND OTHER VERSIONS finds others and keeps the pick; SAVE while a song is still being looked for keeps the draft (STILL LOOKING FOR 1), and a second SAVE adds it to the same playlist');
+  // START OVER, on a re-pick again.
+  await made.locator('[data-playlist-repick]').click();
+  await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
   const startOver = window.locator('[data-import-start-over]');
   await startOver.click();
   assert.match((await startOver.textContent()) ?? '', /YES, DROP THIS IMPORT/, 'START OVER asks first');
@@ -258,7 +303,7 @@ async function run(browser) {
   await startOver.click();
   await window.locator('[data-import-from]').waitFor({ timeout: 10000 });
   assert.equal(await made.count(), 1, 'the saved playlist is untouched');
-  pass('RE-PICK opens the playlist with its saved versions picked; START OVER asks first, then drops only the draft');
+  pass('START OVER asks first, then drops only the draft');
   await context.close();
 
   // i. phone width.
