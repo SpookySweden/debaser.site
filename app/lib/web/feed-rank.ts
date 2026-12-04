@@ -1,4 +1,5 @@
 import { dedupeKey } from './dedupe';
+import { linkKey, videoKey } from './feed-fold';
 import { readingChooser, type Lane, type ReadingRow } from './feed-mix';
 import { COLD_BELOW, itemWords, normalMaker, spelledOf, type Profile } from './feed-profile';
 import { dayJitter } from './recommend';
@@ -16,6 +17,11 @@ import type { WebItem } from './types';
  *   first screen (decision 2A).
  * - With nothing to go on, a balanced sampler: pictured, worded rows first, at most 2 per site (decision 5A).
  * - Every row says why it is here in plain words, never a number (decision 4A).
+ * - R1201-19 (ii), the choosing: with nothing to go on the day's jitter only breaks ties (at most `COLD_JITTER`); a thin card
+ *   (no picture and under `THIN_WORDS` characters of words) never sits on the first `THIN_AFTER` screens unless nothing
+ *   else is left; one video once across every lane (`sameKeyOf`: its YouTube, Vimeo or PeerTube id, else its link); the NEW
+ *   places hold at most `DISCOVER_MAX` DISCOVER cards a screen, and the third goes to a site not yet on the screen from the
+ *   saved stream.
  *
  * **It holds still.** A source that arrives late joins from block `fromBlock`, and nothing before that block depends on it,
  * so a late answer never moves a row already on screen. The scores decide order only and never leave this file.
@@ -77,6 +83,36 @@ const SITE_MAX_COLD = 2;
 const PEOPLE_MAX = 2;
 const SENT = 50;
 const VIDEO_PLATFORMS = new Set(['youtube', 'peertube', 'vimeo']);
+/** R1201-19 (ii): with nothing to go on, how much the day's jitter can move a row (a tie-breaker, not the order). */
+export const COLD_JITTER = 0.3;
+/** A thin card: no picture and fewer characters of words (title and description) than this. */
+export const THIN_WORDS = 40;
+/** Thin cards sit from this screen on (0 first), unless nothing else is left. */
+export const THIN_AFTER = 2;
+/** At most this many DISCOVER cards in a screen's NEW places. */
+export const DISCOVER_MAX = 2;
+
+/** A card with no picture and hardly any words. */
+export const isThin = (item: Pick<WebItem, 'thumbnailUrl' | 'title' | 'description'>): boolean =>
+  !item.thumbnailUrl && (item.title ?? '').trim().length + (item.description ?? '').trim().length < THIN_WORDS;
+
+/**
+ * The same video or page however it came (R1201-19 (ii): "one video once"): its YouTube or Vimeo id (`videoKey`, the feed
+ * fold's), its PeerTube id (the same on every instance it federated to), else its link (`linkKey`), else its row id.
+ */
+export function sameKeyOf(item: Pick<WebItem, 'id' | 'platform' | 'externalId' | 'url' | 'canonicalUrl'>): string {
+  const links = [item.canonicalUrl, item.url].filter((link): link is string => typeof link === 'string' && link !== '');
+  for (const link of links) {
+    const video = videoKey(link);
+    if (video !== null) return `video:${video}`;
+  }
+  if (item.platform === 'youtube' && /^[\w-]{11}$/.test(item.externalId ?? '')) return `video:youtube:${item.externalId}`;
+  for (const link of links) {
+    const peertube = /\/(?:w|videos\/watch|videos\/embed)\/([\w-]{8,})(?:[/?#]|$)/i.exec(link);
+    if (peertube) return `video:peertube:${peertube[1]}`;
+  }
+  return links.length > 0 ? `link:${linkKey(links[0])}` : `id:${item.id}`;
+}
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -197,11 +233,21 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
 
   // Every candidate once: a row offered by two sources keeps the entry that scores higher (a person's pick usually).
   const entries = new Map<string, Entry<T>>();
+  // One video once (R1201-19 (ii)): every row is known by its video or page (`sameKeyOf`), worked out once.
+  const keys = new Map<string, string>();
+  const keyOf = (item: T): string => {
+    let key = keys.get(item.id);
+    if (key === undefined) {
+      key = sameKeyOf(item);
+      keys.set(item.id, key);
+    }
+    return key;
+  };
   const offer = (item: T, lane: Entry<T>['lane'], fromBlock: number, shared?: SharedRow<T>) => {
     if (gone(item)) return;
     const fit = fitOf(item, profile);
     if (fit <= -3 && shared?.how !== 'sent') return;
-    const jitter = dayJitter(item.id, day);
+    const jitter = (cold ? COLD_JITTER : 1) * dayJitter(item.id, day);
     const extras = extrasOf(item);
     const fresh = freshOf(item, now);
     const social = socialOf(shared, profile);
@@ -220,9 +266,9 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
       familiar: cold || fit >= FITS || social > 0 || lane === 'youtube',
       fresh: lane === 'new' || (fit < FITS && fit > -1 && social === 0),
     };
-    const before = entries.get(item.id);
+    const before = entries.get(keyOf(item));
     // A later source never replaces an earlier one's row: that would change blocks already drawn.
-    if (before === undefined || (entry.fromBlock <= before.fromBlock && (entry.score > before.score || (entry.shared !== undefined && before.shared === undefined)))) entries.set(item.id, entry);
+    if (before === undefined || (entry.fromBlock <= before.fromBlock && (entry.score > before.score || (entry.shared !== undefined && before.shared === undefined)))) entries.set(keyOf(item), entry);
   };
   for (const item of input.pool) offer(item, 'you', 0);
   if (input.youtube !== null && !input.visitor) for (const item of input.youtube.rows) offer(item, 'youtube', input.youtube.fromBlock);
@@ -236,12 +282,13 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
   const shown = new Set<string>();
   const works = new Set<string>();
   const usable = (item: T) => {
-    if (shown.has(item.id) || gone(item)) return false;
+    if (shown.has(item.id) || shown.has(keyOf(item)) || gone(item)) return false;
     const work = dedupeKey(item);
     return work === null || !works.has(work);
   };
   const take = (item: T) => {
     shown.add(item.id);
+    shown.add(keyOf(item));
     const work = dedupeKey(item);
     if (work !== null) works.add(work);
   };
@@ -249,7 +296,7 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
   // a channel watched here is exactly what the LIVE place looks for.
   const live = input.live ?? null;
   const usableLive = (item: T) => {
-    if (shown.has(item.id) || input.dropped(item)) return false;
+    if (shown.has(item.id) || shown.has(keyOf(item)) || input.dropped(item)) return false;
     const work = dedupeKey(item);
     return work === null || !works.has(work);
   };
@@ -268,9 +315,12 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
     let people = 0;
     let placed = 0;
     let readingPlaced = 0;
+    let newPlaces = 0;
+    let discoverPlaced = 0;
     const siteMax = cold ? SITE_MAX_COLD : SITE_MAX;
-    const fits = (entry: Entry<T>, siteLimit: boolean, sitOut: boolean) => {
+    const fits = (entry: Entry<T>, siteLimit: boolean, sitOut: boolean, thinOk: boolean) => {
       if (entry.fromBlock > block || !usable(entry.item)) return false;
+      if (!thinOk && block < THIN_AFTER && isThin(entry.item)) return false;
       if (entry.maker !== '') {
         const already = makers.get(entry.maker) ?? 0;
         if (already >= (strong(entry.maker) ? 2 : 1)) return false;
@@ -308,11 +358,24 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
       // With no live that fits, the LIVE place is like what you play.
       live: [[byScore, isFamiliar, false], [byScore, anything, false]],
     };
+    // The NEW places: at most DISCOVER_MAX DISCOVER cards, and the third goes first to a site not yet on this screen from the
+    // saved stream (R1201-19 (ii)).
+    const notTooMuchDiscover = (entry: Entry<T>) => entry.lane !== 'new' || discoverPlaced < DISCOVER_MAX;
+    const newSiteSaved = (entry: Entry<T>) => entry.lane === 'you' && !sites.has(entry.item.platform);
+    const looksFor = (role: Role): ReadonlyArray<readonly [readonly Entry<T>[], (entry: Entry<T>) => boolean, boolean]> => {
+      if (role !== 'new') return looks[role];
+      const capped = looks.new.map(([list, filter, asNew]) => [list, (entry: Entry<T>) => filter(entry) && notTooMuchDiscover(entry), asNew] as const);
+      return newPlaces === 2 ? [[byNew, newSiteSaved, true] as const, ...capped] : capped;
+    };
     const choose = (role: Role): { entry: Entry<T>; asNew: boolean } | null => {
-      // The site limit gives way first, then sitting out the next screen; one per creator on a screen never does.
-      for (const [siteLimit, sitOut] of [[true, true], [false, true], [false, false]] as const) {
-        for (const [list, filter, asNew] of looks[role]) {
-          for (const entry of list) if (filter(entry) && fits(entry, siteLimit, sitOut)) return { entry, asNew };
+      const where = looksFor(role);
+      // A thin card only when nothing else is left (from THIN_AFTER on it is like any other). Then the site limit gives way,
+      // then sitting out the next screen; one per creator on a screen never does.
+      for (const thinOk of [false, true]) {
+        for (const [siteLimit, sitOut] of [[true, true], [false, true], [false, false]] as const) {
+          for (const [list, filter, asNew] of where) {
+            for (const entry of list) if (filter(entry) && fits(entry, siteLimit, sitOut, thinOk)) return { entry, asNew };
+          }
         }
       }
       return null;
@@ -351,7 +414,11 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
         }
       }
       const chosen = choose(role);
-      if (chosen !== null) place(chosen.entry, chosen.asNew ? 'new' : 'familiar');
+      if (chosen !== null) {
+        if (role === 'new' && chosen.entry.lane === 'new') discoverPlaced += 1;
+        place(chosen.entry, chosen.asNew ? 'new' : 'familiar');
+      }
+      if (role === 'new') newPlaces += 1;
     }
     // A source that arrived late may still have rows for a later screen: the feed goes on to it rather than end here.
     const pending = all.some((entry) => entry.fromBlock > block) || (input.reading !== null && input.reading.fromBlock > block) || (live !== null && live.fromBlock > block);

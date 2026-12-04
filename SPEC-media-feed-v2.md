@@ -268,3 +268,40 @@ HPR.
   - signed in with a seeded mock history: the played row and the NOT FOR ME row are gone, and why-lines use the
     history's words
   - nothing reached Supabase
+
+## R1201-19 (ii): the choosing brushed up (2026-12-02)
+LUKE, 2026-12-01: "the media tab needs its default feed fixed, the browser recents take up way too much space and impede from
+the results, they should be included amongst the feed to a reasonable degree, and the feed itself needs to be brushed up and
+better curated." Push (i) (b4159b80) folded the browsing in (SPEC-browser-hooked-in.md); this is the second half, the feed's
+own choosing. All in `app/lib/web/feed-rank.ts`; the phone's MEDIA feed uses the same ranker and gets it too.
+
+**What you see now:**
+- **A new person or a visitor:** the day's jitter is a tie-breaker now (at most 0.3, `COLD_JITTER`), not most of the order, so
+  pictured, worded and fresh cards lead and the first two screens mostly hold from one day to the next (on the saved stream:
+  9.9 of their rows kept a day over a week, 7.9 before), still a little different each day.
+- **Thin cards** (no picture and under 40 characters of title and description, `isThin`) never sit on the first two screens
+  unless nothing else is left. They are moved later, never taken out: all 8 thin rows of the saved stream are still in the feed.
+- **One video once:** before the screens are filled, every lane (the saved stream, YOUR YOUTUBE, DISCOVER, people's picks) is
+  deduped by the video's own id (YouTube however it is linked, Vimeo, PeerTube's id on whichever instance it came from), else by
+  its link, else by its row (`sameKeyOf`, reusing the fold's `videoKey` and `linkKey`).
+- **The three NEW places of a screen** hold at most 2 DISCOVER cards (`DISCOVER_MAX`). The third goes first to a site from the
+  saved stream not yet on that screen; with none, to the next new saved row. (DISCOVER may still fill a familiar place when the
+  saved stream runs dry: the cap is for the NEW places.)
+
+**Before and after, the saved stream (2026-11-17) and the seeded person like Luke:** the first 11 places are the same; place 12,
+the third NEW place, was DISCOVER's third card (Old Time Radio, X Minus One: The Map, with Castles of medieval France and The
+Atom and You already on the screen) and is now a podcast from the saved stream, a site not yet on the screen (Archer72,
+HPR4757, NEW TO YOU). A new person: places 5, 8, 11 and 12 change (a day's chance pick, another Linux Experiment video, a NASA manual and a second podcast give way
+to ARC Raiders, that channel's other video, an HPR episode and Vimeo's own player film, a site the screen didn't have); the first thin card moves from place
+24 to place 36.
+
+**Proof** (`Temp/check-media-feed-rank.cjs`, the section "R1201-19 (ii): the choosing"; 252 pass): the four numbers; thin is no
+picture and few words; one key for a YouTube video linked as watch?v= and youtu.be and saved with no link, for a PeerTube video
+on two instances, for a Vimeo id, for the same link written two ways; a video in YOUR YOUTUBE and saved under another link shows
+once, and a PeerTube video saved from one instance and found by DISCOVER on another shows once; no thin card on screens 1 and 2
+for the seeded person or a new one, and all still there later; a new person keeps at least 9 rows a day over a week and still
+changes a little tomorrow; with 24 DISCOVER cards, at most 2 in each screen's NEW places (and 2 in at least three of the first
+four), the third NEW place a saved row from a site not yet on the screen; with a saved stream of YouTube alone (no new site to
+bring), still at most 2. `Temp/prove-r19.cjs` breaks it seven ways in a copy of the compiled ranker (the jitter back to 1, thin
+cards allowed early, rows known by row id only, PeerTube not known across instances, three DISCOVER, the third place not sent to
+a new site, a pictured card counted thin) and each is caught.

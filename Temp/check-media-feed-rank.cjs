@@ -339,6 +339,80 @@ ok(JSON.stringify(ids(tomorrow.slice(0, 12))) !== JSON.stringify(ids(first)), 't
   same(['https://vimeo.com/76979871', 'https://www.youtube.com/live/aqz-KE-bpKQ', 'https://example.org/v=aqz-KE-bpKQ', 'nonsense'].map(Fd.videoKey), ['vimeo:76979871', 'youtube:aqz-KE-bpKQ', null, null], 'a video is known by its own id');
 }
 
+/* ------------------------------------------------------------------ R1201-19 (ii): the choosing */
+{
+  const R = require(join(OUT, 'feed-rank.js'));
+  same([R.COLD_JITTER, R.THIN_WORDS, R.THIN_AFTER, R.DISCOVER_MAX], [0.3, 40, 2, 2], 'the choosing: jitter at most 0.3 cold, thin under 40 characters, thin from screen 3, at most 2 DISCOVER');
+  // A thin card: no picture and under 40 characters of title and description together.
+  ok(R.isThin({ title: 'Ep 12' }) && !R.isThin({ title: 'Ep 12', thumbnailUrl: 'https://example.org/t.jpg' }) && !R.isThin({ title: 'Ep 12', description: 'A long talk about the history of radio drama' }), 'thin: no picture and hardly any words');
+  // One video once: the same video by its own id however it is linked, PeerTube's across instances.
+  const key = (url, extra = {}) => R.sameKeyOf({ id: url, platform: 'web', externalId: '', url, canonicalUrl: '', ...extra });
+  ok(key('https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3') === key('https://youtu.be/aqz-KE-bpKQ'), 'a YouTube video is one key however it is linked');
+  ok(R.sameKeyOf({ id: 'youtube:aqz-KE-bpKQ', platform: 'youtube', externalId: 'aqz-KE-bpKQ', url: '', canonicalUrl: '' }) === key('https://youtu.be/aqz-KE-bpKQ'), 'a saved YouTube row with no link is known by its id');
+  ok(key('https://tube.example/w/9c9de5e8-0a1b-4c2d') === key('https://other.example/videos/watch/9c9de5e8-0a1b-4c2d'), 'a PeerTube video is one key on every instance');
+  ok(key('https://vimeo.com/76979871') === 'video:vimeo:76979871', 'a Vimeo video is known by its id');
+  ok(key('https://Example.org/a/') === key('http://example.org/a#top') && key('https://example.org/a') !== key('https://example.org/b'), 'otherwise by its link');
+  ok(R.sameKeyOf({ id: 'x:1', platform: 'x', externalId: '', url: '', canonicalUrl: '' }) === 'id:x:1', 'and with no link by its row id');
+
+  // One video once in the feed: the same video saved twice and in YOUR YOUTUBE and DISCOVER (different rows, different links).
+  const VID = 'Qw3rTy-uI0p';
+  const copies = [
+    made('youtube', { externalId: VID, url: `https://www.youtube.com/watch?v=${VID}`, creator: 'Physics Explained', title: 'Quantum tunnelling, the full story' }),
+    made('internet_archive', { url: `https://youtu.be/${VID}`, creator: 'An Uploader', title: 'Quantum tunnelling (mirror)' }),
+    made('peertube', { url: `https://tube.example/w/${VID}`, creator: 'Someone Else', title: 'Quantum tunnelling again' }),
+  ];
+  const tubeA = made('peertube', { url: 'https://tube.example/w/abcdEFGH1234', creator: 'Blender Fan', title: 'Blender quantum shader tour' });
+  const tubeB = made('peertube', { url: 'https://other.example/videos/watch/abcdEFGH1234', creator: 'Blender Fan 2', title: 'Blender quantum shader tour' });
+  const once = rankFeed(input({ pool: [...STREAM, copies[1], tubeA], youtube: lane([copies[0], ...SHELF]), discover: lane([tubeB, ...DISCOVER]) }));
+  const seen = (ids) => once.filter((row) => ids.includes(row.item.id)).length;
+  ok(seen(copies.slice(0, 2).map((c) => c.id)) === 1, `a video in YOUR YOUTUBE and saved under another link shows once (${seen(copies.slice(0, 2).map((c) => c.id))})`);
+  ok(seen([tubeA.id, tubeB.id]) === 1, `a PeerTube video saved from one instance and found on another shows once (${seen([tubeA.id, tubeB.id])})`);
+
+  // Thin cards are kept off the first two screens, moved later and not taken out: for the seeded person and a new one.
+  const coldOf = (now) => buildProfile({ ...SIGNALS, now, history: [], browser: { tags: {}, creators: {}, platforms: {} }, youtube: null, closeness: [] });
+  const cold = rankFeed(input({ profile: coldOf(NOW) }));
+  for (const [who, rows] of [['the seeded person', feed], ['a new person', cold]]) {
+    const thin = rows.map((row, i) => (row.lane !== 'reading' && R.isThin(row.item) ? i : -1)).filter((i) => i >= 0);
+    ok(thin.length > 0 && thin[0] >= R.THIN_AFTER * BLOCK_SIZE, `${who}: no thin card on screens 1 and 2, and they are still there later (from place ${thin[0] + 1}, ${thin.length} of them)`);
+  }
+
+  // Nothing to go on: the jitter only breaks ties, so a new person's first two screens mostly hold from one day to the next.
+  let kept = 0;
+  const keep = (a, b) => {
+    const s = new Set(a.slice(0, 24).filter((r) => r.lane !== 'reading').map((r) => r.item.id));
+    return b.slice(0, 24).filter((r) => r.lane !== 'reading' && s.has(r.item.id)).length;
+  };
+  for (let d = 1; d <= 7; d += 1) kept += keep(cold, rankFeed(input({ profile: coldOf(NOW + d * DAY), now: NOW + d * DAY })));
+  ok(kept / 7 >= 9, `a new person's first two screens: at least 9 rows kept a day over a week (${(kept / 7).toFixed(1)}; 7.9 before R1201-19 (ii))`);
+  ok(JSON.stringify(ids(rankFeed(input({ profile: coldOf(NOW + DAY), now: NOW + DAY })).slice(0, 12))) !== JSON.stringify(ids(cold.slice(0, 12))), 'and still a little different tomorrow');
+
+  // The NEW places: at most 2 DISCOVER cards a screen, however many DISCOVER has; the third goes to a site new to the screen.
+  // (Topics the seeded person has no history with, so they are not "like what you play" and only the NEW places take them.)
+  const TOPICS = ['pottery', 'knitting', 'sailing', 'beekeeping', 'calligraphy', 'origami'];
+  const many = Array.from({ length: 24 }, (_, i) => made(i % 2 ? 'internet_archive' : 'openverse', { creator: `Discover Maker ${i}`, title: `${TOPICS[i % TOPICS.length]} film ${i}`, tags: [TOPICS[i % TOPICS.length]] }));
+  const manyIds = new Set(many.map((row) => row.id));
+  const flooded = rankFeed(input({ discover: lane(many) }));
+  const screens = blocks(flooded).slice(0, 4);
+  // The NEW places are BLOCK_ROLES' 'new' places (3rd, 7th, 12th) while every place before them is filled (reading 4th and 10th).
+  const NEW_AT = BLOCK_ROLES.map((role, i) => (role === 'new' ? i : -1)).filter((i) => i >= 0);
+  const READING_AT = BLOCK_ROLES.map((role, i) => (role === 'reading' ? i : -1)).filter((i) => i >= 0);
+  const newDiscover = (rows) => {
+    ok(rows.length === BLOCK_SIZE && READING_AT.every((i) => rows[i].lane === 'reading'), 'the screen is whole, its places where BLOCK_ROLES puts them');
+    return NEW_AT.filter((i) => manyIds.has(rows[i].item.id)).length;
+  };
+  const counts = screens.map(newDiscover);
+  ok(counts.every((c) => c <= R.DISCOVER_MAX) && counts.filter((c) => c === R.DISCOVER_MAX).length >= 3, `at most 2 DISCOVER cards in a screen's NEW places when DISCOVER has plenty (${counts})`);
+  // And when the saved stream has no site left to bring (it holds YouTube alone), still only 2: the third is a saved row.
+  const narrow = blocks(rankFeed(input({ pool: STREAM.filter((row) => row.platform === 'youtube'), discover: lane(many) }))).slice(0, 3);
+  const narrowCounts = narrow.map(newDiscover);
+  ok(narrowCounts.every((c) => c <= R.DISCOVER_MAX) && narrowCounts.includes(R.DISCOVER_MAX), `with no new site to bring, still at most 2 DISCOVER cards in the NEW places (${narrowCounts})`);
+  screens.forEach((rows, b) => {
+    const third = rows[11];
+    const before = new Set(rows.slice(0, 11).filter((row) => row.lane !== 'reading').map((row) => row.item.platform));
+    ok(third !== undefined && !manyIds.has(third.item.id) && !before.has(third.item.platform), `screen ${b + 1}: the third NEW place is from the saved stream, a site not yet on the screen (${third && third.item.platform}; on it: ${[...before]})`);
+  });
+}
+
 /* ------------------------------------------------------------------ the page */
 {
   {
