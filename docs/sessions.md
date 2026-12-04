@@ -262,6 +262,21 @@ claim (`--claim`, a dev server) holds the turn as before; another group's step m
 The gaming PC still comes first: a checks:changed counts the second lane's step when it asks whether SERVER's queue is deep,
 so with both SERVER lanes busy it goes whole to the PC at once, and with the second lane free it runs there.
 Off switch: none yet; the way back is `heavy-step.before-second-lane.cjs` beside the tool (copy it over the live name).
+**Games come first on SERVER (2026-12-04, R1204-25; the coordinator's call, after Luke's night-run rule: "the stalls are
+the accepted price"):** while Luke plays on SERVER, no heavy step starts there. A game is on while one of the programs in
+`SERVER_GAMES` at the top of heavy-step.cjs runs (League of Legends.exe, Hearthstone.exe: add a game in one line) or Steam
+says a game is running (`RunningAppID`). The answer is shared for 15 s through `server-game.json` beside the tool. During a
+game: no step takes SERVER's turn or its second lane, and a claim's own steps wait too; the light lane stays open only for
+steps under about a minute (`read`, `deploy-status`, one `checks -- --only <name>`, an audit-only step, or `--light`), never
+for a capture, a drive or `db:backup`. Steps the gaming PC can take still go there (it is asked every 20 s while the step
+waits), and a split check sends its PC share and holds its SERVER share until the game ends. A step already running is never
+stopped. `--who` says "game on SERVER", and a step that waited says `serverGame` on its ledger line. Tests switch it with
+`DEBASER_FAKE_SERVER_GAME=1` (or a file path: on while the file exists). **A capture of a stale build is refused:** a step
+that runs `capture` without `npm run build` before it in the same command is refused at once (exit 2, nothing queued, a
+`refused` ledger line) when its folder's `.next` build is not of its HEAD, and checked again when its turn comes (moved
+HEAD: "NOT RUN (its turn is given back)"). Build first, then capture; to capture the old build on purpose, add
+`--because "<reason>"` before the `--` (the reason goes on the ledger). The tool as it was: `heavy-step.before-servergame.cjs`
+(before games) and `heavy-step.before-capture-fresh.cjs` (before the stale-capture refusal).
 **The laptop as a worker (2026-11-30, R1130-36; on the lane since 21:00Z):** Luke ran
 `C:\DEBASER-SETUP\laptop-worker\RUN-ME-laptop-worker.cmd` on the laptop (its README says each step and its undo): OpenSSH
 with SERVER's key only, port 22 open to SERVER only, `C:\debaser-worker` with the same worker scripts as the PC's. The lane
