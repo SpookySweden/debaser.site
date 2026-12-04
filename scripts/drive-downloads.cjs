@@ -115,10 +115,25 @@ async function pressShelfKey(page) {
     const key = [...document.querySelectorAll('[data-side-panel] button')].find((one) => /DOWNLOADS/.test(one.textContent));
     if (!key) return null;
     const r = key.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    return { x, y, onTop: key.contains(top), top: top ? top.outerHTML.slice(0, 120) : null };
   });
   assert.ok(box !== null, 'the key is there');
+  assert.ok(box.onTop, `the key is on top at its middle; covered by ${box.top}`);
   await page.mouse.click(box.x, box.y);
+}
+/** The same key from the keyboard: focused, then Enter (it works while an open window stands over it). */
+async function enterShelfKey(page) {
+  const focused = await page.evaluate(() => {
+    const key = [...document.querySelectorAll('[data-side-panel] button')].find((one) => /DOWNLOADS/.test(one.textContent));
+    key?.focus();
+    return key !== undefined && document.activeElement === key ? key.getAttribute('aria-pressed') : null;
+  });
+  assert.ok(focused !== null, 'the key takes the focus');
+  await page.keyboard.press('Enter');
+  return focused;
 }
 async function pressJ(page) {
   await page.evaluate(() => (window.__lastJ = null));
@@ -164,7 +179,9 @@ async function runChromium(browser) {
   const inn = await open(browser, { signedIn: true });
   const page = inn.page;
   await step('b1. signed in: the DOWNLOADS key sits right under HISTORY', async () => {
-    const words = await page.locator('aside button').evaluateAll((keys) => keys.map((key) => key.textContent.replace(/\s+/g, ' ').trim()));
+    // The key is drawn once the sign-in has settled; read the panel after that.
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-side-panel] button')].some((key) => /DOWNLOADS/.test(key.textContent)), null, { timeout: 15_000 });
+    const words = await page.locator('[data-side-panel] button').evaluateAll((keys) => keys.map((key) => key.textContent.replace(/\s+/g, ' ').trim()));
     const history = words.findIndex((one) => /HISTORY/.test(one));
     assert.ok(history >= 0, 'HISTORY there');
     assert.match(words[history + 1] ?? '', /⤓\s*DOWNLOADS/, `the next key (${words[history + 1]})`);
@@ -177,7 +194,7 @@ async function runChromium(browser) {
     assert.equal(await pressJ(page), true, 'taken again');
     await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
   });
-  await step('b3. the shelf key opens and shuts it', async () => {
+  await step('b3. the shelf key opens it (mouse), shuts it (keyboard: the window stands over the panel, as HISTORY does), and the window\'s own close shuts it', async () => {
     const where = await page.locator('aside button').evaluateAll((keys) =>
       keys
         .filter((key) => /DOWNLOADS|HISTORY/.test(key.textContent))
@@ -193,7 +210,12 @@ async function runChromium(browser) {
     await page.screenshot({ path: join(SHOTS, 'b3-before.png') });
     await pressShelfKey(page);
     await page.locator(WINDOW).waitFor({ timeout: 5000 });
-    await pressShelfKey(page);
+    await sleep(400);
+    assert.equal(await enterShelfKey(page), 'true', 'the key says it is pressed while the window is open');
+    await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
+    assert.equal(await enterShelfKey(page), 'false', 'and not pressed once shut');
+    await page.locator(WINDOW).waitFor({ timeout: 5000 });
+    await page.locator('button[aria-label="Close DOWNLOADS"]').click();
     await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 5000 });
   });
   await step('b4. Ctrl+J while typing in a box opens it (it types nothing there)', async () => {
