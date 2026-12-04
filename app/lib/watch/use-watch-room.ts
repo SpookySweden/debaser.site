@@ -62,10 +62,16 @@ export function keepOwnCopy(writer: RoomWriter): () => void {
   };
 }
 
-function read(roomId: string): void {
+/**
+ * `join`: a screen's first read on mounting (`useWatchRoom`). A read already out answers it, so it asks nothing more:
+ * the board's stream post mounts its LIVE marker and its facts line together, and the second used to read the room once
+ * more (R1130-53). Every other caller (a refresh, a crossed write, a new connection) may know of a change that read
+ * predates, so it is read once more after it.
+ */
+function read(roomId: string, { join = false }: { join?: boolean } = {}): void {
   const entry = entryFor(roomId);
   if (entry.reading) {
-    entry.again = true;
+    if (!join) entry.again = true;
     return;
   }
   entry.reading = true;
@@ -224,7 +230,7 @@ export function useWatchRoom(roomId: string | null, { follow: wanted = true }: {
   const state = useSyncExternalStore(subscribe, snapshot, snapshot);
 
   useEffect(() => {
-    if (roomId !== null && entryFor(roomId).state.read === undefined) read(roomId);
+    if (roomId !== null && entryFor(roomId).state.read === undefined) read(roomId, { join: true });
   }, [roomId]);
 
   // Follow a room that has not ended, once the first read has said so; an ended one stays as read. A board
