@@ -253,7 +253,7 @@ test('SETTINGS: one choice per theme, and LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP
 test('SETTINGS (step 9b): NOTIFICATIONS, OUTSIDE PICTURES with its three choices, and the desktop-only settings named with the way there', () => {
   const { OUTSIDE_MODES } = require('./phone-render/lib/watch/outside-pictures.js');
   auth = { status: 'signed-out', user: null, googleSignInAvailable: true };
-  assert.doesNotMatch(draw(el(PhoneSettings)), /data-phone-notify-words/, 'signed out: no switches, so no line about them');
+  assert.doesNotMatch(draw(el(PhoneSettings)), /data-phone-settings-notify|data-phone-notify-words/, 'signed out: no switches, so no card and no line about them');
   auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
   const html = draw(el(PhoneSettings));
   assert.match(html, /data-phone-settings-notify="true"[^>]*>\s*<section data-notification-switches="yes">/, 'the desktop NOTIFICATIONS inside the phone card');

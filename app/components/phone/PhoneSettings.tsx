@@ -68,14 +68,14 @@ export default function PhoneSettings() {
       {/* The desktop's own switches (signed out it draws nothing, as on the desktop); phone.css gives its keys a thumb's height.
           The line under them says what they do on a phone today: on-site notices only, no pings (whether the phone should
           ping is Luke's open question, Q9). */}
-      <div className="phone-card phone-settings-notify" data-phone-settings-notify>
-        <NotificationSwitches />
-        {user === null ? null : (
+      {user === null ? null : (
+        <div className="phone-card phone-settings-notify" data-phone-settings-notify>
+          <NotificationSwitches />
           <p className="phone-card-words" data-phone-notify-words>
             On this phone they decide what reaches NOTIFICATIONS; nothing pings the phone itself. BALLOONS is the desktop&apos;s pop-up only.
           </p>
-        )}
-      </div>
+        </div>
+      )}
       <section className="phone-card" aria-labelledby="phone-outside-title" data-phone-outside-pictures={outside}>
         <h2 id="phone-outside-title" className="phone-card-title">
           OUTSIDE PICTURES
