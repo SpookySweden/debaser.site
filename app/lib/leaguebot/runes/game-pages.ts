@@ -51,6 +51,20 @@ export function gamePages(games: readonly GameRunes[], names: ReadonlyMap<number
       if (game.win) seen.wins += 1;
     } else found.set(id, { page, games: 1, wins: game.win ? 1 : 0, first: at });
   });
+  // A game whose record has no shards (U.GG kept none for it) is the same page as one with the same runes that has them:
+  // it joins that one (the most taken, if several), so one page is never shown twice with its games split.
+  const runesOnly = (page: Omit<RunePage, 'id' | 'name'>) => gamePageId({ ...page, shards: [] });
+  for (const [id, entry] of [...found.entries()]) {
+    if (entry.page.shards.length > 0) continue;
+    const home = [...found.values()]
+      .filter((other) => other.page.shards.length > 0 && runesOnly(other.page) === id)
+      .sort((a, b) => b.games - a.games || a.first - b.first)[0];
+    if (!home) continue;
+    home.games += entry.games;
+    home.wins += entry.wins;
+    home.first = Math.min(home.first, entry.first);
+    found.delete(id);
+  }
   const sorted = [...found.entries()].sort((a, b) => b[1].games - a[1].games || a[1].first - b[1].first);
   const perKeystone = new Map<number, number>();
   return sorted.map(([id, entry]) => {

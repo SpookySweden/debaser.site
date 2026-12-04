@@ -85,6 +85,11 @@ const COMET = { runes: [8229, 8226, 8210, 8236, 8139, 8106], primaryStyle: 8200,
   assert.equal(gamePages([ELECTRO], NAMES)[0].page.id, gamePageId(pageOfGame(ELECTRO)));
   assert.notEqual(gamePageId(pageOfGame(ELECTRO)), gamePageId(pageOfGame({ ...ELECTRO, shards: [5005, 5008, 5011] })), 'other shards, another page');
   ok("a page's id names every rune and shard, so the page counted is the same on the next visit");
+  const mixed = gamePages([ELECTRO, { ...ELECTRO, shards: undefined, win: false }, ELECTRO], NAMES);
+  assert.deepEqual(mixed.map((p) => [p.page.name, p.games, p.wins, p.shardsKnown]), [['Electrocute', 3, 2, true]], 'a game with no shards joins the same runes with shards: one page, not "Electrocute 2"');
+  const alone = gamePages([{ ...ELECTRO, shards: undefined }, { ...ELECTRO, shards: undefined }], NAMES);
+  assert.deepEqual(alone.map((p) => [p.games, p.shardsKnown]), [[2, false]], 'with no sharded twin it stays, saying its shards are not known');
+  ok('a game U.GG kept no shards for joins the same page that has them, so one page is never shown twice');
 }
 
 // --- C. a game page counted on TIME ---
