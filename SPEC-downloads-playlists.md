@@ -31,6 +31,12 @@ the whole process . also downloadable."
 7. DOWNLOAD on a playlist: **"A choice of both (Recommended)"**: a playlist file, or a zip of the songs.
 8. A DOWNLOADS window (card R1201-44, Luke ~22:57Z, typed to the coordinator): **"also for downloads give a downloads
    tab accessable with ctrl j, and on the side bar"**. See part 4.
+9. Jellyfin downloads (Luke, 2026-12-04, through the coordinator, word for word; see "Jellyfin"):
+   - Q1, who makes the hidden user, and when: **"Later, not now"**. Push 3 is YouTube, Vimeo and Twitch only; LUKE'S
+     SERVER rows keep `DOWNLOADS FROM LUKE'S SERVER AREN'T SWITCHED ON YET.`, and no double-click file is written yet.
+   - Q2, which libraries members may download from: **"Films, shows, music (Recommended)"**.
+   - Q3, what the site uses to ask Jellyfin for files: **"Hidden user's token (Recommended)"**.
+   - Q4, how the token gets into the site's settings on SERVER: **"Double-click file (Recommended)"**.
 
 Defaults taken (no question; any can be changed by a word from Luke):
 - Downloads pass through SERVER and nothing is kept (as the reader's EPUB route: `private, no-store`, nothing on disk
