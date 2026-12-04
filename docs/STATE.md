@@ -130,7 +130,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   DOWNLOAD (push 2a) is live (dfa22cb3, 2026-12-04). Signed in, a MEDIA row's opened area has [ DOWNLOAD ] beside
   LETTER│PLAYLIST. Archive, Commons, Openverse, podcast, LibriVox, PeerTube and book files pass through the server
   (`/api/web/download`, kept nowhere) to the browser's own download. An audiobook in chapters comes down as its Archive zip.
-  YouTube, Vimeo and Twitch say they come with the tools (push 3). A press gets a one-use ticket (2 minutes, only with the
+  YouTube, Vimeo and Twitch are made on SERVER first (push 3, below). A press gets a one-use ticket (2 minutes, only with the
   short claim cookie its press left; on /privacy). Limits: 2 at a time per account, 6 on the server, 4 GB and 60 minutes
   each. Every hop is held to the platform's hosts, and every socket to public addresses as it is dialled (no SSRF into
   SERVER's network). Proof: `check-web-download` (169), 22 mutants red, `drive-web-download`.
@@ -142,8 +142,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   its key in sight (R1204-04, live 3427828f, 2026-12-04: `app/lib/ui/beside-panel.ts`, the DESK's pattern; a window
   dragged by hand stays put; `drive-shelf-windows` 24/0, red on the old code). Proof: `drive-downloads` 13/13 (Chromium and Firefox 161), `check-downloads-log` (28, 11
   mutants red), `check-downloads-render` (3 mutants red), b5 red with `--mutant noaddress`. A sign-out without a reload
-  emptying the list is reasoned from the code, not driven. Next: push 3, YouTube, Vimeo and Twitch through the tools
-  (installs on the coordinator's word); LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now").
+  emptying the list is reasoned from the code, not driven.
+  YouTube, Vimeo and Twitch (push 3) are live (1d72c21a, 2026-12-04). yt-dlp and FFmpeg sit on SERVER in
+  `C:\DEBASER-TOOLS` (Luke: "Yes, install both (Recommended)"; `npm run tools:update`, checksum-checked, run by hand,
+  never on a schedule). Such a row offers VIDEO (up to 1080p MP4), AUDIO and MP3. SERVER makes the file first: the key
+  and the DOWNLOADS line say ASKING / FETCHING FROM YOUTUBE 41% (with a bar) / PUTTING IT TOGETHER / MAKING THE MP3, then
+  the browser saves it through the same one-use ticket. Limits: 2 jobs per account, 3 on the server, the folder capped
+  at 20 GB, a finished file kept 30 minutes and deleted once fetched; another tab hears it was handed over. Proof:
+  `check-download-jobs` (89, 13 mutants red), `drive-downloads` a-j with the real tools on a CC BY film (tmp empty
+  after); live, `/api/web/download/jobs` answers 401 signed out. Not yet: the percentage on the side panel's key
+  (FRONTEND's file, carded). LUKE'S SERVER (Jellyfin) waits on its hidden user ("Later, not now"). Next: R1201-42/43,
+  the playlist store and import.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
