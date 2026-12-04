@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AUTH_BACKEND } from '../lib/auth/auth-repository';
-import { getSupabaseBrowserClient } from '../lib/supabase/client';
+import { pressDownload } from '../lib/downloads/download-press';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { CHOICE_WORDS, downloadPlan, type DownloadChoice } from '../lib/web/download-plan';
@@ -18,17 +17,10 @@ import { useAuth } from './AuthProvider';
  * What it offers comes from `download-plan.ts`, the same answer the route goes by: the platform's own file (a choice
  * unfolds where there is more than one), or, pressed, one plain line why not (`IT'S LIVE`, `NOT SET UP ON THIS SERVER
  * YET`). Pressed, it asks the server for the file and hands the browser the answer, so the browser's own download
- * starts and its own bar shows how far it is; the page can't see that bar, so the key only says it was sent.
+ * starts and its own bar shows how far it is; the page can't see that bar, so the key only says it was sent. Every press
+ * the server answers is written in the DOWNLOADS window's list (`download-press.ts`, part 4).
  */
 type Said = { state: 'asking' } | { state: 'sent'; name: string } | { state: 'refused'; words: string } | null;
-
-async function signIn(userId: string): Promise<Record<string, string>> {
-  if (AUTH_BACKEND !== 'supabase') return { 'x-debaser-mock-user': userId };
-  const client = getSupabaseBrowserClient();
-  const { data } = client ? await client.auth.getSession() : { data: { session: null } };
-  const token = data.session?.access_token ?? null;
-  return token === null ? {} : { Authorization: `Bearer ${token}` };
-}
 
 export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform' | 'kind' | 'externalId' | 'title' | 'live'> }) {
   const { user, status } = useAuth();
@@ -42,31 +34,11 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
     if (user === null) return;
     setChoosing(false);
     setSaid({ state: 'asking' });
-    try {
-      const response = await fetch('/api/web/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await signIn(user.id)) },
-        body: JSON.stringify({ platform: item.platform, externalId: item.externalId, kind: item.kind, title: item.title, choice, ...(item.live ? { live: true } : {}) }),
-      });
-      const answer = (await response.json().catch(() => null)) as { ticket?: unknown; name?: unknown; error?: unknown } | null;
-      if (!response.ok || typeof answer?.ticket !== 'string') {
-        setSaid({ state: 'refused', words: typeof answer?.error === 'string' ? answer.error : "IT COULDN'T BE DOWNLOADED JUST NOW." });
-        return;
-      }
-      const name = typeof answer.name === 'string' ? answer.name : '';
-      // Same site, sent as an attachment: the browser saves it and the page stays where it is.
-      const link = document.createElement('a');
-      link.href = `/api/web/download?ticket=${encodeURIComponent(answer.ticket)}`;
-      link.download = name;
-      link.rel = 'noopener';
-      link.style.display = 'none';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setSaid({ state: 'sent', name });
-    } catch {
-      setSaid({ state: 'refused', words: "IT COULDN'T BE DOWNLOADED JUST NOW." });
-    }
+    const outcome = await pressDownload(
+      { platform: item.platform, externalId: item.externalId, kind: item.kind, title: item.title, choice, ...(item.live ? { live: true } : {}) },
+      user.id,
+    );
+    setSaid(outcome.state === 'sent' ? { state: 'sent', name: outcome.name } : { state: 'refused', words: outcome.words });
   }
 
   function press() {
