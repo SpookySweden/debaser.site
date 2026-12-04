@@ -31,12 +31,23 @@ export type BatchAnswer =
   | { results: ({ matches: ScoredMatch[] } | { failed: true })[] }
   | { refused: 'signed-out' | 'busy' | 'broken'; words: string };
 
+/**
+ * How long one ask may take before the window gives up on it. The server's own worst case is about 12 s (a batch of 6, 3
+ * at a time, each search held to 6 s), so this is only reached when the site itself never answers; the sections then
+ * say so and offer MATCH AGAIN instead of LOOKING… for ever.
+ */
+const ASK_TIMEOUT_MS = 30_000;
+const SLOW_WORDS = 'THE SITE TOOK TOO LONG TO ANSWER. TRY AGAIN IN A MOMENT.';
+const GONE_WORDS = 'THE SITE DID NOT ANSWER. CHECK THE CONNECTION.';
+const wordsFor = (failure: unknown) => (failure instanceof Error && failure.name === 'TimeoutError' ? SLOW_WORDS : GONE_WORDS);
+
 async function post(body: unknown, userId: string): Promise<Response> {
   return fetch('/api/playlists/match', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await memberHeaders(userId)) },
     body: JSON.stringify(body),
     cache: 'no-store',
+    signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
   });
 }
 
@@ -53,8 +64,8 @@ export async function askMatches(songs: SourceSong[], userId: string): Promise<B
     const body = (await response.json()) as { results?: unknown };
     if (!Array.isArray(body.results) || body.results.length !== songs.length) return { refused: 'broken', words: 'THE MATCHES CAME BACK IN A SHAPE THIS DOES NOT KNOW.' };
     return { results: body.results as ({ matches: ScoredMatch[] } | { failed: true })[] };
-  } catch {
-    return { refused: 'broken', words: 'THE SITE DID NOT ANSWER. CHECK THE CONNECTION.' };
+  } catch (failure) {
+    return { refused: 'broken', words: wordsFor(failure) };
   }
 }
 
@@ -65,8 +76,8 @@ export async function askByHand(words: string, song: SourceSong, userId: string)
     const body = (await response.json().catch(() => null)) as { matches?: ScoredMatch[]; error?: string } | null;
     if (!response.ok || !Array.isArray(body?.matches)) return { words: body?.error ?? 'THAT SEARCH DID NOT GO THROUGH.' };
     return { matches: body.matches };
-  } catch {
-    return { words: 'THE SITE DID NOT ANSWER. CHECK THE CONNECTION.' };
+  } catch (failure) {
+    return { words: wordsFor(failure) };
   }
 }
 

@@ -23,7 +23,8 @@
  *      the picked versions;
  *   h. RE-PICK opens it again with each song's saved version picked; FIND OTHER VERSIONS looks for others and keeps the
  *      pick; a song added and still being looked for when SAVE is pressed is not lost (the draft stays, STILL LOOKING
- *      FOR 1), and a second SAVE adds it; START OVER asks first, then drops the draft;
+ *      FOR 1), and a second SAVE adds it; START OVER asks first, then drops the draft; a song the site never answers
+ *      is given up on within the window's 30 s: it says THE SITE TOOK TOO LONG and offers MATCH AGAIN;
  *   i. at 390 wide with the window open, nothing scrolls sideways.
  * Screenshots in Temp/browse/playlist-import/.
  */
@@ -107,6 +108,8 @@ const HAND = [version('handFind', 1, 'Nowhere Song (found by hand)', 'Somebody',
 ANSWERS['Slow Song'] = [version('slowSong', 1, 'Slow Song', 'Slow Band - Topic', 240, true)];
 /** A batch holding "Slow Song" is answered this late, so SAVE can be pressed while it is still being looked for. */
 const SLOW_MS = 6000;
+/** A batch holding "Stuck Song" is never answered while the window waits (its 30 s), then cut. */
+const STUCK_MS = 60000;
 const matchAsks = [];
 
 let offSite = 0;
@@ -124,6 +127,10 @@ async function open(browser, viewport = { width: 1440, height: 900 }) {
     if (typeof body.search === 'string') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ matches: HAND }) });
     const results = (body.songs ?? []).map((song) => ({ matches: ANSWERS[song.title] ?? [] }));
     if ((body.songs ?? []).some((song) => song.title === 'Slow Song')) await sleep(SLOW_MS);
+    if ((body.songs ?? []).some((song) => song.title === 'Stuck Song')) {
+      await sleep(STUCK_MS);
+      return route.abort().catch(() => undefined);
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
   });
   await context.addInitScript(seed, { owner: OWNER });
@@ -311,6 +318,17 @@ async function run(browser) {
   await window.locator('[data-import-from]').waitFor({ timeout: 10000 });
   assert.equal(await made.count(), 1, 'the saved playlist is untouched');
   pass('RE-PICK opens without an old SAVED line; START OVER asks first, then drops only the draft');
+
+  // A song the site never answers: the window gives up within its 30 s, says so, and offers MATCH AGAIN.
+  await window.locator('[data-import-text]').fill('Lost Band - Stuck Song');
+  await window.locator('[data-import-read]').click();
+  await sectionOf(page, 'Stuck Song').waitFor({ timeout: 10000 });
+  const asked = Date.now();
+  await sectionOf(page, 'Stuck Song').locator('[data-import-failed]').waitFor({ timeout: 40000 });
+  assert.ok(Date.now() - asked < STUCK_MS - 5000, 'given up on by the window, not by the cut');
+  assert.match((await window.locator('[data-import-problem]').textContent()) ?? '', /THE SITE TOOK TOO LONG TO ANSWER/, 'it says the site took too long');
+  assert.equal(await sectionOf(page, 'Stuck Song').locator('[data-import-failed] button').count(), 1, 'MATCH AGAIN offered');
+  pass('a song the site never answers is given up on within 30 s: THE SITE TOOK TOO LONG TO ANSWER, and MATCH AGAIN');
   await context.close();
 
   // i. phone width.
