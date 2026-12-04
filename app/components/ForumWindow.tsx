@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { boardThreadHref } from '../lib/forum/anchors';
 import type { BoardSort } from '../lib/forum/board-sort';
 import { countReplies } from '../lib/forum/format';
@@ -167,7 +167,9 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
   // not a button, because the board hears a press on a link to one of its posts when it is already up (ForumBoard's
   // own click listener: a router move fires no `hashchange`) and reads the address when it opens from another page.
   const osHref = tier === 'small' ? '/forum' : shown !== null ? boardThreadHref(shown.id) : chosen !== null ? boardThreadHref(chosen) : '/forum';
-  const openInOs = useCallback(() => {
+  const openInOs = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    // A press that opens a new tab (Ctrl, Cmd, Shift, the middle button) leaves this page and the window as they are.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     setSiteHidden(false);
     leavingForOs = true;
     closeForumWindow();
