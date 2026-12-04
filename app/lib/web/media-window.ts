@@ -39,6 +39,18 @@ export function toggleMediaWindow(): void {
 export const MEDIA_WINDOW_PARAM = 'mediawin';
 export const MEDIA_WINDOW_HREF = `/media?${MEDIA_WINDOW_PARAM}=1`;
 
+/**
+ * The page's own part of an address (`?` dropped): without the window's word, so the MEDIA page never keeps `?mediawin=1`
+ * as the address plain /media takes back (WebStream, M14). Untouched when the word isn't there.
+ */
+export function pageAddress(search: string): string {
+  const bare = search.replace(/^\?/, '');
+  if (!mediaWindowRequested(bare)) return bare;
+  const rest = new URLSearchParams(bare);
+  rest.delete(MEDIA_WINDOW_PARAM);
+  return rest.toString();
+}
+
 export function mediaWindowRequested(search: string): boolean {
   return new URLSearchParams(search).get(MEDIA_WINDOW_PARAM) !== null;
 }

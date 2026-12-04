@@ -53,6 +53,11 @@ assert.equal(W.mediaWindowRequested('mediawin=1'), true);
 assert.equal(W.mediaWindowRequested('q=cats&mediawin=1'), true);
 assert.equal(W.mediaWindowRequested('watch=new&media=abc'), false, 'a stream room\'s ?media= does not open it');
 assert.equal(W.MEDIA_WINDOW_HREF, '/media?mediawin=1');
+// The page keeps its own part of the address only (M14), so plain /media never takes back `?mediawin=1` after OPEN IN OS.
+assert.equal(W.pageAddress('?mediawin=1'), '', 'the window\'s word alone: nothing kept');
+assert.equal(W.pageAddress('?q=cats&mediawin=1'), 'q=cats', 'the page\'s search kept, the window\'s word dropped');
+assert.equal(W.pageAddress('?q=a%20b&type=video'), 'q=a%20b&type=video', 'an address without it is kept as it was');
+assert.match(read('app/components/WebStream.tsx'), /pathname === '\/media' \? pageAddress\(window\.location\.search\)/, 'the MEDIA page keeps its address through pageAddress');
 assert.equal(W.mediaWindowState().open, false, 'shut on a first visit');
 W.toggleMediaWindow();
 assert.equal(W.mediaWindowState().open, true, 'the dock\'s key opens it');

@@ -91,6 +91,7 @@ import { useHiddenShort } from '../lib/web/use-hidden-short';
 import { useAuth } from './AuthProvider';
 import { useMediaView, viewLabel, viewListClass, type MediaView } from '../lib/web/media-view';
 import { forgetMedia, keepMedia, keptFor } from '../lib/web/media-keep';
+import { pageAddress } from '../lib/web/media-window';
 import WebViewKey from './WebViewKey';
 import { hiddenKeys, tasteFromHistory } from '../lib/recommender/engine';
 import { useHistoryRows } from '../lib/recommender/use-history';
@@ -466,7 +467,8 @@ export default function WebStream() {
   // asked: half a list is not "as it was"). The address and the scroll are read while the page is here.
   const latest = useRef<{ state: KeptMedia; asking: number; address: string; scroll: number } | null>(null);
   useEffect(() => {
-    const address = window.location.pathname === '/media' ? window.location.search.replace(/^\?/, '') : (latest.current?.address ?? '');
+    // The MEDIA window's `?mediawin=1` is not the page's: kept, plain /media would take it back after OPEN IN OS (R1202-12).
+    const address = window.location.pathname === '/media' ? pageAddress(window.location.search) : (latest.current?.address ?? '');
     latest.current = {
       state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown },
       asking: asking.length,
