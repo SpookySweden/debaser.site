@@ -389,8 +389,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   DOCK part (saved in `user_modules.choices.dock`, no database change). It replaced the corner shelf (`CornerShelf.tsx`
   deleted), the folded room key and the player's folded tile; the old `data-*` hooks ride on its tiles. No jump on load: drawn
   unseen until woken, its reserves written before the first paint (`dock/DockMount.tsx`). MEDIA/FORUM/ACCOUNT go to their pages
-  until their own windows (steps 4-6). Proof: drive-dock 29/29 (local mock), Temp/check-dock.cjs. Not seen by Luke yet beyond
-  the pictures. Next: step 2, pixel-block marks and the window keys.
+  until their own windows (steps 4-6). Proof: drive-dock 29/29 (local mock), Temp/check-dock.cjs. Step 2 is live (2026-12-04,
+  d33e7181; Luke: "Pixel-block marks, swappable", "Only when pointed at", "Tuck away (A)"): every window's keys are chunky
+  pixel-block tiles that rise out of its top edge when pointed at (`WindowKey.tsx`, `PixelMark.tsx`, marks in
+  `app/lib/ui/art/pixel-marks.ts`, swappable for Luke's drawings through slots); the dock's buttons wear pixel marks; on a
+  short screen (800 tall or less) the dock tucks into a thin strip and takes no room from the windows. Proof: drive-dock
+  (local mock), Temp/check-dock.cjs, read on debaser.site (data-pixel-mark, data-dock-key). Not seen by Luke yet beyond the
+  pictures. Next: step 3, pop-ups remember their size and place.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
