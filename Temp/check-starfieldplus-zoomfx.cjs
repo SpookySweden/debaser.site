@@ -3,7 +3,11 @@
  * is much cooler with a slighly rippling or bouncing affect and an eye adjusting affect", and 2026-12-02, to "how much should the
  * zoom bounce when you roll the wheel?": "Gentle (Recommended)"). Called from Temp/check-starfieldplus.cjs (5l) with its helpers.
  * Alone (`node Temp/check-starfieldplus-zoomfx.cjs`, the mutation proofs) it makes the same helpers from the same compiled copy
- * (the npx tsc line in Temp/check-starfieldplus-skyline.cjs's header).
+ * (R1204-13: alone it named no compile step, so `npm run checks` ran it on whatever Temp/starfieldplus-out held, and it read
+ * `starfieldplus/` at that folder's top where the compile puts it under `backdrops/`: "not compiled" on a clean copy).
+ *
+ * Compiled fresh on every run (the same line as Temp/check-starfieldplus-skyline.cjs):
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/starfieldplus/galaxy.ts app/lib/backdrops/starfieldplus/moments.ts app/lib/backdrops/starfieldplus/closeup.ts app/lib/backdrops/starfieldplus/atlas.ts app/lib/backdrops/starfieldplus/music.ts app/lib/backdrops/starfieldplus/photo.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const path = require('node:path');
 
@@ -406,8 +410,11 @@ module.exports = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) =
 if (require.main === module) {
   const assert = require('node:assert/strict');
   // Another compiled copy (Temp/prove-p4.cjs's broken ones): node Temp/check-starfieldplus-zoomfx.cjs <folder>.
-  const OUT = path.resolve(process.argv[2] ?? path.join(__dirname, 'starfieldplus-out'));
-  if (!require('node:fs').existsSync(path.join(OUT, 'starfieldplus/zoomfx.js'))) throw new Error('Temp/starfieldplus-out is not compiled: run the npx tsc line first');
+  // The compile (header) puts the backdrops under `backdrops/` (--rootDir app/lib); a folder given that holds them at its top
+  // (an older copy) is read as it is.
+  const given = path.resolve(process.argv[2] ?? path.join(__dirname, 'starfieldplus-out'));
+  const OUT = require('node:fs').existsSync(path.join(given, 'backdrops', 'starfieldplus/zoomfx.js')) ? path.join(given, 'backdrops') : given;
+  if (!require('node:fs').existsSync(path.join(OUT, 'starfieldplus/zoomfx.js'))) throw new Error(`${given} is not compiled: run the npx tsc line in this header first`);
   const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
   const U = require(path.join(OUT, 'starfieldplus/universe.js'));
   const K = require(path.join(OUT, 'knobs.js'));
