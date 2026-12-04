@@ -42,10 +42,18 @@ export function besidePanelRect(current: WindowRect, panelLeft: number, minW: nu
   return { x: Math.max(0, Math.round(panelLeft - GAP - w)), y: current.y, w, h: current.h };
 }
 
+function isRect(value: unknown): value is WindowRect {
+  if (typeof value !== 'object' || value === null) return false;
+  const rect = value as Record<string, unknown>;
+  return [rect.x, rect.y, rect.w, rect.h].every((n) => typeof n === 'number');
+}
+
+/** Where this last set each window down; a kept entry that is not a box is left out. */
 function readFits(): Record<string, WindowRect> {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(FIT_KEY) ?? '{}');
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, WindowRect>) : {};
+    if (typeof parsed !== 'object' || parsed === null) return {};
+    return Object.fromEntries(Object.entries(parsed).filter(([, rect]) => isRect(rect))) as Record<string, WindowRect>;
   } catch {
     return {};
   }
@@ -61,8 +69,10 @@ function keepFit(id: string, rect: WindowRect): void {
 
 /** Keeps the open window `id` beside the side panel until the reader moves it (see above). `spec` is the one it opens with. */
 export function useBesidePanel(id: string, spec: BesideSpec, open: boolean): void {
-  const { min, size, dock = 'top' } = spec;
+  const { min: { w: minW, h: minH }, size: { w: sizeW, h: sizeH }, dock = 'top' } = spec;
   useEffect(() => {
+    const min = { w: minW, h: minH };
+    const size = { w: sizeW, h: sizeH };
     if (!open) return;
     let frame = 0;
     const fit = () => {
@@ -91,5 +101,5 @@ export function useBesidePanel(id: string, spec: BesideSpec, open: boolean): voi
       window.cancelAnimationFrame(frame);
       stop();
     };
-  }, [id, open, min.w, min.h, size.w, size.h, dock]);
+  }, [id, open, minW, minH, sizeW, sizeH, dock]);
 }
