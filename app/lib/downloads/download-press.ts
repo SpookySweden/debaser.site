@@ -1,6 +1,8 @@
 import { AUTH_BACKEND } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { lineFor, settleLine, type DownloadAgain, type DownloadLine, type PressResult } from './download-log';
+import { playlistFile, plainList, zipAsk } from '../playlists/export';
+import { safeFileName } from '../web/download-plan';
+import { lineFor, settleLine, type DownloadAgain, type DownloadLine, type PlaylistAgain, type PressResult } from './download-log';
 import { logDownload, updateLine } from './download-log-store';
 
 /**
@@ -51,7 +53,51 @@ function handOver(ticket: string, name: string): void {
   link.remove();
 }
 
+export const ZIP_NOTHING = 'NONE OF THESE SONGS CAN BE FETCHED BY THE SERVER: THE PLAYLIST FILE NAMES THEM ALL.';
+
+/** A file made in this page, saved by the browser as any download is. */
+function saveText(text: string, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Long enough for the browser to have taken it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** A playlist's DOWNLOAD (build 7): its file made here at once, or its zip started on the server. */
+async function askPlaylist(playlist: PlaylistAgain, title: string, userId: string): Promise<PressResult> {
+  const origin = window.location.origin;
+  if (playlist.form === 'm3u8' || playlist.form === 'txt') {
+    const name = safeFileName(playlist.name, playlist.form);
+    if (playlist.form === 'm3u8') saveText(playlistFile(playlist.name, playlist.songs, origin), name, 'audio/x-mpegurl;charset=utf-8');
+    else saveText(plainList(playlist.name, playlist.songs, origin), name, 'text/plain;charset=utf-8');
+    return { state: 'sent', name };
+  }
+  const part = playlist.part ?? { from: 1, to: playlist.songs.length };
+  const asked = zipAsk(playlist.songs, part);
+  if (asked.songs.length === 0) return { state: 'refused', words: ZIP_NOTHING };
+  try {
+    const response = await fetch('/api/playlists/zip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await signIn(userId)) },
+      body: JSON.stringify({ name: title, total: playlist.songs.length, songs: asked.songs, missing: asked.missing }),
+    });
+    const answer = (await response.json().catch(() => null)) as { job?: unknown; error?: unknown } | null;
+    if (response.ok && typeof answer?.job === 'string') return { state: 'working', job: answer.job, words: 'STARTING', percent: null };
+    return { state: 'refused', words: typeof answer?.error === 'string' ? answer.error : COULD_NOT };
+  } catch {
+    return { state: 'refused', words: COULD_NOT };
+  }
+}
+
 async function ask(again: DownloadAgain, userId: string): Promise<PressResult> {
+  if (again.playlist) return askPlaylist(again.playlist, again.title, userId);
   try {
     const response = await fetch('/api/web/download', {
       method: 'POST',
@@ -115,10 +161,27 @@ const watching = new Map<string, Promise<PressOutcome>>();
 const listeners = new Map<string, Set<JobProgress>>();
 
 /**
- * Watches a working line's job to its end and settles the line (kept in this browser). A second caller for the same job
- * joins the first; `onStep` hears each step either way.
+ * A zip's last word as its page closes: stop (the server stops one no page asks about anyway, after 90 seconds). Sent
+ * with `keepalive`, so it outlives the page; the sign-in is read when the watch starts, as a closing page can't wait.
  */
-export function watchJob(line: Pick<DownloadLine, 'id' | 'job'>, userId: string, onStep?: JobProgress): Promise<PressOutcome> {
+function stopWhenLeaving(job: string, userId: string): () => void {
+  let headers: Record<string, string> | null = null;
+  void signIn(userId).then((read) => {
+    headers = read;
+  });
+  const leave = () => {
+    if (headers === null) return;
+    void fetch(`/api/playlists/zip?job=${encodeURIComponent(job)}`, { method: 'DELETE', headers, keepalive: true }).catch(() => undefined);
+  };
+  window.addEventListener('pagehide', leave);
+  return () => window.removeEventListener('pagehide', leave);
+}
+
+/**
+ * Watches a working line's job to its end and settles the line (kept in this browser). A second caller for the same job
+ * joins the first; `onStep` hears each step either way. `stopOnLeave`: a playlist zip, stopped when this page closes.
+ */
+export function watchJob(line: Pick<DownloadLine, 'id' | 'job'> & { stopOnLeave?: boolean }, userId: string, onStep?: JobProgress): Promise<PressOutcome> {
   const job = line.job ?? '';
   if (onStep) {
     const set = listeners.get(job) ?? new Set<JobProgress>();
@@ -128,10 +191,12 @@ export function watchJob(line: Pick<DownloadLine, 'id' | 'job'>, userId: string,
   const running = watching.get(job);
   if (running) return running;
   const done = (async () => {
+    const unhook = line.stopOnLeave ? stopWhenLeaving(job, userId) : () => undefined;
     const outcome = await follow(job, userId, (words, percent) => {
       for (const listener of listeners.get(job) ?? []) listener(words, percent);
       void updateLine(line.id, (now) => ({ ...now, words, percent }), false);
     });
+    unhook();
     watching.delete(job);
     listeners.delete(job);
     await updateLine(line.id, (now) => settleLine(now, outcome), true).catch(() => undefined);
@@ -149,5 +214,5 @@ export async function pressDownload(again: DownloadAgain, userId: string, replac
   await logDownload(line, replaces).catch(() => undefined);
   if (result.state !== 'working') return result;
   onStep?.(result.words, result.percent);
-  return watchJob(line, userId, onStep);
+  return watchJob({ ...line, stopOnLeave: again.playlist?.form === 'zip' }, userId, onStep);
 }

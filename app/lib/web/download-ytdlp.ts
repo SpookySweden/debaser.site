@@ -36,7 +36,7 @@ export function isJobChoice(choice: DownloadChoice): boolean {
 }
 
 /** The whole argument list. `outBase` is the job's own name in the folder (`<tmp>\<job id>`), with no extension. */
-export function ytdlpArgs(source: string, choice: DownloadChoice, outBase: string, ffmpeg: string, node: string = process.execPath): string[] {
+export function ytdlpArgs(source: string, choice: DownloadChoice, outBase: string, ffmpeg: string, node: string = process.execPath, maxFile: string = MAX_JOB_FILE): string[] {
   const asked = CHOICE_ARGS[choice];
   if (asked === undefined) throw new Error(`yt-dlp: no download as ${choice}`);
   return [
@@ -53,7 +53,7 @@ export function ytdlpArgs(source: string, choice: DownloadChoice, outBase: strin
     '--ffmpeg-location',
     ffmpeg,
     '--max-filesize',
-    MAX_JOB_FILE,
+    maxFile,
     ...asked,
     '-o',
     `${outBase}.%(ext)s`,
@@ -85,6 +85,8 @@ export function failureWords(errorLine: string): string {
 
 export const TIME_LIMIT_MS = 30 * 60_000;
 export const TIMED_OUT = 'IT TOOK TOO LONG (30 MINUTES): TRY AGAIN LATER.';
+/** A run stopped from outside (a playlist zip whose page went): the words are the stopper's. */
+export const STOPPED_RUN = 'STOPPED.';
 
 export type RunOutcome = { ok: true } | { ok: false; words: string; said: string };
 
@@ -103,23 +105,32 @@ export function runYtdlp(
   exe: string,
   args: readonly string[],
   onStep: (step: Exclude<JobStep, null>) => void,
-  options: { limitMs?: number; spawnImpl?: Spawn } = {},
+  options: { limitMs?: number; spawnImpl?: Spawn; signal?: AbortSignal } = {},
 ): Promise<RunOutcome> {
   return new Promise((resolve) => {
     const child = (options.spawnImpl ?? (spawn as unknown as Spawn))(exe, args, { windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     let lastError = '';
     let timedOut = false;
+    let stopped = false;
     let settled = false;
     const finish = (outcome: RunOutcome) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      options.signal?.removeEventListener('abort', stop);
       resolve(outcome);
     };
     const timer = setTimeout(() => {
       timedOut = true;
       stopTree(child);
     }, options.limitMs ?? TIME_LIMIT_MS);
+    // Stopped from outside: the whole tree goes at once (yt-dlp and the FFmpeg it started), not after the song.
+    function stop() {
+      stopped = true;
+      stopTree(child);
+    }
+    if (options.signal?.aborted) stop();
+    else options.signal?.addEventListener('abort', stop, { once: true });
     const read = (stream: NodeJS.ReadableStream | null) => {
       let carried = '';
       stream?.setEncoding('utf8');
@@ -137,7 +148,8 @@ export function runYtdlp(
     read(child.stderr);
     child.on('error', (error) => finish({ ok: false, words: failureWords(''), said: `yt-dlp did not start: ${error.message}` }));
     child.on('close', (code) => {
-      if (timedOut) finish({ ok: false, words: TIMED_OUT, said: 'yt-dlp stopped at the time limit' });
+      if (stopped) finish({ ok: false, words: STOPPED_RUN, said: 'yt-dlp stopped from outside' });
+      else if (timedOut) finish({ ok: false, words: TIMED_OUT, said: 'yt-dlp stopped at the time limit' });
       else if (code === 0) finish({ ok: true });
       else finish({ ok: false, words: failureWords(lastError), said: lastError || `yt-dlp ended with ${code}` });
     });

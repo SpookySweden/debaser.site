@@ -33,6 +33,10 @@
  *      says so with the paste way and stays at FROM; a Spotify link is sent to `/api/playlists/read` (answered here) as
  *      its parts only, with the reader's sign-in: the list's name, its songs in order, the partial note (kept through a
  *      reload), each song looked for with its artists and album.
+ *   l. build 7: [ DOWNLOAD ] on a shelf row saves the playlist file (.m3u8) and the text list, made in the page and read
+ *      back; [ ZIP OF THE SONGS ] sends the list's songs to `/api/playlists/zip` (answered here) signed in, the row says
+ *      ZIPPING SONG 1 OF 1, then the browser saves the zip; DOWNLOADS (Ctrl+J) lists all three; leaving the page while a
+ *      zip is going sends that zip's STOP (the real zip is proved by check-playlist-download and a real run).
  * Screenshots in Temp/browse/playlist-import/.
  */
 const assert = require('node:assert/strict');
@@ -466,6 +470,81 @@ async function run(browser) {
   assert.match((await w3.locator('[data-import-note]').textContent()) ?? '', /AT MOST 3 SONGS/, 'the note after a reload');
   pass('the partial note is kept with the draft through a reload');
   await linked.context.close();
+
+  // l. build 7: DOWNLOAD on a playlist: its file and text made in the page, a zip through the server (answered here).
+  const dl = await open(browser);
+  const p4 = dl.page;
+  const zipAsks = [];
+  const stops = [];
+  const ZIP_JOB = 'zipjobzipjobzipjobzipjobzipjob01';
+  const LEFT_JOB = 'zipjobzipjobzipjobzipjobzipjob02';
+  let polls = 0;
+  await dl.context.route('**/api/playlists/zip**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'DELETE') {
+      stops.push({ who: request.headers()['x-debaser-mock-user'] ?? null, job: new URL(request.url()).searchParams.get('job') });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"stopped":true}' });
+    }
+    zipAsks.push({ who: request.headers()['x-debaser-mock-user'] ?? null, body: JSON.parse(request.postData() ?? '{}') });
+    return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ job: zipAsks.length === 1 ? ZIP_JOB : LEFT_JOB }) });
+  });
+  await dl.context.route('**/api/web/download/jobs**', async (route) => {
+    const job = new URL(route.request().url()).searchParams.get('job');
+    if (job === ZIP_JOB) {
+      polls += 1;
+      if (polls < 3) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'working', words: 'ZIPPING SONG 1 OF 1', percent: 0 }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'ready', ticket: 'ticket-zip-1', name: 'LATE NIGHT.zip' }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'working', words: 'ZIPPING SONG 1 OF 1', percent: 0 }) });
+  });
+  await dl.context.route((url) => url.pathname === '/api/web/download' && url.searchParams.has('ticket'), (route) =>
+    route.fulfill({ status: 200, headers: { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="LATE NIGHT.zip"' }, body: Buffer.from('PK\u0005\u0006' + '\u0000'.repeat(18), 'binary') }),
+  );
+  await profile(p4);
+  const row = p4.locator('[data-profile-playlists]');
+  await row.locator('[data-playlist-download]').first().click();
+  await row.locator('[data-playlist-download-choices]').waitFor({ timeout: 10000 });
+  assert.deepEqual(await row.locator('[data-playlist-zip]').evaluateAll((keys) => keys.map((key) => key.textContent)), ['[ ZIP OF THE SONGS ]'], 'one zip key for a list under 50 songs');
+  const readSaved = async (press) => {
+    const [download] = await Promise.all([p4.waitForEvent('download', { timeout: 15000 }), press()]);
+    return { name: download.suggestedFilename(), text: require('node:fs').readFileSync(await download.path(), 'utf8') };
+  };
+  const m3u = await readSaved(() => row.locator('[data-playlist-file]').click());
+  assert.equal(m3u.name, 'LATE NIGHT.m3u8', 'the playlist file is named for the list');
+  assert.deepEqual(m3u.text.split('\n').filter(Boolean), ['#EXTM3U', '#PLAYLIST:LATE NIGHT', '#EXTINF:-1,Harbour Walk', `${BASE}/drive-audio/harbour-walk.mp3`], 'the .m3u8 names each song and its address');
+  const txt = await readSaved(() => row.locator('[data-playlist-text]').click());
+  assert.equal(txt.name, 'LATE NIGHT.txt', 'the text list is named for the list');
+  assert.deepEqual(txt.text.split('\n').filter(Boolean), ['LATE NIGHT', '1. Harbour Walk', `   ${BASE}/drive-audio/harbour-walk.mp3`], 'the text list is numbered, each with its address');
+  pass('build 7: [ DOWNLOAD ] on the owner\'s shelf saves the playlist file (.m3u8) and the text list, made in the page');
+  const zipSaved = p4.waitForEvent('download', { timeout: 20000 });
+  await row.locator('[data-playlist-zip]').click();
+  await p4.waitForFunction(() => /ZIPPING SONG 1 OF 1/.test(document.querySelector('[data-playlist-download-said]')?.textContent ?? ''), null, { timeout: 10000 });
+  const zipFile = await zipSaved;
+  assert.equal(zipFile.suggestedFilename(), 'LATE NIGHT.zip', 'the zip is handed to the browser under the list\'s name');
+  await p4.waitForFunction(() => /SENT TO YOUR BROWSER/.test(document.querySelector('[data-playlist-download-said]')?.textContent ?? ''), null, { timeout: 10000 });
+  assert.deepEqual(
+    zipAsks.map((ask) => [ask.who, ask.body]),
+    [[OWNER.id, { name: 'LATE NIGHT', total: 1, songs: [{ title: 'Harbour Walk', source: { kind: 'site', url: `${BASE}/drive-audio/harbour-walk.mp3` }, n: 1 }], missing: [] }]],
+    `the zip press carries the reader's sign-in and the list's songs, numbered (${JSON.stringify(zipAsks)})`,
+  );
+  pass('the zip: the press goes to /api/playlists/zip signed in; the row says ZIPPING SONG 1 OF 1, then the browser saves LATE NIGHT.zip and the row says SENT');
+  await p4.keyboard.press('Control+j');
+  const lines = p4.locator('[data-downloads-line]');
+  await lines.first().waitFor({ timeout: 10000 });
+  const said = await lines.evaluateAll((rows) => rows.map((each) => each.innerText.replace(/\s+/g, ' ')));
+  assert.ok(said.length >= 3 && /LATE NIGHT · ZIP/.test(said[0]) && /SENT TO YOUR BROWSER/.test(said[0]) && said.slice(1, 3).every((line) => /LATE NIGHT · PLAYLIST FILE/.test(line)), `DOWNLOADS lists the zip and both files, newest first (${JSON.stringify(said)})`);
+  await p4.screenshot({ path: join(SHOTS, 'playlist-download-1440.png') });
+  pass('DOWNLOADS (Ctrl+J) lists the zip and both playlist files, newest first');
+  // A zip still going when the page closes is stopped (keepalive DELETE), so SERVER doesn't fetch for nobody.
+  await p4.keyboard.press('Control+j');
+  await row.locator('[data-playlist-zip]').click();
+  await p4.waitForFunction(() => /ZIPPING SONG 1 OF 1/.test(document.querySelector('[data-playlist-download-said]')?.textContent ?? ''), null, { timeout: 10000 });
+  await sleep(500);
+  await p4.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  for (let i = 0; i < 20 && stops.length === 0; i += 1) await sleep(250);
+  assert.deepEqual(stops, [{ who: OWNER.id, job: LEFT_JOB }], `leaving the page stops the zip still going, signed in, and only that one (${JSON.stringify(stops)})`);
+  pass('leaving the page while a zip is going sends its STOP (signed in, that job only); a finished zip sends none');
+  await dl.context.close();
 
   // i. phone width.
   const phone = await open(browser, { width: 390, height: 844 });

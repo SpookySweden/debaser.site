@@ -7,8 +7,15 @@
  * its state) and to ask for the same file again (`again`, the same body the DOWNLOAD key sent).
  */
 
+import type { ExportSong } from '../playlists/export';
 import { CHOICE_WORDS, type DownloadChoice } from '../web/download-plan';
 import { PLATFORM_LABELS, type WebItem } from '../web/types';
+
+/**
+ * A playlist's DOWNLOAD (build 7): its playlist file (`m3u8`), the same as a plain list (`txt`), or a zip of a part of its
+ * songs, with the songs themselves, so FETCH AGAIN makes the same file again.
+ */
+export type PlaylistAgain = { name: string; form: 'm3u8' | 'txt' | 'zip'; songs: ExportSong[]; part?: { from: number; to: number } };
 
 export const DOWNLOAD_LOG_CAP = 500;
 /** The version the kept copy is stored under; a copy of another version reads as nothing. */
@@ -24,6 +31,8 @@ export type DownloadAgain = {
   title: string;
   choice: DownloadChoice;
   live?: boolean;
+  /** A playlist's download: then `platform`, `externalId`, `kind` and `choice` only fill the shape. */
+  playlist?: PlaylistAgain;
 };
 
 /** `working`: a download the server is making first (YouTube, Vimeo, Twitch: push 3), its job's words in `words`. */
@@ -80,8 +89,8 @@ export function lineFor(
   return {
     id,
     title: again.title.trim() === '' ? 'UNTITLED' : again.title.trim(),
-    from: fromWords(again.platform),
-    as: outcome.state === 'sent' ? asWords(outcome.name, again.choice) : asWords('', again.choice),
+    from: again.playlist ? again.playlist.name.toUpperCase() : fromWords(again.platform),
+    as: again.playlist ? (again.playlist.form === 'zip' ? 'ZIP' : 'PLAYLIST FILE') : outcome.state === 'sent' ? asWords(outcome.name, again.choice) : asWords('', again.choice),
     at: now.toISOString(),
     state: outcome.state,
     ...(outcome.state === 'refused' ? { words: outcome.words } : {}),
@@ -133,7 +142,8 @@ export function whenWords(iso: string, now: Date = new Date()): string {
   return sameDay ? `TODAY ${clock}` : `${two(at.getDate())}.${two(at.getMonth() + 1)} ${clock}`;
 }
 
-/** Where a line opens: the item's title searched on MEDIA (a MEDIA item has no address of its own). */
-export function openHref(line: Pick<DownloadLine, 'title'>): string {
+/** Where a line opens: the item's title searched on MEDIA (a MEDIA item has no address of its own); a playlist's, nowhere. */
+export function openHref(line: Pick<DownloadLine, 'title'> & { again?: Pick<DownloadAgain, 'playlist'> }): string | null {
+  if (line.again?.playlist) return null;
   return `/media?q=${encodeURIComponent(line.title)}`;
 }

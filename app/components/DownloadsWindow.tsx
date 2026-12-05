@@ -98,11 +98,14 @@ export function DownloadsList({ userId }: { userId: string }) {
   }, [account]);
   const lines = log.account === account ? log.lines : null;
   // A job the server was making when the page last closed is asked about again while its line shows (once per job).
-  const jobs = (lines ?? []).filter((line) => line.state === 'working' && line.job !== undefined).map((line) => `${line.id}|${line.job}`).join(',');
+  const jobs = (lines ?? [])
+    .filter((line) => line.state === 'working' && line.job !== undefined)
+    .map((line) => `${line.id}|${line.job}|${line.again.playlist?.form === 'zip' ? 'zip' : ''}`)
+    .join(',');
   useEffect(() => {
     for (const pair of jobs === '' ? [] : jobs.split(',')) {
-      const [id, job] = pair.split('|');
-      void watchJob({ id, job }, userId);
+      const [id, job, zip] = pair.split('|');
+      void watchJob({ id, job, stopOnLeave: zip === 'zip' }, userId);
     }
   }, [jobs, userId]);
 
@@ -158,9 +161,13 @@ export function DownloadLineRow({ line, userId }: { line: DownloadLine; userId: 
   return (
     <li className="rule-pixel flex items-center gap-2 py-1" data-downloads-line={line.id} data-downloads-state={line.state}>
       <span className="min-w-0 flex-1 px-1">
-        <Link href={openHref(line)} className="block truncate text-label font-bold text-ink hover:underline focus-visible:underline" data-downloads-open {...explain('Finds this on MEDIA, searched by its title.', 'To play it or see it where it lives.')}>
-          {line.title}
-        </Link>
+        {openHref(line) === null ? (
+          <span className="block truncate text-label font-bold text-ink">{line.title}</span>
+        ) : (
+          <Link href={openHref(line) ?? ''} className="block truncate text-label font-bold text-ink hover:underline focus-visible:underline" data-downloads-open {...explain('Finds this on MEDIA, searched by its title.', 'To play it or see it where it lives.')}>
+            {line.title}
+          </Link>
+        )}
         <span className="block truncate text-label text-ink">
           {line.from} · {line.as} · {whenWords(line.at)}
         </span>

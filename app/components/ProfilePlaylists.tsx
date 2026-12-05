@@ -8,6 +8,7 @@ import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
 import { useMusicLibrary } from './MusicLibraryProvider';
+import PlaylistDownload from './PlaylistDownload';
 import QueuePlaylists from './QueuePlaylists';
 
 /**
@@ -21,7 +22,8 @@ import QueuePlaylists from './QueuePlaylists';
  * - Anyone else sees only the owner's PUBLIC ones, read-only, and no shelf at all when there are none. The database's
  *   read rule is the lock; this only asks for the public ones.
  * The owner also has `[ IMPORT A PLAYLIST ]` (part 3: the IMPORT window), and `[ RE-PICK ]` on a playlist that was
- * imported, which opens it in the IMPORT window again. Downloading a playlist joins this shelf later (push 7).
+ * imported, which opens it in the IMPORT window again. Every signed-in reader has `[ DOWNLOAD ]` on each row it sees
+ * (build 7, `PlaylistDownload.tsx`): its playlist file, or a zip of its songs.
  */
 export default function ProfilePlaylists({ userId, owner }: { userId: string; owner: boolean }) {
   const { user } = useAuth();
@@ -92,9 +94,12 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
       >
         {isPublic ? '[ PUBLIC ]' : '[ PRIVATE ]'}
       </button>
+      {user === null ? null : <PlaylistDownload list={list} userId={user.id} />}
       </>
     );
   };
+  // A visitor signed in may download a public playlist too (downloads are for signed-in members: decision 1).
+  const visitorKeys = user === null ? undefined : (list: Playlist) => <PlaylistDownload list={list} userId={user.id} />;
 
   return (
     <section aria-labelledby="profile-playlists" className="mt-4" data-profile-playlists={owner ? 'owner' : 'visitor'}>
@@ -119,7 +124,7 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
           {problem}
         </p>
       )}
-      {owner ? <QueuePlaylists rowKeys={switchKey} /> : <QueuePlaylists lists={theirs ?? []} />}
+      {owner ? <QueuePlaylists rowKeys={switchKey} /> : <QueuePlaylists lists={theirs ?? []} rowKeys={visitorKeys} />}
     </section>
   );
 }

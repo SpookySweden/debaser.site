@@ -2,7 +2,8 @@ import { createReadStream, rm } from 'node:fs';
 import { downloadPlan, isFilePlatform, isToolPlatform, safeFileName, toolsRefusal, TOOL_PLATFORMS } from './download-plan';
 import { downloadMember, type MemberVerifier } from './download-member';
 import { downloadFetch, locateDownload, openDownload, publicOnly, type AddressLookup, type OpenedDownload } from './download-files';
-import { makeJobDesk, type JobDesk, type TakenJob } from './download-jobs';
+import { isZipRequest, makeJobDesk, type JobDesk, type TakenJob } from './download-jobs';
+import { runZip } from '../playlists/zip-job';
 import { makeTicketDesk, TICKET_MS } from './download-tickets';
 import { toolPaths, toolsReady, type ToolPaths } from './download-tools';
 import { jobSource, runYtdlp, ytdlpArgs } from './download-ytdlp';
@@ -74,14 +75,25 @@ function answered(body: unknown, status: number, extra: Record<string, string> =
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extra, ...NEVER_KEPT } });
 }
 
-/** The site's own job desk, made at the first job after the site starts (which empties the folder of anything old). */
-function jobsFor(deps: DownloadDeps, tools: ToolPaths): JobDesk {
+/**
+ * The site's own job desk, made at the first job after the site starts (which empties the folder of anything old). A
+ * playlist zip (build 7) runs on the same desk, so it counts in the same limits.
+ */
+export function jobsFor(deps: DownloadDeps, tools: ToolPaths): JobDesk {
   if (deps.jobs) return deps.jobs;
   shared.jobs ??= makeJobDesk({
     dir: tools.tmp,
-    run: ({ request, outBase }, report) => runYtdlp(tools.ytdlp, ytdlpArgs(request.source, request.choice, outBase, tools.ffmpeg), report),
+    run: ({ request, outBase }, report, signal) =>
+      isZipRequest(request)
+        ? runZip({ ask: request.zip, outBase }, report, signal, { tools, env: deps.env, fetch: deps.fetch, lookup: deps.lookup })
+        : runYtdlp(tools.ytdlp, ytdlpArgs(request.source, request.choice, outBase, tools.ffmpeg), report, { signal }),
   });
   return shared.jobs;
+}
+
+/** The site's job desk if a job has made it (the zip's STOP asks it). */
+export function currentJobs(deps: DownloadDeps = {}): JobDesk | null {
+  return deps.jobs ?? shared.jobs;
 }
 
 export async function pressDownload(request: Request, deps: DownloadDeps = {}): Promise<Response> {
@@ -203,7 +215,7 @@ export function fetchTicket(request: Request): Response {
   });
 }
 
-const JOB_TYPES: Readonly<Record<string, string>> = { mp4: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', m4a: 'audio/mp4', mp3: 'audio/mpeg', opus: 'audio/ogg', ogg: 'audio/ogg' };
+const JOB_TYPES: Readonly<Record<string, string>> = { mp4: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', m4a: 'audio/mp4', mp3: 'audio/mpeg', opus: 'audio/ogg', ogg: 'audio/ogg', zip: 'application/zip' };
 
 /**
  * A finished job's file as a download that deletes the file once its transfer ends, fails or is stopped. If its ticket

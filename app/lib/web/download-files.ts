@@ -119,6 +119,11 @@ function fromUrl(given: string, fallbackExtension: string, hosts: readonly strin
   return { source: { kind: 'url', url, hosts: [new URL(url).hostname.toLowerCase()], redirect: redirect ?? IA_FILE_SERVER, extension, type: typeOf(extension) } };
 }
 
+/** One MEDIA sound file's address (from `resolveWebAudio`) as a download, held to the hosts the bar's audio may come from. */
+export function audioFileSource(url: string): Located {
+  return fromUrl(url, 'mp3', AUDIO_FILE_HOSTS, IA_FILE_SERVER);
+}
+
 /**
  * A LibriVox book in several chapters, whole: the Archive item its chapters live in keeps one zip of them all
  * (`<item>_64kb_mp3.zip`), so the whole book is one download, never chapter 1 alone. No such zip: said plainly.
