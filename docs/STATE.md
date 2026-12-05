@@ -541,7 +541,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   AS ITEM SET. Files outside the repo in `I:\DEBASER\leaguebot-builds` (`scripts/leaguebot-builds.mjs fetch`, run by
   hand for now: 173 champions x 2 patches); latest.json moves to a patch only at 90% of champions, so a failed run
   leaves the last good patch showing. Unofficial source. Open for later: OTHER BUILDS (4.2 MB a champion), an OP.GG
-  fallback. Next: push 2 (WHAT CHANGED + PATCH NOTES).
+  fallback. Push 2 is live (2026-12-05, 91249ca6): every build card has WHAT CHANGED (folded, open by itself when the
+  champion or an item or rune of the build it shows changed): Riot's own change lines (old → new, ▲ BUFF / ▼ NERF /
+  ◆ CHANGED, a number read only from an item's text is always CHANGED), what Riot's files changed that the notes
+  didn't, and THE BUILD SHIFTED against last patch's build; PATCH NOTES at the foot of FIND A BUILD lists the patch by
+  champions, items, runes and other, a champion key opening that champion's build. Notes read from Riot's patch page
+  (www.leagueoflegends.com, structured lines only, with a link to Riot's page, never its prose) by
+  `scripts/leaguebot-builds.mjs` into `I:\DEBASER\leaguebot-builds\<patch>\notes.json`; `Temp/check-leaguebot-notes.cjs`,
+  `scripts/drive-leaguebot-builds.cjs`. Next: push 3 (dense tags, the daily task).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
