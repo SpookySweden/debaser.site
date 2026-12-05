@@ -409,7 +409,7 @@ export default function LeagueChampion({
                 {data ? (
                   <ItemCardRow label="ITEMS" items={summary.items.slice(0, 6).map((s) => ({ id: s.id, note: `IN ${s.games} OF ${summary.games} GAMES` }))} data={data} />
                 ) : (
-                  <ShareRow label="ITEMS" shares={summary.items.slice(0, 6)} games={summary.games} lookup={(i) => data?.items.get(i)} />
+                  <ShareRow label="ITEMS" shares={summary.items.slice(0, 6)} games={summary.games} lookup={() => undefined} />
                 )}
                 <ShareRow label="BOOTS" shares={summary.boots.slice(0, 2)} games={summary.games} lookup={(i) => data?.items.get(i)} />
                 <ShareRow label="KEYSTONE" shares={summary.keystones.slice(0, 2)} games={summary.games} lookup={(i) => data?.runes.get(i)} />
