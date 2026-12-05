@@ -172,6 +172,63 @@ patches after the quiet period. Settle the README's "still to confirm in game" l
 first, then the SERVER test server:** far terrain visible from a Bedrock client, not mirrored, frame rate noted per
 preset, a block change showing in the far view within the patch delay; and a Java client unaffected.
 
+*Steps C and D as built (2026-12-05; mod commits `9434d48`, `56212fe`, `0b0b0d1` on `master`):*
+- **Build:** Maven, three modules: `core` (plain Java 17, no dependencies), `plugin` (Paper 26.3, shades core) and
+  `extension` (Geyser 2.12.1 b1318). JDK 25 and Maven run from `I:\DEBASER\minecraft\build-tools`.
+  `tools/carrier-probe/core-tests.sh` runs core's Tests (23 pass). `build-and-run.sh` builds, refreshes the private test
+  copy (`I:\DEBASER\minecraft\testcopy`, local ports 25566/19133, offline) and runs `run.mjs` there, with two scripted
+  Bedrock clients (PrismarineJS bedrock-protocol, installed in `build-tools\bot`, outside every repo).
+- **Reuse card, as it turned out:** Querz NBT was not needed. Paper's async chunk loads (no generation) and snapshots
+  read saved chunks, and the 4 KB header of each region file says which chunks exist. Unvisited land comes from the
+  world generator's height and biome, read by reflection.
+- **C, `/bh bake [rx rz]`** (admin), one 4,096-block region:
+  - It reads every saved chunk. A column is walked down past plants, torches and snow layers to the first block that
+    says what the land is (`SurfaceRules`: water, forest, snow, sand, grass, stone or village).
+  - Unvisited land comes from the generator every 4 blocks; nothing is generated.
+  - It bakes the 1,365 tiles of levels 1-6 with `core/` and writes `packs/bh_<region>.zip`, `.tiles` and
+    `entities.txt`.
+  - It saves the land (`grids/<region>.grid.gz`) and draws top-down comparison maps (`previews/`).
+  - New region types reach Geyser only after a restart.
+  - **Measured on the test world:**
+    - 5.3 minutes per fresh region, almost all of it generator sampling on two low-priority threads
+    - 1,365 tiles in under 1 s
+    - the pack takes about 70 s and is 43.7 MB, of which normal maps (Vibrant Visuals) are about two-thirds
+  - Previews match the world from above.
+- **D, what Bedrock players see:**
+  - **Placement.** Each Bedrock player gets their own far view about 3 s after joining (`FarView`):
+    - tiles are picked by `Ladder` for the player's device preset (Floodgate's platform: phones and Switch LOW,
+      consoles MEDIUM, Windows HIGH);
+    - each model is shrunk and moved into the band at the edge of the player's render distance (`Placement`);
+    - carriers are invisible text displays, shown only to their own player, standing a few blocks under the eye. They
+      are re-placed every 24 blocks walked or 6 climbed.
+    - `/bh view low|medium|high|auto|off` changes your own view.
+  - **Live patches (risk 2).** Packs load only at login, so:
+    - block events mark tiles (`DirtyTiles`);
+    - after a quiet minute, the changed chunks are read again, the tiles over them re-baked, and the changed cells sent
+      as `bh:patch` carriers: 16 columns each, packed into int properties, with the same transform as their tile;
+    - changes are remembered on disk (`grids/<region>.changed`), so patches come back after a restart;
+    - stale regions are baked again from their saved land plus the changed chunks while nobody is online (checked
+      every 5 minutes), so the next login gets the land as it is now;
+    - `/bh changed [radius] [x z]` marks edits made by commands or WorldEdit, which send no block events.
+  - **Limit:** raised land and same-height changes show live. Lowered land (a pit, a felled forest) shows only after
+    that re-bake, at the next login.
+- **Proven, on the test copy with two scripted Bedrock clients:**
+  - Each got only its own 22 region-pack carriers.
+  - A 16 x 16 stone tower built 600 blocks away came back 63 s later as 5 `bh:patch` carriers. Their columns decode
+    to the tower's cells and height (19 cubes at level 2, 10 at level 3).
+  - Earlier probe (risk 1): carriers are swapped into the custom entity at scale 1 with the properties sent, and no
+    stand-in entity leaks.
+- **Live (15:28):**
+  - Plugin and extension installed. The four regions around spawn (rm1_0, r0_0, rm1_m1, r0_m1) are baked from the live
+    world; nobody had explored it yet, so it is almost all generator land.
+  - Each region took 6-13 minutes and the packs are 24-42 MB, so a Bedrock player's first join downloads about 135 MB.
+  - After a restart Geyser registered the 5 types. The server runs at below-normal priority, using 1.6 GB.
+- **Not yet proven:**
+  - how it looks in a real Bedrock client (not mirrored, the band, fog), frame rate per preset, and whether a phone
+    copes with 1,365 tile textures in one pack;
+  - a Java client in game. Carriers are hidden from everyone but their owner, and Java players get no far view, so a
+    Java client receives nothing; that is reasoned, not watched.
+
 **E. Consoles.** MCXboxBroadcast extension with Luke's bot account; BedrockConnect steps written for the page.
 **Proof:** the server shows as a joinable friend's world on a console or the Xbox app.
 

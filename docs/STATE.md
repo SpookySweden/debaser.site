@@ -31,6 +31,12 @@ working sessions' status notes.
     runner starts with the server): Java `dismissed-bam.tun.ply.gg`, Bedrock `dismissed-reimburse.tun.ply.gg` port
     19132. Bedrock works once Luke's token step is done (Waiting on Luke).
   - Luke's double-clicks: `C:\DEBASER-SETUP\MC-*.cmd`, explained in `MC-README.txt`.
+  - The mod (steps C and D, 2026-12-05; mod repo `master` at `0b0b0d1`): the BedrockHorizons plugin and its Geyser
+    extension are installed. The four regions around spawn (8 by 8 km in all) are baked into far-terrain packs. Bedrock players get their own far view
+    past render distance, and block changes show in it a minute after they stop (raised land only; lowered land at the
+    next login). Changed regions are baked again while nobody is on. Admin commands: `/bh status | bake | changed |
+    view`. Proven with scripted Bedrock clients on a private test copy; not yet seen in a real Bedrock client (Waiting
+    on Luke).
 - Also on SERVER: SSH (key only), Tailscale (`debaser-server`, nothing public), LibGen through a Proton WireGuard split
   tunnel plus the shadow proxy behind `/shadow`, SUNSHINE's screen engine (`G:\DEBASER-HOST\engine`).
 - The gaming PC (192.168.0.30, SSH alias `gaming-pc` from SERVER) is a SCREENS device and, since 2026-11-27, the heavy
@@ -759,6 +765,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
      log for "Registered with the external signaling service".
   2. Join from Java (`dismissed-bam.tun.ply.gg`) and from Bedrock (`dismissed-reimburse.tun.ply.gg`, port 19132). Op yourself through `MC-command.cmd`, then break a block and roll it back with
      `co rollback`.
+  3. Far terrain (steps C and D): join from Bedrock and look past render distance for the far land: hills, lakes and
+     coast in the real world's colours, east and west the right way round. Try `/bh view low`, `medium` and `high`,
+     noting the frame rate for each. The first join downloads four packs, about 135 MB in all.
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
   2026-11-27; `docs/sessions.md`, "Which machine does what"). On each: get Tailscale (tailscale.com/download on the laptop
   and PC, the app store on the phone), open it, sign in with the same account SERVER (`debaser-server`) uses; nothing else
