@@ -12,6 +12,12 @@
  *   3. IMPROVE: the records with a hairline between rows;
  *   4. both looks at 1366x768, nothing scrolls sideways; at 390 wide nothing scrolls sideways on the three tabs; no
  *      errors in the console.
+ * Push 6b, TIME and BUILD:
+ *   5. TIME: pinned at 10 and moved to 20, each change sits in its value's line with its arrow; ITEMS as item cards
+ *      saying in how many games; STATS' numbers in their family's ink (measured against the ink's own colour);
+ *   6. BUILD: two items added, each place edged in its family, an empty place a clear edge of the same width; the
+ *      planner panel's numbers in their inks; FIND AN ITEM's results edged; WORTH's amounts in their inks; TIME and
+ *      BUILD also at 390 with nothing scrolling sideways.
  *
  *   node scripts/drive-leaguebot-restyle.cjs --serve [--port 3397] [--shots]   (starts and stops its own mock dev server)
  *   node scripts/drive-leaguebot-restyle.cjs --base http://localhost:3397        (a server already running)
@@ -189,6 +195,59 @@ async function look(page, theme) {
   check(lined.length > 0 && lined.every(Boolean), `IMPROVE records: a hairline between all ${lined.length} rows`);
   if ((await page.locator('[data-records]').count()) > 0) await shot(page.locator('[data-records]'), `improve-records-${theme}-1366.png`);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `improve-${theme}-1366.png`), fullPage: true });
+
+  // Push 6b.
+  console.log('5. TIME');
+  await openTab(page, 'time', '[data-time-numbers]');
+  await page.locator('[data-time-stop="10"]').click();
+  await page.locator('[data-time-pin]').first().click();
+  await page.locator('[data-time-stop="20"]').click();
+  await page.waitForTimeout(300);
+  const timeChanges = await page.locator('[data-time-numbers] > div').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const change = cell.querySelector('[data-time-change]');
+      const big = change?.previousElementSibling?.getBoundingClientRect();
+      const small = change?.getBoundingClientRect();
+      return { text: change?.innerText.trim() ?? '', sameLine: big && small ? Math.abs(big.bottom - small.bottom) < 6 : false };
+    }),
+  );
+  check(timeChanges.length === 4 && timeChanges.every((c) => /SINCE 10$/.test(c.text) && c.sameLine) && /▲|▼/.test(timeChanges[1].text), `TIME: each change since 10 in its value's line, with its arrow: ${timeChanges.map((c) => c.text).join(' | ')}`);
+  await shot(page.locator('[data-time-numbers]'), `time-numbers-${theme}-1366.png`);
+  await openAll(page, 'time');
+  const timeCards = await page.locator('[data-time-items] [data-item-card]').evaluateAll((list) =>
+    list.map((card) => ({ note: card.querySelector('[data-item-note]')?.textContent.trim() ?? '', lines: card.querySelectorAll('[data-stat-line]').length, edge: getComputedStyle(card).borderLeftColor })),
+  );
+  const inkSet = new Set(Object.values(inks));
+  check(timeCards.length > 0 && timeCards.every((c) => /^IN \d+ OF \d+ GAMES/.test(c.note) && (c.lines === 0 || inkSet.has(c.edge))), `TIME ITEMS: ${timeCards.length} item cards, each saying in how many games, edged in its family`);
+  const timePanel = await page.locator('[data-time-stats] dd[data-panel-family]').evaluateAll((cells) => cells.map((c) => ({ family: c.dataset.panelFamily, colour: getComputedStyle(c).color })));
+  check(timePanel.length >= 8 && timePanel.every((c) => c.colour === inks[c.family]), `TIME STATS: ${timePanel.length} numbers in their family's ink`);
+  await shot(page.locator('[data-time-chunk="items"]'), `time-items-${theme}-1366.png`);
+  await shot(page.locator('[data-time-chunk="stats"]'), `time-stats-${theme}-1366.png`);
+  check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'TIME: no sideways scroll at 1366');
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, `time-${theme}-1366.png`), fullPage: true });
+
+  console.log('6. BUILD');
+  await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.build.draft.v1'));
+  await openTab(page, 'build', '[data-chunk="build:plan"]');
+  await openAll(page, 'build');
+  const emptyBefore = await page.locator('[data-build-slot="empty"]').first().evaluate((li) => ({ width: getComputedStyle(li).borderLeftWidth, colour: getComputedStyle(li).borderLeftColor }));
+  for (let i = 0; i < 2; i += 1) await page.locator('[data-build-add]').nth(i).click();
+  await page.waitForTimeout(300);
+  await settled(page);
+  const places = await page.locator('[data-build-slot="full"]').evaluateAll((list) => list.map((li) => ({ width: getComputedStyle(li).borderLeftWidth, colour: getComputedStyle(li).borderLeftColor })));
+  check(places.length === 2 && places.every((p) => inkSet.has(p.colour) && p.width === emptyBefore.width) && emptyBefore.colour === 'rgba(0, 0, 0, 0)', `PLANNER: each place wears its item's family edge, an empty one a clear edge of the same width (${emptyBefore.width})`);
+  const buildPanel = await page.locator('[data-build-panel] dd[data-panel-family]').evaluateAll((cells) => cells.map((c) => ({ family: c.dataset.panelFamily, colour: getComputedStyle(c).color })));
+  check(buildPanel.length >= 8 && buildPanel.every((c) => c.colour === inks[c.family]), `PLANNER panel: ${buildPanel.length} numbers in their family's ink`);
+  const resultEdges = await page.locator('[data-build-result]').evaluateAll((list) => list.map((li) => getComputedStyle(li).borderLeftColor));
+  check(resultEdges.length > 0 && resultEdges.every((c) => inkSet.has(c) || c === 'rgba(0, 0, 0, 0)'), `FIND AN ITEM: ${resultEdges.length} results edged in their family`);
+  await shot(page.locator('[data-chunk="build:plan"]'), `build-plan-${theme}-1366.png`);
+  await page.locator('[data-build-worth-key="0"]').click();
+  await page.waitForTimeout(300);
+  const worthInks = await page.locator('[data-build-worth-part] .font-strong').evaluateAll((list) => list.map((s) => getComputedStyle(s).color));
+  check(worthInks.length > 0 && worthInks.every((c) => inkSet.has(c)), `WORTH: ${worthInks.length} amounts in their family's ink`);
+  await shot(page.locator('[data-chunk="build:worth"]'), `build-worth-${theme}-1366.png`);
+  check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'BUILD: no sideways scroll at 1366');
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, `build-${theme}-1366.png`), fullPage: true });
 }
 
 async function drive() {
@@ -215,6 +274,8 @@ async function drive() {
     for (const [tab, ready] of [
       ['stats', '[data-leaguebot-stats]'],
       ['improve', '[data-leaguebot-improve]'],
+      ['time', '[data-time-numbers]'],
+      ['build', '[data-chunk="build:plan"]'],
     ]) {
       await openTab(page, tab, ready);
       const across = await page.evaluate(() => document.documentElement.scrollWidth);

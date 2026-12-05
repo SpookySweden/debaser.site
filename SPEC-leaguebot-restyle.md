@@ -46,6 +46,27 @@ The data never changes in these pushes: only how each tab's numbers, stat lines 
 - **Asked, not changed:** the DAMAGE SPLIT bar's fills are older colours (PHYSICAL orange, MAGIC brown) beside numbers
   in the family inks; a question for Luke (neutral fills, family fills, or as is).
 
+## As built, push 6b (TIME, BUILD; 2026-12-05)
+- **Shared:** `app/lib/leaguebot/display/panel-family.ts` puts each champion stat-panel row in its family (attack damage,
+  attack speed, crit, lethality, armour pen: ATTACK; ability power, mana, magic pen: MAGIC; health, armour, magic resist:
+  DEFENCE; move speed, ability haste: UTILITY). `LeagueItemCard` takes an optional quiet `note` line (additive).
+- **TIME · the big numbers:** pinned at a minute, each change sits in its value's own line with its arrow
+  (`+3,800 ▲ SINCE 10`). K / D has two changes and no arrow. The numbers stay whole: TIME sets them against the champion's
+  usual, where hundreds matter.
+- **TIME · ITEMS:** once Riot's data is in, the items held are item cards (cost, stat lines in their inks, a family edge)
+  with `IN 4 OF 5 GAMES` and `+ NEW` in the card's quiet line. Before it loads, the old row.
+- **TIME · STATS** and **BUILD · the planner's panel:** each number in its family's ink, its word beside it.
+- **TIME · TIMINGS:** a hairline between rows.
+- **BUILD · the planner's six places** and **FIND AN ITEM's results:** a thin edge in the item's main family. An empty
+  place has a clear edge of the same width, so adding an item moves nothing. The gold sits quiet beside the name.
+- **BUILD · SIDE BY SIDE:** hairlines, and A and B in the stat's ink; the change keeps its arrow and word.
+- **BUILD · WORTH:** hairlines, each amount in its family's ink.
+- **BUILD · SPIKES:** a hairline and the item's edge per row.
+- **Left on purpose:** FIND A BUILD (LEAGUEBOT 20's) and its place on BUILD are untouched; RUNE PAGES and ITEM SETS are
+  keys and names, with nothing to restyle.
+- **Proof:** `Temp/check-leaguebot-restyle-6b.cjs` (seen red first: 12 failed on the old look), the mock drive's steps 5
+  and 6 (inks measured against their own colours, the empty place's clear edge as wide as a full one, TIME and BUILD at
+  390), verify, checks:changed, contrast.
+
 ## Pushes still to come
-- 6b: TIME, BUILD.
 - 6c: LIVE and its champion panel.

@@ -27,6 +27,9 @@ import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { AllKey, Figures, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import LeagueItemCard from './LeagueItemCard';
+import { FAMILY_INK } from '../lib/leaguebot/display/families';
+import { panelFamily } from '../lib/leaguebot/display/panel-family';
 import LeagueRuneLayer, { type StepPress } from './LeagueRuneLayer';
 import StatLabel from './LeagueStat';
 import { RankPicker, useChampionMinutes, usualLine, useUsualRank } from './LeagueUsual';
@@ -294,6 +297,23 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
               </div>
 
               <ChunkBox id="items" title={`ITEMS (${moment.items.length})`} open={open.has('items')} onFlip={() => flip('items')}>
+                {data ? (
+                  <ul className="grid gap-1 p-2 sm:grid-cols-2" data-time-items>
+                    {moment.items.map((item) => (
+                      <LeagueItemCard
+                        key={item.id}
+                        id={item.id}
+                        data={data}
+                        note={
+                          <>
+                            IN {item.games} OF {moment.going} GAMES
+                            {fresh.has(item.id) ? <span className="font-strong text-ink"> · + NEW</span> : null}
+                          </>
+                        }
+                      />
+                    ))}
+                  </ul>
+                ) : (
                 <ul className="flex flex-wrap gap-3 p-2" data-time-items>
                   {moment.items.map((item) => (
                     <li key={item.id} className="flex items-center gap-1 text-label text-ink">
@@ -309,6 +329,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                     </li>
                   ))}
                 </ul>
+                )}
                 <p className="px-2 pb-1 text-label text-ink">
                   {moment.next ? `NEXT, USUALLY: ${name(moment.next.id).toUpperCase()} (${moment.next.games} OF ${moment.going} GAMES)` : 'NO FINISHED ITEM USUALLY COMES NEXT.'} · HELD IN AT LEAST HALF THE GAMES.
                   SELLING ISN&apos;T IN THE DATA: WHEN THE BAG IS FULL THE CHEAPEST ITEM COUNTS AS SOLD.
@@ -326,10 +347,10 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
 
               <ChunkBox id="timings" title={`TIMINGS (${finishes.length + (stops.level6 !== null ? 1 : 0) + (back !== null ? 1 : 0)})`} open={open.has('timings')} onFlip={() => flip('timings')}>
                 <ul className="space-y-1 p-2" data-time-timings>
-                  {back !== null ? <li className="text-label tabular-nums text-ink">FIRST BACK · {clock(back)} · MEDIAN</li> : null}
-                  {stops.level6 !== null ? <li className="text-label text-ink">LEVEL 6 · MINUTE {stops.level6}</li> : null}
+                  {back !== null ? <li className="rule-pixel text-label tabular-nums text-ink">FIRST BACK · {clock(back)} · MEDIAN</li> : null}
+                  {stops.level6 !== null ? <li className="rule-pixel text-label text-ink">LEVEL 6 · MINUTE {stops.level6}</li> : null}
                   {finishes.map((f) => (
-                    <li key={f.id} className="flex items-center gap-1 text-label tabular-nums text-ink">
+                    <li key={f.id} className="rule-pixel flex items-center gap-1 text-label tabular-nums text-ink">
                       <LeagueIcon src={data?.items.get(f.id)?.icon} name={name(f.id)} size="sm" decorative />
                       {name(f.id)} · {clock(f.medianSec)} · MEDIAN OF {f.games} GAMES
                     </li>
@@ -533,7 +554,16 @@ function VsTopPlayers({
   );
 }
 
-function BigNumbers({ moment, pinned, usual }: { moment: Moment; pinned: Moment | null; usual: UsualAt | null }) {
+/** The change's arrow, from its sign: up, down, or none for no change or a pair (K / D). */
+function arrow(change: string): string {
+  if (change.includes('/')) return '';
+  if (change.startsWith('+')) return ' ▲';
+  if (change.startsWith('-') || change.startsWith('−')) return ' ▼';
+  return '';
+}
+
+// Exported for the restyle check (Temp/check-leaguebot-restyle-6b.cjs); used only here.
+export function BigNumbers({ moment, pinned, usual }: { moment: Moment; pinned: Moment | null; usual: UsualAt | null }) {
   const cells: { label: string; me: string; them: string | null; usual: string; change: string | null; bar?: number; barWhy?: string }[] = [
     { label: 'LEVEL', me: tenth(moment.level.me), them: moment.level.them === null ? null : tenth(moment.level.them), usual: usual ? tenth(usual.level) : '-', change: pinned ? signed(moment.level.me - pinned.level.me, 1) : null },
     { label: 'GOLD', me: whole(moment.gold.me), them: moment.gold.them === null ? null : whole(moment.gold.them), usual: usual ? whole(usual.gold) : '-', change: pinned ? signed(moment.gold.me - pinned.gold.me) : null, bar: Math.round(moment.gold.me / 500), barWhy: 'ONE # PER 500 GOLD' },
@@ -547,16 +577,19 @@ function BigNumbers({ moment, pinned, usual }: { moment: Moment; pinned: Moment 
           <dt className="text-label text-ink">
             <StatLabel label={cell.label} />
           </dt>
-          <dd className="text-display tabular-nums text-ink">{cell.me}</dd>
+          <dd className="flex flex-wrap items-baseline gap-x-2 text-ink">
+            <span className="text-display tabular-nums">{cell.me}</span>
+            {cell.change !== null ? (
+              <span className="text-label font-strong tabular-nums" data-time-change>
+                {cell.change}
+                {arrow(cell.change)} SINCE {pinned?.minute}
+              </span>
+            ) : null}
+          </dd>
           <dd className="text-label tabular-nums text-ink">{cell.them !== null ? `LANE OPPONENT ${cell.them}` : cell.label === 'K / D' ? 'YOURS ONLY: ASSISTS AREN’T IN THE DATA' : 'NO LANE OPPONENT'}</dd>
           <dd className="text-label tabular-nums text-ink" data-time-usual-cell={cell.label}>
             CHAMPION&apos;S USUAL {cell.usual}
           </dd>
-          {cell.change !== null ? (
-            <dd className="text-label font-strong tabular-nums text-ink" data-time-change>
-              {cell.change} SINCE {pinned?.minute}
-            </dd>
-          ) : null}
           {cell.bar !== undefined ? (
             <dd className="overflow-hidden text-label text-ink" aria-hidden="true" {...explain(`A text bar: ${(cell.barWhy ?? '').toLowerCase()}.`)}>
               {'#'.repeat(Math.min(40, cell.bar))}
@@ -585,7 +618,8 @@ function ChunkBox({ id, title, open, onFlip, children }: { id: string; title: st
 
 type TimeRunes = { page: string | null; on: boolean; steps: Record<number, number> };
 
-function StatsChunk({
+// Exported for the restyle check; used only here.
+export function StatsChunk({
   moment,
   open,
   onFlip,
@@ -637,7 +671,7 @@ function StatsChunk({
                 <dt>
                   <StatLabel label={row.label}>{row.label.toUpperCase()}</StatLabel>
                 </dt>
-                <dd className="tabular-nums">
+                <dd className={`tabular-nums ${panelFamily(row.key) ? FAMILY_INK[panelFamily(row.key)!] : ''}`.trim()} data-panel-family={panelFamily(row.key) ?? undefined}>
                   {row.text}
                   {layer && runesMoved(row.key, layer.adds) ? '*' : ''}
                 </dd>

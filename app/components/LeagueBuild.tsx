@@ -61,6 +61,8 @@ import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
 import { AllKey, AREAS, Area, Chunk, useChunks } from './LeagueChunks';
 import LeagueFindBuild from './LeagueFindBuild';
+import { FAMILY_EDGE, FAMILY_INK, STAT_FAMILY, itemFamily } from '../lib/leaguebot/display/families';
+import { panelFamily } from '../lib/leaguebot/display/panel-family';
 import LeagueIcon from './LeagueIcon';
 import LeagueRuneLayer from './LeagueRuneLayer';
 import LeagueItemSets from './LeagueItemSets';
@@ -74,6 +76,16 @@ const SHOWN = 8;
 const START_LEVEL = BUILD_START_LEVEL;
 
 const thousands = (value: number) => Math.round(value).toLocaleString('en-GB');
+/** The restyle (SPEC-leaguebot-restyle.md, 6b): an item row's thin edge in its main family, a clear one of the same width without. */
+const itemEdge = (stats: Parameters<typeof itemFamily>[0] | undefined) => {
+  const family = stats ? itemFamily(stats) : null;
+  return `border-l-thick pl-1 ${family ? FAMILY_EDGE[family] : 'border-transparent'}`;
+};
+/** A stat-panel number's ink: its family's, or the window's. */
+const panelInk = (key: string) => {
+  const family = panelFamily(key);
+  return family ? FAMILY_INK[family] : '';
+};
 
 function laneOf(matches: MatchSummary[] | null, championId: number): Lane {
   const counts = new Map<Lane, number>();
@@ -499,7 +511,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                   return (
                     // The same pieces as a full place, unseen: the icon's square and the four keys, so the row is
                     // as tall, and wraps at the same width, as the item that will stand there.
-                    <li key={at} className="flex flex-wrap items-center gap-2 text-label text-ink" data-build-slot="empty">
+                    <li key={at} className="flex flex-wrap items-center gap-2 border-l-thick border-transparent pl-1 text-label text-ink" data-build-slot="empty">
                       <span className="tabular-nums">{at + 1}.</span>
                       <span className="invisible inline-block h-6 w-6 shrink-0" aria-hidden="true" />
                       <span className="min-w-32 flex-1 truncate">EMPTY</span>
@@ -512,11 +524,11 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                   );
                 }
                 return (
-                  <li key={at} className="flex flex-wrap items-center gap-2 text-label text-ink" data-build-slot="full" data-build-item={item}>
+                  <li key={at} className={`flex flex-wrap items-center gap-2 text-label text-ink ${itemEdge(data.items.get(item)?.stats)}`} data-build-slot="full" data-build-item={item}>
                     <span className="tabular-nums">{at + 1}.</span>
                     <LeagueIcon src={data.items.get(item)?.icon} name={itemName(item)} size="sm" decorative />
                     <span className="min-w-32 flex-1 truncate">
-                      {itemName(item).toUpperCase()} · {thousands(data.items.get(item)?.gold ?? 0)}
+                      {itemName(item).toUpperCase()} <span className="tabular-nums text-ink-quiet">· {thousands(data.items.get(item)?.gold ?? 0)}</span>
                     </span>
                     <button type="button" className={PLATE} onClick={() => move(at, -1)} disabled={at === 0} data-build-move={`${at}:-1`} {...explain(`Moves ${itemName(item)} one place earlier in the build.`, 'The order is the order you would buy them: SPIKES BY MINUTE follows it.')}>
                       [ ◄ EARLIER ]
@@ -611,11 +623,16 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
             </div>
             <ul className="space-y-1" data-build-results>
               {found.slice(0, shown).map(({ id: item, item: entry }) => (
-                <li key={item} className="flex flex-wrap items-center gap-2 text-label text-ink" data-build-result={item}>
+                <li key={item} className={`flex flex-wrap items-center gap-2 text-label text-ink ${itemEdge(entry.stats)}`} data-build-result={item}>
                   <LeagueIcon src={entry.icon} name={entry.name} size="sm" decorative />
                   <span className="min-w-0 flex-1">
-                    {entry.name.toUpperCase()} · {thousands(entry.gold)}
-                    {stat !== '' ? ` · ${entry.stats[stat] ?? 0}${STAT_NAMES[stat].unit} ${STAT_NAMES[stat].label.toUpperCase()}` : ''}
+                    {entry.name.toUpperCase()} <span className="tabular-nums text-ink-quiet">· {thousands(entry.gold)}</span>
+                    {stat !== '' ? (
+                      <>
+                        {' '}
+                        · <span className={`font-strong tabular-nums ${FAMILY_INK[STAT_FAMILY[stat]]}`}>{entry.stats[stat] ?? 0}{STAT_NAMES[stat].unit}</span> {STAT_NAMES[stat].label.toUpperCase()}
+                      </>
+                    ) : null}
                   </span>
                   <button type="button" className={PLATE} onClick={() => seeWorth(item)} {...explain(`Shows what ${entry.name}'s stats are worth in gold, in the WHAT AN ITEM IS WORTH section.`)}>
                     [ WORTH ]
@@ -644,7 +661,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                     <dt>
                       <StatLabel label={row.label} />
                     </dt>
-                    <dd className="tabular-nums">
+                    <dd className={`tabular-nums ${panelInk(row.key)}`.trim()} data-panel-family={panelFamily(row.key) ?? undefined}>
                       {row.text}
                       {counted && (RUNE_KEYS[row.key] ?? []).some((key) => (counted.layer.adds[key] ?? 0) !== 0) ? '*' : ''}
                     </dd>
@@ -796,7 +813,7 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
           {myCurve && finishes.length > 0 ? (
             <ol className="space-y-1" data-build-spikes>
               {finishes.map((f, at) => (
-                <li key={f.id} className="flex flex-wrap items-center gap-2 text-label tabular-nums text-ink" data-build-spike>
+                <li key={f.id} className={`rule-pixel flex flex-wrap items-center gap-2 text-label tabular-nums text-ink ${itemEdge(data.items.get(f.id)?.stats)}`} data-build-spike>
                   <span>{at + 1}.</span>
                   <LeagueIcon src={data.items.get(f.id)?.icon} name={itemName(f.id)} size="sm" decorative />
                   <span className="min-w-0 flex-1">{itemName(f.id).toUpperCase()}</span>
@@ -867,12 +884,12 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
                 </thead>
                 <tbody>
                   {diffs.map((d) => (
-                    <tr key={d.key} data-build-versus-row={d.key}>
+                    <tr key={d.key} className="rule-pixel" data-build-versus-row={d.key}>
                       <th scope="row" className="px-2 py-1 text-left font-normal">
                         <StatLabel label={d.label} />
                       </th>
-                      <td className="px-2 py-1 text-right tabular-nums">{d.a}</td>
-                      <td className="px-2 py-1 text-right tabular-nums">{d.b}</td>
+                      <td className={`px-2 py-1 text-right tabular-nums ${panelInk(d.key)}`.trim()}>{d.a}</td>
+                      <td className={`px-2 py-1 text-right tabular-nums ${panelInk(d.key)}`.trim()}>{d.b}</td>
                       <td className="px-2 py-1 tabular-nums">{d.change}</td>
                     </tr>
                   ))}
@@ -896,9 +913,13 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
             {worth.parts.length > 0 ? (
               <ul className="space-y-1">
                 {worth.parts.map((part) => (
-                  <li key={part.key} className="text-label tabular-nums text-ink" data-build-worth-part={part.key}>
-                    <StatLabel label={STAT_NAMES[part.key].label} /> {part.amount}
-                    {STAT_NAMES[part.key].unit}: {thousands(part.gold)} GOLD, PRICED FROM {itemName(part.itemId).toUpperCase()}
+                  <li key={part.key} className="rule-pixel text-label tabular-nums text-ink" data-build-worth-part={part.key}>
+                    <StatLabel label={STAT_NAMES[part.key].label} />{' '}
+                    <span className={`font-strong ${FAMILY_INK[STAT_FAMILY[part.key]]}`}>
+                      {part.amount}
+                      {STAT_NAMES[part.key].unit}
+                    </span>
+                    : {thousands(part.gold)} GOLD, PRICED FROM {itemName(part.itemId).toUpperCase()}
                   </li>
                 ))}
               </ul>

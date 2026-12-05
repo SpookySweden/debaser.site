@@ -23,6 +23,7 @@ export default function LeagueItemCard({
   wins,
   count,
   when,
+  note,
 }: {
   id: number;
   data: StaticData;
@@ -31,6 +32,8 @@ export default function LeagueItemCard({
   count?: number;
   /** The game clock it was bought at (`12:40`), for a game that was played (REVIEW). */
   when?: string;
+  /** One quiet line under the stat lines (TIME: how many of the games held it). */
+  note?: React.ReactNode;
 }) {
   const item = data.items.get(id);
   const name = item?.name ?? `ITEM ${id}`;
@@ -58,6 +61,11 @@ export default function LeagueItemCard({
             ))}
           </p>
         ) : null}
+        {note ? (
+          <p className="text-label tabular-nums text-ink-quiet" data-item-note>
+            {note}
+          </p>
+        ) : null}
         {games !== undefined && wins !== undefined ? (
           <p className="text-label tabular-nums text-ink-quiet" data-item-figures>
             <span title={`${full(games)} games`}>{compact(games)} GAMES</span> · {percent(wins, games)} WIN
@@ -65,5 +73,23 @@ export default function LeagueItemCard({
         ) : null}
       </div>
     </li>
+  );
+}
+
+/**
+ * A labelled row of item cards (SPEC-leaguebot-restyle.md, push 6c): LIVE's lane guide and the champion panel's THEIR
+ * BUILD. The label sits where the icon rows put theirs, so the rows above and below still line up.
+ */
+export function ItemCardRow({ label, items, data }: { label: string; items: { id: number; note?: string }[]; data: StaticData }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="rule-pixel flex gap-3 px-2 py-1.5" data-item-card-row={label}>
+      <span className="w-16 shrink-0 pt-1.5 text-label text-ink">{label}</span>
+      <ul className="grid min-w-0 flex-1 gap-1 sm:grid-cols-2">
+        {items.map((item, at) => (
+          <LeagueItemCard key={`${item.id}-${at}`} id={item.id} data={data} note={item.note} />
+        ))}
+      </ul>
+    </div>
   );
 }
