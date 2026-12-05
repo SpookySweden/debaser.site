@@ -1,6 +1,6 @@
 # SPEC: LEAGUEBOT BUILDS, a build searcher with every change noted, plain-word build questions, and a Deadlock-inspired LEAGUEBOT (card R1205-08; 2026-12-05)
 
-Status: **scouted, waiting on Luke's four answers** (under "Questions for Luke"; each has a default, so a builder can
+Status: **scouted, waiting on Luke's four answers; free models cut after his "fork" question (2026-12-05)** (under "Questions for Luke"; each has a default, so a builder can
 start on push 1 before they arrive). Written by the LEAGUEBOT BUILDS SCOUT, which built nothing, installed nothing and
 signed in to nothing. REUSE CARD: `I:\DEBASER\sessions\reuse-cards\R1205-08.md` (the builder commits it as
 `docs/catalogue/cards/R1205-08.md`). No database table: every new thing is a file on SERVER or a memory cache.
@@ -69,8 +69,8 @@ visitors' questions against those tags almost for free. **Confirmed, with four a
 5. **ASK** something and the answers appear as a short list of build cards, best first. Each shows **why it matched**:
    the tags it fit (`TANKY · AP · TOP · SPLIT PUSH`), and a quiet line saying how the question was understood:
    `READ AS: TANK, AP DAMAGE, TOP LANE, SPLIT PUSHING`. A wrong reading can be fixed by clicking a tag off. The list
-   below updates at once, with no model needed. Under the list: `ANSWERED BY: THE QUICK MATCHER` (or `A FREE MODEL`, or
-   `CLAUDE`), so Luke can see which rung did the work.
+   below updates at once, with no model needed. Under the list: `ANSWERED BY: THE QUICK MATCHER` (or `CLAUDE`, or
+   `SAVED ANSWER`), so Luke can see which rung did the work.
 6. **TAGS everywhere.** Every build card shows its tags as chips. Clicking one searches for it (`ALL BUILDS: ANTI-HEAL`).
 7. **PATCH NOTES section** at the foot of BUILDS: every change in this patch, all noted, Deadlock's line-per-change
    style, grouped CHAMPIONS / ITEMS / RUNES / NOT IN THE NOTES, each linking to its build card. A link to Riot's page.
@@ -135,13 +135,10 @@ is written once by Claude, read by a builder, and kept. New tags come only throu
 **Checks before anything is kept:** every tag is in the vocabulary; every build named is a real one; lines within
 lengths; no numbers in Claude's sentences (the page prints Riot's and U.GG's numbers, never a model's).
 
-**The free models in this pipeline** (they cost nothing; Claude stays the one that writes):
-- a second opinion on a sample of Claude's tags (the `ask` pool, Gemini first): a disagreement is listed for the builder,
-  not acted on;
-- extra paraphrases of the example questions (Groq), to widen what the quick matcher catches;
-- the test questions for the checks (below), so the matcher is measured on questions no Claude pass has seen.
-Only public game text goes to any model: champion kits, item names, Riot's patch notes. Nothing of Luke's, no visitor's
-question from the cache, no key.
+**No free models in this pipeline** (Luke's "fork" question; the comparison is in "Free models: where they help, and
+where they are a detour" below). Claude writes everything in one batch. The example questions and synonyms that widen
+the quick matcher come from that same batch, for pennies. Only public game text goes to Claude: champion kits, item
+names, Riot's patch notes. Nothing of Luke's, no visitor's question, no key.
 
 ## Cost of the bulk tagging (per patch; prices from the `claude-api` skill, cached 2026-11-03)
 Per million tokens: Haiku 5.5 $0.10 in / $0.50 out; Sonnet 5.5 $2 / $10; Opus 5.5 $4 / $20. The Batch API halves
@@ -166,26 +163,100 @@ Every question goes down a ladder. It stops at the first rung that is sure:
 |---|---|---|
 | 0. The answer cache | the question, normalised (lower case, spelling folded, words sorted), looked up in `asks.json` | free |
 | 1. The quick matcher | MiniSearch over every build's tags, synonyms, nicknames and example questions, plus champion, role and item names found by exact match. It is "sure" when the top score is high and well clear of the next. | free, on SERVER, milliseconds |
-| 2. A free model | Groq first (fast), then Cloudflare Workers AI. Told the vocabulary and the champion list; answers only JSON with names from them. | free (needs their keys in the site: question 3) |
-| 3. Claude Haiku 5.5 | the same job, on the business key: the vocabulary is the cached shared words, the question is the only new text, low effort, short answer | about $0.0002 a question |
-| — | if every rung refuses or is held | rung 1's best guess, saying `A QUICK GUESS: THE CLEVER MATCHER IS RESTING` |
+| 2. Claude Haiku 5.5 | turns the question into tags, on the business key. The vocabulary (about 2,500 tokens, no synonyms) is the cached shared words; the question is the only new text. Low effort, an answer of about 60 tokens. | about $0.0003 a question (worked below) |
+| — | Claude held (ceiling reached, or Anthropic down) | rung 1's best guess, saying `A QUICK GUESS: THE CLEVER MATCHER IS RESTING` |
+
+No free model answers visitors (see the comparison below: slower, often unavailable, one not allowed for European
+visitors, one that may keep visitors' words).
+
+**Rung 2's price, worked out** (Haiku 5.5: $0.10 in, $0.50 out per million tokens; cached reads a tenth). Thinking is
+off for this job (allowed on Haiku 5.5 at low effort), and the answer is a fixed JSON shape.
+- With the cache warm: 2,500 cached tokens ≈ $0.00003, plus about 100 new tokens ≈ $0.00001, plus about 60 written
+  ≈ $0.00003. That is about **$0.0001**.
+- With the cache cold (the first question after five quiet minutes): the cache write adds about $0.0003.
+- Call it $0.0003 a question at the worst. $1 a day is then at least 3,000 Claude-answered questions.
+- Time: not measured yet (expected 1-3 seconds for an answer this short). Push 5 measures it on SERVER and writes the
+  real figure here.
 
 Whatever rung answers, its tags are checked against the vocabulary (anything else dropped), saved in the cache, and the
 search runs locally on them. The answer is always real builds from `index.json`.
 
 **Hard caps (defaults; question 2 sets the money one):**
-- **Business key, visitors' questions:** a daily ceiling of **$1** (about 5,000 Claude-answered questions), and a monthly
+- **Business key, visitors' questions:** a daily ceiling of **$1** (at least 3,000 Claude-answered questions), and a monthly
   hard stop of $20. Before each call the worst case is added to today's spend (as `tagging.ts` does). Past the ceiling
   Claude isn't called until midnight. Kept in `spend.json`, never in the database. The bulk tagging has its own per-run
   cap, above.
 - **Per visitor:** 20 questions an hour and 60 a day, signed in or not, counted in memory by a hashed address with a
   daily salt (nothing stored; `createKeeper`). Over the limit: `THAT'S A LOT OF QUESTIONS: PICK A CHAMPION, OR TRY
   AGAIN IN 20 MINUTES`. Clicking tags and pickers is never limited (it never reaches a model).
-- **Site-wide:** model calls (rungs 2 and 3 together) at most 300 an hour (`createCeiling`).
+- **Site-wide:** Claude calls at most 300 an hour (`createCeiling`).
 - **The question itself:** 200 characters at most, plain text, one at a time per visitor. It goes to a model only as
   data inside a fixed frame, and only tags come back.
 - **Cached answers are free** and are served even when every limit is reached.
 - A daily line in the existing ledger (`npm run ask -- ledger`): questions by rung, cache hits, dollars.
+
+## Free models: where they help, and where they are a detour
+Luke, 2026-12-05 (through the coordinator): "okay make sure its efficient, using free models may just be a fork in the
+process. look into it". **The answer: he is right for this feature. Free models are cut from both paths.** The numbers:
+
+**What the free models actually did on this machine** (`I:\DEBASER\free-models\ledger.jsonl`, 5,090 lines,
+2026-11-30 to 2026-12-05, worked out by the scout on 2026-12-05; seconds are for answers that came back):
+
+| Route | Answered / asked | Typical wait (half were faster) | Slow wait (9 in 10 faster) | Why it failed |
+|---|---|---|---|---|
+| Gaming PC's own model | 3,097 / 3,193 (97%) | 10.0 s (short jobs 5.2 s) | 22.9 s | the PC is off, busy or in a game; **out now: its card fan failed** |
+| Groq | 121 / 337 (36%) | 1.2 s | 1.9 s | 201 of 216 failures: its free day (1,000 requests, 200,000 tokens) was already half used, the half kept for sessions |
+| Gemini (free key) | 91 / 110 (83%) | 13.8 s (short jobs 1.2 s) | 34.8 s | timeouts, unreachable, bad answers |
+| OpenRouter `:free` | 776 / 889 (87%) | 13.0 s (short jobs 8.0 s) | 26.5 s | rate limits (66), empty answers (38) |
+| No free model free at all | 0 / 411 | — | — | 363 times nothing was available |
+
+**What the free tiers allow** (official pages read 2026-12-05 by a research agent; the deciding words quoted):
+
+| Service | May it answer public visitors? | Its free day | Visitors' words |
+|---|---|---|---|
+| Gemini free tier | **No for Europe**: "You may use only Paid Services when making API Clients available to users" in the EEA, Switzerland or UK (Gemini API terms) | not published on the page | used to improve Google's products, may be read by people |
+| Groq | yes (its services agreement allows end users) | 1,000 requests and 200,000 tokens for the gpt-oss models, already shared with Luke's sessions | not used for training |
+| Cloudflare Workers AI | yes (no limit on end users found) | 10,000 Neurons: about 990 short questions on a small model; our own ceiling is 8,000 | not covered on the pages read |
+| OpenRouter `:free` | yes | 1,000 requests (this account), 20 a minute | "Some Models may store or train on your Inputs" |
+| Anthropic (business key) | yes, the commercial terms allow it | paid, no daily cap of its own | not used for training under the commercial terms |
+
+**The question path, compared** (a visitor is waiting):
+
+| | (a) No model: the quick matcher | (b) Claude Haiku 5.5 when (a) isn't sure | (c) Free models when (a) isn't sure |
+|---|---|---|---|
+| Wait | milliseconds | 1-3 s expected (to be measured in push 5) | Groq 1.2 s when it has allowance left (36% of the time); otherwise 8-14 s; nothing at all 411 times in 5 days |
+| Cost | free | about $0.0003 at worst; 300 a day ≈ $0.09 | free |
+| Same answer every time | yes | yes (fixed list, fixed shape, low effort) | no: the model behind a route changes with whatever is free |
+| Allowed for European visitors | yes | yes | Gemini no; OpenRouter may keep the words; Groq and Cloudflare yes |
+| Extra parts to build and keep | the matcher | one call, the spend file | site keys, a second ladder, holds and benches, sharing the free day with sessions |
+| Catches | questions near the tags, synonyms, nicknames and example questions | anything else in plain words | the same as (b), less reliably |
+
+**Recommended: (a) first, then (b). No (c).** The bulk pass gives (a) its best chance: tags, slang lists, nicknames and
+about ten example questions per build. So most questions should never reach (b), though that share is a guess until push
+4's test questions measure it. (b) is cheap enough that a free model saves at most cents a day. In exchange it would add
+a slower, less reliable, partly forbidden route that also eats the allowance Luke's sessions use.
+A small **embedding index** (sentence meanings as numbers, so "beefy" can find "tank") would strengthen (a). It is
+built when the tags are written and asked on SERVER with no outside call. It stays push 7, built only if push 4 shows
+the matcher sending more than a third of questions to Claude. It needs one new library and a 25 MB model file on SERVER.
+Cloudflare's embeddings would also fit inside the free allowance (about 54,000 short questions a day), but they put an
+outside call back into the wait.
+
+**The bulk tagging, compared** (nobody waits; quality and sameness matter):
+
+| | Batch API + prompt caching (Claude only) | Free models write a first pass, Claude checks it |
+|---|---|---|
+| Cost a patch | about $2.50 (Sonnet 5.5) | free pass, then Claude still reads every kit and every draft to check it, and writes the corrections: about $1.20 stays, so it saves about $1.30 a patch |
+| Time | one batch, usually back within hours; the script collects it next run | 200 requests at 8-14 s each over a 1,000-a-day allowance shared with sessions, then the Claude batch anyway |
+| Same tags every patch | yes: one model, one fixed prompt, so standing tags stay put and cached questions stay right | no: a different free model each run would drift the tags, which breaks "standing" tags and the answer cache |
+| Extra parts | none beyond the advice script's pattern | a merge step, disagreement handling, two failure paths |
+
+**Recommended: the Batch API alone.** Saving about $1.30 a patch (under $3 a month) isn't worth tags that wander
+between patches, or the extra machinery.
+
+**Where a free model may still help:** only as builder tooling, once, outside the pipeline. To test the matcher fairly,
+its 60 test questions should come from a different writer than the one that wrote the example questions. Gemini or
+OpenRouter can draft them at build time (public game words only), and the builder reads every one. If none is
+available, the builder writes them. Nothing at run time depends on a free model.
 
 ## The notes, "all noted"
 Three kinds, each labelled with where it came from:
@@ -255,11 +326,11 @@ card is finished** (its lane edits the same tab files; two writers never touch t
 3. **Standing tags.** The vocabulary (one Claude pass, read by the builder), the per-patch batch (`submit` / `collect`),
    tags on the cards, click-a-tag search, the plain sentence in WHAT CHANGED, and the daily scheduled task on SERVER
    (made only after a line to the coordinator).
-4. **ASK, the free rungs.** The question box with the cache and the quick matcher (MiniSearch: the one new dependency,
+4. **ASK, no model.** The question box with the cache and the quick matcher (MiniSearch: the one new dependency,
    with a line to the coordinator first), the "read as" line with removable tags, the per-visitor and site-wide limits.
    It already answers most questions.
-5. **ASK, the model rungs.** Free models (if question 3 says yes) and Claude Haiku last; the spend file, the ceiling and
-   the monthly stop; `ANSWERED BY`; the ledger line.
+5. **ASK, Claude for the rest.** Claude Haiku as rung 2; the spend file, the ceiling and the monthly stop;
+   `ANSWERED BY`; the ledger line; Haiku's real wait measured and written into this SPEC.
 6. **The restyle, in three pushes, after LEAGUEBOT 20:** (a) STATS, REVIEW, IMPROVE; (b) TIME, BUILD; (c) LIVE and its
    champion panel.
 7. **Only if measured worth it:** embeddings for rung 1 (`@huggingface/transformers` on SERVER, or Cloudflare's
@@ -280,11 +351,12 @@ proved on a local dev server with the mock data. On the live site, only that it 
 3. `--dry` shows the plan and price. One real batch for three champions (cents) is checked against the shape. Then the
    whole patch, with Luke told the figure first. A bad answer gets refused (a made-up tag, a number in a sentence, a
    missing build), seen in a check with stand-in answers.
-4. A set of 60 test questions written by the free models. None is a Claude example question. Each has the builds a
+4. A set of 60 test questions from a different writer than the example questions (a free model drafts them once at
+   build time and the builder reads each, or the builder writes them). None is a Claude example question. Each has the builds a
    person would expect. The matcher must put an expected build in its top 3 for at least 40 of them. The real figure
    is reported either way. Limits: the 21st question in an hour is refused, a tag click never is. The cache answers the
    same question twice with no second search.
-5. With stand-in models (no money): the ladder order, a held free model falling through to Claude, the ceiling reached
+5. With stand-in models (no money): the ladder order, the matcher unsure falling through to Claude, the ceiling reached
    (Claude not called, the quick guess said), the monthly stop, a question trying to give orders (only vocabulary tags
    come back, anything else dropped). One real Claude question on SERVER, its cost read from the ledger.
 6. Each restyle push: the render check per tab, `npm run contrast` in both themes and every constitution, capture +
@@ -295,12 +367,14 @@ proved on a local dev server with the mock data. On the live site, only that it 
    on playstyle at a small price. (b) Opus 5.5, about $5 a patch: the best judgement. (c) Haiku 5.5, about $0.15 a
    patch: cheapest, tags will be plainer.
 2. **Daily ceiling on the business key for visitors' questions?** (a) **$1 a day, $20 a month stop (Recommended)**:
-   about 5,000 Claude-answered questions a day, more than the site will see. (b) $0.50 a day, $10 a month. (c) $3 a day,
+   at least 3,000 Claude-answered questions a day, more than the site will see. (b) $0.50 a day, $10 a month. (c) $3 a day,
    $50 a month.
-3. **Should the free models answer visitors live?** (a) **Yes: add the Groq and Cloudflare keys to the site's own
-   settings (Recommended)**. You'd paste them into `G:\DEBASER-HOST\site-keys-paste.txt` and double-click as before.
-   Claude is then asked less, and they share the free daily allowance with your sessions. (b) No: the site uses the
-   quick matcher and Claude only; the free models help only in the per-patch run.
+3. **Free models in LEAGUEBOT BUILDS?** (Your "may just be a fork": the numbers are under "Free models: where they
+   help, and where they are a detour".) (a) **Cut them: the quick matcher, then Claude Haiku; one Claude batch per
+   patch (Recommended)**: answers in milliseconds or a few seconds, the same every time, about $5 a month in all.
+   (b) Add Groq and Cloudflare as a live rung before Claude: saves cents a day, but adds keys in the site and a slower,
+   less reliable route that shares your sessions' free allowance. (c) Free models write a first pass of the tags:
+   saves about $1.30 a patch, but the tags drift between patches.
 4. **Where does BUILDS sit?** (a) **A new BUILDS tab, first in LEAGUEBOT's row (Recommended)**: visitors land on the one
    tab that needs no Riot name. (b) A new tab after BUILD. (c) Inside the BUILD tab, as a "find a build" section above the
    planner.
@@ -326,8 +400,7 @@ proved on a local dev server with the mock data. On the live site, only that it 
   as normalised question words in the answer cache (no name, no address).
   **Risk:** that cache could keep an offensive question's words. Defaults: only questions that matched at least one
   real tag are cached, and the cache is never shown to anyone.
-- **Free-model allowance:** if question 3 is yes, visitors and Luke's sessions share Groq's and Cloudflare's free daily
-  allowance. When it runs out, Claude or the quick matcher answers instead: questions never fail.
+- **Anthropic down or the ceiling reached:** the quick matcher answers alone and says so. Questions never fail outright.
 - **Tags can be wrong:** a model's judgement of "tanky" or "easy" is an opinion. Each build card shows the real numbers
   next to the tags. A tag Luke thinks wrong can be overruled in a small hand-kept file (`overrides.json`) that every
   patch keeps.
@@ -348,6 +421,5 @@ New: `app/lib/leaguebot/builds/` (`patch-names.ts`, `ugg-overview.ts`, `thin.ts`
 `scripts/leaguebot-builds.mjs` (+ `scripts/leaguebot-builds/prompt.mjs`), `app/lib/leaguebot/fixtures/builds/`,
 `Temp/check-leaguebot-builds.cjs`, `Temp/check-leaguebot-ask.cjs`.
 Changed: `app/components/LeagueBot.tsx` (the tab), `app/lib/leaguebot/client.ts` + `fixtures/mock-answers.ts`,
-`app/lib/ui/themes.ts` and the theme CSS (the four family tokens), `scripts/host/merge-pasted-keys.cjs` (only if question
-3 is yes), `package.json` (`minisearch`, push 4), and in push 6 the existing League tab components.
+`app/lib/ui/themes.ts` and the theme CSS (the four family tokens), `package.json` (`minisearch`, push 4), and in push 6 the existing League tab components.
 Next.js: read `node_modules/next/dist/docs/` on route handlers before writing the two routes (AGENTS.md).
