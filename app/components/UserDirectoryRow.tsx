@@ -8,6 +8,7 @@ import { presenceLine } from '../lib/profile/presence';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import CharacterPortrait from './CharacterPortrait';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import { usePresence } from './PresenceProvider';
 import ProfileLink from './ProfileLink';
@@ -191,6 +192,8 @@ export default function UserDirectoryRow({
         <ProfileLink author={author} className="glow-link">
           <ProfileName author={author} lamp={false} />
         </ProfileLink>
+        {/* Their character's still portrait (SPEC-character-everywhere.md): the full USERS rows, not the side panel's. */}
+        <CharacterPortrait author={author} />
         <WatchKey userId={row.account.id} />
         {row.admin ? (
           <span className="border border-ink-plate bg-ena px-1 text-ink-bar">[ ADMIN ]</span>

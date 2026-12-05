@@ -8,6 +8,7 @@ import { type Mentionable } from '../lib/forum/mentions';
 import { displayTags } from '../lib/forum/tags';
 import type { ForumAuthor, ForumComment, ForumTrack } from '../lib/forum/types';
 import AddToLetterKey from './AddToLetterKey';
+import CharacterPortrait from './CharacterPortrait';
 import CommentComposer from './CommentComposer';
 import ReplyGate from './ReplyGate';
 import { CommentModeration } from './ForumModerationControls';
@@ -145,6 +146,7 @@ export default function CommentNodeCard({
             <ProfileLink author={comment.author}>
               <ProfileName author={comment.author}>{authorTag(comment.author)}</ProfileName>
             </ProfileLink>
+            <CharacterPortrait author={comment.author} />
             {matched ? (
               <span className="border border-ink-plate bg-sun-pale px-1 text-label font-bold text-ink">
                 FILTER MATCH

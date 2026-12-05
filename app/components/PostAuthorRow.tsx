@@ -7,6 +7,7 @@ import { tagColour } from '../lib/forum/tag-vocabulary';
 import { countryName } from '../lib/profile/countries';
 import type { GivenTag } from '../lib/profile/types';
 import { REVEAL_CONTENTS, REVEAL_SLOT } from '../lib/ui/controls';
+import CharacterPortrait from './CharacterPortrait';
 import CountryFlag from './CountryFlag';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileAvatar from './ProfileAvatar';
@@ -125,6 +126,9 @@ export default function PostAuthorRow({
           {label}
         </ProfileName>
       </ProfileLink>
+
+      {/* Their character's still portrait, beside the name (SPEC-character-everywhere.md); the item's own posts have none. */}
+      {picture === undefined ? <CharacterPortrait author={author} /> : null}
 
       {/* The country, drawn and named. Both, because the flag alone asks a reader to know 249
           drawings by sight, and the name alone was what the place line already was. */}

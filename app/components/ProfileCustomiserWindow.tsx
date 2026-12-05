@@ -111,6 +111,8 @@ type ProfileCustomiserWindowProps = {
   userId: string;
   /** Called when the window is closed (ESC, the title bar, or a click behind it). */
   onClose: () => void;
+  /** The tab it opens on (MAKE YOURS beside your name opens the workbench); one the layout doesn't offer falls back. */
+  startTab?: TabKey;
 };
 
 /**
@@ -121,7 +123,7 @@ type ProfileCustomiserWindowProps = {
  * Nothing here writes to the board: it only styles the profile page visitors
  * reach from a username or a picture.
  */
-export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCustomiserWindowProps) {
+export default function ProfileCustomiserWindow({ userId, onClose, startTab }: ProfileCustomiserWindowProps) {
   const { profile, repository, refresh } = usePublicProfile(userId);
   const auth = useAuth();
   const router = useRouter();
@@ -132,7 +134,9 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
   const shownTabs = onPhone ? TABS.filter((entry) => entry.key !== 'character' && entry.key !== 'look') : TABS;
   const profileHref = `/profile/${encodeURIComponent(userId)}`;
 
-  const [tab, setTab] = useState<TabKey>('profile');
+  const [tab, setTab] = useState<TabKey>(() =>
+    startTab !== undefined && shownTabs.some((entry) => entry.key === startTab) ? startTab : 'profile',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
