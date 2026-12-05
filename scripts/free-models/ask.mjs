@@ -6,6 +6,8 @@
  *   some-command | npm run ask -- summarise --stdin
  *   npm run ask -- status      who can answer now
  *   npm run ask -- ledger      what has been asked, and roughly what it saved
+ *   npm run ask -- ledger --line [--caller NAME] [--since 6h]   ONE sentence for a report: answers by provider, Claude tokens
+ *                                          kept out, credit; 'none used' when none (NAME defaults to FM_CALLER, else every session)
  *   npm run ask -- cloud-models    which of Ollama's hosted models the free plan answers (one tiny request each)
  *   npm run ask -- review HEAD~2..HEAD     A second opinion on a commit or range (program code only), or on a
  *   npm run ask -- review plan.md          plan written with no names, addresses, quoted words or database content.
@@ -31,6 +33,7 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { claudeBatches } from './claude-batch.mjs';
+import { ledgerLine, parseSince } from './ledger-line.mjs';
 import { claudeSpendLines, dollars } from './state.mjs';
 import { CHAINS, DEEPSEEK_DIR, GEMINI_DIR, GPT_DIR, makeSwitchboard, opinionLabel, OPINION_CHAINS, Refused, reviewInput, REVIEWS_DIR, saveReview, secondOpinion, secondOpinionInput } from './switchboard.mjs';
 
@@ -45,6 +48,7 @@ async function readStdin() {
 
 function ledger(board) {
   const lines = board.state.ledger();
+  if (args.includes('--line')) return ledgerOneLine(lines);
   const rows = new Map();
   const day = new Date().toISOString().slice(0, 10);
   for (const line of lines.filter((l) => l.provider)) {
@@ -61,6 +65,18 @@ function ledger(board) {
   console.log(`  refused by the guard: ${lines.filter((l) => l.why === 'refused by the guard').length}`);
   // R1202-09: Luke's Anthropic credit, in dollars from the token counts and the price list in providers.mjs.
   for (const line of claudeSpendLines(lines)) console.log(line);
+}
+
+/** `ledger --line [--caller NAME] [--since 6h]`: one sentence for a lane's report (lever E). NAME defaults to FM_CALLER. */
+function ledgerOneLine(lines) {
+  const at = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+  const since = at('--since') ?? '24h';
+  if (parseSince(since) === null) {
+    console.log('--since is a number and m, h or d (30m, 6h, 2d), or today.');
+    process.exitCode = 1;
+    return;
+  }
+  console.log(ledgerLine(lines, { caller: at('--caller') ?? process.env.FM_CALLER ?? '', since }));
 }
 
 function status(board) {
