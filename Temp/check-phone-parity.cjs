@@ -254,6 +254,26 @@ check('DOCS, a document, the lore shelf and a lore page (step 10b) go to /m on a
   assert.deepEqual([...PHONE_QUERY['/docs']], ['folder']);
   for (const rule of ['/docs/:id', '/lore', '/lore/:slug']) assert.deepEqual([...PHONE_QUERY[rule]], [], rule);
 });
+check('READ, a book, COMIC, a chapter and a chapter at a page (step 10d) go to /m on a phone with their own words; the studio, other shapes and deeper addresses stay', () => {
+  assert.equal(ask('/read'), '/m/read');
+  assert.equal(ask('/read', { search: '?file=ab12&for=OL1W' }), '/m/read?file=ab12&for=OL1W');
+  assert.equal(ask('/read/books:OL85892W-pg345'), '/m/read/books:OL85892W-pg345', 'the ref exactly as written');
+  assert.equal(ask('/read/books:OL1W', { search: '?at=epubcfi(/6/4!/4/2)&h=h1' }), '/m/read/books:OL1W?at=epubcfi(/6/4!/4/2)&h=h1');
+  assert.equal(ask('/read/$&'), '/m/read/$&', 'a ref that looks like a replacement pattern is carried as written');
+  assert.equal(ask('/comic'), '/m/comic');
+  assert.equal(ask('/comic', { search: '?panel=p1' }), '/m/comic?panel=p1');
+  assert.equal(ask('/comic/3'), '/m/comic/3');
+  assert.equal(ask('/comic/3/12', { search: '?panel=p1' }), '/m/comic/3/12?panel=p1', 'both parts carried, in their places');
+  for (const [pathname, extra] of [['/read', { search: '?music=1' }], ['/read/books:OL1W', { search: '?file=ab12' }], ['/read/books:OL1W', { mobile: false }], ['/comic', { search: '?arcade=1' }], ['/comic/3', { search: '?music=1' }], ['/comic/3/12', { mobile: false }], ['/comic/3/12', { search: '?layout=desktop' }], ['/read', { choice: 'desktop' }]]) {
+    assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
+  }
+  for (const pathname of ['/comic/studio', '/comic/studio/x', '/comic/x', '/comic/3/x', '/comic/12345', '/comic/3/12/1', '/comic/', '/comic/3/', '/comic/:chapter', '/comic/3/:page', '/read/', '/read/a/b', '/read/..', '/read/:ref']) {
+    assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
+  }
+  assert.deepEqual([...PHONE_QUERY['/read']], ['file', 'for']);
+  assert.deepEqual([...PHONE_QUERY['/read/:ref']], ['at', 'h']);
+  for (const rule of ['/comic', '/comic/:chapter', '/comic/:chapter/:page']) assert.deepEqual([...PHONE_QUERY[rule]], ['panel'], rule);
+});
 check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   needs('desktopOnce', desktopOnce);
   assert.equal(desktopOnce('/account'), '/account?layout=desktop');

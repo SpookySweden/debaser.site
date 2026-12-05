@@ -158,6 +158,37 @@
   min-height: var(--spacing-tap);
 }
 
+/* READ (step 10d): your own file's KEEP IT ON THIS DEVICE box is tapped through its line, a thumb's height. */
+.phone-read label:has(> input[type='checkbox']) {
+  min-height: var(--spacing-tap);
+}
+
+/* COMIC (step 10d): a panel's WHO links (a line of small text on the desktop) are a thumb's height. */
+.phone-comic a[href^='/lore/'] {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
+/* READ (step 10d): the reader fills the fill screen's room (it asks its parent for a definite height, `h-full`), its own
+   page turning inside; nothing scrolls as a page. */
+.phone-read {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-read > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* COMIC (step 10d): a zoomed panel covers the top line and the foot too (on the desktop it sits under nothing). */
+.phone-comic [role='dialog'][aria-modal='true'] {
+  z-index: var(--z-index-overlay);
+}
+
 /* SETTINGS' NOTIFICATIONS and ACCOUNT's PRIVACY (step 9b): the desktop's own switches, a thumb's height on the phone. */
 .phone-settings-notify :is(a[href], button),
 .phone-account-privacy :is(a[href], button) {

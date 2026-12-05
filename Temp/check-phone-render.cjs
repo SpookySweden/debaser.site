@@ -196,6 +196,11 @@ test('HOME: tiles for the places, and a plain link out to the desktop site', () 
   assert.match(tile('YOUR DESK')[0], />DESKTOP</);
   assert.equal(tile('FILES')[1], '/m/files');
   assert.doesNotMatch(tile('FILES')[0], />DESKTOP</);
+  // READ and COMIC are built since step 10d. They start unticked in MODULOS, so their tiles wait folded under MORE: the
+  // place each tile opens is checked instead.
+  const { destination, placeHref } = require('./phone-render/lib/phone/destinations.js');
+  assert.equal(placeHref(destination('read')), '/m/read');
+  assert.equal(placeHref(destination('comic')), '/m/comic');
   // Step 9a: USERS is built, so its tile opens the phone screen.
   assert.equal(tile('USERS')[1], '/m/users');
   assert.doesNotMatch(tile('USERS')[0], />DESKTOP</);

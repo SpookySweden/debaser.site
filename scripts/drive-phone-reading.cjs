@@ -30,6 +30,13 @@
  *  9c. FILES (10c): a phone asking for /files (`?kind=`, `?cat=`, `?tag=` kept) goes to /m/files; a computer, a window's
  *      word and a file's own address (/files/x) do not. On /m/files a section's [ ALL n ] opens it with no page load and the
  *      address stays under /m; as C, + UPLOAD opens its pop-up wholly on the screen at 390 and 360; no sideways scroll.
+ *  9d. READ (10d): a phone asking for /read, /read/<ref> and /comic, /comic/<c>, /comic/<c>/<p> (their words kept) goes to
+ *      /m; a computer, a window's word, /comic/studio and /comic/x do not. Your own file (kept in this browser's IndexedDB)
+ *      opens at /m/read?file= with nothing uploaded; the reader fills the room above the foot; at= and h= are kept; BACK
+ *      (nothing behind it) and the shelf's BOOK PAGE reach the desktop book page; a bare work's own router.replace lands
+ *      on /m/read/<copy> with no page load.
+ *  9e. COMIC (10d): /m/comic lists the chapters; /m/comic?panel=<id> lands on /m/comic/1/2 with the panel kept; its WHO
+ *      link opens /m/lore/<slug>; no sideways scroll.
  *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
  *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
@@ -66,6 +73,43 @@ const LORE_FOLDER = '00000000-0000-4000-8000-00000000d0c1';
 const DISCOVER_PAGES = ['/discover', '/discover?tag=space&view=list', '/discover?must=calm&must=tape&sort=new'];
 /** Step 10c's addresses: FILES plain, a section, a category, a tag. */
 const FILES_PAGES = ['/files', '/files?kind=audio', '/files?cat=x', '/files?tag=lo-fi'];
+/** Step 10d's book: a bare work, the copy the book route resolves it to (a stand-in), and your own file kept in this browser. */
+const BARE_WORK = 'books:OL1W';
+const RESOLVED_COPY = 'books:OL1W-pg345';
+const OWN_HEX = 'd0'.repeat(32);
+const OWN_MARKER = 'DRIVE-OWN-BOOK-MARKER-10D';
+const OWN_PDF = Buffer.from(`%PDF-1.4\n%${OWN_MARKER}\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n`);
+/** Step 10d's addresses: READ (plain, your own file, a copy at a spot with a highlight) and COMIC (home, a panel, a chapter, a page). */
+const READ_PAGES = ['/read', `/read?file=${OWN_HEX}&for=${BARE_WORK}`, `/read/${RESOLVED_COPY}?at=spot1&h=h1`, '/comic', '/comic?panel=x', '/comic/1', '/comic/1/2?panel=x'];
+/** A panel on chapter 1's page 2 in the mock comic, tagged with a lore page (`comicStore`). */
+const COMIC_PANEL = 'mock-p-1-2-b';
+/** The mock comic's seed (app/lib/comic/mock-comic-repository.ts) with one tag, as the studio would leave it. */
+function comicStore() {
+  const at = new Date(Date.now() - 9000 * 60_000).toISOString();
+  const page = (id, chapterId, position, releasedAt, isSpread = false) => ({ id, chapterId, position, isSpread, width: isSpread ? 6000 : 3000, height: 4500, readingWidth: 2000, readingHeight: isSpread ? 1500 : 3000, version: 1, hasCopies: true, words: '', releasedAt });
+  const pages = [
+    page('mock-p-1-1', 'mock-c-1', 0, at),
+    page('mock-p-1-2', 'mock-c-1', 1, at),
+    page('mock-p-1-3', 'mock-c-1', 2, at, true),
+    page('mock-p-1-4', 'mock-c-1', 3, at),
+    page('mock-p-2-1', 'mock-c-2', 0, at),
+    page('mock-p-2-2', 'mock-c-2', 1, at),
+  ];
+  const box = [[0.05, 0.04, 0.9, 0.3], [0.05, 0.36, 0.43, 0.3], [0.52, 0.36, 0.43, 0.3], [0.05, 0.68, 0.9, 0.28]];
+  return {
+    volumes: [{ id: 'mock-v-1', number: 1, title: 'THE FIRST VOLUME' }],
+    chapters: [
+      { id: 'mock-c-1', volumeId: 'mock-v-1', number: 1, title: 'A TEST CHAPTER', coverPageId: null },
+      { id: 'mock-c-2', volumeId: 'mock-v-1', number: 2, title: 'ANOTHER TEST CHAPTER', coverPageId: null },
+    ],
+    pages,
+    panels: pages.filter((each) => !each.isSpread).flatMap((each) => box.map(([x, y, w, h], position) => ({ id: `${each.id}-${'abcd'[position]}`, pageId: each.id, position, x, y, w, h, guessed: true }))),
+    tags: [{ panelId: COMIC_PANEL, docId: 'drive-doc', slug: 'hexham-grid', title: 'HEXHAM GRID' }],
+    characters: [],
+  };
+}
+/** The desktop book page drew (its own heading), not a "not found". */
+const bookPageShows = (page) => page.locator('h1', { hasText: 'DEBASER.SITE // BOOK' }).first().waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
 
 const results = [];
 const ok = (name, pass, detail = '') => {
@@ -104,6 +148,9 @@ const shortKeys = (page, scope) =>
     const root = document.querySelector(selector);
     if (root === null) return ['(none)'];
     return [...root.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea, select, summary')]
+      // An input inside its label (the reader's file chooser, KEEP's checkbox) is tapped through the label: the label is the key.
+      .map((node) => (node.tagName === 'INPUT' && node.closest('label')) || node)
+      .filter((node, at, all) => all.indexOf(node) === at)
       .filter((node) => node.getClientRects().length > 0)
       // A hidden picker opened by a key beside it (DocEditor's "Picture to add": sr-only, tabindex -1) is not a key.
       .filter((node) => !(node.getAttribute('tabindex') === '-1' && node.getBoundingClientRect().width <= 1))
@@ -544,6 +591,135 @@ async function phoneSteps(browser) {
     console.log(`      files: ${error.message.split('\n')[0]} at ${page.url()}`);
   }
   ok('9c a phone asking for /files (?kind=, ?cat=, ?tag= kept) goes to /m/files (a computer, a window\'s word and /files/x do not); a section opens with no page load under /m; as C, + UPLOAD\'s pop-up wholly on the screen at 390/360; no sideways scroll', filesForwarded && files, JSON.stringify(filesAsked));
+
+  /* 9d. READ and COMIC (10d): the forward, and the reader's and the comic's own moves landing under /m with their words. */
+  const readAsked = {};
+  for (const address of READ_PAGES) {
+    readAsked[address] = await forwardOf(address, PHONE_UA);
+    readAsked[`computer ${address}`] = await forwardOf(address, DESKTOP_UA);
+  }
+  readAsked.windowWord = await forwardOf('/read?music=1', PHONE_UA);
+  readAsked.studio = await forwardOf('/comic/studio', PHONE_UA);
+  readAsked.notANumber = await forwardOf('/comic/x', PHONE_UA);
+  const readForwarded = READ_PAGES.every((address) => readAsked[address] !== null && decodeURIComponent(readAsked[address]) === `/m${address}` && readAsked[`computer ${address}`] === null) && readAsked.windowWord === null && readAsked.studio === null && readAsked.notANumber === null;
+
+  // The book route answers from stand-ins: a bare work resolves to a copy; a copy is "not found" (no outside fetch).
+  await phone.route('**/api/web/book/epub?**', (route) => {
+    const ref = new URL(route.request().url()).searchParams.get('ref');
+    if (ref === BARE_WORK) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ redirect: `/read/${RESOLVED_COPY}` }) });
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'NOT FOUND (DRIVE STAND-IN)' }) });
+  });
+  const read = { own: false, height: false, uploaded: null, shelf: false, words: false, back: false, bare: false };
+  let readDetail = '';
+  try {
+    // Your own file, kept in this browser's IndexedDB as the reader keeps one (own-library.ts), opened by `?file=`.
+    await page.goto(`${BASE}/m/read`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.evaluate(async ({ hex, bytes, work }) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('debaser-own-books', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('files', { keyPath: 'ref' });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const file = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction('files', 'readwrite');
+        transaction.objectStore('files').put({ ref: `own:${hex}`, name: 'DRIVE BOOK.pdf', size: file.size, keptAt: new Date().toISOString(), match: { work, title: 'DRIVE BOOK', author: 'DRIVE', cover: null, editions: null }, file });
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+      });
+      db.close();
+    }, { hex: OWN_HEX, bytes: [...OWN_PDF], work: BARE_WORK });
+    const sent = [];
+    const listen = (request) => {
+      const body = request.postDataBuffer();
+      if (body && (body.length >= OWN_PDF.length || body.includes(OWN_MARKER))) sent.push(`${request.method()} ${request.url()} ${body.length}`);
+    };
+    page.on('request', listen);
+    await page.goto(`${BASE}/m/read?file=${OWN_HEX}`, { waitUntil: 'domcontentloaded' });
+    read.own = await page.getByText('DRIVE BOOK', { exact: false }).first().waitFor({ timeout: 60000 }).then(() => true, () => false);
+    await sleep(3000);
+    page.off('request', listen);
+    read.uploaded = sent;
+    // The reader fills the room between the title line and the foot: not 0, not under the foot.
+    const box = await page.evaluate(() => {
+      const reader = document.querySelector('.phone-read > *');
+      const title = document.querySelector('.phone-screen-fill > .phone-title-line');
+      const foot = document.querySelector('.phone-foot');
+      if (!reader || !title) return null;
+      const r = reader.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), titleBottom: Math.round(title.getBoundingClientRect().bottom), footTop: foot ? Math.round(foot.getBoundingClientRect().top) : window.innerHeight };
+    });
+    read.height = box !== null && box.height >= 300 && box.top >= box.titleBottom - 1 && box.bottom <= box.footTop + 1;
+    const fitsOwn = await narrowBoth(page);
+    short.readOwn = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'read-own-390.png') });
+    // The shelf (YOUR FILES): its BOOK PAGE link reaches the desktop book page (no phone screen for it yet), never a dead end.
+    await page.goto(`${BASE}/m/read`, { waitUntil: 'domcontentloaded' });
+    const bookPage = page.locator('.phone-read a[aria-label^="BOOK PAGE"]').first();
+    await bookPage.waitFor({ timeout: 60000 });
+    await hydrated(page, '.phone-read a[aria-label^="BOOK PAGE"]');
+    short.readShelf = await shortKeys(page, 'main.phone-screen');
+    const fitsShelf = await narrowBoth(page);
+    await bookPage.click();
+    read.shelf = (await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/media/book/${BARE_WORK}`, { timeout: 60000 }).then(() => true, () => false)) && (await bookPageShows(page));
+    // A book with a spot and a highlight keeps both words; [ ◀ BACK ] from a tab with nothing behind it reaches the book page.
+    // Opened the way a link to a new tab opens it (window.open), so nothing is behind it (history.length 1).
+    const [fresh] = await Promise.all([phone.waitForEvent('page'), page.evaluate((url) => { window.open(url, '_blank', 'noopener'); }, `${BASE}/m/read/${RESOLVED_COPY}?at=spot1&h=h1`)]);
+    fresh.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+    await fresh.waitForLoadState('domcontentloaded');
+    read.alone = await fresh.evaluate(() => window.history.length);
+    const backKey = fresh.locator('.phone-read button', { hasText: '◀ BACK' }).first();
+    await backKey.waitFor({ timeout: 60000 });
+    await hydrated(fresh, '.phone-read button');
+    await sleep(2000);
+    const there = new URL(fresh.url());
+    read.words = decodeURIComponent(there.pathname) === `/m/read/${RESOLVED_COPY}` && there.searchParams.get('at') === 'spot1' && there.searchParams.get('h') === 'h1';
+    const fitsBook = await narrowBoth(fresh);
+    await backKey.click();
+    read.back = read.alone === 1 && (await fresh.waitForURL((url) => decodeURIComponent(url.pathname) === `/media/book/${RESOLVED_COPY}`, { timeout: 60000 }).then(() => true, () => false)) && (await bookPageShows(fresh));
+    await fresh.close();
+    // A bare work: the reader's own router.replace to /read/<copy> lands on /m/read/<copy>, with no page load.
+    await page.goto(`${BASE}/m/read/${BARE_WORK}`, { waitUntil: 'domcontentloaded' });
+    await mark(page);
+    read.bare = (await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/m/read/${RESOLVED_COPY}`, { timeout: 60000 }).then(() => true, () => false)) && (await marked(page));
+    readDetail = `box=${JSON.stringify(box)} fits=${fitsOwn}/${fitsShelf}/${fitsBook} at ${page.url()}`;
+    read.height = read.height && fitsOwn && fitsShelf && fitsBook;
+  } catch (error) {
+    readDetail = `${error.message.split('\n')[0]} at ${page.url()}`;
+  }
+  const readPass = read.own && read.height && Array.isArray(read.uploaded) && read.uploaded.length === 0 && read.shelf && read.words && read.back && read.bare;
+  if (!readPass) console.log(`      read: ${JSON.stringify(read)} ${readDetail}`);
+  ok('9d a phone asking for /read and /comic (their words kept) goes to /m (a computer, a window\'s word, /comic/studio and /comic/x do not); your own file opens from this browser with nothing uploaded; the reader fills the room above the foot; at= and h= kept; BACK and the shelf\'s BOOK PAGE reach the desktop book page; a bare work lands on /m/read/<copy> with no page load', readForwarded && readPass, JSON.stringify(readAsked));
+
+  // COMIC: a panel tagged with a lore page (the mock store, seeded as the studio would leave it).
+  let comic = false;
+  let comicDetail = '';
+  try {
+    await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate((store) => window.localStorage.setItem('debaser.site.comic.mock.v1', JSON.stringify(store)), comicStore());
+    await page.goto(`${BASE}/m/comic`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.getByText('A TEST CHAPTER').first().waitFor({ timeout: 60000 });
+    const fitsHome = await narrowBoth(page);
+    short.comic = await shortKeys(page, 'main.phone-screen');
+    // A board thread's panel: ComicHome's router.replace to /comic/1/2?panel=... lands on the phone's chapter screen.
+    await page.goto(`${BASE}/m/comic?panel=${COMIC_PANEL}`, { waitUntil: 'domcontentloaded' });
+    const landed = await page.waitForURL((url) => url.pathname === '/m/comic/1/2' && url.searchParams.get('panel') === COMIC_PANEL, { timeout: 60000 }).then(() => true, () => false);
+    // Its pane at the foot names the lore page; the link opens /m/lore/<slug>.
+    const who = page.locator('.phone-comic a[href="/lore/hexham-grid"]:visible').first();
+    await who.waitFor({ timeout: 30000 });
+    const fitsChapter = await narrowBoth(page);
+    short.comicChapter = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'comic-390.png') });
+    await who.click();
+    const lore = await page.waitForURL((url) => url.pathname === '/m/lore/hexham-grid', { timeout: 30000 }).then(() => true, () => false);
+    comic = fitsHome && landed && fitsChapter && lore;
+    comicDetail = `fitsHome=${fitsHome} landed=${landed} fitsChapter=${fitsChapter} lore=${lore} at ${page.url()}`;
+  } catch (error) {
+    comicDetail = `${error.message.split('\n')[0]} at ${page.url()}`;
+  }
+  if (!comic) console.log(`      comic: ${comicDetail}`);
+  ok('9e /m/comic lists the chapters; /m/comic?panel=<id> lands on /m/comic/<c>/<p> with the panel kept; its WHO link opens /m/lore/<slug>; no sideways scroll', comic, comicDetail);
 
   const windowsHere = await desktopWindow(page);
   const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);

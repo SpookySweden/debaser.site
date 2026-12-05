@@ -136,11 +136,11 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING and KEPT IN BROWSER fold into the phone feed in the desktop's places (`foldFeed`, R1201-19); UP NEXT is the rooms' (step 6) |
 | 15 | DISCOVER | ON THE PHONE (step 10b2): `/m/discover`, the desktop's own map of words, its whole recipe in the address |
 | 16 | FILES catalogue | ON THE PHONE (step 10c): `/m/files` (`?kind=`, `?cat=`, `?tag=`), the desktop's own catalogue, + UPLOAD and + NEW FILE included |
-| 17 | Books and READ | desktop page for now; step 10 |
+| 17 | Books and READ | ON THE PHONE (step 10d): `/m/read` (your shelf and your own files) and `/m/read/<ref>`, the desktop's own reader; a book's page stays desktop for now |
 | 18 | RECOMMENDATIONS | ON THE PHONE (step 10a): `/m/recommendations`, the desktop's own page, its tabs and MAKE A RECOMMENDATION |
 | 19 | DOCS and lore | ON THE PHONE (step 10b): `/m/docs` (folders, `?folder=`), `/m/docs/<id>` and `/m/lore/<slug>` with the live editor, `/m/lore` |
 | 20 | Projects, concepts, notes, links | ON THE PHONE (step 10a): `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links` |
-| 21 | COMIC reader (the studio stays desktop) | desktop page for now; step 10 |
+| 21 | COMIC reader (the studio stays desktop) | ON THE PHONE (step 10d): `/m/comic`, `/m/comic/<c>` and `/m/comic/<c>/<p>`, the desktop's own chapters and reading column |
 | 22 | Profile and customiser | ON THE PHONE (step 9a, 9b): `/m/profile/<id>`; EDIT PROFILE with PROFILE and PRIVACY; no CHAR on the phone, a line says it is built on the desktop |
 | 23 | Character workbench | LATER: Luke, Q10 (2026-12-04): "Full sideways editor, later" (a backlog card, after the rest of the phone layout) |
 | 24 | USERS | ON THE PHONE (step 9a): `/m/users`, the desktop's own directory |

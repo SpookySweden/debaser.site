@@ -131,11 +131,11 @@ router) and tests what it draws, including that every key carries its words for 
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | part: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU itself not yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
 | 15 | DISCOVER | 10 | `/m/discover`: the desktop's own map of words, every recipe word in the address kept (step 10b2) | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
 | 16 | FILES catalogue | 10 | `/m/files` (`?kind=`, `?cat=`, `?tag=`): the desktop's own catalogue, + UPLOAD and + NEW FILE pop-ups (step 10c) | `MediaCatalogue.tsx`, `MediaUploadWindow` |
-| 17 | Books and READ | 10 | card | `BookPage.tsx`, `reader/ReaderPage.tsx` |
+| 17 | Books and READ | 10 | `/m/read` (`?file=`, `?for=`), `/m/read/<ref>` (`?at=`, `?h=`): the desktop's own reader, your shelf and your own files (step 10d); a book's page stays desktop for now | `BookPage.tsx`, `reader/ReaderPage.tsx` |
 | 18 | RECOMMENDATIONS | 10 | `/m/recommendations`: the desktop's own page, its tabs and MAKE A RECOMMENDATION pop-up (step 10a) | `RecommendationsPage.tsx`, `RecommendationComposer` |
 | 19 | DOCS and lore | 10 | `/m/docs` (`?folder=`), `/m/docs/<id>`, `/m/lore`, `/m/lore/<slug>`: the desktop's own browser, documents and live editor (step 10b) | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
 | 20 | Projects, concepts, notes, links | 10 | `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`: the desktop pages' own bodies (step 10a) | `app/components/projects/*Body.tsx` |
-| 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
+| 21 | COMIC reader (studio stays desktop) | 10 | `/m/comic` (`?panel=`), `/m/comic/<c>`, `/m/comic/<c>/<p>`: the desktop's own chapter list and reading column (step 10d) | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
 | 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); EDIT PROFILE's customiser, PROFILE and PRIVACY tabs (step 9b); no CHAR on the phone, a line says it is built on the desktop (Q10: "Full sideways editor, later") | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
 | 23 | Character workbench | later | none: EDIT PROFILE says CHAR is built on the desktop (Q10: "Full sideways editor, later", a backlog card) | `CharacterScene.tsx`, `CharacterViewport` |
 | 24 | USERS | 9 | `/m/users`: the desktop's own directory (step 9a) | `UserDirectory.tsx`, `UserDirectoryRow` |
@@ -460,7 +460,9 @@ router) and tests what it draws, including that every key carries its words for 
   the read noted in FOR YOU's history). Editing works by touch (Q11's default, its recommended yes): the live
   editor (Tiptap + Yjs) and its toolbar are the desktop's; the keys above the keyboard and margin comments as a sheet are
   not built yet. The people-here pointers follow a mouse, so a phone shows none of its own. `forward.ts` now takes addresses with one varying part (`PHONE_PATTERNS`: a profile, a document, a
-  lore page); `/lore/a/b` and anything deeper is not forwarded.
+  lore page); `/lore/a/b` and anything deeper is not forwarded. Since 10d it matches an address part by part, so a pattern may
+  have more than one varying part (`/comic/:chapter/:page`); a part may be held to a shape (`PART_SHAPES`: a chapter or a
+  page is 1 to 4 digits, so `/comic/studio` stays desktop).
 - **DISCOVER** (10b2, `/m/discover` and its recipe's 18 words): the desktop's own `TagStation` behind its sign-in gate,
   mounted as it is. Its panels already stack when narrow; the map and the list are the desktop's. A word picked or a view
   switched writes `/discover?...`, which the proxy answers with `/m/discover?...` (the way in above), so the phone stays
@@ -472,6 +474,15 @@ router) and tests what it draws, including that every key carries its words for 
   writes its links from the page it is on (`usePathname`), so a section, a category or a tag stays on `/m/files`;
   + UPLOAD and an audio shelf's + NEW FILE and + NEW FOLDER open the shared pop-ups. `/files/<id>` (a file itself) is
   never forwarded. MY MUSIC's FILES AUDIO tab (step 5) stays as it is, the same files as a list to play.
+- **READ** (10d, `/m/read` with `?file=` and `?for=`, `/m/read/<ref>` with `?at=` and `?h=`): the desktop's own
+  `ReaderPage`, mounted as it is, filling the room between the title line and the foot (`.phone-read`). A bare work's own
+  `router.replace` to `/read/<copy>` is answered by the proxy with `/m/read/<copy>`; your own file opens from this
+  browser (IndexedDB), nothing uploaded. The reader's [ ◀ BACK ] with nothing behind it and the shelf's BOOK PAGE go to
+  the desktop book page (`/media/book/<ref>`), which has no phone screen yet (10d2).
+- **COMIC** (10d, `/m/comic` with `?panel=`, `/m/comic/<c>`, `/m/comic/<c>/<p>`): the desktop's own `ComicHome` and
+  `ComicChapter`, mounted as they are; a board thread's `?panel=` finds its page and lands on `/m/comic/<c>/<p>`. The
+  panel's WHO links open `/m/lore/<slug>`. The zoom is the desktop's, lifted over the foot (`.phone-comic`). The studio
+  (`/comic/studio`) stays desktop.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -704,5 +715,16 @@ whenever the art registry should list them.
   a mock dev server: on `/m/discover?tag=...` COPY LINK hands the clipboard `/discover?tag=...` (the same words); on
   the desktop `/discover?tag=space&view=list&layout=desktop` it hands over that address exactly (the desktop unchanged).
   Red with `TagStation.tsx` as at 1dbde58f: 13/14 (9b2 fails: it copied `/m/discover?tag=short+film`).
+- READ and COMIC (step 10d, 2026-12-05): `scripts/drive-phone-reading.cjs` 16/16 with `drive-phone-people` 7/7 on a
+  mock dev server: `/read` (`?file=`, `?for=`), `/read/<ref>` (`?at=`, `?h=`), `/comic` (`?panel=`), `/comic/<c>` and
+  `/comic/<c>/<p>` forward from a phone only (a window's word, `/comic/studio` and `/comic/x` not); your own file kept
+  in this browser opens at `/m/read?file=` with nothing uploaded; the reader fills the room between the title line and
+  the foot (641 px of 800); `at=` and `h=` kept; [ ◀ BACK ] in a tab with nothing behind it and the shelf's BOOK PAGE
+  reach the desktop book page; a bare work's own `router.replace` (the book route stood in) lands on
+  `/m/read/<copy>` with no page load; `/m/comic?panel=<id>` lands on `/m/comic/1/2` with the panel kept and its WHO
+  link opens `/m/lore/hexham-grid`; no sideways scroll at 390 and 360; keys 44 px (the WHO links were 20, KEEP IT ON
+  THIS DEVICE 39, before their phone.css rules); no page errors. Red with forward, proxy and BUILT as at e025d48c and
+  the two screens moved aside: 14/16 (9d and 9e fail, as they should); the READ and COMIC places check red with BUILT
+  as at e025d48c. No desktop or MEDIA component changed (`ReaderPage`, `ComicHome`, `ComicChapter` as they are).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

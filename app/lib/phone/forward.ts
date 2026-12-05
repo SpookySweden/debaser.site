@@ -19,8 +19,23 @@ export const PROFILE_PATTERN = '/profile/:userId';
 export const DOC_PATTERN = '/docs/:id';
 /** A lore page (step 10b): `/lore/<slug>`. */
 export const LORE_PATTERN = '/lore/:slug';
-/** Every forwarded address with one varying part, each `/<place>/:<name>`: one part exactly, nothing deeper. */
-export const PHONE_PATTERNS: readonly string[] = [PROFILE_PATTERN, DOC_PATTERN, LORE_PATTERN];
+/** A book in the reader (step 10d): `/read/<ref>`. */
+export const READ_PATTERN = '/read/:ref';
+/** A chapter of the comic (step 10d): `/comic/<chapter>`, a number (PART_SHAPES), so `/comic/studio` is never one. */
+export const COMIC_CHAPTER_PATTERN = '/comic/:chapter';
+/** A chapter opened at a page (step 10d): `/comic/<chapter>/<page>`, both numbers. */
+export const COMIC_PAGE_PATTERN = '/comic/:chapter/:page';
+/**
+ * Every forwarded address with varying parts: each `:<name>` is one part exactly, the rest written as it is, nothing
+ * deeper. A part named in PART_SHAPES must have that shape.
+ */
+export const PHONE_PATTERNS: readonly string[] = [PROFILE_PATTERN, DOC_PATTERN, LORE_PATTERN, READ_PATTERN, COMIC_CHAPTER_PATTERN, COMIC_PAGE_PATTERN];
+
+/** Parts that take only one shape: the comic's chapter and page are whole numbers, as its desktop pages read them. */
+const PART_SHAPES: Readonly<Record<string, RegExp>> = {
+  ':chapter': /^\d{1,4}$/,
+  ':page': /^\d{1,4}$/,
+};
 
 export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // The site's front door. On the desktop `/` hands over to the board; on a phone HOME is the front page.
@@ -63,6 +78,13 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   '/discover': `${PHONE_ROOT}/discover`,
   // FILES (step 10c): the desktop's own catalogue. Its place is three words (PHONE_QUERY below).
   '/files': `${PHONE_ROOT}/files`,
+  // READ (step 10d): the desktop's own reader, your shelf and your own files at /read, a book at /read/<ref>.
+  '/read': `${PHONE_ROOT}/read`,
+  [READ_PATTERN]: `${PHONE_ROOT}/read/:ref`,
+  // COMIC (step 10d): the contents, a chapter, a chapter at a page. The studio (`/comic/studio`) stays on the desktop.
+  '/comic': `${PHONE_ROOT}/comic`,
+  [COMIC_CHAPTER_PATTERN]: `${PHONE_ROOT}/comic/:chapter`,
+  [COMIC_PAGE_PATTERN]: `${PHONE_ROOT}/comic/:chapter/:page`,
 };
 
 /**
@@ -107,6 +129,14 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/discover': new Set(['item', 'link', 'era', 'kind', 'facet', 'site', 'tag', 'must', 'any', 'not', 'strict', 'niche', 'near', 'src', 'from', 'to', 'sort', 'view']),
   // FILES (step 10c): `kind`, `cat` and `tag` (MediaCatalogue reads them, as on the desktop). A window's word stays desktop.
   '/files': new Set(['kind', 'cat', 'tag']),
+  // READ (step 10d): /read takes `file` (your own file's fingerprint) and `for` (a book page's READ YOUR OWN COPY); a book
+  // takes `at` (a spot) and `h` (a highlight). ReaderPage reads them, as on the desktop.
+  '/read': new Set(['file', 'for']),
+  [READ_PATTERN]: new Set(['at', 'h']),
+  // COMIC (step 10d): `panel` only (ComicHome finds its page; ComicChapter scrolls to it).
+  '/comic': new Set(['panel']),
+  [COMIC_CHAPTER_PATTERN]: new Set(['panel']),
+  [COMIC_PAGE_PATTERN]: new Set(['panel']),
 };
 
 /**
@@ -209,20 +239,31 @@ export function phoneForward({ pathname, search, choice, mobile, bot }: ForwardA
 
 /**
  * Which forward an address takes: its rule (the PHONE_FORWARDS key, which PHONE_QUERY is read by) and where it goes, or
- * null. An exact address first; then one of PHONE_PATTERNS, `/<place>/<one part>` and nothing deeper, the part carried
- * over as written (already encoded in the address; an empty one, a `.`/`..` part or one starting with `:` is not one).
+ * null. An exact address first; then one of PHONE_PATTERNS, part for part and nothing deeper, each varying part carried
+ * over as written (already encoded in the address; an empty one, a `.`/`..` part, one starting with `:` or one of the wrong
+ * shape is not one).
  */
 function forwardOf(pathname: string): { rule: string; target: string } | null {
   if (!PHONE_PATTERNS.includes(pathname) && Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) {
     return { rule: pathname, target: PHONE_FORWARDS[pathname] };
   }
+  const asked = pathname.split('/');
   for (const pattern of PHONE_PATTERNS) {
-    const cut = pattern.lastIndexOf('/');
-    const base = pattern.slice(0, cut + 1);
-    if (!pathname.startsWith(base)) continue;
-    const part = pathname.slice(base.length);
-    if (part === '' || part.includes('/') || part === '.' || part === '..' || part.startsWith(':')) return null;
-    return { rule: pattern, target: PHONE_FORWARDS[pattern].replace(pattern.slice(cut + 1), () => part) };
+    const wanted = pattern.split('/');
+    if (wanted.length !== asked.length) continue;
+    const parts = new Map<string, string>();
+    const fits = wanted.every((piece, at) => {
+      const part = asked[at];
+      if (!piece.startsWith(':')) return piece === part;
+      if (part === '' || part === '.' || part === '..' || part.startsWith(':')) return false;
+      const shape = Object.prototype.hasOwnProperty.call(PART_SHAPES, piece) ? PART_SHAPES[piece] : undefined;
+      if (shape !== undefined && !shape.test(part)) return false;
+      parts.set(piece, part);
+      return true;
+    });
+    if (!fits) continue;
+    const target = PHONE_FORWARDS[pattern].split('/').map((piece) => parts.get(piece) ?? piece).join('/');
+    return { rule: pattern, target };
   }
   return null;
 }
