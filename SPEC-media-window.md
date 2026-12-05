@@ -1,0 +1,153 @@
+# SPEC: the medium MEDIA window (R1205-10)
+
+Written 2026-12-05 by THE DOCK for coordinator-1205. Status: stage 1 planned, waiting on Luke's answers and the
+coordinator's word. Reuse: `docs/catalogue/cards/R1205-10.md`.
+
+## Luke's words
+Typed 2026-12-05: "opening the small media tab, is currently a bit useless and distracting, can we create a new medium
+sized media tab that will replace it, and have all of the features of the media tab that opens in the main page, but this
+will be our push at the modular designed, final form, of this tab in its most efficient visual form, lets go one stage at
+a time, and keep most things consolidated under one button, with specific important buttons being one click only, and
+take inspiration from other video sharing platofrms, we dont need  aplay button necessarily and the thumbnails and titles
+can be more prominent without taking over visually, when hovering a video it can follow the design themes of the site and
+expand a bit and even autoplay once you can figure this out. i need the process to be smoother and better than youtube or
+any alternative, every feature needs to work somehow."
+
+His box answers:
+- Preview on hover: "Muted preview (Recommended)".
+- One click, right on the card: "up next and download, but as buttons within the thumbnail with 60% opacity".
+- Stage 1: "The browsing grid (Recommended)".
+
+## The rules it keeps
+- `docs/design.md` "Feel": no easing; hover is an instant colour swap; nothing that carries a label moves under the
+  pointer; the press is a 1 px drop and the pink flash; motion stops under `prefers-reduced-motion`. The grow below is
+  built like the dock's rise, which bends the label rule: whole steps, transform only, and the words never move.
+- Tokens only (`npm run tokens`). Text keeps 4.5:1 in every theme, including the 60% keys over any thumbnail (see stage 1).
+- No drawn art (`.claude/rules/art.md`): the keys on the thumbnail are words in the site's face, not icons. A key can get
+  an art slot later for a mark Luke draws. A thumbnail that fails falls back to `MediaKindMark`, as on the page.
+- A video is never drawn in its row (SPEC-floating-player.md). A press plays it in the one floating player (`startPlayer`
+  -> `playFloating` + `PlayerBox`). The hover preview is the one exception: a throwaway muted frame that is never moved
+  and is removed when the pointer leaves, so restarting doesn't matter.
+- Mock and Supabase: the window reads through the same repositories and `/api/web/*` providers as the page. No new
+  table, no database change.
+- Desktop first; at 390 wide nothing scrolls sideways.
+
+## Every MEDIA-page feature, and its stage
+| On the MEDIA page (/media, `WebStream.tsx`) | In the window |
+|---|---|
+| The stream / RECOMMENDED feed (`useRankedFeed`), newest first, LOAD MORE | 1 |
+| One search box: live search across every source, pasted address = that one item (`useMediaSearch`) | 1 (the box and its typed words: `in:`, `type:`, `sort:` work at once because the parser is shared) |
+| Grid view card: 16:9 picture, title (2 lines), creator, facts, why it's here | 1 (the window's only layout) |
+| PLAY (video -> floating player; audio -> the bar, `useBarPlay`) | 1 (a press on the picture or title; no PLAY key) |
+| QUEUE / UP NEXT (`useQueueHalf`) | 1 (one-click key on the thumbnail, 60%) |
+| DOWNLOAD (`WebDownloadKey`) | 1 (one-click key on the thumbnail, 60%) |
+| The more-arrow (`MoreArrow` / `MoreKeys`): add to a playlist, discuss, feedback | 1 (the one menu key) |
+| The i on the thumbnail / `WebDetails` (licence, source, dates, ALSO ON) | 1 in the menu as DETAILS (opens in place under the card); 2 beside the player |
+| ALSO ON (the same work on other platforms) | 1 in DETAILS |
+| The site's own files first in a search (`WebSiteFiles`) | 3 |
+| SOURCE / TYPE / SORT keys (`FilterRow`, `web-filters`, `web-sort`), suggestions | 3 (under one FILTERS key) |
+| VIEW (list, grid, large, compact) | not carried: the window is the grid, Luke's "final form". The page keeps VIEW. |
+| Watching: player box, RELATED (`RelatedSection`), the comments link, pop out (`PopoutWindow`), picture-in-picture (`PipKey`), subtitles flags | 2 |
+| Playlists (`QueuePlaylists`, `WebPickedList`), kept media (`KeptMedia`, `KeptPagesLane`) | 4 |
+| YOUR YOUTUBE home (`WebYouTubeHome`, `useYourYouTube`), Twitch sign-in note | 4 |
+| LIVE rooms (`WebLiveRooms`, `LiveList`) | 5 |
+| KINO / portrait rows (`KinoRow`, `WebMediaRow`), catalogue finds (`WebCatalogueFinds`), the art shelf (`StreamArtShelf`) | 5 |
+| Podcast and series episodes (series-files) | 5 |
+| OPEN IN OS / the page's address (`?mediawin=1`) | 1 (kept as it is) |
+
+Stage 6 is the finish: phone width, the preview budget, the dock-foot space (from `I:\DEBASER\sessions\ideas\dock.md`:
+"The dock stops covering the foot of filled windows": a filled MEDIA window leaves a dock-high space at the foot of its
+scroll), and taking out whatever of the old window is left. Its other idea (a guest's ACCOUNT window) is ACCOUNT's, not
+this window's.
+
+## Stage 1: the browsing grid, in detail
+
+### What Luke sees
+1. The dock's MEDIA key (and `/media?mediawin=1`) opens a **medium window**, 760 x 620 by default, in the middle of the
+   board. It can be dragged, resized (smallest 360 x 360) and filled with the maximise key, like every curated window.
+   It replaces the small 400 x 560 window: same key, same place, new body.
+2. At the top, one **search box** ("SEARCH MEDIA, OR PASTE A LINK"). Empty, the window shows the feed the MEDIA page shows.
+   Typing searches live, as the page does; rows join as each source answers, and nothing already shown moves.
+3. Below it, a **grid of cards**: 2 across under 560 px, 3 across up to 900 px, 4 when filled wider. Each card is a big
+   16:9 thumbnail, then the title (up to 2 lines, a step bigger and bolder than the page's), then one quiet line: creator
+   and platform, then age and length. No PLAY key: the picture and the title are the press.
+4. On every thumbnail, in its top corner, two small keys at **60% opacity**: **UP NEXT** and **DOWNLOAD**. Each goes fully
+   solid when pointed at or focused, and one press does it: UP NEXT puts the item next on the bar's queue, with the count
+   showing it at once; DOWNLOAD is the page's own download press, which asks you to log in when you're signed out. Each
+   key sits on a small paper plate of its own so its word stays readable over any picture (4.5:1 is measured on the
+   plate, and the 60% is the whole key's opacity at rest).
+5. Beside the title, **one menu key** (the page's more-arrow) holds the rest: ADD TO A PLAYLIST, DISCUSS, DETAILS (opens
+   under the card: licence, source, dates, ALSO ON), OPEN ON THE MEDIA PAGE, OPEN AT THE SOURCE, COPY LINK, NOT FOR ME
+   (feedback).
+6. **Hover**: the colour swap is instant. After the pointer has rested on a card for **0.6 seconds**, its picture
+   **grows a little** (to 106%) in two whole steps, over the gap around it. The title, the keys and the menu stay exactly
+   where they were: the keys are on a layer that doesn't grow. Then a **muted preview** starts inside the picture: no
+   sound, no controls, from the start, for at most 30 seconds, then the still comes back. Only one card previews at a
+   time. Moving off the card stops it and brings the still back at once.
+7. **Which cards preview**: YouTube (nocookie), PeerTube, Vimeo and Twitch through each platform's own muted embed; the
+   site's own videos and Internet Archive files in a plain muted `<video>`. Everything else keeps its still: audio (a
+   muted song shows nothing), images, Internet Archive's embed page, Commons, Openverse and podcasts. The grow still
+   happens for those.
+8. **No preview** under reduced motion (no grow either), when the browser asks to save data, or on a touch screen (no
+   hover). The still and the keys are all there in each case.
+9. The foot of the grid loads the next cards (see question 3), and LOAD MORE stays as the fallback.
+10. **Pressing a card** plays it the way the page does: a video in the floating player, a song on the bar. Stage 2 brings
+    the player into the window.
+
+### Keyboard
+`/` puts the cursor in the search box. Arrow keys move between cards; Tab moves through each card's keys. Enter plays.
+`N` is UP NEXT and `D` is DOWNLOAD on the focused card. `M` (or the context-menu key) opens the menu, and Esc shuts the
+menu, then leaves the search box. Keyboard focus starts the grow and the preview after the same 0.6 s; the focus ring is
+the house's.
+
+### Built from (reuse card)
+The new body goes in `app/components/MediaWindow.tsx` (the slot, `?mediawin=1`, `MEDIA_WINDOW_HREF` and `mediaTier` stay).
+New `MediaGridCard.tsx` (after `PhoneMediaCard` and `WebRow`'s grid). `HoverPreview.tsx` plus a pure
+`app/lib/web/hover-preview.ts`: what can preview, the muted address for each platform, the delay, one at a time, and the
+reduced-motion / save-data / touch rules. `opened()` moves into `app/lib/web/opened.ts`, shared with the page and the phone
+instead of a third copy. The feed and search are `useMediaSearch` and `useRankedFeed`, with the window's own state, so
+the window never changes the page's address. `WebDownloadKey`, `useQueueHalf`, `MoreKeys`, `startPlayer` and `useBarPlay`
+are reused as they are. New packages: none.
+
+### Proof (stage 1)
+- RED first: the drive's checks run against today's small window and fail (no grid, no keys, no preview).
+- A pure check (`Temp/check-hover-preview.cjs`): which items preview and with what address (each muted parameter), the
+  0.6 s delay, one at a time, nothing under reduced motion, save-data or touch.
+- `check-media-window-render`, extended: the body draws the search box, the grid and a card with its two keys and menu
+  key, on the server.
+- A drive on a local mock server (`scripts/drive-media-window.cjs`): the dock's MEDIA key opens the window at 760 x 620;
+  cards with pictures and titles; 3 across at that size, 2 when narrowed; a rest of 0.6 s grows the picture (transform
+  read) and starts one muted preview (the frame's address carries the mute, or `video.muted`); the title and keys don't
+  move (their boxes measured before and after); leaving removes the preview; the keys read 0.6 at rest and 1 when
+  pointed at; UP NEXT raises the bar's queue count by one; DOWNLOAD is there when signed in; the menu lists its keys; a
+  press on a card opens the floating player; the keyboard path (`/`, arrows, Enter, `N`, `M`, Esc); under reduced motion,
+  no grow and no preview; no sideways scroll at 390; no page errors.
+- `npm run tokens`, `verify`, `checks:changed`, then capture and audit. Pictures go to Luke through the coordinator, since
+  it's a look he judges.
+
+## Stages 2 to 6 (each planned in detail when it starts)
+2. **Watching in the window**: a press plays at the top of the window, in a `PlayerBox` the floating player lands on. Under
+   it: the title, DETAILS, ALSO ON, the comments link, then UP NEXT and RELATED as a grid. Pop out and picture-in-picture as
+   on the page. Back returns to the grid where you were.
+3. **Finding**: one FILTERS key folds out SOURCE, TYPE and SORT (the page's keys, writing the same words into the box);
+   suggestions as you type; the site's own files first in a search; a pasted address shows that one item.
+4. **Yours**: a YOURS key holding UP NEXT (the queue itself), playlists, kept media, history and YOUR YOUTUBE.
+5. **Live and more**: LIVE rooms, KINO rows, catalogue finds, podcast and series episodes, the art shelf.
+6. **Finish**: phone width, the preview budget (iframes are heavy, so at most one at a time and none while a video
+   plays), the dock-foot space, and taking out the old window's leftovers.
+
+## Questions for Luke (through the coordinator; recommendation first)
+1. **A preview reaches the video's own site.** Pointing at a YouTube card for 0.6 s loads YouTube's player, so YouTube
+   learns you looked at it (the same as pressing play, a moment earlier).
+   - A. Preview every card that can, with a line on the privacy page and a PREVIEWS ON / OFF switch in Preferences
+     (Recommended).
+   - B. Preview only the site's own videos and PeerTube; YouTube and the others keep their still until pressed.
+   - C. Preview every card, with no switch.
+2. **The grow.**
+   - A. The picture grows a little (106%) in two whole steps over the gap; the title, keys and menu stay still
+     (Recommended: keeps "nothing with a label moves").
+   - B. The whole card grows over its neighbours, title too, YouTube-style (a bigger bend of that rule).
+3. **More cards.**
+   - A. The next cards load by themselves as you reach the bottom, with LOAD MORE kept as the fallback (Recommended:
+     smoother).
+   - B. LOAD MORE only, as on the page.
