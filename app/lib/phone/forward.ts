@@ -59,6 +59,8 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   [DOC_PATTERN]: `${PHONE_ROOT}/docs/:id`,
   '/lore': `${PHONE_ROOT}/lore`,
   [LORE_PATTERN]: `${PHONE_ROOT}/lore/:slug`,
+  // DISCOVER (step 10b2): the desktop's own map of words. Its whole state is its recipe's words (PHONE_QUERY below).
+  '/discover': `${PHONE_ROOT}/discover`,
 };
 
 /**
@@ -98,6 +100,9 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   [DOC_PATTERN]: new Set(),
   '/lore': new Set(),
   [LORE_PATTERN]: new Set(),
+  // DISCOVER (step 10b2): the recipe's words, all of them (parseRecipe and recipeQuery in app/lib/tag-station/recipe.ts),
+  // which the phone's DISCOVER reads exactly as the desktop does. A window's word (`?music=1`...) stays on the desktop.
+  '/discover': new Set(['item', 'link', 'era', 'kind', 'facet', 'site', 'tag', 'must', 'any', 'not', 'strict', 'niche', 'near', 'src', 'from', 'to', 'sort', 'view']),
 };
 
 /**

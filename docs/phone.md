@@ -129,7 +129,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 12 | SCREENS / REMOTE | 6 | desktop only for now (Q4) | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
 | 13 | MEDIA feed and search | 4 | card | `WebStream.tsx`, `WebMediaRow`, `WebFilterFold` |
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | part: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU itself not yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
-| 15 | DISCOVER | 10 | card | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
+| 15 | DISCOVER | 10 | `/m/discover`: the desktop's own map of words, every recipe word in the address kept (step 10b2) | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
 | 16 | FILES catalogue | 10 | card | `MediaCatalogue.tsx`, `MediaUploadWindow` |
 | 17 | Books and READ | 10 | card | `BookPage.tsx`, `reader/ReaderPage.tsx` |
 | 18 | RECOMMENDATIONS | 10 | `/m/recommendations`: the desktop's own page, its tabs and MAKE A RECOMMENDATION pop-up (step 10a) | `RecommendationsPage.tsx`, `RecommendationComposer` |
@@ -461,6 +461,12 @@ router) and tests what it draws, including that every key carries its words for 
   editor (Tiptap + Yjs) and its toolbar are the desktop's; the keys above the keyboard and margin comments as a sheet are
   not built yet. The people-here pointers follow a mouse, so a phone shows none of its own. `forward.ts` now takes addresses with one varying part (`PHONE_PATTERNS`: a profile, a document, a
   lore page); `/lore/a/b` and anything deeper is not forwarded.
+- **DISCOVER** (10b2, `/m/discover` and its recipe's 18 words): the desktop's own `TagStation` behind its sign-in gate,
+  mounted as it is. Its panels already stack when narrow; the map and the list are the desktop's. A word picked or a view
+  switched writes `/discover?...`, which the proxy answers with `/m/discover?...` (the way in above), so the phone stays
+  on its screen. COPY LINK copies the address shown (`/m/discover?...`), which a computer opening it gets as the phone
+  screen; the desktop address of the same recipe is the one without `/m`. A window's word on `/discover` stays desktop.
+  The about fold's credit links (WIKIDATA, TVMAZE, WIKIPEDIA) are a thumb's height (`phone.css`, `.phone-discover`).
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -676,5 +682,11 @@ whenever the art registry should list them.
   MAKE opens `/m/docs/<id>` and its editor takes typed words; keys 44 px (the editor's hidden picture picker, opened by
   the PICTURE key, is not counted); no page errors. Red with forward, proxy and BUILT as at aab2f379 and the DOCS and
   lore screens moved aside: 8/11 (7, 8 and 9 fail, as they should). No desktop file changed.
+- DISCOVER (step 10b2, 2026-12-05): `scripts/drive-phone-reading.cjs` 12/12 with `drive-phone-people` 7/7 on a mock dev
+  server (the mock map): `/discover` with its recipe's words forwards from a phone only (a window's word not); on
+  `/m/discover?view=list` a word chip picked and [ MAP ] each stay on `/m/discover` with no page load (the desktop's own
+  `router.push` to `/discover?...`, answered by the proxy); no sideways scroll at 390 and 360; keys 44 px (the credit
+  links were 20 px before their phone.css rule); no page errors. Red with forward, proxy and BUILT as at d2aa2592 and
+  the DISCOVER screen moved aside: 11/12 (9b fails, as it should). No desktop component changed (`TagStation` as it is).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

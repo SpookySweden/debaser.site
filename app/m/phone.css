@@ -137,6 +137,14 @@
   min-height: var(--spacing-tap);
 }
 
+/* DISCOVER (step 10b2): the about fold's credit links (WIKIDATA, TVMAZE, WIKIPEDIA: words in a line of text on the desktop)
+   are a thumb's height. */
+.phone-discover details a[href] {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* SETTINGS' NOTIFICATIONS and ACCOUNT's PRIVACY (step 9b): the desktop's own switches, a thumb's height on the phone. */
 .phone-settings-notify :is(a[href], button),
 .phone-account-privacy :is(a[href], button) {

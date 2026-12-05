@@ -22,6 +22,9 @@
  *   8. LORE (10b): /m/lore has the shelf strip and its pages; HEXHAM GRID opens /m/lore/hexham-grid with no page load.
  *   9. A new document (10b): as C, [ + NEW ] opens its pop-up wholly on the screen; MAKE opens /m/docs/<id>, whose editor
  *      takes typed words.
+ *  9b. DISCOVER (10b2): a phone asking for /discover (its recipe's words kept) goes to /m/discover; a computer and a
+ *      window's word do not. On /m/discover (the mock map, list view) a word in MOST USED WORDS opens it with no page
+ *      load and the address stays under /m; [ MAP ] switches the view the same way; no sideways scroll at 390 and 360.
  *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
  *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
@@ -54,6 +57,8 @@ const DESKTOP_PAGES = ['/projects', '/projects/debaser', '/concepts', '/notes', 
 /** Step 10b's addresses (the mock store's lore pages; a mock document id's shape). */
 const DOCS_PAGES = ['/docs', '/docs?folder=shared', '/docs/doc-abcd1234', '/lore', '/lore/the-glass-corridor'];
 const LORE_FOLDER = '00000000-0000-4000-8000-00000000d0c1';
+/** Step 10b2's addresses: DISCOVER plain, and with recipe words. */
+const DISCOVER_PAGES = ['/discover', '/discover?tag=space&view=list', '/discover?must=calm&must=tape&sort=new'];
 
 const results = [];
 const ok = (name, pass, detail = '') => {
@@ -415,6 +420,40 @@ async function phoneSteps(browser) {
     console.log(`      new doc: ${error.message.split('\n')[0]}`);
   }
   ok('9 as C, [ + NEW ] opens its pop-up wholly on the screen at 390/360; MAKE opens /m/docs/<id>, whose editor takes typed words; no sideways scroll', made, `at ${pathOf(page)}`);
+
+  /* 9b. DISCOVER: the forward, a word picked and the view switched, each with no page load and under /m. */
+  const discoverAsked = {};
+  for (const address of DISCOVER_PAGES) {
+    discoverAsked[address] = await forwardOf(address, PHONE_UA);
+    discoverAsked[`computer ${address}`] = await forwardOf(address, DESKTOP_UA);
+  }
+  discoverAsked.windowWord = await forwardOf('/discover?tag=space&music=1', PHONE_UA);
+  const discoverForwarded = DISCOVER_PAGES.every((address) => discoverAsked[address] === `/m${address}` && discoverAsked[`computer ${address}`] === null) && discoverAsked.windowWord === null;
+  let discover = false;
+  try {
+    await page.goto(`${BASE}/m/discover?view=list`, { waitUntil: 'domcontentloaded' });
+    // A word chip: its [ + ] key (Add <word> to the recipe) is beside it; an item's own key is not one.
+    const chip = '.phone-discover span:has(> button[aria-label$=" to the recipe"]) > button[aria-label^="Go to "]';
+    await page.locator(chip).first().waitFor({ timeout: 60000 });
+    await hydrated(page, chip);
+    const fits = await narrowBoth(page);
+    short.discover = await shortKeys(page, 'main.phone-screen');
+    await mark(page);
+    const word = ((await page.locator(chip).first().textContent()) ?? '').trim();
+    await page.locator(chip).first().click();
+    const picked = await page.waitForURL((url) => url.pathname === '/m/discover' && url.searchParams.get('tag') !== null, { timeout: 30000 }).then(() => true, () => false);
+    const map = page.locator('.phone-discover [role="group"][aria-label="Show words as"] button').first();
+    await map.click();
+    const mapped = await page.waitForURL((url) => url.pathname === '/m/discover' && url.searchParams.get('view') === null && url.searchParams.get('tag') !== null, { timeout: 30000 }).then(() => true, () => false);
+    const kept = await marked(page);
+    const fitsMap = await narrowBoth(page);
+    await page.screenshot({ path: join(SHOTS, 'discover-390.png') });
+    discover = fits && picked && mapped && kept && fitsMap;
+    if (!discover) console.log(`      discover: fits=${fits} picked=${picked} mapped=${mapped} kept=${kept} fitsMap=${fitsMap} word=${word} at ${page.url()}`);
+  } catch (error) {
+    console.log(`      discover: ${error.message.split('\n')[0]} at ${page.url()}`);
+  }
+  ok('9b a phone asking for /discover (recipe words kept) goes to /m/discover (a computer and a window\'s word do not); a word picked and [ MAP ] each stay on /m/discover with no page load; no sideways scroll', discoverForwarded && discover, JSON.stringify(discoverAsked));
 
   const windowsHere = await desktopWindow(page);
   const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);
