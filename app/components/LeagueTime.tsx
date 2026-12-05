@@ -317,7 +317,7 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                 <ul className="flex flex-wrap gap-3 p-2" data-time-items>
                   {moment.items.map((item) => (
                     <li key={item.id} className="flex items-center gap-1 text-label text-ink">
-                      <LeagueIcon src={data?.items.get(item.id)?.icon} name={name(item.id)} decorative />
+                      <LeagueIcon src={undefined} name={name(item.id)} decorative />
                       <span>
                         {name(item.id)}
                         <span className="tabular-nums">

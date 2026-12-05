@@ -275,7 +275,8 @@ async function look(page, theme) {
   check(/LEANS TO MAGIC/.test(liveLegend) && /LEANS TO ATTACK/.test(liveLegend), 'LIVE: the edge explained in words under the teams');
   const records = await page.locator('section[aria-labelledby="lb-allies"], section[aria-labelledby="lb-enemies"]').evaluateAll((tables) => tables.map((t) => t.innerText).join(' '));
   check(/\d+% WIN · \d+ GAMES/.test(records), 'LIVE: ON THIS CHAMPION names WIN and the games apart');
-  await shot(page.locator('section[aria-labelledby="lb-allies"]').locator('xpath=..'), `live-teams-${theme}-1366.png`);
+  await shot(page.locator('section[aria-labelledby="lb-allies"]'), `live-allies-${theme}-1366.png`);
+  await shot(page.locator('section[aria-labelledby="lb-enemies"]'), `live-enemies-${theme}-1366.png`);
   const panel = page.locator('[data-leaguebot-champion]');
   await panel.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => !/READING THEIR/.test(document.querySelector('[data-leaguebot-champion]')?.textContent ?? 'READING THEIR'), null, { timeout: 30000 }).catch(() => {});
@@ -284,11 +285,24 @@ async function look(page, theme) {
   const champEdge = await champHead.evaluate((h) => getComputedStyle(h).borderLeftColor);
   check(!!champFamily && champEdge === inks[champFamily] && (await champHead.innerText()).includes(`LEANS TO ${champFamily.toUpperCase()} (RIOT'S RATING)`), `the champion panel's head: a ${champFamily} edge in its ink, and the words`);
   const cardRows = await page.locator('[data-leaguebot-live] [data-item-card-row]').evaluateAll((list) =>
-    list.map((r) => ({ label: r.dataset.itemCardRow, cards: [...r.querySelectorAll('[data-item-card]')].map((c) => ({ gold: /\d GOLD/.test(c.innerText), edge: getComputedStyle(c).borderLeftColor })) })),
+    list.map((r) => ({
+      label: r.dataset.itemCardRow,
+      cards: [...r.querySelectorAll('[data-item-card]')].map((c) => {
+        const right = c.getBoundingClientRect().right;
+        // A stat line poking past its card's right side is a clipped line.
+        const clipped = [...c.querySelectorAll('[data-stat-line]')].filter((l) => l.getBoundingClientRect().right > right + 1).length;
+        return { gold: /\d GOLD/.test(c.innerText), edge: getComputedStyle(c).borderLeftColor, clipped, lines: c.querySelectorAll('[data-stat-line]').length };
+      }),
+    })),
   );
   const liveEdges = new Set(Object.values(inks));
   check(cardRows.length > 0 && cardRows.every((r) => r.cards.length > 0 && r.cards.every((c) => c.gold && liveEdges.has(c.edge))), `item card rows: ${cardRows.map((r) => `${r.label} ${r.cards.length}`).join(', ')}, each card with its cost and a family edge`);
-  await shot(panel, `live-champion-${theme}-1366.png`);
+  const clippedLines = cardRows.flatMap((r) => r.cards.map((c) => c.clipped)).reduce((a, b) => a + b, 0);
+  const allLines = cardRows.flatMap((r) => r.cards.map((c) => c.lines)).reduce((a, b) => a + b, 0);
+  check(allLines > 0 && clippedLines === 0, `no card's stat line is cut off (${clippedLines} of ${allLines})`);
+  await shot(panel.locator('[data-champion-head]'), `live-champion-head-${theme}-1366.png`);
+  await shot(page.locator('section[aria-labelledby="lb-champ-build"]'), `live-their-build-${theme}-1366.png`);
+  if ((await page.locator('[data-leaguebot-live] [data-item-card-row="CORE"]').count()) > 0) await shot(page.locator('[data-leaguebot-live] [data-item-card-row="CORE"]'), `live-core-${theme}-1366.png`);
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'LIVE: no sideways scroll at 1366');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `live-${theme}-1366.png`), fullPage: true });
 }

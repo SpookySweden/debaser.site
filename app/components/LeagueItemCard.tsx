@@ -85,11 +85,14 @@ export function ItemCardRow({ label, items, data }: { label: string; items: { id
   return (
     <div className="rule-pixel flex gap-3 px-2 py-1.5" data-item-card-row={label}>
       <span className="w-16 shrink-0 pt-1.5 text-label text-ink">{label}</span>
-      <ul className="grid min-w-0 flex-1 gap-1 sm:grid-cols-2">
-        {items.map((item, at) => (
-          <LeagueItemCard key={`${item.id}-${at}`} id={item.id} data={data} note={item.note} />
-        ))}
-      </ul>
+      {/* Two across only when the row's own column has room (the champion panel is half the page): a card's stat lines never clip. */}
+      <div className="@container min-w-0 flex-1">
+        <ul className="grid gap-1 @md:grid-cols-2">
+          {items.map((item, at) => (
+            <LeagueItemCard key={`${item.id}-${at}`} id={item.id} data={data} note={item.note} />
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
