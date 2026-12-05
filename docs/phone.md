@@ -502,7 +502,8 @@ router) and tests what it draws, including that every key carries its words for 
   closed, like a text: `REPLY · WHO` and up to 100 characters; a tap opens that thing on the phone (`/m/thread/<id>`,
   `/m/comms`, ...). The NOTIFICATIONS switches above still decide which kinds exist. Any sign-out (SIGN OUT on
   `/m/account` or the desktop's; `AuthProvider`) stops this browser's pings first (3 s at most), so a shared phone never
-  keeps the last member's. A phone subscribed under an old site key shows OFF, and ON makes it afresh. An iPhone in a browser tab is told to add DEBASER to its home screen first (Apple
+  keeps the last member's; if that sign-out could not reach the database, the next SETTINGS visit finds the browser
+  holding a phone the member's list definitely lacks and forgets it (a failed lookup forgets nothing). A phone subscribed under an old site key shows OFF, and ON makes it afresh. An iPhone in a browser tab is told to add DEBASER to its home screen first (Apple
   pings only home-screen sites); inside the DEBASER Android app (its WebView has no web pings) a line says pings come
   later there; a browser with no pings says so.
 - **How it runs**: the browser's own push service (Google for Android Chrome) carries a locked ping; nothing new outside.

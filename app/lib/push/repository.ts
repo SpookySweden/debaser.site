@@ -15,6 +15,7 @@ export interface PushRepository {
   readonly source: 'mock' | 'supabase';
   add(phone: PhoneSubscription): Promise<void>;
   remove(endpoint: string): Promise<void>;
+  /** Whether the signed-in member's phones include this one. Throws when it could not be asked, rather than saying no. */
   has(endpoint: string): Promise<boolean>;
 }
 
@@ -61,7 +62,8 @@ const supabase: PushRepository = {
   },
   async has(endpoint) {
     const { data, error } = await client().from('push_subscriptions').select('id').eq('endpoint', endpoint).limit(1);
-    if (error !== null) return false;
+    // Not asked is not "no": the switch drops this browser's subscription only on a definite no (client.ts).
+    if (error !== null) throw new Error('THIS PHONE COULD NOT BE LOOKED UP.');
     return Array.isArray(data) && data.length > 0;
   },
 };

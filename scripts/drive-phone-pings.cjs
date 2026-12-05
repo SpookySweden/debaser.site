@@ -13,6 +13,8 @@
  *   3. A ping handed to the worker shows REPLY · DRIVE C with the words and opens /m/thread/x; one naming another site
  *      opens /m/notifications instead.
  *   4. Pressed again: OFF, and this phone is gone from the member's phones.
+ *   4b. A subscription left in this browser that the member's phones lack (an earlier sign-out that could not reach the
+ *      database): OFF, and the browser forgets it, so nobody else's pings reach it.
  *   5. SIGN OUT on /m/account (with pings on) takes this phone off the member's phones too.
  *   6. The phone's question answered no: stays OFF, with a line saying what happened.
  *   7. An iPhone in a browser tab is told to add DEBASER to its home screen first; no switch.
@@ -256,6 +258,7 @@ async function steps(browser) {
   /* 4. Off. */
   let offAgain = false;
   let keptAfter = null;
+  const keyNow = await page.evaluate(() => JSON.parse(window.localStorage.getItem('drive-fake-push') ?? '[]')).catch(() => []);
   try {
     await pingKey(page).click({ timeout: 10000 });
     offAgain = await waitState(page, 'off');
@@ -264,6 +267,20 @@ async function steps(browser) {
     console.log(`      off again: ${error.message.split('\n')[0]}`);
   }
   ok('4 pressed again: OFF, and this phone is gone from the member\'s phones', offAgain && Array.isArray(keptAfter) && keptAfter.length === 0, `off=${offAgain} kept=${JSON.stringify(keptAfter)}`);
+
+  /* 4b. A subscription left in this browser that the member's phones lack (an earlier sign-out that could not reach the
+     database): SETTINGS shows OFF and the browser forgets it. */
+  let leftOff = false;
+  let leftGone = false;
+  try {
+    await page.evaluate((bytes) => window.localStorage.setItem('drive-fake-push', JSON.stringify(bytes)), keyNow);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    leftOff = await waitState(page, 'off');
+    leftGone = await page.evaluate(() => window.localStorage.getItem('drive-fake-push') === null);
+  } catch (error) {
+    console.log(`      left behind: ${error.message.split('\n')[0]}`);
+  }
+  ok('4b a subscription left in this browser that the member\'s phones lack: OFF, and the browser forgets it', keyNow.length === 65 && leftOff && leftGone, `key=${keyNow.length} off=${leftOff} forgotten=${leftGone}`);
 
   /* 5. SIGN OUT takes this phone off too. */
   let beforeOut = [];

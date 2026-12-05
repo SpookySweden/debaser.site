@@ -79,9 +79,22 @@ export async function readPingState(): Promise<PingState> {
   const permission = Notification.permission;
   const subscription = await existing().catch(() => null);
   if (subscription === null || permission !== 'granted') return { support, on: false, permission };
-  const kept = await getPushRepository().has(subscription.endpoint).catch(() => false);
-  const key = kept ? await siteKey() : null;
-  return { support, on: kept && key !== null && madeWith(subscription, key), permission };
+  let kept: boolean;
+  try {
+    kept = await getPushRepository().has(subscription.endpoint);
+  } catch {
+    // Could not ask (offline, the database away): shown OFF, and nothing is forgotten on a guess.
+    return { support, on: false, permission };
+  }
+  if (!kept) {
+    // This browser still holds a subscription the signed-in member's phones definitely lack: left by someone else's
+    // sign-out that could not reach the database, or removed from another device. Forgotten here, so no ping meant for
+    // anybody else can reach this browser; the leftover row dies at its next ping (the push service answers "gone").
+    await subscription.unsubscribe().catch(() => false);
+    return { support, on: false, permission };
+  }
+  const key = await siteKey();
+  return { support, on: key !== null && madeWith(subscription, key), permission };
 }
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
