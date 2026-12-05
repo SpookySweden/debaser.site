@@ -120,6 +120,8 @@ async function main() {
     // The token can only go to Cloudflare's own address or this machine; stand-in values only against this machine.
     r = await run('evil-base', keep, [], { base: 'https://evil.example' });
     ok('an address that is not Cloudflare or this machine is refused before anything is read, written or sent (exit 1)', r.result.status === 1 && readFileSync(r.env, 'utf8') === keep && r.backups.length === 0 && !existsSync(r.done) && hits.length === 0, `exit ${r.result.status} ${r.out.slice(0, 160)}`);
+    r = await run('evil-base-nocheck', keep, ['-NoCheck'], { base: 'https://evil.example' });
+    ok('an address that is not Cloudflare is refused even with -NoCheck (exit 1, nothing written)', r.result.status === 1 && readFileSync(r.env, 'utf8') === keep && r.backups.length === 0 && !existsSync(r.done), `exit ${r.result.status} ${r.out.slice(0, 160)}`);
     r = await run('fake-real-base', keep, [], { base: 'https://api.cloudflare.com' });
     ok('stand-in values against the real address (no -NoCheck) are refused, nothing sent (exit 1)', r.result.status === 1 && readFileSync(r.env, 'utf8') === keep && !existsSync(r.done), `exit ${r.result.status} ${r.out.slice(0, 160)}`);
 
