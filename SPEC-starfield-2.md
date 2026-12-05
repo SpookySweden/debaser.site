@@ -224,7 +224,9 @@ sesison run on the gaming pc").
   inside a hole.
 - **Speed (Node, the rails alone, with the goo swallowed):** timed in processor time, because SERVER ran at 90 to 100%
   beside other lanes that evening and its clock times jumped about. SERVER (i5-8500): a HIGH cycle's build once warm 94 to
-  109 ms (median), the first in a fresh process 157 to 173 ms. The gaming PC: PC_NUMBERS. The SPEC's 150 ms holds once
+  109 ms (median), the first in a fresh process 157 to 173 ms. The gaming PC (Ryzen 5 3600, alone through heavy-step):
+  once warm 78 ms of processor time median (70 ms by the clock), the first 156 ms (99 ms by the clock). So SERVER is the
+  slower of the two. The SPEC's 150 ms holds once
   warm; the first build can be over it, but only the first picture waits for it (the next cycle is built during POINT B,
   when nothing moves), inside the half second on SERVER. The check holds the warm median under 150 ms of processor time.
   Placing every dot each frame costs 7.4 ms at HIGH on SERVER, 9.5 ms while the goo falls in (MEDIUM 3.4 to 4.9, LOW 1.8
