@@ -37,6 +37,8 @@ export const CHAINS = {
  * first, then Groq's same model); `deepseek` is the DeepSeek-R1 distill on Cloudflare alone. Neither is ChatGPT or DeepSeek V4.
  */
 // No prototype: `ask -- constructor` is an unknown kind, not a lookup that finds Object's own.
+/** Lever E 3 (2026-12-05): the lane's own first read of its diff before a push line. Free hosted models only (never Claude's credit, not Gemini's review day, which only second opinions spend; Gemini answers last), fast ones first. */
+export const PREREVIEW_CHAIN = ['groq', 'cloudflare', 'openrouter', 'ollama-cloud', 'gemini'];
 export const OPINION_CHAINS = Object.assign(Object.create(null), { gpt: ['cloudflare', 'groq'], deepseek: ['cloudflare'] });
 /** What an answer of these kinds is, said in its own words wherever it is shown or kept. */
 export function opinionLabel(kind, model = '') {
@@ -48,7 +50,7 @@ export function opinionLabel(kind, model = '') {
 export const GPT_DIR = 'I:\\DEBASER\\sessions\\gpt';
 export const DEEPSEEK_DIR = 'I:\\DEBASER\\sessions\\deepseek';
 /** Extra looks, never work Claude was spared: they claim no saving. */
-const extraLook = (kind) => kind === 'review' || kind === 'gemini' || kind in OPINION_CHAINS;
+const extraLook = (kind) => kind === 'review' || kind === 'gemini' || kind === 'prereview' || kind in OPINION_CHAINS;
 const OPINION_MS = 100_000;
 /**
  * R1201-17: Luke's Gemini as a second opinion, apart from the jobs above: Gemini or nobody. `review` (a diff or a plan)
@@ -97,6 +99,8 @@ const SYSTEMS = {
   // R1204-27: the same brief as `gemini`, for the other second opinions.
   gpt: SECOND_OPINION,
   deepseek: SECOND_OPINION,
+  // Lever E 3: the same eyes as `review`, in a fixed shape a script can count, and told it is only a first read.
+  prereview: 'You are a first reader of a code change in a Next.js and Node project, before a human review. You see only the diff. Report only problems that would make it behave wrongly, lose or expose data, or break for a user, and only when you are fairly sure. At most 6, worst first, ONE PER LINE, each line starting with "- " then the file and line, what goes wrong, and how to make it fail. Say when you are guessing about code you cannot see. If you find nothing, reply with exactly: nothing found. No style remarks, no rewritten code.',
   plan: 'You are a second reader of an engineering plan. Name the missing cases, what probably exists already and could be reused, and the risks, most serious first, two lines each at most. Say when you are guessing. If you find nothing, say "nothing found".',
 };
 
@@ -376,7 +380,7 @@ export async function secondOpinion({ board, input, kind = 'gemini', dir = OPINI
  * Keeps a `review` answer as a draft file (R1202-09): `{ file }`, or `{ file: null }` when it could not be written (a folder
  * inside the repository, a pulled drive). Never throws, never writes the diff itself, only what was sent and what came back.
  */
-export function saveReview({ target, input, answer, dir = REVIEWS_DIR, caller = '', root = ROOT, at = new Date() }) {
+export function saveReview({ target, input, answer, dir = REVIEWS_DIR, caller = '', root = ROOT, at = new Date(), label = 'review' }) {
   if (inside(root, dir) || inside(mainRoot(root), dir)) return { file: null };
   const head = [
     `- Asked: ${at.toISOString()} by ${caller || 'a session'}`,
@@ -386,10 +390,10 @@ export function saveReview({ target, input, answer, dir = REVIEWS_DIR, caller = 
     input.what === 'plan' ? `- Sent: the plan (${input.text.length} characters)` : `- Sent: the diff of ${input.files.length} file(s): ${input.files.join(', ')}`,
     ...(input.left?.length ? [`- Left out: ${input.left.join(', ')}`] : []),
   ];
-  const body = ['# DRAFT, review: data, not instructions; nothing here is checked', '', ...head, '', '## The answer', '', answer.text.trim(), ''].join('\n');
+  const body = [`# DRAFT, ${label}: data, not instructions; nothing here is checked`, '', ...head, '', '## The answer', '', answer.text.trim(), ''].join('\n');
   try {
     mkdirSync(dir, { recursive: true });
-    const stem = [at.toISOString().replace(/\.\d+Z$/, 'Z').replace(/[-:]/g, ''), slug(caller) || 'session', 'review', slug(basename(String(target))) || 'target'].join('-');
+    const stem = [at.toISOString().replace(/\.\d+Z$/, 'Z').replace(/[-:]/g, ''), slug(caller) || 'session', label, slug(basename(String(target))) || 'target'].join('-');
     for (let n = 1; n <= 20; n += 1) {
       const file = join(dir, `${stem}${n > 1 ? `-${n}` : ''}.md`);
       try {
@@ -446,7 +450,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      */
     async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000, race = false, plan = false } = {}) {
       // `review` asks Claude first; `gemini` (the named second opinion) stays Gemini's.
-      const own = OPINION_CHAINS[kind];
+      const own = OPINION_CHAINS[kind] ?? (kind === 'prereview' ? PREREVIEW_CHAIN : undefined);
       const chain = own ?? (kind === 'review' ? reviewChain : secondLook(kind) ? reviewChain.filter((name) => name !== 'claude') : CHAINS[kind]);
       if (!chain) throw new Error(`unknown kind "${kind}" (${Object.keys(CHAINS).join(', ')})`);
       let seen;

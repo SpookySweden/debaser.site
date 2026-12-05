@@ -7,6 +7,7 @@
  *   npm run fm:drafts -- show <id>                               the note and the draft
  *   npm run fm:drafts -- done <id>                               reviewed (used or thrown away): leaves the list
  *   npm run fm:drafts -- why <log file>                          a failed log's likely cause, written next to it
+ *   npm run fm:drafts -- tests <module> [--out Temp/check-x-draft.cjs] [--force]   a check drafted from a pure module's exports (lever E 5)
  *   npm run fm:drafts -- work                                    run what is waiting (`add` starts this by itself)
  * Kinds: edit, fix, docs (a patch of the files given, or a new file with --out), test (a new file with --out),
  * test-ideas (what a check should cover; --diff looks at everything changed since origin/main).
@@ -20,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { envFiles, inspect, knownSecrets, Refused, secretIn } from './guard.mjs';
 import { makeState } from './state.mjs';
 import { mainRoot, makeSwitchboard, ROOT } from './switchboard.mjs';
+import { defaultOut, exportsOf, notPure, testAsk } from './test-draft.mjs';
 import { whyLog } from './why.mjs';
 
 export const KINDS = ['edit', 'fix', 'docs', 'test', 'test-ideas'];
@@ -270,6 +272,20 @@ export async function why({ board, path }) {
   return { ok: true, text: answer.text, file: `${path}.cause.txt` };
 }
 
+/** `tests <module>`: finds the module's exports and queues a `test` draft for them. Returns the job. Refuses a module that is not pure unless `force`. */
+export function queueTests({ queue, module, out, force = false, root = ROOT, cwd = process.cwd(), secrets }) {
+  if (!module) throw new Error('give the module: fm:drafts -- tests app/lib/x/y.ts');
+  const file = resolve(cwd, module);
+  if (!existsSync(file)) throw new Error(`no file ${module}`);
+  const source = readFileSync(file, 'utf8');
+  const names = exportsOf(source);
+  if (names.filter((n) => !n.startsWith('type ')).length === 0) throw new Error(`${module} exports nothing a check can call`);
+  const impure = notPure(source);
+  if (impure && !force) throw new Error(`${module} is not a pure module (${impure}). A draft would be guesswork; use --force to ask anyway.`);
+  const place = relative(root, file).split('\\').join('/');
+  return add({ queue, kind: 'test', files: [module], ask: testAsk({ path: place, names }), out: out ?? defaultOut(module), root, cwd, secrets });
+}
+
 const line = (where, job) => `  ${where.padEnd(7)} ${job.id}  ${(job.files.map((f) => f.name).join(', ') || job.kind).slice(0, 60)}  ${where === 'failed' ? job.why : (job.note ?? job.ask).replace(/\s+/g, ' ').slice(0, 70)}`;
 
 async function main() {
@@ -291,6 +307,17 @@ async function main() {
     const job = add({ queue, kind: rest[0], ...options });
     spawn(process.execPath, [fileURLToPath(import.meta.url), 'work'], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, FM_CALLER: process.env.FM_CALLER || 'drafts' } }).unref();
     return console.log(`Queued ${job.id} (${job.privacy}). Carry on; look later with: npm run fm:drafts`);
+  }
+  if (command === 'tests') {
+    const options = { module: undefined };
+    for (let i = 0; i < rest.length; i += 1) {
+      if (rest[i] === '--out') options.out = rest[(i += 1)];
+      else if (rest[i] === '--force') options.force = true;
+      else options.module ??= rest[i];
+    }
+    const job = queueTests({ queue, ...options });
+    spawn(process.execPath, [fileURLToPath(import.meta.url), 'work'], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, FM_CALLER: process.env.FM_CALLER || 'drafts' } }).unref();
+    return console.log(`Queued ${job.id} (${job.privacy}): a check for ${job.files[0].name}, to be written as ${job.out}. Carry on; look later with: npm run fm:drafts. A draft: run it, then prove it can fail before keeping it.`);
   }
   if (command === 'work') return work({ queue, board: makeSwitchboard({ state }) });
   if (command === 'why') {

@@ -8,7 +8,10 @@
  *   npm run ask -- ledger      what has been asked, and roughly what it saved
  *   npm run ask -- ledger --line [--caller NAME] [--since 6h]   ONE sentence for a report: answers by provider, Claude tokens
  *                                          kept out, credit; 'none used' when none (NAME defaults to FM_CALLER, else every session)
+ *   npm run ask -- best [--days 3] [--all]   who answers each kind of job fastest and most reliably, from the ledger (prints only; no route changes)
  *   npm run ask -- cloud-models    which of Ollama's hosted models the free plan answers (one tiny request each)
+ *   npm run ask -- prereview [range]       lever E 3: your own first read of your diff, FREE models only (default origin/main..HEAD); one
+ *                                          pasteable line, then the points. Read-only, never a gate, no Claude credit.
  *   npm run ask -- review HEAD~2..HEAD     A second opinion on a commit or range (program code only), or on a
  *   npm run ask -- review plan.md          plan written with no names, addresses, quoted words or database content.
  *                                          Claude Sonnet first (Luke's API credit, about a cent a review, seconds), then
@@ -33,6 +36,7 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { claudeBatches } from './claude-batch.mjs';
+import { bestTable } from './best.mjs';
 import { ledgerLine, parseSince } from './ledger-line.mjs';
 import { claudeSpendLines, dollars } from './state.mjs';
 import { CHAINS, DEEPSEEK_DIR, GEMINI_DIR, GPT_DIR, makeSwitchboard, opinionLabel, OPINION_CHAINS, Refused, reviewInput, REVIEWS_DIR, saveReview, secondOpinion, secondOpinionInput } from './switchboard.mjs';
@@ -119,6 +123,39 @@ async function review(board) {
   console.log(`\n${answer.text}\n\n[${paid ? "Luke's Claude credit" : 'free model'}: ${answer.provider} ${answer.model}, ${answer.seconds} s${answer.usd > 0 ? `, ${dollars(answer.usd)}` : ''}]`);
 }
 
+/**
+ * `prereview [commit, range or plan.md] [question]` (lever E 3): the lane's own first read of its diff before the push line. The same
+ * input rules as `review`, but free hosted models only (no Claude credit, no Gemini review day), read-only, never a gate.
+ * Prints one pasteable line first, then the points. Default range: origin/main..HEAD.
+ */
+async function prereview(board) {
+  const target = args[0] && !args[0].startsWith('--') ? args.shift() : 'origin/main..HEAD';
+  let input;
+  try {
+    input = reviewInput({ target });
+  } catch (error) {
+    if (error instanceof Refused) board.state.record({ kind: 'prereview', caller: process.env.FM_CALLER ?? '', ok: false, why: 'refused by the guard' });
+    throw error;
+  }
+  const answer = await board.ask('prereview', { question: args.join(' '), text: input.text, privacy: 'outside-ok', plan: input.what === 'plan' });
+  if (!answer.ok) {
+    console.log('No pre-review: no free model available; carry on without it.');
+    for (const t of answer.tried) console.log(`  ${t.provider}: ${t.why}`);
+    process.exitCode = 3;
+    return;
+  }
+  const points = answer.text.split(/\r?\n/).filter((line) => /^\s*(?:[-*]|\d+[.)])\s+\S/.test(line)).length;
+  const none = points === 0 && /nothing found/i.test(answer.text);
+  const { file } = saveReview({ target, input, answer, dir: process.env.FM_REVIEWS_DIR || REVIEWS_DIR, caller: process.env.FM_CALLER ?? '', label: 'prereview' });
+  console.log(`Pre-review (free ${answer.provider} ${answer.model}, unchecked draft): ${none ? 'nothing found' : `${points || 'some'} point${points === 1 ? '' : 's'} to look at`}${file ? `, saved ${file}` : ''}`);
+  for (const t of answer.tried) console.log(`Passed over: ${t.provider}: ${t.why}`);
+  console.log(`Sent: ${input.what === 'plan' ? `the plan (${input.text.length} characters)` : `the diff of ${input.files.length} file(s): ${input.files.join(', ')}${input.left.length ? `. Left out: ${input.left.length} file(s).` : ''}`}`);
+  console.log(`
+${answer.text}
+
+[free model: ${answer.provider} ${answer.model}, ${answer.seconds} s. Reproduce a point before acting on it.]`);
+}
+
 /** `batch <jobs.json> [--wait]`: [{ id, kind?, prompt }] or [{ id, question, text? }] through the Message Batches API (half price). */
 async function batchCommand(board) {
   const file = args.shift();
@@ -198,11 +235,22 @@ async function opinion(board, which) {
 async function main() {
   const board = makeSwitchboard();
   if (kind === 'review') return review(board);
+  if (kind === 'prereview') return prereview(board);
   if (kind === 'gemini' || kind in OPINION_CHAINS) return opinion(board, kind);
   if (kind === 'batch') return batchCommand(board);
   if (kind === 'batch-collect') return collectBatch(claudeBatches({ state: board.state }), args.shift());
   if (kind === 'status') return status(board);
   if (kind === 'ledger') return ledger(board);
+  if (kind === 'best') {
+    const days = Number(args.includes('--days') ? args[args.indexOf('--days') + 1] : 3);
+    if (!(days >= 1 && days <= 60)) {
+      console.log('--days is a number from 1 to 60.');
+      process.exitCode = 1;
+      return;
+    }
+    for (const line of bestTable(board.state.ledger(), { days, chains: CHAINS, all: args.includes('--all') })) console.log(line);
+    return;
+  }
   if (kind === 'cloud-models') {
     const cloud = board.providers.find((provider) => provider.name === 'ollama-cloud');
     if (cloud.available()) return console.log(cloud.available());
@@ -210,7 +258,7 @@ async function main() {
     return;
   }
   if (!CHAINS[kind]) {
-    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review <commit, range or plan file>, gemini | gpt | deepseek <question file> [commit or range], status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
+    console.log(`Say what kind of job: ${Object.keys(CHAINS).join(', ')}, review or prereview <commit, range or plan file>, gemini | gpt | deepseek <question file> [commit or range], status, ledger or cloud-models. (node scripts/free-models/ask.mjs explain <file> "question")`);
     process.exitCode = 1;
     return;
   }

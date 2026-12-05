@@ -6,7 +6,7 @@
  * second opinions and reviews are extra looks and credit nothing; the idle filler's own calls are never a lane's.
  */
 
-const EXTRA_LOOKS = new Set(['review', 'gemini', 'gpt', 'deepseek']);
+const EXTRA_LOOKS = new Set(['review', 'prereview', 'gemini', 'gpt', 'deepseek']);
 
 /** "6h", "30m", "2d", "today" (since 00:00 UTC): the start as a time in ms, or null when it is not one of those. */
 export function parseSince(text, now = Date.now()) {
