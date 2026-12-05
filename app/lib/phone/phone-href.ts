@@ -1,3 +1,4 @@
+import { arcadeFocusFromSearch, type ArcadeFocus } from '../games/arcade-window';
 import { letterIdFromSearch } from '../letters/letter-window';
 import { watchFocusFromSearch } from '../watch/watch-window';
 import { phoneForward } from './forward';
@@ -30,6 +31,22 @@ export const PHONE_REPORTS_HREF = `${PHONE_ROOT}/reports`;
 
 /** YOUR DESK on the phone (step 11a): where `?desk=1` (the desktop's DESK window) lands. */
 export const PHONE_DESK_HREF = `${PHONE_ROOT}/desk`;
+
+/**
+ * The ARCADE on the phone (step 11b): the desktop window's three ways in (`arcadeHref`), as words on `/m/arcade`. The
+ * floor, one invitation (the bell), or one account asked for a game (a profile's or a post's CHALLENGE).
+ */
+export function phoneArcadeHref(focus: ArcadeFocus): string {
+  const base = `${PHONE_ROOT}/arcade`;
+  switch (focus.kind) {
+    case 'invite':
+      return `${base}?invite=${encodeURIComponent(focus.inviteId)}`;
+    case 'challenge':
+      return `${base}?challenge=${encodeURIComponent(focus.opponentId)}&game=${focus.game}`;
+    default:
+      return base;
+  }
+}
 
 /** A page's address, not `/api/...`, a build file (`/_next/...`) or a file with an extension (`/assets/x.png`). */
 function isPageAddress(pathname: string): boolean {
@@ -76,6 +93,10 @@ export function phoneHref(href: string, base: string): string | null {
   if (isPageAddress(pathname) && new URLSearchParams(search).has('reports')) return PHONE_REPORTS_HREF;
   // YOUR DESK (step 11a): `?desk` opens the DESK window over any desktop page (`deskRequested`); here its screen.
   if (isPageAddress(pathname) && new URLSearchParams(search).has('desk')) return PHONE_DESK_HREF;
+  // The ARCADE (step 11b): `?arcade`, `?invite=<id>` or `?challenge=<id>&game=<id>` opens the arcade window over any
+  // desktop page (read by the window's own `arcadeFocusFromSearch`); here its screen, asked the same thing.
+  const arcade = isPageAddress(pathname) ? arcadeFocusFromSearch(search) : null;
+  if (arcade !== null) return phoneArcadeHref(arcade);
   // A room (step 11a, the desk's LIVE NOW): `?watch=<id>` opens the room's window over any desktop page; the phone has the
   // room full screen. A room not on yet (`?watch=new`) and a private room's link (`&join=`) keep the desktop page.
   const watch = isPageAddress(pathname) ? watchFocusFromSearch(search) : null;

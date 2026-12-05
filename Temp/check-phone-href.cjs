@@ -13,11 +13,13 @@
  *   3. other built places follow the proxy's rule (MEDIA's search, STREAM's ROOMS, the front door, ACCOUNT);
  *   3b. USERS and a profile (9a): /users and /profile/<id>, plain only;
  *   4. a letter (`?letter=<id>`, 8c) on any desktop page goes to /m/letters/<id>, REPORTS (`?reports=1`, 8d) to /m/reports,
- *      the DESK (`?desk`, 11a) to /m/desk, a room (`?watch=<id>`, 11a; not `new`, not with `join`) to /m/room/<id>;
+ *      the DESK (`?desk`, 11a) to /m/desk, a room (`?watch=<id>`, 11a; not `new`, not with `join`) to /m/room/<id>,
+ *      the ARCADE (`?arcade`, `?invite=<id>`, `?challenge=<id>&game=<id>`, 11b) to /m/arcade with the same words;
  *   5. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
  */
 const assert = require('node:assert/strict');
 const { phoneHref, phoneThreadHref } = require('./phone-href-out/lib/phone/phone-href.js');
+const { ARCADE_DEFAULT_GAME } = require('./phone-href-out/lib/games/arcade-window.js');
 
 // Tapped on a phone post's screen, as PhoneLinks asks (window.location.href).
 const PAGE = 'https://debaser.site/m/thread/here';
@@ -50,7 +52,7 @@ check('the board itself: plain, tags and the phone sorts go on; windows, other t
   assert.equal(at('/forum?tags=lore,art&match=all'), '/m/forum?tags=lore,art&match=all');
   assert.equal(at('/forum?sort=top&t=month'), '/m/forum?sort=top&t=month');
   assert.equal(at('/forum?view=feed'), '/m/forum?view=feed');
-  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?arcade=1', '/forum?view=gallery', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?layout=desktop']) {
+  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?view=gallery', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?layout=desktop']) {
     assert.equal(at(away), null, away);
   }
 });
@@ -95,6 +97,13 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/forum?desk=1'), '/m/desk', 'the desk over the board');
   assert.equal(at('/profile/someone?desk=yes'), '/m/desk', 'over a profile');
   assert.equal(at('/api/x?desk=1'), null, 'an API address');
+  // The ARCADE (11b): the window's three ways in, on any page, are its screen asked the same thing.
+  assert.equal(at('/forum?arcade=1'), '/m/arcade', 'the floor');
+  assert.equal(at('/forum?invite=i%201'), '/m/arcade?invite=i%201', 'one invitation (the bell)');
+  assert.equal(at('/profile/x?challenge=u1&game=paddle-duel'), '/m/arcade?challenge=u1&game=paddle-duel', 'a challenge');
+  assert.equal(at('/forum?challenge=u1&game=nonsense'), '/m/arcade?challenge=u1&game=' + ARCADE_DEFAULT_GAME, 'a game the arcade lacks: its first');
+  assert.equal(at('/forum?invite='), null, 'an empty invitation says nothing');
+  assert.equal(at('/api/x?arcade=1'), null, 'an API address');
 });
 check('only this site’s own pages are taken', () => {
   for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {

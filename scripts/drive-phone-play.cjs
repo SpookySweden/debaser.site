@@ -14,6 +14,16 @@
  *   5. A section's [ - ] folds it, and it stays folded on the next visit (the desk's own memory).
  *   6. Signed out, /m/desk says so with LOG IN to /m/account.
  *   7. Keys 44 px on /m/desk, no desktop window on /m, no page errors.
+ *  11b ARCADE (its own context: ZEPHYRFRIEND's waiting paddle-duel invitation and the bell's line about it; --arcade-only
+ *  skips 11a)
+ *   8. A real invitation link, /m/arcade?invite=inv-1, leads with INVITATION // ZEPHYRFRIEND, ACCEPT, DECLINE; 390/360 fit.
+ *   9. A real challenge link, /m/arcade?challenge=desk-other&game=tic-tac-toe, leads with CHALLENGE // ZEPHYRFRIEND.
+ *  10. The bell's invitation (/m/notifications) opens /m/arcade?invite=inv-1, no page load, one history step.
+ *  11. [ CHALLENGE ] on USERS (the arcade window asked for on a phone screen) opens /m/arcade?challenge=...&game=...
+ *  12. HOME's ARCADE tile is /m/arcade.
+ *  13. The floor fits; PLAY SOLO on the duel draws the court full width, and a finger (Chromium touch events) dragged
+ *      down the court moves your paddle down.
+ *  14. Keys 44 px on the floor, no desktop window on /m, no page errors.
  */
 const { chromium } = require('playwright-core');
 const { spawn, execSync } = require('node:child_process');
@@ -45,11 +55,19 @@ const ME = { id: 'desk-me', name: 'DESKREADER' };
 const OTHER = { id: 'desk-other', name: 'ZEPHYRFRIEND' };
 
 /** The browser's stores before the first page (an init script, so every page of the context starts from it once). */
-function seed({ me, other }) {
+function seed({ me, other, arcade = false }) {
   if (window.localStorage.getItem('dp-seeded') !== null) return;
   window.localStorage.setItem('dp-seeded', '1');
   const now = Date.now();
   const at = (minutes) => new Date(now - minutes * 60000).toISOString();
+  if (arcade) {
+    // 11b: ZEPHYRFRIEND's waiting invitation to a paddle duel, and the bell's line about it.
+    window.localStorage.setItem('debaser.games.mock.v1', JSON.stringify({ version: 1, invites: [
+      { id: 'inv-1', game: 'paddle-duel', fromUserId: other.id, fromName: other.name, toUserId: me.id, toName: me.name, status: 'pending', createdAt: at(1), updatedAt: at(1) },
+    ] }));
+    // ZEPHYRFRIEND has the site open (a lamp on), so USERS' [ CHALLENGE ] for them is not turned off as offline.
+    window.localStorage.setItem('debaser.presence.mock.v1', JSON.stringify({ version: 1, records: [{ userId: other.id, lastSeenAt: new Date(now).toISOString(), online: true }] }));
+  }
   window.localStorage.setItem('debaser.lost-account.never.v1', '1');
   window.localStorage.setItem('debaser.tour.v2', 'skipped');
   const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(1000), salt: '', secretHash: '', hidden: true });
@@ -58,6 +76,7 @@ function seed({ me, other }) {
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [me.id]: profile(me), [other.id]: profile(other) } }));
   window.localStorage.setItem('debaser.notifications.mock.v1', JSON.stringify({ version: 1, items: [
     { id: 'n1', userId: me.id, kind: 'reply', actorId: other.id, actorName: other.name, threadId: 'mine', threadTitle: 'Panel thumbnails', body: 'the third one reads best', gameId: null, inviteId: null, recommendationId: null, createdAt: at(5), readAt: null },
+    ...(arcade ? [{ id: 'n2', userId: me.id, kind: 'invite', actorId: other.id, actorName: other.name, threadId: null, threadTitle: '', body: 'PADDLE DUEL', gameId: 'paddle-duel', inviteId: 'inv-1', recommendationId: null, createdAt: at(1), readAt: null }] : []),
   ] }));
   const board = (id, title, author, minutes, comments = []) => ({
     id, title, body: `Words of ${title}.`, author, createdAt: at(minutes),
@@ -130,7 +149,7 @@ async function waitForServer() {
     try {
       const response = await fetch(`${BASE}/m`);
       if (response.ok) {
-        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications']) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users']) await fetch(`${BASE}${warm}`).catch(() => null);
         return true;
       }
     } catch {
@@ -259,6 +278,160 @@ async function deskSteps(browser) {
   await phone.close();
 }
 
+async function arcadeSteps(browser) {
+  const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  await phone.route(outside, (route) => route.abort());
+  await phone.addInitScript(seed, { me: ME, other: OTHER, arcade: true });
+  const page = await phone.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  const arcade = 'main.phone-screen .phone-arcade';
+  const titleOf = () => page.locator('main.phone-screen h1.phone-title').textContent().catch(() => '');
+  const searchOf = () => new URL(page.url()).searchParams;
+
+  /* 8. A real invitation link, at 390. */
+  let invite = false;
+  let inviteWide = false;
+  let inviteWords = '';
+  try {
+    await page.goto(`${BASE}/m/arcade?invite=inv-1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    const asked = page.locator(`${arcade} [data-asked-invite]`);
+    await asked.waitFor({ timeout: 60000 });
+    inviteWords = ((await asked.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    invite = /INVITATION \/\/ ZEPHYRFRIEND/.test(inviteWords) && /ACCEPT/.test(inviteWords) && /DECLINE/.test(inviteWords) && (await titleOf()) === 'ARCADE';
+    inviteWide = await bothWidths(page);
+    await page.screenshot({ path: join(SHOTS, 'arcade-invite-390.png'), fullPage: true });
+  } catch (error) {
+    inviteWords = `${inviteWords} ${error.message.split('\n')[0]}`;
+  }
+  ok('8 /m/arcade?invite=inv-1 (a real invitation link) leads with INVITATION // ZEPHYRFRIEND, ACCEPT and DECLINE; no sideways scroll at 390/360', invite && inviteWide, `${inviteWords.slice(0, 120)} wide=${inviteWide}`);
+
+  /* 9. A real challenge link, at 390. */
+  let challenge = false;
+  let challengeWide = false;
+  let challengeWords = '';
+  try {
+    await page.goto(`${BASE}/m/arcade?challenge=${OTHER.id}&game=tic-tac-toe`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    // Signed in and the directory read (the panel says SIGN IN FIRST and the bare id until both are).
+    const panel = page.locator(`${arcade} section`, { hasText: 'CHALLENGE // ZEPHYRFRIEND' }).first();
+    await panel.waitFor({ timeout: 60000 });
+    await page.waitForFunction((sel) => !/SIGN IN FIRST/.test([...document.querySelectorAll(sel)].map((n) => n.textContent).join(' ')), `${arcade} section`, { timeout: 30000 }).catch(() => undefined);
+    challengeWords = ((await panel.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    challenge = /CHALLENGE \/\/ ZEPHYRFRIEND/.test(challengeWords) && /TIC-TAC-TOE|NOUGHTS/i.test(challengeWords) && /INVITE/.test(challengeWords) && !/SIGN IN FIRST/.test(challengeWords);
+    challengeWide = await bothWidths(page);
+    await page.screenshot({ path: join(SHOTS, 'arcade-challenge-390.png'), fullPage: true });
+  } catch (error) {
+    challengeWords = `${challengeWords} ${error.message.split('\n')[0]}`;
+  }
+  ok('9 /m/arcade?challenge=desk-other&game=tic-tac-toe (a real challenge link) leads with CHALLENGE // ZEPHYRFRIEND and INVITE; no sideways scroll at 390/360', challenge && challengeWide, `${challengeWords.slice(0, 120)} wide=${challengeWide}`);
+
+  /* 10. The bell's invitation lands on the phone's arcade, one step back. */
+  let bell = false;
+  let steps = -1;
+  try {
+    await page.goto(`${BASE}/m/notifications`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    const row = page.locator('.phone-notifications a[href*="invite=inv-1"]').first();
+    await row.waitFor({ timeout: 30000 });
+    await hydrated(page, '.phone-notifications a[href*="invite=inv-1"]');
+    await mark(page);
+    const before = await page.evaluate(() => window.history.length);
+    await row.click();
+    const landed = (await waitPath(page, '/m/arcade')) && searchOf().get('invite') === 'inv-1';
+    await page.locator(`${arcade} [data-asked-invite]`).waitFor({ timeout: 30000 });
+    await sleep(500);
+    steps = (await page.evaluate(() => window.history.length)) - before;
+    bell = landed && (await marked(page)) && steps === 1;
+  } catch (error) {
+    console.log(`      bell: ${error.message.split('\n')[0]}`);
+  }
+  ok('10 the bell\'s invitation opens /m/arcade?invite=inv-1 with no page load, one history step', bell, `at ${pathOf(page)} steps=${steps}`);
+
+  /* 11. CHALLENGE on USERS (the arcade window asked for on a phone screen) lands on /m/arcade with the same words. */
+  let bridged = false;
+  try {
+    await page.goto(`${BASE}/m/users`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    // ZEPHYRFRIEND's row (ChallengeControl names who it asks in its title); the site's own account has a row too.
+    const key = page.locator(`.phone-users button[title="Challenge ${OTHER.name}"]`).first();
+    await key.waitFor({ timeout: 60000 });
+    await hydrated(page, `.phone-users button[title="Challenge ${OTHER.name}"]`);
+    await mark(page);
+    await key.click();
+    bridged =
+      (await waitPath(page, '/m/arcade')) &&
+      searchOf().get('challenge') === OTHER.id &&
+      searchOf().get('game') === 'tic-tac-toe' &&
+      (await page.locator(`${arcade} section`, { hasText: 'CHALLENGE // ZEPHYRFRIEND' }).waitFor({ timeout: 30000 }).then(() => true, () => false)) &&
+      (await marked(page));
+  } catch (error) {
+    const keys = await page.evaluate(() => [...document.querySelectorAll('.phone-users button')].filter((b) => /CHALLENGE/.test(b.textContent)).map((b) => `${b.title}${b.disabled ? ' (off)' : ''}`)).catch(() => []);
+    console.log(`      challenge: ${error.message.split('\n')[0]} keys=${JSON.stringify(keys)}`);
+  }
+  ok('11 [ CHALLENGE ] on USERS opens /m/arcade?challenge=desk-other&game=tic-tac-toe with no page load', bridged, `at ${pathOf(page)}`);
+
+  /* 12. HOME's tile. */
+  let tile = '';
+  try {
+    await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    const home = page.locator('a.phone-tile', { hasText: 'ARCADE' }).first();
+    await home.waitFor({ timeout: 30000 });
+    tile = (await home.getAttribute('href')) ?? '';
+  } catch (error) {
+    console.log(`      tile: ${error.message.split('\n')[0]}`);
+  }
+  ok('12 HOME\'s ARCADE tile is /m/arcade', tile === '/m/arcade', tile);
+
+  /* 13. The floor: PLAY SOLO on the paddle duel draws the court full width, and a finger dragged down it moves the paddle. */
+  let court = { width: 0 };
+  let moved = { before: null, after: null };
+  let short = ['(not reached)'];
+  let floorWide = false;
+  try {
+    await page.goto(`${BASE}/m/arcade`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    // The duel's own card (the innermost box holding the DUEL badge; the catalogue's grid holds both cards).
+    const card = page.locator(`${arcade} div.p-2`).filter({ has: page.locator('span', { hasText: /^DUEL$/ }) }).last();
+    const solo = card.locator('button', { hasText: 'PLAY SOLO' });
+    await solo.waitFor({ timeout: 60000 });
+    await hydrated(page, `${arcade} button`);
+    short = await shortKeys(page, 'main.phone-screen');
+    floorWide = await bothWidths(page);
+    await solo.click();
+    const field = page.locator(`${arcade} .touch-none`).first();
+    await field.waitFor({ timeout: 30000 });
+    await field.scrollIntoViewIfNeeded();
+    const box = await field.boundingBox();
+    court = { width: Math.round(box.width) };
+    const mine = () => page.evaluate(() => {
+      const node = document.querySelector('.phone-arcade .touch-none span.bg-ena');
+      return node === null ? null : Math.round((node.getBoundingClientRect().top - node.parentElement.getBoundingClientRect().top) / node.parentElement.getBoundingClientRect().height * 100);
+    });
+    moved.before = await mine();
+    const cdp = await phone.newCDPSession(page);
+    const x = box.x + box.width * 0.2;
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await touch('touchStart', box.y + box.height * 0.3);
+    for (let i = 1; i <= 10; i += 1) {
+      await touch('touchMove', box.y + box.height * (0.3 + 0.06 * i));
+      await sleep(40);
+    }
+    await sleep(900);
+    moved.after = await mine();
+    await touch('touchEnd');
+    await page.screenshot({ path: join(SHOTS, 'arcade-duel-390.png'), fullPage: true });
+  } catch (error) {
+    console.log(`      floor: ${error.message.split('\n')[0]}`);
+  }
+  ok(
+    '13 the floor fits 390/360; PLAY SOLO on the duel draws the court full width, and a finger dragged down it moves your paddle down',
+    floorWide && court.width >= 330 && moved.before !== null && moved.after !== null && moved.after >= moved.before + 15,
+    `wide=${floorWide} court=${court.width}px paddle top ${moved.before}% -> ${moved.after}%`,
+  );
+
+  const windowsHere = await desktopWindow(page);
+  ok('14 keys 44 px on the arcade floor, no desktop window on /m, no page errors', short.length === 0 && windowsHere.length === 0 && errors.length === 0, `short=${JSON.stringify(short)} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  await phone.close();
+}
+
 (async () => {
   const server = SERVE ? startServer() : null;
   if (!(await waitForServer())) {
@@ -269,7 +442,8 @@ async function deskSteps(browser) {
   try {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
     try {
-      await deskSteps(browser);
+      if (!args.includes('--arcade-only')) await deskSteps(browser);
+      await arcadeSteps(browser);
     } finally {
       await browser.close();
     }

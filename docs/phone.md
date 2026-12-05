@@ -147,7 +147,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 23 | Character workbench | later | none: EDIT PROFILE says CHAR is built on the desktop (Q10: "Full sideways editor, later", a backlog card) | `CharacterScene.tsx`, `CharacterViewport` |
 | 24 | USERS | 9 | `/m/users`: the desktop's own directory (step 9a) | `UserDirectory.tsx`, `UserDirectoryRow` |
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
-| 26 | Arcade | 11 | card | `ArcadeWindow.tsx`, `GamesHub`, `GameMatch` |
+| 26 | Arcade | 11 | `/m/arcade`: the arcade window's own `GamesHub`, full width, with `?invite=` / `?challenge=&game=` (step 11b) | `ArcadeWindow.tsx`, `GamesHub`, `GameMatch` |
 | 27 | YOUR DESK | 11 | `/m/desk`: the desktop desk's own sections as cards (step 11a) | `DeskWindow.tsx` (`DeskBody`) |
 | 28 | BEATBOX | 11 | desktop only for now (Q12 default) | `app/features/beatbox/`, `BeatBoxRoom` |
 | 29 | ANIMATE | 11 | desktop only for now (Q12 default) | `app/components/animate/*` |
@@ -340,9 +340,9 @@ router) and tests what it draws, including that every key carries its words for 
 - **NOTIFICATIONS** (`PhoneNotifications.tsx`): the desktop's `NotificationMenu` without its title bar
   (`chrome={false}`), inside the phone links: a reply or a tag opens its post, marked read. The top line's bell is now a
   link to it (`N NEW`, quiet when nothing is new; signed in only).
-- **The window bridge, more**: SEARCH asked for from a desktop inside opens `/m/search`; the ARCADE (an invitation) and
-  YOUR DESK (the list's DESK key) open their desktop pages (`/forum?invite=...`, `/forum?desk=1`) until their phone
-  screens (steps 9 to 11). A slot left open from a desktop page is shut when the phone shell is first drawn, never followed.
+- **The window bridge, more**: SEARCH asked for from a desktop inside opens `/m/search`; the ARCADE (an invitation, a
+  CHALLENGE) and YOUR DESK (the list's DESK key) open their phone screens (`/m/arcade?invite=...`, step 11b;
+  `/m/desk`, step 11a). A slot left open from a desktop page is shut when the phone shell is first drawn, never followed.
 - **Outside links in the app**: a new-tab link to another https site inside the phone links (SEARCH's OUTSIDE group)
   opens in the phone's browser inside DEBASER's app; on a browser it is the plain new-tab link.
 
@@ -531,6 +531,16 @@ router) and tests what it draws, including that every key carries its words for 
   `?watch=<id>` on any page since 11a; `?watch=new` and a private room's `&join=` keep the desktop page). The daily
   AUTO POP-UP stays a desktop window's. A phone opening a shared `/forum?desk=1` from outside still gets the desktop
   page (the proxy forwards by path only; noted on R1201-18). Proof: `drive-phone-play` 1-7, `check-phone-href`.
+- **ARCADE** (11b, `/m/arcade`): the arcade window's own `GamesHub` (`PhoneArcade.tsx`), full width, its plates a thumb
+  high (`.phone-arcade`). The address asks what the window's three ways in ask, read by the window's own
+  `arcadeFocusFromSearch`: the floor; `?invite=<id>` (one invitation leads, with ACCEPT and DECLINE); `?challenge=<id>
+  &game=<id>` (CHALLENGE // NAME and INVITE lead). An arcade asked for on a phone screen lands here with the same words:
+  the bell's or COMMS's invitation and USERS' [ CHALLENGE ] (`openArcade`, PhoneWindowBridge), and a `?arcade`,
+  `?invite` or `?challenge` link on any page (phoneHref). The paddle court takes a finger on itself (no strip under it,
+  the coordinator's call); raise a strip at the burst test if the thumb hides the ball. A phone opening a shared
+  `/forum?invite=...` from outside still gets the desktop page (R1201-18, as for the desk). Proof: `drive-phone-play`
+  8-14 (a real invitation and challenge link at 390, the bell, USERS' CHALLENGE, HOME's tile, a finger drag moving the
+  paddle in PLAY SOLO), `check-phone-href`.
 - **BEATBOX, ANIMATE**: desktop only for now (Q12's default): their tiles open the desktop page with the DESKTOP tag.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)

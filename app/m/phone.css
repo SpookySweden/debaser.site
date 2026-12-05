@@ -194,6 +194,13 @@
   align-items: center;
 }
 
+/* ARCADE (step 11b): the arcade window's plates (PLAY SOLO, PICK, INVITE, ACCEPT, a player's row) are a thumb's height. */
+.phone-arcade :is(a[href], button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* COMIC (step 10d): a panel's WHO links (a line of small text on the desktop) are a thumb's height. */
 .phone-comic a[href^='/lore/'] {
   display: inline-flex;

@@ -191,9 +191,9 @@ test('HOME: tiles for the places, and a plain link out to the desktop site', () 
     assert.ok(found, `no ${label} tile`);
     return found;
   };
-  // ARCADE stays a desktop window until step 11b; YOUR DESK is built since 11a, FILES since step 10c.
-  assert.equal(tile('ARCADE')[1], '/forum?arcade=1');
-  assert.match(tile('ARCADE')[0], />DESKTOP</);
+  // The ARCADE is built since step 11b, YOUR DESK since 11a, FILES since step 10c.
+  assert.equal(tile('ARCADE')[1], '/m/arcade');
+  assert.doesNotMatch(tile('ARCADE')[0], />DESKTOP</);
   assert.equal(tile('YOUR DESK')[1], '/m/desk');
   assert.doesNotMatch(tile('YOUR DESK')[0], />DESKTOP</);
   assert.equal(tile('FILES')[1], '/m/files');
@@ -203,6 +203,9 @@ test('HOME: tiles for the places, and a plain link out to the desktop site', () 
   const { destination, placeHref } = require('./phone-render/lib/phone/destinations.js');
   assert.equal(placeHref(destination('read')), '/m/read');
   assert.equal(placeHref(destination('comic')), '/m/comic');
+  // A place not built goes to its desktop page (BEATBOX: desktop only for now, Luke's Q12 default). Every tile HOME shows
+  // a first visit is built since 11b, so the unbuilt example is one folded under MORE.
+  assert.equal(placeHref(destination('beatbox')), '/beatbox');
   // YOUR DESK (11a): its own screen now, not the board's DESK window.
   assert.equal(placeHref(destination('desk')), '/m/desk');
   // Step 9a: USERS is built, so its tile opens the phone screen.

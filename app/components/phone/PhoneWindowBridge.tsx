@@ -3,9 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { closeDesk, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
-import { arcadeHref, arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
+import { arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
 import { closeLetter, letterWindowState, subscribeToLetterWindow } from '../../lib/letters/letter-window';
-import { PHONE_DESK_HREF, PHONE_REPORTS_HREF, phoneLetterHref } from '../../lib/phone/phone-href';
+import { PHONE_DESK_HREF, PHONE_REPORTS_HREF, phoneArcadeHref, phoneLetterHref } from '../../lib/phone/phone-href';
 import {
   closeReport,
   closeReports,
@@ -44,9 +44,9 @@ export default function PhoneWindowBridge() {
     wasOpen.current = open;
   }, [open]);
 
-  // SEARCH, the ARCADE and YOUR DESK (step 8b): SEARCH and YOUR DESK (11a) have their phone screens; the arcade is a
-  // desktop window until step 11b, so it opens on its desktop page. Only a slot opened here is followed: one already open
-  // when the phone shell is first drawn (left from a desktop page) is shut, never followed.
+  // SEARCH, the ARCADE and YOUR DESK (step 8b): each has its phone screen (YOUR DESK since 11a, the ARCADE since 11b,
+  // asked the same thing: a CHALLENGE on a profile lands on /m/arcade?challenge=...). Only a slot opened here is
+  // followed: one already open when the phone shell is first drawn (left from a desktop page) is shut, never followed.
   const router = useRouter();
   const search = useSyncExternalStore(subscribeToSearchWindow, searchWindowState, searchWindowServerState);
   const arcade = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
@@ -81,9 +81,9 @@ export default function PhoneWindowBridge() {
       router.push(search.words.trim() === '' ? '/m/search' : `/m/search?q=${encodeURIComponent(search.words.trim())}`);
     }
     if (arcade.open && !before.arcade) {
-      const to = arcadeHref(arcade.focus);
+      const to = phoneArcadeHref(arcade.focus);
       closeArcade();
-      window.location.assign(to);
+      router.push(to);
     }
     // YOUR DESK (step 11a): its own phone screen.
     if (desk.open && !before.desk) {
