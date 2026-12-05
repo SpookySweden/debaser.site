@@ -237,6 +237,25 @@ got; a song that can't be fetched is listed in a `MISSING.txt` inside the zip).
   ACCOUNT A (`Temp/ip6-real-proof.cjs`): Today's Top Hits 50 songs in 0.26 s, All Out 80s 100 of 150 (PARTIAL) in
   0.29 s, Apple Today's Hits 50 in 1.3 s, Apple '80s Hits Essentials 100 in 0.9 s, each 0.16 s asked again; the first
   three songs then matched through the match route in 2.4 s (two YouTube Music rows at 100, one YouTube video at 93).
+- As built (playlist download, build 7, 2026-12-05; decision 7, "A choice of both (Recommended)"): `[ DOWNLOAD ]` on a
+  playlist (`PlaylistDownload.tsx`) offers the playlist file (`.m3u8`, each song's own link) and a plain text list, both
+  made in the page (`export.ts`), and a zip made on SERVER (`POST /api/playlists/zip`, `zip-route.ts`, `zip-job.ts`,
+  `zip-file.ts`): one song at a time (YouTube by yt-dlp as audio, an Internet Archive file, a song from the site's own
+  `mp3` bucket only), `ZIPPING SONG n OF m`, then a stored zip (no squeezing: the songs are already compressed) holding
+  the songs numbered in order, the playlist's own `.m3u8` pointing at them, and `MISSING.txt` naming every song left out
+  and why. No package added (Node's own `zlib.crc32` and streams). Limits: 50 songs a zip (a longer list zips in parts
+  of 50, picked in the menu: about 10 minutes and a few hundred MB each, inside the 30-minute job limit), one zip at a
+  time an account (`ONE ZIP AT A TIME`) and inside the existing 2 jobs an account and 3 on the server, 10 presses a
+  minute, 300 MB a song, 3.5 GB a zip, the 20 GB folder cap. Every song is checked again on the server; a site song
+  must come from the configured storage host's `mp3` bucket. A zip stops cleanly: the page that pressed it sends STOP
+  when it closes (`keepalive`; not on the back/forward cache), a zip no page has asked about for 90 s stops by itself,
+  and a stop kills yt-dlp's whole process tree and deletes its part-files. Proof: `check-playlist-download` (93), 19
+  planted bugs red (`Temp/ip7-redgreen.cjs`), the drive's step l (20 passed), and on a local dev server on SERVER as
+  TEST ACCOUNT A (`Temp/ip7-real-proof.cjs`): five songs (two CC BY Blender films, a LibriVox file, a site song, one
+  made to fail) READY in 22.8 s, 43.2 MB, CRCs right, the failed one in MISSING.txt; SERVER's CPU averaged 61%, peak
+  90%; a second zip refused; a zip stopped mid-song left no yt-dlp and no files. Two bugs found on the way and fixed:
+  the site's own storage (`api.debaser.site`) was refused by the fetch guard as "the site's own name", and a stopped
+  song's half file was left behind.
 
 ## Part 4 (R1201-44): the DOWNLOADS window, Ctrl+J and the side bar
 What Luke sees: signed in, a `DOWNLOADS` key on the side panel's shelf, under HISTORY (the same kind of switch as
