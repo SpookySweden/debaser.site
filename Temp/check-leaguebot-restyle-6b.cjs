@@ -70,7 +70,7 @@ const moment = (minute, gold) => ({ minute, going: 5, total: 5, level: pair(minu
 const big = renderToStaticMarkup(el(Time.BigNumbers, { moment: moment(20, 7400), pinned: moment(10, 3600), usual: null }));
 const valueLines = [...big.matchAll(/<dd class="flex[^"]*">([\s\S]*?)<\/dd>/g)].map((m) => m[1]);
 check(valueLines.length === 4 && valueLines.every((v) => /data-time-change/.test(v)), `TIME big numbers: each change in its value's own line (${valueLines.length})`);
-const changes = [...big.matchAll(/data-time-change="true">([\s\S]*?)<\/span>/g)].map((m) => text(m[1]).trim());
+const changes = [...big.matchAll(/data-time-change="true">([\s\S]*?)<\/span><\/span><\/dd>/g)].map((m) => text(m[1]).trim());
 check(changes.length === 4 && /^\+3,800 ▲ SINCE 10$/.test(changes[1]) && changes.every((c) => /SINCE 10$/.test(c)) && !/[▲▼]/.test(changes[3]), `TIME big numbers: the change has its arrow and SINCE, K / D none (${changes.join(' | ')})`);
 const statsChunk = renderToStaticMarkup(el(Time.StatsChunk, { moment: moment(20, 7400), open: true, onFlip: () => {}, data, champion: 1, minute: 20, games: 5, pages: [], runes: { page: null, on: false, steps: {} }, onRunes: () => {} }));
 const timeCells = panelCells(statsChunk);

@@ -216,8 +216,12 @@ async function look(page, theme) {
     cells.map((cell) => {
       const change = cell.querySelector('[data-time-change]');
       const big = change?.previousElementSibling?.getBoundingClientRect();
-      const small = change?.getBoundingClientRect();
-      return { text: change?.innerText.trim() ?? '', sameLine: big && small ? Math.abs(big.bottom - small.bottom) < 6 : false };
+      // The change's first line (the number and its arrow), whose middle must sit within the value's own line.
+      const range = document.createRange();
+      if (change?.firstChild) range.selectNodeContents(change.firstChild);
+      const first = change?.firstChild ? range.getClientRects()[0] : null;
+      const middle = first ? (first.top + first.bottom) / 2 : null;
+      return { text: change?.innerText.replace(/\u00a0/g, ' ').trim() ?? '', sameLine: big && middle !== null ? middle > big.top && middle < big.bottom : false };
     }),
   );
   check(timeChanges.length === 4 && timeChanges.every((c) => /SINCE 10$/.test(c.text) && c.sameLine) && /▲|▼/.test(timeChanges[1].text), `TIME: each change since 10 in its value's line, with its arrow: ${timeChanges.map((c) => c.text).join(' | ')}`);
@@ -269,9 +273,9 @@ async function look(page, theme) {
   check(liveCells.length === 10 && liveCells.every((c) => c.edge === inks[c.family] && c.said.startsWith(`LEANS TO ${c.family.toUpperCase()}`)), `LIVE: all ${liveCells.length} champions edged in their family ink, the word for screen readers`);
   const liveLegend = (await page.locator('[data-leaguebot-live] [data-champion-legend]').innerText().catch(() => '')).trim();
   check(/LEANS TO MAGIC/.test(liveLegend) && /LEANS TO ATTACK/.test(liveLegend), 'LIVE: the edge explained in words under the teams');
-  const records = await page.locator('#lb-allies, #lb-enemies').evaluateAll((tables) => tables.map((t) => t.innerText).join(' '));
+  const records = await page.locator('section[aria-labelledby="lb-allies"], section[aria-labelledby="lb-enemies"]').evaluateAll((tables) => tables.map((t) => t.innerText).join(' '));
   check(/\d+% WIN · \d+ GAMES/.test(records), 'LIVE: ON THIS CHAMPION names WIN and the games apart');
-  await shot(page.locator('#lb-allies').locator('xpath=ancestor::section[1]'), `live-teams-${theme}-1366.png`);
+  await shot(page.locator('section[aria-labelledby="lb-allies"]').locator('xpath=..'), `live-teams-${theme}-1366.png`);
   const panel = page.locator('[data-leaguebot-champion]');
   await panel.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => !/READING THEIR/.test(document.querySelector('[data-leaguebot-champion]')?.textContent ?? 'READING THEIR'), null, { timeout: 30000 }).catch(() => {});

@@ -557,8 +557,9 @@ function VsTopPlayers({
 /** The change's arrow, from its sign: up, down, or none for no change or a pair (K / D). */
 function arrow(change: string): string {
   if (change.includes('/')) return '';
-  if (change.startsWith('+')) return ' ▲';
-  if (change.startsWith('-') || change.startsWith('−')) return ' ▼';
+  // A no-break space: the arrow never leaves its number.
+  if (change.startsWith('+')) return '\u00a0▲';
+  if (change.startsWith('-') || change.startsWith('−')) return '\u00a0▼';
   return '';
 }
 
@@ -577,12 +578,13 @@ export function BigNumbers({ moment, pinned, usual }: { moment: Moment; pinned: 
           <dt className="text-label text-ink">
             <StatLabel label={cell.label} />
           </dt>
-          <dd className="flex flex-wrap items-baseline gap-x-2 text-ink">
-            <span className="text-display tabular-nums">{cell.me}</span>
+          {/* The change keeps to the value's line (rule 6); in a narrow box only its SINCE drops below, never the number. */}
+          <dd className="flex items-baseline gap-x-2 text-ink">
+            <span className="shrink-0 whitespace-nowrap text-display tabular-nums">{cell.me}</span>
             {cell.change !== null ? (
-              <span className="text-label font-strong tabular-nums" data-time-change>
+              <span className="min-w-0 text-label font-strong tabular-nums" data-time-change>
                 {cell.change}
-                {arrow(cell.change)} SINCE {pinned?.minute}
+                {arrow(cell.change)} <span className="whitespace-nowrap">SINCE {pinned?.minute}</span>
               </span>
             ) : null}
           </dd>

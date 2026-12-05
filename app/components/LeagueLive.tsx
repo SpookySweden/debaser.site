@@ -476,7 +476,7 @@ export default function LeagueLive({
                 {data ? (
                   <ItemCardRow label="CORE" items={[...guide.core, ...(guide.boots ? [guide.boots] : [])].map((id) => ({ id }))} data={data} />
                 ) : (
-                  <IconRow ids={[...guide.core, ...(guide.boots ? [guide.boots] : [])]} lookup={(i) => data?.items.get(i)} label="CORE" />
+                  <IconRow ids={[...guide.core, ...(guide.boots ? [guide.boots] : [])]} lookup={() => undefined} label="CORE" />
                 )}
                 {guide.runes ? <IconRow ids={[...guide.runes.primary, ...guide.runes.secondary]} lookup={(i) => data?.runes.get(i)} label="RUNES" /> : null}
                 {guide.skills.length > 0 ? (
