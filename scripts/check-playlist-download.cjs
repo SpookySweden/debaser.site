@@ -379,6 +379,15 @@ async function main() {
   same((await stop(second.job, as('member-s'))).status, 200, 'STOP: the owner\'s, 200');
   await pause(100);
   same(readdirSync(rdir), [], 'STOP: nothing of the stopped zip left');
+  // R1205-06: the YouTube tools are needed only by a list holding a YouTube song.
+  const noYoutube = { ...pressBody, songs: jobAsk.songs.filter((song) => song.source.kind !== 'youtube') };
+  same((await post({ ...pressBody, songs: [jobAsk.songs[0], jobAsk.songs[2]] }, as('member-t'), { toolsReady: () => false })).status, 503, 'route: tools missing and one song needs YouTube, 503');
+  const siteOnly = await post(noYoutube, as('member-t'), { toolsReady: () => false });
+  same(siteOnly.status, 202, 'route: tools missing but no song needs YouTube (site and MEDIA songs), the zip starts, 202');
+  if (siteOnly.status === 202) {
+    same((await stop((await siteOnly.json()).job, as('member-t'))).status, 200, 'route: that zip stopped by its owner');
+    await pause(100);
+  }
 
   for (const dir of folders) rmSync(dir, { recursive: true, force: true });
   console.log(`PASS check-playlist-download: ${passed} checks`);

@@ -42,7 +42,9 @@ export async function startZip(request: Request, deps: DownloadDeps = {}): Promi
   const ask = parseZipAsk(body);
   if (ask === null) return said({ error: NOT_A_ZIP }, 400);
   const tools = toolPaths(deps.env);
-  if (!(deps.toolsReady ?? toolsReady)(tools)) return said({ error: toolsRefusal('YOUTUBE') }, 503);
+  // Only a YouTube song needs the download tools: site and MEDIA songs are plain fetches.
+  const needsTools = ask.songs.some((song) => song.source.kind === 'youtube');
+  if (needsTools && !(deps.toolsReady ?? toolsReady)(tools)) return said({ error: toolsRefusal('YOUTUBE') }, 503);
   const started = jobsFor(deps, tools).start(userId, { zip: ask, title: ask.name });
   if ('refused' in started) return said({ error: started.refused }, 429);
   return said({ job: started.id }, 202);
