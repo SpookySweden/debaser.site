@@ -151,6 +151,8 @@ async function look(page, theme) {
   const inks = {};
   for (const [family, cls] of Object.entries(INK)) inks[family] = await inkOf(page, cls);
   check(rows.length > 0 && rows.every((r) => r.edge === inks[r.family] && parseFloat(r.width) > 0 && r.said.includes(r.family.toUpperCase())), `CHAMPIONS: ${rows.length} rows with an edge in their family's own ink, said in words (${[...new Set(rows.map((r) => r.family))].join(', ')})`);
+  const legend = page.locator('[data-champion-legend]');
+  check((await legend.isVisible()) && /LEANS TO MAGIC/.test(await legend.innerText()) && /LEANS TO ATTACK/.test(await legend.innerText()), 'CHAMPIONS: the edge is said in visible words under the table');
   await shot(page.locator('[data-chunk="stats:champions"]'), `stats-champions-${theme}-1366.png`);
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'STATS: no sideways scroll at 1366');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `stats-${theme}-1366.png`), fullPage: true });
@@ -160,7 +162,7 @@ async function look(page, theme) {
   const head = page.locator('[data-review-head]');
   const headFamily = await head.getAttribute('data-champion-family');
   const headEdge = await head.evaluate((h) => getComputedStyle(h).borderLeftColor);
-  check(!!headFamily && headEdge === inks[headFamily] && (await head.innerText()).includes(`${headFamily.toUpperCase()} CHAMPION`), `the game's header: a ${headFamily} edge in its ink, and the word`);
+  check(!!headFamily && headEdge === inks[headFamily] && (await head.innerText()).includes(`LEANS TO ${headFamily.toUpperCase()}`), `the game's header: a ${headFamily} edge in its ink, and the word`);
   await shot(page.locator('[data-leaguebot-review-detail] > div').first(), `review-top-${theme}-1366.png`);
   const build = page.locator('[data-chunk="review:build"]');
   const phases = await build.locator('[data-phase]').evaluateAll((p) => p.map((s) => s.dataset.phase));
@@ -172,9 +174,10 @@ async function look(page, theme) {
   check(cards.length > 0 && cards.every((c) => /^\d+:\d\d$/.test(c.when) && c.gold && c.lines > 0 && edges.has(c.edge)), `${cards.length} item cards, each with its minute, cost, stat lines and a family edge (${cards.map((c) => c.when).join(', ')})`);
   await shot(build, `review-build-${theme}-1366.png`);
   const damage = page.locator('[data-damage]').first();
-  const short = (await damage.innerText()).trim();
+  const short = (await damage.locator('[aria-hidden="true"]').innerText()).trim();
+  const said = (await damage.locator('.sr-only').textContent()) ?? '';
   const title = await damage.getAttribute('title');
-  check(/^\d+(\.\d)?K$/.test(short) && /^[\d,]+ damage$/.test(title ?? ''), `scoreboard damage short (${short}), the full number on pointing (${title})`);
+  check(/^\d+(\.\d)?K$/.test(short) && /^[\d,]+ damage$/.test(title ?? '') && said.trim() === title, `scoreboard damage short (${short}), the full number on pointing and to a screen reader (${title})`);
   await shot(page.locator('#lb-review-allies').locator('xpath=..'), `review-scoreboard-${theme}-1366.png`);
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'REVIEW: no sideways scroll at 1366');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `review-${theme}-1366.png`), fullPage: true });

@@ -104,8 +104,9 @@ check(cards.every((c) => /data-item-when[^>]*>\d+:\d\d/.test(c[2])), 'REVIEW YOU
 check(cards.every((c) => /3,000 GOLD/.test(text(c[2])) && /text-queue-next-ink/.test(c[2]) && /border-queue-next-ink/.test(c[0])), 'REVIEW YOUR BUILD: each card has its cost, its stat lines in the family ink and a family edge');
 check(/data-phase="PARTS ON THE WAY"/.test(build) && !/data-item-card/.test(build.slice(build.indexOf('data-phase="PARTS ON THE WAY"'))), 'REVIEW YOUR BUILD: parts bought on the way stay small icons');
 const scoreboard = detail.slice(detail.indexOf('id="lb-review-allies"'));
-const damages = [...scoreboard.matchAll(/<span[^>]*title="([\d,]+) damage"[^>]*data-damage="true"[^>]*>([^<]+)</g)];
-check(damages.length >= 5 && damages.every(([, full, short]) => /^\d+(\.\d)?K$|^\d{1,3}$/.test(short) && Math.abs(Number(full.replace(/,/g, '')) / 1000 - parseFloat(short)) < 0.1), `REVIEW scoreboard: damage compact, the full number on pointing (${damages.slice(0, 3).map((d) => `${d[2]}=${d[1]}`).join(', ')})`);
+const damages = [...scoreboard.matchAll(/<span[^>]*title="([\d,]+) damage"[^>]*data-damage="true"[^>]*><span aria-hidden="true">([^<]+)<\/span><span class="sr-only">([\d,]+) damage<\/span>/g)];
+check(damages.length >= 5 && damages.every(([, full, short, said]) => said === full && /^\d+(\.\d)?K$|^\d{1,3}$/.test(short) && Math.abs(Number(full.replace(/,/g, '')) / 1000 - parseFloat(short)) < 0.1), `REVIEW scoreboard: damage compact, the full number on pointing and to a screen reader (${damages.slice(0, 3).map((d) => `${d[2]}=${d[1]}`).join(', ')})`);
+check(/data-champion-legend[^>]*>[^]*LEANS TO MAGIC[^]*LEANS TO ATTACK/.test(champRows), 'STATS CHAMPIONS: the edge is said in visible words under the table');
 
 // The damage split.
 const side = html(el(Split.SideSplit, { who: 'YOU', side: { total: 23456, physical: 4000, magic: 18000, true: 1456, turrets: 0, objectives: 0, taken: 0, mitigated: 0 } }));

@@ -16,7 +16,7 @@ import type { RiotId } from '../lib/leaguebot/riot-id';
 import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { championFamily } from '../lib/leaguebot/display/champion-family';
-import { FAMILY_EDGE, FAMILY_WORD } from '../lib/leaguebot/display/families';
+import { FAMILY_EDGE, FAMILY_INK, FAMILY_WORD } from '../lib/leaguebot/display/families';
 import { computeStats, type Line } from '../lib/leaguebot/stats';
 import { signed } from '../lib/leaguebot/timescale';
 import { rankText, type MatchSummary, type Profile, type SourceName } from '../lib/leaguebot/types';
@@ -25,7 +25,7 @@ import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
 import LeagueDuo from './LeagueDuo';
-import { AllKey, AREAS, Area, Chunk, Figures, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
+import { AllKey, AREAS, Area, Chunk, Figures, SMALL_PRINT, useChunks, versusWords, type ChunkPlan, type Chunks, type Figure as BigFigure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueNotebook from './LeagueNotebook';
 import LeagueSpans, { spanPlan } from './LeagueSpans';
@@ -387,7 +387,7 @@ export default function LeagueStats({
                         <span className="flex items-center gap-2">
                           <LeagueIcon src={icon(c.championId)} name={name(c.championId)} size="md" decorative />
                           <span className="truncate">{name(c.championId)}</span>
-                          {family ? <span className="sr-only">, {FAMILY_WORD[family]} CHAMPION</span> : null}
+                          {family ? <span className="sr-only">, LEANS TO {FAMILY_WORD[family]}</span> : null}
                         </span>
                       </th>
                       <td className="px-2 py-1 text-right tabular-nums">{c.games}</td>
@@ -401,6 +401,12 @@ export default function LeagueStats({
                 </tbody>
               </table>
             </div>
+            {/* The edge's meaning in words, so it is never colour alone (each word in its own ink). */}
+            {data ? (
+              <p className={`${SMALL_PRINT} px-2`} data-champion-legend>
+                THE EDGE IS RIOT&apos;S RATING: <span className={FAMILY_INK.magic}>LEANS TO MAGIC</span>, <span className={FAMILY_INK.attack}>LEANS TO ATTACK</span>
+              </p>
+            ) : null}
           </Section>
 
           <Section title="LANES" id="lanes" count={stats.lanes.length} note={sample} chunks={chunks}>

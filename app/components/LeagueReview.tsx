@@ -228,7 +228,7 @@ export function ReviewDetail({
       <div className={`flex flex-wrap items-center gap-3 border-l-thick px-2 ${family ? FAMILY_EDGE[family] : 'border-transparent'}`} data-review-head data-champion-family={family ?? undefined}>
         <LeagueIcon src={data?.champions.get(me.championId)?.icon} name={champ} size="lg" />
         <div className="min-w-0">
-          {family ? <p className="text-label text-ink-quiet">{FAMILY_WORD[family]} CHAMPION</p> : null}
+          {family ? <p className="text-label text-ink-quiet">LEANS TO {FAMILY_WORD[family]} (RIOT&apos;S RATING)</p> : null}
           <p className="text-heading text-ink" data-headline="review">
             {headline}
           </p>
