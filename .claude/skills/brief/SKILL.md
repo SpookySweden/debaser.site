@@ -50,8 +50,10 @@ one page each in `I:\DEBASER\sessions\scouts\<id>.md`, questions to the coordina
 ## Free models
 <which routine parts go to them (`.claude/rules/core.md` "Use everything"): the reading and mapping first (`fm_find`,
 `fm_map`, `fm_explain`), which drafts (`npm run fm:drafts`: docs, tests, repetitive edits, simple fixes), failed logs
-explained before you read them (`npm run fm:drafts -- why <log>`); and
-"nothing" only with the reason>
+explained before you read them (`npm run fm:drafts -- why <log>`, which falls back to the hosted
+`node scripts/free-models/why.mjs <log> --command "..."`); a free first read of the diff before the push line
+(`npm run ask -- prereview [range]`, in the background: about 3 min); every report ends with
+`npm run ask -- ledger --line --caller <LANE>`; and "nothing" only with the reason>
 
 ## Files you own
 <paths or folders; everything else is read-only for you. Shared files (app/globals.css, shared checks): your own
