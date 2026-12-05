@@ -452,7 +452,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   lane against its lane opponent (the matchup guide the panel already asks for: no new ask), used only where it fits
   the real keystone and second path, else the usual choice kept by hand (17 keystones, 5 paths, checked against Riot's
   rows by `Temp/leaguebot-20-rune-patch-live.cjs`); a rune not on Riot's rows says NOT KNOWN. Capture cannot reach
-  LIVE's champion panel: the drive's picture (step 4a2) stands in. Next: 15, and 12 last.
+  LIVE's champion panel: the drive's picture (step 4a2) stands in. Feature 15 is live (2026-12-05,
+  a756845e): on LIVE, an enemy's champion panel has HOW THEY PLAY THE FIRST 15, read only on a press, shown to the
+  asker alone: from their last 4 games on that champion (U.GG), when they usually first go back, their gold and CS at
+  10:00, and where their kills and deaths before 15:00 most often happen, in words. Route `/api/leaguebot/first-fifteen`:
+  the server takes the enemy from the started live game (never a name the browser sends), 30 fresh enemies an hour
+  site-wide, nothing stored. Capture cannot reach LIVE's panel: the drive's step 4a3 picture stands in. Next: 12 (the
+  last of the 20).
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
