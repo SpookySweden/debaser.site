@@ -40,6 +40,8 @@
  *  9f. BOOK (10d2): a phone asking for /media/book/<ref> (`?show=`, `?at=` kept) goes to /m/media/book/<ref>; a computer and
  *      a window's word do not. The book page draws (the book info stood in); READ YOUR OWN COPY opens /m/read?for=<work>,
  *      BACK TO MEDIA opens /m/media, an old highlight link (`?at=`) lands on /m/read/<ref>, each with no page load.
+ *  9g. DESKTOP (R1205-04): on another phone, the top line's DESKTOP on /m/media/book/<ref>?show= and on /m/comic/1/2?panel=
+ *      opens /media/book/<ref>?show= and /comic/1/2?panel= on the desktop (the same thing, words kept), not MEDIA or COMIC.
  *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
  *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
@@ -776,6 +778,31 @@ async function phoneSteps(browser) {
   const bookPass = Object.values(book).every(Boolean);
   if (!bookPass) console.log(`      book: ${bookDetail}`);
   ok('9f a phone asking for /media/book/<ref> (?show=, ?at= kept) goes to /m/media/book/<ref> (a computer, a window\'s word and a deeper address do not); the book page draws; READ YOUR OWN COPY opens /m/read?for=<work>, BACK TO MEDIA /m/media, an old highlight link /m/read/<ref>, each with no page load; no sideways scroll', bookForwarded && bookPass, JSON.stringify(bookAsked));
+
+  /* 9g. DESKTOP carries the thing (R1205-04): on a book's page and on a comic page, the top line's DESKTOP opens that same
+     book and that same page on the desktop, words kept, not its area. Its own phone, so the saved DESKTOP choice stays there. */
+  const carry = {};
+  const other = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  try {
+    const press = await other.newPage();
+    for (const [phoneAt, desktopAt] of [[`/m/media/book/${RESOLVED_COPY}?show=readable`, `/media/book/${RESOLVED_COPY}?show=readable`], ['/m/comic/1/2?panel=' + COMIC_PANEL, '/comic/1/2?panel=' + COMIC_PANEL]]) {
+      await other.clearCookies();
+      await press.goto(`${BASE}${phoneAt}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      const key = press.locator('header.phone-top-line a[data-desktop-key]').first();
+      await key.waitFor({ timeout: 30000 });
+      // The words go along at the press (the key's plain link, before the page's script runs, carries the part only).
+      await hydrated(press, 'header.phone-top-line a[data-desktop-key]');
+      await Promise.all([press.waitForURL((url) => !url.pathname.startsWith('/m'), { timeout: 60000 }).catch(() => null), key.click()]);
+      const url = new URL(press.url());
+      carry[phoneAt] = `${decodeURIComponent(url.pathname)}${decodeURIComponent(url.search)}`;
+      carry[`${phoneAt} ok`] = carry[phoneAt] === desktopAt;
+    }
+  } catch (error) {
+    carry.error = error.message.split('\n')[0];
+  }
+  await other.close();
+  const carried = Object.keys(carry).filter((k) => k.endsWith(' ok')).length === 2 && Object.entries(carry).every(([k, v]) => !k.endsWith(' ok') || v === true);
+  ok('9g DESKTOP on a book\'s page and on a comic page opens that same book and that same page on the desktop (words kept)', carried, JSON.stringify(carry));
 
   const windowsHere = await desktopWindow(page);
   const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);

@@ -1,5 +1,5 @@
 import { MODULES, type ModuleKey } from '../ui/modules';
-import { PHONE_QUERY } from './forward';
+import { desktopRuleFor, PHONE_QUERY } from './forward';
 import { PHONE_ROOT } from './paths';
 
 /**
@@ -94,16 +94,45 @@ export function destinationForPhonePath(pathname: string): Destination | undefin
  * The desktop page that shows what this phone screen shows (the top line's DESKTOP key, R1201-18): HOME's is the board,
  * a place's is its desktop page, and an address with no place (one typed in) the board too. A search goes along only
  * where the desktop page reads the same words (PHONE_QUERY: MEDIA's `?q=moon` opens the desktop MEDIA on `moon`).
+ *
+ * The same thing first, not only its area (R1205-04): a screen a forward lands on goes back to that forward's desktop
+ * address with its parts (`/m/read/<ref>` → `/read/<ref>`, `/m/profile/<id>` → `/profile/<id>`, `/m/comic/1/2` →
+ * `/comic/1/2`); a screen of the phone's own goes to the desktop window that shows it (PHONE_OWN); then the area.
  */
 export function desktopAddressFor(pathname: string, search: string): string {
-  const place = pathname === PHONE_ROOT || pathname === `${PHONE_ROOT}/` ? undefined : destinationForPhonePath(pathname);
+  if (pathname === PHONE_ROOT || pathname === `${PHONE_ROOT}/`) return '/forum';
+  const back = desktopRuleFor(pathname);
+  if (back !== null) return withWords(back.address, back.rule, search);
+  for (const [shape, desktop] of PHONE_OWN) {
+    const found = shape.exec(pathname);
+    if (found !== null) return desktop(found[1] ?? '');
+  }
+  const place = destinationForPhonePath(pathname);
   if (place === undefined) return '/forum';
-  const words = Object.prototype.hasOwnProperty.call(PHONE_QUERY, place.desktop) ? PHONE_QUERY[place.desktop] : undefined;
-  if (words === undefined || place.desktop.includes('?')) return place.desktop;
+  if (place.desktop.includes('?')) return place.desktop;
+  return withWords(place.desktop, place.desktop, search);
+}
+
+/**
+ * The phone's own screens that no forward lands on, and the desktop address that opens the same thing: one post (the
+ * board at its anchor, `threadDomId`), one letter and one room (their windows over the board: `letterIdFromSearch`,
+ * `watchHref`), REPORTS (its window). Each id is carried as written in the address.
+ */
+const PHONE_OWN: ReadonlyArray<readonly [RegExp, (id: string) => string]> = [
+  [/^\/m\/thread\/([^/]+)$/, (id) => `/forum#thread-${id}`],
+  [/^\/m\/letters\/([A-Za-z0-9-]{1,64})$/, (id) => `/forum?letter=${id}`],
+  [/^\/m\/room\/([^/]+)$/, (id) => `/forum?watch=${id}`],
+  [/^\/m\/reports$/, () => '/forum?reports=1'],
+];
+
+/** `address` with the words of `search` its rule's desktop page reads (PHONE_QUERY), or none when it lists none. */
+function withWords(address: string, rule: string, search: string): string {
+  const words = Object.prototype.hasOwnProperty.call(PHONE_QUERY, rule) ? PHONE_QUERY[rule] : undefined;
+  if (words === undefined) return address;
   const kept = new URLSearchParams();
   for (const [key, value] of new URLSearchParams(search)) if (words.has(key)) kept.append(key, value);
   const query = kept.toString();
-  return query === '' ? place.desktop : `${place.desktop}?${query}`;
+  return query === '' ? address : `${address}?${query}`;
 }
 
 export function isDestinationKey(value: unknown): value is DestinationKey {

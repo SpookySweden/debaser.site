@@ -253,23 +253,50 @@ function forwardOf(pathname: string): { rule: string; target: string } | null {
   if (!PHONE_PATTERNS.includes(pathname) && Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) {
     return { rule: pathname, target: PHONE_FORWARDS[pathname] };
   }
-  const asked = pathname.split('/');
   for (const pattern of PHONE_PATTERNS) {
-    const wanted = pattern.split('/');
-    if (wanted.length !== asked.length) continue;
-    const parts = new Map<string, string>();
-    const fits = wanted.every((piece, at) => {
-      const part = asked[at];
-      if (!piece.startsWith(':')) return piece === part;
-      if (part === '' || part === '.' || part === '..' || part.startsWith(':')) return false;
-      const shape = Object.prototype.hasOwnProperty.call(PART_SHAPES, piece) ? PART_SHAPES[piece] : undefined;
-      if (shape !== undefined && !shape.test(part)) return false;
-      parts.set(piece, part);
-      return true;
-    });
-    if (!fits) continue;
-    const target = PHONE_FORWARDS[pattern].split('/').map((piece) => parts.get(piece) ?? piece).join('/');
-    return { rule: pattern, target };
+    const parts = partsOf(pattern, pathname);
+    if (parts !== null) return { rule: pattern, target: filled(PHONE_FORWARDS[pattern], parts) };
   }
   return null;
+}
+
+/**
+ * The desktop address a phone address is the forward of, the way back (R1205-04: the top line's DESKTOP key opens the
+ * same book, profile or document, not only its area): its rule (the PHONE_FORWARDS key) and the desktop path with each
+ * varying part carried back as written, or null when no forward lands there. HOME (`/m`) is not one: its desktop page is
+ * the board (`desktopAddressFor`).
+ */
+export function desktopRuleFor(phonePath: string): { rule: string; address: string } | null {
+  for (const [rule, target] of Object.entries(PHONE_FORWARDS)) {
+    if (rule === '/' || PHONE_PATTERNS.includes(rule)) continue;
+    if (target === phonePath) return { rule, address: rule };
+  }
+  for (const pattern of PHONE_PATTERNS) {
+    const parts = partsOf(PHONE_FORWARDS[pattern], phonePath);
+    if (parts !== null) return { rule: pattern, address: filled(pattern, parts) };
+  }
+  return null;
+}
+
+/** Each varying part of `pathname` by its `:<name>`, when it fits `pattern` part for part (see forwardOf), else null. */
+function partsOf(pattern: string, pathname: string): Map<string, string> | null {
+  const wanted = pattern.split('/');
+  const asked = pathname.split('/');
+  if (wanted.length !== asked.length) return null;
+  const parts = new Map<string, string>();
+  const fits = wanted.every((piece, at) => {
+    const part = asked[at];
+    if (!piece.startsWith(':')) return piece === part;
+    if (part === '' || part === '.' || part === '..' || part.startsWith(':')) return false;
+    const shape = Object.prototype.hasOwnProperty.call(PART_SHAPES, piece) ? PART_SHAPES[piece] : undefined;
+    if (shape !== undefined && !shape.test(part)) return false;
+    parts.set(piece, part);
+    return true;
+  });
+  return fits ? parts : null;
+}
+
+/** A pattern with its parts put in (each as written, never read as a replacement pattern). */
+function filled(pattern: string, parts: ReadonlyMap<string, string>): string {
+  return pattern.split('/').map((piece) => parts.get(piece) ?? piece).join('/');
 }

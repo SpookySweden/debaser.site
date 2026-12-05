@@ -299,6 +299,48 @@ test('DESKTOP on the top line: saves DESKTOP VIEW, goes to the desktop page of t
   assert.equal(desktopAddressFor('/m/forum', ''), '/forum');
   assert.equal(desktopAddressFor('/m/settings', '?q=moon'), '/account');
   assert.equal(desktopAddressFor('/m/', ''), '/forum');
+  // R1205-04: the same thing, not only its area. Every screen a forward lands on goes back with its part and the words its
+  // desktop page reads; the phone's own screens go to the desktop window that shows the same thing.
+  const same = [
+    ['/m/read/books:OL1W-pg345', '?at=s1&h=h1&zzz=1', '/read/books:OL1W-pg345?at=s1&h=h1'],
+    ['/m/read', '?file=ab12&for=books%3AOL1W', '/read?file=ab12&for=books%3AOL1W'],
+    ['/m/media/book/books:OL1W', '?show=readable', '/media/book/books:OL1W?show=readable'],
+    ['/m/profile/drive-b', '?zzz=1', '/profile/drive-b'],
+    ['/m/docs/doc-abcd1234', '', '/docs/doc-abcd1234'],
+    ['/m/docs', '?folder=shared', '/docs?folder=shared'],
+    ['/m/lore/hexham-grid', '', '/lore/hexham-grid'],
+    ['/m/lore', '', '/lore'],
+    ['/m/comic/1/2', '?panel=p1', '/comic/1/2?panel=p1'],
+    ['/m/comic/3', '', '/comic/3'],
+    ['/m/comic', '?panel=p1', '/comic?panel=p1'],
+    ['/m/projects', '', '/projects'],
+    ['/m/projects/debaser', '', '/projects/debaser'],
+    ['/m/concepts', '', '/concepts'],
+    ['/m/notes', '', '/notes'],
+    ['/m/links', '', '/links'],
+    ['/m/recommendations', '?open=x', '/recommendations?open=x'],
+    ['/m/discover', '?tag=space&music=1', '/discover?tag=space'],
+    ['/m/files', '?kind=audio', '/files?kind=audio'],
+    ['/m/stream', '?tab=live', '/stream?tab=live'],
+    ['/m/comms', '?zzz=1', '/comms'],
+    ['/m/users', '', '/users'],
+    ['/m/account', '', '/account'],
+    ['/m/thread/t-1', '', '/forum#thread-t-1'],
+    ['/m/letters/mock-1', '', '/forum?letter=mock-1'],
+    ['/m/room/r1', '', '/forum?watch=r1'],
+    ['/m/reports', '', '/forum?reports=1'],
+    ['/m/music', '', '/forum?music=1'],
+    ['/m/search', '', '/forum?search=1'],
+    ['/m/media/x', '', '/media'],
+    ['/m/comic/studio', '', '/comic'],
+    ['/m/read/a/b', '', '/read'],
+  ];
+  for (const [where, search, desktop] of same) assert.equal(desktopAddressFor(where, search), desktop, `${where}${search}`);
+  // And the key's own link (drawn before any press) carries the part.
+  pathname = '/m/read/books:OL1W';
+  const bookKey = /<a href="([^"]*)" class="phone-top-desktop"/.exec(draw(el(PhoneShell, null, null)));
+  assert.equal(bookKey?.[1], '/m/switch?to=desktop&amp;next=%2Fread%2Fbooks%3AOL1W');
+  pathname = '/m';
 });
 
 test('a screen has its title and the back key; the desktop-only card links to the desktop page', () => {

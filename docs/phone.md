@@ -54,7 +54,14 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
 - **DESKTOP** (the top line, `DesktopKey` in `PhoneShell.tsx`; R1201-18): saves DESKTOP VIEW and opens the desktop page
   of the screen it is pressed on (`desktopAddressFor` in `destinations.ts`: HOME and unknown addresses the board, a place
   its desktop page, MEDIA's search words along). Its EXPLAIN words say the way back: PHONE VIEW in the title bar, or
-  LAYOUT in PREFERENCES.
+  LAYOUT in PREFERENCES. The same thing, not only its area (R1205-04): a screen a forward lands on goes back to that
+  forward's own desktop address with its parts and the words that address reads (`desktopRuleFor` in `forward.ts`
+  reverses `PHONE_FORWARDS`: `/m/read/<ref>?at=` → `/read/<ref>?at=`, `/m/profile/<id>`, `/m/docs/<id>`,
+  `/m/lore/<slug>`, `/m/comic/1/2?panel=`, `/m/media/book/<ref>?show=`); the phone's own screens go to the desktop window
+  that shows the same thing (`PHONE_OWN` in `destinations.ts`: a post `/forum#thread-<id>`, a letter `?letter=`, a room
+  `?watch=`, REPORTS `?reports=1`); anything else its area, as before. DISCOVER's COPY LINK uses the same function.
+  Proof: `check-phone-render` (every area's table), `check-phone-parity` (every forward comes back),
+  `drive-phone-reading` 9g (pressed on a book and a comic page).
 - **LAYOUT in SETTINGS** (`PhoneSettings.tsx`, words in `app/lib/phone/layout-options.ts`, shared with the desktop
   PREFERENCES row): the three choices with their sentences in full; the one that is on says ON and is marked
   `aria-current` (read from the cookie in the browser: the server render marks none). AUTOMATIC and PHONE VIEW land back on

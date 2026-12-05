@@ -366,6 +366,28 @@ check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
   assert.deepEqual(addresses, Object.keys(PHONE_FORWARDS).sort());
 });
 
+// R1205-04: the way back. Every forwarded address, once on its phone screen, has a DESKTOP key that opens that same
+// address again (desktopRuleFor reverses PHONE_FORWARDS and PHONE_PATTERNS with the same parts).
+check('every forward comes back: the phone screen it lands on goes to the same desktop address', () => {
+  const { desktopRuleFor } = require(path.join(OUT, 'phone', 'forward.js'));
+  needs('desktopRuleFor', desktopRuleFor);
+  const sample = { ':userId': 'drive-b', ':id': 'doc-abcd1234', ':slug': 'hexham-grid', ':ref': 'books:OL1W-pg345', ':chapter': '2', ':page': '14' };
+  for (const rule of Object.keys(PHONE_FORWARDS)) {
+    if (rule === '/') continue;
+    const address = rule.replace(/:[A-Za-z]+/g, (part) => sample[part]);
+    const phone = phoneForward({ pathname: address, search: '', choice: 'phone', mobile: true, bot: false });
+    assert.ok(phone !== null && phone.startsWith('/m/'), `${address} is forwarded`);
+    const back = desktopRuleFor(phone);
+    assert.ok(back !== null, `${phone} has a way back`);
+    assert.equal(back.address, address, `${phone} goes back to ${address}`);
+    assert.equal(back.rule, rule, `${phone}: by its own rule`);
+  }
+  // Not a forward's screen: no rule back (the area or PHONE_OWN answers instead).
+  for (const phone of ['/m/comic/studio', '/m/read/a/b', '/m/media/x', '/m/thread/t1', '/m/settings', '/m', '/m/profile/a/b']) {
+    assert.equal(desktopRuleFor(phone), null, phone);
+  }
+});
+
 assert.ok(existsSync(path.join(OUT, 'phone', 'paths.js')));
 if (failed.length > 0) {
   console.log(`\ncheck-phone-parity: ${failed.length} FAILED, ${passed} passed`);
