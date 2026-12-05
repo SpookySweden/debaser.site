@@ -21,7 +21,7 @@
  *   4a". PHOTO (step 6): the key saves a PNG of the sky, the screen's size, and no request carries it anywhere;
  *   4c. MUSIC (step 6): with the bar playing a tone made here, MUSIC 100 lights more of the sky than MUSIC 0; paused, it rests;
  *   4a'. CLOSE UP (STARFIELDPLUS-2 step 3): a big sun on the screen still runs at a smooth frame rate;
- *   4b. RUSH: it flies far faster than drifting, still fills the view after a long flight, what it costs, and calms back to DRIFT;
+ *   4b. RUSH: still fills the view after a long flight, and what it costs (how many cells change against a drift is told);
  *   4d. PAN, ZOOM AND FOLLOW (R1130-41): out in the open a drag that starts on a sun moves the whole sky (it pans) and starts
  *       no visit; SHIFT and the same drag moves that one system only; a click on a sun follows it, and it is still followed
  *       seconds later; the wheel rolled in over a sun flies to it, rolled out far enough goes back to FREE FLIGHT;
@@ -48,8 +48,11 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
 const NOTHREAD = args.includes('--nothread');
 /**
- * `--skip music,galaxy,warp,rush,pan,powers,layers,air`: parts left out (rush: its count against the drift is told, not held). Since R1201-40 push 4 (EYE ADJUSTING, planets up close) a count of lit cells drifts by
- * more than MUSIC's swell, and GALAXY's two counts can land one beside a giant planet: both wait for a steadier measure.
+ * `--skip music,galaxy,warp,pan,powers,layers,air,weather`: parts left out, to save time. None is needed for a green run
+ * since R1204-08 (2026-12-05; RUSH's counts against the drift are told, not held, see RUSH): the counts that drifted were read on a
+ * sky still turning (LOOK AROUND), twinkling or drifting, the warp's press could land on a far star (a flight since R1201-14),
+ * the wheel still expected to leave the sun (NEVER LOST keeps it), SUN could be pressed beside a sun (it merges into it), and
+ * SHIFT's drag could start on no sun. Each is held still, aimed or waited for now.
  */
 const SKIP = args.includes('--skip') ? args[args.indexOf('--skip') + 1].split(',') : [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -362,6 +365,34 @@ const densest = async (page, skip = null) =>
     return best;
   }, skip);
 
+/**
+ * The emptiest spot of bare desk left of `right` (CSS pixels): the fewest lit cells within 5 cells of it. A press there is a
+ * warp jump; since R1201-14 step 2 a press within 3 cells of a far coloured star flies to its system instead (R1204-08: the
+ * drive's fixed spot hit one, so its "warp" was a flight, and RUSH and FREE FLIGHT after it were read in a visit).
+ */
+const emptiest = async (page, right) =>
+  (await grab(page)) ??
+  page.evaluate((right) => {
+    const { w, h, cells } = window.__grab;
+    const counts = new Map();
+    for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+    const scale = window.innerWidth / w;
+    let best = null;
+    for (let y = 40; y < h - 40; y += 2) {
+      for (let x = 8; x < Math.min(w - 8, right / scale - 8); x += 2) {
+        let lit = 0;
+        for (let dy = -5; dy <= 5; dy += 1) for (let dx = -5; dx <= 5; dx += 1) if (cells[(y + dy) * w + x + dx] !== ground) lit += 1;
+        if (best !== null && lit >= best.lit) continue;
+        const [cx, cy] = [(x + 0.5) * scale, (y + 0.5) * scale];
+        const under = document.elementFromPoint(cx, cy);
+        if (under === null || under.closest('[data-site-window="desk"]') === null || under.closest('[data-site-window="frame"]') !== null) continue;
+        best = { x: cx, y: cy, lit };
+      }
+    }
+    return best;
+  }, right);
+
 /** Frames a second and the main thread's busy share over a few seconds (Chrome's own counters). */
 async function cost(page, seconds = 5) {
   const cdp = await page.context().newCDPSession(page);
@@ -455,8 +486,10 @@ async function main() {
       await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
       await page.locator(WINDOW).waitFor({ timeout: 30000 });
       // AFTERGLOW 0 here (STARFIELDPLUS-3 step 5): glowing tails on whatever still moves swing the lit count by thousands of
-      // cells between two measurements, far more than the music's swell this rule weighs.
-      for (const [key, value] of [['drift', '0'], ['moments', '0'], ['twinkle', '0'], ['glow', '100'], ['afterglow', '0']]) {
+      // cells between two measurements, far more than the music's swell this rule weighs. LOOK AROUND 0 too (R1204-08): with
+      // no drift the gaze still turns and sweeps the whole field across the screen (51607, 62898, then 22604 lit at MUSIC 0
+      // within a minute, 2026-12-05), where the swell adds a few thousand.
+      for (const [key, value] of [['drift', '0'], ['moments', '0'], ['spin', '0'], ['twinkle', '0'], ['glow', '100'], ['afterglow', '0']]) {
         await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(value);
       }
       /** The cells lit with MUSIC at a value, averaged over a few pictures. */
@@ -524,6 +557,18 @@ async function main() {
 
     console.log('A WARP JUMP');
     const frame = await page.locator('[data-site-window="frame"]').boundingBox();
+    // LOOK AROUND and TWINKLE at 0 from here to the end of RUSH, for the drift and for what is held against it alike
+    // (R1204-08): the gaze turning and far stars flickering in and out change about as many cells in a frame as the flight,
+    // so a warp came out 1.37-1.46 times a drift and RUSH under it (2026-12-05). Only the flight itself is weighed.
+    await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+    const flightHeld = {};
+    for (const key of ['spin', 'twinkle']) {
+      flightHeld[key] = await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).inputValue();
+      await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill('0');
+    }
+    await page.locator(WINDOW).getByRole('button', { name: /^Close / }).first().click();
+    await sleep(1500);
     const driftGap = await keepPair(page, 'c', 'd');
     const drifting = await shifted(page, 'c', 'd');
     // (The drift is read even with --skip warp: RUSH holds itself against it.)
@@ -532,14 +577,19 @@ async function main() {
     const slow = await shifted(page, 'g', 'h');
     if (SKIP.includes('warp')) console.log(`      warp skipped (--skip warp); drifting ${drifting} cells in a pair ${driftGap} ms apart`);
     else {
-      await page.mouse.click(Math.max(20, frame.x / 2), 540);
+      const bareSpot = await emptiest(page, frame.x);
+      assert.ok(bareSpot !== null, 'a spot of bare desk to press');
+      await page.mouse.click(bareSpot.x, bareSpot.y);
       await sleep(700);
       const warpGap = await keepPair(page, 'e', 'f');
       await shot(page, 'warp');
       const warping = await shifted(page, 'e', 'f');
+      // Per millisecond (R1204-08): the stream's two frames fall 33 to 67 ms apart, and a warp read over 33 ms against a
+      // drift over 67 failed on its raw count (36033 against 24812) at nearly three times the drift's rate.
       const gaps = `pictures ${warpGap} and ${driftGap} ms apart`;
-      assert.ok(warping > drifting * 1.5, `a press on the desk is a warp jump (${warping} cells came or went in two frames, against ${drifting} drifting; ${gaps})`);
-      pass(`warp jump: ${warping} cells come or go in two frames, against ${drifting} drifting (${gaps})`);
+      const [warpRate, driftOwn] = [warping / Math.max(1, warpGap), drifting / Math.max(1, driftGap)];
+      assert.ok(warpRate > driftOwn * 1.5, `a press on the desk is a warp jump (${warping} cells came or went, ${warpRate.toFixed(0)} a ms, against ${drifting} drifting, ${driftOwn.toFixed(0)} a ms; ${gaps})`);
+      pass(`warp jump: ${warpRate.toFixed(0)} cells a ms come or go, against ${driftOwn.toFixed(0)} drifting (${warping} and ${drifting}, ${gaps}; pressed where ${bareSpot.lit} of 121 cells were lit)`);
       await sleep(2500);
     }
 
@@ -547,6 +597,8 @@ async function main() {
     await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     await page.locator(WINDOW).waitFor({ timeout: 30000 });
     await sleep(500);
+    // The press above was a warp jump, not a flight to a system: still out in the open.
+    if (!SKIP.includes('warp')) assert.ok((await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).includes('FREE FLIGHT'), 'after the warp jump the window says FREE FLIGHT (the press flew to no system)');
     const text = await page.locator(WINDOW).innerText();
     for (const word of ['FLIGHT', 'UNIVERSE', 'SKY', 'LOOK', 'DRIFT', 'SYSTEMS', 'ORBITS', 'BLACK HOLES', 'FLY-BYS', 'DUST LIGHT', 'AFTERGLOW']) assert.ok(text.includes(word), `the window shows ${word}`);
     for (const key of ['drift', 'flybys', 'systems', 'orbits', 'holes', 'stars', 'glow', 'dustlight', 'afterglow']) assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="${key}"]`).count() > 0, true, `a ${key} knob`);
@@ -571,11 +623,9 @@ async function main() {
     const withOrbits = (await census(page, 'i')).lit;
     assert.ok(withOrbits > without, `ORBITS 100 dots in more than ORBITS 0 (${withOrbits} against ${without})`);
     pass(`ORBITS: ${without} cells lit at 0, ${withOrbits} at 100`);
-    await page.locator(`${WINDOW} input[data-backdrop-knob="drift"]`).fill('25');
-    await page.locator(`${WINDOW} input[data-backdrop-knob="moments"]`).fill('50');
-    for (const key of ['spin', 'twinkle']) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(held[key]);
     // GALAXY (STARFIELDPLUS-2 step 1): 0 is the old even sky; up, the band, the far galaxies and the glinting stars add to it.
-    // (Read from the background's canvas alone; the far stars glint and the band's dots fill in wherever it is in view.)
+    // (Read from the background's canvas alone; the far stars glint and the band's dots fill in wherever it is in view.) Read
+    // while the sky is still held, as ORBITS is (R1204-08: read after DRIFT came back, the field had moved between the two).
     assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="galaxy"]`).count() > 0, true, 'a galaxy knob');
     if (SKIP.includes('galaxy')) console.log('      GALAXY count skipped (--skip galaxy)');
     else {
@@ -591,6 +641,9 @@ async function main() {
     pass(`GALAXY: ${noGalaxy} cells lit at 0, ${fullGalaxy} at 100`);
     }
     await page.locator(`${WINDOW} input[data-backdrop-knob="galaxy"]`).fill('60');
+    await page.locator(`${WINDOW} input[data-backdrop-knob="drift"]`).fill('25');
+    await page.locator(`${WINDOW} input[data-backdrop-knob="moments"]`).fill('50');
+    for (const key of ['spin', 'twinkle']) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(held[key]);
     // MOMENTS (STARFIELDPLUS-2 step 2): its knob is there, in SKY, at 50 (what happens and how often is held by the check).
     const momentsKnob = page.locator(`${WINDOW} input[data-backdrop-knob="moments"]`);
     assert.equal(await momentsKnob.count() > 0, true, 'a MOMENTS knob');
@@ -648,13 +701,12 @@ async function main() {
     // second, the stream's big pictures fall behind by different amounts): held against each other per millisecond.
     const [rushRate, driftRate] = [rushing / Math.max(1, rushGap), slow / Math.max(1, slowGap)];
     const told = `${rushing} cells come or go in ${rushGap} ms (${rushRate.toFixed(0)} a ms), against ${slow} in ${slowGap} ms drifting (${driftRate.toFixed(0)} a ms)`;
-    // `--skip rush`: the numbers are told, not held to 1.5 times (a frame of a busy drift already changes much of what moves:
-    // 1.34 times on the page and 1.40 on the thread, 2026-12-04, R1204-08 waits for a steadier measure).
-    if (SKIP.includes('rush')) console.log(`      RUSH against drift not held (--skip rush): ${told}`);
-    else {
-      assert.ok(rushRate > driftRate * 1.5, `RUSH flies: ${told}`);
-      pass(`RUSH flies: ${told}`);
-    }
+    // Told, not held (R1204-08, 2026-12-05): cells that come or go can't weigh a speed. A frame of drifting slides the whole
+    // field sideways and changes about as many cells as a frame of rushing on through it (1.34 and 1.40 times on 2026-12-04;
+    // 1.23 times with LOOK AROUND and TWINKLE held still, and under 1 in a visit). That RUSH goes faster is the check's
+    // (Temp/check-starfieldplus.cjs: it builds to RUSH SPEED, over 0.9 of the top speed in four seconds, and goes back to
+    // DRIFT); here, that it still fills the view, below.
+    console.log(`      RUSH against drift (told): ${told}`);
     const rushCost = await cost(page);
     console.log(`      RUSH: ${rushCost.fps.toFixed(1)} frames a second (95% of frames within ${rushCost.p95.toFixed(1)} ms); main thread busy ${rushCost.busy.toFixed(0)} ms a second, scripts ${rushCost.script.toFixed(0)} ms`);
     await keep(page, 'l');
@@ -665,8 +717,9 @@ async function main() {
     await sleep(2500);
     const calmGap = await keepPair(page, 'm', 'n', true);
     const calm = await shifted(page, 'm', 'n');
-    assert.ok(calm / Math.max(1, calmGap) < rushRate, `back to DRIFT it calms (${calm} in ${calmGap} ms against ${rushing} in ${rushGap} ms)`);
-    pass(`back to DRIFT: ${calm} cells come or go in ${calmGap} ms`);
+    // Told, not held, for the same reason (red 1 of 3 on 2026-12-05: 19049 in 17 ms against 13826).
+    console.log(`      back to DRIFT (told): ${calm} cells come or go in ${calmGap} ms, against ${rushing} in ${rushGap} ms rushing`);
+    for (const key of Object.keys(flightHeld)) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(flightHeld[key]);
 
     console.log('FIND');
     const meterText = () => page.locator(`${WINDOW} [data-backdrop-meters]`).innerText();
@@ -785,8 +838,8 @@ async function main() {
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'ESC with no window open goes back out to the open sky');
     pass('ESC 2, no window open: FREE FLIGHT again');
 
-    // `--skip pan`: "a click on a sun flies to it and follows it" has been red since DESCENT push 2, both on the page and on
-    // the thread; the parts after PAN stand alone (PAN ends back on the open sky).
+    // `--skip pan`: the parts after PAN stand alone (PAN ends back on the open sky). Red from DESCENT push 2 to R1204-08: the
+    // wheel was expected to leave the sun (NEVER LOST keeps it) and SHIFT's drag could start on no sun.
     if (SKIP.includes('pan')) console.log('PAN, ZOOM AND FOLLOW skipped (--skip pan)');
     else {
     console.log('PAN, ZOOM AND FOLLOW (R1130-41)');
@@ -794,6 +847,14 @@ async function main() {
     // tail pulls the middle of its lit patch back behind it, past the 5 cells a sun takes a press in; the sky itself picks the
     // sun by where it is, so a click on the bright disc follows at any AFTERGLOW.
     await page.locator(`${WINDOW} input[data-backdrop-knob="afterglow"]`).fill('0');
+    // And the sky held still for the drags (R1204-08), as for ORBITS: DRIFT, LOOK AROUND, TWINKLE and MOMENTS at 0. Moving, the
+    // sky by itself changed 61745 dots in the drag's time, against 70694 for a pan and 65213 for one system (2026-12-05):
+    // the rule below passed by a hair. Put back after PAN.
+    const panHeld = {};
+    for (const key of ['drift', 'spin', 'twinkle', 'moments']) {
+      panHeld[key] = await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).inputValue();
+      await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill('0');
+    }
     // Luke, 2026-11-30: "by default you can accidentallly click and move a planet when trying to pan around, make panning
     // around and zooming on planets and following them the default mode".
     await sleep(2500);
@@ -803,6 +864,27 @@ async function main() {
     assert.ok(sunA !== null, 'a sun on the bare desk to start a drag on');
     const across = (from) => ({ x: from.x + (from.x < 960 ? 220 : -220), y: from.y + 40 });
     let heldUnder = 0;
+    // Cells that came or went in d1 -> d2 more than 200 px from both ends of the drag (R1204-08): with the sky held still, a
+    // pan moves all of them and one system moved moves almost none, however big that system is drawn round the hand.
+    let farMoved = 0;
+    const farShifted = (from, to) =>
+      page.evaluate(({ ends }) => {
+        const [one, two] = [window.__kept.d1, window.__kept.d2];
+        const counts = new Map();
+        for (const c of one.cells) counts.set(c, (counts.get(c) ?? 0) + 1);
+        const ground = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+        const scale = window.innerWidth / one.w;
+        let all = 0;
+        for (let y = 0; y < one.h; y += 1) {
+          for (let x = 0; x < one.w; x += 1) {
+            const [px, py] = [(x + 0.5) * scale, (y + 0.5) * scale];
+            if (ends.some((e) => Math.hypot(px - e.x, py - e.y) < 200)) continue;
+            const i = y * one.w + x;
+            if ((one.cells[i] === ground) !== (two.cells[i] === ground)) all += 1;
+          }
+        }
+        return all;
+      }, { ends: [from, to] });
     const dragFrom = async (from, shift) => {
       const to = across(from);
       await page.mouse.move(from.x, from.y);
@@ -817,6 +899,7 @@ async function main() {
       heldUnder = await litNear(page, to, 30);
       await page.mouse.up();
       if (shift) await page.keyboard.up('Shift');
+      farMoved = await farShifted(from, to);
       return shifted(page, 'd1', 'd2');
     };
     // The sky drifts by itself: the same wait with no drag, to take off both.
@@ -825,23 +908,36 @@ async function main() {
     await keep(page, 'd2');
     const stillSky = await shifted(page, 'd1', 'd2');
     const panned = await dragFrom(sunA, false);
+    const pannedFar = farMoved;
     await sleep(400);
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'a drag that starts on a sun starts no visit');
     await shot(page, 'pan-drag');
     // SHIFT and the same drag on a sun: only that system moves, so far fewer dots come or go than when the sky pans.
     // Pressed on its middle (a sun takes a press within 5 cells of it): the densest patch whose middle is on the bare desk.
+    // The densest patch is not always a sun (a planet up close, a galaxy's heart, a black hole's rings): SHIFT and a drag
+    // that starts on no sun pans, as a plain drag does (R1204-08: 67706 dots against a pan's 69262). So up to five patches,
+    // each tried until one moves alone; one that panned is told, not failed.
     let sunB = null;
-    for (let tries = 0, skip = null; tries < 5 && sunB === null; tries += 1) {
-      const patch = await densest(page, skip);
-      if (patch === null) break;
-      sunB = await sunMiddle(page, patch);
-      skip = patch;
+    let lifted = 0;
+    let liftedFar = Infinity;
+    for (let tries = 0, skip = null; tries < 5 && !(liftedFar * 3 < pannedFar); tries += 1) {
+      let candidate = null;
+      for (let looks = 0; looks < 5 && candidate === null; looks += 1) {
+        const patch = await densest(page, skip);
+        if (patch === null) break;
+        candidate = await sunMiddle(page, patch);
+        skip = patch;
+      }
+      if (candidate === null) break;
+      sunB = candidate;
+      lifted = await dragFrom(sunB, true);
+      liftedFar = farMoved;
+      await sleep(400);
+      if (!(liftedFar * 3 < pannedFar)) console.log(`      SHIFT and a drag at ${Math.round(sunB.x)},${Math.round(sunB.y)} panned (${liftedFar} far from the hand, a pan ${pannedFar}): no sun there, the next patch`);
     }
     assert.ok(sunB !== null, 'a sun for SHIFT and a drag');
-    const lifted = await dragFrom(sunB, true);
-    await sleep(400);
     assert.ok((await meterText()).includes('FREE FLIGHT'), 'SHIFT and a drag starts no visit either');
-    assert.ok(panned - stillSky > (lifted - stillSky) * 2, `a plain drag pans the whole sky (${panned} dots came or went), SHIFT and a drag moves one system (${lifted}); the sky by itself ${stillSky}`);
+    assert.ok(liftedFar * 3 < pannedFar, `a plain drag pans the whole sky (${pannedFar} dots came or went far from the hand, ${panned} in all), SHIFT and a drag moves one system (${liftedFar} far from it, ${lifted} in all); the sky by itself ${stillSky}`);
     // And the sun itself came with the hand: a sun's disc under the pointer at the end of the drag, still held (coordinator,
     // 2026-11-30: "the sun's own position before and after, not dot counts"). With the dot counts above: it alone moved.
     assert.ok(heldUnder >= 20, `SHIFT and a drag brings the sun with the hand (${heldUnder} of 25 cells lit under the pointer)`);
@@ -857,15 +953,22 @@ async function main() {
     assert.equal(await visitName(), followed, 'and seconds later it is still followed');
     await shot(page, 'pan-follow');
     pass(`click: AT ${followed}, still followed three seconds on`);
-    // The wheel rolled out goes farther, then back out to the open sky.
+    // The wheel rolled out goes farther and farther, and never lets the sun go (R1201-14 step 1, NEVER LOST: before it, a
+    // roll past the far zoom went back to the open sky, which this drive still expected until R1204-08); out there, in the
+    // PULL-BACK, a click on empty sky goes back to the open sky (step 2).
     const bare = Math.max(20, frame.x / 2);
     // One roll at a time with a pause: a flick stops at the far zoom, and only a fresh roll steps out.
-    for (let n = 0; n < 24 && !(await meterText()).includes('FREE FLIGHT'); n += 1) {
+    for (let n = 0; n < 30; n += 1) {
       await page.mouse.move(bare, 600);
       await page.mouse.wheel(0, 120);
       await sleep(500);
     }
-    assert.ok((await meterText()).includes('FREE FLIGHT'), 'rolled out far enough, the wheel goes back to the open sky');
+    assert.equal(await visitName(), followed, `rolled out 30 times, the sun is still followed (NEVER LOST: ${(await meterText()).replace(/\s+/g, ' ')})`);
+    const emptyOut = await emptiest(page, frame.x);
+    assert.ok(emptyOut !== null, 'a spot of empty sky out in the PULL-BACK');
+    await page.mouse.click(emptyOut.x, emptyOut.y);
+    await sleep(1500);
+    assert.ok((await meterText()).includes('FREE FLIGHT'), `out in the PULL-BACK a click on empty sky goes back to the open sky (${(await meterText()).replace(/\s+/g, ' ')})`);
     // Rolled in over a sun, it flies to it.
     await sleep(2500);
     const sunD = await densest(page);
@@ -875,12 +978,13 @@ async function main() {
     await sleep(3000);
     assert.ok((await visitName()) !== null, `rolled in over a sun, the wheel flies to it (${(await meterText()).replace(/\s+/g, ' ')})`);
     await shot(page, 'pan-wheel');
-    pass('wheel: rolled out back to FREE FLIGHT, rolled in over a sun to it');
+    pass(`wheel: rolled out 30 times still on ${followed} (NEVER LOST), a click on empty sky out there back to FREE FLIGHT, rolled in over a sun to it`);
     await escapeToSky();
+    for (const key of Object.keys(panHeld)) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(panHeld[key]);
     }
 
-    // `--skip powers`: POWERS and MEMORY (they share the page, which MEMORY closes). With PAN skipped, "SUN: a press makes a
-    // sun" was red on 2026-12-04 (never reached in the full order, which stops at PAN): carded, not yet looked into.
+    // `--skip powers`: POWERS and MEMORY (they share the page, which MEMORY closes). "SUN: a press makes a sun" was red from
+    // 2026-12-04 to R1204-08: the fixed spot could have a sun beside it, and a sun made there merges into it (an empty spot now).
     if (SKIP.includes('powers')) {
       console.log('POWERS and MEMORY skipped (--skip powers)');
       await context.close();
@@ -902,12 +1006,21 @@ async function main() {
     assert.equal(await addedNow(), 0, 'nothing added yet (the strip says ADDED 0)');
     // SUN: a press on the bare desk makes one; a drag throws one.
     await page.locator(`${WINDOW} [data-backdrop-knob="press-sun"]`).click();
-    await page.mouse.click(edge, 500);
-    assert.equal(await addedSoon((n) => n === 1), 1, 'SUN: a press makes a sun');
-    await page.mouse.move(edge, 300);
+    // The choice goes to the sky's thread with its next frame (since DESCENT push 2): a moment's wait. And each press on the
+    // emptiest bare desk (R1204-08): a sun made within 10 cells of a sun is made at that sun's depth and merges into it at
+    // once, so ADDED went back to 0 where the old fixed spot had a sun beside it after PAN had moved the sky.
+    await sleep(400);
+    const sunSpot = await emptiest(page, frame.x);
+    assert.ok(sunSpot !== null, 'a spot of bare desk to make a sun on');
+    await page.mouse.click(sunSpot.x, sunSpot.y);
+    assert.equal(await addedSoon((n) => n === 1), 1, `SUN: a press makes a sun (pressed where ${sunSpot.lit} of 121 cells were lit)`);
+    // The throw runs 80 px right and 48 up from a second empty spot (the first now has the new sun on it).
+    const throwSpot = await emptiest(page, frame.x - 100);
+    assert.ok(throwSpot !== null, 'a spot of bare desk to throw a sun from');
+    await page.mouse.move(throwSpot.x, throwSpot.y);
     await page.mouse.down();
     for (let n = 1; n <= 8; n += 1) {
-      await page.mouse.move(edge + n * 10, 300 - n * 6);
+      await page.mouse.move(throwSpot.x + n * 10, throwSpot.y - n * 6);
       await sleep(30);
     }
     await page.mouse.up();
