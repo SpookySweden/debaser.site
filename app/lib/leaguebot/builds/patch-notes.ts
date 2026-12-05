@@ -235,8 +235,11 @@ export function textNumbers(text: string): string {
   return numbersIn(plainText(text.replace(/\{\{[^}]*\}\}/g, ' '))).join(' / ');
 }
 
+/** The label of a change read only from the numbers in a text: what each number means isn't known, so never a direction. */
+const TEXT_NUMBERS = 'Numbers in its text';
+
 function fileChange(part: string, stat: string, before: string, after: string): Change {
-  return { from: 'files', part, stat, before, after, way: wayOf(stat, before, after) };
+  return { from: 'files', part, stat, before, after, way: stat === TEXT_NUMBERS ? 'changed' : wayOf(stat, before, after) };
 }
 
 /** Which ability a part names: Q, W, E, R, PASSIVE or BASE (Riot writes "R - Summon: Tibbers", "Base Stats", "Passive - ..."). */
@@ -367,12 +370,23 @@ export function isPatchNotes(value: unknown): value is PatchNotes {
   return typeof v.ugg === 'string' && typeof v.riot === 'string' && typeof v.url === 'string' && (v.page === 'read' || v.page === 'missing') && !!v.champions && typeof v.champions === 'object' && !!v.items && typeof v.items === 'object' && !!v.runes && typeof v.runes === 'object' && Array.isArray(v.unplaced);
 }
 
-/** A card's slice: the champion's changes, and those of the build's items and runes (this patch's build, else last's). */
-export function notesFor(notes: PatchNotes | null, championId: number, build: FoundBuild | null): CardNotes | null {
+/** The items a card shows for a build (start, core, the three most played choices of each later slot) and its runes. */
+export function buildIds(build: FoundBuild | null): { items: number[]; runes: number[] } {
+  const items: number[] = [];
+  if (build) for (const id of [...build.start.items, ...build.core.items, ...build.later.flatMap((slot) => slot.slice(0, 3).map((c) => c.item))]) if (id > 0 && !items.includes(id)) items.push(id);
+  const runes = build ? build.runes.perks.filter((id, i, all) => id > 0 && all.indexOf(id) === i) : [];
+  return { items, runes };
+}
+
+/**
+ * A card's slice: the champion's changes, and those of the items and runes in the build or builds given (the route
+ * gives both patches' builds, as the card can show either; `forBuild` narrows it to the one on screen).
+ */
+export function notesFor(notes: PatchNotes | null, championId: number, build: FoundBuild | null | (FoundBuild | null)[]): CardNotes | null {
   if (!notes) return null;
-  const itemIds: number[] = [];
-  if (build) for (const id of [...build.start.items, ...build.core.items, ...build.later.flatMap((slot) => slot.slice(0, 3).map((c) => c.item))]) if (id > 0 && !itemIds.includes(id)) itemIds.push(id);
-  const runeIds = build ? build.runes.perks.filter((id, i, all) => id > 0 && all.indexOf(id) === i) : [];
+  const ids = (Array.isArray(build) ? build : [build]).map(buildIds);
+  const itemIds = [...new Set(ids.flatMap((i) => i.items))];
+  const runeIds = [...new Set(ids.flatMap((i) => i.runes))];
   return {
     riot: notes.riot,
     url: notes.url,
@@ -383,10 +397,17 @@ export function notesFor(notes: PatchNotes | null, championId: number, build: Fo
   };
 }
 
-/** A found build with its card's slice of this patch's notes (null when the notes haven't been read). */
+/** The slice narrowed to the build the card shows, so the items and runes listed are the ones on screen. */
+export function forBuild(card: CardNotes | null, build: FoundBuild | null): CardNotes | null {
+  if (!card) return null;
+  const ids = buildIds(build);
+  return { ...card, items: card.items.filter((i) => ids.items.includes(i.id)), runes: card.runes.filter((r) => ids.runes.includes(r.id)) };
+}
+
+/** A found build with its card's slice of this patch's notes, for both patches' builds (null when not yet read). */
 export function withNotes(answer: BuildsAnswer, notes: PatchNotes | null): BuildsAnswer {
   if (answer.kind !== 'found') return answer;
-  return { ...answer, notes: notesFor(notes, answer.championId, answer.current.build ?? answer.previous?.build ?? null) };
+  return { ...answer, notes: notesFor(notes, answer.championId, [answer.current.build, answer.previous?.build ?? null]) };
 }
 
 /** What `/api/leaguebot/builds?notes=all` answers: the whole patch's notes for PATCH NOTES, or none before they are read. */

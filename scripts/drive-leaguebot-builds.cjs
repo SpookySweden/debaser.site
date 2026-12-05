@@ -154,7 +154,7 @@ async function drive() {
     const riotNames = await linesOf('[data-fb-card] [data-change-group="riot"] [data-change-thing] > p');
     check(riotNames.join(' | ') === 'AHRI | LICH BANE | ELECTROCUTE', `each group of lines is named: ${riotNames.join(' | ')}`);
     const fileLines = await linesOf('[data-fb-card] [data-change-group="files"] [data-change-way]');
-    check(fileLines.join(' | ') === "▲ BUFF BASE STATS: BASE ARMOR 21 → 22 | ▼ NERF NUMBERS IN ITS TEXT 2.5 / 120 → 2.5 / 110" && /DATA DRAGON/.test(await oneLine('[data-fb-card] [data-change-group="files"]')), `NOT IN THE NOTES, from the files, says so: ${fileLines.join(' | ')}`);
+    check(fileLines.join(' | ') === "▲ BUFF BASE STATS: BASE ARMOR 21 → 22 | ◆ CHANGED NUMBERS IN ITS TEXT 2.5 / 120 → 2.5 / 110" && /DATA DRAGON/.test(await oneLine('[data-fb-card] [data-change-group="files"]')), `NOT IN THE NOTES, from the files, says so: ${fileLines.join(' | ')}`);
     const shiftLines = await linesOf('[data-fb-card] [data-shift-line]');
     check(shiftLines.length === 2 && /^4TH ITEM: RABADON.S DEATHCAP → ZHONYA.S HOURGLASS$/.test(shiftLines[0]) && /^WIN RATE \d\d\.\d% → \d\d\.\d%$/.test(shiftLines[1]), `THE BUILD SHIFTED against 26.22's recorded build: ${shiftLines.join(' | ')}`);
     const link = page.locator('[data-fb-card] [data-riot-notes-link]');

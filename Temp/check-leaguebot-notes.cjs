@@ -142,7 +142,8 @@ const notes = notesOf(PAGE);
   assert.ok(annie.some((c) => c.part.startsWith('PASSIVE') && c.before === '4' && c.after === '3'), "Annie's passive's number from its text");
   assert.equal(notes.champions['161'].length, 2, "Vel'Koz has only Riot's lines (no file change)");
   assert.ok(notes.items['3100'].every((c) => c.from === 'riot') && notes.items['3100'].length === 1, "Lich Bane: Riot's cost line, its file changes not shown twice");
-  assert.deepEqual(notes.items['3157'].map((c) => [c.from, c.stat, c.before, c.after]), [['files', 'Numbers in its text', '2.5 / 120', '2.5 / 110']], "Zhonya's: a change only the files show");
+  assert.deepEqual(notes.items['3157'].map((c) => [c.from, c.stat, c.before, c.after, c.way]), [['files', 'Numbers in its text', '2.5 / 120', '2.5 / 110', 'changed']], "Zhonya's: a change only the files show, CHANGED (a number in a text has no known meaning, so no guessed direction)");
+  assert.ok(annie.filter((c) => c.stat === 'Numbers in its text').every((c) => c.way === 'changed'), "Annie's passive text 4 → 3 is CHANGED, not a guessed NERF");
   assert.ok(!notes.items['223100'] && !notes.items['9999'], "Arena's copy and an item not on the Rift are left out");
   assert.ok(notes.runes['8112'].every((c) => c.from === 'riot') && notes.runes['8010'][0].from === 'files', 'runes the same way: Electrocute from Riot, Conqueror from the files');
   assert.equal(notes.page, 'read');
@@ -169,6 +170,15 @@ const notes = notesOf(PAGE);
   const answer = n.withNotes({ kind: 'found', championId: 103, lane: 'MID', rank: 'emerald_plus', current: { ugg: '16_23', riot: '26.23', updated: null, build: ahriNow }, previous: null, open: 'current', thin: false }, mockNotes);
   assert.equal(answer.notes.champion.length, 4, 'the route adds the slice to a found build');
   assert.deepEqual(n.withNotes({ kind: 'none', why: 'not-read' }, mockNotes), { kind: 'none', why: 'not-read' }, 'and leaves "none" alone');
+  // a thin patch: the card shows last patch's build, so WHAT CHANGED lists that build's items, not this patch's
+  const only = (b, item) => ({ ...b, start: { ...b.start, items: [] }, core: { ...b.core, items: [item] }, later: [], runes: { ...b.runes, perks: [] } });
+  const nowBuild = only(ahriNow, 9001);
+  const lastBuild = only(ahriBefore, 9002);
+  const both = n.withNotes({ kind: 'found', championId: 103, lane: 'JUNGLE', rank: 'platinum_plus', current: { ugg: '16_23', riot: '26.23', updated: null, build: nowBuild }, previous: { ugg: '16_22', riot: '26.22', updated: null, build: lastBuild }, open: 'previous', thin: true }, { ...mockNotes, items: { 9001: mockNotes.items['3100'], 9002: mockNotes.items['3100'] }, runes: {} });
+  assert.deepEqual(both.notes.items.map((i) => i.id), [9001, 9002], "the route's slice covers both patches' builds, as the card can show either");
+  assert.deepEqual(n.forBuild(both.notes, lastBuild).items.map((i) => i.id), [9002], "showing last patch's build: only its item is listed");
+  assert.deepEqual(n.forBuild(both.notes, nowBuild).items.map((i) => i.id), [9001], "switched to this patch's: only this one's");
+  assert.equal(n.forBuild(null, lastBuild), null);
   ok("F. a card gets the champion's, its build's items' and its keystone's changes; touched or not; the mock has the file's shape");
 }
 

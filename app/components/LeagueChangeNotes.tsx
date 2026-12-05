@@ -11,8 +11,8 @@
  */
 
 import { useId, useState } from 'react';
-import { buildShift, changeLine, touched, WAY_WORD, type Change, type PatchNotes } from '../lib/leaguebot/builds/patch-notes';
-import type { BuildsAnswer } from '../lib/leaguebot/builds/ugg-overview';
+import { buildShift, changeLine, forBuild, touched, WAY_WORD, type Change, type PatchNotes } from '../lib/leaguebot/builds/patch-notes';
+import type { BuildsAnswer, FoundBuild } from '../lib/leaguebot/builds/ugg-overview';
 import { lookUpPatchNotes } from '../lib/leaguebot/client';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { PLATE } from '../lib/ui/controls';
@@ -49,9 +49,9 @@ function Thing({ name, changes }: { name: string; changes: Change[] }) {
 const itemName = (data: StaticData, id: number) => data.items.get(id)?.name ?? `ITEM ${id}`;
 const runeName = (data: StaticData, id: number) => data.runes.get(id)?.name ?? `RUNE ${id}`;
 
-/** WHAT CHANGED on a build card. */
-export function WhatChanged({ answer, data }: { answer: Found; data: StaticData }) {
-  const card = answer.notes ?? null;
+/** WHAT CHANGED on a build card; `build` is the build the card shows (this patch's, or last's on a thin patch). */
+export function WhatChanged({ answer, data, build }: { answer: Found; data: StaticData; build: FoundBuild | null }) {
+  const card = forBuild(answer.notes ?? null, build);
   const [open, setOpen] = useState(() => touched(card));
   const body = useId();
   const riot = card?.riot ?? answer.current.riot;
@@ -105,7 +105,7 @@ export function WhatChanged({ answer, data }: { answer: Found; data: StaticData 
             <section className="space-y-1" data-change-group="files">
               <h4 className={GROUP}>NOT IN THE NOTES</h4>
               <p className="text-label text-ink-quiet">FOUND BY COMPARING RIOT&apos;S GAME FILES (DATA DRAGON) WITH LAST PATCH&apos;S.</p>
-              {fileThings.length > 0 ? fileThings.map((t) => <Thing key={t.name} name={t.name} changes={t.changes} />) : <p className="text-label text-ink">NOTHING ELSE FOUND IN THE FILES.</p>}
+              {fileThings.length > 0 ? fileThings.map((t, i) => <Thing key={`${i}:${t.name}`} name={t.name} changes={t.changes} />) : <p className="text-label text-ink">NOTHING ELSE FOUND IN THE FILES.</p>}
             </section>
           </>
         )}
@@ -210,15 +210,15 @@ export function PatchNotesFold({ data, place, onChampion }: { data: StaticData; 
             {notes.unplaced.length > 0 ? (
               <section className="space-y-2" data-change-group="other">
                 <h4 className={GROUP}>ALSO IN RIOT&apos;S NOTES</h4>
-                {notes.unplaced.map((u) => (
-                  <Thing key={u.name} name={u.name} changes={u.changes} />
+                {notes.unplaced.map((u, i) => (
+                  <Thing key={`${i}:${u.name}`} name={u.name} changes={u.changes} />
                 ))}
               </section>
             ) : null}
             <section className="space-y-2" data-change-group="files">
               <h4 className={GROUP}>NOT IN THE NOTES</h4>
               <p className="text-label text-ink-quiet">FOUND BY COMPARING RIOT&apos;S GAME FILES (DATA DRAGON) WITH LAST PATCH&apos;S.</p>
-              {files.length > 0 ? files.map((t) => <Thing key={t.name} name={t.name} changes={t.changes} />) : <p className="text-label text-ink">NOTHING ELSE FOUND IN THE FILES.</p>}
+              {files.length > 0 ? files.map((t, i) => <Thing key={`${i}:${t.name}`} name={t.name} changes={t.changes} />) : <p className="text-label text-ink">NOTHING ELSE FOUND IN THE FILES.</p>}
             </section>
             {notes.url ? (
               <p className="text-label text-ink-quiet">

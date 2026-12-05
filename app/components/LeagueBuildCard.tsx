@@ -130,7 +130,7 @@ export default function LeagueBuildCard({ answer, data, base, onUse }: { answer:
         </div>
       ) : null}
 
-      <WhatChanged answer={answer} data={data} />
+      <WhatChanged answer={answer} data={data} build={build} />
 
       <LeaguePhaseRow title="START" games={build.start.games} wins={build.start.wins}>
         <ul className="grid gap-1 sm:grid-cols-2">

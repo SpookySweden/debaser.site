@@ -20,7 +20,7 @@
       { "from": "riot", "part": "", "stat": "Cost", "before": "2900", "after": "3000", "way": "nerf" }
     ],
     "3157": [
-      { "from": "files", "part": "", "stat": "Numbers in its text", "before": "2.5 / 120", "after": "2.5 / 110", "way": "nerf" }
+      { "from": "files", "part": "", "stat": "Numbers in its text", "before": "2.5 / 120", "after": "2.5 / 110", "way": "changed" }
     ]
   },
   "runes": {
