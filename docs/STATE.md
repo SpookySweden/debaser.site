@@ -153,6 +153,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   62. (b)(ii) was left as it is: the 8-20 MEDIA reads on /forum are R1130-64's MediaWarm, after the first post and only
   when idle. The cloud tester's 12.3 s against 6.2 s was not re-measured from outside (Q13: (c), close on SERVER's
   numbers). On SERVER the member's first post is no slower than the guest's.
+- PROFILE PAGES (R1205-11, `SPEC-profile-pages.md`, five pushes). Push 1 (2026-12-05): a profile is blocks on a 12-column
+  grid with empty space between them. The window is clear around the blocks, so the background shows in the gaps; the
+  title bar and side panel keep their fill. Every profile draws the default layout (`app/lib/profile/layout.ts`). Below
+  820 px of page width the blocks stack in reading order. An empty block (no BIO) is not drawn. Nothing is stored yet.
+  Next: push 2 (the three settings columns, Luke's OK given 2026-12-05; the layout editor), 3 (whose look), 4 (song
+  autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's

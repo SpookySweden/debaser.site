@@ -369,6 +369,87 @@ html[data-see-glass] [data-scroll-pane='page'] + * {
   background: var(--color-paper);
 }
 
+/* PROFILE PAGES (SPEC-profile-pages.md, R1205-11): a profile is blocks on a grid, and the empty space between them is
+   see-through, so the reader's background shows. While the page window holds a profile (`data-profile-page`,
+   PublicProfileWindow.tsx) the window and its page are clear; the title bar, the band of modules and the side panel keep
+   the window's fill (solid, or the glass's), and every block is a small window of its own (`data-surface="window"`), so
+   words always sit on a fill. `html body` lifts these over the materials' own window rules (constitution.css). */
+html body [data-site-window='frame']:has([data-profile-page]),
+html body [data-site-window='frame']:has([data-profile-page]) [data-scroll-pane='page'] {
+  background-color: transparent;
+}
+
+html body [data-site-window='frame']:has([data-profile-page]) :is([data-site-window='title'], [data-surface='band'], [data-side-panel], [data-scroll-pane='page'] + *) {
+  background-color: var(--color-sun-pale);
+}
+
+html[data-constitution='glass'] body [data-site-window='frame']:has([data-profile-page]) :is([data-site-window='title'], [data-surface='band'], [data-side-panel], [data-scroll-pane='page'] + *) {
+  background-color: color-mix(in srgb, var(--color-sun-pale) var(--con-glass-fill), transparent);
+}
+
+/* The glass's sheen is a picture over the whole window; with the window clear it would lie over the background. Its outline
+   stripes are bare in glass anyway, so the window's pictures go (as BROWSER's GLASS view does, constitution.css). */
+html[data-constitution='glass'] body [data-site-window='frame']:has([data-profile-page]) {
+  background-image: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-constitution='glass'] body [data-site-window='frame']:has([data-profile-page]) :is([data-site-window='title'], [data-surface='band'], [data-side-panel], [data-scroll-pane='page'] + *) {
+    background-color: var(--color-sun-pale);
+  }
+}
+
+/* The grid (ProfileBlocks.tsx): 12 columns, 40px rows, an 8px gap, as tall as the layout reaches. Each block is placed by
+   `--bx`/`--by` (its first column and row, from 1) and `--bw`/`--bh` (its size in cells), keeps that size whatever it holds,
+   and scrolls inside when its content is taller. Narrower than 820px of page (`PROFILE_GRID.stackBelow` in
+   app/lib/profile/layout.ts: the same number), the blocks stack in reading order at their own height and the empty space
+   goes. A block whose content draws nothing is not shown, and its place stays empty. */
+[data-profile-page] {
+  container: profile-page / inline-size;
+}
+
+.profile-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: --spacing(3);
+}
+
+.profile-block {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.profile-block:has(> [data-block-body]:empty) {
+  display: none;
+}
+
+/* A piece that brings its own section keeps its title line; the gap above it belongs to the old stacked page. */
+.profile-block-body > section {
+  margin-top: 0;
+}
+
+@container profile-page (width >= 820px) {
+  .profile-blocks {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--profile-rows), calc(var(--spacing) * 10));
+    gap: --spacing(2);
+  }
+
+  .profile-block {
+    grid-column: var(--bx) / span var(--bw);
+    grid-row: var(--by) / span var(--bh);
+    min-height: 0;
+  }
+
+  .profile-block-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+}
+
 /* BROWSER's ways in to its tools (SeeingToolStrip.tsx; SPEC-browser-hooked-in.md stage 5): every tool stays in the page, and only the
    open way's are shown, laid out under the address row; the chip's `[ ✕ 3 ON ▾ ]` shows just the tools it opened, from any way. */
 [data-seeing-keyrow]:not([data-open-way]),

@@ -271,9 +271,14 @@ const bio = indexOf(/Draws the comic\./);
 assert.doesNotMatch(html, /BIOGRAPHY|CHARS \]/, 'with no heading counting its characters');
 // The panel the feed's rows open, read by id rather than by a heading.
 const profileComments = indexOf(/id="profile-comments"/);
-assert.equal(feed < details, true, 'the details follow the feed');
-assert.equal(details < bio, true, 'then the biography');
-assert.equal(bio < profileComments, true, 'and the profile own conversation last');
+// Updated on purpose (SPEC-profile-pages.md, R1205-11, 2026-12-05): the page is blocks now, written in reading order
+// (top to bottom, then left to right; app/lib/profile/layout.ts). The country moved into the NAME CARD, read first;
+// the BIO block sits beside the picture and track, above the wire; the comments block still comes after the wire.
+assert.equal(details < picture, true, 'the country is on the NAME CARD, read before the picture');
+assert.equal(track < bio, true, 'the biography is beside the two columns, read after them');
+assert.equal(bio < feed, true, 'and before the wire under them');
+assert.equal(feed < profileComments, true, 'and the profile own conversation after the wire');
+assert.equal(html.indexOf('data-profile-block="name"'), html.indexOf('data-profile-block='), 'the NAME CARD is the first block');
 // (2026-10-23, SPEC-efficiency.md) The second `general` heading and the `[ n VISIBLE ]` count are cut.
 assert.doesNotMatch(html, /\[ 1 VISIBLE \]/, 'and the panel does not count what is on it');
 

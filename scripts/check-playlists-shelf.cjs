@@ -2,7 +2,7 @@
  * PLAYLISTS on a profile, beside LETTERS (SPEC-downloads-playlists.md part 1, card R1201-42; Luke, 2026-12-01): what the
  * shelf draws for the profile's owner and for anyone else, where it sits on the profile, and PUBLIC / PRIVATE in both
  * repositories (decision 4: "Private or public each (Recommended)"). Run from the root:
- *   npx tsc app/components/ProfilePlaylists.tsx app/lib/audio/mock-music-repository.ts app/lib/audio/supabase-music-repository.ts --rootDir app --outDir Temp/playlists-shelf-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/ProfilePlaylists.tsx app/lib/profile/layout.ts app/lib/audio/mock-music-repository.ts app/lib/audio/supabase-music-repository.ts --rootDir app --outDir Temp/playlists-shelf-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node scripts/check-playlists-shelf.cjs
  *
  * The rows are the QUEUE window's PLAYLISTS list itself (QueuePlaylists.tsx), rendered here with its providers stood in.
@@ -156,8 +156,17 @@ const count = (markup, what) => (markup.match(new RegExp(what, 'g')) ?? []).leng
   assert.equal(table.find((entry) => entry.id === 'open').is_public, true, 'supabase: and changed nothing');
 
   // Where it sits: on the profile, straight after LETTERS (Luke: "in your profile near letters"), given whose it is.
+  // Updated on purpose (SPEC-profile-pages.md, R1205-11, 2026-12-05): the profile is now blocks on a grid, so the
+  // default layout places them; PLAYLISTS is read right after LETTERS and sits on the rows beside them.
   const profile = fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'PublicProfileWindow.tsx'), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(profile, /<ProfileLetters userId=\{userId\} owner=\{owner\} \/>\n\s*(\{\/\*[^]*?\*\/\}\n\s*)?<ProfilePlaylists userId=\{userId\} owner=\{owner\} \/>/, 'PLAYLISTS is drawn right after LETTERS');
+  assert.match(profile, /letters: \{ node: <ProfileLetters userId=\{userId\} owner=\{owner\} \/> \}/, 'the LETTERS block draws the letters shelf');
+  assert.match(profile, /playlists: \{ node: <ProfilePlaylists userId=\{userId\} owner=\{owner\} \/> \}/, 'the PLAYLISTS block draws this shelf, given whose it is');
+  const { DEFAULT_PROFILE_LAYOUT, readingOrder } = require(path.join(OUT, 'lib', 'profile', 'layout.js'));
+  const order = readingOrder(DEFAULT_PROFILE_LAYOUT).map((block) => block.kind);
+  assert.equal(order[order.indexOf('letters') + 1], 'playlists', 'PLAYLISTS is read right after LETTERS');
+  const letters = DEFAULT_PROFILE_LAYOUT.find((block) => block.kind === 'letters');
+  const playlists = DEFAULT_PROFILE_LAYOUT.find((block) => block.kind === 'playlists');
+  assert.ok(playlists.y < letters.y + letters.h && letters.y < playlists.y + playlists.h, 'and sits beside LETTERS, on the same rows');
 
   console.log('check-playlists-shelf: all passed');
 })().catch((failure) => {

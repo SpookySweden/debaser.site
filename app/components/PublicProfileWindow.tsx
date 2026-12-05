@@ -32,6 +32,8 @@ import CountryFlag from './CountryFlag';
 import ElementComments from './ElementComments';
 import { useForum } from './ForumProvider';
 import ProfileAvatar from './ProfileAvatar';
+import ProfileBlocks from './ProfileBlocks';
+import { layoutOrDefault } from '../lib/profile/layout';
 import ProfileBoardActivity from './ProfileBoardActivity';
 import ProfileCommentMenu, { type ProfileCommentOption } from './ProfileCommentMenu';
 import ProfileCommentPin from './ProfileCommentPin';
@@ -69,6 +71,10 @@ type PublicProfileWindowProps = {
  * drawing and a track are the same shape of thing here - an append-only history, a version
  * being read, and a thread belonging to that version. That is what keeps the page packed
  * rather than pooled: nothing about a drawing is ever found at the foot of the window.
+ *
+ * Since R1205-11 (SPEC-profile-pages.md) each piece is a block on a 12-column grid, drawn over the see-through
+ * window (./ProfileBlocks, ../lib/profile/layout.ts): the drawing and the track are the PICTURE and SONG blocks,
+ * side by side in the default layout, each still carrying its own thread.
  */
 export default function PublicProfileWindow({ userId, compact = false }: PublicProfileWindowProps) {
   const { user } = useAuth();
@@ -157,162 +163,213 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
   // Somebody the reader blocked (SPEC-moderation.md, 4B): a plain card in place of the profile, with the way back.
   if (!owner && moderation.isBlocked(userId)) return <BlockedProfileCard userId={userId} />;
 
+  // The page is blocks on a grid (SPEC-profile-pages.md, R1205-11): every piece below is one block, placed by the
+  // layout and drawn by ./ProfileBlocks over the see-through window. Nothing is stored yet, so every profile wears
+  // the default arrangement (../lib/profile/layout.ts); push 2 reads the owner's own.
+  const layout = layoutOrDefault(null);
+
   return (
-    <div className="space-y-3">
-      <section>
-        <div className="title-line text-accent-ink">
-          {/* The name and nothing else: the window already says it is a profile. In its own
-              colour, or the title line's ink when the account has not chosen one: no plate
-              behind it, so a name is never drawn the same colour as the thing it sits on.
-              Drawn by `ProfileName`, as in every list, so it wears the shade made for this theme. */}
-          <ProfileName author={{ id: userId, displayName }} colour={nameColour} lamp={false} flag={false}>
-            {displayName.toUpperCase()}
-          </ProfileName>
-          {/* The owner's way into the customiser: clicking your own name lands here, so this page must
-              not be a dead end for somebody who came to change it (a test run, 2026-10-30). */}
-          {owner ? (
-            <button type="button" onClick={() => setCustomising(true)} aria-haspopup="dialog" className={PLATE} {...explain('Opens the profile editor: your picture, track, name, bio, name colour, tags, character and privacy.', 'Only you see this key, on your own profile.')}>
-              [ EDIT PROFILE ]
-            </button>
-          ) : (
-            <span className="flex flex-wrap items-center gap-1">
-              {/* The notification key (SPEC-notifications.md, 2C): lit, their room going live tells you. */}
-              <LiveWatchKey host={userId} />
-              <AddToLetterKey thing={{ kind: 'profile', ref: userId, title: displayName }} />
-              {/* The red [ ! ]: REPORT and BLOCK in one window (SPEC-moderation.md; Luke, 2026-11-21). */}
-              <ProfileModerationKeys userId={userId} name={displayName} />
-            </span>
-          )}
-        </div>
+    <div data-profile-page>
+      <ProfileBlocks
+        layout={layout}
+        blocks={{
+          // The NAME CARD: always on the page (it carries REPORT and BLOCK), with the one comment control, the
+          // country and the window's status line.
+          name: {
+            node: (
+              <div className="flex min-h-full flex-col">
+                <div className="title-line text-accent-ink">
+                  {/* The name and nothing else: the window already says it is a profile. In its own
+                      colour, or the title line's ink when the account has not chosen one: no plate
+                      behind it, so a name is never drawn the same colour as the thing it sits on.
+                      Drawn by `ProfileName`, as in every list, so it wears the shade made for this theme. */}
+                  <ProfileName author={{ id: userId, displayName }} colour={nameColour} lamp={false} flag={false}>
+                    {displayName.toUpperCase()}
+                  </ProfileName>
+                  {/* The owner's way into the customiser: clicking your own name lands here, so this page must
+                      not be a dead end for somebody who came to change it (a test run, 2026-10-30). */}
+                  {owner ? (
+                    <button type="button" onClick={() => setCustomising(true)} aria-haspopup="dialog" className={PLATE} {...explain('Opens the profile editor: your picture, track, name, bio, name colour, tags, character and privacy.', 'Only you see this key, on your own profile.')}>
+                      [ EDIT PROFILE ]
+                    </button>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-1">
+                      {/* The notification key (SPEC-notifications.md, 2C): lit, their room going live tells you. */}
+                      <LiveWatchKey host={userId} />
+                      <AddToLetterKey thing={{ kind: 'profile', ref: userId, title: displayName }} />
+                      {/* The red [ ! ]: REPORT and BLOCK in one window (SPEC-moderation.md; Luke, 2026-11-21). */}
+                      <ProfileModerationKeys userId={userId} name={displayName} />
+                    </span>
+                  )}
+                </div>
 
-        {/* One comment control for the whole profile, above both columns, drawn whether or
-            not anything is filed and whether or not the owner has a thread switched off: the
-            menu is what says which of the three is open. */}
-        <div className="border-b border-ink px-3 py-1">
-          <ProfileCommentMenu options={commentOptions} onChoose={(kind) => setCommentingOn(kind)} />
-        </div>
+                {/* One comment control for the whole profile, drawn whether or not anything is filed and whether
+                    or not the owner has a thread switched off: the menu is what says which of the three is open. */}
+                <div className="border-b border-ink px-3 py-1">
+                  <ProfileCommentMenu options={commentOptions} onChoose={(kind) => setCommentingOn(kind)} />
+                </div>
 
-        {/* The picture and the track side by side, each with its own thread tucked
-            underneath: the drawing in the narrow column, the track in the wide one. */}
-        <div className="flex flex-col gap-3 p-3 lg:flex-row lg:items-start">
-          <div className="w-full space-y-1 lg:w-[212px] lg:shrink-0">
-            <ProfileAvatar
-              version={
-                picture === undefined
-                  ? undefined
-                  : {
-                      id: picture.id,
-                      version: picture.version,
-                      src: picture.src,
-                      alt: picture.credit,
-                      note: picture.note,
-                      createdAt: picture.createdAt,
+                {/* The country they wear as a flag. A country nobody gave is not drawn at all (SPEC-efficiency.md):
+                    an empty row is furniture too. */}
+                {hasCountry ? (
+                  <p className="flex flex-wrap items-center gap-1 px-3 py-1 text-label font-bold text-ink">
+                    COUNTRY:
+                    <CountryFlag code={profile.country} />
+                    {countryName(profile.country)}
+                    {owner && !compact ? (
+                      <>
+                        {' [ '}
+                        <Link href="/account" className="underline hover:bg-ice">
+                          CHANGE IT
+                        </Link>
+                        {' ]'}
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
+
+                {/* The window's status line: when they were last here, in words that age on their own. */}
+                <div className="mt-auto">
+                  <ProfileStatusBar userId={userId} />
+                </div>
+              </div>
+            ),
+          },
+
+          // The drawing (`P1`, `P2`, ...) with its own thread tucked underneath.
+          picture: {
+            title: 'PICTURE',
+            node: (
+              <div className="space-y-1 p-2">
+                <ProfileAvatar
+                  version={
+                    picture === undefined
+                      ? undefined
+                      : {
+                          id: picture.id,
+                          version: picture.version,
+                          src: picture.src,
+                          alt: picture.credit,
+                          note: picture.note,
+                          createdAt: picture.createdAt,
+                        }
+                  }
+                  displayName={displayName}
+                  size={176}
+                  hideVersionLabel
+                  crop={versionCrop(profile, picture?.id)}
+                />
+
+                {/* No caption under the drawing: its version tag was a console readout, and an empty
+                    frame already shows there is no picture. */}
+                {picture === undefined ? null : (
+                  <ElementComments
+                    profile={profile}
+                    element={picture}
+                    owner={owner}
+                    repository={repository}
+                    onSelect={setPictureId}
+                  />
+                )}
+              </div>
+            ),
+          },
+
+          // The track (`M1`, `M2`, ...) with its own thread.
+          song: {
+            title: 'SONG',
+            node: (
+              <div className="min-w-0 space-y-2 p-3">
+                <ProfileTrackPanel profile={profile} element={track} owner={owner} />
+
+                {track === undefined ? null : (
+                  <ElementComments
+                    profile={profile}
+                    element={track}
+                    owner={owner}
+                    repository={repository}
+                    onSelect={setTrackId}
+                    // The version that is playing reads "pause", so its press pauses (as the track's own key does above);
+                    // any other press plays that version, and a paused one carries on from where it stopped.
+                    onPlay={(element) =>
+                      player.track?.src === element.src && player.playing
+                        ? player.toggle()
+                        : player.play(elementAsTrack(profile, element), {
+                            origin: 'profile',
+                            href: `/profile/${encodeURIComponent(profile.userId)}`,
+                            where: `THE PROFILE OF ${profile.displayName.toUpperCase()}`,
+                            context: profileContext(profile.displayName),
+                          })
                     }
-              }
-              displayName={displayName}
-              size={176}
-              hideVersionLabel
-              crop={versionCrop(profile, picture?.id)}
-            />
+                    playing={(element) => player.track?.src === element.src && player.playing}
+                  />
+                )}
+              </div>
+            ),
+          },
 
-            {/* No caption under the drawing: its version tag was a console readout, and an empty
-                frame already shows there is no picture. */}
-            {picture === undefined ? null : (
-              <ElementComments
-                profile={profile}
-                element={picture}
+          // The page's one crawling line: every remark it carries - on the profile itself, on the picture, on the
+          // track. A pinned comment leads a run of three (see ../lib/profile/feed). It draws nothing at all until
+          // somebody has commented, and then its block is not shown either.
+          wire: { node: <ProfileWire userId={userId} comments={feedComments} /> },
+
+          // The tags other users have given them (the list carries its own TAGS label).
+          tags: {
+            node: (
+              <div className="min-w-0 p-3 text-label font-bold text-ink">
+                <ProfileTagList profile={profile} repository={repository} viewer={viewer} owner={owner} />
+              </div>
+            ),
+          },
+
+          // The person's own words, and no block at all when there are none.
+          bio: {
+            title: 'BIO',
+            node:
+              profile.bio.length === 0 ? null : (
+                <p className="whitespace-pre-line p-3 text-prose leading-normal wrap-anywhere text-ink">{profile.bio}</p>
+              ),
+          },
+
+          board: { node: <ProfileBoardActivity userId={userId} threads={forum.threads} ready={forum.ready} /> },
+
+          // Letters (SPEC-letters.md): all of the owner's for the owner, the public ones for anyone else.
+          letters: { node: <ProfileLetters userId={userId} owner={owner} /> },
+          playlists: { node: <ProfilePlaylists userId={userId} owner={owner} /> },
+
+          comments: {
+            node: (
+              <CommentsSection
                 owner={owner}
+                visibility={profile.visibility}
+                comments={comments}
+                hiddenCount={owner ? hiddenProfileCommentCount(profile) : 0}
+                userId={userId}
                 repository={repository}
-                onSelect={setPictureId}
+                asked={askedComment}
               />
-            )}
-          </div>
+            ),
+          },
 
-          <div className="min-w-0 flex-1 space-y-2">
-            <ProfileTrackPanel profile={profile} element={track} owner={owner} />
-
-            {track === undefined ? null : (
-              <ElementComments
-                profile={profile}
-                element={track}
-                owner={owner}
-                repository={repository}
-                onSelect={setTrackId}
-                // The version that is playing reads "pause", so its press pauses (as the track's own key does above);
-                // any other press plays that version, and a paused one carries on from where it stopped.
-                onPlay={(element) =>
-                  player.track?.src === element.src && player.playing
-                    ? player.toggle()
-                    : player.play(elementAsTrack(profile, element), {
-                        origin: 'profile',
-                        href: `/profile/${encodeURIComponent(profile.userId)}`,
-                        where: `THE PROFILE OF ${profile.displayName.toUpperCase()}`,
-                        context: profileContext(profile.displayName),
-                      })
-                }
-                playing={(element) => player.track?.src === element.src && player.playing}
+          // Their room, where their shown character lives and your companion climbs up to visit (Luke, 2026-11-13).
+          // Already a window of its own, so it is not framed again.
+          room: {
+            bare: true,
+            node: (
+              <ProfileRoom
+                // A room of its own for each profile: nothing said, looked up or waited for on one page carries to the next.
+                key={userId}
+                userId={userId}
+                displayName={displayName}
+                music={trackPlaying}
+                comments={feedComments}
+                threads={forum.threads}
+                onOpenComment={(id) => setAskedComment({ id, at: Date.now() })}
               />
-            )}
-          </div>
-        </div>
-
-        {/* The page's one crawling line: every remark it carries - on the profile itself, on the
-            picture, on the track - in the full width of the window under both columns, in the
-            band the old `NEWSWIRE :: COMMENTS ON THIS PROFILE` caption used to sit in. It began
-            as the crawl under the picture, which could only show the drawing's own remarks in
-            212px of column; the space beside it and under the track was empty, and the page's
-            conversation is not one drawing's conversation. A pinned comment leads a run of three
-            (see ../lib/profile/feed). It draws nothing at all until somebody has commented - the
-            panel at the foot of the page is where a reader goes to say something, and this line
-            is where it is read back. */}
-        <ProfileWire userId={userId} comments={feedComments} />
-
-
-        {/* What is left of the account's own details now that the console furniture is gone: the
-            country they wear as a flag, and the tags other users have given them. The counts left, and
-            so did the row of switches: how many versions of a drawing exist and which of the four
-            threads is open are the customiser's business, and reading them back at somebody is a
-            console rather than a profile. Presence left too - it is the window's status bar now. The
-            owner's way to the page that changes any of it is one link on the line that names the thing
-            it changes. A country nobody gave is not drawn at all (SPEC-efficiency.md): an empty row is
-            furniture too. */}
-        <div className="min-w-0 border-t border-ink p-3 text-label font-bold text-ink">
-          {hasCountry ? (
-            <p className="flex flex-wrap items-center gap-1">
-              COUNTRY:
-              <CountryFlag code={profile.country} />
-              {countryName(profile.country)}
-              {owner && !compact ? (
-                <>
-                  {' [ '}
-                  <Link href="/account" className="underline hover:bg-ice">
-                    CHANGE IT
-                  </Link>
-                  {' ]'}
-                </>
-              ) : null}
-            </p>
-          ) : null}
-
-          <div className={hasCountry ? 'mt-1 border-t border-ink pt-1' : ''}>
-            <ProfileTagList profile={profile} repository={repository} viewer={viewer} owner={owner} />
-          </div>
-        </div>
-
-        {/* The biography, as a small part of the same window rather than a section of its own: the
-            person's own words, with no heading or count over them, and nothing at all when there are none. */}
-        {profile.bio.length === 0 ? null : (
-          <div className="border-t border-ink p-3">
-            <p className="whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink">{profile.bio}</p>
-          </div>
-        )}
-
-        {/* The window's own status bar: the one line of state that belongs to the whole page, under
-            everything the profile carries, which is where a desktop of this era put it. It is the only
-            place the "when were they last here" question is answered now, and it answers it in words
-            that age on their own. */}
-        <ProfileStatusBar userId={userId} />
-      </section>
+            ),
+          },
+        }}
+      />
 
       {customising ? <ProfileCustomiserWindow userId={userId} onClose={() => setCustomising(false)} /> : null}
 
@@ -334,37 +391,6 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
           onClose={() => setCommentingOn(null)}
         />
       )}
-
-      {/* Board activity first, then the comments on the profile itself: what the account
-          has filed reads better before the discussion of it. */}
-      <ProfileBoardActivity userId={userId} threads={forum.threads} ready={forum.ready} />
-
-      {/* Letters (SPEC-letters.md): all of the owner's for the owner, the public ones for anyone else. */}
-      <ProfileLetters userId={userId} owner={owner} />
-      <ProfilePlaylists userId={userId} owner={owner} />
-
-      <CommentsSection
-        owner={owner}
-        visibility={profile.visibility}
-        comments={comments}
-        hiddenCount={owner ? hiddenProfileCommentCount(profile) : 0}
-        userId={userId}
-        repository={repository}
-        asked={askedComment}
-      />
-
-      {/* Last on the page: their room, where their shown character lives and your companion climbs up to visit
-          (Luke, 2026-11-13). */}
-      <ProfileRoom
-        // A room of its own for each profile: nothing said, looked up or waited for on one page carries to the next.
-        key={userId}
-        userId={userId}
-        displayName={displayName}
-        music={trackPlaying}
-        comments={feedComments}
-        threads={forum.threads}
-        onOpenComment={(id) => setAskedComment({ id, at: Date.now() })}
-      />
     </div>
   );
 }
