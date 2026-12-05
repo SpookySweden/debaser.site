@@ -75,6 +75,11 @@ const REVIEW_MOST_CHARS = 200_000;
 export const LONG_TOKENS = 10_000;
 /** The jobs that read, explain or answer (not draft): Gemini first for them when they may leave the house (Luke, 2026-12-01). */
 export const READING = ['explain', 'summarise', 'question'];
+/**
+ * R1205-29 (coordinator-1205, 2026-12-05): a SHORT read from a session asks Groq first (about 1.2 s, against 11 to 25 s for the
+ * others), then everything else as before. Under Groq's own 5,500-token limit; longer jobs, the idle filler and the other kinds are untouched.
+ */
+export const GROQ_FIRST_TOKENS = 5_000;
 /** Google's own tool on a routine read: short, so a slow answer leaves room for the PC's model within the 240 s. */
 const AGY_READ_MS = 80_000;
 /** One that gives no answer on a routine read is left alone this long, so a hung route does not tax every read. */
@@ -475,7 +480,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
       const free = own
         ? chain
         : reading
-        ? [...google, 'local', ...chain.filter((name) => name !== 'gemini' && name !== 'local')]
+        ? [...(estTokens <= GROQ_FIRST_TOKENS ? ['groq'] : []), ...google, 'local', ...chain.filter((name) => name !== 'gemini' && name !== 'local' && !(estTokens <= GROQ_FIRST_TOKENS && name === 'groq'))]
         : estTokens > LONG_TOKENS && !secondLook(kind)
           ? ['gemini', ...chain.filter((name) => name !== 'gemini')]
           : chain;

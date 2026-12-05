@@ -140,15 +140,31 @@ async function main() {
   ok('the switchboard has all five', ['local', 'ollama-cloud', 'gemini', 'groq', 'openrouter'].every((n) => names.includes(n)), names.join());
 
   // R1130-75 (2): OpenRouter is asked second, right after local, for the reading jobs; drafting keeps its order.
-  const orderOf = async (kind) => {
+  const orderOf = async (kind, words = 20) => {
     const seenOrder = [];
     const failing = (name) => ({ name, outside: name !== 'local', available: () => null, ask: async () => { seenOrder.push(name); throw new (await load('providers.mjs')).Skip('busy'); } });
     const sb = makeSwitchboard({ secrets: [], providers: ['local', 'ollama-cloud', 'gemini', 'groq', 'openrouter'].map(failing), state: { record() {}, blocked: () => null, block() {} } });
-    await sb.ask(kind, { text: 'word '.repeat(20), privacy: 'outside-ok' });
+    await sb.ask(kind, { text: 'word '.repeat(words), privacy: 'outside-ok' });
     return seenOrder;
   };
-  const reading = await Promise.all(['explain', 'summarise', 'question'].map(orderOf));
-  ok('explain, summarise and question that may leave ask Gemini, then local, then OpenRouter (Luke, 2026-12-01)', reading.every((o) => o[0] === 'gemini' && o[1] === 'local' && o[2] === 'openrouter' && o.length === 5), reading.map((o) => o.join('>')).join(' | '));
+  const reading = await Promise.all(['explain', 'summarise', 'question'].map((kind) => orderOf(kind)));
+  ok('a SHORT explain, summarise or question that may leave asks Groq first (R1205-29), then Gemini, local, OpenRouter (Luke, 2026-12-01)', reading.every((o) => o[0] === 'groq' && o[1] === 'gemini' && o[2] === 'local' && o[3] === 'openrouter' && o.length === 5), reading.map((o) => o.join('>')).join(' | '));
+  // 5,000 tokens is Groq's front-of-queue limit: a read just over it (about 6,000 tokens) keeps Luke's order, Gemini first.
+  const overLimit = await Promise.all(['explain', 'summarise', 'question'].map((kind) => orderOf(kind, 4_200)));
+  ok('a read over 5,000 tokens keeps Luke\'s order: Gemini, local, OpenRouter, Groq later', overLimit.every((o) => o[0] === 'gemini' && o[1] === 'local' && o.indexOf('groq') > 1 && o.length === 5), overLimit.map((o) => o.join('>')).join(' | '));
+  // The idle filler's calls and the other kinds never get the front of Groq's queue.
+  const fillerOrder = await (async () => {
+    const seenOrder = [];
+    const failing = (name) => ({ name, outside: name !== 'local', available: () => null, ask: async () => { seenOrder.push(name); throw new (await load('providers.mjs')).Skip('busy'); } });
+    const before = process.env.FM_CALLER;
+    process.env.FM_CALLER = 'filler';
+    const sb = makeSwitchboard({ secrets: [], providers: ['local', 'ollama-cloud', 'gemini', 'groq', 'openrouter'].map(failing), state: { record() {}, blocked: () => null, block() {} } });
+    try { await sb.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok' }); } finally { if (before === undefined) delete process.env.FM_CALLER; else process.env.FM_CALLER = before; }
+    return seenOrder;
+  })();
+  ok('the idle filler does not get Groq first', fillerOrder[0] !== 'groq' && fillerOrder.includes('groq'), fillerOrder.join('>'));
+  const draftOrder = await orderOf('code');
+  ok('code drafting never starts with Groq', draftOrder[0] !== 'groq', draftOrder.join('>'));
   const drafting = await orderOf('code');
   ok('code drafting keeps its own order (Ollama Cloud first)', drafting[0] === 'ollama-cloud', drafting.join('>'));
   // The daily request counter: every request sent counts; past the day's number nothing more is sent.
@@ -257,7 +273,8 @@ async function main() {
   await board.ask('explain', { text: 'word '.repeat(20), privacy: 'outside-ok' });
   await board.ask('explain', { text: 'word '.repeat(20_000), privacy: 'outside-ok' });
   await board.ask('explain', { text: 'word '.repeat(20_000) });
-  ok('reads that may leave go to Gemini, private ones stay home', asked.join() === 'gemini,gemini,local', asked.join());
+  // R1205-29: a SHORT session read asks Groq first (the stand-in Groq answers), a long one still Gemini first.
+  ok('reads that may leave go to Groq (short) or Gemini (long), private ones stay home', asked.join() === 'groq,gemini,local', asked.join());
 
   // Luke, 2026-12-01 (fleet rules): "also make it start using my direct gemini for extra, and when we start to get low, use the local model on the pc
   // again too"; "Low on what?": "Claude's weekly limit". A reading job that MAY leave the house asks Google's tool (agy, where its route is on),
