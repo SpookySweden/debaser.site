@@ -552,8 +552,12 @@ async function main() {
     await shot(page, 'settings');
     pass('the settings window has FLIGHT, UNIVERSE, SKY, LOOK and the knobs');
     // ORBITS up: more of the paths show. The sky is held still for it (no drift, no moments): two pictures of a moving sky
-    // differ by more than the paths add (12698 lit at 100 against 13197 at 0 on a busy SERVER, 2026-11-30).
-    for (const key of ['drift', 'moments']) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill('0');
+    // differ by more than the paths add (12698 lit at 100 against 13197 at 0 on a busy SERVER, 2026-11-30). LOOK AROUND too:
+    // with no drift the gaze still turns, and 600 ms of it slid the whole field some 150 px and a black hole's rings across it
+    // (R1204-26: --shots failed 3 of 3, 1-2% fewer lit at 100). And TWINKLE, which flickers far stars in and out.
+    const held = {};
+    for (const key of ['spin', 'twinkle']) held[key] = await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).inputValue();
+    for (const key of ['drift', 'moments', 'spin', 'twinkle']) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill('0');
     await sleep(2000);
     await keep(page, 'g');
     await page.locator(`${WINDOW} input[data-backdrop-knob="orbits"]`).fill('0');
@@ -568,6 +572,7 @@ async function main() {
     pass(`ORBITS: ${without} cells lit at 0, ${withOrbits} at 100`);
     await page.locator(`${WINDOW} input[data-backdrop-knob="drift"]`).fill('25');
     await page.locator(`${WINDOW} input[data-backdrop-knob="moments"]`).fill('50');
+    for (const key of ['spin', 'twinkle']) await page.locator(`${WINDOW} input[data-backdrop-knob="${key}"]`).fill(held[key]);
     // GALAXY (STARFIELDPLUS-2 step 1): 0 is the old even sky; up, the band, the far galaxies and the glinting stars add to it.
     // (Read from the background's canvas alone; the far stars glint and the band's dots fill in wherever it is in view.)
     assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="galaxy"]`).count() > 0, true, 'a galaxy knob');
