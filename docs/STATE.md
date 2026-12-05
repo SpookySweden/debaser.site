@@ -264,7 +264,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   beside a window the planet's face filled the screen (live since SKYLINE); the camera is now aimed exactly, close up only.
   Alone on SERVER, same 1366x768 window (456x256 cells): OPEN 5.16, RUSH 6.38, SYSTEM 2.97, SKYLINE 5.47; in the air 5.10 by
   day, 4.04 by night, 6.59 with the wheel moving. The drive's `--skip air` leaves out its section.
-  Next: DESCENT push 5 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6 after.
+  DESCENT push 5 is live (16abc2a5 + 7a1de8a5, "Climate and weather"): every planet with air in the system visited keeps
+  its own weather (a 16 x 32 grid of heat, wind, water, cloud and storm, `app/lib/backdrops/starfieldplus/climate.ts`,
+  WEATHER.on gate), stepped on the sky's steady clock from the planet's own air, sun, season and spin, held to what those
+  conditions alone give (Luke's "Combination of 1 and 3"); cloud banks and storms drawn on the disc and in the air, none on
+  an airless world. TIME and BACKWARDS don't move the weather (a known limit). The clouds read their grid once per 2x2 dots
+  (under 1% of dots differ from per-dot, all on edges). Alone on SERVER, 1366x768, weather on/off: SKYLINE 7.62/5.46, in the
+  air 6.87/5.39 at the bottom, 8.31/6.68 with the wheel moving; at most +2.56 ms on any view (budget 4).
+  Next: R1204-26 (the drive's --shots ORBITS flake); DESCENT push 6 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
