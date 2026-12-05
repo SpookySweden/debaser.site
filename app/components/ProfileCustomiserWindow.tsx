@@ -10,10 +10,13 @@ import { AVATAR_BUCKET, uploadAvatarDrawing } from '../lib/profile/avatar-upload
 import { uploadSongFile } from '../lib/profile/song-upload';
 import { profileNameColour } from '../lib/profile/name-colours';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
+import type { StoredProfileLook } from '../lib/profile/look';
+import ProfileLookTab from './ProfileLookTab';
 import { PLATE_MAIN } from '../lib/ui/controls';
 import { validateBio, validateCountry, validateSongCredit, validateSongTitle, validateStatus } from '../lib/profile/visibility';
 import {
   figureIsUnsaved,
+  lookIsUnsaved,
   unsavedChanges,
   type UnsavedChange,
 } from '../lib/profile/unsaved-changes';
@@ -32,7 +35,7 @@ import CharacterEditorPanel from './CharacterEditorPanel';
 import { explain, NOTE, type Explanation } from '../lib/ui/explain';
 import { isPhonePath } from '../lib/phone/paths';
 
-type TabKey = 'profile' | 'character' | 'privacy';
+type TabKey = 'profile' | 'character' | 'look' | 'privacy';
 
 /** What the reader asked for that could lose unsaved work: shut the window, change tab, or go to the profile. */
 type Intent = { kind: 'close' } | { kind: 'tab'; tab: TabKey } | { kind: 'view' };
@@ -41,6 +44,7 @@ type Intent = { kind: 'close' } | { kind: 'tab'; tab: TabKey } | { kind: 'view' 
 const TAB_WORDS: Record<TabKey, Explanation> = {
   profile: { what: 'Shows the PROFILE tab: your picture, your track, your name, bio, country, status and name colour, and the tags people gave you.', why: 'What visitors see on your page.' },
   character: { what: 'Shows the CHAR tab: build characters, and pick which one lives on your profile and its mood.', why: 'The character also walks with you as your companion, if that is on.' },
+  look: { what: 'Shows the LOOK tab: the theme, material and background your profile shows its visitors.', why: 'Visitors who choose THEIR LOOK see your page in it; your own settings stay yours.' },
   privacy: { what: 'Shows the PRIVACY tab: the switches for what other people may see of you.', why: 'Each switch saves the moment you press it.' },
 };
 
@@ -49,6 +53,8 @@ const TABS: { key: TabKey; label: string }[] = [
   // Between the two, because it is the middle thing: the page gets dressed first, the switches at the end are
   // about who may look, and the figure is neither - it is something built rather than described.
   { key: 'character', label: '[ CHAR 🐰 ]' },
+  // The page's look: dressing the page, so before the switches about who may look (SPEC-profile-pages.md, part 2).
+  { key: 'look', label: '[ LOOK ]' },
   { key: 'privacy', label: '[ PRIVACY ]' },
 ];
 
@@ -123,7 +129,7 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
   // On the phone layout the workbench is not offered: it needs a mouse and the window's whole width, and a sideways
   // phone editor is for later (Luke, 2026-12-04: "Full sideways editor, later"). The desktop is unchanged.
   const onPhone = isPhonePath(pathname);
-  const shownTabs = onPhone ? TABS.filter((entry) => entry.key !== 'character') : TABS;
+  const shownTabs = onPhone ? TABS.filter((entry) => entry.key !== 'character' && entry.key !== 'look') : TABS;
   const profileHref = `/profile/${encodeURIComponent(userId)}`;
 
   const [tab, setTab] = useState<TabKey>('profile');
@@ -168,6 +174,8 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
   const [countryDraft, setCountryDraft] = useState<string | null>(null);
   const [statusDraft, setStatusDraft] = useState<string | null>(null);
   const [nameColourDraft, setNameColourDraft] = useState<string | null>(null);
+  // The LOOK tab's draft: null means "show what is stored" (or what the owner wears, when nothing is).
+  const [lookDraft, setLookDraft] = useState<StoredProfileLook | null>(null);
   const [colourOpen, setColourOpen] = useState(false);
 
   /** Back to the key that opened it, so a keyboard reader carries on from where they were. */
@@ -221,6 +229,10 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
     ...(() => {
       // The figure, compared with what was kept - the same model as every field above it, rather than a latch.
       const change = figureIsUnsaved({ bench: benchFigure, kept: keptFigure });
+      return change === null ? [] : [change];
+    })(),
+    ...(() => {
+      const change = lookIsUnsaved(profile.look ?? null, lookDraft);
       return change === null ? [] : [change];
     })(),
   ];
@@ -329,6 +341,7 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
     setCountryDraft(null);
     setStatusDraft(null);
     setNameColourDraft(null);
+    setLookDraft(null);
 
     // The uploads, both halves: the file that was staged and the note written about it.
     setPendingSrc(null);
@@ -365,6 +378,7 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
     }
 
     const profileChanges = unsaved.filter((change) => change.tab === 'profile');
+    const lookChanged = unsaved.some((change) => change.tab === 'look');
 
     const saved = await run(async () => {
       if (profileChanges.length > 0) {
@@ -380,6 +394,10 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
         setCountryDraft(null);
         setStatusDraft(null);
         setNameColourDraft(null);
+      }
+      if (lookChanged && lookDraft !== null) {
+        await repository.saveProfile(userId, { look: lookDraft });
+        setLookDraft(null);
       }
     });
 
@@ -709,6 +727,25 @@ export default function ProfileCustomiserWindow({ userId, onClose }: ProfileCust
       {tab === 'character' ? (
         <div className="space-y-3">
           <CharacterEditorPanel />
+        </div>
+      ) : null}
+
+      {tab === 'look' ? (
+        <div className="p-3">
+          <ProfileLookTab
+            stored={profile.look ?? null}
+            draft={lookDraft}
+            onDraft={setLookDraft}
+            busy={busy}
+            onSave={async (look) => {
+              const saved = await run(() => repository.saveProfile(userId, { look }));
+              if (saved) setLookDraft(null);
+            }}
+            onClear={async () => {
+              const saved = await run(() => repository.saveProfile(userId, { look: null }));
+              if (saved) setLookDraft(null);
+            }}
+          />
         </div>
       ) : null}
 

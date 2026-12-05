@@ -1,5 +1,5 @@
 import { DYES, type ThemeId } from '../ui/themes';
-import { subscribeToTheme, themeState } from '../ui/theme-slot';
+import { currentTheme, subscribeToTheme } from '../ui/theme-slot';
 import { mix, pixel, pixelFromHex, shade, type Palette } from './engine';
 import { clampToKnob, type BackdropDef, type Values } from './knobs';
 import { backdropDef } from './registry';
@@ -215,7 +215,8 @@ export function aquariumSeaVariable(theme: string, on: boolean): string | null {
 
 /* ------------------------------------------------------------------ in the browser */
 
-export const currentThemeId = (): string => themeState().id;
+// The theme on the document: a profile's worn theme ahead of the reader's own (SPEC-profile-pages.md, part 2).
+export const currentThemeId = (): string => currentTheme().id;
 export { subscribeToTheme };
 
 const drawnCache = new Map<string, { live: Values; theme: string; values: Values }>();

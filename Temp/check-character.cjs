@@ -144,7 +144,8 @@ const customiser = fs.readFileSync('app/components/ProfileCustomiserWindow.tsx',
 
 assert.match(customiser, /import CharacterEditorPanel from '\.\/CharacterEditorPanel'/);
 const tabKeys = [...customiser.matchAll(/\{ key: '(\w+)', label: '([^']+)' \}/g)].map((m) => ({ key: m[1], label: m[2] }));
-assert.deepEqual(tabKeys.map((entry) => entry.key), ['profile', 'character', 'privacy'], 'CHAR sits between the dressing and the switches');
+// Updated on purpose (R1205-11 push 3, SPEC-profile-pages.md): the profile's LOOK tab sits after CHAR, before the switches.
+assert.deepEqual(tabKeys.map((entry) => entry.key), ['profile', 'character', 'look', 'privacy'], 'CHAR sits between the dressing and the switches, LOOK after it');
 assert.equal(tabKeys[1].label, '[ CHAR 🐰 ]', 'labelled CHAR with the bunny the owner asked for');
 assert.match(customiser, /\{tab === 'character' \?/, 'the workbench has its own tab body');
 assert.match(customiser, /maxWidth=\{tab === 'character' \? 'max-w-6xl' : 'max-w-3xl'\}/, 'and the window widens for it, and only for it');

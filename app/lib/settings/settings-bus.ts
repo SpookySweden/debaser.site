@@ -43,6 +43,8 @@ export const SYNCED_KEYS = {
   explain: 'debaser.site.explain.v1',
   // UP NEXT's AUTOPLAY, `0` off (Luke, 2026-11-30; `../watch/use-up-next-auto.ts`).
   upNextAutoplay: 'debaser.upnext.autoplay.v1',
+  // ON PROFILES: THEIR LOOK / MY LOOK, `mine` or THEIR LOOK (Luke, 2026-12-05; `../profile/borrowed-look.ts`).
+  profileLook: 'debaser.profile.look.v1',
 } as const;
 
 export type SyncedName = keyof typeof SYNCED_KEYS;

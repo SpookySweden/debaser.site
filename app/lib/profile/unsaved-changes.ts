@@ -15,11 +15,12 @@
  */
 import { countryName } from './countries';
 import { nameColourWords } from './name-colours';
+import { sameLook } from './look';
 
 /** One thing the reader changed, in the two forms the prompt needs. */
 export type UnsavedChange = {
   /** Which tab it belongs to, so the prompt can say where the work is; `layout` is the page's own layout editor. */
-  tab: 'profile' | 'character' | 'layout';
+  tab: 'profile' | 'character' | 'layout' | 'look';
   /** What it is, in as few words as fits a list row: `NAME`, `BIO`, `PICTURE`. */
   label: string;
   /** What changed about it: `"old" -> "new"`, or a sentence when there is no stored form to compare with. */
@@ -178,3 +179,12 @@ export function summarise(changes: readonly UnsavedChange[]): string {
   return changes.length === 1 ? '1 UNSAVED CHANGE' : `${changes.length} UNSAVED CHANGES`;
 }
 
+
+/**
+ * The LOOK tab's draft (SPEC-profile-pages.md, part 2): `null` is untouched, and a draft that equals the stored look,
+ * read back through the same rules, is not a change.
+ */
+export function lookIsUnsaved(stored: unknown, draft: unknown | null): UnsavedChange | null {
+  if (draft === null || sameLook(stored, draft)) return null;
+  return { tab: 'look', label: 'PROFILE LOOK', detail: 'THEME, MATERIAL OR BACKGROUND CHANGED, NOT SAVED YET' };
+}

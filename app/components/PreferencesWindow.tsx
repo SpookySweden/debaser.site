@@ -30,6 +30,7 @@ import {
 import { layoutReady, resetLayout, subscribeToWindowLayout } from '../lib/ui/window-layout';
 import { explain } from '../lib/ui/explain';
 import { setExplainMode, useExplainMode } from '../lib/ui/explain-mode';
+import { setLookChoice, useLookChoice } from '../lib/profile/borrowed-look';
 
 /** The window's name on the page (`data-dock-window`); the layout store knows it as `PREFERENCES_LAYOUT`. */
 const PREFERENCES_ID = 'preferences';
@@ -228,6 +229,41 @@ function ExplainChoice() {
           )}
         >
           [ EXPLAIN ]
+        </button>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * ON PROFILES: THEIR LOOK / MY LOOK (Luke, 2026-12-05: "The owner's look (Recommended)"): whether a profile with a look of
+ * its own shows in it. THEIR LOOK to begin with; saved to the account, a guest's browser keeps its own.
+ */
+function ProfileLookChoice() {
+  const choice = useLookChoice();
+  return (
+    <section className="mt-2">
+      <div className={TITLE_BAR_INACTIVE}>
+        <span>ON PROFILES</span>
+      </div>
+      <p className="flex flex-wrap gap-1 p-2" role="group" aria-label="WHOSE LOOK ON PROFILES" data-preferences-profile-look>
+        <button
+          type="button"
+          aria-pressed={choice === 'theirs'}
+          onClick={() => setLookChoice('theirs')}
+          className={choice === 'theirs' ? PLATE_PRESSED : PLATE}
+          {...explain('Shows a profile in its owner\'s look: their theme, material and background.', 'Only while the profile is open, and only where the owner saved a look. Your own settings are never changed by it.')}
+        >
+          [ THEIR LOOK ]
+        </button>
+        <button
+          type="button"
+          aria-pressed={choice === 'mine'}
+          onClick={() => setLookChoice('mine')}
+          className={choice === 'mine' ? PLATE_PRESSED : PLATE}
+          {...explain('Shows every profile in your own look.', 'Saved to your account, so it follows you to your other computers.')}
+        >
+          [ MY LOOK ]
         </button>
       </p>
     </section>
@@ -457,6 +493,9 @@ export default function PreferencesWindow() {
 
       {/* What is behind the window: the Windows 98 aquarium (the default since 2026-11-15) or the theme's own tile. */}
       <BackdropChoice />
+
+      {/* Whose look a profile shows (SPEC-profile-pages.md, part 2): the same switch as on a profile's NAME CARD. */}
+      <ProfileLookChoice />
 
       {/* Phone view or desktop for this browser (R1201-18): one line, at every width. */}
       <LayoutChoiceRow />

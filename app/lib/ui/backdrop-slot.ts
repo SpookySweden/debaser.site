@@ -58,20 +58,49 @@ function readStored(): BackdropId {
 // Read straight away in a browser, so a reader who chose TILE never has the sea drawn for a frame before the store catches up.
 const slot = createWindowSlot<BackdropState>({ id: typeof window === 'undefined' ? DEFAULT_BACKDROP : readStored() });
 
-/** The background as it is now, for `useSyncExternalStore`. */
-export const backdropState = slot.state;
+/*
+ * WORN, NOT SAVED (SPEC-profile-pages.md, part 2): a profile's owner's background, drawn while the profile is open. Every
+ * renderer reads `backdropState()`, so the worn one is drawn; the reader's own stays in the store (`savedBackdropState`),
+ * and the backgrounds' save (`../backdrops/store.ts`) listens to the store only, so wearing never writes anything. A choice
+ * of the reader's own ends it.
+ */
+let worn: BackdropState | null = null;
+const wornListeners = new Set<() => void>();
 
-/** Draws from the background: the listener fires when it changes. */
-export const subscribeToBackdrop = slot.subscribe;
+/** The background as drawn now (a worn one ahead of the reader's own), for `useSyncExternalStore`. */
+export const backdropState = (): BackdropState => worn ?? slot.state();
+
+/** The reader's own background, whatever is worn: what is saved, and what PREFERENCES and the LOOK tab start from. */
+export const savedBackdropState = slot.state;
+
+/** Hears the reader's own background change, never a worn one: what the backgrounds' save listens to. */
+export const subscribeToSavedBackdrop = slot.subscribe;
+
+/** Draws from the background: the listener fires when it changes, or when a worn one goes on or off. */
+export function subscribeToBackdrop(listener: () => void): () => void {
+  const unsubscribe = slot.subscribe(listener);
+  wornListeners.add(listener);
+  return () => {
+    unsubscribe();
+    wornListeners.delete(listener);
+  };
+}
+
+/** Wears a background without saving it; `null` puts the reader's own back. */
+export function wearBackdrop(id: BackdropId | null): void {
+  if ((worn?.id ?? null) === id) return;
+  worn = id === null ? null : { id };
+  for (const listener of wornListeners) listener();
+}
 
 /** Puts the stored background on the document and applies every later write, as `initCursor` does. */
 export function initBackdrop(root: HTMLElement = document.documentElement): () => void {
   const apply = () => {
-    root.dataset.backdrop = slot.state().id;
+    root.dataset.backdrop = backdropState().id;
   };
 
   apply();
-  const unsubscribe = slot.subscribe(apply);
+  const unsubscribe = subscribeToBackdrop(apply);
   // The account's background, written into storage on sign-in (SPEC-forum-v3.md, F2A).
   const unsubscribeAccount = subscribeToAccountSettings(() => slot.set({ id: readStored() }));
   slot.set({ id: readStored() });
@@ -83,8 +112,15 @@ export function initBackdrop(root: HTMLElement = document.documentElement): () =
 }
 
 /** Switches the background and remembers it. */
-export function setBackdrop(id: BackdropId): void {
-  if (slot.state().id === id) return;
+export function setBackdrop(id: BackdropId, from: 'reader' | 'account' = 'reader'): void {
+  // The reader's own choice ends a worn background. The account's, loaded by the backgrounds' store while a profile's look
+  // is worn, changes the saved one underneath and leaves the worn one on screen.
+  const wasWorn = from === 'reader' && worn !== null;
+  if (from === 'reader') worn = null;
+  if (slot.state().id === id) {
+    if (wasWorn) for (const listener of wornListeners) listener();
+    return;
+  }
 
   slot.set({ id });
 

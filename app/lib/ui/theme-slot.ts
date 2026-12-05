@@ -31,8 +31,30 @@ const slot = createWindowSlot<ThemeState>({ id: FALLBACK_THEME.id });
 /** The theme as it is now, for `useSyncExternalStore`. */
 export const themeState = slot.state;
 
-/** Draws from the theme: the listener fires when it changes. */
-export const subscribeToTheme = slot.subscribe;
+/*
+ * WORN, NOT SAVED (SPEC-profile-pages.md, part 2, "Whose look"): a profile can lend the screen its owner's theme while
+ * it is open. The worn id is put on the document ahead of the store's, and nothing about it is kept: no storage write,
+ * no account change, and `themeState()` still says the reader's own choice. A choice of the reader's own ends it.
+ */
+let worn: ThemeId | null = null;
+const wornListeners = new Set<() => void>();
+
+/** Draws from the theme: the listener fires when it changes, or when a worn theme goes on or off. */
+export function subscribeToTheme(listener: () => void): () => void {
+  const unsubscribe = slot.subscribe(listener);
+  wornListeners.add(listener);
+  return () => {
+    unsubscribe();
+    wornListeners.delete(listener);
+  };
+}
+
+/** Wears a theme on the document without saving it; `null` takes it off and puts the reader's own back. */
+export function wearTheme(id: ThemeId | null): void {
+  if (worn === id) return;
+  worn = id;
+  for (const listener of wornListeners) listener();
+}
 
 /**
  * The token name as a CSS custom property.
@@ -111,7 +133,7 @@ export function initTheme(root: HTMLElement = document.documentElement): () => v
   const apply = () => applyTheme(currentTheme(), root);
 
   apply();
-  const unsubscribe = slot.subscribe(apply);
+  const unsubscribe = subscribeToTheme(apply);
   // Signed in, the account's theme is written into storage on sign-in (SPEC-forum-v3.md, F2A): read it again then.
   const unsubscribeAccount = subscribeToAccountSettings(() => slot.set({ id: readStored() }));
 
@@ -127,7 +149,13 @@ export function initTheme(root: HTMLElement = document.documentElement): () => v
 
 /** Switches the theme and remembers it. */
 export function setTheme(id: ThemeId): void {
-  if (slot.state().id === id) return;
+  // The reader's own choice ends a worn theme, so what they press is what they see.
+  const wasWorn = worn !== null;
+  worn = null;
+  if (slot.state().id === id) {
+    if (wasWorn) for (const listener of wornListeners) listener();
+    return;
+  }
 
   slot.set({ id });
 
@@ -139,9 +167,9 @@ export function setTheme(id: ThemeId): void {
   noteSettingChanged('theme3');
 }
 
-/** The theme the store is on. */
+/** The theme on the document: a worn one (a profile's look) ahead of the one the store is on. */
 export function currentTheme(): Theme {
-  return themeById(slot.state().id);
+  return themeById(worn ?? slot.state().id);
 }
 
 /**

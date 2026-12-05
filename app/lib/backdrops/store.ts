@@ -1,6 +1,6 @@
 import { USING_MOCK_AUTH } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { BACKDROPS, DEFAULT_BACKDROP, backdropState, setBackdrop, subscribeToBackdrop, type BackdropId } from '../ui/backdrop-slot';
+import { BACKDROPS, DEFAULT_BACKDROP, backdropState, savedBackdropState, setBackdrop, subscribeToSavedBackdrop, wearBackdrop, type BackdropId } from '../ui/backdrop-slot';
 import { createWindowSlot } from '../ui/window-slot';
 import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type Values } from './knobs';
 import { BACKDROP_DEFS, backdropDef } from './registry';
@@ -85,7 +85,7 @@ export function parseSavedBackdrops(raw: unknown): SavedBackdrops {
   // The choice is read only from a row written since the starting look moved (`v: 2`, R1201-34, "Everyone once"): an older
   // row's choice is left as it lies, so a signed-in visitor lands on the starting look once. Its numbers (`scenes`) are always read.
   const fresh = typeof held.v === 'number' && held.v >= 2;
-  const backdrop = (fresh ? BACKDROPS.find((option) => option.id === held.backdrop)?.id : undefined) ?? backdropState().id;
+  const backdrop = (fresh ? BACKDROPS.find((option) => option.id === held.backdrop)?.id : undefined) ?? savedBackdropState().id;
   return { scenes, backdrop };
 }
 
@@ -232,10 +232,44 @@ function writeBrowser(id: string, scene: Scene): void {
 const scenesSlot = createWindowSlot<Scenes>(Object.fromEntries(BACKDROP_DEFS.map((def) => [def.id, readBrowser(def)])));
 const failedSlot = createWindowSlot<boolean>(false);
 
-export const subscribeToBackdropScenes = scenesSlot.subscribe;
+/*
+ * WORN, NOT SAVED (SPEC-profile-pages.md, part 2): a profile's owner's knobs for their background, drawn while the profile
+ * is open. `backdropValues` (what the renderers read) gives them ahead of the reader's own; the store, this browser's
+ * copy and the account's copy never see them. A knob of the reader's own ends the wearing.
+ */
+let wornScene: { id: string; values: Values } | null = null;
+const wornSceneListeners = new Set<() => void>();
 
-/** A background's settings as they stand. The same object until one of its knobs changes. */
+/** Hears a knob change, or worn knobs going on or off. */
+export function subscribeToBackdropScenes(listener: () => void): () => void {
+  const unsubscribe = scenesSlot.subscribe(listener);
+  wornSceneListeners.add(listener);
+  return () => {
+    unsubscribe();
+    wornSceneListeners.delete(listener);
+  };
+}
+
+/** Wears one background's knobs without saving them (checked by the caller, `../profile/look.ts`); `null` takes them off. */
+export function wearBackdropValues(id: string | null, values: Values | null): void {
+  const next = id === null || values === null ? null : { id, values };
+  if (next === null && wornScene === null) return;
+  wornScene = next;
+  for (const listener of wornSceneListeners) listener();
+}
+
+/** The worn knobs for a background, only while that background is the one worn: a choice of the reader's own background (`setBackdrop`) ends it. */
+function wornKnobs(id: string): Values | null {
+  return wornScene !== null && wornScene.id === id && backdropState() !== savedBackdropState() ? wornScene.values : null;
+}
+
+/** A background's settings as drawn: worn knobs ahead of the reader's own. The same object until one of its knobs changes. */
 export function backdropValues(id: string): Values {
+  return wornKnobs(id) ?? savedBackdropValues(id);
+}
+
+/** The reader's own settings for a background, whatever is worn: what is saved, and what the LOOK tab copies. */
+export function savedBackdropValues(id: string): Values {
   return scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {};
 }
 
@@ -266,7 +300,7 @@ function saveNow(): void {
   const keeper = store();
   if (account === null || keeper === null) return;
   keeper
-    .save(account, { scenes: scenesSlot.state(), backdrop: backdropState().id })
+    .save(account, { scenes: scenesSlot.state(), backdrop: savedBackdropState().id })
     .then(() => failedSlot.set(false))
     .catch(() => failedSlot.set(true));
 }
@@ -295,7 +329,8 @@ function applyScenes(scenes: Scenes, backdrop: BackdropId): void {
       writeBrowser(def.id, scene);
     }
     if (BACKDROP_DEFS.some((def) => next[def.id] !== held[def.id])) scenesSlot.set(next);
-    setBackdrop(backdrop);
+    // The account's choice, not a press: a profile's look being worn stays on (SPEC-profile-pages.md, part 2).
+    setBackdrop(backdrop, 'account');
   } finally {
     applying = false;
   }
@@ -305,7 +340,7 @@ function applyScenes(scenes: Scenes, backdrop: BackdropId): void {
 function untouched(): boolean {
   const held = scenesSlot.state();
   return (
-    backdropState().id === DEFAULT_BACKDROP &&
+    savedBackdropState().id === DEFAULT_BACKDROP &&
     BACKDROP_DEFS.every((def) => sameValues(def, held[def.id].values, def.defaults) && held[def.id].extras.locks.length === 0 && Object.keys(held[def.id].extras.sway).length === 0)
   );
 }
@@ -335,7 +370,7 @@ export async function setBackdropAccount(person: string | null): Promise<void> {
         const held = scenesSlot.state();
         const merged: Record<string, Scene> = {};
         for (const def of BACKDROP_DEFS) merged[def.id] = touched.has(def.id) ? held[def.id] : (saved.scenes[def.id] ?? held[def.id]);
-        applyScenes(merged, touched.has('backdrop') ? backdropState().id : saved.backdrop);
+        applyScenes(merged, touched.has('backdrop') ? savedBackdropState().id : saved.backdrop);
         saveSoon();
       }
       return;
@@ -349,13 +384,19 @@ export async function setBackdropAccount(person: string | null): Promise<void> {
       applyScenes({}, DEFAULT_BACKDROP);
       return;
     }
-    if (!untouched()) await keeper.save(person, { scenes: scenesSlot.state(), backdrop: backdropState().id });
+    if (!untouched()) await keeper.save(person, { scenes: scenesSlot.state(), backdrop: savedBackdropState().id });
   } catch {
     // The background keeps the browser's copy; changing something tries the account again and says if it fails.
   }
 }
 
 function setScene(id: string, scene: Scene): void {
+  // A knob of the reader's own ends a worn background and its knobs, so what they turn is what they see.
+  // A look's background may come without knobs (none stored, or none that still fit), so ask the slot too.
+  if (wornScene !== null || backdropState() !== savedBackdropState()) {
+    wearBackdropValues(null, null);
+    wearBackdrop(null);
+  }
   changes += 1;
   touched.add(id);
   scenesSlot.set({ ...scenesSlot.state(), [id]: scene });
@@ -363,9 +404,12 @@ function setScene(id: string, scene: Scene): void {
   saveSoon();
 }
 
-export function setBackdropValues(id: string, next: Values): void {
+export function setBackdropValues(id: string, asked: Values): void {
   const def = backdropDef(id);
   const held = scenesSlot.state()[id];
+  // Turned while a profile's knobs were worn: only the knobs the reader changed become their own, never the owner's rest.
+  const worn = wornKnobs(id);
+  const next = worn === null || held === undefined ? asked : { ...held.values, ...Object.fromEntries(Object.entries(asked).filter(([key, value]) => worn[key] !== value)) };
   if (def === null || held === undefined || sameValues(def, next, held.values)) return;
   setScene(id, { ...held, values: next });
 }
@@ -395,7 +439,7 @@ export function setBackdropSway(id: string, key: string, marks: readonly [number
 
 // The BACKGROUND choice rides in the account's copy: pressing a background's row is a change to save like any other.
 if (typeof window !== 'undefined') {
-  subscribeToBackdrop(() => {
+  subscribeToSavedBackdrop(() => {
     if (applying) return;
     changes += 1;
     touched.add('backdrop');

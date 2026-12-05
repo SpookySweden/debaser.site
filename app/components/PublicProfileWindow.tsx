@@ -22,7 +22,8 @@ import { usePublicProfile } from '../lib/profile/use-public-profile';
 import { PROFILE_COMMENTS_ANCHOR, PROFILE_PIN_LABEL } from '../lib/profile/feed';
 import { canCommentOnProfile, hiddenProfileCommentCount, profileComments, visibleFeedComments, visibleProfileComments } from '../lib/profile/visibility';
 import { HYPER_ARROW } from '../lib/ui/hypertext';
-import { PLATE } from '../lib/ui/controls';
+import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
+import { setLookChoice, useLookChoice, useWearProfileLook } from '../lib/profile/borrowed-look';
 import { useAuth } from './AuthProvider';
 import AddToLetterKey from './AddToLetterKey';
 import LiveWatchKey from './LiveWatchKey';
@@ -165,8 +166,14 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
   // Whether the track on show is playing: the owner's character (SPEC-profile-characters.md) dances to it in their room.
   const trackPlaying = player.playing && track !== undefined && player.track?.src === track.src;
 
+  // Whose look (SPEC-profile-pages.md, part 2): with THEIR LOOK the whole screen wears the owner's look while this page is
+  // open, worn and never saved (../lib/profile/borrowed-look.ts). Somebody the reader blocked lends no look.
+  const blockedHere = !owner && moderation.isBlocked(userId);
+  const look = useWearProfileLook(blockedHere ? null : (profile.look ?? null));
+  const lookChoice = useLookChoice();
+
   // Somebody the reader blocked (SPEC-moderation.md, 4B): a plain card in place of the profile, with the way back.
-  if (!owner && moderation.isBlocked(userId)) return <BlockedProfileCard userId={userId} />;
+  if (blockedHere) return <BlockedProfileCard userId={userId} />;
 
   // The page is blocks on a grid (SPEC-profile-pages.md, R1205-11): every piece below is one block, placed by the
   // layout and drawn by ./ProfileBlocks over the see-through window. The owner's own arrangement, or the default one
@@ -218,6 +225,19 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
               </span>
             )}
           </div>
+
+          {/* THEIR LOOK | MY LOOK: only where the profile has a look of its own. One setting for every profile,
+              kept by the account (or a guest's browser); PREFERENCES has the same switch. */}
+          {look !== null ? (
+            <p className="flex flex-wrap items-center gap-1 border-b border-ink px-3 py-1" role="group" aria-label="WHOSE LOOK ON PROFILES" data-profile-look-switch>
+              <button type="button" aria-pressed={lookChoice === 'theirs'} onClick={() => setLookChoice('theirs')} className={lookChoice === 'theirs' ? PLATE_PRESSED : PLATE} data-look-choice="theirs" {...explain('Shows profiles in their owner\'s look: theme, material and background.', 'For every profile. Your own settings are never changed by it.')}>
+                [ THEIR LOOK ]
+              </button>
+              <button type="button" aria-pressed={lookChoice === 'mine'} onClick={() => setLookChoice('mine')} className={lookChoice === 'mine' ? PLATE_PRESSED : PLATE} data-look-choice="mine" {...explain('Shows every profile in your own look.', 'For every profile, until you switch back here or in PREFERENCES.')}>
+                [ MY LOOK ]
+              </button>
+            </p>
+          ) : null}
 
           {/* One comment control for the whole profile, drawn whether or not anything is filed and whether
               or not the owner has a thread switched off: the menu is what says which of the three is open. */}

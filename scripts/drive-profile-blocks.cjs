@@ -20,12 +20,18 @@
  *      [ x ] takes a block off and + BLOCK offers it back; SAVE LAYOUT stores it, the page draws it, a reload keeps it,
  *      and a visitor sees the same arrangement; CANCEL with unsaved moves asks first (ON THE PAGE), DISCARD leaves the
  *      page as it was; START AGAIN then SAVE puts the default back. Run alone with `--only editor`.
+ *   g. whose look (push 3), at 1366: a profile with no look has no THEIR LOOK | MY LOOK key; a new viewer sees a profile
+ *      with a look in its owner's theme, material and background; MY LOOK puts their own back and THEIR LOOK wears it
+ *      again; a reload keeps it; an in-site link away, the back key, the board, a reload there and the forward key each
+ *      leave the viewer's own look on screen with nothing of the owner's left behind, and their own look keys and account
+ *      settings are byte for byte as before; the owner's LOOK tab starts from what they wear, picks change nothing on
+ *      screen, SAVE LOOK stores the look, NO LOOK OF MY OWN takes it away. Run alone with `--only look`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { spawn, execSync } = require('node:child_process');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
@@ -378,6 +384,175 @@ async function editorDrive(browser) {
   await context.close();
 }
 
+/** Three theme ids from the library itself (the first ids written in themes.ts' THEMES entries). */
+function themeIds() {
+  const source = readFileSync(join(__dirname, '..', 'app', 'lib', 'ui', 'themes.ts'), 'utf8');
+  return [...new Set([...source.matchAll(/^\s+id: '([a-z0-9-]+)',$/gm)].map((match) => match[1]))];
+}
+
+/** What the document wears now. */
+const wearing = (page) => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, material: document.documentElement.dataset.constitution, backdrop: document.documentElement.dataset.backdrop }));
+
+/** The viewer's own look keys and the account's settings, as stored: wearing a look must leave every one of them alone. */
+const ownLookStorage = (page) =>
+  page.evaluate(() =>
+    JSON.stringify(
+      Object.keys(window.localStorage)
+        .filter((key) => /^debaser\.site\.(theme|constitution|backdrop)|^debaser\.site\.aquarium|^debaser\.site\.backdrop\.|^debaser\.aquarium\.mock|^debaser\.user-settings\.mock/.test(key))
+        .sort()
+        .map((key) => [key, window.localStorage.getItem(key)]),
+    ),
+  );
+
+/** Which stored keys differ between two `ownLookStorage` readings, each with its value before and after. */
+function storageChanges(before, after) {
+  // THEIR LOOK | MY LOOK is the viewer's own choice and follows the account by design: every other setting must stay.
+  const lean = (pairs) =>
+    new Map(
+      pairs.map(([key, value]) => {
+        if (key !== 'debaser.user-settings.mock.v1' || value === null) return [key, value];
+        const rows = JSON.parse(value);
+        for (const row of Object.values(rows)) if (row?.settings?.keys) delete row.settings.keys.profileLook;
+        return [key, JSON.stringify(rows)];
+      }),
+    );
+  const was = lean(JSON.parse(before));
+  const now = lean(JSON.parse(after));
+  return [...new Set([...was.keys(), ...now.keys()])]
+    .filter((key) => was.get(key) !== now.get(key))
+    .map((key) => `${key}: ${String(was.get(key) ?? '(none)').slice(0, 300)} -> ${String(now.get(key) ?? '(none)').slice(0, 300)}`);
+}
+
+/**
+ * The control for g: the same visit (their profile, a reload, away, back, the board, a reload, back, forward) by a viewer
+ * whose choice is MY LOOK, who wears nothing. Whatever it writes to the look keys and account settings is the site's own
+ * doing on any visit (the backgrounds' store signing in, saving the viewer's own copy): wearing may write nothing more.
+ */
+async function controlVisit(browser, look) {
+  const { context, page } = await open(browser, { width: 1366, height: 768 });
+  await profile(page, OWNER);
+  await page.evaluate(({ otherId, look: theirs }) => {
+    const store = JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1'));
+    store.profiles[otherId].look = theirs;
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify(store));
+    window.localStorage.setItem('debaser.profile.look.v1', 'mine');
+  }, { otherId: OTHER.id, look });
+  await sleep(3000);
+  const before = await ownLookStorage(page);
+  await profile(page, OTHER);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await sleep(1500);
+  await profile(page, OWNER);
+  await page.goBack();
+  await sleep(1500);
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await sleep(1500);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await sleep(1500);
+  await page.goBack();
+  await sleep(1500);
+  await page.goForward();
+  await sleep(3000);
+  const changes = storageChanges(before, await ownLookStorage(page));
+  await context.close();
+  return changes;
+}
+
+async function lookDrive(browser) {
+  const { context, page } = await open(browser, { width: 1366, height: 768 });
+  const key = (words) => page.getByRole('button', { name: words, exact: true });
+  const waitWearing = (want, timeout = 15000) =>
+    page.waitForFunction((w) => Object.entries(w).every(([part, id]) => document.documentElement.dataset[part === 'material' ? 'constitution' : part] === id), want, { timeout }).then(() => true, () => false);
+
+  await profile(page, OWNER);
+  const own = await wearing(page);
+  const theme = themeIds().find((id) => id !== own.theme);
+  const THEIRS = { theme, material: own.material === 'riso' ? 'bevel' : 'riso', backdrop: own.backdrop === 'tile' ? 'mystify' : 'tile' };
+  console.log(`       own look: ${JSON.stringify(own)}; SOMEONE ELSE's: ${JSON.stringify(THEIRS)}`);
+  await page.evaluate(({ otherId, look }) => {
+    const store = JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1'));
+    store.profiles[otherId].look = look;
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify(store));
+    window.localStorage.removeItem('debaser.profile.look.v1');
+  }, { otherId: OTHER.id, look: { v: 1, theme: THEIRS.theme, constitution: THEIRS.material, backdrop: THEIRS.backdrop } });
+  await step('g: a profile with no look of its own has no THEIR LOOK | MY LOOK key', async () => assert.equal(await page.locator('[data-profile-look-switch]').count(), 0));
+  const control = new Set(await controlVisit(browser, { v: 1, theme: THEIRS.theme, constitution: THEIRS.material, backdrop: THEIRS.backdrop }));
+  console.log(`       the control visit (MY LOOK, nothing worn) writes: ${control.size === 0 ? 'nothing' : [...control].join(' | ')}`);
+  // The backgrounds' store signs in to the account a moment after a page opens and may save the viewer's own copy then
+  // (`setBackdropAccount`): let it finish, so the reading below is of the viewer's settings at rest.
+  await sleep(3000);
+  const before = await ownLookStorage(page);
+  // Nothing but what the same visit without wearing writes (the control above).
+  const unchanged = (now) => {
+    const changes = storageChanges(before, now).filter((change) => !control.has(change));
+    assert.deepEqual(changes, [], changes.join(' | '));
+  };
+
+  await profile(page, OTHER);
+  await step('g: a new viewer sees a profile in its owner\'s look (theme, material, background)', async () => assert.equal(await waitWearing(THEIRS), true, JSON.stringify(await wearing(page))));
+  await page.screenshot({ path: join(SHOTS, 'their-look-1366.png') });
+  await step('g: the key shows THEIR LOOK pressed', async () => assert.equal(await key('[ THEIR LOOK ]').getAttribute('aria-pressed'), 'true'));
+  await key('[ MY LOOK ]').click();
+  await step('g: MY LOOK puts the viewer\'s own look back at once', async () => assert.equal(await waitWearing(own), true, JSON.stringify(await wearing(page))));
+  await key('[ THEIR LOOK ]').click();
+  await step('g: THEIR LOOK wears theirs again', async () => assert.equal(await waitWearing(THEIRS), true));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await step('g: a reload on their profile still shows it in their look', async () => assert.equal(await waitWearing(THEIRS, 60000), true, JSON.stringify(await wearing(page))));
+
+  // An in-site move to another profile (the comment's author link), then back, then away to the board.
+  const ownerLink = page.locator(`a[href="/profile/${OWNER.id}"]`).first();
+  // The first such link is in the COMMENT WIRE, which scrolls and never holds still for a pointer: click it in the page.
+  await ownerLink.evaluate((link) => link.click());
+  await page.waitForURL(`**/profile/${OWNER.id}`, { timeout: 60000 });
+  await step('g: moving in the site to a profile with no look puts the viewer\'s own back', async () => assert.equal(await waitWearing(own), true, JSON.stringify(await wearing(page))));
+  await page.goBack();
+  await step('g: and back to theirs wears it again', async () => assert.equal(await waitWearing(THEIRS, 60000), true));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await step('g: leaving the profile puts the viewer\'s own look back', async () => assert.equal(await waitWearing(own, 60000), true, JSON.stringify(await wearing(page))));
+  await step('g: leaving left the viewer\'s own look keys and account settings as they were', async () => unchanged(await ownLookStorage(page)));
+  // Nothing of theirs left behind for a reload, or for the browser's back and forward keys.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await sleep(1500);
+  await step('g: a reload after leaving shows the viewer\'s own look, nothing of theirs left behind', async () => assert.deepEqual(await wearing(page), own));
+  await step('g: and the reload left their look keys and account settings as they were', async () => unchanged(await ownLookStorage(page)));
+  await page.goBack();
+  await step('g: the back key to their profile wears theirs', async () => assert.equal(await waitWearing(THEIRS, 60000), true, JSON.stringify(await wearing(page))));
+  await page.goForward();
+  await step('g: and the forward key away from it puts the viewer\'s own back', async () => assert.equal(await waitWearing(own, 60000), true, JSON.stringify(await wearing(page))));
+  await step('g: and the viewer\'s own look keys and account settings are exactly as they were', async () => unchanged(await ownLookStorage(page)));
+
+  // The owner's LOOK tab: pick, SAVE LOOK, stored on the profile; NO LOOK OF MY OWN takes it away. Their own settings untouched.
+  await profile(page, OWNER);
+  const PICK = { theme: themeIds().find((id) => id !== own.theme && id !== THEIRS.theme), material: own.material === 'bevel' ? 'phosphor' : 'bevel', backdrop: own.backdrop === 'fluid' ? 'sand' : 'fluid' };
+  await page.getByRole('group', { name: 'NAME CARD' }).getByRole('button', { name: '[ EDIT PROFILE ]', exact: true }).click();
+  await key('[ LOOK ]').click();
+  await page.waitForSelector('[data-profile-look-tab]', { timeout: 30000 });
+  await step('g: the LOOK tab starts filled with what the owner wears now', async () => {
+    assert.equal(await page.locator(`[data-look-theme="${own.theme}"]`).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator(`[data-look-backdrop="${own.backdrop}"]`).getAttribute('aria-pressed'), 'true');
+  });
+  await page.locator(`[data-look-theme="${PICK.theme}"]`).click();
+  await page.locator(`[data-look-material="${PICK.material}"]`).click();
+  await page.locator(`[data-look-backdrop="${PICK.backdrop}"]`).click();
+  await step('g: picking fills a draft only: nothing changes on screen', async () => assert.deepEqual(await wearing(page), own));
+  await page.locator('[data-look-save]').click();
+  const storedLook = () => page.evaluate((ownerId) => JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].look ?? null, OWNER.id);
+  await page.waitForFunction((ownerId) => (JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].look ?? null) !== null, OWNER.id, { timeout: 15000 }).catch(() => undefined);
+  await step('g: SAVE LOOK stores the look on the profile', async () => {
+    const saved = await storedLook();
+    assert.equal(saved?.v, 1);
+    assert.deepEqual([saved.theme, saved.constitution, saved.backdrop], [PICK.theme, PICK.material, PICK.backdrop]);
+  });
+  await step('g: and the owner\'s own settings are exactly as they were', async () => unchanged(await ownLookStorage(page)));
+  await page.locator('[data-look-clear]').click();
+  await page.waitForFunction((ownerId) => (JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].look ?? null) === null, OWNER.id, { timeout: 15000 }).catch(() => undefined);
+  await step('g: NO LOOK OF MY OWN takes the profile\'s look away, and the owner\'s own look is on screen', async () => {
+    assert.equal(await storedLook(), null);
+    assert.equal(await waitWearing(own), true, JSON.stringify(await wearing(page)));
+  });
+  await context.close();
+}
+
 let server = null;
 function waitForServer() {
   const until = Date.now() + 240000;
@@ -400,9 +575,10 @@ function waitForServer() {
   }
   const browser = await chromium.launch({ executablePath: findChrome(), headless: !flag('--headed'), args: ['--use-angle=swiftshader'] });
   try {
-    // f first: the layout editor (push 2). `--only editor` runs it alone.
-    await editorDrive(browser);
-    if (ONLY !== 'editor') {
+    // f first: the layout editor (push 2); then g: whose look (push 3). `--only editor` / `--only look` runs one alone.
+    if (ONLY === null || ONLY === 'editor') await editorDrive(browser);
+    if (ONLY === null || ONLY === 'look') await lookDrive(browser);
+    if (ONLY === null) {
     for (const viewport of [
       { width: 1366, height: 768 },
       { width: 1920, height: 1080 },

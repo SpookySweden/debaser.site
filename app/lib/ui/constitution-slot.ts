@@ -55,8 +55,29 @@ const slot = createWindowSlot<ConstitutionState>({ id: DEFAULT_CONSTITUTION });
 /** The constitution as it is now, for `useSyncExternalStore`. */
 export const constitutionState = slot.state;
 
-/** Draws from the constitution: the listener fires when it changes. */
-export const subscribeToConstitution = slot.subscribe;
+/*
+ * WORN, NOT SAVED (SPEC-profile-pages.md, part 2): a profile's owner's material, on the document while the profile is open,
+ * never stored; `constitutionState()` still says the reader's own. A choice of the reader's own ends it.
+ */
+let worn: ConstitutionId | null = null;
+const wornListeners = new Set<() => void>();
+
+/** Draws from the constitution: the listener fires when it changes, or when a worn one goes on or off. */
+export function subscribeToConstitution(listener: () => void): () => void {
+  const unsubscribe = slot.subscribe(listener);
+  wornListeners.add(listener);
+  return () => {
+    unsubscribe();
+    wornListeners.delete(listener);
+  };
+}
+
+/** Wears a material on the document without saving it; `null` puts the reader's own back. */
+export function wearConstitution(id: ConstitutionId | null): void {
+  if (worn === id) return;
+  worn = id;
+  for (const listener of wornListeners) listener();
+}
 
 /** A stored id that is no longer offered falls back to the default rather than throwing. */
 function constitutionId(stored: string | null): ConstitutionId {
@@ -116,11 +137,11 @@ export function wornConstitution(id: ConstitutionId): ConstitutionId {
 /** Puts the stored constitution on the document and applies every later write, as `initCursor` does. */
 export function initConstitution(root: HTMLElement = document.documentElement): () => void {
   const apply = () => {
-    root.dataset.constitution = wornConstitution(slot.state().id);
+    root.dataset.constitution = wornConstitution(worn ?? slot.state().id);
   };
 
   apply();
-  const unsubscribe = slot.subscribe(apply);
+  const unsubscribe = subscribeToConstitution(apply);
   // A contrast theme switched on or off while the page is open.
   let contrast: MediaQueryList | null = null;
   try {
@@ -142,7 +163,13 @@ export function initConstitution(root: HTMLElement = document.documentElement): 
 
 /** Switches the constitution and remembers it. */
 export function setConstitution(id: ConstitutionId): void {
-  if (slot.state().id === id) return;
+  // The reader's own choice ends a worn material.
+  const wasWorn = worn !== null;
+  worn = null;
+  if (slot.state().id === id) {
+    if (wasWorn) for (const listener of wornListeners) listener();
+    return;
+  }
 
   slot.set({ id });
 

@@ -189,8 +189,9 @@ function loadSync() {
     explain: 'app/lib/ui/explain-mode.ts',
     // UP NEXT's AUTOPLAY (2026-11-30, Luke: "Switch, countdown, on").
     upNextAutoplay: 'app/lib/watch/use-up-next-auto.ts',
+    profileLook: 'app/lib/profile/look.ts',
   };
-  const usedBy = { forumPlace: 'app/components/ForumBoard.tsx', forumSort: 'app/components/ForumBoard.tsx' };
+  const usedBy = { forumPlace: 'app/components/ForumBoard.tsx', forumSort: 'app/components/ForumBoard.tsx', profileLook: 'app/lib/profile/borrowed-look.ts' };
   // Retired switches: still carried (an account's saved value loads and saves untouched), read by nothing.
   // HIDE MADE went with R1130-62 (MADE rows are the ACTIVITY tab's).
   const retired = ['hideMade'];
