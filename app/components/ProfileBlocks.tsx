@@ -13,11 +13,47 @@ export type ProfileBlockContent = {
   node: ReactNode;
 };
 
+export type ProfileBlockMap = Partial<Record<ProfileBlockKind, ProfileBlockContent>>;
+
 type ProfileBlocksProps = {
   layout: ProfileLayout;
   /** The content of each kind on this page. A kind with no content here, or whose content draws nothing, is not shown. */
-  blocks: Partial<Record<ProfileBlockKind, ProfileBlockContent>>;
+  blocks: ProfileBlockMap;
 };
+
+/**
+ * What makes an element one block, for the page and the layout editor alike (`ProfileLayoutEditor.tsx` draws the
+ * same blocks, so what the owner arranges is what visitors get). A named group, so a screen reader says which block
+ * it is in even where the block draws no title; a window the materials reach unless it is bare.
+ */
+export function blockFrame(kind: ProfileBlockKind, content: ProfileBlockContent) {
+  return {
+    role: 'group',
+    'aria-label': PROFILE_BLOCKS[kind].label,
+    'data-profile-block': kind,
+    'data-surface': content.bare === true ? undefined : 'window',
+    className: content.bare === true ? 'profile-block' : 'profile-block frame bg-sun-pale',
+  } as const;
+}
+
+/**
+ * A block's insides: its title line, if it has one, then its body (which the stylesheet hides when it draws nothing).
+ * `inert` in the layout editor: the owner is arranging the blocks, so nothing inside them takes a press or the Tab key.
+ */
+export function ProfileBlockInner({ content, inert = false }: { content: ProfileBlockContent; inert?: boolean }) {
+  return (
+    <>
+      {content.title === undefined ? null : (
+        <div className="title-line text-accent-ink">
+          <span>{content.title}</span>
+        </div>
+      )}
+      <div className="profile-block-body" data-block-body inert={inert}>
+        {content.node}
+      </div>
+    </>
+  );
+}
 
 /**
  * A profile's layout, drawn (SPEC-profile-pages.md, part 1). Plain CSS grid, so a visitor's page loads no drag
@@ -41,24 +77,8 @@ export default function ProfileBlocks({ layout, blocks }: ProfileBlocksProps) {
         if (content === undefined) return null;
         const place = { '--bx': block.x + 1, '--by': block.y + 1, '--bw': block.w, '--bh': block.h } as CSSProperties;
         return (
-          // A named group, so a screen reader says which block it is in even where the block draws no title.
-          <div
-            key={block.id}
-            role="group"
-            aria-label={PROFILE_BLOCKS[block.kind].label}
-            data-profile-block={block.kind}
-            data-surface={content.bare === true ? undefined : 'window'}
-            className={content.bare === true ? 'profile-block' : 'profile-block frame bg-sun-pale'}
-            style={place}
-          >
-            {content.title === undefined ? null : (
-              <div className="title-line text-accent-ink">
-                <span>{content.title}</span>
-              </div>
-            )}
-            <div className="profile-block-body" data-block-body>
-              {content.node}
-            </div>
+          <div key={block.id} {...blockFrame(block.kind, content)} style={place}>
+            <ProfileBlockInner content={content} />
           </div>
         );
       })}

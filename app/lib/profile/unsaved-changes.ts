@@ -18,8 +18,8 @@ import { nameColourWords } from './name-colours';
 
 /** One thing the reader changed, in the two forms the prompt needs. */
 export type UnsavedChange = {
-  /** Which tab it belongs to, so the prompt can say where the work is. */
-  tab: 'profile' | 'character';
+  /** Which tab it belongs to, so the prompt can say where the work is; `layout` is the page's own layout editor. */
+  tab: 'profile' | 'character' | 'layout';
   /** What it is, in as few words as fits a list row: `NAME`, `BIO`, `PICTURE`. */
   label: string;
   /** What changed about it: `"old" -> "new"`, or a sentence when there is no stored form to compare with. */

@@ -76,7 +76,9 @@ export default function UnsavedPrompt({ changes, intent, onStay, onDiscard, onSa
               <li key={`${change.tab}-${change.label}-${index}`} className="px-2 py-1">
                 <p className="font-bold">
                   {change.label}
-                  <span className="ml-2 font-normal text-ink-quiet">ON THE {change.tab.toUpperCase()} TAB</span>
+                  <span className="ml-2 font-normal text-ink-quiet">
+                    {change.tab === 'layout' ? 'ON THE PAGE' : `ON THE ${change.tab.toUpperCase()} TAB`}
+                  </span>
                 </p>
                 <p className="text-ink-quiet">{change.detail}</p>
               </li>

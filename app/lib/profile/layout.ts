@@ -202,6 +202,100 @@ export function checkLayout(value: unknown): LayoutCheck {
   return problems.length === 0 ? { ok: true, layout } : { ok: false, problems };
 }
 
+/* The editor's moves (push 2, `ProfileLayoutEditor.tsx`). Pure, so the check tests them without a browser. */
+
+/** Whether two layouts place the same blocks in the same places, whatever order they were listed in. */
+export function sameLayout(a: ProfileLayout, b: ProfileLayout): boolean {
+  const key = (layout: ProfileLayout) =>
+    JSON.stringify(readingOrder(layout).map(({ id, kind, x, y, w, h }) => [id, kind, x, y, w, h]));
+  return key(a) === key(b);
+}
+
+/** The kinds a layout leaves off, in the order the + BLOCK list shows them. */
+export function kindsNotPlaced(layout: ProfileLayout): ProfileBlockKind[] {
+  return PROFILE_BLOCK_KINDS.filter((kind) => !layout.some((block) => block.kind === kind));
+}
+
+/**
+ * The layout with one more block, put at the first free place reading top to bottom, then left to right: its size
+ * on the default layout if that fits anywhere, else its smallest. `null` when the page has no room for it.
+ */
+export function placeBlock(layout: ProfileLayout, kind: ProfileBlockKind): ProfileLayout | null {
+  if (layout.some((block) => block.kind === kind) || layout.length >= PROFILE_GRID.maxBlocks) return null;
+  const usual = DEFAULT_PROFILE_LAYOUT.find((block) => block.kind === kind);
+  const sizes = [usual === undefined ? null : { w: usual.w, h: usual.h }, PROFILE_BLOCKS[kind].min].filter(
+    (size): size is { w: number; h: number } => size !== null,
+  );
+  for (const { w, h } of sizes) {
+    for (let y = 0; y + h <= PROFILE_GRID.maxRows; y += 1) {
+      for (let x = 0; x + w <= PROFILE_GRID.columns; x += 1) {
+        const candidate: ProfileLayoutBlock = { id: kind, kind, x, y, w, h };
+        if (!layout.some((block) => overlaps(block, candidate))) return [...layout, candidate];
+      }
+    }
+  }
+  return null;
+}
+
+/** A step for the MOVE and SIZE keys: one cell left, right, up or down, or one cell wider, narrower, taller, shorter. */
+export type LayoutNudge = { dx?: number; dy?: number; dw?: number; dh?: number };
+
+/**
+ * The layout with one block moved or resized by a step, or `null` when the step would break the rules (off the grid,
+ * onto another block, past its kind's sizes). Nothing else moves: a gap stays a gap.
+ */
+export function nudgeBlock(layout: ProfileLayout, id: string, nudge: LayoutNudge): ProfileLayout | null {
+  const next = layout.map((block) =>
+    block.id === id
+      ? { ...block, x: block.x + (nudge.dx ?? 0), y: block.y + (nudge.dy ?? 0), w: block.w + (nudge.dw ?? 0), h: block.h + (nudge.dh ?? 0) }
+      : block,
+  );
+  return checkLayout(next).ok ? next : null;
+}
+
+/** The layout without one block (its content is kept; only its place goes). The NAME CARD cannot be taken off. */
+export function removeBlock(layout: ProfileLayout, id: string): ProfileLayout {
+  return layout.filter((block) => block.id !== id || PROFILE_BLOCKS[block.kind].required === true);
+}
+
+/**
+ * How big a stored layout and look may be, in bytes of JSON. The database refuses 16 KB and 4 KB
+ * (20261205115353_profile_pages.sql) and counts its own spelling of the JSON, which adds a space after every colon and
+ * comma; these caps sit well under that, so a save the page allows is never refused there.
+ */
+export const MAX_LAYOUT_BYTES = 12_000;
+export const MAX_LOOK_BYTES = 3_000;
+
+const jsonBytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/**
+ * Why a layout may not be saved, in the store's own words, or `undefined` when it may. `null` (back to the default)
+ * may always be saved. Both repositories ask this before they store anything, so a hand-written request cannot store
+ * a layout the page would refuse to draw.
+ */
+export function layoutSaveProblem(layout: unknown): string | undefined {
+  if (layout === null) return undefined;
+  const checked = checkLayout(layout);
+  if (!checked.ok) return `THAT LAYOUT CANNOT BE SAVED: ${checked.problems[0].toUpperCase()}.`;
+  if (jsonBytes(checked.layout) > MAX_LAYOUT_BYTES) return 'THAT LAYOUT IS TOO BIG TO SAVE.';
+  return undefined;
+}
+
+/** Why a look may not be saved, or `undefined`. Its names are settled in push 3; here only its shape and size. */
+export function lookSaveProblem(look: unknown): string | undefined {
+  if (look === null) return undefined;
+  if (typeof look !== 'object' || Array.isArray(look)) return 'THAT LOOK CANNOT BE SAVED.';
+  if (jsonBytes(look) > MAX_LOOK_BYTES) return 'THAT LOOK IS TOO BIG TO SAVE.';
+  return undefined;
+}
+
+/** A stored layout read back: the clean copy when the rules accept it, else `null` (the page draws the default). */
+export function storedLayout(value: unknown): ProfileLayout | null {
+  if (value === null || value === undefined) return null;
+  const checked = checkLayout(value);
+  return checked.ok ? checked.layout : null;
+}
+
 /**
  * The layout a page draws: the stored one when it is valid, otherwise the default. Nothing stored (every profile
  * until push 2, and every profile whose owner never saved one) means the default; a stored layout the rules refuse

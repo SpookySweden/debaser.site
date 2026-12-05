@@ -448,6 +448,129 @@ html[data-constitution='glass'] body [data-site-window='frame']:has([data-profil
     flex: 1;
     overflow-y: auto;
   }
+
+  /* EDIT LAYOUT is offered only where the page is a grid: stacked, there is no placement to arrange. (The page's own
+     attribute in the selector outranks the hiding rule below, which comes later.) */
+  [data-profile-page] .profile-edit-layout-key {
+    display: contents;
+  }
+}
+
+.profile-edit-layout-key {
+  display: none;
+}
+
+/* The owner's layout editor (ProfileLayoutEditor.tsx, push 2): the page itself, with its bar over it. The grid is drawn by
+   react-grid-layout (its own stylesheet is not used: these rules stand in for it, in the tokens). The empty space wears a
+   faint dotted grid, one dot where four cells meet (`--edit-col`/`--edit-row`, measured by the editor). */
+.profile-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: --spacing(2);
+}
+
+.profile-editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-index-menu);
+}
+
+.profile-editor-grid {
+  min-height: calc(var(--spacing) * 40);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-ink) 45%, transparent) 1px, transparent 1.5px);
+  background-size: var(--edit-col, 100%) var(--edit-row, 100%);
+  background-position: calc(var(--edit-col, 0px) * -0.5 + var(--spacing) * -1) calc(var(--edit-row, 0px) * -0.5 + var(--spacing) * -1);
+}
+
+/* The grid is its own stacking layer, so a block being dragged rides over the others without reaching the site's menus. */
+.profile-editor .react-grid-layout {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Every block is shown while editing, an empty one with a note, so the owner can place what visitors would not see yet. */
+/* Three classes, to match `.profile-block:has(> [data-block-body]:empty)` above and come after it. */
+.profile-editor .profile-block.profile-edit-item {
+  display: flex;
+}
+
+.profile-editor .profile-block-body {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.profile-editor .profile-block-body:empty::before {
+  content: 'EMPTY: VISITORS DO NOT SEE THIS BLOCK YET';
+  display: block;
+  padding: --spacing(2) --spacing(3);
+  color: var(--color-ink-quiet);
+  font-size: var(--text-label);
+  font-weight: bold;
+}
+
+/* The drag line: the block's name, a dotted line under it, and [ x ] where the block can come off. */
+.profile-edit-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: --spacing(1);
+  padding: --spacing(0.5) --spacing(1);
+  border-bottom: var(--border-width-line) dotted var(--color-ink);
+  background-color: var(--color-sun-pale);
+  cursor: grab;
+  touch-action: none;
+}
+
+.react-draggable-dragging .profile-edit-handle {
+  cursor: grabbing;
+}
+
+.profile-edit-choose {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  font-weight: bold;
+  cursor: inherit;
+}
+
+.profile-edit-choose:focus-visible {
+  outline: var(--border-width-line) solid var(--color-focus-ring-accent);
+  outline-offset: 1px;
+}
+
+.profile-edit-item[data-chosen] {
+  outline: var(--border-width-line) dotted var(--color-focus-ring-accent);
+  outline-offset: --spacing(0.5);
+}
+
+.profile-edit-item.react-draggable-dragging,
+.profile-edit-item.resizing {
+  z-index: var(--z-index-menu);
+}
+
+/* Where the block will land: a dotted outline on a faint fill. */
+.profile-editor .react-grid-placeholder {
+  outline: var(--border-width-line) dashed var(--color-ink);
+  outline-offset: calc(var(--border-width-line) * -1);
+  background-color: color-mix(in srgb, var(--color-bubble) 25%, transparent);
+  user-select: none;
+}
+
+/* The resize corner: a small 2px dither square, always shown (a corner that appears only on hover is hard to find). */
+.profile-editor .react-resizable-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: --spacing(4);
+  height: --spacing(4);
+  background: repeating-conic-gradient(var(--color-ink) 0 25%, var(--color-sun-pale) 0 50%) 0 0 / 2px 2px;
+  cursor: se-resize;
+  touch-action: none;
 }
 
 /* BROWSER's ways in to its tools (SeeingToolStrip.tsx; SPEC-browser-hooked-in.md stage 5): every tool stays in the page, and only the

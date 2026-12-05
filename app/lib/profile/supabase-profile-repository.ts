@@ -27,11 +27,13 @@ import type {
   GivenTag,
   ProfileComment,
   ProfileCommentEntry,
+  ProfileLook,
   ProfilePatch,
   ProfileRepository,
   PublicProfile,
   SongVersion,
 } from './types';
+import { layoutSaveProblem, lookSaveProblem, storedLayout } from './layout';
 
 /**
  * Profile storage in Supabase - the production implementation of
@@ -72,7 +74,7 @@ const PRESENCE_TABLE = 'profile_presence';
  * is granted fewer of them and a read naming one it may not have fails whole (20261105*_profile_columns_and_authors.sql).
  */
 const PROFILE_COLUMNS_FOR_ANYONE =
-  'id, display_name, name_colour, bio, status, show_tags, show_profile_comments, show_avatar_comments, show_song_comments, hide_listening, current_version_id, avatar_crop, avatar_crop_x, avatar_crop_y, current_song_version_id';
+  'id, display_name, name_colour, bio, status, show_tags, show_profile_comments, show_avatar_comments, show_song_comments, hide_listening, current_version_id, avatar_crop, avatar_crop_x, avatar_crop_y, current_song_version_id, profile_layout, profile_look, song_autoplay';
 const PROFILE_COLUMNS_WITH_A_SESSION = 'country_code, updated_at, show_online, privacy_seen, room_chat_on_discuss';
 const PROFILE_CHILDREN = `${VERSIONS_TABLE}(*), ${SONGS_TABLE}(*), ${TAGS_TABLE}(*), ${COMMENTS_TABLE}(*)`;
 
@@ -168,6 +170,10 @@ type ProfileRow = {
   avatar_crop_x?: number | null;
   avatar_crop_y?: number | null;
   current_song_version_id: string | null;
+  /** 20261205115353_profile_pages.sql; optional so a database without it reads as default layout, no look, autoplay off. */
+  profile_layout?: unknown;
+  profile_look?: unknown;
+  song_autoplay?: boolean | null;
   /** Only with a session, like `country_code`: a visitor's read leaves it out. */
   updated_at?: string | null;
   profile_avatar_versions?: VersionRow[] | null;
@@ -276,6 +282,10 @@ function toProfile(row: ProfileRow): PublicProfile {
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
     updatedAt: row.updated_at ?? '',
     privacySeen: row.privacy_seen === true,
+    // A layout the rules refuse reads as none: the page draws the default rather than a broken one.
+    layout: storedLayout(row.profile_layout),
+    look: typeof row.profile_look === 'object' && row.profile_look !== null && !Array.isArray(row.profile_look) ? (row.profile_look as ProfileLook) : null,
+    songAutoplay: row.song_autoplay === true,
   };
 }
 
@@ -381,6 +391,16 @@ class SupabaseProfileRepository implements ProfileRepository {
       if (problem !== undefined) throw new Error(problem);
     }
 
+    if (patch.layout !== undefined) {
+      const problem = layoutSaveProblem(patch.layout);
+      if (problem !== undefined) throw new Error(problem);
+    }
+
+    if (patch.look !== undefined) {
+      const problem = lookSaveProblem(patch.look);
+      if (problem !== undefined) throw new Error(problem);
+    }
+
     const update: Record<string, unknown> = {};
 
     if (patch.displayName !== undefined && patch.displayName.trim().length > 0) {
@@ -408,6 +428,10 @@ class SupabaseProfileRepository implements ProfileRepository {
     }
 
     if (patch.privacySeen !== undefined) update.privacy_seen = patch.privacySeen;
+    // Only the clean copy is stored: the known fields of each block, nothing a request added.
+    if (patch.layout !== undefined) update.profile_layout = storedLayout(patch.layout);
+    if (patch.look !== undefined) update.profile_look = patch.look;
+    if (patch.songAutoplay !== undefined) update.song_autoplay = patch.songAutoplay === true;
 
     if (patch.avatarCrop !== undefined) {
       // Merged onto what is stored, like visibility: dragging the square leaves the switch alone.

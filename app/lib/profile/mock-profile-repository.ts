@@ -37,11 +37,13 @@ import type {
   GivenTag,
   ProfileComment,
   ProfileCommentEntry,
+  ProfileLook,
   ProfilePatch,
   ProfileRepository,
   PublicProfile,
   SongVersion,
 } from './types';
+import { layoutSaveProblem, lookSaveProblem, storedLayout } from './layout';
 
 /**
  * Profile storage used while Supabase is not wired up.
@@ -152,6 +154,10 @@ function normaliseProfile(userId: string, value: unknown): PublicProfile | null 
     tags: Array.isArray(row.tags) ? row.tags.filter(isTagShaped) : [],
     comments: Array.isArray(row.comments) ? row.comments.filter(isCommentShaped) : [],
     updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : new Date().toISOString(),
+    // As the Supabase store reads them: a layout the rules refuse reads as none (the default is drawn).
+    layout: storedLayout(row.layout),
+    look: typeof row.look === 'object' && row.look !== null && !Array.isArray(row.look) ? (row.look as ProfileLook) : null,
+    songAutoplay: row.songAutoplay === true,
   };
 }
 
@@ -383,6 +389,16 @@ class MockProfileRepository implements ProfileRepository {
       if (problem !== undefined) throw new Error(problem);
     }
 
+    if (patch.layout !== undefined) {
+      const problem = layoutSaveProblem(patch.layout);
+      if (problem !== undefined) throw new Error(problem);
+    }
+
+    if (patch.look !== undefined) {
+      const problem = lookSaveProblem(patch.look);
+      if (problem !== undefined) throw new Error(problem);
+    }
+
     return this.write(userId, (profile) => {
       const displayName = patch.displayName === undefined ? profile.displayName : patch.displayName.trim();
 
@@ -401,6 +417,10 @@ class MockProfileRepository implements ProfileRepository {
         visibility: withVisibilityDefaults({ ...profile.visibility, ...patch.visibility }),
         privacySeen: patch.privacySeen ?? profile.privacySeen,
         avatarCrop: patch.avatarCrop === undefined ? profile.avatarCrop : mergeAvatarCrop(profile.avatarCrop, patch.avatarCrop),
+        // Only the clean copy is kept: the known fields of each block, nothing a request added.
+        layout: patch.layout === undefined ? profile.layout ?? null : storedLayout(patch.layout),
+        look: patch.look === undefined ? profile.look ?? null : patch.look,
+        songAutoplay: patch.songAutoplay === undefined ? profile.songAutoplay === true : patch.songAutoplay === true,
       };
     });
   }

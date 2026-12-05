@@ -2086,3 +2086,10 @@ alter table public.forum_comments add column if not exists hidden_reason text no
 alter table public.profile_comments add column if not exists hidden_at timestamptz;
 alter table public.profile_comments add column if not exists hidden_by uuid;
 alter table public.profile_comments add column if not exists hidden_reason text not null default '';
+
+-- PROFILE PAGES' three settings (migration 20261205115353_profile_pages.sql, SPEC-profile-pages.md): the owner's block
+-- arrangement, their look, and PLAY MY SONG TO VISITORS (off). The migration also holds the shape function, the two
+-- size-and-shape constraints and the read grants; this reference keeps the columns so a fresh project matches the code.
+alter table public.profiles add column if not exists profile_layout jsonb;
+alter table public.profiles add column if not exists profile_look jsonb;
+alter table public.profiles add column if not exists song_autoplay boolean not null default false;

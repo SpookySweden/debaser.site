@@ -1,6 +1,7 @@
 import type { ForumAuthor } from '../forum/types';
 import type { LivePresence, LiveState, PresenceRecord } from './presence';
 import type { AvatarCrop } from './avatar-crop';
+import type { ProfileLayout } from './layout';
 
 /**
  * Domain types for public profiles.
@@ -195,7 +196,20 @@ export type PublicProfile = {
   banned?: boolean;
   /** The admin's own words, written when the ban was set. */
   bannedReason?: string;
+  /**
+   * The owner's arrangement of blocks (SPEC-profile-pages.md; `profiles.profile_layout`). Missing or `null` means
+   * never arranged: the page draws the default layout. Drawn through `layoutOrDefault` (./layout.ts), so a stored
+   * value the rules refuse falls back to the default rather than breaking the page.
+   */
+  layout?: ProfileLayout | null;
+  /** The owner's own look (push 3; `profiles.profile_look`). Missing or `null` means no look of its own. */
+  look?: ProfileLook | null;
+  /** PLAY MY SONG TO VISITORS (push 4; `profiles.song_autoplay`). Missing means off, the default for every owner. */
+  songAutoplay?: boolean;
 };
+
+/** A profile's own look, as stored: an object of named choices under 4 KB. Its names are settled in push 3. */
+export type ProfileLook = Record<string, unknown>;
 
 export type ProfilePatch = {
   displayName?: string;
@@ -210,6 +224,11 @@ export type ProfilePatch = {
   privacySeen?: boolean;
   /** Crop on or off, and where the square sits; positions are 0-100. */
   avatarCrop?: Partial<AvatarCrop>;
+  /** A new arrangement, checked by `checkLayout` before it is stored; `null` goes back to the default layout. */
+  layout?: ProfileLayout | null;
+  /** A new look; `null` takes it off. */
+  look?: ProfileLook | null;
+  songAutoplay?: boolean;
 };
 
 export type AddAvatarVersionInput = {

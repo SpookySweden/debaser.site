@@ -13,7 +13,13 @@
  *   b. someone else's profile (signed in): the NAME CARD carries the red [ ! ] (REPORT and BLOCK), and with no bio there
  *      is no BIO block and nothing is drawn in its place;
  *   c. away from a profile (the board) the window has its fill back;
- *   d. at 390 wide the blocks stack in one column, in reading order, and nothing scrolls sideways.
+ *   d. at 390 wide the blocks stack in one column, in reading order, and nothing scrolls sideways;
+ *   f. the layout editor (push 2), at 1366: a visitor's page has no [ EDIT LAYOUT ] and downloads no drag library; the
+ *      owner's has the key, and the library arrives only when it is pressed; the editor shows every block, empty ones
+ *      too; a MOVE key moves the chosen block one row and a refused one says so; a block dragged by its top line moves;
+ *      [ x ] takes a block off and + BLOCK offers it back; SAVE LAYOUT stores it, the page draws it, a reload keeps it,
+ *      and a visitor sees the same arrangement; CANCEL with unsaved moves asks first (ON THE PAGE), DISCARD leaves the
+ *      page as it was; START AGAIN then SAVE puts the default back. Run alone with `--only editor`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
@@ -31,6 +37,7 @@ const PORT = Number(opt('--port', '3381'));
 const BASE = opt('--base', `http://localhost:${PORT}`).replace(/\/$/, '');
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) throw new Error('Local mock servers only.');
 const SERVE = flag('--serve');
+const ONLY = opt('--only', null);
 const SHOTS = join('Temp', 'browse', 'profile-blocks');
 mkdirSync(SHOTS, { recursive: true });
 
@@ -79,7 +86,10 @@ function seed({ owner, other, backdrop }) {
     updatedAt: at(10),
     privacySeen: true,
   });
-  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile(owner, other), [other.id]: profile(other, owner) } }));
+  // Seeded once per browser, like the accounts: a layout the owner saves must still be there after a reload (f).
+  if (window.localStorage.getItem('debaser.profile.mock.v1') === null) {
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile(owner, other), [other.id]: profile(other, owner) } }));
+  }
 }
 
 let supabaseHit = false;
@@ -100,6 +110,8 @@ async function open(browser, viewport, backdrop = null) {
 async function profile(page, person) {
   await page.goto(`${BASE}/profile/${person.id}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction((name) => document.body.innerText.includes(name), person.name, { timeout: 180000 });
+  // The name can show (a title, the board) before the profile's blocks have compiled on a cold dev server.
+  await page.waitForSelector('[data-profile-block="name"]', { timeout: 180000 });
   for (const words of ['NOT NOW', '[ KEEP THESE SETTINGS ]']) {
     const key = page.getByText(words, { exact: false });
     if (await key.count()) await key.first().click().catch(() => undefined);
@@ -180,6 +192,192 @@ function inReadingOrder(blocks) {
   return null;
 }
 
+/** A literal only the drag library's code carries (its drop preview's class): whether a page has downloaded it. */
+const DRAG_LIBRARY_MARK = 'react-grid-placeholder';
+
+/** Every script a page fetched that carries the drag library. */
+function watchScripts(page) {
+  const carrying = [];
+  page.on('response', async (response) => {
+    if (!/javascript/.test(response.headers()['content-type'] ?? '')) return;
+    const body = await response.text().catch(() => '');
+    if (body.includes(DRAG_LIBRARY_MARK)) carrying.push(response.url());
+  });
+  return carrying;
+}
+
+/** Each block's place in grid cells, read off the screen (the grid's left/top, a column with its gap, a row with its gap). */
+function readCells(page, selector) {
+  return page.evaluate((sel) => {
+    const grid = document.querySelector(sel);
+    if (!grid) return null;
+    const box = grid.getBoundingClientRect();
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:calc(var(--spacing) * 2);height:calc(var(--spacing) * 10)';
+    document.body.append(probe);
+    const gap = probe.offsetWidth;
+    const row = probe.offsetHeight + gap;
+    probe.remove();
+    const col = (box.width + gap) / 12;
+    const out = {};
+    for (const el of grid.querySelectorAll('[data-profile-block]')) {
+      if (el.getClientRects().length === 0) continue;
+      const r = el.getBoundingClientRect();
+      out[el.getAttribute('data-profile-block')] = { x: Math.round((r.left - box.left) / col), y: Math.round((r.top - box.top) / row), w: Math.round((r.width + gap) / col), h: Math.round((r.height + gap) / row) };
+    }
+    return out;
+  }, selector);
+}
+
+async function editorDrive(browser) {
+  const { context, page } = await open(browser, { width: 1366, height: 768 });
+  const carrying = watchScripts(page);
+  const editor = () => page.locator('[data-profile-editor]');
+  const key = (words) => page.getByRole('button', { name: words, exact: true });
+
+  // A visitor first (signed in as the owner, on someone else's page).
+  await profile(page, OTHER);
+  const visitorCard = await page.locator('[data-profile-block="name"]').innerText();
+  await step('f: a visitor\'s page has no [ EDIT LAYOUT ]', () => assert.doesNotMatch(visitorCard, /EDIT LAYOUT/));
+  await step('f: and downloads no drag library', () => assert.deepEqual(carrying, []));
+
+  // The owner's page: the key, and still no library until it is pressed.
+  await profile(page, OWNER);
+  const before = await readCells(page, '[data-profile-blocks]');
+  await step('f: the owner\'s page has [ EDIT LAYOUT ]', async () => assert.equal(await key('[ EDIT LAYOUT ]').isVisible(), true));
+  await step('f: the owner\'s page has not downloaded the drag library before the key is pressed', () => assert.deepEqual(carrying, []));
+  await key('[ EDIT LAYOUT ]').click();
+  await editor().waitFor({ timeout: 180000 });
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 60000 });
+  await sleep(1000);
+  await page.screenshot({ path: join(SHOTS, 'editor-1366.png') });
+  await step('f: pressing it brings the drag library', () => assert.ok(carrying.length > 0));
+  const shown = await page.evaluate(() => [...document.querySelectorAll('[data-profile-editor] [data-profile-block]')].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute('data-profile-block')));
+  await step(`f: the editor shows every block, empty ones too (${shown.length})`, () => assert.equal(shown.length, 11, shown.join(',')));
+
+  const cells = () => readCells(page, '[data-profile-editor] .react-grid-layout');
+  const start = await cells();
+  await step('f: the editor starts from the page as drawn', () => {
+    for (const kind of Object.keys(before)) assert.deepEqual(start[kind], before[kind], kind);
+  });
+
+  // MOVE keys: BIO one row down; BIO one left would cover SONG and is refused.
+  await page.getByRole('button', { name: '⠿ BIO' }).click();
+  await key('[ ▾ ]').click();
+  await sleep(300);
+  const movedDown = await cells();
+  await step('f: [ ▾ ] moves the chosen block one row down', () => assert.equal(movedDown.bio.y, start.bio.y + 1));
+  await key('[ ◂ ]').click();
+  await sleep(300);
+  const alert = await page.locator('[data-profile-editor] [role="alert"]').innerText().catch(() => '');
+  await step('f: a refused step says so and moves nothing', async () => {
+    assert.match(alert, /NO ROOM THERE/);
+    assert.deepEqual((await cells()).bio, movedDown.bio);
+  });
+
+  // Drag TAGS by its top line one row down, into empty space.
+  const handle = page.locator('[data-profile-editor] [data-profile-block="tags"] .profile-edit-handle');
+  const hb = await handle.boundingBox();
+  const rowPx = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;height:calc(var(--spacing) * 12)';
+    document.body.append(probe);
+    const h = probe.offsetHeight;
+    probe.remove();
+    return h;
+  });
+  await page.mouse.move(hb.x + 20, hb.y + hb.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i += 1) await page.mouse.move(hb.x + 20, hb.y + hb.height / 2 + (rowPx * i) / 8, { steps: 2 });
+  await page.mouse.up();
+  await sleep(500);
+  const dragged = await cells();
+  await step('f: a block dragged by its top line moves (TAGS one row down)', () => assert.deepEqual({ x: dragged.tags.x, y: dragged.tags.y }, { x: start.tags.x, y: start.tags.y + 1 }));
+
+  // [ x ] on BOARD ACTIVITY, and + BLOCK offers it back.
+  await page.locator('[data-profile-editor] [data-profile-block="board"] .profile-edit-off').click();
+  await sleep(300);
+  await step('f: [ x ] takes a block off', async () => assert.equal((await cells()).board, undefined));
+  await key('[ + BLOCK ]').click();
+  await step('f: + BLOCK offers it back', async () => assert.match(await page.locator('[data-block-list]').innerText(), /BOARD ACTIVITY/));
+  await key('[ + BLOCK ]').click();
+  const arranged = await cells();
+
+  // SAVE LAYOUT: the page draws it, a reload keeps it.
+  await key('[ SAVE LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
+  await sleep(800);
+  const saved = await readCells(page, '[data-profile-blocks]');
+  await page.screenshot({ path: join(SHOTS, 'arranged-1366.png') });
+  await step('f: SAVE LAYOUT closes the editor and the page draws the arrangement', () => {
+    assert.equal(saved.board, undefined, 'BOARD ACTIVITY off');
+    assert.deepEqual(saved.bio, arranged.bio, 'BIO');
+    assert.deepEqual(saved.tags, arranged.tags, 'TAGS');
+  });
+  await profile(page, OWNER);
+  const reloaded = await readCells(page, '[data-profile-blocks]');
+  await step('f: a reload keeps it', () => assert.deepEqual(reloaded, saved));
+
+  // The same page for a visitor: sign in as the other account in this browser.
+  await page.evaluate((otherId) => {
+    const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
+    auth.sessionUserId = otherId;
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+  }, OTHER.id);
+  await profile(page, OWNER);
+  const visitorView = await readCells(page, '[data-profile-blocks]');
+  const visitorCard2 = await page.locator('[data-profile-block="name"]').innerText();
+  // A visitor sees fewer blocks where some draw nothing for them (the owner's private letters hide their block), so
+  // the claim is: every block the visitor sees stands exactly where the owner saved it, and what was taken off stays off.
+  const hiddenForVisitor = Object.keys(saved).filter((kind) => visitorView[kind] === undefined);
+  console.log(`       a visitor does not see (they draw nothing for a visitor): ${hiddenForVisitor.join(', ') || 'none'}`);
+  await step('f: a visitor sees the same arrangement, with no EDIT keys', () => {
+    assert.ok(Object.keys(visitorView).length >= 5, `the visitor sees blocks: ${Object.keys(visitorView)}`);
+    for (const kind of Object.keys(visitorView)) assert.deepEqual(visitorView[kind], saved[kind], kind);
+    assert.equal(visitorView.board, undefined, 'BOARD ACTIVITY stays off');
+    assert.doesNotMatch(visitorCard2, /EDIT/);
+  });
+  await page.evaluate((ownerId) => {
+    const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
+    auth.sessionUserId = ownerId;
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+  }, OWNER.id);
+
+  // CANCEL with an unsaved move asks; DISCARD leaves the page as saved.
+  await profile(page, OWNER);
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 60000 });
+  await page.getByRole('button', { name: '⠿ BIO' }).click();
+  await key('[ ▾ ]').click();
+  await key('[ CANCEL ]').click();
+  const asked = await page.getByText('UNSAVED CHANGES', { exact: false }).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await page.getByRole('button', { name: /WHAT IS UNSAVED/ }).click().catch(() => undefined);
+  const askWords = await page.locator('#unsaved-list').innerText().catch(() => '');
+  await step('f: CANCEL with an unsaved move asks first, the move listed ON THE PAGE', () => {
+    assert.equal(asked, true);
+    assert.match(askWords, /LAYOUT[\s\S]*ON THE PAGE/);
+  });
+  await key('[ DISCARD ]').click();
+  await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
+  await sleep(500);
+  await step('f: DISCARD leaves the page as it was saved', async () => assert.deepEqual(await readCells(page, '[data-profile-blocks]'), saved));
+
+  // START AGAIN then SAVE: the default is back (stored as nothing).
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 60000 });
+  await key('[ START AGAIN ]').click();
+  await key('[ SAVE LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
+  await sleep(800);
+  const back = await readCells(page, '[data-profile-blocks]');
+  const stored = await page.evaluate((ownerId) => JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].layout ?? null, OWNER.id);
+  await step('f: START AGAIN then SAVE LAYOUT puts the default back, stored as nothing', () => {
+    assert.deepEqual(back, before);
+    assert.equal(stored, null);
+  });
+  await context.close();
+}
+
 let server = null;
 function waitForServer() {
   const until = Date.now() + 240000;
@@ -202,6 +400,9 @@ function waitForServer() {
   }
   const browser = await chromium.launch({ executablePath: findChrome(), headless: !flag('--headed'), args: ['--use-angle=swiftshader'] });
   try {
+    // f first: the layout editor (push 2). `--only editor` runs it alone.
+    await editorDrive(browser);
+    if (ONLY !== 'editor') {
     for (const viewport of [
       { width: 1366, height: 768 },
       { width: 1920, height: 1080 },
@@ -274,6 +475,7 @@ function waitForServer() {
     await step('d 390: in reading order', () => assert.equal(phone.blocks[0]?.kind, 'name'));
     await step('d 390: nothing scrolls sideways', () => assert.equal(phone.sideways, false));
     await context.close();
+    }
   } finally {
     await browser.close();
     if (server) {
