@@ -1,7 +1,7 @@
 /*
  * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS, COMMS, LETTER, REPORTS, USERS and PROFILE screens and
  * the phone's link catcher (SPEC-android-app.md steps 6, 8a, 8b, 8c, 8d and 9a, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx app/components/phone/PhoneWelcome.tsx app/components/phone/PhoneDesk.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx app/components/phone/PhoneWelcome.tsx app/components/phone/PhoneDesk.tsx app/components/phone/PhoneArcade.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -86,6 +86,8 @@ stub(`${OUT}/components/ModerationProvider.js`, { default: ({ children }) => chi
 stub(`${OUT}/components/UserDirectory.js`, { default: (props) => (given.push(['users', props]), el('div', { 'data-desktop-inside': 'users' }, el('a', { href: '/profile/drive-b' }, 'DRIVE B'))) });
 // YOUR DESK (step 11a): the desktop window's own body, recording what the phone hands it.
 stub(`${OUT}/components/DeskWindow.js`, { DeskBody: (props) => (given.push(['desk', props]), el('div', { 'data-desktop-inside': 'desk', 'data-me': props.me })) });
+// ARCADE (step 11b): the desktop window's own screen, recording the focus the phone hands it (the reader is the real one).
+stub(`${OUT}/components/GamesHub.js`, { default: (props) => (given.push(['arcade', props]), el('div', { 'data-desktop-inside': 'arcade', 'data-focus': props.focus.kind })) });
 stub(`${OUT}/components/PublicProfileWindow.js`, { default: (props) => (given.push(['profile', props]), el('div', { 'data-desktop-inside': 'profile', 'data-user': props.userId })) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
@@ -107,6 +109,7 @@ let welcomeOwedNow = false;
 stub(`${OUT}/lib/phone/welcome.js`, { welcomeState: () => welcomeOwedNow, welcomeServerState: () => welcomeOwedNow, subscribeToWelcome: () => noop, finishWelcome: noop });
 const PhoneWelcome = require('./phone-screens-render/components/phone/PhoneWelcome.js').default;
 const PhoneDesk = require('./phone-screens-render/components/phone/PhoneDesk.js').default;
+const PhoneArcade = require('./phone-screens-render/components/phone/PhoneArcade.js').default;
 const { default: PhoneCommsBanner, CommsBannerBody } = require('./phone-screens-render/components/phone/PhoneCommsBanner.js');
 
 /* --- helpers --------------------------------------------------------------------------------------- */
@@ -434,6 +437,24 @@ test("YOUR DESK (step 11a): the desktop's desk body for the reader signed in; a 
   assert.match(html, /data-desk-signed-out/);
   assert.match(html, /<a href="\/m\/account"[^>]*data-explain="[^"]+"[^>]*>\s*LOG IN\s*<\/a>/);
   assert.equal(given.length, 0, 'signed out: no desk body asked for');
+});
+
+test("ARCADE (step 11b): the desktop's arcade screen inside .phone-arcade, told what the address asks: the floor, an invitation, a challenge", () => {
+  reset();
+  address = '';
+  let html = render(el(PhoneArcade));
+  assert.match(html, /<div class="phone-arcade"><div data-desktop-inside="arcade" data-focus="floor"><\/div><\/div>/);
+  assert.deepEqual(given.at(-1), ['arcade', { focus: { kind: 'floor' } }]);
+  address = 'invite=inv-1';
+  render(el(PhoneArcade));
+  assert.deepEqual(given.at(-1)[1].focus, { kind: 'invite', inviteId: 'inv-1' });
+  address = 'challenge=user-b&game=paddle-duel';
+  render(el(PhoneArcade));
+  assert.deepEqual(given.at(-1)[1].focus, { kind: 'challenge', opponentId: 'user-b', game: 'paddle-duel' });
+  address = 'unrelated=1';
+  render(el(PhoneArcade));
+  assert.deepEqual(given.at(-1)[1].focus, { kind: 'floor' }, 'an address that asks nothing is the floor');
+  address = '';
 });
 
 if (failures > 0) {
