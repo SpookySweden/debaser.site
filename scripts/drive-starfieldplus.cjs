@@ -34,6 +34,9 @@
  *       planet followed, at SKYLINE and down in the air, the sky goes on at speed with the clouds drawn, and no page errors
  *       (whether the weather comes from the planet, moves and is no loop is Temp/check-starfieldplus-descent.cjs's: a
  *       browser's sky can't be held still) (--skip weather);
+ *   4h. THE SKY (STARFIELD DESCENT push 6): down in a planet's air with MAN-MADE on, the sky goes on at speed with its
+ *       lights (lightning, meteors, glints, contrails, missile trails), things move with the sky held still, no page errors
+ *       (where each light goes and why is Temp/check-starfieldplus-descent.cjs's) (--skip sky);
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -48,8 +51,9 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
 const NOTHREAD = args.includes('--nothread');
 /**
- * `--skip music,galaxy,warp,pan,powers,layers,air,weather`: parts left out, to save time. None is needed for a green run
- * since R1204-08 (2026-12-05; RUSH's counts against the drift are told, not held, see RUSH): the counts that drifted were read on a
+ * `--skip music,galaxy,warp,pan,powers,layers,air,weather,sky`: parts left out, to save time. R1204-08 (2026-12-05; RUSH's
+ * counts against the drift are told, not held, see RUSH) aims for a green run with none, NOT YET STEADY: of five runs
+ * with none on its final drive, two passed and three failed one each (NOVA, SHIFT's sun, the warp), still open on R1204-08. The counts that drifted were read on a
  * sky still turning (LOOK AROUND), twinkling or drifting, the warp's press could land on a far star (a flight since R1201-14),
  * the wheel still expected to leave the sun (NEVER LOST keeps it), SUN could be pressed beside a sun (it merges into it), and
  * SHIFT's drag could start on no sun. Each is held still, aimed or waited for now.
@@ -1293,6 +1297,56 @@ async function main() {
       assert.ok(high.fps > 40 && low.fps > 40, `the sky keeps its pace with the weather on (${high.fps.toFixed(1)} and ${low.fps.toFixed(1)} frames a second)`);
       assert.deepEqual(errors, [], 'no page errors');
       pass(`CLIMATE AND WEATHER: at ${planet}, near SKYLINE ${high.fps.toFixed(1)} and in the air ${low.fps.toFixed(1)} frames a second with the weather on; no page errors`);
+      await context.close();
+    }
+
+    if (SKIP.includes('sky')) console.log('THE SKY skipped (--skip sky)');
+    else {
+      console.log('THE SKY (DESCENT push 6)');
+      // Down in a planet's air with MAN-MADE on: the thread draws the sky's lights (lightning in its storms, meteors, glints,
+      // contrails, a missile now and then) every frame at speed, and nothing breaks. (Where each light goes, cell for cell,
+      // and that each comes from the clock, the storm grid and the wind, are Temp/check-starfieldplus-descent.cjs's: a
+      // browser's sky can't be held still.)
+      ({ context, page, errors } = await open(browser, { scene: { drift: 0, spin: 0, twinkle: 0, moments: 0, afterglow: 0, manmade: true, _d: 2 } }));
+      const sheet = async () => {
+        await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+        await page.locator(WINDOW).waitFor({ timeout: 30000 });
+      };
+      const shut = async () => {
+        await page.keyboard.press('Escape');
+        await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+        await sleep(300);
+      };
+      const sky = async (key) => {
+        await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+        await page.keyboard.press(key);
+      };
+      await sheet();
+      assert.equal(await page.locator(`${WINDOW} [data-backdrop-knob="manmade"]`).getAttribute('aria-pressed'), 'true', 'MAN-MADE on (saved before the page opened)');
+      await page.locator(`${WINDOW} [data-backdrop-knob="nearest"]`).click();
+      await sleep(5000);
+      await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
+      await sleep(4000);
+      const at = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+      await shut();
+      const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
+      assert.ok(planet !== null, `a planet followed (${at.slice(0, 70)})`);
+      for (let n = 0; n < 24; n += 1) {
+        await sky('=');
+        await sleep(150);
+      }
+      await sleep(6000);
+      await keep(page, 's0');
+      await sleep(2000);
+      await keep(page, 's1');
+      const moved = await differ(page, 's0', 's1');
+      await shot(page, 'sky-air-manmade');
+      const low = await cost(page, 5);
+      console.log(`      THE SKY at ${planet}: ${low.fps.toFixed(1)} frames a second in the air with MAN-MADE on (95% within ${low.p95.toFixed(1)} ms, main thread busy ${low.busy.toFixed(0)} ms a second); ${moved} cells changed in 2 s with the sky held still`);
+      assert.ok(low.fps > 40, `the sky keeps its pace down in the air with its lights (${low.fps.toFixed(1)} frames a second)`);
+      assert.ok(moved > 0, `things move in the sky with drift, spin and twinkle off (${moved} cells in 2 s)`);
+      assert.deepEqual(errors, [], 'no page errors');
+      pass(`THE SKY: at ${planet}, in the air with MAN-MADE on, ${low.fps.toFixed(1)} frames a second, ${moved} cells moved in 2 s; no page errors`);
       await context.close();
     }
 

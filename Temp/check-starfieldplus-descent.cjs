@@ -20,6 +20,12 @@
  * visited, stepped on the sky's clock from the planet's own conditions; the same clock the same weather, moving, not a loop of
  * the day; none for a world with no air; the clouds drawn only over a planet with air; the older pinned pictures with it off.
  *
+ * Push 6, the sky (Luke, 2026-12-04: "Same + lightning", "Lights and trails only (Recommended)"), held after that: down in the
+ * air, lightning only where the planet's own storm grid is high (more often the stronger), none on a calm world or without air
+ * or weather; meteors that burn out above the horizon, more by night; with MAN-MADE on, glints, crossing lights whose dotted
+ * contrails drift with the climate's wind, and a rare missile arcing up from the horizon; all from the clock and the planet
+ * alone; nothing of it at SKYLINE or farther, and SKY.on off leaves the air as push 5 left it.
+ *
  *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/air.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-descent-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone (`node Temp/check-starfieldplus-descent.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder (its
@@ -868,4 +874,288 @@ let weatherLine = '';
   weatherLine += `; ${lines.join('; ')}`;
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine})`);
+// ------------------------------------------------------------------ push 6: the sky
+const SK = require(path.join(OUT, 'starfieldplus/sky.js'));
+let skyLine = '';
+let contrailDots = 0;
+const sameSky = (a, b) => a.length === b.length && a.every((v, n) => v === b[n]);
+{
+  ok(/from '\.\/sky'/.test(sim), 'the sky reads what moves in it from sky.ts');
+  ok(SK.SKY.on === true, 'the sky\'s lights are on for everyone (only the checks turn them off)');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sky.ts'), 'utf8');
+  ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the sky: only the planet and the sky\'s clock');
+  ok(/if \(AIR\.on[^]*?if \(SKY\.on\) \{[^]*?skyLights\(/.test(sim) && (sim.match(/skyLights\(/g) || []).length === 1, 'drawn once, inside the way into the air, behind its own gate');
+  ok(/skyLights\([^;]*state\.clock[^;]*values\.manmade === true/.test(sim), 'on the sky\'s steady clock, the glints and trails only with MAN-MADE on');
+
+  // Alone, as the air's own sky above: the planet's middle far under the screen, its horizon across row 280.
+  const [AW, AH] = [200, 300];
+  const [white, star] = [E.pixel(255, 255, 255), E.pixel(9, 9, 9)];
+  const [cx, cy, r] = [AW / 2, 680, 400];
+  const gridOf = (storm, east = 0) => ({
+    storm: new Float32Array(CL.CELLS).fill(storm),
+    east: new Float32Array(CL.CELLS).fill(east),
+    north: new Float32Array(CL.CELLS),
+    cloud: new Float32Array(CL.CELLS),
+    sunAt: 0,
+  });
+  const groundOf = (storm, east = 0) => ({ lx: 0.3, ly: -0.2, lz: -0.6, tilt: 0.2, grid: gridOf(storm, east) });
+  const lights = ({ d = 1, air = 0.03, day = 1, clock = 100, seed = 7, manmade = false, ground = null } = {}) => {
+    const px = new Uint32Array(AW * AH).fill(star);
+    SK.skyLights(px, AW, AH, cx, cy, r, d, air, day, clock, seed, manmade, ground, white);
+    return px;
+  };
+  const lit = (px) => {
+    const out = [];
+    for (let i = 0; i < px.length; i += 1) if (px[i] !== star) out.push(i);
+    return out;
+  };
+  const inDisc = (i) => Math.hypot((i % AW) + 0.5 - cx, Math.floor(i / AW) + 0.5 - cy) <= r;
+  const over = (from, seconds, options) => {
+    const frames = [];
+    for (let t = 0; t < seconds; t += 1 / 30) frames.push(lit(lights({ ...options, clock: from + t })));
+    return frames;
+  };
+  ok(sameSky(lights({ manmade: true, ground: groundOf(1) }), lights({ manmade: true, ground: groundOf(1) })), 'the same moment over the same planet, the same sky, dot for dot');
+
+  // Nothing at SKYLINE, nothing without air, whatever the weather and the switch.
+  const quiet = (options) => over(50, 40, options).every((frame) => frame.length === 0);
+  ok(quiet({ d: 0, manmade: true, ground: groundOf(1), day: 0 }) && quiet({ air: 0, manmade: true, ground: groundOf(1), day: 0 }), 'at SKYLINE, or over a world with no air: nothing moves in the sky (40 s, storms and MAN-MADE on)');
+
+  {
+    // No cut: a hair under SKYLINE the lights are all but nothing, and they come in with the depth.
+    const peakOf = (d) => {
+      let most = 0;
+      for (let t = 0; t < 20; t += 0.1) {
+        const px = lights({ d, manmade: true, ground: groundOf(1), day: 0, clock: 60 + t });
+        for (const i of lit(px)) most = Math.max(most, brightest(px[i]) - 9);
+      }
+      return most;
+    };
+    const [hair, part, full] = [peakOf(0.005), peakOf(SK.SKY_FADE / 2), peakOf(0.6)];
+    ok(hair <= 12 && part > hair && full > part && full > 150, `no cut at SKYLINE: the sky's brightest light a hair under it ${hair}, halfway in ${part}, down in the air ${full}`);
+  }
+
+  // Lightning: only in the clouds over the ground (the meteors burn out above the horizon), only with a storm, the more often
+  // the stronger it is.
+  const flashes = (storm, ground = groundOf(storm)) => over(10, 30, { ground, day: 1 }).filter((frame) => frame.some(inDisc)).length;
+  const calm = flashes(0);
+  const weak = flashes(SK.STORM_FROM * 0.9);
+  const mid = flashes(0.5);
+  const strong = flashes(1);
+  const noWeather = over(10, 30, { ground: null, day: 1 }).filter((frame) => frame.some(inDisc)).length;
+  ok(calm === 0 && weak === 0 && noWeather === 0, `no lightning on a calm world, under the storm's least (${SK.STORM_FROM}), or with no weather (${calm}, ${weak}, ${noWeather} frames of 900)`);
+  ok(strong > 60 && mid > 0 && strong > mid * 1.3, `lightning in storms, the more often the stronger: ${mid} frames of 900 lit by it at storm 0.5, ${strong} at 1`);
+  {
+    // Where the storm is, and only there: a storm over half the grid's longitudes, the flashes' cells all near that half.
+    const half = groundOf(0);
+    for (let i = 0; i < CL.CELLS; i += 1) half.grid.storm[i] = (i % CL.LON) < CL.LON / 2 ? 1 : 0;
+    // At each moment, every cell it lights is one the storm everywhere lights too (the same flashes, those in its half), and
+    // fewer of them: each flash comes from the storm at its own spot.
+    const halfFrames = over(10, 30, { ground: half, day: 1 });
+    const fullFrames = over(10, 30, { ground: groundOf(1), day: 1 });
+    let halfCells = 0;
+    let fullCells = 0;
+    let stray = 0;
+    halfFrames.forEach((frame, n) => {
+      const full = new Set(fullFrames[n]);
+      halfCells += frame.length;
+      fullCells += full.size;
+      for (const i of frame) if (!full.has(i)) stray += 1;
+    });
+    ok(halfCells > 0 && halfCells < fullCells * 0.85 && stray === 0, `a storm over half the planet: only the flashes whose spot is in it (${halfCells} cells lit over 30 s, against ${fullCells} with the storm everywhere, ${stray} anywhere else)`);
+  }
+
+  // Meteors: above the horizon, burning out, more by night.
+  const meteors = (day) => over(200, 60, { day, ground: null });
+  const night = meteors(0);
+  const daytime = meteors(1);
+  const shows = (frames) => frames.filter((frame) => frame.length > 0).length;
+  ok(night.every((frame) => !frame.some(inDisc)) && daytime.every((frame) => !frame.some(inDisc)), 'meteors stay in the sky (none on the ground)');
+  ok(shows(night) > 30 && shows(night) > shows(daytime) * 1.5, `meteors, more by night: ${shows(night)} frames of 1800 with one by night, ${shows(daytime)} by day`);
+  {
+    // Each burns in and out: a streak's light, frame by frame, rises from nothing and falls back to nothing.
+    const brightness = (frame, px) => frame.reduce((sum, i) => sum + brightest(px[i]), 0);
+    let runs = 0;
+    let shaped = 0;
+    let run = [];
+    for (let t = 0; t < 60; t += 1 / 60) {
+      const px = lights({ day: 0, clock: 200 + t });
+      const b = brightness(lit(px), px);
+      if (b > 0) run.push(b);
+      else if (run.length > 0) {
+        runs += 1;
+        const peak = run.indexOf(Math.max(...run));
+        if (run.length >= 6 && peak > 0 && peak < run.length - 1 && run[0] < run[peak] * 0.7 && run[run.length - 1] < run[peak] * 0.9) shaped += 1;
+        run = [];
+      }
+    }
+    ok(runs > 5 && shaped >= runs * 0.6, `each meteor burns in and out (${shaped} of ${runs} streaks rise and fall)`);
+  }
+
+  // MAN-MADE: off, none of it; on, lights high up and crossing.
+  const madeFrames = over(300, 60, { manmade: true, day: 0.3 });
+  const plainFrames = over(300, 60, { manmade: false, day: 0.3 });
+  const extra = madeFrames.filter((frame, n) => frame.length > plainFrames[n].length).length;
+  ok(extra > madeFrames.length * 0.9, `with MAN-MADE on there are lights in the sky nearly always (${extra} of ${madeFrames.length} frames have more)`);
+  ok(madeFrames.every((frame) => !frame.some(inDisc)), 'the glints, trails and missiles all over the horizon (none on the ground)');
+  ok(SK.MISSILE_DOT >= 2 && !/\[ox, oy\]|\[1, 0\], \[-1, 0\]/.test(source), `lights and trails only: every light one cell, a missile's trail dots ${SK.MISSILE_DOT} cells apart (never a shape)`);
+  {
+    // And in what is drawn: the cells MAN-MADE adds, in touching clusters, over an hour by day and by night. Its lights and trail
+    // dots are one cell, a dithered dot two; three or more only where two happen to cross (on 2026-12-05: 205 of 527839
+    // clusters, the biggest 5). Anything drawn as a shape (a plane, a missile) would be a big cluster in every frame it shows.
+    let clusters = 0;
+    let crowds = 0;
+    let biggest = 0;
+    for (const day of [0, 1]) for (let clock = 0; clock < 3600; clock += 2) {
+      const off = lights({ manmade: false, day, clock });
+      const on = lights({ manmade: true, day, clock });
+      const added = new Set();
+      for (let i = 0; i < on.length; i += 1) if (on[i] !== off[i]) added.add(i);
+      const seen = new Set();
+      for (const i of added) {
+        if (seen.has(i)) continue;
+        let n = 0;
+        const stack = [i];
+        seen.add(i);
+        while (stack.length > 0) {
+          const j = stack.pop();
+          n += 1;
+          const x = j % AW;
+          for (let dy = -AW; dy <= AW; dy += AW) for (let dx = -1; dx <= 1; dx += 1) {
+            const k = j + dy + dx;
+            if (x + dx >= 0 && x + dx < AW && added.has(k) && !seen.has(k)) {
+              seen.add(k);
+              stack.push(k);
+            }
+          }
+        }
+        clusters += 1;
+        if (n > 2) crowds += 1;
+        biggest = Math.max(biggest, n);
+      }
+    }
+    ok(clusters > 50000 && crowds < clusters * 0.002 && biggest <= 6, `lights and trails only, as drawn: MAN-MADE's ${clusters} clusters of lit cells over an hour, ${crowds} of three cells or more, the biggest ${biggest} (a shape would be big in every frame)`);
+  }
+  {
+    // Contrails drift with the climate's wind at your spot: a wind one way and the other, the trails' cells move apart.
+    const centre = (wind) => {
+      let sum = 0;
+      let n = 0;
+      for (let t = 0; t < 60; t += 0.5) {
+        const base = lit(lights({ manmade: false, day: 1, clock: 400 + t, ground: groundOf(0, 0) }));
+        const without = new Set(base);
+        const still0 = new Set(lit(lights({ manmade: true, day: 1, clock: 400 + t, ground: groundOf(0, 0) })));
+        const blown = lit(lights({ manmade: true, day: 1, clock: 400 + t, ground: groundOf(0, wind) }));
+        for (const i of blown) if (!without.has(i) && !still0.has(i)) {
+          sum += i % AW;
+          n += 1;
+        }
+      }
+      return { x: sum / Math.max(1, n), n };
+    };
+    const east = centre(SK.WIND_REF);
+    const west = centre(-SK.WIND_REF);
+    contrailDots = east.n + west.n;
+    ok(east.n > 50 && west.n > 50 && Math.abs(east.x - west.x) > 3, `the contrails drift with the wind: blown one way their moved dots sit at column ${east.x.toFixed(1)}, the other way ${west.x.toFixed(1)} (${east.n} and ${west.n} dots)`);
+  }
+  {
+    // A missile: rare, up from the horizon, still climbing when it burns out, its trail left behind.
+    let found = null;
+    let count = 0;
+    for (let t = 0; t < 3600; t += 1) {
+      const m = SK.missileOf(7, t);
+      if (m !== null && m.since < 1) {
+        count += 1;
+        if (found === null) found = t - m.since;
+      }
+    }
+    ok(count >= 15 && count <= 60, `rare: ${count} missiles in an hour over one planet`);
+    const heights = [0.5, 2, 4, 5.9].map((t) => SK.missileHeight(t));
+    ok(heights.every((v, n) => n === 0 || v > heights[n - 1]) && SK.missileHeight(0) === 0, `it climbs from the horizon all the while it burns (${heights.map((v) => v.toFixed(2))})`);
+    const flameAt = (t) => {
+      const px = lights({ manmade: true, day: 0.5, clock: found + t });
+      return lit(px).filter((i) => ((px[i] >>> 16) & 255) < ((px[i]) & 255) - 40).length;
+    };
+    // Its trail, 3 s after it burns out: the cells along the arc it flew (the sky's height over this horizon, as the screen
+    // shows it; each dot risen a little since), lit now and not before it went up.
+    const late = found + SK.MISSILE_BURN + 3;
+    const m = SK.missileOf(7, late);
+    const top = Math.min(AH * 1.1, Math.max(AH * 0.15, Math.hypot(AW / 2 - cx, AH / 2 - cy) - r + AH / 2));
+    const a0 = Math.atan2(AH / 2 - cy, AW / 2 - cx);
+    const span = Math.min(Math.PI, (AW * 1.3) / r);
+    const arc = new Set();
+    for (let t = 0; t <= SK.MISSILE_BURN; t += 0.02) {
+      const e = SK.missileHeight(t) * m.peak * top - AH * 0.01 + (m.since - t) * 0.05 * (AH / 360);
+      if (e < 0) continue;
+      const a = a0 + (m.s0 + m.lean * (t / (SK.MISSILE_BURN * 1.4)) ** 2 - 0.5) * span;
+      const [x, y] = [Math.floor(cx + (r + e) * Math.cos(a)), Math.floor(cy + (r + e) * Math.sin(a))];
+      for (let oy = -1; oy <= 1; oy += 1) for (let ox = -1; ox <= 1; ox += 1) if (x + ox >= 0 && x + ox < AW && y + oy >= 0 && y + oy < AH) arc.add((y + oy) * AW + x + ox);
+    }
+    const onArc = (clock) => lit(lights({ manmade: true, day: 0.5, clock })).filter((i) => arc.has(i)).length;
+    const [trailAfter, before] = [onArc(late), onArc(found - 0.5)];
+    ok(flameAt(3) > 0 && flameAt(SK.MISSILE_BURN + 1) === 0, `its warm light while it burns (${flameAt(3)} cells), gone after (${flameAt(SK.MISSILE_BURN + 1)})`);
+    ok(m !== null && trailAfter > 30 && before * 4 < trailAfter, `its dotted trail lingers along its arc after it burns out (${trailAfter} cells on the arc lit 3 s after, ${before} before it went up)`);
+    skyLine = `lightning ${mid}/${strong} frames at storm 0.5/1; meteors ${shows(night)} by night, ${shows(daytime)} by day; ${count} missiles an hour; contrails at ${contrailDots} dots`;
+  }
+
+  // On the screen: down in the air, the sky's lights change the picture; at SKYLINE, nothing.
+  const visit = follow((_, k, i, planet) => planet.radius > 0.55 && C.airOf(planet.radius, planet.tone) > 0);
+  ok(visit !== null, 'a big planet with air followed');
+  const { s } = visit;
+  const offOn = (values, state = s) => {
+    // A frame's first draw can start a ripple (a rung seen for the first time, as right after NEAREST), which the next draw
+    // already shows: one draw first, so off and on are both drawn on a settled frame and only THE SKY tells them apart.
+    draw(state, values, true);
+    SK.SKY.on = false;
+    let off;
+    try {
+      off = draw(state, values, true);
+    } finally {
+      SK.SKY.on = true;
+    }
+    return changed(draw(state, values, true), off).length;
+  };
+  // With the air off the wheel stops at SKYLINE (push 4); the air back on, the camera sits there, the descent 0.
+  A.AIR.on = false;
+  try {
+    for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+  } finally {
+    A.AIR.on = true;
+  }
+  for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+  let atSkyline = 0;
+  for (let n = 0; n < 20; n += 1) {
+    engine.step(s, made, env);
+    atSkyline += offOn(made);
+  }
+  ok(atSkyline === 0, `at SKYLINE the sky's lights change nothing (${atSkyline} cells over 20 frames, MAN-MADE on)`);
+  {
+    // The open sky and a visit, MAN-MADE on: SKY.on off and on, the same picture (the count of cells that differ: 0).
+    const open = engine.init(env, made);
+    let pinDiff = 0;
+    for (let n = 0; n < 40; n += 1) {
+      engine.step(open, made, env);
+      if (n % 4 === 0) pinDiff += offOn(made, open);
+    }
+    engine.action(open, 'nearest', made, env);
+    for (let n = 0; n < 200; n += 1) {
+      engine.step(open, made, env);
+      if (n % 20 === 0) pinDiff += offOn(made, open);
+    }
+    ok(pinDiff === 0, `the open sky and a visit, SKY.on off against on: ${pinDiff} cells differ (20 frames, MAN-MADE on)`);
+    skyLine += `; SKY.on off/on: ${pinDiff} cells in the open sky and a visit, ${atSkyline} at SKYLINE`;
+  }
+  for (let n = 0; n < 12; n += 1) {
+    engine.action(s, 'zoom-in', still, env);
+    for (let m = 0; m < 40; m += 1) engine.step(s, still, env);
+  }
+  let down = 0;
+  for (let n = 0; n < 60; n += 1) {
+    engine.step(s, made, env);
+    if (offOn(made) > 0) down += 1;
+  }
+  ok(down > 30, `down in the air with MAN-MADE on, the sky's lights show (${down} of 60 frames)`);
+  skyLine += `; in the air ${down}/60 frames`;
+}
+
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine})`);

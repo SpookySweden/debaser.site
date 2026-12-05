@@ -140,7 +140,7 @@ const BASE: BackdropDef = {
     { kind: 'range', key: 'systems', tab: 'universe', label: 'SYSTEMS', tip: 'HOW MANY STAR SYSTEMS THE UNIVERSE HAS. THE SAME UNIVERSE EVERY VISIT', min: 20, max: 320, step: 10, unit: '', party: [100, 320] },
     { kind: 'range', key: 'planets', tab: 'universe', label: 'PLANETS', tip: 'THE MOST PLANETS A SUN KEEPS', min: 1, max: 7, step: 1, unit: '', party: [3, 7] },
     { kind: 'switch', key: 'moons', tab: 'universe', label: 'MOONS', tip: 'MOONS ROUND THE BIGGER PLANETS', party: 0.85 },
-    { kind: 'switch', key: 'manmade', tab: 'universe', label: 'MAN-MADE', tip: 'WHAT LIFE HAS BUILT: ON A VISIT, SATELLITES AND STATIONS ROUND THE WORLDS WITH AIR, EACH A LIGHT ON ITS FAINT RING', party: 0 },
+    { kind: 'switch', key: 'manmade', tab: 'universe', label: 'MAN-MADE', tip: 'WHAT LIFE HAS BUILT: ON A VISIT, SATELLITES AND STATIONS ROUND THE WORLDS WITH AIR, EACH A LIGHT ON ITS FAINT RING; DOWN IN THE AIR, CROSSING LIGHTS WITH CONTRAILS ON THE WIND, GLINTS AND NOW AND THEN A MISSILE', party: 0 },
     { kind: 'range', key: 'orbits', tab: 'universe', label: 'ORBITS', tip: 'HOW CLEARLY EACH PLANET’S PATH IS DOTTED IN. 0 HIDES THEM', min: 0, max: 100, step: 5, unit: '%', party: [0, 90] },
     { kind: 'range', key: 'holes', tab: 'universe', label: 'BLACK HOLES', tip: 'BLACK HOLES OUT BETWEEN THE SYSTEMS, AND THE STARS BEHIND ANY BLACK HOLE BENT ROUND IT INTO RINGS AND ARCS. HOW MANY. 0: NONE, AND NOTHING BENDS', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     { kind: 'range', key: 'stars', tab: 'sky', label: 'FAR STARS', tip: 'HOW MANY FAINT STARS FILL THE SKY BEHIND', min: 0, max: 1200, step: 20, unit: '', party: [100, 1000] },

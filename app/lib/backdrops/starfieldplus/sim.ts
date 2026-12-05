@@ -10,6 +10,7 @@ import { drawGalaxy } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
+import { skyLights, SKY } from './sky';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -2454,6 +2455,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const skyPart = rippleOf(sky, state.clock);
         if (skyPart < 1) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r + h * 2, skyPart, null, drawSky);
         else drawSky();
+        // THE SKY (DESCENT push 6): lightning in its storms, meteors, and with MAN-MADE on glints, contrails and missile
+        // trails, over the sky bands. The storms and the wind are its own climate's.
+        if (SKY.on) {
+          const planet = (s.which[n] - 1) % 16;
+          const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
+          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
+          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white);
+        }
       }
     }
   }
