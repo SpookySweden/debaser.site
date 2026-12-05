@@ -27,7 +27,9 @@ const STOCKHOLM = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm
 
 /** The day in Stockholm, as YYYY-MM-DD: it turns at Stockholm's midnight, wherever the reader is. */
 export function stockholmDay(at: Date): string {
-  return STOCKHOLM.format(at);
+  // Built from the parts, not `format`, so no browser's own date layout can change the day's text (and so its greeting).
+  const part = (type: string) => STOCKHOLM.formatToParts(at).find((entry) => entry.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 /** A small steady number from text (FNV-1a), the same in every browser. */

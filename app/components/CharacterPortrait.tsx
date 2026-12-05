@@ -45,7 +45,7 @@ export default function CharacterPortrait({ author, size = 28 }: { author: Forum
   const auth = useOptionalAuth();
   const own = person !== null && auth?.user?.id === person;
 
-  if (person === null) return null;
+  if (person === null || shown === false) return null;
   if (shown === null) return own ? <MakeYours person={person} size={size} /> : null;
 
   return (
@@ -72,6 +72,7 @@ function PortraitFrame({ person, stripUrl, sheet, size }: { person: string; stri
   const reduced = useReducedMotion();
   const frame = stillFrame(sheet);
   const today = frame === null ? null : dailyFor(person, new Date(), (motion) => frame.sheet.motions[motion] !== undefined);
+  const drawn = frame !== null;
 
   // A greeting still playing when the portrait goes (a page change, a row scrolled away) stops with it.
   useEffect(() => () => ownStop.current?.(), []);
@@ -89,7 +90,8 @@ function PortraitFrame({ person, stripUrl, sheet, size }: { person: string; stri
     }, { rootMargin: '200px' });
     watch.observe(element);
     return () => watch.disconnect();
-  }, [near]);
+    // `drawn`: a sheet that becomes readable later mounts the square, and the watch starts then.
+  }, [near, drawn]);
 
   if (frame === null || today === null) return null;
   const fit = portraitFit(frame.sheet, size);
