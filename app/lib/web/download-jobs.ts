@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { TOOL_PLATFORMS, type DownloadChoice, type ToolPlatform } from './download-plan';
 import { ACCOUNT_BUSY, SERVER_BUSY } from './download-tickets';
 import type { JobStep, RunOutcome } from './download-ytdlp';
@@ -102,6 +102,13 @@ export type JobDeskOptions = {
   /** For a check: how long a zip may go unasked, and no timer of its own (the check calls `stopOrphans`). */
   orphanMs?: number;
   noTimer?: boolean;
+  /**
+   * Where this process says how many jobs it is making (R1205-07): `{ running, updatedAt, pid }`, written as a job starts
+   * or ends and every `statusEveryMs` (a minute) while any run. The rebuild reads it and waits before stopping the site;
+   * it counts a file only while fresh (10 minutes) and its process alive. None: nothing written (the checks' desks).
+   */
+  statusFile?: string;
+  statusEveryMs?: number;
 };
 
 export function makeJobDesk(options: JobDeskOptions) {
@@ -113,6 +120,29 @@ export function makeJobDesk(options: JobDeskOptions) {
   const orphanMs = options.orphanMs ?? ZIP_ORPHAN_MS;
   const jobs = new Map<string, Job>();
   let orphanTimer: ReturnType<typeof setInterval> | null = null;
+  let statusTimer: ReturnType<typeof setInterval> | null = null;
+
+  /** Writes how many jobs are being made, for the rebuild; never stands in a job's way. */
+  function tellRunning(): void {
+    const file = options.statusFile;
+    if (file === undefined) return;
+    let running = 0;
+    for (const job of jobs.values()) if (job.state === 'working' && job.finishedAt === null) running += 1;
+    try {
+      mkdirSync(dirname(/* turbopackIgnore: true */ file), { recursive: true });
+      writeFileSync(/* turbopackIgnore: true */ file, JSON.stringify({ running, updatedAt: new Date().toISOString(), pid: process.pid }));
+    } catch (failure) {
+      log(`running count not written: ${String((failure as Error)?.message ?? failure)}`);
+    }
+    // Rewritten while any run, so a long zip never reads as a stale file; quiet once none do.
+    if (running > 0 && statusTimer === null) {
+      statusTimer = setInterval(tellRunning, options.statusEveryMs ?? 60_000);
+      statusTimer.unref?.();
+    } else if (running === 0 && statusTimer !== null) {
+      clearInterval(statusTimer);
+      statusTimer = null;
+    }
+  }
 
   /** Stops every zip no page has asked about for `orphanMs`; true when one was stopped. */
   function stopOrphans(): boolean {
@@ -210,6 +240,7 @@ export function makeJobDesk(options: JobDeskOptions) {
       outcome = { ok: false, words: NOT_MADE, said: String((failure as Error)?.message ?? failure) };
     }
     job.finishedAt = now();
+    tellRunning();
     const made = outcome.ok ? filesOf(job.id).find((name) => !/\.(part|ytdl|temp|tmp)$/i.test(name)) : undefined;
     if (!jobs.has(job.id)) {
       // Forgotten while it ran (the desk swept it): nothing is kept for nobody.
@@ -257,6 +288,7 @@ export function makeJobDesk(options: JobDeskOptions) {
       const words = zip ? zipWords(request, null) : workingWords(request.platform, null, null);
       const job: Job = { id, userId, request, state: 'working', percent: null, stage: null, words, file: null, extension: '', size: 0, finishedAt: null, controller: new AbortController(), seenAt: now(), song: null };
       jobs.set(id, job);
+      tellRunning();
       if (zip && orphanTimer === null && options.noTimer !== true) {
         orphanTimer = setInterval(stopOrphans, ORPHAN_CHECK_MS);
         orphanTimer.unref?.();

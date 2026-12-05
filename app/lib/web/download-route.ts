@@ -1,4 +1,5 @@
 import { createReadStream, rm } from 'node:fs';
+import { join } from 'node:path';
 import { downloadPlan, isFilePlatform, isToolPlatform, safeFileName, toolsRefusal, TOOL_PLATFORMS } from './download-plan';
 import { downloadMember, type MemberVerifier } from './download-member';
 import { downloadFetch, locateDownload, openDownload, publicOnly, type AddressLookup, type OpenedDownload } from './download-files';
@@ -83,6 +84,8 @@ export function jobsFor(deps: DownloadDeps, tools: ToolPaths): JobDesk {
   if (deps.jobs) return deps.jobs;
   shared.jobs ??= makeJobDesk({
     dir: tools.tmp,
+    // This process's running count, read by the rebuild before it stops the site (R1205-07, G:\DEBASER-HOST\wait-downloads.cjs).
+    statusFile: join(/* turbopackIgnore: true */ tools.running, `${process.pid}.json`),
     run: ({ request, outBase }, report, signal) =>
       isZipRequest(request)
         ? runZip({ ask: request.zip, outBase }, report, signal, { tools, env: deps.env, fetch: deps.fetch, lookup: deps.lookup })

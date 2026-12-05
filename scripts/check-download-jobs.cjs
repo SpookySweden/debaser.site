@@ -17,7 +17,7 @@
  * - the BUSY guards: two being made per account, three on the server, the folder's 20 GB cap
  * - the 30 minutes: an unfetched file deleted after, and an old file in the folder deleted when the desk starts
  */
-const { mkdtempSync, writeFileSync, existsSync, readdirSync, utimesSync, rmSync } = require('node:fs');
+const { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync, utimesSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 
@@ -91,7 +91,7 @@ const fetchTicket = (ticket, cookie = '') =>
   same(plan.CHOICE_WORDS.mp3, 'MP3', 'plan: MP3 has its word');
 
   /* --- the tools ------------------------------------------------------------------------------- */
-  same(tools.toolPaths({}), { ytdlp: 'C:\\DEBASER-TOOLS\\yt-dlp\\yt-dlp.exe', ffmpeg: 'C:\\DEBASER-TOOLS\\ffmpeg\\bin\\ffmpeg.exe', tmp: 'C:\\DEBASER-TOOLS\\tmp' }, 'tools: the fixed paths');
+  same(tools.toolPaths({}), { ytdlp: 'C:\\DEBASER-TOOLS\\yt-dlp\\yt-dlp.exe', ffmpeg: 'C:\\DEBASER-TOOLS\\ffmpeg\\bin\\ffmpeg.exe', tmp: 'C:\\DEBASER-TOOLS\\tmp', running: 'C:\\DEBASER-TOOLS\\running' }, 'tools: the fixed paths');
   same(tools.toolPaths({ YTDLP_PATH: 'D:\\y.exe', FFMPEG_PATH: 'D:\\f.exe' }).ytdlp + '|' + tools.toolPaths({ FFMPEG_PATH: 'D:\\f.exe' }).ffmpeg, 'D:\\y.exe|D:\\f.exe', 'tools: YTDLP_PATH / FFMPEG_PATH point elsewhere');
   const empty = folder();
   same(tools.toolsReady(tools.toolPaths({ DEBASER_TOOLS: empty })), false, 'tools: an empty folder is not ready');
@@ -269,6 +269,32 @@ const fetchTicket = (ticket, cookie = '') =>
   same(lateDesk.view('member-l', lateJob), { state: 'ready' }, 'clean-up: ready and waiting');
   clock += 31 * 60_000;
   same([lateDesk.view('member-l', lateJob), readdirSync(oldDir)], [null, []], 'clean-up: unfetched after 30 minutes, forgotten and deleted');
+
+  /* --- R1205-07: the running count the rebuild reads ------------------------------------------- */
+  same(tools.toolPaths({}).running, 'C:\\DEBASER-TOOLS\\running', 'running: the count lives beside the tools, outside the repo and the tmp sweep');
+  const countDir = folder();
+  const countFile = join(countDir, 'running', '4242.json');
+  const counted = fakeRunner();
+  const countDesk = jobsLib.makeJobDesk({ dir: folder(), run: counted.run, statusFile: countFile, statusEveryMs: 40 });
+  const readCount = () => JSON.parse(readFileSync(countFile, 'utf8'));
+  same(existsSync(countFile), false, 'running: no file before any job');
+  const c1 = countDesk.start('member-c1', { platform: 'youtube', source: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', choice: 'mp3', title: 'one' }).id;
+  same([readCount().running, readCount().pid], [1, process.pid], 'running: a job starting writes the count 1 and the site\'s pid');
+  ok(Math.abs(Date.parse(readCount().updatedAt) - Date.now()) < 5000, 'running: with the time it was written');
+  const c2 = countDesk.start('member-c2', { platform: 'youtube', source: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', choice: 'mp3', title: 'two' }).id;
+  same(readCount().running, 2, 'running: a second job, 2');
+  const firstAt = readCount().updatedAt;
+  await pause(120);
+  ok(readCount().updatedAt !== firstAt, 'running: rewritten while jobs run, so a long zip never reads as stale');
+  counted.gates.get(c1)();
+  await pause(20);
+  same(readCount().running, 1, 'running: a job ending, 1');
+  counted.gates.get(c2)({ ok: false, words: 'no' });
+  await pause(20);
+  same(readCount().running, 0, 'running: a failed job ends too, 0');
+  const quiet = readCount().updatedAt;
+  await pause(120);
+  same(readCount().updatedAt, quiet, 'running: nothing rewritten while nothing runs');
 
   for (const one of folders) rmSync(one, { recursive: true, force: true });
   console.log(`check-download-jobs: all ${passed} passed`);

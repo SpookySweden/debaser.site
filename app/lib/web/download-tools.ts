@@ -10,7 +10,7 @@ import { join } from 'node:path';
  * finished job's file, until it is fetched or 30 minutes pass). `YTDLP_PATH` / `FFMPEG_PATH` may point elsewhere (setting
  * them on SERVER is Luke's word, so the site does not rely on them); `DEBASER_TOOLS` moves the whole folder, for a check.
  */
-export type ToolPaths = { ytdlp: string; ffmpeg: string; tmp: string };
+export type ToolPaths = { ytdlp: string; ffmpeg: string; tmp: string; running: string };
 
 export const TOOLS_ROOT = 'C:\\DEBASER-TOOLS';
 
@@ -23,6 +23,8 @@ export function toolPaths(env: Record<string, string | undefined> = process.env)
     ytdlp: env.YTDLP_PATH || join(/* turbopackIgnore: true */ root, 'yt-dlp', 'yt-dlp.exe'),
     ffmpeg: env.FFMPEG_PATH || join(/* turbopackIgnore: true */ root, 'ffmpeg', 'bin', 'ffmpeg.exe'),
     tmp: join(/* turbopackIgnore: true */ root, 'tmp'),
+    // How many downloads each site process is making, for the rebuild to wait on (R1205-07): outside tmp, never swept.
+    running: join(/* turbopackIgnore: true */ root, 'running'),
   };
 }
 
