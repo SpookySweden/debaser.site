@@ -320,8 +320,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   missile seen only as a dotted smoke arc with one warm cell while it burns. It fades in from SKYLINE. Nothing is drawn as a
   shape: the check measures it from what is drawn (no cluster over 6 cells in an hour of sky). Costs nothing measurable
   (alone on SERVER: bottom of the air by night with MAN-MADE on, 5.34 ms with the sky on against 5.25 with it off).
-  R1204-08 (the drive) stays open: NOVA, SHIFT's patch, the warp and the MUSIC swell still fail some runs.
-  Next: R1204-26 (the drive's --shots ORBITS flake); DESCENT push 7 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6.
+  R1204-08 is done (0c1cd538, 2026-12-05): `scripts/drive-starfieldplus.cjs` passes whole with no --skip on a busy SERVER,
+  every assertion as strict as before (the warp read at full speed off the browser's frame stream; drags read once drawn; a
+  drag and a rest weighed over the same exact 400 ms; a warp press that flew to a far star caught by the window's meter; the
+  brightest patch taken for a sun; NOVA from a CLEAR). Later STARFIELD pushes get the full drive.
+  Next: DESCENT push 7a THE GROUND (R1202-08 folded in), then 7b; R1204-26 (the drive's --shots ORBITS flake). R1201-14
+  steps 3-6 go to a second STARFIELDPLUS-4 lane (coordinator, 2026-12-05; engine hooks are requests to STARFIELD).
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
