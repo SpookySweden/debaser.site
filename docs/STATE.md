@@ -210,7 +210,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   No database change. Real answers on local :3374 as TEST ACCOUNT A: 50 songs in 0.26 s (Spotify) and 1.3 s (Apple),
   100 of 150 marked partial, 0.15 s asked again; `check-playlist-import` 226 (14 planted bugs red), drive 16/16; live,
   `/api/playlists/read` answers 401 signed out. The extension half (private lists) is a brief held for BROWSER after
-  Luke's store steps, with 2 questions for him. Next: build 7 (playlist download).
+  Luke's store steps, with 2 questions for him.
+  Build 7 PLAYLIST DOWNLOAD is live (0a10c7ab, 2026-12-05): [ DOWNLOAD ] on a playlist gives the playlist file (.m3u8)
+  or a plain list, made in the page, or a zip of the songs made on SERVER one at a time (ZIPPING SONG n OF m; the songs
+  numbered, the playlist's own .m3u8, MISSING.txt naming each song left out and why; stored, no package). 50 songs a
+  zip (longer lists in parts of 50), one zip at a time an account inside the 2-a-account / 3-on-the-server limits, 300 MB
+  a song. Site songs are held to the one configured storage host and bucket, and the download still dials only public
+  addresses. The pressing page stops its zip as it closes (keepalive), a zip no page asks about stops after 90 s, and a
+  stop kills yt-dlp's process tree and deletes its part-files. No database change. Real proof on local :3374 as TEST
+  ACCOUNT A: 5 songs in 22.8 s, 43.2 MB, one in MISSING.txt, SERVER's CPU 61% average; a stop mid-song left nothing.
+  `check-playlist-download` 93 (19 planted bugs red), drive 20/20; live, `/api/playlists/zip` answers 401 signed out.
+  Not checked: a signed-in zip on the live site.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.
