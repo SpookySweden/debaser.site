@@ -1,0 +1,51 @@
+/*
+ * Red first for Temp/check-leaguebot-restyle-6c.cjs without touching the working files: compile the components as the
+ * last commit has them (the old look) into the check's own output folder, run the check there, and expect it to fail.
+ *   node Temp/red-leaguebot-restyle-6c.cjs [ref]   (ref defaults to HEAD)
+ * Only the Team table's export is added to the old LeagueLive.tsx, so the check can reach it.
+ * Afterwards run the check normally (npm run checks -- --only check-leaguebot-restyle-6c) to compile the new look again.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { execSync, spawnSync } = require('node:child_process');
+
+const root = path.join(__dirname, '..');
+const ref = process.argv[2] || 'HEAD';
+const copy = path.join(__dirname, 'red6c');
+const tarball = path.join(__dirname, 'red6c.tar');
+const out = path.join(__dirname, 'leaguebot-restyle-6c-out');
+fs.rmSync(copy, { recursive: true, force: true });
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(copy, { recursive: true });
+execSync(`git archive --format=tar -o "${tarball}" ${ref} app`, { cwd: root, stdio: 'inherit' });
+execSync(`tar -xf "${tarball}" -C "${copy}"`, { cwd: root, stdio: 'inherit' });
+fs.rmSync(tarball, { force: true });
+
+const live = path.join(copy, 'app/components/LeagueLive.tsx');
+const before = fs.readFileSync(live, 'utf8');
+const after = before.replace(/^function Team\(/m, 'export function Team(');
+if (after === before && !/^export function Team\(/m.test(before)) {
+  console.error('could not find the Team table in the old LeagueLive.tsx');
+  process.exit(2);
+}
+fs.writeFileSync(live, after);
+
+const files = ['LeagueLive.tsx', 'LeagueChampion.tsx', 'LeagueItemCard.tsx'].map((f) => path.join(copy, 'app/components', f));
+const tsc = spawnSync(
+  'npx',
+  ['tsc', ...files, '--rootDir', path.join(copy, 'app'), '--outDir', out, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--jsx', 'react-jsx', '--skipLibCheck', '--esModuleInterop', '--resolveJsonModule', '--strictNullChecks'],
+  { cwd: root, stdio: 'inherit', shell: true },
+);
+if (tsc.status !== 0) {
+  console.error(`tsc failed on the old look (${tsc.status})`);
+  process.exit(2);
+}
+const run = spawnSync(process.execPath, [path.join(__dirname, 'check-leaguebot-restyle-6c.cjs')], { cwd: root, encoding: 'utf8' });
+process.stdout.write(run.stdout);
+process.stderr.write(run.stderr);
+fs.rmSync(copy, { recursive: true, force: true });
+if (run.status === 0) {
+  console.log('\nNOT RED: the check passes on the old look, so it proves nothing');
+  process.exit(1);
+}
+console.log(`\nRED as it should be (check exit ${run.status} on ${ref})`);

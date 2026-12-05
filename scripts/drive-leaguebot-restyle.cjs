@@ -185,6 +185,15 @@ async function look(page, theme) {
   const title = await damage.getAttribute('title');
   check(/^\d+(\.\d)?K$/.test(short) && /^[\d,]+ damage$/.test(title ?? '') && said.trim() === title, `scoreboard damage short (${short}), the full number on pointing and to a screen reader (${title})`);
   await shot(page.locator('#lb-review-allies').locator('xpath=..'), `review-scoreboard-${theme}-1366.png`);
+  // The damage split (mock answer from OP.GG): PHYSICAL's number in the attack ink, MAGIC's in the magic ink.
+  const split = page.locator('[data-split]');
+  if ((await split.count()) > 0) {
+    if ((await page.locator('[data-split-body]').getAttribute('hidden')) !== null) await page.locator('[data-split-key]').click();
+    await page.locator('[data-split-side], [data-split-miss]').first().waitFor({ timeout: 30000 });
+    const sides = await page.locator('[data-split-side]').count();
+    check(sides > 0, `DAMAGE SPLIT opens with ${sides} side(s)`);
+    await shot(split, `review-split-${theme}-1366.png`);
+  }
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'REVIEW: no sideways scroll at 1366');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `review-${theme}-1366.png`), fullPage: true });
 
@@ -248,6 +257,36 @@ async function look(page, theme) {
   await shot(page.locator('[data-chunk="build:worth"]'), `build-worth-${theme}-1366.png`);
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'BUILD: no sideways scroll at 1366');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `build-${theme}-1366.png`), fullPage: true });
+
+  // Push 6c.
+  console.log('7. LIVE');
+  await openTab(page, 'live', '[data-chunk="live:clock"]');
+  await openAll(page, 'live');
+  await shot(page.locator('[data-figures="lb-live-numbers"]'), `live-numbers-${theme}-1366.png`);
+  const liveCells = await page.locator('th[data-champion-family]').evaluateAll((list) =>
+    list.map((th) => ({ family: th.dataset.championFamily, edge: getComputedStyle(th).borderLeftColor, said: th.querySelector('.sr-only')?.textContent ?? '' })),
+  );
+  check(liveCells.length === 10 && liveCells.every((c) => c.edge === inks[c.family] && c.said.startsWith(`LEANS TO ${c.family.toUpperCase()}`)), `LIVE: all ${liveCells.length} champions edged in their family ink, the word for screen readers`);
+  const liveLegend = (await page.locator('[data-leaguebot-live] [data-champion-legend]').innerText().catch(() => '')).trim();
+  check(/LEANS TO MAGIC/.test(liveLegend) && /LEANS TO ATTACK/.test(liveLegend), 'LIVE: the edge explained in words under the teams');
+  const records = await page.locator('#lb-allies, #lb-enemies').evaluateAll((tables) => tables.map((t) => t.innerText).join(' '));
+  check(/\d+% WIN · \d+ GAMES/.test(records), 'LIVE: ON THIS CHAMPION names WIN and the games apart');
+  await shot(page.locator('#lb-allies').locator('xpath=ancestor::section[1]'), `live-teams-${theme}-1366.png`);
+  const panel = page.locator('[data-leaguebot-champion]');
+  await panel.waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => !/READING THEIR/.test(document.querySelector('[data-leaguebot-champion]')?.textContent ?? 'READING THEIR'), null, { timeout: 30000 }).catch(() => {});
+  const champHead = panel.locator('[data-champion-head]');
+  const champFamily = await champHead.getAttribute('data-champion-family');
+  const champEdge = await champHead.evaluate((h) => getComputedStyle(h).borderLeftColor);
+  check(!!champFamily && champEdge === inks[champFamily] && (await champHead.innerText()).includes(`LEANS TO ${champFamily.toUpperCase()} (RIOT'S RATING)`), `the champion panel's head: a ${champFamily} edge in its ink, and the words`);
+  const cardRows = await page.locator('[data-leaguebot-live] [data-item-card-row]').evaluateAll((list) =>
+    list.map((r) => ({ label: r.dataset.itemCardRow, cards: [...r.querySelectorAll('[data-item-card]')].map((c) => ({ gold: /\d GOLD/.test(c.innerText), edge: getComputedStyle(c).borderLeftColor })) })),
+  );
+  const liveEdges = new Set(Object.values(inks));
+  check(cardRows.length > 0 && cardRows.every((r) => r.cards.length > 0 && r.cards.every((c) => c.gold && liveEdges.has(c.edge))), `item card rows: ${cardRows.map((r) => `${r.label} ${r.cards.length}`).join(', ')}, each card with its cost and a family edge`);
+  await shot(panel, `live-champion-${theme}-1366.png`);
+  check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'LIVE: no sideways scroll at 1366');
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, `live-${theme}-1366.png`), fullPage: true });
 }
 
 async function drive() {
@@ -276,6 +315,7 @@ async function drive() {
       ['improve', '[data-leaguebot-improve]'],
       ['time', '[data-time-numbers]'],
       ['build', '[data-chunk="build:plan"]'],
+      ['live', '[data-chunk="live:clock"]'],
     ]) {
       await openTab(page, tab, ready);
       const across = await page.evaluate(() => document.documentElement.scrollWidth);
