@@ -67,7 +67,8 @@ export default function CharacterPortrait({ author, size = 28 }: { author: Forum
 function PortraitFrame({ person, stripUrl, sheet, size }: { person: string; stripUrl: string; sheet: unknown; size: number }) {
   const box = useRef<HTMLSpanElement>(null);
   const ownStop = useRef<(() => void) | null>(null);
-  const [near, setNear] = useState(false);
+  // A browser that cannot watch the screen draws at once.
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   const [play, setPlay] = useState<{ motion: MotionId; tick: number } | null>(null);
   const reduced = useReducedMotion();
   const frame = stillFrame(sheet);
@@ -81,10 +82,6 @@ function PortraitFrame({ person, stripUrl, sheet, size }: { person: string; stri
   useEffect(() => {
     const element = box.current;
     if (element === null || near) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setNear(true);
-      return;
-    }
     const watch = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) setNear(true);
     }, { rootMargin: '200px' });
