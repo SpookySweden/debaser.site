@@ -292,7 +292,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   an airless world. TIME and BACKWARDS don't move the weather (a known limit). The clouds read their grid once per 2x2 dots
   (under 1% of dots differ from per-dot, all on edges). Alone on SERVER, 1366x768, weather on/off: SKYLINE 7.62/5.46, in the
   air 6.87/5.39 at the bottom, 8.31/6.68 with the wheel moving; at most +2.56 ms on any view (budget 4).
-  Next: R1204-26 (the drive's --shots ORBITS flake); DESCENT push 6 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6.
+  DESCENT push 6 is live (75e4e389, "The sky"; Luke's "Same + lightning", "Lights and trails only"): below SKYLINE the
+  planet's sky has lights of its own (`app/lib/backdrops/starfieldplus/sky.ts`, SKY.on gate): lightning flickering inside
+  its own storms (none in calm), meteor streaks (about six times as many by night), and with MAN-MADE on single-cell
+  satellite glints, blinking crossing lights with dotted contrails that drift with the local wind, and now and then a
+  missile seen only as a dotted smoke arc with one warm cell while it burns. It fades in from SKYLINE. Nothing is drawn as a
+  shape: the check measures it from what is drawn (no cluster over 6 cells in an hour of sky). Costs nothing measurable
+  (alone on SERVER: bottom of the air by night with MAN-MADE on, 5.34 ms with the sky on against 5.25 with it off).
+  R1204-08 (the drive) stays open: NOVA, SHIFT's patch, the warp and the MUSIC swell still fail some runs.
+  Next: R1204-26 (the drive's --shots ORBITS flake); DESCENT push 7 onward (SPEC-starfield-descent.md); R1201-14 steps 3-6.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
