@@ -21,8 +21,12 @@ const free = (port) =>
     probe.listen(port);
   });
 
+// The first port tried, said as a number so the heavy-step lane can judge this wrapper and send its drives to the gaming PC
+// (remote-lane's mockWrappedDrive reads `const PORT = <number>`; without it 24 drives stayed on SERVER on 2026-12-04).
+const PORT = 3362;
+
 async function freePort() {
-  for (let port = 3362; port < 3400; port += 1) if (await free(port)) return port;
+  for (let port = PORT; port < 3400; port += 1) if (await free(port)) return port;
   throw new Error('no free port from 3362 to 3399');
 }
 
