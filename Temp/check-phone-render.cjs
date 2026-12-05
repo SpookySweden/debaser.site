@@ -369,7 +369,11 @@ test('step 12, said honestly: the desktop-only card promises nothing; an address
   const kept = draw(el(DesktopOnlyCard, { label: 'BROWSER', desktop: '/browser' }));
   assert.match(kept, />DESKTOP ONLY FOR NOW</);
   assert.match(kept, /BROWSER is made for a computer/);
-  assert.doesNotMatch(kept, /being made|yet\b/i, 'Luke kept these on the desktop (Q12, Q13): no promise');
+  // The card's own words (the art slot's placeholder says "not drawn yet" about the picture, not the place).
+  // (React puts a comment between {label} and the words after it, so the whole paragraph is read with its tags taken out.)
+  const keptWords = (/class="phone-card-words"[^>]*>([\s\S]*?)<\/p>/.exec(kept)?.[1] ?? '').replace(/<[^>]*>/g, '');
+  assert.match(keptWords, /made for a computer/);
+  assert.doesNotMatch(keptWords, /being made|\byet\b/i, 'Luke kept these on the desktop (Q12, Q13): no promise');
   assert.match(kept, /href="\/browser"[^>]*>OPEN THE DESKTOP BROWSER</);
   allExplained(kept, 'kept card');
   const none = draw(el(DesktopOnlyCard, {}));
