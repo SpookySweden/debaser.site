@@ -30,7 +30,8 @@
  *      it and closing spends only that; no page id twice over the MEDIA page. `--media-only`. The grid itself, the grow, the
  *      preview and the keys: scripts/drive-media-window.cjs.
  *  14. THE ACCOUNT WINDOW (step 6): ACCOUNT opens a window over the page you are on (lit). A guest, at every size: the LOG IN
- *      card alone. Signed in, small: your card, NOTIFICATIONS, SIGN OUT; wider: the constitution and theme switches and RESET
+ *      card with what an account gives (R1205-17), a picture of each size (account-window-guest-<size>.png). Signed in,
+ *      small: your card, NOTIFICATIONS, SIGN OUT; wider: the constitution and theme switches and RESET
  *      LAYOUT; filled: the page's parts, its foot above the bar. At no size, signed in or not, a password field, the Google
  *      link, the danger zone or the lost account in it, nor on the page after EDIT PROFILE; SIGN OUT leaves the guest's card
  *      with nothing of the account, opened again too; OPEN IN OS goes to /account and shuts it; `?accountwin=1` opens it and
@@ -1118,7 +1119,11 @@ async function accountWindow(browser) {
   dock = await dockNow(page);
   check(dock.lit.includes('account') && now.path === '/forum', 'over the page you were on, ACCOUNT lit', `${now.path}; lit ${dock.lit.join(' ')}`);
   await accountSizes(page, async (tier, n) => {
-    check(n.who === 'guest' && n.logIn && n.card === null && !n.signOut && !n.parts.includes('NOTIFICATIONS'), `a guest, ${tier}: the LOG IN card alone`, JSON.stringify(n.parts));
+    check(n.who === 'guest' && n.logIn && n.card === null && !n.signOut && !n.parts.includes('NOTIFICATIONS'), `a guest, ${tier}: the LOG IN card, nothing of an account`, JSON.stringify(n.parts));
+    const gives = await page.locator('[data-dock-window="account-window"] [data-account-window-give]').count();
+    check(gives === 5, `a guest, ${tier}: what an account gives, five parts`, String(gives));
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: join(SHOTS, `account-window-guest-${tier}.png`) });
     const found = await pageOnlyParts(page, 'window');
     check(found.length === 0, `a guest, ${tier}: no password field, Google link, danger zone or lost account in the window`, found.join(', '));
   });

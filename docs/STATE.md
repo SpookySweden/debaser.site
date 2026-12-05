@@ -700,7 +700,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   so the last lines scroll up clear of it; the dock stays where it is; at a window's own size, with the dock tucked away or
   the bar folded, no strip. Proof: drive-dock step 16 (`--gap-only`) red 19 failed, then 22/0; drive-dock whole 151/0
   (local mock). Not checked: WATCHING inside a filled MEDIA window (its scroll has no strip yet; stage 3 adds it).
-  Next: step 7 polish with Luke (noted: a guest's filled window is mostly empty).
+  GUEST ACCOUNT is live (R1205-17, 2026-12-06; Luke: "a for visitor account words", no drawing slots): a visitor's ACCOUNT
+  window fills with what an account gives, five parts (YOUR MUSIC, POST, MESSAGES, YOUR ROOM, A PROFILE) under one lead
+  line and the [ LOG IN ] key (still to /account; no form in the window), three across when big, two when wider, one when
+  small. Proof: drive-dock `--account-only` 32/32 with a picture of each size (local mock).
+  Next: step 7 polish with Luke.
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the

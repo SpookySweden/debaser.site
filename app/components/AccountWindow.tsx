@@ -146,7 +146,7 @@ export function AccountWindowBody({ width: before = 0 }: { width?: number }) {
       {status === 'loading' ? (
         <p className="px-1 text-label">READING YOUR ACCOUNT...</p>
       ) : user === null ? (
-        <GuestCard onLogIn={openInOs} />
+        <GuestCard tier={tier} onLogIn={openInOs} />
       ) : (
         // Keyed by the account, so nothing one account opened or typed here is still there for the next (SIGN OUT, a new LOG IN).
         <SignedIn key={user.id} user={user} tier={tier} />
@@ -155,12 +155,32 @@ export function AccountWindowBody({ width: before = 0 }: { width?: number }) {
   );
 }
 
-/** A guest's card: the account page holds the forms (and their password fields), so the window only points there. */
-function GuestCard({ onLogIn }: { onLogIn: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+/**
+ * What an account gives, each a part of the guest's card (R1205-17, Luke, 2026-12-05: "Yes, draft words for me"). DRAFT
+ * WORDS until Luke has OK'd them. No word here may name a page-only part (`ACCOUNT_PAGE_ONLY`: no PASSWORD, no GOOGLE).
+ */
+const ACCOUNT_GIVES = [
+  { mark: 'music', title: 'YOUR MUSIC', words: 'YOUR SHELF, YOUR PLAYLISTS AND THE SONGS YOU SAVE STAY WITH YOU, ON ANY DEVICE YOU LOG IN ON.' },
+  { mark: 'post', title: 'POST', words: 'START THREADS AND REPLY ON THE FORUM. THE BELL TELLS YOU WHEN SOMEONE ANSWERS.' },
+  { mark: 'messages', title: 'MESSAGES', words: 'WRITE TO PEOPLE AND MAKE GROUPS IN COMMS.' },
+  { mark: 'room', title: 'YOUR ROOM', words: 'A CHARACTER OF YOUR OWN AND A ROOM FOR IT, WHERE OTHER PEOPLE CAN DROP IN.' },
+  { mark: 'profile', title: 'A PROFILE', words: "A PAGE THAT'S YOURS: ARRANGE ITS BLOCKS, GIVE IT YOUR LOOK AND A SONG. VISITORS SEE IT YOUR WAY." },
+] as const;
+
+/**
+ * A guest's card: what an account gives, filling the window the way the signed-in window does (one column when small, two
+ * when wider, three when big), and the LOG IN key. The account page holds the forms (and their password fields), so the
+ * window only points there.
+ */
+function GuestCard({ tier, onLogIn }: { tier: AccountTier; onLogIn: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  // Filled, the parts share the height in equal rows; smaller, each takes its own height and the list scrolls.
+  const columns = tier === 'big' ? 'grid-cols-3 auto-rows-fr' : tier === 'wider' ? 'grid-cols-2 content-start' : 'grid-cols-1 content-start';
   return (
-    <Part title="NOT LOGGED IN" mark="guest">
-      <p className="px-1 text-label">LOG IN OR MAKE AN ACCOUNT TO KEEP YOUR MUSIC, POST, AND GET NOTIFICATIONS.</p>
-      <p className="mt-2 px-1">
+    <section className="flex min-h-0 flex-1 flex-col" data-account-window-part="NOT LOGGED IN" data-account-window-mark="guest">
+      <div className="title-line text-ink">
+        <span>NOT LOGGED IN</span>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 px-1">
         <Link
           href="/account"
           onClick={onLogIn}
@@ -170,8 +190,21 @@ function GuestCard({ onLogIn }: { onLogIn: (event: MouseEvent<HTMLAnchorElement>
         >
           [ LOG IN ]
         </Link>
-      </p>
-    </Part>
+        <p className="min-w-0 grow basis-64 text-label">
+          YOU&apos;RE LOOKING AROUND AS A VISITOR: READING, LISTENING AND WATCHING ARE OPEN TO EVERYONE. AN ACCOUNT LETS YOU KEEP THINGS AND JOIN IN.
+        </p>
+      </div>
+      <div className={`mt-3 grid min-h-0 flex-1 gap-3 overflow-y-auto ${columns}`} data-account-window-gives>
+        {ACCOUNT_GIVES.map((part) => (
+          <section key={part.mark} className="flex flex-col" data-account-window-give={part.mark}>
+            <div className={TITLE_BAR_INACTIVE}>
+              <span>{part.title}</span>
+            </div>
+            <p className="p-2 text-label">{part.words}</p>
+          </section>
+        ))}
+      </div>
+    </section>
   );
 }
 
