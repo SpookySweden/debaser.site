@@ -196,7 +196,7 @@ see fit for any purpose." What the official free routes really are (read on thei
   `deepseek`). Own chains: Gemini, the PC and the paid rung are never asked in their place. Check:
   `node Temp/check-free-models-cloudflare.cjs` (a stand-in server, no key, no money).
 - **Fragile on purpose:** Cloudflare already moved V4 to paid-only; if it moves a gpt-oss model too, that becomes a Skip, not a
-  failure. Not built (Luke decides): a Codex CLI route on a ChatGPT plan (like `agy`), and real DeepSeek V4 on a prepaid balance.
+  failure. Not built: a Codex CLI route (Luke, 2026-12-05: he has no ChatGPT plan, "No, free or none"), and real DeepSeek V4 on a prepaid balance (default no).
 
 ## Build steps (each one committed, live and useful on its own)
 1. Switchboard + `local` + `ollama-cloud` providers, ledger, `npm run ask`, the secret/privacy guard with its checker
