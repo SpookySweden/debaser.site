@@ -1732,7 +1732,7 @@ ${item.description}` : item.title)} className="ml-1.5" />
  * pop-up window (PopoutWindow: X, Escape or a click outside closes it, and it takes the focus). Metadata only, as everywhere
  * in MEDIA: never a count or a rating. The platform's words are plain text, line breaks kept, never HTML.
  */
-function WebDetails({
+export function WebDetails({
   item,
   kind,
   date,

@@ -2,50 +2,51 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
+import { useMediaFeed } from '../lib/phone/media/use-media-feed';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { floatingState, subscribeToFloating } from '../lib/ui/floating-player';
 import { setSiteHidden } from '../lib/ui/site-hidden';
-import type { WebStreamItem } from '../lib/web/dedupe';
+import { growAllowed, previewAllowed } from '../lib/web/hover-preview';
 import {
   closeMediaWindow,
-  findsFailed,
-  findsLanded,
-  findsReading,
-  findsWithPictures,
-  MEDIA_FINDS_PAGE,
-  MEDIA_FINDS_WIDER,
+  gridColumns,
+  leaveForPage,
+  leftForPage,
   MEDIA_WINDOW,
+  MEDIA_WINDOW_ID,
   MEDIA_WINDOW_PARAM,
-  mediaTier,
   mediaWindowRequested,
   mediaWindowServerState,
   mediaWindowState,
-  NO_FINDS,
+  moveInGrid,
   openMediaWindow,
   subscribeToMediaWindow,
-  type Finds,
-  type MediaTier,
 } from '../lib/web/media-window';
-import { getWebRepository } from '../lib/web/repository';
-import { rowAddresses } from '../lib/web/row-addresses';
-import { PLATFORM_LABELS } from '../lib/web/types';
+import { shortsVersion, subscribeShorts } from '../lib/web/shorts-client';
+import { hiddenShortNow } from '../lib/web/use-hidden-short';
+import { useReaderSettings } from '../lib/web/use-reader-settings';
 import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
 import DockWindow from './DockWindow';
-import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
-import { useMusicPlayer } from './MusicPlayerProvider';
-import QueuePlaylists from './QueuePlaylists';
-import WebLiveRooms from './WebLiveRooms';
+import MediaGridCard from './MediaGridCard';
 
-/** Set as the window shuts to move the page itself (OPEN IN OS, a search on the page), so its shutting leaves the address to that move. */
-let leavingForPage = false;
+/** The window starts on MEDIA's own feed whatever the page's address says: it is read from nothing. */
+const NO_PARAMS = { get: () => null };
+/** The window never writes the page's address: its searches are its own. */
+const NO_ADDRESS = () => null;
+/** How near the foot of the grid (in pixels of scroll) more cards are read by themselves. */
+const FOOT_NEAR = 240;
 
 /**
- * THE MEDIA window (R1202-12 THE DOCK step 5; `app/lib/web/media-window.ts` says what each size shows). Reads what the site
- * already holds: the music bar (`useMusicPlayer`), the floating player's store, your playlists (`QueuePlaylists`, the queue
- * window's own tab), and the MEDIA stream's repository. Nothing new is stored, and the address is never written: the page's
- * own stream (`WebStream`) is not drawn in it.
+ * THE MEDIA window (R1205-10 stage 1, SPEC-media-window.md; Luke, 2026-12-05: "can we create a new medium sized media tab
+ * that will replace it, and have all of the features of the media tab that opens in the main page ... take inspiration from
+ * other video sharing platofrms ... the thumbnails and titles can be more prominent without taking over visually"). The
+ * dock's MEDIA key opens it over whatever page is up, 760 x 620: one search box, and a grid of big 16:9 pictures, 2 to 4
+ * across by width, that loads more by itself at its foot. It replaced the small window of R1202-12 (playing now, your
+ * playlists, the newest finds).
+ *
+ * Its list is MEDIA's own: the page's search, live merge and ranked default feed, through the phone's hook (`useMediaFeed`,
+ * itself the page's hooks), with the address left alone.
  */
 export default function MediaWindow() {
   const state = useSyncExternalStore(subscribeToMediaWindow, mediaWindowState, mediaWindowServerState);
@@ -67,11 +68,8 @@ export default function MediaWindow() {
     }
     if (!wasOpen.current) return;
     wasOpen.current = false;
-    // The window shut to move the page (OPEN IN OS, a search): a replace now would land after that move and undo it.
-    if (leavingForPage) {
-      leavingForPage = false;
-      return;
-    }
+    // The window shut to move the page (OPEN IN OS, OPEN ON THE MEDIA PAGE): a replace now would land after that move and undo it.
+    if (leftForPage()) return;
     if (!mediaWindowRequested(asked)) return;
     const rest = new URLSearchParams(asked);
     rest.delete(MEDIA_WINDOW_PARAM);
@@ -84,27 +82,33 @@ export default function MediaWindow() {
   return (
     <DockWindow
       title="MEDIA"
-      id="media-window"
+      id={MEDIA_WINDOW_ID}
       onClose={closeMediaWindow}
       defaultSize={MEDIA_WINDOW.size}
       minSize={MEDIA_WINDOW.min}
       maximisable
       aboveBottomBar
-      status="What is playing, your playlists and the newest finds, more as it grows"
+      status="MEDIA's search and feed as big pictures. Rest on one to see it move; press it to play"
     >
       <MediaWindowBody />
     </DockWindow>
   );
 }
 
-/**
- * The window's inside. `width`: what to draw before the body is first measured, and `finds`: a first screen of finds already
- * read (both for a server render, `check-media-window-render`; the window itself measures and reads).
- */
-export function MediaWindowBody({ width: before = 0, finds: first }: { width?: number; finds?: WebStreamItem[] }) {
-  const router = useRouter();
+/** The window's inside. `width`: what to draw before the body is first measured (a server render, `check-media-window-render`). */
+export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
+  const feed = useMediaFeed(NO_PARAMS, { address: NO_ADDRESS });
+  const settings = useReaderSettings();
+  const canGrow = growAllowed(settings);
+  const canPreview = previewAllowed(settings);
 
   const root = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const grid = useRef<HTMLUListElement>(null);
+  /** The card the keyboard was last on, for ESC out of the search box. */
+  const lastCard = useRef<string | null>(null);
   const [width, setWidth] = useState(before);
   useLayoutEffect(() => {
     const element = root.current;
@@ -113,89 +117,104 @@ export function MediaWindowBody({ width: before = 0, finds: first }: { width?: n
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const tier: MediaTier = mediaTier(width);
-  const big = tier === 'big';
-
-  const [text, setText] = useState('');
-  // The search the big window ran in place ('' = the newest), apart from what is being typed.
+  const columns = gridColumns(width);
+  // The words the box last searched, for OPEN IN OS ('' = the feed).
   const [ran, setRan] = useState('');
-  const [finds, setFinds] = useState<Finds>(() => (first === undefined ? NO_FINDS : { ...NO_FINDS, items: first, asked: true }));
 
-  // Every read takes a ticket; only the newest one's answer lands, so a slow search can't overwrite a later one, and a
-  // late MORE for an old search can't be added onto a new one.
-  const ticket = useRef(0);
-  // The finds are read once the window is wide enough to show them, and again when the big window searches in place.
-  const read = useCallback(async (query: string, cursor: string | null) => {
-    ticket.current += 1;
-    const mine = ticket.current;
-    setFinds((now) => findsReading(now, cursor));
-    try {
-      const repository = getWebRepository();
-      const page =
-        query.length === 0
-          ? await repository.listItems({ cursor, limit: MEDIA_FINDS_PAGE })
-          : await repository.searchItems({ query, cursor, limit: MEDIA_FINDS_PAGE });
-      if (mine !== ticket.current) return;
-      setFinds((now) => findsLanded(now, cursor, page));
-    } catch {
-      if (mine !== ticket.current) return;
-      setFinds((now) => findsFailed(now, cursor));
-    }
-  }, []);
-  const wantFinds = tier !== 'small';
-  // The first screen: set only as the stream answers (the window reads "READING THE STREAM..." until then).
+  // A Short YouTube has confirmed draws nothing (use-hidden-short.ts); left out here, so every card's place in the grid
+  // (its column, the edge it grows from, the arrows) counts only the cards drawn. Re-read as YouTube answers.
+  useSyncExternalStore(subscribeShorts, shortsVersion, () => 0);
+  const rows = feed.rows.filter(({ item }) => !hiddenShortNow(item));
+  const canLoad = feed.moreKey === 'feed' || feed.moreKey === 'list';
+  const { more, busy } = feed;
+
+  // More cards load by themselves when the foot of the grid comes near; LOAD MORE stays for a browser that never says so.
   useEffect(() => {
-    if (!wantFinds || finds.asked) return;
-    ticket.current += 1;
-    const mine = ticket.current;
-    getWebRepository()
-      .listItems({ cursor: null, limit: MEDIA_FINDS_PAGE })
-      .then(
-        (page) => {
-          if (mine === ticket.current) setFinds((now) => findsLanded(now, null, page));
-        },
-        () => {
-          if (mine === ticket.current) setFinds((now) => findsFailed(now, null));
-        },
-      );
-    return () => {
-      // Shut or shrunk before it answered: a later read takes a new ticket, so this answer is dropped.
-      if (mine === ticket.current) ticket.current += 1;
-    };
-  }, [wantFinds, finds.asked]);
+    const target = foot.current;
+    const area = scroller.current;
+    if (target === null || area === null || !canLoad || busy) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) more();
+      },
+      { root: area, rootMargin: `0px 0px ${FOOT_NEAR}px 0px` },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [canLoad, busy, more, rows.length]);
 
   const onSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const typed = text.trim();
-    if (big) {
-      // Big: the stream searched in the window; OPEN IN OS takes the same words to the page's whole search.
-      setRan(typed);
-      void read(typed, null);
-      return;
-    }
-    // Small and wider: MEDIA's own search, on the page, in the site window.
-    setSiteHidden(false);
-    leavingForPage = true;
-    router.push(searchAddress(parseWebSearch(typed)));
-    closeMediaWindow();
+    const typed = feed.draft.trim();
+    setRan(typed);
+    feed.restart(typed);
+    scroller.current?.scrollTo(0, 0);
+  };
+
+  const focusCard = (id: string | null) => {
+    const keys = [...(grid.current?.querySelectorAll<HTMLElement>('[data-media-card-title-key]') ?? [])];
+    const wanted = id === null ? undefined : keys.find((key) => key.closest('[data-media-card]')?.getAttribute('data-media-card') === id);
+    (wanted ?? keys[0])?.focus();
+  };
+
+  /** `/` anywhere in the window but a field: to the search box (YouTube's key). */
+  const onWindowKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) return;
+    event.preventDefault();
+    field.current?.focus();
+    field.current?.select();
+  };
+
+  /** ESC in the search box: back to the cards (the window stays; the box says it keeps ESC, `data-keeps-escape`). */
+  const onFieldKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    focusCard(lastCard.current);
+  };
+
+  /** The arrows between cards: left and right one, up and down a row. */
+  const onGridKey = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (!(event.target instanceof HTMLElement) || event.target.closest('[data-media-card-title-key]') === null) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const keys = [...(grid.current?.querySelectorAll<HTMLElement>('[data-media-card-title-key]') ?? [])];
+    const at = keys.indexOf(event.target.closest('[data-media-card-title-key]') as HTMLElement);
+    const next = moveInGrid(at, event.key, columns, keys.length);
+    if (next === at || next < 0) return;
+    event.preventDefault();
+    keys[next]?.focus();
   };
 
   const osHref = ran.length > 0 ? searchAddress(parseWebSearch(ran)) : '/media';
-  const shown = big ? finds.items : findsWithPictures(finds.items, MEDIA_FINDS_WIDER);
+  const searching = feed.shown.kind !== 'stream' && !feed.browsing;
+  const line = feed.empty
+    ? feed.failed
+      ? (feed.refusal ?? (feed.shown.kind === 'stream' ? 'COULD NOT READ THE STREAM.' : 'COULD NOT SEARCH.'))
+      : feed.busy || feed.nextSeed !== null
+        ? feed.shown.kind === 'stream' || feed.browsing
+          ? 'READING THE STREAM...'
+          : 'SEARCHING...'
+        : feed.shown.kind === 'link'
+          ? 'NOTHING TO PLAY AT THAT LINK.'
+          : 'NOTHING FOUND. TRY OTHER WORDS.'
+    : null;
 
   return (
-    <div ref={root} className="flex h-full min-h-0 flex-col gap-2" data-media-window-tier={tier}>
+    <div ref={root} className="flex h-full min-h-0 flex-col gap-2" onKeyDown={onWindowKey} data-media-window>
       <div className="flex flex-wrap items-center gap-1">
-        <form onSubmit={onSearch} className="flex min-w-0 flex-1 gap-1" role="search" data-media-window-search>
+        <form onSubmit={onSearch} className="flex min-w-0 flex-1 gap-1" role="search" data-media-window-search data-keeps-escape>
           <input
+            ref={field}
             type="search"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={big ? 'SEARCH THE STREAM' : 'SEARCH MEDIA'}
-            aria-label={big ? 'Search the stream in this window' : 'Search MEDIA'}
+            value={feed.draft}
+            onChange={(event) => feed.setDraft(event.target.value)}
+            onKeyDown={onFieldKey}
+            placeholder="SEARCH MEDIA, OR PASTE A LINK"
+            aria-label="Search MEDIA, or paste a link, in this window"
             className={`${FIELD_TIGHT} min-w-0 flex-1`}
           />
-          <button type="submit" className={PLATE_MAIN} {...explain(big ? 'Searches the stream here, in the window.' : 'Searches MEDIA on its page, in the site window.')}>
+          <button type="submit" className={PLATE_MAIN} {...explain('Searches every MEDIA source, here in the window.', 'Key: / to the box from anywhere in the window, ESC back to the cards.')}>
             SEARCH
           </button>
         </form>
@@ -205,148 +224,74 @@ export function MediaWindowBody({ width: before = 0, finds: first }: { width?: n
             // A press that opens a new tab (Ctrl, Cmd, Shift, the middle button) leaves this page and the window as they are.
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
             setSiteHidden(false);
-            leavingForPage = true;
+            leaveForPage();
             closeMediaWindow();
           }}
           className={PLATE}
           data-media-window-open-in-os
-          {...explain('Opens the MEDIA page in the site window, and shuts this window.', 'For the whole stream: every source, the filters and the players.')}
+          {...explain('Opens the MEDIA page in the site window, with this search, and shuts this window.', 'For the whole page: filters, rooms, lists, playlists.')}
         >
           OPEN IN OS
         </Link>
       </div>
 
-      <div className={`flex min-h-0 flex-1 gap-3 ${tier === 'small' ? 'flex-col overflow-y-auto' : ''}`}>
-        <div className={`min-h-0 overflow-y-auto ${tier === 'small' ? '' : 'w-72 shrink-0'}`} data-media-window-column>
-          <Part title="PLAYING NOW">
-            <PlayingNow />
-          </Part>
-          <Part title="YOUR PLAYLISTS">
-            <div data-media-window-playlists>
-              <QueuePlaylists />
-            </div>
-          </Part>
-        </div>
-
-        {tier === 'small' ? null : (
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-media-window-finds>
-            {big ? <WebLiveRooms query={ran} /> : null}
-            <Part title={ran.length > 0 ? `FOUND: ${ran.toUpperCase()}` : 'NEWEST FINDS'}>
-              {finds.failed ? (
-                <p className="flex flex-wrap items-center gap-2 px-1 text-label">
-                  THE STREAM COULD NOT BE READ.
-                  <button type="button" onClick={() => void read(ran, finds.retry)} disabled={finds.busy} className={PLATE} data-media-window-retry {...explain('Reads the stream again.')}>
-                    TRY AGAIN
-                  </button>
-                </p>
-              ) : null}
-              {!finds.failed && (finds.busy || !finds.asked) && finds.items.length === 0 ? <p className="px-1 text-label">READING THE STREAM...</p> : null}
-              {!finds.failed && !finds.busy && finds.asked && shown.length === 0 ? <p className="px-1 text-label">NOTHING HERE YET.</p> : null}
-              <ul className={`grid gap-2 ${big ? 'grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]' : 'grid-cols-2'}`}>
-                {shown.map((item) => (
-                  <FindCard key={item.id} item={item} />
-                ))}
-              </ul>
-              {big && !finds.failed && finds.next !== null ? (
-                <button type="button" onClick={() => void read(ran, finds.next)} disabled={finds.busy} className={`${PLATE} mt-2`} data-media-window-more {...explain('Reads the next screen of the stream into the window.')}>
-                  {finds.busy ? 'READING...' : 'MORE'}
-                </button>
-              ) : null}
-            </Part>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** What is playing: the floating player's video, file or picture first (it is on screen), else the music bar's track. */
-function PlayingNow() {
-  const player = useMusicPlayer();
-  const floating = useSyncExternalStore(subscribeToFloating, floatingState, floatingState);
-  const entry = floating.entry;
-  if (entry !== null) {
-    const kind = entry.shape === 'picture' ? 'PICTURE' : entry.shape === 'audio' ? 'SOUND' : 'VIDEO';
-    return (
-      <p className="flex min-w-0 items-baseline gap-2 px-1 text-prose text-ink" data-media-window-playing="floating">
-        <span className="shrink-0 text-label">{kind}</span>
-        <span className="min-w-0 truncate font-strong">{entry.title}</span>
-      </p>
-    );
-  }
-  const track = player.track;
-  if (track === undefined)
-    return (
-      <p className="px-1 text-label" data-media-window-playing="nothing">
-        NOTHING PLAYING. PRESS PLAY ON ANY SONG OR VIDEO.
-      </p>
-    );
-  return (
-    <div className="flex min-w-0 items-center gap-2 px-1" data-media-window-playing="bar">
-      <button
-        type="button"
-        onClick={player.toggle}
-        aria-label={player.playing ? 'Pause' : 'Play'}
-        aria-pressed={player.playing}
-        className={PLATE}
-        {...explain(player.playing ? 'Pauses the music bar.' : 'Plays the music bar.')}
-      >
-        {player.playing ? 'PAUSE' : 'PLAY'}
-      </button>
-      <span className="min-w-0">
-        <span className="block truncate text-prose font-strong text-ink">{track.title}</span>
-        {track.credit.length > 0 ? <span className="block truncate text-label">{track.credit}</span> : null}
-      </span>
-    </div>
-  );
-}
-
-/** One find: its picture (hotlinked, as MEDIA shows it) or its kind's mark, its title and source; onto its own page. */
-function FindCard({ item }: { item: WebStreamItem }) {
-  const addresses = rowAddresses(item);
-  const [missing, setMissing] = useState(false);
-  const picture = addresses.thumb !== null && !missing ? addresses.thumb : null;
-  const body = (
-    <>
-      <span className="flex aspect-video w-full items-center justify-center overflow-hidden border border-ink-plate bg-paper">
-        {picture !== null ? (
-          // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform's own picture host, as MEDIA's rows are
-          <img src={picture} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setMissing(true)} className="block h-full w-full object-cover" />
-        ) : (
-          <MediaKindMark kind={mediaMarkKind(item)} size="small" />
-        )}
-      </span>
-      <span className="mt-1 block truncate text-prose text-ink">{item.title}</span>
-      <span className="block truncate text-label">{[item.creator, PLATFORM_LABELS[item.platform]].filter(Boolean).join(' · ')}</span>
-    </>
-  );
-  return (
-    <li data-media-window-find={item.id}>
-      {addresses.link !== null ? (
-        <a
-          href={addresses.link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block min-w-0 p-1 hover:bg-pointed"
-          {...explain(`Opens it on ${PLATFORM_LABELS[item.platform]}, in a new tab.`)}
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4" data-media-window-scroll>
+        {searching && !feed.empty ? (
+          <p className="pb-1 text-label text-ink" data-media-window-heading>
+            {feed.shown.kind === 'link' ? 'FROM THE LINK' : `RESULTS FOR ${ran.toUpperCase()}`}
+          </p>
+        ) : null}
+        {line !== null ? (
+          <p role="status" className="px-1 py-2 text-label text-ink" data-media-window-line>
+            {line}
+          </p>
+        ) : null}
+        <p role="status" className="sr-only">
+          {feed.announcement}
+        </p>
+        {feed.list.held.length > 0 ? (
+          <button type="button" onClick={feed.showMore} className={`${PLATE} mb-2`} data-media-window-held {...explain('Shows the results that came while you were looking.', 'New ones wait here so the grid never moves under the pointer.')}>
+            {`${feed.list.held.length} MORE RESULTS`}
+          </button>
+        ) : null}
+        <ul
+          ref={grid}
+          onKeyDown={onGridKey}
+          onFocus={(event) => {
+            const card = event.target.closest('[data-media-card]')?.getAttribute('data-media-card');
+            if (card) lastCard.current = card;
+          }}
+          aria-label={searching ? 'Results' : 'Picked for you'}
+          className={`grid gap-x-3 gap-y-4 ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
+          data-media-grid
+          data-media-grid-columns={columns}
         >
-          {body}
-        </a>
-      ) : (
-        <span className="block min-w-0 p-1">{body}</span>
-      )}
-    </li>
+          {rows.map(({ item, why }, index) => (
+            <MediaGridCard key={item.id} item={item} index={index} columns={columns} extraHosts={feed.extraHosts} found={feed.liveIds.has(item.id)} why={why} canGrow={canGrow} canPreview={canPreview} />
+          ))}
+        </ul>
+        <div ref={foot} aria-hidden="true" className="h-px" data-media-window-foot />
+        {feed.failed && !feed.empty ? (
+          <p role="alert" className="px-1 pt-2 text-label text-ink">
+            {feed.refusal ?? 'THE NEXT CARDS COULD NOT BE READ.'}
+          </p>
+        ) : null}
+        {feed.moreKey !== null ? (
+          <div className="flex justify-center pt-3">
+            <button
+              type="button"
+              onClick={feed.more}
+              disabled={feed.busy && feed.moreKey === 'list'}
+              className={PLATE}
+              data-media-window-more={feed.moreKey}
+              {...explain(feed.moreKey === 'retry' ? 'Asks the sources again.' : 'Shows the next cards below these.', 'They also come by themselves as you near the foot.')}
+            >
+              {feed.busy && feed.moreKey === 'list' ? 'LOADING...' : feed.moreKey === 'retry' ? 'TRY AGAIN' : 'LOAD MORE'}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
-/** A part of the window: its name between two rules, as the FORUM window's and the DESK's are. */
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mb-3 last:mb-0" data-media-window-part={title}>
-      <div className="title-line text-ink">
-        <span>{title}</span>
-      </div>
-      <div className="mt-1">{children}</div>
-    </section>
-  );
-}

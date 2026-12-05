@@ -65,7 +65,8 @@ test('a kept search (M14) asks nothing, and starts as it was left', () => {
 
 test("a new search tells the screen, after its sources are asked, and writes the screen's address", () => {
   assert.match(hook, /for \(const source of sources\) ask\(asked, source, next, null, false\);\s*extras\.current\.onStart\?\.\(asked, next, isCurrent\);/, 'onStart is not called after the asks');
-  assert.match(hook, /extras\.current\.address\?\.\(address\) \?\? address/, "the screen's address is not used");
+  // The screen's address, or none when it says null (the MEDIA window, R1205-10, keeps its searches out of the address).
+  assert.match(hook, /const written = extras\.current\.address \? extras\.current\.address\(address\) : address;\s*if \(written !== null\) window\.history\.replaceState\(window\.history\.state, '', written\);/, "the screen's address is not used");
 });
 
 for (const screen of [DESKTOP, PHONE]) {
@@ -88,7 +89,8 @@ test('the desktop hands the hook its M14 kept search and what it clears beside a
 });
 
 test('the phone writes its searches under /m', () => {
-  assert.match(read(PHONE), /address: phoneMediaAddress,/, "the phone's address is not /m/media");
+  // The phone's own /m address unless a caller gives its own (the MEDIA window, R1205-10, gives one that writes none).
+  assert.match(read(PHONE), /address: options\.address \?\? phoneMediaAddress,/, "the phone's address is not /m/media");
 });
 
 console.log(failures === 0 ? 'check-search-state-shared: all passed' : `check-search-state-shared: ${failures} failed`);

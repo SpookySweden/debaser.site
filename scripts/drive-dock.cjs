@@ -25,10 +25,10 @@
  *      onto the board, no reader; wider: NEW POST and the chosen post read beside the list; filled: the boards and sorts
  *      too, ACTIVITY lists activity; no page id twice with a post open in it over the board; OPEN IN OS goes to the post on
  *      the board and shuts it; `?forum=1` opens it and closing spends the address; FORUM again shuts it. `--forum-only`.
- *  13. THE MEDIA WINDOW (step 5): MEDIA opens a window over the page you are on (lit), small: PLAYING NOW and YOUR PLAYLISTS,
- *      no finds; wider: the newest finds with pictures beside them (six at most); filled: a screen of finds, a search run in
- *      the window; OPEN IN OS goes to /media and shuts it; `?mediawin=1` opens it and closing spends only that; no page id
- *      twice over the MEDIA page. `--media-only`.
+ *  13. THE MEDIA WINDOW (step 5, the medium window since R1205-10): MEDIA opens it over the page you are on (lit), with cards;
+ *      filled, its foot above the bar; a search run in the window; OPEN IN OS goes to /media and shuts it; `?mediawin=1` opens
+ *      it and closing spends only that; no page id twice over the MEDIA page. `--media-only`. The grid itself, the grow, the
+ *      preview and the keys: scripts/drive-media-window.cjs.
  *  14. THE ACCOUNT WINDOW (step 6): ACCOUNT opens a window over the page you are on (lit). A guest, at every size: the LOG IN
  *      card alone. Signed in, small: your card, NOTIFICATIONS, SIGN OUT; wider: the constitution and theme switches and RESET
  *      LAYOUT; filled: the page's parts, its foot above the bar. At no size, signed in or not, a password field, the Google
@@ -898,18 +898,15 @@ async function forumWindow(browser) {
 /** The MEDIA window as it stands: its box, its size's name, what its parts hold. */
 const mediaWindowNow = (page) =>
   page.evaluate(() => {
-    const frame = document.querySelector('[data-dock-window="media-window"]');
+    const frame = document.querySelector('[data-dock-window="media-medium"]');
     if (frame === null) return null;
     const box = frame.getBoundingClientRect();
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id).filter((id) => id !== '');
     return {
       left: Math.round(box.left),
       w: Math.round(box.width),
-      tier: frame.querySelector('[data-media-window-tier]')?.getAttribute('data-media-window-tier') ?? null,
-      parts: [...frame.querySelectorAll('[data-media-window-part]')].map((part) => part.getAttribute('data-media-window-part')),
-      playing: frame.querySelector('[data-media-window-playing]')?.getAttribute('data-media-window-playing') ?? null,
-      finds: frame.querySelectorAll('[data-media-window-find]').length,
-      findsPart: frame.querySelector('[data-media-window-finds]') !== null,
+      cards: frame.querySelectorAll('[data-media-card]').length,
+      heading: frame.querySelector('[data-media-window-heading]')?.textContent ?? '',
       twice: ids.filter((id, at) => ids.indexOf(id) !== at),
       path: location.pathname,
       search: location.search,
@@ -946,34 +943,19 @@ async function mediaWindow(browser) {
   let dock = await dockNow(page);
   check(!dock.lit.includes('media'), 'MEDIA unlit on the board (its window is shut)', dock.lit.join(' '));
   await openIt();
-  let now = await waitForMedia(page, (n) => n !== null && n.tier !== null, 'MEDIA opens its window');
+  let now = await waitForMedia(page, (n) => n !== null && n.cards > 0, 'MEDIA opens its window, with cards');
   dock = await dockNow(page);
   check(now !== null && now.path === '/forum' && dock.lit.includes('media'), 'over the page you were on, MEDIA lit', `${now?.path}; lit ${dock.lit.join(' ')}`);
-  check(
-    now !== null && now.tier === 'small' && now.parts.includes('PLAYING NOW') && now.parts.includes('YOUR PLAYLISTS') && !now.findsPart && now.playing !== null,
-    'small: what is playing and your playlists, no finds',
-    JSON.stringify(now),
-  );
 
-  // Wider: pulled out by its left edge (the right one meets the screen's edge).
-  const frame = await page.$eval('[data-dock-window="media-window"]', (node) => {
-    const box = node.getBoundingClientRect();
-    return { left: box.left, top: box.top, h: box.height };
-  });
-  await pressDrag(page, { x: frame.left + 1, y: frame.top + frame.h / 2 }, { x: -260, y: 0 });
-  now = await waitForMedia(page, (n) => n !== null && n.tier === 'wider' && n.finds > 0, 'wider: the newest finds come in');
-  check(now !== null && now.tier === 'wider' && now.finds > 0 && now.finds <= 6, 'wider: the newest finds with pictures, six at most', JSON.stringify(now));
-
-  // Filled: a screen of finds, and a search run in the window.
-  await page.click('[data-dock-window="media-window"] [data-window-maximise]');
-  now = await waitForMedia(page, (n) => n !== null && n.tier === 'big' && n.finds > 6, 'filled: a screen of finds');
-  check(now !== null && now.tier === 'big' && now.finds > 6, 'filled: more finds than the wider strip', JSON.stringify(now));
-  const mediaFoot = await footAboveBar(page, 'media-window');
+  // Filled: its foot above the bar, and a search run in the window.
+  await page.click('[data-dock-window="media-medium"] [data-window-maximise]');
+  await sleep(400);
+  const mediaFoot = await footAboveBar(page, 'media-medium');
   check(mediaFoot?.ok === true, 'filled: its foot stays above the music bar', JSON.stringify(mediaFoot));
-  await page.fill('[data-dock-window="media-window"] [data-media-window-search] input', 'podcast');
-  await page.click('[data-dock-window="media-window"] [data-media-window-search] button[type="submit"]');
-  now = await waitForMedia(page, (n) => n !== null && n.parts.some((part) => part.startsWith('FOUND: PODCAST')), 'filled: the search runs in the window');
-  check(now !== null && now.path === '/forum' && now.finds > 0, 'filled: found in the window, the page left where it was', JSON.stringify(now));
+  await page.fill('[data-dock-window="media-medium"] [data-media-window-search] input', 'podcast');
+  await page.click('[data-dock-window="media-medium"] [data-media-window-search] button[type="submit"]');
+  now = await waitForMedia(page, (n) => n !== null && n.heading.includes('PODCAST') && n.cards > 0, 'filled: the search runs in the window');
+  check(now !== null && now.path === '/forum' && now.cards > 0, 'filled: found in the window, the page left where it was', JSON.stringify(now));
   check(now !== null && now.twice.length === 0, 'no page id twice with it open', JSON.stringify(now?.twice ?? null));
 
   // Ctrl-pressed, OPEN IN OS opens a new tab: this page and the window stay as they are (step 5 review point 4).
@@ -999,7 +981,7 @@ async function mediaWindow(browser) {
 
   // Over the MEDIA page itself: no page id twice.
   await openIt();
-  now = await waitForMedia(page, (n) => n !== null && n.tier !== null, 'opened over the MEDIA page');
+  now = await waitForMedia(page, (n) => n !== null && n.cards > 0, 'opened over the MEDIA page');
   check(now !== null && now.twice.length === 0, 'over the MEDIA page: no page id twice', JSON.stringify(now?.twice ?? null));
 
   // OPEN IN OS on the MEDIA page itself (the coordinator, step 5): the key names the page already up; the window shuts and
@@ -1019,7 +1001,7 @@ async function mediaWindow(browser) {
   };
   await mediaStays('OPEN IN OS on the MEDIA page itself: the window shuts, the page stays, in the site window');
   await page.goto(`${BASE}/media?mediawin=1`, { waitUntil: 'load', timeout: 120000 });
-  now = await waitForMedia(page, (n) => n !== null && n.tier !== null, '/media?mediawin=1 opens it');
+  now = await waitForMedia(page, (n) => n !== null, '/media?mediawin=1 opens it');
   await mediaStays('OPEN IN OS after /media?mediawin=1 opened it: the page, ?mediawin=1 gone, the window stays shut');
 
   // The address opens it; shutting it spends only its own part.

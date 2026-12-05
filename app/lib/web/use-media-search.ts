@@ -52,8 +52,11 @@ export type MediaSearchOptions = {
    * (the desktop's DID YOU MEAN) drop with the search's.
    */
   onStart?: (asked: number, next: Shown, isCurrent: (asked: number) => boolean) => void;
-  /** The address a search is written to: the desktop's (`/media?q=...`) as it stands, or the phone's under /m. */
-  address?: (desktopAddress: string) => string;
+  /**
+   * The address a search is written to: the desktop's (`/media?q=...`) as it stands, or the phone's under /m; null writes
+   * none (the MEDIA window, R1205-10, whose searches are its own).
+   */
+  address?: (desktopAddress: string) => string | null;
 };
 
 /** MEDIA's search and live merge for one screen. */
@@ -200,7 +203,8 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
       extras.current.onStart?.(asked, next, isCurrent);
       if (box !== null) {
         const address = next.kind === 'link' ? searchAddress({ text: next.link, source: 'all', type: 'all' }) : searchAddress(parseWebSearch(box));
-        window.history.replaceState(window.history.state, '', extras.current.address?.(address) ?? address);
+        const written = extras.current.address ? extras.current.address(address) : address;
+        if (written !== null) window.history.replaceState(window.history.state, '', written);
       }
     },
     [ask, isCurrent],

@@ -113,6 +113,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
       'Until November 2026 Vercel hosted the website and Supabase’s cloud stored its data. Both are still kept, unused, as a way back, so what the site held at the time of the move is still there too.',
       'Google provides Google sign-in and YouTube reading.',
       'Videos, music and pictures from other platforms (such as YouTube, the Internet Archive or Bandcamp) are shown with those platforms’ own players and pictures, so those platforms may see that your browser loaded them, under their own privacy policies.',
+      'In the MEDIA window, resting the pointer on a video for a moment plays a short muted preview in that platform’s own player, so the platform sees that load too.',
     ],
   },
   {

@@ -1,17 +1,14 @@
 import { createWindowSlot } from '../ui/window-slot';
-import type { WebStreamItem } from './dedupe';
 
 /**
- * THE MEDIA window (R1202-12 THE DOCK step 5, SPEC-dock.md; Luke, 2026-12-02: "add a few more like media, forum, account,
- * etc and have them each open uniquely curated windows suiting to their purpose and contents, os remaining as the old
- * way"). The dock's MEDIA key opens it over whatever page is up, and it shows more as it grows:
- *   small  - what is playing now, your playlists, and a search line that searches MEDIA in OS;
- *   wider  - adds the newest finds, with their pictures;
- *   big    - nearly the whole MEDIA stream: the search runs in the window, more finds a screen at a time, the live rooms.
- * It is built from MEDIA's parts, never the page's own stream (WebStream writes the address, keeps one copy of its place
- * in a module and listens to the whole document, so a second one would fight the page). Its open-or-shut lives here,
- * apart from every page (the FORUM window's way, `../forum/forum-window.ts`). `?mediawin=1` on any page opens it (`?media=`
- * is already the stream room's word, `../watch/watch-window.ts`).
+ * THE MEDIA window (R1205-10, SPEC-media-window.md; Luke, 2026-12-05: "opening the small media tab, is currently a bit useless
+ * and distracting, can we create a new medium sized media tab that will replace it, and have all of the features of the media
+ * tab that opens in the main page ... lets go one stage at a time"). The dock's MEDIA key opens it over whatever page is up:
+ * a 760 x 620 window with MEDIA's search and a grid of big pictures, 2 to 4 across by its width (stage 1, the browsing grid).
+ * It replaced the small window of R1202-12 THE DOCK (playing now, your playlists, the newest finds, in three sizes).
+ *
+ * Its open-or-shut lives here, apart from every page (the FORUM window's way, `../forum/forum-window.ts`). `?mediawin=1` on
+ * any page opens it (`?media=` is already the stream room's word, `../watch/watch-window.ts`).
  */
 
 export type MediaWindowState = { open: boolean };
@@ -55,64 +52,55 @@ export function mediaWindowRequested(search: string): boolean {
   return new URLSearchParams(search).get(MEDIA_WINDOW_PARAM) !== null;
 }
 
-/** The window's box: small on its first opening, a column beside the page; it grows by hand or by FILL. */
-export const MEDIA_WINDOW = { size: { w: 400, h: 560 }, min: { w: 320, h: 300 } } as const;
-
-/** The window's three sizes, read off the width its body has (the FORUM window's breaks, so the two grow alike). */
-export type MediaTier = 'small' | 'wider' | 'big';
-export const MEDIA_TIER_WIDER = 560;
-export const MEDIA_TIER_BIG = 900;
-
-export function mediaTier(width: number): MediaTier {
-  if (width >= MEDIA_TIER_BIG) return 'big';
-  if (width >= MEDIA_TIER_WIDER) return 'wider';
-  return 'small';
-}
-
-/** How many finds a screen holds: a strip of pictures at the wider size, a page of them when big (MEDIA's own 12). */
-export const MEDIA_FINDS_WIDER = 6;
-export const MEDIA_FINDS_PAGE = 12;
-
 /**
- * The finds the window has read, a screen at a time. `retry`: where the read that failed started (null: the first screen), so
- * TRY AGAIN reads that screen again and keeps what is shown.
+ * The window's layout id: new with the medium window, so a size saved for the small one (400 x 560) is not given back to it
+ * (`../ui/window-layout.ts` keeps each window's place by this id).
  */
-export type Finds<T extends { id: string } = WebStreamItem> = { items: T[]; next: string | null; busy: boolean; failed: boolean; asked: boolean; retry: string | null };
-export const NO_FINDS: Finds<never> = { items: [], next: null, busy: false, failed: false, asked: false, retry: null };
+export const MEDIA_WINDOW_ID = 'media-medium';
 
-/**
- * A read starting at `cursor`. A new search (or the first screen) starts empty, so a search that fails never leaves the last
- * one's finds and its next screen under its own heading; MORE (a cursor) keeps the screens already read.
- */
-export function findsReading<T extends { id: string }>(now: Finds<T>, cursor: string | null): Finds<T> {
-  if (cursor === null) return { items: [], next: null, busy: true, failed: false, asked: true, retry: null };
-  return { ...now, busy: true, failed: false, asked: true, retry: null };
-}
+/** The window's box: medium on its first opening (SPEC: 760 x 620, three cards across); it fills the screen with maximise. */
+export const MEDIA_WINDOW = { size: { w: 760, h: 620 }, min: { w: 360, h: 360 } } as const;
 
-/** The answer to a read from `cursor`: a first screen replaces, a further one is added, and a find already shown is not added twice. */
-export function findsLanded<T extends { id: string }>(now: Finds<T>, cursor: string | null, page: { items: T[]; nextCursor: string | null }): Finds<T> {
-  const had = new Set(cursor === null ? [] : now.items.map((item) => item.id));
-  const added = page.items.filter((item) => !had.has(item.id));
-  return { items: cursor === null ? page.items : [...now.items, ...added], next: page.nextCursor, busy: false, failed: false, asked: true, retry: null };
-}
+/** Under this width the grid is two across; up to `MEDIA_GRID_FOUR` three; past it four (a filled 1366 screen). */
+export const MEDIA_GRID_THREE = 560;
+export const MEDIA_GRID_FOUR = 900;
 
-/** A read from `cursor` that failed: what was shown stays, and TRY AGAIN reads from the same place. */
-export function findsFailed<T extends { id: string }>(now: Finds<T>, cursor: string | null): Finds<T> {
-  return { ...now, busy: false, failed: true, asked: true, retry: cursor };
+/** How many cards across, from the width the window's body has. Before it is measured (0): three, its first size. */
+export function gridColumns(width: number): 2 | 3 | 4 {
+  if (width <= 0) return 3;
+  if (width < MEDIA_GRID_THREE) return 2;
+  if (width <= MEDIA_GRID_FOUR) return 3;
+  return 4;
 }
 
 /**
- * The finds the window shows: only rows with a picture (the wider size is "the newest finds with pictures"), in the
- * stream's own order, each once. Rows without one wait for the page.
+ * Where an arrow key goes from card `index` in a grid `columns` across holding `count` cards: left and right one card (not
+ * past either end), up and down a row (staying put where there is no row). The same index back means nowhere to go.
  */
-export function findsWithPictures(items: readonly WebStreamItem[], cap: number): WebStreamItem[] {
-  const seen = new Set<string>();
-  const out: WebStreamItem[] = [];
-  for (const item of items) {
-    if (out.length >= cap) break;
-    if (seen.has(item.id) || typeof item.thumbnailUrl !== 'string' || item.thumbnailUrl.length === 0) continue;
-    seen.add(item.id);
-    out.push(item);
-  }
-  return out;
+export function moveInGrid(index: number, key: string, columns: number, count: number): number {
+  if (count <= 0 || index < 0 || index >= count || columns < 1) return index;
+  if (key === 'ArrowRight') return Math.min(index + 1, count - 1);
+  if (key === 'ArrowLeft') return Math.max(index - 1, 0);
+  if (key === 'ArrowDown') return index + columns < count ? index + columns : index;
+  if (key === 'ArrowUp') return index - columns >= 0 ? index - columns : index;
+  return index;
+}
+
+/** The id of a card's title key, which the keyboard moves between. */
+export function mediaCardTitleId(itemId: string): string {
+  return `media-card-${itemId.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+/** Set as the window shuts to move the page itself (OPEN IN OS, OPEN ON THE MEDIA PAGE), so its shutting leaves the address to that move. */
+let leaving = false;
+
+export function leaveForPage(): void {
+  leaving = true;
+}
+
+/** Whether the window shut to move the page; asking spends it. */
+export function leftForPage(): boolean {
+  const was = leaving;
+  leaving = false;
+  return was;
 }

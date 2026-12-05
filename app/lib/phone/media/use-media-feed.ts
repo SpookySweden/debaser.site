@@ -41,7 +41,7 @@ export type MediaEntry = { kind: 'feed'; row: MediaRow } | { kind: 'browsed'; ca
  * Left out on the phone in step 4a, said in docs/phone.md: M14's page restore (media-keep), the catalogue finds and the
  * site's own files in a search, DID YOU MEAN and the related topics, STREAM ART, RECOMMENDED and DISCOVER lists, view modes.
  */
-export function useMediaFeed(params: { get(name: string): string | null; getAll?(name: string): string[] }) {
+export function useMediaFeed(params: { get(name: string): string | null; getAll?(name: string): string[] }, options: { address?: (desktopAddress: string) => string | null } = {}) {
   // WebStream.tsx 614-640: the reader's taste, held still for the visit.
   const [savedTaste] = useState(readTaste);
   const youtube = useYourYouTube();
@@ -49,7 +49,8 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   // The search and its live merge: the desktop's own hook (use-media-search.ts, R1204-10), its addresses under /m.
   const { draft, setDraft, shown, list, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, extraHosts, busy, restart, browseWith, loadMore, showMore } = useMediaSearch(params, {
     subscribed,
-    address: phoneMediaAddress,
+    // The phone's own addresses under /m; the MEDIA window (R1205-10) writes none.
+    address: options.address ?? phoneMediaAddress,
   });
   const history = useHistoryRows();
   const [historyNow] = useState(() => Date.now());

@@ -1,0 +1,556 @@
+/*
+ * THE MEDIA WINDOW, stage 1: the browsing grid (R1205-10, SPEC-media-window.md; Luke, 2026-12-05: "can we create a new medium
+ * sized media tab that will replace it ... the thumbnails and titles can be more prominent without taking over visually, when
+ * hovering a video it can follow the design themes of the site and expand a bit and even autoplay", and his answers "All, no
+ * switch", "Whole card, YouTube-style", "Load by themselves").
+ *
+ * On a local mock server (every data source mock), in a real browser:
+ *   1. the dock's MEDIA key opens the window at 760 x 620 over the page you were on;
+ *   2. a grid of cards, each a 16:9 picture and a title; 3 across at that size, 2 when narrowed, 4 filled on a 1366 screen;
+ *   3. a 0.6 s rest grows the whole card (its transform read, nothing at 0.3 s) over its neighbours, and starts ONE muted
+ *      preview (the frame's address carries the platform's mute); moving to another card moves both; leaving removes them;
+ *   4. UP NEXT and DOWNLOAD on the picture read 0.6 at rest and 1 pointed at; UP NEXT raises the bar's queue count by one;
+ *      DOWNLOAD is there signed in, and signed out it asks you to log in (the ACCOUNT window);
+ *   5. the one menu key lists DETAILS, OPEN ON THE MEDIA PAGE, OPEN AT THE SOURCE, COPY LINK; Esc shuts it;
+ *   6. a press on a card's picture plays it in your room (a video goes on in your room's window: the site's rule since 2026-11-16);
+ *   7. the keyboard: `/` to the search box, Esc out of it, arrows between cards, Enter plays, N is UP NEXT, M the menu;
+ *   8. more cards load by themselves at the foot, LOAD MORE kept as the fallback;
+ *   9. under reduced motion: no grow, no preview;
+ *  10. 390 wide: nothing scrolls sideways; and no page errors anywhere.
+ * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
+ * never depends on them: what is checked is the address the window asks for.
+ *
+ *   node Temp/run-media-window-drive.cjs scripts/drive-media-window.cjs   (through heavy-step)
+ * The mock stream is one page of about 22 rows: without smaller pages (NEXT_PUBLIC_WEB_MOCK_PAGE=12 on the mock server, which
+ * that wrapper of Temp/run-mock-drive.cjs sets) there is no more to load, and step 8 fails.
+ *   node scripts/drive-media-window.cjs --base http://localhost:3362 [--shots <folder>] [--only 3,4]
+ */
+const { chromium } = require('playwright-core');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { findChrome } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+// The mock server's port, said as a number so heavy-step's lane can send this drive to the gaming PC.
+const PORT = 3362;
+const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : `http://localhost:${PORT}`;
+const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
+const ONLY = args.includes('--only') ? new Set(args[args.indexOf('--only') + 1].split(',').map(Number)) : null;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const WIN = '[data-dock-window="media-medium"]';
+
+let passed = 0;
+let failed = 0;
+const check = (ok, what, detail = '') => {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` :: ${detail}` : ''}`);
+};
+
+/** A visitor past the first-visit windows. */
+function seed() {
+  if (window.localStorage.getItem('mw-seeded') !== null) return;
+  window.localStorage.setItem('mw-seeded', '1');
+  window.localStorage.setItem('debaser.lost-account.never.v1', '1');
+  window.localStorage.setItem('debaser.tour.v2', 'skipped');
+}
+
+function signedIn() {
+  const at = new Date().toISOString();
+  localStorage.setItem(
+    'debaser.auth.mock.v1',
+    JSON.stringify({ users: [{ id: 'drive-mw-a', email: 'drive-mw-a@debaser.site', displayName: 'DRIVE MW', createdAt: at, salt: '', secretHash: '', hidden: false }], bannedIds: [], sessionUserId: 'drive-mw-a' }),
+  );
+}
+
+const PLAYER_HOSTS = /^https:\/\/(www\.youtube-nocookie\.com|www\.youtube\.com|player\.vimeo\.com|player\.twitch\.tv|tilvids\.com|[^/]*peertube[^/]*|archive\.org\/(embed|download))\//;
+const pageErrors = [];
+const framesAsked = [];
+const loadFails = [];
+const consoleErrors = [];
+let stepNow = 0;
+/** The first context's page, which steps 1-7 share. */
+let pageNow = null;
+
+async function newContext(browser, options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, ...options });
+  await context.addInitScript(seed);
+  if (options.signedIn) await context.addInitScript(signedIn);
+  await context.route(PLAYER_HOSTS, (route) => {
+    // Only a frame's page is answered with the blank page; a script from those hosts (YouTube's iframe_api) is refused, as a
+    // browser that can't reach YouTube would see it (the site's player has its fallback for that), never fed HTML.
+    if (route.request().resourceType() !== 'document') return route.abort();
+    framesAsked.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>player</title><body style="background:#123"></body>' });
+  });
+  return context;
+}
+
+async function newPage(context) {
+  const page = await context.newPage();
+  page.on('pageerror', (error) => pageErrors.push(`step ${stepNow} ${page.url()} :: ${error.message.split('\n')[0]} @ ${(error.stack ?? '').split('\n').slice(1, 3).join(' ').trim()}`));
+  page.on('response', (response) => {
+    const type = response.request().resourceType();
+    if (response.status() >= 400) loadFails.push(`step ${stepNow} ${response.status()} ${type} ${response.url().slice(0, 160)}`);
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !/^Failed to load resource/.test(message.text())) consoleErrors.push(`step ${stepNow} ${message.text().split('\n').slice(0, 3).join(' ').slice(0, 400)}`);
+  });
+  return page;
+}
+
+/** Shuts the PRIVACY first look a signed-in account's first visit shows (other drives' way). */
+async function shutFirstLook(page) {
+  const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  for (let i = 0; i < 12 && (await privacy.count()) === 0; i += 1) await sleep(250);
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+}
+
+/** The window as it stands: its box, its grid, its cards. */
+const windowNow = (page) =>
+  page.evaluate((WIN) => {
+    const frame = document.querySelector(WIN);
+    if (frame === null) return null;
+    const box = frame.getBoundingClientRect();
+    const cards = [...frame.querySelectorAll('[data-media-card]')];
+    const lefts = new Set();
+    const firstTop = cards.length > 0 ? Math.round(cards[0].getBoundingClientRect().top) : null;
+    for (const card of cards) {
+      const b = card.getBoundingClientRect();
+      if (Math.abs(Math.round(b.top) - firstTop) <= 2) lefts.add(Math.round(b.left));
+    }
+    return {
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+      cards: cards.length,
+      withPicture: cards.filter((card) => card.querySelector('img') !== null).length,
+      withTitle: cards.filter((card) => (card.querySelector('[data-media-card-title]')?.textContent ?? '').trim().length > 0).length,
+      across: lefts.size,
+      columns: frame.querySelector('[data-media-grid]')?.getAttribute('data-media-grid-columns') ?? null,
+      search: frame.querySelector('[data-media-window-search] input')?.getAttribute('placeholder') ?? null,
+      more: frame.querySelector('[data-media-window-more]') !== null,
+      scroller: (() => {
+        const area = frame.querySelector('[data-media-window-scroll]');
+        return area === null ? null : { client: area.clientHeight, height: area.scrollHeight };
+      })(),
+      grown: [...frame.querySelectorAll('[data-media-card-body][data-grown="true"]')].map((body) => body.closest('[data-media-card]').getAttribute('data-media-card')),
+      previews: [...document.querySelectorAll('[data-hover-preview]')].map((node) => ({ tag: node.tagName, src: node.getAttribute('src') ?? '', muted: node.tagName === 'VIDEO' ? node.muted : null, card: node.closest('[data-media-card]')?.getAttribute('data-media-card') ?? null })),
+      path: location.pathname,
+    };
+  }, WIN);
+
+async function waitWindow(page, test, what, tries = 80) {
+  let now = null;
+  for (let i = 0; i < tries; i += 1) {
+    now = await windowNow(page);
+    if (test(now)) return now;
+    await sleep(250);
+  }
+  check(false, what, JSON.stringify(now)?.slice(0, 400));
+  return now;
+}
+
+async function openFromDock(page) {
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await page.waitForSelector('[data-dock-key][aria-label^="MEDIA"]', { timeout: 90000 });
+  for (let attempt = 0; attempt < 6 && (await windowNow(page)) === null; attempt += 1) {
+    await page.click('[data-dock-key][aria-label^="MEDIA"]');
+    for (let i = 0; i < 12 && (await windowNow(page)) === null; i += 1) await sleep(250);
+  }
+  return waitWindow(page, (n) => n !== null && n.cards >= 6, 'the window opens with cards in it');
+}
+
+/** A card's centre, its body's transform and box, by the card's id. */
+const cardNow = (page, id) =>
+  page.evaluate(
+    ({ WIN, id }) => {
+      const card = document.querySelector(`${WIN} [data-media-card="${CSS.escape(id)}"]`);
+      if (card === null) return null;
+      card.scrollIntoView({ block: 'nearest' });
+      const body = card.querySelector('[data-media-card-body]');
+      const b = body.getBoundingClientRect();
+      const slot = card.getBoundingClientRect();
+      const title = card.querySelector('[data-media-card-title]').getBoundingClientRect();
+      return {
+        x: slot.left + slot.width / 2,
+        y: slot.top + slot.height / 3,
+        slot: { left: slot.left, top: slot.top, w: slot.width, h: slot.height },
+        body: { left: b.left, top: b.top, w: b.width, h: b.height },
+        title: { left: title.left, top: title.top, w: title.width },
+        transform: getComputedStyle(body).transform,
+        z: getComputedStyle(body).zIndex,
+        grown: body.getAttribute('data-grown'),
+      };
+    },
+    { WIN, id },
+  );
+
+/** The ids of the window's cards by platform, in order. */
+const cardIds = (page, platform) =>
+  page.$$eval(`${WIN} [data-media-card]${platform ? `[data-media-card-platform="${platform}"]` : ''}`, (cards) => cards.map((card) => card.getAttribute('data-media-card')));
+
+const scaleOf = (transform) => {
+  if (!transform || transform === 'none') return 1;
+  const m = /matrix\(([^,]+),/.exec(transform);
+  return m ? Number(m[1]) : 1;
+};
+
+/**
+ * A search in the window's own box. The mock feed's first screen holds no YouTube row (drive-player-tv says the same), so the
+ * steps that rest on a video search for the mock rows over real videos: YouTube, PeerTube, the Archive, Openverse, a podcast.
+ */
+const WORDS = 'fake title over a real';
+async function searchFor(page, words = WORDS) {
+  await page.fill(`${WIN} [data-media-window-search] input`, words);
+  await page.press(`${WIN} [data-media-window-search] input`, 'Enter');
+  for (let i = 0; i < 120; i += 1) {
+    const heading = await page.$eval(`${WIN} [data-media-window-heading]`, (node) => node.textContent ?? '').catch(() => '');
+    if (heading.toUpperCase().includes(words.toUpperCase()) && (await cardIds(page, 'youtube')).length > 0) break;
+    await sleep(250);
+  }
+  // Settled: the same cards for a second and a half (later answers re-order the grid under the pointer).
+  let seen = '';
+  for (let i = 0, still = 0; i < 80 && still < 6; i += 1) {
+    const now = (await cardIds(page)).join(' ');
+    still = now === seen ? still + 1 : 0;
+    seen = now;
+    await sleep(250);
+  }
+  return (await cardIds(page, 'youtube')).length > 0;
+}
+
+/** The pointer off every card (top-left of the screen, over no window). */
+const pointerAway = (page) => page.mouse.move(2, 450);
+
+/** Whether your room's window (the stream window) opens with `title` in it, within ten seconds. */
+async function roomShows(page, title) {
+  let text = '';
+  for (let i = 0; i < 40; i += 1) {
+    text = await page.evaluate(() => document.querySelector('[data-dock-window="stream"]')?.textContent ?? '');
+    if (text.toUpperCase().includes(title.toUpperCase())) return { shows: true };
+    await sleep(250);
+  }
+  return { shows: false, room: text.replace(/\s+/g, ' ').slice(0, 200) };
+}
+
+/** Everything waiting in the mock's rooms (`debaser.watch.v1`): not yet played, still queued. */
+const waitingInRooms = (page) =>
+  page.evaluate(() => (JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{}').queue ?? []).filter((entry) => entry.inQueue && entry.playedAt === null).length);
+
+const barQueue = (page) => page.evaluate(() => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue') ?? NaN));
+
+const step = async (n, name, run) => {
+  if (ONLY !== null && !ONLY.has(n)) return;
+  console.log(`${n}. ${name}`);
+  stepNow = n;
+  // Steps 3-7 rest on videos: when run alone they search for them first.
+  if (n >= 4 && n <= 7 && pageNow !== null && (await cardIds(pageNow, 'youtube')).length === 0) await searchFor(pageNow);
+  try {
+    await run();
+  } catch (error) {
+    check(false, `${name}: ran to its end`, error.message.split('\n')[0]);
+  }
+};
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--autoplay-policy=no-user-gesture-required'] });
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  const context = await newContext(browser);
+  const page = await newPage(context);
+  pageNow = page;
+  context.on('page', (opened) => console.log(`  (a new tab opened at step ${stepNow}: ${opened.url()})`));
+  let opened = null;
+  // Step 1 always runs with --only: the window has to be open for the rest.
+  if (ONLY !== null) ONLY.add(1);
+
+  await step(1, 'the dock\'s MEDIA key opens the medium window', async () => {
+    opened = await openFromDock(page);
+    check(opened !== null && Math.abs(opened.w - 760) <= 2 && Math.abs(opened.h - 620) <= 2, 'it opens at 760 x 620', JSON.stringify(opened && { w: opened.w, h: opened.h }));
+    check(opened !== null && opened.path === '/forum', 'over the page you were on', opened?.path);
+    check(opened !== null && opened.search === 'SEARCH MEDIA, OR PASTE A LINK', 'one search box: SEARCH MEDIA, OR PASTE A LINK', opened?.search);
+  });
+
+  await step(2, 'a grid of big pictures: 3 across, 2 narrowed, 4 filled', async () => {
+    const now = await windowNow(page);
+    check(now !== null && now.cards >= 6 && now.withTitle === now.cards, 'cards, each with a title', JSON.stringify(now && { cards: now.cards, titles: now.withTitle }));
+    check(now !== null && now.withPicture >= 3, 'cards with their pictures', String(now?.withPicture));
+    check(now !== null && now.across === 3 && now.columns === '3', '3 across at 760 wide', JSON.stringify(now && { across: now.across, columns: now.columns }));
+    check(now !== null && now.scroller !== null && now.scroller.client < 620 && now.scroller.height > now.scroller.client, 'the grid scrolls in its own area, under the search box', JSON.stringify(now?.scroller));
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'media-window-1-grid.png') });
+    await page.click(`${WIN} [data-window-maximise]`);
+    const filled = await waitWindow(page, (n) => n !== null && n.across === 4, 'filled at 1366: 4 across');
+    check(filled !== null && filled.across === 4, '4 across filled on a 1366 screen', JSON.stringify(filled && { w: filled.w, across: filled.across }));
+    await page.click(`${WIN} [data-window-maximise]`);
+    await waitWindow(page, (n) => n !== null && n.across === 3, 'restored: 3 across again');
+    // Narrowed by its left edge, then widened back to its first size for the steps after.
+    const edge = async (from, to) => {
+      const box = await page.$eval(WIN, (node) => node.getBoundingClientRect().toJSON());
+      const y = box.top + box.height / 2;
+      await page.mouse.move(box.left + from, y);
+      await page.mouse.down();
+      await page.mouse.move(box.left + from + (to - from) / 2, y, { steps: 4 });
+      await page.mouse.move(box.left + to, y, { steps: 4 });
+      await page.mouse.up();
+    };
+    await edge(1, 260);
+    const narrow = await waitWindow(page, (n) => n !== null && n.across === 2, 'narrowed under 560: 2 across');
+    check(narrow !== null && narrow.across === 2 && narrow.w < 560, '2 across when narrowed', JSON.stringify(narrow && { w: narrow.w, across: narrow.across }));
+    await edge(1, -258);
+    const back = await waitWindow(page, (n) => n !== null && n.across === 3, 'widened back: 3 across');
+    check(back !== null && back.across === 3, 'widened back to 3 across', JSON.stringify(back && { w: back.w, across: back.across }));
+  });
+
+  await step(3, 'a 0.6 s rest grows the whole card and starts one muted preview', async () => {
+    check(await searchFor(page), `the search box finds: "${WORDS}" brings YouTube cards`, JSON.stringify((await windowNow(page))?.cards));
+    check((await windowNow(page)).path === '/forum', 'searching leaves the page\'s address alone', (await windowNow(page)).path);
+    const youtube = await cardIds(page, 'youtube');
+    const peertube = await cardIds(page, 'peertube');
+    check(youtube.length > 0, 'a YouTube card to rest on', String(youtube.length));
+    const id = youtube[0];
+    // Away first, so nothing is resting.
+    const search = await page.$eval(`${WIN} [data-media-window-search] input`, (node) => node.getBoundingClientRect().toJSON());
+    await page.mouse.move(search.x + 5, search.y + 5);
+    await sleep(800);
+    const before = await cardNow(page, id);
+    await page.mouse.move(before.x, before.y);
+    await sleep(300);
+    const early = await cardNow(page, id);
+    const earlyWindow = await windowNow(page);
+    check(scaleOf(early.transform) === 1 && earlyWindow.previews.length === 0, 'at 0.3 s: not grown yet, no preview', `${early.transform} / ${earlyWindow.previews.length}`);
+    await sleep(700);
+    const grown = await cardNow(page, id);
+    const scale = scaleOf(grown.transform);
+    check(grown.grown === 'true' && scale > 1.03 && scale < 1.15, 'at 1 s: the whole card has grown (its transform read)', `${grown.transform}`);
+    check(grown.body.w > before.body.w + 4 && grown.title.w > before.title.w, 'the card, its title too, is bigger (YouTube-style)', `${Math.round(before.body.w)} -> ${Math.round(grown.body.w)}`);
+    check(Number(grown.z) > 0, 'it stands over its neighbours', grown.z);
+    const now = await windowNow(page);
+    check(now.previews.length === 1 && now.previews[0].card === id, 'one preview, on that card', JSON.stringify(now.previews));
+    const src = now.previews[0]?.src ?? '';
+    check(/youtube-nocookie\.com\/embed\//.test(src) && /[?&]mute=1/.test(src) && /[?&]autoplay=1/.test(src) && /[?&]controls=0/.test(src), 'YouTube\'s own player, muted, no controls', src);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'media-window-2-grown.png') });
+
+    // The next card takes them over: one card at a time.
+    const other = peertube[0] ?? youtube[1];
+    if (other !== undefined) {
+      const next = await cardNow(page, other);
+      await page.mouse.move(next.x, next.y);
+      await sleep(1000);
+      const moved = await windowNow(page);
+      check(moved.grown.length === 1 && moved.grown[0] === other && moved.previews.length <= 1, 'resting on another card moves the grow there, still one at a time', JSON.stringify({ grown: moved.grown, previews: moved.previews.length }));
+      if (peertube[0] === other) check(moved.previews.length === 1 && /[?&]muted=1/.test(moved.previews[0].src) && /[?&]autoplay=1/.test(moved.previews[0].src), 'PeerTube\'s own player, muted', moved.previews[0]?.src ?? 'none');
+    }
+    // Leaving: gone at once.
+    await page.mouse.move(search.x + 5, search.y + 5);
+    await sleep(150);
+    const left = await windowNow(page);
+    check(left.grown.length === 0 && left.previews.length === 0, 'the pointer leaves: grow and preview gone at once', JSON.stringify({ grown: left.grown, previews: left.previews.length }));
+    // A card that can't preview (a picture, a song) still grows, with no preview.
+    const still = (await cardIds(page, 'openverse'))[0];
+    if (still !== undefined) {
+      const box = await cardNow(page, still);
+      await page.mouse.move(box.x, box.y);
+      await sleep(1000);
+      const s = await windowNow(page);
+      check(s.grown[0] === still && s.previews.length === 0, 'a picture or a song grows, with no preview', JSON.stringify({ grown: s.grown, previews: s.previews.length }));
+      await page.mouse.move(search.x + 5, search.y + 5);
+    }
+  });
+
+  await step(4, 'UP NEXT and DOWNLOAD on the picture: 60% at rest, solid pointed at; UP NEXT +1', async () => {
+    const id = (await cardIds(page, 'youtube'))[0];
+    const key = (which) => `${WIN} [data-media-card="${id}"] [data-media-card-key="${which}"]`;
+    const opacity = (which) => page.$eval(key(which), (node) => Number(getComputedStyle(node).opacity));
+    check((await opacity('up-next')) === 0.6 && (await opacity('download')) === 0.6, 'both read 0.6 at rest', `${await opacity('up-next')} / ${await opacity('download')}`);
+    const words = await page.$eval(key('up-next'), (node) => node.textContent.trim());
+    check(/UP NEXT/.test(words), 'its word: UP NEXT', words);
+    await page.hover(key('up-next'));
+    check((await opacity('up-next')) === 1, 'pointed at: solid', String(await opacity('up-next')));
+    const before = await barQueue(page);
+    await page.click(key('up-next'));
+    let after = before;
+    for (let i = 0; i < 40 && after === before; i += 1) {
+      await sleep(250);
+      after = await barQueue(page);
+    }
+    check(after === before + 1, 'UP NEXT: the bar\'s queue count goes up by one', `${before} -> ${after}`);
+    // Signed out, DOWNLOAD asks you to log in: the ACCOUNT window opens.
+    await page.click(key('download'));
+    let account = false;
+    for (let i = 0; i < 20 && !account; i += 1) {
+      await sleep(250);
+      account = (await page.$('[data-dock-window="account-window"]')) !== null;
+    }
+    check(account, 'signed out, DOWNLOAD asks you to log in (the ACCOUNT window)');
+    if (account) await page.locator('[data-dock-window="account-window"]').getByRole('button', { name: /^Close / }).first().click().catch(() => undefined);
+  });
+
+  await step(5, 'the one menu key holds the rest', async () => {
+    const id = (await cardIds(page, 'youtube'))[0];
+    await page.click(`${WIN} [data-media-card="${id}"] [data-media-card-menu-key]`);
+    await sleep(300);
+    const items = await page.$$eval(`${WIN} [data-media-card-menu] [data-media-menu-item]`, (nodes) => nodes.map((node) => node.getAttribute('data-media-menu-item')));
+    for (const wanted of ['details', 'open-on-page', 'open-at-source', 'copy-link']) check(items.includes(wanted), `the menu holds ${wanted.toUpperCase()}`, items.join(' '));
+    await page.keyboard.press('Escape');
+    await sleep(200);
+    check((await page.$(`${WIN} [data-media-card-menu]`)) === null, 'Esc shuts the menu');
+    check((await windowNow(page)) !== null, 'and the window stays open');
+  });
+
+  // PLAY on a video opens your main room's window with it on screen, not the floating player (SPEC-rooms-perpetual.md, Luke
+  // 2026-11-16; MusicRoomKeeper's `playInMainRoom`): the MEDIA page's own rows do the same, and so does the window.
+  await step(6, 'a press on the picture plays it in your room', async () => {
+    const id = (await cardIds(page, 'youtube'))[0];
+    const want = await page.$eval(`${WIN} [data-media-card="${id}"] [data-media-card-title]`, (node) => node.textContent.trim());
+    await page.click(`${WIN} [data-media-card="${id}"] [data-media-card-press]`);
+    const room = await roomShows(page, want);
+    check(room.shows, 'your room\'s window opens with that video on', JSON.stringify(room));
+    check((await page.locator('[data-floating-player] iframe, [data-floating-player] video').count()) === 0, 'nothing floats (the site\'s rule since 2026-11-16)');
+    check((await windowNow(page)) !== null, 'the MEDIA window stays open beside it');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'media-window-3-played.png') });
+  });
+
+  await step(7, 'the keyboard: / , Esc, arrows, Enter, N, M', async () => {
+    await pointerAway(page);
+    await sleep(200);
+    const id = (await cardIds(page))[0];
+    await page.focus(`${WIN} [data-media-card="${id}"] [data-media-card-title-key]`);
+    await page.keyboard.press('/');
+    check(await page.evaluate((WIN) => document.activeElement === document.querySelector(`${WIN} [data-media-window-search] input`), WIN), '/ puts the cursor in the search box');
+    await page.keyboard.press('Escape');
+    const out = await page.evaluate((WIN) => document.activeElement?.closest('[data-media-card]') !== null && document.querySelector(WIN) !== null, WIN);
+    check(out, 'Esc leaves the search box, back to the cards, the window open');
+    const focused = () => page.evaluate(() => document.activeElement?.closest('[data-media-card]')?.getAttribute('data-media-card') ?? null);
+    const ids = await cardIds(page);
+    const columns = Number((await windowNow(page)).columns);
+    await page.focus(`${WIN} [data-media-card="${ids[0]}"] [data-media-card-title-key]`);
+    await page.keyboard.press('ArrowRight');
+    check((await focused()) === ids[1], 'ArrowRight: the next card', `${await focused()}`);
+    await page.keyboard.press('ArrowDown');
+    check((await focused()) === ids[1 + columns], `ArrowDown: the card below (${columns} across)`, `${await focused()}`);
+    await page.keyboard.press('ArrowLeft');
+    check((await focused()) === ids[columns], 'ArrowLeft: the card before', `${await focused()}`);
+    // Keyboard focus grows a card after the same rest.
+    await sleep(900);
+    const grownByKeys = await windowNow(page);
+    check(grownByKeys.grown.length === 1 && grownByKeys.grown[0] === ids[columns], 'keyboard focus grows the card after the same rest', JSON.stringify(grownByKeys.grown));
+    const yt = (await cardIds(page, 'youtube'))[1] ?? (await cardIds(page, 'youtube'))[0];
+    await page.focus(`${WIN} [data-media-card="${yt}"] [data-media-card-title-key]`);
+    // With a video on, the bar shows its screen in place of [ QUEUE ]: the room's own record counts instead.
+    const before = await waitingInRooms(page);
+    await page.keyboard.press('n');
+    let after = before;
+    for (let i = 0; i < 40 && after === before; i += 1) {
+      await sleep(250);
+      after = await waitingInRooms(page);
+    }
+    check(after === before + 1, 'N: UP NEXT on the focused card', `${before} -> ${after}`);
+    await page.keyboard.press('m');
+    await sleep(200);
+    check((await page.$(`${WIN} [data-media-card="${yt}"] [data-media-card-menu]`)) !== null, 'M: its menu');
+    await page.keyboard.press('Escape');
+    await sleep(200);
+    check((await page.$(`${WIN} [data-media-card-menu]`)) === null, 'Esc shuts it');
+    await page.focus(`${WIN} [data-media-card="${yt}"] [data-media-card-title-key]`);
+    const want = await page.$eval(`${WIN} [data-media-card="${yt}"] [data-media-card-title]`, (node) => node.textContent.trim());
+    await page.keyboard.press('Enter');
+    const room = await roomShows(page, want);
+    check(room.shows, 'Enter plays the focused card (in your room)', JSON.stringify(room));
+  });
+
+  await context.close();
+  pageNow = null;
+
+  await step(8, 'more cards load by themselves at the foot; LOAD MORE kept', async () => {
+    // The ranked feed's first screen is 48 rows (use-ranked-feed.ts FEED_FIRST_BLOCKS), more than the mock holds, so on a mock
+    // site it has no more. The plain stream, newest first (`sort:newest` in the box), reads the mock in pages of 12 (the
+    // wrapper's NEXT_PUBLIC_WEB_MOCK_PAGE): LOAD MORE and the auto-load at work, in a fresh window at its first size.
+    const fresh = await newContext(browser);
+    const p = await newPage(fresh);
+    await openFromDock(p);
+    await p.fill(`${WIN} [data-media-window-search] input`, 'sort:newest');
+    await p.press(`${WIN} [data-media-window-search] input`, 'Enter');
+    let start = await waitWindow(p, (n) => n !== null && n.cards > 0 && n.more, 'sort:newest: a first page with LOAD MORE under it');
+    await sleep(1500);
+    start = await windowNow(p);
+    check(start !== null && start.more && start.cards <= 12, 'LOAD MORE is there as the fallback, under the first page', JSON.stringify(start && { cards: start.cards, more: start.more }));
+    await p.$eval(`${WIN} [data-media-window-scroll]`, (node) => node.scrollTo(0, node.scrollHeight));
+    const more = await waitWindow(p, (n) => n !== null && n.cards > start.cards, 'scrolled to the foot: more cards came by themselves');
+    check(more !== null && more.cards > start.cards, 'more cards came with no press', `${start?.cards} -> ${more?.cards}`);
+    await fresh.close();
+
+    // LOAD MORE, the fallback: a browser that never says the foot came near (no IntersectionObserver at all).
+    const plain = await newContext(browser);
+    await plain.addInitScript(() => {
+      window.IntersectionObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      };
+    });
+    const q = await newPage(plain);
+    await openFromDock(q);
+    await q.fill(`${WIN} [data-media-window-search] input`, 'sort:newest');
+    await q.press(`${WIN} [data-media-window-search] input`, 'Enter');
+    await waitWindow(q, (n) => n !== null && n.cards > 0 && n.more, 'no observer, sort:newest: LOAD MORE under the first page');
+    await q.$eval(`${WIN} [data-media-window-scroll]`, (node) => node.scrollTo(0, node.scrollHeight));
+    await sleep(1500);
+    const held = await windowNow(q);
+    check(held !== null && held.more, 'with no observer, nothing loads by itself; LOAD MORE waits', JSON.stringify(held && { cards: held.cards, more: held.more }));
+    await q.click(`${WIN} [data-media-window-more]`);
+    const pressed = await waitWindow(q, (n) => n !== null && n.cards > held.cards, 'LOAD MORE pressed: more cards');
+    check(pressed !== null && held !== null && pressed.cards > held.cards, 'LOAD MORE pressed adds cards', `${held?.cards} -> ${pressed?.cards}`);
+    await plain.close();
+  });
+
+  await step(9, 'signed in, DOWNLOAD is the page\'s own download press', async () => {
+    const signed = await newContext(browser, { signedIn: true });
+    const me = await newPage(signed);
+    await me.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+    await shutFirstLook(me);
+    await openFromDock(me);
+    await searchFor(me);
+    const id = (await cardIds(me, 'youtube'))[0];
+    check((await me.$(`${WIN} [data-media-card="${id}"] [data-media-card-key="download"] [data-download-key]`)) !== null, 'DOWNLOAD is the MEDIA page\'s own download key');
+    await signed.close();
+  });
+
+  await step(10, 'reduced motion: no grow, no preview', async () => {
+    const calm = await newContext(browser, { reducedMotion: 'reduce' });
+    const p = await newPage(calm);
+    await openFromDock(p);
+    await searchFor(p);
+    const id = (await cardIds(p, 'youtube'))[0];
+    const box = await cardNow(p, id);
+    await p.mouse.move(box.x, box.y);
+    await sleep(1200);
+    const now = await windowNow(p);
+    const after = await cardNow(p, id);
+    check(scaleOf(after.transform) === 1 && now.previews.length === 0, 'rested on: no grow and no preview', `${after.transform} / ${now.previews.length}`);
+    const opacity = await p.$eval(`${WIN} [data-media-card="${id}"] [data-media-card-key="up-next"]`, (node) => getComputedStyle(node).opacity);
+    check(opacity === '1' || opacity === '0.6', 'the keys are all there', opacity);
+    await calm.close();
+  });
+
+  await step(11, '390 wide: nothing scrolls sideways', async () => {
+    const phone = await newContext(browser, { viewport: { width: 390, height: 844 } });
+    const p = await newPage(phone);
+    await p.goto(`${BASE}/forum?mediawin=1`, { waitUntil: 'load', timeout: 120000 });
+    await waitWindow(p, (n) => n !== null && n.cards > 0, 'opened by its address at 390');
+    const wide = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+    check(wide.scroll <= wide.inner, 'no sideways scroll at 390', JSON.stringify(wide));
+    await phone.close();
+  });
+
+  check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
+  if (loadFails.length > 0) console.log(`  (loads refused: ${loadFails.slice(0, 8).join(' | ')})`);
+  if (consoleErrors.length > 0) console.log(`  (console errors: ${consoleErrors.slice(0, 8).join(' | ')})`);
+  console.log(`\n${passed} passed, ${failed} failed (players asked for: ${framesAsked.length})`);
+  await browser.close();
+  process.exit(failed === 0 ? 0 : 1);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

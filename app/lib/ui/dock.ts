@@ -48,7 +48,7 @@ export const DOCK: readonly DockDef[] = [
   { key: 'os', label: 'OS', core: true, glyph: '❐', what: 'Shows or puts away the site window, the old way: its pages, FILL and HIDE.' },
   { key: 'room', label: 'ROOM', core: true, glyph: '▣', what: 'Opens your room: the screen, the queue and who is here. Pressed again, it folds away.' },
   { key: 'player', label: 'PLAYER', core: true, glyph: '♪', what: 'Opens the music bar along the foot of the screen. Pressed again, it folds away.' },
-  { key: 'media', label: 'MEDIA', core: true, glyph: '▦', what: 'Opens the MEDIA window: what is playing, your playlists and the newest finds, more as you make it bigger.' },
+  { key: 'media', label: 'MEDIA', core: true, glyph: '▦', what: 'Opens the MEDIA window: search MEDIA and browse big pictures; rest on one to see it move, press it to play.' },
   { key: 'forum', label: 'FORUM', core: true, glyph: '▤', what: 'Opens the FORUM window: the newest posts and your replies, more as you make it bigger.' },
   { key: 'account', label: 'ACCOUNT', core: true, glyph: '⚿', what: 'Opens the ACCOUNT window: your card, notifications and settings, more as you make it bigger.' },
   { key: 'modules', label: 'MODULES', core: true, always: true, glyph: '⊞', what: 'Opens MODULES: which pages are on the top bar, and which buttons are on this dock.' },

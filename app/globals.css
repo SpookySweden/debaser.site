@@ -3001,3 +3001,84 @@ img {
     --dock-fold: 0;
   }
 }
+
+/* THE MEDIA WINDOW's cards (R1205-10 stage 1, SPEC-media-window.md; MediaGridCard.tsx). Rested on for 0.6 s, the whole card
+   grows over its neighbours, YouTube-style, in two whole steps, never eased (Luke, 2026-12-05: "Whole card, YouTube-style",
+   docs/decisions.md); an edge card grows inwards so the window's edge never cuts it, a first-row card downwards. Its slot keeps
+   its place, so nothing else moves. Under reduced motion it never grows (`hover-preview.ts` holds the same). The keys on the
+   picture are paper plates at 60% until pointed at (Luke: "buttons within the thumbnail with 60% opacity"). */
+.media-card-body {
+  position: relative;
+  margin: calc(var(--spacing) * -1);
+  padding: calc(var(--spacing) * 1);
+  background-color: var(--color-paper);
+  transform-origin: center center;
+}
+
+.media-card-body[data-edge='left'] {
+  transform-origin: left center;
+}
+
+.media-card-body[data-edge='right'] {
+  transform-origin: right center;
+}
+
+.media-card-body[data-top='true'] {
+  transform-origin: center top;
+}
+
+.media-card-body[data-top='true'][data-edge='left'] {
+  transform-origin: left top;
+}
+
+.media-card-body[data-top='true'][data-edge='right'] {
+  transform-origin: right top;
+}
+
+.media-card-body[data-grown='true'] {
+  box-shadow: 0 0 0 var(--border-width-line) var(--color-ink-plate);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .media-card-body[data-grown='true'] {
+    animation: media-card-grow 120ms steps(2, jump-none) 1 forwards;
+  }
+}
+
+@keyframes media-card-grow {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1.08);
+  }
+}
+
+/* A paper plate under the words, so they read on a light or busy picture; under the pointer the key fills with its ink, as
+   every key does (this block is outside the layers, so the fill is said again here). */
+.media-card-key {
+  opacity: 0.6;
+  background-color: var(--color-paper);
+}
+
+button.media-card-key:hover:not(:disabled) {
+  background-color: var(--key-ink, var(--color-accent-ink));
+}
+
+.media-card-key:hover,
+.media-card-key:focus-visible,
+.media-card-key:has(:focus-visible) {
+  opacity: 1;
+}
+
+/* DOWNLOAD's format choices wrap onto the next line of the picture rather than run off its edge. */
+.media-card-download [data-download] {
+  flex-wrap: wrap;
+}
+
+.media-card-menu {
+  top: 100%;
+}
