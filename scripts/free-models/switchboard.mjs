@@ -34,7 +34,8 @@ export const CHAINS = {
  * kind shares: Gemini, the PC and the paid rung are never asked in their place. `gpt` is OpenAI's open gpt-oss (Cloudflare
  * first, then Groq's same model); `deepseek` is the DeepSeek-R1 distill on Cloudflare alone. Neither is ChatGPT or DeepSeek V4.
  */
-export const OPINION_CHAINS = { gpt: ['cloudflare', 'groq'], deepseek: ['cloudflare'] };
+// No prototype: `ask -- constructor` is an unknown kind, not a lookup that finds Object's own.
+export const OPINION_CHAINS = Object.assign(Object.create(null), { gpt: ['cloudflare', 'groq'], deepseek: ['cloudflare'] });
 /** What an answer of these kinds is, said in its own words wherever it is shown or kept. */
 export function opinionLabel(kind, model = '') {
   if (kind === 'gpt') return `${/gpt-oss-20b/.test(model) ? 'gpt-oss-20b' : 'gpt-oss-120b'} (OpenAI open model), not ChatGPT`;

@@ -86,6 +86,21 @@ const V4 = ['@cf/deepseek-ai/deepseek-v4.1-flash-1017', '@cf/deepseek-ai/deepsee
   ok('the body names a model, the two turns and an answer room', hits[0].body.model === GPT120 && hits[0].body.messages.length === 2 && hits[0].body.messages[0].role === 'system' && Number(hits[0].body.max_tokens) > 256, JSON.stringify(hits[0].body).slice(0, 200));
   ok('the answer comes back with its tokens, and a <think> block is left out', first.text === 'an answer' && first.model === GPT120 && first.tokensIn === 1000 && first.tokensOut === 100, JSON.stringify(first));
 
+  // The distill's reasoning never becomes the answer, whichever way its tags arrive.
+  for (const [raw, want, label] of [['<think>half a thought', null, 'cut off while reasoning (no closing tag)'], ['reasoning here</think>the answer', 'the answer', 'only the closing tag came'], ['<think>a</think>one <think>b</think>two', 'one two', 'two blocks']]) {
+    behaviour = () => ({ body: chat(raw, 10, 10) });
+    const got = await why(make(), { kind: 'deepseek' });
+    const text = want === null ? got instanceof Skip : (await make().ask({ ...request, kind: 'deepseek' })).text === want;
+    ok(`<think> handling: ${label}`, text, String(got?.message ?? ''));
+  }
+  // No usage reported: counted at what was sent and the room given, not at nothing.
+  behaviour = () => ({ body: { choices: [{ message: { content: 'fine' } }] } });
+  const quiet = dir();
+  await cloudflareProvider({ token: 't', account: ACCOUNT, base, stateDir: quiet }).ask({ ...request, estTokens: 2000 });
+  const quietDay = JSON.parse(readFileSync(join(quiet, 'cloudflare-neurons.json'), 'utf8'));
+  ok('an answer without usage is still counted (not at zero)', quietDay.neurons > 100, JSON.stringify(quietDay));
+  behaviour = () => ({ body: chat('an answer <think>private</think>', 1000, 100) });
+
   // Only the three free models can ever be asked.
   hits.length = 0;
   const onlyPaid = await why(make({ models: V4 }));
@@ -163,10 +178,17 @@ const V4 = ['@cf/deepseek-ai/deepseek-v4.1-flash-1017', '@cf/deepseek-ai/deepsee
   const next = await cloudflareProvider({ token: 't', account: ACCOUNT, base, stateDir: holdDir }).ask(request);
   ok('a paid-only refusal is passed over without a hold', next.model === GPT20 && !existsSync(join(holdDir, 'cloudflare-hold.json')), `${next.model}`);
   // Any other billing word: held back until a person looks.
-  behaviour = () => ({ status: 400, body: { errors: [{ code: 1, message: 'Your invoice is overdue; billing problem on this account' }] } });
+  behaviour = () => ({ status: 403, body: { errors: [{ code: 1, message: 'Your invoice is overdue; billing problem on this account' }] } });
   const billing = dir();
   const billed = await why(cloudflareProvider({ token: 't', account: ACCOUNT, base, stateDir: billing }));
   const heldNow = cloudflareProvider({ token: 't', account: ACCOUNT, base, stateDir: billing });
+  // A 400 or 413 may echo the question's own words ("payment", "charge"): never a hold.
+  for (const status of [400, 413]) {
+    behaviour = () => ({ status, body: { errors: [{ code: 1, message: 'prompt too long: "explain the payment and charge code"' }] } });
+    const echo = dir();
+    await why(cloudflareProvider({ token: 't', account: ACCOUNT, base, stateDir: echo }));
+    ok(`a ${status} that echoes billing words from the question holds nothing`, !existsSync(join(echo, 'cloudflare-hold.json')));
+  }
   ok('a refusal naming billing holds it back', billed instanceof Skip && /held back/.test(billed.message) && existsSync(join(billing, 'cloudflare-hold.json')) && /held back/.test(heldNow.available() ?? ''), `${billed?.message} ${heldNow.available()}`);
   hits.length = 0;
   await why(heldNow);

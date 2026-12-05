@@ -238,7 +238,7 @@ function hosted({ name, keyName, key, models, modelsFor, request, read, most, gu
           continue;
         }
         // A server's own trouble (5xx) says nothing about the account.
-        if (response.status < 500) guard?.refused(text);
+        if (response.status < 500) guard?.refused(text, response.status);
         if (response.status === 401) throw new Skip('the key was refused', 3600);
         if (response.status === 402) throw new Skip('no free usage left', 6 * 3600);
         if (response.status === 429) {
@@ -387,19 +387,24 @@ function neuronGuard(stateDir, most) {
     const kept = read('cloudflare-neurons.json');
     return kept?.day === day ? kept : { day, neurons: 0 };
   };
+  let lastEstimate = 0;
   return {
     held() {
       const hold = read('cloudflare-hold.json');
       return hold ? `held back since ${hold.at}: ${hold.why}. Check the Cloudflare account's billing, then delete cloudflare-hold.json` : null;
     },
     before(estTokens, model) {
+      lastEstimate = estTokens;
       if (today().neurons + cloudflareCost(model, estTokens, cloudflareRoom(model)) > most.neurons) throw new Skip('our own daily ceiling for it is reached', 3600);
     },
     used(answer) {
       const spent = today();
-      write('cloudflare-neurons.json', { day: spent.day, neurons: spent.neurons + cloudflareCost(answer.model, answer.tokensIn, answer.tokensOut) });
+      // An answer that reports no tokens is counted at what was sent and the room given, never at nothing.
+      const reported = answer.tokensIn || answer.tokensOut;
+      const cost = reported ? cloudflareCost(answer.model, answer.tokensIn, answer.tokensOut) : cloudflareCost(answer.model, lastEstimate, cloudflareRoom(answer.model));
+      write('cloudflare-neurons.json', { day: spent.day, neurons: spent.neurons + cost });
     },
-    refused(text) {
+    refused(text, status) {
       if (/daily free allocation|free allocation|used up/i.test(text)) {
         // Cloudflare says the free day is gone: nothing more is sent until it resets.
         write('cloudflare-neurons.json', { day: today().day, neurons: Math.max(today().neurons, most.neurons) });
@@ -407,7 +412,8 @@ function neuronGuard(stateDir, most) {
       }
       // A model that wants a paid plan is only passed over (hosted() tries the next one).
       if (/workers paid|paid (plan|access)|requires? .*(paid|prepaid|credits)|not available .*free/i.test(text)) return;
-      if (/billing|invoice|payment|charge|spending|prepaid|subscription|overdue/i.test(text)) {
+      // Only an account-level refusal (402, 403) can hold it: a 400 or 413 may echo the question's own words.
+      if ([402, 403].includes(status) && /billing|invoice|payment|charge|spending|prepaid|subscription|overdue/i.test(text)) {
         write('cloudflare-hold.json', { at: new Date().toISOString(), why: 'a refusal that mentions billing' });
         throw new Skip('held back: a refusal that mentions billing', 6 * 3600);
       }
@@ -437,7 +443,11 @@ export function cloudflareProvider({ token, account, base = 'https://api.cloudfl
     }),
     read: (body) => ({
       // The distill may put its reasoning in the answer between <think> tags: that is not the answer.
-      text: String(body.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(),
+      text: String(body.choices?.[0]?.message?.content ?? '')
+        .replace(/<think>[\s\S]*?<\/think>/g, '')
+        .replace(/<think>[\s\S]*$/, '') // cut off while still reasoning: no answer yet
+        .replace(/^[\s\S]*<\/think>/, '') // only the closing tag came: the reasoning is above it
+        .trim(),
       tokensIn: Number(body.usage?.prompt_tokens) || 0,
       tokensOut: Number(body.usage?.completion_tokens) || 0,
     }),
