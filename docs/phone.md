@@ -148,9 +148,9 @@ router) and tests what it draws, including that every key carries its words for 
 | 24 | USERS | 9 | `/m/users`: the desktop's own directory (step 9a) | `UserDirectory.tsx`, `UserDirectoryRow` |
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
 | 26 | Arcade | 11 | card | `ArcadeWindow.tsx`, `GamesHub`, `GameMatch` |
-| 27 | YOUR DESK | 11 | card | `DeskWindow.tsx` |
-| 28 | BEATBOX | 11 | card | `app/features/beatbox/`, `BeatBoxRoom` |
-| 29 | ANIMATE | 11 | card | `app/components/animate/*` |
+| 27 | YOUR DESK | 11 | `/m/desk`: the desktop desk's own sections as cards (step 11a) | `DeskWindow.tsx` (`DeskBody`) |
+| 28 | BEATBOX | 11 | desktop only for now (Q12 default) | `app/features/beatbox/`, `BeatBoxRoom` |
+| 29 | ANIMATE | 11 | desktop only for now (Q12 default) | `app/components/animate/*` |
 | 30 | BROWSER | 12 | card | `app/components/seeing/*` |
 | 31 | LEAGUEBOT | 11 | card | `LeagueBot.tsx` |
 | 32 | PREFERENCES, themes | 2 / 9 | SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there (step 9b) | `PreferencesWindow.tsx`, `ThemeHost.tsx` |
@@ -495,6 +495,17 @@ router) and tests what it draws, including that every key carries its words for 
   `ComicChapter`, mounted as they are; a board thread's `?panel=` finds its page and lands on `/m/comic/<c>/<p>`. The
   panel's WHO links open `/m/lore/<slug>`. The zoom is the desktop's, lifted over the foot (`.phone-comic`). The studio
   (`/comic/studio`) stays desktop.
+
+## PLAY AND TOOLS (step 11; `android-step11-plan.md`)
+- **YOUR DESK** (11a, `/m/desk`): the desktop window's own `DeskBody` (`PhoneDesk.tsx`), its sections (CONTINUE READING,
+  REPLIES TO YOU, LIVE NOW, FROM PEOPLE YOU TALK TO, WAITING FOR YOU) as cards across the screen, fold keys and rows a
+  thumb high (`.phone-desk`); a fold is kept, as on the desktop. Signed out it says so, with LOG IN. A desk asked for on
+  a phone screen lands here: the bell's [ DESK ] (`openDesk`, PhoneWindowBridge) and a `?desk` link (phoneHref). Its
+  rows land on phone screens: a reply on `/m/thread/<id>`, LIVE NOW's room on `/m/room/<id>` (phoneHref takes
+  `?watch=<id>` on any page since 11a; `?watch=new` and a private room's `&join=` keep the desktop page). The daily
+  AUTO POP-UP stays a desktop window's. A phone opening a shared `/forum?desk=1` from outside still gets the desktop
+  page (the proxy forwards by path only; noted on R1201-18). Proof: `drive-phone-play` 1-7, `check-phone-href`.
+- **BEATBOX, ANIMATE**: desktop only for now (Q12's default): their tiles open the desktop page with the DESKTOP tag.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.

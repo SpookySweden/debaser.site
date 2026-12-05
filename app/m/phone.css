@@ -171,6 +171,29 @@
   min-height: var(--spacing-tap);
 }
 
+/* YOUR DESK (step 11a): each section a card of its own across the screen, its fold key and its rows a thumb's height
+   (small keys and one-line rows in the desktop window). */
+.phone-desk [data-desk-section] {
+  border: var(--border-width-line) solid var(--color-ink);
+  background: var(--color-paper);
+  padding: calc(var(--spacing) * 2);
+}
+.phone-desk [data-desk-section] button[aria-controls^='desk-section-'],
+.phone-desk [data-desk-section] a[href] {
+  min-height: var(--spacing-tap);
+}
+.phone-desk [data-desk-section] button[aria-controls^='desk-section-'] {
+  min-width: var(--spacing-tap);
+}
+.phone-desk [data-desk-section] a.block {
+  display: flex;
+  align-items: center;
+}
+.phone-desk [data-desk-section] a[href]:not(.block) {
+  display: inline-flex;
+  align-items: center;
+}
+
 /* COMIC (step 10d): a panel's WHO links (a line of small text on the desktop) are a thumb's height. */
 .phone-comic a[href^='/lore/'] {
   display: inline-flex;

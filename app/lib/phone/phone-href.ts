@@ -1,6 +1,8 @@
 import { letterIdFromSearch } from '../letters/letter-window';
+import { watchFocusFromSearch } from '../watch/watch-window';
 import { phoneForward } from './forward';
 import { PHONE_ROOT, isPhonePath } from './paths';
+import { phoneRoomAddress } from './rooms';
 
 /**
  * Where a link drawn by the desktop's own insides goes on the phone (SPEC-android-app.md, step 8; android-step8-plan.md,
@@ -25,6 +27,9 @@ export function phoneLetterHref(letterId: string): string {
 
 /** REPORTS on the phone (step 8d): the moderators' list, where `?reports=1` (the bell's report alert) lands. */
 export const PHONE_REPORTS_HREF = `${PHONE_ROOT}/reports`;
+
+/** YOUR DESK on the phone (step 11a): where `?desk=1` (the desktop's DESK window) lands. */
+export const PHONE_DESK_HREF = `${PHONE_ROOT}/desk`;
 
 /** A page's address, not `/api/...`, a build file (`/_next/...`) or a file with an extension (`/assets/x.png`). */
 function isPageAddress(pathname: string): boolean {
@@ -69,6 +74,12 @@ export function phoneHref(href: string, base: string): string | null {
   if (letter !== null) return phoneLetterHref(letter);
   // REPORTS (step 8d): `?reports` opens the moderators' window over any desktop page (`ReportsAddress`); here its screen.
   if (isPageAddress(pathname) && new URLSearchParams(search).has('reports')) return PHONE_REPORTS_HREF;
+  // YOUR DESK (step 11a): `?desk` opens the DESK window over any desktop page (`deskRequested`); here its screen.
+  if (isPageAddress(pathname) && new URLSearchParams(search).has('desk')) return PHONE_DESK_HREF;
+  // A room (step 11a, the desk's LIVE NOW): `?watch=<id>` opens the room's window over any desktop page; the phone has the
+  // room full screen. A room not on yet (`?watch=new`) and a private room's link (`&join=`) keep the desktop page.
+  const watch = isPageAddress(pathname) ? watchFocusFromSearch(search) : null;
+  if (watch !== null && watch.kind === 'room' && !new URLSearchParams(search).has('join')) return phoneRoomAddress(watch.roomId);
 
   if (pathname === '/forum') {
     // One post, one reply, one tag: the board's own anchors (app/lib/forum/anchors.ts), whatever the query says.

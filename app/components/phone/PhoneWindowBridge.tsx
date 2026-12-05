@@ -2,10 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { closeDesk, DESK_HREF, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
+import { closeDesk, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
 import { arcadeHref, arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
 import { closeLetter, letterWindowState, subscribeToLetterWindow } from '../../lib/letters/letter-window';
-import { PHONE_REPORTS_HREF, phoneLetterHref } from '../../lib/phone/phone-href';
+import { PHONE_DESK_HREF, PHONE_REPORTS_HREF, phoneLetterHref } from '../../lib/phone/phone-href';
 import {
   closeReport,
   closeReports,
@@ -44,9 +44,9 @@ export default function PhoneWindowBridge() {
     wasOpen.current = open;
   }, [open]);
 
-  // SEARCH, the ARCADE and YOUR DESK (step 8b): SEARCH has its phone screen; the arcade and the desk are desktop windows
-  // until steps 9-11, so they open on their desktop pages. Only a slot opened here is followed: one already open when the
-  // phone shell is first drawn (left from a desktop page) is shut, never followed.
+  // SEARCH, the ARCADE and YOUR DESK (step 8b): SEARCH and YOUR DESK (11a) have their phone screens; the arcade is a
+  // desktop window until step 11b, so it opens on its desktop page. Only a slot opened here is followed: one already open
+  // when the phone shell is first drawn (left from a desktop page) is shut, never followed.
   const router = useRouter();
   const search = useSyncExternalStore(subscribeToSearchWindow, searchWindowState, searchWindowServerState);
   const arcade = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
@@ -85,9 +85,10 @@ export default function PhoneWindowBridge() {
       closeArcade();
       window.location.assign(to);
     }
+    // YOUR DESK (step 11a): its own phone screen.
     if (desk.open && !before.desk) {
       closeDesk();
-      window.location.assign(DESK_HREF);
+      router.push(PHONE_DESK_HREF);
     }
   }, [search, arcade, desk, letter, reports, router]);
 

@@ -72,7 +72,7 @@ const WINDOWS = {
   desk: 'desk',
   arcade: 'arcade',
   history: 'mymusic',
-  watch: 'later: ROOMS (step 6)',
+  watch: 'screen: /m/room/[id]',
   letter: 'screen: /m/letters/[id]',
   // Step 9a: the profile draws its own NEW LETTER pop-up.
   'new-letter': 'screen: /m/profile/[userId]',

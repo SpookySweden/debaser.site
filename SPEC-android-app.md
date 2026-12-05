@@ -145,12 +145,12 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 23 | Character workbench | LATER: Luke, Q10 (2026-12-04): "Full sideways editor, later" (a backlog card, after the rest of the phone layout) |
 | 24 | USERS | ON THE PHONE (step 9a): `/m/users`, the desktop's own directory |
 | 25 | Companion, CAT cursor | left out on the phone on purpose: no pointer to follow (default, Luke may change) |
-| 26 | Arcade | desktop page for now; step 11 |
-| 27 | YOUR DESK | desktop page for now; step 11 |
-| 28 | BEATBOX | desktop page for now; step 11 |
-| 29 | ANIMATE | desktop page for now; step 11 |
+| 26 | Arcade | desktop page for now; step 11b. No separate paddle touch strip: the court itself takes a finger (coordinator, 2026-12-05); raise it at the burst test if the thumb hides the ball |
+| 27 | YOUR DESK | ON THE PHONE (step 11a): `/m/desk`, the desktop desk's own sections as cards; a desk asked for on a phone screen (the bell's DESK, a `?desk` link) lands there |
+| 28 | BEATBOX | desktop only for now (Q12 default): its tile opens the desktop page; a typed `/m/beatbox` shows the "desktop only for now" note |
+| 29 | ANIMATE | desktop only for now (Q12 default): its tile opens the desktop page; a typed `/m/animate` shows the "desktop only for now" note |
 | 30 | BROWSER | desktop page for now (D4: Android Chrome has no extensions); a scoped phone version NEEDS LUKE |
-| 31 | LEAGUEBOT | desktop page for now; step 11 |
+| 31 | LEAGUEBOT | desktop page for now; step 11c. Tabs by tap, no swipe between them (coordinator, 2026-12-05): swiping needs LeagueBot.tsx, LEAGUEBOT's own lane |
 | 32 | PREFERENCES, themes | ON THE PHONE (step 9b): SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there |
 | 33 | Backgrounds | off on the phone, flat paper (default, Luke may change) |
 | 34 | MODULOS | ON THE PHONE: HOME follows the ticks |

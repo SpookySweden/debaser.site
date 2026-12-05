@@ -8,8 +8,8 @@ const stay = () => undefined;
 /**
  * The bell's list on the phone (SPEC-android-app.md step 8b, feature 5): the desktop's own `NotificationMenu` without its
  * title bar (`chrome={false}`, made for a phone), inside the phone's link catcher, so a reply or a tag opens its post
- * on the phone screen. An invitation opens the arcade and DESK opens the desk: both are desktop windows, which the
- * phone's window bridge sends to their desktop pages until their phone screens are built.
+ * on the phone screen. DESK opens the phone's YOUR DESK (/m/desk, step 11a) through the window bridge; an invitation opens
+ * the arcade, a desktop window the bridge sends to its desktop page until its phone screen is built (step 11b).
  */
 export default function PhoneNotifications() {
   return (

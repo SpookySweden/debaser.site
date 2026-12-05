@@ -12,7 +12,8 @@
  *      (`?music=1`, `?search=1`...), GALLERY and a sort the phone does not offer stay on the desktop page;
  *   3. other built places follow the proxy's rule (MEDIA's search, STREAM's ROOMS, the front door, ACCOUNT);
  *   3b. USERS and a profile (9a): /users and /profile/<id>, plain only;
- *   4. a letter (`?letter=<id>`, 8c) on any desktop page goes to /m/letters/<id>, REPORTS (`?reports=1`, 8d) to /m/reports;
+ *   4. a letter (`?letter=<id>`, 8c) on any desktop page goes to /m/letters/<id>, REPORTS (`?reports=1`, 8d) to /m/reports,
+ *      the DESK (`?desk`, 11a) to /m/desk, a room (`?watch=<id>`, 11a; not `new`, not with `join`) to /m/room/<id>;
  *   5. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
  */
 const assert = require('node:assert/strict');
@@ -55,7 +56,12 @@ check('the board itself: plain, tags and the phone sorts go on; windows, other t
 });
 check('other built places follow the proxy rule', () => {
   assert.equal(at('/media?q=moon'), '/m/media?q=moon');
-  assert.equal(at('/media?watch=x'), null);
+  // A room (11a): its window over any page is the phone's room screen; one not on yet, or a private room's link, is not.
+  assert.equal(at('/media?watch=x'), '/m/room/x');
+  assert.equal(at('/forum?watch=r%201'), '/m/room/r%201');
+  assert.equal(at('/forum?watch=new&media=m1'), null, 'a room not on yet');
+  assert.equal(at('/forum?watch=r1&join=' + 'a'.repeat(32)), null, 'a private room link');
+  assert.equal(at('/api/x?watch=r1'), null, 'an API address');
   assert.equal(at('/stream'), '/m/stream');
   assert.equal(at('/stream?tab=canvases'), null);
   assert.equal(at('/'), '/m');
@@ -85,6 +91,10 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/forum?reports=1'), '/m/reports', 'the alert over the board');
   assert.equal(at('/profile/someone?reports=1'), '/m/reports', 'over a profile');
   assert.equal(at('/api/x?reports=1'), null, 'an API address');
+  // YOUR DESK (11a): the DESK window's word (`?desk`, any value, as deskRequested reads it) on any page is its screen.
+  assert.equal(at('/forum?desk=1'), '/m/desk', 'the desk over the board');
+  assert.equal(at('/profile/someone?desk=yes'), '/m/desk', 'over a profile');
+  assert.equal(at('/api/x?desk=1'), null, 'an API address');
 });
 check('only this site’s own pages are taken', () => {
   for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {
