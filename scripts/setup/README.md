@@ -22,3 +22,5 @@ Sources of the files that live in `C:\DEBASER-SETUP` (copied there after the coo
 
 An item with no `done` and no `ask` gets an "I DID THIS" button that writes `done\<id>.txt`.
 Never put a secret, a topic or a key in this file or in a done-file.
+
+- `node scripts/setup/site-free-keys.cjs [--check]` (2026-12-05, Luke: "persist unhinibited and find a solution for me"): copies GROQ_API_KEY, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN from the main .env.local into the live site's key file (G:DEBASER-HOSTsite.env) through the paste file and merge-pasted-keys.cjs; no click, no new key. Refuses until LEAGUEBOT push 5 teaches the merge script the names; skips a name not in .env.local yet; leaves a name already set; backs up first, restores on any failure; names and lengths only, never a value. Check: Temp/check-site-free-keys.cjs.
