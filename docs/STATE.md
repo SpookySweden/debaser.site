@@ -188,9 +188,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   Push 3 (13e4b37a, live 2026-12-05): a profile with a look of its own (theme, material, background and its knobs, set in
   the customiser's [ LOOK ] tab, stored in `profile_look`) is shown in it, worn and never saved: THEIR LOOK | MY LOOK on
   the NAME CARD and ON PROFILES in PREFERENCES (synced, `profileLook`); leaving, a reload or back puts the viewer's own
-  back. It cross-fades in after the page loads (3b, the first-paint version, is still to come). Known edge: on a profile,
+  back. Known edge: on a profile,
   PREFERENCES' background list shows the worn one as selected, and pressing any ends the wearing.
-  Next: 3b (first paint), 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+  Push 3b (361ef816, live 2026-12-05): opened fresh, a profile shows in its owner's look from the first frame (the page
+  reads `profile_look` on the server, at most 1.5 s, and a small script puts it on before the first paint; a MY LOOK
+  viewer gets nothing of it); moving to it inside the site still cross-fades. Known: a viewer the owner blocked sees the
+  look until the page has loaded. Live read as TEST ACCOUNT A passed (saved, served in the page, seen by B, reset).
+  Next: 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - MEDIA WINDOW (R1205-10, `SPEC-media-window.md`, six stages). Stage 1 is live (2026-12-05, a3eed334): the dock's MEDIA
   key opens a 760x620 MEDIA window in place of the small one: one search box (its searches write no address), OPEN IN OS,
   a grid of big 16:9 pictures 2/3/4 across by width, UP NEXT and DOWNLOAD on the picture at 60% on a paper plate, one menu
