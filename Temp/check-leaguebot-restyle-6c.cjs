@@ -7,7 +7,8 @@
  * - LIVE's team tables: each champion cell wears a thin edge in its champion's family (Riot's rating), the family said
  *   for screen readers; ON THIS CHAMPION names WIN beside its percent and the games apart (rule 10)
  * - the champion panel: its head wears the champion's family edge and says LEANS TO ... in words
- * - a labelled row of item cards (LIVE's CORE, THEIR BUILD's ITEMS and USUAL): each a card with its cost, stat lines in
+ * - a labelled row of item cards (the piece LIVE's CORE, THEIR BUILD's ITEMS and USUAL use; their wiring needs the async
+ *   guide and games, so the drive's step 7 proves it): each a card with its cost, stat lines in
  *   their family ink, an edge, and its quiet line
  * - a family ink is never a fill, and no broken numbers
  */
@@ -56,8 +57,8 @@ const allies = game.players.filter((p) => p.team === 100);
 const team = renderToStaticMarkup(el(Live.Team, { title: 'YOUR TEAM', id: 'lb-allies', players: allies, me: allies[0], data, picked: null, onPick: () => {} }));
 const cells = [...team.matchAll(/<th scope="row" class="([^"]*)" data-champion-family="(\w+)">([\s\S]*?)<\/th>/g)].map((m) => ({ cls: m[1], family: m[2], inner: m[3] }));
 check(cells.length === allies.length && cells[0].family === 'magic' && cells.slice(1).every((c) => c.family === 'attack'), `LIVE: every champion cell in its family (${cells.map((c) => c.family).join(', ')})`);
-check(cells.every((c) => /border-l-thick/.test(c.cls) && c.cls.includes(c.family === 'magic' ? 'border-queue-next-ink' : 'border-queue-played-ink')), 'LIVE: each wears a thin edge in its family ink');
-check(cells.every((c) => new RegExp(`sr-only">LEANS TO ${c.family.toUpperCase()}`).test(c.inner)), 'LIVE: the family is said in words for screen readers');
+check(cells.length === allies.length && cells.every((c) => /border-l-thick/.test(c.cls) && c.cls.includes(c.family === 'magic' ? 'border-queue-next-ink' : 'border-queue-played-ink')), 'LIVE: each wears a thin edge in its family ink');
+check(cells.length === allies.length && cells.every((c) => new RegExp(`sr-only">LEANS TO ${c.family.toUpperCase()}`).test(c.inner)), 'LIVE: the family is said in words for screen readers');
 const records = allies.filter((p) => p.championGames > 0).map((p) => `${Math.round(((p.championWins ?? 0) / p.championGames) * 100)}% WIN · ${p.championGames} GAMES`);
 check(records.length > 0 && records.every((r) => text(team).includes(r)), `LIVE: ON THIS CHAMPION names WIN and the games apart (${records[0]})`);
 

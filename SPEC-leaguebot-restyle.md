@@ -68,5 +68,22 @@ The data never changes in these pushes: only how each tab's numbers, stat lines 
   and 6 (inks measured against their own colours, the empty place's clear edge as wide as a full one, TIME and BUILD at
   390), verify, checks:changed, contrast.
 
-## Pushes still to come
-- 6c: LIVE and its champion panel.
+## As built, push 6c (LIVE and its champion panel; 2026-12-05)
+- **LIVE · YOUR TEAM and ENEMY TEAM:** each champion cell wears a thin left edge in its family ink (Riot's rating), the
+  family said for screen readers, and one line under the two tables says what the edge means, each phrase in its own ink
+  (`THE EDGE BY EACH CHAMPION IS RIOT'S RATING: LEANS TO MAGIC, LEANS TO ATTACK`). ON THIS CHAMPION names WIN beside its
+  percent, the games apart (`55% WIN · 20 GAMES`, rule 10).
+- **LIVE · CORE** (the matchup guide's items): once Riot's data is in, a labelled row of item cards (cost, stat lines in
+  their inks, a family edge). Before it loads, the old icon row.
+- **The champion panel:** its head wears the champion's family edge and the visible line `LEANS TO MAGIC (RIOT'S RATING)`.
+  THEIR BUILD's ITEMS are item cards with `IN 4 OF 5 GAMES` in each card's quiet line (the share is the same number as
+  before, said in words); USUAL's cards say `MOST PLAYED IN THIS LANE, FROM OP.GG`.
+- **Shared:** `ItemCardRow` in LeagueItemCard.tsx (6b) is the labelled card row; `Team` in LeagueLive.tsx is exported for
+  the render check only.
+- **Left on purpose:** the top numbers took the shared Figures look in 6a; BANS, the match clock, runes and spells are
+  icons and names with nothing to restyle; the champion panel's THIS PLAYER numbers (FORM, KDA, CS, DAMAGE, VISION) are already tabular
+  and belong to no stat family.
+- **Proof:** `Temp/check-leaguebot-restyle-6c.cjs` (seen red first on the old look, 4 of 11 failed, through
+  `Temp/red-leaguebot-restyle-6c.cjs`, which compiles the commit's components into the check's folder without touching the
+  working files), the mock drive's step 7 (all ten edges measured against their inks, the legend, the panel head, every
+  card row), LIVE at 390, verify, checks:changed, contrast.

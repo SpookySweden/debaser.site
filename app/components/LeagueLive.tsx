@@ -25,6 +25,9 @@ import LeagueChampion from './LeagueChampion';
 import LeagueAdvice from './LeagueAdvice';
 import { AllKey, AREAS, Area, Chunk, Figures, SMALL_PRINT, useChunks, type Chunks, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
+import { ItemCardRow } from './LeagueItemCard';
+import { championFamily } from '../lib/leaguebot/display/champion-family';
+import { FAMILY_EDGE, FAMILY_INK, FAMILY_WORD } from '../lib/leaguebot/display/families';
 import LeagueLiveSets from './LeagueLiveSets';
 import LeagueMet from './LeagueMet';
 import LeagueNotebookNote from './LeagueNotebookNote';
@@ -96,7 +99,8 @@ function IconRow({ ids, lookup, label }: { ids: number[]; lookup: (id: number) =
 /** Which player a pick means, kept across the minute's re-checks of the same game. */
 const pickOf = (p: LivePlayer) => `${p.team}:${p.championId}:${p.name}#${p.tag}`;
 
-function Team({ title, id, players, me, data, picked, onPick }: { title: string; id: string; players: LivePlayer[]; me: LivePlayer | null; data: StaticData | null; picked: string | null; onPick: (p: LivePlayer) => void }) {
+// Exported for the restyle check (Temp/check-leaguebot-restyle-6c.cjs); used only here.
+export function Team({ title, id, players, me, data, picked, onPick }: { title: string; id: string; players: LivePlayer[]; me: LivePlayer | null; data: StaticData | null; picked: string | null; onPick: (p: LivePlayer) => void }) {
   const parties = new Map<number, number>();
   for (const p of players) if (p.party !== null && p.party > 0) parties.set(p.party, (parties.get(p.party) ?? 0) + 1);
   return (
@@ -124,10 +128,13 @@ function Team({ title, id, players, me, data, picked, onPick }: { title: string;
               const champ = champion?.name ?? championName(data, p.championId);
               const duo = p.party !== null && (parties.get(p.party) ?? 0) >= 2;
               const isMe = p === me;
+              // The restyle's rule 11: a thin edge in the champion's main family (Riot's rating), its word for screen readers.
+              const family = championFamily(champion);
               return (
                 <tr key={`${p.team}-${p.championId}`} className={`rule-pixel ${isMe ? 'bg-pointed' : ''}`}>
-                  <th scope="row" className="px-2 py-1.5 text-left font-normal">
+                  <th scope="row" className={`border-l-thick px-2 py-1.5 text-left font-normal ${family ? FAMILY_EDGE[family] : 'border-transparent'}`} data-champion-family={family ?? undefined}>
                     <span className="flex items-center gap-2">
+                      {family ? <span className="sr-only">LEANS TO {FAMILY_WORD[family]}: </span> : null}
                       <button
                         type="button"
                         aria-pressed={picked === pickOf(p)}
@@ -162,7 +169,7 @@ function Team({ title, id, players, me, data, picked, onPick }: { title: string;
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5">{p.rank ? rankText(p.rank.tier, p.rank.division, p.rank.lp) : 'UNRANKED'}</td>
                   <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
-                    {p.championGames === null ? '—' : p.championGames === 0 ? 'FIRST GAME' : `${Math.round(((p.championWins ?? 0) / p.championGames) * 100)}% · ${p.championGames} GAMES`}
+                    {p.championGames === null ? '—' : p.championGames === 0 ? 'FIRST GAME' : `${Math.round(((p.championWins ?? 0) / p.championGames) * 100)}% WIN · ${p.championGames} GAMES`}
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5">
                     {p.lanes[0] ? LANE_WORDS[p.lanes[0].lane].toUpperCase() : '—'}
@@ -466,7 +473,11 @@ export default function LeagueLive({
               <>
                 <IconRow ids={guide.spells} lookup={(i) => data?.spells.get(i)} label="SPELLS" />
                 <IconRow ids={guide.starter} lookup={(i) => data?.items.get(i)} label="START" />
-                <IconRow ids={[...guide.core, ...(guide.boots ? [guide.boots] : [])]} lookup={(i) => data?.items.get(i)} label="CORE" />
+                {data ? (
+                  <ItemCardRow label="CORE" items={[...guide.core, ...(guide.boots ? [guide.boots] : [])].map((id) => ({ id }))} data={data} />
+                ) : (
+                  <IconRow ids={[...guide.core, ...(guide.boots ? [guide.boots] : [])]} lookup={(i) => data?.items.get(i)} label="CORE" />
+                )}
                 {guide.runes ? <IconRow ids={[...guide.runes.primary, ...guide.runes.secondary]} lookup={(i) => data?.runes.get(i)} label="RUNES" /> : null}
                 {guide.skills.length > 0 ? (
                   <p className="rule-pixel flex gap-3 px-2 py-2 text-label text-ink">
@@ -532,6 +543,12 @@ export default function LeagueLive({
       <Area tab="live" id="players" title="THE PLAYERS">
         <Team title="YOUR TEAM" id="lb-allies" players={allies} me={me} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
         <Team title="ENEMY TEAM" id="lb-enemies" players={enemies} me={null} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
+        {/* The edge's meaning in words, so it is never colour alone (each phrase in its own ink). */}
+        {data ? (
+          <p className={`${SMALL_PRINT} px-2`} data-champion-legend>
+            THE EDGE BY EACH CHAMPION IS RIOT&apos;S RATING: <span className={FAMILY_INK.magic}>LEANS TO MAGIC</span>, <span className={FAMILY_INK.attack}>LEANS TO ATTACK</span>
+          </p>
+        ) : null}
         {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} asker={id} onGo={onGo} /> : null}
       </Area>
 

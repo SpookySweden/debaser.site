@@ -28,6 +28,9 @@ import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueIcon from './LeagueIcon';
+import { ItemCardRow } from './LeagueItemCard';
+import { championFamily } from '../lib/leaguebot/display/champion-family';
+import { FAMILY_EDGE, FAMILY_WORD } from '../lib/leaguebot/display/families';
 import LeagueLiveRunes from './LeagueLiveRunes';
 import StatLabel from './LeagueStat';
 
@@ -246,13 +249,15 @@ export default function LeagueChampion({
   const ccAbilities = kit ? kit.abilities.filter((a) => a.cc.length > 0 || advice?.cc?.some((c) => c.key === a.key)) : [];
   const who = side === 'self' ? 'YOUR CHAMPION' : side === 'with' ? 'ALLY' : 'ENEMY';
   const sample = summary ? `last ${summary.games} game${summary.games === 1 ? '' : 's'} on ${champ}` : '';
+  // The restyle's rule 11: the panel's one accent, a thin edge in the champion's main family (Riot's rating), said in words.
+  const family = championFamily(champion);
 
   return (
     <section aria-labelledby="lb-champ" className="min-w-0 space-y-4" data-leaguebot-champion={champion?.alias ?? picked.championId}>
       <h4 id="lb-champ" className={TITLE_BAR}>
         CHAMPION · {champ.toUpperCase()} · {who}
       </h4>
-      <div className="flex flex-wrap items-center gap-4 px-2">
+      <div className={`flex flex-wrap items-center gap-4 border-l-thick px-2 ${family ? FAMILY_EDGE[family] : 'border-transparent'}`} data-champion-head data-champion-family={family ?? undefined}>
         <LeagueIcon src={champion?.icon} name={champ} size="lg" decorative />
         <div className="text-label text-ink">
           <p className="text-heading">{champ.toUpperCase()}</p>
@@ -261,6 +266,7 @@ export default function LeagueChampion({
             {picked.name}#{picked.tag}
             {picked.lane ? ` · ${LANE_WORDS[picked.lane].toUpperCase()}` : ''}
           </p>
+          {family ? <p className="text-ink-quiet">LEANS TO {FAMILY_WORD[family]} (RIOT&apos;S RATING)</p> : null}
         </div>
       </div>
 
@@ -400,7 +406,11 @@ export default function LeagueChampion({
           <Part title="THEIR BUILD" id="lb-champ-build" note={summary ? `what this player finished in their ${sample}` : `their last ${CHAMPION_GAMES} games on it, once read`}>
             {summary ? (
               <>
-                <ShareRow label="ITEMS" shares={summary.items.slice(0, 6)} games={summary.games} lookup={(i) => data?.items.get(i)} />
+                {data ? (
+                  <ItemCardRow label="ITEMS" items={summary.items.slice(0, 6).map((s) => ({ id: s.id, note: `IN ${s.games} OF ${summary.games} GAMES` }))} data={data} />
+                ) : (
+                  <ShareRow label="ITEMS" shares={summary.items.slice(0, 6)} games={summary.games} lookup={(i) => data?.items.get(i)} />
+                )}
                 <ShareRow label="BOOTS" shares={summary.boots.slice(0, 2)} games={summary.games} lookup={(i) => data?.items.get(i)} />
                 <ShareRow label="KEYSTONE" shares={summary.keystones.slice(0, 2)} games={summary.games} lookup={(i) => data?.runes.get(i)} />
                 {summary.spellPairs[0] ? (
@@ -426,7 +436,9 @@ export default function LeagueChampion({
             ) : (
               <Waiting what="READING THEIR RECENT GAMES..." />
             )}
-            {usual && usual.core.length > 0 ? (
+            {usual && usual.core.length > 0 && data ? (
+              <ItemCardRow label="USUAL" items={[...usual.core, ...(usual.boots ? [usual.boots] : [])].map((id) => ({ id, note: 'MOST PLAYED IN THIS LANE, FROM OP.GG' }))} data={data} />
+            ) : usual && usual.core.length > 0 ? (
               <div className="rule-pixel flex gap-3 px-2 py-1.5">
                 <span className="w-16 shrink-0 pt-1.5 text-label text-ink">USUAL</span>
                 <span className="min-w-0 space-y-1">
