@@ -157,6 +157,12 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- CYCLICAL OMEGA (R1205-12, SPEC-starfield-2.md, Luke's cosmology as a background; 5 pushes, built from the gaming PC
+  lane): push 1 "the rails" live (95635bf5, 2026-12-05), nothing on screen. The one shared universe on the real clock (an
+  hour a cycle, his seven phase words), the sticky-web field, every dot's fate, holes that only grow and are carried into
+  the next cycle's ripples, siblings, and his answer for the goo ("The holes take it too": by POINT B only the holes).
+  `Temp/check-cyclical.cjs` (red under 8 mutations first); `node scripts/drive-cyclical.cjs` says where the universe is now.
+  Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Next: push 2, the picture on its thread.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
