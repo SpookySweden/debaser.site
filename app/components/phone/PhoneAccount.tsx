@@ -71,7 +71,7 @@ export default function PhoneAccount() {
       <section className="phone-card">
         <h2 className="phone-card-title">{auth.user.displayName}</h2>
         <p className="phone-card-words">Signed in as {auth.user.email}.</p>
-        <button type="button" className="phone-key phone-key-main" onClick={() => void auth.signOut()} data-explain="Signs you out of your account on this phone.">
+        <button type="button" className="phone-key phone-key-main" onClick={() => void auth.signOut()} data-explain="Signs you out of your account on this phone, and stops its pings.">
           SIGN OUT
         </button>
         <Link href={`${PHONE_ROOT}/profile/${encodeURIComponent(auth.user.id)}`} className="phone-key" data-explain="Opens your profile as other people see it; EDIT PROFILE there changes your name, bio, tags, picture and track.">

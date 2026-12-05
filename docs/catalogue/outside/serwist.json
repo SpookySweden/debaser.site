@@ -12,9 +12,10 @@
   "status": "candidate",
   "areas": [
     "android",
-    "phone"
+    "phone",
+    "notifications"
   ],
-  "notes": "R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md), question 7.",
-  "checked": "2026-12-01",
+  "notes": "R1201-21 (SPEC-android-master.md, docs/android/ARCHITECTURE.md), question 7. R1130-71 pings (2026-12-05): still not used; the pings need only a small worker with no fetch handler (public/sw.js), so nothing is cached.",
+  "checked": "2026-12-05",
   "licenceClass": "permissive"
 }

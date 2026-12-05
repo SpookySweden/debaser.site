@@ -9,6 +9,7 @@ import { setTheme, subscribeToTheme, themeState, THEMES } from '../../lib/ui/the
 import { OUTSIDE_MODES, outsidePicturesServerState, outsidePicturesState, setOutsideMode, subscribeToOutsidePictures } from '../../lib/watch/outside-pictures';
 import { useAuth } from '../AuthProvider';
 import NotificationSwitches from '../NotificationSwitches';
+import PhonePings from './PhonePings';
 
 /** Where each LAYOUT choice lands: the desktop board for DESKTOP VIEW, this screen again for the others (to see it on). */
 const afterChoice = (choice: LayoutChoice): string => (choice === 'desktop' ? '/forum' : `${PHONE_ROOT}/settings`);
@@ -66,14 +67,14 @@ export default function PhoneSettings() {
         </ul>
       </section>
       {/* The desktop's own switches (signed out it draws nothing, as on the desktop); phone.css gives its keys a thumb's height.
-          The line under them says what they do on a phone today: on-site notices only, no pings (whether the phone should
-          ping is Luke's open question, Q9). */}
+          The line under them says what they do on a phone, then PING THIS PHONE (Luke's Q9, "Site's own web pings"). */}
       {user === null ? null : (
         <div className="phone-card phone-settings-notify" data-phone-settings-notify>
           <NotificationSwitches />
           <p className="phone-card-words" data-phone-notify-words>
-            On this phone they decide what reaches NOTIFICATIONS; nothing pings the phone itself. BALLOONS is the desktop&apos;s pop-up only.
+            On this phone they decide what reaches NOTIFICATIONS, and what PING THIS PHONE pops up. BALLOONS is the desktop&apos;s pop-up only.
           </p>
+          <PhonePings />
         </div>
       )}
       <section className="phone-card" aria-labelledby="phone-outside-title" data-phone-outside-pictures={outside}>

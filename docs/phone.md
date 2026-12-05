@@ -126,7 +126,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 2 | SEARCH | 8 | `/m/search` (step 8b) | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
 | 3 | COMMS | 8 | `/m/comms` and the comms line (step 8c) | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
 | 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER on `/m/profile/<id>` (step 9a) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
-| 5 | Notifications and presence | 8 | the top line's bell, a link to `/m/notifications` (step 8b); phone pings: a plan with Luke (Q9: "Site's own web pings") | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
+| 5 | Notifications and presence | 8 | the top line's bell, a link to `/m/notifications` (step 8b); PING THIS PHONE on SETTINGS (Q9: "Site's own web pings"; see PING THIS PHONE below) | `NotificationBell`, `NotificationBalloon`, `NotificationMenu` |
 | 6 | Moderation | 8 | REPORT and REPORT / BLOCK as a sheet, `/m/reports` for moderators (step 8d) | `ReportWindow`, `ReportsWindow`, `ModerationKeys` |
 | 7 | Player bar, the one audio element | 5 | mini-player; NOW PLAYING on `/m/music` (step 5) | `MusicPlayer.tsx`, `CompactBar` |
 | 8 | MY MUSIC, library, FILES audio | 5 | `/m/music`: MY MUSIC and FILES AUDIO tabs (step 5); uploading stays on the desktop | `MusicWindow.tsx`, `PersonalLibrary.tsx`, `MediaCatalogue.tsx` |
@@ -416,8 +416,8 @@ router) and tests what it draws, including that every key carries its words for 
 ## SETTINGS, ACCOUNT and EDIT PROFILE (step 9b, `/m/settings`, `/m/account`)
 - **SETTINGS** (`PhoneSettings.tsx`) gains the rest of PREFERENCES that changes something on a phone: NOTIFICATIONS (the
   desktop's own `NotificationSwitches`, saved to the account; signed out it draws nothing, as on the desktop; a phone line
-  under them says they decide what reaches NOTIFICATIONS and that nothing pings the phone itself, since phone pings are
-  Luke's open question Q9, and the desktop's shared words are unchanged) and OUTSIDE
+  under them says they decide what reaches NOTIFICATIONS and what PING THIS PHONE pops up, below; the desktop's shared
+  words are unchanged) and OUTSIDE
   PICTURES (the same three choices as the desktop's row, kept in this browser only, `outside-pictures.ts`).
 - **ON THE DESKTOP**: CONSTITUTION, BACKGROUND, THE COMPANION, CURSOR, WINDOWS and EXPLAIN change only the desktop (the
   phone has no moving backgrounds, no companion, no pointer and no windows, and does not wear the constitution yet), so
@@ -495,6 +495,31 @@ router) and tests what it draws, including that every key carries its words for 
   `ComicChapter`, mounted as they are; a board thread's `?panel=` finds its page and lands on `/m/comic/<c>/<p>`. The
   panel's WHO links open `/m/lore/<slug>`. The zoom is the desktop's, lifted over the foot (`.phone-comic`). The studio
   (`/comic/studio`) stays desktop.
+
+## PING THIS PHONE (pings; Luke's Q9 "Site's own web pings", his database OK 2026-12-05)
+- **What a member sees**: on SETTINGS under NOTIFICATIONS, one key PING THIS PHONE: OFF/ON (`PhonePings.tsx`). On asks
+  the phone's own question, then a reply, a tag, a message, a letter or an invite pops up on the phone even with the site
+  closed, like a text: `REPLY · WHO` and up to 100 characters; a tap opens that thing on the phone (`/m/thread/<id>`,
+  `/m/comms`, ...). The NOTIFICATIONS switches above still decide which kinds exist. Any sign-out (SIGN OUT on
+  `/m/account` or the desktop's; `AuthProvider`) stops this browser's pings first (3 s at most), so a shared phone never
+  keeps the last member's. A phone subscribed under an old site key shows OFF, and ON makes it afresh. An iPhone in a browser tab is told to add DEBASER to its home screen first (Apple
+  pings only home-screen sites); inside the DEBASER Android app (its WebView has no web pings) a line says pings come
+  later there; a browser with no pings says so.
+- **How it runs**: the browser's own push service (Google for Android Chrome) carries a locked ping; nothing new outside.
+  `public/sw.js` (no fetch handler: it caches nothing) shows it and opens only `/m` addresses. `app/lib/push/client.ts`
+  subscribes and keeps the phone in `push_subscriptions` (mock: localStorage, `repository.ts`). In the database, two
+  triggers (a new bell line, a new COMMS message) call `/api/notify/push` through `pg_net` only when the member has a
+  phone; the route (`app/lib/push/send.ts`) asks the database which phones and what to say (`notify_push_payload`,
+  which checks the lock), locks and signs each ping with `@block65/webcrypto-web-push` (MIT) and the VAPID key, and
+  removes phones the push service says are gone. The lock is made at random in the database's vault by the migration,
+  as the weekly email's is: the site never stores it. Only Google, Mozilla, Apple and Microsoft push addresses are kept
+  or sent to (`endpoint.ts` and the database both check).
+- **Luke's step**: `C:\DEBASER-SETUP\RUN-ME-pings-key.cmd` makes the VAPID pair and writes it to `.env.local` and
+  `G:\DEBASER-HOST\site.env` (no session sees it), offers the rebuild, and leaves `pings-key-done.txt` (a time, no key).
+  Until then `/api/push/key` answers no key and the switch says PINGS ARE NOT READY ON THE SITE YET.
+- Proof: `check-pings-route` (a ping unlocked with the made-up phone's own key), `check-pings-key`, `drive-phone-pings`
+  1-8 (the browser's push service is the one stand-in; pings are handed to the real worker through Chromium). Not
+  provable here: a real phone's tray and its tap (Luke's burst test).
 
 ## PLAY AND TOOLS (step 11; `android-step11-plan.md`)
 - **YOUR DESK** (11a, `/m/desk`): the desktop window's own `DeskBody` (`PhoneDesk.tsx`), its sections (CONTINUE READING,

@@ -1,0 +1,16 @@
+{
+  "id": "web-push",
+  "name": "web-push",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/web-push",
+  "what": "Web Push for Node (VAPID, payload encryption), the long-standing package",
+  "licence": "MPL-2.0",
+  "status": "rejected",
+  "areas": [
+    "android",
+    "notifications"
+  ],
+  "notes": "R1130-71 pings: MPL-2.0 would be a licence question for Luke, and @block65/webcrypto-web-push (MIT) does the same with WebCrypto.",
+  "checked": "2026-12-05",
+  "licenceClass": "ask"
+}

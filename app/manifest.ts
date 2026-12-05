@@ -3,7 +3,8 @@ import { FALLBACK_THEME } from './lib/ui/themes';
 
 /**
  * What lets a browser install the site as an app, in its own window (Luke, 2026-11-28: "Yes, yellow text icon").
- * No service worker on purpose: nothing is kept offline, so an installed copy is always the live site.
+ * Nothing kept offline on purpose, so an installed copy is always the live site: the one service worker (`public/sw.js`,
+ * PING THIS PHONE) only shows pings and has no fetch handler.
  * The icons are words, made by `scripts/make-text-icon.cjs` (swap the files in `public/` for a drawing later).
  */
 export default function manifest(): MetadataRoute.Manifest {

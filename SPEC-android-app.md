@@ -124,7 +124,7 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 2 | SEARCH | ON THE PHONE (step 8b): `/m/search`, the desktop SEARCH body |
 | 3 | COMMS | ON THE PHONE (step 8c): `/m/comms` and the comms line |
 | 4 | Letters | ON THE PHONE (step 8c, 9a): `/m/letters/<id>`; a profile's letter list and NEW LETTER |
-| 5 | Notifications and presence | ON THE PHONE (step 8b): the bell, a link to `/m/notifications`. Phone pings: Luke chose "Site's own web pings" (Q9, 2026-12-04); the plan (one new table) waits on his OK |
+| 5 | Notifications and presence | ON THE PHONE (step 8b): the bell, a link to `/m/notifications`. Phone pings: Luke chose "Site's own web pings" (Q9, 2026-12-04), database OK 2026-12-05: PING THIS PHONE on SETTINGS (docs/phone.md); his step is RUN-ME-pings-key.cmd |
 | 6 | Moderation | ON THE PHONE (step 8d): REPORT and REPORT / BLOCK as a sheet, `/m/reports` for moderators |
 | 7 | Player bar, the one audio element | DONE (step 5): the mini-player, and NOW PLAYING on `/m/music` (scrub, back, play/pause, skip, LOOP, the heart, UP NEXT) |
 | 8 | MY MUSIC, library, FILES audio | DONE (step 5): the MY MUSIC and FILES AUDIO tabs; uploading stays on the desktop (R8) |

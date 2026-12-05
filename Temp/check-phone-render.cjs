@@ -269,8 +269,10 @@ test('SETTINGS (step 9b): NOTIFICATIONS, OUTSIDE PICTURES with its three choices
   auth = { status: 'signed-in', user: { id: 'u1', displayName: 'TEST ACCOUNT A', email: 'a@test' }, googleSignInAvailable: true };
   const html = draw(el(PhoneSettings));
   assert.match(html, /data-phone-settings-notify="true"[^>]*>\s*<section data-notification-switches="yes">/, 'the desktop NOTIFICATIONS inside the phone card');
-  // Q9 (phone pings) is Luke's open question: the phone's line says the switches are on-site notices, nothing pings the phone.
-  assert.match(html, /data-phone-notify-words="true"[^>]*>[^<]*reaches NOTIFICATIONS; nothing pings the phone itself/);
+  // Q9, "Site's own web pings": the line says the switches decide both what reaches NOTIFICATIONS and what PING THIS PHONE
+  // pops up (the switch itself waits for the browser, so a server render draws none of it).
+  assert.match(html, /data-phone-notify-words="true"[^>]*>[^<]*reaches NOTIFICATIONS, and what PING THIS PHONE pops up/);
+  assert.doesNotMatch(html, /nothing pings the phone itself/);
   const outside = /<section[^>]*data-phone-outside-pictures="([a-z]+)"[^>]*>([\s\S]*?)<\/section>/.exec(html);
   assert.ok(outside !== null, 'an OUTSIDE PICTURES card');
   assert.equal(outside[1], 'ask', 'covered until SHOW, as a browser that kept nothing');

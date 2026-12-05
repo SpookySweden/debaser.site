@@ -19,6 +19,10 @@ import type {
   UpdatePasswordInput,
 } from '../lib/auth/types';
 import { forgetKept, keptAccountOf } from '../lib/kept/kept';
+import { turnPingsOff } from '../lib/push/client';
+
+/** How long a sign-out waits for this browser's phone pings to stop before signing out anyway. */
+const PINGS_STOP_WAIT_MS = 3000;
 
 /**
  * `awaiting-confirmation`: a sign-up went through but needs its email link before there is a session.
@@ -223,6 +227,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
   const signOut = useCallback(async () => {
     const gone = accountRef.current;
+    // This browser's phone pings stop first, while still signed in (only the member may remove their own phone), so a
+    // shared phone never keeps popping up the last member's replies. Any sign-out, phone or desktop; never held long.
+    await Promise.race([turnPingsOff().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, PINGS_STOP_WAIT_MS))]);
     await (repositoryRef.current ?? getAuthRepository()).signOut();
     // After the session has gone, so nothing can be written back under the account in between.
     if (gone !== null) await forgetKept(keptAccountOf(gone.id));

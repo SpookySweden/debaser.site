@@ -177,7 +177,7 @@ async function phoneSteps(browser) {
     await outsideCard.waitFor({ timeout: 10000 });
     await deskCard.waitFor({ timeout: 10000 });
     const said = [await notify.textContent(), await outsideCard.textContent(), await deskCard.textContent()].join(' ');
-    shown = said.includes('NOTIFICATIONS') && said.includes('OUTSIDE PICTURES') && said.includes('ON THE DESKTOP') && said.includes('nothing pings the phone itself');
+    shown = said.includes('NOTIFICATIONS') && said.includes('OUTSIDE PICTURES') && said.includes('ON THE DESKTOP') && said.includes('what PING THIS PHONE pops up');
     fits = await fitsBoth(page, [notify, outsideCard, deskCard]);
     settingsShort = await shortKeys(page, '.phone-screen');
     await page.screenshot({ path: join(SHOTS, 'settings-390.png'), fullPage: true });

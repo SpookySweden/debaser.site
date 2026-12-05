@@ -1,0 +1,24 @@
+{
+  "id": "webcrypto-web-push",
+  "name": "@block65/webcrypto-web-push",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@block65/webcrypto-web-push",
+  "repo": "https://github.com/block65/webcrypto-web-push",
+  "what": "Web Push (RFC 8291 aes128gcm + VAPID) built on WebCrypto: locks and signs a ping for a browser push service",
+  "licence": "MIT",
+  "maintenance": "2.0.0 as installed 2026-12-05; one dependency (uint8array-extras)",
+  "stackFit": "ESM only, Node 24 / edge, TypeScript",
+  "integrate": "wrapped by app/lib/push/send.ts; nothing else imports it",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/push/send.ts",
+    "app/api/notify/push/route.ts"
+  ],
+  "areas": [
+    "android",
+    "notifications"
+  ],
+  "notes": "R1130-71 pings, Luke's Q9 and DB OK 2026-12-05. No key generator: scripts/setup/pings-key.ps1 makes the pair with .NET.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}
