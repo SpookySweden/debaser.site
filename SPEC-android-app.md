@@ -343,7 +343,9 @@ Proof sizes, every step: a local dev server on mock data, a phone-shaped browser
 11. PLAY AND TOOLS (#26, #27, #28, #29, #31: 5). ARCADE full width with a touch strip for the paddle; YOUR DESK as
    cards; LEAGUEBOT as swipe tabs; BEATBOX and ANIMATE per Q12.
 12. DESKTOP-ONLY, SAID HONESTLY (#30, #39, #40, #42: 4). BROWSER's "desktop only for now" card or Q13's reduced version;
-   OPS desk, the specimen page and the extension's store files have no phone screen.
+   OPS desk, the specimen page and the extension's store files have no phone screen. BUILT (step 12, Q13's default):
+   the card for BROWSER, BEATBOX and ANIMATE says the place is made for a computer and promises nothing; an /m address
+   no place owns says NOTHING HERE with GO HOME (docs/phone.md).
 Count: 5 + 3 + 3 + 3 + 1 + 6 + 6 + 7 + 5 + 4 = 43 features, none missing. Every step from 4 on: no shared seam unless
 named, proof as in step 4 (drive at both sizes on mock data), and a list of what to look at on the real phone.
 

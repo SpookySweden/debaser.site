@@ -33,7 +33,9 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
 - **Not built yet = one tap to the desktop page, never a dead end.** A tile, thumb-bar key or the mini-player's title
   for a place not drawn yet goes straight to its desktop page (`placeHref` in `destinations.ts`), and the tile wears a
   DESKTOP tag (the coordinator, 2026-12-01). An `/m/x` address typed or shared shows the "desktop only for now" card
-  (`app/m/[...rest]/page.tsx`, `DesktopOnlyCard.tsx`) with a plain link to the desktop page (no saved choice). These
+  (`app/m/[...rest]/page.tsx`, `DesktopOnlyCard.tsx`) with a plain link to the desktop page (no saved choice). Since
+  step 12 the card promises nothing (the places left are the ones Luke kept on the desktop: "BEATBOX is made for a
+  computer ... It stays on the desktop for now"), and an `/m` address no place owns shows NOTHING HERE with GO HOME. These
   links are Next `Link`s, a move inside the page, so a song playing carries on. When a step draws a screen, its folder
   (`app/m/media/`) takes the address over and its key joins `BUILT` in `destinations.ts`.
 - **LAYOUT: AUTOMATIC, PHONE VIEW, DESKTOP VIEW** (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices
@@ -149,9 +151,9 @@ router) and tests what it draws, including that every key carries its words for 
 | 25 | Companion, CAT cursor | 2 | left out on the phone (no pointer to follow) | `Companion.tsx`, `CatCursor` |
 | 26 | Arcade | 11 | `/m/arcade`: the arcade window's own `GamesHub`, full width, with `?invite=` / `?challenge=&game=` (step 11b) | `ArcadeWindow.tsx`, `GamesHub`, `GameMatch` |
 | 27 | YOUR DESK | 11 | `/m/desk`: the desktop desk's own sections as cards (step 11a) | `DeskWindow.tsx` (`DeskBody`) |
-| 28 | BEATBOX | 11 | desktop only for now (Q12 default) | `app/features/beatbox/`, `BeatBoxRoom` |
-| 29 | ANIMATE | 11 | desktop only for now (Q12 default) | `app/components/animate/*` |
-| 30 | BROWSER | 12 | card | `app/components/seeing/*` |
+| 28 | BEATBOX | 11 / 12 | desktop only for now (Q12 default): the honest card, the DESKTOP tile (step 12) | `app/features/beatbox/`, `BeatBoxRoom` |
+| 29 | ANIMATE | 11 / 12 | desktop only for now (Q12 default): the honest card, the DESKTOP tile (step 12) | `app/components/animate/*` |
+| 30 | BROWSER | 12 | desktop only for now (Q13 default, "an honest note; no promise"): the honest card, the DESKTOP tile (step 12) | `app/components/seeing/*` |
 | 31 | LEAGUEBOT | 11 | `/m/leaguebot`: the desktop page's own `LeagueBot`, full width, with `?id=&server=`; `/leaguebot` forwarded (step 11c) | `LeagueBot.tsx` |
 | 32 | PREFERENCES, themes | 2 / 9 | SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there (step 9b) | `PreferencesWindow.tsx`, `ThemeHost.tsx` |
 | 33 | Backgrounds | 2 | off on the phone (flat paper) | `Aquarium.tsx`, `backdrops/*` |
@@ -160,8 +162,8 @@ router) and tests what it draws, including that every key carries its words for 
 | 36 | Account, sign-in | 2 / 9 | `/m/account`: sign in, new account, Google, sign out; lost account via the desktop page; YOUR PROFILE and PRIVACY (step 9b) | `AccountConsole.tsx`, `AccountForms` |
 | 37 | Privacy | 9 | the PRIVACY first look; PRIVACY on `/m/account` and EDIT PROFILE's PRIVACY tab (step 9b) | `PrivacyFirstLook.tsx`, `PrivacySwitches` |
 | 38 | First visit tour, EXPLAIN | 9 | the first-visit welcome, three screens with SKIP (step 9c); EXPLAIN is desktop-only (its words ride on every phone key) | `FirstVisitTour.tsx`, `ExplainLayer.tsx` |
-| 39 | OPS desk | 12 | desktop only | `OpsDesk.tsx` |
-| 40 | Specimen page | 12 | desktop only | `app/specimen/page.tsx` |
+| 39 | OPS desk | 12 | desktop only: no tile, `/admin/ops` never forwarded (step 12) | `OpsDesk.tsx` |
+| 40 | Specimen page | 12 | desktop only: no tile, `/specimen` never forwarded (step 12) | `app/specimen/page.tsx` |
 | 41 | Installable app / install file | 7 | the web app as before | `app/manifest.ts` |
 | 42 | Extension store files | 12 | not a phone thing | `extension/`, `docs/extension-store/` |
 | 43 | MEDIA servers, kino, live adapters | 4 | a title card each, WATCH on the desktop page (4b); pickers later; LIVE NOW (4a) | `ServerPickers.tsx`, `KinoSources.tsx` |
@@ -550,7 +552,13 @@ router) and tests what it draws, including that every key carries its words for 
   LeagueBot.tsx, LEAGUEBOT's own lane (listed to it as its call). Its HOME tile waits under MORE (it starts unticked).
   Proof: `drive-phone-play` 15-20 (the forward, the first screen with FIND A BUILD at 390/360, a look-up from the box,
   each of the six tabs tapped at 390/360, HOME's tile, keys 44 px), `check-phone-parity`, `check-phone-render`.
-- **BEATBOX, ANIMATE**: desktop only for now (Q12's default): their tiles open the desktop page with the DESKTOP tag.
+- **BEATBOX, ANIMATE, BROWSER (step 12, desktop only, said honestly)**: kept on the desktop for now (Q12's and Q13's
+  defaults). Their tiles (under MORE) open the desktop page with the DESKTOP tag; their `/m` addresses show the card
+  that says the place is made for a computer and promises nothing, with OPEN THE DESKTOP <place>. OPS desk and the
+  specimen page have no tile and no forward; the extension's store files are not a page. `check-phone-render` holds
+  that these three are the only places without a phone screen (a new one has to fit the card's words). Proof:
+  `drive-phone-play` 21-24 (`--honest-only`): the three cards at 390/360, NOTHING HERE and GO HOME, the tiles, no
+  forward for /beatbox, /animate, /browser, /specimen, /admin/ops, keys 44 px.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.

@@ -32,6 +32,13 @@
  *  18. Each of the six tabs, tapped, is chosen and its panel shows; 390/360 fit on every one.
  *  19. HOME's LEAGUEBOT tile (under MORE: it starts unticked) is /m/leaguebot.
  *  20. Keys 44 px on the first screen, no desktop window on /m, no page errors.
+ *  12 DESKTOP ONLY, SAID HONESTLY (its own context; --honest-only skips 11a to 11c)
+ *  21. /m/beatbox, /m/animate and /m/browser (Luke kept them on the desktop: Q12, Q13) say DESKTOP ONLY FOR NOW, that the
+ *      place is made for a computer, promise nothing, and their key opens the desktop page; 390/360 fit.
+ *  22. An /m address no place owns says NOTHING HERE, and GO HOME lands on HOME.
+ *  23. HOME's BEATBOX, ANIMATE and BROWSER tiles (under MORE) wear the DESKTOP tag and open the desktop page.
+ *  24. A phone asking for /beatbox, /animate, /browser, /specimen or /admin/ops stays there (no forward); keys 44 px on
+ *      both cards, no desktop window on /m, no page errors.
  */
 const { chromium } = require('playwright-core');
 const { spawn, execSync } = require('node:child_process');
@@ -157,7 +164,7 @@ async function waitForServer() {
     try {
       const response = await fetch(`${BASE}/m`);
       if (response.ok) {
-        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users', '/m/leaguebot']) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users', '/m/leaguebot', '/m/browser', '/m/nowhere-at-all']) await fetch(`${BASE}${warm}`).catch(() => null);
         return true;
       }
     } catch {
@@ -571,6 +578,93 @@ async function leaguebotSteps(browser) {
   await phone.close();
 }
 
+async function honestSteps(browser) {
+  const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  await phone.route(outside, (route) => route.abort());
+  await phone.addInitScript(seed, { me: ME, other: OTHER });
+  const page = await phone.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  const card = 'main.phone-screen section.phone-card';
+  const KEPT = [['beatbox', 'BEATBOX'], ['animate', 'ANIMATE'], ['browser', 'BROWSER']];
+  let short = [];
+
+  /* 21. The three places Luke kept on the desktop: an honest card each, with the key to the desktop page. */
+  const kept = {};
+  try {
+    for (const [slug, label] of KEPT) {
+      await page.goto(`${BASE}/m/${slug}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.locator(card).waitFor({ timeout: 60000 });
+      const words = ((await page.locator(card).textContent()) ?? '').replace(/\s+/g, ' ');
+      const key = page.locator(`${card} a.phone-key`).first();
+      kept[slug] = {
+        title: /DESKTOP ONLY FOR NOW/.test(words),
+        computer: words.includes(`${label} is made for a computer`),
+        promise: /being made|no phone screen yet/i.test(words),
+        key: (await key.getAttribute('href')) ?? '',
+        wide: await bothWidths(page),
+      };
+      short = short.concat(await shortKeys(page, 'main.phone-screen'));
+      if (slug === 'browser') await page.screenshot({ path: join(SHOTS, 'honest-browser-390.png'), fullPage: true });
+    }
+  } catch (error) {
+    kept.error = error.message.split('\n')[0];
+  }
+  const keptOk = KEPT.every(([slug]) => kept[slug]?.title && kept[slug].computer && !kept[slug].promise && kept[slug].key === `/${slug}` && kept[slug].wide);
+  ok('21 /m/beatbox, /m/animate, /m/browser say DESKTOP ONLY FOR NOW, made for a computer, no promise; the key opens the desktop page; 390/360 fit', keptOk, JSON.stringify(kept));
+
+  /* 22. An address no place owns. */
+  let none = {};
+  try {
+    await page.goto(`${BASE}/m/nowhere-at-all`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.locator(card).waitFor({ timeout: 60000 });
+    const words = ((await page.locator(card).textContent()) ?? '').replace(/\s+/g, ' ');
+    none = { nothing: /NOTHING HERE/.test(words), desktopWords: /DESKTOP ONLY|THIS PAGE|being made/.test(words), wide: await bothWidths(page) };
+    short = short.concat(await shortKeys(page, 'main.phone-screen'));
+    await page.screenshot({ path: join(SHOTS, 'honest-nothing-390.png'), fullPage: true });
+    await hydrated(page, `${card} a.phone-key`);
+    await page.locator(`${card} a.phone-key`, { hasText: 'GO HOME' }).first().tap();
+    await page.locator('main.phone-home').waitFor({ timeout: 30000 });
+    none.landed = pathOf(page);
+  } catch (error) {
+    none.error = error.message.split('\n')[0];
+  }
+  ok('22 an /m address no place owns says NOTHING HERE (no desktop-only words), and GO HOME lands on HOME', none.nothing === true && none.desktopWords === false && none.wide === true && none.landed === '/m', JSON.stringify(none));
+
+  /* 23. HOME's tiles for the three (unticked in MODULOS, so under MORE). */
+  const tiles = {};
+  try {
+    if (pathOf(page) !== '/m') await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await hydrated(page, 'main.phone-home .phone-more .phone-fold-key');
+    await page.locator('main.phone-home .phone-more .phone-fold-key').click();
+    for (const [slug, label] of KEPT) {
+      const tile = page.locator('a.phone-tile', { hasText: label }).first();
+      await tile.waitFor({ timeout: 30000 });
+      // A tile can wear several tags (WIP, ON BAR, DESKTOP): all of them are read.
+      tiles[slug] = { href: (await tile.getAttribute('href')) ?? '', tags: (await tile.locator('.phone-tile-tag').allTextContents()).map((t) => t.trim()) };
+    }
+  } catch (error) {
+    tiles.error = error.message.split('\n')[0];
+  }
+  ok("23 HOME's BEATBOX, ANIMATE, BROWSER tiles wear DESKTOP and open the desktop page", KEPT.every(([slug]) => tiles[slug]?.href === `/${slug}` && tiles[slug].tags.includes('DESKTOP')), JSON.stringify(tiles));
+
+  /* 24. No forward for the desktop's own places, and the cards' keys, windows and errors. */
+  const stays = {};
+  try {
+    for (const address of ['/beatbox', '/animate', '/browser', '/specimen', '/admin/ops']) stays[address] = await forwardOf(address, PHONE_UA);
+  } catch (error) {
+    stays.error = error.message.split('\n')[0];
+  }
+  const windowsHere = await desktopWindow(page);
+  ok(
+    '24 a phone asking for /beatbox, /animate, /browser, /specimen, /admin/ops stays there; keys 44 px on both cards, no desktop window on /m, no page errors',
+    Object.keys(stays).length === 5 && Object.values(stays).every((to) => to === null) && short.length === 0 && windowsHere.length === 0 && errors.length === 0,
+    `stays=${JSON.stringify(stays)} short=${JSON.stringify(short.slice(0, 8))} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`,
+  );
+  await phone.close();
+}
+
 (async () => {
   const server = SERVE ? startServer() : null;
   if (!(await waitForServer())) {
@@ -581,10 +675,11 @@ async function leaguebotSteps(browser) {
   try {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
     try {
-      const only = args.includes('--arcade-only') ? 'arcade' : args.includes('--leaguebot-only') ? 'leaguebot' : null;
+      const only = args.includes('--arcade-only') ? 'arcade' : args.includes('--leaguebot-only') ? 'leaguebot' : args.includes('--honest-only') ? 'honest' : null;
       if (only === null) await deskSteps(browser);
       if (only === null || only === 'arcade') await arcadeSteps(browser);
       if (only === null || only === 'leaguebot') await leaguebotSteps(browser);
+      if (only === null || only === 'honest') await honestSteps(browser);
     } finally {
       await browser.close();
     }

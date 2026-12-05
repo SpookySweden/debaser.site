@@ -365,6 +365,26 @@ test('a screen has its title and the back key; the desktop-only card links to th
   allExplained(html, 'screen');
 });
 
+test('step 12, said honestly: the desktop-only card promises nothing; an address no place owns says NOTHING HERE and offers HOME', () => {
+  const kept = draw(el(DesktopOnlyCard, { label: 'BROWSER', desktop: '/browser' }));
+  assert.match(kept, />DESKTOP ONLY FOR NOW</);
+  assert.match(kept, /BROWSER is made for a computer/);
+  assert.doesNotMatch(kept, /being made|yet\b/i, 'Luke kept these on the desktop (Q12, Q13): no promise');
+  assert.match(kept, /href="\/browser"[^>]*>OPEN THE DESKTOP BROWSER</);
+  allExplained(kept, 'kept card');
+  const none = draw(el(DesktopOnlyCard, {}));
+  assert.match(none, />NOTHING HERE</);
+  assert.match(none, /no phone page at this address/);
+  assert.doesNotMatch(none, /DESKTOP ONLY|THIS PAGE|being made/);
+  assert.match(none, /href="\/m"[^>]*>GO HOME</);
+  allExplained(none, 'nothing-here card');
+  // Every place still without a phone screen is one Luke kept on the desktop: if a new one appears, its card's words
+  // (a computer's place, no promise) must be true of it too.
+  const { DESTINATIONS } = require('./phone-render/lib/phone/destinations.js');
+  const unbuilt = DESTINATIONS.filter((place) => !place.built).map((place) => place.key).sort();
+  assert.deepEqual(unbuilt, ['animate', 'beatbox', 'browser'], `unbuilt: ${unbuilt.join(', ')}`);
+});
+
 test('PHONE VIEW: hidden unless the screen is touch, words only, goes to the switch and on to HOME', () => {
   const html = draw(el(PhoneViewKey));
   // R1201-18: `phone-view` (AUTOMATIC on a browser that reports a phone, PHONE VIEW anywhere else; the switch decides).

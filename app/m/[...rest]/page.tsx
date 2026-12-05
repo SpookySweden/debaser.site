@@ -3,8 +3,9 @@ import PhoneScreen from '../../components/phone/PhoneScreen';
 import { destinationForPhonePath } from '../../lib/phone/destinations';
 
 /**
- * Every phone address with no screen of its own yet (SPEC-android-app.md): the destination's "desktop only for now" card.
- * When a build step draws a screen, its folder takes the address and this page stops seeing it.
+ * Every phone address with no screen of its own (SPEC-android-app.md): the destination's "desktop only for now" card, or,
+ * for an address no place owns, the card saying there is nothing there (step 12). When a build step draws a screen, its
+ * folder takes the address and this page stops seeing it.
  */
 /** The tab says which place it is, as the desktop page's own title does. */
 export async function generateMetadata({ params }: PageProps<'/m/[...rest]'>) {
@@ -20,7 +21,7 @@ export default async function PhoneNotYet({ params }: PageProps<'/m/[...rest]'>)
 
   return (
     <PhoneScreen title={place?.label ?? 'NOT HERE'}>
-      <DesktopOnlyCard label={place?.label ?? 'THIS PAGE'} desktop={place?.desktop ?? '/forum'} />
+      <DesktopOnlyCard label={place?.label} desktop={place?.desktop} />
     </PhoneScreen>
   );
 }
