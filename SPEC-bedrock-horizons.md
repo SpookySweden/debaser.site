@@ -125,6 +125,28 @@ broken then rolled back with CoreProtect; a backup restored to a copy; the site 
 - **Luke's double-clicks:** `C:\DEBASER-SETUP\MC-start / MC-stop / MC-command / MC-backup-now / MC-restore.cmd`, with
   `MC-README.txt` explaining each one and the playit steps.
 
+*Reuse card for C and D (2026-12-05, a quick read; check everything against the Geyser 2.12 and Paper 26.3 sources before building):*
+- **Reuse**
+  - **For C:** Querz NBT (MIT) to read region files without loading chunks. First confirm it reads the 26.x chunk
+    format. Bukkit block events mark tiles dirty: break, place, explode, physics. Pistons, fluids, fire and WorldEdit
+    are not checked yet.
+  - **For D:** the Geyser API.
+    - `SessionLoadResourcePacksEvent` gives per-player packs, sent at login.
+    - Packs are made with `PackCodec.path`.
+    - The device type comes from Floodgate.
+  - **Write ourselves:** the baker, the manifest/geometry writer (plain JSON; no maintained library exists), the
+    dirty-tile queue, the budget and the root-bone animation. These are already in `core/`.
+- **Rejected**
+  - Distant Horizons, Voxy, Bobby: Java-client mods only.
+  - No Bedrock or Geyser far-view project exists to reuse.
+- **Risks, ordered by when to test them**
+  1. Geyser's custom-entity API (experimental since API 2.11) only re-skins entities the Java server spawns. It
+     can't make client-only ones. Each far model may need a real carrier entity (a display entity or armor stand) per
+     player, which Geyser re-skins. Prove this first in step D.
+  2. Packs load only at login, so live patches can't ride on packs. They need entity properties or animation, or a
+     re-join; GeyserPackSync does that with a transfer.
+  3. The API is experimental: 32 properties per entity type, registered at startup only.
+
 **C. The Paper plugin (real terrain).** Reads real chunks (replacing `NoiseWorld` with a `WorldSource` over the live
 world), bakes region packs with `core/`, marks dirty tiles on block events, writes packs Geyser can serve. **Proof:**
 packs baked from the test world; their previews match the world from above; Tests pass.
