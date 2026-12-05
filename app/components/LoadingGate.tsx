@@ -29,7 +29,8 @@ export default function LoadingGate() {
       <div id="debaser-gate" className="debaser-gate" role="dialog" aria-modal="true" aria-label="DEBASER" data-gate-screen="">
         <div className="frame flex flex-col items-center gap-4 bg-ink-plate px-10 py-8">
           <p className="debaser-gate-word text-sun">DEBASER</p>
-          <button id={GATE_BUTTON_ID} type="button" className={PLATE_MAIN}>
+          <button id={GATE_BUTTON_ID} type="button" className={PLATE_MAIN} data-explain="GOES INTO THE SITE: THE WINDOWS COME IN OVER THE SKY. ANY KEY OR A CLICK ANYWHERE DOES THE SAME">
+
             [ ENTER ]
           </button>
           <p className="text-label text-sun">OR PRESS ANY KEY</p>
