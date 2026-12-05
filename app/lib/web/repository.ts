@@ -1,5 +1,5 @@
 import { isSupabaseConfigured } from '../supabase/client';
-import type { WebStreamPage } from './dedupe';
+import type { WebStreamItem, WebStreamPage } from './dedupe';
 import { getMockWebRepository } from './mock-web-repository';
 import { getSupabaseWebRepository } from './supabase-web-repository';
 import { withoutShorts } from './shorts-client';
@@ -44,6 +44,11 @@ export type SearchWebItemsInput = ListWebItemsInput & {
 export type WebRepository = {
   readonly source: WebDataSource;
   listItems(input: ListWebItemsInput): Promise<WebStreamPage>;
+  /**
+   * The whole plain stream in one read: the same rows `listItems` gives page after page (MEDIA's feed pool, R1130-64 A;
+   * pool-read.ts). Refuses with `POOL_TOO_BIG` when there are more than `max` rows; then it is read page by page.
+   */
+  listPool(max: number): Promise<WebStreamItem[]>;
   searchItems(input: SearchWebItemsInput): Promise<WebStreamPage>;
   listSources(): Promise<WebSource[]>;
   /**
@@ -84,6 +89,7 @@ function withoutShortsRepository(inner: WebRepository): WebRepository {
       const page = await inner.listItems(input);
       return { ...page, items: await withoutShorts(page.items) };
     },
+    listPool: async (max) => withoutShorts(await inner.listPool(max)),
     searchItems: async (input) => {
       const page = await inner.searchItems(input);
       return { ...page, items: await withoutShorts(page.items) };

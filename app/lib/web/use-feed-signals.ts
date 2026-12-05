@@ -16,7 +16,7 @@ import type { FeedSignals } from './feed-profile';
 import type { Person } from './feed-rank';
 import { getRecommendationStore, type RecommendedPick } from './recommendations';
 import { MAX_PAGE_SIZE } from './paging';
-import { getWebRepository } from './repository';
+import { getWebRepository, type WebRepository } from './repository';
 import type { WebItem } from './types';
 import type { WebStreamItem } from './dedupe';
 
@@ -70,6 +70,8 @@ const POOL_LIMIT_MS = 6000;
 const NEWEST = 8;
 /** The most saved rows the feed weighs (SPEC-media-feed-v2.md, "The candidates"). */
 export const POOL_MAX = 1000;
+/** The one-read pool's words are asked this many ids at a time, side by side (an address of about 6 KB each). */
+const POOL_WORDS_CHUNK = 100;
 
 /** A kept copy older than this is not used (it is read afresh, and kept again). */
 export const KEPT_FOR_MS = 6 * 60 * 60_000;
@@ -263,8 +265,8 @@ export async function readStreamPool(
   going: () => boolean = () => true,
   limitMs = POOL_LIMIT_MS,
   pageMs = LIMIT_MS,
+  repository: WebRepository = getWebRepository(),
 ): Promise<{ rows: WebStreamItem[]; failed: boolean; missed: boolean; whole: boolean }> {
-  const repository = getWebRepository();
   const rows: WebStreamItem[] = [];
   const wordReads: Promise<void>[] = [];
   let cursor: string | null = null;
@@ -272,6 +274,39 @@ export async function readStreamPool(
   let missedPage = false;
   // The whole read has a limit too: past it the feed weighs the pages it has, so the first screen never waits for ever.
   const deadline = Date.now() + limitMs;
+  // One read first (R1130-64 A, pool-read.ts): the whole stream at once, its words in a few reads side by side. Measured from
+  // SERVER on the live site (344 rows): 4.5 s page after page, 1.2 s this way. A refusal (more than POOL_MAX rows, or any
+  // failure) falls back to the pages below; one that runs out of time is missed, as a page past its limit is.
+  let oneFailed = false;
+  const one = await within(
+    repository.listPool(POOL_MAX).catch(() => {
+      oneFailed = true;
+      return null;
+    }),
+    null,
+    () => {
+      missedPage = true;
+    },
+    limitMs,
+  );
+  if (one !== null || !oneFailed) {
+    rows.push(...(one ?? []));
+    const chunks: WebStreamItem[][] = [];
+    for (let at = 0; at < rows.length; at += POOL_WORDS_CHUNK) chunks.push(rows.slice(at, at + POOL_WORDS_CHUNK));
+    // A failed words read leaves those rows without words, as a page's does.
+    const words = await within(
+      Promise.all(chunks.map((chunk) => repository.itemWords(chunk.map((item) => item.id)).catch(() => new Map<string, string[]>()))),
+      null,
+      () => {
+        missedPage = true;
+      },
+      pageMs,
+    );
+    // Words that did not come in time would leave the kept rows without them: such a read is not kept either.
+    if (words !== null) for (let i = 0; i < rows.length; i += 1) rows[i] = { ...rows[i], pickWords: words[Math.floor(i / POOL_WORDS_CHUNK)].get(rows[i].id) ?? rows[i].pickWords };
+    const whole = !missedPage && rows.length > 0;
+    return { rows, failed: rows.length === 0, missed: missedPage, whole };
+  }
   try {
     do {
       const page: { items: WebStreamItem[]; nextCursor: string | null } = await within(

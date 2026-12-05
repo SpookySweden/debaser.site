@@ -4,6 +4,7 @@ import { mockWait } from '../mock-wait';
 import { mergeStreamPages } from './media-merge';
 import { MOCK_MEDIA_ITEMS } from './mock-media-titles';
 import { pageOf, type StreamDirection } from './paging';
+import { assemblePool, POOL_TOO_BIG } from './pool-read';
 import type { WebRepository } from './repository';
 import { authorList, matchesAuthor, matchesSearch, searchWords } from './search';
 import type { WebItem, WebSource } from './types';
@@ -239,6 +240,14 @@ export function getMockWebRepository(): WebRepository {
       await mockWait();
       const stream = await readStreamPage(async (at) => pageOf(MOCK_WEB_ITEMS, at, limit), mockGroup(null), cursor ?? null);
       return mergeStreamPages(stream, await mockMedia(MOCK_MEDIA_ITEMS, cursor, limit), limit);
+    },
+    // MEDIA's feed pool in one read (R1130-64 A, pool-read.ts): the whole stream and the media titles at once, one wait, as
+    // the Supabase repository reads them. A local drive's smaller pages (NEXT_PUBLIC_WEB_MOCK_PAGE) are LOAD MORE's alone.
+    async listPool(max) {
+      await mockWait();
+      if (MOCK_WEB_ITEMS.length > max || MOCK_MEDIA_ITEMS.length > max) throw new Error(POOL_TOO_BIG);
+      // Every copy is in hand: the siblings are the rows with a fingerprint (as mockGroup finds them for a page).
+      return assemblePool(MOCK_WEB_ITEMS, MOCK_WEB_ITEMS.filter((item) => dedupeKey(item) !== null), MOCK_MEDIA_ITEMS, max);
     },
     async searchItems({ query, from, cursor, limit, anyWord, oldestFirst }) {
       const direction: StreamDirection = oldestFirst ? 'asc' : 'desc';

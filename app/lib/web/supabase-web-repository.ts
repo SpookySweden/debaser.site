@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { DEDUPE_KEY_SHAPE, MAX_GROUP_SIZE, readStreamPage, type WebStreamPage } from './dedupe';
+import { DEDUPE_KEY_SHAPE, dedupeKey, MAX_GROUP_SIZE, readStreamPage, type WebStreamItem, type WebStreamPage } from './dedupe';
+import { assemblePool, POOL_TOO_BIG } from './pool-read';
 import { authorList, authorPattern, searchText } from './search';
 import { readMediaPage } from './media-collections';
 import { mergeStreamPages } from './media-merge';
@@ -173,6 +174,33 @@ function listStreamRows(client: SupabaseClient, cursor: string | null | undefine
 }
 
 /**
+ * MEDIA's feed pool in one read (R1130-64 A, pool-read.ts): every stream row with its stored fingerprint, and every media
+ * title, one read each, side by side. The rows are the ones `listItems` gives page after page: a page's sibling read finds
+ * the rows whose stored `dedupe_key` is one of the page's shaped fingerprints, and with the whole stream in hand those are
+ * already here. More than `max` of either: POOL_TOO_BIG, and the feed reads page by page.
+ */
+async function listPoolRows(client: SupabaseClient, max: number): Promise<WebStreamItem[]> {
+  const cap = Math.max(1, Math.floor(max));
+  const [stream, media] = await Promise.all([
+    client.from(WEB_ITEMS_TABLE).select(`${WEB_ITEM_COLUMNS}, dedupe_key`).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
+    mediaQuery(client).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
+  ]);
+  if (stream.error) throw new Error(READ_FAILED);
+  const rows = (stream.data ?? []) as unknown as (WebItemRow & { dedupe_key: string | null })[];
+  // Media titles are readable by signed-in people only (as listMedia): for anyone else, or on any failure, none.
+  const mediaRows = media.error ? [] : ((media.data ?? []) as unknown as WebMediaRow[]);
+  if (rows.length > cap || mediaRows.length > cap) throw new Error(POOL_TOO_BIG);
+  const items = rows.map(rowToItem);
+  const keys = new Set(items.map((item) => dedupeKey(item)).filter((key): key is string => key !== null && DEDUPE_KEY_SHAPE.test(key)));
+  const siblings = items.filter((_, at) => rows[at].dedupe_key !== null && keys.has(rows[at].dedupe_key as string));
+  const films = mediaRows.flatMap((row) => {
+    const film = mediaRowToItem(row);
+    return film === null ? [] : [film];
+  });
+  return assemblePool(items, siblings, films, cap);
+}
+
+/**
  * Every copy of these fingerprints, up to `COPIES_PER_KEY` each. Usually one read; but one read has one
  * limit, and a fingerprint with many copies could crowd another's out of it, so a read that fills its
  * limit is redone one fingerprint at a time (at most one read per item on the page, all at once). Every
@@ -232,6 +260,11 @@ export function createSupabaseWebRepository(getClient: GetClient): WebRepository
     source: 'supabase',
     listItems({ cursor, limit }) {
       return listRows(getClient, cursor, limit, NO_SEARCH);
+    },
+    listPool(max) {
+      const client = getClient();
+      if (!client) return Promise.reject(new Error(READ_FAILED));
+      return listPoolRows(client, max);
     },
     async searchItems({ query, from, cursor, limit, anyWord, oldestFirst }) {
       const text = searchText(query);
