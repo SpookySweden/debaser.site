@@ -517,8 +517,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   REVIEW's lane section VS USUAL at 10, 15 and 20 and the damage split, on BUILD's SPIKES THE USUAL GOLD. One COMPARE
   WITH rank list shared by the three, kept in the browser, EMERALD AND ABOVE first. Route
   `/api/leaguebot/champion-minutes`: the server's patch from Data Dragon (never the browser's), champion, lane and rank
-  checked before any ask, 300 fresh asks an hour site-wide. All 20 features are live. Left: 12b (OP.GG's per-game
-  damage split, its own card with a plan first). R1205-08 LEAGUEBOT BUILDS (`SPEC-leaguebot-builds.md`): push 1 FIND A
+  checked before any ask, 300 fresh asks an hour site-wide. All 20 features are live, and 12b too (R1205-14,
+  2026-12-05, 6dd8a5bd): REVIEW's FIGHTS & DAMAGE ends in a closed fold, DAMAGE SPLIT (OP.GG); opened, the visitor's
+  browser reads OP.GG's site (on the press only, at most 2 reads, no route of ours) and shows your and your lane
+  opponent's physical, magic and true damage to champions as a headline, a bar with words and numbers, a line against
+  the champion's usual split, and damage to towers, objectives, taken and mitigated; a game OP.GG hasn't got says so in
+  one plain line, asked again on the next open. Matched by champion, start within 5 minutes and length within 30 s
+  (U.GG's and OP.GG's start times not yet compared on a real game). Unofficial source (OP.GG's site API, not a public
+  one). R1205-08 LEAGUEBOT BUILDS (`SPEC-leaguebot-builds.md`): push 1 FIND A
   BUILD is live (2026-12-05, fbb67c7a): on the first screen and at the top of BUILD, a champion, a lane and a rank give
   U.GG's most played build this patch in phases (START, CORE, BOOTS, SITUATIONAL, RUNES, SPELLS, SKILLS), item cards
   with gold and stats in words, last patch with a note when this one has under 1,000 games, USE IN THE PLANNER and COPY
