@@ -11,8 +11,8 @@
  * For each champion it reads U.GG's public stats file for the patch (stats2.u.gg, ~0.5 MB each), cuts it down to the
  * world, our eleven ranks, the five lanes and the build's slots (`sliceOverview`, the same file the route and the check
  * use, so the three never disagree), and writes `<out>\<patch>\builds\<champion>.json`. `latest.json`, which the route
- * reads first, is written last, only once this patch's files are in: a run that fails half-way leaves the last good run
- * showing. One file at a time with a pause between, so U.GG sees a slow reader. Champion-wide numbers: nobody is named.
+ * reads first, is written last, only once this patch has files for at least 90% of champions: a run that fails half-way,
+ * or a --only look at a new patch, leaves the last good run showing. One file at a time with a pause between, so U.GG sees a slow reader. Champion-wide numbers: nobody is named.
  *
  * Risk, said once: U.GG's stats files are not an official API. A changed shape makes `sliceOverview` return null, the
  * champion is skipped and counted, and the run says so; the site keeps the last good files.
@@ -30,6 +30,8 @@ const VERSIONS = 'https://static.bigbrain.gg/assets/lol/riot_patch_update/prod/u
 const PAUSE_MS = 400;
 const TIMEOUT_MS = 30_000;
 const PROBE_CHAMPION = 103;
+/** The share of champions this patch must have files for before latest.json points at it. */
+const COVER = 0.9;
 
 const args = process.argv.slice(2);
 const step = args[0];
@@ -148,6 +150,14 @@ async function fetchAll() {
   const now = await readPatch(current, patches.get(current), ids, { keep: false });
   if (previous) await readPatch(previous, patches.get(previous), ids, { keep: !flag('--force') });
   if (now.written === 0) throw new Error(`nothing was written for ${current}: latest.json left as it was`);
+  // The site moves to this patch only once nearly every champion has a file for it: a --only look, or a run U.GG
+  // mostly refused, would otherwise point everyone at a patch that has almost nothing in it.
+  const have = all.filter((id) => existsSync(path.join(OUT, current, 'builds', `${id}.json`))).length;
+  if (have < Math.ceil(all.length * COVER)) {
+    console.log(`${current} has files for ${have} of ${all.length} champions (under ${COVER * 100}%): latest.json left as it was`);
+    if (!only) process.exitCode = 1;
+    return;
+  }
   writeAtomic(path.join(OUT, 'latest.json'), JSON.stringify({ current, previous, read: new Date().toISOString() }) + '\n');
   console.log(`latest.json: ${current} / ${previous ?? 'none'}`);
 }
