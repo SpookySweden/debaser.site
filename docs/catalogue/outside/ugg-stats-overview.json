@@ -4,12 +4,16 @@
   "kind": "service",
   "url": "https://stats2.u.gg/lol/1.5/overview/16_23/ranked_solo_5x5/103/1.5.0.json",
   "what": "Per champion, per patch: runes, spells, starting items, core items, later items, skill order, shards with games and wins, by region, rank and role; old patches stay served.",
-  "licence": "unclear",
-  "status": "candidate",
+  "licence": "n/a",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/leaguebot/builds/ugg-overview.ts",
+    "scripts/leaguebot-builds.mjs"
+  ],
   "areas": [
     "leaguebot"
   ],
   "notes": "R1205-08 scout: fetched and decoded 2026-12-05 (513 KB for Ahri; 13 slots; module versions per patch in static.bigbrain.gg ugg-api-versions.json). Unofficial, keyless: the build source with a cached last-good copy.",
   "checked": "2026-12-05",
-  "licenceClass": "ask"
+  "licenceClass": "n/a"
 }

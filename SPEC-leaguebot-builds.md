@@ -426,6 +426,50 @@ card is finished** (its lane edits the same tab files; two writers never touch t
 7. **Only if measured worth it:** embeddings for rung 1 (`@huggingface/transformers` on SERVER, or Cloudflare's
    embeddings), if the checks show the quick matcher sending more than a third of questions to a model.
 
+## As built, push 1 (LEAGUEBOT 20 session, 2026-12-05)
+- **The decoder** is `app/lib/leaguebot/builds/ugg-overview.ts`, self-contained so the per-patch script runs that very
+  file (Node strips its types) and the check runs it compiled: the three never disagree. U.GG's overview file, verified:
+  region 12 is the world; ranks challenger 1, master 2, diamond 3, platinum 4, gold 5, silver 6, bronze 7, iron 12,
+  grandmaster 13, emerald 16, emerald and above 17 (each "and above" group adds up exactly); roles jungle 1, support 2,
+  bottom 3, top 4, mid 5; slots 0 runes, 1 spells, 2 start, 3 core, 4 skills, 5 the 4th/5th/6th items' choices, 6 the
+  whole build's games, 8 shards. The overview file's version per patch comes from U.GG's own version list.
+- **Patch names:** Riot 26.23 = Data Dragon 16.23.1 = U.GG 16_23; last patch is looked up in U.GG's list, so a year's turn
+  works. The script takes the newest patch that already has files (a brand-new patch can be listed before it has any).
+- **The files:** `scripts/leaguebot-builds.mjs check | fetch [--only <n>] [--out <folder>] [--force]` reads every
+  champion (Data Dragon's list, 173 on 16.23.1) for this patch and last, one at a time with a pause, and keeps each cut
+  down to about **24 KB** (not the ~5 KB guessed above: 5 lanes × 11 ranks × every slot) in
+  `I:\DEBASER\leaguebot-builds\<patch>\builds\<champion>.json`; `latest.json` is written last, only once this
+  patch's files are in. Last patch's files already kept are not read again unless `--force`. By hand on SERVER for now;
+  the daily scheduled task comes with push 3 (a line to the coordinator first).
+- **The route** `/api/leaguebot/builds?champion=&lane=&rank=` only reads those files (kept ten minutes in memory): a
+  visitor's press never reaches U.GG, so it needs no look-up limit. Champion (1-4 digits), lane and rank are checked
+  against fixed lists, a 400 before any file is opened. Before the first run it answers "none, not read", and the section
+  says so in words.
+- **On screen:** `LeagueFindBuild.tsx` (champion finder, lane keys, RANK list shared with TIME, REVIEW and BUILD's
+  COMPARE WITH, default Emerald and above) and `LeagueBuildCard.tsx` (START with ×2 for a doubled potion, CORE, BOOTS
+  taken out of the core, SITUATIONAL with each slot's three most played choices and their games and win rate, RUNES with
+  shards, SPELLS, SKILLS with the max order and all 18 levels). Help line for now: "Every champion's most played build
+  this patch. Pick a champion, a lane and a rank." (the plain-word ASK arrives in push 4). On the first screen, USE IN THE
+  PLANNER keeps the build for BUILD (which opens on it after a look-up) and says so; inside BUILD it fills the planner
+  below. COPY AS ITEM SET saves it on BUILD's item-set shelf (STARTING, CORE, SITUATIONAL).
+- **The thin-patch rule** (`pickPatch`): under 1,000 games the card opens on last patch only when last patch has more,
+  with the line `26.23 HAS 98 GAMES: TOO FEW TO TRUST. SHOWING 26.22 (149 GAMES).` and one key to switch.
+- **Shared display pieces:** `display/compact.ts`, `display/families.ts`, `display/stat-words.ts`,
+  `LeagueStatLine.tsx`, `LeagueItemCard.tsx`, `LeaguePhaseRow.tsx`. **The four family colours reuse inks every theme
+  already has for words on the window** (the stream queue's red, blue and green and the accent ink, each checked there at
+  4.5:1 or better, lowest 4.96:1), so no new theme token and no theme file change, instead of the four new tokens above.
+- **Not in push 1, and why:** OTHER BUILDS (U.GG's builds file is about 4.2 MB a champion: its own look later); PICKED %
+  (the overview file has no pick rate); the OP.GG fallback (U.GG's file covered every champion in the run); the item
+  card's BUILT FROM tooltip (hover-only words; the card shows name, cost and stat lines instead).
+- **Proof:** `Temp/check-leaguebot-builds.cjs` (decoder on the recorded Ahri files, patch names both ways, the thin rule
+  both ways, the route's refusals before any read, the display), red first; drive step 4i in
+  `scripts/drive-leaguebot-20.cjs` (first screen, then BUILD after a look-up, by keyboard); one `check` and one
+  `fetch --only 103` against the real U.GG files (16_23: Ahri mid, Emerald and above, 322,581 games, core 3118 3020 3100).
+  The first full `fetch` on SERVER before the push (coordinator-1205's word, 2026-12-05): 173 champions on 16_23 and on
+  16_22, 346 files, 8,048,308 bytes, no failures, 423 seconds, so the section was never empty on the live site.
+- **When U.GG changes or goes** (an unofficial source): a run that writes nothing for this patch leaves `latest.json` as
+  it was, so the last good patch's files stay on disk and are served, the card saying which patch they are.
+
 ## Proof per push (house loop each time)
 Each push: `npm run verify` → `checks:changed` → capture + audit (visual pushes) → `code-reviewer` → commit → one
 `verify:clean` → push on the coordinator's word → `deploy-status` → `npm run read` → `docs/STATE.md`. All behaviour is

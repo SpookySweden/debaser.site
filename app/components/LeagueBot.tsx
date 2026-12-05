@@ -27,6 +27,7 @@ import LeagueLive from './LeagueLive';
 import LeagueReview from './LeagueReview';
 import LeagueStats from './LeagueStats';
 import LeagueTime from './LeagueTime';
+import LeagueFindBuild from './LeagueFindBuild';
 import LeagueTimeAlone from './LeagueTimeAlone';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 
@@ -360,6 +361,7 @@ export default function LeagueBot() {
         </section>
       ) : null}
 
+      {looked === null && ready && data ? <LeagueFindBuild data={data} place="first" /> : null}
       {looked === null && ready && data ? <LeagueTimeAlone region={region} data={data} /> : null}
 
       {looked && answer ? (

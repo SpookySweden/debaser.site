@@ -15,6 +15,7 @@ import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough
 import type { PairAdvice } from './advice-notes';
 import type { FirstFifteen } from './first-fifteen';
 import type { ChampionMinutesAnswer, RankId } from './champion-minutes';
+import type { BuildsAnswer } from './builds/ugg-overview';
 import type { TopPlayersAnswer } from './top-players-answer';
 import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
 
@@ -188,6 +189,31 @@ export function lookUpChampionMinutes(championId: number, lane: Lane, rank: Rank
       if (answer.kind !== 'minutes') championMinutesSeen.delete(key);
     },
     () => championMinutesSeen.delete(key),
+  );
+  return asking;
+}
+
+const buildsSeen = new Map<string, Promise<BuildsAnswer>>();
+
+/**
+ * FIND A BUILD (SPEC-leaguebot-builds.md, push 1): a champion's most played build for a lane and rank, this patch and
+ * last. The route only reads files SERVER's per-patch run wrote, so the ask reaches nobody outside. Kept for the page;
+ * a failure or "none" is not kept.
+ */
+export function lookUpBuild(championId: number, lane: Lane, rank: RankId): Promise<BuildsAnswer> {
+  const key = `${championId}:${lane}:${rank}`;
+  const kept = buildsSeen.get(key);
+  if (kept) return kept;
+  const asking =
+    LEAGUEBOT_DATA_SOURCE === 'mock'
+      ? import('./fixtures/mock-answers').then(({ mockBuild }) => mockBuild(championId, lane, rank))
+      : getAnswer<BuildsAnswer>('/api/leaguebot/builds', { champion: String(championId), lane, rank });
+  buildsSeen.set(key, asking);
+  asking.then(
+    (answer) => {
+      if (answer.kind !== 'found') buildsSeen.delete(key);
+    },
+    () => buildsSeen.delete(key),
   );
   return asking;
 }

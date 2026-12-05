@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+/**
+ * FIND A BUILD's per-patch reader (SPEC-leaguebot-builds.md, push 1: the `check` and `fetch` steps; no Claude yet).
+ *
+ *   node --no-warnings scripts/leaguebot-builds.mjs check              what U.GG and Data Dragon serve now; writes nothing
+ *   node --no-warnings scripts/leaguebot-builds.mjs fetch              this patch and last, every champion, into the folder
+ *   node --no-warnings scripts/leaguebot-builds.mjs fetch --only 103   one champion (a quick look)
+ *        --out <folder>   another folder than LEAGUEBOT_BUILDS_DIR or I:\DEBASER\leaguebot-builds
+ *        --force          read last patch's files again even when they are already kept
+ *
+ * For each champion it reads U.GG's public stats file for the patch (stats2.u.gg, ~0.5 MB each), cuts it down to the
+ * world, our eleven ranks, the five lanes and the build's slots (`sliceOverview`, the same file the route and the check
+ * use, so the three never disagree), and writes `<out>\<patch>\builds\<champion>.json`. `latest.json`, which the route
+ * reads first, is written last, only once this patch's files are in: a run that fails half-way leaves the last good run
+ * showing. One file at a time with a pause between, so U.GG sees a slow reader. Champion-wide numbers: nobody is named.
+ *
+ * Risk, said once: U.GG's stats files are not an official API. A changed shape makes `sliceOverview` return null, the
+ * champion is skipped and counted, and the run says so; the site keeps the last good files.
+ */
+
+import { mkdirSync, existsSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const o = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/builds/ugg-overview.ts')).href);
+
+const HOSTS = new Set(['static.bigbrain.gg', 'stats2.u.gg', 'ddragon.leagueoflegends.com']);
+const VERSIONS = 'https://static.bigbrain.gg/assets/lol/riot_patch_update/prod/ugg/ugg-api-versions.json';
+const PAUSE_MS = 400;
+const TIMEOUT_MS = 30_000;
+const PROBE_CHAMPION = 103;
+
+const args = process.argv.slice(2);
+const step = args[0];
+const flag = (name) => args.includes(name);
+const value = (name) => {
+  const at = args.indexOf(name);
+  return at >= 0 ? args[at + 1] : undefined;
+};
+const OUT = value('--out') || process.env.LEAGUEBOT_BUILDS_DIR || 'I:\\DEBASER\\leaguebot-builds';
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function getJson(url, { missingOk = false } = {}) {
+  const host = new URL(url).hostname;
+  if (!HOSTS.has(host)) throw new Error(`not an allowed host: ${host}`);
+  const answer = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'application/json' }, redirect: 'error' });
+  if (missingOk && (answer.status === 403 || answer.status === 404)) return null;
+  if (!answer.ok) throw new Error(`${host} answered ${answer.status}`);
+  return answer.json();
+}
+
+/** U.GG's patch list: each patch's name and the overview file's version on it. */
+async function uggPatches() {
+  const list = await getJson(VERSIONS);
+  const out = new Map();
+  for (const [ugg, files] of Object.entries(list ?? {})) if (/^\d{1,2}_\d{1,2}$/.test(ugg) && typeof files?.overview === 'string' && /^\d+\.\d+\.\d+$/.test(files.overview)) out.set(ugg, files.overview);
+  return out;
+}
+
+const overviewUrl = (ugg, version, championId) => `https://stats2.u.gg/lol/1.5/overview/${ugg}/ranked_solo_5x5/${championId}/${version}.json`;
+
+/** Every champion's number, from Data Dragon's newest champion list. */
+async function championNumbers() {
+  const versions = await getJson('https://ddragon.leagueoflegends.com/api/versions.json');
+  const newest = Array.isArray(versions) ? versions[0] : null;
+  if (typeof newest !== 'string' || !/^\d+\.\d+\.\d+$/.test(newest)) throw new Error("Data Dragon's version list was not readable");
+  const book = await getJson(`https://ddragon.leagueoflegends.com/cdn/${newest}/data/en_US/champion.json`);
+  const ids = Object.values(book?.data ?? {})
+    .map((c) => Number(c?.key))
+    .filter((n) => Number.isInteger(n) && n > 0 && n < 10000)
+    .sort((a, b) => a - b);
+  if (ids.length < 100) throw new Error(`Data Dragon listed only ${ids.length} champions`);
+  return { ddragon: newest, ids };
+}
+
+/** The newest U.GG patch that already has a file for the probe champion, and the one before it. */
+async function pickPatches(patches) {
+  const known = [...patches.keys()];
+  let current = o.newestUgg(known);
+  for (let tries = 0; current && tries < 3; tries += 1) {
+    const file = await getJson(overviewUrl(current, patches.get(current), PROBE_CHAMPION), { missingOk: true });
+    if (file && o.sliceOverview(file, current, PROBE_CHAMPION)) break;
+    current = o.previousUgg(current, known);
+  }
+  if (!current) throw new Error('no U.GG patch has a stats file yet');
+  return { current, previous: o.previousUgg(current, known) };
+}
+
+function writeAtomic(file, text) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const part = `${file}.part`;
+  writeFileSync(part, text);
+  renameSync(part, file);
+}
+
+async function readPatch(ugg, version, ids, { keep }) {
+  const tally = { written: 0, kept: 0, none: 0, changed: 0, failed: 0 };
+  for (const championId of ids) {
+    const file = path.join(OUT, ugg, 'builds', `${championId}.json`);
+    if (keep && existsSync(file)) {
+      tally.kept += 1;
+      continue;
+    }
+    try {
+      const raw = await getJson(overviewUrl(ugg, version, championId), { missingOk: true });
+      if (raw === null) tally.none += 1;
+      else {
+        const slice = o.sliceOverview(raw, ugg, championId);
+        if (slice === null) tally.changed += 1;
+        else {
+          writeAtomic(file, JSON.stringify(slice));
+          tally.written += 1;
+        }
+      }
+    } catch (error) {
+      tally.failed += 1;
+      console.log(`  ${ugg} champion ${championId}: ${error instanceof Error ? error.message : error}`);
+    }
+    await sleep(PAUSE_MS);
+  }
+  console.log(`${ugg} (${o.riotOfUgg(ugg)}): ${tally.written} written, ${tally.kept} already kept, ${tally.none} with no file, ${tally.changed} in a shape the reader doesn't know, ${tally.failed} failed`);
+  return tally;
+}
+
+async function check() {
+  const patches = await uggPatches();
+  const { ddragon, ids } = await championNumbers();
+  const { current, previous } = await pickPatches(patches);
+  const file = await getJson(overviewUrl(current, patches.get(current), PROBE_CHAMPION));
+  const slice = o.sliceOverview(file, current, PROBE_CHAMPION);
+  const build = o.buildOf(slice, 'MID', 'emerald_plus');
+  console.log(`U.GG lists ${patches.size} patches; newest with files: ${current} (Riot ${o.riotOfUgg(current)}), before it: ${previous ?? 'none'}`);
+  console.log(`Data Dragon ${ddragon}: ${ids.length} champions`);
+  console.log(`probe champion ${PROBE_CHAMPION} mid, emerald and above: ${build ? `${build.games} games, core ${build.core.items.join(' ')}` : 'NOT READABLE'}`);
+  if (!build) process.exitCode = 1;
+}
+
+async function fetchAll() {
+  const patches = await uggPatches();
+  const { ids: all } = await championNumbers();
+  const only = value('--only');
+  const ids = only ? all.filter((id) => id === Number(only)) : all;
+  if (ids.length === 0) throw new Error(`no champion numbered ${only}`);
+  const { current, previous } = await pickPatches(patches);
+  console.log(`reading ${ids.length} champions for ${current}${previous ? ` and ${previous}` : ''} into ${OUT}`);
+  const now = await readPatch(current, patches.get(current), ids, { keep: false });
+  if (previous) await readPatch(previous, patches.get(previous), ids, { keep: !flag('--force') });
+  if (now.written === 0) throw new Error(`nothing was written for ${current}: latest.json left as it was`);
+  writeAtomic(path.join(OUT, 'latest.json'), JSON.stringify({ current, previous, read: new Date().toISOString() }) + '\n');
+  console.log(`latest.json: ${current} / ${previous ?? 'none'}`);
+}
+
+try {
+  if (step === 'check') await check();
+  else if (step === 'fetch') await fetchAll();
+  else {
+    console.log('usage: node --no-warnings scripts/leaguebot-builds.mjs check | fetch [--only <champion number>] [--out <folder>] [--force]');
+    process.exitCode = 2;
+  }
+} catch (error) {
+  console.error(`leaguebot-builds: ${error instanceof Error ? error.message : error}`);
+  process.exitCode = 1;
+}

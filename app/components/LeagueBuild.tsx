@@ -60,6 +60,7 @@ import type { Lane, MatchSummary } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
 import { AllKey, AREAS, Area, Chunk, useChunks } from './LeagueChunks';
+import LeagueFindBuild from './LeagueFindBuild';
 import LeagueIcon from './LeagueIcon';
 import LeagueRuneLayer from './LeagueRuneLayer';
 import LeagueItemSets from './LeagueItemSets';
@@ -400,6 +401,8 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
         </p>
       </div>
       </div>
+
+      <LeagueFindBuild data={data} place="build" planner={{ now: () => now, change }} />
 
       <Area tab="build" id="plan" title="PLAN">
       <Chunk tab="build" id="plan" title="BUILD PLANNER" count={now.items.length} note={`a champion, a level and up to ${BAG} items`} chunks={chunks}>

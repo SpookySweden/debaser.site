@@ -1,0 +1,49 @@
+/**
+ * An item card (SPEC-leaguebot-builds.md, the restyle's rule 8): Riot's icon, the item's name and cost, then its stat
+ * lines in their family colours. Its one thin edge is the item's main family; an item with no stats keeps the window's
+ * own hairline. With `games` and `wins`, the card also says how often the build's players chose it and how those games
+ * went, as two separate labelled figures (rule 10: popularity is not success).
+ */
+
+import { compact, full } from '../lib/leaguebot/display/compact';
+import { FAMILY_EDGE, itemFamily } from '../lib/leaguebot/display/families';
+import { statLines } from '../lib/leaguebot/display/stat-words';
+import type { StaticData } from '../lib/leaguebot/static-data';
+import LeagueIcon from './LeagueIcon';
+import LeagueStatLine from './LeagueStatLine';
+
+export function percent(wins: number, games: number): string {
+  return games > 0 ? `${(Math.round((wins / games) * 1000) / 10).toFixed(1)}%` : '-';
+}
+
+export default function LeagueItemCard({ id, data, games, wins, count }: { id: number; data: StaticData; games?: number; wins?: number; count?: number }) {
+  const item = data.items.get(id);
+  const name = item?.name ?? `ITEM ${id}`;
+  const family = item ? itemFamily(item.stats) : null;
+  const edge = family ? FAMILY_EDGE[family] : 'border-line';
+  const lines = item ? statLines(item.stats) : [];
+  return (
+    <li className={`flex min-w-0 gap-2 border-l-thick bg-paper py-1 pr-2 pl-1 ${edge}`} data-item-card={id}>
+      <LeagueIcon src={item?.icon} name={name} size="md" decorative />
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-label text-ink">
+          <span className="font-strong">{name.toUpperCase()}</span>
+          {count && count > 1 ? <span className="tabular-nums"> ×{count}</span> : null}
+          {item && item.gold > 0 ? <span className="tabular-nums text-ink-quiet"> · {full(item.gold)} GOLD</span> : null}
+        </p>
+        {lines.length > 0 ? (
+          <p className="flex flex-wrap gap-x-2">
+            {lines.map((line) => (
+              <LeagueStatLine key={line.key} line={line} />
+            ))}
+          </p>
+        ) : null}
+        {games !== undefined && wins !== undefined ? (
+          <p className="text-label tabular-nums text-ink-quiet" data-item-figures>
+            <span title={`${full(games)} games`}>{compact(games)} GAMES</span> · {percent(wins, games)} WIN
+          </p>
+        ) : null}
+      </div>
+    </li>
+  );
+}

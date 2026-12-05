@@ -17,6 +17,9 @@ import type { TimeGame } from '../timescale';
 import { decideFirstFifteen, firstFifteen, type FirstFifteen } from '../first-fifteen';
 import { RANKS, toChampionMinutes, type ChampionMinutesAnswer, type RankId } from '../champion-minutes';
 import championMinutes from './champion-minutes.json';
+import { decideBuilds, type BuildSlice, type BuildsAnswer } from '../builds/ugg-overview';
+import ahriNow from './builds/ahri-16_23.json';
+import ahriBefore from './builds/ahri-16_22.json';
 import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
 import lpUgg from './lp-ugg.json';
@@ -302,4 +305,19 @@ export function mockChampionMinutes(championId: number, lane: Lane, rank: RankId
   // Minute 0 stays as recorded: every game starts on the same 500 gold.
   const scaled = (key: string) => (m[key] as number[]).map((v, minute) => (minute === 0 ? v : Math.round(v * scale * 100) / 100));
   return toChampionMinutes({ minutes: { ...m, goldMinuteData: scaled('goldMinuteData'), csMinuteData: scaled('csMinuteData'), xpMinuteData: scaled('xpMinuteData') }, damage: championMinutes.damage }, championId, lane, rank);
+}
+
+/**
+ * FIND A BUILD's mock (SPEC-leaguebot-builds.md, push 1): the recorded Ahri files (U.GG, 26.23 and 26.22, cut down;
+ * champion-wide numbers only) answer for every champion, through the route's own decision, so the thin-patch rule and
+ * the refusals behave as on the site. Ambessa (799) has no file, as a champion the run found nothing for.
+ */
+export async function mockBuild(championId: number, lane: Lane, rank: RankId): Promise<BuildsAnswer> {
+  const answer = await decideBuilds({
+    params: new URLSearchParams({ champion: String(championId), lane, rank }),
+    latest: async () => ({ current: '16_23', previous: '16_22', read: '2026-12-05T00:00:00.000Z' }),
+    slice: async (ugg) => (championId === 799 ? null : ({ ...(ugg === '16_23' ? ahriNow : ahriBefore), championId } as unknown as BuildSlice)),
+  });
+  if (answer.status !== 200) throw new Error((answer.body as { error: string }).error);
+  return answer.body as BuildsAnswer;
 }
