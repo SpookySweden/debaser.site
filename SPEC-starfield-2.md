@@ -1,0 +1,211 @@
+# SPEC: CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK
+
+Interview: coordinator-1205 with Luke, 2026-12-05, two rounds of four, from the scout's questions. Background material:
+the scout page `I:\DEBASER\sessions\scouts\R1205-12.md`, the REUSE CARD `I:\DEBASER\sessions\reuse-cards\R1205-12.md`,
+and Luke's philosophy project, copied word for word to `I:\DEBASER\philosophy\` (claim numbers below, A2, B7 and so on,
+are that project's own and never change).
+
+## Luke's words
+2026-12-05, to the coordinator: "next up i need you to see if you can access my project folders in claude, specifically
+the philosophy project, i want to use its contents regarding cosmology and apply it to a new simulation made for
+starfield-2 theme, this will all be done on the gaming pc to get max work done".
+2026-12-05, answering the shape question: "the cycle, the parallel switch, and treating it as a continuous but parallel
+timeline from a seed. make the universe itself disperse and relfect the real one to a better degree with variations based
+on the philosphy relating to primordial black holes, put a lot of oeffort into this and make the sesison run on the gaming
+pc".
+All his answers, word for word, are at the foot.
+
+## What it is, in one paragraph
+A new background, CYCLICAL OMEGA, in the backgrounds list beside STARFIELDPLUS. One flat universe in the site's chunky
+dots runs Luke's cycle over about an hour: the record opens, it re-seals as a dust of tiny black holes (the dark matter)
+with a little ordinary matter left outside, the dust draws itself into the cosmic web as the real universe did, matter
+gathers in the web's knots and burns, black holes swallow it and never give it back, everything goes completely still at
+Point B, and then the whole picture zooms out without a cut until the black holes are dust, and that dust is the next
+cycle. A switch splits the desktop into sibling universes side by side. A small readout in a corner names the phase.
+
+## The rule this theme keeps
+**Up to today it follows the real universe as measured; after today it follows Luke's theory.** The early cycle (the
+web of filaments, voids and clusters growing from faint ripples, matter at about 15% of all matter, star-forming peaking
+early and then dying down) is how cosmology says our universe got here. The late cycle (black holes that never evaporate,
+entropy driven to zero, stillness, the rescale) is Cyclical Omega, shown as Luke holds it and never corrected, even where
+physics disagrees (`03` challenge 1). Debaser is fiction and stays apart: nothing from the comic appears in it.
+
+## What Luke sees, phase by phase (one cycle; times at the default hour)
+The readout's phase words come from Luke's own files: his glossary (`05`) and his confirmed claims (`01`).
+
+| Phase (readout word) | Share of the cycle | Default time | What is on screen | His claim |
+|---|---|---|---|---|
+| **OPEN MOMENT** | 0-2% | 0:00-1:10 | The end of the last zoom: an even, scale-free field; the old black holes' pattern is faintly there as ripples | B7 "the open moment" |
+| **PRIMORDIAL BLACK HOLES** | 2-8% | 1:10-5:00 | The field re-seals: about 85% becomes a fine dust of faint dark dots (the goo, Planck-mass black holes), about 15% stays outside as brighter dots at full colour; the whole thing spreads outward from the middle of the view | B7, Q1 |
+| **DARK MATTER** | 8-25% | 5:00-15:00 | The dust draws itself into the web: thin threads, flat sheets, empty voids, dense knots where threads meet. The bright matter follows a little behind (the goo "stages relativity" and "instructs" it). Nothing burns yet | B7, real cosmology |
+| **FRICTION** | 25-60% | 15:00-36:00 | Matter in the knots ignites. Brightness is how hard it burns now; colour is how much it has left (fresh white-blue, then gold, then red, then ash grey). Burning peaks about a third of the way through and then dies down, as the real universe's star-forming did. Black holes appear in the densest knots and start to grow | A2, A3 |
+| **EVENT HORIZON** | 60-85% | 36:00-51:00 | Little burns. The black holes swallow ash and matter and never give anything back; they grow, never shrink, and the dots behind the biggest are bent into rings. The ENTROPY strip falls: what a hole holds is sealed off from the universe | B7 |
+| **POINT B** | 85-92% | 51:00-55:12 | Total stillness. Every dot stops where it is; nothing flickers; the readout's clock stops. Only the black holes and the dark remain, perfectly still | B2, B3, B4 |
+| **THAT IS THIS AND THIS IS THAT** | 92-100% | 55:12-60:00 | The zoom: the whole picture shrinks away without a cut, the black holes become the size of dust, and that dust is the next cycle's OPEN MOMENT. The cycle number goes up by one | B4, B7 (rescaling) |
+
+The B9 flicker (below) runs in every phase except POINT B, which stays truly still.
+
+## Where the variations come from (his primordial black hole ideas, and the real physics where it applies)
+1. **Grows where the old holes were** (his Q2 stand-in, his answer): each cycle's starting ripples are the seeded random
+   ripples plus a bump at every place the last cycle's black holes were, carried through the rescale. So each cycle
+   inherits the last one's map and differs a little. This is the theme's stand-in for "the information inside instructs
+   the cosmology"; the theory's own mechanism is still open (`04`, Q2), and the settings window's hover tip says so.
+2. **Inherited constants** (B9: "passing the constants of nature"): each new cycle and each sibling universe takes its
+   gravity strength and burn rate from its parent's black holes, nudged a few per cent by the seed. Some cycles' webs
+   form faster and burn brighter, some slower and longer.
+3. **The black holes' mass spread** (`02` section 5, `03` challenge 9: the mass range is what decides whether primordial
+   black holes can be the dark matter): a knob, PBH SPREAD. Narrow: a smooth, even web. Wide: a clumpier web that forms
+   earlier and makes more big holes. This is the real effect a spread of primordial black hole masses has on structure.
+4. **Fixed by the theory, not varied:** the 85 / 15 split (B7, his Q1), no evaporation ever (B7), entropy to zero at
+   Point B (B3, his recorded "a singular form of zero entropy").
+
+## A continuous timeline from a seed
+- The universe comes from one seed, the same on every visit and every machine (as STARFIELDPLUS's does). Every dot's
+  whole life is fixed at the OPEN MOMENT: where the web carries it, when it ignites, how long it burns, which black hole
+  takes it and when. So any moment of the cycle is drawn straight from the seed and the time, never added up frame by
+  frame: it never drifts, a hidden tab costs nothing and catches up instantly, and the still frame is just "now". (This
+  is how STARFIELDPLUS's planets already run, "on rails".)
+- How the web is made (for the builder): the Zel'dovich approximation, the standard first model of the cosmic web: the
+  starting ripples are a random field with the real universe's shape of ripple sizes, made once per cycle with an FFT on
+  a 256 x 256 grid; each dot moves from its start along the field's push, scaled by a growth curve of time. Truncated
+  (the field smoothed a little as it grows) so threads stay sharp and don't smear. Black holes sit on the field's peaks,
+  inherited ones included; their mass is a rising curve of time.
+- **What "continuous" means across visits is the one open question** (sent to the coordinator; see the foot). The draft
+  assumes the recommended answer: the timeline runs on the real clock, the same for everyone, so opening the site shows
+  wherever the cycle has got to.
+
+## The parallel switch
+- PARALLEL: OFF (default), 2, 3 or 4. The desktop splits into that many panes, side by side, divided by a dotted line in
+  the theme's ink (a tile line, not a drawing). Each pane is a sibling timeline from a related seed (the parent seed and
+  its number), with its own inherited constants (variation 2).
+- SPREAD: siblings sit at evenly spread points of the cycle by default (one in the web, one burning, one still...), so
+  none is "first" (B8: "not concurrent but parallel"); IN STEP puts them all at the same moment to compare them.
+- The dot budget is shared across panes by area, so 4 panes cost what 1 does.
+
+## The phase readout (his "CYCLICAL OMEGA + phase readout")
+- In the bottom-left corner of the desktop, behind every window, in the site's small UI type and the theme's ink:
+  `CYCLICAL OMEGA · CYCLE 7 · FRICTION`, and under it three short strips, ENTROPY, POTENTIAL, FRICTION, as text-cell
+  bars. With PARALLEL on, each pane has its own one-line readout (`CYCLE 7 · FRICTION`) and the title shows once.
+- At POINT B the clock reads `TIME —` and the strips stop.
+- ENTROPY counts only what is outside the black holes (B7: a hole's contents are "not actually accessable to the greater
+  universe"), so it rises through FRICTION and falls to zero at POINT B, as his theory says.
+- A READOUT knob turns it off. No emblem, mark or glyph is drawn for Point B, Omega or anything else: if Luke ever wants
+  one, it is a slot (`app/lib/ui/art/`, `cyclical-omega-mark`) waiting for his drawing.
+
+## Brightness and colour ("Both")
+- **Colour = potential** (what a thing has left, A2: "wood more than ash"): fresh matter white-blue, then gold, red, and
+  finally ash grey. From the site's dyes (light-blue, white, daffodil, tangerine, salmon, deep-red, ash), so THEME
+  recolours it as it does every background.
+- **Brightness = friction** (how hard it is burning right now, A3): a dot glows while it burns and dims as it settles.
+- The goo never glows: faint dots in moon-ink / nigrosine, drawn as dithered density, enough to see the web.
+- Black holes: black cells, the biggest bending the dots behind them into rings (`starfieldplus/lensing.ts`, reused).
+
+## Black holes share one realm (B9, his "Yes, always")
+Now and then (every 40 to 120 seconds, from the seed) every black hole in every visible pane pulses at the same frame: a
+brief brightening of the ring of dots round it, about a third of a second. The same moment in all of them, because they
+take part in one realm. Light only, nothing drawn. Never during POINT B. The settings window's hover tip marks it as the
+part of his theory he holds as a possibility.
+
+## Settings (its window, like the others)
+- **CYCLE**: 10 minutes to 3 hours, default **60 minutes** (his "About an hour").
+- **PARALLEL**: OFF / 2 / 3 / 4. **SPREAD**: SPREAD / IN STEP.
+- **PBH SPREAD**: narrow to wide, default middle.
+- **POINTER**: FRICTION (stirring makes the matter under it burn: friction added by you), BLACK HOLE (a press drops a
+  small hole that grows like the others), IGNORE. A poke is this browser's own; it fades back into the seeded timeline
+  over a few minutes (if the open question is answered otherwise, this line changes).
+- **DETAIL**: AUTO (default), HIGH, MEDIUM, LOW.
+- **READOUT**: ON (default) / OFF.
+- **THEME**: the switch every background has.
+- Meters on the title line: ENTROPY, POTENTIAL, FRICTION, CYCLE.
+- Saved like every background's knobs (the backdrop store and the account copy; the store already serves the mock and
+  Supabase paths alike, `app/lib/backdrops/store.ts`, so no new repository and no database change is needed; the row
+  keeps only knobs moved off their defaults and must stay inside its 4096-byte check: push 5 measures it with every knob
+  moved).
+
+## Budget, for a mid laptop, with a fallback
+- **The frame:** at 1366 x 768 on the default 3-pixel grid (456 x 256 cells), the engine's step and picture (what its
+  thread runs each frame), measured ALONE on SERVER (i5-8500, the house reference, as DESCENT's numbers were): median at
+  most **4 ms**, 95% within **6 ms**, at HIGH. SERVER is about a mid laptop; a weak one is about twice as slow, still well
+  inside a frame. Measured again on the gaming PC and labelled.
+- **Steps:** 30 a second (a slow hour-long cycle needs no more; the pointer still feels live at 30).
+- **Dots:** HIGH about 120,000 (102,000 goo, 18,000 matter), MEDIUM 60,000, LOW 30,000. The goo is drawn as density per
+  cell, not dot by dot, which is most of the saving. At most 6 black holes bend the sky at once.
+- **Start and turn-over:** the new cycle's field (FFT and dots) is made in under 150 ms on the thread, and the next one is
+  prepared during POINT B, so the zoom into the next cycle never stutters. First picture within half a second of choosing
+  it. Memory under 40 MB.
+- **Fallback ladder:** (1) AUTO watches its own frame for the first 5 seconds and then once a minute: over 8 ms median it
+  drops one step (HIGH, MEDIUM, LOW, then a 4-pixel grid), and never climbs back in the same visit. (2) No worker thread
+  (an older browser): runs on the page at LOW. (3) Reduced motion: one still frame of the current moment, no loop. (4) A
+  hidden tab draws nothing and costs nothing; the timeline goes on by the clock.
+
+## Collisions and order
+- First push waits for profile-pages push 3 (it touches `backdrops/store`, `backdrops/theme.ts` and the slot files that a
+  new background also touches: `registry.ts`, `app/lib/ui/backdrop-slot.ts`, `layout.tsx`, `app/BackdropThreads.tsx`).
+- Its own files: a new `app/lib/backdrops/cyclical/` (`rails.ts`, `sim.ts`, `cycle.ts`, `def.ts`). Reads but does not
+  change STARFIELDPLUS (`lensing.ts`, `seeded()`); if a shared piece has to change, the STARFIELD lane is asked first.
+- No new package (REUSE CARD: hand-rolled in the cell engine; a small FFT written in the file, or a vendored MIT one with
+  its notice).
+
+## The pushes, in order (the background appears in the list only at push 3, so Luke never sees half a cycle)
+1. **The rails** (nothing on screen). The seeded universe in plain numbers: the starting ripples (seed + inherited map +
+   PBH spread), every dot's path and fate, the black holes and their growth, the phases, ENTROPY / POTENTIAL / FRICTION,
+   the next cycle grown from this one's holes, sibling seeds and inherited constants.
+   **Proof:** a new `Temp/check-cyclical.cjs`, shown red first: the same seed gives the same universe at any moment; a
+   moment drawn straight from the time equals the one reached step by step; the phases come in order; the goo stays at
+   85% (plus or minus 1); no black hole ever shrinks; nothing swallowed comes back; ENTROPY reaches 0 at POINT B; cycle
+   n+1's ripples line up with cycle n's holes (a correlation over a set floor) and a fresh seed's don't; siblings differ
+   but share their parent. The new field made in under 150 ms in Node on SERVER.
+2. **The picture, on its thread** (reachable only by the drive). Registry entry, the worker thread, goo as density,
+   matter colour by potential and brightness by friction, black holes with the reused lensing, THEME, the still frame.
+   **Proof:** the check pins pictures at fixed moments of each phase; a local browser drive on the gaming PC (mock data)
+   shows it drawing on its thread; the frame budget measured ALONE on SERVER and on the PC, labelled; 390 wide one look.
+3. **The whole cycle on screen** (CYCLICAL OMEGA appears in the list). POINT B's stillness, the zoom into the next cycle,
+   the cycle counter, the CYCLE knob, the corner readout and its words.
+   **Proof:** the check: POINT B's frames identical over ten seconds; the zoom's biggest change from one frame to the next
+   under a set bound, and its last frame matching the next cycle's first; the readout's words right for each phase. A
+   drive with a check-only fast clock watches every phase pass, readout included. Then live and `npm run read`.
+4. **Parallel, the shared realm and the variations.** PARALLEL and SPREAD, the B9 flicker across every pane, PBH SPREAD.
+   **Proof:** the check: panes are sibling seeds; the flicker lands on the same frame in every pane and never in POINT B;
+   a wide spread makes more big holes and an earlier web than a narrow one. Frame cost at PARALLEL 4 within the budget of
+   PARALLEL OFF. Drive, live, read.
+5. **Pointer, AUTO detail and the window.** POINTER modes and pokes fading back, AUTO's ladder, the meters, every knob
+   saved and back after a reload and on the account copy.
+   **Proof:** the check: a poke adds friction where it lands and is gone from the timeline after its fade; a pointer drive;
+   AUTO steps down under a 4x slowed processor in the drive and stays down; the settings window whole at 1366 x 768. Live,
+   read, `docs/STATE.md`.
+
+Each push: `verify`, `checks:changed`, capture + audit for the visible ones, the push line to the coordinator, push on
+the coordinator's word, `deploy-status`, `npm run read`. Heavy steps through heavy-step on the gaming PC (his "make the
+sesison run on the gaming pc").
+
+## Rules that hold
+- Art: particles, fields and light are simulation, not illustration (`.claude/rules/art.md`). No emblem, no shapes; a slot
+  if a mark is ever wanted. The readout is type.
+- The theory is Luke's: the theme shows his framework and does not correct it. Where his files mark something as a
+  possibility (B9) or an open question (Q1, Q2), the hover tips say so in a line.
+- Desktop first; at 390 wide only don't break it.
+
+## Later, not in this SPEC
+- A "TODAY" mark in the readout at the moment the cycle matches our universe's age (the hand-over point of the rule
+  above). An idea, not asked.
+- A graphics-card path (three.js's GPU compute, installed) if Luke ever wants millions of dots live.
+- Anything from his philosophy's group C (machines) or his further unrecorded parts.
+
+## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)
+| Question | Answer |
+|---|---|
+| STARFIELD-2 (your Cyclical Omega as a moving desktop background), round 1 of 2. Which shape should it take? | "the cycle, the parallel switch, and treating it as a continuous but parallel timeline from a seed. make the universe itself disperse and relfect the real one to a better degree with variations based on the philosphy relating to primordial black holes, put a lot of oeffort into this and make the sesison run on the gaming pc" |
+| STARFIELD-2: how long should one whole cycle take on screen? | "About an hour" |
+| STARFIELD-2: should it be worked out live in the visitor's browser, or made once on the gaming PC and played back? | "Live (Recommended)" |
+| STARFIELD-2: what is it called in the backgrounds list, and does it name your theory? | "CYCLICAL OMEGA + phase readout" |
+| STARFIELD-2, round 2 of 2. ... What should brightness stand for? | "Both" (colour shows what is left, brightness shows what is burning now) |
+| STARFIELD-2: when entropy reaches zero (Point B), what do you see before the next cycle? | "Stillness, then the zoom (Recommended)" |
+| STARFIELD-2: your Q2 ... What should the background do as a stand-in, given your answer that each universe runs from a seed? | "Grows where old holes were (Recommended)" |
+| STARFIELD-2: ... all black hole interiors share one realm (B9). Show it? | "Yes, always" (the holes flicker together now and then, by themselves; with parallel universes on, across every visible universe: coordinator's reading) |
+
+Open (one follow-up, through the coordinator): what "continuous" means across visits. Draft assumes "the real clock, the
+same for everyone".
+
+## Luke's answers (follow-up and OK, 2026-12-05, in the coordinator's box)
+- "CYCLICAL OMEGA (STARFIELD-2): your universe runs as one continuous timeline from a seed. What happens between your visits?": "Real clock, same for all (Recommended)" (the cycle keeps going while the site is closed; the same moment on every computer; your pokes are yours and fade back in a few minutes)
+- "CYCLICAL OMEGA SPEC OK? ...": "OK, build it (Recommended)". The first phase stays OPEN MOMENT.
