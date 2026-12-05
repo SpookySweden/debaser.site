@@ -50,12 +50,42 @@ const FAN_SLEEP_MS = 60_000;
 const FAN_ALERT = 'fan-alert.json';
 const FAN_EVENTS = 'fan-alerts.jsonl';
 
+/*
+ * THE STOPPED FAN GETTING HOT (2026-12-05, coordinator-1204's word: the fan died between 03:18 and 03:41Z, the one alert
+ * went at 59 °C, then nothing for an hour of a League match at 96-99 °C until the card shut down at 04:44Z). While the fan
+ * is latched stopped and reads 0%, a card at HOT_REPEAT_AT °C or over raises 'fan-stopped-hot', again every HOT_REPEAT_MS
+ * while it stays at HOT_REPEAT_END °C or over; under that, or the fan back, ends the run. A stop that is already that hot
+ * counts as the run's first alert. Alerts only: it changes nothing on the card (no Afterburner restarts, agreed).
+ */
+const HOT_REPEAT_AT = 85;
+const HOT_REPEAT_END = 80;
+const HOT_REPEAT_MS = 600_000;
+const CARD_SHUTDOWN = 98; // the RTX 3060's shutdown temperature (nvidia-smi -q), for the message only
+
 /**
- * One reading's step: `latch` = { state: 'ok' | 'stopped', since, count, last } (null: the fan was fine), `gpu` = { temp,
- * fan } or null, `now` in ms. Returns the new latch and an event ({ kind: 'fan-stopped' | 'fan-back', at, temp, fan, since })
- * or null.
+ * One reading's step: `latch` = { state: 'ok' | 'stopped', since, count, last, hot, hotAt } (null: the fan was fine),
+ * `gpu` = { temp, fan } or null, `now` in ms. Returns the new latch and an event ({ kind: 'fan-stopped' | 'fan-back' |
+ * 'fan-stopped-hot', at, temp, fan, since }) or null.
  */
 function fanWatch(latch, gpu, now) {
+  const step = fanStep(latch, gpu, now);
+  const was = step.latch;
+  if (step.event) {
+    // A stop that is already hot is the hot run's first alert.
+    if (step.event.kind === 'fan-stopped' && step.event.temp >= HOT_REPEAT_AT) return { latch: { ...was, hot: true, hotAt: now }, event: step.event };
+    return step;
+  }
+  const read = !!gpu && typeof gpu.fan === 'number' && typeof gpu.temp === 'number';
+  // A turning reading raises nothing and ends nothing (one flicker must not silence the repeat): the fan back does that.
+  if (was.state !== 'stopped' || !read || gpu.fan !== 0) return step;
+  const hot = gpu.temp >= (was.hot ? HOT_REPEAT_END : HOT_REPEAT_AT);
+  if (!hot) return { latch: { ...was, hot: false }, event: null };
+  if (was.hotAt && now - was.hotAt < HOT_REPEAT_MS) return { latch: { ...was, hot: true }, event: null };
+  return { latch: { ...was, hot: true, hotAt: now }, event: { kind: 'fan-stopped-hot', at: now, temp: gpu.temp, fan: gpu.fan, since: was.since } };
+}
+
+/** The stop / back step alone (R1204-22): fanWatch adds the hot repeat on top. */
+function fanStep(latch, gpu, now) {
   const was = latch?.state === 'stopped' ? latch : { state: 'ok', since: latch?.since ?? null, count: latch?.count ?? 0, last: latch?.last ?? 0 };
   const gap = !was.last || now - was.last > FAN_SLEEP_MS;
   const read = !!gpu && typeof gpu.fan === 'number' && typeof gpu.temp === 'number';
@@ -86,14 +116,26 @@ const CHANNELS = ['phone', 'desk'];
 const TOAST_APP = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';
 
 /** What the phone is sent for `event`: the title and the temperature, nothing else. */
-const fanMessage = (event) => ({ title: event.kind === 'fan-stopped' ? 'PC fan stopped' : 'PC fan back', body: `${event.temp} °C`, priority: event.kind === 'fan-stopped' ? '5' : '3' });
+const fanMessage = (event) =>
+  event.kind === 'fan-stopped-hot'
+    ? { title: `PC fan stopped: ${event.temp} °C`, body: `shuts down near ${CARD_SHUTDOWN} °C`, priority: '5' }
+    : { title: event.kind === 'fan-stopped' ? 'PC fan stopped' : 'PC fan back', body: `${event.temp} °C`, priority: event.kind === 'fan-stopped' ? '5' : '3' };
 
 /** The events `channel` still owes: those after its marker in `sent`, oldest first. */
-const owed = (events, sent, channel) => events.filter((event) => event.at > (sent?.[channel] ?? 0)).sort((a, b) => a.at - b.at);
+const owed = (events, sent, channel) => {
+  const due = events.filter((event) => event.at > (sent?.[channel] ?? 0)).sort((a, b) => a.at - b.at);
+  // A channel back after an outage gets only the newest hot repeat, not a burst of old ones.
+  const lastHot = due.filter((event) => event.kind === 'fan-stopped-hot').at(-1);
+  return due.filter((event) => event.kind !== 'fan-stopped-hot' || event === lastHot);
+};
 
 /** The pop-up for `event`: a stop rings (the alarm kind, looping sound, until dismissed); the fan back is a plain one. */
 function toastXml(event) {
   const when = event.at ? `${new Date(event.at).toISOString().slice(11, 16)}Z` : 'just now';
+  if (event.kind === 'fan-stopped-hot') {
+    const since = event.since ? `${new Date(event.since).toISOString().slice(11, 16)}Z` : 'earlier';
+    return `<toast scenario="alarm"><visual><binding template="ToastGeneric"><text>PC FAN STOPPED: CARD AT ${event.temp} °C</text><text>The graphics card is at ${event.temp} °C with its fan at 0% (stopped since ${since}); it shuts down near ${CARD_SHUTDOWN} °C. Stop the game.</text></binding></visual><actions><action content="Dismiss" arguments="dismiss" activationType="system"/></actions><audio src="ms-winsoundevent:Notification.Looping.Alarm" loop="true"/></toast>`;
+  }
   if (event.kind === 'fan-stopped') {
     return `<toast scenario="alarm"><visual><binding template="ToastGeneric"><text>PC FAN STOPPED</text><text>The gaming PC's graphics-card fan reads 0% at ${event.temp} °C (${when}). Check the fan.</text></binding></visual><actions><action content="Dismiss" arguments="dismiss" activationType="system"/></actions><audio src="ms-winsoundevent:Notification.Looping.Alarm" loop="true"/></toast>`;
   }
@@ -292,10 +334,17 @@ let fanUnsaved = false; // fan-alert.json is behind fanLatch
  *  The event is written before the state, so a write that fails can repeat an alert after a restart but never lose one. */
 function watchFan(gpu) {
   const step = fanWatch(fanLatch, gpu, Date.now());
+  if (!!step.latch.hot !== !!fanLatch?.hot) fanUnsaved = true; // a hot run ending is kept too, so a restart does not revive it
   fanLatch = step.latch;
   if (step.event) {
     const { kind, temp, fan, since } = step.event;
-    log(kind === 'fan-stopped' ? `FAN STOPPED: the graphics card's fan reads 0% at ${temp} °C (${FAN_HOLD} readings in a row)` : `FAN BACK: the fan reads ${fan}% at ${temp} °C (stopped since ${new Date(since ?? 0).toISOString()})`);
+    log(
+      kind === 'fan-stopped'
+        ? `FAN STOPPED: the graphics card's fan reads 0% at ${temp} °C (${FAN_HOLD} readings in a row)`
+        : kind === 'fan-stopped-hot'
+          ? `FAN STOPPED, CARD HOT: ${temp} °C with the fan at 0% (stopped since ${new Date(since ?? 0).toISOString()}); said again every ${HOT_REPEAT_MS / 60_000} min while at ${HOT_REPEAT_END} °C or over`
+          : `FAN BACK: the fan reads ${fan}% at ${temp} °C (stopped since ${new Date(since ?? 0).toISOString()})`,
+    );
     fanPending.push(step.event);
     fanUnsaved = true;
   }
@@ -305,7 +354,7 @@ function watchFan(gpu) {
       fanPending = [];
     }
     if (fanUnsaved) {
-      saveJson(FAN_ALERT, { state: fanLatch.state, since: fanLatch.since });
+      saveJson(FAN_ALERT, { state: fanLatch.state, since: fanLatch.since, ...(fanLatch.hotAt ? { hot: !!fanLatch.hot, hotAt: fanLatch.hotAt } : {}) });
       fanUnsaved = false;
     }
   } catch {
@@ -392,7 +441,8 @@ async function main() {
   }
   try {
     const kept = JSON.parse(readFileSync(join(HERE, FAN_ALERT), 'utf8'));
-    if (kept?.state === 'stopped') fanLatch = { state: 'stopped', since: kept.since ?? null, count: 0, last: 0 };
+    // hotAt kept too, so a restart does not cut the hot repeat's 10 minutes short.
+    if (kept?.state === 'stopped') fanLatch = { state: 'stopped', since: kept.since ?? null, count: 0, last: 0, hot: !!kept.hot, hotAt: Number(kept.hotAt) || 0 };
   } catch {
     // The fan was fine, or this guard has never seen it stop.
   }
@@ -415,5 +465,5 @@ async function main() {
   }
 }
 
-module.exports = { decide, heatOf, fanWatch, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
+module.exports = { decide, heatOf, fanWatch, HOT_REPEAT_AT, HOT_REPEAT_END, HOT_REPEAT_MS, CARD_SHUTDOWN, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
 if (require.main === module) main();

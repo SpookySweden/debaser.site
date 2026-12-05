@@ -251,6 +251,35 @@ const put = (path, content) => {
   const fanKept = JSON.parse(JSON.stringify(ten.latch));
   const restarted = feed({ state: fanKept.state, since: fanKept.since }, [...times(20, dead), ...times(10, turning)], ten.t + 60_000);
   ok('fan: after a restart that kept the stop, no second stop; the fan coming back still says so', restarted.events.length === 1 && restarted.events[0].kind === 'fan-back' && restarted.events[0].since === ten.events[0].at, JSON.stringify(restarted.events));
+  // The stopped fan getting hot (2026-12-05: one alert at 59 °C, then nothing for an hour at 96-99 °C until the card shut
+  // down). Today's guard is red here: one stop, then no event over 60 minutes at 97 °C.
+  const hotKinds = (run) => run.events.filter((e) => e.kind === 'fan-stopped-hot');
+  const spaced = (list) => list.every((e, k) => k === 0 || e.at - list[k - 1].at >= 600_000);
+  const hour = feed(ten.latch, times(1200, { temp: 97, fan: 0 }), ten.t); // 60 minutes, a reading every 3 s
+  ok('fan hot: a stopped fan at 97 °C for 60 minutes is said again every 10 minutes (6 alerts: at once, then 10, 20, 30, 40, 50 min), never closer', hotKinds(hour).length === 6 && hour.events.length === 6 && spaced(hotKinds(hour)) && hotKinds(hour)[0].since === ten.events[0].at && hotKinds(hour)[0].temp === 97, JSON.stringify(hour.events.map((e) => [e.kind, e.at - ten.t])));
+  const cooled = feed(hour.latch, [...times(400, { temp: 79, fan: 0 }), ...times(400, { temp: 84, fan: 0 })], hour.t);
+  ok('fan hot: under 80 °C the repeat stops, and 84 °C does not start it again (it starts at 85)', hotKinds(cooled).length === 0, JSON.stringify(cooled.events));
+  const hovering = feed(hour.latch, times(400, { temp: 82, fan: 0 }), hour.t);
+  ok('fan hot: once going, 80-84 °C keeps it going (82 °C for 20 minutes: 2 more alerts)', hotKinds(hovering).length === 2 && spaced([hotKinds(hour).at(-1), ...hotKinds(hovering)]), JSON.stringify(hovering.events.map((e) => [e.kind, e.at - hour.t])));
+  const fanBack = feed(hour.latch, [...times(10, { temp: 90, fan: 45 }), ...times(400, { temp: 97, fan: 45 })], hour.t);
+  ok('fan hot: the fan back ends it (one fan-back, then no hot alert at 97 °C with the fan turning)', fanBack.events.length === 1 && fanBack.events[0].kind === 'fan-back', JSON.stringify(fanBack.events));
+  const coolStop = feed(null, [...times(10, dead), ...times(5, { temp: 50, fan: 0 })]);
+  ok('fan hot: a stopped fan on a card under 85 °C raises no hot alert (65 °C, then 50 °C)', hotKinds(coolStop).length === 0 && coolStop.events.length === 1);
+  const hotStop = feed(null, times(10 + 199, { temp: 92, fan: 0 }));
+  ok('fan hot: a stop that is already over 85 °C is the first alert; the next hot one is 10 minutes after it, not 3 s', hotStop.events.length === 1 && hotStop.events[0].kind === 'fan-stopped' && hotKinds(feed(hotStop.latch, times(2, { temp: 92, fan: 0 }), hotStop.t)).length === 1, JSON.stringify(hotStop.events));
+  const unread = feed(hour.latch, times(300, null), hour.t);
+  ok('fan hot: a card that cannot be read raises nothing', unread.events.length === 0);
+  const keptHot = JSON.parse(JSON.stringify({ state: 'stopped', since: hour.latch.since, count: 0, last: 0, hot: hour.latch.hot, hotAt: hour.latch.hotAt }));
+  ok('fan hot: after a restart that kept hotAt, the next alert still waits out the 10 minutes', hotKinds(feed(keptHot, times(10, { temp: 97, fan: 0 }), hour.latch.hotAt)).length === 0 && hotKinds(feed(keptHot, times(10, { temp: 97, fan: 0 }), hour.latch.hotAt + 600_000)).length === 1);
+  // Review points (20261205T050715Z): a flicker, the exact edges, a sleep gap, an old fan-alert.json, a channel's backlog.
+  const flicker = feed(hour.latch, [{ temp: 82, fan: 30 }, ...times(400, { temp: 82, fan: 0 })], hour.t);
+  ok('fan hot: one turning reading in a hot run neither alerts nor ends it (82 °C after the flicker still repeats)', hotKinds(flicker).length === 2 && flicker.events.length === 2, JSON.stringify(flicker.events.map((e) => [e.kind, e.at - hour.t])));
+  ok('fan hot: the edges: 85 °C starts it, 80 °C keeps it going, 79 °C ends it', hotKinds(feed(ten.latch, [{ temp: 85, fan: 0 }], ten.t)).length === 1 && hotKinds(feed(hour.latch, times(200, { temp: 80, fan: 0 }), hour.t)).length === 1 && hotKinds(feed(hour.latch, [{ temp: 79, fan: 0 }, ...times(201, { temp: 84, fan: 0 })], hour.t)).length === 0);
+  ok('fan hot: a sleep gap while stopped and hot keeps the 10 minutes (no alert straight after waking)', hotKinds(feed(hour.latch, [{ temp: 97, fan: 0, gapMs: 120_000 }], hour.latch.hotAt)).length === 0);
+  ok('fan hot: a fan-alert.json from before this change (no hot fields) at 97 °C alerts at once', hotKinds(feed({ state: 'stopped', since: 5000 }, [{ temp: 97, fan: 0 }], 10_000)).length === 1);
+  const hotA = { kind: 'fan-stopped-hot', at: 6000, temp: 95, fan: 0, since: 5000 };
+  const hotB = { kind: 'fan-stopped-hot', at: 8000, temp: 97, fan: 0, since: 5000 };
+  ok('fan alert (hot): a channel back after an outage gets only the newest hot repeat, with the stop before it', require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs')).owed([hotB, hotA, { kind: 'fan-stopped', at: 5000, temp: 71, fan: 0, since: null }], null, 'phone').map((e) => `${e.kind}@${e.at}`).join() === 'fan-stopped@5000,fan-stopped-hot@8000');
   // Telling Luke (R1204-22 step 2: "Phone push + desk pop-up (Recommended)"): the phone gets the title and the temperature
   // only; each channel owes the events after its own marker; a stop rings until dismissed, the fan back does not.
   const { fanMessage, owed, toastXml } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
@@ -258,6 +287,8 @@ const put = (path, content) => {
   const backEvent = { kind: 'fan-back', at: 9000, temp: 64, fan: 58, since: 5000 };
   ok('fan alert: the phone is sent only "PC fan stopped" / "PC fan back" and the temperature', JSON.stringify(fanMessage(stopEvent)) === JSON.stringify({ title: 'PC fan stopped', body: '71 °C', priority: '5' }) && JSON.stringify(fanMessage(backEvent)) === JSON.stringify({ title: 'PC fan back', body: '64 °C', priority: '3' }), JSON.stringify([fanMessage(stopEvent), fanMessage(backEvent)]));
   ok('fan alert: each channel owes the events after its own marker, oldest first', owed([backEvent, stopEvent], null, 'phone').map((e) => e.kind).join() === 'fan-stopped,fan-back' && owed([stopEvent, backEvent], { phone: 5000, desk: 0 }, 'phone').map((e) => e.kind).join() === 'fan-back' && owed([stopEvent, backEvent], { phone: 9000 }, 'phone').length === 0 && owed([stopEvent, backEvent], { phone: 9000 }, 'desk').length === 2);
+  const hotEvent = { kind: 'fan-stopped-hot', at: 7000, temp: 97, fan: 0, since: 5000 };
+  ok('fan alert (hot): the phone gets "PC fan stopped: 97 °C", the shutdown temperature, priority 5; the pop-up is the ringing alarm with the temperature', JSON.stringify(fanMessage(hotEvent)) === JSON.stringify({ title: 'PC fan stopped: 97 °C', body: 'shuts down near 98 °C', priority: '5' }) && /scenario="alarm"/.test(toastXml(hotEvent)) && /loop="true"/.test(toastXml(hotEvent)) && /CARD AT 97 °C/.test(toastXml(hotEvent)) && !/FAN BACK/.test(toastXml(hotEvent)));
   ok('fan alert: a stop is the alarm pop-up that rings until dismissed; the fan back is a plain one', /scenario="alarm"/.test(toastXml(stopEvent)) && /loop="true"/.test(toastXml(stopEvent)) && /71 °C/.test(toastXml(stopEvent)) && !/scenario|loop/.test(toastXml(backEvent)) && /58% at 64 °C/.test(toastXml(backEvent)));
   // Ollama's settings and log (R1204-28): the guard's own spawn environment, and a log capped at two files.
   const { ollamaEnv, rotatingLog } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
