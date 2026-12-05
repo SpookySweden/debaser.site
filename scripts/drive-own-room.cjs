@@ -448,7 +448,8 @@ async function open(page, path) {
     // List 4 (ROOMUI): your room, open or folded before the reload, comes back folded with its own bar along the foot. The
     // bar's TV key turns it to the music player, whose QUEUE count is read here.
     await page.waitForFunction(() => document.querySelector('[data-bar-queue], [data-stream-bar-swap="stream"]') !== null, null, { timeout: 30000 });
-    if (await page.locator('[data-stream-bar-swap="stream"]').count()) {
+    const cameBackLive = (await page.locator('[data-stream-bar-swap="stream"]').count()) > 0;
+    if (cameBackLive) {
       assert.equal(await page.locator('[data-room-shelf-key]').count(), 1, 'your room came back folded, its key above the player');
       await page.evaluate(() => document.querySelector('[data-stream-bar-swap="stream"]').click());
     }
@@ -457,10 +458,19 @@ async function open(page, path) {
     await sleep(1500);
     const back = await audio(page);
     assert.ok(back === null || back.paused, 'nothing starts by itself');
-    // R1205-09 (Luke, 2026-12-05: "Nothing at all"): the room's song is no longer put back on the bar; it opens empty.
     // (The newest audio element may be one reading the waiting song's length, so the bar's own words are what is read.)
-    assert.ok(await page.evaluate(() => /NOTHING PLAYING/.test(document.body.textContent ?? '')), 'the bar reads NOTHING PLAYING');
-    pass("the room's song is not put back on the bar: NOTHING PLAYING");
+    const barWords = (await page.evaluate(() => document.querySelector('[data-bar-led]')?.innerText ?? '(no bar)')).replace(/\s+/g, ' ');
+    if (cameBackLive) {
+      // A LIVE room you host comes back so its beat carries on (SPEC-rooms-perpetual.md): its own window puts its song on
+      // the bar for it, held paused until a press. That is your running room, not a song loaded for arriving (R1205-09).
+      if (before.on && before.on.startsWith('/')) assert.ok(back !== null && back.src === before.on, `your live room's song is back on the bar (${back?.src} vs ${before.on})`);
+      assert.doesNotMatch(barWords, /NOTHING PLAYING/, `the bar shows the room's song (${barWords.slice(0, 160)})`);
+      pass("your live room came back: its song on the bar, paused (a running room, not an arrival song)");
+    } else {
+      // R1205-09 (Luke, 2026-12-05: "Nothing at all"): a room that is not live no longer puts its song back on the bar.
+      assert.match(barWords, /NOTHING PLAYING/, `the bar reads NOTHING PLAYING (it reads: ${barWords.slice(0, 160)}; audio ${JSON.stringify(back)})`);
+      pass("the room's song is not put back on the bar: NOTHING PLAYING");
+    }
 
     console.log('LOGGING IN: the browser queue joins the account');
     await page.evaluate(() => {
@@ -727,7 +737,9 @@ async function open(page, path) {
     const queuePictureFromFiles = async () => {
       await open(page, '/files?kind=image');
       // The pictures are filed in folds: the test picture is under OTHER PICTURES.
-      await page.getByText('OTHER PICTURES', { exact: false }).first().click();
+      // Pressed in the page too: the QUEUE window can sit over the fold as well as over the row.
+      await page.getByText('OTHER PICTURES', { exact: false }).first().waitFor({ timeout: 30000 });
+      await page.evaluate(() => [...document.querySelectorAll('button')].find((button) => /OTHER PICTURES/.test(button.textContent ?? ''))?.click());
       await page.waitForSelector('[data-queue-picture="idle"]', { timeout: 30000 });
       // Pressed in the page: the QUEUE window, still open from the step before, sits over the row.
       await page.evaluate(() => document.querySelector('[data-queue-picture="idle"]').click());
