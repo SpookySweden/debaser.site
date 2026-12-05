@@ -22,6 +22,11 @@ export type ShownCharacter = {
 
 export type ProfileCharacterRepository = {
   getShown(person: string): Promise<ShownCharacter | null>;
+  /**
+   * Several people's at once, in one read (the portraits beside names, `portrait-cache.ts`): an answer for every id asked,
+   * exactly what getShown gives for it (null for nobody shown, or a sheet that doesn't hold).
+   */
+  getShownMany(persons: string[]): Promise<Map<string, ShownCharacter | null>>;
   /** Show a character, with its freshly baked strip. Replaces whatever was shown, and the old strip goes. */
   show(person: string, input: { characterId: string; mood: Mood; strip: Blob; sheet: CharacterSheet }): Promise<ShownCharacter>;
   setMood(person: string, mood: Mood): Promise<void>;

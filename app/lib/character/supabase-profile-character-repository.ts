@@ -45,6 +45,17 @@ export function createSupabaseProfileCharacterRepository(client: SupabaseClient)
       return fromRow(data);
     },
 
+    async getShownMany(persons) {
+      const found = new Map<string, ShownCharacter | null>(persons.map((person) => [person, null]));
+      if (persons.length === 0) return found;
+      const { data, error } = await client.from('profile_characters').select(COLUMNS).in('person', persons).limit(persons.length);
+      if (error || data === null) throw new Error('COULD NOT READ THE CHARACTERS');
+      for (const row of data as Record<string, unknown>[]) {
+        if (typeof row.person === 'string' && found.has(row.person)) found.set(row.person, fromRow(row));
+      }
+      return found;
+    },
+
     async show(person, input) {
       const before = await currentStrip(person);
       // Room under the cap of 4 first: anything that isn't the strip on show now.

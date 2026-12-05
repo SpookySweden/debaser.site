@@ -145,6 +145,16 @@ Read this before touching the motions, the bake or the profile walker. The spec 
   - Checked by `Temp/check-character-kiss.cjs` and `scripts/drive-character-kiss.cjs` (local mock server, GUY baked for
     both: the ROOM, a stream room's strip, and reduced motion).
 
+## Beside names (SPEC-character-everywhere.md, R1130-68, Luke 2026-12-05)
+- A still portrait, like a profile photo ("Still portrait"): the companion and the ROOM keep the only living copy.
+- Reading (push 1): `getShownMany(ids)` on both halves of the repository (Supabase: one `in('person', ids)` read with
+  getShown's columns; mock: this browser's storage). `portrait-cache.ts` gathers people asked for within 10 ms into one
+  read (max 50), holds every answer 60 s ("nobody shown" too), and drops one at once when its owner changes it here;
+  a refused read is held for nobody. `portrait.ts` (pure) picks the still frame (IDLE's first tick: in every strip ever
+  baked, so a stale sheet still has one) and fits it into a reserved square in whole pixels, feet on the floor.
+- GUEST accounts can't read `profile_characters` ("guests stay out", 20261113134702): a guest sees names alone.
+- Checked by `Temp/check-character-portrait.cjs`.
+
 ## Rules that came from the spec
 - **Motion isn't artwork** (core.md, Asset Rules). Code only turns the joints of shapes someone built by hand. It never
   adds a shape or changes a shape's size, colour or kind. `check-profile-character` holds that for every frame.

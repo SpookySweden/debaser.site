@@ -61,6 +61,10 @@ export function createMockProfileCharacterRepository(): ProfileCharacterReposito
     async getShown(person) {
       return readAll()[person] ?? null;
     },
+    async getShownMany(persons) {
+      const all = readAll();
+      return new Map(persons.map((person) => [person, all[person] ?? null]));
+    },
     async show(person, input) {
       const shown: ShownCharacter = {
         person,
