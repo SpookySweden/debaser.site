@@ -1,10 +1,10 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { barrGate, barredSrcs, skipIndex, subscribeToBarrs } from '../lib/audio/barrs';
 import { clipRepeats } from '../lib/audio/clip-loop';
 import { enqueueTrack } from '../lib/audio/up-next';
-import { clampVolume, nextIndex, previousIndex, startIndexFor } from '../lib/audio/format';
+import { OPENING_PLACE, clampVolume, moveOnShelf, nextIndex, previousIndex, startIndexFor } from '../lib/audio/format';
 import { followState, isFollowing, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
 import { LOOP_SAMPLE_MS, rememberPlay, type LoopOrigin } from '../lib/audio/loops';
 import { heardStep, listenThreshold } from '../lib/audio/listens';
@@ -42,7 +42,9 @@ import { isInShell, onShellChange, onShellKey, tellPlaying } from '../lib/shell/
 export type MusicPlayerValue = {
   /** What is on the shelf, bucket first, with the archive's own tracks after it. */
   queue: AudioTrack[];
+  /** The track on the bar: undefined until a press chooses one, as the site opens empty (`moveOnShelf`). */
   track: AudioTrack | undefined;
+  /** Its row on the shelf; -1 while nothing is chosen. */
   index: number;
   /** True while audio is running. */
   playing: boolean;
@@ -358,7 +360,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const [queue, setQueue] = useState<AudioTrack[]>(LOCAL_TRACKS);
   /** How much of the front of `queue` came from reading the archive; the rest was added by a press. */
   const [shelfSize, setShelfSize] = useState(LOCAL_TRACKS.length);
-  const [index, setIndex] = useState(0);
+  // The bar opens empty until a press chooses something (`moveOnShelf`; Luke, 2026-12-05: "Nothing at all").
+  const [{ index, chosen }, setIndex] = useReducer(moveOnShelf, OPENING_PLACE);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -432,7 +435,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   /** Bumped by `refresh()`: the shelf is read again when it changes. */
   const [attempt, setAttempt] = useState(0);
 
-  const track = queue[index];
+  const track = chosen ? queue[index] : undefined;
 
   // BARR: what the player does with the track it is about to sound (`lib/audio/barrs.ts`). `held` is a
   // barred song on the reader's own player that they have not said PLAY ANYWAY to: the bar shows it
@@ -643,11 +646,14 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
         setQueue(next);
         setShelfSize(next.length);
-        setIndex((current) => {
-          const found = wanted === undefined ? -1 : next.findIndex((entry) => entry.src === wanted);
-          if (found !== -1) return found;
+        // Only the place: reading the shelf never chooses a track (the bar stays empty until a press).
+        setIndex({
+          shelf: (current) => {
+            const found = wanted === undefined ? -1 : next.findIndex((entry) => entry.src === wanted);
+            if (found !== -1) return found;
 
-          return current === 0 ? startIndexFor(next) : Math.min(current, next.length - 1);
+            return current === 0 ? startIndexFor(next) : Math.min(current, next.length - 1);
+          },
         });
         setLoading(false);
       })
@@ -822,7 +828,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     if (found === -1) {
       setQueue([...queue, first]);
       setIndex(queue.length);
-    } else if (found === index) {
+    } else if (found === index && chosen) {
       // The song queued is the one already on: nothing about the track changes, so no effect would
       // start it again. It starts over from the top here instead of going quiet at its end - unless it
       // is barred, when the sounding effect holds it and asks (the allowance is spent by now).
@@ -836,7 +842,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     }
 
     return 'song';
-  }, [index, queue]);
+  }, [chosen, index, queue]);
 
   const enqueue = useCallback((wanted: AudioTrack, where: 'end' | 'next') => {
     noteBarRanOut(null);
@@ -941,7 +947,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
   useEffect(() => {
     if (audioRef.current !== null) audioRef.current.volume = volume;
-    persistSettings({ volume, loop, src: track?.src ?? null, playByDefault, promptDismissed });
+    // Nothing chosen yet: the last visit's track is kept for the next one (PLAY on the empty bar starts it).
+    persistSettings({ volume, loop, src: track?.src ?? storedSrc.current, playByDefault, promptDismissed });
   }, [loop, track, volume, playByDefault, promptDismissed]);
 
   /**
@@ -1079,6 +1086,12 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     hostingRoom();
 
     if (track === undefined) {
+      // The empty bar's PLAY is a choice: it starts where the shelf stands (the last visit's track, else the newest).
+      if (!chosen && queue.length > 0) {
+        setIndex(index);
+        setPlaying(true);
+        return;
+      }
       setError('SHELF EMPTY.');
       return;
     }
@@ -1090,7 +1103,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     }
 
     setPlaying((current) => !current);
-  }, [held, hostingRoom, soundStartHeld, track]);
+  }, [chosen, held, hostingRoom, index, queue.length, soundStartHeld, track]);
 
   /**
    * Stop: silence, and back to the start of the track.
@@ -1120,9 +1133,10 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     stopFollowing('');
     setAllowedSrc(null);
     const took = playUpNext();
-    if (took === 'none') setIndex((current) => nextIndex(current, queue.length));
+    // From the empty bar, NEXT lands on where the shelf stands rather than the one after it.
+    if (took === 'none') setIndex(chosen ? (current) => nextIndex(current, queue.length) : index);
     else if (took === 'other') setPlaying(false);
-  }, [hostingRoom, playUpNext, queue.length]);
+  }, [chosen, hostingRoom, index, playUpNext, queue.length]);
 
   const previous = useCallback(() => {
     setError(null);
@@ -1134,8 +1148,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     pendingStart.current = null;
     stopFollowing('');
     setAllowedSrc(null);
-    setIndex((current) => previousIndex(current, queue.length));
-  }, [hostingRoom, queue.length]);
+    setIndex(chosen ? (current) => previousIndex(current, queue.length) : index);
+  }, [chosen, hostingRoom, index, queue.length]);
 
   const playAt = useCallback(
     (target: number) => {
@@ -1429,7 +1443,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     () => ({
       queue,
       track,
-      index,
+      // Nothing chosen: no row of the shelf is the one on.
+      index: chosen ? index : -1,
       // A held barred song reads as paused: nothing is coming out of the speaker.
       playing: playing && !held,
       loading,
@@ -1485,6 +1500,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     [
       queue,
       track,
+      chosen,
       index,
       playing,
       soundStartHeld,

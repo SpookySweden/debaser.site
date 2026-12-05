@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from 'react';
-import { lengthSeconds } from '../lib/audio/track-context';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { useCatalogue } from '../lib/media/catalogue';
 import type { MediaItem } from '../lib/media/types';
@@ -12,7 +11,7 @@ import { playInMainRoom } from '../lib/watch/main-room-play';
 import { takeUnhandledPlay } from '../lib/watch/row-handoff';
 import { roomScreenSound, subscribeToRoomScreenSound, whoGivesWay } from '../lib/audio/room-screen-sound';
 import { collapseWatch, openWatch, roomWindowWasOpen, watchWindowState } from '../lib/watch/watch-window';
-import { OwnRoomSession, ownRoomPlace } from '../lib/watch/own-room';
+import { OwnRoomSession } from '../lib/watch/own-room';
 import { clearOwnRoom, ownRoomState, patchOwnRoom, setOwnRoom, sharedRoomStore, storedVisitorRoomId, subscribeToOwnRoom, visitorRoomId } from '../lib/watch/own-room-client';
 import { floatingForLink } from '../lib/watch/own-screen';
 import { getWatchRepository, registerBrowserRoom } from '../lib/watch/repository';
@@ -363,10 +362,9 @@ export default function MusicRoomKeeper() {
       if (screen !== null) playFloating(screen);
       return;
     }
-    if (on === undefined || !isSongLink(on.link)) return;
-    const track = trackForSong(on.link, now.current.queue, webTrackNow(on.link.url));
-    // With the song's own length where the shelf knows it: one left playing past its end starts from the top.
-    now.current.cue(track, { at: ownRoomPlace(read.room, Date.now(), lengthSeconds(track.length)) }, false);
+    // Its song is not put back on the bar (R1205-09; Luke, 2026-12-05: "when opening the site we need a different song to be
+    // loaded rather than "i play computer"", his answer "Nothing at all"): the bar opens empty, the room's queue is kept,
+    // and the next press plays.
   }, [session, read, loading]);
 
   /* --- pause, resume, a settled seek: written once each, never on a clock ----------------------------- */

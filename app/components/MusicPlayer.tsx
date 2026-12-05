@@ -47,7 +47,6 @@ import MusicOptionsPrompt from './MusicOptionsPrompt';
 import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
-import LoveBuzzOnArrival from './LoveBuzzOnArrival';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
 
@@ -250,8 +249,7 @@ export default function MusicPlayer() {
   if (!open) {
     return (
       <>
-      {/* LOVE BUZZ on arrival (Luke, 2026-11-16), whichever shape the player is in. */}
-      <LoveBuzzOnArrival />
+      {/* No LOVE BUZZ on arrival any more (R1205-09; Luke, 2026-12-05: "Nothing at all"): the bar opens empty. */}
       {/* Folded, the player is put away to THE DOCK's PLAYER button (SPEC-dock.md, step 1; it was a framed tile in the corner):
           BARR's question stands over that button, or over the dock while PLAYER is hidden. */}
       <BarrNotice key={dockAnchor} anchor={dockPlayerAnchor} />
@@ -261,7 +259,6 @@ export default function MusicPlayer() {
 
   return (
     <>
-      <LoveBuzzOnArrival />
       {roomId !== null && streamOn ? (
         <StreamStrip roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
       ) : compact ? (
@@ -505,7 +502,7 @@ function NowPlaying({ marquee = false, extra }: { marquee?: boolean; extra?: Rea
       marquee={marquee}
       src={track?.src ?? null}
       context={trackContext(recorded, track?.folderPath)}
-      title={loading ? 'READING THE SHELF...' : (track?.title ?? 'NO TRACKS ON THE SHELF')}
+      title={loading ? 'READING THE SHELF...' : (track?.title ?? (player.queue.length === 0 ? 'NO TRACKS ON THE SHELF' : 'NOTHING PLAYING'))}
       position={elapsed}
       length={Number.isFinite(duration) ? duration : lengthSeconds(track?.length)}
       extra={extra}

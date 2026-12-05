@@ -67,3 +67,24 @@ export function startIndexFor(queue: { id: string; shelf: string }[]): number {
   const fromBucket = queue.findIndex((track) => track.shelf === 'bucket');
   return fromBucket === -1 ? 0 : fromBucket;
 }
+
+/**
+ * Where the player stands on the shelf, and whether anybody has picked anything yet.
+ *
+ * Luke, 2026-12-05: "when opening the site we need a different song to be loaded rather than "i play computer"" - his
+ * answer: "Nothing at all". So the bar opens empty for everyone: reading the shelf moves the place (`{ shelf }`, to the
+ * track the last visit ended on, else the bucket's newest) without choosing it, and every press - a song, PLAY, NEXT, a
+ * room or a follow handing one over - is a plain index, which chooses. Until then the provider has no track.
+ */
+export type ShelfPlace = { index: number; chosen: boolean };
+
+export type ShelfMove = number | ((current: number) => number) | { shelf: (current: number) => number };
+
+export function moveOnShelf(place: ShelfPlace, move: ShelfMove): ShelfPlace {
+  if (typeof move === 'object') return { index: move.shelf(place.index), chosen: place.chosen };
+
+  return { index: typeof move === 'function' ? move(place.index) : move, chosen: true };
+}
+
+/** The place a page opens with: the top of the shelf, nothing chosen. */
+export const OPENING_PLACE: ShelfPlace = { index: 0, chosen: false };

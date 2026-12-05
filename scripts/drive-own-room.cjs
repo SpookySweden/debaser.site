@@ -437,7 +437,7 @@ async function open(page, path) {
       }
     }
 
-    console.log('A RELOAD: the room is back, paused');
+    console.log('A RELOAD: the room is back, its queue kept, the bar empty (R1205-09)');
     // The song menu only ever offers the song that is on, so a second press would queue the same song twice, and
     // joining an account counts that once: queue only if nothing waits yet (one song, so the later count is exact).
     if ((await barQueue(page)) === 0) await songMenu(page, 'ADD TO QUEUE');
@@ -457,10 +457,10 @@ async function open(page, path) {
     await sleep(1500);
     const back = await audio(page);
     assert.ok(back === null || back.paused, 'nothing starts by itself');
-    if (before.on && before.on.startsWith('/')) {
-      assert.ok(back !== null && back.src === before.on, `the bar is back on the room's song (${back?.src} vs ${before.on})`);
-      pass("the bar is back on the room's song, paused");
-    }
+    // R1205-09 (Luke, 2026-12-05: "Nothing at all"): the room's song is no longer put back on the bar; it opens empty.
+    // (The newest audio element may be one reading the waiting song's length, so the bar's own words are what is read.)
+    assert.ok(await page.evaluate(() => /NOTHING PLAYING/.test(document.body.textContent ?? '')), 'the bar reads NOTHING PLAYING');
+    pass("the room's song is not put back on the bar: NOTHING PLAYING");
 
     console.log('LOGGING IN: the browser queue joins the account');
     await page.evaluate(() => {

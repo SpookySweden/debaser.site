@@ -427,7 +427,8 @@ async function main() {
       console.log('MUSIC');
       // STARFIELDPLUS-2 step 6: the bar plays the tone, the sound graph hears it, and the sky swells with it.
       ({ context, page, errors } = await open(browser, { music: true }));
-      await page.waitForFunction(() => sessionStorage.getItem('debaser.audio.love-buzz.v1') === 'loaded', null, { timeout: 30000 });
+      // The bar opens empty (R1205-09, "Nothing at all"): wait for the shelf read and its PLAY ready; the first press puts the tone on.
+      await page.waitForFunction(() => /NOTHING PLAYING/.test(document.body.textContent ?? '') && [...document.querySelectorAll('button')].some((b) => /^(Playing|Looping|Paused)$/.test(b.getAttribute('title') ?? '') && !b.disabled), null, { timeout: 30000 });
       const middle = page.getByRole('button', { name: /^(Playing|Looping|Paused)$/ }).first();
       const named = async (word) => (await page.getByRole('button', { name: word, exact: true }).count()) > 0;
       for (let n = 0; n < 5 && !(await named('Looping')); n += 1) {

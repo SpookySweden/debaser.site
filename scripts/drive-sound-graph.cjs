@@ -19,9 +19,10 @@
  * measure it, as it measures the real file on the site's storage). Nothing is recorded: the page's own copy is measured.
  *
  * Sections:
- *   buzz    on arrival LOVE BUZZ is loaded and silent; a key press or a click on the page starts nothing (list 4: "make it
- *           so music no longer plays on site start"); the bar's own PLAY starts it, quietly; a reload does not start it
- *           again; a first press on the bar's own PLAY leaves it playing (not toggled twice).
+ *   buzz    (R1205-09; Luke, 2026-12-05: "Nothing at all", which retired LOVE BUZZ on arrival) on arrival the bar reads
+ *           NOTHING PLAYING, LOVE BUZZ left on the shelf; a key press or a click on the page starts nothing (list 4: "make it
+ *           so music no longer plays on site start"); the bar's own PLAY puts the shelf's song on and plays it, once, at the
+ *           reader's own volume; a reload is empty again.
  *   graph   the graph hears the bar's song (its level follows playing and paused), every word stays 4.5:1 over the pixels
  *           it actually drew (dark and bright themes), the frame cost, nothing drawn under reduced motion or a hidden tab.
  *   tab     [ HEAR ] with Chrome's test switch that accepts "share this tab" by itself: the key goes, the graph hears the tab.
@@ -132,9 +133,13 @@ const KEEP_AUDIO = `
   })();
 `;
 
-/** Waits for the arrival step (LOVE BUZZ loaded and armed for the first press). */
+/** Waits for the empty bar (R1205-09: nothing is put on it on arrival): the shelf read, NOTHING PLAYING, its PLAY ready. */
 async function arrived(page) {
-  await page.waitForFunction(() => sessionStorage.getItem('debaser.audio.love-buzz.v1') === 'loaded', null, { timeout: 30000 });
+  await page.waitForFunction(
+    () => /NOTHING PLAYING/.test(document.querySelector('[data-bar-led]')?.innerText ?? '') && [...document.querySelectorAll('button')].some((b) => /^(Playing|Looping|Paused)$/.test(b.getAttribute('title') ?? '') && !b.disabled),
+    null,
+    { timeout: 60000 },
+  );
   await sleep(500);
 }
 
@@ -225,73 +230,41 @@ const MEASURE_CONTRAST = () => {
 };
 
 async function buzz(browser) {
-  console.log('LOVE BUZZ on arrival');
+  console.log('nothing on arrival');
   const { context, page } = await newPage(browser);
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => /LOVE BUZZ/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
-  pass('arrival: the bar shows LOVE BUZZ');
   await arrived(page);
-  let song = await until('the bar loads it', () => songState(page), (s) => s !== null && s.src.includes('love-buzz'), 10000);
-  const ownVolume = song.volume;
-  assert.ok(ownVolume > 0.25, `the reader's own volume is untouched on arrival (${ownVolume})`);
-  pass(`arriving leaves the reader's volume alone (${ownVolume})`);
   await sleep(2000);
-  song = await songState(page);
-  assert.equal(song.paused, true, 'no sound before the reader touches the page');
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('debaser.audio.love-buzz.v1')), 'loaded');
-  pass('silent on arrival');
+  assert.match(await page.locator('[data-bar-led]').innerText(), /NOTHING PLAYING/, 'the bar reads NOTHING PLAYING');
+  assert.equal(await songState(page), null, 'LOVE BUZZ is on the shelf but not put on the bar');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('debaser.audio.love-buzz.v1')), null, 'no arrival step at all');
+  pass('arrival: nothing on the bar, LOVE BUZZ left on the shelf');
   // List 4 (Luke: "make it so music no longer plays on site start"): a key press and a click on the desktop are not PLAY.
   await page.keyboard.press('KeyA');
   await page.mouse.click(720, 120);
   await sleep(1500);
-  song = await songState(page);
-  assert.equal(song.paused, true, 'a key press and a click on the page start nothing');
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('debaser.audio.love-buzz.v1')), 'loaded', 'still waiting on the bar');
   assert.equal(await page.evaluate(() => (window.__audios ?? []).filter((a) => !a.paused).length), 0, 'nothing anywhere plays');
+  assert.match(await page.locator('[data-bar-led]').innerText(), /NOTHING PLAYING/, 'still nothing on the bar');
   pass('a key press and a click on the page start nothing');
-  // The bar's own PLAY starts it, quietly.
-  await playBar(page);
-  song = await until('quiet', () => songState(page), (s) => s && !s.paused && s.volume <= 0.25 + 1e-6, 3000);
-  assert.equal(await page.evaluate(() => Number(document.querySelector('input[aria-label="Volume"]').value)), Math.round(song.volume * 100), 'the slider shows the quiet volume');
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('debaser.audio.love-buzz.v1')), 'started');
-  pass(`the bar's own PLAY starts it, quietly: volume ${song.volume}`);
-  // The reader pauses it and moves to the next song: their own volume comes back. (Paused first: on the mock server a
-  // song filed into your own room sends its keeper round in a loop, an existing fault outside this work, 2026-11-16.)
-  await pauseBar(page);
-  await page.getByRole('button', { name: 'Next track' }).click();
-  await until('the reader\'s volume back', () => page.evaluate(() => Number(document.querySelector('input[aria-label="Volume"]').value)), (v) => v === Math.round(ownVolume * 100), 5000);
-  pass(`the next song: the reader's volume back (${ownVolume})`);
-  // Then reloads: it is not started again.
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => /ANOTHER SONG|LOVE BUZZ/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
-  await sleep(1500);
-  await page.keyboard.press('KeyA');
-  await sleep(1500);
-  assert.equal(await page.evaluate(() => (window.__audios ?? []).filter((a) => !a.paused).length), 0, 'nothing plays: the next page of the visit does not start it again');
-  assert.doesNotMatch(await page.locator('[data-bar-led]').innerText(), /LOVE BUZZ/, 'nor loads it again over the song the reader moved to');
-  pass('a reload in the same visit does not start it again');
-  await context.close();
-
-  // A new visit whose first press is the bar's own PLAY: playing, not toggled back off.
-  const second = await newPage(browser);
-  await second.page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-  await second.page.waitForFunction(() => /LOVE BUZZ/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
-  await arrived(second.page);
-  await until('loaded', () => songState(second.page), (s) => s !== null);
-  // A fresh browser's middle key reads Looping while paused (the shelf's repeat starts on): one press on it.
-  // (That press turns the shelf's repeat off, the bar's own rule, so the two-second tone ends after one go: read inside it.)
-  await second.page.evaluate(() => {
-    const el = window.__audios.filter((a) => a.src.includes('love-buzz')).pop();
+  // The bar's own PLAY is the choice: the shelf's song goes on and plays, once, at the reader's own volume.
+  const ownVolume = await page.evaluate(() => Number(document.querySelector('input[aria-label="Volume"]').value));
+  await page.evaluate(() => {
     window.__pauses = 0;
-    el.addEventListener('pause', () => (window.__pauses += 1));
+    for (const made of window.__audios ?? []) made.addEventListener('pause', () => (window.__pauses += 1));
   });
-  await middleKey(second.page).click();
-  await sleep(1200);
-  song = await songState(second.page);
-  assert.equal(song.paused, false, 'playing after the press on the middle key');
-  assert.equal(await second.page.evaluate(() => window.__pauses), 0, 'never started and stopped again by two hands');
-  pass('first press on the bar\'s own middle key: playing, once, no pause between');
-  await second.context.close();
+  await middleKey(page).click();
+  const song = await until('PLAY puts the shelf\'s song on and plays it', () => songState(page), (s) => s !== null && !s.paused, 8000);
+  assert.equal(Math.round(song.volume * 100), ownVolume, `at the reader's own volume (${song.volume}, slider ${ownVolume})`);
+  assert.equal(await page.evaluate(() => window.__pauses), 0, 'never started and stopped again by two hands');
+  pass(`the bar's own PLAY: LOVE BUZZ on and playing, once, at the reader's volume (${ownVolume})`);
+  // A reload: empty again.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await arrived(page);
+  await sleep(1500);
+  assert.match(await page.locator('[data-bar-led]').innerText(), /NOTHING PLAYING/, 'a reload: the bar is empty again');
+  assert.equal(await page.evaluate(() => (window.__audios ?? []).filter((a) => !a.paused).length), 0, 'and silent');
+  pass('a reload: NOTHING PLAYING again, silent');
+  await context.close();
 }
 
 async function graph(browser) {
@@ -299,7 +272,6 @@ async function graph(browser) {
   for (const theme of ['dark', 'default']) {
     const { context, page } = await newPage(browser, { theme });
     await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => /LOVE BUZZ/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
     await arrived(page);
     let state = await graphState(page);
     assert.equal(state.source, 'off', 'nothing plays: nothing drawn');
@@ -330,7 +302,6 @@ async function graph(browser) {
   }
   const still = await newPage(browser, { reducedMotion: true });
   await still.page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-  await still.page.waitForFunction(() => /LOVE BUZZ/.test(document.querySelector('[data-bar-led]')?.innerText ?? ''), null, { timeout: 60000 });
   await arrived(still.page);
   await playBar(still.page);
   await sleep(3000);

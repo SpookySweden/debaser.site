@@ -35,6 +35,9 @@
  *      link, the danger zone or the lost account in it, nor on the page after EDIT PROFILE; SIGN OUT leaves the guest's card
  *      with nothing of the account, opened again too; OPEN IN OS goes to /account and shuts it; `?accountwin=1` opens it and
  *      closing spends only that. `--account-only`.
+ *  15. THE PLAYER OPENS EMPTY (R1205-09; Luke, 2026-12-05: "when opening the site we need a different song to be loaded rather
+ *      than "i play computer"", his answer "Nothing at all"): a first visit's bar reads NOTHING PLAYING, no song on it; PLAY
+ *      on the empty bar starts one; a reload (a returning visitor) is empty again. `--player-only`.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -1251,6 +1254,80 @@ async function accountWindow(browser) {
   await signed.close();
 }
 
+/** The bar now: its title line, the transport's state word, and whether MEDIA's window says nothing is on. */
+const barNow = (page) =>
+  page.evaluate(() => {
+    const cycle = document.querySelector('button[title="Paused"], button[title="Playing"], button[title="Looping"]');
+    const text = document.body.textContent ?? '';
+    return {
+      empty: text.includes('NOTHING PLAYING'),
+      song: text.includes('DRIVE DOCK SONG'),
+      noShelf: text.includes('NO TRACKS ON THE SHELF'),
+      reading: text.includes('READING THE SHELF'),
+      state: cycle?.getAttribute('title') ?? null,
+      cycleShows: cycle !== null && cycle.getBoundingClientRect().width > 0,
+      settings: window.localStorage.getItem('debaser.audio.player.v1'),
+    };
+  });
+
+async function waitForBar(page, test, what, tries = 60) {
+  for (let i = 0; i < tries; i += 1) {
+    const now = await barNow(page);
+    if (test(now)) return now;
+    await sleep(250);
+  }
+  const now = await barNow(page);
+  check(false, what, JSON.stringify(now));
+  return null;
+}
+
+/**
+ * 15. The player opens empty (R1205-09): nothing is put on the bar for a first visit or a returning one, until a press.
+ * `--player-only` runs just this.
+ */
+/** One song on the mock shelf (it holds none of its own), the way the live bucket holds uploads: put on by itself before R1205-09. */
+function seedShelf() {
+  if (window.localStorage.getItem('debaser.audio.mock.v1') !== null) return;
+  const song = { id: 'drive-song', title: 'DRIVE DOCK SONG', credit: 'DRIVE DOCK', kind: 'A DRIVE', src: '/assets/audio/drive-dock-song.mp3', length: '0:07', tags: [], shelf: 'bucket' };
+  window.localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [song] }));
+}
+
+async function playerOpensEmpty(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(seed);
+  await context.addInitScript(seedShelf);
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await waitFor(page, (n) => n.words.length >= 7, 'the dock is drawn');
+  const first = await waitForBar(page, (b) => !b.reading && b.cycleShows, 'the shelf is read and the bar drawn');
+  if (first === null) {
+    await context.close();
+    return;
+  }
+  // The shelf takes a moment past its first answer; a song put on by itself would be there by now.
+  await sleep(1500);
+  const opened = await barNow(page);
+  check(opened.empty && !opened.noShelf && !opened.song, 'a first visit: the bar reads NOTHING PLAYING, the song on the shelf not on it', JSON.stringify(opened));
+  check(opened.state === 'Paused', 'and it is silent', String(opened.state));
+
+  // The empty bar's PLAY is a choice: a song goes on.
+  await page.click('button[title="Paused"]');
+  const played = await waitForBar(page, (b) => !b.empty && b.song, 'PLAY on the empty bar puts the song on the shelf on');
+  if (played !== null) check(true, 'PLAY on the empty bar puts the song on the shelf on');
+  const remembered = await barNow(page);
+  check(/"src":"[^"]+"/.test(remembered.settings ?? ''), 'the song played is remembered for the next PLAY', remembered.settings ?? 'none');
+
+  // A returning visitor (the same browser, reloaded): empty again, until a press.
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  const again = await waitForBar(page, (b) => !b.reading && b.cycleShows, 'reloaded: the bar drawn again');
+  if (again !== null) {
+    await sleep(1500);
+    const back = await barNow(page);
+    check(back.empty && !back.song && back.state === 'Paused', 'a returning visitor: NOTHING PLAYING again, silent', JSON.stringify(back));
+  }
+  await context.close();
+}
+
 async function phone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await context.addInitScript(seed);
@@ -1267,12 +1344,15 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only', '--account-only'].some((flag) => args.includes(flag));
+    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only', '--account-only', '--player-only'].some((flag) => args.includes(flag));
     if (!only) {
       console.log('load');
       await steadyLoad(browser);
     }
-    if (args.includes('--account-only')) {
+    if (args.includes('--player-only')) {
+      console.log('player opens empty');
+      await playerOpensEmpty(browser);
+    } else if (args.includes('--account-only')) {
       console.log('account window');
       await accountWindow(browser);
     } else if (args.includes('--media-only')) {
@@ -1313,6 +1393,8 @@ async function phone(browser) {
       await mediaWindow(browser);
       console.log('account window');
       await accountWindow(browser);
+      console.log('player opens empty');
+      await playerOpensEmpty(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');

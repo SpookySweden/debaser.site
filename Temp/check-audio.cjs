@@ -18,6 +18,8 @@ const {
   clampVolume,
   formatClock,
   formatClockOrNothing,
+  moveOnShelf,
+  OPENING_PLACE,
   nextIndex,
   previousIndex,
   startIndexFor,
@@ -105,6 +107,15 @@ assert.equal(startIndexFor([]), 0);
 assert.equal(startIndexFor([localFixture[0]]), 0, 'with an empty bucket the archive`s own plays');
 assert.equal(startIndexFor([bucketTrack, ...localFixture]), 0, 'and with a track in the bucket, that is what plays');
 assert.equal(startIndexFor([localFixture[0], localFixture[1], bucketTrack]), 2, 'wherever it sits in the queue');
+
+// R1205-09 (Luke, 2026-12-05: "Nothing at all"): the bar opens empty. Reading the shelf moves the place without choosing;
+// any press chooses (a number, or a step from where it stands).
+assert.deepEqual(OPENING_PLACE, { index: 0, chosen: false }, 'a page opens with nothing chosen');
+const shelfRead = moveOnShelf(OPENING_PLACE, { shelf: () => 2 });
+assert.deepEqual(shelfRead, { index: 2, chosen: false }, 'reading the shelf moves the place but chooses nothing');
+assert.deepEqual(moveOnShelf(shelfRead, 2), { index: 2, chosen: true }, 'PLAY on the empty bar chooses where the shelf stands');
+assert.deepEqual(moveOnShelf(shelfRead, (current) => current + 1), { index: 3, chosen: true }, 'a step is a choice too');
+assert.deepEqual(moveOnShelf({ index: 1, chosen: true }, { shelf: () => 0 }), { index: 0, chosen: true }, 'a shelf read keeps a choice already made');
 
 // 5. The queue: the bucket first, the archive after it, and no file listed twice.
 const queue = buildQueue([bucketTrack], localFixture);
