@@ -159,6 +159,8 @@ async function follow(job: string, userId: string, onStep: JobProgress): Promise
 /** Each job watched once in this page, however many keys and windows show it. */
 const watching = new Map<string, Promise<PressOutcome>>();
 const listeners = new Map<string, Set<JobProgress>>();
+/** Each zip's STOP-on-closing, hooked once, unhooked when its watch ends. */
+const leaving = new Map<string, () => void>();
 
 /**
  * A zip's last word as its page closes: stop (the server stops one no page asks about anyway, after 90 seconds). Sent
@@ -188,15 +190,18 @@ export function watchJob(line: Pick<DownloadLine, 'id' | 'job'> & { stopOnLeave?
     set.add(onStep);
     listeners.set(job, set);
   }
+  // Hooked by whichever caller knows it is a zip, joining or first: the badge's watch (which knows nothing of zips) starts
+  // as soon as the line is written, before the press's own call gets here.
+  if (line.stopOnLeave && !leaving.has(job)) leaving.set(job, stopWhenLeaving(job, userId));
   const running = watching.get(job);
   if (running) return running;
   const done = (async () => {
-    const unhook = line.stopOnLeave ? stopWhenLeaving(job, userId) : () => undefined;
     const outcome = await follow(job, userId, (words, percent) => {
       for (const listener of listeners.get(job) ?? []) listener(words, percent);
       void updateLine(line.id, (now) => ({ ...now, words, percent }), false);
     });
-    unhook();
+    leaving.get(job)?.();
+    leaving.delete(job);
     watching.delete(job);
     listeners.delete(job);
     await updateLine(line.id, (now) => settleLine(now, outcome), true).catch(() => undefined);

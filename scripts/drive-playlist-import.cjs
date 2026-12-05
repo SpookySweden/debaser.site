@@ -540,10 +540,21 @@ async function run(browser) {
   await row.locator('[data-playlist-zip]').click();
   await p4.waitForFunction(() => /ZIPPING SONG 1 OF 1/.test(document.querySelector('[data-playlist-download-said]')?.textContent ?? ''), null, { timeout: 10000 });
   await sleep(500);
-  await p4.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-  for (let i = 0; i < 20 && stops.length === 0; i += 1) await sleep(250);
-  assert.deepEqual(stops, [{ who: OWNER.id, job: LEFT_JOB }], `leaving the page stops the zip still going, signed in, and only that one (${JSON.stringify(stops)})`);
-  pass('leaving the page while a zip is going sends its STOP (signed in, that job only); a finished zip sends none');
+  // A `keepalive` request (a closing page's last word) is sent by the browser itself, where neither Playwright's routes
+  // nor its request events see it, so the page's own fetch calls are recorded while its closing event is fired.
+  await p4.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.__closingAsks = [];
+    window.fetch = (input, init) => {
+      if (init?.method === 'DELETE') window.__closingAsks.push({ url: String(input), keepalive: init.keepalive === true, who: init.headers?.['x-debaser-mock-user'] ?? null });
+      return real(input, init);
+    };
+  });
+  await p4.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+  await sleep(500);
+  const closingAsks = await p4.evaluate(() => window.__closingAsks);
+  assert.deepEqual(closingAsks, [{ url: `/api/playlists/zip?job=${LEFT_JOB}`, keepalive: true, who: OWNER.id }], `the page closing sends the STOP of the zip still going, kept alive past the page, signed in, and only that one (${JSON.stringify(closingAsks)}; the stand-in heard ${JSON.stringify(stops)})`);
+  pass('the page closing while a zip is going sends its STOP (keepalive, signed in, that job only); a finished zip sends none');
   await dl.context.close();
 
   // i. phone width.
