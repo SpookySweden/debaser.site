@@ -95,7 +95,7 @@ export default function LeagueBests({
               </thead>
               <tbody>
                 {shown.bests.map((best) => (
-                  <tr key={best.key} data-best={best.key}>
+                  <tr key={best.key} className="rule-pixel" data-best={best.key}>
                     <th scope="row" className="text-left font-normal">
                       <LeagueStat label={best.label}>{best.label.toUpperCase()}</LeagueStat>
                     </th>
@@ -109,7 +109,7 @@ export default function LeagueBests({
                   </tr>
                 ))}
                 {minute.map((best) => (
-                  <tr key={best.key} data-best={best.key}>
+                  <tr key={best.key} className="rule-pixel" data-best={best.key}>
                     <th scope="row" className="text-left font-normal">
                       <LeagueStat label={best.label}>{best.label.toUpperCase()}</LeagueStat>
                     </th>

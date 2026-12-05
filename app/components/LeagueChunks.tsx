@@ -287,13 +287,20 @@ export function Figures({ id, cells }: { id: string; cells: Figure[] }) {
             <dt className="text-label text-ink">
               <StatLabel label={cell.label} />
             </dt>
-            <dd className="text-display tabular-nums text-ink">{cell.value}</dd>
+            {/* The restyle's rule 6: the change sits beside the value it changes, sign and word together. */}
+            <dd className="flex flex-wrap items-baseline gap-x-2 text-ink" data-figure-value>
+              <span className="text-display tabular-nums">{cell.value}</span>
+              {vs?.change ? (
+                <span className="text-label font-strong tabular-nums" data-figure-change>
+                  {vs.change}
+                </span>
+              ) : null}
+            </dd>
             <dd className={SMALL_PRINT} data-figure-sample>
               {cell.sample}
             </dd>
             {vs ? (
-              <dd className="text-label text-ink" data-figure-versus>
-                {vs.change ? <span className="font-strong tabular-nums">{vs.change} </span> : null}
+              <dd className={SMALL_PRINT} data-figure-versus>
                 {vs.words}
               </dd>
             ) : null}

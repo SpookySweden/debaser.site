@@ -16,7 +16,22 @@ export function percent(wins: number, games: number): string {
   return games > 0 ? `${(Math.round((wins / games) * 1000) / 10).toFixed(1)}%` : '-';
 }
 
-export default function LeagueItemCard({ id, data, games, wins, count }: { id: number; data: StaticData; games?: number; wins?: number; count?: number }) {
+export default function LeagueItemCard({
+  id,
+  data,
+  games,
+  wins,
+  count,
+  when,
+}: {
+  id: number;
+  data: StaticData;
+  games?: number;
+  wins?: number;
+  count?: number;
+  /** The game clock it was bought at (`12:40`), for a game that was played (REVIEW). */
+  when?: string;
+}) {
   const item = data.items.get(id);
   const name = item?.name ?? `ITEM ${id}`;
   const family = item ? itemFamily(item.stats) : null;
@@ -27,6 +42,11 @@ export default function LeagueItemCard({ id, data, games, wins, count }: { id: n
       <LeagueIcon src={item?.icon} name={name} size="md" decorative />
       <div className="min-w-0 space-y-0.5">
         <p className="text-label text-ink">
+          {when ? (
+            <span className="tabular-nums text-ink-quiet" data-item-when>
+              {when}{' '}
+            </span>
+          ) : null}
           <span className="font-strong">{name.toUpperCase()}</span>
           {count && count > 1 ? <span className="tabular-nums"> ×{count}</span> : null}
           {item && item.gold > 0 ? <span className="tabular-nums text-ink-quiet"> · {full(item.gold)} GOLD</span> : null}

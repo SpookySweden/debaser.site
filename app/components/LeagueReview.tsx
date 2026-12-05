@@ -19,6 +19,8 @@ import { sameRiotId, type RiotId } from '../lib/leaguebot/riot-id';
 import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { line } from '../lib/leaguebot/stats';
+import { championFamily } from '../lib/leaguebot/display/champion-family';
+import { FAMILY_EDGE, FAMILY_WORD } from '../lib/leaguebot/display/families';
 import { FAULT } from '../lib/leaguebot/look';
 import type { MatchSummary, SourceName } from '../lib/leaguebot/types';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
@@ -30,6 +32,9 @@ import LeagueIcon from './LeagueIcon';
 import LeagueLaneRace, { racePlan } from './LeagueLaneRace';
 import LeagueMet from './LeagueMet';
 import LeagueNotebookNote from './LeagueNotebookNote';
+import LeagueItemCard from './LeagueItemCard';
+import LeagueNumber from './LeagueNumber';
+import LeaguePhaseRow from './LeaguePhaseRow';
 import StatLabel from './LeagueStat';
 import LeagueWholeGame, { wholePlan } from './LeagueWholeGame';
 import { UsualAgainst } from './LeagueUsual';
@@ -104,7 +109,9 @@ function Scoreboard({ title, id, players, me, data }: { title: string; id: strin
                   {p.kills}/{p.deaths}/{p.assists}
                 </td>
                 <td className="px-2 py-1 text-right tabular-nums">{p.cs}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{p.damage.toLocaleString('en-GB')}</td>
+                <td className="px-2 py-1 text-right">
+                  <LeagueNumber value={p.damage} word="damage" data-damage />
+                </td>
                 <td className="hidden px-2 py-1 xl:table-cell">
                   <span className="flex gap-0.5">
                     {p.items
@@ -123,7 +130,8 @@ function Scoreboard({ title, id, players, me, data }: { title: string; id: strin
   );
 }
 
-function Detail({
+/** An opened game (exported for the restyle check). */
+export function ReviewDetail({
   review,
   data,
   usualOf,
@@ -163,6 +171,15 @@ function Detail({
   const mine = review.teams.find((t) => t.team === me.team);
   const theirs = review.teams.find((t) => t.team !== me.team);
   const showLane = opponent !== null && marks.length > 0;
+  const family = championFamily(data?.champions.get(me.championId));
+  // YOUR BUILD in phases (the restyle's rules 8 and 9): finished items and boots as item cards, the parts on the way small.
+  const isFinished = (itemId: number) => {
+    const item = data?.items.get(itemId);
+    // Upgraded boots count (built from the plain ones); the plain 300-gold Boots are a part on the way.
+    return item ? (item.completed || (item.boots && item.from.length > 0)) && !item.consumable : false;
+  };
+  const finished = later.filter((b) => isFinished(b.itemId));
+  const parts = later.filter((b) => !isFinished(b.itemId));
 
   const chunks = useChunks(
     'review',
@@ -207,9 +224,11 @@ function Detail({
   return (
     <div className={AREAS} data-leaguebot-review-detail>
       <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3 px-2">
+      {/* The restyle's rule 11: the game's one accent, a thin edge in its champion's main family (said in words too). */}
+      <div className={`flex flex-wrap items-center gap-3 border-l-thick px-2 ${family ? FAMILY_EDGE[family] : 'border-transparent'}`} data-review-head data-champion-family={family ?? undefined}>
         <LeagueIcon src={data?.champions.get(me.championId)?.icon} name={champ} size="lg" />
         <div className="min-w-0">
+          {family ? <p className="text-label text-ink-quiet">{FAMILY_WORD[family]} CHAMPION</p> : null}
           <p className="text-heading text-ink" data-headline="review">
             {headline}
           </p>
@@ -313,26 +332,43 @@ function Detail({
           ) : null}
 
           <Section title="YOUR BUILD" id="build" count={later.length} note="in the order you bought it" chunks={chunks}>
-            <div className="flex flex-wrap items-center gap-1 px-2 py-1.5">
-              <span className="w-16 shrink-0 text-label text-ink">START</span>
-              {start.map((b, i) => (
-                <LeagueIcon key={`s${i}`} src={data?.items.get(b.itemId)?.icon} name={data?.items.get(b.itemId)?.name ?? String(b.itemId)} size="md" />
-              ))}
+            <div className="space-y-2 px-2 py-1.5">
+              <LeaguePhaseRow title="START">
+                <div className="flex flex-wrap items-center gap-1">
+                  {start.map((b, i) => (
+                    <LeagueIcon key={`s${i}`} src={data?.items.get(b.itemId)?.icon} name={data?.items.get(b.itemId)?.name ?? String(b.itemId)} size="md" />
+                  ))}
+                </div>
+              </LeaguePhaseRow>
+              {data && finished.length > 0 ? (
+                <LeaguePhaseRow title="FINISHED ITEMS" note="in the order you finished them">
+                  <ol className="grid gap-1 sm:grid-cols-2" aria-label="Finished items, in the order bought">
+                    {finished.map((b, i) => (
+                      <LeagueItemCard key={`f${i}`} id={b.itemId} data={data} when={clockText(b.atSec)} />
+                    ))}
+                  </ol>
+                </LeaguePhaseRow>
+              ) : null}
+              {(data ? parts : later).length > 0 ? (
+                <LeaguePhaseRow title={data ? 'PARTS ON THE WAY' : 'BOUGHT'}>
+                  <ol className="flex flex-wrap gap-2" aria-label={data ? 'Parts bought on the way, in order' : 'Items bought after the start'}>
+                    {(data ? parts : later).map((b, i) => (
+                      <li key={`b${i}`} className="flex flex-col items-center text-label text-ink">
+                        <LeagueIcon src={data?.items.get(b.itemId)?.icon} name={data?.items.get(b.itemId)?.name ?? String(b.itemId)} size="md" />
+                        <span className="tabular-nums">{clockText(b.atSec)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </LeaguePhaseRow>
+              ) : null}
+              {review.skills.length > 0 ? (
+                <LeaguePhaseRow title="SKILLS">
+                  <p className="font-mono text-label text-ink" aria-label={`Skill order: ${review.skills.join(' ')}`}>
+                    {review.skills.join(' ')}
+                  </p>
+                </LeaguePhaseRow>
+              ) : null}
             </div>
-            <ol className="flex flex-wrap gap-2 px-2 py-1.5" aria-label="Items bought after the start">
-              {later.map((b, i) => (
-                <li key={`b${i}`} className="flex flex-col items-center text-label text-ink">
-                  <LeagueIcon src={data?.items.get(b.itemId)?.icon} name={data?.items.get(b.itemId)?.name ?? String(b.itemId)} size="md" />
-                  <span className="tabular-nums">{clockText(b.atSec)}</span>
-                </li>
-              ))}
-            </ol>
-            {review.skills.length > 0 ? (
-              <p className="px-2 py-1 font-mono text-label text-ink" aria-label={`Skill order: ${review.skills.join(' ')}`}>
-                <span className="inline-block w-16 font-body">SKILLS</span>
-                {review.skills.join(' ')}
-              </p>
-            ) : null}
           </Section>
 
           <Section title="TIMELINE" id="timeline" count={review.events.length} note="your kills and deaths, and the objectives" chunks={chunks}>
@@ -475,7 +511,7 @@ export default function LeagueReview({
         <div role="status" aria-live="polite">
           {review ? null : error ? <p className={`${FAULT} mx-2`}>! {error}</p> : <p className="px-2 text-label text-ink">READING THE GAME FROM U.GG...</p>}
         </div>
-        {review ? <Detail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} id={id} matches={matches} region={region} startedAt={open.at} /> : null}
+        {review ? <ReviewDetail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} id={id} matches={matches} region={region} startedAt={open.at} /> : null}
       </div>
     );
   }

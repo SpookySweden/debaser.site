@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { lookUpDamageSplit } from '../lib/leaguebot/client';
 import { usualWho } from '../lib/leaguebot/champion-minutes';
+import { FAMILY_INK } from '../lib/leaguebot/display/families';
 import { splitHeadline, splitPercents, type DamageSide, type DamageSplitAnswer, type SplitTarget } from '../lib/leaguebot/opgg-site';
 import type { RegionId } from '../lib/leaguebot/regions';
 import type { RiotId } from '../lib/leaguebot/riot-id';
@@ -32,7 +33,7 @@ const KINDS = [
 const thousands = (value: number | null) => (value === null ? '-' : Math.round(value).toLocaleString('en-GB'));
 
 /** One player's split: the headline in words, then a bar in three parts, each with its word and percent written in it. */
-function SideSplit({ who, side }: { who: string; side: DamageSide }) {
+export function SideSplit({ who, side }: { who: string; side: DamageSide }) {
   const pct = splitPercents(side);
   return (
     <div className="min-w-0 space-y-1" data-split-side={who}>
@@ -49,7 +50,9 @@ function SideSplit({ who, side }: { who: string; side: DamageSide }) {
         )}
       </div>
       <p className={`${SMALL_PRINT} tabular-nums`}>
-        {thousands(side.total)} TO CHAMPIONS: {thousands(side.physical)} PHYSICAL, {thousands(side.magic)} MAGIC, {thousands(side.true)} TRUE
+        {/* The restyle's rules 1-2: each number in its family's ink (PHYSICAL is ATTACK, MAGIC is MAGIC), its word beside it. */}
+        {thousands(side.total)} TO CHAMPIONS: <span className={FAMILY_INK.attack}>{thousands(side.physical)}</span> PHYSICAL,{' '}
+        <span className={FAMILY_INK.magic}>{thousands(side.magic)}</span> MAGIC, {thousands(side.true)} TRUE
       </p>
     </div>
   );

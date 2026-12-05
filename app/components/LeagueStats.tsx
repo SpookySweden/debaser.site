@@ -15,7 +15,10 @@ import type { RegionId } from '../lib/leaguebot/regions';
 import type { RiotId } from '../lib/leaguebot/riot-id';
 import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
+import { championFamily } from '../lib/leaguebot/display/champion-family';
+import { FAMILY_EDGE, FAMILY_WORD } from '../lib/leaguebot/display/families';
 import { computeStats, type Line } from '../lib/leaguebot/stats';
+import { signed } from '../lib/leaguebot/timescale';
 import { rankText, type MatchSummary, type Profile, type SourceName } from '../lib/leaguebot/types';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -54,6 +57,9 @@ const TREND_ROWS: {
   pick: (l: Line) => number | null;
   show: (v: number) => string;
   higherIsBetter: boolean;
+  /** LATELY's change: its decimal places and what follows the number (the restyle's rule 6). */
+  places?: number;
+  unit?: string;
   /** One of the four big numbers at the top, which own it (LATELY keeps the rest): its label and how its change is written. */
   top?: { label: string; scale: number; places: number; unit?: string };
 }[] = [
@@ -90,18 +96,22 @@ const TREND_ROWS: {
     pick: (l) => l.goldPerMin,
     show: (v) => String(v),
     higherIsBetter: true,
+    places: 0,
   },
   {
     label: 'Vision a minute',
     pick: (l) => l.visionPerMin,
     show: (v) => v.toFixed(2),
     higherIsBetter: true,
+    places: 2,
   },
   {
     label: 'Kill participation',
     pick: (l) => l.killParticipation,
     show: (v) => `${v}%`,
     higherIsBetter: true,
+    places: 0,
+    unit: '%',
   },
 ];
 
@@ -301,7 +311,9 @@ export default function LeagueStats({
                           </th>
                           <td className="px-2 py-1 text-right tabular-nums">{row.show(now)}</td>
                           <td className="px-2 py-1 text-right tabular-nums">{row.show(then)}</td>
-                          <td className="px-2 py-1 text-right">{same ? 'SAME' : better ? '▲ BETTER' : '▼ WORSE'}</td>
+                          <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums" data-lately-change>
+                            {same ? 'SAME' : `${signed(now - then, row.places ?? 1)}${row.unit ?? ''} ${better ? '▲ BETTER' : '▼ WORSE'}`}
+                          </td>
                         </tr>
                       );
                     })}
@@ -366,12 +378,16 @@ export default function LeagueStats({
                   </tr>
                 </thead>
                 <tbody>
-                  {stats.champions.slice(0, 10).map((c) => (
+                  {stats.champions.slice(0, 10).map((c) => {
+                    // The restyle's rule 11: a thin edge in the champion's main family, its word for screen readers.
+                    const family = championFamily(data?.champions.get(c.championId));
+                    return (
                     <tr key={c.championId} className="rule-pixel">
-                      <th scope="row" className="px-2 py-1 text-left font-normal">
+                      <th scope="row" className={`border-l-thick px-2 py-1 text-left font-normal ${family ? FAMILY_EDGE[family] : 'border-transparent'}`} data-champion-family={family ?? undefined}>
                         <span className="flex items-center gap-2">
                           <LeagueIcon src={icon(c.championId)} name={name(c.championId)} size="md" decorative />
                           <span className="truncate">{name(c.championId)}</span>
+                          {family ? <span className="sr-only">, {FAMILY_WORD[family]} CHAMPION</span> : null}
                         </span>
                       </th>
                       <td className="px-2 py-1 text-right tabular-nums">{c.games}</td>
@@ -380,7 +396,8 @@ export default function LeagueStats({
                       <td className="px-2 py-1 text-right tabular-nums">{c.csPerMin.toFixed(1)}</td>
                       <td className="hidden px-2 py-1 text-right tabular-nums sm:table-cell">{dash(c.killParticipation, '%')}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
