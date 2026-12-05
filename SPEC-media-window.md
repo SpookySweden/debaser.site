@@ -151,3 +151,13 @@ are reused as they are. New packages: none.
    - A. The next cards load by themselves as you reach the bottom, with LOAD MORE kept as the fallback (Recommended:
      smoother).
    - B. LOAD MORE only, as on the page.
+
+## Luke's answers (2026-12-05, in the coordinator's box; these override stage 1 above where they differ)
+1. Previews: **"All, no switch"**. Every card that can preview does, and there's no PREVIEWS switch in Preferences.
+   The privacy page still gets its one line saying a preview loads the video's own site; that's honesty, not a switch.
+   Reduced motion, save-data and touch still get no preview: those are the reader's own settings, not a site switch.
+2. The grow: **"Whole card, YouTube-style"**. The whole card, title, keys and menu included, grows over its neighbours.
+   This bends "nothing with a label moves" by Luke's choice: write it into docs/decisions.md with these words when
+   stage 1 lands. Still in whole steps, still one card at a time, and still gone the moment the pointer leaves.
+3. More cards: **"Load by themselves (Recommended)"**. The next cards load as the reader reaches the bottom, with LOAD
+   MORE kept as the fallback.
