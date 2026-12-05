@@ -51,7 +51,8 @@ The data never changes in these pushes: only how each tab's numbers, stat lines 
   attack speed, crit, lethality, armour pen: ATTACK; ability power, mana, magic pen: MAGIC; health, armour, magic resist:
   DEFENCE; move speed, ability haste: UTILITY). `LeagueItemCard` takes an optional quiet `note` line (additive).
 - **TIME · the big numbers:** pinned at a minute, each change sits in its value's own line with its arrow
-  (`+3,800 ▲ SINCE 10`). K / D has two changes and no arrow. The numbers stay whole: TIME sets them against the champion's
+  (`+3,800 ▲ SINCE 10`). In a quarter-width box only `SINCE 10` drops below; the number and its arrow never leave the
+  value's line (the first full drive caught GOLD's change wrapping whole). K / D has two changes and no arrow. The numbers stay whole: TIME sets them against the champion's
   usual, where hundreds matter.
 - **TIME · ITEMS:** once Riot's data is in, the items held are item cards (cost, stat lines in their inks, a family edge)
   with `IN 4 OF 5 GAMES` and `+ NEW` in the card's quiet line. Before it loads, the old row.
