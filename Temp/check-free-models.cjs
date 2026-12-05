@@ -273,6 +273,15 @@ const put = (path, content) => {
   write('d'.repeat(80));
   ok('ollama log: at most two files, the oldest dropped', readFileSync(`${logFile}.1`, 'utf8') === 'c'.repeat(30) && readFileSync(logFile, 'utf8') === 'd'.repeat(80));
   ok('ollama log: a log that cannot be written is skipped, not a stop', (() => { try { rotatingLog(join(base, 'no-such-dir', 'x.log'), 100)('x'); return true; } catch { return false; } })());
+  // A turnover that fails (here a folder stands where ollama.log.1 would go) keeps the output in the log, up to 4x the cap.
+  const heldFile = join(base, 'held.log');
+  mkdirSync(`${heldFile}.1`);
+  const held = rotatingLog(heldFile, 100);
+  held('e'.repeat(90));
+  held('f'.repeat(90));
+  const heldKept = readFileSync(heldFile, 'utf8');
+  held('g'.repeat(300));
+  ok('ollama log: a turnover that fails keeps writing to the log, and only past 4x the cap skips', heldKept === `${'e'.repeat(90)}${'f'.repeat(90)}` && readFileSync(heldFile, 'utf8') === heldKept);
   const { fanPopupStep } = await load('filler.mjs');
   const probeFan = (fan, fanSince, age = 2) => ({ gpuTemp: 66, gpuFan: fan === 'stopped' ? 0 : 55, guard: { state: 'idle', age, fan, fanSince } });
   const firstOk = fanPopupStep(null, probeFan('ok', null));

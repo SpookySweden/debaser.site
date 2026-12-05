@@ -234,6 +234,8 @@ const ollamaEnv = (base = process.env) => ({ ...base, ...OLLAMA_TUNE, OLLAMA_HOS
  * OLLAMA'S LOG (R1204-28, coordinator-1204: "so the next question like 'is flash attention on' can be read, not guessed").
  * What Ollama prints goes to ollama.log beside the guard, at most OLLAMA_LOG_MAX bytes, then it becomes ollama.log.1
  * (the one before is dropped), so at most two files of 5 MB. A log that cannot be written is skipped, never a stop.
+ * A turnover that fails (ollama.log.1 held open by another program) keeps writing to ollama.log and tries again at the next
+ * chunk, so nothing is lost while the hold lasts; only past four times the cap is output skipped.
  */
 const OLLAMA_LOG = 'ollama.log';
 const OLLAMA_LOG_MAX = 5 * 1024 * 1024;
@@ -247,8 +249,12 @@ function rotatingLog(file, max) {
   return (chunk) => {
     try {
       if (size + chunk.length > max && size > 0) {
-        renameSync(file, `${file}.1`);
-        size = 0;
+        try {
+          renameSync(file, `${file}.1`);
+          size = 0;
+        } catch {
+          if (size + chunk.length > 4 * max) return; // held for long: skipped rather than growing without end
+        }
       }
       appendFileSync(file, chunk);
       size += chunk.length;
