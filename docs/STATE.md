@@ -179,7 +179,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `profiles.profile_layout` (migration 20261205115353, also `profile_look` and `song_autoplay` default off, both unused
   until pushes 3 and 4). react-grid-layout 2.4.0 loads only inside the editor. Live read as TEST ACCOUNT A passed
   (saved, stored, seen by B, reset). Open: leaving through an in-site link with unsaved moves does not ask first.
-  Next: 3 (whose look), 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+  Push 3 (13e4b37a, live 2026-12-05): a profile with a look of its own (theme, material, background and its knobs, set in
+  the customiser's [ LOOK ] tab, stored in `profile_look`) is shown in it, worn and never saved: THEIR LOOK | MY LOOK on
+  the NAME CARD and ON PROFILES in PREFERENCES (synced, `profileLook`); leaving, a reload or back puts the viewer's own
+  back. It cross-fades in after the page loads (3b, the first-paint version, is still to come). Known edge: on a profile,
+  PREFERENCES' background list shows the worn one as selected, and pressing any ends the wearing.
+  Next: 3b (first paint), 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
