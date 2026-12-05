@@ -457,8 +457,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   asker alone: from their last 4 games on that champion (U.GG), when they usually first go back, their gold and CS at
   10:00, and where their kills and deaths before 15:00 most often happen, in words. Route `/api/leaguebot/first-fifteen`:
   the server takes the enemy from the started live game (never a name the browser sends), 30 fresh enemies an hour
-  site-wide, nothing stored. Capture cannot reach LIVE's panel: the drive's step 4a3 picture stands in. Next: 12 (the
-  last of the 20).
+  site-wide, nothing stored. Capture cannot reach LIVE's panel: the drive's step 4a3 picture stands in. Feature 12 is live
+  (2026-12-05, 36bba29d), the last of the 20: THE CHAMPION'S USUAL, what players of a champion in that lane and rank
+  usually have each minute (U.GG, champion-wide, nobody named): on TIME a CHAMPION'S USUAL line in each big number, on
+  REVIEW's lane section VS USUAL at 10, 15 and 20 and the damage split, on BUILD's SPIKES THE USUAL GOLD. One COMPARE
+  WITH rank list shared by the three, kept in the browser, EMERALD AND ABOVE first. Route
+  `/api/leaguebot/champion-minutes`: the server's patch from Data Dragon (never the browser's), champion, lane and rank
+  checked before any ask, 300 fresh asks an hour site-wide. All 20 features are live. Left: 12b (OP.GG's per-game
+  damage split, its own card with a plan first); then R1205-08 LEAGUEBOT BUILDS (`SPEC-leaguebot-builds.md`), push 1
+  FIND A BUILD next.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
