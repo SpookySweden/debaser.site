@@ -27,8 +27,9 @@ working sessions' status notes.
   - Limits: memory capped at 6 GB, below-normal priority, pauses 60 s after the last player leaves.
   - Tasks: `DebaserMinecraft` starts it at sign-in; `DebaserMinecraftBackup` runs at 04:30 into
     `I:\DEBASER\backups\minecraft`, 30 kept.
-  - Access: open to everyone, no whitelist (Luke, 2026-12-05). Public addresses come through playit.gg once Luke has
-    claimed it.
+  - Access: open to everyone, no whitelist (Luke, 2026-12-05). Public addresses through playit.gg (no install; its
+    runner starts with the server): Java `dismissed-bam.tun.ply.gg`, Bedrock `dismissed-reimburse.tun.ply.gg` port
+    19132. Bedrock works once Luke's token step is done (Waiting on Luke).
   - Luke's double-clicks: `C:\DEBASER-SETUP\MC-*.cmd`, explained in `MC-README.txt`.
 - Also on SERVER: SSH (key only), Tailscale (`debaser-server`, nothing public), LibGen through a Proton WireGuard split
   tunnel plus the shadow proxy behind `/shadow`, SUNSHINE's screen engine (`G:\DEBASER-HOST\engine`).
@@ -728,13 +729,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   stealing, CRLF mid-text) are on `main` since 9c31d21f.
 
 ## Waiting on Luke
-- Minecraft (Bedrock Horizons, step B), 2026-12-05. Its proof waits on Luke:
-  1. On SERVER, double-click `C:\DEBASER-SETUP\RUN-ME-playit.cmd` and click Yes. It installs playit.gg 2.1.0 from its
-     signed installer, checked first.
-  2. Sign in to playit in the window it opens.
-  3. Add two tunnels: Java TCP 25565, and TCP+UDP 19132 for Bedrock. `MC-README.txt` has the exact steps.
-  4. Tell the coordinator the two addresses.
-  5. Join from Java and from Bedrock. Op yourself through `MC-command.cmd`, then break a block and roll it back with
+- Minecraft (Bedrock Horizons, step B), 2026-12-05. playit is claimed and both tunnels exist; the rest waits on Luke:
+  1. Bedrock token (his key, so his click): playit.gg > Tunnels > "Bedrock Horizons - Bedrock" > "Configuration help" >
+     "Show token" > "Copy", then double-click `C:\DEBASER-SETUP\MC-playit-token.cmd`. A session then checks Geyser's
+     log for "Registered with the external signaling service".
+  2. Join from Java (`dismissed-bam.tun.ply.gg`) and from Bedrock (`dismissed-reimburse.tun.ply.gg`, port 19132). Op yourself through `MC-command.cmd`, then break a block and roll it back with
      `co rollback`.
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
   2026-11-27; `docs/sessions.md`, "Which machine does what"). On each: get Tailscale (tailscale.com/download on the laptop

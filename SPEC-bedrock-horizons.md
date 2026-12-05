@@ -104,12 +104,22 @@ broken then rolled back with CoreProtect; a backup restored to a copy; the site 
 - **Server software** (official downloads, checksums checked):
   - Paper 26.3 build 273, run on a portable Temurin 25 runtime (`I:\DEBASER\minecraft\jre`; nothing installed into
     Windows)
-  - Geyser-Spigot 2.12.1 b1318 and Floodgate 2.2.5 b141, with Geyser's `auth-type: floodgate`
+  - Geyser-Spigot 2.12.1 b1318 and Floodgate 2.2.5 b141, with Geyser's `auth-type: floodgate`. For playit's Bedrock
+    tunnel Geyser uses `transport: nethernet` with `signaling.mode: nxs` (endpoint `https://nethernet.playit.gg`,
+    advertised address 147.185.221.215:23440), set by `scripts\geyser-playit.ps1`. The nxs token is Luke's: he copies
+    it from playit and double-clicks `MC-playit-token.cmd`, which writes it without printing it.
   - GriefPrevention 16.18.8
   - CoreProtect: release 24.1 refuses 26.3, so it is built from PlayPro/CoreProtect source at a pinned commit by
-    `scripts\build-coreprotect.cmd` (JDK 25 + Maven 3.9.16 in `build-tools\`). Swap it for the release jar once 26.3 is
-    supported.
-  - playit.gg agent 2.1.0 (signed installer; Luke installs and claims it with `RUN-ME-playit.cmd`)
+    `scripts\build-coreprotect.cmd` (JDK 25 + Maven 3.9.16 in `build-tools\`), commit caba570234, built with
+    `-Dproject.branch=development` (without a branch name the jar refuses to start). It uses DuckDB storage and is
+    enabled. Swap it for the release jar once 26.3 is supported.
+  - playit.gg agent 2.1.0, the stand-alone signed exes in `I:\DEBASER\minecraft\playit` (nothing installed, no admin
+    prompt). Claimed to Luke's account through his own signed-in Edge (`playit-claim.ps1`; agent `DEBASER-SERVER`); the
+    key sits in `playit\secret.key`, never printed or committed. `scripts\playit-run.ps1` keeps it running beside the
+    server.
+  - Tunnels on the free "Automatic" location: Java `dismissed-bam.tun.ply.gg` (to 127.0.0.1:25565; answered a
+    server-list ping from outside, 384 ms) and Bedrock `dismissed-reimburse.tun.ply.gg` port 19132, playit's "With
+    Geyser" type (to 127.0.0.1:19132; playit calls it experimental and free while tested; it may become paid or go).
 - **Settings:** `scripts\configure.ps1` (re-runnable):
   - no whitelist (changed decision 9)
   - RCON on localhost only, for the scripts; its password is generated once and never printed
@@ -117,13 +127,18 @@ broken then rolled back with CoreProtect; a backup restored to a copy; the site 
 - **Running it:**
   - `scripts\run-server.ps1`: `-Xmx6G`, below-normal priority, restarts after a crash and backs off after 4 exits in
     10 minutes; `stop.flag` stops it for good.
-  - Scheduled task `DebaserMinecraft`: at sign-in plus 1 minute, through `start-hidden.vbs`.
+  - Scheduled task `DebaserMinecraft`: at sign-in plus 1 minute, through `start-hidden.vbs` (starts the server runner
+    and the playit runner).
   - Scheduled task `DebaserMinecraftBackup`: 04:30 nightly, runs `backup.ps1`. It pauses saving during the copy, zips
     `world` (one folder holds all dimensions in 26.x) plus claims, the rollback log and settings into
     `I:\DEBASER\backups\minecraft\`, and keeps 30. `restore.ps1 -To <folder>` restores to a test copy; `-Live` moves
     the current world aside and never deletes it.
 - **Luke's double-clicks:** `C:\DEBASER-SETUP\MC-start / MC-stop / MC-command / MC-backup-now / MC-restore.cmd`, with
-  `MC-README.txt` explaining each one and the playit steps.
+  `MC-README.txt` explaining each one, the addresses and the Bedrock token step. All of `server-ops` is copied into the
+  mod repo (`server-ops/`, commit `0b2e855`).
+- **Proven:** the server starts with all four plugins, the Java address answers from the internet, a backup restored
+  to a test copy matched byte for byte, the site answered in 0.2-0.4 s with the server idle. **Not yet:** Bedrock
+  (waits on the token), a join from either side, a CoreProtect rollback in game, site speed with a player on.
 
 *Reuse card for C and D (2026-12-05, a quick read; check everything against the Geyser 2.12 and Paper 26.3 sources before building):*
 - **Reuse**
