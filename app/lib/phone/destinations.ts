@@ -121,9 +121,19 @@ export function desktopAddressFor(pathname: string, search: string): string {
 const PHONE_OWN: ReadonlyArray<readonly [RegExp, (id: string) => string]> = [
   [/^\/m\/thread\/([^/]+)$/, (id) => `/forum#thread-${id}`],
   [/^\/m\/letters\/([A-Za-z0-9-]{1,64})$/, (id) => `/forum?letter=${id}`],
-  [/^\/m\/room\/([^/]+)$/, (id) => `/forum?watch=${id}`],
+  // Encoded as `watchHref` does, so an id holding `&` or `=` can never add a word of its own to the board's address.
+  [/^\/m\/room\/([^/]+)$/, (id) => `/forum?watch=${encodeURIComponent(asWritten(id))}`],
   [/^\/m\/reports$/, () => '/forum?reports=1'],
 ];
+
+/** An address part as its page reads it (`decodeURIComponent`), or as it stands when it is not valid encoding. */
+function asWritten(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
 
 /** `address` with the words of `search` its rule's desktop page reads (PHONE_QUERY), or none when it lists none. */
 function withWords(address: string, rule: string, search: string): string {

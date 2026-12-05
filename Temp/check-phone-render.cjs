@@ -328,6 +328,8 @@ test('DESKTOP on the top line: saves DESKTOP VIEW, goes to the desktop page of t
     ['/m/thread/t-1', '', '/forum#thread-t-1'],
     ['/m/letters/mock-1', '', '/forum?letter=mock-1'],
     ['/m/room/r1', '', '/forum?watch=r1'],
+    ['/m/room/abc&reports=1', '', '/forum?watch=abc%26reports%3D1'],
+    ['/m/room/a%20b', '', '/forum?watch=a%20b'],
     ['/m/reports', '', '/forum?reports=1'],
     ['/m/music', '', '/forum?music=1'],
     ['/m/search', '', '/forum?search=1'],
