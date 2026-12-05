@@ -751,6 +751,8 @@ export type RailState = {
   entropy: number;
   potentialLeft: number;
   frictionNow: number;
+  /** The universe time at which every dot was last placed at once (-1 when a slice has left some behind). */
+  settled: number;
 };
 
 export function newState(cycle: Cycle): RailState {
@@ -772,6 +774,7 @@ export function newState(cycle: Cycle): RailState {
     entropy: 0,
     potentialLeft: 1,
     frictionNow: 0,
+    settled: -1,
   };
 }
 
@@ -801,7 +804,9 @@ function fallInto(webX: number, webY: number, holeX: number, holeY: number, left
 }
 
 /** Places every dot and hole at universe time `t` (positions are formulas of time). Masses are left to the caller. */
-function place(cycle: Cycle & HolePlaces, state: RailState, t: number): void {
+// With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
+// cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
+function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1): void {
   const g = growthAt(t);
   const gm = growthAt(Math.max(0, t - LAG));
   for (let h = 0; h < cycle.holes.length; h += 1) {
@@ -813,7 +818,15 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number): void {
   const swallowed = cycle.gooAtPointB === 'swallowed';
   const gooX = state.gooX;
   const gooY = state.gooY;
-  for (let i = 0; i < goo.n; i += 1) {
+  for (let i = part; i < goo.n; i += parts) {
+    // A dot already taken sits at its hole (the holes' places are wrapped already): no need to find its place on the web.
+    if (swallowed && cycle.gooSwallow[i] <= t) {
+      const h = cycle.gooOwner[i];
+      gooX[i] = state.holeX[h];
+      gooY[i] = state.holeY[h];
+      state.gooIn[i] = 1;
+      continue;
+    }
     webAt(goo, i, g);
     let x = atX;
     let y = atY;
@@ -849,11 +862,23 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number): void {
   let potential = 0;
   let friction = 0;
   for (let i = 0; i < matter.n; i += 1) {
+    const left = cycle.swallow[i] - t;
+    const h = cycle.owner[i];
+    if (left <= 0) {
+      // Taken: it sits at its hole and counts for nothing outside. Its potential and burn are still worked out for the arrays.
+      const since = t - cycle.ignite[i];
+      const inverse = 1 / cycle.tau[i];
+      const p = since >= 0 ? Math.exp(-since * inverse) : 1;
+      state.potential[i] = p;
+      state.friction[i] = since >= 0 ? p * TAU_REF * inverse : 0;
+      state.matterIn[i] = 1;
+      state.matterX[i] = state.holeX[h];
+      state.matterY[i] = state.holeY[h];
+      continue;
+    }
     webAt(matter, i, gm);
     let x = atX;
     let y = atY;
-    const left = cycle.swallow[i] - t;
-    const h = cycle.owner[i];
     const since = t - cycle.ignite[i];
     let p = 1;
     let rate = 0;
@@ -864,21 +889,15 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number): void {
     }
     state.potential[i] = p;
     state.friction[i] = rate;
-    if (left <= 0) {
-      state.matterIn[i] = 1;
-      x = state.holeX[h];
-      y = state.holeY[h];
-    } else {
-      state.matterIn[i] = 0;
-      if (left < FALL) {
-        fallInto(x, y, state.holeX[h], state.holeY[h], left);
-        x = atX;
-        y = atY;
-      }
-      entropy += 1 - p;
-      potential += p;
-      friction += rate;
+    state.matterIn[i] = 0;
+    if (left < FALL) {
+      fallInto(x, y, state.holeX[h], state.holeY[h], left);
+      x = atX;
+      y = atY;
     }
+    entropy += 1 - p;
+    potential += p;
+    friction += rate;
     x = x < 0 ? x + W : x >= W ? x - W : x;
     y = y < 0 ? y + H : y >= H ? y - H : y;
     state.matterX[i] = x < 0 || x >= W ? wrapX(x) : x;
@@ -905,17 +924,31 @@ export function stateAt(cycle: Cycle & HolePlaces, f: number, state: RailState =
   }
   state.f = f;
   state.t = t;
+  state.settled = t;
   return state;
 }
 
 /**
  * The cycle moved on to point `f` from where `state` was: the same answer as `stateAt`, but each hole's mass is counted on
- * from where it was, not again from the start (what the picture does every frame). Going back starts afresh.
+ * from where it was, not again from the start (what the picture does every frame). Going back starts afresh. `slice` moves
+ * only that share of the goo this time (see `place`); left out, all of it, and the answer is exactly `stateAt`'s.
  */
-export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number): RailState {
+export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, slice?: { part: number; parts: number }): RailState {
   if (state.f < 0 || f < state.f) return stateAt(cycle, f, state);
   const t = universeTime(f);
-  place(cycle, state, t);
+  if (t === state.t) {
+    // The universe's time has not moved (POINT B and the zoom hold it still): place everything once, then nothing to do.
+    if (state.settled !== t) {
+      place(cycle, state, t);
+      state.settled = t;
+    }
+    state.f = f;
+    return state;
+  }
+  const parts = slice === undefined ? 1 : Math.max(1, Math.floor(slice.parts));
+  const part = slice === undefined ? 0 : ((Math.floor(slice.part) % parts) + parts) % parts;
+  place(cycle, state, t, part, parts);
+  state.settled = parts === 1 ? t : -1;
   for (let h = 0; h < cycle.holes.length; h += 1) {
     const list = cycle.takes[h];
     let counted = state.holeCounted[h];

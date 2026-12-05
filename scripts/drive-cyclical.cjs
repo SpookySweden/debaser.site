@@ -6,8 +6,10 @@
  *
  *   node scripts/drive-cyclical.cjs [--at <ISO time>] [--minutes <cycle length, 10 to 180>] [--detail high|medium|low]
  *
- * It compiles app/lib/backdrops/cyclical/rails.ts and app/lib/backdrops/cyclical/cycle.ts into Temp/cyclical-out first
- * (the same compile as Temp/check-cyclical.cjs). Light: one cycle is made, well under a second.
+ * The frame's cost is timed by `scripts/cyclical-frame.cjs` (not a drive: a speed reading the PC may take).
+ *
+ * It compiles the cyclical files into Temp/cyclical-out first (the same compile as Temp/check-cyclical.cjs). Light: one
+ * cycle is made, well under a second.
  */
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
@@ -22,7 +24,7 @@ const arg = (name, fallback) => {
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
   process.execPath,
-  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
+  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
   { cwd: ROOT, stdio: 'inherit' },
 );
 const R = require(path.join(OUT, 'cyclical', 'rails.js'));

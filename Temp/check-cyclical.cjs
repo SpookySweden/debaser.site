@@ -15,10 +15,14 @@
  *      and an earlier web;
  *   6. what the goo does at POINT B: Luke's answer, 'swallowed' ("The holes take it too": by POINT B only the holes are
  *      left), the default; and the switch's other two ways, 'even' and 'frozen';
- *   7. every number finite, every meter 0 to 1, every dot inside the universe; the new field made in under 150 ms.
+ *   7. every number finite, every meter 0 to 1, every dot inside the universe; the new field made in under 150 ms;
+ *   8. the picture (push 2): every phase looks as the SPEC's table says (no hole before FRICTION, nothing burning before
+ *      it, voids in DARK MATTER, the holes grown and the matter gone by EVENT HORIZON, only the holes and their faint
+ *      light at POINT B, which is still); THEME recolours it and leaves its shape; the empty sky is the page's ground; the
+ *      goo moved a quarter a step stays the moment's own; the six moments pinned; a frame under 6 ms of processor time.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -296,4 +300,156 @@ const cycle = R.makeCycle(0, 5, { detail: 'low' });
   assert.ok(median(cpu) < 150, `the new cycle's field is made in under 150 ms at HIGH, once warm (${line})`);
 }
 
-console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms)');
+// 8. The picture (push 2): the engine the page's thread runs, drawn at fixed moments of each phase.
+const S = require(path.join(OUT, 'cyclical/sim.js'));
+const E = require(path.join(OUT, 'engine.js'));
+const D = require(path.join(OUT, 'cyclical/def.js'));
+const K = require(path.join(OUT, 'knobs.js'));
+{
+  const P = (hex) => E.pixelFromHex(hex);
+  const PALETTE = {
+    'light-blue': P('#8ecae6'), white: P('#ffffff'), daffodil: P('#ffe135'), tangerine: P('#f28500'), salmon: P('#fa8072'),
+    'deep-red': P('#8b0000'), ash: P('#9a9a9a'), 'moon-ink': P('#c8d0e0'),
+  };
+  const OTHER = { ...PALETTE, 'light-blue': P('#40e0d0'), daffodil: P('#e0c000'), tangerine: P('#ff6020'), 'moon-ink': P('#a0ffa0') };
+  const w = 228;
+  const h = 128;
+  const minutes = 60;
+  const base = C.CYCLE_EPOCH + 24 * minutes * 60_000;
+  const values = K.parseValues(D.CYCLICAL_DEF, {});
+  const HOLE = E.pixel(0, 0, 0);
+  // `jump`: the first step lands that many ms on (as after a hidden tab), the rest a frame apart.
+  const picture = (f, { palette = PALETTE, ground = 0, steps = 0, detail, jump = 33 } = {}) => {
+    const env = { w, h, pointer: null, solids: [], random: Math.random, ground };
+    const v = detail === undefined ? values : { ...values, detail };
+    const start = base + f * minutes * 60_000;
+    S.CYCLICAL_CLOCK.now = () => start;
+    const state = S.cyclicalEngine.init(env, v);
+    const pixels = new Uint32Array(w * h);
+    // Drawn after the start and after every step, as the thread does.
+    S.cyclicalEngine.render(state, v, pixels, palette, env);
+    for (let k = 1; k <= steps; k += 1) {
+      const now = start + jump + (k - 1) * 33;
+      S.CYCLICAL_CLOCK.now = () => now;
+      S.cyclicalEngine.step(state, v, env);
+      S.cyclicalEngine.render(state, v, pixels, palette, env);
+    }
+    const goo = new Set(state.gooLut);
+    const matter = new Set(state.matterLut);
+    // Burning: the top half of the brightness steps (8 a colour, 32 colours).
+    const brightest = new Set();
+    for (let k = 0; k < 32; k += 1) for (let m = 4; m < 8; m += 1) brightest.add(state.matterLut[k * 8 + m]);
+    const count = { empty: 0, hole: 0, goo: 0, matter: 0, burning: 0, other: 0 };
+    for (const p of pixels) {
+      if (p === 0) count.empty += 1;
+      else if (p === HOLE) count.hole += 1;
+      else if (goo.has(p)) count.goo += 1;
+      else if (matter.has(p)) {
+        count.matter += 1;
+        if (brightest.has(p)) count.burning += 1;
+      } else count.other += 1;
+    }
+    return { pixels, state, count };
+  };
+  const fnv = (pixels) => {
+    let x = 0x811c9dc5;
+    for (const p of pixels) x = Math.imul(x ^ p, 0x01000193) >>> 0;
+    return x.toString(16);
+  };
+  const differ = (a, b) => a.reduce((sum, p, i) => sum + (p === b[i] ? 0 : 1), 0);
+
+  // The knobs: CYCLE is his hour, the clock's range; DETAIL AUTO; the engine and the knobs share the id.
+  assert.equal(S.cyclicalEngine.id, D.CYCLICAL_DEF.id, 'the engine and its knobs have one id');
+  assert.equal(values.minutes, 60, 'CYCLE comes as an hour (his "About an hour")');
+  const cycleKnob = D.CYCLICAL_DEF.knobs.find((knob) => knob.key === 'minutes');
+  assert.ok(cycleKnob.min === C.CYCLE_MINUTES.least && cycleKnob.max === C.CYCLE_MINUTES.most, 'CYCLE runs over the clock\'s own range');
+  assert.equal(values.detail, 'auto', 'DETAIL comes as AUTO');
+
+  const PHASE_MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88 };
+  const shots = {};
+  for (const [id, f] of Object.entries(PHASE_MOMENTS)) {
+    assert.equal(C.phaseAt(f).id, id, `${f} is in ${id}`);
+    shots[id] = picture(f);
+    if (process.env.CYCLICAL_SHOW) console.log(`  ${id} ${f}: ${JSON.stringify(shots[id].count)} ${fnv(shots[id].pixels)}`);
+    assert.equal(shots[id].count.other, 0, `${id}: every cell is the goo, the matter, a hole or empty (nothing else is drawn)`);
+  }
+  assert.deepEqual(picture(0.33).pixels, shots.friction.pixels, 'the same moment, the same picture');
+  const cells = w * h;
+  const { open, pbh, dark, friction, horizon, pointb } = Object.fromEntries(Object.entries(shots).map(([id, shot]) => [id, shot.count]));
+
+  // Phase by phase, what the SPEC's table says is on screen.
+  assert.ok(open.hole === 0 && pbh.hole === 0 && dark.hole === 0, 'no black hole is drawn before FRICTION');
+  assert.ok(open.goo > cells * 0.4, `OPEN MOMENT: the goo is everywhere (${open.goo} of ${cells} cells)`);
+  assert.ok(open.burning === 0 && pbh.burning === 0 && dark.burning === 0, 'nothing burns before FRICTION');
+  assert.ok(dark.empty > cells * 0.15, `DARK MATTER: the web has drawn itself in, leaving voids (${dark.empty} empty cells)`);
+  assert.ok(friction.burning > cells * 0.02, `FRICTION: the matter burns (${friction.burning} cells bright)`);
+  assert.ok(friction.hole > 0, 'FRICTION: black holes appear');
+  assert.ok(horizon.matter < friction.matter / 2, `EVENT HORIZON: the holes have swallowed most of the matter (${horizon.matter} cells against ${friction.matter})`);
+  assert.ok(horizon.hole > friction.hole, `EVENT HORIZON: the holes have grown (${horizon.hole} cells against ${friction.hole})`);
+  assert.ok(horizon.burning < friction.burning / 4, `EVENT HORIZON: little burns (${horizon.burning} cells bright)`);
+  assert.ok(pointb.matter === 0, 'POINT B: no matter left to see');
+  assert.ok(pointb.hole >= horizon.hole && pointb.goo < cells * 0.05, `POINT B: the sky is dark, with only the holes and the faint light round them left (${pointb.hole} hole cells, ${pointb.goo} lit round them)`);
+  assert.deepEqual(picture(0.9).pixels, shots.pointb.pixels, 'POINT B is still: the same picture later in it');
+  // 299 steps: not a whole number of goo slices, so nothing that comes round every few steps hides.
+  assert.deepEqual(picture(0.88, { steps: 299 }).pixels, shots.pointb.pixels, 'POINT B is still: ten seconds of steps change nothing');
+  assert.deepEqual(picture(0.88, { steps: 3 }).pixels, shots.pointb.pixels, 'POINT B is still: nor do three');
+
+  // THEME recolours it and leaves its shape; the empty sky is left for the page's ground.
+  const themed = picture(0.33, { palette: OTHER });
+  assert.ok(differ(themed.pixels, shots.friction.pixels) > cells * 0.1, 'another theme recolours it');
+  assert.deepEqual(themed.count, friction, 'and leaves every cell what it was');
+  const grounded = picture(0.88, { ground: P('#202040') });
+  assert.equal(grounded.count.empty, pointb.empty, 'the empty sky is left at 0 for the page to paint its ground');
+  assert.ok(differ(grounded.pixels, shots.pointb.pixels) > 0, 'and the faint light is mixed toward that ground, not toward black');
+
+  // The goo moved a quarter a step: after a whole round of slices the picture is the moment's own but for a sliver, even
+  // when the first step lands ten minutes on (the web has drawn itself in by then: the goo of the start is far off).
+  const jump = 600_000;
+  const from = 0.1;
+  const later = from + (jump + 3 * 33) / (minutes * 60_000);
+  const stepped = picture(from, { steps: 4, jump });
+  const straight = picture(later);
+  const off = differ(stepped.pixels, straight.pixels);
+  const stale = differ(picture(from).state.gooLayer, straight.state.gooLayer);
+  assert.ok(off < cells * 0.01, `four steps on (one round of goo slices) equals the moment drawn straight but for ${off} cells (under 1%)`);
+  assert.ok(stale > cells * 0.05, `and ten minutes is a change the goo shows (${stale} cells of it from the start)`);
+  assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
+
+  // Pinned: the six moments as drawn now (a change in the look turns these red on purpose: look at the pictures, then pin anew).
+  const PINNED = { open: '4b4c86fa', pbh: '814814eb', dark: 'acc95ace', friction: '3e7d32f8', horizon: '18258596', pointb: '9095be8d' };
+  for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
+
+  // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE
+  // on SERVER) is measured by the drive; this holds a looser line so a busy machine doesn't turn it red.
+  {
+    const W2 = 456;
+    const H2 = 256;
+    const env = { w: W2, h: H2, pointer: null, solids: [], random: Math.random, ground: 0 };
+    const pixels = new Uint32Array(W2 * H2);
+    const start = base + 0.5 * minutes * 60_000;
+    S.CYCLICAL_CLOCK.now = () => start;
+    const state = S.cyclicalEngine.init(env, values);
+    // Windows counts processor time in ticks of about 15.6 ms, so one frame can't be timed by it: the mean over 60 is.
+    const frame = (k) => {
+      S.CYCLICAL_CLOCK.now = () => start + k * 33;
+      S.cyclicalEngine.step(state, values, env);
+      S.cyclicalEngine.render(state, values, pixels, PALETTE, env);
+    };
+    for (let k = 1; k <= 8; k += 1) frame(k);
+    const wall = [];
+    const before = process.cpuUsage();
+    for (let k = 9; k < 69; k += 1) {
+      const t0 = performance.now();
+      frame(k);
+      wall.push(performance.now() - t0);
+    }
+    const used = process.cpuUsage(before);
+    const mean = (used.user + used.system) / 1000 / 60;
+    wall.sort((a, b) => a - b);
+    console.log(`  frame at HIGH, 456 x 256, mid FRICTION: processor mean ${mean.toFixed(2)} ms; clock median ${wall[30].toFixed(2)}, 95% ${wall[56].toFixed(2)}`);
+    assert.ok(mean < 6, `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
+  }
+  S.CYCLICAL_CLOCK.now = () => Date.now();
+}
+
+console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, pinned, the frame)');
