@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { envFiles, inspect, knownSecrets, Refused, secretIn } from './guard.mjs';
 import { makeState } from './state.mjs';
 import { mainRoot, makeSwitchboard, ROOT } from './switchboard.mjs';
+import { whyLog } from './why.mjs';
 
 export const KINDS = ['edit', 'fix', 'docs', 'test', 'test-ideas'];
 const TRIES = 3;
@@ -260,7 +261,11 @@ export function trimLog(log) {
 /** A failed log's likely cause. Logs can hold addresses, so this never leaves the house. */
 export async function why({ board, path }) {
   const answer = await board.ask('explain', { question: 'This is a failed check or build log. In at most 5 lines: the likely cause, the file and line if the log shows them, and what to look at first. Say "not sure" rather than guess.', text: trimLog(readFileSync(path, 'utf8')), privacy: 'local-only' });
-  if (!answer.ok) return { ok: false, text: 'No free model: read the log yourself.' };
+  if (!answer.ok) {
+    // Lever E (2026-12-05): with the gaming PC's model off, the hosted free models read it after the screen in why.mjs (the end of the log only, nothing that shows rows, ids, emails or keys).
+    const hosted = await whyLog({ board, path });
+    return hosted.ok ? { ok: true, text: hosted.text, file: hosted.file } : { ok: false, text: `No free model: read the log yourself (${hosted.why}).` };
+  }
   writeFileSync(`${path}.cause.txt`, `${answer.text}\n(${answer.provider} ${answer.model}: a guess, check it)\n`);
   return { ok: true, text: answer.text, file: `${path}.cause.txt` };
 }

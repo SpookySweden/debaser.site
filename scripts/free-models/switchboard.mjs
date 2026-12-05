@@ -27,6 +27,8 @@ export const CHAINS = {
   summarise: ['local', 'openrouter', 'groq', 'cloudflare', 'ollama-cloud', 'gemini'],
   question: ['local', 'openrouter', 'groq', 'cloudflare', 'ollama-cloud', 'gemini'],
   code: ['ollama-cloud', 'gemini', 'local', 'groq', 'cloudflare', 'openrouter'],
+  // Lever E 1 (why.mjs): a failed log's likely cause, hosted and fast ones first, never Claude's credit, never the PC's slow model.
+  why: ['groq', 'openrouter', 'cloudflare', 'ollama-cloud', 'gemini'],
 };
 /**
  * R1204-27 (Luke, 2026-12-04: "add chatgpt and deepseek free questions to the free pool"): the `gpt` and `deepseek` second
@@ -88,6 +90,7 @@ const SYSTEMS = {
   explain: 'You explain code and documents to a busy engineer. Be brief and concrete: what it does, what calls it or what it touches, anything surprising. Name line numbers when they help. Say "not sure" rather than guess.',
   summarise: 'You summarise for a busy engineer. Short, plain English, the facts that change what someone would do first. Invent nothing.',
   question: 'You are a careful engineer. Answer briefly and concretely. Say "not sure" rather than guess.',
+  why: 'You read the end of a failed build, type check, lint or check log for a busy engineer. Name the likely cause first, the file and line if the log shows them, and what to look at first. At most 5 lines. Say "not sure" rather than guess.',
   code: 'You are a careful engineer drafting a change another engineer will review. Give only the code or text asked for, in the file\'s own style, then one short note on anything you were unsure of.',
   review: 'You are a second reviewer of a code change in a Next.js and Node project. You see only the diff. Report only problems that would make it behave wrongly, lose or expose data, or break for a user. For each: the file and line, what goes wrong, and how to make it fail. Say when you are guessing about code you cannot see. If you find nothing, say "nothing found". No style remarks, no rewritten code.',
   gemini: 'You give another engineer a second opinion in a Next.js and Node project. Answer the question asked, briefly and concretely, and name a better way when you see one. A diff after the question is context. Say when you are guessing about things you cannot see.',
@@ -473,7 +476,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
           ? ['gemini', ...chain.filter((name) => name !== 'gemini')]
           : chain;
       // Claude answers drafts first, a read only after the free ones have passed (never a wait). Whatever may not leave stays out (below).
-      const order = own || !claude || kind === 'review' || secondLook(kind) ? free : CLAUDE_FIRST.includes(kind) ? ['claude', ...free] : [...free, 'claude'];
+      const order = own || !claude || kind === 'review' || kind === 'why' || secondLook(kind) ? free : CLAUDE_FIRST.includes(kind) ? ['claude', ...free] : [...free, 'claude'];
       /** The provider if it may be asked now; else null, with the reason put in `tried`. */
       const usable = (name) => {
         const provider = secondLook(kind) && name === 'gemini' ? reviewer : name === 'agy' ? agy : byName.get(name);
