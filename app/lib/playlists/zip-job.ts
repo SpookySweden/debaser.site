@@ -126,7 +126,7 @@ async function fetchInto(outBase: string, located: ReturnType<typeof audioFileSo
     bytes += chunk.byteLength;
     if (bytes > MAX_SONG_BYTES) counted.destroy(new SongMissing('TOO BIG FOR A PLAYLIST ZIP.'));
   });
-  await pipeline(counted, createWriteStream(out), { signal });
+  await pipeline(counted, createWriteStream(/* turbopackIgnore: true */ out), { signal });
   return out;
 }
 
@@ -136,7 +136,7 @@ class SongMissing extends Error {}
 async function madeFile(outBase: string): Promise<string | null> {
   const dir = dirname(outBase);
   const start = `${basename(outBase)}.`;
-  const names = (await readdir(dir).catch(() => [] as string[])).filter((name) => name.startsWith(start) && !/\.(part|ytdl|temp|tmp)$/i.test(name));
+  const names = (await readdir(/* turbopackIgnore: true */ dir).catch(() => [] as string[])).filter((name) => name.startsWith(start) && !/\.(part|ytdl|temp|tmp)$/i.test(name));
   return names.length === 1 ? join(/* turbopackIgnore: true */ dir, names[0]) : null;
 }
 
@@ -180,7 +180,7 @@ export async function runZip(job: { ask: ZipAsk; outBase: string }, report: (ste
   const limit = deps.maxBytes ?? ZIP_MAX_BYTES;
   let bytes = 0;
   const cleanUp = async () => {
-    for (const each of made) await rm(each.path, { force: true }).catch(() => undefined);
+    for (const each of made) await rm(/* turbopackIgnore: true */ each.path, { force: true }).catch(() => undefined);
   };
   try {
     for (const [at, song] of ask.songs.entries()) {
@@ -189,9 +189,9 @@ export async function runZip(job: { ask: ZipAsk; outBase: string }, report: (ste
       const songBase = `${outBase}.s${String(song.n).padStart(width, '0')}`;
       try {
         const path = await fetchSong(song, songBase, deps, signal);
-        const { size } = await stat(path);
+        const { size } = await stat(/* turbopackIgnore: true */ path);
         if (bytes + size > limit) {
-          await rm(path, { force: true });
+          await rm(/* turbopackIgnore: true */ path, { force: true });
           missing.push({ n: song.n, title: song.title, why: ZIP_TOO_BIG });
           continue;
         }
@@ -200,7 +200,7 @@ export async function runZip(job: { ask: ZipAsk; outBase: string }, report: (ste
         made.push({ n: song.n, title: song.title, path, file: songFileName(song.n, width, song.title, extension) });
       } catch (failure) {
         // Whatever it left (a half-written file, yt-dlp's .part) goes, stopped or not; the song goes into MISSING.txt.
-        for (const name of await readdir(dirname(songBase)).catch(() => [] as string[])) if (name.startsWith(`${basename(songBase)}.`)) await rm(join(/* turbopackIgnore: true */ dirname(songBase), name), { force: true }).catch(() => undefined);
+        for (const name of await readdir(/* turbopackIgnore: true */ dirname(songBase)).catch(() => [] as string[])) if (name.startsWith(`${basename(songBase)}.`)) await rm(join(/* turbopackIgnore: true */ dirname(songBase), name), { force: true }).catch(() => undefined);
         if (signal.aborted) break;
         missing.push({ n: song.n, title: song.title, why: failure instanceof SongMissing ? failure.message : "IT COULDN'T BE FETCHED JUST NOW." });
       }
@@ -215,10 +215,10 @@ export async function runZip(job: { ask: ZipAsk; outBase: string }, report: (ste
     const entries: ZipEntry[] = made.map((each) => ({ name: each.file, path: each.path }));
     entries.push({ name: safeFileName(ask.name, 'm3u8'), text: zipPlaylistFile(ask.name, made.map((each) => ({ title: each.title, file: each.file }))) });
     if (missing.length > 0) entries.push({ name: 'MISSING.txt', text: missingText(ask.name, missing) });
-    await writeZip(`${outBase}.zip`, entries, signal);
+    await writeZip(/* turbopackIgnore: true */ `${outBase}.zip`, entries, signal);
     return { ok: true };
   } catch (failure) {
-    await rm(`${outBase}.zip`, { force: true }).catch(() => undefined);
+    await rm(/* turbopackIgnore: true */ `${outBase}.zip`, { force: true }).catch(() => undefined);
     if (signal.aborted) return { ok: false, words: ZIP_STOPPED, said: 'zip stopped while writing' };
     return { ok: false, words: "THE ZIP COULDN'T BE MADE JUST NOW: TRY AGAIN LATER.", said: String((failure as Error)?.message ?? failure) };
   } finally {

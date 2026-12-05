@@ -24,7 +24,7 @@ async function crcAndSize(entry: ZipEntry, signal?: AbortSignal): Promise<{ crc:
   }
   let crc = 0;
   let size = 0;
-  for await (const chunk of createReadStream(entry.path, { signal })) {
+  for await (const chunk of createReadStream(/* turbopackIgnore: true */ entry.path, { signal })) {
     crc = crc32(chunk as Buffer, crc);
     size += (chunk as Buffer).byteLength;
   }
@@ -33,7 +33,7 @@ async function crcAndSize(entry: ZipEntry, signal?: AbortSignal): Promise<{ crc:
 
 /** Writes the zip; resolves to its size in bytes. Throws when stopped (`signal`) or when it would pass the 4 GB limit. */
 export async function writeZip(out: string, entries: readonly ZipEntry[], signal?: AbortSignal): Promise<number> {
-  const file = await open(out, 'w');
+  const file = await open(/* turbopackIgnore: true */ out, 'w');
   const central: Buffer[] = [];
   let at = 0;
   try {
@@ -54,7 +54,7 @@ export async function writeZip(out: string, entries: readonly ZipEntry[], signal
       head.writeUInt16LE(called.byteLength, 22);
       await file.write(Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), head, called]));
       if ('text' in entry) await file.write(Buffer.from(entry.text, 'utf8'));
-      else for await (const chunk of createReadStream(entry.path, { signal })) await file.write(chunk as Buffer);
+      else for await (const chunk of createReadStream(/* turbopackIgnore: true */ entry.path, { signal })) await file.write(chunk as Buffer);
       const tail = Buffer.alloc(14);
       tail.writeUInt32LE(at, 10); // where its local header starts
       central.push(Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), head, tail, called);
