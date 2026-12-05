@@ -792,6 +792,40 @@ far stars as well as suns. `Temp/prove-star-to-click.cjs` breaks it five ways (n
 doing nothing, the wheel jumping nearer in, the wheel not jumping from the PULL-BACK, the empty-sky click in the PULL-BACK doing
 nothing) and each is caught.
 
+### Step 3, THE DEFAULT (R1201-14; already live since R1201-34, 2026-12-02)
+Nothing new to build: `DEFAULT_BACKDROP` is `'starfieldplus'` (`app/lib/ui/backdrop-slot.ts`), on the `.v3` key ("Everyone once",
+so wider than Q1 A: everyone landed on it once, and anyone who chose since keeps their choice), painted by the boot script before
+the first frame, starting as Luke's POP on GRID 3. Its check is `Temp/check-new-defaults.cjs`. The coordinator folded its one
+new proof, a browser drive, into step 4's push (`scripts/drive-starfield-default.cjs` part A: a fresh browser opens on the sky,
+drawn; a browser that chose FLUID keeps FLUID).
+
+### Step 4, THE LOADING SCREEN (R1201-14, 2026-12-05)
+**What you see.** The first page of a visit (debaser.site opened in a new tab, or after the browser was closed) opens on the sky
+alone: the site's windows are hidden, and in the lower part of the screen (the middle is left to the system flown to), on a
+black plate, DEBASER in the site's own letters (set type, no
+drawing), `[ ENTER ]` under it and OR PRESS ANY KEY. Once the sky's first frames are drawn it flies in to a star system (FIND's
+A BIG ONE: the nearest sun with a full family of planets) and goes round it. A click, a tap or any key (ENTER, SPACE, ESC, TAB,
+a letter) enters: the windows come in over 0.6 s in six whole frames, and the press that entered does nothing else. Moving
+between pages, reloading the tab, or a page of the site opened from the site in a new tab never shows it again. Under reduced
+motion: no fly-in and no fade, the still sky, DEBASER and the click.
+
+**Who sees it** (`app/lib/ui/gate.ts`, decided by the boot script before the first paint, `<html data-gate="up">`): only a
+browser whose background is STARFIELDPLUS (coordinator's A, 2026-12-01). Never in a frame; never on the phone's own pages (`/m`
+and under it); never on a sign-in's return (`?code=` or `#access_token=` / `#error_description=` in the address: the Google
+return lands on `/account` or `/media`); never in a window the site opened (an opener on this site: REMOTE's unlock pop-up); never
+when the page came from a page of this site (a same-site referrer: the same visit); never in a browser a script drives
+(`navigator.webdriver`) unless it sets localStorage `debaser.gate.drive`. The tab's own mark is `sessionStorage`
+`debaser.gate.entered`; nothing else is stored. No PREFERENCES switch (coordinator).
+
+**How.** The gate's keys and press are plain script in the boot script, not React, so a slow bundle or a failed sky can never
+keep anyone at it. `app/components/LoadingGate.tsx` is the first child of `<body>`, hidden by its own stylesheet unless the mark
+is up; while it is, every other layer of `<body>` is hidden except the backgrounds, so the page is still all in the HTML.
+`app/components/GateSky.tsx` sends the fly-in and holds the first-visit tour until the gate has gone. The sky does not rest
+behind the gate on a page that fills its window (`runtime.ts`, `backgroundCovered`).
+
+**Waiting on STARFIELD:** an engine action `arrive` (start pulled far back, every system a far coloured star, and fly in over
+about 3 s) to replace A BIG ONE, asked 2026-12-05; one string in `GateSky.tsx` when it lands.
+
 ### R1201-40 push 3, SKYLINE and ATMOSPHERES (2026-12-02)
 Luke, 2026-12-01: "for the starfield, make it so that zooming with lods is much cooler with a slighly rippling or bouncing
 affect and an eye adjusting affect, make it so planets have atmospheres and you can zoom up real close this is where the lods

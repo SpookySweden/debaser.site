@@ -48,6 +48,8 @@ export function backgroundCovered(): boolean {
   // Something is fullscreen (a video): only what is inside it shows. The copy of the background drawn inside it
   // (`StageBackdrop`) does not ask this.
   if (fullscreenBox() !== null) return true;
+  // THE LOADING SCREEN (`../ui/gate.ts`): the windows are hidden behind it and the sky is all there is to see.
+  if (document.documentElement.getAttribute('data-gate') === 'up') return false;
   // The site window put away (HIDE WINDOW): the background is all there is to see, whatever FILL WINDOW says and whatever
   // page this is. (It used to rest here as if the filled window were still over it.)
   if (siteWindowAway()) return false;

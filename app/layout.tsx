@@ -49,6 +49,9 @@ import WindowLayoutHost from './components/WindowLayoutHost';
 import ExplainLayer from './components/ExplainLayer';
 import { cursorBootScript } from './lib/ui/cursor-slot';
 import { backdropBootScript } from './lib/ui/backdrop-slot';
+import { gateBootScript } from './lib/ui/gate';
+import LoadingGate from './components/LoadingGate';
+import GateSky from './components/GateSky';
 import { constitutionBootScript } from './lib/ui/constitution-slot';
 import Aquarium from './components/Aquarium';
 import Backdrops from './components/backdrops/Backdrops';
@@ -108,11 +111,13 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           later - and it exists because those writes land in a React effect, which is one painted frame
           too late: a reader who chose the dark theme saw a white flash first. */}
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + gateBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() }} />
         {/* Whose tabs may tell REMOTE "here I am" (the hash of the owner's account, see above): asks nothing, opens nothing. */}
         {remoteHint ? <meta name="debaser-remote" content={remoteHint} /> : null}
       </head>
       <body className="min-h-full flex flex-col">
+        {/* THE LOADING SCREEN (SPEC-backgrounds.md, STARFIELDPLUS-4 step 4): first in <body>, hidden unless the boot script above raised it. */}
+        <LoadingGate />
         {/* The keyboard's first listener, for CONTROL of the PC from a room (SPEC-screens.md): first here, so it is first to hear. Draws nothing. */}
         <ScreenKeyGate />
         {/* REMOTE from another of the owner's devices (SPEC-screens.md): asked, this tab offers to share its screen. Owner only; draws nothing otherwise. */}
@@ -132,6 +137,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           {/* FLUID runs its world on a thread of its own where it can (PERF 1b): this tells the backgrounds how to start it. */}
           <BackdropThreads />
           <Backdrops />
+          {/* The sky flies in behind the loading screen while it is up; draws nothing. */}
+          <GateSky />
         </DesktopOnly>
 
         <AuthProvider>

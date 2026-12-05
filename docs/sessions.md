@@ -454,7 +454,10 @@ does what" below.
    reusable browser (`npm run browser -- --start`) has one port for the whole machine: prefer `npm run shot -- --signin`
    or your own `--profile Temp/browse/<name>`, and never `--stop` a browser you didn't start. Visual changes: dark theme
    first, then the bright one; `npm run contrast` for colour changes. Test accounts A to D are used by other sessions
-   at the same moment: don't assume their state.
+   at the same moment: don't assume their state. The loading screen (R1201-14 step 4, `app/lib/ui/gate.ts`): a test
+   browser never sees the STARFIELDPLUS gate unless it sets localStorage `debaser.gate.drive=1`; nothing to change in
+   your drives. A browser driven without `navigator.webdriver` (a hand-driven CDP browser) meets it once per tab, as a
+   person does: a click or any key enters.
 4. Live steps, when nothing local can prove it: short, no watch loops or 30-60 second observation windows, close the
    browser at once, read-only `db` selects not looped. In the report, say for each item which proofs were local, which
    were `npm run read`, and which needed a live step and why. Don't wait on background work with a hand-made
