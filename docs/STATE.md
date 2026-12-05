@@ -20,6 +20,16 @@ working sessions' status notes.
   number counts as "up"; the restart waits 40 s after `wsl --shutdown`. A game on SERVER (Hearthstone, 2026-11-29) pins
   all 6 cores: REMOTE's engines then missed the 2 s availability ask and vanished from the list. Fixed (59dadbbe, live
   2026-11-29): the ask waits 5 s, opening REMOTE's list asks again, and the owner sees THE PC's NOT ANSWERING line.
+- **Minecraft server on SERVER (Bedrock Horizons, testing; since 2026-12-05; `SPEC-bedrock-horizons.md`, step B as
+  built):**
+  - What runs: Paper 26.3, Geyser + Floodgate (Bedrock joins too), GriefPrevention, and CoreProtect built from source.
+  - Where: `I:\DEBASER\minecraft`, on a portable Java 25 runtime.
+  - Limits: memory capped at 6 GB, below-normal priority, pauses 60 s after the last player leaves.
+  - Tasks: `DebaserMinecraft` starts it at sign-in; `DebaserMinecraftBackup` runs at 04:30 into
+    `I:\DEBASER\backups\minecraft`, 30 kept.
+  - Access: open to everyone, no whitelist (Luke, 2026-12-05). Public addresses come through playit.gg once Luke has
+    claimed it.
+  - Luke's double-clicks: `C:\DEBASER-SETUP\MC-*.cmd`, explained in `MC-README.txt`.
 - Also on SERVER: SSH (key only), Tailscale (`debaser-server`, nothing public), LibGen through a Proton WireGuard split
   tunnel plus the shadow proxy behind `/shadow`, SUNSHINE's screen engine (`G:\DEBASER-HOST\engine`).
 - The gaming PC (192.168.0.30, SSH alias `gaming-pc` from SERVER) is a SCREENS device and, since 2026-11-27, the heavy
@@ -718,6 +728,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   stealing, CRLF mid-text) are on `main` since 9c31d21f.
 
 ## Waiting on Luke
+- Minecraft (Bedrock Horizons, step B), 2026-12-05. Its proof waits on Luke:
+  1. On SERVER, double-click `C:\DEBASER-SETUP\RUN-ME-playit.cmd` and click Yes. It installs playit.gg 2.1.0 from its
+     signed installer, checked first.
+  2. Sign in to playit in the window it opens.
+  3. Add two tunnels: Java TCP 25565, and TCP+UDP 19132 for Bedrock. `MC-README.txt` has the exact steps.
+  4. Tell the coordinator the two addresses.
+  5. Join from Java and from Bedrock. Op yourself through `MC-command.cmd`, then break a block and roll it back with
+     `co rollback`.
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
   2026-11-27; `docs/sessions.md`, "Which machine does what"). On each: get Tailscale (tailscale.com/download on the laptop
   and PC, the app store on the phone), open it, sign in with the same account SERVER (`debaser-server`) uses; nothing else

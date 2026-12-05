@@ -24,7 +24,8 @@ link to the server and the explaination available on the website as a project."
 - **Still to confirm in game (from the README):** up-face UV orientation (`GeometryWriter.UP_FLIP_U/V`), the normal-map
   convention, whether far models load in unloaded chunks, east/west mirroring, Fancy vs Vibrant Visuals, frame rate.
 - **Not built:** the Paper plugin (real world data, block-change events, region pack builds) and the Geyser extension
-  (placing models per Bedrock player, live patches). Both need JDK 21+ and Gradle.
+  (placing models per Bedrock player, live patches). Both need a JDK and Gradle. Paper 26.3 itself needs Java 25, so
+  the build kit is Temurin JDK 25 (portable, in `I:\DEBASER\minecraft\build-tools\` on SERVER since step B).
 - **SERVER:** 32 GB of memory (core.md still says 16), about 15 GB free beside Supabase and the site; `I:` has ~3.5 TB
   free, `C:` and `G:` ~21 GB each. No Java installed. The gaming PC has Java (Oracle's `javapath`) and Bedrock.
 - **The site:** `/projects` lists `ARCHIVE_PROJECTS` from `app/lib/projects/debaser.ts`; its own note says "a second
@@ -56,6 +57,10 @@ link to the server and the explaination available on the website as a project."
 9. **While it's built:** "Private test server (Recommended)": runs on SERVER from the start with a whitelist of Luke (and
    test accounts) only; the site page is built but hidden until launch day, when the whitelist comes off and the row
    appears on /projects.
+   **Changed 2026-12-05 (step B):** to "Bedrock Horizons server: the whitelist starts empty. How should your own Java
+   name and Bedrock gamertag get on it?" Luke answered "everyone can join". The test server runs open, with no
+   whitelist. Protection is the claims, the rollback and the backups (decision 6). The site page still stays hidden
+   until launch.
 10. **Luke plays on:** "Both": test every stage from Java and from Bedrock.
 11. **Address:** "Free playit.gg address (Recommended)": the random free addresses (one for Java, one for Bedrock), shown
     with copy buttons; swappable later for a nicer name without touching the server.
@@ -68,7 +73,7 @@ link to the server and the explaination available on the website as a project."
   uncommitted files (commit them first, after reading them).
 - **Mod work and in-game tests run on the gaming PC** (it has Bedrock and Java, and is the heavy lane); the server runs
   on SERVER. Gradle/JDK builds are heavy steps: through heavy-step.
-- **Installs** (JDK 21, Paper, Geyser, Floodgate, GriefPrevention, CoreProtect, MCXboxBroadcast, playit.gg agent) only
+- **Installs** (Java 25 runtime and JDK, Maven, Paper, Geyser, Floodgate, GriefPrevention, CoreProtect, MCXboxBroadcast, playit.gg agent) only
   from their official sources, under Luke's standing install OK (2026-12-04), each named in the report.
 - **No secrets in the repo:** the playit.gg agent's secret key and the bot account's sign-in stay in the server folder
   on SERVER, outside every repo. Luke does the playit.gg and Microsoft sign-ins himself.
@@ -91,6 +96,34 @@ crash; a nightly backup task copies the world to `I:\DEBASER\backups\minecraft\`
 service (Luke links it to his account). Double-click scripts in `C:\DEBASER-SETUP\` for Luke: start, stop, add to
 whitelist, restore a backup. **Proof:** Luke joins from Java and from Bedrock through the playit addresses; a block
 broken then rolled back with CoreProtect; a backup restored to a copy; the site still answers fast with the server busy.
+
+*Step B as built (2026-12-05):*
+- **Mod:** commit `a8a7caf` on the gaming PC (16/16 Tests pass), pushed to the private repo
+  `github.com/SpookySweden/bedrock-horizons` (branch `master`). A clone is on SERVER at `C:\DRIVES\G\bedrock-horizons`.
+  The gaming PC has no GitHub sign-in, so pushes go from SERVER.
+- **Server software** (official downloads, checksums checked):
+  - Paper 26.3 build 273, run on a portable Temurin 25 runtime (`I:\DEBASER\minecraft\jre`; nothing installed into
+    Windows)
+  - Geyser-Spigot 2.12.1 b1318 and Floodgate 2.2.5 b141, with Geyser's `auth-type: floodgate`
+  - GriefPrevention 16.18.8
+  - CoreProtect: release 24.1 refuses 26.3, so it is built from PlayPro/CoreProtect source at a pinned commit by
+    `scripts\build-coreprotect.cmd` (JDK 25 + Maven 3.9.16 in `build-tools\`). Swap it for the release jar once 26.3 is
+    supported.
+  - playit.gg agent 2.1.0 (signed installer; Luke installs and claims it with `RUN-ME-playit.cmd`)
+- **Settings:** `scripts\configure.ps1` (re-runnable):
+  - no whitelist (changed decision 9)
+  - RCON on localhost only, for the scripts; its password is generated once and never printed
+  - the world pauses 60 s after the last player leaves
+- **Running it:**
+  - `scripts\run-server.ps1`: `-Xmx6G`, below-normal priority, restarts after a crash and backs off after 4 exits in
+    10 minutes; `stop.flag` stops it for good.
+  - Scheduled task `DebaserMinecraft`: at sign-in plus 1 minute, through `start-hidden.vbs`.
+  - Scheduled task `DebaserMinecraftBackup`: 04:30 nightly, runs `backup.ps1`. It pauses saving during the copy, zips
+    `world` (one folder holds all dimensions in 26.x) plus claims, the rollback log and settings into
+    `I:\DEBASER\backups\minecraft\`, and keeps 30. `restore.ps1 -To <folder>` restores to a test copy; `-Live` moves
+    the current world aside and never deletes it.
+- **Luke's double-clicks:** `C:\DEBASER-SETUP\MC-start / MC-stop / MC-command / MC-backup-now / MC-restore.cmd`, with
+  `MC-README.txt` explaining each one and the playit steps.
 
 **C. The Paper plugin (real terrain).** Reads real chunks (replacing `NoiseWorld` with a `WorldSource` over the live
 world), bakes region packs with `core/`, marks dirty tiles on block events, writes packs Geyser can serve. **Proof:**
