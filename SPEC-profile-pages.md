@@ -1,7 +1,7 @@
 # SPEC: profile pages (R1205-11, PROFILE PAGES)
 
-Status: **draft, waiting on Luke's answers** (questions Q1-Q4 at the end, sent through coordinator-1205). Nothing is
-built and no database change is made until he answers and OKs the one migration. Written 2026-12-05 by the scout
+Status: **answered, ready to build** (Luke's four answers, 2026-12-05, under "Decisions" at the end). Nothing is
+built yet, and no database change is made until he OKs the one migration (push 2). Written 2026-12-05 by the scout
 session profile-pages-spec (Opus 5.5). Reuse research: `I:\DEBASER\sessions\reuse-cards\R1205-11.md` (the builder
 commits it as `docs/catalogue/cards/R1205-11.md`).
 
@@ -68,7 +68,7 @@ also enable / disable this on their end, enabling only if enabled on both ends."
 - Keyboard and fine control: a selected block has small MOVE and SIZE keys (◂ ▸ ▴ ▾, WIDER, NARROWER, TALLER, SHORTER),
   so the layout can be made without dragging.
 
-### The grid (recommended; Q1 asks Luke)
+### The grid (Luke, 2026-12-05: "Free grid (Recommended)")
 - 12 columns across the window's width, rows of a fixed height (about 40 px). Up to 60 rows tall (about 2400 px), so a
   page cannot grow forever. Up to 24 blocks.
 - Each block kind has a smallest and largest size (the room needs width; a picture can't be squashed to a line).
@@ -77,7 +77,7 @@ also enable / disable this on their end, enabling only if enabled on both ends."
   CHAR on the phone, Luke's Q10 2026-12-04).
 - Screen readers and the keyboard's Tab order follow the same reading order.
 
-### Blocks at first (Q4 asks which new ones)
+### Blocks at first (Luke, 2026-12-05: TEXT BOX, SHOWCASE and PICTURE FRAME; not FEATURED POST)
 Every piece on today's page becomes a block, so no profile loses anything:
 
 | Block | What it holds | Notes |
@@ -94,14 +94,14 @@ Every piece on today's page becomes a block, so no profile loses anything:
 | PLAYLISTS | their public playlists (R1201-42) | |
 | ROOM | the character room | wide by nature (min 8 columns) |
 
-New blocks proposed for the first round (none draws anything; each shows things people already made or typed):
+New blocks in the first round, Luke's pick (none draws anything; each shows things people already made or typed):
 - **TEXT BOX**: a titled box of the owner's own words (Steam's "custom info box"). Plain text, same length limit as the
   bio (400), reported and hidden like any comment. The owner may place several.
 - **SHOWCASE**: up to 4 things from the site picked by the owner (a file from FILES, a book, a song, a post), shown as
   their existing cards. Pictures in it are files people uploaded, never code-drawn.
 - **PICTURE FRAME**: one more of the owner's own uploaded pictures, framed, with no comments.
-- **FEATURED POST**: one of their forum posts, opened in place.
-Later ideas, not in this SPEC: guestbook-style blocks, a friends block, a "now playing in my room" block.
+Not picked (2026-12-05): **FEATURED POST** (one of their forum posts, opened in place). Not built; a later idea.
+Later ideas, not in this SPEC: FEATURED POST, guestbook-style blocks, a friends block, a "now playing in my room" block.
 
 ### The default layout
 A profile nobody has arranged (every profile at first) gets the default: today's page, opened out. NAME CARD top left,
@@ -134,7 +134,7 @@ CSS grid, and the editor's code loads only when the owner presses EDIT LAYOUT.
   simply switches.
 - A background the viewer's browser can't run falls back the way it does today in PREFERENCES.
 
-### Recommended default for new viewers (Q2 asks): THEIR LOOK
+### Default for new viewers: THEIR LOOK (Luke, 2026-12-05: "The owner's look (Recommended)")
 Customising a profile is pointless if nobody sees it; one press on any profile, or the PREFERENCES row, turns it off for
 good.
 
@@ -164,7 +164,7 @@ good.
   (the builder checks how plays are counted today in `app/lib/audio/` first).
 - The player's mute and volume are respected.
 
-### Recommended defaults (Q3 asks): owner OFF, viewer ON
+### Defaults: owner OFF, viewer ON (Luke, 2026-12-05: "Owner off, visitor on (Recommended)")
 The owner's switch starts off, like every switch that shows something of yours to others (`ProfileVisibility`: "Everything
 private is off by default"), so nobody's page suddenly makes noise. The viewer's starts on, so an owner who chooses it is
 actually heard; any viewer turns it off in one press.
@@ -212,7 +212,7 @@ small part of the same migration and is said so in the OK request.
    `Temp/check-profile-autoplay.cjs` over the whole matrix (owner on/off x viewer on/off x song/no song x something
    already playing x own profile x autoplayed-then-next-profile x leave-with/without-touching), red first; a drive on
    mock with real audio.
-5. **New blocks** (whichever Luke picks in Q4): TEXT BOX, SHOWCASE, PICTURE FRAME, FEATURED POST, each with its
+5. **New blocks** (Luke's pick, 2026-12-05): TEXT BOX, SHOWCASE and PICTURE FRAME (not FEATURED POST), each with its
    validation in `layout.ts` and moderation for typed words. Then a word with the ANDROID lane that `PhoneProfile`
    stacks the new blocks well (their files, their push).
 
@@ -248,8 +248,22 @@ and friends blocks.
 - A free grid lets an owner make an ugly page; that is their page. The NAME CARD rule keeps REPORT and BLOCK reachable
   whatever they do.
 
-## Questions for Luke (Q1-Q4, sent through coordinator-1205)
-See the report to the coordinator; the answers will be written here, word for word, under "Decisions".
-
 ## Decisions
-(none yet)
+Asked as written by coordinator-1205 and relayed word for word (2026-12-05):
+1. LUKE, 2026-12-05, to "PROFILE PAGES: how freely should the owner arrange the blocks (picture, song, bio, letters,
+   room...) on their profile?": "Free grid (Recommended)". The owner places blocks on a 12-column grid, drags and resizes
+   them freely; gaps stay empty and show the background (part 1, "The grid"). react-grid-layout stays the editor's
+   library (the REUSE CARD); dnd-kit, the fallback for a columns layout, is not needed.
+2. LUKE, 2026-12-05, to "PROFILE PAGES: when someone opens a profile for the first time, whose look (theme, material,
+   background) should they see?": "The owner's look (Recommended)". A new viewer's setting starts at THEIR LOOK; the
+   [ THEIR LOOK | MY LOOK ] key and the PREFERENCES row switch it for good (part 2).
+3. LUKE, 2026-12-05, to "PROFILE PAGES: the profile song plays by itself only when the owner allows it AND the viewer has
+   it on. Which way should the two switches start?": "Owner off, visitor on (Recommended)". PLAY MY SONG TO VISITORS starts
+   off for every owner (song_autoplay defaults to false); PLAY PROFILE SONGS WHEN I VISIT starts on for every viewer,
+   guests included (part 3).
+4. LUKE, 2026-12-05, to "PROFILE PAGES: every part of today's profile becomes a block. Which NEW blocks should the first
+   round add?": "TEXT BOX (Recommended), SHOWCASE (Recommended), PICTURE FRAME" (not FEATURED POST). Push 5 builds those
+   three; FEATURED POST moves to later ideas.
+
+Still waiting on Luke: his OK for the push-2 migration (the three profile columns in "The database part"), asked
+separately by the coordinator before push 2 starts. Push 1 needs no OK beyond the coordinator's push word.
