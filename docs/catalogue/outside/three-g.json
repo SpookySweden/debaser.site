@@ -1,0 +1,21 @@
+{
+  "id": "three-g",
+  "name": "three-g",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/three-g",
+  "what": "Galaxy primitives for three.js with GPU Barnes-Hut.",
+  "licence": "MIT",
+  "maintenance": "2025, about 8 downloads a week (read 2026-12-05)",
+  "stackFit": "WebGL scene objects, not the cell engine",
+  "dependencies": [
+    "three"
+  ],
+  "integrate": "none",
+  "status": "rejected",
+  "areas": [
+    "backdrops"
+  ],
+  "notes": "R1205-12: off-pattern (draws its own WebGL scene, not chunky cells) and near-zero adoption.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

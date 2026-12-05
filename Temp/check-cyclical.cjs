@@ -1,0 +1,299 @@
+/**
+ * CYCLICAL OMEGA (SPEC-starfield-2.md, push 1, "the rails"): Luke's cosmology as plain numbers, run with no browser.
+ *
+ * Held here:
+ *   1. the clock: the real clock gives the same cycle and point to everyone; the seven phases, in order, in his words;
+ *      the web's growth only rises and its inverse undoes it; the zoom's size is the same either side of the turn;
+ *   2. the same seed gives the same universe at any moment, and a moment worked out straight from the time equals the one
+ *      reached step by step;
+ *   3. 85 / 15 at every detail; no black hole ever shrinks; nothing swallowed comes back; everything is inside by POINT B
+ *      and ENTROPY is 0 there; POINT B is still (nothing changes from 0.85 to the end); burning peaks about a third of
+ *      the way through (SPEC: "Burning peaks about a third of the way through and then dies down");
+ *   4. GROWS WHERE OLD HOLES WERE: cycle n+1's ripples stand high where cycle n's holes were, and a far cycle's don't;
+ *      a hole carried on sits within a drift of where it was;
+ *   5. siblings share their parent's holes but have their own ripples and newborns; a wide PBH SPREAD gives more holes
+ *      and an earlier web;
+ *   6. what the goo does at POINT B: Luke's answer, 'swallowed' ("The holes take it too": by POINT B only the holes are
+ *      left), the default; and the switch's other two ways, 'even' and 'frozen';
+ *   7. every number finite, every meter 0 to 1, every dot inside the universe; the new field made in under 150 ms.
+ *
+ * Compiled fresh on every run:
+ *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+// CYCLICAL_OUT: only for showing the check red on a deliberately broken compile (the run through `npm run checks` never sets it).
+const OUT = process.env.CYCLICAL_OUT || path.join(__dirname, 'cyclical-out');
+const R = require(path.join(OUT, 'cyclical/rails.js'));
+const C = require(path.join(OUT, 'cyclical/cycle.js'));
+
+const finite = (array) => Array.prototype.every.call(array, (v) => Number.isFinite(v));
+const same = (a, b) => a.length === b.length && Array.prototype.every.call(a, (v, i) => Object.is(v, b[i]));
+const near = (d, span) => d - span * Math.round(d / span);
+const copy = (state) => ({
+  gooX: Float32Array.from(state.gooX),
+  gooY: Float32Array.from(state.gooY),
+  gooIn: Uint8Array.from(state.gooIn),
+  matterX: Float32Array.from(state.matterX),
+  matterY: Float32Array.from(state.matterY),
+  matterIn: Uint8Array.from(state.matterIn),
+  potential: Float32Array.from(state.potential),
+  friction: Float32Array.from(state.friction),
+  holeX: Float32Array.from(state.holeX),
+  holeY: Float32Array.from(state.holeY),
+  holeMass: Float64Array.from(state.holeMass),
+  meters: [state.entropy, state.potentialLeft, state.frictionNow],
+});
+const KEYS = ['gooX', 'gooY', 'gooIn', 'matterX', 'matterY', 'matterIn', 'potential', 'friction', 'holeX', 'holeY', 'holeMass', 'meters'];
+const sameState = (a, b) => KEYS.filter((key) => !same(a[key], b[key]));
+const at = (cycle, f) => copy(R.stateAt(cycle, f));
+
+// 1. The clock and the phases.
+{
+  const { n, f } = C.cycleAt(C.CYCLE_EPOCH + 90 * 60_000, 60);
+  assert.ok(n === 1 && Math.abs(f - 0.5) < 1e-12, `an hour and a half after the start, with hour-long cycles, it is half way through cycle 1 (n ${n}, f ${f})`);
+  const short = C.cycleAt(C.CYCLE_EPOCH + 5 * 60_000, 1);
+  assert.ok(short.n === 0 && Math.abs(short.f - 0.5) < 1e-12, 'a cycle is never shorter than ten minutes');
+  const before = C.cycleAt(C.CYCLE_EPOCH - 15 * 60_000, 60);
+  assert.ok(before.n === -1 && Math.abs(before.f - 0.75) < 1e-12, 'before the start it counts back (cycle -1, three quarters through)');
+  const sibling = C.cycleAt(C.CYCLE_EPOCH + 90 * 60_000, 60, 0.25);
+  assert.ok(sibling.n === 1 && Math.abs(sibling.f - 0.75) < 1e-12, 'an offset puts a sibling at its own point');
+
+  const words = C.PHASES.map((phase) => phase.word);
+  assert.deepEqual(
+    words,
+    ['OPEN MOMENT', 'PRIMORDIAL BLACK HOLES', 'DARK MATTER', 'FRICTION', 'EVENT HORIZON', 'POINT B', 'THAT IS THIS AND THIS IS THAT'],
+    'the seven phases, in order, in his words',
+  );
+  assert.ok(C.PHASES[0].from === 0 && C.PHASES[C.PHASES.length - 1].to === 1, 'the phases cover the whole cycle');
+  for (let k = 1; k < C.PHASES.length; k += 1) assert.ok(C.PHASES[k].from === C.PHASES[k - 1].to && C.PHASES[k].to > C.PHASES[k].from, `${C.PHASES[k].word} follows ${C.PHASES[k - 1].word} with no gap`);
+  assert.ok(C.phaseAt(0).id === 'open' && C.phaseAt(0.3).id === 'friction' && C.phaseAt(0.86).id === 'pointb' && C.phaseAt(0.999).id === 'rescale', 'the phase at a point');
+  const pointB = C.PHASES.find((phase) => phase.id === 'pointb');
+  assert.ok(pointB.from === C.STILL_FROM, 'POINT B starts where the universe goes still');
+
+  let last = -1;
+  for (let k = 0; k <= 2000; k += 1) {
+    const g = C.growthAt(k / 2000);
+    assert.ok(g >= last, `the web's growth never falls (at ${k / 2000})`);
+    last = g;
+  }
+  assert.ok(C.growthAt(0) === 0 && C.growthAt(C.STILL_FROM) === 1 && C.growthAt(0.99) === 1, 'growth runs 0 to 1, full at POINT B and held');
+  for (const t of [0.01, 0.05, 0.1, 0.2, 0.33, 0.5, 0.7, 0.84]) assert.ok(Math.abs(C.timeOfGrowth(C.growthAt(t)) - t) < 1e-9, `timeOfGrowth undoes growthAt at ${t}`);
+  assert.ok(C.timeOfGrowth(1.01) === Infinity, 'growth beyond the full never happens');
+
+  const end = C.scaleAt(1 - 1e-9);
+  const start = C.scaleAt(0);
+  assert.ok(Math.abs(end / start - 1) < 1e-6, `the zoom's size is the same either side of the turn (${end} against ${start})`);
+  assert.ok(Math.abs(start - Math.exp(-C.ZOOM_LN)) < 1e-12 && C.scaleAt(0.5) === 1, 'tiny at the turn, full size through the middle');
+  for (let k = 1; k <= 100; k += 1) {
+    assert.ok(C.scaleAt(C.RESCALE_FROM + (k * (1 - C.RESCALE_FROM)) / 101) <= C.scaleAt(C.RESCALE_FROM + ((k - 1) * (1 - C.RESCALE_FROM)) / 101), 'the zoom only shrinks');
+    assert.ok(C.scaleAt((k * C.SPREAD_TO) / 101) >= C.scaleAt(((k - 1) * C.SPREAD_TO) / 101), 'the new cycle only spreads out');
+  }
+}
+
+// 2. The same seed, the same universe; straight from the time equals step by step.
+const cycle = R.makeCycle(0, 5, { detail: 'low' });
+{
+  const again = R.makeCycle(0, 5, { detail: 'low' });
+  assert.deepEqual(again.holes, cycle.holes, 'the same seed gives the same black holes');
+  for (const key of ['qx', 'qy', 'px', 'py', 'd1', 'd2']) assert.ok(same(again.goo[key], cycle.goo[key]) && same(again.matter[key], cycle.matter[key]), `and the same rails (${key})`);
+  for (const key of ['ignite', 'tau', 'owner', 'swallow']) assert.ok(same(again[key], cycle[key]), `and the same fates (${key})`);
+  for (const f of [0.03, 0.2, 0.4, 0.7, 0.86]) assert.deepEqual(sameState(at(again, f), at(cycle, f)), [], `and the same universe at ${f}`);
+  const other = R.makeCycle(0, 6, { detail: 'low' });
+  assert.ok(!same(other.goo.px, cycle.goo.px), 'the next cycle is a different universe');
+
+  const state = R.newState(cycle);
+  const steps = 700;
+  let previousMass = new Float64Array(cycle.holes.length);
+  let previousIn = new Uint8Array(cycle.matter.n);
+  let previousGooIn = new Uint8Array(cycle.goo.n);
+  let gooTaken = 0;
+  let checked = 0;
+  for (let k = 0; k <= steps; k += 1) {
+    const f = (k / steps) * 0.999;
+    R.advance(cycle, state, f);
+    for (let h = 0; h < cycle.holes.length; h += 1) {
+      assert.ok(state.holeMass[h] >= previousMass[h], `no black hole ever shrinks (hole ${h} at ${f.toFixed(3)}: ${previousMass[h]} to ${state.holeMass[h]})`);
+      assert.ok(f < cycle.holes[h].born ? state.holeMass[h] === 0 : state.holeMass[h] >= cycle.holes[h].mass0, `a hole is nothing before it is born and at least its birth mass after (hole ${h})`);
+    }
+    for (let i = 0; i < cycle.matter.n; i += 1) assert.ok(state.matterIn[i] >= previousIn[i], `nothing swallowed comes back (dot ${i} at ${f.toFixed(3)})`);
+    previousMass = Float64Array.from(state.holeMass);
+    for (let i = 0; i < cycle.goo.n; i += 1) assert.ok(state.gooIn[i] >= previousGooIn[i], `no goo swallowed comes back (dot ${i} at ${f.toFixed(3)})`);
+    previousIn = Uint8Array.from(state.matterIn);
+    previousGooIn = Uint8Array.from(state.gooIn);
+    gooTaken = Math.max(gooTaken, state.gooIn.reduce((a, b) => a + b, 0));
+    if (k % 50 === 0) {
+      assert.deepEqual(sameState(copy(state), at(cycle, f)), [], `the moment reached step by step equals the one worked out straight from the time (${f.toFixed(3)})`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked >= 14, 'compared at fifteen moments');
+  assert.ok(gooTaken === cycle.goo.n, `by default the holes take all the goo too, Luke's answer (${gooTaken} of ${cycle.goo.n})`);
+  // Going back starts afresh and still agrees.
+  R.advance(cycle, state, 0.31);
+  assert.deepEqual(sameState(copy(state), at(cycle, 0.31)), [], 'going back gives the same moment as straight from the time');
+}
+
+// 3. 85 / 15, POINT B, ENTROPY, FRICTION.
+{
+  for (const detail of ['high', 'medium', 'low']) {
+    const lattice = R.LATTICES[detail];
+    const goo = lattice.goo[0] * lattice.goo[1];
+    const matter = lattice.matter[0] * lattice.matter[1];
+    const share = goo / (goo + matter);
+    assert.ok(Math.abs(share - 0.85) <= 0.01, `the goo is 85% of the dots at ${detail} (${(share * 100).toFixed(2)}%)`);
+  }
+  const b = at(cycle, C.STILL_FROM);
+  assert.ok(b.matterIn.every((v) => v === 1), 'by POINT B every bit of matter is inside a black hole');
+  assert.ok(b.meters[0] === 0 && b.meters[1] === 0 && b.meters[2] === 0, `ENTROPY, POTENTIAL and FRICTION are 0 at POINT B (${b.meters})`);
+  for (const f of [0.86, 0.9, 0.91, 0.95, 0.999]) assert.deepEqual(sameState(at(cycle, f), b), [], `POINT B is still: nothing has changed at ${f}`);
+  const e = (f) => at(cycle, f).meters[0];
+  assert.ok(e(0.2) === 0 && e(0.3) > 0 && e(0.4) > e(0.3) && e(0.45) > e(0.4), `ENTROPY is 0 before FRICTION and rises through it (${[0.2, 0.3, 0.4, 0.45].map((f) => e(f).toFixed(2))})`);
+  for (const n of [3, 9, 41]) {
+    for (const spread of [0, 1]) {
+      const one = R.makeCycle(0, n, { detail: 'low', spread });
+      const state = R.newState(one);
+      let peak = 0;
+      let most = -1;
+      for (let k = 0; k <= 85; k += 1) {
+        R.stateAt(one, k / 100, state);
+        for (const m of [state.entropy, state.potentialLeft, state.frictionNow]) assert.ok(m >= 0 && m <= 1, `the meters read 0 to 1 (cycle ${n} at ${k / 100})`);
+        if (state.frictionNow > most) {
+          most = state.frictionNow;
+          peak = k / 100;
+        }
+      }
+      assert.ok(peak >= 0.28 && peak <= 0.4, `burning peaks about a third of the way through (cycle ${n}, spread ${spread}: at ${peak})`);
+    }
+  }
+  for (const f of [0, 0.05, 0.3, 0.6, 0.85, 0.95]) {
+    const s = at(cycle, f);
+    for (const key of KEYS) assert.ok(finite(s[key]), `every number is finite (${key} at ${f})`);
+    assert.ok(s.gooX.every((x) => x >= 0 && x <= R.W) && s.gooY.every((y) => y >= 0 && y <= R.H), `every goo dot is inside the universe at ${f}`);
+    assert.ok(s.matterX.every((x) => x >= 0 && x <= R.W) && s.matterY.every((y) => y >= 0 && y <= R.H), `every matter dot is inside the universe at ${f}`);
+  }
+  assert.ok(cycle.ignite.every((v) => v >= R.IGNITE.from || v === Infinity), 'nothing ignites before FRICTION');
+}
+
+// 4. GROWS WHERE OLD HOLES WERE.
+{
+  const ripples = (one) => {
+    let sum = 0;
+    let sq = 0;
+    for (const v of one.ripples) {
+      sum += v;
+      sq += v * v;
+    }
+    const mean = sum / one.ripples.length;
+    return { mean, spread: Math.sqrt(sq / one.ripples.length - mean * mean) };
+  };
+  let inherited = 0;
+  for (const n of [5, 12, 30]) {
+    const now = R.makeCycle(0, n, { detail: 'low' });
+    const next = R.makeCycle(0, n + 1, { detail: 'low' });
+    const far = R.makeCycle(0, n + 50, { detail: 'low' });
+    const carried = now.holes.filter((hole) => next.holes.some((other) => other.id === hole.id));
+    assert.ok(carried.length >= 3, `cycle ${n} carries some of its holes on (${carried.length})`);
+    for (const hole of carried) {
+      const later = next.holes.find((other) => other.id === hole.id);
+      const d = Math.hypot(near(later.qx - hole.qx, R.W), near(later.qy - hole.qy, R.H));
+      assert.ok(d < 0.0086 && later.inherited && later.mass0 > hole.mass0, `a carried hole sits within a drift of where it was, heavier (${d.toFixed(4)})`);
+    }
+    const score = (one) => {
+      const { mean, spread } = ripples(one);
+      return now.holes.reduce((sum, hole) => sum + (R.rippleAt(one, hole.qx, hole.qy) - mean) / spread, 0) / now.holes.length;
+    };
+    const nextScore = score(next);
+    const farScore = score(far);
+    assert.ok(nextScore > 1.5, `cycle ${n + 1}'s ripples stand high where cycle ${n}'s holes were (${nextScore.toFixed(2)} spreads above the mean)`);
+    assert.ok(farScore < 1, `a far cycle's ripples don't (${farScore.toFixed(2)})`);
+    inherited += 1;
+  }
+  assert.ok(inherited === 3, 'three cycles compared');
+}
+
+// 5. Siblings and PBH SPREAD.
+{
+  const parent = R.makeCycle(0, 9, { detail: 'low' });
+  const sibling = R.makeCycle(1, 9, { detail: 'low' });
+  const old = (one) => one.holes.filter((hole) => hole.inherited).map((hole) => [hole.id, hole.qx, hole.qy]);
+  assert.deepEqual(old(sibling), old(parent), 'a sibling shares its parent\'s carried black holes');
+  const newborn = (one) => one.holes.filter((hole) => !hole.inherited).map((hole) => hole.id);
+  assert.ok(!newborn(sibling).some((id) => newborn(parent).includes(id)), 'but is born with its own');
+  assert.ok(!same(sibling.goo.px, parent.goo.px), 'and has its own ripples');
+  for (const n of [4, 17]) {
+    const narrow = R.makeCycle(0, n, { detail: 'low', spread: 0 });
+    const wide = R.makeCycle(0, n, { detail: 'low', spread: 1 });
+    assert.ok(wide.holes.length > narrow.holes.length, `a wide PBH SPREAD gives more black holes (cycle ${n}: ${wide.holes.length} against ${narrow.holes.length})`);
+    const early = (one) => one.goo.d1.filter((d) => d <= C.growthAt(0.15)).length / one.goo.n;
+    assert.ok(early(wide) > early(narrow), `and an earlier web (cycle ${n}: ${(early(wide) * 100).toFixed(0)}% against ${(early(narrow) * 100).toFixed(0)}% collapsed by 0.15)`);
+  }
+}
+
+// 6. The goo at POINT B, all three ways.
+{
+  const even = R.makeCycle(0, 7, { detail: 'low', gooAtPointB: 'even' });
+  const swallowed = R.makeCycle(0, 7, { detail: 'low', gooAtPointB: 'swallowed' });
+  const frozen = R.makeCycle(0, 7, { detail: 'low', gooAtPointB: 'frozen' });
+  assert.ok(R.RAILS.gooAtPointB === 'swallowed' && R.makeCycle(0, 7, { detail: 'low' }).gooAtPointB === 'swallowed', "the default is Luke's answer, 'swallowed' (\"The holes take it too\")");
+  for (const f of [0.1, 0.4, 0.6, 0.85]) assert.ok(at(even, f).gooIn.every((v) => v === 0), `'even': the goo is never swallowed (at ${f})`);
+  const e = at(even, C.STILL_FROM);
+  const g = even.goo;
+  let off = 0;
+  for (let i = 0; i < g.n; i += 1) {
+    const c = i % g.cols;
+    const r = (i - c) / g.cols;
+    off = Math.max(off, Math.abs(near(e.gooX[i] - ((c + 0.5) / g.cols) * R.W, R.W)), Math.abs(near(e.gooY[i] - ((r + 0.5) / g.rows) * R.H, R.H)));
+  }
+  assert.ok(off < 1e-4, `'even': at POINT B the goo lies perfectly even (furthest off ${off.toExponential(1)})`);
+  assert.deepEqual(sameState(at(even, 0.5), at(frozen, 0.5)), [], "'even' and 'frozen' are the same universe until the goo starts to even out");
+  const z = at(frozen, C.STILL_FROM);
+  let moved = 0;
+  for (let i = 0; i < g.n; i += 1) moved += Math.hypot(near(z.gooX[i] - e.gooX[i], R.W), near(z.gooY[i] - e.gooY[i], R.H));
+  assert.ok(moved / g.n > 0.002, `'frozen': the goo stays in its web, not even (${(moved / g.n).toFixed(4)} from the even places)`);
+  assert.deepEqual(sameState(at(frozen, 0.95), z), [], "'frozen': and still");
+  const s = at(swallowed, C.STILL_FROM);
+  assert.ok(s.gooIn.every((v) => v === 1), "'swallowed': by POINT B every bit of goo is inside a black hole");
+  let apart = 0;
+  for (let i = 0; i < swallowed.goo.n; i += 1) {
+    const h = swallowed.gooOwner[i];
+    apart = Math.max(apart, Math.abs(s.gooX[i] - s.holeX[h]), Math.abs(s.gooY[i] - s.holeY[h]));
+  }
+  assert.ok(apart === 0, "'swallowed': and sits at its hole");
+  assert.ok(at(swallowed, 0.3).gooIn.every((v) => v === 0), "'swallowed': none before EVENT HORIZON");
+  const heavier = s.holeMass.reduce((a, b) => a + b, 0) > e.holeMass.reduce((a, b) => a + b, 0);
+  assert.ok(heavier, "'swallowed': the holes end heavier for it");
+}
+
+// 7. The new field, in under 150 ms. Timed in processor time (the build is one thread), so a machine busy with other
+// steps (SERVER at 100% beside other lanes, 2026-12-05) doesn't turn the check red; the clock's time is printed beside it.
+{
+  const cpu = [];
+  const wall = [];
+  let coldCpu = 0;
+  let coldWall = 0;
+  for (let k = 0; k < 6; k += 1) {
+    const startCpu = process.cpuUsage();
+    const start = performance.now();
+    R.makeCycle(0, 100 + k, { detail: 'high' });
+    const ms = performance.now() - start;
+    const used = process.cpuUsage(startCpu);
+    const cpuMs = (used.user + used.system) / 1000;
+    if (k === 0) {
+      coldCpu = cpuMs;
+      coldWall = ms;
+    } else {
+      cpu.push(cpuMs);
+      wall.push(ms);
+    }
+  }
+  cpu.sort((a, b) => a - b);
+  wall.sort((a, b) => a - b);
+  const median = (list) => list[Math.floor(list.length / 2)];
+  const line = `processor: first ${coldCpu.toFixed(0)} ms, then best ${cpu[0].toFixed(0)}, median ${median(cpu).toFixed(0)}; clock: first ${coldWall.toFixed(0)}, then best ${wall[0].toFixed(0)}, median ${median(wall).toFixed(0)}`;
+  console.log(`  build at HIGH (${require('node:os').cpus()[0].model.trim()}): ${line}`);
+  assert.ok(median(cpu) < 150, `the new cycle's field is made in under 150 ms at HIGH, once warm (${line})`);
+}
+
+console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms)');

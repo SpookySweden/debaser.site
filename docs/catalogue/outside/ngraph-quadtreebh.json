@@ -1,0 +1,22 @@
+{
+  "id": "ngraph-quadtreebh",
+  "name": "ngraph.quadtreebh",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/ngraph.quadtreebh",
+  "repo": "https://github.com/anvaka/ngraph.quadtreebh",
+  "what": "Barnes-Hut quadtree for many-body gravity in 2D (a 3D twin exists).",
+  "licence": "BSD-3-Clause",
+  "maintenance": "last release 2019, about 1.9k downloads a week (read 2026-12-05)",
+  "stackFit": "plain JS, no dependencies; would run in the backdrop worker",
+  "dependencies": [
+    "none"
+  ],
+  "integrate": "not needed",
+  "status": "rejected",
+  "areas": [
+    "backdrops"
+  ],
+  "notes": "R1205-12 CYCLICAL OMEGA: the universe is on rails (Zel'dovich displacement from one FFT per cycle, fates fixed at the start), so no force tree is needed; a coarse grid would do if free bodies were ever wanted.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

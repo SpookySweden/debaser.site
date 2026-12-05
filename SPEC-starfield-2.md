@@ -191,6 +191,46 @@ sesison run on the gaming pc").
 - A graphics-card path (three.js's GPU compute, installed) if Luke ever wants millions of dots live.
 - Anything from his philosophy's group C (machines) or his further unrecorded parts.
 
+## As built
+### Push 1: the rails (2026-12-05, CYCLICAL-OMEGA; nothing on screen)
+- **Files:** `app/lib/backdrops/cyclical/cycle.ts` (the real clock, the seven phases in his words, the growth curve, the
+  zoom), `rails.ts` (the seeded universe and every dot's fate), `fft.ts` (a small radix-2 FFT, no package). The check:
+  `Temp/check-cyclical.cjs`, shown red first by seven deliberate breakages (holes that shrink, the goo share off, no bumps at
+  old holes, POINT B not still, swallowed matter coming back, burning peaking early, stepped differing from straight), each
+  caught, then green. REUSE CARD: `docs/catalogue/cards/R1205-12.md`.
+- **Method:** the ripples have the real spectrum's shape (rising to a turnover at 6 waves across, then falling) on a
+  256 x 128 periodic grid; the web grows by sticky Zel'dovich (a dot stops along the way it first collapses and slides along
+  the sheet until it collapses the other way), so every position is a formula of time. Every dot's ignition, burn and
+  swallowing time is fixed when the cycle is made. Any moment is worked out straight from (seed, cycle, time); the picture's
+  frame-by-frame path gives exactly the same numbers (the check compares them at fifteen moments).
+- **Holes and memory:** each cycle is born with 5 to 11 black holes (more with a wide PBH SPREAD). A hole lives 1 to 8 cycles,
+  heavier each cycle it is carried, drifting a little. So cycle n's holes come from seeds n-7 to n alone, with no endless
+  chain back to cycle 0. Every hole of cycle n, including those whose lives end, leaves a bump in cycle n+1's ripples, so the
+  next universe grows where every old hole was (his "Grows where old holes were"). Across 27 cycles the next cycle's ripples
+  stand at least 2.5 spreads high at the old holes, against at most 0.6 for a cycle 50 on. A sibling universe carries its
+  parent's holes and is born with its own; its constants follow the same walk (B9).
+- **The goo at POINT B: Luke's answer, "The holes take it too"** (2026-12-05; "The black holes swallow the dust as well, so
+  at POINT B the sky is dark, with only the holes left"). From EVENT HORIZON on, each bit of goo falls into the hole that
+  pulls it hardest, the nearest first, and by POINT B none is left outside a hole. His files had said nothing about the goo
+  before POINT B (document 01 says only that at the end the holes' contents are "instantly dispersed as cosmic information
+  goo", the turn into the next cycle), so it was asked. The first build left the goo outside, a modelling choice of mine
+  (dark matter has no friction to lose its orbit with, which is also why real dark matter barely falls into black holes);
+  his answer replaced it. The other two ways stay as a switch, `RAILS.gooAtPointB`: `'even'` (the field turns perfectly
+  even and still) and `'frozen'` (still in its web). The check holds all three, and that the default is his. None of this
+  reasoning is shown on screen: the readout is his words only.
+- **Tuning:** web strength 3.5: by POINT B about two dots in three have collapsed at least one way, most during DARK MATTER
+  (a flat web tops out near 70%, so stronger only sharpens it). Burning peaks at 0.33 of the cycle for every seed and
+  spread tried; ENTROPY peaks about half way (0.48 to 0.51) and is exactly 0 from POINT B on, with every bit of matter
+  inside a hole.
+- **Speed (Node, the rails alone, with the goo swallowed):** timed in processor time, because SERVER ran at 90 to 100%
+  beside other lanes that evening and its clock times jumped about. SERVER (i5-8500): a HIGH cycle's build once warm 94 to
+  109 ms (median), the first in a fresh process 157 to 173 ms. The gaming PC: PC_NUMBERS. The SPEC's 150 ms holds once
+  warm; the first build can be over it, but only the first picture waits for it (the next cycle is built during POINT B,
+  when nothing moves), inside the half second on SERVER. The check holds the warm median under 150 ms of processor time.
+  Placing every dot each frame costs 7.4 ms at HIGH on SERVER, 9.5 ms while the goo falls in (MEDIUM 3.4 to 4.9, LOW 1.8
+  to 2.3): over the 4 ms budget for the whole frame, so push 2 refreshes the goo a slice at a time (in an hour-long cycle it
+  moves far less than a cell per step) and keeps that within budget.
+
 ## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)
 | Question | Answer |
 |---|---|
@@ -209,3 +249,8 @@ same for everyone".
 ## Luke's answers (follow-up and OK, 2026-12-05, in the coordinator's box)
 - "CYCLICAL OMEGA (STARFIELD-2): your universe runs as one continuous timeline from a seed. What happens between your visits?": "Real clock, same for all (Recommended)" (the cycle keeps going while the site is closed; the same moment on every computer; your pokes are yours and fade back in a few minutes)
 - "CYCLICAL OMEGA SPEC OK? ...": "OK, build it (Recommended)". The first phase stays OPEN MOMENT.
+
+## Luke's answer during push 1 (2026-12-05, in the coordinator's box)
+- "CYCLICAL OMEGA (the cosmology background, SPEC-starfield-2): at POINT B everything stops. What should the faint dark dust
+  (the dark matter, your 'goo') look like then?": "The holes take it too" (option text: "The black holes swallow the dust as
+  well, so at POINT B the sky is dark, with only the holes left."). Built in push 1's rails as the default.

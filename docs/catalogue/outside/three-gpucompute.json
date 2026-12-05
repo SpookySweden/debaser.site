@@ -1,0 +1,21 @@
+{
+  "id": "three-gpucompute",
+  "name": "three.js GPUComputationRenderer",
+  "kind": "library",
+  "url": "https://threejs.org/docs/#examples/en/misc/GPUComputationRenderer",
+  "what": "Runs particle simulations as shaders on the visitor's graphics card (three/examples/jsm/misc).",
+  "licence": "MIT",
+  "maintenance": "current, ships with three (installed)",
+  "stackFit": "browser WebGL only: the checks could no longer run the same code in Node",
+  "dependencies": [
+    "three"
+  ],
+  "integrate": "import from the installed three if a graphics-card path is ever wanted",
+  "status": "candidate",
+  "areas": [
+    "backdrops"
+  ],
+  "notes": "R1205-12: deferred. CYCLICAL OMEGA runs on the CPU in the backdrop worker; this is the path only if Luke ever wants millions of dots live (SPEC-starfield-2.md, Later).",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

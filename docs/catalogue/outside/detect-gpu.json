@@ -1,0 +1,19 @@
+{
+  "id": "detect-gpu",
+  "name": "detect-gpu",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/detect-gpu",
+  "repo": "https://github.com/pmndrs/detect-gpu",
+  "what": "Guesses a visitor's graphics card tier from benchmarks, to pick a detail level.",
+  "licence": "MIT",
+  "maintenance": "2025, about 6M downloads a week (read 2026-12-05)",
+  "stackFit": "browser, small",
+  "integrate": "none",
+  "status": "rejected",
+  "areas": [
+    "backdrops"
+  ],
+  "notes": "R1205-12: not needed; the CPU background picks its detail by timing its own frames (AUTO, SPEC-starfield-2.md fallback ladder).",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}
