@@ -16,6 +16,7 @@ import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough
 import type { PairAdvice } from './advice-notes';
 import type { FirstFifteen } from './first-fifteen';
 import type { ChampionMinutesAnswer, RankId } from './champion-minutes';
+import type { PatchNotesAnswer } from './builds/patch-notes';
 import type { BuildsAnswer } from './builds/ugg-overview';
 import type { TopPlayersAnswer } from './top-players-answer';
 import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
@@ -245,6 +246,30 @@ export function lookUpBuild(championId: number, lane: Lane, rank: RankId): Promi
       if (answer.kind !== 'found') buildsSeen.delete(key);
     },
     () => buildsSeen.delete(key),
+  );
+  return asking;
+}
+
+let patchNotesSeen: Promise<PatchNotesAnswer> | null = null;
+
+/**
+ * PATCH NOTES (SPEC-leaguebot-builds.md, push 2): this patch's whole notes, read from the file SERVER's per-patch run
+ * wrote. Asked once a page; a failure or "none" is not kept.
+ */
+export function lookUpPatchNotes(): Promise<PatchNotesAnswer> {
+  if (patchNotesSeen) return patchNotesSeen;
+  const asking =
+    LEAGUEBOT_DATA_SOURCE === 'mock'
+      ? import('./fixtures/mock-answers').then(({ mockPatchNotes }) => mockPatchNotes())
+      : getAnswer<PatchNotesAnswer>('/api/leaguebot/builds', { notes: 'all' });
+  patchNotesSeen = asking;
+  asking.then(
+    (answer) => {
+      if (answer.kind !== 'notes') patchNotesSeen = null;
+    },
+    () => {
+      patchNotesSeen = null;
+    },
   );
   return asking;
 }

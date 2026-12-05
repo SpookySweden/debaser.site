@@ -6,6 +6,7 @@
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isPatchNotes, type PatchNotes } from './patch-notes';
 import type { BuildSlice, BuildsLatest } from './ugg-overview';
 
 /** SERVER's folder, unless `LEAGUEBOT_BUILDS_DIR` names another (a laptop, a test). */
@@ -30,6 +31,13 @@ async function readJson(...parts: string[]): Promise<unknown> {
 export async function readLatest(dir = buildsDir()): Promise<BuildsLatest | null> {
   const got = (await readJson(dir, 'latest.json')) as BuildsLatest | null;
   return got && typeof got.current === 'string' && UGG.test(got.current) && (got.previous === null || (typeof got.previous === 'string' && UGG.test(got.previous))) ? got : null;
+}
+
+/** A patch's notes (`<ugg patch>\notes.json`, written by the script's `notes` step), or null before it has run. */
+export async function readNotes(ugg: string, dir = buildsDir()): Promise<PatchNotes | null> {
+  if (!UGG.test(ugg)) return null;
+  const got = await readJson(dir, ugg, 'notes.json');
+  return isPatchNotes(got) && got.ugg === ugg ? got : null;
 }
 
 /** One champion's cut-down file for one patch, or null. Only a patch name and a champion number reach the path. */

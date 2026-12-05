@@ -22,6 +22,7 @@ import { SHARD_ROWS } from '../lib/leaguebot/runes/rune-page';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { WhatChanged } from './LeagueChangeNotes';
 import LeagueIcon from './LeagueIcon';
 import LeagueItemCard, { percent } from './LeagueItemCard';
 import LeaguePhaseRow from './LeaguePhaseRow';
@@ -128,6 +129,8 @@ export default function LeagueBuildCard({ answer, data, base, onUse }: { answer:
           ) : null}
         </div>
       ) : null}
+
+      <WhatChanged answer={answer} data={data} />
 
       <LeaguePhaseRow title="START" games={build.start.games} wins={build.start.wins}>
         <ul className="grid gap-1 sm:grid-cols-2">

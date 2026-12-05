@@ -21,6 +21,7 @@ import { LANES, type Lane } from '../lib/leaguebot/types';
 import { FIELD_TIGHT, PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import LeagueBuildCard from './LeagueBuildCard';
+import { PatchNotesFold } from './LeagueChangeNotes';
 import LeagueIcon from './LeagueIcon';
 import { useUsualRank } from './LeagueUsual';
 
@@ -212,6 +213,14 @@ export default function LeagueFindBuild({ data, place, planner }: { data: Static
           </p>
         ) : null}
         {answer?.kind === 'found' ? <LeagueBuildCard key={askedKey} answer={answer} data={data} base={base} onUse={use} /> : null}
+        <PatchNotesFold
+          data={data}
+          place={place}
+          onChampion={(next) => {
+            pick(next);
+            document.getElementById(id('title'))?.scrollIntoView({ block: 'start' });
+          }}
+        />
       </div>
     </section>
   );

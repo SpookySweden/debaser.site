@@ -21,6 +21,8 @@ import championMinutes from './champion-minutes.json';
 import { decideBuilds, type BuildSlice, type BuildsAnswer } from '../builds/ugg-overview';
 import ahriNow from './builds/ahri-16_23.json';
 import ahriBefore from './builds/ahri-16_22.json';
+import patchNotes from './builds/notes-16_23.json';
+import { withNotes, type PatchNotes, type PatchNotesAnswer } from '../builds/patch-notes';
 import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
 import lpUgg from './lp-ugg.json';
@@ -350,5 +352,14 @@ export async function mockBuild(championId: number, lane: Lane, rank: RankId): P
     slice: async (ugg) => (championId === 799 ? null : ({ ...(ugg === '16_23' ? ahriNow : ahriBefore), championId } as unknown as BuildSlice)),
   });
   if (answer.status !== 200) throw new Error((answer.body as { error: string }).error);
-  return answer.body as BuildsAnswer;
+  return withNotes(answer.body as BuildsAnswer, patchNotes as PatchNotes);
+}
+
+/**
+ * PATCH NOTES' mock (SPEC-leaguebot-builds.md, push 2): a small hand-made notes file in the script's shape (Ahri and
+ * Annie, two of the recorded build's items, its keystone, one thing no name matched), with made-up numbers.
+ */
+export async function mockPatchNotes(): Promise<PatchNotesAnswer> {
+  await new Promise((done) => setTimeout(done, 200));
+  return { kind: 'notes', notes: patchNotes as PatchNotes };
 }

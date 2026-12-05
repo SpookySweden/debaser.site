@@ -1,0 +1,34 @@
+{
+  "ugg": "16_23",
+  "riot": "26.23",
+  "url": "https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-23-notes/",
+  "read": "2026-12-05T00:00:00.000Z",
+  "page": "read",
+  "champions": {
+    "103": [
+      { "from": "riot", "part": "Q - Orb of Deception", "stat": "Magic Damage", "before": "40 / 65 / 90 / 115 / 140 (+45% AP)", "after": "45 / 70 / 95 / 120 / 145 (+45% AP)", "way": "buff" },
+      { "from": "riot", "part": "E - Charm", "stat": "Cooldown", "before": "12", "after": "13", "way": "nerf" },
+      { "from": "riot", "part": "R - Spirit Rush", "stat": "Mock rework line", "before": null, "after": null, "way": "changed" },
+      { "from": "files", "part": "BASE STATS", "stat": "Base Armor", "before": "21", "after": "22", "way": "buff" }
+    ],
+    "1": [
+      { "from": "riot", "part": "R - Summon: Tibbers", "stat": "Tibbers Aura Damage per Second", "before": "8 / 12 / 16 (+4% AP)", "after": "10 / 15 / 20 (+4% AP)", "way": "buff" }
+    ]
+  },
+  "items": {
+    "3100": [
+      { "from": "riot", "part": "", "stat": "Cost", "before": "2900", "after": "3000", "way": "nerf" }
+    ],
+    "3157": [
+      { "from": "files", "part": "", "stat": "Numbers in its text", "before": "2.5 / 120", "after": "2.5 / 110", "way": "nerf" }
+    ]
+  },
+  "runes": {
+    "8112": [
+      { "from": "riot", "part": "", "stat": "Damage", "before": "30 - 220 (based on level)", "after": "30 - 200 (based on level)", "way": "nerf" }
+    ]
+  },
+  "unplaced": [
+    { "name": "Mock Summoner Spell", "changes": [{ "from": "riot", "part": "", "stat": "Cooldown", "before": "300", "after": "290", "way": "buff" }] }
+  ]
+}

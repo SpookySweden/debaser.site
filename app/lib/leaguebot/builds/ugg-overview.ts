@@ -13,6 +13,7 @@
 
 import type { RankId } from '../champion-minutes';
 import type { Lane } from '../types';
+import type { CardNotes } from './patch-notes';
 
 /** U.GG's rank numbers for the ranks LEAGUEBOT offers (`RANKS` in champion-minutes.ts). */
 export const UGG_RANK_NUMBER: Record<RankId, number> = {
@@ -205,7 +206,7 @@ export type PatchBuild = { ugg: string; riot: string; updated: string | null; bu
  */
 export type BuildsAnswer =
   | { kind: 'none'; why: 'not-read' | 'no-champion' }
-  | { kind: 'found'; championId: number; lane: Lane; rank: RankId; current: PatchBuild; previous: PatchBuild | null; open: 'current' | 'previous'; thin: boolean };
+  | { kind: 'found'; championId: number; lane: Lane; rank: RankId; current: PatchBuild; previous: PatchBuild | null; open: 'current' | 'previous'; thin: boolean; notes?: CardNotes | null };
 
 /** What the per-patch script writes beside the patch folders: which patches the site reads. */
 export type BuildsLatest = { current: string; previous: string | null; read: string };

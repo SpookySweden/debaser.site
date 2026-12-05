@@ -1,0 +1,288 @@
+/*
+ * LEAGUEBOT BUILDS (SPEC-leaguebot-builds.md) in a real browser, on a local dev server with LEAGUEBOT's data on mock (the
+ * recorded Ahri builds and the hand-made patch notes in app/lib/leaguebot/fixtures/builds/). Riot's Data Dragon is read
+ * for real (names, icons), as on the site. Moved out of drive-leaguebot-20.cjs (its step 4i) in push 2, so the restyle
+ * of LEAGUEBOT 20 and the builds each have their own drive.
+ *
+ *   1. FIND A BUILD (push 1) on the first screen, no Riot ID, by keyboard alone: a champion typed and picked, the card's
+ *      header, figures, phases, items, skills and shards from U.GG's recorded build;
+ *   2. WHAT CHANGED (push 2) on that card: open by itself because the patch touched Ahri and her build; RIOT CHANGED with
+ *      ▲ BUFF / ▼ NERF / ◆ CHANGED in words, her items' and keystone's lines; NOT IN THE NOTES (the files); THE BUILD
+ *      SHIFTED against last patch's build; Riot's page linked; folded and opened again by keyboard; nothing above it
+ *      moves; a champion the notes don't name says UNCHANGED THIS PATCH;
+ *   3. the thin patch (too few games: last patch opens with why), the switch, USE IN THE PLANNER and COPY AS ITEM SET
+ *      on the first screen;
+ *   4. PATCH NOTES (push 2) at the foot of FIND A BUILD: closed until pressed, then the patch's count, the champions
+ *      (each a key), items, runes, what no name matched and the files' changes; a champion's key opens its build with
+ *      its own WHAT CHANGED, and the section's title comes back into view; at 390 wide nothing scrolls sideways;
+ *   5. after a look-up FIND A BUILD heads BUILD; the champion and lane are remembered; USE IN THE PLANNER fills it;
+ *   6. no sideways scroll at 1366, and no errors in the console.
+ *
+ *   node scripts/drive-leaguebot-builds.cjs --serve [--port 3397] [--shots]   (starts and stops its own mock dev server)
+ *   node scripts/drive-leaguebot-builds.cjs --base http://localhost:3397        (a server already running)
+ */
+const { spawn, execSync } = require('node:child_process');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const PORT = opt('--port', '3397');
+const BASE = opt('--base', `http://localhost:${PORT}`);
+const SERVE = args.includes('--serve');
+const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'leaguebot-builds') : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let failed = 0;
+let passed = 0;
+const check = (ok, what) => {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`);
+};
+
+function startServer() {
+  const switches = 'AQUARIUM BEATBOX BOOKS COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS WATCH WEB WINDOWS'.split(' ');
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '' };
+  for (const s of switches) env[`NEXT_PUBLIC_${s}_DATA_SOURCE`] = 'mock';
+  const child = spawn('npx', ['next', 'dev', '-p', PORT], { env, stdio: ['ignore', 'pipe', 'pipe'], shell: true });
+  child.stdout.on('data', () => {});
+  child.stderr.on('data', () => {});
+  return child;
+}
+
+function stopServer(child) {
+  if (!child) return;
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' });
+    else child.kill('SIGTERM');
+  } catch {
+    // already gone
+  }
+}
+
+async function waitForServer() {
+  for (let i = 0; i < 180; i += 1) {
+    try {
+      const response = await fetch(`${BASE}/leaguebot`);
+      if (response.ok) return true;
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return false;
+}
+
+const ME = 'MOCK PLAYER#EUW';
+
+async function drive() {
+  const { chromium } = require('playwright-core');
+  const { findChrome } = require('./browser.cjs');
+  const server = SERVE ? startServer() : null;
+  let browser;
+  try {
+    if (!(await waitForServer())) throw new Error(`no dev server at ${BASE}`);
+    browser = await chromium.launch({ executablePath: findChrome(), headless: true });
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !/Failed to load resource|favicon/i.test(message.text())) errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(String(error)));
+
+    const oneLine = (selector) => page.locator(selector).first().innerText().then((text) => text.replace(/\s+/g, ' ').trim());
+    const linesOf = (selector) => page.locator(selector).evaluateAll((all) => all.filter((e) => e.offsetParent !== null).map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    const focused = (selector) => page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
+    const tabTo = async (selector, most = 200) => {
+      for (let presses = 1; presses <= most; presses += 1) {
+        await page.keyboard.press('Tab');
+        if (await focused(selector)) return presses;
+      }
+      return 0;
+    };
+    const backTo = async (selector, most = 200) => {
+      for (let presses = 1; presses <= most; presses += 1) {
+        await page.keyboard.press('Shift+Tab');
+        if (await focused(selector)) return presses;
+      }
+      return 0;
+    };
+    const across = () => page.evaluate(() => document.documentElement.scrollWidth);
+    const topOf = (selector) => page.locator(selector).first().evaluate((e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
+
+    console.log('1. FIND A BUILD (push 1), first screen, by keyboard');
+    await page.goto(`${BASE}/leaguebot`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => {
+      // debaser.leaguebot.v1 holds the players looked up here: with one in it, the page opens on that player instead.
+      for (const key of ['debaser.leaguebot.v1', 'debaser.leaguebot.find-build.v1', 'debaser.leaguebot.build.draft.v1', 'debaser.leaguebot.itemsets.mock.v1', 'debaser.leaguebot.usual-rank.v1']) localStorage.removeItem(key);
+    });
+    await page.goto(`${BASE}/leaguebot`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-find-build="first"]').waitFor({ timeout: 120000 });
+    check((await page.locator('[data-leaguebot-build]').count()) === 0 && /^FIND A BUILD$/.test(await oneLine('#lb-fb-first-title')), 'the first screen, no Riot ID looked up: FIND A BUILD stands there on its own');
+    await page.locator('#lb-fb-first-find').focus();
+    await page.keyboard.type('Ahr');
+    check((await tabTo('[data-fb-found] button', 12)) > 0, 'typing "Ahr" offers Ahri, and Tab reaches her');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-card]').waitFor({ timeout: 30000 });
+    const fbLine = (selector) => oneLine(`[data-fb-card] ${selector}`);
+    const fbHead = await oneLine('#lb-fb-card-title');
+    const fbFigures = await fbLine('[data-fb-figures]');
+    check(fbHead === 'AHRI · MID · PATCH 26.23' && /^322\.6K GAMES · \d\d\.\d% WIN · EMERALD AND ABOVE/.test(fbFigures) && (await page.locator('[data-fb-thin]').count()) === 0, `Enter shows her build: "${fbHead}", "${fbFigures}", no thin-patch note`);
+    const phases = await page.locator('[data-fb-card] [data-phase]').evaluateAll((all) => all.map((p) => p.getAttribute('data-phase')));
+    check(phases.join(' ') === 'START CORE BOOTS SITUATIONAL RUNES SPELLS SKILLS', `in phases: ${phases.join(' ')}`);
+    const cardsIn = (phase) => page.locator(`[data-fb-card] [data-phase="${phase}"] [data-item-card]`).evaluateAll((all) => all.map((c) => c.getAttribute('data-item-card')));
+    const [fbStart, fbCore, fbBoots] = [await cardsIn('START'), await cardsIn('CORE'), await cardsIn('BOOTS')];
+    check(fbStart.join(' ') === '1056 2003' && /×2/.test(await fbLine('[data-phase="START"]')) && fbCore.join(' ') === '3118 3100' && fbBoots.join(' ') === '3020', `START ${fbStart.join(' ')} (the potion ×2), CORE ${fbCore.join(' ')}, BOOTS ${fbBoots.join(' ')}: U.GG's recorded build`);
+    const fbSkills = await fbLine('[data-fb-skills]');
+    const fbRunes = await fbLine('[data-fb-runes]');
+    check(/^MAX Q > W > E · LEVELS 1 TO 18: [QWER]( [QWER]){17}$/.test(fbSkills) && /SHARDS: ATTACK SPEED, ADAPTIVE FORCE, HEALTH$/.test(fbRunes), `skills "${fbSkills}", shards at the end of "${fbRunes.slice(-50)}"`);
+    const fbIcons = await page.locator('[data-fb-card] [data-stat-line]').count();
+    check(fbIcons >= 6, `the item cards carry their stat lines in words (${fbIcons} lines)`);
+
+    console.log('2. WHAT CHANGED on the card (push 2), by keyboard');
+    const wcKey = '[data-fb-card] [data-what-changed-key]';
+    const wcBody = '[data-fb-card] [data-what-changed-body]';
+    check((await page.locator('[data-fb-card] [data-what-changed]').getAttribute('data-what-changed')) === 'touched' && (await page.locator(wcKey).getAttribute('aria-expanded')) === 'true' && (await page.locator(wcBody).isVisible()), `the patch touched Ahri and her build, so WHAT CHANGED opens by itself: "${await oneLine(wcKey)}"`);
+    check((await oneLine(wcKey)) === '[-] WHAT CHANGED IN 26.23', 'its key names the patch and says it can fold');
+    const riotLines = await linesOf('[data-fb-card] [data-change-group="riot"] [data-change-way]');
+    check(
+      riotLines.join(' | ') === '▲ BUFF Q - ORB OF DECEPTION: MAGIC DAMAGE 40 / 65 / 90 / 115 / 140 (+45% AP) → 45 / 70 / 95 / 120 / 145 (+45% AP) | ▼ NERF E - CHARM: COOLDOWN 12 → 13 | ◆ CHANGED R - SPIRIT RUSH: MOCK REWORK LINE | ▼ NERF COST 2900 → 3000 | ▼ NERF DAMAGE 30 - 220 (BASED ON LEVEL) → 30 - 200 (BASED ON LEVEL)',
+      `RIOT CHANGED: her three lines, then Lich Bane's (in her core) and Electrocute's (her keystone), each with its direction in a word (${riotLines.length} lines)`,
+    );
+    const riotNames = await linesOf('[data-fb-card] [data-change-group="riot"] [data-change-thing] > p');
+    check(riotNames.join(' | ') === 'AHRI | LICH BANE | ELECTROCUTE', `each group of lines is named: ${riotNames.join(' | ')}`);
+    const fileLines = await linesOf('[data-fb-card] [data-change-group="files"] [data-change-way]');
+    check(fileLines.join(' | ') === "▲ BUFF BASE STATS: BASE ARMOR 21 → 22 | ▼ NERF NUMBERS IN ITS TEXT 2.5 / 120 → 2.5 / 110" && /DATA DRAGON/.test(await oneLine('[data-fb-card] [data-change-group="files"]')), `NOT IN THE NOTES, from the files, says so: ${fileLines.join(' | ')}`);
+    const shiftLines = await linesOf('[data-fb-card] [data-shift-line]');
+    check(shiftLines.length === 2 && /^4TH ITEM: RABADON.S DEATHCAP → ZHONYA.S HOURGLASS$/.test(shiftLines[0]) && /^WIN RATE \d\d\.\d% → \d\d\.\d%$/.test(shiftLines[1]), `THE BUILD SHIFTED against 26.22's recorded build: ${shiftLines.join(' | ')}`);
+    const link = page.locator('[data-fb-card] [data-riot-notes-link]');
+    check((await link.getAttribute('href')) === 'https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-23-notes/' && (await link.getAttribute('target')) === '_blank', "Riot's own page is linked, not copied");
+    if (SHOTS) {
+      await page.locator('[data-fb-card] [data-what-changed]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'what-changed-1366.png') });
+    }
+    await page.locator('[data-fb-figures]').first().click();
+    check((await tabTo(wcKey, 40)) > 0, 'Tab reaches [-] WHAT CHANGED IN 26.23');
+    const before = { head: await topOf('#lb-fb-card-title'), key: await topOf(wcKey), section: await topOf('#lb-fb-first-title') };
+    await page.keyboard.press('Enter');
+    check((await page.locator(wcKey).getAttribute('aria-expanded')) === 'false' && !(await page.locator(wcBody).isVisible()) && (await oneLine(wcKey)) === '[+] WHAT CHANGED IN 26.23' && (await focused(wcKey)), 'Enter folds it away, and the keyboard stays on its key');
+    const after = { head: await topOf('#lb-fb-card-title'), key: await topOf(wcKey), section: await topOf('#lb-fb-first-title') };
+    check(JSON.stringify(after) === JSON.stringify(before), `nothing above it moved, nor its key (page tops before ${JSON.stringify(before)}, after ${JSON.stringify(after)})`);
+    await page.keyboard.press('Enter');
+    check((await page.locator(wcBody).isVisible()) && (await page.locator('[data-fb-card] [data-change-way]').count()) === riotLines.length + fileLines.length, 'Enter opens it again, every line back');
+
+    await page.locator('#lb-fb-first-find').focus();
+    await page.keyboard.type('Gare');
+    check((await tabTo('[data-fb-found] button', 12)) > 0, 'typing "Gare" offers Garen');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-card="86"]').waitFor({ timeout: 30000 });
+    check((await oneLine('[data-fb-card] [data-change-unchanged]')) === 'GAREN: UNCHANGED THIS PATCH', 'a champion the notes do not name: "GAREN: UNCHANGED THIS PATCH" (it opens all the same, for the build’s items)');
+
+    console.log('3. the thin patch, USE and COPY on the first screen');
+    await page.locator('#lb-fb-first-find').focus();
+    await page.keyboard.type('Ahr');
+    await tabTo('[data-fb-found] button', 12);
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-card="103"]').waitFor({ timeout: 30000 });
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'find-build-first-1366.png'), fullPage: false });
+    await page.locator('[data-fb-figures]').first().click();
+    check((await backTo('[data-fb-lane="JUNGLE"]', 60)) > 0, 'Shift+Tab walks back from the card to the [ JUNGLE ] key');
+    await page.keyboard.press('Enter');
+    await page.locator('#lb-fb-first-rank').focus();
+    await page.locator('#lb-fb-first-rank').selectOption('platinum');
+    await page.locator('[data-fb-card][data-fb-patch="26.22"]').waitFor({ timeout: 30000 }).catch(() => {});
+    const thin = await oneLine('[data-fb-thin] p');
+    check(thin === '26.23 HAS 98 GAMES: TOO FEW TO TRUST. SHOWING 26.22 (149 GAMES).' && /^\[ SHOW 26\.23 \]$/.test(await oneLine('[data-fb-switch]')), `jungle, platinum: too few games this patch, so last patch opens with why: "${thin}"`);
+    check(/^TOO FEW GAMES ON 26\.23 YET TO SAY HOW THE BUILD SHIFTED\.$/.test(await oneLine('[data-fb-card] [data-change-group="shift"] p')), 'and THE BUILD SHIFTED says too few games instead of guessing');
+    check((await tabTo('[data-fb-switch]', 20)) > 0, 'Tab reaches [ SHOW 26.23 ]');
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-fb-card]').getAttribute('data-fb-patch')) === '26.23' && /^\[ SHOW 26\.22 \]$/.test(await oneLine('[data-fb-switch]')), 'Enter switches the card to 26.23, and the key now offers 26.22');
+    check((await tabTo('[data-fb-use]', 80)) > 0, 'Tab reaches [ USE IN THE PLANNER ]');
+    await page.keyboard.press('Enter');
+    const fbSaid = () => oneLine('[data-fb-said]');
+    const keptBuild = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.build.draft.v1') ?? 'null'));
+    check(/^AHRI'S JUNGLE BUILD FROM PATCH 26\.23 \(\d ITEMS?\) IS KEPT FOR BUILD PLANNER\. BUILD OPENS ON IT ONCE A RIOT ID IS LOOKED UP\.$/.test(await fbSaid()) && keptBuild?.championId === 103 && keptBuild.items.length > 0, `on the first screen, Enter keeps the build for BUILD: "${await fbSaid()}"`);
+    check((await tabTo('[data-fb-copy]', 4)) > 0, 'Tab reaches [ COPY AS ITEM SET ]');
+    await page.keyboard.press('Enter');
+    const shelf = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.itemsets.mock.v1') ?? '[]'));
+    check(/^SAVED AS THE ITEM SET "AHRI JUNGLE 26\.23" ON BUILD'S ITEM SETS\.$/.test(await fbSaid()) && JSON.stringify(shelf).includes('Ahri JUNGLE 26.23'), `Enter saves it on BUILD's item-set shelf: "${await fbSaid()}"`);
+    check((await across()) <= 1366, 'no sideways scroll at 1366 with the build card open');
+
+    console.log('4. PATCH NOTES (push 2), by keyboard');
+    const pnKey = '[data-find-build="first"] [data-patch-notes-key]';
+    const pnBody = '#lb-fb-first-notes';
+    check((await page.locator(pnKey).getAttribute('aria-expanded')) === 'false' && !(await page.locator(pnBody).isVisible()) && (await oneLine(pnKey)) === '[+] PATCH NOTES', 'PATCH NOTES waits closed at the foot of FIND A BUILD');
+    check((await tabTo(pnKey, 150)) > 0, 'Tab reaches [+] PATCH NOTES');
+    await page.keyboard.press('Enter');
+    await page.locator(`${pnBody} [data-patch-notes-head]`).waitFor({ timeout: 30000 });
+    check((await oneLine(`${pnBody} [data-patch-notes-head]`)) === 'PATCH 26.23: 2 CHAMPIONS, 2 ITEMS, 1 RUNE.', `Enter opens it with one line first: "${await oneLine(`${pnBody} [data-patch-notes-head]`)}"`);
+    const keys = await linesOf(`${pnBody} [data-patch-notes-open]`);
+    check(keys.join(' | ') === '[ AHRI ] | [ ANNIE ]', `CHAMPIONS, by name, each a key: ${keys.join(' | ')}`);
+    const groups = await page.locator(`${pnBody} [data-change-group]`).evaluateAll((all) => all.map((g) => g.getAttribute('data-change-group')));
+    check(groups.join(' ') === 'champions items runes other files', `then ITEMS, RUNES, ALSO IN RIOT'S NOTES and NOT IN THE NOTES (${groups.join(' ')})`);
+    const otherLine = await linesOf(`${pnBody} [data-change-group="other"] [data-change-way]`);
+    const pnFiles = await linesOf(`${pnBody} [data-change-group="files"] [data-change-thing] > p`);
+    check(otherLine.join('') === '▲ BUFF COOLDOWN 300 → 290' && pnFiles.join(' | ') === "AHRI | ZHONYA'S HOURGLASS", `what no name matched is still shown (${otherLine.join('')}); the files' changes are named (${pnFiles.join(' | ')})`);
+    check((await across()) <= 1366, 'no sideways scroll at 1366 with PATCH NOTES open');
+    if (SHOTS) {
+      await page.locator(pnBody).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'patch-notes-1366.png') });
+    }
+    check((await tabTo(`${pnBody} [data-patch-notes-open="1"]`, 20)) > 0, 'Tab reaches [ ANNIE ]');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-card="1"]').waitFor({ timeout: 30000 });
+    const annie = await linesOf('[data-fb-card] [data-change-group="riot"] [data-change-thing="Annie"] [data-change-way]');
+    check(annie.join('') === '▲ BUFF R - SUMMON: TIBBERS: TIBBERS AURA DAMAGE PER SECOND 8 / 12 / 16 (+4% AP) → 10 / 15 / 20 (+4% AP)', `Enter opens Annie's build, with her own line in WHAT CHANGED: ${annie.join('')}`);
+    const titleSeen = await page.locator('#lb-fb-first-title').evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= window.innerHeight;
+    });
+    check(titleSeen, "FIND A BUILD's title is back in view above her card");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    check((await across()) <= 390, `at 390 wide, with WHAT CHANGED and PATCH NOTES open, nothing scrolls sideways (page ${await across()} wide)`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'find-build-390.png'), fullPage: true });
+    await page.setViewportSize({ width: 1366, height: 768 });
+
+    console.log('5. FIND A BUILD inside BUILD, after a look-up');
+    await page.goto(`${BASE}/leaguebot?id=${encodeURIComponent(ME)}&server=EUW`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#lb-tab-build').waitFor({ timeout: 120000 });
+    await page.locator('#lb-tab-build').click();
+    await page.locator('[data-leaguebot-build]').waitFor({ timeout: 60000 });
+    await page.waitForTimeout(400);
+    const fbOrder = await page.evaluate(() => {
+      const find = document.querySelector('[data-find-build="build"]');
+      const plan = document.querySelector('[data-build-champions]');
+      return Boolean(find && plan && find.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    const fbChamp = await oneLine('[data-build-champions] h4');
+    check(fbOrder && /^CHAMPION: AHRI$/.test(fbChamp), `after a look-up FIND A BUILD heads BUILD, and the planner opened on the kept build (${fbChamp})`);
+    check((await tabTo('[data-fb-ask]', 60)) > 0, "Tab reaches [ SHOW ANNIE'S BUILD ] (the last champion and lane remembered)");
+    check(/^\[ SHOW ANNIE'S BUILD \]$/.test(await oneLine('[data-fb-ask]')), `it names her: ${await oneLine('[data-fb-ask]')}`);
+    await page.keyboard.press('Enter');
+    await page.locator('[data-find-build="build"] [data-fb-card]').waitFor({ timeout: 30000 });
+    check((await page.locator('[data-find-build="build"] [data-patch-notes-key]').count()) === 1, 'PATCH NOTES stands at the foot of FIND A BUILD in BUILD too');
+    check((await tabTo('[data-fb-use]', 80)) > 0, 'Tab reaches [ USE IN THE PLANNER ] in BUILD');
+    await page.keyboard.press('Enter');
+    const inBuild = await fbSaid();
+    check(/^ANNIE'S JUNGLE BUILD FROM PATCH 26\.22 \(\d ITEMS?\) IS IN BUILD PLANNER BELOW\.$/.test(inBuild) && (await oneLine('[data-build-said]')) === inBuild, `Enter fills the planner below, and BUILD says the same: "${inBuild}"`);
+
+    console.log('6. width and console');
+    check((await across()) <= 1366, 'no sideways scroll at 1366 on BUILD');
+    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(' / ')}` : ''}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`  FAIL ${error.message.split('\n')[0]}`);
+  } finally {
+    if (browser) await browser.close();
+    stopServer(server);
+  }
+}
+
+(async () => {
+  await drive();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

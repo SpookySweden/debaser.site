@@ -7,6 +7,11 @@
  *   node --no-warnings scripts/leaguebot-builds.mjs fetch --only 103   one champion (a quick look)
  *        --out <folder>   another folder than LEAGUEBOT_BUILDS_DIR or I:\DEBASER\leaguebot-builds
  *        --force          read last patch's files again even when they are already kept
+ *   node --no-warnings scripts/leaguebot-builds.mjs notes              this patch's notes (push 2; fetch also runs it at its end)
+ *
+ * `notes` writes `<out>\<patch>\notes.json` for the patch latest.json points at: Riot's notes page for that patch
+ * (www.leagueoflegends.com; its Summoner's Rift change lines, never its prose) and Data Dragon's champions, items and runes
+ * for that version and the one before, compared (`buildNotes` in patch-notes.ts, the file the route and the check use).
  *
  * For each champion it reads U.GG's public stats file for the patch (stats2.u.gg, ~0.5 MB each), cuts it down to the
  * world, our eleven ranks, the five lanes and the build's slots (`sliceOverview`, the same file the route and the check
@@ -18,14 +23,15 @@
  * champion is skipped and counted, and the run says so; the site keeps the last good files.
  */
 
-import { mkdirSync, existsSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const o = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/builds/ugg-overview.ts')).href);
+const n = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/builds/patch-notes.ts')).href);
 
-const HOSTS = new Set(['static.bigbrain.gg', 'stats2.u.gg', 'ddragon.leagueoflegends.com']);
+const HOSTS = new Set(['static.bigbrain.gg', 'stats2.u.gg', 'ddragon.leagueoflegends.com', 'www.leagueoflegends.com']);
 const VERSIONS = 'https://static.bigbrain.gg/assets/lol/riot_patch_update/prod/ugg/ugg-api-versions.json';
 const PAUSE_MS = 400;
 const TIMEOUT_MS = 30_000;
@@ -51,6 +57,18 @@ async function getJson(url, { missingOk = false } = {}) {
   if (missingOk && (answer.status === 403 || answer.status === 404)) return null;
   if (!answer.ok) throw new Error(`${host} answered ${answer.status}`);
   return answer.json();
+}
+
+/** A page's text (Riot's patch notes), or null when it isn't there (not published yet, moved, or sent elsewhere). */
+async function getText(url) {
+  const host = new URL(url).hostname;
+  if (!HOSTS.has(host)) throw new Error(`not an allowed host: ${host}`);
+  try {
+    const answer = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'text/html' }, redirect: 'error' });
+    return answer.ok ? answer.text() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** U.GG's patch list: each patch's name and the overview file's version on it. */
@@ -160,13 +178,42 @@ async function fetchAll() {
   }
   writeAtomic(path.join(OUT, 'latest.json'), JSON.stringify({ current, previous, read: new Date().toISOString() }) + '\n');
   console.log(`latest.json: ${current} / ${previous ?? 'none'}`);
+  // The notes follow the builds; a failed notes read never undoes a good builds run.
+  try {
+    await notes();
+  } catch (error) {
+    console.log(`notes: ${error instanceof Error ? error.message : error} (the builds stand; run "notes" again later)`);
+  }
+}
+
+/**
+ * Push 2: this patch's notes, `<out>\<patch>\notes.json`, for the patch latest.json points at. Six reads of Data Dragon
+ * (champions in full, items, runes, for this version and last) and one of Riot's notes page; a missing page leaves
+ * only the files' changes, and says so.
+ */
+async function notes() {
+  const latest = JSON.parse(readFileSync(path.join(OUT, 'latest.json'), 'utf8'));
+  const { current, previous } = latest;
+  if (!previous) throw new Error('no last patch to compare with');
+  const [now, before] = [o.ddragonOfUgg(current), o.ddragonOfUgg(previous)];
+  const riot = o.riotOfUgg(current);
+  if (!now || !before || !riot) throw new Error(`patch names not readable: ${current} / ${previous}`);
+  const dd = (version, file) => getJson(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/${file}`);
+  const [ca, cb, ia, ib, ra, rb] = await Promise.all([dd(before, 'championFull.json'), dd(now, 'championFull.json'), dd(before, 'item.json'), dd(now, 'item.json'), dd(before, 'runesReforged.json'), dd(now, 'runesReforged.json')]);
+  const page = await getText(n.riotNotesUrl(riot));
+  const out = n.buildNotes({ ugg: current, riot, read: new Date().toISOString(), page, champions: { before: ca?.data ?? {}, now: cb?.data ?? {} }, items: { before: ia?.data ?? {}, now: ib?.data ?? {} }, runes: { before: ra, now: rb } });
+  writeAtomic(path.join(OUT, current, 'notes.json'), JSON.stringify(out) + '\n');
+  const lines = (r) => Object.values(r).reduce((sum, list) => sum + list.length, 0);
+  const files = (r) => Object.values(r).flat().filter((c) => c.from === 'files').length;
+  console.log(`notes ${current} (Riot ${riot}): Riot's page ${out.page}; champions ${Object.keys(out.champions).length} (${lines(out.champions)} lines, ${files(out.champions)} from the files), items ${Object.keys(out.items).length} (${lines(out.items)}, ${files(out.items)}), runes ${Object.keys(out.runes).length} (${lines(out.runes)}, ${files(out.runes)}), not placed ${out.unplaced.length}`);
 }
 
 try {
   if (step === 'check') await check();
   else if (step === 'fetch') await fetchAll();
+  else if (step === 'notes') await notes();
   else {
-    console.log('usage: node --no-warnings scripts/leaguebot-builds.mjs check | fetch [--only <champion number>] [--out <folder>] [--force]');
+    console.log('usage: node --no-warnings scripts/leaguebot-builds.mjs check | fetch [--only <champion number>] [--out <folder>] [--force] | notes [--out <folder>]');
     process.exitCode = 2;
   }
 } catch (error) {

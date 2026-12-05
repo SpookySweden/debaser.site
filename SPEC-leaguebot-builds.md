@@ -470,6 +470,51 @@ card is finished** (its lane edits the same tab files; two writers never touch t
 - **When U.GG changes or goes** (an unofficial source): a run that writes nothing for this patch leaves `latest.json` as
   it was, so the last good patch's files stay on disk and are served, the card saying which patch they are.
 
+## As built, push 2 (LEAGUEBOT 20 session, 2026-12-05)
+- **The notes code** is `app/lib/leaguebot/builds/patch-notes.ts`, pure like the decoder (the script runs it, the check
+  runs it compiled, the route and the components import it). No model anywhere in push 2.
+- **Riot's page** (`www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-<a>-<b>-notes/`, SERVER only,
+  added to the script's host list; coordinator-1205's word, 2026-12-05) carries the article in Next's page data
+  (`__NEXT_DATA__`, `props.pageProps.page.blades[2].richText.body`, about 52 KB on 26.23). Only its Summoner's Rift
+  sections are read: Champions, Items, Runes, Summoner Spells (ARAM, ARAM: Mayhem, Arena and the rest are skipped). In
+  each change block the `h3` names the thing (matched to Data Dragon's names, entities decoded, so `Vel&#x27;Koz` meets
+  `Vel'Koz`), the `h4` the part, and each `<li><strong>Stat</strong>: old ⇒ <strong>new</strong></li>` is one line. The
+  new value is the bold part only, so a sentence after it (Riot's prose) is not kept. The context paragraphs are never
+  read into anything. A line with no arrow keeps its bold label and nothing else. A block nothing matches is kept under
+  ALSO IN RIOT'S NOTES (summoner spells land there), not lost.
+- **The direction** (`wayOf`) compares the numbers both sides have, in order: all up or all down gives BUFF or NERF
+  (lower is better for cooldown, cost, cast time, recharge, delay and windup, but a cooldown refund or reduction is
+  better higher); mixed, or no numbers, is CHANGED, never a guess. Shown as `▲ BUFF`, `▼ NERF`, `◆ CHANGED` in words.
+- **NOT IN THE NOTES:** this patch's and last patch's Data Dragon `champion.json` (full), `item.json` and
+  `runesReforged.json`, compared for base stats, each spell's cooldown, cost and range, the numbers in the spells' and
+  passive's text (placeholders like `{{ e1 }}` dropped), item stats, total cost and the numbers in an item's text (only
+  Summoner's Rift items: four-digit ids on map 11), and the numbers in each rune's text. A change in an ability, item or
+  rune Riot already wrote up is dropped, so nothing is shown twice. On the real 26.22 → 26.23 files every file change
+  was one Riot wrote up, so the group says NOTHING ELSE FOUND IN THE FILES there.
+- **The file:** the script's new `notes` step (also run at the end of every `fetch`) writes
+  `I:\DEBASER\leaguebot-builds\<patch>\notes.json`. On 26.23: Riot's page read, 13 champions (25 lines), 1 item, 0
+  runes, nothing unplaced, about 4.6 KB. If Riot's page can't be read the file says so and keeps the files' changes
+  (`page: "missing"`), and both places say so in words.
+- **THE BUILD SHIFTED** is worked out on the visitor's card from the two builds the route already returns (this patch's
+  and last's), not stored: the core changed, a new item in the core, the same core's share moving 5 points or more, the
+  keystone overtaken, the second path, skill order, spells, start, the 4th item, and win rate. On a thin patch it says
+  too few games instead.
+- **The route** adds each found build's slice (`notes`: the champion's lines, the lines of the items in its build, its
+  keystone's) and answers `?notes=all` with the whole file for PATCH NOTES; both kept ten minutes in memory. The mock is
+  `fixtures/builds/notes-16_23.json` (Ahri, Annie, two of the recorded build's items, its keystone, one unplaced line;
+  made-up numbers).
+- **On screen:** `LeagueChangeNotes.tsx`. WHAT CHANGED IN 26.23 is a fold under the card's header, open by itself only
+  when the patch touched the champion or something in its build (otherwise its key adds `· NOTHING FOR <CHAMPION> OR ITS
+  BUILD`): RIOT CHANGED (the champion's lines, or `<CHAMPION>: UNCHANGED THIS PATCH`, then its items' and keystone's),
+  NOT IN THE NOTES, THE BUILD SHIFTED, and a link to Riot's page. PATCH NOTES is a closed fold at the foot of FIND A
+  BUILD (first screen and BUILD): one count line first, then CHAMPIONS (each name a key that opens that champion's build
+  and brings FIND A BUILD's title back into view), ITEMS, RUNES, ALSO IN RIOT'S NOTES and NOT IN THE NOTES, by name.
+- **Proof:** `Temp/check-leaguebot-notes.cjs` (8 parts on a hand-made page in Riot's shape with placeholder words, small
+  Data Dragon entries and the recorded Ahri builds), red first: with the not-shown-twice rule, the lower-is-better table
+  or the bold-only value broken, each is caught. The browser steps moved to `scripts/drive-leaguebot-builds.cjs` (step
+  4i left `drive-leaguebot-20.cjs`, so the restyle has that drive to itself): FIND A BUILD as before, WHAT CHANGED and
+  PATCH NOTES by keyboard alone, at 1366 and 390 wide.
+
 ## Proof per push (house loop each time)
 Each push: `npm run verify` → `checks:changed` → capture + audit (visual pushes) → `code-reviewer` → commit → one
 `verify:clean` → push on the coordinator's word → `deploy-status` → `npm run read` → `docs/STATE.md`. All behaviour is
