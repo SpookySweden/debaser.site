@@ -25,6 +25,9 @@
  *  9b. DISCOVER (10b2): a phone asking for /discover (its recipe's words kept) goes to /m/discover; a computer and a
  *      window's word do not. On /m/discover (the mock map, list view) a word in MOST USED WORDS opens it with no page
  *      load and the address stays under /m; [ MAP ] switches the view the same way; no sideways scroll at 390 and 360.
+ *  9c. FILES (10c): a phone asking for /files (`?kind=`, `?cat=`, `?tag=` kept) goes to /m/files; a computer, a window's
+ *      word and a file's own address (/files/x) do not. On /m/files a section's [ ALL n ] opens it with no page load and the
+ *      address stays under /m; as C, + UPLOAD opens its pop-up wholly on the screen at 390 and 360; no sideways scroll.
  *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
  *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
@@ -59,6 +62,8 @@ const DOCS_PAGES = ['/docs', '/docs?folder=shared', '/docs/doc-abcd1234', '/lore
 const LORE_FOLDER = '00000000-0000-4000-8000-00000000d0c1';
 /** Step 10b2's addresses: DISCOVER plain, and with recipe words. */
 const DISCOVER_PAGES = ['/discover', '/discover?tag=space&view=list', '/discover?must=calm&must=tape&sort=new'];
+/** Step 10c's addresses: FILES plain, a section, a category, a tag. */
+const FILES_PAGES = ['/files', '/files?kind=audio', '/files?cat=x', '/files?tag=lo-fi'];
 
 const results = [];
 const ok = (name, pass, detail = '') => {
@@ -101,7 +106,7 @@ const shortKeys = (page, scope) =>
       // A hidden picker opened by a key beside it (DocEditor's "Picture to add": sr-only, tabindex -1) is not a key.
       .filter((node) => !(node.getAttribute('tabindex') === '-1' && node.getBoundingClientRect().width <= 1))
       .filter((node) => node.getBoundingClientRect().height < 43.5)
-      .map((node) => `${(node.textContent || node.getAttribute('placeholder') || node.getAttribute('aria-label') || node.tagName).trim().slice(0, 24)}=${Math.round(node.getBoundingClientRect().height)}`);
+      .map((node) => `${(node.textContent || node.getAttribute('placeholder') || node.getAttribute('aria-label') || node.tagName).trim().slice(0, 24)}=${Math.round(node.getBoundingClientRect().height)} (${node.tagName.toLowerCase()}.${String(node.getAttribute('class') || '').split(' ').slice(0, 3).join('.')} in ${node.parentElement?.tagName.toLowerCase()})`);
   }, scope);
 const onScreen = (page, selector) =>
   page.evaluate((sel) => {
@@ -454,6 +459,58 @@ async function phoneSteps(browser) {
     console.log(`      discover: ${error.message.split('\n')[0]} at ${page.url()}`);
   }
   ok('9b a phone asking for /discover (recipe words kept) goes to /m/discover (a computer and a window\'s word do not); a word picked and [ MAP ] each stay on /m/discover with no page load; no sideways scroll', discoverForwarded && discover, JSON.stringify(discoverAsked));
+
+  /* 9c. FILES: the forward, a section opened with no page load and under /m, + UPLOAD's pop-up on the screen. */
+  const filesAsked = {};
+  for (const address of FILES_PAGES) {
+    filesAsked[address] = await forwardOf(address, PHONE_UA);
+    filesAsked[`computer ${address}`] = await forwardOf(address, DESKTOP_UA);
+  }
+  filesAsked.windowWord = await forwardOf('/files?music=1', PHONE_UA);
+  filesAsked.aFile = await forwardOf('/files/x', PHONE_UA);
+  const filesForwarded = FILES_PAGES.every((address) => filesAsked[address] === `/m${address}` && filesAsked[`computer ${address}`] === null) && filesAsked.windowWord === null && filesAsked.aFile === null;
+  let files = false;
+  try {
+    // A dev server compiles /m/files on its first visit: a fresh copy can take more than the usual 30 s.
+    await page.goto(`${BASE}/m/files`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    const section = '.phone-files a[href^="/m/files?kind="]';
+    await page.locator(section).first().waitFor({ timeout: 60000 });
+    await hydrated(page, section);
+    const fits = await narrowBoth(page);
+    short.files = await shortKeys(page, 'main.phone-screen');
+    await mark(page);
+    const href = await page.locator(section).first().getAttribute('href');
+    const kind = new URL(href, BASE).searchParams.get('kind');
+    await page.locator(section).first().click();
+    const opened = await page.waitForURL((url) => url.pathname === '/m/files' && url.searchParams.get('kind') === kind, { timeout: 30000 }).then(() => true, () => false);
+    const kept = await marked(page);
+    const fitsSection = await narrowBoth(page);
+    short.filesSection = await shortKeys(page, 'main.phone-screen');
+    const upload = page.locator('.phone-files button[data-main-key]').filter({ hasText: 'UPLOAD' }).first();
+    let fitsPop = false;
+    if ((await upload.count()) > 0) {
+      await upload.click();
+      const pop = '[role="dialog"][data-popout-window]';
+      await page.locator(pop).first().waitFor({ timeout: 15000 });
+      fitsPop = await fitsBoth(page, pop);
+      await page.keyboard.press('Escape');
+    } else {
+      // A section of audio offers + NEW FILE instead (the shelf): back to the front page, where + UPLOAD is.
+      await page.goto(`${BASE}/m/files`, { waitUntil: 'domcontentloaded' });
+      await hydrated(page, '.phone-files button[data-main-key]');
+      await page.locator('.phone-files button[data-main-key]').filter({ hasText: 'UPLOAD' }).first().click();
+      const pop = '[role="dialog"][data-popout-window]';
+      await page.locator(pop).first().waitFor({ timeout: 15000 });
+      fitsPop = await fitsBoth(page, pop);
+      await page.keyboard.press('Escape');
+    }
+    await page.screenshot({ path: join(SHOTS, 'files-390.png') });
+    files = fits && opened && kept && fitsSection && fitsPop;
+    if (!files) console.log(`      files: fits=${fits} opened=${opened} kept=${kept} fitsSection=${fitsSection} pop=${fitsPop} kind=${kind} at ${page.url()}`);
+  } catch (error) {
+    console.log(`      files: ${error.message.split('\n')[0]} at ${page.url()}`);
+  }
+  ok('9c a phone asking for /files (?kind=, ?cat=, ?tag= kept) goes to /m/files (a computer, a window\'s word and /files/x do not); a section opens with no page load under /m; as C, + UPLOAD\'s pop-up wholly on the screen at 390/360; no sideways scroll', filesForwarded && files, JSON.stringify(filesAsked));
 
   const windowsHere = await desktopWindow(page);
   const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);

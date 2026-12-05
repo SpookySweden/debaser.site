@@ -145,6 +145,19 @@
   min-height: var(--spacing-tap);
 }
 
+/* FILES (step 10c): a section's category tiles, the TAGS pills (lines of small text on the desktop) and the SORT picker
+   are a thumb's height. */
+.phone-files ul[aria-label$=' categories'] a[href] {
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
+.phone-files select,
+.phone-files section[aria-label='Tags'] a[href] {
+  min-height: var(--spacing-tap);
+}
+
 /* SETTINGS' NOTIFICATIONS and ACCOUNT's PRIVACY (step 9b): the desktop's own switches, a thumb's height on the phone. */
 .phone-settings-notify :is(a[href], button),
 .phone-account-privacy :is(a[href], button) {

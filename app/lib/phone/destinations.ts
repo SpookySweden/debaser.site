@@ -33,7 +33,7 @@ export type Destination = {
 const slug = (label: string): string => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** Drawn for the phone so far. Each build step adds its keys here when its screen lands. */
-const BUILT: ReadonlySet<DestinationKey> = new Set<DestinationKey>(['account', 'settings', 'web', 'mymusic', 'queue', 'cytube', 'forum', 'search', 'comms', 'users', 'home', 'recommendations', 'docs', 'tagstation']);
+const BUILT: ReadonlySet<DestinationKey> = new Set<DestinationKey>(['account', 'settings', 'web', 'mymusic', 'queue', 'cytube', 'forum', 'search', 'comms', 'users', 'home', 'recommendations', 'docs', 'tagstation', 'files']);
 
 const fromModules: Destination[] = MODULES.filter((def) => def.href !== null && def.key !== 'modules').map((def) => {
   const key = def.key as Exclude<ModuleKey, 'modules'>;

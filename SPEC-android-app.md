@@ -135,7 +135,7 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 13 | MEDIA feed and search | ON THE PHONE (/m/media, step 4a) |
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING and KEPT IN BROWSER fold into the phone feed in the desktop's places (`foldFeed`, R1201-19); UP NEXT is the rooms' (step 6) |
 | 15 | DISCOVER | ON THE PHONE (step 10b2): `/m/discover`, the desktop's own map of words, its whole recipe in the address |
-| 16 | FILES catalogue | desktop page for now; step 10 |
+| 16 | FILES catalogue | ON THE PHONE (step 10c): `/m/files` (`?kind=`, `?cat=`, `?tag=`), the desktop's own catalogue, + UPLOAD and + NEW FILE included |
 | 17 | Books and READ | desktop page for now; step 10 |
 | 18 | RECOMMENDATIONS | ON THE PHONE (step 10a): `/m/recommendations`, the desktop's own page, its tabs and MAKE A RECOMMENDATION |
 | 19 | DOCS and lore | ON THE PHONE (step 10b): `/m/docs` (folders, `?folder=`), `/m/docs/<id>` and `/m/lore/<slug>` with the live editor, `/m/lore` |

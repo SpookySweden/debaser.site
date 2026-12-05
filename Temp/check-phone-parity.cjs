@@ -264,7 +264,7 @@ check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x', '/files', '/comms/', '/comms/x', '/lore/a/b', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x', '/files/', '/files/x', '/comms/', '/comms/x', '/lore/a/b', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {

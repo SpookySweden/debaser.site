@@ -130,7 +130,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 13 | MEDIA feed and search | 4 | card | `WebStream.tsx`, `WebMediaRow`, `WebFilterFold` |
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | part: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU itself not yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
 | 15 | DISCOVER | 10 | `/m/discover`: the desktop's own map of words, every recipe word in the address kept (step 10b2) | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
-| 16 | FILES catalogue | 10 | card | `MediaCatalogue.tsx`, `MediaUploadWindow` |
+| 16 | FILES catalogue | 10 | `/m/files` (`?kind=`, `?cat=`, `?tag=`): the desktop's own catalogue, + UPLOAD and + NEW FILE pop-ups (step 10c) | `MediaCatalogue.tsx`, `MediaUploadWindow` |
 | 17 | Books and READ | 10 | card | `BookPage.tsx`, `reader/ReaderPage.tsx` |
 | 18 | RECOMMENDATIONS | 10 | `/m/recommendations`: the desktop's own page, its tabs and MAKE A RECOMMENDATION pop-up (step 10a) | `RecommendationsPage.tsx`, `RecommendationComposer` |
 | 19 | DOCS and lore | 10 | `/m/docs` (`?folder=`), `/m/docs/<id>`, `/m/lore`, `/m/lore/<slug>`: the desktop's own browser, documents and live editor (step 10b) | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
@@ -452,8 +452,8 @@ router) and tests what it draws, including that every key carries its words for 
 - **PROJECTS** (10a, `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`): the desktop pages were
   inline server content, so each body moved into `app/components/projects/*Body.tsx`, which the desktop page (inside its
   window, with its own hidden heading) and the phone screen both draw. The desktop windows' HTML is byte for byte what it
-  was (the 10a proof). The shelves' chips link to `/lore` (on the phone since 10b) and `/files?kind=audio` (its desktop
-  page until 10c). An outbound link on LINKS is a word with its address only on hover (the list is empty today).
+  was (the 10a proof). The shelves' chips link to `/lore` (on the phone since 10b) and `/files?kind=audio` (on the
+  phone since 10c). An outbound link on LINKS is a word with its address only on hover (the list is empty today).
 - **DOCS and lore** (10b, `/m/docs`, `?folder=`, `/m/docs/<id>`, `/m/lore`, `/m/lore/<slug>`): the desktop's own
   `DocsBrowser`, `DocView` and `LoreDirectory`, mounted as they are; a lore page draws what the desktop page draws in the
   same order (the strip, a CHARACTER's first panel and APPEARS IN from the COMIC lane's `ComicLoreLinks`, unchanged, and
@@ -467,6 +467,10 @@ router) and tests what it draws, including that every key carries its words for 
   on its screen. COPY LINK copies the address shown (`/m/discover?...`), which a computer opening it gets as the phone
   screen; the desktop address of the same recipe is the one without `/m`. A window's word on `/discover` stays desktop.
   The about fold's credit links (WIKIDATA, TVMAZE, WIKIPEDIA) are a thumb's height (`phone.css`, `.phone-discover`).
+- **FILES** (10c, `/m/files`, `?kind=`, `?cat=`, `?tag=`): the desktop's own `MediaCatalogue`, mounted as it is. It
+  writes its links from the page it is on (`usePathname`), so a section, a category or a tag stays on `/m/files`;
+  + UPLOAD and an audio shelf's + NEW FILE and + NEW FOLDER open the shared pop-ups. `/files/<id>` (a file itself) is
+  never forwarded. MY MUSIC's FILES AUDIO tab (step 5) stays as it is, the same files as a list to play.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -688,5 +692,12 @@ whenever the art registry should list them.
   `router.push` to `/discover?...`, answered by the proxy); no sideways scroll at 390 and 360; keys 44 px (the credit
   links were 20 px before their phone.css rule); no page errors. Red with forward, proxy and BUILT as at d2aa2592 and
   the DISCOVER screen moved aside: 11/12 (9b fails, as it should). No desktop component changed (`TagStation` as it is).
+- FILES (step 10c, 2026-12-05): `scripts/drive-phone-reading.cjs` 13/13 with `drive-phone-people` 7/7 on a mock dev
+  server: `/files` with `?kind=`, `?cat=` and `?tag=` forwards from a phone only (`/files?music=1` and `/files/<id>`
+  not); on `/m/files` a section tile stays on `/m/files` with no page load; + UPLOAD's pop-up wholly on the screen at
+  390 and 360; no sideways scroll; keys 44 px (the SORT picker was 42, the category tiles and the TAGS pills 24, before
+  their phone.css rules); no page errors. Red with forward, proxy and BUILT as at 90c60301 and the FILES screen moved
+  aside: 12/13 (9c fails, as it should); HOME's FILES tile check red with BUILT as at 90c60301. No desktop component
+  changed (`MediaCatalogue` as it is).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

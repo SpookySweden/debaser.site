@@ -191,8 +191,11 @@ test('HOME: tiles for the places, and a plain link out to the desktop site', () 
     assert.ok(found, `no ${label} tile`);
     return found;
   };
-  assert.equal(tile('FILES')[1], '/files');
-  assert.match(tile('FILES')[0], />DESKTOP</);
+  // YOUR DESK stays a desktop window until step 11; FILES is built since step 10c.
+  assert.equal(tile('YOUR DESK')[1], '/forum?desk=1');
+  assert.match(tile('YOUR DESK')[0], />DESKTOP</);
+  assert.equal(tile('FILES')[1], '/m/files');
+  assert.doesNotMatch(tile('FILES')[0], />DESKTOP</);
   // Step 9a: USERS is built, so its tile opens the phone screen.
   assert.equal(tile('USERS')[1], '/m/users');
   assert.doesNotMatch(tile('USERS')[0], />DESKTOP</);
