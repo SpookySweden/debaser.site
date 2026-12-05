@@ -1,0 +1,106 @@
+[
+  {
+    "id": "cloudflare",
+    "lane": "FREEPOOL",
+    "title": "Cloudflare key (free ChatGPT-style and DeepSeek helpers)",
+    "unblocks": "Lets the helper robots ask OpenAI's open model and a DeepSeek model for free second opinions, which saves Claude's weekly usage.",
+    "youllSee": "A green Done in a black window, and Cloudflare saying it accepted the key.",
+    "run": "RUN-ME-cloudflare-token.cmd",
+    "done": "cloudflare-done.txt"
+  },
+  {
+    "id": "pings-key",
+    "lane": "ANDROID",
+    "title": "Phone pings key",
+    "unblocks": "Lets the site send pings to your phone (comments, messages) once the pings feature is in.",
+    "youllSee": "A green Done; the first ping arrives on your phone later.",
+    "run": "RUN-ME-pings-key.cmd",
+    "done": "pings-key-done.txt"
+  },
+  {
+    "id": "mozilla-key",
+    "lane": "BROWSER",
+    "title": "Mozilla key (Firefox add-on)",
+    "unblocks": "Lets the Firefox copy of the SEEING MACHINE add-on be signed and sent to Mozilla's store.",
+    "youllSee": "Your browser opens Mozilla's key page; you paste two things; a green Done.",
+    "run": "RUN-ME-mozilla-key.cmd",
+    "done": "mozilla-key-done.txt"
+  },
+  {
+    "id": "edge-upload",
+    "lane": "BROWSER",
+    "title": "Edge store upload (SEEING MACHINE add-on)",
+    "unblocks": "Puts the add-on in Microsoft's Edge store (hidden: only people with the link find it).",
+    "youllSee": "Partner Center and the zip's folder open with four steps. When Microsoft has published it (up to 7 working days), paste the 32 letters at the end of its store address below.",
+    "run": "RUN-ME-edge-upload.cmd",
+    "ask": { "label": "Store id (32 letters)", "file": "edge-store-id.txt", "pattern": "^[a-z]{32}$" }
+  },
+  {
+    "id": "android-sign",
+    "lane": "ANDROID APP",
+    "title": "Sign the Android app",
+    "unblocks": "The signed DEBASER app lands in your phone's Downloads, ready to install.",
+    "youllSee": "A window asks for the app key's password (you type it); then it says where the app is.",
+    "run": "RUN-ME-android-sign.cmd",
+    "done": "android-sign-result.txt"
+  },
+  {
+    "id": "fan-kick",
+    "lane": "TOOLING",
+    "title": "Fan kick tasks (two admin tasks and the Afterburner step)",
+    "unblocks": "Makes SERVER's and the PC's fans react to heat by themselves. Only after TOOLING's test passes and the coordinator says so.",
+    "youllSee": "Windows asks \"Yes\" twice; the steps for the Afterburner profile are in plain words in the window.",
+    "run": "RUN-ME-fan-kick.cmd"
+  },
+  {
+    "id": "ntfy",
+    "lane": "TOOLING",
+    "title": "ntfy on your phone (alerts, for example a hot fan)",
+    "unblocks": "Alerts from SERVER arrive on your phone.",
+    "youllSee": "Install the free ntfy app, press +, and subscribe to the topic written in the file this button opens (type it exactly). Then press the tick.",
+    "open": "ntfy-topic.txt"
+  },
+  {
+    "id": "phone-bits",
+    "lane": "PHONE",
+    "title": "Phone helper bits (hotspot REMOTE try, phone worker kit, \"pause phone\" question)",
+    "unblocks": "The phone as a helper machine, and the REMOTE tool over a phone hotspot.",
+    "youllSee": "The folder opens with the Termux paste file and notes. Do what they say, then press the tick.",
+    "folder": "phone-worker"
+  },
+  {
+    "id": "drawings",
+    "lane": "LUKE",
+    "kind": "info",
+    "title": "Not one click: your drawings",
+    "unblocks": "Every placeholder on the site: tv and globe icons (40 x 40), lens, thumb-up and thumb-down icons (32 x 32), and 20 dock slots (under assets/).",
+    "youllSee": "Nothing to press here: drop the files in when you have drawn them."
+  },
+  {
+    "id": "ideas",
+    "lane": "COORDINATOR",
+    "kind": "info",
+    "title": "Not one click: the big ideas, and THE DOCK's step 7 choices",
+    "unblocks": "The coordinator boxes these to you in batches of up to four, best first.",
+    "youllSee": "A question box in the chat; answer when it suits you."
+  },
+  {
+    "id": "remote-eye-key",
+    "lane": "BROWSER",
+    "kind": "optional",
+    "title": "Optional: a new key for the headless REMOTE tool",
+    "unblocks": "Swaps the key REMOTE has used since 2026-12-02 for a fresh one. Nothing breaks if you never do it.",
+    "youllSee": "A green Done and a question about rebuilding the site now.",
+    "run": "RUN-ME-remote-eye-key.cmd",
+    "done": "remote-eye-key-done.txt"
+  },
+  {
+    "id": "self-update-fix",
+    "lane": "HOSTING",
+    "kind": "optional",
+    "title": "Optional: stop the host's repeated build requests",
+    "unblocks": "The site's rebuild no longer asks for the same build over and over.",
+    "youllSee": "Only when its fix has a RUN-ME; until then this stays grey.",
+    "run": "RUN-ME-self-update-fix.cmd"
+  }
+]
