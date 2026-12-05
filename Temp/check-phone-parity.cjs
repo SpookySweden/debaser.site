@@ -274,6 +274,19 @@ check('READ, a book, COMIC, a chapter and a chapter at a page (step 10d) go to /
   assert.deepEqual([...PHONE_QUERY['/read/:ref']], ['at', 'h']);
   for (const rule of ['/comic', '/comic/:chapter', '/comic/:chapter/:page']) assert.deepEqual([...PHONE_QUERY[rule]], ['panel'], rule);
 });
+check("a book's page (step 10d2) goes to /m/media/book/<ref> on a phone with ?at= and ?show=; MEDIA's other words, other shapes and deeper addresses stay", () => {
+  assert.equal(ask('/media/book/books:OL85892W-pg345'), '/m/media/book/books:OL85892W-pg345', 'the ref exactly as written');
+  assert.equal(ask('/media/book/edition:OL7247530M', { search: '?show=readable' }), '/m/media/book/edition:OL7247530M?show=readable');
+  assert.equal(ask('/media/book/books:OL1W', { search: '?at=p12' }), '/m/media/book/books:OL1W?at=p12');
+  assert.equal(ask('/media/book/audiobooks%3A271'), '/m/media/book/audiobooks%3A271', 'an encoded ref carried encoded');
+  for (const [pathname, extra] of [['/media/book/books:OL1W', { search: '?music=1' }], ['/media/book/books:OL1W', { search: '?q=moon' }], ['/media/book/books:OL1W', { mobile: false }], ['/media/book/books:OL1W', { search: '?layout=desktop' }], ['/media/book/books:OL1W', { choice: 'desktop' }]]) {
+    assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
+  }
+  for (const pathname of ['/media/book', '/media/book/', '/media/book/a/b', '/media/book/..', '/media/book/:ref', '/media/x', '/media/x/y']) {
+    assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
+  }
+  assert.deepEqual([...PHONE_QUERY['/media/book/:ref']], ['at', 'show']);
+});
 check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   needs('desktopOnce', desktopOnce);
   assert.equal(desktopOnce('/account'), '/account?layout=desktop');
@@ -284,7 +297,7 @@ check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x', '/files/', '/files/x', '/comms/', '/comms/x', '/lore/a/b', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x/y', '/media/x', '/files/', '/files/x', '/comms/', '/comms/x', '/lore/a/b', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {

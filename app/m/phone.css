@@ -163,6 +163,14 @@
   min-height: var(--spacing-tap);
 }
 
+/* BOOK (step 10d2): the page's word links (BACK TO MEDIA, a reader's THEIR THREAD: underlined text on the desktop) are a
+   thumb's height. */
+.phone-book a.underline {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-tap);
+}
+
 /* COMIC (step 10d): a panel's WHO links (a line of small text on the desktop) are a thumb's height. */
 .phone-comic a[href^='/lore/'] {
   display: inline-flex;

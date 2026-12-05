@@ -131,7 +131,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | part: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU itself not yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
 | 15 | DISCOVER | 10 | `/m/discover`: the desktop's own map of words, every recipe word in the address kept (step 10b2) | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
 | 16 | FILES catalogue | 10 | `/m/files` (`?kind=`, `?cat=`, `?tag=`): the desktop's own catalogue, + UPLOAD and + NEW FILE pop-ups (step 10c) | `MediaCatalogue.tsx`, `MediaUploadWindow` |
-| 17 | Books and READ | 10 | `/m/read` (`?file=`, `?for=`), `/m/read/<ref>` (`?at=`, `?h=`): the desktop's own reader, your shelf and your own files (step 10d); a book's page stays desktop for now | `BookPage.tsx`, `reader/ReaderPage.tsx` |
+| 17 | Books and READ | 10 | `/m/read` (`?file=`, `?for=`), `/m/read/<ref>` (`?at=`, `?h=`): the desktop's own reader, your shelf and your own files (step 10d); `/m/media/book/<ref>` (`?show=`, `?at=`): the desktop's own book page (step 10d2) | `BookPage.tsx`, `reader/ReaderPage.tsx` |
 | 18 | RECOMMENDATIONS | 10 | `/m/recommendations`: the desktop's own page, its tabs and MAKE A RECOMMENDATION pop-up (step 10a) | `RecommendationsPage.tsx`, `RecommendationComposer` |
 | 19 | DOCS and lore | 10 | `/m/docs` (`?folder=`), `/m/docs/<id>`, `/m/lore`, `/m/lore/<slug>`: the desktop's own browser, documents and live editor (step 10b) | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
 | 20 | Projects, concepts, notes, links | 10 | `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`: the desktop pages' own bodies (step 10a) | `app/components/projects/*Body.tsx` |
@@ -478,7 +478,12 @@ router) and tests what it draws, including that every key carries its words for 
   `ReaderPage`, mounted as it is, filling the room between the title line and the foot (`.phone-read`). A bare work's own
   `router.replace` to `/read/<copy>` is answered by the proxy with `/m/read/<copy>`; your own file opens from this
   browser (IndexedDB), nothing uploaded. The reader's [ ◀ BACK ] with nothing behind it and the shelf's BOOK PAGE go to
-  the desktop book page (`/media/book/<ref>`), which has no phone screen yet (10d2).
+  the book's page on the phone (below).
+- **BOOK** (10d2, `/m/media/book/<ref>` with `?show=` and `?at=`): the desktop's own `BookPage`, mounted as it is
+  under MEDIA (the book, every legal way to get it, READ YOUR OWN COPY, its editions and its readers). READ YOUR OWN COPY
+  opens `/m/read?for=<work>`, BACK TO MEDIA `/m/media`, a reader's THEIR THREAD `/m/thread/<id>`; an old highlight link
+  (`?at=`) is sent on by BookPage's own `router.replace` to `/read/<ref>`, which the proxy answers with `/m/read/<ref>`.
+  Its word links are a thumb's height (`.phone-book`). Any other word on it, and anything deeper, stays desktop.
 - **COMIC** (10d, `/m/comic` with `?panel=`, `/m/comic/<c>`, `/m/comic/<c>/<p>`): the desktop's own `ComicHome` and
   `ComicChapter`, mounted as they are; a board thread's `?panel=` finds its page and lands on `/m/comic/<c>/<p>`. The
   panel's WHO links open `/m/lore/<slug>`. The zoom is the desktop's, lifted over the foot (`.phone-comic`). The studio
@@ -726,5 +731,12 @@ whenever the art registry should list them.
   THIS DEVICE 39, before their phone.css rules); no page errors. Red with forward, proxy and BUILT as at e025d48c and
   the two screens moved aside: 14/16 (9d and 9e fail, as they should); the READ and COMIC places check red with BUILT
   as at e025d48c. No desktop or MEDIA component changed (`ReaderPage`, `ComicHome`, `ComicChapter` as they are).
+- BOOK (step 10d2, 2026-12-05): `scripts/drive-phone-reading.cjs` 17/17 with `drive-phone-people` 7/7 on a mock dev
+  server: `/media/book/<ref>` with `?show=` and `?at=` forwards from a phone only (a window's word and a deeper address
+  not); the book page draws (the book info route stood in); READ YOUR OWN COPY opens `/m/read?for=books:OL1W`, BACK TO
+  MEDIA `/m/media`, an old highlight link `/m/read/<ref>`, each with no page load; the reader's [ ◀ BACK ] and the
+  shelf's BOOK PAGE now land on `/m/media/book/<ref>` (9d); no sideways scroll; keys 44 px (BACK TO MEDIA was 17 before
+  its phone.css rule); no page errors. Red with forward and proxy as at 4885d3bb and the BOOK screen moved aside: 15/17
+  (9d and 9f fail, as they should). No desktop or MEDIA component changed (`BookPage` as it is).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

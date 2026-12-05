@@ -25,11 +25,13 @@ export const READ_PATTERN = '/read/:ref';
 export const COMIC_CHAPTER_PATTERN = '/comic/:chapter';
 /** A chapter opened at a page (step 10d): `/comic/<chapter>/<page>`, both numbers. */
 export const COMIC_PAGE_PATTERN = '/comic/:chapter/:page';
+/** A book's page (step 10d2): `/media/book/<ref>`, where the reader's back key and its shelf's BOOK PAGE go. */
+export const BOOK_PATTERN = '/media/book/:ref';
 /**
  * Every forwarded address with varying parts: each `:<name>` is one part exactly, the rest written as it is, nothing
  * deeper. A part named in PART_SHAPES must have that shape.
  */
-export const PHONE_PATTERNS: readonly string[] = [PROFILE_PATTERN, DOC_PATTERN, LORE_PATTERN, READ_PATTERN, COMIC_CHAPTER_PATTERN, COMIC_PAGE_PATTERN];
+export const PHONE_PATTERNS: readonly string[] = [PROFILE_PATTERN, DOC_PATTERN, LORE_PATTERN, READ_PATTERN, COMIC_CHAPTER_PATTERN, COMIC_PAGE_PATTERN, BOOK_PATTERN];
 
 /** Parts that take only one shape: the comic's chapter and page are whole numbers, as its desktop pages read them. */
 const PART_SHAPES: Readonly<Record<string, RegExp>> = {
@@ -85,6 +87,8 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   '/comic': `${PHONE_ROOT}/comic`,
   [COMIC_CHAPTER_PATTERN]: `${PHONE_ROOT}/comic/:chapter`,
   [COMIC_PAGE_PATTERN]: `${PHONE_ROOT}/comic/:chapter/:page`,
+  // A book's page (step 10d2): the desktop's own BookPage, under MEDIA as on the desktop.
+  [BOOK_PATTERN]: `${PHONE_ROOT}/media/book/:ref`,
 };
 
 /**
@@ -137,6 +141,8 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/comic': new Set(['panel']),
   [COMIC_CHAPTER_PATTERN]: new Set(['panel']),
   [COMIC_PAGE_PATTERN]: new Set(['panel']),
+  // A book's page (step 10d2): `at` (an old highlight link, sent on to the reader) and `show` (BookEditions' filter).
+  [BOOK_PATTERN]: new Set(['at', 'show']),
 };
 
 /**

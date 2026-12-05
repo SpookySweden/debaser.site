@@ -31,5 +31,5 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Keeps the proxy off every other request. The rule itself forwards only these exact addresses, so if a pattern here
   // also reaches deeper ones (`/account/...`), they pass through untouched.
-  matcher: ['/', '/account', '/media', '/stream', '/forum', '/comms', '/users', '/profile/:userId', '/recommendations', '/projects', '/projects/debaser', '/concepts', '/notes', '/links', '/docs', '/docs/:id', '/lore', '/lore/:slug', '/discover', '/files', '/read', '/read/:ref', '/comic', '/comic/:chapter', '/comic/:chapter/:page'],
+  matcher: ['/', '/account', '/media', '/stream', '/forum', '/comms', '/users', '/profile/:userId', '/recommendations', '/projects', '/projects/debaser', '/concepts', '/notes', '/links', '/docs', '/docs/:id', '/lore', '/lore/:slug', '/discover', '/files', '/read', '/read/:ref', '/comic', '/comic/:chapter', '/comic/:chapter/:page', '/media/book/:ref'],
 };

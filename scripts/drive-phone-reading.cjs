@@ -33,10 +33,13 @@
  *  9d. READ (10d): a phone asking for /read, /read/<ref> and /comic, /comic/<c>, /comic/<c>/<p> (their words kept) goes to
  *      /m; a computer, a window's word, /comic/studio and /comic/x do not. Your own file (kept in this browser's IndexedDB)
  *      opens at /m/read?file= with nothing uploaded; the reader fills the room above the foot; at= and h= are kept; BACK
- *      (nothing behind it) and the shelf's BOOK PAGE reach the desktop book page; a bare work's own router.replace lands
+ *      (nothing behind it) and the shelf's BOOK PAGE reach the book's page on the phone (10d2); a bare work's own router.replace lands
  *      on /m/read/<copy> with no page load.
  *  9e. COMIC (10d): /m/comic lists the chapters; /m/comic?panel=<id> lands on /m/comic/1/2 with the panel kept; its WHO
  *      link opens /m/lore/<slug>; no sideways scroll.
+ *  9f. BOOK (10d2): a phone asking for /media/book/<ref> (`?show=`, `?at=` kept) goes to /m/media/book/<ref>; a computer and
+ *      a window's word do not. The book page draws (the book info stood in); READ YOUR OWN COPY opens /m/read?for=<work>,
+ *      BACK TO MEDIA opens /m/media, an old highlight link (`?at=`) lands on /m/read/<ref>, each with no page load.
  *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
  *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
@@ -108,8 +111,15 @@ function comicStore() {
     characters: [],
   };
 }
-/** The desktop book page drew (its own heading), not a "not found". */
-const bookPageShows = (page) => page.locator('h1', { hasText: 'DEBASER.SITE // BOOK' }).first().waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
+/** The phone's book page drew (its screen title and the book's own section), not a "not found". */
+const bookPageShows = (page) =>
+  page.locator('main.phone-screen h1.phone-title', { hasText: 'BOOK' }).first().waitFor({ timeout: 60000 })
+    .then(() => page.locator('main.phone-screen #book-itself').first().waitFor({ timeout: 30000 }))
+    .then(() => true, () => false);
+/** Step 10d2's addresses: a copy, an edition with BookEditions' filter, an old highlight link. */
+const BOOK_PAGES = [`/media/book/${RESOLVED_COPY}`, '/media/book/edition:OL7247530M?show=readable', `/media/book/${BARE_WORK}?at=p12`];
+/** The book info route's answer for a ref (a stand-in: no outside fetch). */
+const bookItem = (ref) => ({ id: ref, platform: 'books', externalId: ref.slice('books:'.length), kind: 'text', url: 'https://openlibrary.org/works/OL1W', canonicalUrl: 'https://openlibrary.org/works/OL1W', title: 'DRIVE BOOK', creator: 'DRIVE AUTHOR', publishedAt: '2020-01-01T00:00:00.000Z', fetchedAt: new Date().toISOString() });
 
 const results = [];
 const ok = (name, pass, detail = '') => {
@@ -609,6 +619,10 @@ async function phoneSteps(browser) {
     if (ref === BARE_WORK) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ redirect: `/read/${RESOLVED_COPY}` }) });
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'NOT FOUND (DRIVE STAND-IN)' }) });
   });
+  await phone.route('**/api/web/book/info?**', (route) => {
+    const ref = new URL(route.request().url()).searchParams.get('ref') ?? '';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: bookItem(ref) }) });
+  });
   const read = { own: false, height: false, uploaded: null, shelf: false, words: false, back: false, bare: false };
   let readDetail = '';
   try {
@@ -654,7 +668,7 @@ async function phoneSteps(browser) {
     const fitsOwn = await narrowBoth(page);
     short.readOwn = await shortKeys(page, 'main.phone-screen');
     await page.screenshot({ path: join(SHOTS, 'read-own-390.png') });
-    // The shelf (YOUR FILES): its BOOK PAGE link reaches the desktop book page (no phone screen for it yet), never a dead end.
+    // The shelf (YOUR FILES): its BOOK PAGE link reaches the book's page on the phone (10d2), never a dead end.
     await page.goto(`${BASE}/m/read`, { waitUntil: 'domcontentloaded' });
     const bookPage = page.locator('.phone-read a[aria-label^="BOOK PAGE"]').first();
     await bookPage.waitFor({ timeout: 60000 });
@@ -662,7 +676,7 @@ async function phoneSteps(browser) {
     short.readShelf = await shortKeys(page, 'main.phone-screen');
     const fitsShelf = await narrowBoth(page);
     await bookPage.click();
-    read.shelf = (await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/media/book/${BARE_WORK}`, { timeout: 60000 }).then(() => true, () => false)) && (await bookPageShows(page));
+    read.shelf = (await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/m/media/book/${BARE_WORK}`, { timeout: 60000 }).then(() => true, () => false)) && (await bookPageShows(page));
     // A book with a spot and a highlight keeps both words; [ ◀ BACK ] from a tab with nothing behind it reaches the book page.
     // Opened the way a link to a new tab opens it (window.open), so nothing is behind it (history.length 1).
     const [fresh] = await Promise.all([phone.waitForEvent('page'), page.evaluate((url) => { window.open(url, '_blank', 'noopener'); }, `${BASE}/m/read/${RESOLVED_COPY}?at=spot1&h=h1`)]);
@@ -677,7 +691,7 @@ async function phoneSteps(browser) {
     read.words = decodeURIComponent(there.pathname) === `/m/read/${RESOLVED_COPY}` && there.searchParams.get('at') === 'spot1' && there.searchParams.get('h') === 'h1';
     const fitsBook = await narrowBoth(fresh);
     await backKey.click();
-    read.back = read.alone === 1 && (await fresh.waitForURL((url) => decodeURIComponent(url.pathname) === `/media/book/${RESOLVED_COPY}`, { timeout: 60000 }).then(() => true, () => false)) && (await bookPageShows(fresh));
+    read.back = read.alone === 1 && (await fresh.waitForURL((url) => decodeURIComponent(url.pathname) === `/m/media/book/${RESOLVED_COPY}`, { timeout: 60000 }).then(() => true, () => false)) && (await bookPageShows(fresh));
     await fresh.close();
     // A bare work: the reader's own router.replace to /read/<copy> lands on /m/read/<copy>, with no page load.
     await page.goto(`${BASE}/m/read/${BARE_WORK}`, { waitUntil: 'domcontentloaded' });
@@ -690,7 +704,7 @@ async function phoneSteps(browser) {
   }
   const readPass = read.own && read.height && Array.isArray(read.uploaded) && read.uploaded.length === 0 && read.shelf && read.words && read.back && read.bare;
   if (!readPass) console.log(`      read: ${JSON.stringify(read)} ${readDetail}`);
-  ok('9d a phone asking for /read and /comic (their words kept) goes to /m (a computer, a window\'s word, /comic/studio and /comic/x do not); your own file opens from this browser with nothing uploaded; the reader fills the room above the foot; at= and h= kept; BACK and the shelf\'s BOOK PAGE reach the desktop book page; a bare work lands on /m/read/<copy> with no page load', readForwarded && readPass, JSON.stringify(readAsked));
+  ok('9d a phone asking for /read and /comic (their words kept) goes to /m (a computer, a window\'s word, /comic/studio and /comic/x do not); your own file opens from this browser with nothing uploaded; the reader fills the room above the foot; at= and h= kept; BACK and the shelf\'s BOOK PAGE reach the book\'s page on the phone; a bare work lands on /m/read/<copy> with no page load', readForwarded && readPass, JSON.stringify(readAsked));
 
   // COMIC: a panel tagged with a lore page (the mock store, seeded as the studio would leave it).
   let comic = false;
@@ -720,6 +734,48 @@ async function phoneSteps(browser) {
   }
   if (!comic) console.log(`      comic: ${comicDetail}`);
   ok('9e /m/comic lists the chapters; /m/comic?panel=<id> lands on /m/comic/<c>/<p> with the panel kept; its WHO link opens /m/lore/<slug>; no sideways scroll', comic, comicDetail);
+
+  /* 9f. BOOK (10d2): a book's page under /m/media, and its own links and moves staying on the phone. */
+  const bookAsked = {};
+  for (const address of BOOK_PAGES) {
+    bookAsked[address] = await forwardOf(address, PHONE_UA);
+    bookAsked[`computer ${address}`] = await forwardOf(address, DESKTOP_UA);
+  }
+  bookAsked.windowWord = await forwardOf(`/media/book/${RESOLVED_COPY}?music=1`, PHONE_UA);
+  bookAsked.deeper = await forwardOf(`/media/book/${RESOLVED_COPY}/x`, PHONE_UA);
+  const bookForwarded = BOOK_PAGES.every((address) => bookAsked[address] !== null && decodeURIComponent(bookAsked[address]) === `/m${address}` && bookAsked[`computer ${address}`] === null) && bookAsked.windowWord === null && bookAsked.deeper === null;
+  const book = { shows: false, fits: false, own: false, media: false, highlight: false };
+  let bookDetail = '';
+  try {
+    await page.goto(`${BASE}/m/media/book/${RESOLVED_COPY}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    book.shows = (await bookPageShows(page)) && (await page.getByText('DRIVE BOOK').first().waitFor({ timeout: 30000 }).then(() => true, () => false));
+    const ownCopy = page.locator('.phone-book a', { hasText: 'READ YOUR OWN COPY' }).first();
+    await ownCopy.waitFor({ timeout: 30000 });
+    await hydrated(page, '.phone-book a');
+    book.fits = await narrowBoth(page);
+    short.book = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'book-390.png') });
+    await mark(page);
+    await ownCopy.click();
+    book.own = (await page.waitForURL((url) => url.pathname === '/m/read' && url.searchParams.get('for') === BARE_WORK, { timeout: 30000 }).then(() => true, () => false)) && (await marked(page));
+    await page.goto(`${BASE}/m/media/book/${RESOLVED_COPY}`, { waitUntil: 'domcontentloaded' });
+    const toMedia = page.locator('.phone-book a', { hasText: 'BACK TO MEDIA' }).first();
+    await toMedia.waitFor({ timeout: 30000 });
+    await hydrated(page, '.phone-book a');
+    await mark(page);
+    await toMedia.click();
+    book.media = (await waitPath(page, '/m/media')) && (await marked(page));
+    // An old highlight link: BookPage's own router.replace to /read/<ref> lands on /m/read/<ref>.
+    await page.goto(`${BASE}/m/media/book/${RESOLVED_COPY}?at=p12`, { waitUntil: 'domcontentloaded' });
+    await mark(page);
+    book.highlight = (await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/m/read/${RESOLVED_COPY}`, { timeout: 60000 }).then(() => true, () => false)) && (await marked(page));
+    bookDetail = `${JSON.stringify(book)} at ${page.url()}`;
+  } catch (error) {
+    bookDetail = `${JSON.stringify(book)} ${error.message.split('\n')[0]} at ${page.url()}`;
+  }
+  const bookPass = Object.values(book).every(Boolean);
+  if (!bookPass) console.log(`      book: ${bookDetail}`);
+  ok('9f a phone asking for /media/book/<ref> (?show=, ?at= kept) goes to /m/media/book/<ref> (a computer, a window\'s word and a deeper address do not); the book page draws; READ YOUR OWN COPY opens /m/read?for=<work>, BACK TO MEDIA /m/media, an old highlight link /m/read/<ref>, each with no page load; no sideways scroll', bookForwarded && bookPass, JSON.stringify(bookAsked));
 
   const windowsHere = await desktopWindow(page);
   const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);

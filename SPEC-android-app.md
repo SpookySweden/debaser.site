@@ -136,7 +136,7 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | PART: YOUR YOUTUBE done in step 4b (a chip on MEDIA, `?home=youtube`, LOG IN / LINK / IMPORT / REFRESH / UNLINK, twelve a screen and MORE); FROM YOUR BROWSING and KEPT IN BROWSER fold into the phone feed in the desktop's places (`foldFeed`, R1201-19); UP NEXT is the rooms' (step 6) |
 | 15 | DISCOVER | ON THE PHONE (step 10b2): `/m/discover`, the desktop's own map of words, its whole recipe in the address |
 | 16 | FILES catalogue | ON THE PHONE (step 10c): `/m/files` (`?kind=`, `?cat=`, `?tag=`), the desktop's own catalogue, + UPLOAD and + NEW FILE included |
-| 17 | Books and READ | ON THE PHONE (step 10d): `/m/read` (your shelf and your own files) and `/m/read/<ref>`, the desktop's own reader; a book's page stays desktop for now |
+| 17 | Books and READ | ON THE PHONE (step 10d): `/m/read` (your shelf and your own files) and `/m/read/<ref>`, the desktop's own reader; `/m/media/book/<ref>` (step 10d2), the desktop's own book page |
 | 18 | RECOMMENDATIONS | ON THE PHONE (step 10a): `/m/recommendations`, the desktop's own page, its tabs and MAKE A RECOMMENDATION |
 | 19 | DOCS and lore | ON THE PHONE (step 10b): `/m/docs` (folders, `?folder=`), `/m/docs/<id>` and `/m/lore/<slug>` with the live editor, `/m/lore` |
 | 20 | Projects, concepts, notes, links | ON THE PHONE (step 10a): `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links` |
