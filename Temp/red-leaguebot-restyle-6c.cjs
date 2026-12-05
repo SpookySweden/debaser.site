@@ -12,14 +12,16 @@ const { execSync, spawnSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
 const ref = process.argv[2] || 'HEAD';
 const copy = path.join(__dirname, 'red6c');
-const tarball = path.join(__dirname, 'red6c.tar');
 const out = path.join(__dirname, 'leaguebot-restyle-6c-out');
 fs.rmSync(copy, { recursive: true, force: true });
 fs.rmSync(out, { recursive: true, force: true });
-fs.mkdirSync(copy, { recursive: true });
-execSync(`git archive --format=tar -o "${tarball}" ${ref} app`, { cwd: root, stdio: 'inherit' });
-execSync(`tar -xf "${tarball}" -C "${copy}"`, { cwd: root, stdio: 'inherit' });
-fs.rmSync(tarball, { force: true });
+// The working app (everything they import), then the three components as the commit has them. No tar: Git Bash's tar
+// reads "C:" in a path as a remote host.
+fs.cpSync(path.join(root, 'app'), path.join(copy, 'app'), { recursive: true });
+for (const f of ['LeagueLive.tsx', 'LeagueChampion.tsx', 'LeagueItemCard.tsx']) {
+  const old = execSync(`git show ${ref}:app/components/${f}`, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
+  fs.writeFileSync(path.join(copy, 'app/components', f), old);
+}
 
 const live = path.join(copy, 'app/components/LeagueLive.tsx');
 const before = fs.readFileSync(live, 'utf8');
@@ -37,6 +39,7 @@ const tsc = spawnSync(
   { cwd: root, stdio: 'inherit', shell: true },
 );
 if (tsc.status !== 0) {
+  fs.rmSync(copy, { recursive: true, force: true });
   console.error(`tsc failed on the old look (${tsc.status})`);
   process.exit(2);
 }
