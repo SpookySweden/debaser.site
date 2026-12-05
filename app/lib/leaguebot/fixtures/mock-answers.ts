@@ -14,6 +14,7 @@ import type { ChampionGamesAnswer, Lane, LpPoint, MatchSummary, PlayerAnswer, Pr
 import type { CcNote, NoteLine, PairAdvice } from '../advice-notes';
 import type { TopPlayersAnswer } from '../top-players-answer';
 import type { TimeGame } from '../timescale';
+import { decideFirstFifteen, firstFifteen, type FirstFifteen } from '../first-fifteen';
 import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
 import lpUgg from './lp-ugg.json';
@@ -251,4 +252,37 @@ export async function mockAdvice(mine: string, theirs: string, side: PairAdvice[
           { mark: '>', text: 'A third sample line: one thing to try in this matchup.' },
         ];
   return { side, lines, cc, model: 'claude-opus-5-5', patch: '16.22.1', deep: side === 'against' };
+}
+
+/**
+ * HOW THEY PLAY THE FIRST 15 on the mock site (SPEC-leaguebot-20.md, feature 15): the recorded whole game four times over,
+ * each time read as a different player of its red team playing the enemy's champion (so the deaths and kills differ),
+ * the trips back a little later each game. The same rules as the route (`decideFirstFifteen`): an enemy of the mock game
+ * only, which has started. An enemy whose name ends `7` has no recent games on it.
+ */
+const FIRST_FIFTEEN_AS = [6, 8, 7, 4];
+
+export async function mockFirstFifteen(id: RiotId, index: number): Promise<FirstFifteen> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const answer = await decideFirstFifteen({
+    game: mockGame(id),
+    asker: id,
+    index,
+    fresh: false,
+    allow: () => true,
+    ceiling: { take: () => true },
+    whyCeiling: '',
+    read: async (enemy) => {
+      if (enemy.name.endsWith('7')) return firstFifteen([]);
+      const base = matchReviewWhole as MatchReview;
+      return firstFifteen(
+        FIRST_FIFTEEN_AS.map((at, i) => {
+          const me = { ...base.players[at], name: enemy.name, tag: enemy.tag, championId: enemy.championId };
+          return { ...base, id: String(9_000_000_000 + i), me, players: base.players.map((p, j) => (j === at ? me : p)), buys: base.buys.map((b) => (b.atSec > 90 ? { ...b, atSec: b.atSec + i * 25 } : b)) };
+        }),
+      );
+    },
+  });
+  if (answer.status !== 200 || 'error' in answer.body) throw new Error('error' in answer.body ? answer.body.error : 'Something went wrong.');
+  return answer.body;
 }

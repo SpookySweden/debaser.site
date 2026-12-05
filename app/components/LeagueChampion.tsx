@@ -13,7 +13,9 @@ import type { AdviceLine } from '../lib/leaguebot/advice';
 import { LANE_WORDS } from '../lib/leaguebot/advice';
 import { modelWords, type CcNote, type PairAdvice } from '../lib/leaguebot/advice-notes';
 import { loadChampionKit, perRank, type ChampionKit, type KitAbility } from '../lib/leaguebot/champion-kit';
-import { lookUpAdvice, lookUpChampionGames, lookUpMatchup, LookupError } from '../lib/leaguebot/client';
+import { keptFirstFifteen, lookUpAdvice, lookUpChampionGames, lookUpFirstFifteen, lookUpMatchup, LookupError } from '../lib/leaguebot/client';
+import { FIRST_FIFTEEN_GAMES, firstFifteenLines, type FirstFifteen } from '../lib/leaguebot/first-fifteen';
+import type { RiotId } from '../lib/leaguebot/riot-id';
 import { laneOpponentOf } from '../lib/leaguebot/live-advice';
 import type { LiveGame, LivePlayer, MatchupGuide } from '../lib/leaguebot/live-types';
 import { FAULT } from '../lib/leaguebot/look';
@@ -106,12 +108,74 @@ function ShareRow({ label, shares, games, lookup }: { label: string; shares: Sha
   );
 }
 
+/**
+ * HOW THEY PLAY THE FIRST 15 (SPEC-leaguebot-20.md, feature 15): nothing is asked until the key is pressed, and the key
+ * is there only once the game has started. What comes back is kept in this browser's memory only (`lookUpFirstFifteen`).
+ */
+function FirstFifteenBody({ asker, region, game, picked, champ }: { asker: RiotId; region: RegionId; game: LiveGame; picked: LivePlayer; champ: string }) {
+  const [answer, setAnswer] = useState<FirstFifteen | null>(() => keptFirstFifteen(region, picked));
+  const [reading, setReading] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!(game.lengthSec > 0)) return <Waiting what="ONCE THE GAME HAS STARTED: LEAGUEBOT READS NOBODY DURING THE LOADING SCREEN." />;
+  if (answer) {
+    if (answer.games === 0) return <Waiting what={`NO RECENT GAMES ON ${champ.toUpperCase()} FOUND FOR THIS PLAYER.`} />;
+    return (
+      <ul data-first15 className="px-2 py-1">
+        {firstFifteenLines(answer).map((line) => (
+          <li key={line.key} data-first15-line={line.key} className="rule-pixel py-1 text-label text-ink tabular-nums">
+            {line.text}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const press = () => {
+    setReading(true);
+    setFailed(null);
+    // By who they are, not by object: LIVE reads the game again each minute, so `picked` may come from an earlier read.
+    const index = game.players.findIndex((p) => p.name === picked.name && p.tag === picked.tag && p.championId === picked.championId);
+    lookUpFirstFifteen(asker, region, index, picked).then(
+      (next) => setAnswer(next),
+      (failure: unknown) => {
+        setFailed(failure instanceof LookupError ? failure.message : "Their games didn't load.");
+        setReading(false);
+      },
+    );
+  };
+  return (
+    <>
+      {failed ? <Fault text={failed} /> : null}
+      {reading ? (
+        <p data-first15-reading className="px-2 py-1 text-label text-ink">
+          READING THEIR LAST {FIRST_FIFTEEN_GAMES} GAMES ON {champ.toUpperCase()}...
+        </p>
+      ) : (
+        <div className="px-2 py-1">
+          <button
+            type="button"
+            className={PLATE}
+            onClick={press}
+            data-first15-press
+            {...explain(
+              `Reads this player's last ${FIRST_FIFTEEN_GAMES} games on ${champ}: when they first go back, their gold and CS at 10:00, and where their kills and deaths before 15:00 happen.`,
+              'Shown to you alone and kept only in this browser. Nothing is read until you press.',
+            )}
+          >
+            [ READ THEIR FIRST 15 ]
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function LeagueChampion({
   picked,
   me,
   game,
   region,
   data,
+  asker,
   onGo,
 }: {
   picked: LivePlayer;
@@ -119,6 +183,8 @@ export default function LeagueChampion({
   game: LiveGame;
   region: RegionId;
   data: StaticData | null;
+  /** The player LIVE looked up: HOW THEY PLAY THE FIRST 15 asks the server about this player's game. */
+  asker?: RiotId;
   /** Opens a chunk on another tab: your own champions' numbers live on STATS. */
   onGo?: (tab: 'stats', chunk: string) => void;
 }) {
@@ -377,6 +443,12 @@ export default function LeagueChampion({
               </div>
             ) : null}
           </Part>
+
+          {side === 'against' && asker ? (
+            <Part title="HOW THEY PLAY THE FIRST 15" id="lb-champ-first15" note={`from their last ${FIRST_FIFTEEN_GAMES} games on ${champ}, read only when you press, shown to you alone`}>
+              <FirstFifteenBody asker={asker} region={region} game={game} picked={picked} champ={champ} />
+            </Part>
+          ) : null}
         </div>
       </div>
 

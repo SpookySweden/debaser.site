@@ -679,6 +679,30 @@ async function drive() {
     );
     if (SHOTS) await page.locator('section[aria-labelledby="lb-champ-runes"]').screenshot({ path: join(SHOTS, 'live-runes-1366.png') });
 
+    console.log('4a3. LIVE: HOW THEY PLAY THE FIRST 15 (feature 15), by keyboard');
+    // The looked-up player is the red jungler (Lee Sin): the blue team are the enemies; Cassiopeia is an ally.
+    const first15 = 'section[aria-labelledby="lb-champ-first15"]';
+    check((await page.locator(first15).count()) === 0, 'an ally (Cassiopeia) has no HOW THEY PLAY THE FIRST 15');
+    await pickByKeys('Lee Sin');
+    check((await page.locator(first15).count()) === 0, 'nor does your own champion');
+    await pickByKeys('Ambessa');
+    const pressKey = page.locator(`${first15} [data-first15-press]`);
+    check((await pressKey.count()) === 1 && (await page.locator('[data-first15-line]').count()) === 0, 'an enemy (Ambessa): one key, and nothing read before it is pressed');
+    await pressKey.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-first15-line="kills"]').waitFor({ timeout: 30000 });
+    const first15Lines = (await page.locator('[data-first15-line]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    check(
+      first15Lines.join(' | ') ===
+        'FIRST BACK: USUALLY AT 3:48 (SEEN IN 4 OF 4 GAMES) | AT 10:00: 3,338 GOLD AND 93 CS (THE MIDDLE OF 4 GAMES) | DEATHS BEFORE 15:00: 6 IN 4 GAMES, MOST OFTEN BOTTOM LANE, THEIR OWN SIDE (2) | KILLS BEFORE 15:00: 6 IN 4 GAMES, MOST OFTEN BOTTOM LANE, THEIR OWN SIDE (3)',
+      `Enter reads their first 15: ${first15Lines.join(' | ')}`,
+    );
+    if (SHOTS) await page.locator(first15).screenshot({ path: join(SHOTS, 'live-first15-1366.png') });
+    await pickByKeys('Cassiopeia');
+    await pickByKeys('Ambessa');
+    await page.locator('[data-first15-line="back"]').waitFor({ timeout: 5000 }).catch(() => {});
+    check((await page.locator('[data-first15-line]').count()) === 4 && (await page.locator('[data-first15-press]').count()) === 0, 'picked again: the lines come back at once from this browser, nothing asked again');
+
     console.log('4b. BUILD (push 2), by keyboard');
     await page.evaluate(() => {
       localStorage.removeItem('debaser.leaguebot.build.draft.v1');

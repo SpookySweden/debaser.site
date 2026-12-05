@@ -532,7 +532,7 @@ export default function LeagueLive({
       <Area tab="live" id="players" title="THE PLAYERS">
         <Team title="YOUR TEAM" id="lb-allies" players={allies} me={me} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
         <Team title="ENEMY TEAM" id="lb-enemies" players={enemies} me={null} data={data} picked={pickedPlayer ? pickOf(pickedPlayer) : null} onPick={(p) => setPicked(pickOf(p))} />
-        {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} onGo={onGo} /> : null}
+        {pickedPlayer ? <LeagueChampion key={pickOf(pickedPlayer)} picked={pickedPlayer} me={me} game={game} region={region} data={data} asker={id} onGo={onGo} /> : null}
       </Area>
 
       {me ? (

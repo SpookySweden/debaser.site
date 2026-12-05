@@ -118,7 +118,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
 | 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
-| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16 built, on STATS (COMPARE WITH ANOTHER PLAYER) · 15 planned |
+| 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16 built, on STATS (COMPARE WITH ANOTHER PLAYER) · 15 built, on LIVE (2026-12-05) |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
 ### Push 1 · THE WHOLE GAME (REVIEW)
@@ -309,6 +309,26 @@ history the window already holds: nobody is asked, nothing is kept. 16's panel a
 where it sits), `check-leaguebot-render` (the notebook's place on STATS), `check-leaguebot-20-self*` and `-pair*`
 (the panels), and step 4d of `scripts/drive-leaguebot-20.cjs` for the keys.
 
+**As built, 15 (2026-12-05): HOW THEY PLAY THE FIRST 15 is a part of LIVE's champion panel, for an enemy only** (not
+for you or an ally), after THEIR BUILD. Until the game has started it says so and offers nothing; then one key,
+`[ READ THEIR FIRST 15 ]`, and nothing is read before it is pressed. Four lines come back: FIRST BACK (the usual
+minute of their first trip back before 15:00, TIME's own rule, and in how many games one was seen), AT 10:00 (the
+middle of their gold and CS), and DEATHS and KILLS BEFORE 15:00 (how many in how many games, and the place named most
+often, in words from their own side: "bottom lane, their own side", "the other team's top-side jungle"; one place
+each says EACH IN A DIFFERENT PLACE). From their last 4 games on that champion, each opened whole from U.GG (the kills
+carry their places), one at a time with a gap. The route, `/api/leaguebot/first-fifteen?region&name&tag&player`,
+takes the player LIVE looked up and the enemy's place among the ten: the enemy is read from the live game itself
+(LIVE's kept answer, read again the same way when it has lapsed), so no name sent by a browser is ever read, nobody
+during the loading screen and never an ally. The answer is numbers and places, no names, kept six hours in the
+server's memory and in the asking page's memory (picked again, it is there at once; nothing is written to storage).
+Decision and summary: `app/lib/leaguebot/first-fifteen.ts` (pure); reading: `sources/first-fifteen.ts`; panel:
+`FirstFifteenBody` in `LeagueChampion.tsx`; mock: `mockFirstFifteen` (the recorded whole game read as four players).
+**Proof:** `npm run checks -- --only check-leaguebot-20-first15` (places in words, the recorded game's numbers, the
+place named most often, games without places, no games, and the decision: no game, the loading screen, an ally, a
+stranger asking, the visitor's limit, the ceiling, a kept answer, a failure; red first with the loading-screen rule
+taken out), and step 4a3 of `scripts/drive-leaguebot-20.cjs` (keyboard: no part for you or an ally, one key for an
+enemy, Enter reads the four lines, picked again they come back with nothing asked).
+
 **As built, 16 (2026-12-01): COMPARE WITH ANOTHER PLAYER is a section of STATS, just before the notebook, closed to
 begin with.** Inside: a box for the other player's Riot ID, one `[ COMPARE ]` key and one line that says where things
 stand (`app/components/LeagueDuo.tsx`). Nothing is asked before the press. On the press (or Enter in the box) what
@@ -378,7 +398,7 @@ the name in its lines and here):
 | Feature | What it asks | Its ceiling |
 |---|---|---|
 | 14 YOU HAVE MET BEFORE | nothing new: it reads the visitor's own game list, already in the tab | none needed |
-| 15 HOW THEY PLAY THE FIRST 15 | a few of one enemy's games, on a press, only while LIVE shows a game that has started | a per-hour count across the whole site, made with `createCeiling` as `TOP_PLAYER_CHAMPIONS_PER_HOUR` is (`app/lib/leaguebot/sources/top-players.ts`), in the feature's own source file; inside `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`) |
+| 15 HOW THEY PLAY THE FIRST 15 | a few of one enemy's games, on a press, only while LIVE shows a game that has started | a per-hour count across the whole site, made with `createCeiling` as `TOP_PLAYER_CHAMPIONS_PER_HOUR` is (`app/lib/leaguebot/sources/top-players.ts`), in the feature's own source file; inside `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`). As built: `FIRST_FIFTEEN_PLAYERS_PER_HOUR` = 30 fresh enemies an hour (`app/lib/leaguebot/sources/first-fifteen.ts`, about five requests to U.GG each) |
 | 16 TWO PLAYERS SIDE BY SIDE | one more profile, on a press, the same ask the search box makes | `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`), the visitor's 60 a minute (20 until R1201-28) |
 | 17 HABITS | nothing new (as built): the visitor's own games already opened in REVIEW, read back from this browser | none needed |
 

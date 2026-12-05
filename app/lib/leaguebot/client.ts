@@ -13,6 +13,7 @@ import type { LiveAnswer, MatchupGuide } from './live-types';
 import type { MatchReview } from './review-types';
 import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough } from './review-store';
 import type { PairAdvice } from './advice-notes';
+import type { FirstFifteen } from './first-fifteen';
 import type { TopPlayersAnswer } from './top-players-answer';
 import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
 
@@ -161,6 +162,34 @@ export async function lookUpTopPlayers(id: RiotId | null, region: RegionId, cham
     return mockTopPlayers(id ?? { name: '', tag: '' }, championId, lane);
   }
   return getAnswer<TopPlayersAnswer>('/api/leaguebot/top-players', { region, champion: String(championId), lane, patch });
+}
+
+/** Feature 15's answers this page has had, by enemy and champion: kept in this browser's memory only, so a second pick asks nobody. */
+const firstFifteenSeen = new Map<string, FirstFifteen>();
+const firstFifteenKey = (region: RegionId, enemy: { name: string; tag: string; championId: number }) => `${region}:${enemy.name.toLowerCase()}#${enemy.tag.toLowerCase()}:${enemy.championId}`;
+
+/** What this page already read about this enemy, or null (asks nobody). */
+export const keptFirstFifteen = (region: RegionId, enemy: { name: string; tag: string; championId: number }): FirstFifteen | null => firstFifteenSeen.get(firstFifteenKey(region, enemy)) ?? null;
+
+/**
+ * LIVE's HOW THEY PLAY THE FIRST 15, only on a press: `id` is the player LIVE looked up, `index` the enemy's place among
+ * the game's ten. The server reads the enemy from the live game itself, so `enemy` only names what is kept here.
+ */
+export async function lookUpFirstFifteen(id: RiotId, region: RegionId, index: number, enemy: { name: string; tag: string; championId: number }): Promise<FirstFifteen> {
+  const seen = firstFifteenKey(region, enemy);
+  const kept = firstFifteenSeen.get(seen);
+  if (kept) return kept;
+  let answer: FirstFifteen;
+  if (LEAGUEBOT_DATA_SOURCE === 'mock') {
+    const { mockFirstFifteen } = await import('./fixtures/mock-answers');
+    answer = await mockFirstFifteen(id, index).catch((failure: unknown) => {
+      throw new LookupError(failure instanceof Error ? failure.message : 'Something went wrong. Try again in a minute.');
+    });
+  } else {
+    answer = await getAnswer<FirstFifteen>('/api/leaguebot/first-fifteen', { region, name: id.name, tag: id.tag, player: String(index) });
+  }
+  firstFifteenSeen.set(seen, answer);
+  return answer;
 }
 
 /** The Claude-written notes for your champion and the picked one, by Data Dragon's aliases. */
