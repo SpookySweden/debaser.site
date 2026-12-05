@@ -1,0 +1,22 @@
+{
+  "id": "platform-muted-embeds",
+  "name": "The platforms' own embeds with their mute and autoplay parameters (muted hover previews)",
+  "kind": "service",
+  "url": "https://developers.google.com/youtube/player_parameters",
+  "what": "Each platform's own embed asked to play muted with no controls: YouTube mute=1&autoplay=1&controls=0, PeerTube muted=1&autoplay=1&controls=0&warningTitle=0, Vimeo muted=1&autoplay=1&background=1, Twitch muted=true. A hover preview with no player library.",
+  "licence": "platform terms (already embedded)",
+  "maintenance": "official, documented by each platform",
+  "stackFit": "plain iframes the site already makes; no dependency",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/web/hover-preview.ts",
+    "app/components/HoverPreview.tsx"
+  ],
+  "areas": [
+    "media"
+  ],
+  "notes": "R1205-10 stage 1 (MEDIA window, live a3eed334, 2026-12-05): app/lib/web/hover-preview.ts builds each address; Temp/check-hover-preview.cjs pins them (red proven: a broken mute caught); scripts/drive-media-window.cjs reads the frame's address on YouTube and PeerTube. Rejected beside it: lite-youtube-embed (nothing it adds), Video.js/Plyr/react-player (a dependency to undo), YouTube's an_webp moving thumbnails (unofficial).",
+  "checked": "2026-12-05",
+  "lukeOk": "2026-12-05, SPEC-media-window.md question 1 (a hover may load the video's own site, privacy page one line): \"All, no switch\"",
+  "licenceClass": "ask"
+}

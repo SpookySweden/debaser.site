@@ -185,6 +185,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   back. It cross-fades in after the page loads (3b, the first-paint version, is still to come). Known edge: on a profile,
   PREFERENCES' background list shows the worn one as selected, and pressing any ends the wearing.
   Next: 3b (first paint), 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+- MEDIA WINDOW (R1205-10, `SPEC-media-window.md`, six stages). Stage 1 is live (2026-12-05, a3eed334): the dock's MEDIA
+  key opens a 760x620 MEDIA window in place of the small one: one search box (its searches write no address), OPEN IN OS,
+  a grid of big 16:9 pictures 2/3/4 across by width, UP NEXT and DOWNLOAD on the picture at 60% on a paper plate, one menu
+  key (DETAILS is the page's pop-up). A 0.6 s rest grows the whole card in two steps to 8% and plays one muted preview in
+  the platform's own player (none under reduced motion; no preview under save-data or touch); a press plays it (a video in
+  your room's window); more cards load by themselves, LOAD MORE kept; once the pointer is over the grid, late answers wait
+  behind MORE RESULTS so nothing shown moves. Luke kept 8% and 60% on a plate (decisions.md). Proof: drive-media-window
+  60/0 on mock (red 2/20 on the old window; step 12 red 9 of 10 moved, then 0), verify:clean, `npm run read` of the dock
+  words. Not checked: a real account's DOWNLOAD and UP NEXT live. PLAYING NOW and playlists stay on the MEDIA page until
+  stages 2 (watching) and 4 (yours); stage 2 is planned, waiting on Luke's answer on where a video plays.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
@@ -594,7 +604,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   posts and unread replies to you; wider: NEW POST and a post read beside the list; big: boards, sorts, search). OPEN IN OS
   opens the board onto the post it was reading; `?forum=1` opens it; filled, it stops above the music bar. Proof: drive-dock
   `--forum-only` 16/0 x3 in a clean copy (local mock). Not checked: a real account's unread replies.
-  Step 5 is live (2026-12-04, 8ccb3e03): the dock's MEDIA key opens a MEDIA window that shows more as it grows (small: what
+  Step 5 is live (2026-12-04, 8ccb3e03; its window replaced 2026-12-05 by R1205-10's MEDIA WINDOW, above): the dock's MEDIA key opens a MEDIA window that shows more as it grows (small: what
   is playing, your playlists, a search line; wider: the newest finds with pictures; big: the stream searched in the window,
   the live rooms, MORE). OPEN IN OS goes to /media with its search; `?mediawin=1` opens it; filled, it stops above the music
   bar. The MEDIA page no longer keeps `?mediawin=1` as the address plain /media takes back (WebStream, pageAddress). Proof:
