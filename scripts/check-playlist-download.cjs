@@ -217,7 +217,7 @@ async function main() {
     resolveCalls.push([platform, externalId]);
     return { title: 'GD', creator: 'GD', files: [0, 1, 2, 3].map((i) => ({ title: `t${i}`, seconds: 1, url: i === 3 ? 'https://ia800.us.archive.org/1/items/gd1977/begonias.mp3' : 'https://ia800.us.archive.org/1/items/gd1977/other.mp3' })) };
   };
-  const deps = (dir, extra = {}) => ({ tools: { ytdlp: 'yt-dlp.exe', ffmpeg: 'ffmpeg.exe', tmp: dir }, env: ENV, fetch: fakeFetch, lookup: async () => ['93.184.216.34'], resolve: fakeResolve, ytdlp: fakeYtdlp, ...extra });
+  const deps = (dir, extra = {}) => ({ tools: { ytdlp: 'yt-dlp.exe', ffmpeg: 'ffmpeg.exe', tmp: dir }, env: ENV, fetch: fakeFetch, lookup: async () => ['1.1.1.1'], resolve: fakeResolve, ytdlp: fakeYtdlp, ...extra });
   const jobAsk = {
     name: 'Late Night',
     total: 6,
