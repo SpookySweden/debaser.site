@@ -292,6 +292,7 @@ const fetchTicket = (ticket, cookie = '') =>
   counted.gates.get(c2)({ ok: false, words: 'no' });
   await pause(20);
   same(readCount().running, 0, 'running: a failed job ends too, 0');
+  same(readdirSync(join(countDir, 'running')), ['4242.json'], 'running: written beside and renamed over, no half-written file left');
   const quiet = readCount().updatedAt;
   await pause(120);
   same(readCount().updatedAt, quiet, 'running: nothing rewritten while nothing runs');

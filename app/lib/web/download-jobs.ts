@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TOOL_PLATFORMS, type DownloadChoice, type ToolPlatform } from './download-plan';
 import { ACCOUNT_BUSY, SERVER_BUSY } from './download-tickets';
@@ -130,7 +130,10 @@ export function makeJobDesk(options: JobDeskOptions) {
     for (const job of jobs.values()) if (job.state === 'working' && job.finishedAt === null) running += 1;
     try {
       mkdirSync(dirname(/* turbopackIgnore: true */ file), { recursive: true });
-      writeFileSync(/* turbopackIgnore: true */ file, JSON.stringify({ running, updatedAt: new Date().toISOString(), pid: process.pid }));
+      // Written beside it, then renamed over it: the rebuild never reads half a file (it reads only `<pid>.json`).
+      const beside = `${file}.writing`;
+      writeFileSync(/* turbopackIgnore: true */ beside, JSON.stringify({ running, updatedAt: new Date().toISOString(), pid: process.pid }));
+      renameSync(/* turbopackIgnore: true */ beside, file);
     } catch (failure) {
       log(`running count not written: ${String((failure as Error)?.message ?? failure)}`);
     }
