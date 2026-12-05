@@ -1,0 +1,15 @@
+{
+  "id": "transformers-js",
+  "name": "@huggingface/transformers (transformers.js)",
+  "kind": "library",
+  "url": "https://github.com/huggingface/transformers.js",
+  "what": "Runs small ML models (sentence embeddings) in Node on the CPU, no network once the model is on disk.",
+  "licence": "Apache-2.0",
+  "status": "candidate",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1205-08 scout: optional later push (embeddings for plain-word questions) only if the keyword matcher misses too often; native onnxruntime, so measure build size first.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

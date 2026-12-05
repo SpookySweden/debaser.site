@@ -1,0 +1,15 @@
+{
+  "id": "lol-wiki-patch-pages",
+  "name": "League of Legends Wiki patch pages (V26.23)",
+  "kind": "service",
+  "url": "https://wiki.leagueoflegends.com/en-us/V26.23",
+  "what": "Patch pages with champions, items, ARAM and Arena changes as old => new pairs; MediaWiki API.",
+  "licence": "CC-BY-SA-3.0",
+  "status": "candidate",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1205-08 scout: share-alike text; fallback only if Riot's page cannot be read, attributed; goes to Luke as a question before use.",
+  "checked": "2026-12-05",
+  "licenceClass": "ask"
+}

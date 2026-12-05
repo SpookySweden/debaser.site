@@ -1,0 +1,15 @@
+{
+  "id": "riot-patch-notes",
+  "name": "Riot official patch notes pages",
+  "kind": "service",
+  "url": "https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-23-notes/",
+  "what": "Each patch's official changes; the page carries __NEXT_DATA__ holding patch-change-block HTML with old => new lines per champion, ability and item.",
+  "licence": "unclear",
+  "status": "candidate",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1205-08 scout: URL pattern league-of-legends-patch-<major>-<minor>-notes (the shorter patch-26-23-notes is 404). Riot's text: show change lines and link, summaries in our own words.",
+  "checked": "2026-12-05",
+  "licenceClass": "ask"
+}

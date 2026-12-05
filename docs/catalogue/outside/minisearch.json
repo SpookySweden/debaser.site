@@ -1,0 +1,15 @@
+{
+  "id": "minisearch",
+  "name": "minisearch",
+  "kind": "library",
+  "url": "https://github.com/lucaong/minisearch",
+  "what": "Tiny full-text search for Node and the browser: fuzzy, prefix, field boosts, no dependencies.",
+  "licence": "MIT",
+  "status": "candidate",
+  "areas": [
+    "leaguebot"
+  ],
+  "notes": "R1205-08 scout: the local matcher for plain-word build questions (7.2.0, 6.3M a week, last publish 2025-09-16).",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}
