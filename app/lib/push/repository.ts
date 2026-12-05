@@ -61,6 +61,9 @@ const supabase: PushRepository = {
     if (error !== null) throw new Error('THIS PHONE COULD NOT BE TAKEN OFF.');
   },
   async has(endpoint) {
+    // Without a signed-in session (a token refresh that failed) the row rules answer an empty list, which is not a no.
+    const { data: signedIn } = await client().auth.getSession();
+    if (signedIn.session === null) throw new Error('THIS PHONE COULD NOT BE LOOKED UP.');
     const { data, error } = await client().from('push_subscriptions').select('id').eq('endpoint', endpoint).limit(1);
     // Not asked is not "no": the switch drops this browser's subscription only on a definite no (client.ts).
     if (error !== null) throw new Error('THIS PHONE COULD NOT BE LOOKED UP.');
