@@ -312,7 +312,15 @@ export default function LeagueStats({
                           <td className="px-2 py-1 text-right tabular-nums">{row.show(now)}</td>
                           <td className="px-2 py-1 text-right tabular-nums">{row.show(then)}</td>
                           <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums" data-lately-change>
-                            {same ? 'SAME' : `${signed(now - then, row.places ?? 1)}${row.unit ?? ''} ${better ? '▲ BETTER' : '▼ WORSE'}`}
+                            {same ? (
+                              'SAME'
+                            ) : (
+                              <>
+                                {`${signed(now - then, row.places ?? 1)}${row.unit ?? ''} `}
+                                <span aria-hidden="true">{better ? '▲' : '▼'}</span>
+                                {better ? ' BETTER' : ' WORSE'}
+                              </>
+                            )}
                           </td>
                         </tr>
                       );

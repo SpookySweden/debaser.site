@@ -72,6 +72,7 @@ const valueLines = [...big.matchAll(/<dd class="flex[^"]*">([\s\S]*?)<\/dd>/g)].
 check(valueLines.length === 4 && valueLines.every((v) => /data-time-change/.test(v)), `TIME big numbers: each change in its value's own line (${valueLines.length})`);
 const changes = [...big.matchAll(/data-time-change="true">([\s\S]*?)<\/span><\/span><\/dd>/g)].map((m) => text(m[1]).trim());
 check(changes.length === 4 && /^\+3,800 ▲ SINCE 10$/.test(changes[1]) && changes.every((c) => /SINCE 10$/.test(c)) && !/[▲▼]/.test(changes[3]), `TIME big numbers: the change has its arrow and SINCE, K / D none (${changes.join(' | ')})`);
+check(/data-time-change="true">[^<]*<span aria-hidden="true">(\u00a0|&nbsp;)[▲▼]<\/span>/.test(big), 'TIME big numbers: the arrow is for the eye only, kept to its number');
 const statsChunk = renderToStaticMarkup(el(Time.StatsChunk, { moment: moment(20, 7400), open: true, onFlip: () => {}, data, champion: 1, minute: 20, games: 5, pages: [], runes: { page: null, on: false, steps: {} }, onRunes: () => {} }));
 const timeCells = panelCells(statsChunk);
 check(timeCells.length >= 8 && timeCells.every((c) => c.cls.includes(INK[c.family])), `TIME STATS: ${timeCells.length} numbers, each in its family's ink`);

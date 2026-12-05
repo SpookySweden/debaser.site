@@ -555,12 +555,12 @@ function VsTopPlayers({
 }
 
 /** The change's arrow, from its sign: up, down, or none for no change or a pair (K / D). */
-function arrow(change: string): string {
-  if (change.includes('/')) return '';
-  // A no-break space: the arrow never leaves its number.
-  if (change.startsWith('+')) return '\u00a0▲';
-  if (change.startsWith('-') || change.startsWith('−')) return '\u00a0▼';
-  return '';
+function arrow(change: string) {
+  if (change.includes('/')) return null;
+  // A no-break space: the arrow never leaves its number. For the eye only: the sign already says it to a screen reader.
+  if (change.startsWith('+')) return <span aria-hidden="true">{'\u00a0▲'}</span>;
+  if (change.startsWith('-') || change.startsWith('−')) return <span aria-hidden="true">{'\u00a0▼'}</span>;
+  return null;
 }
 
 // Exported for the restyle check (Temp/check-leaguebot-restyle-6b.cjs); used only here.
@@ -578,11 +578,12 @@ export function BigNumbers({ moment, pinned, usual }: { moment: Moment; pinned: 
           <dt className="text-label text-ink">
             <StatLabel label={cell.label} />
           </dt>
-          {/* The change keeps to the value's line (rule 6); in a narrow box only its SINCE drops below, never the number. */}
-          <dd className="flex items-baseline gap-x-2 text-ink">
+          {/* The change keeps to the value's line (rule 6): in a narrow box only its SINCE drops below, never the number; on a phone a
+              long K / D change takes the next line rather than run off the side. */}
+          <dd className="flex flex-wrap items-baseline gap-x-2 text-ink">
             <span className="shrink-0 whitespace-nowrap text-display tabular-nums">{cell.me}</span>
             {cell.change !== null ? (
-              <span className="min-w-0 text-label font-strong tabular-nums" data-time-change>
+              <span className="grow basis-0 text-label font-strong tabular-nums" data-time-change>
                 {cell.change}
                 {arrow(cell.change)} <span className="whitespace-nowrap">SINCE {pinned?.minute}</span>
               </span>

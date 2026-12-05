@@ -82,7 +82,8 @@ check(
 );
 check(statFigures.every((f) => /data-figure-change[^>]*>[^<]*(▲ BETTER|▼ WORSE|= SAME)/.test(f) || !/data-figure-change/.test(f)), 'STATS: the change is a sign and a word');
 const latelyHtml = stats.slice(stats.indexOf('data-chunk="stats:lately"'), stats.indexOf('data-chunk="', stats.indexOf('data-chunk="stats:lately"') + 1));
-const changes = [...latelyHtml.matchAll(/data-lately-change="true"[^>]*>([^<]*)</g)].map((m) => m[1]);
+const changes = [...latelyHtml.matchAll(/data-lately-change="true"[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+check(/data-lately-change="true"[^>]*>[^<]*<span aria-hidden="true">[▲▼]<\/span>/.test(latelyHtml), 'STATS LATELY: the arrow is for the eye only');
 check(changes.length >= 3 && changes.every((c) => /^([+−-]\d[\d.,]*%? (▲ BETTER|▼ WORSE)|SAME)$/.test(c)), `STATS LATELY: every CHANGE is signed with its arrow and word (${changes.join(' | ')})`);
 const champRows = stats.slice(stats.indexOf('data-chunk="stats:champions"'), stats.indexOf('data-chunk="stats:lanes"'));
 check(/data-champion-family="magic"[^>]*class="[^"]*border-queue-next-ink/.test(champRows) || /class="[^"]*border-queue-next-ink[^"]*"[^>]*data-champion-family="magic"/.test(champRows), 'STATS CHAMPIONS: Ahri wears the MAGIC edge');
