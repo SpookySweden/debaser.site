@@ -30,6 +30,8 @@ import TagStationMap from './TagStationMap';
 import { FindInMedia, ItemRow, STATION_KEY, STATION_KEY_ON, Thumb, TitleLine, WordChip, WordFacets } from './TagStationParts';
 import TagStationSearch from './TagStationSearch';
 import { noteHistory } from '../lib/recommender/history';
+import { desktopAddressFor } from '../lib/phone/destinations';
+import { isPhonePath } from '../lib/phone/paths';
 import ForYou from './ForYou';
 import SeeKey from './SeeKey';
 import { YouTubeTopicChips } from './ForYouYouTube';
@@ -370,7 +372,11 @@ export function Station({ index: mapIndex }: { index: StationIndex }) {
   const facetOf = useCallback((word: string) => index.tagByName.get(word)?.facet ?? null, [index]);
 
   const copyLink = () => {
-    void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true));
+    // On the phone (/m/discover) the link is the desktop address with the same words: a computer opens the desktop page,
+    // a phone is forwarded back to /m/discover (R1205-02). On the desktop it is the address as it is.
+    const { origin, pathname, search, href } = window.location;
+    const address = isPhonePath(pathname) ? `${origin}${desktopAddressFor(pathname, search)}` : href;
+    void navigator.clipboard?.writeText(address).then(() => setCopied(true));
   };
 
   return (

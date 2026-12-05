@@ -25,6 +25,8 @@
  *  9b. DISCOVER (10b2): a phone asking for /discover (its recipe's words kept) goes to /m/discover; a computer and a
  *      window's word do not. On /m/discover (the mock map, list view) a word in MOST USED WORDS opens it with no page
  *      load and the address stays under /m; [ MAP ] switches the view the same way; no sideways scroll at 390 and 360.
+ * 9b2. COPY LINK on /m/discover copies the desktop address (/discover with the same words), not the /m one (R1205-02);
+ *      on the desktop /discover (opened with ?layout=desktop) it still copies the page's own address.
  *  9c. FILES (10c): a phone asking for /files (`?kind=`, `?cat=`, `?tag=` kept) goes to /m/files; a computer, a window's
  *      word and a file's own address (/files/x) do not. On /m/files a section's [ ALL n ] opens it with no page load and the
  *      address stays under /m; as C, + UPLOAD opens its pop-up wholly on the screen at 390 and 360; no sideways scroll.
@@ -435,6 +437,9 @@ async function phoneSteps(browser) {
   discoverAsked.windowWord = await forwardOf('/discover?tag=space&music=1', PHONE_UA);
   const discoverForwarded = DISCOVER_PAGES.every((address) => discoverAsked[address] === `/m${address}` && discoverAsked[`computer ${address}`] === null) && discoverAsked.windowWord === null;
   let discover = false;
+  let copiedLink = null;
+  let copyDesktop = false;
+  let copiedOnDesktop = null;
   try {
     await page.goto(`${BASE}/m/discover?view=list`, { waitUntil: 'domcontentloaded' });
     // A word chip: its [ + ] key (Add <word> to the recipe) is beside it; an item's own key is not one.
@@ -455,10 +460,38 @@ async function phoneSteps(browser) {
     await page.screenshot({ path: join(SHOTS, 'discover-390.png') });
     discover = fits && picked && mapped && kept && fitsMap;
     if (!discover) console.log(`      discover: fits=${fits} picked=${picked} mapped=${mapped} kept=${kept} fitsMap=${fitsMap} word=${word} at ${page.url()}`);
+    // COPY LINK (R1205-02): what it hands the clipboard, caught by a stand-in writeText.
+    await page.evaluate(() => {
+      window.__copied = null;
+      navigator.clipboard.writeText = async (text) => { window.__copied = text; };
+    });
+    await page.locator('.phone-discover button', { hasText: 'COPY LINK' }).first().click();
+    await page.waitForFunction(() => window.__copied !== null, null, { timeout: 10000 }).catch(() => {});
+    copiedLink = await page.evaluate(() => window.__copied);
+    const here = new URL(page.url());
+    const link = copiedLink ? new URL(copiedLink) : null;
+    const fromPhone = link !== null && link.origin === here.origin && link.pathname === '/discover' && link.searchParams.toString() === here.searchParams.toString();
+    // The desktop page (opened for this visit with ?layout=desktop) still copies its own address exactly.
+    await page.goto(`${BASE}/discover?tag=space&view=list&layout=desktop`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    const copyKey = page.locator('button', { hasText: 'COPY LINK' }).first();
+    await copyKey.waitFor({ timeout: 60000 });
+    await hydrated(page, 'button');
+    await page.evaluate(() => {
+      window.__copied = null;
+      navigator.clipboard.writeText = async (text) => { window.__copied = text; window.__hrefAtCopy = window.location.href; };
+    });
+    await copyKey.click();
+    await page.waitForFunction(() => window.__copied !== null, null, { timeout: 10000 }).catch(() => {});
+    copiedOnDesktop = await page.evaluate(() => window.__copied);
+    // The address in the bar at the moment of the copy (the page may settle its words afterwards).
+    const hrefAtCopy = await page.evaluate(() => window.__hrefAtCopy ?? null);
+    copyDesktop = fromPhone && hrefAtCopy !== null && new URL(hrefAtCopy).pathname === '/discover' && copiedOnDesktop === hrefAtCopy;
+    if (!copyDesktop) console.log(`      copy link: fromPhone=${fromPhone} hrefAtCopy=${hrefAtCopy} now=${page.url()}`);
   } catch (error) {
     console.log(`      discover: ${error.message.split('\n')[0]} at ${page.url()}`);
   }
   ok('9b a phone asking for /discover (recipe words kept) goes to /m/discover (a computer and a window\'s word do not); a word picked and [ MAP ] each stay on /m/discover with no page load; no sideways scroll', discoverForwarded && discover, JSON.stringify(discoverAsked));
+  ok('9b2 on /m/discover, COPY LINK copies the desktop address (/discover, the same recipe words): a computer opens the desktop page, a phone is forwarded back; the desktop /discover still copies its own address', copyDesktop, `copied ${copiedLink}; on the desktop page ${copiedOnDesktop}`);
 
   /* 9c. FILES: the forward, a section opened with no page load and under /m, + UPLOAD's pop-up on the screen. */
   const filesAsked = {};

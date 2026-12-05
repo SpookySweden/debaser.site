@@ -464,8 +464,9 @@ router) and tests what it draws, including that every key carries its words for 
 - **DISCOVER** (10b2, `/m/discover` and its recipe's 18 words): the desktop's own `TagStation` behind its sign-in gate,
   mounted as it is. Its panels already stack when narrow; the map and the list are the desktop's. A word picked or a view
   switched writes `/discover?...`, which the proxy answers with `/m/discover?...` (the way in above), so the phone stays
-  on its screen. COPY LINK copies the address shown (`/m/discover?...`), which a computer opening it gets as the phone
-  screen; the desktop address of the same recipe is the one without `/m`. A window's word on `/discover` stays desktop.
+  on its screen. COPY LINK copies the desktop address of the same recipe (`/discover?...`, `desktopAddressFor`; R1205-02),
+  so a computer opening it gets the desktop page and a phone is forwarded back to `/m/discover?...`; on the desktop it
+  copies the address as it is. A window's word on `/discover` stays desktop.
   The about fold's credit links (WIKIDATA, TVMAZE, WIKIPEDIA) are a thumb's height (`phone.css`, `.phone-discover`).
 - **FILES** (10c, `/m/files`, `?kind=`, `?cat=`, `?tag=`): the desktop's own `MediaCatalogue`, mounted as it is. It
   writes its links from the page it is on (`usePathname`), so a section, a category or a tag stays on `/m/files`;
@@ -699,5 +700,9 @@ whenever the art registry should list them.
   their phone.css rules); no page errors. Red with forward, proxy and BUILT as at 90c60301 and the FILES screen moved
   aside: 12/13 (9c fails, as it should); HOME's FILES tile check red with BUILT as at 90c60301. No desktop component
   changed (`MediaCatalogue` as it is).
+- DISCOVER's COPY LINK (R1205-02, 2026-12-05): `scripts/drive-phone-reading.cjs` 14/14 with `drive-phone-people` 7/7 on
+  a mock dev server: on `/m/discover?tag=...` COPY LINK hands the clipboard `/discover?tag=...` (the same words); on
+  the desktop `/discover?tag=space&view=list&layout=desktop` it hands over that address exactly (the desktop unchanged).
+  Red with `TagStation.tsx` as at 1dbde58f: 13/14 (9b2 fails: it copied `/m/discover?tag=short+film`).
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).
