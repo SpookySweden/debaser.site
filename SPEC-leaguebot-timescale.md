@@ -17,10 +17,12 @@ rules, the art rule, Riot's notice at the foot.
 - **One player's game, minute by minute: yes.** U.GG's match data (already used by REVIEW) holds, for each finished game,
   the player's and their lane opponent's gold, CS and XP every minute, every item bought with its second, the skill order,
   and the player's kills and deaths with their seconds. One request per game.
-- **Champion-wide numbers at a minute: no source.** OP.GG's app server gives the champion's usual build *order* (starter,
-  core, 4th to 6th item, skill order) but no times. Lolalytics and League of Graphs fill theirs by script or refuse scripts.
-  Riot's own match timelines need a key. So "typical for the champion at minute N" can only come from games we average
-  ourselves (Q1).
+- **Champion-wide numbers at a minute: no source** (CORRECTED 2026-12-05: there is one. U.GG's `getMinuteByMinuteTierData`
+  gives a champion's usual gold, CS, XP, kills, deaths and wards at every minute by lane and rank, keyless; LEAGUEBOT 20's
+  feature 12 uses it, SPEC-leaguebot-20.md, "As built, 12". What follows was the scout's reading on 2026-11-30.) OP.GG's
+  app server gives the champion's usual build *order* (starter, core, 4th to 6th item, skill order) but no times.
+  Lolalytics and League of Graphs fill theirs by script or refuse scripts. Riot's own match timelines need a key. So
+  "typical for the champion at minute N" can only come from games we average ourselves (Q1).
 - **The stat panel: worked out.** No keyless source has the in-game stat panel minute by minute. It is worked out the
   way the game does it: the champion's base stats plus growth at the level (Riot's published formula, Data Dragon's
   numbers for the patch), plus the stats of the items owned. Runes, shards, passives, stacks and buffs are not in the data,

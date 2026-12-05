@@ -115,9 +115,9 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 |---|---|---|
 | 0 ICONS | Riot's icons on the stats | built (f1ffcae9) |
 | 1 THE WHOLE GAME (REVIEW) | 1 ALL TEN, MINUTE BY MINUTE · 2 YOUR DEATHS, ONE BY ONE · 3 WARDS · 4 FIGHTS & DAMAGE | built |
-| 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES waits for push 3) |
+| 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES came with 12, 2026-12-05) |
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
-| 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | planned |
+| 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | built (2026-12-05): TIME, REVIEW and BUILD's SPIKES; OP.GG's per-game damage split not yet (12b) |
 | 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16 built, on STATS (COMPARE WITH ANOTHER PLAYER) · 15 built, on LIVE (2026-12-05) |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
@@ -309,6 +309,40 @@ history the window already holds: nobody is asked, nothing is kept. 16's panel a
 where it sits), `check-leaguebot-render` (the notebook's place on STATS), `check-leaguebot-20-self*` and `-pair*`
 (the panels), and step 4d of `scripts/drive-leaguebot-20.cjs` for the keys.
 
+**As built, 12 (2026-12-05): THE CHAMPION'S USUAL is on TIME, REVIEW and BUILD's SPIKES.** The source, proved by real
+keyless asks on 2026-12-05: U.GG's `getMinuteByMinuteTierData` (champion, queue `ranked_solo_5x5`, lane in U.GG's words
+top/jungle/mid/adc/supp, rank iron to challenger or a `*_plus`) gives minutes 0 to 50 of gold, CS, XP, kills, deaths
+and wards (averages over the games still going, so a column can dip late), and `getChampionDamageBreakdown` (lane as a
+number) the champion's usual physical/magic/true damage; both come in one ask of about 3 KB
+(`app/lib/leaguebot/sources/champion-minutes.ts`). The route `/api/leaguebot/champion-minutes?champion&lane&rank`
+names nobody and holds to the coordinator's three conditions (2026-12-05), decided in `decideChampionMinutes`
+(`app/lib/leaguebot/champion-minutes.ts`, checked in `Temp/check-leaguebot-20-usual.cjs` F, each case red first): the
+patch is the server's own (Data Dragon's newest, read with its champion list by `readChampionBook` and kept six hours),
+never one the browser sends; the champion is checked against that list, the lane against the five and the rank against
+the eleven, and anything else is a 400 before any ask; a fresh ask counts against the visitor's look-ups a minute and a
+site-wide ceiling of `CHAMPION_MINUTES_ASKS_PER_HOUR` (300 an hour), and a kept answer against neither. The answer is kept
+in memory for the patch (`KEEP.match`), and `none` (not kept) when U.GG has no table (Ambessa, on the day). The rank is one choice for all three
+tabs (`COMPARE WITH`, a list; EMERALD AND ABOVE to begin with, kept in this browser under
+`debaser.leaguebot.usual-rank.v1`). The player's own rank was meant to be the start, but it lives in the window above
+the tabs (`LeagueBot.tsx`, which ANDROID's phone step waits on), so it is left for a later small step.
+- **TIME:** one line under the scale's headline says whose usual it is ("THE CHAMPION'S USUAL: LEE SIN, JUNGLE, EMERALD
+  AND ABOVE (U.GG, RANKED SOLO)", or that it is reading, or none), with the rank list beside it; each of the four big
+  numbers gains a line CHAMPION'S USUAL with the number at the scale's minute (the level from Riot's XP table). The lines
+  are always drawn (a dash until the numbers come), so nothing moves.
+- **REVIEW:** inside AGAINST YOUR LANE OPPONENT, under the gold chart: the same line and rank list, a small table VS USUAL
+  AT 10:00 / 15:00 / 20:00 with this game's gold, CS and XP minus the usual, and the champion's usual damage split. A game
+  whose lane isn't known says so instead.
+- **BUILD, SPIKES BY MINUTE:** a second key, THE USUAL GOLD FOR <CHAMPION>, beside the rank list: the build is laid
+  against that champion's usual gold in the lane the player plays it ("On the usual gold of Lee Sin players (jungle,
+  iron), ...").
+- **Mock site:** one recorded table (Lee Sin, jungle, Emerald and above; numbers only) answers every champion, lane and
+  rank, scaled a little by rank so the list visibly changes it; Ambessa answers none.
+- **Not built (12b):** OP.GG's damage split per game on REVIEW (matched to U.GG's game by start time). Its own board card
+  after 12, with a plan to the coordinator first (coordinator-1205, 2026-12-05).
+- **Proof:** `Temp/check-leaguebot-20-usual.cjs` (5 parts), red first on two broken behaviours (the bottom lane's word, the
+  null-table guard); drive steps 2 (REVIEW's part), 3c (TIME, rank by keyboard, the scale) and 4b (SPIKES' key, the rank
+  shared).
+
 **As built, 15 (2026-12-05): HOW THEY PLAY THE FIRST 15 is a part of LIVE's champion panel, for an enemy only** (not
 for you or an ally), after THEIR BUILD. Until the game has started it says so and offers nothing; then one key,
 `[ READ THEIR FIRST 15 ]`, and nothing is read before it is pressed. Four lines come back: FIRST BACK (the usual
@@ -399,6 +433,7 @@ the name in its lines and here):
 |---|---|---|
 | 14 YOU HAVE MET BEFORE | nothing new: it reads the visitor's own game list, already in the tab | none needed |
 | 15 HOW THEY PLAY THE FIRST 15 | a few of one enemy's games, on a press, only while LIVE shows a game that has started | a per-hour count across the whole site, made with `createCeiling` as `TOP_PLAYER_CHAMPIONS_PER_HOUR` is (`app/lib/leaguebot/sources/top-players.ts`), in the feature's own source file; inside `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`). As built: `FIRST_FIFTEEN_PLAYERS_PER_HOUR` = 30 fresh enemies an hour (`app/lib/leaguebot/sources/first-fifteen.ts`, about five requests to U.GG each) |
+| 12 THE CHAMPION'S USUAL | one champion-wide table (a champion, lane and rank: nobody named), read when TIME opens on a champion, when REVIEW's lane section opens, or on SPIKES' key | `LOOKUPS_PER_MINUTE` a visitor and `CHAMPION_MINUTES_ASKS_PER_HOUR` = 300 fresh asks an hour across the site (`app/lib/leaguebot/champion-minutes.ts`; kept answers count against neither): one small ask (about 3 KB), kept for the server's patch (a browser can't pick one), champion, lane and rank checked against fixed lists first; about 170 champions x 5 lanes x 11 ranks in all |
 | 16 TWO PLAYERS SIDE BY SIDE | one more profile, on a press, the same ask the search box makes | `LOOKUPS_PER_MINUTE` (`app/lib/leaguebot/cache.ts`), the visitor's 60 a minute (20 until R1201-28) |
 | 17 HABITS | nothing new (as built): the visitor's own games already opened in REVIEW, read back from this browser | none needed |
 

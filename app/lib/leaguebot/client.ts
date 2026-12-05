@@ -14,6 +14,7 @@ import type { MatchReview } from './review-types';
 import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough } from './review-store';
 import type { PairAdvice } from './advice-notes';
 import type { FirstFifteen } from './first-fifteen';
+import type { ChampionMinutesAnswer, RankId } from './champion-minutes';
 import type { TopPlayersAnswer } from './top-players-answer';
 import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
 
@@ -162,6 +163,33 @@ export async function lookUpTopPlayers(id: RiotId | null, region: RegionId, cham
     return mockTopPlayers(id ?? { name: '', tag: '' }, championId, lane);
   }
   return getAnswer<TopPlayersAnswer>('/api/leaguebot/top-players', { region, champion: String(championId), lane, patch });
+}
+
+/** Feature 12's answers this page has had: a second look at the same champion, lane and rank asks nobody. */
+const championMinutesSeen = new Map<string, Promise<ChampionMinutesAnswer>>();
+
+/**
+ * THE CHAMPION'S USUAL (feature 12): what players of a champion in a lane and rank usually have at each minute, and its
+ * damage split. Champion-wide, so nobody is named in the ask. Kept for the patch on the server and for the page here.
+ */
+export function lookUpChampionMinutes(championId: number, lane: Lane, rank: RankId, patch: string): Promise<ChampionMinutesAnswer> {
+  const key = `${patch}:${championId}:${lane}:${rank}`;
+  const kept = championMinutesSeen.get(key);
+  if (kept) return kept;
+  const asking =
+    LEAGUEBOT_DATA_SOURCE === 'mock'
+      ? import('./fixtures/mock-answers').then(({ mockChampionMinutes }) => mockChampionMinutes(championId, lane, rank))
+      : // The server picks the patch itself; `patch` only keys this page's memory.
+        getAnswer<ChampionMinutesAnswer>('/api/leaguebot/champion-minutes', { champion: String(championId), lane, rank });
+  championMinutesSeen.set(key, asking);
+  // A failed ask, or "none", is not kept: the next look asks again.
+  asking.then(
+    (answer) => {
+      if (answer.kind !== 'minutes') championMinutesSeen.delete(key);
+    },
+    () => championMinutesSeen.delete(key),
+  );
+  return asking;
 }
 
 /** Feature 15's answers this page has had, by enemy and champion: kept in this browser's memory only, so a second pick asks nobody. */

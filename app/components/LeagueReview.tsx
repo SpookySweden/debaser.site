@@ -31,6 +31,7 @@ import LeagueMet from './LeagueMet';
 import LeagueNotebookNote from './LeagueNotebookNote';
 import StatLabel from './LeagueStat';
 import LeagueWholeGame, { wholePlan } from './LeagueWholeGame';
+import { UsualAgainst } from './LeagueUsual';
 import { explain } from '../lib/ui/explain';
 
 const ago = (ms: number, now: number) => {
@@ -296,6 +297,8 @@ function Detail({
                 xText={(x) => `${x}:00`}
                 zero
               />
+              {/* Feature 12: this game against what players of the champion in this lane and rank usually have. */}
+              <UsualAgainst championId={me.championId} champText={champ} lane={me.lane} patch={data?.patch ?? null} marks={marks.map((f) => ({ minute: f.minute, gold: f.gold[0], cs: f.cs[0], xp: f.xp[0] }))} />
               {/* Feature 13: the visitor's own note against this champion, kept in this browser. */}
               <div className="px-2 pt-2">
                 <LeagueNotebookNote key={opponent.championId} championId={opponent.championId} championName={name(opponent.championId)} icon={data?.champions.get(opponent.championId)?.icon} source={LEAGUEBOT_DATA_SOURCE} />

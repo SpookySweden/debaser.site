@@ -15,6 +15,8 @@ import type { CcNote, NoteLine, PairAdvice } from '../advice-notes';
 import type { TopPlayersAnswer } from '../top-players-answer';
 import type { TimeGame } from '../timescale';
 import { decideFirstFifteen, firstFifteen, type FirstFifteen } from '../first-fifteen';
+import { RANKS, toChampionMinutes, type ChampionMinutesAnswer, type RankId } from '../champion-minutes';
+import championMinutes from './champion-minutes.json';
 import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
 import lpUgg from './lp-ugg.json';
@@ -285,4 +287,19 @@ export async function mockFirstFifteen(id: RiotId, index: number): Promise<First
   });
   if (answer.status !== 200 || 'error' in answer.body) throw new Error('error' in answer.body ? answer.body.error : 'Something went wrong.');
   return answer.body;
+}
+
+/**
+ * Feature 12 THE CHAMPION'S USUAL on the mock site: one recorded champion-wide table (Lee Sin, jungle, Emerald and above)
+ * answers every champion, lane and rank, its gold, CS and XP scaled a little by rank so the rank keys visibly change it.
+ * Ambessa (799) has none, as U.GG really answered on 2026-12-05.
+ */
+export function mockChampionMinutes(championId: number, lane: Lane, rank: RankId): ChampionMinutesAnswer {
+  if (championId === 799) return { kind: 'none' };
+  const at = RANKS.findIndex((r) => r.id === rank);
+  const scale = rank === 'emerald_plus' ? 1 : 0.94 + 0.012 * Math.max(0, at);
+  const m = championMinutes.minutes as Record<string, unknown>;
+  // Minute 0 stays as recorded: every game starts on the same 500 gold.
+  const scaled = (key: string) => (m[key] as number[]).map((v, minute) => (minute === 0 ? v : Math.round(v * scale * 100) / 100));
+  return toChampionMinutes({ minutes: { ...m, goldMinuteData: scaled('goldMinuteData'), csMinuteData: scaled('csMinuteData'), xpMinuteData: scaled('xpMinuteData') }, damage: championMinutes.damage }, championId, lane, rank);
 }

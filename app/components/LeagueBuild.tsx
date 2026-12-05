@@ -47,7 +47,8 @@ import { LEAGUEBOT_DATA_SOURCE } from '../lib/leaguebot/riot-id-store';
 import type { RunePage } from '../lib/leaguebot/runes/rune-page';
 import { runePagesKey, savedPages } from '../lib/leaguebot/runes/rune-store';
 import { RUNE_KEYS, stepAfter } from '../lib/leaguebot/runes/rune-stats';
-import { lookUpTimeGames, lookUpTopPlayers } from '../lib/leaguebot/client';
+import { lookUpChampionMinutes, lookUpTimeGames, lookUpTopPlayers } from '../lib/leaguebot/client';
+import { usualGoldCurve, usualWho } from '../lib/leaguebot/champion-minutes';
 import { summarisePlayerChamp } from '../lib/leaguebot/player-champ';
 import type { RegionId } from '../lib/leaguebot/regions';
 import { browserStorage } from '../lib/leaguebot/review-store';
@@ -64,6 +65,7 @@ import LeagueRuneLayer from './LeagueRuneLayer';
 import LeagueItemSets from './LeagueItemSets';
 import LeagueRunePages from './LeagueRunePages';
 import StatLabel from './LeagueStat';
+import { RankPicker, useUsualRank } from './LeagueUsual';
 
 const DRAFT_KEY = BUILD_DRAFT_KEY;
 /** How many found items are listed before MORE. */
@@ -106,7 +108,9 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
   const [shown, setShown] = useState(SHOWN);
   const [said, setSaid] = useState('');
   const [saved, setSaved] = useState<Build[]>(() => savedBuilds(browserStorage()));
-  const [asking, setAsking] = useState<'' | 'top' | 'curve' | 'usual'>('');
+  const [asking, setAsking] = useState<'' | 'top' | 'curve' | 'usual' | 'champion'>('');
+  // Feature 12: the rank whose champion-wide usual gold SPIKES can lay the build against (shared with TIME and REVIEW).
+  const [rank, setRank] = useUsualRank();
   const [curve, setCurve] = useState<{ championId: number; whose: string; curve: GoldCurve } | null>(null);
   // R1202-01: the player's games on a champion minute by minute (TIME's own ten, read on a press), which tie GAME
   // MINUTE and LEVEL together; and the line under GAME MINUTE saying what the last move of either did.
@@ -301,6 +305,19 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
       else setCurve({ championId: now.championId, whose: `your usual gold on ${champText} (${sample.games.length} ${sample.games.length === 1 ? 'game' : 'games'})`, curve: usualCurve(sample.games) });
     } catch {
       setSaid(`Your games on ${champText} could not be read just now.`);
+    }
+    setAsking('');
+  };
+  // Feature 12: the champion's usual gold for the lane this player plays it in and the rank picked (champion-wide).
+  const readChampionCurve = async () => {
+    setAsking('champion');
+    const lane = laneOf(matches, now.championId);
+    try {
+      const answer = await lookUpChampionMinutes(now.championId, lane, rank, data.patch);
+      if (answer.kind === 'none') setSaid(`U.GG has no usual numbers for ${champText} in that lane and rank, so there is no gold to lay the build against.`);
+      else setCurve({ championId: now.championId, whose: `the usual gold of ${champText} players (${usualWho(answer.minutes, champText).slice(champText.length + 2).toLowerCase()})` /* "mid, iron": the champion is already named */, curve: usualGoldCurve(answer.minutes) });
+    } catch {
+      setSaid(`The usual numbers for ${champText} could not be read just now.`);
     }
     setAsking('');
   };
@@ -767,6 +784,12 @@ export default function LeagueBuild({ who, id, region, matches, data }: { who: s
           <button type="button" className={PLATE} onClick={() => void readCurve()} disabled={asking !== ''} data-build-curve {...explain(`Reads your last games on ${champText} minute by minute and takes your usual gold at each minute.`, 'Up to ten games, the same ones TIME reads; kept a day after that.')}>
             {asking === 'curve' ? '[ READING... ]' : myCurve ? '[ READ AGAIN ]' : `[ YOUR USUAL GOLD ON ${champText.toUpperCase()} ]`}
           </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={PLATE} onClick={() => void readChampionCurve()} disabled={asking !== ''} data-build-champion-curve {...explain(`Lays this build against what ${champText} players usually earn by each minute, in the lane this player plays it and the rank picked beside it.`, "Champion-wide numbers from U.GG's ranked solo games; nobody is named.")}>
+              {asking === 'champion' ? '[ READING... ]' : `[ THE USUAL GOLD FOR ${champText.toUpperCase()} ]`}
+            </button>
+            <RankPicker rank={rank} onRank={setRank} id="lb-build-rank" />
+          </div>
           {myCurve && finishes.length > 0 ? (
             <ol className="space-y-1" data-build-spikes>
               {finishes.map((f, at) => (

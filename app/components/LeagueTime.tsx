@@ -29,6 +29,8 @@ import { AllKey, Figures, type Figure } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueRuneLayer, { type StepPress } from './LeagueRuneLayer';
 import StatLabel from './LeagueStat';
+import { RankPicker, useChampionMinutes, usualLine, useUsualRank } from './LeagueUsual';
+import { usualAt, usualWho, type UsualAt } from '../lib/leaguebot/champion-minutes';
 
 const MEMORY = 'debaser.leaguebot.time.v1';
 /**
@@ -101,6 +103,9 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
     remember({ runePage: next.page, runesOn: next.on, runeSteps: next.steps });
   };
   const champion = champions.some((c) => c.championId === picked) ? picked : (champions[0]?.championId ?? null);
+  // Feature 12: what players of this champion, in the lane this player plays it, usually have at the minute.
+  const [rank, setRank] = useUsualRank();
+  const usual = useChampionMinutes(champion, champion === null ? null : laneOf(matches, champion), rank, data?.patch ?? null);
 
   const key = champion === null ? '' : `${region}:${formatRiotId(id)}:${champion}`;
   useEffect(() => {
@@ -261,7 +266,14 @@ export default function LeagueTime({ id, region, matches, data }: { id: RiotId; 
                 </p>
               ) : null}
 
-              <BigNumbers moment={moment} pinned={pinned} />
+              <div className="flex flex-wrap items-center justify-between gap-2" data-time-usual>
+                <p className="min-w-0 text-label text-ink" role="status" data-time-usual-who>
+                  {usualLine(usual, (m) => usualWho(m, champText))}
+                </p>
+                <RankPicker rank={rank} onRank={setRank} id="lb-time-rank" />
+              </div>
+
+              <BigNumbers moment={moment} pinned={pinned} usual={usual.kind === 'minutes' ? usualAt(usual.minutes, at) : null} />
 
               <div className="flex flex-wrap items-center gap-2">
                 {pin === at ? (
@@ -521,12 +533,12 @@ function VsTopPlayers({
   );
 }
 
-function BigNumbers({ moment, pinned }: { moment: Moment; pinned: Moment | null }) {
-  const cells: { label: string; me: string; them: string | null; change: string | null; bar?: number; barWhy?: string }[] = [
-    { label: 'LEVEL', me: tenth(moment.level.me), them: moment.level.them === null ? null : tenth(moment.level.them), change: pinned ? signed(moment.level.me - pinned.level.me, 1) : null },
-    { label: 'GOLD', me: whole(moment.gold.me), them: moment.gold.them === null ? null : whole(moment.gold.them), change: pinned ? signed(moment.gold.me - pinned.gold.me) : null, bar: Math.round(moment.gold.me / 500), barWhy: 'ONE # PER 500 GOLD' },
-    { label: 'CS', me: whole(moment.cs.me), them: moment.cs.them === null ? null : whole(moment.cs.them), change: pinned ? signed(moment.cs.me - pinned.cs.me) : null, bar: Math.round(moment.cs.me / 10), barWhy: 'ONE # PER 10 CS' },
-    { label: 'K / D', me: `${tenth(moment.kills)} / ${tenth(moment.deaths)}`, them: null, change: pinned ? `${signed(moment.kills - pinned.kills, 1)} / ${signed(moment.deaths - pinned.deaths, 1)}` : null },
+function BigNumbers({ moment, pinned, usual }: { moment: Moment; pinned: Moment | null; usual: UsualAt | null }) {
+  const cells: { label: string; me: string; them: string | null; usual: string; change: string | null; bar?: number; barWhy?: string }[] = [
+    { label: 'LEVEL', me: tenth(moment.level.me), them: moment.level.them === null ? null : tenth(moment.level.them), usual: usual ? tenth(usual.level) : '-', change: pinned ? signed(moment.level.me - pinned.level.me, 1) : null },
+    { label: 'GOLD', me: whole(moment.gold.me), them: moment.gold.them === null ? null : whole(moment.gold.them), usual: usual ? whole(usual.gold) : '-', change: pinned ? signed(moment.gold.me - pinned.gold.me) : null, bar: Math.round(moment.gold.me / 500), barWhy: 'ONE # PER 500 GOLD' },
+    { label: 'CS', me: whole(moment.cs.me), them: moment.cs.them === null ? null : whole(moment.cs.them), usual: usual ? whole(usual.cs) : '-', change: pinned ? signed(moment.cs.me - pinned.cs.me) : null, bar: Math.round(moment.cs.me / 10), barWhy: 'ONE # PER 10 CS' },
+    { label: 'K / D', me: `${tenth(moment.kills)} / ${tenth(moment.deaths)}`, them: null, usual: usual ? `${tenth(usual.kills)} / ${tenth(usual.deaths)}` : '-', change: pinned ? `${signed(moment.kills - pinned.kills, 1)} / ${signed(moment.deaths - pinned.deaths, 1)}` : null },
   ];
   return (
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-time-numbers>
@@ -537,6 +549,9 @@ function BigNumbers({ moment, pinned }: { moment: Moment; pinned: Moment | null 
           </dt>
           <dd className="text-display tabular-nums text-ink">{cell.me}</dd>
           <dd className="text-label tabular-nums text-ink">{cell.them !== null ? `LANE OPPONENT ${cell.them}` : cell.label === 'K / D' ? 'YOURS ONLY: ASSISTS AREN’T IN THE DATA' : 'NO LANE OPPONENT'}</dd>
+          <dd className="text-label tabular-nums text-ink" data-time-usual-cell={cell.label}>
+            CHAMPION&apos;S USUAL {cell.usual}
+          </dd>
           {cell.change !== null ? (
             <dd className="text-label font-strong tabular-nums text-ink" data-time-change>
               {cell.change} SINCE {pinned?.minute}

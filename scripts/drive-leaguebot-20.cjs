@@ -382,8 +382,26 @@ async function drive() {
     check(reviewTop.length === 4 && reviewTop[0] === 'KDA*' && reviewTop[1] === 'DEATHS' && reviewTop[2] === 'CS A MINUTE*' && reviewTop[3].endsWith('*'), `REVIEW's four numbers: ${reviewTop.join(' | ')}`);
     const board = await labelsOf(page, 'section[aria-labelledby="lb-review-allies"] thead th');
     check(board.includes('K/D/A*') && board.includes('CS*') && board.includes('DAMAGE*') && board.includes('PLAYER'), `scoreboard heads: ${board.join(' | ')}`);
-    const lane = await labelsOf(page, '[data-chunk="review:lane"] thead th');
+    const lane = await labelsOf(page, '[data-chunk="review:lane"] table:not([data-review-usual-table]) thead th');
     check(lane.length === 0 || lane.join(' | ') === 'AT | GOLD* | CS* | XP', `lane table heads: ${lane.join(' | ') || 'no lane opponent in this game'}`);
+    // Feature 12: in the lane section, this game against the champion's usual (the rank starts at EMERALD AND ABOVE).
+    if (lane.length > 0) {
+      await page.waitForFunction(() => !document.querySelector('[data-review-usual-who]')?.textContent?.includes('READING'), null, { timeout: 15000 }).catch(() => {});
+      const usualWho = (await page.locator('[data-review-usual-who]').innerText()).replace(/\s+/g, ' ').trim();
+      const usualHeads = await labelsOf(page, '[data-review-usual-table] thead th');
+      const usualRows = await page.locator('[data-review-usual-table] tbody tr').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+      // The lane table is the section's first; the gold chart carries a hidden table of its own for screen readers.
+      const laneRows = await page.locator('[data-chunk="review:lane"] table').first().locator('tbody tr').count();
+      const damage = (await page.locator('[data-review-usual-damage]').innerText()).replace(/\s+/g, ' ').trim();
+      check(
+        /^THE CHAMPION'S USUAL: .+, (TOP|JUNGLE|MID|BOTTOM|SUPPORT), EMERALD AND ABOVE \(U\.GG, RANKED SOLO\)$/.test(usualWho) &&
+          usualHeads.join(' | ') === 'VS USUAL AT | GOLD* | CS* | XP' &&
+          usualRows.length === laneRows &&
+          usualRows.every((row) => /^\d+:00 [+-][\d,]+ [+-][\d,]+ [+-][\d,]+$/.test(row)),
+        `REVIEW: the lane section sets the game against the champion's usual: "${usualWho}"; ${usualHeads.join(' | ')}; ${usualRows.join(' | ')} (${laneRows} lane rows)`,
+      );
+      check(/^.+'S USUAL DAMAGE TO CHAMPIONS: 77% PHYSICAL, 14% MAGIC, 9% TRUE$/.test(damage), `and the champion's usual damage split: "${damage}"`);
+    }
     const timeline = await page.locator('[data-chunk="review:timeline"] li').evaluateAll((rows) => rows.map((row) => `${row.innerText.replace(/\s+/g, ' ').trim()}${row.querySelector('[data-stat-icon]') ? '*' : ''}`));
     const objectives = timeline.filter((row) => / TAKEN/.test(row));
     const fights = timeline.filter((row) => /YOU DIED|YOU KILLED/.test(row));
@@ -592,6 +610,26 @@ async function drive() {
     check(JSON.stringify(panelBefore) === JSON.stringify(panelOff15), `back at minute 15 with runes OFF, the panel is exactly the one before any page was counted (${panelOff15.length} rows)`);
     const keptRunes = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.leaguebot.time.v1') ?? '{}'));
     check(typeof keptRunes.runePage === 'string' && keptRunes.runePage.startsWith('game:8200.8229.') && keptRunes.runesOn === false && keptRunes.runeSteps?.['8226'] === 10, `kept in this browser with TIME's own memory: the page, OFF and the step (${JSON.stringify({ page: keptRunes.runePage?.slice(0, 16), on: keptRunes.runesOn, steps: keptRunes.runeSteps })})`);
+
+    // Feature 12: THE CHAMPION'S USUAL beside each big number, at the minute (15 now), and the rank picked by keyboard.
+    console.log("3c. TIME: THE CHAMPION'S USUAL (feature 12), by keyboard");
+    await page.waitForFunction(() => !document.querySelector('[data-time-usual-who]')?.textContent?.includes('READING'), null, { timeout: 15000 }).catch(() => {});
+    const usualCells = () => page.locator('[data-time-usual-cell]').allInnerTexts().then((cells) => cells.map((cell) => cell.replace(/\s+/g, ' ').trim()).join(' | '));
+    const timeWho = await timeLine('[data-time-usual-who]');
+    const cells15 = await usualCells();
+    check(/^THE CHAMPION'S USUAL: .+, (TOP|JUNGLE|MID|BOTTOM|SUPPORT), EMERALD AND ABOVE \(U\.GG, RANKED SOLO\)$/.test(timeWho), `whose usual, in one line: "${timeWho}"`);
+    check(/^CHAMPION'S USUAL \d+(\.\d)? \| CHAMPION'S USUAL 5,947 \| CHAMPION'S USUAL 88 \| CHAMPION'S USUAL [\d.]+ \/ [\d.]+$/.test(cells15), `each big number has the champion's usual at 15:00 under it (the recorded 5,947 gold, 88 CS): ${cells15}`);
+    await page.locator('#lb-time-rank').focus();
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => document.querySelector('[data-time-usual-who]')?.textContent?.includes('IRON'), null, { timeout: 15000 }).catch(() => {});
+    const cellsIron = await usualCells();
+    const keptRank = await page.evaluate(() => localStorage.getItem('debaser.leaguebot.usual-rank.v1'));
+    check((await timeLine('[data-time-usual-who]')).includes(', IRON (U.GG') && /\| CHAMPION'S USUAL 5,590 \|/.test(cellsIron) && keptRank === 'iron', `Home on the rank list picks IRON: the numbers follow (${cellsIron}) and the choice is kept in this browser ("${keptRank}")`);
+    await page.locator('[data-time-slider]').focus();
+    await page.keyboard.press('2');
+    const cells10 = await usualCells();
+    check(/\| CHAMPION'S USUAL 3,534 \| CHAMPION'S USUAL 54 \|/.test(cells10), `moving the scale to 10:00 moves the usual with it: ${cells10}`);
+    if (SHOTS) await page.locator('[data-time-usual]').screenshot({ path: join(SHOTS, 'time-usual-1366.png') });
 
     console.log('4. LIVE');
     await openTab(page, 'live', '[data-chunk="live:clock"]');
@@ -822,6 +860,12 @@ async function drive() {
     const spikeLine = await oneLine('[data-headline="build-spikes"]');
     const spikeRows = await page.locator('[data-build-spike]').evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
     check(/^On your usual gold on .+ \(\d+ games?\), Long Sword would be finished at about \d+:00\.$/.test(spikeLine) && spikeRows.length === 1, `SPIKES: "${spikeLine}" (${spikeRows.join(' | ') || (await said())})`);
+    // Feature 12: the same build against the champion's usual gold, for the rank TIME left (IRON, shared).
+    check((await tabTo(page, '[data-build-champion-curve]', 20)) > 0, "Tab goes on to THE USUAL GOLD FOR the champion");
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /^On the usual gold of /.test(document.querySelector('[data-headline="build-spikes"]')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+    const champSpike = await oneLine('[data-headline="build-spikes"]');
+    check(/^On the usual gold of .+ players \((top|jungle|mid|bottom|support), iron\), Long Sword would be finished at about \d+:00\.$/.test(champSpike) && (await page.locator('#lb-build-rank').inputValue()) === 'iron', `SPIKES against the champion's usual, the rank shared with TIME: "${champSpike}"`);
     check((await backTo(page, '[data-build-start="top"]')) > 0, 'Shift+Tab goes back to WHAT TOP PLAYERS BUILD');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => /^(Started from|No build)/.test(document.querySelector('[data-build-said]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
