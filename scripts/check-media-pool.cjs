@@ -7,7 +7,7 @@
  *   titles in their places; more rows than asked for is refused with POOL_TOO_BIG
  * - Supabase (a stand-in client): the same rows as walking the pages, with a pair split across pages, a copy whose stored
  *   fingerprint is empty and a crowded fingerprint; two reads in all (the stream with its stored dedupe_key, the media
- *   titles), each ordered and limited to max + 1, no sibling read; more than max refused; media refused (a visitor) is none
+ *   titles), each ordered, limited to max + 1 and counted exactly, no sibling read; more than max, fewer rows than the count (a server row cap) or no count refused; media refused (a visitor) is none
  * - readStreamPool: one listPool and no pages; words asked 100 ids at a time, side by side, and put on the rows; a refused
  *   listPool reads the pages as before; one past its time limit is missed and reads no pages; words past their limit are
  *   missed (not kept); a failed words read leaves the rows without words and is still whole
@@ -93,13 +93,14 @@ const walk = async (repo, size) => {
   ok(stored.find((row) => row.id === 'youtube:pairNew').dedupe_key !== null, 'the stand-in rows carry stored fingerprints');
 
   const queries = [];
-  const fakeClient = (rowsIn, { mediaError = true } = {}) => ({
+  const fakeClient = (rowsIn, { mediaError = true, serverCap = Infinity, noCount = false } = {}) => ({
     from(table) {
-      const q = { table, columns: null, filters: [], orders: [], limit: null, inKeys: null };
+      const q = { table, columns: null, filters: [], orders: [], limit: null, inKeys: null, count: null };
       queries.push(q);
       const b = {
-        select(columns) {
+        select(columns, options) {
           q.columns = columns;
+          q.count = options?.count ?? null;
           return b;
         },
         eq(column, value) {
@@ -128,11 +129,11 @@ const walk = async (repo, size) => {
           return b;
         },
         then(resolve) {
-          if (table !== 'web_items') return resolve(mediaError ? { data: null, error: { message: 'permission denied' } } : { data: [], error: null });
+          if (table !== 'web_items') return resolve(mediaError ? { data: null, error: { message: 'permission denied' } } : { data: [], error: null, count: q.count && !noCount ? 0 : null });
           if (q.limit == null) return resolve({ data: null, error: { message: 'no limit' } });
           const withKey = String(q.columns).includes('dedupe_key');
           const found = rowsIn.filter((row) => q.filters.every((f) => f(row))).sort((a, b) => compareItems(rowToItem(a), rowToItem(b)));
-          resolve({ data: found.slice(0, q.limit).map((row) => (withKey ? row : (({ dedupe_key, ...rest }) => rest)(row))), error: null });
+          resolve({ count: q.count && !noCount ? found.length : null, data: found.slice(0, Math.min(q.limit, serverCap)).map((row) => (withKey ? row : (({ dedupe_key, ...rest }) => rest)(row))), error: null });
         },
       };
       return b;
@@ -149,6 +150,7 @@ const walk = async (repo, size) => {
   ok(streamRead.limit === POOL_MAX + 1 && reads.every((q) => q.limit === POOL_MAX + 1), 'each read is limited to max + 1');
   same(streamRead.orders, [['published_at', false], ['id', false]], 'newest first, by id within a moment');
   ok(reads.every((q) => q.inKeys === null), 'no sibling read');
+  ok(reads.every((q) => q.count === 'exact'), 'each read asks for the exact count');
   ok(pool.find((row) => row.id === 'youtube:pairNew')?.alsoOn.map((copy) => copy.id).join() === 'internet_archive:pairOld', 'the split pair is one row');
   ok(pool.some((row) => row.id === 'podcast:triOld') && pool.some((row) => row.id === 'vimeo:triNew'), 'the unkeyed copy keeps its own row');
   ok(pool.every((row) => row.dedupe_key === undefined && row.alsoOn.every((copy) => copy.dedupe_key === undefined)), 'no stored fingerprint reaches a row');
@@ -156,6 +158,11 @@ const walk = async (repo, size) => {
   ok((await refused(repo.listPool(20))) === POOL_TOO_BIG, 'Supabase: more than max is POOL_TOO_BIG');
   const signedIn = createSupabaseWebRepository(() => fakeClient(stored, { mediaError: false }));
   same(shape(await signedIn.listPool(POOL_MAX)), shape(pool), 'media titles readable and none: the same stream');
+  // The server answering fewer rows than asked (its own row cap) must not pass for the whole stream.
+  const capped = createSupabaseWebRepository(() => fakeClient(stored, { serverCap: 10 }));
+  ok((await refused(capped.listPool(POOL_MAX))) === POOL_TOO_BIG, 'a server that answers fewer rows than exist: POOL_TOO_BIG');
+  const uncounted = createSupabaseWebRepository(() => fakeClient(stored, { noCount: true }));
+  ok((await refused(uncounted.listPool(POOL_MAX))) === POOL_TOO_BIG, 'no count in the answer: POOL_TOO_BIG');
   const failing = createSupabaseWebRepository(() => ({ from: () => ({ select: () => ({ order: () => ({ order: () => ({ limit: () => Promise.resolve({ data: null, error: { message: 'x' } }) }) }) }) }) }));
   ok((await refused(failing.listPool(POOL_MAX))) !== null, 'a failed stream read refuses (the feed falls back to pages)');
 

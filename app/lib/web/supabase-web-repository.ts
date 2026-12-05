@@ -182,14 +182,17 @@ function listStreamRows(client: SupabaseClient, cursor: string | null | undefine
 async function listPoolRows(client: SupabaseClient, max: number): Promise<WebStreamItem[]> {
   const cap = Math.max(1, Math.floor(max));
   const [stream, media] = await Promise.all([
-    client.from(WEB_ITEMS_TABLE).select(`${WEB_ITEM_COLUMNS}, dedupe_key`).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
-    mediaQuery(client).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
+    client.from(WEB_ITEMS_TABLE).select(`${WEB_ITEM_COLUMNS}, dedupe_key`, { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
+    client.from(WEB_MEDIA_TITLES_TABLE).select(WEB_MEDIA_COLUMNS, { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
   ]);
   if (stream.error) throw new Error(READ_FAILED);
   const rows = (stream.data ?? []) as unknown as (WebItemRow & { dedupe_key: string | null })[];
   // Media titles are readable by signed-in people only (as listMedia): for anyone else, or on any failure, none.
   const mediaRows = media.error ? [] : ((media.data ?? []) as unknown as WebMediaRow[]);
-  if (rows.length > cap || mediaRows.length > cap) throw new Error(POOL_TOO_BIG);
+  // The exact count says whether every row came: the server may answer fewer than asked (its own row cap), and a pool
+  // cut short would be taken as whole. Fewer than the count, an unknown count or more than max: the pages, as before.
+  const cut = (got: number, count: number | null) => count === null || count > got;
+  if (rows.length > cap || mediaRows.length > cap || cut(rows.length, stream.count) || (!media.error && cut(mediaRows.length, media.count))) throw new Error(POOL_TOO_BIG);
   const items = rows.map(rowToItem);
   const keys = new Set(items.map((item) => dedupeKey(item)).filter((key): key is string => key !== null && DEDUPE_KEY_SHAPE.test(key)));
   const siblings = items.filter((_, at) => rows[at].dedupe_key !== null && keys.has(rows[at].dedupe_key as string));
