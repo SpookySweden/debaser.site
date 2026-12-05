@@ -1,7 +1,7 @@
 /*
  * Scratch check for the phone's STREAM, ROOM, FORUM, post, SEARCH, NOTIFICATIONS, COMMS, LETTER, REPORTS, USERS and PROFILE screens and
  * the phone's link catcher (SPEC-android-app.md steps 6, 8a, 8b, 8c, 8d and 9a, card R1130-71), run from the root:
- *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx app/components/phone/PhoneWelcome.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/phone/rooms/PhoneStream.tsx app/components/phone/rooms/PhoneRoom.tsx app/components/phone/forum/PhoneForum.tsx app/components/phone/forum/PhoneThread.tsx app/components/phone/PhoneLinks.tsx app/components/phone/PhoneScreen.tsx app/components/phone/PhoneSearch.tsx app/components/phone/PhoneNotifications.tsx app/components/phone/PhoneComms.tsx app/components/phone/PhoneCommsBanner.tsx app/components/phone/PhoneLetter.tsx app/components/phone/PhoneReports.tsx app/components/phone/PhoneUsers.tsx app/components/phone/PhoneProfile.tsx app/components/phone/PhoneWelcome.tsx app/components/phone/PhoneDesk.tsx --rootDir app --outDir Temp/phone-screens-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-phone-screens-render.cjs
  *
  * A server render of the real screens with the stores, the desktop's own insides (the thread card, the room, the door,
@@ -84,6 +84,8 @@ stub(`${OUT}/components/ReportsWindow.js`, { ReportsBody: (props) => (given.push
 stub(`${OUT}/components/ModerationProvider.js`, { default: ({ children }) => children, useModeration: () => ({ role, roleKnown }) });
 // USERS and PROFILE (step 9a): the desktop's own directory and profile, recording what the phone hands them.
 stub(`${OUT}/components/UserDirectory.js`, { default: (props) => (given.push(['users', props]), el('div', { 'data-desktop-inside': 'users' }, el('a', { href: '/profile/drive-b' }, 'DRIVE B'))) });
+// YOUR DESK (step 11a): the desktop window's own body, recording what the phone hands it.
+stub(`${OUT}/components/DeskWindow.js`, { DeskBody: (props) => (given.push(['desk', props]), el('div', { 'data-desktop-inside': 'desk', 'data-me': props.me })) });
 stub(`${OUT}/components/PublicProfileWindow.js`, { default: (props) => (given.push(['profile', props]), el('div', { 'data-desktop-inside': 'profile', 'data-user': props.userId })) });
 
 const PhoneScreen = require('./phone-screens-render/components/phone/PhoneScreen.js').default;
@@ -104,6 +106,7 @@ const PhoneProfile = require('./phone-screens-render/components/phone/PhoneProfi
 let welcomeOwedNow = false;
 stub(`${OUT}/lib/phone/welcome.js`, { welcomeState: () => welcomeOwedNow, welcomeServerState: () => welcomeOwedNow, subscribeToWelcome: () => noop, finishWelcome: noop });
 const PhoneWelcome = require('./phone-screens-render/components/phone/PhoneWelcome.js').default;
+const PhoneDesk = require('./phone-screens-render/components/phone/PhoneDesk.js').default;
 const { default: PhoneCommsBanner, CommsBannerBody } = require('./phone-screens-render/components/phone/PhoneCommsBanner.js');
 
 /* --- helpers --------------------------------------------------------------------------------------- */
@@ -413,6 +416,24 @@ test('the first-visit welcome (step 9c): nothing once had; owed, its first scree
     for (const key of keys) assert.match(key.attrs, /data-explain="[^"]+"/, `${key.word} carries its words`);
   }
   welcomeOwedNow = false;
+});
+
+test("YOUR DESK (step 11a): the desktop's desk body for the reader signed in; a wait line; signed out, the way in", () => {
+  reset();
+  let html = render(el(PhoneDesk));
+  assert.match(html, /<div data-desktop-inside="desk" data-me="user-a"><\/div>/);
+  assert.equal(given.at(-1)[0], 'desk');
+  assert.equal(typeof given.at(-1)[1].onLeave, 'function');
+  auth = { status: 'loading', user: null };
+  html = render(el(PhoneDesk));
+  assert.match(html, /READING YOUR DESK/);
+  assert.doesNotMatch(html, /data-desktop-inside/);
+  auth = { status: 'signed-out', user: null };
+  given = [];
+  html = render(el(PhoneDesk));
+  assert.match(html, /data-desk-signed-out/);
+  assert.match(html, /<a href="\/m\/account"[^>]*data-explain="[^"]+"[^>]*>\s*LOG IN\s*<\/a>/);
+  assert.equal(given.length, 0, 'signed out: no desk body asked for');
 });
 
 if (failures > 0) {
