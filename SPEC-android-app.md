@@ -137,9 +137,9 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 15 | DISCOVER | desktop page for now; step 10 |
 | 16 | FILES catalogue | desktop page for now; step 10 |
 | 17 | Books and READ | desktop page for now; step 10 |
-| 18 | RECOMMENDATIONS | desktop page for now; step 10 |
-| 19 | DOCS and lore | desktop page for now; step 10 |
-| 20 | Projects, concepts, notes, links | desktop page for now; step 10 |
+| 18 | RECOMMENDATIONS | ON THE PHONE (step 10a): `/m/recommendations`, the desktop's own page, its tabs and MAKE A RECOMMENDATION |
+| 19 | DOCS and lore | ON THE PHONE (step 10b): `/m/docs` (folders, `?folder=`), `/m/docs/<id>` and `/m/lore/<slug>` with the live editor, `/m/lore` |
+| 20 | Projects, concepts, notes, links | ON THE PHONE (step 10a): `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links` |
 | 21 | COMIC reader (the studio stays desktop) | desktop page for now; step 10 |
 | 22 | Profile and customiser | ON THE PHONE (step 9a, 9b): `/m/profile/<id>`; EDIT PROFILE with PROFILE and PRIVACY; no CHAR on the phone, a line says it is built on the desktop |
 | 23 | Character workbench | LATER: Luke, Q10 (2026-12-04): "Full sideways editor, later" (a backlog card, after the rest of the phone layout) |

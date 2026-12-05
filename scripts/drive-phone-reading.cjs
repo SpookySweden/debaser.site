@@ -16,8 +16,14 @@
  *   5. RECOMMENDATIONS: /m/recommendations shows PUBLIC, FOR YOU and SENT and MAKE A RECOMMENDATION, which opens its pop-up
  *      wholly on the screen at 390 and 360; no sideways scroll.
  *   6. HOME: the PROJECTS and RECOMMENDATIONS tiles open their phone screens (no DESKTOP tag).
- *   7. Keys 44 px on every screen above, no desktop window on /m, no page errors.
- *   8. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
+ *   7. DOCS (10b): a phone asking for /docs (?folder= kept), /docs/<id>, /lore and /lore/<slug> goes under /m; a computer,
+ *      a window's word and a deeper address do not. /m/docs: FOLDERS, the LORE folder and THE GLASS CORRIDOR each open with
+ *      no page load; no sideways scroll at 390 and 360.
+ *   8. LORE (10b): /m/lore has the shelf strip and its pages; HEXHAM GRID opens /m/lore/hexham-grid with no page load.
+ *   9. A new document (10b): as C, [ + NEW ] opens its pop-up wholly on the screen; MAKE opens /m/docs/<id>, whose editor
+ *      takes typed words.
+ *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
+ *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
  *      byte for byte with the code before the change.
  */
@@ -45,6 +51,9 @@ const HOUSE = 'debaser-site';
 const B = 'drive-b';
 const C = 'drive-c';
 const DESKTOP_PAGES = ['/projects', '/projects/debaser', '/concepts', '/notes', '/links', '/recommendations'];
+/** Step 10b's addresses (the mock store's lore pages; a mock document id's shape). */
+const DOCS_PAGES = ['/docs', '/docs?folder=shared', '/docs/doc-abcd1234', '/lore', '/lore/the-glass-corridor'];
+const LORE_FOLDER = '00000000-0000-4000-8000-00000000d0c1';
 
 const results = [];
 const ok = (name, pass, detail = '') => {
@@ -84,6 +93,8 @@ const shortKeys = (page, scope) =>
     if (root === null) return ['(none)'];
     return [...root.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea, select, summary')]
       .filter((node) => node.getClientRects().length > 0)
+      // A hidden picker opened by a key beside it (DocEditor's "Picture to add": sr-only, tabindex -1) is not a key.
+      .filter((node) => !(node.getAttribute('tabindex') === '-1' && node.getBoundingClientRect().width <= 1))
       .filter((node) => node.getBoundingClientRect().height < 43.5)
       .map((node) => `${(node.textContent || node.getAttribute('placeholder') || node.getAttribute('aria-label') || node.tagName).trim().slice(0, 24)}=${Math.round(node.getBoundingClientRect().height)}`);
   }, scope);
@@ -142,7 +153,7 @@ async function waitForServer() {
     try {
       const response = await fetch(`${BASE}/m`);
       if (response.ok) {
-        for (const warm of ['/m/projects', '/m/projects/debaser', '/m/notes', '/m/links', '/m/concepts', '/m/recommendations', '/m/forum', ...DESKTOP_PAGES]) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/projects', '/m/projects/debaser', '/m/notes', '/m/links', '/m/concepts', '/m/recommendations', '/m/forum', '/m/docs', '/m/lore', '/m/lore/the-glass-corridor', ...DESKTOP_PAGES]) await fetch(`${BASE}${warm}`).catch(() => null);
         return true;
       }
     } catch {
@@ -314,9 +325,100 @@ async function phoneSteps(browser) {
   }
   ok('6 HOME: the PROJECTS and RECOMMENDATIONS tiles open their phone screens, no DESKTOP tag', tiles);
 
+  /* 7. DOCS (step 10b): the forward, then FOLDERS, the LORE folder and a lore page, each without a page load. */
+  const docsAsked = {};
+  for (const address of DOCS_PAGES) {
+    docsAsked[address] = await forwardOf(address, PHONE_UA);
+    docsAsked[`computer ${address}`] = await forwardOf(address, DESKTOP_UA);
+  }
+  docsAsked.windowWord = await forwardOf('/docs?music=1', PHONE_UA);
+  docsAsked.deeper = await forwardOf('/lore/a/b', PHONE_UA);
+  const docsForwarded = DOCS_PAGES.every((address) => docsAsked[address] === `/m${address}` && docsAsked[`computer ${address}`] === null) && docsAsked.windowWord === null && docsAsked.deeper === null;
+  let docs = false;
+  try {
+    await page.goto(`${BASE}/m/docs`, { waitUntil: 'domcontentloaded' });
+    const folders = page.locator('.phone-docs a[href="/docs?folder=shared"]').first();
+    await folders.waitFor({ timeout: 30000 });
+    await hydrated(page, '.phone-docs a[href="/docs?folder=shared"]');
+    const fits = await narrowBoth(page);
+    short.docs = await shortKeys(page, 'main.phone-screen');
+    await mark(page);
+    await folders.click();
+    const atFolders = await waitPath(page, '/m/docs');
+    const lore = page.locator(`.phone-docs a[href="/docs?folder=${LORE_FOLDER}"]`).first();
+    await lore.waitFor({ timeout: 30000 });
+    await lore.click();
+    await page.waitForURL((url) => url.searchParams.get('folder') === LORE_FOLDER, { timeout: 30000 });
+    const row = page.locator('.phone-docs a[href="/lore/the-glass-corridor"]').first();
+    await row.waitFor({ timeout: 30000 });
+    await row.click();
+    const atPage = await waitPath(page, '/m/lore/the-glass-corridor');
+    await page.locator('.phone-docs .docs-title').getByText('THE GLASS CORRIDOR').first().waitFor({ timeout: 30000 });
+    const kept = await marked(page);
+    const fitsPage = await narrowBoth(page);
+    short.lorePage = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'lore-page-390.png') });
+    docs = fits && atFolders && atPage && kept && fitsPage;
+    if (!docs) console.log(`      docs: fits=${fits} folders=${atFolders} page=${atPage} kept=${kept} fitsPage=${fitsPage}`);
+  } catch (error) {
+    console.log(`      docs: ${error.message.split('\n')[0]}`);
+  }
+  ok('7 a phone asking for /docs (?folder= kept), a document, /lore and a lore page goes under /m (a computer, a window\'s word and a deeper address do not); FOLDERS, LORE and THE GLASS CORRIDOR open with no page load, no sideways scroll', docsForwarded && docs, JSON.stringify(docsAsked));
+
+  /* 8. The lore shelf. */
+  let loreShelf = false;
+  try {
+    await page.goto(`${BASE}/m/lore`, { waitUntil: 'domcontentloaded' });
+    const row = page.locator('.phone-docs a[href="/lore/hexham-grid"]').first();
+    await row.waitFor({ timeout: 30000 });
+    await hydrated(page, '.phone-docs a[href="/lore/hexham-grid"]');
+    const strip = (await page.locator('.phone-docs a[href="/notes"]').count()) > 0;
+    const fits = await narrowBoth(page);
+    short.lore = await shortKeys(page, 'main.phone-screen');
+    await mark(page);
+    await row.click();
+    const arrived = await waitPath(page, '/m/lore/hexham-grid');
+    await page.locator('.phone-docs .docs-title').getByText('HEXHAM GRID').first().waitFor({ timeout: 30000 });
+    loreShelf = strip && fits && arrived && (await marked(page));
+    if (!loreShelf) console.log(`      lore: strip=${strip} fits=${fits} arrived=${arrived}`);
+  } catch (error) {
+    console.log(`      lore: ${error.message.split('\n')[0]}`);
+  }
+  ok('8 /m/lore: the shelf strip and its pages; HEXHAM GRID opens /m/lore/hexham-grid with no page load, no sideways scroll', loreShelf);
+
+  /* 9. A new document: [ + NEW ]'s pop-up on the screen, MAKE opens /m/docs/<id>, and the editor takes words. */
+  let made = false;
+  try {
+    await page.goto(`${BASE}/m/docs`, { waitUntil: 'domcontentloaded' });
+    const key = page.locator('.phone-docs').getByRole('button', { name: 'New document' });
+    await key.waitFor({ timeout: 30000 });
+    await hydrated(page, '.phone-docs button[aria-label="New document"]');
+    await key.click();
+    const pop = '[role="dialog"][data-popout-window]';
+    await page.locator(pop).first().waitFor({ timeout: 15000 });
+    const fitsPop = await fitsBoth(page, pop);
+    await page.locator(`${pop} input`).first().fill('DRIVE NOTE');
+    await page.locator(`${pop} button[type="submit"]`).first().click();
+    await page.waitForURL((url) => /^\/m\/docs\/[^/]+$/.test(url.pathname), { timeout: 30000 });
+    const editor = page.locator('.phone-docs .ProseMirror[contenteditable="true"]').first();
+    await editor.waitFor({ timeout: 30000 });
+    await editor.click();
+    await page.keyboard.type('words from a phone');
+    await sleep(500);
+    const typed = ((await editor.textContent()) ?? '').includes('words from a phone');
+    const fits = await narrowBoth(page);
+    short.doc = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'doc-390.png') });
+    made = fitsPop && typed && fits;
+    if (!made) console.log(`      new doc: pop=${fitsPop} typed=${typed} fits=${fits} at ${pathOf(page)}`);
+  } catch (error) {
+    console.log(`      new doc: ${error.message.split('\n')[0]}`);
+  }
+  ok('9 as C, [ + NEW ] opens its pop-up wholly on the screen at 390/360; MAKE opens /m/docs/<id>, whose editor takes typed words; no sideways scroll', made, `at ${pathOf(page)}`);
+
   const windowsHere = await desktopWindow(page);
   const anyShort = Object.entries(short).filter(([, list]) => list.length > 0);
-  ok('7 keys 44 px on every screen, no desktop window on /m, no page errors', anyShort.length === 0 && windowsHere.length === 0 && errors.length === 0, `short=${JSON.stringify(Object.fromEntries(anyShort))} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  ok('10 keys 44 px on every screen, no desktop window on /m, no page errors', anyShort.length === 0 && windowsHere.length === 0 && errors.length === 0, `short=${JSON.stringify(Object.fromEntries(anyShort))} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`);
   await phone.close();
 }
 
@@ -349,7 +451,7 @@ async function desktopSteps(browser) {
     }
   }
   writeFileSync(join(SHOTS, 'desktop-html.json'), JSON.stringify(kept, null, 1));
-  ok('8 a computer: the six desktop pages draw their windows (HTML kept for the red-green comparison)', drawn.length === DESKTOP_PAGES.length && errors.length === 0, `drawn=${drawn.length}/${DESKTOP_PAGES.length} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  ok('11 a computer: the six desktop pages draw their windows (HTML kept for the red-green comparison)', drawn.length === DESKTOP_PAGES.length && errors.length === 0, `drawn=${drawn.length}/${DESKTOP_PAGES.length} errors=${JSON.stringify(errors.slice(0, 3))}`);
   await computer.close();
 }
 

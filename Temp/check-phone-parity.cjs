@@ -81,6 +81,11 @@ const WINDOWS = {
   browser: 'later: PEOPLE (step 9, the character browser)',
   // R1201-41 (SPEC-downloads-playlists.md part 4): a download the site makes; not among SPEC-android-app.md's 43 features yet.
   downloads: 'later: not in the phone SPEC yet (DOWNLOADS, SPEC-downloads-playlists.md part 4)',
+  // R1202-12 THE DOCK (SPEC-dock.md): the dock's FORUM window is the forum over any page; on the phone the forum is its
+  // own screen, /m/forum (step 8a), and `?forum=1` stays a desktop word (not in PHONE_QUERY).
+  forum: 'forum',
+  // R1201-43 (SPEC-downloads-playlists.md part 3): IMPORT A PLAYLIST, from MY MUSIC's PLAYLISTS shelf; not among the 43.
+  import: 'later: not in the phone SPEC yet (IMPORT, SPEC-downloads-playlists.md part 3)',
 };
 check('every desktop window opened from an address is accounted for on the phone', () => {
   const lib = path.resolve(__dirname, '..', 'app', 'lib');
@@ -228,6 +233,23 @@ check('/users and a profile (step 9a) go to /m/users and /m/profile/<id> on a ph
   assert.deepEqual([...PHONE_QUERY['/users']], []);
   assert.deepEqual([...PHONE_QUERY['/profile/:userId']], []);
 });
+check('DOCS, a document, the lore shelf and a lore page (step 10b) go to /m on a phone: DOCS with its folder only, the rest plain; deeper addresses stay', () => {
+  assert.equal(ask('/docs'), '/m/docs');
+  assert.equal(ask('/docs', { search: '?folder=lore' }), '/m/docs?folder=lore');
+  assert.equal(ask('/docs/doc-1'), '/m/docs/doc-1');
+  assert.equal(ask('/docs/a%20b'), '/m/docs/a%20b', 'the id exactly as written');
+  assert.equal(ask('/lore'), '/m/lore');
+  assert.equal(ask('/lore/the-moon'), '/m/lore/the-moon');
+  assert.equal(ask('/lore/$&'), '/m/lore/$&', 'a slug that looks like a replacement pattern is carried as written');
+  for (const [pathname, extra] of [['/docs', { search: '?music=1' }], ['/docs', { search: '?folder=x&arcade=1' }], ['/docs/doc-1', { search: '?music=1' }], ['/lore', { search: '?music=1' }], ['/lore/the-moon', { search: '?letter=l1' }], ['/lore/the-moon', { mobile: false }], ['/docs', { choice: 'desktop' }], ['/lore/the-moon', { search: '?layout=desktop' }]]) {
+    assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
+  }
+  for (const pathname of ['/docs/', '/docs/a/b', '/docs/.', '/docs/..', '/docs/:id', '/lore/', '/lore/a/b', '/lore/..', '/lore/:slug']) {
+    assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
+  }
+  assert.deepEqual([...PHONE_QUERY['/docs']], ['folder']);
+  for (const rule of ['/docs/:id', '/lore', '/lore/:slug']) assert.deepEqual([...PHONE_QUERY[rule]], [], rule);
+});
 check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   needs('desktopOnce', desktopOnce);
   assert.equal(desktopOnce('/account'), '/account?layout=desktop');
@@ -238,7 +260,7 @@ check('layout=desktop keeps one visit on the desktop, saving nothing', () => {
   }
 });
 check('only built places are forwarded: the board and everything over it stays reachable on a phone', () => {
-  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x', '/files', '/comms/', '/comms/x', '/lore', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
+  for (const pathname of ['/forum/', '/forum/x', '/users/', '/media/', '/media/book/x', '/files', '/comms/', '/comms/x', '/lore/a/b', '/account/x', '/m', '/api/x', '/constructor', '/__proto__']) {
     assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
   }
   for (const place of DESTINATIONS) {
@@ -252,11 +274,12 @@ check('only built places are forwarded: the board and everything over it stays r
   }
   for (const [from, to] of Object.entries(PHONE_FORWARDS)) {
     // The front door is HOME; a profile is a screen per person (/m/profile/<id>, its own check above), not a HOME tile.
-    if (from === '/' || from === '/profile/:userId') continue;
+    if (from === '/') continue;
     const home = DESTINATIONS.find((place) => place.phone === to);
     // (step 10a) A shelf reached from a built screen (PROJECTS' /m/projects/debaser, /m/concepts, /m/notes, /m/links) is
     // no HOME tile of its own: it counts when its own phone page is on disk, so the catch-all's card is never the landing.
-    const ownPage = path.join(__dirname, '..', 'app', ...to.split('/').filter(Boolean), 'page.tsx');
+    // (step 10b) A pattern's screen (a profile, a document, a lore page) is one folder `[<name>]` for every part.
+    const ownPage = path.join(__dirname, '..', 'app', ...to.split('/').filter(Boolean).map((part) => (part.startsWith(':') ? `[${part.slice(1)}]` : part)), 'page.tsx');
     assert.ok((home !== undefined && home.built) || (home === undefined && existsSync(ownPage)), `${from} goes to ${to}, which is not a built phone screen`);
   }
 });

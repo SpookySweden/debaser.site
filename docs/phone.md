@@ -103,7 +103,9 @@ A change in `app/lib` reaches both at once. A change to desktop drawing does not
 week) read the commits that touched the mirrored files below since the phone screen last changed, and carry over what
 matters. `Temp/check-phone-parity.cjs` (in `npm run checks`) fails if a top-bar module has no phone address, and prints
 a WARN (without failing) when a new desktop window file (`app/lib/*/<name>-window.ts`) has no phone place yet (DOWNLOADS,
-`?downloads=1`, R1201-41, is listed as not in the phone SPEC yet: a phone opening it gets the desktop page). `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
+`?downloads=1`, R1201-41, is listed as not in the phone SPEC yet: a phone opening it gets the desktop page; so is IMPORT A
+PLAYLIST, R1201-43; the dock's FORUM window, `?forum=1`, R1202-12, is the phone's own FORUM screen, `/m/forum`, its word
+staying a desktop one). `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
 router) and tests what it draws, including that every key carries its words for EXPLAIN. The phone's pages wear
 `PhoneScreen` (or `PhoneHome`) where a desktop page wears `SiteWindow`: `Temp/check-structure.cjs` holds them to that.
 
@@ -130,7 +132,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 16 | FILES catalogue | 10 | card | `MediaCatalogue.tsx`, `MediaUploadWindow` |
 | 17 | Books and READ | 10 | card | `BookPage.tsx`, `reader/ReaderPage.tsx` |
 | 18 | RECOMMENDATIONS | 10 | `/m/recommendations`: the desktop's own page, its tabs and MAKE A RECOMMENDATION pop-up (step 10a) | `RecommendationsPage.tsx`, `RecommendationComposer` |
-| 19 | DOCS and lore | 10 | card | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
+| 19 | DOCS and lore | 10 | `/m/docs` (`?folder=`), `/m/docs/<id>`, `/m/lore`, `/m/lore/<slug>`: the desktop's own browser, documents and live editor (step 10b) | `DocsBrowser`, `DocView`, `DocEditor.tsx` |
 | 20 | Projects, concepts, notes, links | 10 | `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`: the desktop pages' own bodies (step 10a) | `app/components/projects/*Body.tsx` |
 | 21 | COMIC reader (studio stays desktop) | 10 | card | `comic/ComicHome`, `ComicChapter`, `ComicZoom` |
 | 22 | Profile and customiser | 9 | `/m/profile/<id>` (step 9a); EDIT PROFILE's customiser, PROFILE and PRIVACY tabs (step 9b); no CHAR on the phone, a line says it is built on the desktop (Q10: "Full sideways editor, later") | `PublicProfileWindow.tsx`, `ProfileCustomiserWindow` |
@@ -449,8 +451,15 @@ router) and tests what it draws, including that every key carries its words for 
 - **PROJECTS** (10a, `/m/projects`, `/m/projects/debaser`, `/m/concepts`, `/m/notes`, `/m/links`): the desktop pages were
   inline server content, so each body moved into `app/components/projects/*Body.tsx`, which the desktop page (inside its
   window, with its own hidden heading) and the phone screen both draw. The desktop windows' HTML is byte for byte what it
-  was (the 10a proof). The shelves' chips link to `/lore` and `/files?kind=audio`, which open their desktop pages until
-  10b and 10c. An outbound link on LINKS is a word with its address only on hover (the list is empty today).
+  was (the 10a proof). The shelves' chips link to `/lore` (on the phone since 10b) and `/files?kind=audio` (its desktop
+  page until 10c). An outbound link on LINKS is a word with its address only on hover (the list is empty today).
+- **DOCS and lore** (10b, `/m/docs`, `?folder=`, `/m/docs/<id>`, `/m/lore`, `/m/lore/<slug>`): the desktop's own
+  `DocsBrowser`, `DocView` and `LoreDirectory`, mounted as they are; a lore page draws what the desktop page draws in the
+  same order (the strip, a CHARACTER's first panel and APPEARS IN from the COMIC lane's `ComicLoreLinks`, unchanged, and
+  the read noted in FOR YOU's history). Editing works by touch (Q11's default, its recommended yes): the live
+  editor (Tiptap + Yjs) and its toolbar are the desktop's; the keys above the keyboard and margin comments as a sheet are
+  not built yet. The people-here pointers follow a mouse, so a phone shows none of its own. `forward.ts` now takes addresses with one varying part (`PHONE_PATTERNS`: a profile, a document, a
+  lore page); `/lore/a/b` and anything deeper is not forwarded.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)
 On a browser none of this does anything: the bridge (`app/lib/shell/bridge.ts`) finds no app and every call is a no-op.
@@ -659,5 +668,12 @@ whenever the art registry should list them.
   should). The six desktop windows' HTML before and after, byte for byte: identical. `Temp/check-projects-bodies.cjs`
   renders the five bodies (red with NotesBody drawing no notes); `check-phone-parity` takes a forward to a shelf with
   its own phone page (red with `/m/notes` moved aside).
+- DOCS and lore (step 10b, 2026-12-05): `scripts/drive-phone-reading.cjs` 11/11 on a mock dev server, with
+  `drive-phone-people` 7/7 beside it: `/docs` (`?folder=` kept), a document, `/lore` and a lore page forward from a phone
+  only (a window's word and `/lore/a/b` not); FOLDERS, the LORE folder and THE GLASS CORRIDOR open with no page load and
+  no sideways scroll at 390 and 360; `/m/lore`'s strip and HEXHAM GRID; as C, [ + NEW ]'s pop-up wholly on the screen,
+  MAKE opens `/m/docs/<id>` and its editor takes typed words; keys 44 px (the editor's hidden picture picker, opened by
+  the PICTURE key, is not counted); no page errors. Red with forward, proxy and BUILT as at aab2f379 and the DOCS and
+  lore screens moved aside: 8/11 (7, 8 and 9 fail, as they should). No desktop file changed.
 - Not proved yet: anything on Luke's real phone (thumb reach, the back gesture, the keyboard), and a room's video
   carrying on into `/m` (a video started on `/m/media` carries across phone screens; one from a desktop room was not tried).

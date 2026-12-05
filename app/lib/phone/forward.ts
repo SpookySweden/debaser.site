@@ -15,6 +15,12 @@ import { PHONE_ROOT } from './paths';
  * writes it, so the matcher still lists exactly these keys; `phoneForward` puts the id in place of `:userId`.
  */
 export const PROFILE_PATTERN = '/profile/:userId';
+/** A document (step 10b): `/docs/<id>`. */
+export const DOC_PATTERN = '/docs/:id';
+/** A lore page (step 10b): `/lore/<slug>`. */
+export const LORE_PATTERN = '/lore/:slug';
+/** Every forwarded address with one varying part, each `/<place>/:<name>`: one part exactly, nothing deeper. */
+export const PHONE_PATTERNS: readonly string[] = [PROFILE_PATTERN, DOC_PATTERN, LORE_PATTERN];
 
 export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   // The site's front door. On the desktop `/` hands over to the board; on a phone HOME is the front page.
@@ -47,6 +53,12 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   '/concepts': `${PHONE_ROOT}/concepts`,
   '/notes': `${PHONE_ROOT}/notes`,
   '/links': `${PHONE_ROOT}/links`,
+  // DOCS and the lore shelf (step 10b): the desktop's own file browser, documents and lore pages, live editor and all.
+  // DOCS keeps its folder word (PHONE_QUERY below); a document, the lore shelf and a lore page read no words.
+  '/docs': `${PHONE_ROOT}/docs`,
+  [DOC_PATTERN]: `${PHONE_ROOT}/docs/:id`,
+  '/lore': `${PHONE_ROOT}/lore`,
+  [LORE_PATTERN]: `${PHONE_ROOT}/lore/:slug`,
 };
 
 /**
@@ -81,6 +93,11 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   '/concepts': new Set(),
   '/notes': new Set(),
   '/links': new Set(),
+  // DOCS (step 10b): `folder` only (DocsBrowser reads it, as on the desktop). A document, the lore shelf and a lore page: none.
+  '/docs': new Set(['folder']),
+  [DOC_PATTERN]: new Set(),
+  '/lore': new Set(),
+  [LORE_PATTERN]: new Set(),
 };
 
 /**
@@ -183,14 +200,20 @@ export function phoneForward({ pathname, search, choice, mobile, bot }: ForwardA
 
 /**
  * Which forward an address takes: its rule (the PHONE_FORWARDS key, which PHONE_QUERY is read by) and where it goes, or
- * null. An exact address first; then a profile, `/profile/<one part>` and nothing deeper, its id carried over as written
- * (already encoded in the address; an empty one or a `.`/`..` part is not a profile).
+ * null. An exact address first; then one of PHONE_PATTERNS, `/<place>/<one part>` and nothing deeper, the part carried
+ * over as written (already encoded in the address; an empty one, a `.`/`..` part or one starting with `:` is not one).
  */
 function forwardOf(pathname: string): { rule: string; target: string } | null {
-  if (pathname !== PROFILE_PATTERN && Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) {
+  if (!PHONE_PATTERNS.includes(pathname) && Object.prototype.hasOwnProperty.call(PHONE_FORWARDS, pathname)) {
     return { rule: pathname, target: PHONE_FORWARDS[pathname] };
   }
-  const profile = /^\/profile\/([^/]+)$/.exec(pathname);
-  if (profile === null || profile[1] === '.' || profile[1] === '..' || profile[1].startsWith(':')) return null;
-  return { rule: PROFILE_PATTERN, target: PHONE_FORWARDS[PROFILE_PATTERN].replace(':userId', () => profile[1]) };
+  for (const pattern of PHONE_PATTERNS) {
+    const cut = pattern.lastIndexOf('/');
+    const base = pattern.slice(0, cut + 1);
+    if (!pathname.startsWith(base)) continue;
+    const part = pathname.slice(base.length);
+    if (part === '' || part.includes('/') || part === '.' || part === '..' || part.startsWith(':')) return null;
+    return { rule: pattern, target: PHONE_FORWARDS[pattern].replace(pattern.slice(cut + 1), () => part) };
+  }
+  return null;
 }
