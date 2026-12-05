@@ -17,8 +17,13 @@ import { advance, H, makeCycle, newState, stateAt, W, type Cycle, type Detail, t
 /** The clock the picture reads (the checks pin it; the page and its thread read the real one). */
 export const CYCLICAL_CLOCK = { now: (): number => Date.now() };
 
-/** The goo is moved a quarter at a time (see `advance`): it creeps far less than a cell a step. */
-export const GOO_PARTS = 4;
+/**
+ * The goo is moved a sixteenth at a time (see `advance`), each dot about twice a second: it creeps a few hundredths of a cell
+ * a second at most (a tenth in a 10-minute cycle), so nobody sees the slices. Its picture is drawn again a band of rows a
+ * frame, in as many bands. On SERVER the whole goo moved at once was 5 ms; drawn whole every fourth frame it made the slowest
+ * frames 7.
+ */
+export const GOO_PARTS = 16;
 
 /** The most black holes that bend the sky at once (SPEC: "At most 6 black holes bend the sky at once"). */
 export const MOST_LENSES = 6;
@@ -67,15 +72,23 @@ export type CyclicalState = {
   cycle: Cycle & HolePlaces;
   rails: RailState;
   tick: number;
-  /** Goo dots per cell, and the same smoothed. */
+  /**
+   * Goo dots per cell, kept as they move: each dot's cell (-1 off screen or inside a hole) is kept, and a dot that changes cell
+   * moves its count, so a step counts only the slice it moved. `countW` and `countH` are the grid it was counted for (-1:
+   * count afresh). And the counts smoothed one way.
+   */
   density: Float32Array;
+  gooCell: Int32Array;
+  countW: number;
+  countH: number;
   smoothed: Float32Array;
   /**
-   * The goo as drawn, kept between frames: it is drawn again only once every goo dot has moved (each `GOO_PARTS` steps), when
-   * the cycle is made, or when the colours or the size change. It creeps far less than a cell in that time.
+   * The goo as drawn, kept between frames: a band of rows is drawn again each frame (`band`, the next), the whole of it when
+   * the cycle is made or the colours or the size change (`gooStale`). It creeps far less than a cell in a round of bands.
    */
   gooLayer: Uint32Array;
   gooStale: boolean;
+  band: number;
   /** The colour tables, made again when the palette or the ground changes. */
   palette: Palette | null;
   ground: number;
@@ -109,9 +122,13 @@ function build(state: CyclicalState | null, values: Values): CyclicalState {
     rails,
     tick: 0,
     density: state?.density ?? new Float32Array(0),
+    gooCell: new Int32Array(cycle.goo.n),
+    countW: -1,
+    countH: -1,
     smoothed: state?.smoothed ?? new Float32Array(0),
     gooLayer: state?.gooLayer ?? new Uint32Array(0),
     gooStale: true,
+    band: 0,
     palette: null,
     ground: 0,
     matterLut: state?.matterLut ?? new Uint32Array(POTENTIAL_STEPS * BRIGHT_STEPS),
@@ -119,7 +136,7 @@ function build(state: CyclicalState | null, values: Values): CyclicalState {
   };
 }
 
-export function stepCyclical(state: CyclicalState, values: Values): void {
+export function stepCyclical(state: CyclicalState, values: Values, env: EngineEnv): void {
   const minutes = minutesOf(values);
   const detail = detailOf(values);
   const { n, f } = cycleAt(CYCLICAL_CLOCK.now(), minutes);
@@ -129,7 +146,50 @@ export function stepCyclical(state: CyclicalState, values: Values): void {
   }
   advance(state.cycle, state.rails, f, { part: state.tick % GOO_PARTS, parts: GOO_PARTS });
   state.tick += 1;
-  if (state.tick % GOO_PARTS === 0) state.gooStale = true;
+  if (countGoo(state, env.w, env.h)) return;
+  if (state.rails.movedParts > 0) countSlice(state, env.w, env.h, state.rails.movedPart, state.rails.movedParts);
+}
+
+/**
+ * The goo counted afresh when the grid isn't the one it was counted for (a new cycle, a new size); true when it was.
+ */
+function countGoo(state: CyclicalState, w: number, h: number): boolean {
+  if (state.countW === w && state.countH === h) return false;
+  const cells = w * h;
+  if (state.density.length !== cells) {
+    state.density = new Float32Array(cells);
+    state.smoothed = new Float32Array(cells);
+    state.gooLayer = new Uint32Array(cells);
+  }
+  state.density.fill(0);
+  state.gooCell.fill(-1);
+  state.countW = w;
+  state.countH = h;
+  state.gooStale = true;
+  countSlice(state, w, h, 0, 1);
+  return true;
+}
+
+/** Every `parts`-th goo dot from `part` moved: those that changed cell move their count. */
+function countSlice(state: CyclicalState, w: number, h: number, part: number, parts: number): void {
+  const { s, ox, oy } = viewOf(w, h);
+  const rails = state.rails;
+  const density = state.density;
+  const cell = state.gooCell;
+  const n = state.cycle.goo.n;
+  for (let i = part; i < n; i += parts) {
+    let now = -1;
+    if (rails.gooIn[i] !== 1) {
+      const x = (rails.gooX[i] * s - ox) | 0;
+      const y = (rails.gooY[i] * s - oy) | 0;
+      if (x >= 0 && x < w && y >= 0 && y < h) now = y * w + x;
+    }
+    const was = cell[i];
+    if (now === was) continue;
+    if (was >= 0) density[was] -= 1;
+    if (now >= 0) density[now] += 1;
+    cell[i] = now;
+  }
 }
 
 function colours(state: CyclicalState, palette: Palette, ground: number): void {
@@ -164,26 +224,17 @@ export function discOf(mass: number, s: number): number {
 }
 
 /**
- * The goo into `state.gooLayer`: dots per cell, smoothed a little (1-2-1 each way), then cut to four tones with an ordered
- * dither. Measured against every goo dot spread evenly, swallowed ones included, so the sky darkens as the holes take it.
+ * The goo's rows `y0` to `y1` (not included) into `state.gooLayer`, from the kept counts: smoothed a little (1-2-1 each way),
+ * then cut to four tones with an ordered dither. Measured against every goo dot spread evenly, swallowed ones included, so
+ * the sky darkens as the holes take it.
  */
-function drawGoo(state: CyclicalState, w: number, h: number, s: number, ox: number, oy: number): void {
-  const cells = w * h;
-  const rails = state.rails;
+function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: number, y1: number): void {
   const goo = state.cycle.goo;
   const density = state.density;
   const smoothed = state.smoothed;
   const layer = state.gooLayer;
-  density.fill(0);
-  layer.fill(0);
-  for (let i = 0; i < goo.n; i += 1) {
-    if (rails.gooIn[i] === 1) continue;
-    const x = (rails.gooX[i] * s - ox) | 0;
-    const y = (rails.gooY[i] * s - oy) | 0;
-    if (x < 0 || x >= w || y < 0 || y >= h) continue;
-    density[y * w + x] += 1;
-  }
-  for (let y = 0; y < h; y += 1) {
+  // The rows' own, and one each side for the smoothing down the screen.
+  for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y1); y += 1) {
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
       const left = x > 0 ? density[row + x - 1] : density[row + x];
@@ -195,36 +246,35 @@ function drawGoo(state: CyclicalState, w: number, h: number, s: number, ox: numb
   const even = (goo.n / (W * H * s * s)) * 16;
   const full = even > 0 ? 1 / (even * GOO_FULL) : 0;
   const tones = GOO_TONES.length;
-  for (let y = 0; y < h; y += 1) {
+  for (let y = y0; y < y1; y += 1) {
     const row = y * w;
     const up = y > 0 ? row - w : row;
     const down = y < h - 1 ? row + w : row;
     const b = (y & 3) << 2;
     for (let x = 0; x < w; x += 1) {
       const sum = smoothed[up + x] + 2 * smoothed[row + x] + smoothed[down + x];
-      if (sum === 0) continue;
-      const level = Math.min(tones, Math.floor(sum * full * tones + BAYER[b + (x & 3)]));
-      if (level > 0) layer[row + x] = state.gooLut[level - 1];
+      const level = sum === 0 ? 0 : Math.min(tones, Math.floor(sum * full * tones + BAYER[b + (x & 3)]));
+      layer[row + x] = level > 0 ? state.gooLut[level - 1] : 0;
     }
   }
-  state.gooStale = false;
 }
 
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { w, h } = env;
-  const cells = w * h;
   colours(state, palette, env.ground ?? 0);
   const { s, ox, oy } = viewOf(w, h);
   const rails = state.rails;
   const cycle = state.cycle;
 
-  if (state.gooLayer.length !== cells) {
-    state.density = new Float32Array(cells);
-    state.smoothed = new Float32Array(cells);
-    state.gooLayer = new Uint32Array(cells);
-    state.gooStale = true;
+  countGoo(state, w, h);
+  if (state.gooStale) {
+    drawGoo(state, w, h, s, 0, h);
+    state.gooStale = false;
+  } else {
+    const band = state.band;
+    drawGoo(state, w, h, s, Math.floor((band * h) / GOO_PARTS), Math.floor(((band + 1) * h) / GOO_PARTS));
+    state.band = (band + 1) % GOO_PARTS;
   }
-  if (state.gooStale) drawGoo(state, w, h, s, ox, oy);
   pixels.set(state.gooLayer);
 
   // The matter: colour by what it has left, brightness by how hard it burns now.
@@ -296,7 +346,7 @@ export const cyclicalEngine: Engine<CyclicalState> = {
   cell: (values) => num(values, 'cell', 3),
   rate: () => 30,
   init: (_env, values) => build(null, values),
-  step: (state, values) => stepCyclical(state, values),
+  step: (state, values, env) => stepCyclical(state, values, env),
   render: (state, _values, pixels, palette, env) => renderCyclical(state, pixels, palette, env),
   meters: (state) => cyclicalMeters(state),
   // The still frame is the moment now: nothing to settle.

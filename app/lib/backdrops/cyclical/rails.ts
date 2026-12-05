@@ -753,6 +753,12 @@ export type RailState = {
   frictionNow: number;
   /** The universe time at which every dot was last placed at once (-1 when a slice has left some behind). */
   settled: number;
+  /**
+   * Which goo the last call moved, for the picture's goo count: every `movedParts`-th dot from `movedPart` (1: all of it; 0:
+   * none, the time stood still).
+   */
+  movedPart: number;
+  movedParts: number;
 };
 
 export function newState(cycle: Cycle): RailState {
@@ -775,6 +781,8 @@ export function newState(cycle: Cycle): RailState {
     potentialLeft: 1,
     frictionNow: 0,
     settled: -1,
+    movedPart: 0,
+    movedParts: 0,
   };
 }
 
@@ -925,6 +933,8 @@ export function stateAt(cycle: Cycle & HolePlaces, f: number, state: RailState =
   state.f = f;
   state.t = t;
   state.settled = t;
+  state.movedPart = 0;
+  state.movedParts = 1;
   return state;
 }
 
@@ -938,9 +948,12 @@ export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, 
   const t = universeTime(f);
   if (t === state.t) {
     // The universe's time has not moved (POINT B and the zoom hold it still): place everything once, then nothing to do.
+    state.movedPart = 0;
+    state.movedParts = 0;
     if (state.settled !== t) {
       place(cycle, state, t);
       state.settled = t;
+      state.movedParts = 1;
     }
     state.f = f;
     return state;
@@ -949,6 +962,8 @@ export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, 
   const part = slice === undefined ? 0 : ((Math.floor(slice.part) % parts) + parts) % parts;
   place(cycle, state, t, part, parts);
   state.settled = parts === 1 ? t : -1;
+  state.movedPart = part;
+  state.movedParts = parts;
   for (let h = 0; h < cycle.holes.length; h += 1) {
     const list = cycle.takes[h];
     let counted = state.holeCounted[h];

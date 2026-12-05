@@ -402,16 +402,21 @@ const K = require(path.join(OUT, 'knobs.js'));
   assert.equal(grounded.count.empty, pointb.empty, 'the empty sky is left at 0 for the page to paint its ground');
   assert.ok(differ(grounded.pixels, shots.pointb.pixels) > 0, 'and the faint light is mixed toward that ground, not toward black');
 
-  // The goo moved a quarter a step: after a whole round of slices the picture is the moment's own but for a sliver, even
-  // when the first step lands ten minutes on (the web has drawn itself in by then: the goo of the start is far off).
+  // The goo moved a slice a step and drawn a band a frame: after two whole rounds (every dot moved, then every band drawn
+  // since) the picture is the moment's own but for a sliver, even when the first step lands ten minutes on (the web has
+  // drawn itself in by then: the goo of the start is far off).
   const jump = 600_000;
   const from = 0.1;
-  const later = from + (jump + 3 * 33) / (minutes * 60_000);
-  const stepped = picture(from, { steps: 4, jump });
+  const rounds = 2 * S.GOO_PARTS;
+  const later = from + (jump + (rounds - 1) * 33) / (minutes * 60_000);
+  const stepped = picture(from, { steps: rounds, jump });
   const straight = picture(later);
   const off = differ(stepped.pixels, straight.pixels);
   const stale = differ(picture(from).state.gooLayer, straight.state.gooLayer);
-  assert.ok(off < cells * 0.01, `four steps on (one round of goo slices) equals the moment drawn straight but for ${off} cells (under 1%)`);
+  assert.ok(off < cells * 0.01, `${rounds} steps on (two rounds of goo slices) equals the moment drawn straight but for ${off} cells (under 1%)`);
+  // And not before: after one round, the bands drawn early still show goo that had not moved yet (the slices and bands are real).
+  const short = differ(picture(from, { steps: S.GOO_PARTS, jump }).pixels, straight.pixels);
+  assert.ok(short > off, `after one round only, the bands drawn before every dot moved still differ (${short} cells against ${off})`);
   assert.ok(stale > cells * 0.05, `and ten minutes is a change the goo shows (${stale} cells of it from the start)`);
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
