@@ -24,6 +24,7 @@ import type { MatchSummary, SourceName } from '../lib/leaguebot/types';
 import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import LeagueAdvice from './LeagueAdvice';
 import LeagueChart from './LeagueChart';
+import LeagueDamageSplit from './LeagueDamageSplit';
 import { AllKey, AREAS, Area, Chunk, Figures, SMALL_PRINT, useChunks, type Chunks, type Figure, type Versus } from './LeagueChunks';
 import LeagueIcon from './LeagueIcon';
 import LeagueLaneRace, { racePlan } from './LeagueLaneRace';
@@ -130,8 +131,13 @@ function Detail({
   onGo,
   id,
   matches,
+  region,
+  startedAt,
 }: {
   review: MatchReview;
+  /** 12b: the server and the game's start (U.GG's, from the list) find the same game on OP.GG. */
+  region: RegionId;
+  startedAt: number;
   /** The looked-up player and the match history the window already holds: MET BEFORE reads them, and asks nobody. */
   id: RiotId;
   matches: readonly MatchSummary[];
@@ -355,7 +361,23 @@ function Detail({
 
       <Area tab="review" id="went" title="HOW IT WENT">
         <LeagueLaneRace key={review.id} review={review} data={data} chunks={chunks} />
-        <LeagueWholeGame review={review} data={data} chunks={chunks} />
+        <LeagueWholeGame
+          review={review}
+          data={data}
+          chunks={chunks}
+          damageExtra={
+            <LeagueDamageSplit
+              key={review.id}
+              id={id}
+              region={region}
+              target={{ championId: me.championId, opponentChampionId: opponent?.championId ?? null, startedAt, durationSec: review.durationSec }}
+              champText={champ}
+              opponentText={opponent ? name(opponent.championId) : null}
+              lane={me.lane}
+              patch={data?.patch ?? null}
+            />
+          }
+        />
       </Area>
 
       <Area tab="review" id="there" title="WHO WAS THERE" pair>
@@ -453,7 +475,7 @@ export default function LeagueReview({
         <div role="status" aria-live="polite">
           {review ? null : error ? <p className={`${FAULT} mx-2`}>! {error}</p> : <p className="px-2 text-label text-ink">READING THE GAME FROM U.GG...</p>}
         </div>
-        {review ? <Detail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} id={id} matches={matches} /> : null}
+        {review ? <Detail review={review} data={data} usualOf={usualOf} who={who} onGo={onGo} id={id} matches={matches} region={region} startedAt={open.at} /> : null}
       </div>
     );
   }

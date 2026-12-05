@@ -13,9 +13,13 @@ import {
   opggGamesUrl,
   opggLpHistoryUrl,
   opggSpectateUrl,
+  opggSplitPageUrl,
   opggSummonerUrl,
   summonerIdOf,
+  toOpggDamageSplit,
   toOpggLive,
+  type DamageSplitAnswer,
+  type SplitTarget,
   toOpggSiteLpHistory,
   toOpggSiteMatches,
 } from './opgg-site';
@@ -75,6 +79,17 @@ export async function browserOpggLpHistory(id: RiotId, regionId: RegionId): Prom
   if (region === null) throw new BrowserFetchError('unknown server');
   const sid = await summonerId(region, id);
   return toOpggSiteLpHistory(await getJson(opggLpHistoryUrl(region, sid)));
+}
+
+/**
+ * 12b: the REVIEW game's damage split from OP.GG, on a press only. Two reads at most: the summoner look-up and one page of
+ * games that begins at that game (`opggSplitPageUrl`).
+ */
+export async function browserOpggDamageSplit(id: RiotId, regionId: RegionId, target: SplitTarget): Promise<DamageSplitAnswer> {
+  const region = regionById(regionId);
+  if (region === null) throw new BrowserFetchError('unknown server');
+  const sid = await summonerId(region, id);
+  return toOpggDamageSplit(await getJson(opggSplitPageUrl(region, sid, target)), target);
 }
 
 /** The player's live game from OP.GG, or null when they aren't in one. */

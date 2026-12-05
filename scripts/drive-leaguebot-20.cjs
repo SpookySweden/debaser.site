@@ -550,6 +550,61 @@ async function drive() {
     const fresh = await reopen(0);
     check(fresh === teams, `with the kept copy gone the game is asked for again and reads as it did: ${fresh}`);
 
+    console.log('2e. REVIEW: THE DAMAGE SPLIT from OP.GG (12b), by keyboard');
+    await openAll(page, 'review');
+    const splitKey = page.locator('[data-split-key]');
+    check((await splitKey.count()) === 1 && (await page.locator('[data-chunk="review:damage"] [data-split-key]').count()) === 1, 'FIGHTS & DAMAGE ends with one DAMAGE SPLIT (OP.GG) key');
+    check((await splitKey.getAttribute('aria-expanded')) === 'false' && (await page.locator('[data-split-body]').isHidden()), 'the fold is closed to begin with');
+    // Places inside the game's own block (the window scrolls its contents, as 2b says): what sits above the fold.
+    const aboveSplit = () =>
+      page.evaluate(() => {
+        const block = document.querySelector('[data-leaguebot-review-detail]').getBoundingClientRect().top;
+        return ['[data-headline="review"]', '[data-chunk="review:damage"]', '[data-headline="whole-damage"]', '[data-split-key]'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top - block)).join(',');
+      });
+    const splitBefore = await aboveSplit();
+    const splitTabs = await tabTo(page, '[data-split-key]', 400);
+    check(splitTabs > 0, `Tab reaches the DAMAGE SPLIT key (${splitTabs} presses)`);
+    await page.keyboard.press('Enter');
+    await page.locator('[data-split-headline], [data-split-miss]').first().waitFor({ timeout: 15000 });
+    const sides = await rowsOf('[data-split-side]');
+    const splitHeads = await rowsOf('[data-split-headline]');
+    check((await splitKey.getAttribute('aria-expanded')) === 'true' && splitHeads[0] === 'MOSTLY MAGIC: 71% MAGIC, 22% PHYSICAL, 7% TRUE', `Enter opens it: your split as a headline in words and numbers (${splitHeads[0] ?? 'none'})`);
+    check(sides.length === 2 && splitHeads[1] === 'MOSTLY PHYSICAL: 78% PHYSICAL, 13% MAGIC, 9% TRUE', `beside your lane opponent's (${splitHeads[1] ?? 'none'})`);
+    check(sides.every((s) => /TO CHAMPIONS: [\d,]+ PHYSICAL, [\d,]+ MAGIC, [\d,]+ TRUE/.test(s)), 'each side also says its damage in numbers, not only in the bar');
+    const totals = await rowsOf('[data-split-totals] tbody tr');
+    check(totals.length === 4 && /^DAMAGE TO TOWERS [\d,]+ [\d,]+$/.test(totals[0]) && totals[3].startsWith('DAMAGE MITIGATED '), `towers, objectives, taken and mitigated, you and them (${totals.join(' | ')})`);
+    await page.locator('[data-split-usual]').waitFor({ timeout: 15000 }).catch(() => {});
+    const usualSplit = (await page.locator('[data-split-usual]').count()) ? await lineOf('[data-split-usual]') : '';
+    check(/^AGAINST THE USUAL FOR .+ \(\d+% PHYSICAL, \d+% MAGIC, \d+% TRUE\): PHYSICAL [+-]\d+ POINTS?, MAGIC [+-]\d+ POINTS?, TRUE [+-]\d+ POINTS?$/.test(usualSplit), `one line against the champion's usual split: "${usualSplit}"`);
+    check((await aboveSplit()) === splitBefore, `nothing above the fold moved when it opened (${splitBefore})`);
+    check(!(await page.locator('[data-split]').evaluate((el) => /MOCK (PLAYER|RIVAL|\d)/.test(el.innerText))), 'no player name in the split: you and champions');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'no sideways scroll at 1366 with the split open');
+    if (SHOTS) await page.locator('[data-chunk="review:damage"]').screenshot({ path: join(SHOTS, 'review-split-dark-1366.png') });
+    await page.keyboard.press('Enter');
+    check((await splitKey.getAttribute('aria-expanded')) === 'false' && (await page.locator('[data-split-body]').isHidden()), 'Enter again folds it away');
+    await page.keyboard.press('Enter');
+    const againAt = await page.evaluate(() => (document.querySelector('[data-split-body]').innerText.includes('READING') ? 'reading' : document.querySelector('[data-split-headline]') ? 'shown' : 'nothing'));
+    check(againAt === 'shown', `opened a third time it shows at once, read from memory: OP.GG isn't asked again (${againAt})`);
+
+    // A player OP.GG hasn't updated: the miss line, plain words, never an error's look.
+    await page.goto(`${BASE}/leaguebot?id=${encodeURIComponent('NOSPLIT PLAYER#EUW')}&server=EUW`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#lb-tab-stats').waitFor({ timeout: 120000 });
+    await openGame(page);
+    await page.locator('[data-split-key]').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-split-miss], [data-split-headline]').first().waitFor({ timeout: 15000 });
+    const miss = page.locator('[data-split-miss="missing"]');
+    const missLook = (await miss.count()) ? await miss.evaluate((el) => ({ text: el.innerText.trim(), fault: el.className.includes('bg-bubble-pale') || getComputedStyle(el).fontWeight === '700' })) : { text: '', fault: true };
+    check(/^OP\.GG HASN'T GOT THIS GAME YET: /.test(missLook.text) && !missLook.fault && (await page.locator('[data-split-headline]').count()) === 0, `a game OP.GG hasn't got says so in plain words, no error look, no split drawn: "${missLook.text}"`);
+    // A miss is not kept (the free-model review): after a RENEW on OP.GG, folding and opening again asks once more.
+    await page.locator('[data-split-key]').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    const missAgain = await page.evaluate(() => (document.querySelector('[data-split-body]').innerText.includes('READING') ? 'reading' : document.querySelector('[data-split-miss]') ? 'kept' : 'nothing'));
+    await page.locator('[data-split-miss]').waitFor({ timeout: 15000 });
+    check(missAgain === 'reading', `a miss isn't kept: folded and opened again, OP.GG is asked once more (${missAgain})`);
+    await openPlayer(page);
+
     console.log('3. TIME');
     const keptBeforeTime = await keptNow();
     await openTab(page, 'time', '[data-time-numbers]');

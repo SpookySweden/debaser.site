@@ -4,7 +4,8 @@
  * no live source. Browser-side; it never imports the server's fetching code.
  */
 
-import { browserOpggHistory, browserOpggLive, browserOpggLpHistory } from './browser-opgg';
+import { browserOpggDamageSplit, browserOpggHistory, browserOpggLive, browserOpggLpHistory } from './browser-opgg';
+import type { DamageSplitAnswer, SplitTarget } from './opgg-site';
 import { wantsBrowserLp, withBrowserHistory, withBrowserLive, withBrowserLp } from './fallback';
 import { LEAGUEBOT_DATA_SOURCE } from './riot-id-store';
 import type { RegionId } from './regions';
@@ -73,6 +74,36 @@ export async function lookUpReview(id: RiotId, region: RegionId, matchId: string
   };
   if (!whole) return ask();
   return reviewThrough(browserStorage(), mock ? MOCK_REVIEWS_KEY : REVIEWS_KEY, reviewKey(region, id.name, id.tag, matchId), ask, (review) => review.whole !== undefined);
+}
+
+const splits = new Map<string, Promise<DamageSplitAnswer>>();
+
+/**
+ * 12b: a REVIEW game's damage split, read by this browser from OP.GG's site on a press (no route of the site's, nothing
+ * from SERVER's address). A split is kept in memory for the window's life, so a second press on the same game asks
+ * nobody; a failed read or a miss (OP.GG hasn't the game, or isn't giving its split) is not kept, so after a RENEW on
+ * OP.GG the next press asks again.
+ */
+export function lookUpDamageSplit(id: RiotId, region: RegionId, target: SplitTarget): Promise<DamageSplitAnswer> {
+  const key = `${region}:${id.name.toLowerCase()}#${id.tag.toLowerCase()}:${target.startedAt}:${target.championId}`;
+  const kept = splits.get(key);
+  if (kept) return kept;
+  const ask =
+    LEAGUEBOT_DATA_SOURCE === 'mock'
+      ? import('./fixtures/mock-answers').then(({ mockDamageSplit }) => mockDamageSplit(id, target))
+      : browserOpggDamageSplit(id, region, target);
+  const answer = ask.then(
+    (found) => {
+      if (found.kind !== 'split') splits.delete(key);
+      return found;
+    },
+    (error: unknown) => {
+      splits.delete(key);
+      throw error;
+    },
+  );
+  splits.set(key, answer);
+  return answer;
 }
 
 export async function lookUpPlayer(id: RiotId, region: RegionId, refresh = false): Promise<PlayerAnswer> {

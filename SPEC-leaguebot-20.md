@@ -117,7 +117,7 @@ Smaller pushes are fine; a push too big for one review is split. Twenty features
 | 1 THE WHOLE GAME (REVIEW) | 1 ALL TEN, MINUTE BY MINUTE · 2 YOUR DEATHS, ONE BY ONE · 3 WARDS · 4 FIGHTS & DAMAGE | built |
 | 2 BUILD (new tab) | 5 BUILD PLANNER · 6 SPIKES BY MINUTE · 7 TWO BUILDS SIDE BY SIDE · 8 WHAT AN ITEM IS WORTH | built (the champion's usual curve for SPIKES came with 12, 2026-12-05) |
 | 3a COMPARE | 9 LANE RACE · 10 WINS AGAINST LOSSES · 11 ANY TWO SPANS | built |
-| 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | built (2026-12-05): TIME, REVIEW and BUILD's SPIKES; OP.GG's per-game damage split not yet (12b) |
+| 3b COMPARE | 12 THE CHAMPION'S USUAL (a new route) | built (2026-12-05): TIME, REVIEW and BUILD's SPIKES; OP.GG's per-game damage split on REVIEW (12b, R1205-14) |
 | 4 OPPONENTS | 13 MATCHUP NOTEBOOK · 14 YOU HAVE MET BEFORE · 15 HOW THEY PLAY THE FIRST 15 · 16 TWO PLAYERS SIDE BY SIDE | 13 and 14 built (push 4a) · 16 built, on STATS (COMPARE WITH ANOTHER PLAYER) · 15 built, on LIVE (2026-12-05) |
 | 5 IMPROVE (new tab) | 17 HABITS · 18 GOALS · 19 ONE THING FOR THE NEXT GAME · 20 TODAY, AND PERSONAL BESTS | built (the panels by the gaming PC session, the tab on SERVER) |
 
@@ -155,7 +155,7 @@ proves each minute row was matched to the right player).
 
 **Not built: the damage split** (physical, magic, true; damage to towers and objectives) from OP.GG's row for the same
 game. OP.GG's game ids are not Riot's, so the row has to be matched by start time and champion; it is put off to push
-3, where OP.GG's rows are read anyway.
+3, where OP.GG's rows are read anyway. (Built 2026-12-05 as 12b: see feature 12's "As built, 12b".)
 
 **Two asks, not one.** TIME opens ten games at a time through the same look-up and needs none of this, and so do the
 top players' games: they keep the light ask, word for word as it was (`REVIEW_QUERY`). REVIEW alone sends the wide one
@@ -337,8 +337,24 @@ the tabs (`LeagueBot.tsx`, which ANDROID's phone step waits on), so it is left f
   iron), ...").
 - **Mock site:** one recorded table (Lee Sin, jungle, Emerald and above; numbers only) answers every champion, lane and
   rank, scaled a little by rank so the list visibly changes it; Ambessa answers none.
-- **Not built (12b):** OP.GG's damage split per game on REVIEW (matched to U.GG's game by start time). Its own board card
-  after 12, with a plan to the coordinator first (coordinator-1205, 2026-12-05).
+- **As built, 12b (2026-12-05, board R1205-14, plan `I:\DEBASER\sessions\handovers\leaguebot-20-12b-plan.md`, the
+  coordinator's word): THE DAMAGE SPLIT** is the last thing in REVIEW's FIGHTS & DAMAGE, a fold closed to begin with
+  (`app/components/LeagueDamageSplit.tsx`). Pressed open, the visitor's own browser reads the game from OP.GG's site API
+  (`lol-api-summoner.op.gg`, the door the browser fallback already used; nothing from SERVER's address, no route, nothing
+  stored): the summoner look-up and ONE page of games whose `ended_at` is just after the game's start, two reads at most,
+  kept in memory for the window's life (`lookUpDamageSplit`, `browserOpggDamageSplit`). Found by keyless probes the same
+  day: OP.GG's app server has no per-game split (a closed field list); the site's rows have it for all ten players
+  (`physical_damage_dealt_to_champions`, `magic_damage_dealt_player`, `total_damage_dealt_to_champions`, towers,
+  objectives, taken, mitigated), true being what is left (never below 0 over 200 rows; median 6%). The game is found by
+  the player's champion, a start within 5 minutes of U.GG's and a length within 30 seconds (`findSplitGame`; U.GG's
+  `matchCreationTime` and OP.GG's `created_at` were not compared on a real game, so the start's slack is wide and the length
+  does the narrowing); the players by champion, so no name is read. Shown: each side's headline in words and numbers
+  ("MOSTLY MAGIC: 71% MAGIC, 22% PHYSICAL, 7% TRUE"), a bar in three parts with the words written in them, the numbers,
+  one line against the champion's usual split (feature 12's rank), and a table of towers, objectives, taken and mitigated.
+  OP.GG without the game: "OP.GG HASN'T GOT THIS GAME YET: IT UPDATES A PLAYER WHEN SOMEONE PRESSES RENEW ON THEIR OP.GG
+  PAGE." in plain words. Mock site: a page built round the opened game (made-up players), a name starting `nosplit` gets
+  the miss. Proof: `Temp/check-leaguebot-20-split.cjs` (7 parts, the match's refusals red first), drive step 2e.
+  Unofficial source, said once: OP.GG's site API can change; then the fold says so and nothing else breaks.
 - **Proof:** `Temp/check-leaguebot-20-usual.cjs` (5 parts), red first on two broken behaviours (the bottom lane's word, the
   null-table guard); drive steps 2 (REVIEW's part), 3c (TIME, rank by keyboard, the scale) and 4b (SPIKES' key, the rank
   shared).

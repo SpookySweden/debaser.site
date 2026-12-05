@@ -15,6 +15,7 @@ import type { CcNote, NoteLine, PairAdvice } from '../advice-notes';
 import type { TopPlayersAnswer } from '../top-players-answer';
 import type { TimeGame } from '../timescale';
 import { decideFirstFifteen, firstFifteen, type FirstFifteen } from '../first-fifteen';
+import { toOpggDamageSplit, type DamageSplitAnswer, type SplitTarget } from '../opgg-site';
 import { RANKS, toChampionMinutes, type ChampionMinutesAnswer, type RankId } from '../champion-minutes';
 import championMinutes from './champion-minutes.json';
 import { decideBuilds, type BuildSlice, type BuildsAnswer } from '../builds/ugg-overview';
@@ -94,6 +95,36 @@ export async function mockBrowserLive(id: RiotId): Promise<LiveGame | null> {
   const game = mockGame(id);
   // OP.GG's spectate answer carries no roles or duos.
   return { ...game, players: game.players.map((p) => ({ ...p, onRole: null, lanes: [], party: null })) };
+}
+
+/**
+ * 12b on the mock site: a page shaped like OP.GG's site games (made-up players, numbers only) built round the REVIEW game,
+ * then read by the real shaping (`toOpggDamageSplit`). OP.GG's start is 90 seconds after U.GG's and its length 4 seconds
+ * longer, as a real pair can be; a decoy game on the same champion four hours earlier must not be taken. A name starting
+ * `nosplit` gets the page without the game (the "hasn't got this game" line); `broken` fails (OP.GG not answering).
+ */
+export async function mockDamageSplit(id: RiotId, target: SplitTarget): Promise<DamageSplitAnswer> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const name = id.name.toLowerCase();
+  if (name.startsWith('broken')) throw new Error('OP.GG did not answer');
+  const stats = (physical: number, magic: number, total: number) => ({
+    physical_damage_dealt_to_champions: physical,
+    magic_damage_dealt_player: magic,
+    total_damage_dealt_to_champions: total,
+    damage_dealt_to_turrets: Math.round(total / 4),
+    damage_dealt_to_objectives: Math.round(total / 2),
+    total_damage_taken: Math.round(total * 1.1),
+    damage_self_mitigated: Math.round(total * 0.6),
+  });
+  const fillers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((c) => c !== target.championId && c !== target.opponentChampionId).slice(0, target.opponentChampionId === null ? 9 : 8);
+  const participants = [
+    { champion_id: target.championId, team_key: 'BLUE', position: 'MID', summoner: { game_name: 'MOCK PLAYER', tagline: 'MOCK' }, stats: stats(4800, 15200, 21400) },
+    ...(target.opponentChampionId === null ? [] : [{ champion_id: target.opponentChampionId, team_key: 'RED', position: 'MID', summoner: { game_name: 'MOCK RIVAL', tagline: 'MOCK' }, stats: stats(13100, 2200, 16900) }]),
+    ...fillers.map((c, i) => ({ champion_id: c, team_key: i < 4 ? 'BLUE' : 'RED', position: '', summoner: { game_name: `MOCK ${i + 3}`, tagline: 'MOCK' }, stats: stats(9000, 3000, 12500) })),
+  ];
+  const game = { created_at: new Date(target.startedAt + 90_000).toISOString(), game_length_second: target.durationSec + 4, is_remake: false, participants };
+  const decoy = { ...game, created_at: new Date(target.startedAt - 4 * 3_600_000).toISOString(), participants: participants.map((p) => ({ ...p, stats: stats(1, 1, 2) })) };
+  return toOpggDamageSplit({ data: name.startsWith('nosplit') ? [decoy] : [game, decoy] }, target);
 }
 
 /** A real OP.GG guide (Lee Sin against Ambessa in the jungle), answered for any matchup on the mock site. */

@@ -135,6 +135,108 @@ export function toOpggSiteMatches(answer: unknown, id: RiotId): MatchSummary[] {
   return out;
 }
 
+/**
+ * 12b, THE DAMAGE SPLIT (SPEC-leaguebot-20.md): OP.GG's site rows carry, for all ten players, the damage to champions split
+ * into physical and magic (true is what is left), and the damage to towers and objectives, taken and mitigated. OP.GG's
+ * game ids are not Riot's, so a REVIEW game is found by its champion, its start and its length; the players by champion
+ * (each champion plays once in a ranked game), so no name is read.
+ */
+export type DamageSide = {
+  championId: number;
+  physical: number;
+  magic: number;
+  true: number;
+  total: number;
+  turrets: number | null;
+  objectives: number | null;
+  taken: number | null;
+  mitigated: number | null;
+};
+export type DamageSplit = { me: DamageSide; opponent: DamageSide | null };
+/** `missing`: OP.GG's list has no such game (yet). `bare`: the game is there without the split's numbers. */
+export type DamageSplitAnswer = { kind: 'split'; split: DamageSplit } | { kind: 'missing' } | { kind: 'bare' };
+/** The REVIEW game: the player's champion, its lane opponent's (when known), its start (ms) and length. */
+export type SplitTarget = { championId: number; opponentChampionId: number | null; startedAt: number; durationSec: number };
+
+/** U.GG's start and OP.GG's can differ by the lobby and loading time; no two of one player's games start this close. */
+export const SPLIT_START_SLACK_MS = 5 * 60_000;
+export const SPLIT_LENGTH_SLACK_SEC = 30;
+
+/** The one page of games whose first rows are the REVIEW game: OP.GG lists the games that began before `ended_at`. */
+export function opggSplitPageUrl(region: Region, summonerId: string, target: SplitTarget): string {
+  return opggGamesUrl(region, summonerId, new Date(target.startedAt + SPLIT_START_SLACK_MS + 60_000).toISOString());
+}
+
+function damageSide(p: Json): DamageSide | null {
+  const stats = (p.stats ?? {}) as Json;
+  const physical = num(stats.physical_damage_dealt_to_champions);
+  // OP.GG's name for magic damage to champions (its neighbours are all "to champions"; true never comes out below 0).
+  const magic = num(stats.magic_damage_dealt_player);
+  const total = num(stats.total_damage_dealt_to_champions);
+  if (physical === null || magic === null || total === null) return null;
+  return {
+    championId: num(p.champion_id) ?? 0,
+    physical,
+    magic,
+    true: Math.max(0, total - physical - magic),
+    total,
+    turrets: num(stats.damage_dealt_to_turrets),
+    objectives: num(stats.damage_dealt_to_objectives),
+    taken: num(stats.total_damage_taken),
+    mitigated: num(stats.damage_self_mitigated),
+  };
+}
+
+/** The REVIEW game in a page of OP.GG's games: the player's champion, start and length all agree; the closest start wins. */
+export function findSplitGame(answer: unknown, target: SplitTarget): Json | null {
+  let best: { game: Json; off: number } | null = null;
+  for (const game of arr((answer as Json | null)?.data)) {
+    if (game.is_remake === true) continue;
+    const started = Date.parse(str(game.created_at));
+    const length = num(game.game_length_second);
+    if (!Number.isFinite(started) || length === null) continue;
+    const off = Math.abs(started - target.startedAt);
+    if (off > SPLIT_START_SLACK_MS || Math.abs(length - target.durationSec) > SPLIT_LENGTH_SLACK_SEC) continue;
+    if (!arr(game.participants).some((p) => num(p.champion_id) === target.championId)) continue;
+    if (best === null || off < best.off) best = { game, off };
+  }
+  return best?.game ?? null;
+}
+
+/** The split for the REVIEW game, from one page of OP.GG's games. */
+export function toOpggDamageSplit(answer: unknown, target: SplitTarget): DamageSplitAnswer {
+  const game = findSplitGame(answer, target);
+  if (game === null) return { kind: 'missing' };
+  const parts = arr(game.participants);
+  const mine = parts.find((p) => num(p.champion_id) === target.championId);
+  const me = mine ? damageSide(mine) : null;
+  if (me === null || !mine) return { kind: 'bare' };
+  const theirs = target.opponentChampionId === null ? undefined : parts.find((p) => num(p.champion_id) === target.opponentChampionId && p.team_key !== mine.team_key);
+  return { kind: 'split', split: { me, opponent: theirs ? damageSide(theirs) : null } };
+}
+
+/** Whole percents of physical, magic and true that add up to 100 (the largest remainders round up). */
+export function splitPercents(side: Pick<DamageSide, 'physical' | 'magic' | 'true'>): { physical: number; magic: number; true: number } {
+  const parts = [side.physical, side.magic, side.true];
+  const sum = parts.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return { physical: 0, magic: 0, true: 0 };
+  const raw = parts.map((v) => (v / sum) * 100);
+  const out = raw.map(Math.floor);
+  const order = raw.map((v, i) => ({ i, rest: v - Math.floor(v) })).sort((a, b) => b.rest - a.rest);
+  const short = 100 - out.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < short; k += 1) out[order[k].i] += 1;
+  return { physical: out[0], magic: out[1], true: out[2] };
+}
+
+/** "MOSTLY MAGIC: 71% MAGIC, 23% PHYSICAL, 6% TRUE" (largest first); "MIXED" when no kind has more than half. */
+export function splitHeadline(side: Pick<DamageSide, 'physical' | 'magic' | 'true'>): string {
+  const pct = splitPercents(side);
+  const kinds = (['physical', 'magic', 'true'] as const).map((k) => ({ k, v: pct[k] })).sort((a, b) => b.v - a.v);
+  if (kinds[0].v === 0) return 'NO DAMAGE TO CHAMPIONS';
+  const lead = kinds[0].v > 50 ? `MOSTLY ${kinds[0].k.toUpperCase()}` : 'MIXED';
+  return `${lead}: ${kinds.map(({ k, v }) => `${v}% ${k.toUpperCase()}`).join(', ')}`;
+}
+
 /** OP.GG's spectate answer in LEAGUEBOT's shape. */
 export function toOpggLive(data: Json, now: number): LiveGame | null {
   const game = data.data as Json | undefined;

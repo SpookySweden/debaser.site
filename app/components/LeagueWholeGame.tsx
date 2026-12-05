@@ -66,7 +66,7 @@ const WARD_HEADS: { key: keyof Pick<WardRead, 'placed' | 'trinket' | 'sight' | '
   { key: 'cleared', word: 'CLEARED' },
 ];
 
-export default function LeagueWholeGame({ review, data, chunks }: { review: MatchReview; data: StaticData | null; chunks: Chunks }) {
+export default function LeagueWholeGame({ review, data, chunks, damageExtra }: { review: MatchReview; data: StaticData | null; chunks: Chunks; damageExtra?: React.ReactNode }) {
   const name = (id: number) => championName(data, id);
   const me = meIndex(review);
   const last = lastWholeMinute(review);
@@ -353,6 +353,8 @@ export default function LeagueWholeGame({ review, data, chunks }: { review: Matc
         <p className="px-2 py-1 text-label text-ink-quiet">
           &quot;DEALT IN ALL&quot; COUNTS MINIONS AND MONSTERS TOO: U.GG GIVES DAMAGE TO CHAMPIONS ALONE ONLY FOR THE WHOLE GAME (THE SCOREBOARDS).
         </p>
+        {/* 12b: the damage split from OP.GG, a closed fold at the end (REVIEW passes it in). */}
+        {damageExtra}
       </Chunk>
     </div>
   );
