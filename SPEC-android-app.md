@@ -150,7 +150,7 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 | 28 | BEATBOX | desktop only for now (Q12 default): its tile opens the desktop page; a typed `/m/beatbox` shows the "desktop only for now" note |
 | 29 | ANIMATE | desktop only for now (Q12 default): its tile opens the desktop page; a typed `/m/animate` shows the "desktop only for now" note |
 | 30 | BROWSER | desktop page for now (D4: Android Chrome has no extensions); a scoped phone version NEEDS LUKE |
-| 31 | LEAGUEBOT | desktop page for now; step 11c. Tabs by tap, no swipe between them (coordinator, 2026-12-05): swiping needs LeagueBot.tsx, LEAGUEBOT's own lane |
+| 31 | LEAGUEBOT | ON THE PHONE (step 11c): `/m/leaguebot`, the desktop page's own LeagueBot full width, the player kept in `?id=&server=`; a phone asking for `/leaguebot` lands there. Tabs by tap, no swipe between them (coordinator, 2026-12-05): swiping needs LeagueBot.tsx, LEAGUEBOT's own lane |
 | 32 | PREFERENCES, themes | ON THE PHONE (step 9b): SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there |
 | 33 | Backgrounds | off on the phone, flat paper (default, Luke may change) |
 | 34 | MODULOS | ON THE PHONE: HOME follows the ticks |

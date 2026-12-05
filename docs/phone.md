@@ -152,7 +152,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 28 | BEATBOX | 11 | desktop only for now (Q12 default) | `app/features/beatbox/`, `BeatBoxRoom` |
 | 29 | ANIMATE | 11 | desktop only for now (Q12 default) | `app/components/animate/*` |
 | 30 | BROWSER | 12 | card | `app/components/seeing/*` |
-| 31 | LEAGUEBOT | 11 | card | `LeagueBot.tsx` |
+| 31 | LEAGUEBOT | 11 | `/m/leaguebot`: the desktop page's own `LeagueBot`, full width, with `?id=&server=`; `/leaguebot` forwarded (step 11c) | `LeagueBot.tsx` |
 | 32 | PREFERENCES, themes | 2 / 9 | SETTINGS: theme, LAYOUT, NOTIFICATIONS, OUTSIDE PICTURES; the desktop-only rows named, with the way there (step 9b) | `PreferencesWindow.tsx`, `ThemeHost.tsx` |
 | 33 | Backgrounds | 2 | off on the phone (flat paper) | `Aquarium.tsx`, `backdrops/*` |
 | 34 | MODULOS | 2 | HOME follows the ticks | `ModulesWindow.tsx`, `SiteNav.tsx` |
@@ -541,6 +541,15 @@ router) and tests what it draws, including that every key carries its words for 
   `/forum?invite=...` from outside still gets the desktop page (R1201-18, as for the desk). Proof: `drive-phone-play`
   8-14 (a real invitation and challenge link at 390, the bell, USERS' CHALLENGE, HOME's tile, a finger drag moving the
   paddle in PLAY SOLO), `check-phone-href`.
+- **LEAGUEBOT** (11c, `/m/leaguebot`): the desktop page's own `LeagueBot`, unchanged, full width (`app/m/leaguebot/page.tsx`).
+  The player looked at rides the address as on the desktop (`?id=Name%23TAG&server=EUW`): a phone asking for `/leaguebot`
+  plain or with those two words lands here with them (forward.ts, proxy matcher); any other word (`?music=1`) keeps the
+  desktop page. LeagueBot writes the address from the page it is on, so a look-up stays on `/m/leaguebot`. Every panel
+  fits 390 by itself (the tab row and the panels wrap); `phone.css` only gives RIOT ID its own line (else the row squeezes
+  the box to a sliver) and the pickers a thumb's height (`.phone-leaguebot`). Tabs are tapped, not swiped: swiping needs
+  LeagueBot.tsx, LEAGUEBOT's own lane (listed to it as its call). Its HOME tile waits under MORE (it starts unticked).
+  Proof: `drive-phone-play` 15-20 (the forward, the first screen with FIND A BUILD at 390/360, a look-up from the box,
+  each of the six tabs tapped at 390/360, HOME's tile, keys 44 px), `check-phone-parity`, `check-phone-render`.
 - **BEATBOX, ANIMATE**: desktop only for now (Q12's default): their tiles open the desktop page with the DESKTOP tag.
 
 ## Inside the Android app (the phone half of `docs/android/HOOKUP.md` section 4)

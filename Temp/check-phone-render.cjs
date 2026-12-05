@@ -203,6 +203,8 @@ test('HOME: tiles for the places, and a plain link out to the desktop site', () 
   const { destination, placeHref } = require('./phone-render/lib/phone/destinations.js');
   assert.equal(placeHref(destination('read')), '/m/read');
   assert.equal(placeHref(destination('comic')), '/m/comic');
+  // LEAGUEBOT is built since step 11c (it starts unticked too, so its tile waits under MORE).
+  assert.equal(placeHref(destination('leaguebot')), '/m/leaguebot');
   // A place not built goes to its desktop page (BEATBOX: desktop only for now, Luke's Q12 default). Every tile HOME shows
   // a first visit is built since 11b, so the unbuilt example is one folded under MORE.
   assert.equal(placeHref(destination('beatbox')), '/beatbox');

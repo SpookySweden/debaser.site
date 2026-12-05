@@ -201,6 +201,17 @@
   min-height: var(--spacing-tap);
 }
 
+/* LEAGUEBOT (step 11c): its pickers (the server beside RIOT ID, FIND A BUILD's rank) are a thumb's height; its plates
+   already are (PLATE), and every panel fits 390 without help. RIOT ID takes its own line, or the row squeezes the box
+   to a sliver beside SERVER and LOOK UP. */
+.phone-leaguebot select {
+  min-height: var(--spacing-tap);
+}
+
+.phone-leaguebot [data-leaguebot-find] > label:has(#lb-riot-id) {
+  flex-basis: 100%;
+}
+
 /* COMIC (step 10d): a panel's WHO links (a line of small text on the desktop) are a thumb's height. */
 .phone-comic a[href^='/lore/'] {
   display: inline-flex;

@@ -24,6 +24,14 @@
  *  13. The floor fits; PLAY SOLO on the duel draws the court full width, and a finger (Chromium touch events) dragged
  *      down the court moves your paddle down.
  *  14. Keys 44 px on the floor, no desktop window on /m, no page errors.
+ *  11c LEAGUEBOT (its own context; LEAGUEBOT's data on mock, Riot's Data Dragon and Community Dragon read for real as on the
+ *  site; --leaguebot-only skips 11a and 11b)
+ *  15. A phone asking for /leaguebot (plain, or ?id=&server=) lands on /m/leaguebot with them; ?music=1 and a computer don't.
+ *  16. /m/leaguebot shows the look-up box (wide enough to type in at 360) and FIND A BUILD; 390/360 fit.
+ *  17. A look-up from the box (MOCK PLAYER#EUW) brings the tabs and writes ?id=&server= on /m/leaguebot, no page load.
+ *  18. Each of the six tabs, tapped, is chosen and its panel shows; 390/360 fit on every one.
+ *  19. HOME's LEAGUEBOT tile (under MORE: it starts unticked) is /m/leaguebot.
+ *  20. Keys 44 px on the first screen, no desktop window on /m, no page errors.
  */
 const { chromium } = require('playwright-core');
 const { spawn, execSync } = require('node:child_process');
@@ -43,6 +51,7 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
 const SHOTS = join('Temp', 'drive-phone-play');
 mkdirSync(SHOTS, { recursive: true });
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const results = [];
 const ok = (name, pass, detail = '') => {
@@ -148,7 +157,7 @@ async function waitForServer() {
     try {
       const response = await fetch(`${BASE}/m`);
       if (response.ok) {
-        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users']) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users', '/m/leaguebot']) await fetch(`${BASE}${warm}`).catch(() => null);
         return true;
       }
     } catch {
@@ -438,6 +447,130 @@ async function arcadeSteps(browser) {
   await phone.close();
 }
 
+/** Where the server sends this address for this browser: the 307's target, or null when it answers the page itself. */
+async function forwardOf(address, userAgent) {
+  const response = await fetch(`${BASE}${address}`, { redirect: 'manual', headers: { 'user-agent': userAgent } });
+  if (response.status !== 307) return null;
+  const to = new URL(response.headers.get('location'), BASE);
+  return to.pathname + to.search;
+}
+
+async function leaguebotSteps(browser) {
+  // Riot's Data Dragon and Community Dragon are read for real, as on the site and in drive-leaguebot-20.cjs (champion
+  // names, items: FIND A BUILD waits for them); every other outside host is stopped. LEAGUEBOT's own data is on mock.
+  const riot = /^(ddragon\.leagueoflegends\.com|raw\.communitydragon\.org)$/;
+  const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && !riot.test(url.hostname);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  await phone.route(outside, (route) => route.abort());
+  await phone.addInitScript(seed, { me: ME, other: OTHER });
+  const page = await phone.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  const bot = 'main.phone-screen .phone-leaguebot';
+  const PLAYER = 'MOCK PLAYER#EUW';
+
+  /* 15. The forward: a phone asking for /leaguebot (and with the player's two words) lands on /m/leaguebot with them. */
+  const asked = {};
+  try {
+    asked.plain = await forwardOf('/leaguebot', PHONE_UA);
+    asked.player = await forwardOf(`/leaguebot?id=${encodeURIComponent(PLAYER)}&server=EUW`, PHONE_UA);
+    asked.windowWord = await forwardOf('/leaguebot?music=1', PHONE_UA);
+    asked.computer = await forwardOf('/leaguebot', DESKTOP_UA);
+  } catch (error) {
+    asked.error = error.message.split('\n')[0];
+  }
+  ok(
+    '15 a phone asking for /leaguebot (plain, or ?id=&server=) lands on /m/leaguebot with them; ?music=1 and a computer stay on the desktop page',
+    asked.plain === '/m/leaguebot' &&
+      (asked.player ?? '').startsWith('/m/leaguebot?') &&
+      new URLSearchParams((asked.player ?? '').split('?')[1]).get('id') === PLAYER &&
+      new URLSearchParams((asked.player ?? '').split('?')[1]).get('server') === 'EUW' &&
+      asked.windowWord === null &&
+      asked.computer === null,
+    JSON.stringify(asked),
+  );
+
+  /* 16. The first screen: the look-up box and FIND A BUILD (Riot's data read), at 390 and 360 with no sideways scroll. */
+  let first = false;
+  let firstWide = false;
+  let firstWords = '';
+  let boxWidth = 0;
+  let short = ['(not reached)'];
+  try {
+    await page.goto(`${BASE}/m/leaguebot`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.locator(`${bot} [data-leaguebot-find]`).waitFor({ timeout: 60000 });
+    await page.locator(`${bot} section`, { hasText: 'FIND A BUILD' }).first().waitFor({ timeout: 60000 });
+    await hydrated(page, `${bot} [data-leaguebot-find] button[type="submit"]`);
+    firstWords = ((await page.locator('main.phone-screen h1.phone-title').textContent()) ?? '').trim();
+    first = /LEAGUEBOT/.test(firstWords);
+    firstWide = await bothWidths(page);
+    // The RIOT ID box is wide enough to type a name in at 360 (the row once squeezed it to a sliver beside SERVER).
+    await page.setViewportSize({ width: 360, height: 800 });
+    await sleep(300);
+    boxWidth = Math.round((await page.locator(`${bot} [data-leaguebot-id]`).boundingBox())?.width ?? 0);
+    await page.setViewportSize({ width: 390, height: 800 });
+    short = await shortKeys(page, 'main.phone-screen');
+    await page.screenshot({ path: join(SHOTS, 'leaguebot-first-390.png'), fullPage: true });
+  } catch (error) {
+    console.log(`      first: ${error.message.split('\n')[0]}`);
+  }
+  ok('16 /m/leaguebot shows LEAGUEBOT with the look-up box (wide enough to type in at 360) and FIND A BUILD; no sideways scroll at 390/360', first && firstWide && boxWidth >= 200, `title=${firstWords} wide=${firstWide} riot-id box=${boxWidth}px at 360`);
+
+  /* 17. A look-up from the box: the player's tabs come, and the address takes the player on /m/leaguebot (no page load). */
+  let looked = false;
+  try {
+    await mark(page);
+    await page.locator(`${bot} [data-leaguebot-id]`).fill(PLAYER);
+    await page.locator(`${bot} [data-leaguebot-find] button[type="submit"]`).click();
+    await page.locator(`${bot} [role="tablist"]`).waitFor({ timeout: 60000 });
+    const here = new URL(page.url());
+    looked = here.pathname === '/m/leaguebot' && here.searchParams.get('id') === PLAYER && here.searchParams.get('server') === 'EUW' && (await marked(page));
+  } catch (error) {
+    console.log(`      look-up: ${error.message.split('\n')[0]}`);
+  }
+  ok('17 a look-up from the box brings the tabs and writes ?id=&server= on /m/leaguebot, no page load', looked, `at ${pathOf(page)}`);
+
+  /* 18. Every tab by a tap: it is chosen and its panel shows, with no sideways scroll at 390 or 360. */
+  const tabs = {};
+  try {
+    for (const word of ['STATS', 'LIVE', 'REVIEW', 'TIME', 'BUILD', 'IMPROVE']) {
+      const key = page.locator(`${bot} [role="tab"]`, { hasText: `[ ${word} ]` }).first();
+      await key.tap();
+      await page.waitForFunction((w) => document.querySelector(`#lb-tab-${w.toLowerCase()}`)?.getAttribute('aria-selected') === 'true', word, { timeout: 15000 });
+      await page.locator(`${bot} #lb-panel-${word.toLowerCase()}`).waitFor({ timeout: 15000 });
+      await sleep(800);
+      tabs[word] = await bothWidths(page);
+      if (!tabs[word]) {
+        tabs[`${word}-wide`] = await page.evaluate(() => [...document.querySelectorAll('.phone-leaguebot *')].filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 4).map((n) => `${n.tagName.toLowerCase()}.${String(n.className).split(' ').slice(0, 3).join('.')}=${Math.round(n.getBoundingClientRect().right)}`));
+      }
+      await page.screenshot({ path: join(SHOTS, `leaguebot-${word.toLowerCase()}-390.png`), fullPage: true });
+    }
+  } catch (error) {
+    tabs.error = error.message.split('\n')[0];
+  }
+  const allTabs = ['STATS', 'LIVE', 'REVIEW', 'TIME', 'BUILD', 'IMPROVE'].every((word) => tabs[word] === true);
+  ok('18 each of the six tabs, tapped, is chosen and its panel shows, with no sideways scroll at 390/360', allTabs, JSON.stringify(tabs).slice(0, 600));
+
+  /* 19. HOME's tile (under MORE). */
+  let tile = '';
+  try {
+    await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    // LEAGUEBOT starts unticked in MODULOS, so its tile waits folded under MORE.
+    await hydrated(page, 'main.phone-home .phone-more .phone-fold-key');
+    await page.locator('main.phone-home .phone-more .phone-fold-key').click();
+    const home = page.locator('a.phone-tile', { hasText: 'LEAGUEBOT' }).first();
+    await home.waitFor({ timeout: 30000 });
+    tile = (await home.getAttribute('href')) ?? '';
+  } catch (error) {
+    console.log(`      tile: ${error.message.split('\n')[0]}`);
+  }
+  ok('19 HOME\'s LEAGUEBOT tile is /m/leaguebot', tile === '/m/leaguebot', tile);
+
+  const windowsHere = await desktopWindow(page);
+  ok('20 keys 44 px on /m/leaguebot\'s first screen, no desktop window on /m, no page errors', short.length === 0 && windowsHere.length === 0 && errors.length === 0, `short=${JSON.stringify(short.slice(0, 8))} windows=${JSON.stringify(windowsHere)} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  await phone.close();
+}
+
 (async () => {
   const server = SERVE ? startServer() : null;
   if (!(await waitForServer())) {
@@ -448,8 +581,10 @@ async function arcadeSteps(browser) {
   try {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
     try {
-      if (!args.includes('--arcade-only')) await deskSteps(browser);
-      await arcadeSteps(browser);
+      const only = args.includes('--arcade-only') ? 'arcade' : args.includes('--leaguebot-only') ? 'leaguebot' : null;
+      if (only === null) await deskSteps(browser);
+      if (only === null || only === 'arcade') await arcadeSteps(browser);
+      if (only === null || only === 'leaguebot') await leaguebotSteps(browser);
     } finally {
       await browser.close();
     }

@@ -274,6 +274,15 @@ check('READ, a book, COMIC, a chapter and a chapter at a page (step 10d) go to /
   assert.deepEqual([...PHONE_QUERY['/read/:ref']], ['at', 'h']);
   for (const rule of ['/comic', '/comic/:chapter', '/comic/:chapter/:page']) assert.deepEqual([...PHONE_QUERY[rule]], ['panel'], rule);
 });
+check('LEAGUEBOT (step 11c) goes to /m on a phone with the player looked at (id, server); a window word, a computer and deeper addresses stay', () => {
+  assert.equal(ask('/leaguebot'), '/m/leaguebot');
+  assert.equal(ask('/leaguebot', { search: '?id=MOCK%20PLAYER%23EUW&server=EUW' }), '/m/leaguebot?id=MOCK%20PLAYER%23EUW&server=EUW', 'the player carried as written');
+  for (const [pathname, extra] of [['/leaguebot', { search: '?music=1' }], ['/leaguebot', { search: '?id=A%23B&arcade=1' }], ['/leaguebot', { mobile: false }]]) {
+    assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
+  }
+  for (const pathname of ['/leaguebot/', '/leaguebot/x']) assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
+  assert.deepEqual([...PHONE_QUERY['/leaguebot']], ['id', 'server']);
+});
 check("a book's page (step 10d2) goes to /m/media/book/<ref> on a phone with ?at= and ?show=; MEDIA's other words, other shapes and deeper addresses stay", () => {
   assert.equal(ask('/media/book/books:OL85892W-pg345'), '/m/media/book/books:OL85892W-pg345', 'the ref exactly as written');
   assert.equal(ask('/media/book/edition:OL7247530M', { search: '?show=readable' }), '/m/media/book/edition:OL7247530M?show=readable');

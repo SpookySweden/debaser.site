@@ -89,6 +89,8 @@ export const PHONE_FORWARDS: Readonly<Record<string, string>> = {
   [COMIC_PAGE_PATTERN]: `${PHONE_ROOT}/comic/:chapter/:page`,
   // A book's page (step 10d2): the desktop's own BookPage, under MEDIA as on the desktop.
   [BOOK_PATTERN]: `${PHONE_ROOT}/media/book/:ref`,
+  // LEAGUEBOT (step 11c): the desktop page's own LeagueBot. The player looked at is two words (PHONE_QUERY below).
+  '/leaguebot': `${PHONE_ROOT}/leaguebot`,
 };
 
 /**
@@ -143,6 +145,8 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
   [COMIC_PAGE_PATTERN]: new Set(['panel']),
   // A book's page (step 10d2): `at` (an old highlight link, sent on to the reader) and `show` (BookEditions' filter).
   [BOOK_PATTERN]: new Set(['at', 'show']),
+  // LEAGUEBOT (step 11c): `id` and `server` (LeagueBot reads and writes them, as on the desktop). A window's word stays desktop.
+  '/leaguebot': new Set(['id', 'server']),
 };
 
 /**
