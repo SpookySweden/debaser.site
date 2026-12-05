@@ -516,7 +516,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   bar. The MEDIA page no longer keeps `?mediawin=1` as the address plain /media takes back (WebStream, pageAddress). Proof:
   drive-dock `--media-only` 15/0 in a clean copy (local mock). Not checked: the live stream in the window and a real
   account's playlists.
-  Next: step 6 the ACCOUNT window, step 7 polish with Luke.
+  Step 6 is live (2026-12-04, f7679f5f): the dock's ACCOUNT key opens an ACCOUNT window that shows more as it grows
+  (small: your card, notifications, SIGN OUT; wider: the constitution and theme switches, RESET LAYOUT; big: EDIT PROFILE,
+  VIEW PROFILE, the details, your board activity, PRIVACY). A guest gets one card whose LOG IN goes to /account. Never in
+  it, at any size: a password field, the Google link, the danger zone, the lost account (`ACCOUNT_PAGE_ONLY`); they stay on
+  /account (OPEN IN OS). `?accountwin=1` opens it. Proof: drive-dock 127/0 in a clean copy (local mock). Not checked: a
+  real account's notifications and privacy in the window, Google sign-in.
+  Next: step 7 polish with Luke (noted: a guest's filled window is mostly empty; the dock covers the foot of filled
+  windows).
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
