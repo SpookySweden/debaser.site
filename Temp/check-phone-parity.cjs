@@ -86,6 +86,10 @@ const WINDOWS = {
   forum: 'forum',
   // R1201-43 (SPEC-downloads-playlists.md part 3): IMPORT A PLAYLIST, from MY MUSIC's PLAYLISTS shelf; not among the 43.
   import: 'later: not in the phone SPEC yet (IMPORT, SPEC-downloads-playlists.md part 3)',
+  // R1202-12 THE DOCK steps 5 and 6: the dock's MEDIA and ACCOUNT windows are, on the phone, the MEDIA screen (/m/media)
+  // and the ACCOUNT screen (/m/account); `?mediawin=1` and `?accountwin=1` stay desktop words (not in PHONE_QUERY).
+  media: 'web',
+  account: 'account',
 };
 check('every desktop window opened from an address is accounted for on the phone', () => {
   const lib = path.resolve(__dirname, '..', 'app', 'lib');

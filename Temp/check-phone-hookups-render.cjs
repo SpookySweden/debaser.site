@@ -135,10 +135,10 @@ async function test(name, run) {
     const answers = () => sent.filter((m) => m.kind === 'answer');
     say({ kind: 'link', id: 'L1', data: { path: '/forum#thread-t1' } });
     say({ kind: 'link', id: 'L2', data: { path: '/stream' } });
-    say({ kind: 'link', id: 'L3', data: { path: '/docs' } });
+    say({ kind: 'link', id: 'L3', data: { path: '/browser' } }); // BROWSER stays a desktop page (step 12, Q13); /docs got its phone screen in 10b
     say({ kind: 'link', id: 'L4', data: { path: '//evil.example/x' } });
     await tick(5);
-    assert.deepEqual(pushed, ['/m/thread/t1', '/m/stream', '/docs'], 'phone screens where there are ones, the address itself where not');
+    assert.deepEqual(pushed, ['/m/thread/t1', '/m/stream', '/browser'], 'phone screens where there are ones, the address itself where not');
     assert.deepEqual(
       answers().map((m) => [m.id, m.ok]),
       [['L1', true], ['L2', true], ['L3', true], ['L4', false]],

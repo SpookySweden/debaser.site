@@ -105,7 +105,8 @@ matters. `Temp/check-phone-parity.cjs` (in `npm run checks`) fails if a top-bar 
 a WARN (without failing) when a new desktop window file (`app/lib/*/<name>-window.ts`) has no phone place yet (DOWNLOADS,
 `?downloads=1`, R1201-41, is listed as not in the phone SPEC yet: a phone opening it gets the desktop page; so is IMPORT A
 PLAYLIST, R1201-43; the dock's FORUM window, `?forum=1`, R1202-12, is the phone's own FORUM screen, `/m/forum`, its word
-staying a desktop one). `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
+staying a desktop one; so are the dock's MEDIA window, `?mediawin=1`, and ACCOUNT window, `?accountwin=1`: the phone's
+MEDIA screen, `/m/media`, and its ACCOUNT screen, `/m/account`). `Temp/check-phone-render.cjs` renders every phone component (a fake sign-in, music bar and
 router) and tests what it draws, including that every key carries its words for EXPLAIN. The phone's pages wear
 `PhoneScreen` (or `PhoneHome`) where a desktop page wears `SiteWindow`: `Temp/check-structure.cjs` holds them to that.
 
