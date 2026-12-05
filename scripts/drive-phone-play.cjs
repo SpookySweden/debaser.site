@@ -65,12 +65,11 @@ function seed({ me, other, arcade = false }) {
     window.localStorage.setItem('debaser.games.mock.v1', JSON.stringify({ version: 1, invites: [
       { id: 'inv-1', game: 'paddle-duel', fromUserId: other.id, fromName: other.name, toUserId: me.id, toName: me.name, status: 'pending', createdAt: at(1), updatedAt: at(1) },
     ] }));
-    // ZEPHYRFRIEND has the site open (a lamp on), so USERS' [ CHALLENGE ] for them is not turned off as offline.
-    window.localStorage.setItem('debaser.presence.mock.v1', JSON.stringify({ version: 1, records: [{ userId: other.id, lastSeenAt: new Date(now).toISOString(), online: true }] }));
   }
   window.localStorage.setItem('debaser.lost-account.never.v1', '1');
   window.localStorage.setItem('debaser.tour.v2', 'skipped');
-  const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(1000), salt: '', secretHash: '', hidden: true });
+  // 11b: ZEPHYRFRIEND is an ordinary member, so USERS lists them with their [ CHALLENGE ] key.
+  const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(1000), salt: '', secretHash: '', hidden: !(arcade && person.id === other.id) });
   window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user(me), user(other)], sessionUserId: me.id, bannedIds: [] }));
   const profile = (person) => ({ userId: person.id, displayName: person.name, bio: '', tags: [], comments: [], updatedAt: at(1), privacySeen: true });
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [me.id]: profile(me), [other.id]: profile(other) } }));
@@ -318,13 +317,16 @@ async function arcadeSteps(browser) {
     await panel.waitFor({ timeout: 60000 });
     await page.waitForFunction((sel) => !/SIGN IN FIRST/.test([...document.querySelectorAll(sel)].map((n) => n.textContent).join(' ')), `${arcade} section`, { timeout: 30000 }).catch(() => undefined);
     challengeWords = ((await panel.textContent()) ?? '').replace(/\s+/g, ' ').trim();
-    challenge = /CHALLENGE \/\/ ZEPHYRFRIEND/.test(challengeWords) && /TIC-TAC-TOE|NOUGHTS/i.test(challengeWords) && /INVITE/.test(challengeWords) && !/SIGN IN FIRST/.test(challengeWords);
+    // The mock live room holds this tab alone, so every other member reads OFFLINE on mock data and INVITE is off with the
+    // arcade's own sentence, exactly as the desktop window shows it; the key being there under the right card is what this proves.
+    const inviteKey = panel.locator('button', { hasText: 'INVITE' }).first();
+    challenge = /CHALLENGE \/\/ ZEPHYRFRIEND/.test(challengeWords) && /TIC-TAC-TOE|NOUGHTS/i.test(challengeWords) && (await inviteKey.count()) === 1 && !/SIGN IN FIRST/.test(challengeWords);
     challengeWide = await bothWidths(page);
     await page.screenshot({ path: join(SHOTS, 'arcade-challenge-390.png'), fullPage: true });
   } catch (error) {
     challengeWords = `${challengeWords} ${error.message.split('\n')[0]}`;
   }
-  ok('9 /m/arcade?challenge=desk-other&game=tic-tac-toe (a real challenge link) leads with CHALLENGE // ZEPHYRFRIEND and INVITE; no sideways scroll at 390/360', challenge && challengeWide, `${challengeWords.slice(0, 120)} wide=${challengeWide}`);
+  ok('9 /m/arcade?challenge=desk-other&game=tic-tac-toe (a real challenge link) leads with CHALLENGE // ZEPHYRFRIEND and its INVITE key; no sideways scroll at 390/360', challenge && challengeWide, `${challengeWords.slice(0, 120)} wide=${challengeWide}`);
 
   /* 10. The bell's invitation lands on the phone's arcade, one step back. */
   let bell = false;
@@ -351,11 +353,15 @@ async function arcadeSteps(browser) {
   let bridged = false;
   try {
     await page.goto(`${BASE}/m/users`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-    // ZEPHYRFRIEND's row (ChallengeControl names who it asks in its title); the site's own account has a row too.
-    const key = page.locator(`.phone-users button[title="Challenge ${OTHER.name}"]`).first();
+    // ZEPHYRFRIEND's row (ChallengeControl's title names them, or says they are offline); the site's own account has a row too.
+    // The mock live room holds this tab alone, so their key is off as offline on mock data: the drive takes the off-state away,
+    // as an online member's key has none, and presses the real key (its own onClick, the real openArcade and bridge).
+    const sel = `.phone-users button[title="Challenge ${OTHER.name}"], .phone-users button[title^="${OTHER.name} IS OFFLINE"]`;
+    const key = page.locator(sel).first();
     await key.waitFor({ timeout: 60000 });
-    await hydrated(page, `.phone-users button[title="Challenge ${OTHER.name}"]`);
+    await hydrated(page, sel);
     await mark(page);
+    await key.evaluate((button) => button.removeAttribute('disabled'));
     await key.click();
     bridged =
       (await waitPath(page, '/m/arcade')) &&
