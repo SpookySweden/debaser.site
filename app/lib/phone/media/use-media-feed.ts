@@ -47,7 +47,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   const youtube = useYourYouTube();
   const subscribed = youtube.standing;
   // The search and its live merge: the desktop's own hook (use-media-search.ts, R1204-10), its addresses under /m.
-  const { draft, setDraft, shown, list, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, extraHosts, busy, restart, browseWith, loadMore, showMore } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, extraHosts, busy, restart, browseWith, loadMore, showMore, hold } = useMediaSearch(params, {
     subscribed,
     // The phone's own addresses under /m; the MEDIA window (R1205-10) writes none.
     address: options.address ?? phoneMediaAddress,
@@ -163,6 +163,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
     pickSort,
     searchCreator,
     showMore,
+    hold,
     more: () => (moreKey === 'feed' ? moreFeed() : moreKey === 'retry' ? restart(draft) : loadMore()),
     mixed,
   };

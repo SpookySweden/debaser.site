@@ -316,6 +316,12 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
     setList(release);
   };
 
+  /**
+   * The reader is looking at the list without scrolling or pressing (the MEDIA window, R1205-10: the pointer over its cards),
+   * so later arrivals wait behind MORE RESULTS, as they do once the reader scrolls.
+   */
+  const hold = useCallback(() => setList((current) => (current.shown.length > 0 ? freeze(current) : current)), []);
+
   const busy = asking.length > 0 || target !== null;
 
   return {
@@ -347,6 +353,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
     browseWith,
     loadMore,
     showMore,
+    hold,
   };
 }
 

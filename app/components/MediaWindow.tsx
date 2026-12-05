@@ -235,11 +235,35 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         </Link>
       </div>
 
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4" data-media-window-scroll>
+      <div
+        ref={scroller}
+        // The pointer over the cards is the reader looking: from then on, late answers wait behind MORE RESULTS and nothing
+        // shown moves (the SPEC's stage 1), as the MEDIA page does once you scroll or press.
+        onPointerMove={() => {
+          if (searching && !feed.list.frozen) feed.hold();
+        }}
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
+        data-media-window-scroll
+      >
         {searching && !feed.empty ? (
-          <p className="pb-1 text-label text-ink" data-media-window-heading>
-            {feed.shown.kind === 'link' ? 'FROM THE LINK' : `RESULTS FOR ${ran.toUpperCase()}`}
-          </p>
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <p className="min-w-0 truncate text-label text-ink" data-media-window-heading>
+              {feed.shown.kind === 'link' ? 'FROM THE LINK' : `RESULTS FOR ${ran.toUpperCase()}`}
+            </p>
+            {/* Its box is kept while nothing waits, so the grid never moves down when it shows. */}
+            <button
+              type="button"
+              onClick={feed.showMore}
+              disabled={feed.list.held.length === 0}
+              aria-hidden={feed.list.held.length === 0 ? true : undefined}
+              tabIndex={feed.list.held.length === 0 ? -1 : undefined}
+              className={`${PLATE} shrink-0 ${feed.list.held.length === 0 ? 'invisible' : ''}`}
+              data-media-window-held
+              {...explain('Shows the results that came while you were looking.', 'New ones wait here so the grid never moves under the pointer.')}
+            >
+              {`${Math.max(feed.list.held.length, 1)} MORE RESULTS`}
+            </button>
+          </div>
         ) : null}
         {line !== null ? (
           <p role="status" className="px-1 py-2 text-label text-ink" data-media-window-line>
@@ -249,11 +273,6 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         <p role="status" className="sr-only">
           {feed.announcement}
         </p>
-        {feed.list.held.length > 0 ? (
-          <button type="button" onClick={feed.showMore} className={`${PLATE} mb-2`} data-media-window-held {...explain('Shows the results that came while you were looking.', 'New ones wait here so the grid never moves under the pointer.')}>
-            {`${feed.list.held.length} MORE RESULTS`}
-          </button>
-        ) : null}
         <ul
           ref={grid}
           onKeyDown={onGridKey}

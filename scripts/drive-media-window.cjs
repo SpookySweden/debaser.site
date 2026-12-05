@@ -16,7 +16,8 @@
  *   7. the keyboard: `/` to the search box, Esc out of it, arrows between cards, Enter plays, N is UP NEXT, M the menu;
  *   8. more cards load by themselves at the foot, LOAD MORE kept as the fallback;
  *   9. under reduced motion: no grow, no preview;
- *  10. 390 wide: nothing scrolls sideways; and no page errors anywhere.
+ *  10. 390 wide: nothing scrolls sideways; and no page errors anywhere;
+ *  12. a late source lands while the pointer rests on a card: nothing shown moves (the SPEC's stage 1).
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -201,6 +202,8 @@ const scaleOf = (transform) => {
  */
 const WORDS = 'fake title over a real';
 async function searchFor(page, words = WORDS) {
+  // The pointer off the grid: over it, the window holds late answers behind MORE RESULTS (step 12), and the steps want them shown.
+  await page.mouse.move(2, 450);
   await page.fill(`${WIN} [data-media-window-search] input`, words);
   await page.press(`${WIN} [data-media-window-search] input`, 'Enter');
   for (let i = 0; i < 120; i += 1) {
@@ -542,6 +545,57 @@ const step = async (n, name, run) => {
     const wide = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
     check(wide.scroll <= wide.inner, 'no sideways scroll at 390', JSON.stringify(wide));
     await phone.close();
+  });
+
+  await step(12, 'a late source lands: nothing shown moves under the pointer', async () => {
+    // The SPEC's stage 1: "rows join as each source answers, and nothing already shown moves". Every outside source's answer
+    // (/api/web/search) is held back 6 s, so the saved stream's rows show first; the pointer rests on the first card; then the
+    // late answers land. Each card shown keeps its place, the one under the pointer does not move, and the late rows wait
+    // behind MORE RESULTS (or join at the end).
+    const late = await newContext(browser);
+    const p = await newPage(late);
+    let answered = 0;
+    await p.route('**/api/web/search?*', async (route) => {
+      await sleep(6000);
+      await route.continue().catch(() => undefined);
+      answered += 1;
+    });
+    await openFromDock(p);
+    await p.fill(`${WIN} [data-media-window-search] input`, WORDS);
+    await p.press(`${WIN} [data-media-window-search] input`, 'Enter');
+    for (let i = 0; i < 40; i += 1) {
+      const heading = await p.$eval(`${WIN} [data-media-window-heading]`, (node) => node.textContent ?? '').catch(() => '');
+      if (heading.toUpperCase().includes(WORDS.toUpperCase()) && (await cardIds(p)).length >= 3) break;
+      await sleep(250);
+    }
+    await sleep(800);
+    const before = await cardIds(p);
+    const at = await cardNow(p, before[0]);
+    await p.mouse.move(at.x, at.y, { steps: 3 });
+    for (let i = 0; i < 80 && answered === 0; i += 1) await sleep(250);
+    // Up to 20 s for the late rows to show or wait behind MORE RESULTS (by date, a source's rows can wait for its next page).
+    let after = before;
+    let held = '';
+    for (let i = 0; i < 80; i += 1) {
+      await sleep(250);
+      after = await cardIds(p);
+      held = await p.$eval(`${WIN} [data-media-window-held]:not(.invisible)`, (node) => node.textContent ?? '').catch(() => '');
+      if (after.length > before.length || /[1-9]/.test(held)) break;
+    }
+    await sleep(1000);
+    after = await cardIds(p);
+    const atAfter = await cardNow(p, before[0]);
+    check(answered > 0 && (after.length > before.length || /[1-9]/.test(held)), 'the late sources brought rows (else this step judges nothing)', `answered ${answered}, cards ${before.length} -> ${after.length}, held "${held}"`);
+    const moved = before.filter((id, i) => after[i] !== id);
+    check(before.length >= 3 && moved.length === 0, 'every card shown keeps its place', `${moved.length} of ${before.length} moved`);
+    check(atAfter !== null && Math.abs(atAfter.slot.top - at.slot.top) < 1 && Math.abs(atAfter.slot.left - at.slot.left) < 1, 'the card under the pointer has not moved', `${JSON.stringify(at.slot)} -> ${JSON.stringify(atAfter && atAfter.slot)}`);
+    if (/[1-9]/.test(held)) {
+      await p.click(`${WIN} [data-media-window-held]`);
+      await sleep(600);
+      const shown = await cardIds(p);
+      check(shown.length > after.length, `${held.trim()} pressed: the late rows show`, `${after.length} -> ${shown.length}`);
+    }
+    await late.close();
   });
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
