@@ -347,6 +347,7 @@ async function main() {
   const pressBody = { name: 'Late Night', total: 6, songs: jobAsk.songs, missing: jobAsk.missing };
   same((await post(pressBody, {})).status, 401, 'route: signed out, 401');
   same((await post('not json', as('member-r'))).status, 400, 'route: not a press, 400');
+  same((await post(pressBody, { ...as('member-big'), 'content-length': '250000' })).status, 413, 'route: a press stating more than 200,000 characters refused before it is read, 413');
   same((await post({ ...pressBody, songs: [{ n: 1, title: 'x', source: { kind: 'youtube', id: 'bad' } }] }, as('member-r'))).status, 400, 'route: a bad song, 400');
   same((await post(pressBody, as('member-r'), { toolsReady: () => false })).status, 503, 'route: tools missing, 503');
   const startAnswer = await post(pressBody, as('member-r'));

@@ -550,6 +550,10 @@ async function run(browser) {
       return real(input, init);
     };
   });
+  // Kept by the browser to come back to (the back/forward cache) is not leaving: nothing is sent.
+  await p4.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await sleep(300);
+  assert.deepEqual(await p4.evaluate(() => window.__closingAsks), [], 'a page put in the back/forward cache does not stop its zip');
   await p4.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
   await sleep(500);
   const closingAsks = await p4.evaluate(() => window.__closingAsks);

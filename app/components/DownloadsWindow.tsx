@@ -97,15 +97,17 @@ export function DownloadsList({ userId }: { userId: string }) {
     void loadDownloadLog(account);
   }, [account]);
   const lines = log.account === account ? log.lines : null;
-  // A job the server was making when the page last closed is asked about again while its line shows (once per job).
+  // A job the server was making when the page last closed is asked about again while its line shows (once per job). Only
+  // the page that pressed a zip stops it on closing: another tab closing leaves it be (a zip no page asks about stops
+  // after 90 seconds on its own).
   const jobs = (lines ?? [])
     .filter((line) => line.state === 'working' && line.job !== undefined)
-    .map((line) => `${line.id}|${line.job}|${line.again.playlist?.form === 'zip' ? 'zip' : ''}`)
+    .map((line) => `${line.id}|${line.job}`)
     .join(',');
   useEffect(() => {
     for (const pair of jobs === '' ? [] : jobs.split(',')) {
-      const [id, job, zip] = pair.split('|');
-      void watchJob({ id, job, stopOnLeave: zip === 'zip' }, userId);
+      const [id, job] = pair.split('|');
+      void watchJob({ id, job }, userId);
     }
   }, [jobs, userId]);
 

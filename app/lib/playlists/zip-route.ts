@@ -29,6 +29,8 @@ export async function startZip(request: Request, deps: DownloadDeps = {}): Promi
   const userId = await downloadMember(request.headers, { verifier: deps.verifier, env: deps.env });
   if (userId === null) return said({ error: SIGN_IN_REFUSAL }, 401);
   if (!presses.allow(`${userId}|${clientAddress(request.headers)}`)) return said({ error: 'TOO MANY PRESSES: WAIT A MINUTE.' }, 429);
+  // Too big is refused on its stated length, before it is read.
+  if (Number(request.headers.get('content-length') ?? 0) > 200_000) return said({ error: NOT_A_ZIP }, 413);
   const text = await request.text().catch(() => '');
   if (text.length > 200_000) return said({ error: NOT_A_ZIP }, 413);
   let body: unknown = null;

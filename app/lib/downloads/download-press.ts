@@ -171,8 +171,10 @@ function stopWhenLeaving(job: string, userId: string): () => void {
   void signIn(userId).then((read) => {
     headers = read;
   });
-  const leave = () => {
-    if (headers === null) return;
+  // A page kept by the browser to come back to (the back/forward cache: `persisted`) is not leaving yet; if it never
+  // comes back, the server stops the zip nobody asks about after 90 seconds.
+  const leave = (event: PageTransitionEvent) => {
+    if (headers === null || event.persisted) return;
     void fetch(`/api/playlists/zip?job=${encodeURIComponent(job)}`, { method: 'DELETE', headers, keepalive: true }).catch(() => undefined);
   };
   window.addEventListener('pagehide', leave);
