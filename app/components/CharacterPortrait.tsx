@@ -54,6 +54,7 @@ export default function CharacterPortrait({ author, size = 28 }: { author: Forum
       tabIndex={-1}
       aria-hidden="true"
       title={`Open ${authorLabel(author)}'s public profile`}
+      data-explain="Their character, a still from the one they built. Pointing at it plays today's greeting once, the same for everyone that day; pressing it opens their profile."
       data-portrait={shown === undefined ? 'reading' : 'shown'}
       data-portrait-of={person}
       className="relative inline-block shrink-0 overflow-hidden align-middle"
@@ -151,6 +152,7 @@ function MakeYours({ person, size }: { person: string; size: number }) {
         data-portrait="make-yours"
         data-portrait-of={person}
         title="Make a character to show beside your name: only you see this"
+        data-explain="Opens your character workbench, so a picture of a character you build shows beside your name on posts, replies and USERS. Only you see this nudge; others see nothing here until you show one."
         className="hit inline-flex shrink-0 items-center border border-dotted border-ink px-1 text-label font-bold text-ink hover:bg-ice"
         style={{ height: size }}
       >

@@ -28,6 +28,8 @@ function stub(path, exports) {
 stub('./gallery-render/components/AuthProvider.js', {
   default: ({ children }) => children,
   useAuth: () => ({ user: null, ready: true }),
+  // The portrait beside a name (CharacterPortrait, R1130-68) reads the viewer this way.
+  useOptionalAuth: () => ({ user: null, ready: true }),
 });
 
 /** `ProfileName` draws the lamp, so the presence store has to answer. Nobody is on in this render. */

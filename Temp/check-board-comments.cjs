@@ -86,6 +86,8 @@ stub('./board-render/components/AuthProvider.js', {
     banAccount: async () => undefined,
     unbanAccount: async () => undefined,
   }),
+  // The portrait beside a name (CharacterPortrait, R1130-68) reads the viewer this way.
+  useOptionalAuth: () => ({ user: viewer }),
 });
 
 /**
