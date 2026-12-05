@@ -167,9 +167,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
 - PROFILE PAGES (R1205-11, `SPEC-profile-pages.md`, five pushes). Push 1 (2026-12-05): a profile is blocks on a 12-column
   grid with empty space between them. The window is clear around the blocks, so the background shows in the gaps; the
   title bar and side panel keep their fill. Every profile draws the default layout (`app/lib/profile/layout.ts`). Below
-  820 px of page width the blocks stack in reading order. An empty block (no BIO) is not drawn. Nothing is stored yet.
-  Next: push 2 (the three settings columns, Luke's OK given 2026-12-05; the layout editor), 3 (whose look), 4 (song
-  autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+  820 px of page width the blocks stack in reading order. An empty block (no BIO) is not drawn.
+  Push 2 (781e5343, live 2026-12-05): the owner's [ EDIT LAYOUT ] (desktop width) drags, sizes, adds and takes off blocks
+  (the NAME CARD stays), also by keys; SAVE LAYOUT, CANCEL (asks if unsaved), START AGAIN. Stored in the new
+  `profiles.profile_layout` (migration 20261205115353, also `profile_look` and `song_autoplay` default off, both unused
+  until pushes 3 and 4). react-grid-layout 2.4.0 loads only inside the editor. Live read as TEST ACCOUNT A passed
+  (saved, stored, seen by B, reset). Open: leaving through an in-site link with unsaved moves does not ask first.
+  Next: 3 (whose look), 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
