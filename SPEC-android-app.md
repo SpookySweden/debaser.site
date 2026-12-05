@@ -406,7 +406,8 @@ Chrome with no address bar), made with Google's Bubblewrap tool (REUSE CARD opti
 - YouTube and Twitch players. In Chrome they behave as on any phone (UNVERIFIED on the Honor, seen in step 4). Twitch
   needs the page's own domain (`parent=debaser.site`), which a TWA keeps; a bundled app would break it, so no bundled
   app.
-- SERVER off. The app shows Chrome's own error page (D2). Fallback: Q14 (a DEBASER offline screen) if it looks too
+- SERVER off. The app shows Chrome's own error page (D2) until R1205-27 lands: Luke chose the DEBASER asleep page (Q14,
+  2026-12-05). Before that it was the fallback, if Chrome's page looked too
   broken; Chrome's TWA quality rules expect an offline page (REUSE CARD).
 - Google's rules for apps installed outside the store are tightening (developer verification, above). Fallback: the
   advanced flow or a Limited Distribution registration; the phone layout itself works in Chrome regardless.
@@ -471,6 +472,9 @@ Q13 (blocks step 12). What should BROWSER be on a phone?
 Q14 (any time after step 7). When SERVER is off, what should the app show?
   - Chrome's own error page (Recommended for now): no extra code; your "no service worker" choice stands.
   - A DEBASER offline screen: a page in the site's style; needs a tiny service worker that keeps only that page.
+  ANSWERED (Luke, 2026-12-05, to the coordinator's box "PHONE APP: when SERVER is off ... Show a DEBASER 'site is asleep'
+  page ... (changes your Q14 answer)?"): "Yes, with the pings (Recommended)". So the second option: a DEBASER asleep page,
+  card R1205-27, built together with the pings' service worker, which caches only that page.
 
 ## Not verified in this draft
 - Whether `app/m/layout.tsx`'s `viewport` overrides the root layout's 1280 (S3); how page code sees its address under a
