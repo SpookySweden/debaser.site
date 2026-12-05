@@ -259,6 +259,20 @@ const put = (path, content) => {
   ok('fan alert: the phone is sent only "PC fan stopped" / "PC fan back" and the temperature', JSON.stringify(fanMessage(stopEvent)) === JSON.stringify({ title: 'PC fan stopped', body: '71 °C', priority: '5' }) && JSON.stringify(fanMessage(backEvent)) === JSON.stringify({ title: 'PC fan back', body: '64 °C', priority: '3' }), JSON.stringify([fanMessage(stopEvent), fanMessage(backEvent)]));
   ok('fan alert: each channel owes the events after its own marker, oldest first', owed([backEvent, stopEvent], null, 'phone').map((e) => e.kind).join() === 'fan-stopped,fan-back' && owed([stopEvent, backEvent], { phone: 5000, desk: 0 }, 'phone').map((e) => e.kind).join() === 'fan-back' && owed([stopEvent, backEvent], { phone: 9000 }, 'phone').length === 0 && owed([stopEvent, backEvent], { phone: 9000 }, 'desk').length === 2);
   ok('fan alert: a stop is the alarm pop-up that rings until dismissed; the fan back is a plain one', /scenario="alarm"/.test(toastXml(stopEvent)) && /loop="true"/.test(toastXml(stopEvent)) && /71 °C/.test(toastXml(stopEvent)) && !/scenario|loop/.test(toastXml(backEvent)) && /58% at 64 °C/.test(toastXml(backEvent)));
+  // Ollama's settings and log (R1204-28): the guard's own spawn environment, and a log capped at two files.
+  const { ollamaEnv, rotatingLog } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
+  const env = ollamaEnv({ PATH: 'p', OLLAMA_HOST: '0.0.0.0:1', OLLAMA_KEEP_ALIVE: '24h' });
+  ok('ollama: the guard always serves on localhost with a 5-minute unload, whatever the environment says', env.PATH === 'p' && env.OLLAMA_HOST === '127.0.0.1:11434' && env.OLLAMA_KEEP_ALIVE === '5m', JSON.stringify(env));
+  const logFile = join(base, 'ollama.log');
+  const write = rotatingLog(logFile, 100);
+  write('a'.repeat(60));
+  write('b'.repeat(30));
+  const oneFile = readFileSync(logFile, 'utf8');
+  write('c'.repeat(30));
+  ok('ollama log: it grows to the cap, then the old part becomes ollama.log.1 and a fresh log starts', oneFile.length === 90 && readFileSync(`${logFile}.1`, 'utf8') === `${'a'.repeat(60)}${'b'.repeat(30)}` && readFileSync(logFile, 'utf8') === 'c'.repeat(30));
+  write('d'.repeat(80));
+  ok('ollama log: at most two files, the oldest dropped', readFileSync(`${logFile}.1`, 'utf8') === 'c'.repeat(30) && readFileSync(logFile, 'utf8') === 'd'.repeat(80));
+  ok('ollama log: a log that cannot be written is skipped, not a stop', (() => { try { rotatingLog(join(base, 'no-such-dir', 'x.log'), 100)('x'); return true; } catch { return false; } })());
   const { fanPopupStep } = await load('filler.mjs');
   const probeFan = (fan, fanSince, age = 2) => ({ gpuTemp: 66, gpuFan: fan === 'stopped' ? 0 : 55, guard: { state: 'idle', age, fan, fanSince } });
   const firstOk = fanPopupStep(null, probeFan('ok', null));

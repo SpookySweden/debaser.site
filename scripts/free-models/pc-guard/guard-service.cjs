@@ -221,8 +221,49 @@ const loaded = () =>
     .then((body) => String(body.models?.[0]?.name ?? ''))
     .catch(() => '');
 
+/*
+ * OLLAMA'S OWN SETTINGS (R1204-28, 2026-12-04; Luke: "try the safe settings sure if you want to then go for full
+ * efficiency"; coordinator-1204: here, in the guard's own spawn environment, not user-wide, so one diff shows them and the
+ * way back is the file before it, guard-service.before-ollama-tune.cjs). OLLAMA_TUNE holds only what the timing on this
+ * PC kept (same answers, faster, the model still wholly on the card); OLLAMA_HOST and OLLAMA_KEEP_ALIVE always win.
+ */
+const OLLAMA_TUNE = {};
+const ollamaEnv = (base = process.env) => ({ ...base, ...OLLAMA_TUNE, OLLAMA_HOST: '127.0.0.1:11434', OLLAMA_KEEP_ALIVE: '5m' });
+
+/*
+ * OLLAMA'S LOG (R1204-28, coordinator-1204: "so the next question like 'is flash attention on' can be read, not guessed").
+ * What Ollama prints goes to ollama.log beside the guard, at most OLLAMA_LOG_MAX bytes, then it becomes ollama.log.1
+ * (the one before is dropped), so at most two files of 5 MB. A log that cannot be written is skipped, never a stop.
+ */
+const OLLAMA_LOG = 'ollama.log';
+const OLLAMA_LOG_MAX = 5 * 1024 * 1024;
+function rotatingLog(file, max) {
+  let size = 0;
+  try {
+    size = statSync(file).size;
+  } catch {
+    // A new log.
+  }
+  return (chunk) => {
+    try {
+      if (size + chunk.length > max && size > 0) {
+        renameSync(file, `${file}.1`);
+        size = 0;
+      }
+      appendFileSync(file, chunk);
+      size += chunk.length;
+    } catch {
+      // The log is not worth stopping for.
+    }
+  };
+}
+
 function startOllama() {
-  child = spawn(OLLAMA, ['serve'], { stdio: 'ignore', windowsHide: true, env: { ...process.env, OLLAMA_HOST: '127.0.0.1:11434', OLLAMA_KEEP_ALIVE: '5m' } });
+  child = spawn(OLLAMA, ['serve'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: ollamaEnv() });
+  const write = rotatingLog(join(HERE, OLLAMA_LOG), OLLAMA_LOG_MAX);
+  write(`${new Date().toISOString()} guard: ollama serve started (pid ${child.pid}) with ${JSON.stringify(OLLAMA_TUNE)}\n`);
+  child.stdout.on('data', write);
+  child.stderr.on('data', write);
   child.on('exit', () => (child = null));
   child.on('error', () => (child = null));
 }
@@ -368,5 +409,5 @@ async function main() {
   }
 }
 
-module.exports = { decide, heatOf, fanWatch, fanMessage, owed, toastXml, showToast, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
+module.exports = { decide, heatOf, fanWatch, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
 if (require.main === module) main();
