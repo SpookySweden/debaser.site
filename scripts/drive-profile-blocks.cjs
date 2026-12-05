@@ -26,12 +26,16 @@
  *      leave the viewer's own look on screen with nothing of the owner's left behind, and their own look keys and account
  *      settings are byte for byte as before; the owner's LOOK tab starts from what they wear, picks change nothing on
  *      screen, SAVE LOOK stores the look, NO LOOK OF MY OWN takes it away. Run alone with `--only look`.
+ *   h. first paint (push 3b), at 1366, each a fresh load: the owner's theme and background are on <html> before the first
+ *      paint, the viewer's own theme never comes back and their own background simulation never starts, no cross-fade;
+ *      a MY LOOK viewer never sees the owner's look for a frame; a look with nothing known puts nothing on; an in-site move
+ *      still cross-fades. The page gets the look through its mock-only `?look=` seam. Run alone with `--only boot`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { spawn, execSync } = require('node:child_process');
-const { mkdirSync, readFileSync } = require('node:fs');
+const { mkdirSync, openSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
@@ -553,6 +557,149 @@ async function lookDrive(browser) {
   await context.close();
 }
 
+/**
+ * Runs before anything in the page (h): every change of <html>'s theme, background and first-paint mark, timed; every
+ * background scene that mounts (the page's own, not a room's stage); every cross-fade asked for; the first paint's time.
+ */
+function watchFirstPaint() {
+  if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
+  const w = (window.__firstPaint = { themes: [], backdrops: [], marks: [], scenes: [], fades: 0, fcp: null });
+  const NAMES = { 'data-theme': 'themes', 'data-backdrop': 'backdrops', 'data-look-boot': 'marks' };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'attributes' && record.target === document.documentElement) {
+        w[NAMES[record.attributeName]].push([performance.now(), document.documentElement.getAttribute(record.attributeName)]);
+      }
+      for (const node of record.addedNodes ?? []) {
+        if (node.nodeType !== 1) continue;
+        for (const element of [node, ...node.querySelectorAll('[data-backdrop-scene]')]) {
+          if (element.matches('[data-backdrop-scene]') && !element.classList.contains('backdrop-stage')) w.scenes.push(element.getAttribute('data-backdrop-scene'));
+        }
+      }
+    }
+  }).observe(document, { attributes: true, childList: true, subtree: true, attributeFilter: Object.keys(NAMES) });
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) if (entry.name === 'first-contentful-paint') w.fcp = entry.startTime;
+  }).observe({ type: 'paint', buffered: true });
+  const start = Document.prototype.startViewTransition;
+  if (typeof start === 'function') {
+    Document.prototype.startViewTransition = function (...args) {
+      w.fades += 1;
+      return start.apply(this, args);
+    };
+  }
+}
+
+/** Puts `look` on SOMEONE ELSE's mock profile, in every page of the context (after the seed has made the store). */
+function storeLook({ otherId, look }) {
+  if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
+  const raw = window.localStorage.getItem('debaser.profile.mock.v1');
+  if (raw === null) return;
+  const store = JSON.parse(raw);
+  if (JSON.stringify(store.profiles[otherId].look ?? null) === JSON.stringify(look)) return;
+  store.profiles[otherId].look = look;
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify(store));
+}
+
+/**
+ * h, push 3b: a profile with a look opens in it from the first frame. The mock profiles live in the browser, where the
+ * server can't read them, so the page is handed the same look through its mock-only `?look=` seam (ignored on supabase).
+ */
+async function bootDrive(browser) {
+  const own = { backdrop: 'sand' };
+  const THEIRS = { v: 1, theme: null, constitution: 'riso', backdrop: 'fluid' };
+  const visit = async ({ choice, look = THEIRS, seam = JSON.stringify(look) }) => {
+    const { context, page } = await open(browser, { width: 1366, height: 768 }, own.backdrop);
+    await context.addInitScript(storeLook, { otherId: OTHER.id, look });
+    if (choice === 'mine') await context.addInitScript(() => window.localStorage.setItem('debaser.profile.look.v1', 'mine'));
+    await context.addInitScript(watchFirstPaint);
+    await page.goto(`${BASE}/profile/${OTHER.id}?look=${encodeURIComponent(seam)}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-profile-block="name"]', { timeout: 180000 });
+    // The blocks come with the server's HTML; the page has only run once a background has mounted (a cold dev server takes
+    // its time), and the page's own effects (the slots, the hosts) have had their turn by then.
+    await page.waitForSelector('[data-backdrop-scene]:not(.backdrop-stage)', { state: 'attached', timeout: 180000 }).catch(() => undefined);
+    await sleep(3000);
+    const seen = await page.evaluate(() => window.__firstPaint);
+    console.log(`       (${choice}) first paint at ${Math.round(seen.fcp ?? -1)} ms; themes ${JSON.stringify(seen.themes.map(([at, id]) => [Math.round(at), id]))}; backdrops ${JSON.stringify(seen.backdrops.map(([at, id]) => [Math.round(at), id]))}; marks ${JSON.stringify(seen.marks.map(([at, on]) => [Math.round(at), on]))}; scenes ${JSON.stringify(seen.scenes)}; fades ${seen.fades}; now ${JSON.stringify(await wearing(page))}`);
+    return { context, page, seen };
+  };
+
+  // The viewer's own theme, read from a page with no look: the owner's must differ from it.
+  {
+    const { context, page } = await open(browser, { width: 1366, height: 768 }, own.backdrop);
+    await profile(page, OWNER);
+    Object.assign(own, await wearing(page));
+    await context.close();
+  }
+  THEIRS.theme = themeIds().find((id) => id !== own.theme);
+  if (own.material === 'riso') THEIRS.constitution = 'bevel';
+  console.log(`       own look: ${JSON.stringify(own)}; SOMEONE ELSE's: ${JSON.stringify(THEIRS)}`);
+
+  {
+    const { context, page, seen } = await visit({ choice: 'theirs' });
+    const ownerAt = seen.themes.find(([, id]) => id === THEIRS.theme)?.[0] ?? null;
+    await step('h: the owner\'s theme is on <html> before the first paint', async () => {
+      assert.notEqual(seen.fcp, null, 'no first paint was recorded');
+      assert.notEqual(ownerAt, null, 'the owner\'s theme was never put on');
+      assert.ok(ownerAt <= seen.fcp, `put on at ${ownerAt} ms, painted at ${seen.fcp} ms`);
+    });
+    await step('h: and the viewer\'s own theme never comes back while the profile is open', async () =>
+      assert.deepEqual(seen.themes.filter(([at, id]) => at > ownerAt && id !== THEIRS.theme), []));
+    await step('h: the owner\'s background from the first frame, and the viewer\'s own simulation never starts', async () => {
+      const backdropAt = seen.backdrops.find(([, id]) => id === THEIRS.backdrop)?.[0] ?? null;
+      assert.ok(backdropAt !== null && backdropAt <= seen.fcp, JSON.stringify(seen.backdrops));
+      assert.ok(seen.scenes.includes(THEIRS.backdrop), `scenes: ${JSON.stringify(seen.scenes)}`);
+      assert.ok(!seen.scenes.includes(own.backdrop), `scenes: ${JSON.stringify(seen.scenes)}`);
+    });
+    await step('h: no cross-fade on a first load: the look was already there', async () => assert.equal(seen.fades, 0));
+    await step('h: the page took the look into its slots and cleared the first-paint mark', async () => {
+      assert.deepEqual(await wearing(page), { theme: THEIRS.theme, material: THEIRS.constitution, backdrop: THEIRS.backdrop });
+      assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-look-boot')), false);
+    });
+    await step('h: MY LOOK still takes it off at once', async () => {
+      await page.getByRole('button', { name: '[ MY LOOK ]', exact: true }).click();
+      await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, own.theme, { timeout: 15000 });
+    });
+    await context.close();
+  }
+  {
+    const { context, seen } = await visit({ choice: 'mine' });
+    await step('h: a MY LOOK viewer never sees the owner\'s look, not even for a frame', async () => {
+      assert.deepEqual(seen.themes.filter(([, id]) => id === THEIRS.theme), []);
+      assert.deepEqual(seen.marks, []);
+      assert.ok(!seen.scenes.includes(THEIRS.backdrop), `scenes: ${JSON.stringify(seen.scenes)}`);
+    });
+    await context.close();
+  }
+  {
+    const { context, page, seen } = await visit({ choice: 'theirs', look: null, seam: '{"v":1,"theme":"</script><b>x"}' });
+    await step('h: a look with nothing this site knows puts nothing on, and the page is whole', async () => {
+      assert.deepEqual(seen.marks, []);
+      assert.deepEqual(await wearing(page), { theme: own.theme, material: own.material, backdrop: own.backdrop });
+      assert.equal(await page.locator('b', { hasText: /^x$/ }).count(), 0);
+    });
+    await context.close();
+  }
+  {
+    // An in-site move to a profile with a look still cross-fades (no first-paint script runs on a move inside the site).
+    const { context, page } = await open(browser, { width: 1366, height: 768 }, own.backdrop);
+    await context.addInitScript(storeLook, { otherId: OTHER.id, look: THEIRS });
+    await context.addInitScript(watchFirstPaint);
+    await profile(page, OWNER);
+    const fadesBefore = await page.evaluate(() => window.__firstPaint.fades);
+    await page.locator(`a[href="/profile/${OTHER.id}"]`).first().evaluate((link) => link.click());
+    await page.waitForURL(`**/profile/${OTHER.id}`, { timeout: 60000 });
+    await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, THEIRS.theme, { timeout: 30000 }).catch(() => undefined);
+    await step('h: moving inside the site to a profile with a look still cross-fades into it', async () => {
+      assert.equal((await wearing(page)).theme, THEIRS.theme);
+      const after = await page.evaluate(() => window.__firstPaint);
+      assert.ok(after.fades > fadesBefore, `fades ${fadesBefore} -> ${after.fades}`);
+      assert.deepEqual(after.marks, [], 'the first-paint script ran on an in-site move');
+    });
+    await context.close();
+  }
+}
+
 let server = null;
 function waitForServer() {
   const until = Date.now() + 240000;
@@ -570,7 +717,9 @@ function waitForServer() {
 
 (async () => {
   if (SERVE) {
-    server = spawn('node', [join(__dirname, 'dev-mock-live.cjs'), String(PORT)], { stdio: 'ignore', shell: false });
+    // The dev server's own output goes to a file beside the shots, for when a page never comes.
+    const log = openSync(join(SHOTS, 'dev-server.log'), 'w');
+    server = spawn('node', [join(__dirname, 'dev-mock-live.cjs'), String(PORT)], { stdio: ['ignore', log, log], shell: false });
     await waitForServer();
   }
   const browser = await chromium.launch({ executablePath: findChrome(), headless: !flag('--headed'), args: ['--use-angle=swiftshader'] });
@@ -578,6 +727,7 @@ function waitForServer() {
     // f first: the layout editor (push 2); then g: whose look (push 3). `--only editor` / `--only look` runs one alone.
     if (ONLY === null || ONLY === 'editor') await editorDrive(browser);
     if (ONLY === null || ONLY === 'look') await lookDrive(browser);
+    if (ONLY === null || ONLY === 'boot') await bootDrive(browser);
     if (ONLY === null) {
     for (const viewport of [
       { width: 1366, height: 768 },

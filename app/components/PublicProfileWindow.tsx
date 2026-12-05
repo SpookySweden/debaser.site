@@ -59,6 +59,8 @@ type PublicProfileWindowProps = {
   userId: string;
   /** Hides the "open your account page" ribbon when mounted on the account page. */
   compact?: boolean;
+  /** The owner's stored look as the page's server read it (push 3b), worn until this window has read the profile itself. */
+  firstLook?: unknown;
 };
 
 /**
@@ -80,11 +82,11 @@ type PublicProfileWindowProps = {
  * window (./ProfileBlocks, ../lib/profile/layout.ts): the drawing and the track are the PICTURE and SONG blocks,
  * side by side in the default layout, each still carrying its own thread.
  */
-export default function PublicProfileWindow({ userId, compact = false }: PublicProfileWindowProps) {
+export default function PublicProfileWindow({ userId, compact = false, firstLook = null }: PublicProfileWindowProps) {
   const { user } = useAuth();
   const forum = useForum();
   const player = useMusicPlayer();
-  const { profile, repository, refresh } = usePublicProfile(userId);
+  const { profile, read, repository, refresh } = usePublicProfile(userId);
   const moderation = useModeration();
 
   const owner = user !== null && user.id === userId;
@@ -169,7 +171,8 @@ export default function PublicProfileWindow({ userId, compact = false }: PublicP
   // Whose look (SPEC-profile-pages.md, part 2): with THEIR LOOK the whole screen wears the owner's look while this page is
   // open, worn and never saved (../lib/profile/borrowed-look.ts). Somebody the reader blocked lends no look.
   const blockedHere = !owner && moderation.isBlocked(userId);
-  const look = useWearProfileLook(blockedHere ? null : (profile.look ?? null));
+  // Until the profile is read, the look the page's server read (push 3b), which its first-paint script already put on.
+  const look = useWearProfileLook(blockedHere ? null : read ? (profile.look ?? null) : firstLook);
   const lookChoice = useLookChoice();
 
   // Somebody the reader blocked (SPEC-moderation.md, 4B): a plain card in place of the profile, with the way back.

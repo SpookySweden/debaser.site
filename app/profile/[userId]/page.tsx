@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
 import PublicProfileWindow from '../../components/PublicProfileWindow';
 import SiteWindow from '../../components/SiteWindow';
+import { profileLookBootScript } from '../../lib/profile/look-boot';
+import { serverProfileLook } from '../../lib/profile/look-server';
 import { profileTitle } from '../../lib/profile/profile-title';
 
 type ProfilePageProps = {
   params: Promise<{ userId: string }>;
+  searchParams: Promise<{ look?: string | string[] }>;
 };
 
 export async function generateMetadata({ params }: ProfilePageProps): Promise<Metadata> {
@@ -25,15 +28,23 @@ export async function generateMetadata({ params }: ProfilePageProps): Promise<Me
  * bio and visibility the owner set in the customiser. Guests reach it without
  * signing in; only the owner sees what is hidden.
  */
-export default async function ProfilePage({ params }: ProfilePageProps) {
+export default async function ProfilePage({ params, searchParams }: ProfilePageProps) {
   const { userId } = await params;
   const id = decodeURIComponent(userId);
+  // The owner's look, read here so the page opens in it (SPEC-profile-pages.md, push 3b). `?look=` is a test seam for the
+  // mock data source only, IGNORED on supabase (the live site): see ../../lib/profile/look-server.ts.
+  const look = await serverProfileLook(id, (await searchParams).look);
+  const boot = profileLookBootScript(look);
 
   return (
-    <SiteWindow title="DEBASER_OS - v1.0 [PUBLIC PROFILE]" active="forum">
-    <h1 className="sr-only">DEBASER.SITE // PUBLIC PROFILE</h1>
+    <>
+      {/* First in the page, before the window: the owner's look on <html> before the first frame (../../lib/profile/look-boot.ts). */}
+      {boot === null ? null : <script dangerouslySetInnerHTML={{ __html: boot }} />}
+      <SiteWindow title="DEBASER_OS - v1.0 [PUBLIC PROFILE]" active="forum">
+      <h1 className="sr-only">DEBASER.SITE // PUBLIC PROFILE</h1>
 
-    <PublicProfileWindow userId={id} />
-    </SiteWindow>
+      <PublicProfileWindow userId={id} firstLook={look} />
+      </SiteWindow>
+    </>
   );
 }

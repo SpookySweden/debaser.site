@@ -104,8 +104,8 @@ function readStored(): ConstitutionId {
 export type ConstitutionFallback = 'contrast' | 'colours';
 
 /** The colour mix every material leans on, as the browser is asked whether it understands it. */
-const MIX_PROBE = 'color-mix(in srgb, red 50%, transparent)';
-const CONTRAST_QUERY = '(forced-colors: active)';
+export const MIX_PROBE = 'color-mix(in srgb, red 50%, transparent)';
+export const CONTRAST_QUERY = '(forced-colors: active)';
 
 export function constitutionFallback(): ConstitutionFallback | null {
   try {

@@ -70,6 +70,9 @@ export const LOOK_CHOICE_KEY = 'debaser.profile.look.v1';
 
 export type LookChoice = 'theirs' | 'mine';
 
+/** On `<html>` while the profile page's first-paint script (`./look-boot.ts`) has put a look on and the page has not yet taken it into its slots. */
+export const LOOK_BOOT_MARK = 'data-look-boot';
+
 /** Missing or anything else is THEIR LOOK, the default. */
 export function lookChoiceFrom(stored: string | null): LookChoice {
   return stored === 'mine' ? 'mine' : 'theirs';
