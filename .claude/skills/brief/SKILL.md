@@ -88,5 +88,7 @@ looking; read docs/sessions.md; the notes folder `I:\DEBASER\sessions`; which la
 
 ## A fresh coordinator
 Brief: "You are the DEBASER coordinator. Read docs/sessions.md, docs/STATE.md and
-I:\DEBASER\sessions\coordinator-notes.md, run `node scripts/board.cjs`, then carry on from the board and the notes' NEXT list. You plan, brief, track and ask Luke; you don't build. Pin yourself so you are never
-archived." No worktree.
+I:\DEBASER\sessions\coordinator-notes.md, run `node scripts/board.cjs`, then carry on from the board and the notes' NEXT list. You plan, brief, track and ask Luke; you don't build. First moves: `detach_session` "self",
+then `set_pinned` "self" true, so you are top-level and never archived." No worktree. Then the old coordinator detaches
+every live session it started, tells each the new coordinator's full id, unpins itself, turns its Remote Control off and
+archives itself (docs/sessions.md, "Keep the tree flat", 2026-12-05).

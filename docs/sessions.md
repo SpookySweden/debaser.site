@@ -49,6 +49,17 @@ status), `reuse-first` (finding what already exists before building).
   sessions still report to the old one until they finish, so each is told by message to report to the new one. The new
   coordinator pins itself; the old one is archived once nothing reports to it (Luke, 2026-11-27: "i need you to supervise
   them and archive them as soon as possible and then continue their work perfectly under this coorindator").
+- **Keep the tree flat (Luke, 2026-12-05: "there are two cooridnators attatched under this one, the whole session system
+  structure is a emss right now and for some reason the new method didnt keep it clean, fix this for me"):** a session
+  nests under whoever started it, so each morning's coordinator, and every lane the old one started, sank one level
+  deeper, and an old coordinator could not be archived without taking live sessions with it. So, at every hand-over:
+  1. The new coordinator's first moves: `detach_session` "self", then `set_pinned` "self" true.
+  2. The old coordinator, once it has handed over, runs `detach_session` on every live session it started. They become
+     top-level and message the new coordinator from then on, and it tells each of them the new coordinator's full id.
+     Then it unpins itself, turns its Remote Control off and archives itself (`set_pinned` self false,
+     `set_remote_control` self false, `archive_session` self).
+  3. The result: the sidebar holds one pinned coordinator with only its own lanes nested under it, plus the top-level
+     lanes it inherited.
 
 ## Archiving when done (Luke, 2026-11-27, to the coordinator: "can you set it so that they and you check to see when the work is done and archive yourselves, along with the sessions under pc setup and sync, i want the coordinator to be the main session, along with the leftover cooridnator.")
 - The sidebar is the one coordinator and whatever is still working (the old coordinator and PC setup were archived the
