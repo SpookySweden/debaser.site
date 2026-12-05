@@ -539,6 +539,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   lost go-black or next-file write is tried again while the window still hosts and nothing else moved the room, so AUTOPLAY returns;
   THE STREAM COULD NOT BE UPDATED. goes once a write lands (`app/lib/watch/rejoin.ts`, `write-again.ts`; Temp/check-watch-rejoin.cjs).
   Behaviour on a real outage untried live; based on realtime-js 2.116.0 source. Neither seen by Luke yet.
+- THE PLAYER OPENS EMPTY (R1205-09, live 6f05e236, 2026-12-05; Luke: "Nothing at all"): opening the site, the music bar
+  reads NOTHING PLAYING (no I PLAY COMPUTER, no LOVE BUZZ); PLAY starts your last track in that browser, else the newest. LOVE
+  BUZZ on arrival is gone (files deleted); a private room's song is no longer put back on the bar after a reload, while a
+  LIVE room you host still is (paused). Proof: drive-dock `--player-only` red 3/2 at the old main then 5/0, drive-sound-graph
+  `buzz,graph` 11/0, drive-own-room 63/0 (local mock); live: the served scripts carry NOTHING PLAYING and no arrival key.
+  Not seen by Luke yet.
 - THE DOCK (R1202-12, `SPEC-dock.md`, 7 steps): step 1 is live (2026-12-04, c0b23f53; Luke: "Centred dock", "Fixed +
   hideable", "modulos, to select more"). A centred plate on the bottom edge, above the music bar (on the edge when the bar is
   folded): OS (the old WINDOW key) · ROOM · PLAYER · MEDIA · FORUM · ACCOUNT · MODULES, then extras ticked on in MODULES' new

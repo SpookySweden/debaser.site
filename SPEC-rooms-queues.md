@@ -91,7 +91,10 @@ carries what you are playing and your queue into it. **END STREAM** brings what 
 - **It follows your account (answer 10A).** Because the room is on your account, your queue, what is on and where
   you had got to are the same on your phone and your desktop. Nothing extra is stored for this.
 - **It never starts by itself.** After a reload, or on another device, it is there but paused. Browsers would not
-  allow the sound without a press anyway.
+  allow the sound without a press anyway. Since R1205-09 (Luke, 2026-12-05: "Nothing at all", to what the player should
+  hold when the site opens) a private room's song is no longer put back on the bar after a reload: its queue is kept and
+  the bar reads NOTHING PLAYING until a press. A LIVE room you host still comes back with its song, paused
+  (SPEC-rooms-perpetual.md).
 - **Playing never waits for the database.** A press plays at once in the browser and the database is told after.
   If the database cannot be reached the room carries on in the browser and catches up.
 - **At most 200 things queued.** The last 20 things played are kept (the red part of the queue window); older ones
