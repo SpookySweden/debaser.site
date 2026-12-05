@@ -26,6 +26,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $page = 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai'
+# The token goes to Cloudflare's own address, or to a stand-in on this machine for the check that tests this script: nowhere else.
+$loopback = $ApiBase -match '^http://(127\.0\.0\.1|localhost)(:\d+)?$'
+if ($ApiBase -ne 'https://api.cloudflare.com' -and -not $loopback) { Write-Host 'The address to check against is not Cloudflare''s own: nothing was done.' -ForegroundColor Red; exit 1 }
+# Stand-in values (no prompt) only work against that stand-in or with no check at all, so a typed command line can never send them anywhere.
+if (($FakeAccountId -or $FakeToken) -and -not ($loopback -or $NoCheck)) { Write-Host 'Stand-in values are for the script check only: nothing was done.' -ForegroundColor Red; exit 1 }
 
 function Read-Hidden([string]$prompt) {
   $secure = Read-Host -Prompt $prompt -AsSecureString

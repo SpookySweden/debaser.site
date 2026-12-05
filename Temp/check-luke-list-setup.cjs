@@ -117,6 +117,12 @@ async function main() {
     r = await run('no-env', null);
     ok('a missing env file is reported, nothing is created, exit 1', r.result.status === 1 && !existsSync(r.env) && !existsSync(r.done), `exit ${r.result.status}`);
 
+    // The token can only go to Cloudflare's own address or this machine; stand-in values only against this machine.
+    r = await run('evil-base', keep, [], { base: 'https://evil.example' });
+    ok('an address that is not Cloudflare or this machine is refused before anything is read, written or sent (exit 1)', r.result.status === 1 && readFileSync(r.env, 'utf8') === keep && r.backups.length === 0 && !existsSync(r.done) && hits.length === 0, `exit ${r.result.status} ${r.out.slice(0, 160)}`);
+    r = await run('fake-real-base', keep, [], { base: 'https://api.cloudflare.com' });
+    ok('stand-in values against the real address (no -NoCheck) are refused, nothing sent (exit 1)', r.result.status === 1 && readFileSync(r.env, 'utf8') === keep && !existsSync(r.done), `exit ${r.result.status} ${r.out.slice(0, 160)}`);
+
     // Cloudflare says no: kept, but never called done
     status = 403;
     r = await run('rejected', keep);
