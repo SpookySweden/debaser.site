@@ -114,7 +114,8 @@ function within<T>(read: Promise<T>, fallback: T, missed?: () => void, ms = LIMI
       },
       () => miss(),
     ),
-    new Promise<T>((resolve) => window.setTimeout(() => resolve(settled ? fallback : miss()), ms)),
+    // The plain timer, not window's: the pool read now goes on after an await (R1130-64 A), past a test's fake window.
+    new Promise<T>((resolve) => setTimeout(() => resolve(settled ? fallback : miss()), ms)),
   ]);
 }
 
@@ -276,10 +277,11 @@ export async function readStreamPool(
   const deadline = Date.now() + limitMs;
   // One read first (R1130-64 A, pool-read.ts): the whole stream at once, its words in a few reads side by side. Measured from
   // SERVER on the live site (344 rows): 4.5 s page after page, 1.2 s this way. A refusal (more than POOL_MAX rows, or any
-  // failure) falls back to the pages below; one that runs out of time is missed, as a page past its limit is.
+  // failure, a repository without it included) falls back to the pages below; one that runs out of time is missed, as a page
+  // past its limit is.
   let oneFailed = false;
   const one = await within(
-    repository.listPool(POOL_MAX).catch(() => {
+    Promise.resolve().then(() => repository.listPool(POOL_MAX)).catch(() => {
       oneFailed = true;
       return null;
     }),

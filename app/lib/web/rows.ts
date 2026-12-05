@@ -19,6 +19,9 @@ export const WEB_ITEM_TAG_COLUMNS = 'item_id, words';
 export const WEB_ITEM_COLUMNS =
   'id, platform, external_id, kind, url, canonical_url, title, creator, description, thumbnail_url, embed_url, license_url, duration_seconds, tags, published_at, fetched_at, language';
 
+/** The stream's columns with its stored fingerprint: MEDIA's one pool read (R1130-64 A) finds each copy by it, as a page's sibling read does. */
+export const WEB_ITEM_POOL_COLUMNS = `${WEB_ITEM_COLUMNS}, dedupe_key`;
+
 export const WEB_SOURCE_COLUMNS = 'id, platform, ref, label, enabled, last_checked_at, last_error';
 
 export type WebItemRow = {

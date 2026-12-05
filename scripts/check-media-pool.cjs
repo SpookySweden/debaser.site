@@ -201,6 +201,11 @@ const walk = async (repo, size) => {
   f = fake({ pool: async () => { throw new Error(POOL_TOO_BIG); }, pages: (cursor) => (cursor === null ? { items: [paged[0]], nextCursor: 'c1' } : { items: [paged[1]], nextCursor: null }) });
   read = await readStreamPool(() => true, 2000, 500, f.repository);
   ok(f.seen.listItems === 2 && read.rows.map((row) => row.id).join() === 'youtube:p1,youtube:p2' && read.whole, 'a refused listPool reads the pages as before');
+  // A repository with no listPool at all (an older stand-in) reads the pages too, rather than failing the whole read.
+  f = fake({ pages: (cursor) => (cursor === null ? { items: [paged[0]], nextCursor: 'c1' } : { items: [paged[1]], nextCursor: null }) });
+  delete f.repository.listPool;
+  read = await readStreamPool(() => true, 2000, 500, f.repository);
+  ok(f.seen.listItems === 2 && read.rows.length === 2 && read.whole, 'a repository without listPool reads the pages as before');
 
   f = fake({ pool: () => wait(400, rows) });
   read = await readStreamPool(() => true, 150, 500, f.repository);

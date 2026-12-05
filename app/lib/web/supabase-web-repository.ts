@@ -11,6 +11,7 @@ import type { WebRepository } from './repository';
 import type { WebItem } from './types';
 import {
   WEB_ITEM_COLUMNS,
+  WEB_ITEM_POOL_COLUMNS,
   WEB_ITEM_TAG_COLUMNS,
   WEB_ITEMS_TABLE,
   WEB_SOURCE_COLUMNS,
@@ -182,7 +183,7 @@ function listStreamRows(client: SupabaseClient, cursor: string | null | undefine
 async function listPoolRows(client: SupabaseClient, max: number): Promise<WebStreamItem[]> {
   const cap = Math.max(1, Math.floor(max));
   const [stream, media] = await Promise.all([
-    client.from(WEB_ITEMS_TABLE).select(`${WEB_ITEM_COLUMNS}, dedupe_key`, { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
+    client.from(WEB_ITEMS_TABLE).select(WEB_ITEM_POOL_COLUMNS, { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
     client.from(WEB_MEDIA_TITLES_TABLE).select(WEB_MEDIA_COLUMNS, { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(cap + 1),
   ]);
   if (stream.error) throw new Error(READ_FAILED);
