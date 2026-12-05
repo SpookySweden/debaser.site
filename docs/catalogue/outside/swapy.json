@@ -1,0 +1,18 @@
+{
+  "id": "swapy",
+  "name": "swapy",
+  "kind": "library",
+  "url": "https://swapy.tahazsh.com",
+  "what": "Turns a layout into drag-to-swap slots.",
+  "licence": "GPL-3.0",
+  "maintenance": "1.0.5 2025-01-19, ~29k/week",
+  "stackFit": "framework-free; swap-only (fixed slots)",
+  "integrate": "not brought in",
+  "status": "rejected",
+  "areas": [
+    "profile"
+  ],
+  "notes": "R1205-11: GPL-3.0 (would be a question for Luke) and swap-only; not needed.",
+  "checked": "2026-12-05",
+  "licenceClass": "ask"
+}

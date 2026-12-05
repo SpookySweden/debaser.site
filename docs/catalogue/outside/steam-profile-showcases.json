@@ -1,0 +1,17 @@
+{
+  "id": "steam-profile-showcases",
+  "name": "Steam profile showcases",
+  "kind": "docs",
+  "url": "https://steamcommunity.com",
+  "what": "Prior art: a profile background picture, a fixed left column of showcases the owner picks from about 20 kinds (featured artwork, favourite game, custom info box, reviews, workshop, achievements...) and reorders up/down, beside a fixed sidebar (level, badges, groups, friends); profile colour themes; no viewer override and no profile music.",
+  "licence": "n/a",
+  "stackFit": "design reference only",
+  "integrate": "the idea of chosen showcase blocks over a background; DEBASER goes further: free placement on a grid, empty cells see-through",
+  "status": "candidate",
+  "areas": [
+    "profile"
+  ],
+  "notes": "R1205-11 prior art.",
+  "checked": "2026-12-05",
+  "licenceClass": "n/a"
+}

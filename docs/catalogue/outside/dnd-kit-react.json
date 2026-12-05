@@ -1,0 +1,19 @@
+{
+  "id": "dnd-kit-react",
+  "name": "@dnd-kit/react",
+  "kind": "library",
+  "url": "https://dndkit.com",
+  "repo": "https://github.com/clauderic/dnd-kit",
+  "what": "Drag-and-drop toolkit (sortable lists, droppables).",
+  "licence": "MIT",
+  "maintenance": "0.5.3 (pre-1.0) 2026-10-31, ~3M/week",
+  "stackFit": "React 19; sortable lists, but 2D grid with gaps and resizing would be built by hand",
+  "integrate": "not brought in",
+  "status": "rejected",
+  "areas": [
+    "profile"
+  ],
+  "notes": "R1205-11: a fit only for the 'columns' or 'fixed slots' layout options; for a free grid react-grid-layout gives placement, collision and resize ready-made. Reconsider if Luke picks columns.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

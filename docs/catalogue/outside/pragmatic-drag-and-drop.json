@@ -1,0 +1,19 @@
+{
+  "id": "pragmatic-drag-and-drop",
+  "name": "Pragmatic drag and drop (Atlassian)",
+  "kind": "library",
+  "url": "https://atlassian.design/components/pragmatic-drag-and-drop",
+  "repo": "https://github.com/atlassian/pragmatic-drag-and-drop",
+  "what": "Low-level drag-and-drop primitives on the browser's native drag.",
+  "licence": "Apache-2.0",
+  "maintenance": "4.0.0 2026-09-24, ~3.6M/week",
+  "stackFit": "framework-free primitives; grid, collision and resize all custom",
+  "integrate": "not brought in",
+  "status": "rejected",
+  "areas": [
+    "profile"
+  ],
+  "notes": "R1205-11: too low-level; more custom code than react-grid-layout.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

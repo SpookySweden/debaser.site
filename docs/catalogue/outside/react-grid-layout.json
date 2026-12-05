@@ -1,0 +1,25 @@
+{
+  "id": "react-grid-layout",
+  "name": "react-grid-layout",
+  "kind": "library",
+  "url": "https://github.com/react-grid-layout/react-grid-layout",
+  "repo": "https://github.com/react-grid-layout/react-grid-layout",
+  "what": "Draggable, resizable grid layout for React. v2 (TypeScript rewrite) has pluggable compactors: noCompactor with preventCollision keeps gaps where the owner leaves them (free placement, nothing packs upward).",
+  "licence": "MIT",
+  "maintenance": "2.4.0 published 2026-12-01, ~6.2M/week",
+  "stackFit": "React 19 client component; used only inside the profile layout editor (dynamic import), never on the viewing page, which renders the saved x/y/w/h with plain CSS grid",
+  "dependencies": [
+    "react-draggable",
+    "react-resizable",
+    "clsx",
+    "fast-equals (small)"
+  ],
+  "integrate": "dynamic import in the profile layout editor only, wrapped in app/lib/profile/layout-editor; its stylesheet not imported, placeholder and handles restyled to tokens",
+  "status": "candidate",
+  "areas": [
+    "profile"
+  ],
+  "notes": "R1205-11 recommended (REUSE CARD I:/DEBASER/sessions/reuse-cards/R1205-11.md). Install needs the installs rule line + coordinator word.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}

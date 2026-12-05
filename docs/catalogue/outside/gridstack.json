@@ -1,0 +1,19 @@
+{
+  "id": "gridstack",
+  "name": "GridStack.js",
+  "kind": "library",
+  "url": "https://gridstackjs.com",
+  "repo": "https://github.com/gridstack/gridstack.js",
+  "what": "Framework-free dashboard grid (drag, resize, responsive).",
+  "licence": "MIT",
+  "maintenance": "14.1.1 published 2026-11-17, ~0.9M/week",
+  "stackFit": "owns the DOM itself; React wrapper is thin, fights React rendering",
+  "integrate": "not brought in",
+  "status": "rejected",
+  "areas": [
+    "profile"
+  ],
+  "notes": "R1205-11: react-grid-layout fits React better; GridStack manages its own DOM nodes, which clashes with React-rendered blocks.",
+  "checked": "2026-12-05",
+  "licenceClass": "permissive"
+}
