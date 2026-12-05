@@ -144,7 +144,7 @@ async function main() {
 
     // ---- the hub
     const items = JSON.parse(readFileSync(ITEMS, 'utf8'));
-    ok('every item has an id, a title, what it unblocks and what Luke will see', Array.isArray(items) && items.length >= 10 && items.every((i) => i.id && i.title && i.unblocks && i.youllSee), JSON.stringify(items.filter((i) => !(i.id && i.title && i.unblocks && i.youllSee)).map((i) => i.id)));
+    ok('every item has an id, a title, what it unblocks and what Luke will see', Array.isArray(items) && items.length >= 10 && items.every((i) => i.id && i.title && i.unblocks && (i.youllSee || i.kind === 'cancelled')), JSON.stringify(items.filter((i) => !(i.id && i.title && i.unblocks && (i.youllSee || i.kind === 'cancelled'))).map((i) => i.id)));
     ok('ids are unique', new Set(items.map((i) => i.id)).size === items.length);
     ok('the Cloudflare token is the first thing on the list', items[0]?.id === 'cloudflare' && items[0].run === 'RUN-ME-cloudflare-token.cmd' && items[0].done === 'cloudflare-done.txt', JSON.stringify(items[0]));
 
@@ -171,7 +171,7 @@ async function main() {
     state = await dump();
     ok('a done-file ticks its item', by('cloudflare')?.state === 'done', JSON.stringify(by('cloudflare')));
     ok('done items sink below the ones still to do', state.list.findIndex((i) => i.state === 'done') > state.list.findIndex((i) => i.state !== 'done'), JSON.stringify(state.list.map((i) => `${i.id}:${i.state}`)));
-    const manual = items.find((i) => !i.done && i.kind !== 'info' && !i.ask);
+    const manual = items.find((i) => !i.done && i.kind !== 'info' && i.kind !== 'cancelled' && !i.ask);
     ok('there is an item Luke ticks by hand (the ntfy app)', !!manual, 'none');
     if (manual) {
       await hub('-Tick', manual.id);
@@ -186,6 +186,12 @@ async function main() {
       const right = await hub('-Save', asked.id, '-Value', good);
       ok('a value that fits is written where the other lane reads it, and ticks the item', right.status === 0 && readFileSync(join(dir, asked.ask.file), 'utf8').trim() === good && (await dump()).list.find((i) => i.id === asked.id)?.state === 'done', `exit ${right.status} ${right.stderr.slice(0, 120)}`);
     }
+    const fan = items.find((i) => i.id === 'fan-kick');
+    ok('fan-kick is cancelled with the reason in plain words and no run, open, folder or ask to press', fan?.kind === 'cancelled' && /^Cancelled: the PC's card fan needs replacing first/.test(fan.unblocks) && !fan.run && !fan.open && !fan.folder && !fan.ask, JSON.stringify(fan));
+    const last = (await dump()).list;
+    ok('a cancelled item shows as cancelled and sits at the very bottom', last.find((i) => i.id === 'fan-kick')?.state === 'cancelled' && last[last.length - 1].id === 'fan-kick', JSON.stringify(last.map((i) => i.id + ':' + i.state)));
+    const tickFan = await hub('-Tick', 'fan-kick');
+    ok('a cancelled item cannot be ticked', tickFan.status === 1 && !existsSync(join(dir, 'done', 'fan-kick.txt')), 'exit ' + tickFan.status);
     ok('Tick and Save refuse an id that is not on the list', (await hub('-Tick', '../evil')).status === 1 && !existsSync(join(dir, 'done', '..', 'evil.txt')));
 
     // the ntfy topic file is opened for him, never read by the hub

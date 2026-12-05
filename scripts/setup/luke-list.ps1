@@ -32,6 +32,7 @@ function Where-It($item, [string]$name) { return (Join-Path $Dir ([string]$item.
 
 function Get-State($item) {
   if ((Has $item 'kind') -and $item.kind -eq 'info') { return 'info' }
+  if ((Has $item 'kind') -and $item.kind -eq 'cancelled') { return 'cancelled' }
   if ((Has $item 'done') -and (Test-Path -LiteralPath (Where-It $item 'done'))) { return 'done' }
   if (Test-Path -LiteralPath (Join-Path $ticks ($item.id + '.txt'))) { return 'done' }
   if ((Has $item 'ask') -and (Test-Path -LiteralPath (Join-Path $Dir ([string]$item.ask.file)))) { return 'done' }
@@ -43,12 +44,12 @@ function Get-State($item) {
 
 # The order Luke reads: still to do (in the list's own order), then optional, then "not one click", then done.
 function Get-Ordered {
-  $rank = @{ todo = 0; optional = 1; info = 2; done = 3 }
+  $rank = @{ todo = 0; optional = 1; info = 2; done = 3; cancelled = 4 }
   $rows = @()
   $n = 0
   foreach ($item in $items) {
     $state = Get-State $item
-    $group = if ($state -eq 'done') { 'done' } elseif ($state -eq 'info') { 'info' } elseif ((Has $item 'kind') -and $item.kind -eq 'optional') { 'optional' } else { 'todo' }
+    $group = if ($state -eq 'done') { 'done' } elseif ($state -eq 'info') { 'info' } elseif ($state -eq 'cancelled') { 'cancelled' } elseif ((Has $item 'kind') -and $item.kind -eq 'optional') { 'optional' } else { 'todo' }
     $rows += [pscustomobject]@{ item = $item; state = $state; key = ($rank[$group] * 1000 + $n) }
     $n++
   }
@@ -59,7 +60,7 @@ function Find-Item([string]$id) { return ($items | Where-Object { $_.id -eq $id 
 
 function Do-Tick([string]$id) {
   $item = Find-Item $id
-  if (-not $item -or ((Has $item 'kind') -and $item.kind -eq 'info') -or (Has $item 'done')) { return $false }
+  if (-not $item -or ((Has $item 'kind') -and ($item.kind -eq 'info' -or $item.kind -eq 'cancelled')) -or (Has $item 'done')) { return $false }
   New-Item -ItemType Directory -Force -Path $ticks | Out-Null
   [IO.File]::WriteAllText((Join-Path $ticks ($item.id + '.txt')), ('Ticked by hand at ' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + 'Z.'))
   return $true
@@ -127,7 +128,7 @@ function New-Button([string]$text, [bool]$enabled, $click) {
 
 function Build-Rows {
   $rows = Get-Ordered
-  $left = @($rows | Where-Object { $_.state -ne 'done' -and $_.state -ne 'info' -and -not ((Has $_.item 'kind') -and $_.item.kind -eq 'optional') }).Count
+  $left = @($rows | Where-Object { $_.state -ne 'done' -and $_.state -ne 'info' -and $_.state -ne 'cancelled' -and -not ((Has $_.item 'kind') -and $_.item.kind -eq 'optional') }).Count
   $head.Text = if ($left -eq 0) { 'Everything on the list is done.' } elseif ($left -eq 1) { '1 thing left that only you can do' } else { "$left things left that only you can do" }
   $list.SuspendLayout()
   $list.Controls.Clear()
@@ -141,17 +142,17 @@ function Build-Rows {
     [void]$table.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute', 590)))
     [void]$table.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute', 200)))
 
-    $mark = if ($state -eq 'done') { [string][char]0x2714 } elseif ($state -eq 'info') { [string][char]0x2022 } else { [string][char]0x25CB }
+    $mark = if ($state -eq 'done') { [string][char]0x2714 } elseif ($state -eq 'info') { [string][char]0x2022 } elseif ($state -eq 'cancelled') { [string][char]0x2716 } else { [string][char]0x25CB }
     $markLabel = New-Label $mark $fontBold ($(if ($state -eq 'done') { $green } else { $grey })) 30
     $table.Controls.Add($markLabel, 0, 0)
 
     $text = New-Object Windows.Forms.FlowLayoutPanel
     $text.FlowDirection = 'TopDown'; $text.WrapContents = $false; $text.AutoSize = $true; $text.Margin = New-Object Windows.Forms.Padding(0)
-    $titleColor = if ($state -eq 'done' -or $state -eq 'notready') { $grey } else { $ink }
+    $titleColor = if ($state -eq 'done' -or $state -eq 'notready' -or $state -eq 'cancelled') { $grey } else { $ink }
     $titleText = $item.title + $(if ($state -eq 'done') { '  (done)' } else { '' })
     $text.Controls.Add((New-Label $titleText $fontBold $titleColor 580))
-    $text.Controls.Add((New-Label ('Unblocks: ' + $item.unblocks) $fontSmall $grey 580))
-    if ($state -ne 'done') { $text.Controls.Add((New-Label ('You will see: ' + $item.youllSee) $fontSmall $grey 580)) }
+    $text.Controls.Add((New-Label (($(if ($state -eq 'cancelled') { '' } else { 'Unblocks: ' })) + $item.unblocks) $fontSmall $grey 580))
+    if ($state -ne 'done' -and $state -ne 'cancelled') { $text.Controls.Add((New-Label ('You will see: ' + $item.youllSee) $fontSmall $grey 580)) }
     $text.Controls.Add((New-Label ('From: ' + $item.lane) $fontSmall ([Drawing.Color]::FromArgb(160, 160, 160)) 580))
     $table.Controls.Add($text, 1, 0)
 

@@ -47,10 +47,9 @@
   {
     "id": "fan-kick",
     "lane": "TOOLING",
-    "title": "Fan kick tasks (two admin tasks and the Afterburner step)",
-    "unblocks": "Makes SERVER's and the PC's fans react to heat by themselves. Only after TOOLING's test passes and the coordinator says so.",
-    "youllSee": "Windows asks \"Yes\" twice; the steps for the Afterburner profile are in plain words in the window.",
-    "run": "RUN-ME-fan-kick.cmd"
+    "kind": "cancelled",
+    "title": "Fan kick tasks (cancelled)",
+    "unblocks": "Cancelled: the PC's card fan needs replacing first"
   },
   {
     "id": "ntfy",
