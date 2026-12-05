@@ -28,6 +28,8 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 
 const args = process.argv.slice(2);
+// --only live: just step 7 (LIVE and its champion panel) in both looks, then the phone width.
+const ONLY = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const PORT = opt('--port', '3397');
 const BASE = opt('--base', `http://localhost:${PORT}`);
@@ -128,6 +130,11 @@ async function look(page, theme) {
   await page.evaluate((t) => localStorage.setItem('debaser.site.theme.v3', t), theme);
   await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.chunks.v1'));
   await openPlayer(page);
+  if (ONLY === 'live') {
+    const only = {};
+    for (const [family, cls] of Object.entries(INK)) only[family] = await inkOf(page, cls);
+    return lookLive(page, theme, only);
+  }
 
   console.log('1. STATS');
   await openTab(page, 'stats', '[data-leaguebot-stats]');
@@ -262,7 +269,11 @@ async function look(page, theme) {
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'BUILD: no sideways scroll at 1366');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `build-${theme}-1366.png`), fullPage: true });
 
-  // Push 6c.
+  await lookLive(page, theme, inks);
+}
+
+/** Push 6c: LIVE and its champion panel (alone with --only live). */
+async function lookLive(page, theme, inks) {
   console.log('7. LIVE');
   await openTab(page, 'live', '[data-chunk="live:clock"]');
   await openAll(page, 'live');
