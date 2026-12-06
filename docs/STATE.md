@@ -545,6 +545,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   pass through it too (harmless: it acts only when the site is down). Cloudflare's own asleep page (cloudflare/asleep)
   still answers everyone else. `keptPageFor` in public/sw.js is where DOWNLOADS' OFFLINE page (SPEC-listen-offline push
   4) adds its branch. No database. Waiting on Luke: one look with SERVER really off (docs/phone.md).
+- A PHONE ROOM'S HOST CAN'T WALK AWAY UNASKED (R1202-03), live 3abc7a3b (read 2026-12-06): a phone hosting a live stream
+  that leaves any way but LEAVE (a thumb-bar or top-line key, a link, ◀, the edge swipe, Android's back, the COMMS
+  banner) gets NOBODY ELSE IS HERE. END THE STREAM? (or who hosts next) first; STAY stays, END STREAM goes where they were
+  going. `app/lib/phone/leave-guard.ts`; proof `scripts/drive-phone-room-leave.cjs` (23 of 23). Not covered: closing the
+  tab or the app. The desktop is unchanged.
 - CONSTITUTION (R1130-30, `SPEC-constitution.md`): all 5 steps live (2026-12-01). PREFERENCES
   has a CONSTITUTION row above THEME with eight materials (ORIGINAL, pixel-for-pixel the old look; LIQUID GLASS, the starting
   one since R1201-34, each theme as clear as keeps its words 4.5:1, 70% NIGROSINE to 96% SHERBET PINK, the focus ring with a paper
