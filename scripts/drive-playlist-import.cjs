@@ -50,6 +50,11 @@ const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
 
+// Step k types an Apple Music link into the box and compares what the (mocked) read route was sent; every request off
+// this computer is cut, so the name is data, never a page this drive opens (the heavy-step lane reads this).
+const LANE_HOSTS_ARE_DATA = ['music.apple.com'];
+void LANE_HOSTS_ARE_DATA;
+
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const flag = (name) => args.includes(name);
