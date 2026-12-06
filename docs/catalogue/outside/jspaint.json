@@ -1,0 +1,19 @@
+{
+  "id": "jspaint",
+  "name": "JS Paint",
+  "kind": "project",
+  "url": "https://jspaint.app",
+  "repo": "https://github.com/1j01/jspaint",
+  "what": "Web MS Paint remake: pixel tools and palette file formats.",
+  "licence": "MIT",
+  "maintenance": "pushed 2026-07-19, 7.9k stars",
+  "stackFit": "browser JS, Paint UI",
+  "integrate": "palette file reading/writing ideas",
+  "status": "candidate",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05",
+  "checked": "2026-12-06",
+  "licenceClass": "permissive"
+}

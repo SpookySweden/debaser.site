@@ -1,0 +1,19 @@
+{
+  "id": "piskel",
+  "name": "Piskel",
+  "kind": "project",
+  "url": "https://www.piskelapp.com",
+  "repo": "https://github.com/piskelapp/piskel",
+  "what": "Web pixel-art editor and animator in plain JavaScript: tools, palettes (.gpl import/export), onion skin, GIF and sheet export. Code only: its own pictures stay out.",
+  "licence": "Apache-2.0",
+  "maintenance": "pushed 2026-12-05, 13k stars",
+  "stackFit": "browser JS with its own UI (not usable whole: the site look)",
+  "integrate": "read and adapt small algorithms (lighten/darken tool, dither, palette import) with the Apache notice",
+  "status": "candidate",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05",
+  "checked": "2026-12-06",
+  "licenceClass": "permissive"
+}

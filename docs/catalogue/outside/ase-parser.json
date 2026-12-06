@@ -1,0 +1,19 @@
+{
+  "id": "ase-parser",
+  "name": "ase-parser",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/ase-parser",
+  "repo": "https://github.com/nicholasgeorgiou/ase-parser",
+  "what": "Reads .aseprite/.ase files (layers, frames, cels, tags, palette) in JavaScript.",
+  "licence": "MIT",
+  "maintenance": "0.0.19 on npm",
+  "stackFit": "browser-capable, small",
+  "integrate": "only if Luke picks opening .aseprite files",
+  "status": "candidate",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05: repo URL not checked",
+  "checked": "2026-12-06",
+  "licenceClass": "permissive"
+}

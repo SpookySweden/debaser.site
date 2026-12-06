@@ -1,0 +1,19 @@
+{
+  "id": "aseprite",
+  "name": "Aseprite",
+  "kind": "project",
+  "url": "https://www.aseprite.org",
+  "repo": "https://github.com/aseprite/aseprite",
+  "what": "The reference pixel-art editor (C++). Source public under its own EULA: compile and modify only for your own personal purpose; no distribution; all other rights reserved.",
+  "licence": "EULA",
+  "maintenance": "pushed 2026-12-04, 41k stars",
+  "stackFit": "desktop C++, not web; its code cannot come into the site",
+  "integrate": "ideas and behaviour only (from its docs and use); Luke may run a self-compiled copy on his own PC (EULA 2(g)); the site may open .aseprite files via ase-parser",
+  "status": "rejected",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05: code rejected (EULA). Personal compile allowed.",
+  "checked": "2026-12-06",
+  "licenceClass": "ask"
+}

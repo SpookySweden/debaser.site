@@ -1,0 +1,19 @@
+{
+  "id": "lospec-pixel-editor",
+  "name": "Lospec Pixel Editor",
+  "kind": "project",
+  "url": "https://github.com/lospec/pixel-editor",
+  "repo": "https://github.com/lospec/pixel-editor",
+  "what": "Browser pixel editor by Lospec.",
+  "licence": "GPL-3.0",
+  "maintenance": "pushed 2024-06-29",
+  "stackFit": "browser JS",
+  "integrate": "none (GPL-3.0, stale)",
+  "status": "rejected",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05",
+  "checked": "2026-12-06",
+  "licenceClass": "ask"
+}

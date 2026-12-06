@@ -1,0 +1,19 @@
+{
+  "id": "pixelorama",
+  "name": "Pixelorama",
+  "kind": "project",
+  "url": "https://orama-interactive.itch.io/pixelorama",
+  "repo": "https://github.com/Orama-Interactive/Pixelorama",
+  "what": "Godot 4 (GDScript) pixel-art editor with the fullest Aseprite-like feature set: pixel-perfect, shading, symmetry, tile mode, dither, palettes, tags.",
+  "licence": "MIT",
+  "maintenance": "pushed 2026-12-06, 11k stars",
+  "stackFit": "Godot/GDScript: port ideas and small functions, not code as is",
+  "integrate": "reference for pixel-perfect, shading ink, tile mode and palette formats (MIT, credited)",
+  "status": "candidate",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05: best MIT reference",
+  "checked": "2026-12-06",
+  "licenceClass": "permissive"
+}

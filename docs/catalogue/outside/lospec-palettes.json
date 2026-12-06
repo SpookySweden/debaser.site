@@ -1,0 +1,18 @@
+{
+  "id": "lospec-palettes",
+  "name": "Lospec palette list",
+  "kind": "service",
+  "url": "https://lospec.com/palette-list",
+  "what": "Palette list; each palette fetches by URL as .json or .hex with no sign-in, e.g. /palette-list/pico-8.hex.",
+  "licence": "unknown",
+  "maintenance": "live 2026-12-06",
+  "stackFit": "a fetch by name; palettes are data",
+  "integrate": "LOAD FROM LOSPEC by name, with a file import fallback",
+  "status": "candidate",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05: public URLs, terms not read",
+  "checked": "2026-12-06",
+  "licenceClass": "ask"
+}

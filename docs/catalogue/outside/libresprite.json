@@ -1,0 +1,19 @@
+{
+  "id": "libresprite",
+  "name": "LibreSprite",
+  "kind": "project",
+  "url": "https://libresprite.github.io",
+  "repo": "https://github.com/LibreSprite/LibreSprite",
+  "what": "GPLv2 fork of Aseprite's last GPL commit (Aseprite went proprietary 2016-08-26).",
+  "licence": "GPL-2.0",
+  "maintenance": "pushed 2026-11-21, 8.9k stars",
+  "stackFit": "desktop C++",
+  "integrate": "none: GPL code in the site's browser JavaScript would make ANIMATE (at least) GPL-2.0",
+  "status": "rejected",
+  "areas": [
+    "animate"
+  ],
+  "notes": "R1206-05: copyleft, not needed",
+  "checked": "2026-12-06",
+  "licenceClass": "ask"
+}
