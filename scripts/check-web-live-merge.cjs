@@ -89,4 +89,22 @@ oldest = release(arrive(freeze(oldest), [row('peertube:z', '2030-01-01T00:00:00.
 same(ids(oldest.shown), ['peertube:a', 'peertube:z', 'youtube:o', 'youtube:n'], 'MORE RESULTS still puts them at the top, in the chosen order among themselves');
 ok(/arrive\(current, own, end, \{ lane: source, more: page\.nextCursor !== null, swapOnly: swapsOnly\(source, what\), page: sent \}/.test(page), 'a search tells the merge which source each page came from and whether it has more');
 
+/* ---------------------------------------------------------------- the MORE RESULTS count (R1205-24, Luke 2026-12-05) */
+// Luke's option: the key "says the real number waiting, or just MORE RESULTS when the number isn't known yet". Seen: it
+// said 1 while a source's next page, asked by the top-up, put 60 rows in that it never counted.
+const { moreResultsLabel, heldBack } = require(join(OUT, 'live-merge.js'));
+const day = (n) => new Date(Date.UTC(2026, 10, 30 - n)).toISOString();
+const many = (lane, from, to) => Array.from({ length: to - from }, (_, i) => row(`${lane}:${from + i}`, day(from + i)));
+let looking = arrive(emptyLive({ kind: 'date', dir: 'desc' }), many('youtube', 0, 10), false, { lane: 'youtube', more: true });
+looking = arrive(looking, many('internet_archive', 0, 60).map((item, i) => ({ ...item, publishedAt: day(i) })), false, { lane: 'internet_archive', more: false });
+looking = arrive(freeze(looking), [row('peertube:late', day(-1))], false, { lane: 'peertube', more: false });
+ok(looking.held.length === 1 && heldBack(looking) > 0, 'the case seen: one result waits, and rows are still held back by date');
+same(moreResultsLabel(looking, false), 'MORE RESULTS', 'rows still held back: the number is not known yet, so no number');
+const settled = arrive(looking, many('youtube', 10, 20), true, { lane: 'youtube', more: false });
+ok(heldBack(settled) === 0, 'the next page frees what was held back');
+same(moreResultsLabel(settled, false), '1 MORE RESULTS', 'nothing more can come: the exact number waiting');
+same(moreResultsLabel(settled, true), 'MORE RESULTS', 'a source still asking: no number');
+same(moreResultsLabel(release(arrive(freeze(emptyLive()), [row('youtube:x', day(0))])), false), '', 'nothing waiting: no words');
+same(moreResultsLabel(arrive(freeze(arrive(emptyLive(), [row('youtube:y', day(1))])), [row('youtube:x', day(0)), row('youtube:z', day(2))]), false), '2 MORE RESULTS', 'no order by date held back: the number waiting');
+
 asserts.done();

@@ -261,6 +261,17 @@ export function heldBack(list: LiveList): number {
 }
 
 /**
+ * The words on the MORE RESULTS key (R1205-24; Luke, 2026-12-05, "Yes, small fix (Recommended)": the key "says the real
+ * number waiting, or just MORE RESULTS when the number isn't known yet"). The number only once nothing more can come: no
+ * rows held back by date (a top-up's next page would bring them in, uncounted, as the 60 under a "1" once did) and no
+ * source still asking (`busy`). Empty when nothing waits. The MEDIA page, the phone and the MEDIA window all use it.
+ */
+export function moreResultsLabel(list: LiveList, busy: boolean): string {
+  if (list.held.length === 0) return '';
+  return busy || heldBack(list) > 0 ? 'MORE RESULTS' : `${list.held.length} MORE RESULTS`;
+}
+
+/**
  * Which sources LOAD MORE asks. By date, with rows held back: only the source holding them back (its frontier is
  * the newest of those with more), so the list grows in order. Otherwise every source that has more.
  */
