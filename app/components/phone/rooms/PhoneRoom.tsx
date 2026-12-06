@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { closeFloating } from '../../../lib/ui/floating-player';
 import { useNow } from '../../../lib/ui/use-now';
 import { ownRoomState, subscribeToOwnRoom, type OwnRoomNow } from '../../../lib/watch/own-room-client';
@@ -9,6 +9,7 @@ import { getWatchRepository } from '../../../lib/watch/repository';
 import { roomIsLive, roomShownName } from '../../../lib/watch/rules';
 import { askToSaveCanvas } from '../../../lib/watch/use-room-canvas';
 import { applyLocalChange, useWatchRoom } from '../../../lib/watch/use-watch-room';
+import { leaveTo, setLeaveGuard, stayLeaveGuard } from '../../../lib/phone/leave-guard';
 import { phoneStreamAddress } from '../../../lib/phone/rooms';
 import RoomDoor from '../../RoomDoor';
 import WatchRoom from '../../WatchRoom';
@@ -59,12 +60,49 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
     });
   }, [roomId, userId, readable, visitorHost]);
 
-  const left = () => router.push(phoneStreamAddress());
+  /** Where the host was going when they were asked (a thumb-bar key, a link, back); none for LEAVE, which goes to STREAM. */
+  const onward = useRef<(() => void) | null>(null);
+  const asking = useRef(false);
+  // The room says it was left once per leaving: END STREAM ends the stream, and the room's close then says so a second
+  // time (the stream is no longer live), which would send the phone to STREAM over the screen it was going to.
+  const gone = useRef<string | null>(null);
+  const left = () => {
+    if (gone.current === roomId) return;
+    gone.current = roomId;
+    const go = onward.current;
+    onward.current = null;
+    asking.current = false;
+    if (go !== null) go();
+    else leaveTo(router, phoneStreamAddress());
+  };
+  const stay = () => {
+    onward.current = null;
+    asking.current = false;
+    setClosing(false);
+    stayLeaveGuard();
+  };
+
+  // R1202-03: a live stream's host who walks away by any other way than LEAVE is asked the same question
+  // (app/lib/phone/leave-guard.ts). Set only while there is a question to ask; cleared on every way out: this screen
+  // goes, the stream ends, hosting passes on, or you sign out (selfId goes). A second way out while the question is up
+  // only changes where leaving goes.
+  const guarding = readable && live && !removed && !mainRoom && selfId !== null && read.room.hostId === selfId && read.room.origin !== 'music';
+  useEffect(() => {
+    if (!guarding) return;
+    return setLeaveGuard((go) => {
+      onward.current = go;
+      if (asking.current) return;
+      asking.current = true;
+      void askToSaveCanvas(roomId).then(() => setClosing(true));
+    }, router);
+  }, [guarding, roomId, router]);
+
   /**
    * LEAVE, as the window's close key: your own main room is not left by closing (it plays on, as the window folds); a room you
    * were taken out of is simply left; anybody else is asked about an unsaved canvas, and a live room's host is asked who hosts next.
    */
   const leave = () => {
+    onward.current = null;
     if (mainRoom && readable && read.room.endedAt === null && read.room.hostId === selfId) return left();
     if (removed) return left();
     void askToSaveCanvas(roomId).then(() => (readable && live ? setClosing(true) : left()));
@@ -104,7 +142,7 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
         </p>
       ) : (
         <div className="phone-room-body">
-          <WatchRoom read={read} closing={closing} onStay={() => setClosing(false)} onLeft={left} pictureFloats={false} pictureHidden={false} onFloatPicture={() => undefined} />
+          <WatchRoom read={read} closing={closing} onStay={stay} onLeft={left} pictureFloats={false} pictureHidden={false} onFloatPicture={() => undefined} />
         </div>
       )}
     </main>

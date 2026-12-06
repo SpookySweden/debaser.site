@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getCommsRepository } from '../../lib/comms/repository';
 import { lastMessage, threadLabel } from '../../lib/comms/threads';
 import { commsNews } from '../../lib/phone/comms-line';
+import { guardedGo } from '../../lib/phone/leave-guard';
 import { useComms } from '../CommsProvider';
 
 /** How long the line stays before it goes by itself. */
@@ -87,7 +88,7 @@ export default function PhoneCommsBanner() {
       onOpen={() => {
         setActiveThreadId(thread.id);
         setIncoming(null);
-        router.push('/m/comms');
+        guardedGo(router, '/m/comms');
       }}
       onClose={() => setIncoming(null)}
     />

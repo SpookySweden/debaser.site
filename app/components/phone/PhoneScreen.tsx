@@ -2,15 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef } from 'react';
+import { guardedBack } from '../../lib/phone/leave-guard';
 import { useEdgeSwipeBack } from './edge-swipe';
 
 /** What ◀ and the edge swipe do: the browser's own back, or HOME when nothing is behind (opened from a link). */
 function usePhoneBack() {
   const router = useRouter();
-  return useCallback(() => {
-    if (window.history.length > 1) router.back();
-    else router.push('/m');
-  }, [router]);
+  // A live stream's host is asked who hosts next first (app/lib/phone/leave-guard.ts); anybody else just goes back.
+  return useCallback(() => guardedBack(router), [router]);
 }
 
 /**

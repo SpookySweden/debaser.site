@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { guardedGo, guardLinks } from '../../lib/phone/leave-guard';
 import { askMedia } from '../../lib/phone/media/media-ask';
 import { phoneHref } from '../../lib/phone/phone-href';
 import { isHttpsAddress, onSharedIn, onShellLink, openOutside, type ShellShared } from '../../lib/shell/bridge';
@@ -109,21 +110,23 @@ export default function PhoneShellHookups() {
   useEffect(
     () =>
       listenForShellLinks((to) => {
-        if (sheetOpen.current) close(() => router.push(to));
-        else router.push(to);
+        if (sheetOpen.current) close(() => guardedGo(router, to));
+        else guardedGo(router, to);
       }),
     [router, close],
   );
   useEffect(() => onSharedIn((next) => setShared(next)), []);
+  // A live stream's host is asked who hosts next before any link moves the screen (app/lib/phone/leave-guard.ts, R1202-03).
+  useEffect(() => guardLinks(), []);
 
   const onOpen = useCallback(() => {
     const href = shared?.href ?? '';
-    close(() => openSharedLink(href, (to) => router.push(to)));
+    close(() => openSharedLink(href, (to) => guardedGo(router, to)));
   }, [shared, close, router]);
 
   const onFind = useCallback(() => {
     if (shared === null) return;
-    close(() => findSharedInMedia(shared, (to) => router.push(to)));
+    close(() => findSharedInMedia(shared, (to) => guardedGo(router, to)));
   }, [shared, close, router]);
 
   if (shared === null) return null;

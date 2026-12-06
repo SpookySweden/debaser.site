@@ -5,6 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { closeDesk, deskWindowServerState, deskWindowState, subscribeToDeskWindow } from '../../lib/desk/desk-window';
 import { arcadeWindowState, closeArcade, subscribeToArcadeWindow } from '../../lib/games/arcade-window';
 import { closeLetter, letterWindowState, subscribeToLetterWindow } from '../../lib/letters/letter-window';
+import { guardedGo } from '../../lib/phone/leave-guard';
 import { PHONE_DESK_HREF, PHONE_REPORTS_HREF, phoneArcadeHref, phoneLetterHref } from '../../lib/phone/phone-href';
 import {
   closeReport,
@@ -70,25 +71,25 @@ export default function PhoneWindowBridge() {
     }
     if (reports.open && !before.reports) {
       closeReports();
-      router.push(PHONE_REPORTS_HREF);
+      guardedGo(router, PHONE_REPORTS_HREF);
     }
     if (letterId !== null && letterId !== before.letter) {
       closeLetter();
-      router.push(phoneLetterHref(letterId));
+      guardedGo(router, phoneLetterHref(letterId));
     }
     if (search.open && !before.search) {
       closeSearch();
-      router.push(search.words.trim() === '' ? '/m/search' : `/m/search?q=${encodeURIComponent(search.words.trim())}`);
+      guardedGo(router, search.words.trim() === '' ? '/m/search' : `/m/search?q=${encodeURIComponent(search.words.trim())}`);
     }
     if (arcade.open && !before.arcade) {
       const to = phoneArcadeHref(arcade.focus);
       closeArcade();
-      router.push(to);
+      guardedGo(router, to);
     }
     // YOUR DESK (step 11a): its own phone screen.
     if (desk.open && !before.desk) {
       closeDesk();
-      router.push(PHONE_DESK_HREF);
+      guardedGo(router, PHONE_DESK_HREF);
     }
   }, [search, arcade, desk, letter, reports, router]);
 
