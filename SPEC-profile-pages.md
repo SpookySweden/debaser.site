@@ -228,6 +228,20 @@ small part of the same migration and is said so in the OK request.
      the existing path, its form starting with the box's title and words (at most 440 characters).
    - **5b**: SHOWCASE and its picker; plan lines after 5a is live. Luke's answers (2026-12-06): "Anything public" and
      "Hidden, owner sees GONE (Recommended)", with the coordinator's rules (Decisions, push 5b).
+     **As built (2026-12-06, commits 90c11f90 + 61257fd6 + 9ea27f56):** one SHOWCASE a page (starts 12 x 9: four cards side by side, each whole), up to four picks of a
+     FILES file, a book (the MEDIA page's own book addresses; a book read from the reader's own computer can't be
+     picked), a song or a board post, anybody's. The layout keeps `{ kind, id }` and nothing else (`showcase.ts`).
+     The editor's slots open the SHOWCASE PICKER (FILES / BOOKS / SONGS / POSTS), which leaves out hidden and banned
+     accounts' things and hidden or private posts; a pick is looked up like a visitor's before it goes in. Every view
+     asks `GET /api/profile/showcase?p=kind:id` (no-store; 30 look-ups a minute per address; more than four picks or a
+     bad id refused before anything is read), which reads as a signed-out guest with the public key only, never the
+     viewer's token or the service key (`showcase-guest.ts`); on the mock data source the page asks the browser's own
+     stores (`showcase-mock.ts`) through the same `lookUpShowcase`. GONE is `{ kind, id, gone: true }` whatever the
+     reason (deleted, hidden, private, banned or hidden maker). Visitors see the rest close up (no slot is drawn, and a
+     SHOWCASE with nothing to show is not drawn at all); the owner sees GONE with "EDIT LAYOUT TO REMOVE OR REPLACE IT".
+     No database change, no notice, no new access. Proof: `Temp/check-profile-showcase.cjs` (red: 13 plants in
+     `Temp/red-profile-showcase.cjs`, among them the rate limit, the four-pick cap and a GONE that says why) and the
+     mock drive's part k (`scripts/drive-profile-blocks.cjs --only showcase`, 12 steps, among them that with four picks no card is cut off by the block, pictures to coordinator-1206).
 
 Each push: verify, checks:changed, capture + audit, push on the coordinator's word, deploy-status, read, STATE.md line.
 

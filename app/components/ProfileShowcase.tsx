@@ -95,7 +95,7 @@ function BookCard({ bookRef }: { bookRef: string }) {
   if (item === null) {
     return (
       <p className="p-2 text-label text-ink">
-        <Link href={`/media/book/${bookRef}`} className={PLATE}>
+        <Link href={`/media/book/${bookRef}`} className={PLATE} {...explain('Opens this book on the MEDIA page.', 'Its details could not be read just now.')}>
           [ OPEN THE BOOK ]
         </Link>
       </p>
