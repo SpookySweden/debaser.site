@@ -906,9 +906,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Waiting on Luke
 - Minecraft (Bedrock Horizons, step B), 2026-12-05. playit is claimed and both tunnels exist; the rest waits on Luke:
-  1. Bedrock token (his key, so his click): playit.gg > Tunnels > "Bedrock Horizons - Bedrock" > "Configuration help" >
-     "Show token" > "Copy", then double-click `C:\DEBASER-SETUP\MC-playit-token.cmd`. A session then checks Geyser's
-     log for "Registered with the external signaling service".
+  1. Done 2026-12-06: token in, Geyser registered, and Bedrock joined through playit (.Sweden1971, 12:45). The far
+     view showed black and too close; the mod session (R1205-13) is fixing it.
   2. Join from Java (`dismissed-bam.tun.ply.gg`) and from Bedrock (`dismissed-reimburse.tun.ply.gg`, port 19132). Op yourself through `MC-command.cmd`, then break a block and roll it back with
      `co rollback`.
   3. Far terrain (steps C and D): join from Bedrock and look past render distance for the far land: hills, lakes and
