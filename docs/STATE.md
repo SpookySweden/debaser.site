@@ -9,7 +9,12 @@ working sessions' status notes.
 - **SERVER** (HP ProDesk 600 G4, Win 11 Pro, i5-8500 with 6 threads, 32 GB since 2026-12-04 (16 GB before), 192.168.0.154) hosts debaser.site since 2026-11-22 and runs every
   Claude session: repo `G:\debaser.site` (G: = `C:\DRIVES\G`), host `G:\DEBASER-HOST`, external drive `I:` (backups
   `I:\DEBASER\backups`, 04:00, 30 kept). Rebuilds from `main` every 5 hours and at once after `npm run deploy-status`
-  (2026-11-27). Whole setup and its traps: `SPEC-self-hosting.md`.
+  (2026-11-27). Whole setup and its traps: `SPEC-self-hosting.md`. Rebuilds run at above normal priority (Luke,
+  2026-12-06, in the box: site rebuild priority "Above normal"): the updater raises itself to above normal (su1,
+  self-update 0362343d, 19:28:18Z), and a site build's tree goes above normal through heavy-step hs20 (55b7c7be,
+  19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
+  runs. The update.lock is stale only when its run has ended. About 2 min a build since (it was 11+ min starved at below
+  normal, and once a second run reset a live build's folder).
 - Since 2026-12-04 the CPU, not the memory, is SERVER's limit (Luke: "the server now has doubled ram, use most cpu heavy
   tasks on the home pc as the servers cpu is lackluster. also use the pcs ram and gpu"): CPU-heavy steps go to the gaming
   PC first (`docs/sessions.md`). Still as on 16 GB: WSL capped at 6 GB, Supabase Studio off

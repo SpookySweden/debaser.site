@@ -369,7 +369,11 @@ HOSTING-UPDATE) goes through heavy-step since heavy-step 5c489b62 (2026-12-04): 
 waits for them at most 5 minutes (`--wait-max 5`, honoured for HOSTING-UPDATE only), then builds beside them (ledger
 machine `SERVER-beside`), so a deploy is never half an hour late; before, it named a folder that does not exist on SERVER
 and skipped the turn unseen (the files as they were: `heavy-step.before-waitmax.cjs`,
-`G:\DEBASER-HOST\self-update.cjs.before-heavy`). A step the lane cannot move says why in its first lines
+`G:\DEBASER-HOST\self-update.cjs.before-heavy`). Since heavy-step hs20 (55b7c7be, 2026-12-06 19:26:42Z), while a site
+build runs no new step takes SERVER's turn or second lane (60 min of it at most); its tree is raised to above normal every
+minute (Luke, 2026-12-06, in the box: site rebuild priority "Above normal"; `site-build-priority.off` beside heavy-step
+turns that off); and it is not ended at its time limit while it is making progress (a warning instead; ended only after 10
+idle minutes). A step the lane cannot move says why in its first lines
 ("remote lane: running on SERVER (...)"); a step that started before a lane change keeps the old rules, so ask again.
 `node <notes>\pc-slots.cjs` (beside heavy-step.cjs) shows every worker's slots, memory, League and the clean clone,
 read only. When a speed-measuring (`--alone`) step is refused because jobs run, the worker starts no new job until it
