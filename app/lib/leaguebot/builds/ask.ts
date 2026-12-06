@@ -9,7 +9,7 @@
 import type { RankId } from '../champion-minutes';
 import { LANES, type Lane } from '../types';
 import { buildLexicon, matchQuestion, QUESTION_MAX, type Lexicon, type Reading } from './match';
-import { INDEX_RANK, type BuildTag, type TagIndex } from './tags';
+import { EXCLUSIVE, INDEX_RANK, type BuildTag, type TagIndex } from './tags';
 import { ANY_TAG_ID } from './vocabulary';
 
 /** The most builds one answer lists. */
@@ -23,8 +23,13 @@ const MAX_VISITORS = 2000;
 
 export type AskBuild = { championId: number; lane: Lane; games: number; wins: number; fits: string[] };
 export type AskRead = { tags: BuildTag[]; lanes: Lane[]; champions: number[]; unplaced: string[]; clashed: string[] };
+/**
+ * Who answered (push 5): the quick matcher, the visitor's own picks, a saved answer, Groq, Cloudflare, or the matcher's
+ * best guess when it wasn't sure and no free model answered (none set up, a limit reached, too slow or down).
+ */
+export type AskBy = 'matcher' | 'picked' | 'saved' | 'groq' | 'cloudflare' | 'guess';
 export type AskAnswer =
-  | { kind: 'asked'; question: string | null; read: AskRead; sure: boolean; by: 'matcher' | 'picked'; builds: AskBuild[]; total: number; rank: RankId }
+  | { kind: 'asked'; question: string | null; read: AskRead; sure: boolean; by: AskBy; builds: AskBuild[]; total: number; rank: RankId }
   | { kind: 'not-read' }
   | { kind: 'limit'; per: 'hour' | 'day'; max: number; againAt: string };
 
@@ -64,6 +69,46 @@ export function answerQuestion(question: string, index: TagIndex, lexicon: Lexic
   const reading = matchQuestion(question, lexicon);
   const { builds, total } = rankBuilds(index, reading);
   return { kind: 'asked', question: question.slice(0, QUESTION_MAX), read: readOut(index, reading), sure: reading.sure, by: 'matcher', builds, total, rank: INDEX_RANK };
+}
+
+/** What a free rung (or a saved answer) gave back, before it is checked. */
+export type FreeReading = { by: 'saved' | 'groq' | 'cloudflare'; tags: unknown; lanes: unknown };
+/** The most tags one free answer may place. */
+export const FREE_TAGS_MAX = 8;
+
+/**
+ * A free answer checked against this patch's index: only tags the index knows (anything else dropped), of tags that
+ * contradict each other the first stands, real lane names only. Nothing usable is null.
+ */
+export function checkFree(free: Pick<FreeReading, 'tags' | 'lanes'>, index: TagIndex): { tags: string[]; lanes: Lane[]; clashed: string[] } | null {
+  const tags: string[] = [];
+  const clashed: string[] = [];
+  for (const t of Array.isArray(free.tags) ? free.tags : []) {
+    if (typeof t !== 'string' || !ANY_TAG_ID.test(t) || !own(index.words, t) || tags.includes(t)) continue;
+    const group = EXCLUSIVE.find((g) => g.includes(t));
+    if (group && tags.some((x) => group.includes(x))) {
+      clashed.push(index.words[t].word.toLowerCase());
+      continue;
+    }
+    if (tags.length < FREE_TAGS_MAX) tags.push(t);
+  }
+  const lanes = [...new Set(Array.isArray(free.lanes) ? free.lanes : [])].filter((l): l is Lane => (LANES as readonly string[]).includes(l as string));
+  return tags.length + lanes.length > 0 ? { tags, lanes, clashed } : null;
+}
+
+/**
+ * The answer once the free rungs have had their turn (push 5). A sure reading by the matcher stands as it is. Otherwise a
+ * free answer replaces the matcher's tags (its lanes join the matcher's, the champions named stay); with none, the
+ * matcher's reading is shown as A QUICK GUESS.
+ */
+export function answerAfterLadder(matched: Extract<AskAnswer, { kind: 'asked' }>, free: FreeReading | null, index: TagIndex): Extract<AskAnswer, { kind: 'asked' }> {
+  if (matched.sure || matched.question === null) return matched;
+  const checked = free ? checkFree(free, index) : null;
+  if (!free || !checked) return { ...matched, by: 'guess' };
+  const lanes = [...new Set([...checked.lanes, ...matched.read.lanes])];
+  const champions = matched.read.champions;
+  const { builds, total } = rankBuilds(index, { tags: checked.tags, lanes, champions });
+  return { ...matched, read: readOut(index, { tags: checked.tags, lanes, champions, clashed: checked.clashed }), sure: true, by: free.by, builds, total };
 }
 
 /** What a visitor kept of a reading (tags taken off), searched again: only tags in this patch's index, real lanes, champion numbers. */

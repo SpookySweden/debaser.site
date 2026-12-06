@@ -14,7 +14,9 @@ const TARGETS = {
   site: {
     paste: 'G:\\DEBASER-HOST\\site-keys-paste.txt',
     file: 'G:\\DEBASER-HOST\\site.env', // self-update.cjs copies it into each build as .env.production.local
-    keys: ['TMDB_READ_TOKEN', 'YOUTUBE_API_KEY', 'ANTHROPIC_API_KEY', 'GIPHY_API_KEY', 'TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'],
+    keys: ['TMDB_READ_TOKEN', 'YOUTUBE_API_KEY', 'ANTHROPIC_API_KEY', 'GIPHY_API_KEY', 'TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET',
+      // LEAGUEBOT ASK's free rungs (push 5): placed by scripts/setup/site-free-keys.cjs; the names only, never a value here.
+      'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN'],
   },
 };
 const target = TARGETS[process.argv[2] || 'supabase'];

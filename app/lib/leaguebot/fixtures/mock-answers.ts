@@ -24,7 +24,7 @@ import ahriBefore from './builds/ahri-16_22.json';
 import patchNotes from './builds/notes-16_23.json';
 import tagIndex from './builds/index-16_23.json';
 import askWords from './builds/ask-16_23.json';
-import { answerPicked, answerQuestion, createAskLimits, lexiconFor, type AskAnswer } from '../builds/ask';
+import { answerAfterLadder, answerPicked, answerQuestion, createAskLimits, lexiconFor, type AskAnswer } from '../builds/ask';
 import { tagSearch, withTags, type TagAnswer, type TagIndex } from '../builds/tags';
 import { withNotes, type PatchNotes, type PatchNotesAnswer } from '../builds/patch-notes';
 import liveGame from './live-game.json';
@@ -382,13 +382,15 @@ const mockLimits = createAskLimits();
 /**
  * ASK's mock (SPEC-leaguebot-builds.md, push 4): the route's own matcher and ranking over the hand-made index, with
  * made-up 'also' phrases and its six champions' names; the limit counted for this page as the server counts a visitor.
+ * There are no free models here (push 5): a question the matcher isn't sure of is answered as A QUICK GUESS, as the live
+ * site answers it before the keys are in.
  */
 export async function mockAsk(question: string): Promise<AskAnswer> {
   await new Promise((done) => setTimeout(done, 150));
   const room = mockLimits.take('mock');
   if (!room.ok) return { kind: 'limit', per: room.per, max: room.max, againAt: room.againAt };
   const index = tagIndex as TagIndex;
-  return answerQuestion(question, index, lexiconFor(index, askWords.also, askWords.names));
+  return answerAfterLadder(answerQuestion(question, index, lexiconFor(index, askWords.also, askWords.names)), null, index);
 }
 
 export async function mockAskPicked(picked: { tags: string[]; lanes: string[]; champions: number[] }): Promise<AskAnswer> {
