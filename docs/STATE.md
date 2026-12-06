@@ -714,8 +714,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   site-wide (`free-rungs.ts`, `free-day.json`); ANSWERED BY names who answered. The keys are PLACED
   (coordinator, 2026-12-06 15:08:12Z, `site-free-keys.cjs` after Luke's Cloudflare double-click; backup
   `site.env.before-free-keys-20261206T150812Z`) and loaded by the rebuild live at 15:10:50Z (daf3660). Both models hit
-  the 400-token answer cap while reasoning, so live answers were A QUICK GUESS until push 5b (reasoning low on
-  Cloudflare, cap 1,000 on both; LEAGUEBOT, pushing). WAITING ON LUKE: double-click
+  the 400-token answer cap while reasoning, so live answers were A QUICK GUESS until push 5b (live 2b891cc6,
+  2026-12-06: reasoning low on Cloudflare, cap 1,000 on both). The one live ask after it, "how to survive early game as
+  nasus", was ANSWERED BY Groq (542 tokens) and saved to `asks.json`. At the new cap Groq takes 5 unplaced asks a minute
+  at worst (8,000 tokens a minute) before Cloudflare carries the rest; measured locally Groq 24, Cloudflare 1, guess 0 of
+  the 25 unplaced (SPEC-leaguebot-builds, "Measured with the real keys"). WAITING ON LUKE: double-click
   `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
   `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
