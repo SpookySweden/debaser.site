@@ -73,10 +73,23 @@ export type ImageOp = {
   height: number;
 };
 
+/**
+ * A PIXEL MODE mark (SPEC-pixel-mode.md): whole pixels laid in one colour, fully solid, or cleared by the pixel eraser. Kept as the
+ * exact row runs it covered (row, from x, to x, ...), so replaying it lands on the same pixels every time, with nothing blended.
+ */
+export type PixelOp = {
+  kind: 'pixel';
+  id: string;
+  plane: PlaneName;
+  colour: string;
+  erase?: boolean;
+  runs: number[];
+};
+
 /** The plane wiped. */
 export type ClearOp = { kind: 'clear'; id: string; plane: PlaneName };
 
-export type PlaneOp = Stroke | FillOp | MoveOp | ImageOp | ClearOp;
+export type PlaneOp = Stroke | FillOp | MoveOp | ImageOp | ClearOp | PixelOp;
 
 export type Drawing = {
   id: string;
@@ -166,6 +179,14 @@ export type OnionSettings = {
   includeCurrent: boolean;
 };
 
+/** A pixel project's own settings. Present only on a PIXEL project (or, from push 4, a drawing with PIXEL MODE on). */
+export type PixelSettings = {
+  /** The tile grid's step in drawing pixels, or 0 for none. */
+  tileGrid: number;
+  /** The art slot this canvas was made for, if any: its id and the file name it is saved under. */
+  slot: { id: string; file: string } | null;
+};
+
 export type Swatch = { name: string; colour: string };
 
 export type AudioTrack = {
@@ -196,6 +217,8 @@ export type Project = {
   palette: Swatch[];
   onion: OnionSettings;
   audio: AudioTrack | null;
+  /** PIXEL MODE: whole-pixel tools, whole-step zoom, a grid. Absent on an ordinary drawing project. */
+  pixel?: PixelSettings;
   /** Every id handed out is this counter, so ids stay short and never repeat inside a project. */
   nextId: number;
 };

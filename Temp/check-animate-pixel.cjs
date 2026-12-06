@@ -1,0 +1,198 @@
+/*
+ * PIXEL MODE's pure rules (SPEC-pixel-mode.md, push 1): lines with no gaps, pixel perfect, brush dabs, shapes, the bucket, whole-step zoom,
+ * DRAW FOR A SLOT's sizes against `npm run art`, and a pixel mark surviving a save and a load byte for byte. The real canvas (every laid
+ * pixel fully solid or fully clear, undo, a reload) is driven in a browser by `scripts/drive-animate.cjs`.
+ *   npx tsc app/lib/animate/pixel.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/ui/art/slots.ts --rootDir app/lib --outDir Temp/animate-pixel-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const X = require('./animate-pixel-out/animate/pixel.js');
+const P = require('./animate-pixel-out/animate/project.js');
+const Z = require('./animate-pixel-out/animate/zip.js');
+const S = require('./animate-pixel-out/ui/art/slots.js');
+
+const key = ([x, y]) => `${x},${y}`;
+const cheb = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+
+/** Cells in a path where three in a row make an L: the doubled corner pixel perfect takes out. */
+function lCorners(cells) {
+  let n = 0;
+  for (let i = 1; i < cells.length - 1; i += 1) {
+    const [p, c, q] = [cells[i - 1], cells[i], cells[i + 1]];
+    const side = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+    if (side(p, c) && side(c, q) && Math.abs(p[0] - q[0]) === 1 && Math.abs(p[1] - q[1]) === 1) n += 1;
+  }
+  return n;
+}
+
+(async () => {
+  // ── lines: two far pen samples are joined, no gap ──────────────────────────────────────────
+  const joined = X.joinSamples([[2, 2], [20, 9], [3, 30]]);
+  assert.deepEqual(joined[0], [2, 2]);
+  assert.deepEqual(joined[joined.length - 1], [3, 30]);
+  for (let i = 1; i < joined.length; i += 1) assert.equal(cheb(joined[i - 1], joined[i]), 1, `a gap between ${key(joined[i - 1])} and ${key(joined[i])}`);
+  assert.ok(joined.some((c) => c[0] === 20 && c[1] === 9), 'the middle sample is on the line');
+  const flat = X.lineCells(0, 0, 9, 0);
+  assert.equal(flat.length, 10, 'a flat line has one cell a column');
+  const steep = X.lineCells(0, 0, 3, 12);
+  assert.equal(new Set(steep.map((c) => c[1])).size, 13, 'a steep line has one cell a row');
+
+  // ── pixel perfect: a 1-pixel diagonal drawn by a wobbly pen has no L corners ─────────────
+  // A pen moving one step at a time, right then down, as a mouse or a pen reports it: every step makes an L.
+  const staircase = [];
+  for (let i = 0; i < 12; i += 1) staircase.push([i, i], [i + 1, i]);
+  assert.ok(lCorners(X.joinSamples(staircase)) > 0, 'the raw pen path has doubled corners (else this proves nothing)');
+  const perfect = X.pixelPerfect(X.joinSamples(staircase));
+  assert.equal(lCorners(perfect), 0, 'pixel perfect leaves no L corner');
+  for (let i = 1; i < perfect.length; i += 1) assert.equal(cheb(perfect[i - 1], perfect[i]), 1, 'and still no gap');
+  // Through strokeCells, as the pencil uses it: size 1 with PIXEL PERFECT on.
+  const pts = staircase.map(([x, y]) => ({ x: x + 0.4, y: y + 0.6 }));
+  const on = X.strokeCells(pts, { size: 1, shape: 'square', perfect: true }, 64, 64);
+  const off = X.strokeCells(pts, { size: 1, shape: 'square', perfect: false }, 64, 64);
+  assert.ok(on.size < off.size, `pixel perfect lays fewer cells (${on.size} against ${off.size})`);
+  // A straight line has no corners to take out.
+  assert.equal(X.pixelPerfect(flat).length, flat.length, 'a straight line is untouched');
+
+  // ── brushes ──────────────────────────────────────────────────────────────────────────────
+  assert.equal(X.dabCells(5, 5, 1, 'round').length, 1);
+  assert.equal(X.dabCells(5, 5, 2, 'round').length, 4, 'size 2 round is 2x2');
+  assert.equal(X.dabCells(5, 5, 3, 'round').length, 5, 'size 3 round is a plus');
+  assert.equal(X.dabCells(5, 5, 3, 'square').length, 9);
+  assert.equal(X.dabCells(5, 5, 4, 'round').length, 12, 'size 4 round loses its corners');
+  assert.equal(X.dabCells(5, 5, 99, 'square').length, 16 * 16, 'sizes stop at 16');
+  assert.ok(X.dabCells(5, 5, 3, 'square').some((c) => c[0] === 5 && c[1] === 5), 'a dab covers its own cell');
+  const clipped = X.stampPath([[0, 0]], 3, 'square', 8, 8);
+  assert.equal(clipped.size, 4, 'a dab at the corner is clipped to the sheet');
+
+  // ── every cell of a laid mark is a whole pixel, fully solid or fully clear ────────────────
+  const W = 32;
+  const H = 32;
+  const bytes = new Uint8ClampedArray(W * H * 4);
+  const stroke = X.strokeCells([{ x: 1.7, y: 3.2 }, { x: 28.9, y: 20.1 }, { x: 4.5, y: 30.99 }], { size: 3, shape: 'round', perfect: true }, W, H);
+  const runs = X.cellsToRuns(stroke);
+  assert.equal(runs.length % 3, 0);
+  for (let i = 0; i < runs.length; i += 3) for (const v of runs.slice(i, i + 3)) assert.ok(Number.isInteger(v), 'runs are whole pixels');
+  X.paintRunsOnBytes(bytes, W, H, runs, '#e6004c', false);
+  let solid = 0;
+  for (let i = 0; i < W * H; i += 1) {
+    const a = bytes[i * 4 + 3];
+    assert.ok(a === 0 || a === 255, `pixel ${i} is half see-through (${a})`);
+    if (a === 255) {
+      solid += 1;
+      assert.deepEqual([...bytes.slice(i * 4, i * 4 + 3)], [0xe6, 0x00, 0x4c], 'the exact colour, nothing blended');
+    }
+  }
+  assert.equal(solid, stroke.size, 'exactly the stroke\'s cells were laid');
+  const bounds = X.runsBounds(runs);
+  assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.w <= W && bounds.y + bounds.h <= H, 'the bounds sit on the sheet');
+  // The eraser clears whole pixels.
+  X.paintRunsOnBytes(bytes, W, H, X.cellsToRuns(X.stampPath([[10, 10]], 16, 'square', W, H)), '#000000', true);
+  for (let i = 0; i < W * H; i += 1) assert.ok(bytes[i * 4 + 3] === 0 || bytes[i * 4 + 3] === 255);
+
+  // ── shapes ───────────────────────────────────────────────────────────────────────────────
+  assert.equal(X.boxCells(0, 0, 4, 3, false).length, 14, 'a 5x4 box outline');
+  assert.equal(X.boxCells(0, 0, 4, 3, true).length, 20, 'a 5x4 box filled');
+  assert.deepEqual(X.spanBox(2, 2, 9, 5, true), [2, 2, 9, 9], 'Shift makes it square, toward the pen');
+  assert.deepEqual(X.spanBox(9, 5, 2, 2, false), [2, 2, 9, 5], 'corners in any order');
+  assert.deepEqual(X.constrainLine(0, 0, 10, 2), [10, 0], 'Shift: nearly flat snaps flat');
+  assert.deepEqual(X.constrainLine(0, 0, 9, 8), [9, 9], 'Shift: near 45 degrees snaps to 45');
+  const ovalFill = X.ovalCells(0, 0, 15, 9, true);
+  const ovalLine = X.ovalCells(0, 0, 15, 9, false);
+  const inFill = new Set(ovalFill.map(key));
+  for (const c of ovalLine) assert.ok(inFill.has(key(c)), 'the outline is the edge of the filled oval');
+  assert.ok(ovalLine.length < ovalFill.length);
+  // Mirror-exact both ways.
+  for (const [x, y] of ovalFill) assert.ok(inFill.has(key([15 - x, y])) && inFill.has(key([x, 9 - y])), 'an oval is symmetric');
+  // Touches all four sides of its box, and is closed: every outline cell has two outline neighbours.
+  const lineSet = new Set(ovalLine.map(key));
+  assert.ok(ovalLine.some((c) => c[0] === 0) && ovalLine.some((c) => c[0] === 15) && ovalLine.some((c) => c[1] === 0) && ovalLine.some((c) => c[1] === 9));
+  for (const [x, y] of ovalLine) {
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if ((dx || dy) && lineSet.has(key([x + dx, y + dy]))) n += 1;
+    assert.ok(n >= 2, `the outline is closed at ${x},${y}`);
+  }
+  assert.equal(X.ovalCells(3, 3, 3, 3, false).length, 1, 'a one-pixel oval is one pixel');
+
+  // ── the bucket: TOUCHING against EVERY, and tolerance ────────────────────────────────────
+  const g = new Uint8ClampedArray(8 * 8 * 4);
+  const setPx = (x, y, rgba) => g.set(rgba, (y * 8 + x) * 4);
+  for (let y = 0; y < 8; y += 1) setPx(4, y, [255, 0, 0, 255]); // a red wall down column 4
+  assert.equal(X.bucketCells(g, 8, 8, 0, 0, 0, true).size, 32, 'TOUCHING stops at the wall');
+  assert.equal(X.bucketCells(g, 8, 8, 0, 0, 0, false).size, 56, 'EVERY takes the clear pixels on both sides');
+  assert.equal(X.bucketCells(g, 8, 8, 4, 2, 0, true).size, 8, 'pressing the wall takes the wall');
+  setPx(1, 1, [0, 0, 0, 10]); // nearly clear
+  assert.equal(X.bucketCells(g, 8, 8, 0, 0, 0, true).size, 31, 'tolerance 0: the nearly clear pixel is left');
+  assert.equal(X.bucketCells(g, 8, 8, 0, 0, 10, true).size, 32, 'tolerance 10: it is taken');
+  assert.equal(X.bucketCells(g, 8, 8, 0, 0, 9, true).size, 31, 'tolerance 9: one short');
+  assert.equal(X.bucketCells(g, 8, 8, -1, 0, 0, true).size, 0, 'off the sheet: nothing');
+  // A ring: TOUCHING from outside leaves the inside alone.
+  const r = new Uint8ClampedArray(9 * 9 * 4);
+  for (const [x, y] of X.boxCells(2, 2, 6, 6, false)) r.set([0, 0, 0, 255], (y * 9 + x) * 4);
+  assert.equal(X.bucketCells(r, 9, 9, 0, 0, 0, true).size, 81 - 25, 'the inside of a closed box is not reached');
+  assert.equal(X.bucketCells(r, 9, 9, 4, 4, 0, true).size, 9, 'pressing inside fills only inside');
+
+  // ── zoom: whole steps only ───────────────────────────────────────────────────────────────
+  for (const step of X.ZOOM_STEPS) if (step >= 1) assert.ok(Number.isInteger(step), `zoom ${step} is not a whole step`);
+  assert.equal(X.ZOOM_STEPS[X.ZOOM_STEPS.length - 1], 64);
+  assert.equal(X.stepZoom(1, 1), 2);
+  assert.equal(X.stepZoom(2.7, 1), 3, 'from between steps, one step up from the one below');
+  assert.equal(X.stepZoom(64, 1), 64, 'stops at 64');
+  assert.equal(X.snapZoom(7.9), 6);
+  const fit = X.fitZoom(1000, 600, 32, 32);
+  assert.ok(Number.isInteger(fit) && fit * 32 <= 600 - 8 && X.stepZoom(fit, 1) * 32 > 600 - 8, `32x32 fits at a whole step (${fit})`);
+
+  // ── a pixel project ───────────────────────────────────────────────────────────────────────
+  const project = P.createPixelProject('p_px', 'SPRITE', 32, 32);
+  assert.equal(project.fps, 12, 'a pixel project starts at 12 frames a second');
+  assert.equal(project.width, 32);
+  assert.deepEqual(project.pixel, { tileGrid: 0, slot: null });
+  assert.equal(P.createProject('p').pixel, undefined, 'an ordinary project has no pixel settings');
+
+  // ── a pixel mark survives a save and a load, byte for byte ────────────────────────────────
+  let saved = project;
+  const made = P.addDrawing(saved, saved.nodes[0].id, 0, 1);
+  saved = made.project;
+  const op1 = { kind: 'pixel', id: 'x1', plane: 'line', colour: '#28c745', runs: X.cellsToRuns(stroke) };
+  const op2 = { kind: 'pixel', id: 'x2', plane: 'line', colour: '#000000', erase: true, runs: X.cellsToRuns(X.stampPath([[14, 12]], 4, 'round', W, H)) };
+  saved = P.addOp(P.addOp(saved, made.cel.drawingId, 'line', op1), made.cel.drawingId, 'line', op2);
+  // What buildProjectFile and readProjectFile do with project.json: into a zip, out of it, through readProject.
+  const zipped = new Uint8Array(await new Blob(Z.zipParts([{ name: 'project.json', bytes: new TextEncoder().encode(JSON.stringify(saved)) }])).arrayBuffer());
+  const entry = Z.zipList(zipped).find((e) => e.name === 'project.json');
+  const loaded = P.readProject(JSON.parse(new TextDecoder().decode(await Z.zipExtract(zipped, entry))));
+  assert.ok(loaded !== null);
+  assert.deepEqual(loaded.pixel, saved.pixel, 'the pixel settings come back');
+  const replay = (p) => {
+    const out = new Uint8ClampedArray(W * H * 4);
+    for (const op of p.drawings[made.cel.drawingId].planes.line) X.paintRunsOnBytes(out, W, H, op.runs, op.colour, op.erase === true);
+    return out;
+  };
+  const before = replay(saved);
+  const after = replay(loaded);
+  assert.ok(before.some((v) => v !== 0), 'the replay laid something');
+  assert.deepEqual([...after], [...before], 'identical bytes after the load');
+
+  // ── DRAW FOR A SLOT: the size offered is what `npm run art` checks the file against ──────
+  const choices = X.slotChoices(S.ART_SLOTS, S.naturalSize, () => null);
+  assert.ok(choices.length > 0, 'there are slots to draw for');
+  assert.ok(choices.every((c) => !c.file.includes('{')), 'per-file slots are left out');
+  const art = spawnSync(process.execPath, [path.join('scripts', 'art-audit.cjs'), '--json'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const audit = JSON.parse(art.stdout);
+  const byId = new Map(audit.slots.map((s) => [s.id, s]));
+  let compared = 0;
+  for (const choice of choices) {
+    const row = byId.get(choice.id);
+    assert.ok(row !== undefined, `npm run art knows ${choice.id}`);
+    assert.deepEqual([choice.width, choice.height], row.natural, `${choice.id}: offered ${choice.width}x${choice.height}, npm run art expects ${row.natural.join('x')}`);
+    compared += 1;
+  }
+  const waitingFirst = X.slotChoices(S.ART_SLOTS, S.naturalSize, (p) => p.endsWith('.png') && p.length % 2 === 0);
+  const ranks = waitingFirst.map((c) => (c.waiting === true ? 0 : c.waiting === null ? 1 : 2));
+  for (let i = 1; i < ranks.length; i += 1) assert.ok(ranks[i - 1] <= ranks[i], 'waiting slots come first');
+  assert.equal(X.slotFileName('assets/icons/pen.png'), 'pen.png');
+
+  console.log(`PASS check-animate-pixel: lines, pixel perfect, brushes, solid pixels, shapes, bucket, whole-step zoom, save/load bytes, ${compared} slot sizes against npm run art`);
+})().catch((error) => {
+  console.error(`FAIL check-animate-pixel: ${error.message}`);
+  process.exit(1);
+});

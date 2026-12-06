@@ -75,6 +75,18 @@ export function createProject(id: string, name = 'UNTITLED', width = DEFAULT_WID
   };
 }
 
+/** A new pixel project's frame speed and length (SPEC-pixel-mode.md, settled: 12 frames a second). */
+export const PIXEL_FPS = 12;
+export const PIXEL_FRAMES = 12;
+
+/**
+ * A PIXEL project (SPEC-pixel-mode.md): small, whole pixels, a see-through sheet (the stage shows a checkerboard behind it), and a slot
+ * to save under when it was made for one.
+ */
+export function createPixelProject(id: string, name: string, width: number, height: number, slot: { id: string; file: string } | null = null): Project {
+  return { ...createProject(id, name, width, height, PIXEL_FPS), frames: PIXEL_FRAMES, pixel: { tileGrid: 0, slot } };
+}
+
 // ── finding ──────────────────────────────────────────────────────────────────────────────
 
 export function findNode(project: Project, id: string): LayerNode | null {
