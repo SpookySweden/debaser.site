@@ -622,6 +622,137 @@ export function cellEdges(set: CellSet): number[] {
   return edges;
 }
 
+// ── SYMMETRY, TILED, SHADE, DITHER (push 3) ───────────────────────────────────────────────────
+
+/** SYMMETRY: X gives a left-right twin, Y a top-bottom twin, BOTH all four. */
+export type Symmetry = 'x' | 'y' | 'both';
+
+/**
+ * Where a tool's cells land on the canvas. The axes are kept doubled (twice the position in pixels), so an axis between two pixels
+ * (an even width's middle) and one through a pixel's middle (an odd width's) are both whole numbers.
+ */
+export type Placement = { symmetry: Symmetry | null; axisX2: number; axisY2: number; tiled: boolean };
+
+export const PLAIN_PLACEMENT: Placement = { symmetry: null, axisX2: 0, axisY2: 0, tiled: false };
+
+/** A cell and its mirror twins: across the upright axis for X, the level one for Y, both and the corner twin for BOTH. */
+export function mirrorCell(x: number, y: number, place: Placement): Cell[] {
+  const s = place.symmetry;
+  const out: Cell[] = [[x, y]];
+  const mx = place.axisX2 - 1 - x;
+  const my = place.axisY2 - 1 - y;
+  if (s === 'x' || s === 'both') out.push([mx, y]);
+  if (s === 'y' || s === 'both') out.push([x, my]);
+  if (s === 'both') out.push([mx, my]);
+  return out;
+}
+
+/**
+ * The cells a tool lays, from where the tool went (cells may lie off the canvas): mirrored first, then wrapped round the edges when
+ * TILED (drawing on a copy draws on the real one), else clipped to the canvas.
+ */
+export function placeCells(raw: Iterable<Cell>, width: number, height: number, place: Placement): CellSet {
+  const set = new CellSet(width, height);
+  const wrap = (v: number, n: number) => ((v % n) + n) % n;
+  for (const [x, y] of raw) {
+    for (const [cx, cy] of mirrorCell(x, y, place)) {
+      if (place.tiled) set.add(wrap(cx, width), wrap(cy, height));
+      else set.add(cx, cy);
+    }
+  }
+  return set;
+}
+
+/** Every dab of a brush along a path, unclipped (cells may repeat; `placeCells` keeps one of each). */
+export function dabsAlong(path: Cell[], size: number, shape: BrushShape): Cell[] {
+  const out: Cell[] = [];
+  for (const [x, y] of path) for (const cell of dabCells(x, y, size, shape)) out.push(cell);
+  return out;
+}
+
+/** A pen stroke's dabs, unclipped: `strokeCells` before the canvas edge, for SYMMETRY and TILED to work on. */
+export function strokeDabs(points: { x: number; y: number }[], options: { size: number; shape: BrushShape; perfect: boolean }): Cell[] {
+  const path = joinSamples(points.map((p) => [Math.floor(p.x), Math.floor(p.y)] as Cell));
+  const shaped = options.perfect && Math.round(options.size) === 1 ? pixelPerfect(path) : path;
+  return dabsAlong(shaped, options.size, options.shape);
+}
+
+/**
+ * SHADE: each pixel in the set whose colour is in the strip moves exactly one swatch along it (1 to the right, -1 to the left), as
+ * one mark per new colour. Pixels of other colours, clear pixels and those at the strip's end stay as they are.
+ */
+export function shadeMarks(data: Uint8ClampedArray | Uint8Array, width: number, set: CellSet, strip: readonly string[], step: 1 | -1): PixelMark[] {
+  const order = strip.map((c) => c.toLowerCase());
+  const byColour = new Map<string, CellSet>();
+  for (const index of set.indexes) {
+    const y = Math.floor(index / width);
+    const x = index - y * width;
+    const here = pixelHex(data, width, x, y);
+    if (here === null) continue;
+    const at = order.indexOf(here);
+    const to = at + step;
+    if (at < 0 || to < 0 || to >= order.length || order[to] === here) continue;
+    let cells = byColour.get(order[to]);
+    if (cells === undefined) {
+      cells = new CellSet(width, set.height);
+      byColour.set(order[to], cells);
+    }
+    cells.add(x, y);
+  }
+  return [...byColour].map(([colour, cells]) => ({ colour, runs: cellsToRuns(cells) }));
+}
+
+/** DITHER's patterns: a 2-pixel checker, 25%, 50% (the 1-pixel checkerboard), 75%, and Bayer 4x4 at a chosen mix. */
+export type DitherPattern = 'checker' | '25' | '50' | '75' | 'bayer';
+export const DITHER_PATTERNS: readonly (DitherPattern | null)[] = [null, 'checker', '25', '50', '75', 'bayer'];
+
+const BAYER2 = [
+  [0, 2],
+  [3, 1],
+];
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+/**
+ * Whether a pixel takes MAIN (true) or SECOND (false) under a pattern. The pattern is fixed to the canvas, so strokes and fills that
+ * meet line up. `mix` is BAYER's share of MAIN in sixteenths (1 to 15).
+ */
+export function ditherMain(pattern: DitherPattern, mix: number, x: number, y: number): boolean {
+  const m2 = (v: number) => ((v % 2) + 2) % 2;
+  const m4 = (v: number) => ((v % 4) + 4) % 4;
+  switch (pattern) {
+    case 'checker':
+      return m2(Math.floor(x / 2) + Math.floor(y / 2)) === 0;
+    case '50':
+      return m2(x + y) === 0;
+    case '25':
+      return BAYER2[m2(y)][m2(x)] < 1;
+    case '75':
+      return BAYER2[m2(y)][m2(x)] < 3;
+    case 'bayer':
+      return BAYER4[m4(y)][m4(x)] < mix;
+  }
+}
+
+/** A set laid through a dither pattern: one mark of MAIN, one of SECOND (either left out when it has no pixels). */
+export function ditherMarks(set: CellSet, pattern: DitherPattern, mix: number, main: string, second: string): PixelMark[] {
+  const a = new CellSet(set.width, set.height);
+  const b = new CellSet(set.width, set.height);
+  for (const index of set.indexes) {
+    const y = Math.floor(index / set.width);
+    const x = index - y * set.width;
+    (ditherMain(pattern, mix, x, y) ? a : b).add(x, y);
+  }
+  const marks: PixelMark[] = [];
+  if (a.size > 0) marks.push({ colour: main, runs: cellsToRuns(a) });
+  if (b.size > 0) marks.push({ colour: second, runs: cellsToRuns(b) });
+  return marks;
+}
+
 // ── DRAW FOR A SLOT ────────────────────────────────────────────────────────────────────────────
 
 type SlotLike = { id: string; label: string; path: string; shown: readonly (readonly [number, number])[]; k: number; placeholder?: true };

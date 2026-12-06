@@ -7,11 +7,11 @@
  * true place in the stack (a colour stroke shows under the lines while it's being drawn).
  */
 import { BRUSH_SHAPES, MAX_BRUSH_SIZE, MIN_BRUSH_SIZE, Stabiliser, applyCurve, tiltPressure, type Rect } from './brushes';
-import { PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } from './colours';
+import { PIXEL_AXIS, PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } from './colours';
 import { composite } from './composite';
 import { copyRect, History, restoreRect, type HistoryStep, type PlanePatch } from './history';
 import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } from './paint';
-import { dabCells, fitZoom, GRID_FROM_ZOOM, stepZoom } from './pixel';
+import { dabCells, fitZoom, GRID_FROM_ZOOM, mirrorCell, stepZoom, type PixelMark } from './pixel';
 import { planeFile, planeKey, PlaneStore } from './planes';
 import { addDrawing, addOp, celAt, createPixelProject, createProject, findNode, firstLayer, neighbourFrame } from './project';
 import { lastUsedPalette } from './palette-library';
@@ -426,6 +426,20 @@ export class AnimateEngine {
   afterMove: (() => void) | null = null;
   onionShift: ((celId: string) => DOMMatrixReadOnly | null) | null = null;
 
+  /** TILED (push 3): the pixel sheet is shown 3 by 3, the real one in the middle. */
+  get isTiled(): boolean {
+    return this.project.pixel?.tiled === true;
+  }
+
+  /** Where the copies sit round the real sheet when TILED, in sheet pixels; just the sheet otherwise. */
+  tileOffsets(): [number, number][] {
+    if (!this.isTiled) return [[0, 0]];
+    const { width: w, height: h } = this.project;
+    const out: [number, number][] = [];
+    for (const dy of [-h, 0, h]) for (const dx of [-w, 0, w]) out.push([dx, dy]);
+    return out;
+  }
+
   private prepare(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
@@ -435,7 +449,9 @@ export class AnimateEngine {
     ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
     ctx.imageSmoothingEnabled = !this.isPixel && this.view.zoom < 2;
     ctx.beginPath();
-    ctx.rect(0, 0, this.project.width, this.project.height);
+    const { width: w, height: h } = this.project;
+    if (this.isTiled) ctx.rect(-w, -h, w * 3, h * 3);
+    else ctx.rect(0, 0, w, h);
     ctx.clip();
   }
 
@@ -471,15 +487,21 @@ export class AnimateEngine {
     if (ctx === null) return;
     ctx.save();
     this.prepare(ctx, stage.below);
-    if (this.isPixel) this.paintChecker(ctx);
-    else {
-      ctx.fillStyle = this.project.background;
-      ctx.fillRect(0, 0, this.project.width, this.project.height);
-    }
-    if (this.playbackPicture !== null) {
-      ctx.drawImage(this.playbackPicture, 0, 0, this.project.width, this.project.height);
-    } else {
-      composite(ctx, this.compositeOptions(this.live === null ? 'all' : 'below'));
+    // TILED draws the sheet nine times; otherwise this runs once, at the sheet.
+    for (const [dx, dy] of this.tileOffsets()) {
+      ctx.save();
+      ctx.translate(dx, dy);
+      if (this.isPixel) this.paintChecker(ctx);
+      else {
+        ctx.fillStyle = this.project.background;
+        ctx.fillRect(0, 0, this.project.width, this.project.height);
+      }
+      if (this.playbackPicture !== null) {
+        ctx.drawImage(this.playbackPicture, 0, 0, this.project.width, this.project.height);
+      } else {
+        composite(ctx, this.compositeOptions(this.live === null ? 'all' : 'below'));
+      }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -533,6 +555,32 @@ export class AnimateEngine {
     ctx.save();
     if (this.view.zoom >= GRID_FROM_ZOOM) lines(1, PIXEL_GRID);
     if (pixel.tileGrid > 0) lines(pixel.tileGrid, PIXEL_TILE_GRID);
+    // TILED: the real sheet's edge, so the copies round it read as copies.
+    if (pixel.tiled === true) {
+      ctx.lineWidth = thin * 2;
+      ctx.strokeStyle = PIXEL_TILE_GRID;
+      ctx.strokeRect(0, 0, width, height);
+    }
+    // SYMMETRY: the mirror lines, dotted, across the sheet.
+    const s = pixel.symmetry;
+    if (s !== undefined) {
+      const ax = (pixel.axisX2 ?? width) / 2;
+      const ay = (pixel.axisY2 ?? height) / 2;
+      ctx.beginPath();
+      if (s === 'x' || s === 'both') {
+        ctx.moveTo(ax, 0);
+        ctx.lineTo(ax, height);
+      }
+      if (s === 'y' || s === 'both') {
+        ctx.moveTo(0, ay);
+        ctx.lineTo(width, ay);
+      }
+      ctx.lineWidth = thin * 2;
+      ctx.setLineDash([thin * 4, thin * 4]);
+      ctx.strokeStyle = PIXEL_AXIS;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
   }
 
@@ -542,7 +590,7 @@ export class AnimateEngine {
     const { pixelTools } = useStudio.getState().settings;
     const cx = Math.floor(this.hover.x);
     const cy = Math.floor(this.hover.y);
-    const brushed = tool === 'pxpencil' || tool === 'pxeraser';
+    const brushed = tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxshade';
     const cells = brushed ? dabCells(cx, cy, pixelTools.size, pixelTools.shape) : [[cx, cy] as [number, number]];
     let x0 = Infinity;
     let y0 = Infinity;
@@ -556,27 +604,48 @@ export class AnimateEngine {
     }
     const thick = (useStudio.getState().settings.cursorScale * 1.5) / this.view.zoom;
     ctx.lineWidth = thick;
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeRect(x0 - thick, y0 - thick, x1 - x0 + thick * 2, y1 - y0 + thick * 2);
-    ctx.strokeStyle = '#000000';
-    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    // With SYMMETRY on, a box at each twin too: where the mirrored mark will land.
+    const pixel = this.project.pixel;
+    const place = { symmetry: pixel?.symmetry ?? null, axisX2: pixel?.axisX2 ?? this.project.width, axisY2: pixel?.axisY2 ?? this.project.height, tiled: false };
+    const corners = mirrorCell(x0, y0, place);
+    const ends = mirrorCell(x1 - 1, y1 - 1, place);
+    corners.forEach(([ax, ay], i) => {
+      const [bx, by] = ends[i];
+      const left = Math.min(ax, bx);
+      const top = Math.min(ay, by);
+      const w = Math.abs(bx - ax) + 1;
+      const h = Math.abs(by - ay) + 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeRect(left - thick, top - thick, w + thick * 2, h + thick * 2);
+      ctx.strokeStyle = '#000000';
+      ctx.strokeRect(left, top, w, h);
+    });
   }
 
   /** A pixel tool's mark while the pen is down, drawn on `live` in sheet pixels; null wipes it. */
   drawLiveRuns(runs: number[] | null, colour: string): void {
+    this.drawLiveMarks(runs === null ? null : [{ colour, runs }]);
+  }
+
+  /** Several pixel marks while the pen is down (DITHER's two colours), on every copy when TILED; null wipes them. */
+  drawLiveMarks(marks: PixelMark[] | null): void {
     const stage = this.stage;
     if (stage === null) return;
     const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
     if (ctx === null) return;
-    if (runs === null) {
+    if (marks === null) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, stage.live.width, stage.live.height);
       return;
     }
     ctx.save();
     this.prepare(ctx, stage.live);
-    ctx.fillStyle = colour;
-    for (let i = 0; i + 2 < runs.length; i += 3) ctx.fillRect(runs[i + 1], runs[i], runs[i + 2] - runs[i + 1] + 1, 1);
+    for (const [dx, dy] of this.tileOffsets()) {
+      for (const { colour, runs } of marks) {
+        ctx.fillStyle = colour;
+        for (let i = 0; i + 2 < runs.length; i += 3) ctx.fillRect(runs[i + 1] + dx, runs[i] + dy, runs[i + 2] - runs[i + 1] + 1, 1);
+      }
+    }
     ctx.restore();
   }
 
@@ -986,7 +1055,9 @@ export class AnimateEngine {
       this.planes.markDirty(patch.key);
     }
     useStudio.setState({ frame: step.frame, layerId: findNode(target, step.layerId) !== null ? step.layerId : (firstLayer(target)?.id ?? '') });
-    this.setProject(target);
+    // A pixel project's own settings (SYMMETRY's lines, TILED, the tile grid) are not undo steps: undoing a stroke keeps them as they are.
+    const keepPixel = target.pixel !== undefined && this.project.pixel !== undefined;
+    this.setProject(keepPixel ? { ...target, pixel: this.project.pixel } : target);
     this.notify(`${direction === 'undo' ? 'UNDID' : 'REDID'} ${step.label}`);
     this.afterHistory();
   }

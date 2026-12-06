@@ -6,12 +6,12 @@ import { create } from 'zustand';
 import { DEFAULT_BRUSHES, LINEAR_CURVE, type BrushSettings, type PressureCurve } from './brushes';
 import { DEFAULT_INK } from './colours';
 import { createProject } from './project';
-import type { BrushShape } from './pixel';
+import type { BrushShape, DitherPattern } from './pixel';
 import type { BrushId, PlaneName, Project } from './types';
 
 /** PIXEL MODE's own tools (SPEC-pixel-mode.md): only in a pixel project. PICK and HAND are shared with drawing projects. */
-export type PixelToolId = 'pxpencil' | 'pxeraser' | 'bucket' | 'pxline' | 'pxbox' | 'pxoval' | 'pxselect' | 'pxlasso' | 'pxwand';
-export const PIXEL_TOOLS: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'bucket', 'pxline', 'pxbox', 'pxoval', 'pxselect', 'pxlasso', 'pxwand'];
+export type PixelToolId = 'pxpencil' | 'pxeraser' | 'bucket' | 'pxline' | 'pxbox' | 'pxoval' | 'pxselect' | 'pxlasso' | 'pxwand' | 'pxshade';
+export const PIXEL_TOOLS: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'bucket', 'pxline', 'pxbox', 'pxoval', 'pxselect', 'pxlasso', 'pxwand', 'pxshade'];
 
 export type ToolId = BrushId | PixelToolId | 'lasso' | 'rect' | 'pick' | 'hand' | 'shift';
 
@@ -31,9 +31,13 @@ export type PixelToolSettings = {
   every: boolean;
   /** BUCKET: how far a colour may differ and still count as the same, 0 to 255. */
   tolerance: number;
+  /** DITHER (push 3): PENCIL, LINE, BOX, OVAL and BUCKET lay MAIN and SECOND through this pattern; null lays MAIN alone. */
+  dither: DitherPattern | null;
+  /** BAYER's share of MAIN, in sixteenths. */
+  mix: number;
 };
 
-export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0 };
+export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0, dither: null, mix: 8 };
 
 export type Settings = {
   uiScale: number;

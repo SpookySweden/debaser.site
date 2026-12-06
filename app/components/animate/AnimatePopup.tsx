@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { pixelSizeBy, toggleFull, toggleMenu } from '../../lib/animate/actions';
-import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from '../../lib/animate/pixel';
+import { DITHER_PATTERNS, MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH, type DitherPattern } from '../../lib/animate/pixel';
+import { centreAxes, cycleSymmetry, moveAxis, toggleTiled } from '../../lib/animate/pixel-tools';
 import { inkOn } from '../../lib/animate/colours';
 import { getEngine } from '../../lib/animate/engine';
 import { copyPixels, cutPixels, deletePixels, flipSideways, flipUpDown, pastePixels, selectAll, selectNone, swapColours, turnLeft, turnRight } from '../../lib/animate/pixel-select';
@@ -99,6 +100,11 @@ function BrushSteps() {
 
 const TILE_GRIDS = [0, 8, 16, 32];
 
+const DITHER_WORD: Record<DitherPattern, string> = { checker: 'CHECKER', '25': '25%', '50': '50%', '75': '75%', bayer: 'BAYER' };
+const SYMMETRY_WORD = { x: 'X', y: 'Y', both: 'BOTH' } as const;
+/** A doubled mirror-line position as pixels: 32 is 16, 31 is 15.5. */
+const halfWord = (doubled: number) => (doubled % 2 === 0 ? String(doubled / 2) : (doubled / 2).toFixed(1));
+
 /**
  * PIXEL MODE's settings for the tool in hand: the brush's size and shape, PIXEL PERFECT, FILLED or OUTLINE, the bucket's reach and
  * tolerance, and the tile grid. Pressing one changes it and leaves the pop-up open, so the change can be seen.
@@ -110,17 +116,24 @@ function PixelSteps() {
   const hasSelection = useStudio((state) => state.hasSelection);
   const colour = useStudio((state) => state.colour);
   const colour2 = useStudio((state) => state.colour2);
+  const symmetry = useStudio((state) => state.project.pixel?.symmetry ?? null);
+  const tiled = useStudio((state) => state.project.pixel?.tiled === true);
+  const axisX2 = useStudio((state) => state.project.pixel?.axisX2 ?? state.project.width);
+  const axisY2 = useStudio((state) => state.project.pixel?.axisY2 ?? state.project.height);
+  const width = useStudio((state) => state.project.width);
+  const height = useStudio((state) => state.project.height);
   const columns = useTileColumns(4);
   const set = (change: Partial<PixelToolSettings>) => {
     updateSettings({ pixelTools: { ...t, ...change } });
     getEngine().paintUi();
   };
-  const brushed = tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline';
+  const brushed = tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline' || tool === 'pxshade';
+  const dithers = tool === 'pxpencil' || tool === 'pxline' || tool === 'pxbox' || tool === 'pxoval' || tool === 'bucket';
   const items: TileItem[] = [];
   if (brushed) {
     items.push({ label: t.shape === 'square' ? 'SQUARE' : 'ROUND', run: () => set({ shape: t.shape === 'square' ? 'round' : 'square' }), words: { what: `The brush is ${t.shape}; press for ${t.shape === 'square' ? 'round' : 'square'}.`, why: 'A round brush drops the corners of a bigger dab.' } });
   }
-  if (tool === 'pxpencil' || tool === 'pxeraser') {
+  if (tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxshade') {
     items.push({ label: 'PIXEL PERFECT', on: t.perfect, run: () => set({ perfect: !t.perfect }), words: { what: t.perfect ? 'Turns pixel perfect off.' : 'Turns pixel perfect on: a 1-pixel line never doubles up where it turns.', why: 'For clean 1-pixel outlines; it only acts at size 1.' } });
   }
   if (tool === 'pxbox' || tool === 'pxoval') {
@@ -128,6 +141,18 @@ function PixelSteps() {
   }
   if (tool === 'bucket' || tool === 'pxwand') {
     items.push({ label: t.every ? 'EVERY' : 'TOUCHING', run: () => set({ every: !t.every }), words: { what: `${tool === 'pxwand' ? 'Selects' : 'Fills'} ${t.every ? 'every pixel of that colour on the layer; press for only those touching.' : 'the pixels of that colour touching the one pressed; press for every one.'}`, why: tool === 'pxwand' ? 'EVERY picks a colour all over in one press.' : 'EVERY recolours a colour all over in one press.' } });
+  }
+  if (dithers) {
+    const next = DITHER_PATTERNS[(DITHER_PATTERNS.indexOf(t.dither) + 1) % DITHER_PATTERNS.length];
+    items.push({
+      label: t.dither === null ? 'SOLID' : `DITHER ${DITHER_WORD[t.dither]}`,
+      on: t.dither !== null,
+      run: () => set({ dither: next }),
+      words: {
+        what: t.dither === null ? `Lays the colour in hand (${colour}) alone; press for a dither of it and the second colour (${colour2}).` : `Lays ${colour} and ${colour2} in a ${DITHER_WORD[t.dither]} pattern; press for ${next === null ? 'solid' : DITHER_WORD[next]}.`,
+        why: 'The pattern is fixed to the canvas, so strokes and fills that meet line up. 50% is an exact checkerboard.',
+      },
+    });
   }
   // The selection's keys: they act on what is selected, or on the whole layer when nothing is.
   const what = hasSelection ? 'the selected pixels' : 'the whole layer';
@@ -146,6 +171,21 @@ function PixelSteps() {
     );
   }
   items.push({ label: 'SWAP', run: swapColours, words: { what: `Swaps the colour in hand (${colour}) with the second colour (${colour2}) (X).`, why: 'For flicking between two colours while you draw.' } });
+  items.push({
+    label: symmetry === null ? 'SYMMETRY OFF' : `SYMMETRY ${SYMMETRY_WORD[symmetry]}`,
+    on: symmetry !== null,
+    run: cycleSymmetry,
+    words: { what: 'Mirrors every mark: X left to right, Y top to bottom, BOTH four ways. Press for the next (SHIFT + S).', why: 'The dotted line is the mirror; move it below.' },
+  });
+  if (symmetry !== null) {
+    items.push({ label: 'CENTRE', run: centreAxes, words: { what: 'Puts the mirror lines back in the middle of the canvas.', why: 'For a face or a body seen from the front.' } });
+  }
+  items.push({
+    label: tiled ? 'TILED ON' : 'TILED OFF',
+    on: tiled,
+    run: toggleTiled,
+    words: { what: tiled ? 'Shows the drawing once again.' : 'Shows the drawing 3 by 3, and a mark that runs off one edge comes back in on the other (SHIFT + X).', why: 'For tiles and patterns that repeat without a seam: draw on any copy.' },
+  });
   const nextGrid = TILE_GRIDS[(TILE_GRIDS.indexOf(tileGrid) + 1) % TILE_GRIDS.length];
   items.push({
     label: tileGrid === 0 ? 'TILE GRID OFF' : `TILE GRID ${tileGrid}`,
@@ -179,6 +219,42 @@ function PixelSteps() {
           moreWords={{ what: 'The bucket also takes colours a little further from the one pressed.', why: 'For filling over slightly different shades.' }}
         />
       )}
+      {dithers && t.dither === 'bayer' && (
+        <Stepper
+          label="MIX"
+          value={`${t.mix}/16`}
+          canLess={t.mix > 1}
+          canMore={t.mix < 15}
+          less={() => set({ mix: Math.max(1, t.mix - 1) })}
+          more={() => set({ mix: Math.min(15, t.mix + 1) })}
+          lessWords={{ what: 'Less of the colour in hand in the Bayer dither, more of the second.', why: 'In sixteenths: 8/16 is half and half.' }}
+          moreWords={{ what: 'More of the colour in hand in the Bayer dither, less of the second.', why: 'In sixteenths: 8/16 is half and half.' }}
+        />
+      )}
+      {(symmetry === 'x' || symmetry === 'both') && (
+        <Stepper
+          label="MIRROR ACROSS"
+          value={halfWord(axisX2)}
+          canLess={axisX2 > 1}
+          canMore={axisX2 < width * 2 - 1}
+          less={() => moveAxis('x', -1)}
+          more={() => moveAxis('x', 1)}
+          lessWords={{ what: 'Moves the upright mirror line half a pixel left.', why: 'On a whole number it runs between two pixels; on a half, through the middle of one.' }}
+          moreWords={{ what: 'Moves the upright mirror line half a pixel right.', why: 'On a whole number it runs between two pixels; on a half, through the middle of one.' }}
+        />
+      )}
+      {(symmetry === 'y' || symmetry === 'both') && (
+        <Stepper
+          label="MIRROR DOWN"
+          value={halfWord(axisY2)}
+          canLess={axisY2 > 1}
+          canMore={axisY2 < height * 2 - 1}
+          less={() => moveAxis('y', -1)}
+          more={() => moveAxis('y', 1)}
+          lessWords={{ what: 'Moves the level mirror line half a pixel up.', why: 'On a whole number it runs between two pixels; on a half, through the middle of one.' }}
+          moreWords={{ what: 'Moves the level mirror line half a pixel down.', why: 'On a whole number it runs between two pixels; on a half, through the middle of one.' }}
+        />
+      )}
       <TileGrid items={items} columns={columns} onPress={(item) => item.run()} />
     </div>
   );
@@ -204,16 +280,23 @@ export default function AnimatePopup() {
   useLayoutEffect(() => {
     const el = box.current;
     if (el === null || popup === null) return;
-    const parent = el.parentElement?.getBoundingClientRect();
-    if (parent === undefined) return;
-    const rect = el.getBoundingClientRect();
-    const wantX = leftHanded ? popup.x - rect.width - 12 : popup.x + 12;
-    const x = Math.max(4, Math.min(parent.width - rect.width - 4, wantX));
-    const y = Math.max(4, Math.min(parent.height - rect.height - 4, popup.y - 12));
-    el.style.transform = `translate(${x}px, ${y}px)`;
-    el.style.visibility = 'visible';
+    const place = () => {
+      const parent = el.parentElement?.getBoundingClientRect();
+      if (parent === undefined) return;
+      const rect = el.getBoundingClientRect();
+      const wantX = leftHanded ? popup.x - rect.width - 12 : popup.x + 12;
+      const x = Math.max(4, Math.min(parent.width - rect.width - 4, wantX));
+      const y = Math.max(4, Math.min(parent.height - rect.height - 4, popup.y - 12));
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      el.style.visibility = 'visible';
+    };
+    place();
     // The keyboard starts on the tool in hand. A pen just presses what it wants.
     (el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? el.querySelector('button'))?.focus({ preventScroll: true });
+    // A press that adds rows (SYMMETRY's mirror lines, a pattern's MIX) makes it taller: it moves up so its foot stays in view.
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [popup, leftHanded, uiScale, columns]);
 
   if (popup === null) return null;
@@ -222,6 +305,7 @@ export default function AnimatePopup() {
   const pixelTools: TileItem[] = [
     pick('pxpencil', 'PENCIL', 'Takes up the pixel pencil: whole pixels, hard-edged, in the colour in hand.', 'Size 1 to 16, square or round; PIXEL PERFECT keeps 1-pixel lines clean.'),
     pick('pxeraser', 'ERASER', 'Takes up the pixel eraser: whole pixels back to clear.', 'The same sizes and shapes as the pencil.'),
+    pick('pxshade', 'SHADE', 'Takes up shade: each stroke moves the pixels it passes one swatch along the palette strip, to the right; hold Shift for the left (SHIFT + E).', 'Only colours in the strip change, once a stroke; order the strip dark to light for shading.'),
     pick('bucket', 'BUCKET', 'Takes up the pixel bucket: one press fills pixels of the colour you press.', 'TOUCHING fills the joined ones, EVERY fills them all.'),
     pick('pick', 'PICK', 'Takes up the eyedropper: press a pixel to take its colour.', 'Holding Alt does the same with any tool.'),
     pick('pxline', 'LINE', 'Takes up the line: drag from one end to the other.', 'Hold Shift to keep it flat, upright or at 45 degrees.'),

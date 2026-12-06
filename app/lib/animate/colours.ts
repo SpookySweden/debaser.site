@@ -42,6 +42,8 @@ export const PIXEL_CHECKER = ['#c8c8c8', '#9c9c9c'] as const;
 /** The pixel grid and the tile grid over a pixel sheet, and the cursor's box. */
 export const PIXEL_GRID = 'rgba(0, 0, 0, 0.18)';
 export const PIXEL_TILE_GRID = 'rgba(29, 60, 166, 0.7)';
+/** SYMMETRY's mirror lines: dotted, magenta like the selection, so they read over the tile grid. */
+export const PIXEL_AXIS = '#ff00a0';
 
 /** The labels offered on a layer row. */
 export const LABEL_COLOURS = ['#e6004c', '#ff9368', '#fff000', '#28c745', '#1d3ca6', '#b149aa', '#ff00a0', '#8c8b93'];

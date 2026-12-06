@@ -21,6 +21,7 @@ const TOOL_WORD: Record<ToolId, string> = {
   shift: 'TRACE',
   pxpencil: 'PENCIL',
   pxeraser: 'ERASER',
+  pxshade: 'SHADE',
   bucket: 'BUCKET',
   pxline: 'LINE',
   pxbox: 'BOX',
@@ -47,7 +48,7 @@ export function StatusWords() {
       <span aria-label={`Colour ${colour}`} className="inline-block h-4 w-4 border-line border-ink" style={{ backgroundColor: colour }} />
       {pixel && <span aria-label={`Second colour ${colour2}`} title="X SWAPS THEM" className="-ml-1 inline-block h-3 w-3 self-end border-line border-ink" style={{ backgroundColor: colour2 }} />}
       {brush !== null && <span>{Math.round(brushes[brush].size)}</span>}
-      {(tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline') && <span>{pixelSize}</span>}
+      {(tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline' || tool === 'pxshade') && <span>{pixelSize}</span>}
       {!smartOn && <span className="bg-bubble-pale px-1 text-ink-bar">SMART OFF</span>}
       <span role="status" className={saveState === 'failed' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-save={saveState}>
         {saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : ''}

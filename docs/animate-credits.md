@@ -38,3 +38,7 @@ The palette file readers and writers (.gpl, .hex, .pal, Paint.NET .txt) are writ
 PIXEL MODE's selection (box, lasso, wand, whole-pixel moves, flips, quarter turns, the floating paste) and FROM A PICTURE are written
 from scratch; nothing of Aseprite's or LibreSprite's code was read or copied. FROM A PICTURE asks gifenc (MIT, already in the site for
 GIF export) for a first set of colours, then refines them in OKLab and keeps only colours that occur in the picture.
+
+Push 3's SYMMETRY (X, Y, BOTH, a movable mirror line), TILED (3 by 3, marks wrapping round the edges), SHADE (one swatch along the
+strip a stroke) and DITHER (checker, 25%, 50%, 75%, Bayer 4x4) are written from scratch, with no new library. The Bayer 4x4 matrix is the
+standard ordered-dither table (public mathematics, not anyone's code).

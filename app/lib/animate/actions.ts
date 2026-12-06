@@ -112,6 +112,7 @@ const PIXEL_ACTIONS: Action[] = [
   tool('px.line', 'LINE', 'l', 'pxline'),
   tool('px.box', 'BOX', 'u', 'pxbox'),
   tool('px.oval', 'OVAL', 'shift+u', 'pxoval'),
+  tool('px.shade', 'SHADE', 'shift+e', 'pxshade'),
 ];
 
 /** In a pixel project these give way: ANIMATE's brushes, smarts, selection and trace (whose keys Aseprite's tools take). */

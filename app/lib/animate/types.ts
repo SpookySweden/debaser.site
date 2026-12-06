@@ -185,6 +185,13 @@ export type PixelSettings = {
   tileGrid: number;
   /** The art slot this canvas was made for, if any: its id and the file name it is saved under. */
   slot: { id: string; file: string } | null;
+  /** SYMMETRY (push 3): X a left-right twin, Y a top-bottom twin, BOTH four; absent for off. */
+  symmetry?: 'x' | 'y' | 'both';
+  /** Where the mirror lines sit, doubled (twice the position in pixels), so a line through a pixel's middle is a whole number. Absent: the middle. */
+  axisX2?: number;
+  axisY2?: number;
+  /** TILED: the drawing shown 3 by 3, and a mark that runs off one edge comes back in on the other. */
+  tiled?: boolean;
 };
 
 export type Swatch = { name: string; colour: string };

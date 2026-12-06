@@ -61,6 +61,7 @@ async function penStroke(page, points, options = {}) {
             buttons: type === 'pointerup' ? 0 : (opts.buttons ?? 1),
             pressure: pt[2] ?? 0.5,
             tiltX: pt[3] ?? 0,
+            shiftKey: opts.shiftKey === true,
             ...toClient(pt),
             ...extra,
           }),
@@ -2026,6 +2027,127 @@ phases.pixel2 = async (page, shot) => {
   await page.waitForFunction(() => window.__animate.project.width === 16, null, { timeout: 10000 });
   const opened = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
   check('a new pixel project opens with the palette last used', opened.join(' ') === fromSmooth.join(' '), opened.join(' '));
+};
+
+// PIXEL MODE, push 3 (SPEC-pixel-mode.md): SYMMETRY's mirror-exact twin and its moved line, TILED's wrap across the edge and a mark
+// made on a copy, SHADE moving exactly one swatch a stroke (and back with Shift), DITHER 50% filling an exact checkerboard.
+phases.pixel3 = async (page, shot) => {
+  console.log('Phase pixel3: PIXEL MODE symmetry, tiled, shade, dither');
+  await freshProject(page);
+  const fresh = async (name, side) => {
+    await page.evaluate(([n, s]) => window.__animate.newPixelProject(n, s, s), [name, side]);
+    await page.waitForFunction(([n, s]) => window.__animate.isPixel && window.__animate.project.name === n && window.__animate.project.width === s, [name, side], { timeout: 10000 });
+    await page.waitForTimeout(300);
+  };
+  const pixelField = (page) => state(page, () => window.__animate.project.pixel);
+
+  // SYMMETRY, pressed in the pop-up: OFF -> X, then a stroke on the left half gets its twin on the right.
+  await fresh('MIRROR', 32);
+  await openTools(page);
+  await page.locator('[data-animate-popup] [data-animate-tile="SYMMETRY OFF"]').click();
+  check('the SYMMETRY tile turns X on', (await pixelField(page)).symmetry === 'x', JSON.stringify(await pixelField(page)));
+  await page.waitForTimeout(150);
+  const fits = await page.evaluate(() => {
+    const pop = document.querySelector('[data-animate-popup]').getBoundingClientRect();
+    const layer = document.querySelector('[data-animate-popup-layer]').getBoundingClientRect();
+    return { pop: Math.round(pop.bottom), layer: Math.round(layer.bottom) };
+  });
+  check('a press that makes the pop-up taller moves it up, its foot still in view', fits.pop <= fits.layer, JSON.stringify(fits));
+  check('MIRROR ACROSS shows the line in the middle, 16', (await page.locator('[data-animate-stepper="MIRROR ACROSS"]').textContent()).includes('16'));
+  await shot('pixel-symmetry-tools');
+  await page.keyboard.press('Escape');
+  await penStroke(page, Array.from({ length: 20 }, (_, i) => [3.5 + i * 0.5, 3.5 + i * 0.9, 0.5]));
+  await page.waitForTimeout(150);
+  const mirrored = await planeBytes(page);
+  let twinsOk = true;
+  let leftSolid = 0;
+  for (let y = 0; y < 32; y += 1)
+    for (let x = 0; x < 32; x += 1) {
+      if (hexAt(mirrored, 32, x, y) !== hexAt(mirrored, 32, 31 - x, y)) twinsOk = false;
+      if (x < 16 && hexAt(mirrored, 32, x, y) !== 'clear') leftSolid += 1;
+    }
+  const mirroredCount = alphaCount(mirrored);
+  check('SYMMETRY X: the stroke has a mirror-exact twin, hard pixels', twinsOk && leftSolid >= 10 && mirroredCount.solid === leftSolid * 2 && mirroredCount.between === 0, `left ${leftSolid}, all ${mirroredCount.solid}`);
+  await shot('pixel-symmetry');
+  // The line moved half a pixel left (the down key in MIRROR ACROSS): through pixel 15's middle, so a dot at 12 twins at 18.
+  await openTools(page);
+  await page.locator('[data-animate-stepper="MIRROR ACROSS"] button').first().click();
+  check('MIRROR ACROSS down moves the line to 15.5', (await pixelField(page)).axisX2 === 31 && (await page.locator('[data-animate-stepper="MIRROR ACROSS"]').textContent()).includes('15.5'));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(150);
+  check('undoing the stroke leaves the moved line where it is', (await pixelField(page)).axisX2 === 31, String((await pixelField(page)).axisX2));
+  await penStroke(page, [[12.5, 28.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const moved = await planeBytes(page);
+  check('a dot at 12 twins at 18 across the moved line', hexAt(moved, 32, 12, 28) !== 'clear' && hexAt(moved, 32, 18, 28) !== 'clear' && alphaCount(moved).solid === 2, `${alphaCount(moved).solid}: ${[...Array(32).keys()].filter((x) => hexAt(moved, 32, x, 28) !== 'clear').join(' ')}`);
+  for (const want of ['y', 'both', undefined]) {
+    await page.keyboard.press('Shift+S');
+    await page.waitForTimeout(50);
+    check(`SHIFT + S goes on to ${want ?? 'off'}`, (await pixelField(page)).symmetry === want, String((await pixelField(page)).symmetry));
+  }
+
+  // TILED: SHIFT + X, a stroke across the right edge comes in on the left; a stroke on the copy to the left lands on the right.
+  await fresh('TILES', 32);
+  await page.keyboard.press('Shift+X');
+  check('SHIFT + X turns TILED on', (await pixelField(page)).tiled === true);
+  await page.evaluate(() => window.__animate.zoomAt(0.5));
+  await page.waitForTimeout(150);
+  await penStroke(page, [[29.5, 10.5, 0.5], [32.5, 10.5, 0.5], [34.5, 10.5, 0.5]]);
+  await penStroke(page, [[-5.5, 20.5, 0.5], [-3.5, 20.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const tiles = await planeBytes(page);
+  const row10 = Array.from({ length: 32 }, (_, x) => hexAt(tiles, 32, x, 10) !== 'clear');
+  const wrapOk = [29, 30, 31, 0, 1, 2].every((x) => row10[x]) && row10.filter(Boolean).length === 6;
+  check('a stroke across the tile edge wraps: 29-31 and 0-2', wrapOk, row10.map((on, x) => (on ? x : '')).filter((v) => v !== '').join(' '));
+  check('a stroke on the left copy lands on the real one at 26-28', [26, 27, 28].every((x) => hexAt(tiles, 32, x, 20) !== 'clear') && alphaCount(tiles).solid === 9, `${alphaCount(tiles).solid}`);
+  await shot('pixel-tiled');
+  await waitSaved(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  check('TILED is kept with the project after a reload', (await pixelField(page))?.tiled === true);
+  await page.keyboard.press('Shift+X');
+
+  // SHADE: a row of the strip's second swatch; one stroke passing twice over the first five moves them exactly one swatch.
+  await fresh('SHADE', 16);
+  await page.evaluate(() =>
+    window.__animate.edit('PALETTE', (p) => ({ ...p, palette: [['S1', '#101010'], ['S2', '#404040'], ['S3', '#808080'], ['S4', '#c0c0c0']].map(([name, colour]) => ({ name, colour })) })),
+  );
+  await pickColour(page, 'S2');
+  await page.keyboard.press('Escape');
+  await penStroke(page, [[1.5, 3.5, 0.5], [10.5, 3.5, 0.5]]);
+  await page.keyboard.press('Shift+E');
+  check('SHIFT + E picks SHADE', (await toolWord(page)) === 'SHADE', await toolWord(page));
+  await penStroke(page, [[1.5, 3.5, 0.5], [5.5, 3.5, 0.5], [1.5, 3.5, 0.5], [5.5, 3.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const shaded = await planeBytes(page);
+  const row3 = (bytes) => Array.from({ length: 10 }, (_, i) => hexAt(bytes, 16, i + 1, 3));
+  check('SHADE moves each pixel exactly one swatch, however often passed', row3(shaded).join(' ') === [...Array(5).fill('#808080'), ...Array(5).fill('#404040')].join(' '), row3(shaded).join(' '));
+  await penStroke(page, [[1.5, 3.5, 0.5], [3.5, 3.5, 0.5]], { shiftKey: true });
+  await page.waitForTimeout(150);
+  const back = await planeBytes(page);
+  check('SHADE with Shift steps back one swatch', row3(back).slice(0, 5).join(' ') === '#404040 #404040 #404040 #808080 #808080', row3(back).join(' '));
+  await shot('pixel-shade');
+
+  // DITHER 50%: the pattern tile pressed to 50%, then the bucket fills an exact checkerboard of MAIN and SECOND.
+  await fresh('DITHER', 16);
+  await page.keyboard.press('g');
+  await openTools(page);
+  for (const label of ['SOLID', 'DITHER CHECKER', 'DITHER 25%']) await page.locator(`[data-animate-popup] [data-animate-tile="${label}"]`).click();
+  check('the pattern tile reaches DITHER 50%', (await page.locator('[data-animate-popup] [data-animate-tile="DITHER 50%"]').count()) === 1);
+  await shot('pixel-dither-tools');
+  await page.keyboard.press('Escape');
+  const main = (await colourNow(page)).replace('Colour ', '');
+  const second = await state(page, () => document.querySelector('[data-animate-status] [aria-label^="Second colour "]')?.getAttribute('aria-label')?.replace('Second colour ', '') ?? '#ffffff');
+  await penStroke(page, [[8.5, 8.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const dither = await planeBytes(page);
+  let checker = true;
+  for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) if (hexAt(dither, 16, x, y) !== ((x + y) % 2 === 0 ? main : second)) checker = false;
+  check('DITHER 50% fills an exact checkerboard of MAIN and SECOND', checker && alphaCount(dither).between === 0, `${main} / ${second}`);
+  await page.evaluate(() => window.__animate.zoomAt(2));
+  await shot('pixel-dither');
 };
 
 (async () => {

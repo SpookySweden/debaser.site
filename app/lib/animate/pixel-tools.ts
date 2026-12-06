@@ -1,18 +1,41 @@
 /**
  * PIXEL MODE's tools on the stage (SPEC-pixel-mode.md, push 1): PENCIL, ERASER, BUCKET, LINE, BOX and OVAL lay whole pixels, each press one
  * undo step. The cells come from `pixel.ts`; what lands is a PixelOp (its exact row runs) painted by `paintPixelOp`, so a replay or a
- * reload gives the same pixels. The tools register like the selection and the bucket do (`toolHandlers`).
+ * reload gives the same pixels. The tools register like the selection and the bucket do (`toolHandlers`). Push 3 adds SHADE, DITHER,
+ * SYMMETRY's twins and TILED's wrap: still ordinary pixel marks, so the save format is the same.
  */
 import { getEngine, type AnimateEngine } from './engine';
 import { copyRect, type PlanePatch } from './history';
 import { paintPixelOp } from './paint';
-import { bucketCells, boxCells, CellSet, constrainLine, lineCells, ovalCells, runsBounds, spanBox, stampPath, strokeCells, cellsToRuns, type Cell, type PixelMark } from './pixel';
+import { addPixelActions, type Action } from './actions';
+import {
+  boxCells,
+  bucketCells,
+  cellsToRuns,
+  CellSet,
+  constrainLine,
+  dabsAlong,
+  ditherMarks,
+  joinCells,
+  lineCells,
+  mirrorCell,
+  ovalCells,
+  placeCells,
+  runsBounds,
+  shadeMarks,
+  spanBox,
+  strokeDabs,
+  type Cell,
+  type PixelMark,
+  type Placement,
+  type Symmetry,
+} from './pixel';
 import { planeKey } from './planes';
 import { toolHandlers } from './pointer';
 import { addDrawing, addOp, findNode } from './project';
 import { isFigure } from './tags';
 import { useStudio, type PixelToolId } from './store';
-import type { LayerNode, PixelOp, PlaneName } from './types';
+import type { LayerNode, PixelOp, PlaneName, Project } from './types';
 
 export type Target = { node: LayerNode; plane: PlaneName };
 
@@ -41,12 +64,10 @@ export function targetFor(engine: AnimateEngine, needsDrawing: boolean): Target 
 let opCount = 0;
 const opId = () => `x_${Date.now().toString(36)}${(opCount++).toString(36)}`;
 
-/** Lay a pixel mark as one undo step: a new drawing on this frame if there is none, the picture painted, its before and after kept. */
-function commit(engine: AnimateEngine, target: Target, label: string, runs: number[], colour: string, erase: boolean): void {
-  commitMarks(engine, target, label, [{ colour, runs, ...(erase ? { erase: true as const } : {}) }]);
-}
-
-/** Several pixel marks as one undo step (a selection moved, flipped, pasted or deleted), laid in order. */
+/**
+ * Pixel marks as one undo step (a stroke, its twins and a dither's two colours; a selection moved, flipped, pasted or deleted), laid in
+ * order: a new drawing on this frame if there is none, the picture painted, its before and after kept.
+ */
 export function commitMarks(engine: AnimateEngine, target: Target, label: string, marks: PixelMark[], landed?: () => void): void {
   let bounds: { x: number; y: number; w: number; h: number } | null = null;
   for (const mark of marks) {
@@ -110,50 +131,85 @@ export function planeBytes(engine: AnimateEngine, node: LayerNode, plane: PlaneN
   return ctx === null ? null : ctx.getImageData(0, 0, width, height).data;
 }
 
+/** Where marks land in this project: SYMMETRY's twins and TILED's wrap (push 3), the mirror lines in the middle unless moved. */
+export function placementOf(project: Project): Placement {
+  const pixel = project.pixel;
+  return {
+    symmetry: pixel?.symmetry ?? null,
+    axisX2: pixel?.axisX2 ?? project.width,
+    axisY2: pixel?.axisY2 ?? project.height,
+    tiled: pixel?.tiled === true,
+  };
+}
+
 type Drag = {
   target: Target;
   tool: PixelToolId;
   colour: string;
-  /** Pen positions in drawing pixels, for PENCIL and ERASER. */
+  /** DITHER's other colour: SECOND when the drag began. */
+  colour2: string;
+  /** Pen positions in drawing pixels, for PENCIL, ERASER and SHADE. */
   points: { x: number; y: number }[];
   start: Cell;
   end: Cell;
   shift: boolean;
-  /** ERASER: a working copy of the plane shown in its place, so what it uncovers is really there. */
+  /** ERASER and SHADE: a working copy of the plane shown in its place, so what they change is really there. */
   working: { key: string; base: OffscreenCanvas; canvas: OffscreenCanvas } | null;
+  /** SHADE: the plane as it was when the pen went down, so each pixel moves one swatch a stroke however often it is passed over. */
+  bytes: Uint8ClampedArray | null;
 };
 
 let drag: Drag | null = null;
 
-/** The cells the drag would lay now. */
+const BRUSHED: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'pxshade'];
+
+/** The cells the drag would lay now: where the tool went, then mirrored and wrapped (or clipped) by `placeCells`. */
 function dragCells(engine: AnimateEngine, d: Drag): CellSet {
   const { width, height } = engine.project;
   const t = useStudio.getState().settings.pixelTools;
-  if (d.tool === 'pxpencil' || d.tool === 'pxeraser') return strokeCells(d.points, { size: t.size, shape: t.shape, perfect: t.perfect }, width, height);
+  const place = placementOf(engine.project);
+  if (BRUSHED.includes(d.tool)) return placeCells(strokeDabs(d.points, { size: t.size, shape: t.shape, perfect: t.perfect }), width, height, place);
   const [x0, y0] = d.start;
   let [x1, y1] = d.end;
-  const set = new CellSet(width, height);
   if (d.tool === 'pxline') {
     if (d.shift) [x1, y1] = constrainLine(x0, y0, x1, y1);
     // A line is drawn with the brush, so a size-3 line is three pixels thick.
-    return stampPath(lineCells(x0, y0, x1, y1), t.size, t.shape, width, height);
+    return placeCells(dabsAlong(lineCells(x0, y0, x1, y1), t.size, t.shape), width, height, place);
   }
   const [bx0, by0, bx1, by1] = spanBox(x0, y0, x1, y1, d.shift);
-  set.addAll(d.tool === 'pxbox' ? boxCells(bx0, by0, bx1, by1, t.filled) : ovalCells(bx0, by0, bx1, by1, t.filled));
-  return set;
+  return placeCells(d.tool === 'pxbox' ? boxCells(bx0, by0, bx1, by1, t.filled) : ovalCells(bx0, by0, bx1, by1, t.filled), width, height, place);
+}
+
+/** What a set of cells lays in MAIN: one solid mark, or MAIN and SECOND through DITHER's pattern. */
+function solidOrDither(set: CellSet, colour: string, colour2: string): PixelMark[] {
+  const t = useStudio.getState().settings.pixelTools;
+  if (t.dither !== null) return ditherMarks(set, t.dither, t.mix, colour, colour2);
+  return [{ colour, runs: cellsToRuns(set) }];
+}
+
+/** The marks the drag would lay now. SHADE steps toward the strip's end; with Shift held, toward its start. */
+function dragMarks(engine: AnimateEngine, d: Drag): PixelMark[] {
+  const set = dragCells(engine, d);
+  if (d.tool === 'pxeraser') return [{ colour: d.colour, runs: cellsToRuns(set), erase: true }];
+  if (d.tool === 'pxshade') {
+    if (d.bytes === null) return [];
+    const strip = useStudio.getState().project.palette.map((swatch) => swatch.colour);
+    return shadeMarks(d.bytes, engine.project.width, set, strip, d.shift ? -1 : 1);
+  }
+  return solidOrDither(set, d.colour, d.colour2);
 }
 
 function showDrag(engine: AnimateEngine, d: Drag): void {
-  const runs = cellsToRuns(dragCells(engine, d));
+  const marks = dragMarks(engine, d);
   if (d.working === null) {
-    engine.drawLiveRuns(runs, d.colour);
+    engine.drawLiveMarks(marks);
     return;
   }
   const ctx = d.working.canvas.getContext('2d');
   if (ctx === null) return;
   ctx.clearRect(0, 0, d.working.canvas.width, d.working.canvas.height);
   ctx.drawImage(d.working.base, 0, 0);
-  paintPixelOp(ctx, { kind: 'pixel', id: 'live', plane: d.target.plane, colour: d.colour, runs, erase: true });
+  for (const mark of marks) paintPixelOp(ctx, { kind: 'pixel', id: 'live', plane: d.target.plane, colour: mark.colour, runs: mark.runs, ...(mark.erase ? { erase: true } : {}) });
   engine.previewOverrides = new Map([[d.working.key, d.working.canvas]]);
   engine.paintNow();
 }
@@ -163,7 +219,7 @@ function endDrag(engine: AnimateEngine): void {
     engine.previewOverrides = null;
     engine.paintNow();
   } else {
-    engine.drawLiveRuns(null, '');
+    engine.drawLiveMarks(null);
   }
   drag = null;
 }
@@ -171,15 +227,17 @@ function endDrag(engine: AnimateEngine): void {
 const cellOf = (x: number, y: number): Cell => [Math.floor(x), Math.floor(y)];
 
 function dragHandlers(tool: PixelToolId) {
-  const label = ({ pxpencil: 'PENCIL', pxeraser: 'ERASE', bucket: 'BUCKET', pxline: 'LINE', pxbox: 'BOX', pxoval: 'OVAL' } as Record<string, string>)[tool] ?? tool.toUpperCase();
+  const label = ({ pxpencil: 'PENCIL', pxeraser: 'ERASE', pxshade: 'SHADE', bucket: 'BUCKET', pxline: 'LINE', pxbox: 'BOX', pxoval: 'OVAL' } as Record<string, string>)[tool] ?? tool.toUpperCase();
   return {
     penDown: (x: number, y: number, event: PointerEvent): boolean => {
       const engine = getEngine();
-      const erase = tool === 'pxeraser';
-      const target = targetFor(engine, erase);
+      // The eraser and SHADE change what is there, so they need a drawing on this frame.
+      const onPicture = tool === 'pxeraser' || tool === 'pxshade';
+      const target = targetFor(engine, onPicture);
       if (target === null) return false;
       let working: Drag['working'] = null;
-      if (erase) {
+      let bytes: Drag['bytes'] = null;
+      if (onPicture) {
         const cel = engine.celForDrawing(target.node);
         if (cel === null) return false;
         const key = planeKey(cel.drawingId, target.plane);
@@ -189,8 +247,14 @@ function dragHandlers(tool: PixelToolId) {
           return false;
         }
         working = { key, base, canvas: new OffscreenCanvas(base.width, base.height) };
+        if (tool === 'pxshade') {
+          bytes = planeBytes(engine, target.node, target.plane);
+          if (bytes === null) return false;
+          bytes = Uint8ClampedArray.from(bytes);
+        }
       }
-      drag = { target, tool, colour: useStudio.getState().colour, points: [{ x, y }], start: cellOf(x, y), end: cellOf(x, y), shift: event.shiftKey, working };
+      const state = useStudio.getState();
+      drag = { target, tool, colour: state.colour, colour2: state.colour2, points: [{ x, y }], start: cellOf(x, y), end: cellOf(x, y), shift: event.shiftKey, working, bytes };
       showDrag(engine, drag);
       return true;
     },
@@ -213,9 +277,9 @@ function dragHandlers(tool: PixelToolId) {
       if (drag === null) return;
       const engine = getEngine();
       const d = drag;
-      const runs = cellsToRuns(dragCells(engine, d));
+      const marks = dragMarks(engine, d);
       endDrag(engine);
-      commit(engine, d.target, label, runs, d.colour, d.tool === 'pxeraser');
+      commitMarks(engine, d.target, label, marks);
     },
     penCancel: (): void => {
       if (drag !== null) endDrag(getEngine());
@@ -223,26 +287,84 @@ function dragHandlers(tool: PixelToolId) {
   };
 }
 
-/** BUCKET: one press fills the pixels it reaches, TOUCHING or EVERY, within its TOLERANCE. */
+/**
+ * BUCKET: one press fills the pixels it reaches, TOUCHING or EVERY, within its TOLERANCE. With SYMMETRY on, each twin of the pressed
+ * pixel fills too; TILED brings a twin off the canvas back in. DITHER lays the fill in MAIN and SECOND.
+ */
 const bucketHandlers = {
   penDown: (x: number, y: number): boolean => {
     const engine = getEngine();
     const target = targetFor(engine, false);
     if (target === null) return false;
     const { width, height } = engine.project;
-    const [cx, cy] = cellOf(x, y);
-    if (cx < 0 || cy < 0 || cx >= width || cy >= height) return false;
+    const place = placementOf(engine.project);
+    const wrap = (v: number, n: number) => ((v % n) + n) % n;
+    const [px, py] = cellOf(x, y);
+    const seeds = mirrorCell(place.tiled ? wrap(px, width) : px, place.tiled ? wrap(py, height) : py, place)
+      .map(([cx, cy]) => (place.tiled ? ([wrap(cx, width), wrap(cy, height)] as Cell) : ([cx, cy] as Cell)))
+      .filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < width && cy < height);
+    if (seeds.length === 0) return false;
     const bytes = planeBytes(engine, target.node, target.plane);
     if (bytes === null) {
       engine.notify('ONE MOMENT');
       return false;
     }
     const t = useStudio.getState().settings.pixelTools;
-    const runs = cellsToRuns(bucketCells(bytes, width, height, cx, cy, t.tolerance, !t.every));
-    commit(engine, target, 'BUCKET', runs, useStudio.getState().colour, false);
+    let filled = new CellSet(width, height);
+    for (const [cx, cy] of seeds) filled = joinCells(filled, bucketCells(bytes, width, height, cx, cy, t.tolerance, !t.every));
+    const state = useStudio.getState();
+    commitMarks(engine, target, 'BUCKET', solidOrDither(filled, state.colour, state.colour2));
     return false;
   },
 };
+
+// ── SYMMETRY and TILED: project settings, saved with it, not undo steps ──────────────────────
+
+const SYMMETRY_ORDER: (Symmetry | null)[] = [null, 'x', 'y', 'both'];
+
+function setPixel(change: (pixel: NonNullable<Project['pixel']>, project: Project) => NonNullable<Project['pixel']>): void {
+  const engine = getEngine();
+  engine.tweak((p) => (p.pixel === undefined ? p : { ...p, pixel: change(p.pixel, p) }));
+  engine.paintNow();
+}
+
+/** SYMMETRY: OFF, X, Y, BOTH, OFF... (SHIFT + S). */
+export function cycleSymmetry(): void {
+  setPixel((pixel) => {
+    const next = SYMMETRY_ORDER[(SYMMETRY_ORDER.indexOf(pixel.symmetry ?? null) + 1) % SYMMETRY_ORDER.length];
+    // Off is the field left out (undefined is not written to the saved file).
+    return { ...pixel, symmetry: next ?? undefined };
+  });
+}
+
+/** Moves a mirror line by half a pixel (by is in half pixels), kept on the canvas. */
+export function moveAxis(which: 'x' | 'y', by: number): void {
+  setPixel((pixel, project) => {
+    const side = which === 'x' ? project.width : project.height;
+    const now = (which === 'x' ? pixel.axisX2 : pixel.axisY2) ?? side;
+    const next = Math.max(1, Math.min(side * 2 - 1, now + by));
+    return which === 'x' ? { ...pixel, axisX2: next } : { ...pixel, axisY2: next };
+  });
+}
+
+/** Puts both mirror lines back in the middle. */
+export function centreAxes(): void {
+  setPixel((pixel) => ({ ...pixel, axisX2: undefined, axisY2: undefined }));
+}
+
+/** TILED: the drawing 3 by 3, marks wrapping round the edges (SHIFT + X). */
+export function toggleTiled(): void {
+  setPixel((pixel) => ({ ...pixel, tiled: pixel.tiled === true ? undefined : true }));
+}
+
+const px = (run: () => void) => () => {
+  if (useStudio.getState().project.pixel !== undefined) run();
+};
+
+const PIXEL_VIEW_ACTIONS: Action[] = [
+  { id: 'px.symmetry', label: 'SYMMETRY (OFF, X, Y, BOTH)', group: 'PIXEL DRAWING', key: 'shift+s', run: px(cycleSymmetry) },
+  { id: 'px.tiled', label: 'TILED VIEW', group: 'PIXEL DRAWING', key: 'shift+x', run: px(toggleTiled) },
+];
 
 let installed = false;
 
@@ -250,8 +372,9 @@ let installed = false;
 export function installPixelTools(): void {
   if (installed) return;
   installed = true;
-  for (const tool of ['pxpencil', 'pxeraser', 'pxline', 'pxbox', 'pxoval'] as const) toolHandlers.set(tool, dragHandlers(tool));
+  for (const tool of ['pxpencil', 'pxeraser', 'pxshade', 'pxline', 'pxbox', 'pxoval'] as const) toolHandlers.set(tool, dragHandlers(tool));
   toolHandlers.set('bucket', bucketHandlers);
+  addPixelActions(PIXEL_VIEW_ACTIONS);
   // A new project, or one opened: a drag in the hand belongs to the old one.
   getEngine().onProjectSwap.push(() => {
     if (drag !== null) endDrag(getEngine());

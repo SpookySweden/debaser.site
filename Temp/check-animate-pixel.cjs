@@ -278,6 +278,78 @@ function lCorners(cells) {
     assert.equal(X.floatIntact(drawnOver, SW, SH, slid.cells), false, 'a float drawn over is no longer floating');
   }
 
+  // ── push 3: SYMMETRY, TILED, SHADE, DITHER ─────────────────────────────────────────────────
+  {
+    const W = 32;
+    const H = 24;
+    const has = (set, x, y) => set.has(x, y);
+    const lay = (bytes, marks, w, h) => {
+      const out = Uint8ClampedArray.from(bytes);
+      for (const m of marks) X.paintRunsOnBytes(out, w, h, m.runs, m.colour, m.erase === true);
+      return out;
+    };
+    // SYMMETRY X with the axis in the middle: a stroke on the left gets a mirror-exact twin on the right.
+    const strokeL = X.strokeDabs([{ x: 3.4, y: 2.2 }, { x: 11.8, y: 9.6 }, { x: 5.1, y: 18.7 }], { size: 1, shape: 'square', perfect: true });
+    const alone = X.placeCells(strokeL, W, H, X.PLAIN_PLACEMENT);
+    const twinned = X.placeCells(strokeL, W, H, { symmetry: 'x', axisX2: W, axisY2: H, tiled: false });
+    assert.equal(twinned.size, alone.size * 2, 'SYMMETRY X doubles a stroke kept to the left half');
+    for (const index of alone.indexes) {
+      const y = Math.floor(index / W);
+      const x = index - y * W;
+      assert.ok(has(twinned, W - 1 - x, y), `SYMMETRY X: the twin of ${x},${y} is at ${W - 1 - x},${y}`);
+    }
+    for (const index of twinned.indexes) {
+      const y = Math.floor(index / W);
+      const x = index - y * W;
+      assert.ok(has(twinned, W - 1 - x, y), `SYMMETRY X: ${x},${y} has its twin`);
+    }
+    // A moved axis through the middle of pixel 7 (doubled: 15): pixel 7 is its own twin, 4 pairs with 10.
+    const moved = X.placeCells([[7, 3], [4, 3]], W, H, { symmetry: 'x', axisX2: 15, axisY2: H, tiled: false });
+    assert.deepEqual([...moved.indexes].sort((a, b) => a - b), [3 * W + 4, 3 * W + 7, 3 * W + 10], 'a moved axis mirrors about itself');
+    // BOTH gives four, Y mirrors top to bottom.
+    const four = X.placeCells([[1, 2]], W, H, { symmetry: 'both', axisX2: W, axisY2: H, tiled: false });
+    assert.ok(four.size === 4 && has(four, 1, 2) && has(four, W - 2, 2) && has(four, 1, H - 3) && has(four, W - 2, H - 3), 'BOTH lays the four twins');
+    // TILED: a stroke across the right edge comes back in on the left; untiled it stops at the edge.
+    const across = X.strokeDabs([{ x: W - 2.5, y: 5.5 }, { x: W + 1.5, y: 5.5 }], { size: 1, shape: 'square', perfect: true });
+    const wrapped = X.placeCells(across, W, H, { ...X.PLAIN_PLACEMENT, tiled: true });
+    assert.deepEqual([...wrapped.indexes].sort((a, b) => a - b), [5 * W, 5 * W + 1, 5 * W + W - 3, 5 * W + W - 2, 5 * W + W - 1], 'TILED wraps a stroke across the edge');
+    const clipped = X.placeCells(across, W, H, X.PLAIN_PLACEMENT);
+    assert.equal(clipped.size, 3, 'without TILED a stroke stops at the edge');
+    const wrapUp = X.placeCells([[3, -1]], W, H, { ...X.PLAIN_PLACEMENT, tiled: true });
+    assert.ok(has(wrapUp, 3, H - 1), 'TILED wraps off the top to the bottom');
+
+    // SHADE: one pass moves each pixel exactly one swatch along the strip; off-strip and end colours stay.
+    const strip = ['#101010', '#404040', '#808080', '#c0c0c0'];
+    const shadeBytes = new Uint8ClampedArray(W * H * 4);
+    X.paintRunsOnBytes(shadeBytes, W, H, [0, 0, 0], '#101010', false);
+    X.paintRunsOnBytes(shadeBytes, W, H, [0, 1, 1], '#404040', false);
+    X.paintRunsOnBytes(shadeBytes, W, H, [0, 2, 2], '#c0c0c0', false);
+    X.paintRunsOnBytes(shadeBytes, W, H, [0, 3, 3], '#ff0000', false);
+    const row = new X.CellSet(W, H);
+    for (let x = 0; x < 6; x += 1) row.add(x, 0);
+    const shaded = lay(shadeBytes, X.shadeMarks(shadeBytes, W, row, strip, 1), W, H);
+    const hex = (bytes, x, y) => X.pixelHex(bytes, W, x, y);
+    assert.deepEqual([hex(shaded, 0, 0), hex(shaded, 1, 0), hex(shaded, 2, 0), hex(shaded, 3, 0), hex(shaded, 4, 0)], ['#404040', '#808080', '#c0c0c0', '#ff0000', null], 'SHADE moves exactly one swatch, leaves the end, other colours and clear');
+    const back = lay(shaded, X.shadeMarks(shaded, W, row, strip, -1), W, H);
+    assert.deepEqual([hex(back, 0, 0), hex(back, 1, 0), hex(back, 2, 0)], ['#101010', '#404040', '#808080'], 'SHADE the other way steps back exactly one swatch');
+
+    // DITHER 50%: an exact checkerboard of MAIN and SECOND; the others hit their share.
+    const all = X.allCells(8, 8);
+    const half = X.ditherMarks(all, '50', 8, '#000000', '#ffffff');
+    const dBytes = lay(new Uint8ClampedArray(8 * 8 * 4), half, 8, 8);
+    for (let y = 0; y < 8; y += 1) for (let x = 0; x < 8; x += 1) assert.equal(X.pixelHex(dBytes, 8, x, y), (x + y) % 2 === 0 ? '#000000' : '#ffffff', `DITHER 50% at ${x},${y}`);
+    const share = (pattern, mix) => {
+      const marks = X.ditherMarks(all, pattern, mix, '#000000', '#ffffff');
+      const m = marks.find((mark) => mark.colour === '#000000');
+      if (m === undefined) return 0;
+      let n = 0;
+      for (let i = 0; i + 2 < m.runs.length; i += 3) n += m.runs[i + 2] - m.runs[i + 1] + 1;
+      return n;
+    };
+    assert.deepEqual([share('25', 0), share('50', 0), share('75', 0), share('checker', 0), share('bayer', 4), share('bayer', 12)], [16, 32, 48, 32, 16, 48], 'DITHER 25/50/75/CHECKER/BAYER take their share of MAIN');
+    assert.ok(X.ditherMain('checker', 0, 0, 0) && X.ditherMain('checker', 0, 1, 1) && !X.ditherMain('checker', 0, 2, 0), 'CHECKER is a 2-pixel checker');
+  }
+
   // ── NEW > PIXEL's form: a square key fills WIDE and TALL and is lit; typing a side unlights it (coordinator-1206) ──
   const squared = X.chooseSquare(32);
   assert.deepEqual(squared, { width: 32, height: 32, square: 32 }, 'pressing [ 32 ] makes WIDE and TALL 32 and lights it');
