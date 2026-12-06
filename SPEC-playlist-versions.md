@@ -102,7 +102,9 @@ None.
   VERSIONS FOUND", or "THE ONLY VERSION FOUND") and `[ VERSIONS (3) ]`. A song added by hand, or imported before push 1,
   shows neither. VERSIONS folds open under the row, best first: score, source (YOUTUBE / YOUTUBE MUSIC / INTERNET
   ARCHIVE / DEBASER), channel, length and reasons, with `[ ▶ TRY ]` for anyone who can play and `[ USE THIS ]` for the
-  owner only (`versions-view.ts`, pure).
+  owner only (`versions-view.ts`, pure). Each version row starts with its own match % in a fixed column, the same
+  place on every row: a long title is cut, never the %; the whole line is the row's tooltip, and a screen reader hears
+  "Match 89%" then the whole title (coordinator's fix after the pictures).
 - TRY plays that version now in your main room (`playInMainRoom`), in the place of what plays; what waits in the queue is
   left as it was. Opening VERSIONS plays and stops nothing.
 - USE THIS (`pickVersion`, `import-draft.ts`) saves at once: the version becomes the playlist's pick with its own score
@@ -124,7 +126,7 @@ None.
 - Not covered: a song the music bar plays on its own outside a room (an `audio` link played by the bar alone, with no
   room) has no fallback; it skips as before. Visitors' rooms never fall back (only the host's room acts).
 - Proof: `check-playlist-versions.cjs` (the push 2 block: the row, the explain line, the keys for owner and visitor, the
-  note, USE THIS and back, the fallback chain and its limits; 100 in all, red first on the old code; 10 more planted bugs
+  note, USE THIS and back, the fallback chain and its limits; 101 in all, red first on the old code; 10 more planted bugs
   each red, `Temp/r0564/versions-mutants.cjs`);
   `drive-playlist-import.cjs` step n, runnable alone with `--only n` (MATCH and VERSIONS on screen; TRY plays the tape
   in your room and leaves the queue; folding VERSIONS stops nothing; TRY on a YouTube version that won't load falls back
