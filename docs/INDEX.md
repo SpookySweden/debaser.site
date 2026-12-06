@@ -163,7 +163,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `docs/commands.md` | Commands | 5733 |
 | `docs/decisions.md` | Luke's standing decisions | 5760 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 16575 |
+| `docs/sessions.md` | How sessions are run | 16664 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -191,6 +191,6 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
-| `docs/phone.md` | The phone layout (`/m`) | 24741 |
+| `docs/phone.md` | The phone layout (`/m`) | 25399 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

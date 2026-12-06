@@ -306,9 +306,13 @@ combined list and last line ("checks:changed, both parts together"), `Temp/.last
 the exit code is the worse of the two. A split result is not a failure in itself; a failure in either part is real. When
 a run of every check is split with the PC, its database checks move to SERVER's part. A plain SERVER `npm run checks`
 (the whole run) and the PC's whole `checks:changed` still run whole under the lock. Any error in the split falls back to
-the whole run by itself (`partsFailed` in the ledger). `HEAVY_STEP_NO_PARTS=1` turns it off for one step. The slices
-are cut by count for now (20 s assumed per check, so about 15 checks a slice): `heavy-step.check-times.json` stays empty
-because `run-checks` prints no seconds per check (fix (a), lane-only times, is queued with TOOLING). The way back:
+the whole run by itself (`partsFailed` in the ledger). `HEAVY_STEP_NO_PARTS=1` turns it off for one step. Since
+2026-12-06 15:54Z (heavy-step fd7398b9) each finished database slice on SERVER writes its checks' times to
+`heavy-step.check-times.json`: the slice's seconds shared evenly among its checks, since `run-checks` prints no seconds
+per check (first real entries 16:29:29Z). The next run cuts its slices by those times; a check with no time yet counts
+as 20 s (about 15 checks a slice). The way back for that one change: `heavy-step.before-check-times.cjs`. The first
+real clean-verify turn: 16:55:32Z, ANDROID, 0 min wait, 10.7 GB free, beside a turn and the second lane. The way back
+for the split:
 `heavy-step.before-parts.cjs`, `db-lock.before-line.cjs`, `remote-lane.before-rl11.cjs`.
 **Games come first on SERVER (2026-12-04, R1204-25; the coordinator's call, after Luke's night-run rule: "the stalls are
 the accepted price"):** while Luke plays on SERVER, no heavy step starts there. A game is on while one of the programs in
