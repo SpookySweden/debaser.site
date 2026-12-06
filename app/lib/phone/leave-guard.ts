@@ -119,7 +119,9 @@ export function setLeaveGuard(asker: LeaveAsk, to: Router): () => void {
     listening = true;
     window.addEventListener('popstate', onPop);
   }
-  arm();
+  // A clear's own back still under way (the guard went and came straight back): the step goes on once it lands, or that
+  // back would take the new step instead of the old one.
+  if (!whenSteady(arm)) arm();
   return () => {
     if (ask !== asker) return;
     ask = null;

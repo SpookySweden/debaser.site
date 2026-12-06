@@ -93,7 +93,10 @@ export default function PhoneRoom({ roomId }: { roomId: string }) {
       onward.current = go;
       if (asking.current) return;
       asking.current = true;
-      void askToSaveCanvas(roomId).then(() => setClosing(true));
+      // Asked even if the canvas question fails: a guard stuck before its question would hold every link.
+      void askToSaveCanvas(roomId)
+        .catch(() => undefined)
+        .then(() => setClosing(true));
     }, router);
   }, [guarding, roomId, router]);
 
