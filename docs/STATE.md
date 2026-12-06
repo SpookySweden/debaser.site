@@ -662,7 +662,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   $0.1132; 13 champions with IN SHORT; the second look (P8) judges only the deep cuts (it kept 89 of 929); Luke's
   corrections in `overrides.json` (by build "86:TOP" or champion "86"). Files in `I:\DEBASER\leaguebot-builds`
   (`vocabulary.json`, `overrides.json`, `<patch>\index.json`, `tags.json`; `scripts/leaguebot-builds.mjs
-  vocab|submit|collect|index|daily`), route `?tag=`; `Temp/check-leaguebot-tags.cjs`. WAITING ON LUKE: double-click
+  vocab|submit|collect|index|daily`), route `?tag=`; `Temp/check-leaguebot-tags.cjs`. Push 4 (ASK FOR A BUILD, on a
+  branch, not yet pushed): a plain-word question box at the head of FIND A BUILD, read on the server by a word matcher
+  (no AI, no library) into READ AS keys you can take off, then the builds that fit; 20 questions an hour and 60 a day per
+  visitor, kept in the server's memory only, said in words with when it lifts; route `/api/leaguebot/ask`;
+  `Temp/check-leaguebot-ask.cjs`, drive step 1b. WAITING ON LUKE: double-click
   `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
   `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all

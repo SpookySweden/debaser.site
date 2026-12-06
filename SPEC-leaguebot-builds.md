@@ -602,6 +602,51 @@ card is finished** (its lane edits the same tab files; two writers never touch t
   `G:\DEBASER-HOST\logs\leaguebot-builds-<date>.log` (last 14 kept). It never sends a batch: when a new patch comes, its
   builds get number tags at once and model tags only when a builder (or a later `--submit`, Luke's word) sends one.
 
+## As built, push 4 (LEAGUEBOT 20 session, 2026-12-06; coordinator-1206: "GO PUSH 4 ASK, THE PLAIN MATCHER, NO INSTALL")
+- **What Luke sees:** ASK FOR A BUILD at the head of FIND A BUILD, above the champion search, on the first screen and in
+  BUILD. A grey example in the box changes each visit (the six SPEC examples, in turn). Enter gives READ AS: each tag,
+  lane and champion it read, as a key with ×. Then NOT PLACED (words it couldn't read) and LEFT OUT (a tag that
+  contradicts one before it, the first standing). Then up to 12 builds that carry the most of the tags, most played
+  first, each with FITS and its win rate and games; a row opens that build on the card below. ANSWERED BY: THE QUICK
+  MATCHER, or YOUR PICKS once something was taken off. Pressing × takes that piece off: the answer stays on screen
+  while the new list is read (nothing jumps), and the keyboard lands back on READ AS. A question with nothing in it to
+  read says so in words, with words to try.
+- **The matcher only, no model, no library** (REUSE CARD `docs/catalogue/cards/R1205-08-ask.md`). Phrases of 1 to 4
+  words, longest first, over the patch index's tag words, also.json's phrases, HOUSE (everyday words read by hand:
+  ganks, low elo, anti heal, aery, one shot...), the lanes and Data Dragon's names plus a short list of nicknames.
+  - **Typos:** none under five letters, one to eight, two from nine; one swapped pair forgiven ("tnaky").
+  - **Counters:** "beats / vs / counter to" turns a tag into its counter ("beats assassins" → VS BURST,
+    "counter to splitpushers" → VS SPLIT PUSH).
+  - **Matchups:** a champion after one of those words is a matchup and is left unplaced ("vs zed", "hard counter to
+    akali"): ASK doesn't answer matchups yet.
+  - **Sure** means every word with meaning was placed, nothing contradicted, and something was read. Push 5's free
+    rungs take over where it isn't sure.
+  - **A named champion keeps their builds** without the tags, after any that carry them ("sustain items for vayne").
+- **How many it reads** (`Temp/check-leaguebot-ask.cjs`, B):
+  - **My 80 tuning questions:** 76 sure. They were read while the HOUSE words were chosen, so this figure flatters it.
+  - **20 held-out questions:** 17 sure. These were written before they were run and never tuned on. The three unsure:
+    "safe adc that scales", "tank that peels for carries", "duo with my friend bot".
+  - **Another writer's 60** (SPEC proof 4; written by a free model, gpt-oss-120b on Groq, then read by me):
+    - **Sure:** 18 at first read, 35 after tuning on them.
+    - **Top-3 judgement, my own read:** an expected build is in the top three for **40 of 60**, exactly the SPEC's line.
+    - **Out of scope:** about fifteen ask what ASK doesn't answer: how-to play, matchups, an item or rune choice,
+      ARAM or 2v2.
+    - **Known misreadings:** "kite a fed morde" reads as wanting Mordekaiser. "support for hyper carry bot" lists
+      bottom carries as well as supports. "best mythic for a bruiser" ranks Leona first (bruiser reads as HIT AND
+      STICK).
+  - Under the coordinator's 80% line on the tuning set, so minisearch stays out.
+- **Limits:** 20 questions an hour and 60 a day per visitor, **counted in this server's memory only** (no database,
+  nothing stored), by a hash of the address with a salt that changes daily. The oldest visitors are forgotten past
+  2,000, and a restart forgets all. A limit answers 200 with when it lifts. The page says it on the visitor's own clock,
+  "20 ASKS AN HOUR: AGAIN AT 14:42. PICKING A CHAMPION OR PRESSING A TAG STILL WORKS.", never a bare 429. Taking a
+  piece off (`?tags=`) is never counted.
+- **Not yet (push 5):** no answer cache (`asks.json`), no site-wide ceiling (it guards the free rungs), no free-model
+  rungs. Item names are not matched.
+- **Check:** `Temp/check-leaguebot-ask.cjs` runs on a frozen copy of the real lexicon (`Temp/leaguebot-ask-fixture.json`:
+  16_23's words, also.json, Data Dragon 16.23 names). It plants six bugs, each caught: the stop-word list emptied;
+  contradicting tags both kept; a typo past the limit placed; a champion after "vs" taken as wanted; the per-visitor
+  limit off; a made-up tag searched after a take-off. Drive: `scripts/drive-leaguebot-builds.cjs` step 1b (mock).
+
 ## Proof per push (house loop each time)
 Each push: `npm run verify` → `checks:changed` → capture + audit (visual pushes) → `code-reviewer` → commit → one
 `verify:clean` → push on the coordinator's word → `deploy-status` → `npm run read` → `docs/STATE.md`. All behaviour is
