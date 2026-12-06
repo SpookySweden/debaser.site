@@ -184,8 +184,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
 - PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
   [ PIXEL ] makes a pixel project (16-256 squares, any size to 512, DRAW FOR A SLOT at the exact size `npm run art` checks); PENCIL B,
   ERASER E, BUCKET G, PICK I, LINE L, BOX U, OVAL Shift+U, sizes 1-16, pixel perfect, whole-step zoom, pixel grid from 4x, tile grid,
-  checkerboard. Check `Temp/check-animate-pixel.cjs`, drive `scripts/drive-animate.cjs --only pixel`. Next: push 2 (selection +
-  palettes), 3, 4; push 5 (server copies, SHARE LINK) has Luke's OK in principle, its migration goes to the coordinator first.
+  checkerboard. Push 2 live 859a4ff4 (read 2026-12-06): SELECT M, LASSO Q, WAND W, whole-pixel moves, arrow nudges, FLIP Shift+H/V,
+  TURN Shift+R/L, COPY/CUT/PASTE (a paste floats)/DELETE, second colour with X; COLOURS panel with MY PALETTES (this browser), 11 Lospec
+  starters, Lospec name/link and coolors link, FROM A PICTURE, FROM THIS DRAWING, .gpl/.hex/.pal/.txt files. Checks
+  `Temp/check-animate-pixel.cjs`, `Temp/check-animate-palettes.cjs`, drive `scripts/drive-animate.cjs --only pixel,pixel2`. Next: push 3
+  (symmetry, tiles, shading, dither), 4; push 5 (server copies, SHARE LINK) has Luke's OK in principle, its migration goes to the
+  coordinator first.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for

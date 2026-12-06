@@ -82,6 +82,18 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   so push 5 keeps any project on the server with no format change. Proof: `Temp/check-animate-pixel.cjs` (8 planted bugs red, green after;
   78 slot sizes equal `npm run art`; save and load byte-identical), `scripts/drive-animate.cjs --only pixel` (red on a planted half-pixel
   offset, green after). Not provable here: drawing with Luke's Kamvas pen.
+- **Push 2, live 859a4ff4 (read 2026-12-06).** As in the table, with: SELECT M, LASSO Q, WAND W (TOUCHING/EVERY and TOLERANCE, as the
+  bucket); drag inside moves by whole pixels; arrows 1, Shift+arrows 8; FLIP Shift+H / Shift+V, TURN Shift+R / Shift+L (nothing selected:
+  the whole layer); COPY, CUT, PASTE, DELETE, ALL Ctrl+A, NONE Ctrl+D, all also in the tool pop-up. A paste FLOATS (as Aseprite's): moving,
+  flipping or turning it brings back what was under it; once drawn over it lands. Half-see-through pixels count as clear under 128 and
+  solid from 128. In a pixel project M (mirror view), Shift+R (turn view), Shift+L (range) and X (tools pop-up) give way and stay in the
+  MENU; Ctrl+C/V, Delete/Backspace and the arrows keep ANIMATE's meaning when nothing is selected or copied. Second colour, X swaps.
+  PALETTES live in the COLOURS panel: MY PALETTES (keep, star, up/down, rename, delete; this browser only until push 5), 11 Lospec
+  starters (credited in `docs/animate-credits.md`), FIND ONE (a Lospec name or link is fetched from Lospec's public file in the browser; a
+  coolors link is read from its own text), FROM A PICTURE (4/8/16/32/64, in the browser), FROM THIS DRAWING, LOAD and SAVE AS
+  .gpl/.hex/.pal/.txt/.json; a new pixel project opens with the palette last used. Every change is ordinary pixel marks: no format change.
+  Proof: `Temp/check-animate-pixel.cjs` (floating paste red on a planted bug), `Temp/check-animate-palettes.cjs` (round trips byte-exact,
+  12 colours exactly, a photo's N colours all occur), `scripts/drive-animate.cjs --only pixel,pixel2` (35 ok, red first on 2 planted bugs).
 
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was
