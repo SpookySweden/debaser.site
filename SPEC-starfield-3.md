@@ -118,7 +118,9 @@ into the new omega"
 - **Crashes keep mass:** slow ones merge (mass and momentum kept), fast ones throw debris that keeps gravity and can fall
   into rings or gather into moons (GPU path; on the fallback, sparks as today).
 - **The system editor is folded in:** DESCENT's "Its own SPEC later" editor is this inspector's EDIT. The STARFIELD lane is
-  told; STARFIELDPLUS itself gets no editor (D5: unchanged).
+  told. One editor (coordinator-1206, 2026-12-06, on Luke's standing OMEGA words and D10): DESCENT's own editor is
+  dropped; once EDIT is live it comes to STARFIELDPLUS as a PORT ("PORTABLE: EDIT"), off until opened, pins dot for dot
+  when off. EDIT reads bodies through bodies.ts by import and edits only OMEGA's per-state copy.
 
 ## What Luke will see
 **The calm background (behind the windows, as now).** CYCLICAL OMEGA's cosmic web on the shared clock, the corner readout,
