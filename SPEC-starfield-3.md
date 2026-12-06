@@ -401,31 +401,37 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
     engine gives the same bits. A key is `v<version>-<rest>`, so the version is in the address.
   - `app/api/omega/bake/[kind]/[key]/route.ts` gives:
     - 200 with the bytes, `Cache-Control: public, max-age=31536000, immutable`, and `X-Bake-Sum` (FNV-1a);
-    - 400 for an unknown kind, a bad key or an old version;
+    - 400 for an unknown kind, a bad key, an old version or another spelling of a key (`v01-`, `05`): each bake has one
+      key, so one cache entry and one URL;
     - 403 from another site's page;
     - 429 past 60 a minute or 600 an hour from one address;
     - 503 when 8 bakes already wait.
   - `app/lib/backdrops/shared/bake-cache.ts` (server only):
     - Memory tier: 96 MB, BROWSER's `createCache` with no expiry. A bake over 12 MB lives on disk only.
     - Disk tier: 512 MB, the oldest out first, in **`OMEGA_BAKE_DIR`** (an environment variable; default: the system's
-      temp folder, `debaser-omega-bake`, made if missing). A file is written to a side file, then renamed into place.
+      temp folder, `debaser-omega-bake`, made if missing, and tried again if it can't be made yet). A file is written to
+      a side file, then renamed into place. Only the cache's own file names are counted, trimmed or cleared, so the folder
+      may hold other things.
     - Baking runs inline, one at a time, with at most 8 waiting. Next.js documents a server `new Worker()` only as left
       unbundled, which would need its own build step, so there is no worker.
     - Pre-baking: after a real request, the next keys of that kind, one at a time, only while the queue is empty and
-      the processor is under 80% busy (otherwise skipped).
+      the processor is under 80% busy over the last second (sampled each second from the first ask; unmeasured counts as
+      busy), otherwise skipped.
   - `app/lib/backdrops/shared/bake-client.ts` (PORTABLE): `fetchOrCompute(kind, rest)` returns the server's bytes when
     their sum matches. It bakes in the page instead when the server is down, busy, limited, slow (8 s) or cut short.
   - **Proof:**
     - `node Temp/gravity/prove.cjs bake` (node, against the compiled modules, the route called as Next calls it): red
-      with no module. Thirteen plants are each caught: a byte flipped in the cache, an old version served, the disk
-      never trimmed, a restart forgetting the disk, no queue cap, no de-duplication, no processor gate, the gate moved
+      with no module. Seventeen plants are each caught: a byte flipped in the cache, an old version served, a version or
+      a seed spelled with leading zeros, other files in the folder taken for the cache's, a failed folder never tried
+      again, the disk never trimmed, a restart forgetting the disk, no queue cap, no de-duplication, no processor gate, the gate moved
       to 95% or to 70%, the client trusting a cut download, the client not falling back, a byte flipped in the route,
       no per-address limit.
-    - Green, 19 assertions: the same bytes from the cache, the route and the page; 10 bad keys refused; memory
+    - Green, 22 assertions: the same bytes from the cache, the route and the page; 10 bad keys and 5 other spellings
+      refused; 3 files of someone else's kept in a shared folder; a folder freed later is used; memory
       ≤ 1 MB and disk ≤ 512 KB under small test bounds; after a restart, served from disk with 0 bakes; 8 served and 6
       told to come back; one bake for 5 asks at once; pre-baked at 79% busy and skipped at 81%; the route's 200, 400,
       403 and 429.
     - `node Temp/gravity/drive-bake-route.cjs`: a real local `next dev` (no keys) serves 256 KB with the right sum and
       the year-long Cache-Control, answers the second ask from memory, and refuses bad keys with 400.
-  - **Not built:** the real seed kinds (waiting for CYCLICAL's functions); the host's processor gate is measured
-    across all cores since the last ask.
+  - **Not built:** the real seed kinds (waiting for CYCLICAL's functions). Not tested: the host's own processor reading
+    (the tests hand the cache theirs) and a side file removed after a failed write.

@@ -272,7 +272,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
     - `shared/bake-client.ts` (PORTABLE) takes the server's bytes or bakes in the page.
     - Only a stand-in kind so far: CYCLICAL's cycle field and atlas join when it sends them. `bake-client.ts` waits in
       WAITING_WIRING.
-    - Proof: `node Temp/gravity/prove.cjs bake` (13 plants caught, the 80% gate pinned from both sides) and a real
+    - Proof: `node Temp/gravity/prove.cjs bake` (17 plants caught, the 80% gate pinned from both sides) and a real
       `next dev` drive (`Temp/gravity/drive-bake-route.cjs`).
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run

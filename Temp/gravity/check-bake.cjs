@@ -56,6 +56,11 @@ async function main() {
     const good = await cache.get(KIND, 'v1-5.64');
     const wrong = bad.filter((_, i) => answers[i] !== 'bad');
     ok(wrong.length === 0 && good.status === 'ok', 'keys are checked', wrong.length === 0 ? `${bad.length} bad keys refused, v1-5.64 served` : `served: ${wrong.map((w) => w.join('/')).join(', ')}`);
+    // One spelling a bake: another spelling of the same key would be a second cache entry, file and year-long URL.
+    const spellings = ['v01-5.64', 'v0001-5.64', 'v1-05.64', 'v1-5.064', 'v1-0005.064'];
+    const taken = [];
+    for (const k of spellings) if ((await cache.get(KIND, k)).status !== 'bad' || B.restOf(KIND, k) !== null) taken.push(k);
+    ok(taken.length === 0, 'one spelling a key', taken.length === 0 ? `${spellings.length} other spellings of v1-5.64 refused` : `taken: ${taken.join(', ')}`);
     await cache.idle();
   }
 
@@ -92,6 +97,39 @@ async function main() {
     const reborn = C.createBakeCache({ dir, cpu: () => 1 });
     const back = await reborn.get(KIND, key('139.128'));
     ok(back.status === 'ok' && back.from === 'disk' && reborn.stats().bakes === 0 && same(back.body, B.bakeHere(KIND, key('139.128'))), 'a restart keeps the disk', `after a restart: from ${back.from}, ${reborn.stats().bakes} bakes`);
+    await reborn.idle();
+  }
+
+  // A folder shared with other files (OMEGA_BAKE_DIR set to one): only the cache's own files are counted or trimmed.
+  {
+    const dir = path.join(DISK, 'shared');
+    fs.mkdirSync(dir, { recursive: true });
+    const theirs = ['photo.bin', 'notes.tmp', 'standin--v1-5.64.bin.old'];
+    for (const f of theirs) fs.writeFileSync(path.join(dir, f), Buffer.alloc(200 * 1024));
+    const old = new Date(Date.now() - 86_400_000);
+    for (const f of theirs) fs.utimesSync(path.join(dir, f), old, old);
+    const cache = C.createBakeCache({ dir, diskBytes: 128 * 1024, cpu: () => 1 });
+    for (let s = 400; s < 404; s += 1) await cache.get(KIND, key(`${s}.128`));
+    await cache.idle();
+    const gone = theirs.filter((f) => !fs.existsSync(path.join(dir, f)));
+    const st = cache.stats();
+    ok(gone.length === 0 && st.diskBytes <= 128 * 1024 && st.diskBytes > 0, 'other files in the folder are left alone', gone.length === 0 ? `${theirs.length} of theirs kept; the cache counts ${st.diskBytes} bytes (bound 131072)` : `deleted: ${gone.join(', ')}`);
+  }
+
+  // A folder that cannot be made at first (a file in its place): the disk is tried again later, not given up on.
+  {
+    const dir = path.join(DISK, 'later');
+    fs.mkdirSync(DISK, { recursive: true });
+    fs.writeFileSync(dir, 'in the way');
+    const cache = C.createBakeCache({ dir, cpu: () => 1 });
+    const first = await cache.get(KIND, key('500.64'));
+    await cache.idle();
+    fs.rmSync(dir, { force: true });
+    await cache.get(KIND, key('501.64'));
+    await cache.idle();
+    const reborn = C.createBakeCache({ dir, cpu: () => 1 });
+    const back = await reborn.get(KIND, key('501.64'));
+    ok(first.status === 'ok' && back.from === 'disk', 'a failed folder is tried again', `served ${first.status} without a folder; after it was freed the next bake reached the disk: a restart serves it from ${back.from}`);
     await reborn.idle();
   }
 

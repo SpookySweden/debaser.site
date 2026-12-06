@@ -43,6 +43,8 @@ function standinParts(rest: string): { seed: number; size: number } | null {
   if (!match) return null;
   const seed = Number(match[1]);
   const size = Number(match[2]);
+  // One spelling only (no leading zeros): another would be a second cache entry and URL for the same bytes.
+  if (String(seed) !== match[1] || String(size) !== match[2]) return null;
   if (!Number.isSafeInteger(seed) || seed < 1 || seed > 0xffffffff || !STANDIN_SIZES.has(size)) return null;
   return { seed, size };
 }
@@ -94,11 +96,14 @@ export function keyFor(kind: string, rest: string, bakers: Readonly<Record<strin
   return `v${baker.version}-${rest}`;
 }
 
-/** The rest of a key, if the kind is known, the version is the current one and the rest names a real bake; else null. */
+/**
+ * The rest of a key, if the kind is known, the version is the current one and the rest names a real bake; else null.
+ * Only the spelling `keyFor` gives is taken (no `v01-`): each bake has one key, so one cache entry and one URL.
+ */
 export function restOf(kind: string, key: string, bakers: Readonly<Record<string, Baker>> = BAKERS): string | null {
   const baker = bakerOf(bakers, kind);
   const match = KEY.exec(key);
-  if (!baker || !match || Number(match[1]) !== baker.version || !baker.check(match[2])) return null;
+  if (!baker || !match || key !== `v${baker.version}-${match[2]}` || !baker.check(match[2])) return null;
   return match[2];
 }
 
