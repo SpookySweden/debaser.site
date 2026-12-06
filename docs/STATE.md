@@ -225,8 +225,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (evenly apart) or IN STEP; the B9 flicker brightens the light round every hole in every pane on the same frame, every
   40-120 s, never from POINT B to the turn; PBH SPREAD NARROW/MIDDLE/WIDE; a readout line per pane. Whole cycle ALONE on
   the laptop (the slowest machine): OFF 2.77 / 3.94 ms, PARALLEL 4 2.36 / 3.26 (budget 4 / 6). Holes have mass only from
-  about 0.22 of the cycle, so the flicker shows FRICTION to EVENT HORIZON. Open for Luke: the readout behind the windows
-  or above them. Next: push 5 (pointer, AUTO detail, the window).
+  about 0.22 of the cycle, so the flicker shows FRICTION to EVENT HORIZON. Push 4b (Luke: "3b"): the readout is a small
+  two-line label in the bottom-left corner ABOVE the windows (its own layer 99; the floating video, panel menu and dock row
+  stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky. Next: SPEC-starfield-3
+  (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"), which folds in SPEC-2's push 5:
+  push 1 SANDBOX and TIME on the cosmos, the hover label, the POINTER.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
