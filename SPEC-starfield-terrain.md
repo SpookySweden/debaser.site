@@ -236,3 +236,24 @@ Red first (a planted fault per claim, each caught); every Temp/check-starfieldpl
 camera does, not strings); frames measured alone through heavy-step, labelled by machine; the stage sheet (four worlds x
 the push's stages x day/dusk/night, 1366 and 1920) sent to the coordinator, who judges it against "fantastic and
 alluring scenes" before verify:clean; a local drive (its own `scripts/drive-starfield-terrain.cjs`, the gaming PC first).
+
+## As built
+- **T1 THE WORLD AS DATA** (live 4a327038, 2026-12-06): as planned. A sample is under 2 us at ORBIT only (2.5-5 us
+  closer, gaming PC alone); tiles carry it from T2 on.
+- **T2 THE GLOBE** (2026-12-06, behind `TERRAIN.on`, on screen once H1 lands). Two deviations, accepted by
+  coordinator-1206:
+  1. Not "each cell a ray": one ray a cell cost 7-110 ms a frame on SERVER. A ray every SN cells, by the disc's size
+     on screen (SN 1 up to 6000 cells, 2 up to 24000, else 3); the cells between are blended from the four samples
+     round them (the biome picked by a dither, the tone from samples of the same sea/land kind, so coasts stay crisp).
+     Tile level from the geometric mean of a cell's two footprints (sqrt of facing), so coasts along the limb stay sharp.
+  2. GLOBE is not ">= 99%": a coast's edge is dithered one tile sample wide by design, so a coast's cells may take
+     either side. The claim is >= 95% of 1000 cells AND at most 2 of 1000 wrong with no coast within two cells.
+     Measured 97.1% (0 inland) and 96.1% (1 inland) at two turns; a rotated face or a stale tile breaks it.
+  - Budget, gaming PC alone, settled, median of 20 (s3p1 temperate / s5p0 desert): 1366 ORBIT 2.0-3.2 ms, ORBIT LOW
+    4.8-7.9, ATMOSPHERE 3.0-5.2, ATMOSPHERE LOW 3.0-4.7; 1920 ORBIT 2.3-2.9, ORBIT LOW 9.5-12.2, ATMOSPHERE 6.2-7.7,
+    ATMOSPHERE LOW 6.5-8.3. ORBIT LOW and 1920 are over the ~5 ms share. SERVER not measured alone (busy all session).
+  - **Gate condition** (coordinator-1206): `TERRAIN.on` does not go on for Luke until ORBIT LOW and 1920 are inside the
+    share, measured alone on the gaming PC AND on SERVER.
+  - Look order (coordinator-1206): the sunset terminator first in T3 (a narrow warm band following the sphere's curve,
+    dithered into night, not a straight brown column; ATMOSPHERE LOW's heavy sunset with it); desert flatness and
+    blocky cloud edges in T4/T7.
