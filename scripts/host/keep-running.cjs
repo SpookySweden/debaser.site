@@ -25,6 +25,27 @@
  * the site's own process tree and the restart above starts it again. Misses don't count for 10 minutes after each start,
  * while logs\site.switching (a planned switch) is there, or while a file named site.paused is in G:\DEBASER-HOST. After
  * an attempt it waits 5 minutes, doubling to 30 while attempts keep failing. Its lines go to keep-running.log as "site ...".
+ *
+ * And it watches the file store (pictures, avatars, uploads: Supabase storage, whose files live on the I: drive). On
+ * 2026-12-05 the I: drive was dismounted and remounted at 20:01Z; Docker kept its old handle and every file read failed
+ * (EINVAL) while the database and the site still answered, so nothing above saw it. Every 5 minutes it reads one known
+ * small public file through 127.0.0.1:8000/storage/v1. A server error, no answer in 10 s or a refused connection is a
+ * miss; 3 in a row raise an alert: a line in the coordinator's alert file (step-limits.json "alertFile" in the lane
+ * folder; logs\store-alert.md when that can't be read) and a pop-up on SERVER (msg.exe). While it stays down the alert
+ * repeats at most once an hour; when the file reads again, one "back" line. A 400 or 404 (the probe file itself gone) is
+ * one note, not an alarm. It ALERTS ONLY: it changes nothing. Docker being down is the docker watch's business: while the
+ * API gateway itself does not answer, or docker.paused is there, its minutes don't count. Quiet for 10 minutes after it
+ * starts. A file named store.paused in G:\DEBASER-HOST stops it. Its lines go to keep-running.log as "store ...".
+ * The pop-up is for the first alert and the "back" line only (SERVER's screen is Luke's); the hourly repeat is a line.
+ *
+ * And it fixes the one outage it knows (coordinator-1206, plan-auto-remount.md): when the probe is down AND Docker's link
+ * to I: is stale ("Invalid argument" from `docker exec supabase-storage ls /var/lib/storage`) AND Windows still reads
+ * I:\DEBASER\files, it alerts, re-attaches the drive inside Docker Desktop (remount-i.sh beside this file, fingerprint
+ * checked, piped into `wsl -d docker-desktop -u root sh -s`), checks the link reads again, and only then restarts the
+ * storage container (never before: on 2026-12-06 13:10Z a restart on the stale link failed and took storage down), then
+ * waits up to 2 minutes for the probe file to read. At most once an hour (logs\store-fix.json keeps the time across
+ * restarts). Two failed fixes in a row write logs\store-fix.stopped and stop it trying (one alert says how to clear it);
+ * a good read clears the count. Any other storage failure (no stale sign) only alerts; no I: on Windows only alerts.
  */
 const { spawn } = require('node:child_process');
 const { appendFileSync, existsSync, readFileSync, renameSync, rmSync, statSync } = require('node:fs');
@@ -303,6 +324,249 @@ function watchSite() {
   setTimeout(tick, SITE.everyMs);
 }
 
+// ---- File-store probe (alert only) ------------------------------------------------------------------------------
+const STORE = {
+  url: 'http://127.0.0.1:8000/storage/v1/object/public/avatars/6d89898c-7aa3-47e1-9093-306faeac8679/probe-1794540421869.png',
+  everyMs: 5 * 60 * 1000,
+  timeoutMs: 10 * 1000,
+  startupMs: 10 * 60 * 1000,
+  missesBeforeAlert: 3,
+  repeatMs: 60 * 60 * 1000,
+  limits: 'C:\\Users\\lukek\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\side-session-notes\\local_4199eda8-86da-45a4-a7de-3c7b0c1c4383\\step-limits.json',
+  fallbackAlert: join(LOGS, 'store-alert.md'),
+  paused: join(HOST, 'store.paused'),
+  fix: 'G:\\DEBASER-HOST\\remount-i.sh',
+};
+
+/**
+ * The probe's whole decision, with no clock or network of its own so a check can drive it.
+ * state: { misses, down, alertAt, noted }; result: 'ok' (the file read), 'gone' (400/404: storage answers, the probe
+ * file is missing), 'miss' (5xx, timeout, refused), 'skip' (docker's business, paused, starting up: changes nothing).
+ * Returns the next state and the acts for this look: 'alert', 'repeat', 'back', 'note'.
+ */
+function decideStore(state, result, now) {
+  const acts = [];
+  if (result === 'skip') return { state, acts };
+  if (result === 'ok' || result === 'gone') {
+    if (state.down) acts.push('back');
+    if (result === 'gone' && !state.noted) acts.push('note');
+    return { state: { misses: 0, down: false, alertAt: 0, noted: result === 'gone' ? true : false }, acts };
+  }
+  const misses = state.misses + 1;
+  if (misses < STORE.missesBeforeAlert) return { state: { ...state, misses }, acts };
+  if (!state.down) return { state: { ...state, misses, down: true, alertAt: now }, acts: ['alert'] };
+  if (now - state.alertAt >= STORE.repeatMs) return { state: { ...state, misses, alertAt: now }, acts: ['repeat'] };
+  return { state: { ...state, misses }, acts };
+}
+
+// One read of the probe file: 'ok', 'gone' or 'miss', and what was seen.
+async function storeRead(url = STORE.url, timeoutMs = STORE.timeoutMs) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' });
+    const body = await r.arrayBuffer().catch(() => new ArrayBuffer(0));
+    if (r.status === 200 && body.byteLength > 0) return { result: 'ok', seen: `200, ${body.byteLength} bytes` };
+    if (r.status === 400 || r.status === 404) return { result: 'gone', seen: String(r.status) };
+    return { result: 'miss', seen: `HTTP ${r.status}` };
+  } catch (e) {
+    return { result: 'miss', seen: (e && e.name === 'TimeoutError') ? `no answer in ${timeoutMs / 1000} s` : `no connection (${(e && e.cause && e.cause.code) || (e && e.message) || 'error'})` };
+  }
+}
+
+// The coordinator's alert file (step-limits.json "alertFile"), else logs\store-alert.md.
+function storeAlertFile(limits = STORE.limits) {
+  try { const f = JSON.parse(readFileSync(limits, 'utf8')).alertFile; if (f && typeof f === 'string') return f; } catch { /* below */ }
+  return STORE.fallbackAlert;
+}
+
+function storeAlert(text, { popup = false } = {}) {
+  log('keep-running', `${stamp()} store: ${text}\n`);
+  const line = `- ${new Date().toISOString().slice(0, 19)}Z keep-running: ${text}\n`;
+  try { appendFileSync(storeAlertFile(), line); } catch { try { appendFileSync(STORE.fallbackAlert, line); } catch { /* the log has it */ } }
+  if (popup) {
+    try { spawn('msg.exe', ['*', `DEBASER: ${text}`.slice(0, 250)], { windowsHide: true, stdio: 'ignore' }).on('error', () => {}); } catch { /* the log has it */ }
+  }
+}
+
+function watchStore() {
+  const started = Date.now();
+  let state = { misses: 0, down: false, alertAt: 0, noted: false };
+  let skipSaid = '';
+  let missSaid = false;
+  const tick = async () => {
+    try {
+      let skip = '';
+      if (Date.now() < started + STORE.startupMs) skip = 'starting up';
+      else if (existsSync(STORE.paused)) skip = 'store.paused is there';
+      else if (existsSync(DOCKER.paused)) skip = 'docker.paused is there';
+      else if (!(await gatewayAnswers())) skip = 'the API gateway does not answer: the docker watch handles that';
+      if (skip && skip !== skipSaid && skip !== 'starting up') log('keep-running', `${stamp()} store: not counting (${skip})\n`);
+      skipSaid = skip;
+      const read = skip ? { result: 'skip', seen: skip } : await storeRead();
+      if (read.result === 'miss' && !missSaid) log('keep-running', `${stamp()} store: the probe file did not read (${read.seen})\n`);
+      if (read.result !== 'skip') missSaid = read.result === 'miss';
+      const next = decideStore(state, read.result, Date.now());
+      state = next.state;
+      if (read.result === 'ok' || read.result === 'gone') fixGoodRead();
+      for (const act of next.acts) {
+        if (act === 'alert' || act === 'repeat') {
+          storeAlert(`FILE STORE DOWN${act === 'repeat' ? ' (still)' : ''}: pictures and uploads on debaser.site fail. ${STORE.missesBeforeAlert}+ reads in a row of 127.0.0.1:8000/storage/v1 failed (${read.seen}). If the I: drive was dismounted, run ${STORE.fix} then docker start supabase-storage.`, { popup: act === 'alert' });
+        } else if (act === 'back') {
+          storeAlert(`file store back: the probe file reads again (${read.seen})`, { popup: true });
+        } else if (act === 'note') {
+          log('keep-running', `${stamp()} store: note: the probe file is gone (${read.seen}); storage answers, so no alarm. Put a small public file back at the probe path.\n`);
+        }
+      }
+      if (state.down && read.result === 'miss') await maybeFix();
+    } catch (e) {
+      log('keep-running', `${stamp()} store: watch error: ${e.message}\n`);
+    } finally {
+      setTimeout(tick, STORE.everyMs);
+    }
+  };
+  setTimeout(tick, STORE.everyMs);
+}
+
+// ---- The file store fixes itself (only the stale I: link) --------------------------------------------------------
+const STORE_FIX = {
+  everyMs: 60 * 60 * 1000,
+  verifyMs: 2 * 60 * 1000,
+  verifyEveryMs: 10 * 1000,
+  maxFails: 2,
+  container: 'supabase-storage',
+  inContainer: '/var/lib/storage',
+  wslPath: '/tmp/docker-desktop-root/run/desktop/mnt/host/i',
+  windowsPath: 'I:\\DEBASER\\files',
+  script: join(HOST, 'remount-i.sh'),
+  scriptMd5: 'c17b5f0b',
+  stateFile: join(LOGS, 'store-fix.json'),
+  stopped: join(LOGS, 'store-fix.stopped'),
+};
+
+/**
+ * The fix's whole decision, with no clock, disk or Docker of its own so a check can drive it.
+ * fix: { lastAt, fails }; look: { down, stale, drive, stopped, paused }; now: ms.
+ * Returns { act: 'fix' | 'drive-missing' | null, why }.
+ */
+function decideFix(fix, look, now) {
+  if (!look.down) return { act: null, why: 'the probe is not down' };
+  if (look.paused) return { act: null, why: 'paused' };
+  if (look.stopped) return { act: null, why: 'store-fix.stopped is there' };
+  if (!look.stale) return { act: null, why: 'no stale-link sign: alert only' };
+  if (!look.drive) return { act: 'drive-missing', why: 'Windows does not read I: either: nothing to remount' };
+  if (fix.lastAt && now - fix.lastAt < STORE_FIX.everyMs) return { act: null, why: 'a fix ran less than an hour ago' };
+  return { act: 'fix', why: 'down, stale link, I: there' };
+}
+
+// Runs a program, optionally feeding it input; never throws. { code, out }.
+function runWith(command, args, { input, timeoutMs = 60 * 1000 } = {}) {
+  return new Promise((done) => {
+    let out = '';
+    let child;
+    try { child = spawn(command, args, { cwd: HOST, windowsHide: true }); } catch (e) { return done({ code: -1, out: e.message }); }
+    const timer = setTimeout(() => { out += ' (timed out)'; child.kill(); }, timeoutMs);
+    child.stdout?.on('data', (d) => { out += d; });
+    child.stderr?.on('data', (d) => { out += d; });
+    child.on('error', (e) => { clearTimeout(timer); done({ code: -1, out: e.message }); });
+    child.on('close', (code) => { clearTimeout(timer); done({ code, out: out.replace(/\0/g, '').trim() }); });
+    if (input !== undefined) { child.stdin.on('error', () => {}); child.stdin.end(input); }
+  });
+}
+
+// Everything the fix touches goes through here, so a check can replace it (the dry seam).
+const FIX_IO = {
+  run: (command, args, opts) => runWith(command, args, opts),
+  driveSeen: () => existsSync(STORE_FIX.windowsPath),
+  readScript: () => readFileSync(STORE_FIX.script),
+  read: () => storeRead(),
+  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+  now: () => Date.now(),
+  readState: () => { try { const j = JSON.parse(readFileSync(STORE_FIX.stateFile, 'utf8')); return { lastAt: Number(j.lastAt) || 0, fails: Number(j.fails) || 0 }; } catch { return { lastAt: 0, fails: 0 }; } },
+  writeState: (st) => { try { require('node:fs').writeFileSync(STORE_FIX.stateFile, JSON.stringify(st)); } catch { /* the log has it */ } },
+  stoppedThere: () => existsSync(STORE_FIX.stopped),
+  writeStopped: (text) => { try { require('node:fs').writeFileSync(STORE_FIX.stopped, text); } catch { /* the log has it */ } },
+  paused: () => existsSync(STORE.paused) || existsSync(DOCKER.paused),
+  alert: (text) => storeAlert(text),
+  log: (text) => log('keep-running', `${stamp()} store fix: ${text}\n`),
+};
+
+const EINVAL = /invalid argument/i;
+// The stale sign: the container's bind mount says "Invalid argument"; with the container stopped, the WSL path does.
+async function staleSign() {
+  const a = await FIX_IO.run(DOCKER.cli, ['exec', STORE_FIX.container, 'ls', STORE_FIX.inContainer], { timeoutMs: 30 * 1000 });
+  if (EINVAL.test(a.out)) return { stale: true, seen: `docker exec: ${a.out.slice(0, 120)}` };
+  if (a.code === 0) return { stale: false, seen: 'the container reads its files' };
+  const b = await FIX_IO.run('wsl.exe', ['-d', 'docker-desktop', '-u', 'root', 'ls', STORE_FIX.wslPath], { timeoutMs: 30 * 1000 });
+  if (EINVAL.test(b.out)) return { stale: true, seen: `wsl ls: ${b.out.slice(0, 120)}` };
+  return { stale: false, seen: `no stale sign (${a.out.slice(0, 80)})` };
+}
+
+function fixGoodRead() {
+  const st = FIX_IO.readState();
+  if (st.fails) FIX_IO.writeState({ ...st, fails: 0 });
+}
+
+let driveMissingSaid = false;
+async function maybeFix() {
+  const st = FIX_IO.readState();
+  const sign = await staleSign();
+  const look = { down: true, stale: sign.stale, drive: FIX_IO.driveSeen(), stopped: FIX_IO.stoppedThere(), paused: FIX_IO.paused() };
+  const d = decideFix(st, look, FIX_IO.now());
+  if (d.act === 'drive-missing') {
+    if (!driveMissingSaid) FIX_IO.alert(`FILE STORE: Docker's link to I: is stale AND Windows does not read ${STORE_FIX.windowsPath}: the drive itself is missing (unplugged or failed); nothing to remount. Plug it back, then run ${STORE.fix}.`);
+    driveMissingSaid = true;
+    return d;
+  }
+  driveMissingSaid = false;
+  if (d.act !== 'fix') { if (sign.stale || st.fails) FIX_IO.log(`not fixing: ${d.why}`); return d; }
+  return { ...d, result: await runFix(st, sign) };
+}
+
+async function runFix(st, sign) {
+  const t0 = FIX_IO.now();
+  const attempt = st.fails + 1;
+  FIX_IO.writeState({ lastAt: t0, fails: st.fails });
+  FIX_IO.alert(`FILE STORE: Docker's link to I: is stale (${sign.seen}); remounting it now (auto-fix attempt ${attempt} of ${STORE_FIX.maxFails}).`);
+  const fail = (why) => {
+    const fails = st.fails + 1;
+    FIX_IO.writeState({ lastAt: t0, fails });
+    FIX_IO.alert(`FILE STORE auto-fix FAILED (${why}). By hand: ${STORE.fix} (wsl -d docker-desktop -u root sh -s < it), then docker start ${STORE_FIX.container}.`);
+    if (fails >= STORE_FIX.maxFails) {
+      FIX_IO.writeStopped(`${new Date(t0).toISOString()} stopped after ${fails} failed fixes in a row: ${why}\n`);
+      FIX_IO.alert(`FILE STORE auto-fix STOPPED after ${fails} failures in a row: no more tries. To re-arm it, fix storage by hand, then delete G:\\DEBASER-HOST\\logs\\store-fix.stopped.`);
+    }
+    return 'failed';
+  };
+  // 1. The script, only the fingerprinted copy.
+  let script;
+  try { script = FIX_IO.readScript(); } catch (e) { return fail(`remount-i.sh not readable: ${e.message}`); }
+  const md5 = require('node:crypto').createHash('md5').update(script).digest('hex').slice(0, 8);
+  if (md5 !== STORE_FIX.scriptMd5) return fail(`remount-i.sh is ${md5}, not the approved ${STORE_FIX.scriptMd5}`);
+  // 2. Remount inside Docker Desktop's WSL.
+  const m = await FIX_IO.run('wsl.exe', ['-d', 'docker-desktop', '-u', 'root', 'sh', '-s'], { input: script, timeoutMs: 2 * 60 * 1000 });
+  FIX_IO.log(`remount exited ${m.code}: ${m.out.replace(/\s+/g, ' ').slice(0, 300)}`);
+  // 3. The link must read again before the container is touched.
+  const again = await staleSign();
+  if (again.stale) return fail(`still stale after the remount: ${again.seen}`);
+  // 4. Restart storage; start it if the restart fails.
+  const r = await FIX_IO.run(DOCKER.cli, ['restart', STORE_FIX.container], { timeoutMs: 2 * 60 * 1000 });
+  FIX_IO.log(`docker restart ${STORE_FIX.container} exited ${r.code}`);
+  if (r.code !== 0) {
+    const s2 = await FIX_IO.run(DOCKER.cli, ['start', STORE_FIX.container], { timeoutMs: 2 * 60 * 1000 });
+    FIX_IO.log(`docker start ${STORE_FIX.container} exited ${s2.code}`);
+  }
+  // 5. The probe file must read within 2 minutes.
+  for (let waited = 0; waited <= STORE_FIX.verifyMs; waited += STORE_FIX.verifyEveryMs) {
+    const read = await FIX_IO.read();
+    if (read.result === 'ok') {
+      FIX_IO.writeState({ lastAt: t0, fails: 0 });
+      FIX_IO.alert(`file store FIXED ITSELF (remount + restart): the probe file reads again, ${Math.round((FIX_IO.now() - t0) / 1000)} s after the fix began.`);
+      return 'fixed';
+    }
+    await FIX_IO.sleep(STORE_FIX.verifyEveryMs);
+  }
+  return fail('the probe file still does not read 2 minutes after the remount and restart');
+}
+
 // (2026-12-06) The DebaserHost task starts this at task priority 7, Windows "below normal", and every child inherits it:
 // the site, tunnel and engine then got the CPU last during heavy builds. Raising this process to Normal first means
 // everything it starts runs at Normal, as a hand start does. Never lower: a failure leaves the priority as it was.
@@ -313,7 +577,7 @@ function raisePriority() {
   } catch { /* keep running at whatever priority it was given */ }
 }
 
-module.exports = { decideDocker, engineAnswers, DOCKER, decideSite, siteAnswers, sitePort, SITE, raisePriority };
+module.exports = { decideDocker, engineAnswers, DOCKER, decideSite, siteAnswers, sitePort, SITE, raisePriority, decideStore, storeRead, storeAlertFile, STORE, decideFix, maybeFix, runFix, staleSign, FIX_IO, STORE_FIX };
 
 // Only when run as the program (start-hidden.vbs), never when a check loads decideDocker.
 if (require.main === module) {
@@ -325,5 +589,6 @@ if (require.main === module) {
     for (const s of services()) run(s.name);
     watchDocker();
     watchSite();
+    watchStore();
   });
 }
