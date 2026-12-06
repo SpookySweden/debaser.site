@@ -58,6 +58,11 @@ const EXCEPTIONS = [
     value: 'IBM Plex Mono',
     why: 'the /notes page says which face the site is set in: words, not styling',
   },
+  ...['ui-monospace', 'monospace'].map((value) => ({
+    file: 'app/asleep/route.ts',
+    value,
+    why: "the asleep page (R1205-27) is shown with the site switched off, so it can't load the site's face: the phone's own monospace",
+  })),
 ];
 
 /* ------------------------------------------------------------------------------------------------ */

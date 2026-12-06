@@ -33,7 +33,7 @@ function page(): string {
   const style = [
     `:root{${fallback}color-scheme:${FALLBACK_THEME.scheme}}`,
     '*{box-sizing:border-box}',
-    "html,body{margin:0;min-height:100%;background:var(--color-paper);color:var(--color-ink);font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}",
+    "html,body{margin:0;min-height:100%;background:var(--color-paper);color:var(--color-ink);font-family:ui-monospace,Menlo,Consolas,monospace}",
     'main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:1.25rem;padding:2rem 1.5rem;max-width:32rem;margin:0 auto}',
     'h1{margin:0;font-size:1.5rem;letter-spacing:.04em;line-height:1.2}',
     'p{margin:0;font-size:1rem;line-height:1.5}',

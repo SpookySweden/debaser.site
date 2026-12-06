@@ -1,0 +1,318 @@
+heavy-step: remote lane: not whole yet: the database checks are running elsewhere (LEAGUEBOT: npm run checks:changed on SERVER (SERVER's second lane), since 14:02:29Z); it queues for SERVER's turn
+heavy-step: remote lane: SPLIT: the GAMING PC runs the 31 check(s) that need nothing from SERVER, starting now; SERVER's turn runs the 12 that do (check-asleep-sw.cjs: the database, the live site or a key (https://debaser.site)): check-asleep-sw.cjs, check-build-trace.cjs, check-phone-hookups-render.cjs, check-phone-parity.cjs, check-private-streams.cjs, check-screens.cjs, check-tag-station-dig.cjs, check-tag-station-render.cjs, check-visitor-address.cjs, check-web-db.cjs, check-web-search-youtube.cjs, check-web-signed-in.cjs
+remote lane: sent 7994680 (as a bundle) + 1 changed/new file(s), 0 deleted, to the GAMING PC
+heavy-step: second lane: not yet (the second lane is in use (LEAGUEBOT))
+heavy-step: waiting, profile-pages is running: npm run verify:clean
+heavy-step: second lane: not yet (the second lane is in use (LEAGUEBOT))
+heavy-step: waiting, profile-pages is running: npm run verify:clean
+heavy-step: ANDROID runs in SERVER's SECOND LANE beside the turn: npm run checks:changed -- --names check-asleep-sw.cjs,check-build-trace.cjs,check-phone-hookups-render.cjs,check-phone-parity.cjs,check-private-streams.cjs,check-screens.cjs,check-tag-station-dig.cjs,check-tag-station-render.cjs,check-visitor-address.cjs,check-web-db.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs
+heavy-step: 1 check(s) here need a build (check-build-trace.cjs), and there is no build in this folder (.next/BUILD_ID): building first (npm run build)
+
+> debaser.site@0.1.0 build
+> next build
+
+▲ Next.js 16.3.5 (Turbopack)
+- Environments: .env.local, .env.production
+✓ Running next.config.ts took 319ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 23.1s
+  Running TypeScript ...
+heavy-step: ran on the GAMING PC in 128s (exit 1); your uncommitted work was sent over
+  Finished TypeScript in 94s ...
+  Collecting page data using 5 workers ...
+  Generating static pages using 5 workers (0/100) ...
+  Generating static pages using 5 workers (25/100) 
+  Generating static pages using 5 workers (50/100) 
+  Generating static pages using 5 workers (75/100) 
+✓ Generating static pages using 5 workers (100/100) in 3.5s
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /account
+├ ○ /admin/ops
+├ ○ /animate
+├ ƒ /api/admin/ops
+├ ƒ /api/audio/relay/[id]
+├ ƒ /api/comic/page/[id]/[size]
+├ ƒ /api/comic/upload
+├   /api/extension/file/[name]
+│ ├ ● /api/extension/file/README.md
+│ ├ ● /api/extension/file/act.js
+│ ├ ● /api/extension/file/bar.html
+│ └ ● [+27 more paths]
+├ ○ /api/extension/key
+├ ○ /api/extension/list
+├ ○ /api/extension/store-zip
+├ ○ /api/extension/zip
+├ ƒ /api/leaguebot/advice
+├ ƒ /api/leaguebot/builds
+├ ƒ /api/leaguebot/champion
+├ ƒ /api/leaguebot/champion-minutes
+├ ƒ /api/leaguebot/first-fifteen
+├ ƒ /api/leaguebot/live
+├ ƒ /api/leaguebot/match
+├ ƒ /api/leaguebot/matchup
+├ ƒ /api/leaguebot/player
+├ ƒ /api/leaguebot/top-players
+├ ƒ /api/media/upload
+├ ƒ /api/music/upload
+├ ƒ /api/notify/digest
+├ ƒ /api/notify/push
+├ ƒ /api/notify/unsubscribe
+├ ƒ /api/playlists/match
+├ ƒ /api/playlists/read
+├ ƒ /api/playlists/zip
+├ ƒ /api/profile/avatar
+├ ƒ /api/push/key
+├ ƒ /api/screens/devices
+├ ƒ /api/screens/host
+├ ƒ /api/screens/ice
+├ ƒ /api/screens/mail
+├ ƒ /api/screens/offer
+├ ƒ /api/screens/rdp
+├ ƒ /api/screens/relay
+├ ƒ /api/screens/settings
+├ ƒ /api/screens/site-way
+├ ƒ /api/see/ask
+├ ƒ /api/see/asset/[pass]
+├ ƒ /api/see/keep
+├ ƒ /api/see/open
+├ ƒ /api/see/seal
+├ ƒ /api/tag-station/graph
+├ ƒ /api/tag-station/link
+├ ƒ /api/tag-station/more
+├ ƒ /api/version
+├ ƒ /api/watch/images
+├ ƒ /api/watch/youtube-widget
+├ ƒ /api/web/audio/[platform]/[id]
+├ ƒ /api/web/audio/[platform]/[id]/[n]
+├ ƒ /api/web/book/editions
+├ ƒ /api/web/book/epub
+├ ƒ /api/web/book/info
+├ ƒ /api/web/brief
+├ ƒ /api/web/download
+├ ƒ /api/web/download/jobs
+├ ƒ /api/web/ingest
+├ ƒ /api/web/kino/sources
+├ ƒ /api/web/live
+├ ƒ /api/web/media/ping
+├ ƒ /api/web/media/servers-version
+├ ƒ /api/web/peertube-hosts
+├ ƒ /api/web/related
+├ ƒ /api/web/search
+├ ƒ /api/web/series
+├ ƒ /api/web/shorts
+├ ƒ /api/web/subtitles
+├ ƒ /api/web/sweep
+├ ƒ /api/web/tag
+├ ƒ /api/web/youtube/about
+├ ƒ /api/web/youtube/mine
+├ ƒ /api/web/youtube/related
+├ ○ /asleep
+├ ƒ /assets/[...path]
+├ ○ /beatbox
+├ ○ /beatbox/credits
+├ ○ /browser
+├ ○ /comic
+├ ƒ /comic/[chapter]
+├ ƒ /comic/[chapter]/[page]
+├ ○ /comic/studio
+├ ○ /comms
+├ ○ /concepts
+├ ○ /discover
+├ ○ /docs
+├ ƒ /docs/[id]
+├ ○ /files
+├ ○ /forum
+├ ○ /leaguebot
+├ ○ /links
+├ ○ /lore
+├ ƒ /lore/[slug]
+├ ○ /m
+├ ƒ /m/[...rest]
+├ ○ /m/account
+├ ○ /m/arcade
+├ ○ /m/comic
+├ ƒ /m/comic/[chapter]
+├ ƒ /m/comic/[chapter]/[page]
+├ ○ /m/comms
+├ ○ /m/concepts
+├ ○ /m/desk
+├ ○ /m/discover
+├ ○ /m/docs
+├ ƒ /m/docs/[id]
+├ ○ /m/files
+├ ○ /m/forum
+├ ○ /m/leaguebot
+├ ƒ /m/letters/[id]
+├ ○ /m/links
+├ ○ /m/lore
+├ ƒ /m/lore/[slug]
+├ ○ /m/media
+├ ƒ /m/media/book/[ref]
+├ ○ /m/music
+├ ○ /m/notes
+├ ○ /m/notifications
+├ ƒ /m/profile/[userId]
+├ ○ /m/projects
+├ ○ /m/projects/debaser
+├ ƒ /m/queue
+├ ○ /m/read
+├ ƒ /m/read/[ref]
+├ ○ /m/recommendations
+├ ○ /m/reports
+├ ƒ /m/room/[id]
+├ ○ /m/search
+├ ○ /m/settings
+├ ○ /m/stream
+├ ƒ /m/switch
+├ ƒ /m/thread/[id]
+├ ○ /m/users
+├ ○ /manifest.webmanifest
+├ ○ /media
+├ ƒ /media/book/[ref]
+├ ○ /notes
+├ ○ /privacy
+├ ƒ /profile/[userId]
+├ ○ /projects
+├ ○ /projects/debaser
+├ ○ /read
+├ ƒ /read/[ref]
+├ ○ /recommendations
+├ ○ /specimen
+├ ○ /stream
+├ ○ /unsubscribe
+└ ○ /users
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+
+heavy-step: built; its commit is on record (79946806)
+
+> debaser.site@0.1.0 checks:changed
+> node scripts/run-checks.cjs --changed --names check-asleep-sw.cjs,check-build-trace.cjs,check-phone-hookups-render.cjs,check-phone-parity.cjs,check-private-streams.cjs,check-screens.cjs,check-tag-station-dig.cjs,check-tag-station-render.cjs,check-visitor-address.cjs,check-web-db.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs
+
+15 changed file(s); 43 of 418 checks can be affected.
+
+--names 12: 12 of 43 checks run here
+
+ok   check-asleep-sw.cjs                check-asleep-sw: 30 passed
+ok   check-build-trace.cjs              155 route file lists, none reach Temp/ or .claude/; the upload routes ship no project files; /assets ships all 285 artwork files
+ok   check-phone-hookups-render.cjs     PASS  browser: an outside link is the plain new-tab link, and the press is left to the browser
+ok   check-phone-parity.cjs             ok  every top-bar module has a phone address under /m
+ok   check-private-streams.cjs          ok    the mock store
+ok   check-screens.cjs                  ok: 647 assertions (SCREENS: owner only, this PC only, the dev switch dead in production, the settings sums, CONTROL's bytes, sound, the controller, the PC's pointer, the first key listener)
+ok   check-tag-station-dig.cjs          check-tag-station-dig: all passed
+ok   check-tag-station-render.cjs       check-tag-station-render: all passed
+ok   check-visitor-address.cjs          ok   clientAddress: Cloudflare's address wins over every made-up one
+ok   check-web-db.cjs                   ok: 3632 assertions (WEB migration RLS and grants, held schedule, repository selects, ingest lock, keyless route)
+ok   check-web-search-youtube.cjs       ok: 2564 assertions (WEB search: YouTube and its key)
+ok   check-web-signed-in.cjs            ok: 21 assertions (WEB signed in)
+
+12/12 checks passed
+heavy-step: SERVER's part is done (exit 0); waiting for the GAMING PC's part
+
+----- the GAMING PC's part (held while SERVER ran its own) -----
+worker: started beside 1 other job(s) on the gaming PC (1 of 3 running, 11.2 GB memory available)
+worker (the gaming PC, lane copy ANDROID) at 7994680: R1205-27: the asleep page's ask gives up after 10 s, and /asleep opened straight wakes to /m
+Generating route types...
+✓ Types generated successfully
+worker: running on THE GAMING PC: npm run checks:changed -- --skip-names check-asleep-sw.cjs,check-build-trace.cjs,check-phone-hookups-render.cjs,check-phone-parity.cjs,check-private-streams.cjs,check-screens.cjs,check-tag-station-dig.cjs,check-tag-station-render.cjs,check-visitor-address.cjs,check-web-db.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs
+
+> debaser.site@0.1.0 checks:changed
+> node scripts/run-checks.cjs --changed --skip-names check-asleep-sw.cjs,check-build-trace.cjs,check-phone-hookups-render.cjs,check-phone-parity.cjs,check-private-streams.cjs,check-screens.cjs,check-tag-station-dig.cjs,check-tag-station-render.cjs,check-visitor-address.cjs,check-web-db.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs
+
+15 changed file(s); 43 of 418 checks can be affected.
+
+--skip-names 12: 31 of 43 checks run here
+
+ok   check-character-daily.cjs          ok   1. same person, same Stockholm day: the same answer at any hour
+ok   check-character-pixel.cjs          character pixel-render checks passed
+ok   check-character-portrait.cjs       ok   1a. the still frame is IDLE's first tick, at its cell
+ok   check-checks-changed.cjs           ok: checks:changed picks by what a check compiles, reads and walks
+ok   check-drop-into-room.cjs           ok    let go over a ROOM: falling straight down, it lands on its floor where it is
+ok   check-explain.cjs                  check-explain: passed. 1727 keys explained across 616 files; 0 still to do in 0 files.
+ok   check-flows.cjs                    flows      : a challenge is one call, and one table says why it cannot be sent
+ok   check-focus-ring.cjs               rings read from globals.css: 53 (ink, focus-ring, focus-ring-accent, accent-ink, ink-quiet), themes: 19
+ok   check-hover-pairs.cjs              === the field inks on the pointed-at row ===
+ok   check-leaguebot.cjs                check-leaguebot: ok
+ok   check-letters-render.cjs           ok    where a card lands
+ok   check-phone-render.cjs             ok   shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME marked here on /m
+ok   check-presence.cjs                 ok    away after 40 minutes unused, in front or behind
+ok   check-profile-blocks.cjs           profile blocks: default layout valid, refusals, reading order, fallback, drawing and stylesheet hold.
+ok   check-profile-editor.cjs           ok  + BLOCK: only missing kinds, first free place, usual size else smallest, never twice, never without room
+ok   check-remote-hint.cjs              check-remote-hint: 18 passed
+ok   check-reveals.cjs                  reveal rule
+ok   check-role-known.cjs               ok   the rule: nobody signed in is known; a reader is known only once an answer read for that same reader has landed
+ok   check-see-extension.cjs            the extension: no site until it is added, 80 never framed, 19 themes worn
+ok   check-sound-graph.cjs              ok    every word stays 4.5:1 over the graph, in all 19 themes
+ok   check-structure.cjs                structure checks passed
+ok   check-surreal.cjs                  dyes       : the swatch is exactly the nine, and every pair that carries text clears its floor
+ok   check-tag-station-graph.cjs        check-tag-station-graph: all passed
+ok   check-tag-station-seen.cjs         check-tag-station-seen: all passed
+ok   check-themes.cjs                   === the library ===
+FAIL check-tokens.cjs                   app/asleep/route.ts:36  IBM Plex Mono /     a face named outside app/theme/fonts.ts / app/asleep/route.ts:36  ui-monospace /     a face named outside app/theme/fonts.ts
+ok   check-up-next-bar.cjs              ok  the bar with nothing queued stops: no next song off the shelf
+ok   check-ux.cjs                       ux checks passed
+ok   check-web-search.cjs               ok: 397 assertions (WEB search: words, matching, mock and Supabase paging, parameters, migration, page)
+ok   check-web-types.cjs                ok: 826 assertions (WEB types, server-only fetching, page safety)
+ok   check-window-layout.cjs            window layout: all checks passed
+
+30/31 checks passed; failed: check-tokens.cjs
+
+
+===== checks:changed, both parts together (the GAMING PC and SERVER) =====
+ok   check-asleep-sw.cjs                check-asleep-sw: 30 passed
+ok   check-build-trace.cjs              155 route file lists, none reach Temp/ or .claude/; the upload routes ship no project files; /assets ships all 285 artwork files
+ok   check-character-daily.cjs          ok   1. same person, same Stockholm day: the same answer at any hour
+ok   check-character-pixel.cjs          character pixel-render checks passed
+ok   check-character-portrait.cjs       ok   1a. the still frame is IDLE's first tick, at its cell
+ok   check-checks-changed.cjs           ok: checks:changed picks by what a check compiles, reads and walks
+ok   check-drop-into-room.cjs           ok    let go over a ROOM: falling straight down, it lands on its floor where it is
+ok   check-explain.cjs                  check-explain: passed. 1727 keys explained across 616 files; 0 still to do in 0 files.
+ok   check-flows.cjs                    flows      : a challenge is one call, and one table says why it cannot be sent
+ok   check-focus-ring.cjs               rings read from globals.css: 53 (ink, focus-ring, focus-ring-accent, accent-ink, ink-quiet), themes: 19
+ok   check-hover-pairs.cjs              === the field inks on the pointed-at row ===
+ok   check-leaguebot.cjs                check-leaguebot: ok
+ok   check-letters-render.cjs           ok    where a card lands
+ok   check-phone-hookups-render.cjs     PASS  browser: an outside link is the plain new-tab link, and the press is left to the browser
+ok   check-phone-parity.cjs             ok  every top-bar module has a phone address under /m
+ok   check-phone-render.cjs             ok   shell: thumb bar is HOME + MEDIA, STREAM, MY MUSIC, FORUM by default, HOME marked here on /m
+ok   check-presence.cjs                 ok    away after 40 minutes unused, in front or behind
+ok   check-private-streams.cjs          ok    the mock store
+ok   check-profile-blocks.cjs           profile blocks: default layout valid, refusals, reading order, fallback, drawing and stylesheet hold.
+ok   check-profile-editor.cjs           ok  + BLOCK: only missing kinds, first free place, usual size else smallest, never twice, never without room
+ok   check-remote-hint.cjs              check-remote-hint: 18 passed
+ok   check-reveals.cjs                  reveal rule
+ok   check-role-known.cjs               ok   the rule: nobody signed in is known; a reader is known only once an answer read for that same reader has landed
+ok   check-screens.cjs                  ok: 647 assertions (SCREENS: owner only, this PC only, the dev switch dead in production, the settings sums, CONTROL's bytes, sound, the controller, the PC's pointer, the first key listener)
+ok   check-see-extension.cjs            the extension: no site until it is added, 80 never framed, 19 themes worn
+ok   check-sound-graph.cjs              ok    every word stays 4.5:1 over the graph, in all 19 themes
+ok   check-structure.cjs                structure checks passed
+ok   check-surreal.cjs                  dyes       : the swatch is exactly the nine, and every pair that carries text clears its floor
+ok   check-tag-station-dig.cjs          check-tag-station-dig: all passed
+ok   check-tag-station-graph.cjs        check-tag-station-graph: all passed
+ok   check-tag-station-render.cjs       check-tag-station-render: all passed
+ok   check-tag-station-seen.cjs         check-tag-station-seen: all passed
+ok   check-themes.cjs                   === the library ===
+FAIL check-tokens.cjs                   app/asleep/route.ts:36  IBM Plex Mono /     a face named outside app/theme/fonts.ts / app/asleep/route.ts:36  ui-monospace /     a face named outside app/theme/fonts.ts
+ok   check-up-next-bar.cjs              ok  the bar with nothing queued stops: no next song off the shelf
+ok   check-ux.cjs                       ux checks passed
+ok   check-visitor-address.cjs          ok   clientAddress: Cloudflare's address wins over every made-up one
+ok   check-web-db.cjs                   ok: 3632 assertions (WEB migration RLS and grants, held schedule, repository selects, ingest lock, keyless route)
+ok   check-web-search-youtube.cjs       ok: 2564 assertions (WEB search: YouTube and its key)
+ok   check-web-search.cjs               ok: 397 assertions (WEB search: words, matching, mock and Supabase paging, parameters, migration, page)
+ok   check-web-signed-in.cjs            ok: 21 assertions (WEB signed in)
+ok   check-web-types.cjs                ok: 826 assertions (WEB types, server-only fetching, page safety)
+ok   check-window-layout.cjs            window layout: all checks passed
+
+42/43 checks passed; failed: check-tokens.cjs
+heavy-step: Temp/.last-checks-run.json in this folder now says what both parts found
+EXIT 1
