@@ -21,6 +21,8 @@
  *   g. a name with the same address as one already used (late-night! for LATE NIGHT) is refused; SAVE PLAYLIST saves the
  *      included, picked songs in order: the shelf shows the new playlist, PRIVATE, with [ RE-PICK ], and its songs are
  *      the picked versions;
+ *   (R1206-06: h now finds Pier Song's kept versions back without asking; FIND OTHER VERSIONS moved to j2, an old
+ *   imported playlist saved before versions were kept.)
  *   h. RE-PICK opens it again with each song's saved version picked; FIND OTHER VERSIONS looks for others and keeps the
  *      pick; a song added and still being looked for when SAVE is pressed is not lost (the draft stays, STILL LOOKING
  *      FOR 1), and a second SAVE adds it; START OVER asks first, then drops the draft; a song the site never answers
@@ -353,15 +355,14 @@ async function run(browser) {
   assert.equal(await window.locator('[data-import-name]').inputValue(), 'Harbour Picks');
   assert.equal(await sectionOf(page, 'Pier Song').locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the saved version is picked');
   pass('RE-PICK opens the playlist with its saved versions picked');
-  // FIND OTHER VERSIONS: a re-picked song holds only its saved version until asked.
+  // KEEP THE VERSIONS (R1206-06, updated on purpose): SAVE kept the song's other versions, so RE-PICK has them back
+  // without asking, and FIND OTHER VERSIONS (for a song saved with none) is not offered.
   const pierAgain = sectionOf(page, 'Pier Song');
-  assert.equal(await pierAgain.locator('[data-import-match]').count(), 1, 'a re-picked song starts with its saved version only');
-  await pierAgain.locator('[data-import-find-others]').click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0, null, { timeout: 20000 });
+  assert.equal(await pierAgain.locator('[data-import-find-others]').count(), 0, 'its other versions were kept: no FIND OTHER VERSIONS');
+  assert.equal(await pierAgain.getAttribute('data-import-state'), 'matched', 'nothing is being looked for');
   await pierAgain.locator('[data-import-more]').click();
-  assert.equal(await pierAgain.locator('[data-import-match]').count(), 5, 'the others found join it (the saved one among them)');
+  assert.equal(await pierAgain.locator('[data-import-match]').count(), 5, 'the 4 kept versions are back beside the saved one');
   assert.equal(await pierAgain.locator(`[data-import-match="${id('pierSong', 4)}"]`).getAttribute('data-import-picked'), 'yes', 'the pick stays');
-  assert.equal(await pierAgain.locator('[data-import-find-others]').count(), 0, 'FIND OTHER VERSIONS goes once others are found');
   // SAVE while a song is still being looked for.
   await window.locator('[data-import-add-line]').fill('Slow Band - Slow Song');
   await window.locator('[data-import-add-go]').click();
@@ -486,6 +487,29 @@ async function run(browser) {
   assert.equal(await sectionOf(p2, 'Old Tune').locator('[data-import-match="ia:oldtunes:2"]').getAttribute('data-import-picked'), 'yes', 'RE-PICK: the Archive file picked');
   pass('IMPORT 2: SAVE keeps the site song and the Archive file by their track ids with song links, and RE-PICK opens them picked');
   await fresh.context.close();
+
+  // j2. R1206-06: a song imported before versions were kept has only its saved version; FIND OTHER VERSIONS finds the rest.
+  const older = await open(browser);
+  const oldId = id('pierSong', 4);
+  await older.context.addInitScript(({ owner, videoId }) => {
+    const item = { trackId: `youtube:${videoId}`, addedAt: '2026-12-01T00:00:00.000Z', link: { url: `https://www.youtube.com/watch?v=${videoId}`, kind: 'youtube', title: 'Pier Song (take 4)' }, from: { title: 'Pier Song', artist: 'Harbour Band' } };
+    window.localStorage.setItem('debaser.audio.library.v1', JSON.stringify({ [owner.id]: { likes: [], playlists: [{ id: `${owner.id}:OLD-IMPORT`, ownerId: owner.id, name: 'Old Import', createdAt: '2026-12-01T00:00:00.000Z', items: [item] }] } }));
+  }, { owner: OWNER, videoId: oldId });
+  const p5 = older.page;
+  await profile(p5);
+  await p5.locator('[data-profile-playlists] [data-playlist="Old Import"] [data-playlist-repick]').click();
+  const w5 = p5.locator('[data-dock-window="playlist-import"]');
+  await w5.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  const oldPier = sectionOf(p5, 'Pier Song');
+  assert.equal(await oldPier.locator('[data-import-match]').count(), 1, 'an old imported song starts with its saved version only');
+  await oldPier.locator('[data-import-find-others]').click();
+  await p5.waitForFunction(() => document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0, null, { timeout: 20000 });
+  await oldPier.locator('[data-import-more]').click();
+  assert.equal(await oldPier.locator('[data-import-match]').count(), 5, 'the others found join it (the saved one among them)');
+  assert.equal(await oldPier.locator(`[data-import-match="${oldId}"]`).getAttribute('data-import-picked'), 'yes', 'the pick stays');
+  assert.equal(await oldPier.locator('[data-import-find-others]').count(), 0, 'FIND OTHER VERSIONS goes once others are found');
+  pass('R1206-06: a song imported before versions were kept starts with its saved version only; FIND OTHER VERSIONS finds the rest and the pick stays');
+  await older.context.close();
 
   // k. build 6: a Spotify link read by the server; an Apple Music link that can't be read says the paste way.
   const linked = await open(browser);

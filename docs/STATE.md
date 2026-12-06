@@ -362,6 +362,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   matcher, the gone video never offered; the order stays; SAVE writes the fix in place. Nothing stored, no database
   change. Proof: `check-playlist-heal` 56 (6 planted bugs red), `drive-playlist-import` 21/21 on mock.
   Not checked: a real oEmbed answer for a removed video on the live site.
+  KEEP THE VERSIONS (R1206-06 push 1, SPEC-playlist-versions.md) is live: SAVE in IMPORT now keeps each song's match
+  score and reasons and up to 4 other versions, best first, inside the playlist's items (no database change), and
+  RE-PICK brings them back with the pick on its real score. One guard checks them on every read, for both data
+  sources. Nothing new on the shelf yet: MATCH %, VERSIONS, TRY and the fallback are push 2. Proof:
+  `check-playlist-versions` 55 (13 planted bugs red), `drive-playlist-import` 22/22 on mock (new step j2: an import saved
+  before keeps FIND OTHER VERSIONS). 500 songs with their versions: 628 KB a row.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.

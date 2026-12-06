@@ -71,14 +71,30 @@ In a playlist's song list (QueuePlaylists.tsx, every place it is drawn), an impo
 - The percentage is the matcher's own score, shown as is (not re-scaled).
 - Fallback plays the next best by score; it never saves.
 - Visitors see versions and TRY them; only the owner changes the pick.
+- "Versions shown": A KEY PER SONG, FOLDED (coordinator-1206, 2026-12-06: the lane's default, matching Luke's "neatly
+  and cleanly ... best version play by default uninterupted"; not sent to Luke). The other two options were ALWAYS OPEN
+  and ONLY IN RE-PICK.
 
-## Questions still open (box-ready, recommendation first)
-None block push 1. One for push 2, only if the coordinator thinks it is Luke's call rather than settled:
-- Header "Versions shown". Q: On an imported playlist, how should each song's other versions show?
-  - **A key per song, folded (Recommended)**: each song shows its match (MATCH 95%) and a VERSIONS (4) key that opens
-    its other versions under it; the list stays as short as today until you open one.
-  - **Always open**: every song shows its other versions under it all the time; long playlists get much longer.
-  - **Only in RE-PICK**: the list stays as today; the versions and scores show only in the IMPORT window.
+## Questions still open
+None.
+
+## As built, push 1 (2026-12-06, DOWNLOADS)
+- SAVE (`playlistItems`, `import-draft.ts`) writes `fit: { score, reasons }` and `alts` (at most 4, best first by score,
+  shape as above with `seconds` for the length) per imported song; no `alts` key when there are none. Never an alt: the
+  pick, a video found gone, and an old pick whose score was never kept (`DraftSection.unscored`: an import saved before
+  this push gets no fit made up for it on a re-save). The matcher keeps up to 8 versions a song (`MAX_MATCHES`), not 5
+  as written above: 4 are kept.
+- RE-PICK (`draftFromPlaylist`) gets the pick back on its own score and reasons and its versions as matches, so
+  RE-PICK + SAVE keeps them, and a re-pick puts the old pick among the versions by score. Seen on screen only there: the
+  IMPORT window's re-opened song now shows its real score and reasons instead of 100 (FIND OTHER VERSIONS shows only
+  when no versions were kept, as before).
+- The one guard: `readItemVersions` / `readPlaylistItems` (`import-draft.ts`), used by `toPlaylist` (Supabase), the
+  mock's read from browser storage, `draftFromSaved` and `readDraft`'s other songs. Reasons are only those
+  `isMatchReason` (`match.ts`) knows; a file source's id, track id and address must agree; IN THE PLAYLIST NOW (the
+  window's own word) is never stored.
+- Size, measured: a 500-song playlist with 4 versions a song and long titles is 628 KB in its row.
+- Proof: `check-playlist-versions.cjs` (55; red before the build; 13 planted bugs each red, `Temp/r0564/versions-mutants.cjs`
+  in the lane's worktree); `check-playlist-import` green with one exact-shape line updated on purpose.
 
 ## Reuse
 Already here: the matcher's scores and reasons (`match.ts`), the IMPORT window's version rows (`PlaylistImportSection.tsx`
