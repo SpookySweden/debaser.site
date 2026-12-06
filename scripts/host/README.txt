@@ -25,6 +25,11 @@ self-update.cjs          [--force]  (copied to G:\DEBASER-HOST, run every 5 min 
                                      the copy of the site that isn't serving (site / site-b), then switches services.json to it.
 wait-downloads.cjs                   (copied to G:\DEBASER-HOST; loaded by self-update.cjs before a switch) waits while the site
                                      is making downloads, 20 minutes at most (R1205-07). This copy is the host's, byte for byte.
+animate-disk.cjs                     (copied to G:\DEBASER-HOST with animate-disk-hidden.vbs, run every 5 min by the task
+                                     DebaserAnimateDisk, made by register-animate-disk-task.ps1) writes I:'s free bytes into
+                                     public.animate_disk, one row, as postgres through docker exec psql; nothing while
+                                     I:\DEBASER\files is missing. The password stays in docker's environment. Log:
+                                     G:\DEBASER-HOST\logs\animate-disk.log. Test: lane-tests\hosting\test-animate-disk.cjs.
 backup.cjs                           (copied to G:\DEBASER-HOST, run at 04:00 by the task DebaserBackup) the daily copy into
                                      I:\DEBASER\backups\<date>: database.dump, roles.sql, files\, settings\, report.json; 30 kept.
 find-missing-files.cjs   <folders>  reads drives for exact copies (size + MD5) of files still locked in the cloud project.

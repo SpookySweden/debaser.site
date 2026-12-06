@@ -15,6 +15,11 @@ working sessions' status notes.
   19:26:42Z; `site-build-priority.off` beside heavy-step turns that off), which also holds new lane steps off while it
   runs. The update.lock is stale only when its run has ended. About 2 min a build since (it was 11+ min starved at below
   normal, and once a second run reset a live build's folder).
+- Since 2026-12-06 20:41Z the task `DebaserAnimateDisk` (Luke, 2026-12-06: "A: OK all of it", PIXEL push 5) writes I:'s
+  free space into `public.animate_disk` every 5 minutes (`G:\DEBASER-HOST\animate-disk.cjs`, no window, priority 7, log
+  `G:\DEBASER-HOST\logs\animate-disk.log`); ANIMATE's uploads need 50 GB free by a reading under 30 minutes old. I:
+  missing means nothing is written. Gap, failing safe: the task runs only while Luke is signed in to SERVER, so signed
+  out the reading goes stale and ANIMATE uploads turn off after 30 minutes.
 - Since 2026-12-04 the CPU, not the memory, is SERVER's limit (Luke: "the server now has doubled ram, use most cpu heavy
   tasks on the home pc as the servers cpu is lackluster. also use the pcs ram and gpu"): CPU-heavy steps go to the gaming
   PC first (`docs/sessions.md`). Still as on 16 GB: WSL capped at 6 GB, Supabase Studio off
