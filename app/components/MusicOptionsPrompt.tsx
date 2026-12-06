@@ -2,6 +2,7 @@
 
 import { ACCENT_COLOUR, PLATE, PLATE_LARGE } from '../lib/ui/controls';
 import { setKeysInPicture, useKeysInPicture } from '../lib/watch/keys-in-picture';
+import { setAutoplayChoice, useAutoplayChoice } from '../lib/profile/use-profile-autoplay';
 import { useOptionalAuth } from './AuthProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import PopoutWindow from './PopoutWindow';
@@ -11,14 +12,15 @@ import { explain } from '../lib/ui/explain';
  * The player's options, one window for every way in.
  *
  * The profile screen opens this the first time there is a track to play; the player's
- * gear reopens it later. Everything here is the visitor's own choice, kept in the same
- * store the volume and loop already live in - so "play by default" and "don't show
- * again" survive a reload.
+ * gear reopens it later. Everything here is the visitor's own choice and survives a reload:
+ * the volume and "don't show again" in the player's store, PROFILE SONGS PLAY WHEN I VISIT in
+ * the visitor's switch (`../lib/profile/use-profile-autoplay.ts`).
  */
 export default function MusicOptionsPrompt({ onClose }: { onClose: () => void }) {
   const player = useMusicPlayer();
   const user = useOptionalAuth()?.user ?? null;
   const keysInPicture = useKeysInPicture(user?.id ?? null);
+  const profileSongs = useAutoplayChoice();
 
   return (
     <PopoutWindow
@@ -44,8 +46,17 @@ export default function MusicOptionsPrompt({ onClose }: { onClose: () => void })
           <span className="w-7 text-right">{Math.round(player.volume * 100)}</span>
         </label>
 
-        <button type="button" onClick={() => player.setPlayByDefault(!player.playByDefault)} className={PLATE_LARGE} {...explain(player.playByDefault ? 'Stops profile songs playing by themselves when you open a profile.' : 'Lets a profile\'s song start playing by itself when you open the profile.', 'Off, a profile\'s song waits for you to press play.')}>
-          {player.playByDefault ? '[ AUTOPLAY PROFILES: ON ]' : '[ AUTOPLAY PROFILES: OFF ]'}
+        {/* The visitor's own switch, the same one PREFERENCES and a profile's SONG block show (SPEC-profile-pages.md part 3;
+            coordinator-1206, 2026-12-06: the gear's old AUTOPLAY PROFILES became it, one setting rather than two that disagree). */}
+        <button
+          type="button"
+          onClick={() => setAutoplayChoice(!profileSongs)}
+          aria-pressed={profileSongs}
+          className={PLATE_LARGE}
+          {...explain(profileSongs ? 'Stops profile songs playing by themselves when you visit a profile.' : 'Lets a profile\'s song start by itself when you visit, if its owner allows it too.', 'Only when the owner has PLAY MY SONG TO VISITORS on as well, and never over something you already have on.')}
+          data-player-options-autoplay={profileSongs ? 'on' : 'off'}
+        >
+          {profileSongs ? '[ PROFILE SONGS PLAY WHEN I VISIT: ON ]' : '[ PROFILE SONGS PLAY WHEN I VISIT: OFF ]'}
         </button>
 
         {/* ROOMBARS (Luke, 2026-11-21): a room's playback keys also along the foot of its picture (`keys-in-picture.ts`). */}

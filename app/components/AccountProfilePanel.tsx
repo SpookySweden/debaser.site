@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { elementAsTrack } from '../lib/audio/profile-track';
 import { currentProfileElement } from '../lib/profile/elements';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
+import { useAutoplayChoice } from '../lib/profile/use-profile-autoplay';
 import { currentAvatarVersion } from '../lib/profile/visibility';
 import { PLATE_LINK, PLATE_MAIN } from '../lib/ui/controls';
 import { useCompactViewport } from '../lib/ui/use-compact-viewport';
@@ -32,6 +33,7 @@ export default function AccountProfilePanel({ userId }: { userId: string }) {
   const [showOptions, setShowOptions] = useState(false);
   const player = useMusicPlayer();
   const compact = useCompactViewport();
+  const profileSongs = useAutoplayChoice();
 
   const ownTrack = currentProfileElement(profile, 'track');
   /** The src already handed over, so the song is not re-assigned on every render. */
@@ -43,11 +45,12 @@ export default function AccountProfilePanel({ userId }: { userId: string }) {
 
     assigned.current = ownTrack.src;
 
-    // No autoplay by default: a phone's player is folded away, so "play by default" is
-    // the one way a profile's track starts on its own there. Otherwise the options
+    // A phone's player is folded away, so this is the one way a profile's track starts on its own there: only when both
+    // ends allow it, the visitor's PROFILE SONGS PLAY WHEN I VISIT and the owner's PLAY MY SONG TO VISITORS (SPEC-profile-pages.md
+    // part 3; the gear's old AUTOPLAY PROFILES became the visitor's switch, coordinator-1206, 2026-12-06). Otherwise the options
     // pop-up asks how it should behave - once - until the visitor says not to show it
     // again (the player's gear reopens it later).
-    if (player.playByDefault && compact) {
+    if (profileSongs && profile.songAutoplay === true && compact) {
       player.assign(elementAsTrack(profile, ownTrack), {
         loop: true,
         autoplay: true,
@@ -66,7 +69,7 @@ export default function AccountProfilePanel({ userId }: { userId: string }) {
     // Deferred a frame so the pop-up does not set state synchronously in the effect.
     const frame = window.requestAnimationFrame(() => setShowOptions(true));
     return () => window.cancelAnimationFrame(frame);
-  }, [compact, ownTrack, player, profile, ready]);
+  }, [compact, ownTrack, player, profile, profileSongs, ready]);
 
   return (
     <section>

@@ -7,7 +7,7 @@ import { elementAsTrack } from '../audio/profile-track';
 import { profileContext } from '../audio/track-context';
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
 import { askForSound, soundAllowed, soundWaiting, subscribeSoundGate } from '../watch/sound-gate';
-import { AUTOPLAY_CHOICE_KEY, autoplayChoiceFrom, autoplayChoiceValue, decideAutoplay, stepOnLeave, type SoundWord } from './autoplay';
+import { AUTOPLAY_CHOICE_KEY, OLD_PLAYER_SETTINGS_KEY, autoplayChoiceFrom, autoplayChoiceValue, carriedChoice, decideAutoplay, stepOnLeave, type SoundWord } from './autoplay';
 import type { ProfileElement } from './elements';
 import type { PublicProfile } from './types';
 
@@ -45,8 +45,24 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** The gear's old AUTOPLAY PROFILES: ON, written down as the viewer's switch once per page (`carriedChoice`). */
+let carried = false;
+function carryOldChoice(): void {
+  if (carried) return;
+  carried = true;
+  try {
+    const value = carriedChoice(window.localStorage.getItem(AUTOPLAY_CHOICE_KEY), window.localStorage.getItem(OLD_PLAYER_SETTINGS_KEY));
+    if (value === null) return;
+    window.localStorage.setItem(AUTOPLAY_CHOICE_KEY, value);
+  } catch {
+    return;
+  }
+  for (const listener of listeners) listener();
+}
+
 /** On unless the viewer turned it off (a guest's browser keeps its own). On for the server, which has no storage. */
 export function useAutoplayChoice(): boolean {
+  useEffect(() => carryOldChoice(), []);
   return autoplayChoiceFrom(useSyncExternalStore(subscribe, storedChoice, () => null));
 }
 

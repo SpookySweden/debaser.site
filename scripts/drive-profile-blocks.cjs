@@ -855,6 +855,23 @@ const waitFor = (page, test, arg, timeout = 15000) => page.waitForFunction(test,
 const playing = (page, name, timeout) => waitFor(page, (n) => window.__player && !window.__player.paused && (window.__player.currentSrc || window.__player.src).endsWith(`/${n}`), name, timeout);
 const stopped = (page, timeout) => waitFor(page, () => !window.__player || window.__player.paused, null, timeout);
 
+/** The rows of the QUEUE window (the visitor's own queue), opened from the bar's [ QUEUE ] key if it is shut. */
+async function queueRows(page) {
+  if ((await page.locator('section[aria-label="Your queue"]').count()) === 0) {
+    await page.getByRole('button', { name: '[ QUEUE ]', exact: true }).last().click();
+  }
+  await page.waitForSelector('section[aria-label="Your queue"]', { timeout: 30000 });
+  await sleep(1500);
+  return page.evaluate(() =>
+    [...document.querySelectorAll('section[aria-label="Your queue"] [data-queue-state]')].map((row) => `${row.getAttribute('data-queue-state')}: ${row.innerText.replace(/\s+/g, ' ').trim()}`),
+  );
+}
+
+async function closeQueue(page) {
+  if ((await page.locator('section[aria-label="Your queue"]').count()) > 0) await page.getByRole('button', { name: '[ QUEUE ]', exact: true }).last().click();
+  await sleep(500);
+}
+
 async function autoplayDrive() {
   // A browser that lets a page start sound by itself (as an installed app, or a site the viewer plays often, does). The
   // other kind, which holds sound until a press, is the last part.
@@ -890,6 +907,9 @@ async function soundOpenParts(browser) {
     assert.deepEqual(now.plays, [], JSON.stringify(now));
     assert.equal(now.viewerKey, null, 'no viewer key on your own profile');
   });
+  const queueBefore = await queueRows(page);
+  await closeQueue(page);
+  console.log(`       the QUEUE window before: ${JSON.stringify(queueBefore)}`);
   const before = await playerStorage(page);
 
   // 2. A visit to a profile that allows it: the song starts, at the viewer's own volume, outside their queue.
@@ -901,6 +921,11 @@ async function soundOpenParts(browser) {
     assert.equal(now.muted, false);
   });
   await step('i: and the SONG key reads PAUSE', async () => assert.equal((await playerState(page)).key, 'pause'));
+  await step('i: the QUEUE window\'s rows are the same while it plays untouched', async () => {
+    const now = await queueRows(page);
+    await closeQueue(page);
+    assert.deepEqual(now, queueBefore, JSON.stringify({ before: queueBefore, now }));
+  });
 
   // 3. Untouched past where a 40 s song counts: no listen, no HISTORY line, nothing stored for the queue, a room or RADI-OH.
   await sleep(23000);
@@ -952,6 +977,11 @@ async function soundOpenParts(browser) {
   });
   await page.locator('[data-profile-song-key]').click();
   await step('i: PLAY carries on from there', async () => assert.equal(await playing(page, 'a.wav'), true));
+  await step('i: touched, it shows in the QUEUE window like any song pressed', async () => {
+    const now = await queueRows(page);
+    await closeQueue(page);
+    assert.ok(now.length > queueBefore.length && now.some((row) => /DRIVE SONG A/.test(row)), JSON.stringify({ before: queueBefore, now }));
+  });
   await goTo(page, OWNER);
   await step('i: a touched song plays on when the viewer leaves', async () => {
     await sleep(1500);
@@ -1029,6 +1059,23 @@ async function soundOpenParts(browser) {
   await row.scrollIntoViewIfNeeded();
   await step('i: PREFERENCES shows the viewer\'s switch ON', async () => assert.equal(await row.getAttribute('data-preferences-profile-autoplay'), 'on'));
   await page.screenshot({ path: join(PICS, 'preferences-row-1366.png') });
+  await page.keyboard.press('Escape');
+  await sleep(500);
+  await page.getByRole('button', { name: '[ OPTIONS ]', exact: true }).last().click();
+  const gear = page.locator('[data-player-options-autoplay]');
+  await step('i: the player\'s OPTIONS show the same switch, ON', async () => {
+    assert.equal(await gear.waitFor({ timeout: 10000 }).then(() => true, () => false), true, 'a key that is the visitor switch');
+    assert.equal(await gear.getAttribute('data-player-options-autoplay'), 'on');
+  });
+  await sleep(500);
+  await page.screenshot({ path: join(PICS, 'player-options-1366.png') });
+  await page.getByRole('button', { name: /PROFILE SONGS PLAY WHEN I VISIT|AUTOPLAY PROFILES/ }).first().click();
+  await step('i: pressed there, the visitor switch is stored off', async () => {
+    const off = await waitFor(page, () => window.localStorage.getItem('debaser.profile.autoplay.v1') === 'off', null, 5000);
+    assert.equal(off, true, `stored: ${(await playerState(page)).choice}`);
+  });
+  await page.getByRole('button', { name: /PROFILE SONGS PLAY WHEN I VISIT|AUTOPLAY PROFILES/ }).first().click();
+  await step('i: and pressed again, on', async () => assert.equal(await waitFor(page, () => window.localStorage.getItem('debaser.profile.autoplay.v1') === 'on', null, 5000), true));
   await context.close();
 
   // 10. A guest (signed out): their own browser keeps the switch, and an allowing profile plays.
@@ -1041,8 +1088,15 @@ async function soundOpenParts(browser) {
     const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
     auth.sessionUserId = null;
     window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+    // This browser had pressed the gear's old [ AUTOPLAY PROFILES: ON ] before the visitor switch existed.
+    window.localStorage.setItem('debaser.audio.player.v1', JSON.stringify({ volume: 0.8, loop: true, src: null, playByDefault: true, promptDismissed: true }));
+    window.localStorage.removeItem('debaser.profile.autoplay.v1');
   });
   await profile(guest.page, OTHER);
+  await step('i guest: an old AUTOPLAY PROFILES: ON is carried over as the visitor switch ON', async () => {
+    const kept = await waitFor(guest.page, () => window.localStorage.getItem('debaser.profile.autoplay.v1') === 'on', null, 10000);
+    assert.equal(kept, true, `stored: ${(await playerState(guest.page)).choice}`);
+  });
   await step('i guest: an allowing profile plays for a guest', async () => assert.equal(await playing(guest.page, 'a.wav', 20000), true, JSON.stringify(await playerState(guest.page))));
   await guest.page.locator('[data-profile-autoplay-key]').click();
   await step('i guest: the switch is kept in the guest\'s own browser, and stops the song', async () => {

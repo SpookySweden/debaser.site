@@ -26,6 +26,24 @@ export function autoplayChoiceValue(on: boolean): string {
   return on ? 'on' : 'off';
 }
 
+/** Where the player kept the gear's old [ AUTOPLAY PROFILES ] switch (`playByDefault`), before the viewer's switch existed. */
+export const OLD_PLAYER_SETTINGS_KEY = 'debaser.audio.player.v1';
+
+/**
+ * The gear's old switch carried over (coordinator-1206, 2026-12-06: the gear key became the viewer's switch): a browser that
+ * had pressed AUTOPLAY PROFILES: ON keeps ON, written down so no later default can flip it. Its OFF was also its default, so
+ * it can't be told from never pressed: that takes the viewer's default (on). `null`: nothing to carry.
+ */
+export function carriedChoice(stored: string | null, oldPlayerSettings: string | null): string | null {
+  if (stored !== null || oldPlayerSettings === null) return null;
+  try {
+    const old = JSON.parse(oldPlayerSettings) as { playByDefault?: unknown } | null;
+    return old !== null && typeof old === 'object' && old.playByDefault === true ? autoplayChoiceValue(true) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The browser's word on sound for this tab (`../watch/sound-gate.ts`): `unknown` until asked. */
 export type SoundWord = 'open' | 'waiting' | 'unknown';
 

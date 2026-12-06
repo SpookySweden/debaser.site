@@ -266,4 +266,22 @@ step('the viewer\'s switch: on for everyone (guests too) unless turned off; foll
   assert.equal(auto.AUTOPLAY_CHOICE_KEY, 'debaser.profile.autoplay.v1');
 });
 
+step('the gear\'s old AUTOPLAY PROFILES: an old ON is carried over as ON; an old OFF (its default) or a choice already made is left alone', () => {
+  const old = (playByDefault) => JSON.stringify({ volume: 0.8, loop: true, src: null, playByDefault, promptDismissed: false });
+  assert.equal(auto.OLD_PLAYER_SETTINGS_KEY, 'debaser.audio.player.v1');
+  assert.equal(auto.carriedChoice(null, old(true)), 'on');
+  assert.equal(auto.autoplayChoiceFrom(auto.carriedChoice(null, old(true))), true);
+  // Already chosen on the new switch: the new choice stands, whatever the old one said.
+  assert.equal(auto.carriedChoice('off', old(true)), null);
+  assert.equal(auto.carriedChoice('on', old(false)), null);
+  // An old OFF was also never pressed: nothing is written, the viewer's default (on) holds.
+  assert.equal(auto.carriedChoice(null, old(false)), null);
+  assert.equal(auto.autoplayChoiceFrom(null), true);
+  // Nothing kept, or something unreadable: nothing carried.
+  assert.equal(auto.carriedChoice(null, null), null);
+  assert.equal(auto.carriedChoice(null, '{not json'), null);
+  assert.equal(auto.carriedChoice(null, 'null'), null);
+  assert.equal(auto.carriedChoice(null, JSON.stringify({ playByDefault: 'true' })), null);
+});
+
 console.log(`check-profile-autoplay: ${passed} steps passed`);
