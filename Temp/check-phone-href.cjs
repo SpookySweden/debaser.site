@@ -9,12 +9,14 @@
  *   1. a post, a reply and a tag on the board go to the phone's post, the board (which finds the reply) and the board
  *      narrowed to the tag, whatever else the address says;
  *   2. the plain board, a tag pick and the phone's sorts go to /m/forum with their words; a window over the board
- *      (`?music=1`, `?search=1`...), GALLERY and a sort the phone does not offer stay on the desktop page;
+ *      the board's own words the phone does not offer (`?view=wall`, a sort it lacks) stay on the desktop page;
  *   3. other built places follow the proxy's rule (MEDIA's search, STREAM's ROOMS, the front door, ACCOUNT);
  *   3b. USERS and a profile (9a): /users and /profile/<id>, plain only;
  *   4. a letter (`?letter=<id>`, 8c) on any desktop page goes to /m/letters/<id>, REPORTS (`?reports=1`, 8d) to /m/reports,
  *      the DESK (`?desk`, 11a) to /m/desk, a room (`?watch=<id>`, 11a; not `new`, not with `join`) to /m/room/<id>,
- *      the ARCADE (`?arcade`, `?invite=<id>`, `?challenge=<id>&game=<id>`, 11b) to /m/arcade with the same words;
+ *      the ARCADE (`?arcade`, `?invite=<id>`, `?challenge=<id>&game=<id>`, 11b) to /m/arcade with the same words, MY MUSIC
+ *      (`?music`, not VANITY) and the QUEUES (`?queues`) to MY MUSIC's tabs, SEARCH (`?search`) to /m/search with its
+ *      words (R1201-18's last piece, window-words.ts, the same table the proxy asks);
  *   5. nothing that is not this site's own page is taken: another site, mailto:, /api, a file, an /m address, junk.
  */
 const assert = require('node:assert/strict');
@@ -47,7 +49,7 @@ check('a post, a reply and a tag on the board', () => {
   assert.equal(at('/forum#tag-user%3Alore'), '/m/forum?tags=user%3Alore');
   assert.equal(phoneThreadHref('t1', 'c 2'), '/m/thread/t1#comment-c%202');
 });
-check('the board itself: plain, its four tabs, tags and all six sorts go on (14b); windows, unknown tabs and sorts stay', () => {
+check('the board itself: plain, its four tabs, tags and all six sorts go on (14b); unknown tabs and sorts stay', () => {
   assert.equal(at('/forum'), '/m/forum');
   assert.equal(at('/forum?tags=lore,art&match=all'), '/m/forum?tags=lore,art&match=all');
   assert.equal(at('/forum?sort=top&t=month'), '/m/forum?sort=top&t=month');
@@ -55,7 +57,7 @@ check('the board itself: plain, its four tabs, tags and all six sorts go on (14b
   for (const on of ['/forum?view=gallery', '/forum?view=streams', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?sort=replies']) {
     assert.equal(at(on), `/m${on}`, on);
   }
-  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?view=wall', '/forum?sort=random', '/forum?layout=desktop']) {
+  for (const away of ['/forum?music=vanity', '/forum?view=wall', '/forum?sort=random', '/forum?layout=desktop']) {
     assert.equal(at(away), null, away);
   }
 });
@@ -77,11 +79,11 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/profile/someone'), '/m/profile/someone', 'a profile (9a)');
   assert.equal(at('/profile/someone#profile-comments'), '/m/profile/someone#profile-comments', 'its comments, # kept');
   assert.equal(at('/profile/a%20b'), '/m/profile/a%20b', 'the id as written');
-  assert.equal(at('/profile/someone?music=1'), null, 'a window over a profile stays the desktop page');
+  assert.equal(at('/profile/someone?x=1'), null, 'a word a profile does not read stays the desktop page');
   assert.equal(at('/profile/someone/x'), null, 'only one part');
   assert.equal(at('/comms'), '/m/comms', 'COMMS (8c)');
   assert.equal(at('/comms/x'), null, 'only the plain address');
-  assert.equal(at('/comms?music=1'), null, 'and no words');
+  assert.equal(at('/comms?x=1'), null, 'and no words');
   // LETTERS (8c): a letter's address on any desktop page is its phone screen; a broken id is left alone.
   assert.equal(at('/forum?letter=abc-1'), '/m/letters/abc-1', 'a letter over the board');
   assert.equal(at('/profile/someone?letter=abc-1'), '/m/letters/abc-1', 'a letter over a profile');
@@ -107,6 +109,21 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/forum?challenge=u1&game=nonsense'), '/m/arcade?challenge=u1&game=' + ARCADE_DEFAULT_GAME, 'a game the arcade lacks: its first');
   assert.equal(at('/forum?invite='), null, 'an empty invitation says nothing');
   assert.equal(at('/api/x?arcade=1'), null, 'an API address');
+  // MY MUSIC and the QUEUES (R1201-18): their windows are MY MUSIC's tabs on the phone; VANITY is not on the phone.
+  assert.equal(at('/forum?music=1'), '/m/music?tab=mine', 'MY MUSIC over the board');
+  assert.equal(at('/profile/someone?music=mine'), '/m/music?tab=mine', 'over a profile');
+  assert.equal(at('/comms?music=1'), '/m/music?tab=mine', 'over COMMS');
+  assert.equal(at('/forum?music=vanity'), null, 'VANITY');
+  assert.equal(at('/forum?queues=1'), '/m/music?tab=queue', 'the QUEUES');
+  assert.equal(at('/forum?queues=radio'), '/m/music?tab=radio', 'RADI-OH');
+  assert.equal(at('/forum?queues=playlists'), '/m/music?tab=lists', 'PLAYLISTS');
+  // SEARCH (R1201-18): `?search=1` opens it empty, other words are the search.
+  assert.equal(at('/forum?search=1'), '/m/search', 'SEARCH, empty');
+  assert.equal(at('/forum?search=moon'), '/m/search?q=moon', 'SEARCH with its words');
+  assert.equal(at('/media?q=cats&search=moon%20river'), '/m/search?q=moon%20river', "SEARCH's words, not MEDIA's");
+  assert.equal(at('/api/x?search=1'), null, 'an API address');
+  // Only the window's own values cross.
+  assert.equal(at('/forum?letter=abc-1&utm_source=x'), '/m/letters/abc-1', 'a junk word dropped');
 });
 check('only this site’s own pages are taken', () => {
   for (const away of ['https://example.com/forum#thread-x', 'http://debaser.site/forum#thread-x', 'mailto:a@b.c', '/api/web/brief', '/m/forum', '/m/thread/x', '/assets/x.png', 'javascript:void(0)', '#', '', '?x=1', '#comment-c1', 'http://[bad']) {

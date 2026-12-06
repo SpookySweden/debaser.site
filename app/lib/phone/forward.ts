@@ -1,5 +1,6 @@
 import type { LayoutChoice } from './layout-choice';
 import { PHONE_ROOT } from './paths';
+import { phoneWindowAddress } from './window-words';
 
 /**
  * Who the root `proxy.ts` sends to the phone layout, and where (SPEC-android-app.md, step 3; Luke, 2026-11-30: "Every
@@ -242,14 +243,21 @@ export type ForwardAsk = {
  * page one press away (PhoneAccount.tsx).
  */
 export function phoneForward({ pathname, search, choice, mobile, bot }: ForwardAsk): string | null {
+  // A saved choice wins: DESKTOP stays desktop on a phone, PHONE goes on even from a computer or with "Desktop site". A
+  // crawler, a link preview's fetcher included (WhatsApp's, Discord's, Slack's, Telegram's, Facebook's), keeps the desktop
+  // page with its title and picture.
+  if (choice === 'desktop') return null;
+  if (choice === 'auto' && (!mobile || bot)) return null;
+  if (new URLSearchParams(search).get(STAY_ON_DESKTOP.key) === STAY_ON_DESKTOP.value) return null;
+  // A window opened from the address (a shared invitation, a letter, a room...): its own phone screen, carrying only the
+  // window's own values (window-words.ts). Before the page's own rule, as the window, not the page under it, is the point.
+  const opened = phoneWindowAddress(pathname, search);
+  if (opened !== null) return opened;
   const found = forwardOf(pathname);
   if (found === null) return null;
   const { rule, target } = found;
   // A word the phone screen would drop keeps the desktop page, whoever asks (a shared link opens what it pointed at).
   if (!queryFitsPhone(rule, search)) return null;
-  // A saved choice wins: DESKTOP stays desktop on a phone, PHONE goes on even from a computer or with "Desktop site".
-  if (choice === 'desktop') return null;
-  if (choice === 'auto' && (!mobile || bot)) return null;
   return `${target}${search}`;
 }
 

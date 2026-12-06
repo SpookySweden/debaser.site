@@ -87,9 +87,24 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   PHONE VIEW always, AUTOMATIC when the browser reports a phone and is not a bot. Forwarded (307, never cached, `Vary:
   User-Agent, Cookie, Sec-CH-UA-Mobile`) only from an address whose phone screen is BUILT: today the bare front door
   `/` (to `/m`), `/account` (to `/m/account`) and `/media` (to `/m/media`, only for the words in MEDIA's table
-  below). `/forum` since step 8a only as the plain board (FORUM below); everything that opens over it (`?music=1`,
-  `?search=1`...) stays the desktop page, so a phone is never locked out of it. Each build step adds its address to `PHONE_FORWARDS` and
+  below). `/forum` since step 8a only as the plain board (FORUM below); a window that opens over it goes to that
+  window's own phone screen (next), and one the phone lacks stays the desktop page, so a phone is never locked out of it. Each build step adds its address to `PHONE_FORWARDS` and
   to proxy.ts's `matcher` (the parity check holds them equal).
+- **A window opened from an address** (R1201-18's last piece, `app/lib/phone/window-words.ts`): a phone opening a shared
+  link that names a desktop window, on any address the proxy sees, is sent to that window's own phone screen: a letter
+  (`?letter=<id>`) to `/m/letters/<id>`, `?reports` to `/m/reports`, `?desk` to `/m/desk`, the ARCADE (`?arcade`,
+  an invitation `?invite=<id>`, a challenge `?challenge=<id>&game=<id>`) to `/m/arcade` with the same words, a room
+  (`?watch=<id>`) to `/m/room/<id>`, MY MUSIC (`?music`) to `/m/music?tab=mine` (the screen the desktop window opens
+  on), the QUEUES (`?queues`) to MY MUSIC's QUEUE, RADIO or PLAYLISTS tab, SEARCH (`?search=1` empty, `?search=<words>`)
+  to `/m/search` (`?q=<words>`). Each is read by the desktop window's own reader, so the two can't drift; they are plain
+  word reads, so the proxy runs them as they are and nothing is copied. Only the window's own values cross: every other
+  word on the address is dropped (`/forum?letter=abc&utm_source=x` to `/m/letters/abc`). A room not on yet
+  (`?watch=new`), a private room's link (`&join=`) and VANITY (`?music=vanity`) are not on the phone: the page's own rule
+  decides. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
+  **A link preview's fetcher is never forwarded:** WhatsApp's, Discord's, Slack's, Telegram's and Facebook's fetch a
+  shared link first to draw its card; Next's `userAgent` reads them as bots (Slack's picture fetcher as no phone), so
+  they get the desktop page with its title and picture. `Temp/check-phone-parity.cjs` asks with each one's user agent
+  through the proxy's own `deviceOf`. An address the matcher does not list never reaches the proxy: there the desktop window opens as before.
 - **A computer on `/m` goes to the desktop page** (R1205-28 push 1; `desktopForward` in `destinations.ts`, `/m` and
   `/m/:path*` in the matcher): a link to a phone address opened on a computer lands on the desktop page that shows the
   same thing (`desktopAddressFor`: `/m/forum?view=gallery` to `/forum?view=gallery`, a post to `/forum#thread-<id>`,
@@ -306,8 +321,9 @@ router) and tests what it draws, including that every key carries its words for 
   in the same order. Each card: LIVE · MUSIC or STREAM · the host, the room's name, what is on, and JOIN. A private
   room shows its counts and no key, as on the desktop. Signed out it says so, with LOG IN; joining needs no account.
 - **The forward:** `/stream` and `/stream?tab=live` go to `/m/stream` on a phone. Every other tab (CANVASES, ABOUT) and
-  every window word (`join`, `watch`, `room`, `music`...) stays on the desktop page (`PHONE_QUERY`, `PHONE_VALUES` in
-  `forward.ts`; held by `Temp/check-phone-parity.cjs`).
+  a window the phone lacks (`?watch=new`, a private room's `&join=`, `room`, VANITY) stays on the desktop page
+  (`PHONE_QUERY`, `PHONE_VALUES` in `forward.ts`; held by `Temp/check-phone-parity.cjs`); a window it has goes to its
+  screen (WHO IS SENT TO /m, "A window opened from an address").
 - **A room** (`PhoneRoom.tsx`): JOIN opens `/m/room/<id>`, the room's own phone address. The desktop's own room is
   mounted there, not copied: `WatchRoom` (the picture, sync, presence, chat, the queue's crowns, moderation) and
   `RoomDoor` (a room that asks for a name or a password first), so a rule the WATCH lane changes changes here too. What
@@ -368,14 +384,16 @@ router) and tests what it draws, including that every key carries its words for 
   so a slot a card sets there (REPORT) would wait for nobody. The bridge reads it and answers the phone's way: REPORT
   opens a phone sheet holding the desktop's own form (step 8d, below).
 - **The forward:** `/forum` plain, `?view=feed`, `?tags=`/`?match=`, and `?sort=hot|new|top` with `?t=` go to `/m/forum`
-  on a phone; a shared `/forum#thread-x` keeps its `#` across the 307 and opens the post. Every window word (`music`,
-  `search`, `arcade`, `letter`, `reports`...), the other tabs and the other sorts stay on the desktop board.
+  on a phone; a shared `/forum#thread-x` keeps its `#` across the 307 and opens the post. A window word goes to that
+  window's phone screen (R1201-18, "A window opened from an address"); a window the phone lacks, unknown tabs and sorts
+  stay on the desktop board.
 
 ## SEARCH and NOTIFICATIONS (step 8b, `/m/search`, `/m/notifications`)
 - **SEARCH** (`PhoneSearch.tsx`): the desktop SEARCH window's own body (`SearchBody`), the same groups from the same
   stores, inside the phone links, so a post found opens on its phone screen and a place with no phone screen opens its
   desktop page. The words are in the address (`/m/search?q=`); new words in the box search again on the same screen.
-  Opened by the top line's ⌕ key and HOME's SEARCH tile. `/forum?search=1` still opens the desktop window (not forwarded).
+  Opened by the top line's ⌕ key and HOME's SEARCH tile, and by a phone opening `?search=1` or `?search=<words>` on a
+  forwarded address (R1201-18).
 - **NOTIFICATIONS** (`PhoneNotifications.tsx`): the desktop's `NotificationMenu` without its title bar
   (`chrome={false}`), inside the phone links: a reply or a tag opens its post, marked read. The top line's bell is now a
   link to it (`N NEW`, quiet when nothing is new; signed in only).
@@ -414,9 +432,8 @@ router) and tests what it draws, including that every key carries its words for 
   `/m/letters/<id>` (`phoneHref`); a letter opened by a desktop inside the phone mounts (HISTORY's OPEN THE LETTER on MY
   MUSIC, FOR YOU) goes there through the window bridge. A PLAY pressed in a card's pop-up files the board's address
   (`/forum?letter=<id>`) in HISTORY, which opens the letter on either layout.
-- **A person's letters** and the owner's NEW LETTER come with the profile (step 9a, below). The proxy
-  does not forward `?letter=` (a phone opening a shared letter link to a desktop page gets the desktop letter window
-  over that page) until the page under it has a phone screen. Carrying a letter onto a person (the desktop's drag) has
+- **A person's letters** and the owner's NEW LETTER come with the profile (step 9a, below). A phone
+  opening a shared letter link (`?letter=<id>` on a forwarded address) is sent to `/m/letters/<id>` (R1201-18). Carrying a letter onto a person (the desktop's drag) has
   no phone form: SEND TO does the same.
 
 ## REPORT and REPORTS (step 8d, the sheet and `/m/reports`)
@@ -430,8 +447,8 @@ router) and tests what it draws, including that every key carries its words for 
   DISMISS, full width. Anyone else sees REPORTS IS FOR MODERATORS. (the desktop draws nothing for them).
 - **The ways in**: the bell's report alert and any link naming `?reports=1` on a desktop page goes to `/m/reports`
   (`phoneHref`, pages only); REPORTS opened by a desktop part inside the phone mounts goes there through the window
-  bridge. Every key in both is a thumb's height (`phone.css`). The proxy does not forward `?reports=` (a phone that
-  opens such an address on a desktop page gets the desktop window), as for letters.
+  bridge. Every key in both is a thumb's height (`phone.css`). A phone opening such an address on a forwarded
+  page is sent to `/m/reports` too (R1201-18), as for letters.
 
 ## USERS and a profile (step 9a, `/m/users`, `/m/profile/<id>`)
 - **USERS** (`PhoneUsers.tsx`): the desktop's own directory, `UserDirectory` as it is (the full listing: every account
@@ -730,6 +747,11 @@ whenever the art registry should list them.
   guard never sees): the guard goes with it and a key goes straight through; nothing sideways at 390 with the question
   up. Red first: on main's code 13 of 21 (every ask failing); with a guard planted that is never cleared, step 11 fails
   (the key is held).
+- R1201-18's last piece (2026-12-06, `Temp/check-phone-parity.cjs` check 6 and `Temp/check-phone-href.cjs`): every window
+  word on eight forwarded addresses for a phone, a saved PHONE, a computer, DESKTOP, a crawler and `layout=desktop`; junk
+  words dropped; eight preview fetchers' user agents through `deviceOf` on shared invitations, letters, rooms and plain
+  pages, never forwarded (a phone's own browser is, the control). Red first: with a planted forward that runs before the
+  crawler gate, the preview check fails (WhatsApp sent on); with a letter that keeps the other words, the junk check fails.
 - HISTORY's PLAY, the coordinator's (B) (2026-12-02, `drive-phone-rooms.cjs --serve` step 8, 20 of 20): PLAY on a video
   in MY MUSIC's HISTORY on the phone lands on `/m/room/<id>` with that video on, and no desktop room window opens. Red
   first (`--red`): 19 of 20, step 8 alone failing. `Temp/check-play-unopened.cjs` (5 cases: the desktop's PLAY with no

@@ -1,7 +1,7 @@
 /*
  * The phone layout keeps up with the desktop (SPEC-android-app.md, "How a desktop lane's change reaches the phone").
  * Run from the project root:
- *   npx tsc app/lib/phone/destinations.ts app/lib/phone/pins.ts app/lib/phone/layout-choice.ts app/lib/phone/paths.ts app/lib/phone/forward.ts --outDir Temp/phone-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/phone/destinations.ts app/lib/phone/pins.ts app/lib/phone/layout-choice.ts app/lib/phone/paths.ts app/lib/phone/forward.ts app/lib/phone/window-words.ts app/lib/phone/device-server.ts --outDir Temp/phone-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-phone-parity.cjs
  *
  * What it holds:
@@ -22,7 +22,13 @@
  *      of the board and all that opens over it; since step 8a /forum goes on only as the plain board); /account goes on for every phone, with both of Google's return shapes;
  *      /media goes on only when every word of its query is one the phone's MEDIA honours (PHONE_QUERY); `layout=desktop`
  *      keeps one visit on the desktop; proxy.ts's matcher lists exactly the forwarded addresses and /m; and a computer on /m goes to
- *      the desktop page that shows the same thing (R1205-28 push 1, desktopForward).
+ *      the desktop page that shows the same thing (R1205-28 push 1, desktopForward);
+ *   6. a desktop window opened from an address (R1201-18's last piece: a letter, REPORTS, YOUR DESK, the ARCADE and its
+ *      invitations and challenges, a room, MY MUSIC, the QUEUES, SEARCH) goes to its own phone screen on a phone, from any
+ *      forwarded address, carrying the window's own values only (any other word is dropped); a room not on yet, a private
+ *      room's link and VANITY keep the desktop page; and a link preview's fetcher (WhatsApp's, Discord's, Slack's,
+ *      Telegram's, Facebook's), read through the proxy's own deviceOf, is never forwarded, so it gets the desktop page
+ *      with its title and picture (the coordinator, 2026-12-06).
  *
  * Every check runs, and every failing one is listed, before the check fails.
  */
@@ -222,14 +228,14 @@ check('/comms (step 8c) goes to /m/comms on a phone; a computer and DESKTOP keep
   assert.equal(ask('/comms', { mobile: false }), null);
   assert.equal(ask('/comms', { choice: 'desktop' }), null);
   assert.equal(ask('/comms', { search: '?layout=desktop' }), null);
-  assert.equal(ask('/comms', { search: '?music=1' }), null, 'COMMS reads no words: any word stays on the desktop page');
+  assert.equal(ask('/comms', { search: '?x=1' }), null, 'COMMS reads no words: any word but a window\'s stays on the desktop page');
 });
 check('/users and a profile (step 9a) go to /m/users and /m/profile/<id> on a phone, plain only; a computer, DESKTOP, a word and a deeper address stay', () => {
   assert.equal(ask('/users'), '/m/users');
   assert.equal(ask('/profile/drive-b'), '/m/profile/drive-b');
   assert.equal(ask('/profile/a%20b'), '/m/profile/a%20b', 'the id exactly as written');
   assert.equal(ask('/profile/$&'), '/m/profile/$&', 'an id that looks like a replacement pattern is carried as written');
-  for (const [pathname, extra] of [['/users', { mobile: false }], ['/users', { choice: 'desktop' }], ['/users', { search: '?arcade=1' }], ['/users', { search: '?layout=desktop' }], ['/profile/drive-b', { mobile: false }], ['/profile/drive-b', { choice: 'desktop' }], ['/profile/drive-b', { search: '?music=1' }], ['/profile/drive-b', { search: '?letter=l1' }], ['/profile/drive-b', { search: '?layout=desktop' }]]) {
+  for (const [pathname, extra] of [['/users', { mobile: false }], ['/users', { choice: 'desktop' }], ['/users', { search: '?x=1' }], ['/users', { search: '?layout=desktop' }], ['/profile/drive-b', { mobile: false }], ['/profile/drive-b', { choice: 'desktop' }], ['/profile/drive-b', { search: '?x=1' }], ['/profile/drive-b', { search: '?tab=posts' }], ['/profile/drive-b', { search: '?layout=desktop' }]]) {
     assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
   }
   for (const pathname of ['/profile', '/profile/', '/profile/a/b', '/profile/.', '/profile/..', '/profile/:userId', '/users/x', '/users/']) {
@@ -246,7 +252,7 @@ check('DOCS, a document, the lore shelf and a lore page (step 10b) go to /m on a
   assert.equal(ask('/lore'), '/m/lore');
   assert.equal(ask('/lore/the-moon'), '/m/lore/the-moon');
   assert.equal(ask('/lore/$&'), '/m/lore/$&', 'a slug that looks like a replacement pattern is carried as written');
-  for (const [pathname, extra] of [['/docs', { search: '?music=1' }], ['/docs', { search: '?folder=x&arcade=1' }], ['/docs/doc-1', { search: '?music=1' }], ['/lore', { search: '?music=1' }], ['/lore/the-moon', { search: '?letter=l1' }], ['/lore/the-moon', { mobile: false }], ['/docs', { choice: 'desktop' }], ['/lore/the-moon', { search: '?layout=desktop' }]]) {
+  for (const [pathname, extra] of [['/docs', { search: '?x=1' }], ['/docs', { search: '?folder=x&x=1' }], ['/docs/doc-1', { search: '?x=1' }], ['/lore', { search: '?x=1' }], ['/lore/the-moon', { search: '?x=1' }], ['/lore/the-moon', { mobile: false }], ['/docs', { choice: 'desktop' }], ['/lore/the-moon', { search: '?layout=desktop' }]]) {
     assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
   }
   for (const pathname of ['/docs/', '/docs/a/b', '/docs/.', '/docs/..', '/docs/:id', '/lore/', '/lore/a/b', '/lore/..', '/lore/:slug']) {
@@ -265,7 +271,7 @@ check('READ, a book, COMIC, a chapter and a chapter at a page (step 10d) go to /
   assert.equal(ask('/comic', { search: '?panel=p1' }), '/m/comic?panel=p1');
   assert.equal(ask('/comic/3'), '/m/comic/3');
   assert.equal(ask('/comic/3/12', { search: '?panel=p1' }), '/m/comic/3/12?panel=p1', 'both parts carried, in their places');
-  for (const [pathname, extra] of [['/read', { search: '?music=1' }], ['/read/books:OL1W', { search: '?file=ab12' }], ['/read/books:OL1W', { mobile: false }], ['/comic', { search: '?arcade=1' }], ['/comic/3', { search: '?music=1' }], ['/comic/3/12', { mobile: false }], ['/comic/3/12', { search: '?layout=desktop' }], ['/read', { choice: 'desktop' }]]) {
+  for (const [pathname, extra] of [['/read', { search: '?x=1' }], ['/read/books:OL1W', { search: '?file=ab12' }], ['/read/books:OL1W', { mobile: false }], ['/comic', { search: '?x=1' }], ['/comic/3', { search: '?x=1' }], ['/comic/3/12', { mobile: false }], ['/comic/3/12', { search: '?layout=desktop' }], ['/read', { choice: 'desktop' }]]) {
     assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
   }
   for (const pathname of ['/comic/studio', '/comic/studio/x', '/comic/x', '/comic/3/x', '/comic/12345', '/comic/3/12/1', '/comic/', '/comic/3/', '/comic/:chapter', '/comic/3/:page', '/read/', '/read/a/b', '/read/..', '/read/:ref']) {
@@ -275,10 +281,10 @@ check('READ, a book, COMIC, a chapter and a chapter at a page (step 10d) go to /
   assert.deepEqual([...PHONE_QUERY['/read/:ref']], ['at', 'h']);
   for (const rule of ['/comic', '/comic/:chapter', '/comic/:chapter/:page']) assert.deepEqual([...PHONE_QUERY[rule]], ['panel'], rule);
 });
-check('LEAGUEBOT (step 11c) goes to /m on a phone with the player looked at (id, server); a window word, a computer and deeper addresses stay', () => {
+check('LEAGUEBOT (step 11c) goes to /m on a phone with the player looked at (id, server); another word, a computer and deeper addresses stay', () => {
   assert.equal(ask('/leaguebot'), '/m/leaguebot');
   assert.equal(ask('/leaguebot', { search: '?id=MOCK%20PLAYER%23EUW&server=EUW' }), '/m/leaguebot?id=MOCK%20PLAYER%23EUW&server=EUW', 'the player carried as written');
-  for (const [pathname, extra] of [['/leaguebot', { search: '?music=1' }], ['/leaguebot', { search: '?id=A%23B&arcade=1' }], ['/leaguebot', { mobile: false }]]) {
+  for (const [pathname, extra] of [['/leaguebot', { search: '?x=1' }], ['/leaguebot', { search: '?id=A%23B&x=1' }], ['/leaguebot', { mobile: false }]]) {
     assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
   }
   for (const pathname of ['/leaguebot/', '/leaguebot/x']) assert.equal(ask(pathname, { choice: 'phone' }), null, pathname);
@@ -289,7 +295,7 @@ check("a book's page (step 10d2) goes to /m/media/book/<ref> on a phone with ?at
   assert.equal(ask('/media/book/edition:OL7247530M', { search: '?show=readable' }), '/m/media/book/edition:OL7247530M?show=readable');
   assert.equal(ask('/media/book/books:OL1W', { search: '?at=p12' }), '/m/media/book/books:OL1W?at=p12');
   assert.equal(ask('/media/book/audiobooks%3A271'), '/m/media/book/audiobooks%3A271', 'an encoded ref carried encoded');
-  for (const [pathname, extra] of [['/media/book/books:OL1W', { search: '?music=1' }], ['/media/book/books:OL1W', { search: '?q=moon' }], ['/media/book/books:OL1W', { mobile: false }], ['/media/book/books:OL1W', { search: '?layout=desktop' }], ['/media/book/books:OL1W', { choice: 'desktop' }]]) {
+  for (const [pathname, extra] of [['/media/book/books:OL1W', { search: '?x=1' }], ['/media/book/books:OL1W', { search: '?q=moon' }], ['/media/book/books:OL1W', { mobile: false }], ['/media/book/books:OL1W', { search: '?layout=desktop' }], ['/media/book/books:OL1W', { choice: 'desktop' }]]) {
     assert.equal(ask(pathname, extra), null, `${pathname} ${JSON.stringify(extra)}`);
   }
   for (const pathname of ['/media/book', '/media/book/', '/media/book/a/b', '/media/book/..', '/media/book/:ref', '/media/x', '/media/x/y']) {
@@ -339,23 +345,23 @@ check('/media goes on only when the phone screen honours every word of its addre
   assert.equal(ask('/media', { search: '?home=youtube' }), '/m/media?home=youtube');
   assert.equal(ask('/media', { search: '?home=YouTube' }), '/m/media?home=YouTube');
   // Words that open something the phone does not draw yet: the desktop page, whoever asks.
-  for (const search of ['?watch=abc', '?q=x&watch=abc', '?art=1', '?home=other', '?home=', '?list=recommended', '?list=discover', '?music=1', '?room=r1', '?join=r1', '?queues=1', '?desk=1', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?history=1', '?letter=1', '?search=1', '?media=m1', '?new=1', '?prelive=1', '?reports=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop']) {
+  for (const search of ['?watch=new&media=m1', '?q=x&watch=abc&join=s1', '?art=1', '?home=other', '?home=', '?list=recommended', '?list=discover', '?music=vanity', '?room=r1', '?join=r1', '?history=1', '?media=m1', '?new=1', '?prelive=1', '?in=kino', '?q=x&in=KINO', '?layout=desktop', '?q=x&layout=desktop', '?letter=l1&layout=desktop']) {
     assert.equal(ask('/media', { search }), null, search);
     assert.equal(ask('/media', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
   assert.deepEqual([...PHONE_QUERY['/media']].sort(), ['dir', 'from', 'home', 'in', 'lang', 'live', 'q', 'sort', 'type', 'vibe']);
 });
-check('/stream goes on only plain or on its ROOMS tab (step 6); every other tab and every window word stays on the desktop', () => {
+check('/stream goes on only plain or on its ROOMS tab (step 6); every other tab and a window the phone lacks stays on the desktop', () => {
   assert.equal(ask('/stream'), '/m/stream');
   assert.equal(ask('/stream', { search: '?tab=live' }), '/m/stream?tab=live');
-  for (const search of ['?tab=canvases', '?tab=about', '?tab=', '?join=r1', '?watch=abc', '?room=r1', '?tab=live&join=r1', '?music=1', '?layout=desktop']) {
+  for (const search of ['?tab=canvases', '?tab=about', '?tab=', '?join=r1', '?watch=abc&join=s1', '?room=r1', '?tab=live&join=r1', '?music=vanity', '?layout=desktop']) {
     assert.equal(ask('/stream', { search }), null, search);
     assert.equal(ask('/stream', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
   assert.equal(ask('/stream', { choice: 'desktop' }), null, 'a saved desktop choice keeps the desktop STREAM page');
   assert.deepEqual([...PHONE_QUERY['/stream']], ['tab']);
 });
-check('/forum goes on as the board (its four tabs, tags, all six sorts; steps 8a and 14b); every window over it, an unknown tab or sort and ?layout=desktop stay on the desktop', () => {
+check('/forum goes on as the board (its four tabs, tags, all six sorts; steps 8a and 14b); a window the phone lacks, an unknown tab or sort and ?layout=desktop stay on the desktop', () => {
   assert.equal(ask('/forum'), '/m/forum', 'a shared /forum#thread-x too: the # never reaches the server and the browser keeps it on the 307');
   assert.equal(ask('/forum', { search: '?tags=lore,art&match=all' }), '/m/forum?tags=lore,art&match=all');
   assert.equal(ask('/forum', { search: '?sort=top&t=month' }), '/m/forum?sort=top&t=month');
@@ -364,13 +370,88 @@ check('/forum goes on as the board (its four tabs, tags, all six sorts; steps 8a
   for (const search of ['?view=gallery', '?view=streams', '?view=activity', '?sort=replies', '?sort=title', '?sort=tags', '?view=gallery&tags=lore&sort=replies', '?view=activity&sort=top&t=week']) {
     assert.equal(ask('/forum', { search }), `/m/forum${search}`, search);
   }
-  for (const search of ['?music=1', '?search=1', '?search=moon', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?queues=1', '?desk=1', '?letter=l1', '?reports=1', '?history=1', '?watch=abc', '?view=wall', '?view=', '?sort=random', '?view=gallery&music=1', '?tags=lore&music=1', '?layout=desktop']) {
+  for (const search of ['?music=vanity', '?history=1', '?watch=new&media=m1', '?watch=abc&join=s1', '?view=wall', '?view=', '?sort=random', '?view=gallery&x=1', '?tags=lore&x=1', '?layout=desktop', '?invite=i&layout=desktop']) {
     assert.equal(ask('/forum', { search }), null, search);
     assert.equal(ask('/forum', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }
   assert.equal(ask('/forum', { choice: 'desktop' }), null, 'a saved desktop choice keeps the desktop board');
   assert.equal(ask('/forum', { mobile: false }), null, 'a computer keeps the desktop board');
   assert.deepEqual([...PHONE_QUERY['/forum']].sort(), ['match', 'sort', 't', 'tags', 'view']);
+});
+// 6. A window opened from an address goes to its own phone screen (R1201-18's last piece; the coordinator, 2026-12-06).
+check('a window opened from an address goes to its own phone screen, from any forwarded address (letter, REPORTS, YOUR DESK, the ARCADE, a room, MY MUSIC, the QUEUES, SEARCH)', () => {
+  const windows = [
+    ['?letter=l1', '/m/letters/l1'],
+    ['?letter=abc-123', '/m/letters/abc-123'],
+    ['?reports=1', '/m/reports'],
+    ['?desk=1', '/m/desk'],
+    ['?arcade=1', '/m/arcade'],
+    ['?invite=i1', '/m/arcade?invite=i1'],
+    ['?challenge=u1&game=paddle-duel', '/m/arcade?challenge=u1&game=paddle-duel'],
+    ['?challenge=u1', '/m/arcade?challenge=u1&game=tic-tac-toe'],
+    ['?watch=r1', '/m/room/r1'],
+    ['?watch=a%20b', '/m/room/a%20b'],
+    ['?music=1', '/m/music?tab=mine'],
+    ['?music=mine', '/m/music?tab=mine'],
+    ['?queues=1', '/m/music?tab=queue'],
+    ['?queues=radio', '/m/music?tab=radio'],
+    ['?queues=playlists', '/m/music?tab=lists'],
+    ['?search=1', '/m/search'],
+    ['?search=moon%20river', '/m/search?q=moon%20river'],
+    ['?search=%20', '/m/search'],
+  ];
+  for (const pathname of ['/', '/forum', '/media', '/stream', '/comms', '/profile/drive-b', '/lore/the-moon', '/leaguebot']) {
+    for (const [search, phone] of windows) {
+      assert.equal(ask(pathname, { search }), phone, `${pathname}${search}`);
+      assert.equal(ask(pathname, { search, choice: 'phone', mobile: false }), phone, `${pathname}${search} (saved phone choice, a computer)`);
+      assert.equal(ask(pathname, { search, mobile: false }), null, `${pathname}${search}: a computer keeps the window over the page`);
+      assert.equal(ask(pathname, { search, choice: 'desktop' }), null, `${pathname}${search}: a saved desktop choice`);
+      assert.equal(ask(pathname, { search, bot: true }), null, `${pathname}${search}: a crawler`);
+      assert.equal(ask(pathname, { search: `${search}&layout=desktop` }), null, `${pathname}${search}: one visit on the desktop`);
+    }
+  }
+  // A room not on yet, a private room's link and VANITY are not on the phone: the page's own rule decides (/forum keeps
+  // the desktop board, as before).
+  for (const search of ['?watch=new&media=m1', '?watch=r1&join=s1', '?music=vanity']) assert.equal(ask('/forum', { search }), null, search);
+  // Already on the phone, or not a page: left alone.
+  assert.equal(ask('/m/forum', { search: '?letter=l1', choice: 'phone' }), null, '/m/forum?letter=l1');
+  assert.equal(ask('/api/x', { search: '?letter=l1', choice: 'phone' }), null, '/api/x?letter=l1');
+});
+check('a forwarded window keeps only its own values: every other word is dropped', () => {
+  assert.equal(ask('/forum', { search: '?letter=abc&utm_source=whatsapp' }), '/m/letters/abc', 'a junk word after a letter');
+  assert.equal(ask('/forum', { search: '?utm_source=x&invite=i1&fbclid=y' }), '/m/arcade?invite=i1', 'junk around an invitation');
+  assert.equal(ask('/profile/drive-b', { search: '?challenge=u1&game=paddle-duel&ref=z' }), '/m/arcade?challenge=u1&game=paddle-duel', 'a challenge keeps its two words');
+  assert.equal(ask('/forum', { search: '?watch=r1&tab=x&view=gallery' }), '/m/room/r1', "the board's own words go too: the room screen reads none");
+  assert.equal(ask('/media', { search: '?q=cats&search=moon' }), '/m/search?q=moon', "SEARCH's words, not MEDIA's");
+  assert.equal(ask('/forum', { search: '?queues=radio&music=vanity' }), '/m/music?tab=radio', 'VANITY is not on the phone; the QUEUES are');
+});
+check("a link preview's fetcher (WhatsApp, Discord, Slack, Telegram, Facebook) is never forwarded: it gets the desktop page with its title and picture", () => {
+  const { deviceOf } = require(path.join(OUT, 'phone', 'device-server.js'));
+  needs('deviceOf', deviceOf);
+  const request = (userAgent, hint) => ({ headers: new Headers(hint === undefined ? { 'user-agent': userAgent } : { 'user-agent': userAgent, 'sec-ch-ua-mobile': hint }) });
+  const asks = (userAgent, pathname, search, hint) => phoneForward({ pathname, search, choice: 'auto', ...deviceOf(request(userAgent, hint)) });
+  // The proof the path is real: a phone's own browser, read the same way, is forwarded.
+  const PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+  assert.equal(asks(PHONE, '/forum', '?invite=i1'), '/m/arcade?invite=i1', "a phone's browser opening a shared invitation");
+  assert.equal(asks(PHONE, '/', ''), '/m');
+  const fetchers = [
+    'WhatsApp/2.23.20.0 A',
+    'WhatsApp/2.23.20.0 i',
+    'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
+    'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
+    'Slack-ImgProxy (+https://api.slack.com/robots)',
+    'TelegramBot (like TwitterBot)',
+    'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    'facebookcatalog/1.0',
+  ];
+  const shared = [['/forum', '?invite=i1'], ['/forum', '?letter=l1'], ['/forum', '?watch=r1'], ['/profile/drive-b', '?challenge=u1&game=paddle-duel'], ['/forum', ''], ['/', ''], ['/profile/drive-b', ''], ['/lore/the-moon', '']];
+  for (const userAgent of fetchers) {
+    for (const [pathname, search] of shared) {
+      assert.equal(asks(userAgent, pathname, search), null, `${userAgent.split(' ')[0]} on ${pathname}${search}`);
+      // A fetcher that sent the phone hint too (none does today): still a crawler first.
+      if (deviceOf(request(userAgent)).bot) assert.equal(asks(userAgent, pathname, search, '?1'), null, `${userAgent.split(' ')[0]} on ${pathname}${search} with ?1`);
+    }
+  }
 });
 check("proxy.ts's matcher lists exactly the forwarded addresses, and the phone's own (/m, for a computer: R1205-28)", () => {
   const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');
