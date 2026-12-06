@@ -1,9 +1,10 @@
 /*
  * ANIMATE on the server, push 5 (SPEC-pixel-mode.md "The server plan"), the mock door: a save sends only what the server hasn't got, a
  * version opens back byte for byte through the project-file reader, versions past the newest 10 unkept fall out with only their own files,
- * the door keeps the migration's rules (own folder, own project, 64 MB, the folder's types, NEARLY FULL), and the autosave rule.
+ * the door keeps the migration's rules (own folder, own project, 64 MB, the folder's types, NEARLY FULL), the autosave rule, and MY
+ * PALETTES following you (stage C: the merge on signing in, then only what changed).
  * No database: the mock door in memory. The Supabase door is proved live after Luke's OK to the migration.
- *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/animate/palette-sync.ts app/lib/animate/palette-library.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const C = require('./animate-server-out/animate/server-copy.js');
@@ -11,6 +12,7 @@ const M = require('./animate-server-out/animate/mock-server-repository.js');
 const S = require('./animate-server-out/animate/server-sync.js');
 const P = require('./animate-server-out/animate/project.js');
 const Z = require('./animate-server-out/animate/zip.js');
+const PS = require('./animate-server-out/animate/palette-sync.js');
 
 const OWNER = 'mock-user-a';
 const png = (seed, size = 64) => {
@@ -172,6 +174,75 @@ function readersFor(planes, assets) {
   assert.equal(C.readManifest({ format: 1, localId: 'x', head: 'nope' }), null, 'a broken manifest is refused');
   assert.equal(C.readManifest({ ...one.manifest, planes: { k: '../../etc' } }), null, 'a manifest pointing outside fingerprints is refused');
   console.log('  ok    a manifest that is not one is refused');
+
+  /* --- MY PALETTES follow you (stage C) ---------------------------------------------------------------------------------------- */
+  const prepo = M.createMockServerRepository(OWNER, M.memoryShelf());
+  const facts = (name, colours, position = 0) => ({ name, colours, source: null, position, starred: false });
+  const p1 = await prepo.addPalette(facts('SUNSET', ['#ff0000', '#00ff00'], 1));
+  const p0 = await prepo.addPalette(facts('SEA', ['#0000ff'], 0));
+  assert.ok(p1.ok && p0.ok, 'palettes go up');
+  assert.deepEqual((await prepo.listPalettes()).value.map((p) => p.name), ['SEA', 'SUNSET'], 'they come back in their order');
+  assert.equal((await prepo.addPalette(facts('COMMAS', ['#aaaaaa,#bbbbbb']))).ok, false, 'two colours hidden in one are refused');
+  assert.equal((await prepo.addPalette(facts('LOUD', ['#FF0000']))).ok, false, 'capital letters are refused (the table keeps small ones)');
+  assert.equal((await prepo.addPalette(facts('HUGE', Array.from({ length: 257 }, () => '#000000')))).ok, false, 'over 256 colours is refused');
+  assert.equal((await prepo.addPalette(facts('', ['#000000']))).ok, false, 'a palette needs a name');
+  assert.equal((await prepo.changePalette(p1.value.id, { name: 'DUSK' })).value.name, 'DUSK', 'a rename goes up');
+  await prepo.deletePalette(p0.value.id);
+  assert.deepEqual((await prepo.listPalettes()).value.map((p) => p.name), ['DUSK'], 'a delete goes up');
+  console.log('  ok    the mock door keeps palettes with the table\'s rules: 1 to 256 colours, each #rrggbb in small letters, a name');
+
+  const swatch = (colour) => ({ name: colour.slice(1).toUpperCase(), colour });
+  const server = [
+    { id: 'srv-1', name: 'RENAMED ELSEWHERE', colours: ['#111111'], source: null, position: 0, starred: true, updatedAt: '' },
+    { id: 'srv-3', name: 'MADE ELSEWHERE', colours: ['#333333', '#444444'], source: null, position: 2, starred: false, updatedAt: '' },
+  ];
+  const local = [
+    { id: 'l1', name: 'OLD NAME', swatches: [swatch('#111111')], starred: false, serverId: 'srv-1', serverOwner: OWNER },
+    { id: 'l2', name: 'DELETED ELSEWHERE', swatches: [swatch('#222222')], starred: false, serverId: 'srv-2', serverOwner: OWNER },
+    { id: 'l3', name: 'ONLY HERE', swatches: [swatch('#555555')], starred: false },
+    { id: 'l4', name: 'ANOTHER ACCOUNT', swatches: [swatch('#666666')], starred: false, serverId: 'srv-9', serverOwner: 'mock-user-b' },
+  ];
+  const merged = PS.mergePalettes(local, server, OWNER);
+  assert.deepEqual(merged.palettes.map((p) => p.name), ['RENAMED ELSEWHERE', 'ONLY HERE', 'ANOTHER ACCOUNT', 'MADE ELSEWHERE'], 'merged: the server wins, a delete elsewhere goes, new ones come down after');
+  assert.equal(merged.palettes[0].id, 'l1', 'a palette keeps its browser id when the server copy wins');
+  assert.equal(merged.palettes[0].starred, true, 'and its star from the server');
+  assert.deepEqual(merged.upload, ['l3'], 'only the palette made here goes up; another account\'s never does');
+  assert.equal(merged.palettes[2].serverOwner, 'mock-user-b', 'another account\'s palette is left as it was');
+  console.log('  ok    signing in merges MY PALETTES: the server wins, deletes elsewhere follow, new ones come down, one made here goes up');
+
+  const sent = new Map([['srv-1', JSON.stringify(PS.paletteFacts(merged.palettes[0], 0))], ['srv-3', 'old']]);
+  const steps = PS.planPaletteSteps(merged.palettes, sent, OWNER, new Set());
+  assert.deepEqual(steps.map((s) => `${s.kind}:${s.id ?? s.serverId}`), ['add:l3', 'change:srv-3'], 'an unsent palette is added, a changed one changed, an unchanged one left');
+  assert.deepEqual(PS.planPaletteSteps(merged.palettes, sent, OWNER, new Set(['l3'])).map((s) => s.kind), ['change'], 'one already on its way up is not added twice');
+  const withoutSea = merged.palettes.filter((p) => p.serverId !== 'srv-3');
+  assert.deepEqual(PS.planPaletteSteps(withoutSea, sent, OWNER, new Set(['l3'])).map((s) => `${s.kind}:${s.serverId}`), ['delete:srv-3'], 'a palette deleted here is deleted there');
+  console.log('  ok    after a change only what changed goes up: add, change or delete, never twice');
+
+  // Two browsers, one account: what one keeps, the other gets; a rename in the second reaches the server.
+  const shared = M.createMockServerRepository(OWNER, M.memoryShelf());
+  const L = require('./animate-server-out/animate/palette-library.js');
+  const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  L.useLibrary.setState({ palettes: [], last: null, loaded: true });
+  L.keepPalette('FIRST BROWSER', [swatch('#123456'), swatch('#abcdef')]);
+  await PS.paletteKeeper.start(shared);
+  await rest(50);
+  await PS.paletteKeeper.settled();
+  assert.deepEqual((await shared.listPalettes()).value.map((p) => `${p.name} ${p.colours.join(' ')}`), ['FIRST BROWSER #123456 #abcdef'], 'kept in the first browser, it is on the server');
+  assert.ok(L.useLibrary.getState().palettes[0].serverId, 'and the browser knows its server row');
+  PS.paletteKeeper.stop();
+  L.useLibrary.setState({ palettes: [], last: null, loaded: true });
+  await PS.paletteKeeper.start(shared);
+  assert.deepEqual(L.useLibrary.getState().palettes.map((p) => p.name), ['FIRST BROWSER'], 'the second browser gets it on signing in');
+  L.renamePalette(L.useLibrary.getState().palettes[0].id, 'RENAMED IN THE SECOND');
+  await rest(900);
+  await PS.paletteKeeper.settled();
+  assert.deepEqual((await shared.listPalettes()).value.map((p) => p.name), ['RENAMED IN THE SECOND'], 'a rename in the second browser reaches the server');
+  L.deletePalette(L.useLibrary.getState().palettes[0].id);
+  await rest(900);
+  await PS.paletteKeeper.settled();
+  assert.equal((await shared.listPalettes()).value.length, 0, 'and so does a delete');
+  PS.paletteKeeper.stop();
+  console.log('  ok    two browsers, one account: a palette kept in one comes to the other, and its rename and delete go back up');
 })().catch((error) => {
   console.error(error);
   process.exit(1);
