@@ -6,6 +6,7 @@ import { togglePagePanel } from '../ui/side-panel-page';
 import { MAX_BRUSH_SIZE } from './brushes';
 import { getEngine } from './engine';
 import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from './pixel';
+import { switchRule } from './pixel-export';
 import { keys } from './pointer';
 import { UI_SCALES, updateSettings, useStudio, type Panel, type ToolId } from './store';
 
@@ -64,6 +65,14 @@ export function stepUiScale(direction: -1 | 1): void {
   const at = UI_SCALES.indexOf(uiScale);
   const next = UI_SCALES[Math.max(0, Math.min(UI_SCALES.length - 1, (at < 0 ? 0 : at) + direction))];
   updateSettings({ uiScale: next });
+}
+
+/** The PIXEL MODE switch (push 4): off at once; on at once up to 512 a side, otherwise the panel that asks about a pixel copy. */
+function pixelModeSwitch(): void {
+  const engine = getEngine();
+  if (engine.isPixel) engine.setPixelMode(false);
+  else if (switchRule(engine.project.width, engine.project.height) === 'switch') engine.setPixelMode(true);
+  else useStudio.setState({ panel: 'pixelmode' });
 }
 
 function togglePanel(panel: Panel): void {
@@ -154,6 +163,7 @@ function drawingActions(): Action[] {
     tool('pick', 'COLOUR PICKER', 'k', 'pick'),
     { id: 'tools.popup', label: 'THE TOOLS, BY THE PEN', group: 'TOOLS', key: 'x', run: toggleTools },
     { id: 'palette.panel', label: 'PALETTE AND OTHER COLOURS', group: 'TOOLS', key: '', run: () => togglePanel('palette') },
+    { id: 'pixel.mode', label: 'PIXEL MODE ON / OFF', group: 'TOOLS', key: '', run: pixelModeSwitch },
     { id: 'edit.undo', label: 'UNDO', group: 'EDIT', key: 'ctrl+z', run: () => getEngine().undo() },
     { id: 'edit.redo', label: 'REDO', group: 'EDIT', key: 'ctrl+y', run: () => getEngine().redo() },
     { id: 'edit.redo2', label: 'REDO (2ND KEY)', group: 'EDIT', key: 'ctrl+shift+z', run: () => getEngine().redo() },

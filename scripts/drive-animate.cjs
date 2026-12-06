@@ -2260,6 +2260,312 @@ phases.pixel3 = async (page, shot) => {
   await page.keyboard.press('Escape');
 };
 
+
+/** A downloaded picture (PNG, or a GIF's first frame) read back to RGBA bytes by the browser, with no colour handling. */
+const decodePicture = (page, bytes) =>
+  page.evaluate(async (b64) => {
+    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bin]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const x = c.getContext('2d');
+    x.drawImage(bmp, 0, 0);
+    return { w: bmp.width, h: bmp.height, data: Array.from(x.getImageData(0, 0, bmp.width, bmp.height).data) };
+  }, Buffer.from(bytes).toString('base64'));
+
+/** The files in an ANIMATE zip (stored, sizes in each local header). */
+function unzipStored(buf) {
+  const out = {};
+  let at = 0;
+  while (at + 30 <= buf.length && buf.readUInt32LE(at) === 0x04034b50) {
+    const size = buf.readUInt32LE(at + 18);
+    const nameLength = buf.readUInt16LE(at + 26);
+    const extra = buf.readUInt16LE(at + 28);
+    const name = buf.subarray(at + 30, at + 30 + nameLength).toString('utf8');
+    const start = at + 30 + nameLength + extra;
+    out[name] = buf.subarray(start, start + size);
+    at = start + size;
+  }
+  return out;
+}
+
+// PIXEL MODE, push 4 (SPEC-pixel-mode.md): EXPORT in whole steps with hard edges, a GIF in the drawing's exact colours, the SPRITE SHEET
+// and its JSON, EXPORT FOR SLOT under the slot's own name and size, and the PIXEL MODE switch on drawing projects (small: at once; big: the
+// copy or KEEP THIS SIZE), undo leaving the switch alone.
+phases.pixel4 = async (page, shot) => {
+  console.log('Phase pixel4: PIXEL MODE export and the switch');
+  await freshProject(page);
+  // Exports save as downloads here, as in phase 1, not through the save dialog.
+  await page.evaluate(() => {
+    window.showSaveFilePicker = undefined;
+  });
+  const fresh = async (name, side, slot = null) => {
+    await page.evaluate(([n, s, sl]) => window.__animate.newPixelProject(n, s, s, sl), [name, side, slot]);
+    await page.waitForFunction(([n, s]) => window.__animate.isPixel && window.__animate.project.name === n && window.__animate.project.width === s, [name, side], { timeout: 10000 });
+    await page.waitForTimeout(300);
+  };
+
+  // 40 colours in 20 pairs of close shades (2 apart), one pixel each, on a 16 x 16 sheet with clear pixels around them.
+  await fresh('EXPORT', 16);
+  const shades = Array.from({ length: 40 }, (_, i) => {
+    const k = i % 20;
+    const d = i < 20 ? 0 : 2;
+    return `#${[(k * 37 + d) % 256, (k * 91 + 13 + d) % 256, (k * 53 + 101 + d) % 256].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  });
+  await page.evaluate((list) => window.__animate.edit('PALETTE', (p) => ({ ...p, palette: list.map((colour, i) => ({ name: `P${String(i).padStart(2, '0')}`, colour })) })), shades);
+  for (let i = 0; i < 40; i += 1) {
+    await pickColour(page, `P${String(i).padStart(2, '0')}`);
+    await page.keyboard.press('Escape');
+    await penStroke(page, [[(i % 10) * 1.5 + 0.5, Math.floor(i / 10) * 3 + 1.5, 0.5]]);
+  }
+  await page.waitForTimeout(200);
+  const source = await planeBytes(page);
+  const sourceCount = alphaCount(source);
+  check('40 close shades laid, one pixel each, hard', sourceCount.solid === 40 && sourceCount.colours.size === 40 && sourceCount.between === 0, `${sourceCount.solid} solid, ${sourceCount.colours.size} colours`);
+
+  await menuItem(page, 'export.panel');
+  const panel = page.getByRole('dialog', { name: 'EXPORT' });
+  await panel.waitFor();
+  const sizeKeys = await panel.getByRole('group', { name: 'Size' }).getByRole('button').allTextContents();
+  check('a pixel project exports at 1X 2X 4X 8X 16X only', sizeKeys.map((t) => t.replace(/[[\]\s]/g, '')).join(' ') === '1X 2X 4X 8X 16X', sizeKeys.join(' '));
+  check('a pixel export is see-through unless asked', await panel.getByRole('checkbox', { name: /SEE-THROUGH/ }).isChecked());
+  await panel.getByRole('button', { name: '[ 4X ]' }).click();
+  check('4X shows 64 x 64', (await page.locator('[data-animate-export-size]').textContent()).replace(/\s+/g, ' ').trim() === '64 x 64');
+  await shot('pixel-export');
+
+  // A 4X PNG: every source pixel an exact 4 x 4 block, clear stays clear.
+  const png = await downloadFrom(page, () => panel.getByRole('button', { name: '[ PNG ]' }).click());
+  const big = await decodePicture(page, png.bytes);
+  let blocksOk = big.w === 64 && big.h === 64;
+  let wrong = '';
+  for (let y = 0; y < 64 && blocksOk; y += 1)
+    for (let x = 0; x < 64; x += 1) {
+      const want = hexAt(source, 16, Math.floor(x / 4), Math.floor(y / 4));
+      const got = hexAt(big.data, 64, x, y);
+      const a = big.data[(y * 64 + x) * 4 + 3];
+      if (got !== want || (a !== 0 && a !== 255)) {
+        blocksOk = false;
+        wrong = `${x},${y}: ${got} (alpha ${a}) for ${want}`;
+        break;
+      }
+    }
+  check('the 4X PNG has every pixel as an exact 4 x 4 block', blocksOk, `${png.name} ${big.w}x${big.h} ${wrong}`);
+
+  // A 1X GIF: exactly the canvas's pixels, the close shades kept apart, clear see-through.
+  await panel.getByRole('button', { name: '[ 1X ]' }).click();
+  const gif = await downloadFrom(page, () => panel.getByRole('button', { name: '[ GIF ]' }).click());
+  const first = await decodePicture(page, gif.bytes);
+  let gifOk = first.w === 16 && first.h === 16;
+  let gifWrong = '';
+  for (let y = 0; y < 16 && gifOk; y += 1)
+    for (let x = 0; x < 16; x += 1)
+      if (hexAt(first.data, 16, x, y) !== hexAt(source, 16, x, y)) {
+        gifOk = false;
+        gifWrong = `${x},${y}: ${hexAt(first.data, 16, x, y)} for ${hexAt(source, 16, x, y)}`;
+        break;
+      }
+  check('the GIF has exactly the canvas\'s pixels: 40 close shades apart, clear see-through', gifOk && gif.bytes.subarray(0, 6).toString() === 'GIF89a', gifWrong);
+
+  // The SPRITE SHEET at 2X: a zip of the PNG and its JSON; each JSON rect is a frame of the PNG.
+  await panel.getByRole('button', { name: '[ 2X ]' }).click();
+  const sheet = await downloadFrom(page, () => panel.getByRole('button', { name: '[ SPRITE SHEET ]' }).click());
+  const files = unzipStored(sheet.bytes);
+  const pngName = Object.keys(files).find((n) => n.endsWith('.png'));
+  const jsonName = Object.keys(files).find((n) => n.endsWith('.json'));
+  const meta = jsonName === undefined ? null : JSON.parse(files[jsonName].toString('utf8'));
+  const sheetPicture = pngName === undefined ? null : await decodePicture(page, files[pngName]);
+  const rects = meta === null ? [] : Object.values(meta.frames).map((f) => f.frame);
+  const firstRect = rects[0];
+  let sheetOk = meta !== null && sheetPicture !== null && meta.meta.size.w === sheetPicture.w && meta.meta.size.h === sheetPicture.h && meta.meta.image === pngName;
+  sheetOk = sheetOk && rects.every((r) => r.w === 32 && r.h === 32 && r.x + r.w <= sheetPicture.w && r.y + r.h <= sheetPicture.h);
+  if (sheetOk && firstRect !== undefined)
+    for (let y = 0; y < 32 && sheetOk; y += 1)
+      for (let x = 0; x < 32; x += 1)
+        if (hexAt(sheetPicture.data, sheetPicture.w, firstRect.x + x, firstRect.y + y) !== hexAt(source, 16, Math.floor(x / 2), Math.floor(y / 2))) {
+          sheetOk = false;
+          break;
+        }
+  check('SPRITE SHEET: PNG + JSON, the JSON rects match the PNG, frame 0 is the drawing at 2X', sheetOk, `${sheet.name}: ${Object.keys(files).join(', ')}; ${rects.length} rects; sheet ${sheetPicture?.w}x${sheetPicture?.h}`);
+  await page.keyboard.press('Escape');
+
+  // Round trip (coordinator-1206): saved, reloaded, exported at 1X, the PNG equals the canvas byte for byte.
+  await waitSaved(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null && window.__animate.project.name === 'EXPORT', null, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    window.showSaveFilePicker = undefined;
+  });
+  const reloaded = await planeBytes(page);
+  check('the drawing comes back from a reload byte for byte', JSON.stringify(reloaded) === JSON.stringify(source));
+  await menuItem(page, 'export.panel');
+  const again = page.getByRole('dialog', { name: 'EXPORT' });
+  await again.waitFor();
+  const onePng = await downloadFrom(page, () => again.getByRole('button', { name: '[ PNG ]' }).click());
+  const one = await decodePicture(page, onePng.bytes);
+  const firstOff = one.data.findIndex((v, i) => v !== source[i]);
+  check('saved, reloaded and exported at 1X, the PNG equals the canvas byte for byte', one.w === 16 && one.h === 16 && one.data.length === source.length && firstOff === -1, firstOff === -1 ? '' : `byte ${firstOff}: ${one.data[firstOff]} for ${source[firstOff]}`);
+  await page.keyboard.press('Escape');
+  // For the coordinator's picture: the 1X PNG beside the 4X one, both as exported, on a grey field, the whole shown 4 times larger.
+  fs.writeFileSync(path.join(OUT, 'pixel-export-1x.png'), onePng.bytes);
+  fs.writeFileSync(path.join(OUT, 'pixel-export-4x.png'), png.bytes);
+  const beside = await page.evaluate(
+    async ([a, b]) => {
+      const load = async (b64) => createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]));
+      const [small, large] = [await load(a), await load(b)];
+      const c = new OffscreenCanvas((small.width + large.width + 24) * 4, (large.height + 16) * 4);
+      const x = c.getContext('2d');
+      x.imageSmoothingEnabled = false;
+      x.fillStyle = '#808080';
+      x.fillRect(0, 0, c.width, c.height);
+      x.scale(4, 4);
+      x.drawImage(small, 8, 8);
+      x.drawImage(large, small.width + 16, 8);
+      const blob = await c.convertToBlob({ type: 'image/png' });
+      return btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())));
+    },
+    [Buffer.from(onePng.bytes).toString('base64'), Buffer.from(png.bytes).toString('base64')],
+  );
+  fs.writeFileSync(path.join(OUT, 'pixel-4x-beside-1x.png'), Buffer.from(beside, 'base64'));
+  console.log(`  shot ${path.join(OUT, 'pixel-4x-beside-1x.png')}`);
+
+  // EXPORT FOR SLOT: a real slot from the site's slot list (DRAW FOR A SLOT reads app/lib/ui/art/), its own file name, exactly its size.
+  await menuItem(page, 'file.projects');
+  await page.locator('[data-animate-kind="pixel"]').click();
+  await page.getByRole('button', { name: '[ DRAW FOR A SLOT ]' }).click();
+  const row = page.locator('[data-animate-slot="desktop-tile"]');
+  const slotLine = /^(\S+) (\d+) x (\d+)$/.exec((await row.locator('.font-mono').textContent()).trim());
+  check('the slot list gives DESKTOP TILE its file and size', slotLine !== null, String(slotLine));
+  const [, slotPath, slotW, slotH] = slotLine;
+  await row.getByRole('button', { name: '[ DRAW ]' }).click();
+  await page.waitForFunction(() => window.__animate.project.pixel?.slot?.id === 'desktop-tile', null, { timeout: 10000 });
+  if ((await page.getByRole('dialog', { name: 'PROJECTS' }).count()) > 0) await page.getByRole('dialog', { name: 'PROJECTS' }).getByRole('button', { name: '[ CLOSE ]' }).click();
+  await page.waitForTimeout(300);
+  await penStroke(page, [[2.5, 2.5, 0.5], [100.5, 100.5, 0.5]]);
+  const slotName = slotPath.split('/').pop();
+  await menuItem(page, 'export.panel');
+  await page.locator('[data-animate-export-slot]').waitFor();
+  check('a slot\'s drawing offers EXPORT FOR SLOT with its file and size', (await page.locator('[data-animate-export-slot]').textContent()).includes(`${slotName} AT ${slotW} x ${slotH}`));
+  await shot('pixel-export-slot');
+  const slotFile = await downloadFrom(page, () => page.getByRole('button', { name: '[ EXPORT FOR SLOT ]' }).click());
+  const slotPicture = await decodePicture(page, slotFile.bytes);
+  check(`EXPORT FOR SLOT saves ${slotName} (the slot list's name) at exactly ${slotW} x ${slotH}`, slotFile.name === slotName && slotPicture.w === Number(slotW) && slotPicture.h === Number(slotH), `${slotFile.name} ${slotPicture.w}x${slotPicture.h}`);
+  await page.keyboard.press('Escape');
+  // PIXEL MODE off and on again (code review): the slot, and with it EXPORT FOR SLOT, comes back.
+  await menuItem(page, 'pixel.mode');
+  await page.waitForFunction(() => !window.__animate.isPixel, null, { timeout: 5000 });
+  await menuItem(page, 'pixel.mode');
+  await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 5000 });
+  check('PIXEL MODE off and on again keeps the slot', (await state(page, () => window.__animate.project.pixel?.slot?.id)) === 'desktop-tile');
+
+  // The switch on a small drawing: at once; soft ink stays soft; whole-step zoom; a pixel dot; off again keeps the dot hard; undo leaves it off.
+  await page.evaluate(() => window.__animate.newProject('SMALL', 200, 150));
+  await page.waitForFunction(() => window.__animate.project.name === 'SMALL' && !window.__animate.isPixel, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await penStroke(page, line(40, 40, 160, 110));
+  await page.waitForTimeout(200);
+  const inked = await planeBytes(page);
+  check('a drawing project\'s ink is soft', alphaCount(inked).between > 0, `${alphaCount(inked).between} soft pixels`);
+  await menuItem(page, 'pixel.mode');
+  await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 5000 });
+  const on = { tool: await toolWord(page), ...(await page.evaluate(() => ({ zoom: window.__animate.view.zoom, panel: document.querySelector('[data-animate-pixel-mode]') !== null }))) };
+  check('PIXEL MODE on a 200 x 150 drawing switches at once to the pixel PENCIL', on.tool === 'PENCIL' && !on.panel, JSON.stringify(on));
+  check('PIXEL MODE zooms in whole steps', [0.25, 0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64].includes(on.zoom), String(on.zoom));
+  check('what was drawn stays as it was (soft ink stays soft)', JSON.stringify(await planeBytes(page)) === JSON.stringify(inked));
+  await pickColour(page, 'BLACK');
+  await page.keyboard.press('Escape');
+  await penStroke(page, [[10.5, 10.5, 0.5]]);
+  await page.waitForTimeout(150);
+  check('a pixel dot lands hard', hexAt(await planeBytes(page), 200, 10, 10) === '#000000');
+  await menuItem(page, 'pixel.mode');
+  await page.waitForFunction(() => !window.__animate.isPixel, null, { timeout: 5000 });
+  check('PIXEL MODE off brings back ANIMATE\'s ink', (await toolWord(page)) === 'INK', await toolWord(page));
+  const offBytes = await planeBytes(page);
+  check('pixel work stays hard pixels when it goes off', hexAt(offBytes, 200, 10, 10) === '#000000' && offBytes[(10 * 200 + 10) * 4 + 3] === 255);
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(200);
+  check('undo takes the dot away but leaves PIXEL MODE off', !(await page.evaluate(() => window.__animate.isPixel)) && hexAt(await planeBytes(page), 200, 10, 10) === 'clear');
+
+  await menuItem(page, 'pixel.mode');
+  await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 5000 });
+  await waitSaved(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null && window.__animate.project.name === 'SMALL', null, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  check('PIXEL MODE is kept through a reload', await page.evaluate(() => window.__animate.isPixel));
+
+  // The switch on a big drawing (the 1920 x 1080 default): it asks; MAKE A PIXEL COPY 1/4 makes a 480 x 270 pixel project, hard, the original kept.
+  await freshProject(page);
+  const bigId = await state(page, () => window.__animate.project.id);
+  await penStroke(page, line(300, 300, 1500, 800));
+  await page.waitForTimeout(200);
+  await menuItem(page, 'pixel.mode');
+  await page.locator('[data-animate-pixel-mode]').waitFor();
+  check('PIXEL MODE on 1920 x 1080 asks: three copies and KEEP THIS SIZE', (await page.locator('[data-animate-pixel-mode] button').count()) === 4 && !(await page.evaluate(() => window.__animate.isPixel)));
+  await shot('pixel-mode-ask');
+  await page.getByRole('button', { name: '[ MAKE A PIXEL COPY 1/4 ]' }).click();
+  await page.waitForFunction(() => window.__animate.isPixel && window.__animate.project.width === 480, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  const copied = await planeBytes(page);
+  const copiedCount = alphaCount(copied);
+  check('the 1/4 pixel copy is 480 x 270 and hard-edged', copiedCount.solid > 50 && copiedCount.between === 0 && (await state(page, () => window.__animate.project.height)) === 270, `${copiedCount.solid} solid, ${copiedCount.between} soft`);
+  const listed = await page.evaluate(async () => (await window.__animate.listProjects()).map((p) => p.id));
+  check('the original drawing is kept', listed.includes(bigId));
+  await shot('pixel-copy');
+
+  // KEEP THIS SIZE at the top of its range (coordinator-1206): a 2048 x 2048 drawing kept at its size, and one long pencil stroke timed,
+  // TILED off then on: the time each pen move takes against a 60 Hz frame (16.7 ms), and one full repaint.
+  await page.evaluate(() => window.__animate.newProject('HUGE', 2048, 2048));
+  await page.waitForFunction(() => window.__animate.project.name === 'HUGE', null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await menuItem(page, 'pixel.mode');
+  await page.getByRole('button', { name: '[ KEEP THIS SIZE ]' }).click();
+  await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 5000 });
+  check('KEEP THIS SIZE turns PIXEL MODE on at 2048 x 2048', (await state(page, () => window.__animate.project.width)) === 2048);
+  const timedStroke = () =>
+    page.evaluate(async () => {
+      const engine = window.__animate;
+      const root = document.querySelector('[data-animate-stage]');
+      const box = root.getBoundingClientRect();
+      const m = engine.viewMatrix(false);
+      const at = (x, y) => {
+        const p = m.transformPoint(new DOMPoint(x, y));
+        return { clientX: box.left + p.x, clientY: box.top + p.y };
+      };
+      const fire = (type, x, y) =>
+        root.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'pen', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, pressure: 0.5, ...at(x, y) }));
+      const realCapture = root.setPointerCapture;
+      root.setPointerCapture = () => undefined;
+      const moves = [];
+      fire('pointerdown', 40.5, 1024.5);
+      for (let i = 1; i <= 240; i += 1) {
+        const t = i / 240;
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        const t0 = performance.now();
+        fire('pointermove', 40.5 + 1960 * t, 1024.5 + 800 * Math.sin(t * Math.PI * 4));
+        moves.push(performance.now() - t0);
+      }
+      fire('pointerup', 2000.5, 1024.5);
+      root.setPointerCapture = realCapture;
+      const t1 = performance.now();
+      engine.paintNow();
+      const repaint = performance.now() - t1;
+      moves.sort((a, b) => a - b);
+      const over = moves.filter((v) => v > 1000 / 60).length;
+      return { mean: moves.reduce((a, b) => a + b, 0) / moves.length, p95: moves[Math.floor(moves.length * 0.95)], max: moves[moves.length - 1], overFrame: over, moves: moves.length, repaint };
+    });
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const say = (r) => `move mean ${r1(r.mean)} ms, 95% under ${r1(r.p95)} ms, max ${r1(r.max)} ms, ${r.overFrame}/${r.moves} over a frame; repaint ${r1(r.repaint)} ms`;
+  const plain = await timedStroke();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Shift+X');
+  await page.waitForTimeout(150);
+  check('SHIFT + X turns TILED on at 2048', (await state(page, () => window.__animate.project.pixel?.tiled)) === true);
+  const tiledRun = await timedStroke();
+  console.log(`  TILED OFF 2048x2048: ${say(plain)}`);
+  console.log(`  TILED ON  2048x2048: ${say(tiledRun)}`);
+  check('KEEP THIS SIZE at 2048, TILED on: fewer than 1 pen move in 3 takes longer than a frame', tiledRun.overFrame * 3 < tiledRun.moves, say(tiledRun));
+};
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'animate-drive-'));

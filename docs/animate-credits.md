@@ -42,3 +42,9 @@ GIF export) for a first set of colours, then refines them in OKLab and keeps onl
 Push 3's SYMMETRY (X, Y, BOTH, a movable mirror line), TILED (3 by 3, marks wrapping round the edges), SHADE (one swatch along the
 strip a stroke) and DITHER (checker, 25%, 50%, 75%, Bayer 4x4) are written from scratch, with no new library. The Bayer 4x4 matrix is the
 standard ordered-dither table (public mathematics, not anyone's code).
+
+Push 4's export (whole-step sizes with hard edges, a GIF in the drawing's exact colours, the SPRITE SHEET, EXPORT FOR SLOT) and the
+PIXEL MODE switch with MAKE A PIXEL COPY are written from scratch, with no new library. The GIF is still written by gifenc (MIT, above):
+the site now hands it the exact colour table itself instead of asking it to reduce the colours. The sprite sheet's JSON follows the
+"hash" shape that Aseprite's own sheet export writes, taken from the file format as tools read it (a file format, not code); nothing of
+Aseprite's code was read or copied.

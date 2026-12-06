@@ -2,7 +2,7 @@
  * PIXEL MODE's pure rules (SPEC-pixel-mode.md, push 1): lines with no gaps, pixel perfect, brush dabs, shapes, the bucket, whole-step zoom,
  * DRAW FOR A SLOT's sizes against `npm run art`, and a pixel mark surviving a save and a load byte for byte. The real canvas (every laid
  * pixel fully solid or fully clear, undo, a reload) is driven in a browser by `scripts/drive-animate.cjs`.
- *   npx tsc app/lib/animate/pixel.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/ui/art/slots.ts --rootDir app/lib --outDir Temp/animate-pixel-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/animate/pixel.ts app/lib/animate/pixel-export.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/ui/art/slots.ts --rootDir app/lib --outDir Temp/animate-pixel-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -11,6 +11,7 @@ const X = require('./animate-pixel-out/animate/pixel.js');
 const P = require('./animate-pixel-out/animate/project.js');
 const Z = require('./animate-pixel-out/animate/zip.js');
 const S = require('./animate-pixel-out/ui/art/slots.js');
+const E = require('./animate-pixel-out/animate/pixel-export.js');
 
 const key = ([x, y]) => `${x},${y}`;
 const cheb = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -358,6 +359,91 @@ function lCorners(cells) {
     assert.ok(X.ditherMain('checker', 0, 0, 0) && X.ditherMain('checker', 0, 1, 1) && !X.ditherMain('checker', 0, 2, 0), 'CHECKER is a 2-pixel checker');
   }
 
+  // ── push 4: export's exact colours, the sprite sheet, the switch's size rule, the hard pixel copy ──
+  {
+    // A picture with 40 colours (and some clear pixels): the GIF frame keeps every one exactly.
+    const w = 20;
+    const h = 10;
+    const px = new Uint8ClampedArray(w * h * 4);
+    // 20 pairs of close shades (2 apart), as a pixel palette's ramps have: the old reduction merged such neighbours.
+    const colours = Array.from({ length: 40 }, (_, i) => { const k = i % 20; const d = i < 20 ? 0 : 2; return [(k * 37 + d) % 256, (k * 91 + 13 + d) % 256, (k * 53 + 101 + d) % 256]; });
+    for (let i = 0; i < w * h; i += 1) {
+      const c = colours[i % 40];
+      px.set([c[0], c[1], c[2], i % 17 === 0 ? 0 : 255], i * 4);
+    }
+    const solidFrame = E.exactGifFrame(px, false);
+    assert.ok(solidFrame !== null, 'a 40-colour picture fits a GIF frame exactly');
+    for (let i = 0; i < w * h; i += 1) assert.deepEqual(solidFrame.palette[solidFrame.index[i]], [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]], `GIF pixel ${i} keeps its exact colour`);
+    assert.equal(solidFrame.transparentIndex, null);
+    const clearFrame = E.exactGifFrame(px, true);
+    let clearOk = true;
+    for (let i = 0; i < w * h; i += 1) {
+      const isClear = px[i * 4 + 3] < 128;
+      if (isClear !== (clearFrame.index[i] === clearFrame.transparentIndex)) clearOk = false;
+      if (!isClear && clearFrame.palette[clearFrame.index[i]].join() !== [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]].join()) clearOk = false;
+    }
+    assert.ok(clearOk && clearFrame.palette.length === 41, `see-through GIF: clear pixels take the one see-through index, the 40 colours stay exact (${clearFrame.palette.length})`);
+    // What the export did before push 4 (gifenc's quantize in rgb565) shifts these colours: the exact path is what keeps them.
+    const gif = require('../node_modules/gifenc/dist/gifenc.js');
+    const oldPalette = gif.quantize(px, 256);
+    const oldIndex = gif.applyPalette(px, oldPalette);
+    let shifted = 0;
+    for (let i = 0; i < w * h; i += 1) if (px[i * 4 + 3] === 255 && oldPalette[oldIndex[i]].slice(0, 3).join() !== [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]].join()) shifted += 1;
+    assert.ok(shifted > 0, 'the old quantize path shifts colours of this picture (so the check above would catch it)');
+    const busy = new Uint8ClampedArray(300 * 4);
+    for (let i = 0; i < 300; i += 1) busy.set([i % 256, Math.floor(i / 256), 7, 255], i * 4);
+    assert.equal(E.exactGifFrame(busy, false), null, 'more than 256 colours falls back to the reduction');
+    // The fallback, see-through (code review): reduced with alpha (rgba4444, one-bit), the clear pixels keep a see-through entry, as the
+    // worker asks gifenc; plain rgb565 (the old fallback) turns them solid.
+    const busyClear = new Uint8ClampedArray(400 * 4);
+    busyClear.set(busy);
+    const reduced = gif.quantize(busyClear, 256, { format: 'rgba4444', oneBitAlpha: true });
+    const reducedIndex = gif.applyPalette(busyClear, reduced, 'rgba4444');
+    const clearEntry = reduced.findIndex((entry) => entry[3] === 0);
+    let clearKept = clearEntry >= 0;
+    for (let i = 300; i < 400; i += 1) if (reducedIndex[i] !== clearEntry) clearKept = false;
+    for (let i = 0; i < 300; i += 1) if (reducedIndex[i] === clearEntry) clearKept = false;
+    assert.ok(clearKept, `over 256 colours and see-through, the 100 clear pixels take the see-through entry and no solid one does (entry ${clearEntry})`);
+    const plain = gif.quantize(busyClear, 256);
+    assert.ok(plain.every((entry) => entry.length === 3), 'the old rgb565 fallback has no see-through entry at all (so the check above would catch it)');
+
+    // The sprite sheet: 5 frames of 16 x 8 at 2x lie 3 across, 2 down, and the JSON says so.
+    const lay5 = E.sheetLayout(5, 32, 16);
+    assert.deepEqual([lay5.columns, lay5.rows, lay5.width, lay5.height], [3, 2, 96, 32]);
+    assert.deepEqual(lay5.rects[4], { x: 32, y: 16, w: 32, h: 16 });
+    const json = JSON.parse(E.sheetJson('walk', 'walk.png', lay5.rects, E.runDurations([1, 2, 1, 1, 7], 12), lay5, 2));
+    const entries = Object.values(json.frames);
+    assert.equal(entries.length, 5);
+    entries.forEach((entry, i) => assert.deepEqual(entry.frame, lay5.rects[i], `sheet JSON frame ${i} matches its place`));
+    assert.deepEqual(json.meta.size, { w: 96, h: 32 });
+    assert.equal(json.meta.image, 'walk.png');
+    assert.equal(entries.reduce((sum, entry) => sum + entry.duration, 0), 1000, '12 frames at 12 fps last exactly a second in all');
+
+    // The switch: up to 512 just switches, to 2048 asks, beyond only copies.
+    assert.deepEqual([E.switchRule(512, 512), E.switchRule(513, 8), E.switchRule(1920, 1080), E.switchRule(2048, 2048), E.switchRule(2049, 8)], ['switch', 'ask', 'ask', 'ask', 'copy']);
+    assert.deepEqual(E.copySize(1920, 1080, 4), { width: 480, height: 270 });
+
+    // The hard copy: 4 x 4 blocks of one colour each shrink to exactly those colours; half-see-through edges become clear or solid.
+    const bw = 16;
+    const big = new Uint8ClampedArray(bw * bw * 4);
+    const block = (bx, by) => [bx * 60, by * 60, 200, 255];
+    for (let y = 0; y < bw; y += 1) for (let x = 0; x < bw; x += 1) big.set(block(Math.floor(x / 4), Math.floor(y / 4)), (y * bw + x) * 4);
+    big.set([9, 9, 9, 100], (2 * bw + 2) * 4);
+    big.set([9, 9, 9, 200], (6 * bw + 6) * 4);
+    const small = E.shrinkHard(big, bw, bw, 4);
+    assert.deepEqual([small.width, small.height], [4, 4]);
+    for (let y = 0; y < 4; y += 1)
+      for (let x = 0; x < 4; x += 1) {
+        const got = Array.from(small.bytes.slice((y * 4 + x) * 4, (y * 4 + x) * 4 + 4));
+        const want = x === 0 && y === 0 ? [0, 0, 0, 0] : x === 1 && y === 1 ? [9, 9, 9, 255] : block(x, y);
+        assert.deepEqual(got, want, `the copy's pixel ${x},${y} is one old pixel, hard`);
+      }
+    // Kept as pixel marks, the copy replays to the same bytes.
+    const again = new Uint8ClampedArray(4 * 4 * 4);
+    for (const mark of E.planeMarks(small.bytes, 4, 4)) X.paintRunsOnBytes(again, 4, 4, mark.runs, mark.colour, false);
+    assert.deepEqual(Array.from(again), Array.from(small.bytes), 'the copy as pixel marks replays byte for byte');
+  }
+
   // ── NEW > PIXEL's form: a square key fills WIDE and TALL and is lit; typing a side unlights it (coordinator-1206) ──
   const squared = X.chooseSquare(32);
   assert.deepEqual(squared, { width: 32, height: 32, square: 32 }, 'pressing [ 32 ] makes WIDE and TALL 32 and lights it');
@@ -365,7 +451,7 @@ function lCorners(cells) {
   assert.deepEqual(typed, { width: 40, height: 32, square: null }, 'typing WIDE keeps TALL and unlights the square key');
   assert.equal(X.typeSide(squared, 'height', 9999).height, X.MAX_PIXEL_SIDE, 'a typed side stays at most 512');
 
-  console.log(`PASS check-animate-pixel: lines, pixel perfect, brushes, solid pixels, shapes, bucket, whole-step zoom, save/load bytes, ${compared} slot sizes against npm run art`);
+  console.log(`PASS check-animate-pixel: lines, pixel perfect, brushes, solid pixels, shapes, bucket, whole-step zoom, save/load bytes, exact GIF colours, sheet JSON, the switch rule, the hard copy, ${compared} slot sizes against npm run art`);
 })().catch((error) => {
   console.error(`FAIL check-animate-pixel: ${error.message}`);
   process.exit(1);

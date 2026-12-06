@@ -5,6 +5,7 @@ import { getEngine } from '../../lib/animate/engine';
 import { DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../../lib/animate/project';
 import { formatStamp } from '../../lib/forum/format';
 import type { ProjectListing } from '../../lib/animate/storage';
+import { COPY_DIVISORS, copySize, switchRule } from '../../lib/animate/pixel-export';
 import { useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import AnimateExportPanel from './AnimateExportPanel';
@@ -50,6 +51,60 @@ function SizeField({ label, value, min, max, onChange }: { label: string; value:
         className="frame w-20 bg-paper px-1 py-0.5 font-mono text-key text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
       />
     </label>
+  );
+}
+
+/**
+ * PIXEL MODE on a big drawing (SPEC-pixel-mode.md, "The pixel switch on a big drawing"): from 513 to 2048 on the long side it asks once,
+ * MAKE A PIXEL COPY (half, quarter, eighth, hard-edged) or KEEP THIS SIZE; over 2048 only the copy.
+ */
+function PixelModePanel() {
+  const width = useStudio((state) => state.project.width);
+  const height = useStudio((state) => state.project.height);
+  const rule = switchRule(width, height);
+  const close = () => useStudio.setState({ panel: 'none' });
+  return (
+    <AnimatePanelFrame title="PIXEL MODE">
+      <div className="flex flex-col gap-2" data-animate-pixel-mode>
+        <p>
+          THIS DRAWING IS BIG FOR PIXEL ART ({width} x {height}).
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {COPY_DIVISORS.map((divisor) => {
+            const size = copySize(width, height, divisor);
+            return (
+              <button
+                key={divisor}
+                type="button"
+                className={PLATE_MEDIUM}
+                onClick={() => {
+                  close();
+                  void getEngine().pixelCopy(divisor);
+                }}
+                {...explain(`Makes a new pixel project at 1/${divisor} of this size (${size.width} x ${size.height}), every pixel hard-edged.`, 'This drawing stays as it is. The layers and timing come along; the sound stays here.')}
+              >
+                [ MAKE A PIXEL COPY 1/{divisor} ]
+              </button>
+            );
+          })}
+        </div>
+        {rule === 'ask' ? (
+          <button
+            type="button"
+            className={PLATE_MEDIUM}
+            onClick={() => {
+              close();
+              getEngine().setPixelMode(true);
+            }}
+            {...explain('Turns PIXEL MODE on for this drawing at its own size.', 'It works; the grid shows from 4x, and fills and exports are slower at this size.')}
+          >
+            [ KEEP THIS SIZE ]
+          </button>
+        ) : (
+          <p>OVER 2048 A SIDE, PIXEL MODE NEEDS A SMALLER COPY.</p>
+        )}
+      </div>
+    </AnimatePanelFrame>
   );
 }
 
@@ -168,5 +223,6 @@ export default function AnimatePanels() {
   if (panel === 'settings') return <AnimateSettings />;
   if (panel === 'tags') return <AnimateTagPanel />;
   if (panel === 'sound') return <AnimateSoundPanel />;
+  if (panel === 'pixelmode') return <PixelModePanel />;
   return null;
 }

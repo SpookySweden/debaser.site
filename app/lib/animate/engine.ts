@@ -12,6 +12,7 @@ import { composite } from './composite';
 import { copyRect, History, restoreRect, type HistoryStep, type PlanePatch } from './history';
 import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } from './paint';
 import { dabCells, fitZoom, GRID_FROM_ZOOM, mirrorCell, stepZoom, type PixelMark } from './pixel';
+import { copySize, planeMarks, shrinkHard } from './pixel-export';
 import { planeFile, planeKey, PlaneStore } from './planes';
 import { addDrawing, addOp, celAt, createPixelProject, createProject, findNode, firstLayer, neighbourFrame } from './project';
 import { lastUsedPalette } from './palette-library';
@@ -19,7 +20,7 @@ import { assetIdsOf, buildProjectFile, FILE_EXTENSION, readProjectFile, safeFile
 import { askToKeepStorage, deleteProjectData, getMeta, listProjects, listFiles, loadProjectData, readFile, saveProjectData, setMeta, writeFile, deleteFile, type ProjectListing } from './storage';
 import { isPixelTool, saveSettings, useStudio, type ToolId } from './store';
 import { isFigure, liveBehaviours, smartsForStroke, tagBehaviours } from './tags';
-import type { BrushId, Cel, LayerNode, PlaneName, PlaneOp, Project, Stroke, StrokePoint } from './types';
+import type { BrushId, Cel, Drawing, LayerNode, PixelOp, PlaneName, PlaneOp, Project, Stroke, StrokePoint } from './types';
 
 export type StageCanvases = { root: HTMLElement; below: HTMLCanvasElement; live: HTMLCanvasElement; above: HTMLCanvasElement; ui: HTMLCanvasElement };
 
@@ -71,6 +72,8 @@ export class AnimateEngine {
   private queuedJobs = 0;
   /** Goes up with every project swap: work that was waiting on storage checks it, so it can't land in the wrong project. */
   private generation = 0;
+  /** PIXEL MODE's settings (slot, symmetry, tiled...) as they were when it was switched off, so switching it back on restores them. */
+  private keptPixel: { projectId: string; pixel: NonNullable<Project['pixel']> } | null = null;
   private saveJob: Promise<void> | null = null;
   private started: Promise<void> | null = null;
   /** Marks over the drawing that other modules add (selection, closures, fill preview). */
@@ -1055,9 +1058,11 @@ export class AnimateEngine {
       this.planes.markDirty(patch.key);
     }
     useStudio.setState({ frame: step.frame, layerId: findNode(target, step.layerId) !== null ? step.layerId : (firstLayer(target)?.id ?? '') });
-    // A pixel project's own settings (SYMMETRY's lines, TILED, the tile grid) are not undo steps: undoing a stroke keeps them as they are.
-    const keepPixel = target.pixel !== undefined && this.project.pixel !== undefined;
-    this.setProject(keepPixel ? { ...target, pixel: this.project.pixel } : target);
+    // A pixel project's own settings (SYMMETRY's lines, TILED, the tile grid) and the PIXEL MODE switch itself are not undo steps: undoing a
+    // stroke keeps them as they are.
+    const next: Project = { ...target, pixel: this.project.pixel };
+    if (next.pixel === undefined) delete next.pixel;
+    this.setProject(next);
     this.notify(`${direction === 'undo' ? 'UNDID' : 'REDID'} ${step.label}`);
     this.afterHistory();
   }
@@ -1273,6 +1278,72 @@ export class AnimateEngine {
     this.swapProject(project);
     await this.saveWhole(project);
     this.notify(`NEW PIXEL PROJECT ${project.width} x ${project.height}`);
+  }
+
+  /**
+   * The PIXEL MODE switch (SPEC-pixel-mode.md push 4): on, the drawing tools become the pixel tools, zoom moves in whole steps and the
+   * grid shows; what was drawn stays as it was (soft strokes don't turn hard). Off, ANIMATE's brushes come back and pixel work stays hard
+   * pixels. Not an undo step, as a pixel project's other settings aren't. Still the one save format: only `Project.pixel` is set or cleared.
+   */
+  setPixelMode(on: boolean): void {
+    if (on === this.isPixel) return;
+    this.cancelStroke();
+    if (!on && this.project.pixel !== undefined) this.keptPixel = { projectId: this.project.id, pixel: this.project.pixel };
+    const back = this.keptPixel?.projectId === this.project.id ? this.keptPixel.pixel : { tileGrid: 0, slot: null };
+    this.tweak((p) => {
+      if (on) return { ...p, pixel: back };
+      const next = { ...p };
+      delete next.pixel;
+      return next;
+    });
+    const { tool } = useStudio.getState();
+    const keepsTool = tool === 'pick' || tool === 'hand' || isPixelTool(tool) === on;
+    useStudio.setState({ tool: keepsTool ? tool : on ? 'pxpencil' : 'ink', hasSelection: false, selectedStrokes: 0 });
+    // Selections and a drag in hand belong to the other kind of tools.
+    for (const told of this.onProjectSwap) told();
+    this.checkerTile = null;
+    this.fitView();
+    this.invalidate();
+    this.notify(on ? 'PIXEL MODE ON' : 'PIXEL MODE OFF');
+  }
+
+  /**
+   * MAKE A PIXEL COPY (push 4): a new pixel project at a half, a quarter or an eighth of this one's size, every drawing made smaller with
+   * hard edges (each new pixel the one old pixel at the middle of its block, fully solid or clear) and kept as ordinary pixel marks. The
+   * layers, timing and colours come along; the sound stays with the original. This project is left as it was.
+   */
+  async pixelCopy(divisor: number): Promise<void> {
+    if (!(await this.readyToLeave())) return;
+    const source = this.project;
+    // The project's own store and swap count, held: switching project mid-copy must not mix another project's pixels in.
+    const store = this.planes;
+    const generation = this.generation;
+    const size = copySize(source.width, source.height, divisor);
+    this.notify(`MAKING A PIXEL COPY ${size.width} x ${size.height}...`);
+    const drawings: Record<string, Drawing> = {};
+    let count = 0;
+    for (const [id, drawing] of Object.entries(source.drawings)) {
+      const planes: Record<PlaneName, PlaneOp[]> = { line: [], colour: [] };
+      for (const plane of ['line', 'colour'] as PlaneName[]) {
+        if (drawing.planes[plane].length === 0) continue;
+        const key = planeKey(id, plane);
+        const canvas = store.peek(key) ?? (await store.load(key));
+        if (generation !== this.generation) return;
+        const ctx = canvas?.getContext('2d', { willReadFrequently: true }) ?? null;
+        if (canvas === null || ctx === null) continue;
+        const small = shrinkHard(ctx.getImageData(0, 0, source.width, source.height).data, source.width, source.height, divisor);
+        for (const mark of planeMarks(small.bytes, small.width, small.height)) {
+          const op: PixelOp = { kind: 'pixel', id: `pc_${count}`, plane, colour: mark.colour, runs: mark.runs };
+          count += 1;
+          planes[plane].push(op);
+        }
+      }
+      drawings[id] = { id, planes };
+    }
+    const copy: Project = { ...source, id: newProjectId(), name: `${source.name} PIXEL`, width: size.width, height: size.height, drawings, audio: null, pixel: { tileGrid: 0, slot: null } };
+    this.swapProject(copy);
+    await this.saveWhole(copy);
+    this.notify(`PIXEL COPY ${copy.width} x ${copy.height} MADE: THE ORIGINAL IS KEPT`);
   }
 
   async switchProject(id: string): Promise<void> {

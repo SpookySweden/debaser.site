@@ -4,6 +4,8 @@
  */
 import { composite, frameSignature } from './composite';
 import { getEngine, type AnimateEngine } from './engine';
+import { slotFileName } from './pixel';
+import { runDurations, sheetJson, sheetLayout } from './pixel-export';
 import { loadFramePlanes } from './playback';
 import { playRange } from './project';
 import { safeFileName, saveBlobAs } from './project-file';
@@ -66,6 +68,8 @@ export async function renderFrame(engine: AnimateEngine, project: Project, frame
   const ctx = sheet.getContext('2d', { willReadFrequently: true });
   if (ctx === null) throw new Error('no 2d context');
   ctx.scale(w / project.width, h / project.height);
+  // A pixel project's pixels grow as exact square blocks (PIXEL MODE push 4): never blurred.
+  if (project.pixel !== undefined) ctx.imageSmoothingEnabled = false;
   if (!settings.transparent) {
     ctx.fillStyle = project.background;
     ctx.fillRect(0, 0, project.width, project.height);
@@ -95,6 +99,8 @@ export async function exportGif(settings: ExportSettings): Promise<Blob | null> 
   const worker = startWorker('export');
   if (worker === null) throw new Error('no worker');
   const { w, h } = exportSize(project, settings.scale);
+  // A pixel project's GIF may keep its see-through pixels; ANIMATE's drawings keep the paper behind, as before.
+  const clear = project.pixel !== undefined && settings.transparent;
 
   const answer = (wanted: string): Promise<{ type: string; bytes?: Uint8Array; error?: string }> =>
     new Promise((resolve, reject) => {
@@ -106,11 +112,11 @@ export async function exportGif(settings: ExportSettings): Promise<Blob | null> 
 
   try {
     let reply = answer('ready');
-    worker.postMessage({ type: 'begin', width: w, height: h });
+    worker.postMessage({ type: 'begin', width: w, height: h, keepClear: clear });
     await reply;
     for (let i = 0; i < runs.length; i += 1) {
       if (settings.cancelled?.() === true) return null;
-      const sheet = await renderFrame(engine, project, runs[i].frame, { scale: settings.scale, transparent: false });
+      const sheet = await renderFrame(engine, project, runs[i].frame, { scale: settings.scale, transparent: clear });
       const pixels = sheet.getContext('2d')?.getImageData(0, 0, w, h).data.buffer;
       if (pixels === undefined) return null;
       reply = answer('wrote');
@@ -149,6 +155,42 @@ export async function exportPngSequence(settings: ExportSettings): Promise<Blob 
     settings.onProgress?.(f - start + 1, total);
   }
   return new Blob(zipParts(entries), { type: 'application/zip' });
+}
+
+/** One PNG of the frame on screen (PIXEL MODE push 4): a still is what a pixel drawing usually is. */
+export async function exportStill(settings: ExportSettings, frame: number): Promise<Blob | null> {
+  const engine = getEngine();
+  const { project } = useStudio.getState();
+  const sheet = await renderFrame(engine, project, frame, settings);
+  if (settings.cancelled?.() === true) return null;
+  settings.onProgress?.(1, 1);
+  return sheet.convertToBlob({ type: 'image/png' });
+}
+
+/**
+ * A SPRITE SHEET (PIXEL MODE push 4): every different picture of the shot once, left to right and down, in one PNG, with a JSON beside it
+ * in Aseprite's sheet shape saying where each sits and how long it shows. Both in one zip.
+ */
+export async function exportSheet(settings: ExportSettings): Promise<Blob | null> {
+  const engine = getEngine();
+  const { project } = useStudio.getState();
+  const { start, end } = exportSpan(project, settings.rangeOnly);
+  const runs = runsOf(project, start, end);
+  const { w, h } = exportSize(project, settings.scale);
+  const layout = sheetLayout(runs.length, w, h);
+  const sheet = new OffscreenCanvas(layout.width, layout.height);
+  const ctx = sheet.getContext('2d');
+  if (ctx === null) throw new Error('no 2d context');
+  for (let i = 0; i < runs.length; i += 1) {
+    if (settings.cancelled?.() === true) return null;
+    const picture = await renderFrame(engine, project, runs[i].frame, settings);
+    ctx.drawImage(picture, layout.rects[i].x, layout.rects[i].y);
+    settings.onProgress?.(i + 1, runs.length);
+  }
+  const base = safeFileName(project.name).replace(/\s+/g, '_');
+  const png = new Uint8Array(await (await sheet.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  const json = sheetJson(base, `${base}.png`, layout.rects, runDurations(runs.map((run) => run.count), project.fps), layout, settings.scale);
+  return new Blob(zipParts([{ name: `${base}.png`, bytes: png }, { name: `${base}.json`, bytes: new TextEncoder().encode(json) }]), { type: 'application/zip' });
 }
 
 /**
@@ -228,7 +270,7 @@ export async function exportVideo(settings: ExportSettings, kind: 'mp4' | 'webm'
   return { blob: bytes === null ? null : new Blob([bytes], { type: kind === 'mp4' ? 'video/mp4' : 'video/webm' }), silent };
 }
 
-export type ExportKind = 'gif' | 'png' | 'mp4' | 'webm';
+export type ExportKind = 'gif' | 'png' | 'mp4' | 'webm' | 'still' | 'sheet' | 'slot';
 
 let stopRequested = false;
 
@@ -254,16 +296,28 @@ export async function startExport(kind: ExportKind, options: Pick<ExportSettings
     onProgress: (done, total) => useStudio.setState({ exportProgress: `${label} ${done} / ${total}` }),
   };
   const save = (blob: Blob, extension: string, description: string) => saveBlobAs(blob, `${safeFileName(useStudio.getState().project.name)}${extension}`, description, [extension]);
+  const slot = state.project.pixel?.slot ?? null;
   try {
     let blob: Blob | null;
     let silent = false;
     if (kind === 'gif') blob = await exportGif(settings);
     else if (kind === 'png') blob = await exportPngSequence(settings);
+    else if (kind === 'still') blob = await exportStill(settings, engine.frame);
+    else if (kind === 'sheet') blob = await exportSheet(settings);
+    // EXPORT FOR SLOT: the frame on screen at exactly the slot's size, under the slot's own file name. Placing it in assets/ stays Luke's.
+    else if (kind === 'slot') blob = await exportStill({ ...settings, scale: 1, transparent: true }, engine.frame);
     else ({ blob, silent } = await exportVideo(settings, kind));
     if (blob === null) {
       engine.notify('EXPORT STOPPED');
     } else {
-      const saved = await save(blob, kind === 'png' ? '.png-frames.zip' : `.${kind}`, kind === 'png' ? 'PNG frames' : label);
+      const saved =
+        kind === 'slot' && slot !== null
+          ? await saveBlobAs(blob, slotFileName(slot.file), 'PNG for the art slot', ['.png'])
+          : kind === 'still' || kind === 'slot'
+            ? await save(blob, '.png', 'PNG')
+            : kind === 'sheet'
+              ? await save(blob, '.sheet.zip', 'Sprite sheet')
+              : await save(blob, kind === 'png' ? '.png-frames.zip' : `.${kind}`, kind === 'png' ? 'PNG frames' : label);
       if (!saved) engine.notify('NOT SAVED');
       else if (silent) engine.notify('EXPORTED WITH NO SOUND: THIS BROWSER COULD NOT MAKE IT', true);
       else engine.notify('EXPORTED');
