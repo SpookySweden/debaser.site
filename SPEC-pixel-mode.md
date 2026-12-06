@@ -1,7 +1,8 @@
 # PIXEL MODE in ANIMATE (SPEC-pixel-mode.md)
 
-STATUS (2026-12-06, coordinator-1206): ready to build pushes 1-4 (local to the browser, no server change). Push 5 (kept on
-SERVER) waits for Luke's answers to Q-N1..3 below and his typed database OK. Written by the PIXEL scout from Luke's answers.
+STATUS (2026-12-06 ~12:40Z, coordinator-1206): pushes 1-4 being built (builder local_2e4a73f7, browser only). Push 5 (5a every
+ANIMATE drawing kept on SERVER, 5b SHARE LINK, 5c never wiped) has Luke's answers to Q-N1..3 and his typed OK in principle to the
+database plan; the final plain-English list and the dry run go to him before anything is applied. Q-N4 (second copy off I:) is open.
 
 Card R1206-05 (L, lane animate). A very usable pixel-art mode in ANIMATE (`/animate`), like Aseprite, for Luke to make the site's
 artwork in, with drawings and palettes kept for each person on SERVER and autosaved. Research and licences: REUSE CARD
@@ -17,6 +18,9 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   sources, allowed to send pictures to get palettes picked from it and save them, palettes will be stored and easy to access. 7im not
   sure it needs to be done in a way where it never ever gets wiped, it needs to be stored for them and on my server and it needs to also
   autosave like the canvas does in the room"
+- 2026-12-06 ~12:25Z, answering Q-N1 to Q-N3 (relayed by coordinator-1206; "cardbot" read as a slip for PIXEL part 5): "cardbot part 5 1b,
+  on the big drive 2b 3c, we have a 4tb drive,  okay to all listed db changes, yes build it to the watchdog, okay to ship autoplay
+  picture canges, yes build it to the tooling," (the last three phrases answer other cards).
 
 ## Decisions (2026-12-06), each with how it is read
 1. **Our own code, the best of everyone** (Q1 "1a but incorporating whats best from all and making it what is best for us"). ANIMATE's
@@ -34,11 +38,16 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
 6. **Palettes from many of the best sources, from pictures, saved and easy to reach** (Q6, his words above). Sources and the picture
    method in "Palettes" below.
 7. **Kept for each person on SERVER, never wiped, autosaved like the room's canvas** (Q7). Read as: "I'm not sure [how]; it needs to be
-   done in a way where it never ever gets wiped": every signed-in person's pixel drawings and palettes are kept on SERVER as well as in
-   their browser, saved by themselves. **This reverses SPEC-animator.md decision 6 ("Local only for version 1") for pixel drawings.** It is a
-   database change: push 5 waits for Luke's typed OK on "The server plan" below. Pushes 1-4 are local only and need no OK.
-   Doubts flagged: "for them" is read as each person who draws (not only Luke); "like the canvas does in the room" is read as the same
-   mechanism (a timed copy while it changes) at a quicker pace, since one person's drawing is small (see the plan).
+   done in a way where it never ever gets wiped": every signed-in person's drawings and palettes are kept on SERVER as well as in
+   their browser, saved by themselves. Doubts flagged: "for them" is read as each person who draws (not only Luke); "like the canvas does
+   in the room" is read as the same mechanism (a timed copy while it changes) at a quicker pace, since a version is small (see the plan).
+8. **Every ANIMATE drawing, on the big drive** (Q-N1 "1b, on the big drive", 2026-12-06 ~12:25Z): not only pixel ones; big 1920x1080
+   animations too. **This reverses SPEC-animator.md decision 6 ("Local only for version 1") for every ANIMATE project of a signed-in
+   person.** Files on I: (where Storage already keeps them).
+9. **Private, with a SHARE LINK** (Q-N2 "2b"): one revocable, unlisted, not-indexed link per drawing.
+10. **No space limit per person** (Q-N3 "3c, we have a 4tb drive"): the per-file cap, the upload rate limit and a disk-free guard stay.
+11. **Database: Luke's typed OK** ("okay to all listed db changes", 2026-12-06 ~12:25Z) on the plan below; the coordinator shows him the
+   final list and the dry run first. Pushes 1-4 are local only and need no OK.
 
 ## What Luke will see
 - `/animate` → MENU → NEW PROJECT: `[ DRAWING ]` `[ PIXEL ]`. PIXEL offers `16` `32` `48` `64` `128` `256` (square), `W x H` (any, up to
@@ -59,14 +68,16 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
 | 2 Selection + palettes | SELECT/LASSO/WAND, move by whole pixels, arrow nudge, FLIP, TURN 90, COPY/PASTE, DELETE; MAIN/SECOND colour, X swap; PALETTES library: built-ins, LOSPEC by name or link, COOLORS link, files (.gpl/.hex/.pal/.txt), FROM A PICTURE, FROM THIS DRAWING; saved locally | `pixel.ts` (flip/rot90/wand), `selection.ts`, `palette-formats.ts` (new), `palette-from-picture.ts` (new), `palettes.ts` (store), `AnimatePalettePanel.tsx` | check: a selection moved by 3 px lands on whole pixels, no new colours (fails with a fractional matrix); .gpl/.hex/.pal round-trip byte-exact; a picture with 12 colours gives those 12 exactly; a photo gives N colours that all occur in it |
 | 3 Symmetry, tiles, shading, dither | SYMMETRY X / Y / BOTH with a movable axis; TILED view (the drawing repeated 3x3, drawing on any copy draws on the real one); SHADE (each pass steps a pixel one swatch lighter/darker along the palette); DITHER brush and dithered fill (checker, 25%, 50%, 75%, Bayer 4x4) between MAIN and SECOND | `pixel.ts`, `engine.ts` (tiled draw, wrap-around strokes), `paint.ts` | check: a stroke with SYMMETRY X gives a mirror-exact twin; a stroke across the tile edge wraps; SHADE moves exactly one swatch; dither 50% is an exact checkerboard |
 | 4 Export + the pixel switch | EXPORT: PNG at 1x/2x/4x/8x/16x hard-edged, GIF with the drawing's exact colours, SPRITE SHEET (PNG + JSON in Aseprite's sheet shape), PNG frames; EXPORT FOR SLOT (exact size, the slot's file name); the PIXEL MODE switch on any drawing project | `export.ts`, `export.worker.ts`, `project.ts`, `AnimateExportPanel.tsx` | check: a 4x PNG has every source pixel as an exact 4x4 block (fails with smoothing); a GIF of a drawing with 40 colours has exactly the canvas's pixels (fails with today's `quantize(pixels, 256)` in rgb565, which shifts colours); sheet JSON frame rects match the PNG |
-| 5 On the server (after Luke's typed OK) | Signed in: `SAVED ON SERVER`; MY PIXEL ART list (from any browser); VERSIONS (last 10 + kept ones, RESTORE); palettes follow you between browsers; signed out: `SIGN IN TO KEEP IT ON THE SERVER`, and on sign-in an offer to keep the drawings made here | migration (below), `app/lib/animate/pixel-store/{types,mock-pixel-repository,supabase-pixel-repository}.ts`, `NEXT_PUBLIC_PIXEL_DATA_SOURCE`, `autosave.ts` (pure rule) | check: the autosave rule (pure, as `autosaveDue` in `app/lib/watch/canvas.ts`): no copy while unchanged, one after a quiet 2 s once 60 s passed, at most every 10 s; mock repo round trip; live: TEST ACCOUNT A saves, TEST ACCOUNT B can't read A's (RLS), the 11th version prunes the oldest unkept |
+| 5a Kept on the server (after Luke's typed OK; dry run shown first) | Signed in, for EVERY ANIMATE project (pixel or not): `SAVED ON SERVER` beside `SAVED HERE`; MY DRAWINGS from any browser (open, rename, bin for 30 days); VERSIONS (the last 10 + every KEPT one, RESTORE); palettes follow you; a big project's first copy runs in the background (`COPYING TO SERVER 40%`, carries on next visit); signed out: `SIGN IN TO KEEP IT ON THE SERVER`, and on sign-in an offer to keep what was made in this browser | migration (below), `app/lib/animate/server-store/{types,mock-animate-repository,supabase-animate-repository}.ts`, `NEXT_PUBLIC_ANIMATE_DATA_SOURCE`, `server-autosave.ts` (pure rule), `manifest.ts` (pure: which files a version needs, which are new) | check: the autosave rule (pure, shaped like `autosaveDue` in `app/lib/watch/canvas.ts`): no copy while unchanged, one after a 2 s rest once 60 s passed; a version re-sends only changed drawings (fails if it re-sends the whole project); restoring version 3 of 10 gives that version's pixels exactly; mock round trip; live, once, short: TEST ACCOUNT A saves, TEST ACCOUNT B and a signed-out visitor can't read A's (RLS) |
+| 5b SHARE LINK | On a drawing: `[ SHARE LINK ]` makes a link that plays that drawing (as it was when shared; `[ UPDATE LINK ]` to show newer work) to whoever has it; `[ TURN OFF LINK ]` kills it at once; `[ ALLOW DOWNLOAD ]` off by default | migration (share tables, function, anon file rule), `app/animate/share/[token]/page.tsx` (player only), robots | check: a wrong or turned-off token shows `THIS LINK IS OFF` and reads no file (fails before the rule); a file of a shared drawing that is not in the shared version can't be read signed out; the page answers `X-Robots-Tag: noindex`; the 61st open in a minute is refused |
+| 5c Never wiped (hosting) | Nothing new on the page except, if SERVER's I: drive gets nearly full, `THE SERVER IS NEARLY FULL: YOUR WORK IS SAFE IN THIS BROWSER, SAVE A FILE TOO` and server copies pause | `G:\DEBASER-HOST\backup.cjs` (a second copy off I:), a SERVER task writing the free space every 5 minutes, the storage rule reading it | check: with the free-space row set below 50 GB a save is refused with that message (fails before the rule); after one night the second copy holds the day's new drawing files |
 
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was
   (soft strokes don't turn hard). Off: back to ANIMATE's brushes; pixel work stays hard pixels.
 - Up to 512 a side: just switches. 513 to 2048 on the long side (ANIMATE's 1920x1080 default included): asks once, `THIS DRAWING IS BIG
   FOR PIXEL ART: [ MAKE A PIXEL COPY ] (1/2, 1/4, 1/8, hard-edged) [ KEEP THIS SIZE ]`; keeping it works, with the grid only from 4x and
-  fills and exports slower. Over 2048: only MAKE A PIXEL COPY. A drawing with the switch on counts as a pixel drawing for the server (push 5).
+  fills and exports slower. Over 2048: only MAKE A PIXEL COPY. Every project, switch on or off, is kept on the server (push 5).
 
 ## Palettes (Q6)
 - **Library** (`[ PALETTES ]`): MY PALETTES first (named, ordered, starred ones on top, the last used opens with a new project), then
@@ -88,36 +99,88 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   result beside the picture; `[ KEEP ]` saves it. **From this drawing**: the same on the current canvas.
 - Stored: in the browser (push 2) and, signed in, on SERVER (push 5) so they follow the person.
 
-## The server plan (push 5; needs Luke's typed OK before anything is built)
-Plain English: three new tables and one private storage folder in the site's database on SERVER. Each person can see, change and delete
-only their own. Nothing anyone else can read.
-- **`pixel_projects`**: one row per drawing: owner, name, width, height, frames, when made and changed, size, the newest version, a small
-  picture of it for the list, and a "in the bin since" date (DELETE moves it to a bin for 30 days, then it goes).
-- **`pixel_project_versions`**: one row per saved copy: which drawing, its file in storage, its size, when, and whether it is KEPT (pressed
-  `[ KEEP THIS VERSION ]` or SAVE). The newest 10 unkept versions are kept per drawing, plus up to 20 kept ones; older unkept ones are
-  removed by the owner's browser after a new one lands.
-- **`pixel_palettes`**: one row per kept palette: owner, name, up to 256 colours (each `#rrggbb`, checked), where it came from (Lospec
-  name, link, picture, file, starter), order, starred.
-- **Storage folder `pixel-art`** (a private bucket): each version is ANIMATE's own project file (`.animate.zip`, already built by
-  `project-file.ts` in its save worker) at `<owner>/<drawing>/<version>.zip`, plus a small PNG thumbnail. Only zip and PNG, at most 8 MB a
-  file; at most one file per account every 10 seconds (the same rule as the room canvas's `stream-art` folder); at most 300 MB per person
-  in all, checked as the file goes in (the figure and Luke's own exception are Q-N3).
-- **Row Level Security** on all three and the folder: read, add, change, delete only where the owner is you; banned accounts can't add.
-  Written to re-run (`if not exists`, policies dropped and recreated by name), through `npm run db:new`, `db:push:dry`, `db:push`.
-- **Autosave** (reuses the room canvas's way, `app/lib/watch/canvas.ts` `autosaveDue` and `use-room-canvas.ts`: a pure "is a copy due"
-  rule asked on a timer, a copy only when changed, the bucket's 10-second limit): the browser keeps saving locally on every change as
-  ANIMATE does today (`SAVED HERE`); a server copy is made when the drawing changed since the last copy, at least 60 s after it, once the
-  pen has rested 2 s (or after 3 minutes of steady drawing), on SAVE (Ctrl+S), and on leaving the page (best effort). One copy is the
-  whole project file: a 64x64 animation is a few KB, a 512x512 one with many frames a few MB. Not diffs for now (a later saving if files
-  grow). Flooding: one small file a minute per person drawing, rate-limited by the folder; the database is SERVER's own, not a free plan.
-- **Never wiped**: three copies: the browser's, SERVER's, and SERVER's nightly backup (`G:\DEBASER-HOST\backup.cjs` already copies the
-  whole database and the uploaded files to `I:\DEBASER\backups`, 30 nights kept; the builder confirms the new folder lands in its `files\`
-  copy). Plus 10 versions per drawing and the 30-day bin.
-- **Account deleted**: the rows go with the account (cascade). The files are not removed by that, so a clean-up in the `supabase/cleanup/`
-  pattern lists the folders of accounts that no longer exist and removes them only with Luke's OK.
-- **Private by default**: only the owner sees their drawings and palettes; nothing appears to anyone else on the site (sharing is Q-N2).
-- **Test accounts**: checks use TEST ACCOUNT A-D only; a live check is short and once.
-- **Both repositories** (house rule): a mock (browser-only) and the Supabase one, switched by `NEXT_PUBLIC_PIXEL_DATA_SOURCE`.
+## The server plan (push 5; Luke's OK given 2026-12-06, "okay to all listed db changes"; the coordinator shows him this final list and the dry run before anything is applied)
+Plain English: four new tables, one private storage folder and two rules for share links, in the site's own database on SERVER. Each
+person can see, change and delete only their own; a share link opens one drawing and nothing else. Every ANIMATE project is kept
+(Q-N1 B), pixel or not. No space limit per person (Q-N3 C).
+
+### What is stored, and what autosave sends (a)
+- **Tables.** `animate_projects`: one row per project (owner, name, width, height, frames, fps, pixel or not, made and changed, newest
+  version, total size, a small picture for the list, `in the bin since` for the 30-day bin). `animate_versions`: one row per saved
+  version (which project, when, KEPT or not, its size, its manifest file). `animate_palettes`: one row per kept palette (owner, name, up
+  to 256 `#rrggbb` colours, where it came from, order, starred). `animate_shares` (5b, below).
+- **Files, laid out like ANIMATE's own browser storage** (`storage.ts` already stores each drawing separately "so an autosave writes only
+  what changed"): `<owner>/<project>/files/<fingerprint>` for the project's head (layers, cels, tags: small JSON), one JSON per drawing
+  (its strokes as data), one PNG per drawing plane, and each imported picture or sound. The fingerprint is the file's SHA-256, so a file
+  that hasn't changed is never sent twice and is shared by every version that uses it. A version is a short manifest
+  (`<owner>/<project>/versions/<id>.json`) listing the fingerprints it needs.
+- **Autosave sends only what changed, never the whole file.** For a 1920x1080 animation one save is the head JSON (tens of KB, gzipped
+  in the browser), the drawings touched since the last save (their stroke JSON, gzipped, typically 50-500 KB each) and their plane PNGs
+  (line art at 1920x1080 typically 100-500 KB; a full-colour plane up to a few MB): **usually 0.3 to 3 MB a save**. A pixel drawing:
+  a few KB. The **first** copy of a big existing project is everything once (a 500-drawing film may be 300 MB to 1 GB), sent in the
+  background, resumable (a file already there is skipped by its fingerprint).
+- **When:** the browser saves locally on every change as now (`SAVED HERE`); a server version is made when the project changed since the
+  last one, at least 60 s after it, once the pen has rested 2 s (or after 3 minutes of steady drawing), on Ctrl+S, and on leaving the
+  page (best effort). The same idea as the room canvas (`app/lib/watch/canvas.ts` `autosaveDue`, `use-room-canvas.ts`'s timer), quicker
+  because a version is small.
+- **Versions kept:** the newest 10 unkept per project plus every KEPT one (`[ KEEP THIS VERSION ]`, and every Ctrl+S). When a version
+  falls out, the owner's browser removes its manifest and any file no remaining version lists. Deleted projects wait 30 days in the bin.
+- **Per-file cap: 64 MB** (the bucket's own limit; Storage's global cap is 500 MB, `docker-compose.debaser.yml`). It fits the biggest
+  single file a long 1920x1080 film has: one plane at 4K worst case (about 33 MB raw), or an imported sound. A project has no size cap.
+- **Rate limit (backend rule, in the storage policy):** at most 300 files and 500 MB a minute per account (the room canvas's "one per 10
+  seconds" would make a big first copy take hours). Reads are not limited for the owner.
+- **No cap per person** (Q-N3 C). Instead the disk-free guard (d).
+
+### Row Level Security
+- All four tables and the folder: read, add, change, delete only where the owner is you; banned accounts (`is_banned()`) add nothing.
+  Written to re-run (`if not exists`, policies dropped and recreated by name), through `npm run db:backup` first, then `npm run db:new`,
+  `db:push:dry` (shown to Luke), `db:push`. Both repositories (mock and Supabase), switched by `NEXT_PUBLIC_ANIMATE_DATA_SOURCE`.
+- Account deleted: rows go with it (cascade); its files are listed by a clean-up in the `supabase/cleanup/` pattern and removed only with
+  Luke's OK. TEST ACCOUNT A-D only for checks.
+
+### Where the files live: I:, the big drive (b)
+- **Already true, no hosting change.** Supabase Storage on SERVER keeps every uploaded file on the 4 TB drive: its override
+  `G:\DEBASER-HOST\supabase\docker-compose.debaser.yml` mounts `I:/DEBASER/files` as `/var/lib/storage` (SPEC-self-hosting.md,
+  "Storage reads `I:/DEBASER/files`"). Only the database itself is on G: (Docker's `db-data` volume), and ANIMATE's rows are small. So
+  "on the big drive" is met by the plain bucket. I: has 3.4 TB free (read 2026-12-06).
+- The other options, not needed: a second storage volume or a site route writing to an I: folder would bypass Storage's owner rules
+  and add a moving part; neither is recommended.
+- **The real gap: one disk holds both the files and their backup.** The nightly `G:\DEBASER-HOST\backup.cjs` copies the database and
+  `I:\DEBASER\files` into `I:\DEBASER\backups` — the same I: drive. If I: fails, every uploaded file on the site (songs, avatars,
+  pictures, and now drawings) and all 30 backups go together. This is true today, before this card. Options in Q-N4 below; recommended:
+  a nightly second copy to G: and to the gaming PC over Tailscale (both free).
+
+### The disk-free guard (d)
+- A SERVER task (beside `keep-running.cjs`) writes I:'s free space to a one-row table every 5 minutes. The storage add rule for the
+  `animate` folder refuses new files while it says under **50 GB** free (or is older than 30 minutes, so a dead task can't hide a full
+  disk). The page then shows `THE SERVER IS NEARLY FULL: YOUR WORK IS SAFE IN THIS BROWSER, SAVE A FILE TOO`, keeps saving locally, and
+  tries the server again every 10 minutes. The coordinator's morning check and a desktop note (as `DEBASER BACKUP FAILED.txt` does) tell Luke.
+
+### SHARE LINK (c, Q-N2 B)
+- **What it is:** one link per drawing, `debaser.site/animate/share/<token>`, the token 32 random bytes (unguessable). It plays that one
+  drawing in a bare player (PLAY, frame step, speed), as it was when shared; `[ UPDATE LINK ]` re-points it at the newest version;
+  `[ TURN OFF LINK ]` kills it at once; `[ NEW LINK ]` turns the old one off and makes another. `[ ALLOW DOWNLOAD ]` (off by default)
+  adds a DOWNLOAD GIF / PNG key to the player. Said plainly: whatever a viewer can see they can screenshot; "no download" means no key
+  and no easy file, not a lock.
+- **Never listed, never indexed:** no page links to it; the page sends `X-Robots-Tag: noindex, nofollow` (as `app/lib/seeing/server/open.ts`
+  does) and a robots meta tag; `robots.txt` disallows `/animate/share/`; `Cache-Control: private, no-store`.
+- **How the signed-out read works (the risky part).** The site's server code holds no Supabase master key (no route uses one), and this
+  keeps it that way:
+  - `animate_shares`: project, version, a SHA-256 of the token (the token itself is never stored), on/off, allow-download, made, opens.
+    Owner-only RLS; no visitor can read the table.
+  - A database function `animate_share_open(token)` (security definer, callable signed out) hashes the token, and only if it matches a
+    share that is on, returns that version's manifest (the file list) and the allow-download flag; it counts opens and refuses past
+    **60 opens a minute per link** and **600 an hour** (a small `animate_share_opens` table, trimmed as it goes). A wrong token returns
+    nothing, in the same time.
+  - One storage read rule for visitors: a file in the `animate` folder may be read signed out **only if it is listed in a version that an
+    *on* share points at** (`animate_share_files`, filled when a link is made or updated). TURN OFF LINK closes every file at once;
+    files of other versions or projects are never readable. The paths themselves hold a random project id and content fingerprints.
+  - Cloudflare's rate limiting in front of `api.debaser.site` stays as it is; the coordinator may add a rule for `/storage/v1/object` if
+    opens are abused.
+
+### Never wiped: the copies
+1. The person's browser (as ANIMATE does today). 2. SERVER's storage on I:. 3. The nightly backup (I:). 4. Q-N4's second copy off I:.
+Plus 10 versions per project, every KEPT version, and the 30-day bin.
 
 ## Settled by default (named, not asked; easy to change)
 - Keys in pixel projects (remappable in SETTINGS like every ANIMATE key): B pencil, E eraser, G bucket, I eyedropper, Alt held picks, M
@@ -127,7 +190,7 @@ only their own. Nothing anyone else can read.
 - Pen pressure doesn't change size in pixel mode; the Kamvas pen lays exact pixels.
 - Default frame speed for a new pixel project: 12 frames per second, each frame's own duration changeable (ANIMATE's exposure).
 - Signed out: pixel mode works fully in the browser; `SIGN IN TO KEEP IT ON THE SERVER`; after signing in, an offer to keep those drawings.
-- Everyone who opens ANIMATE gets pixel mode (as with ANIMATE today); server keeping is for signed-in accounts.
+- Everyone who opens ANIMATE gets pixel mode (as with ANIMATE today); server keeping (every ANIMATE project) and share links are for signed-in accounts.
 - Tools are words in brackets; the grid, the tile grid and the transparency checkerboard are repeating patterns (allowed by the art rule).
   The editor draws no pictures of its own; what is drawn in it is the person's own work. DRAW FOR A SLOT and EXPORT FOR SLOT only make an
   empty canvas the right size and name the file: placing Luke's file in `assets/` stays a session's job (`npm run art`, commit, push).
@@ -147,23 +210,28 @@ only their own. Nothing anyone else can read.
 ## Left for later
 Indexed colour mode (change a palette colour, the drawing follows), frame tags (named loops) in the sheet JSON, opening .aseprite files
 (ase-parser, MIT), outline / colour replace / hue shift, custom brushes from a selection, 9-slice preview (slots carry 9-slice margins),
-tilemap layers, pixel tools on the phone, sharing beyond the owner (per Q-N2).
+tilemap layers, pixel tools on the phone, a public gallery (Q-N2 chose links only), diffs inside a drawing's stroke file (if saves grow).
 
-## New questions for Luke (at most 3, via the coordinator)
-**Q-N1. header: `Kept on server`** — PIXEL MODE: which ANIMATE drawings should be kept on your server and autosaved there?
-- A. **Pixel drawings only (Recommended)**: PIXEL projects and any drawing with the PIXEL MODE switch on. Big ordinary ANIMATE drawings stay
-  in the browser and in saved files, as now. Why: what you asked for, small files, quick saves.
-- B. **Every ANIMATE drawing**: big 1920x1080 animations too. Same safety for all of ANIMATE; much bigger files (tens of MB each), slower
-  copies, the 300 MB each fills fast.
+## Questions: answered (Luke, 2026-12-06 ~12:25Z, relayed by coordinator-1206)
+His words, word for word: "cardbot part 5 1b, on the big drive 2b 3c, we have a 4tb drive,  okay to all listed db changes, yes build it to
+the watchdog, okay to ship autoplay picture canges, yes build it to the tooling,". The coordinator's reading: "cardbot" is a slip for
+PIXEL part 5 (CARDBOT had no open part-5 questions); the three answers are:
+- **Q-N1 Kept on server: "1b, on the big drive"**: every ANIMATE drawing is kept on the server and autosaved, big 1920x1080 animations
+  included; the files on I:, the 4 TB drive (already where Storage keeps files: see "Where the files live").
+- **Q-N2 Sharing: "2b"**: private, with a SHARE LINK for each drawing; nothing listed anywhere.
+- **Q-N3 Space each: "3c, we have a 4tb drive"**: no space limit per person; the per-file cap, the upload rate limit and the disk-free
+  guard stay.
+- **"okay to all listed db changes"**: his typed OK to the server plan; the coordinator shows him the final list above and the dry run
+  before anything is applied.
 
-**Q-N2. header: `Sharing`** — PIXEL MODE: should anyone besides the owner ever see a person's pixel drawings on the site?
-- A. **Private, owner only (Recommended)**: nobody else sees them anywhere on the site; you place your own art in the site's slots through a
-  session as today. Why: nothing to moderate, nothing leaks.
-- B. **Private, with a SHARE LINK**: each drawing can make a link that shows it (and plays it) to whoever has the link; nothing listed.
-- C. **A PIXEL ART gallery on the site**: people can publish drawings to a public page; needs REPORT and moderation like the forum.
-
-**Q-N3. header: `Space each`** — PIXEL MODE: how much of your server's disk may each person's pixel drawings use?
-- A. **300 MB each, you unlimited (Recommended)**: plenty for hundreds of pixel animations; SERVER's G: has 72 GB free and the backups'
-  I: 3.4 TB. Why: room to work, with a ceiling.
-- B. **100 MB each, you unlimited**: tighter; heavy users get `FULL: DELETE OLD VERSIONS OR DRAWINGS`.
-- C. **No limit**: simplest; one person could fill the disk.
+## New question for Luke (one, via the coordinator)
+**Q-N4. header: `Second copy`** — ANIMATE ON THE SERVER: today every file on the site and all 30 nightly backups sit on the one I: drive,
+so if that drive fails they all go together. Where should a second copy of the site's files (drawings included) be kept?
+- A. **G: and the gaming PC, every night (Recommended)**: the nightly backup also copies the new files to G: (72 GB free, so it holds the
+  newest files and warns when G: runs low) and, over Tailscale, to the gaming PC whenever it is on. Nothing to buy. Why: two more disks,
+  one in another machine, at no cost.
+- B. **A second external drive**: buy another big drive (about the price of the first); the nightly backup mirrors I: onto it. The
+  cleanest protection as drawings grow; needs a purchase and a free USB port on SERVER.
+- C. **An encrypted copy online** (for example Backblaze B2, a few dollars a month at this size): survives fire or theft of SERVER. Changes
+  your 2026-11-18 "dont do back ups to google drive for now" for a different service; needs an account and a card from you.
+- D. **Leave it as it is**: browser copies and the I: drive only; one disk failure loses the server copies and the backups together.
