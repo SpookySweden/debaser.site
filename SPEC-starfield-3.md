@@ -392,6 +392,8 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
     - 4,096 bodies: 0.60 ms, 0.80 ms; 0 of 120 late.
     - 16,384 bodies: 1.40 ms, 1.90 ms; 4 of 60 late (that read waited).
     - Back to back with no frame between (the card's own pace): 0.93, 4.76 and 10.14 ms a frame.
+    - For CYCLICAL's wiring: at the top size a read may still be one frame late (and then waits); this is expected,
+      as every read is collected one frame late already, so the drawing must take the world as of the frame before.
 - **THE SERVER HELPS** (D9(d), push 4 of this lane; reuse card `docs/catalogue/cards/R1206-08-bake.md`). SERVER bakes
   the deterministic seed fields once, keeps them, and hands every visitor the same bytes, so a slow machine downloads
   in a moment what would take it seconds. Nothing is wired yet: CYCLICAL's cycle field and galaxy atlas join
