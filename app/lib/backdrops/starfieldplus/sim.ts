@@ -50,6 +50,7 @@ import {
   GONE,
   HOLE,
   MOST_FREE_EVER,
+  freeCap,
   MOST_SPARKS,
   PLANET,
   SUN,
@@ -3171,7 +3172,7 @@ export const starfieldplusEngine: Engine<StarState> = {
       value: state.visit === null ? state.atlasCount : state.systems[state.visit.system].planets.length,
       most: state.visit === null ? MOST_SYSTEMS : 8,
     },
-    { id: 'added', label: 'ADDED', value: state.sb.free.length, most: state.sb.mostFree },
+    { id: 'added', label: 'ADDED', value: state.sb.free.length, most: freeCap(state.sb) },
   ],
   stillSteps: 30,
 };

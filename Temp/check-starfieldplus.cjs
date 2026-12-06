@@ -2852,6 +2852,10 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const e = ST.newStars(W, H);
   e.sb.mostFree = 99999;
   assert.equal(fill(e, 2300), 2000, 'R4: never past MOST_FREE_EVER');
+  assert.equal(engine.meters(e).find((m) => m.id === 'added').most, 2000, 'R4: and the meter reads the cap held to');
+  const nan = ST.newStars(W, H);
+  nan.sb.mostFree = Number.NaN;
+  assert.deepEqual([fill(nan, 300), P.freeCap(nan.sb)], [160, 160], 'R4: a cap that is not a number is the 160');
   const pic = picture(e, values);
   assert.ok(pic.length === W * H, 'R4: 2000 free bodies draw without trouble');
   d.sb.stepper = P.ownStep;

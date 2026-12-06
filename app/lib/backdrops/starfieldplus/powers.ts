@@ -100,9 +100,16 @@ export type Sandbox = {
    * (`ownStep`). Collisions, sparks, flashes and the drawing stay STARFIELDPLUS's either way. CLEAR keeps it.
    */
   stepper: Stepper | null;
-  /** R4: the most free bodies at once (past it the oldest that is not a black hole goes); MOST_FREE unless set, at most MOST_FREE_EVER. CLEAR keeps it. */
+  /**
+   * R4: the most free bodies at once (past it the oldest that is not a black hole goes); MOST_FREE unless set, read through
+   * `freeCap` (1 to MOST_FREE_EVER; not a number: MOST_FREE). Free bodies meet each other pair by pair, so 2000 is about two
+   * million tests a substep: what a state can afford is the state's to measure. CLEAR keeps it.
+   */
   mostFree: number;
 };
+
+/** R4: the free-body cap a sandbox holds to: its `mostFree`, whole, from 1 to MOST_FREE_EVER (MOST_FREE when it is not a number). */
+export const freeCap = (sb: Sandbox): number => (Number.isFinite(sb.mostFree) ? Math.min(MOST_FREE_EVER, Math.max(1, Math.floor(sb.mostFree))) : MOST_FREE);
 
 /**
  * R4: moves the free bodies and the pushed systems through one substep of `h` seconds of the universe's time (negative when
@@ -170,7 +177,7 @@ function setMoving(sb: Sandbox, k: number): void {
 export function addFree(sb: Sandbox, kind: number, at: Vec, v: Vec, m: number, r: number, tone: number, heat: number): Free {
   const body: Free = { kind, x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, m, r, tone, heat, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
   sb.free.push(body);
-  if (sb.free.length > Math.min(MOST_FREE_EVER, Math.max(1, sb.mostFree))) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
+  if (sb.free.length > freeCap(sb)) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
   sb.touched = true;
   return body;
 }
