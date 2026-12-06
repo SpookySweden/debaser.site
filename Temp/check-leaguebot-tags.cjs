@@ -1,6 +1,6 @@
 /*
  * LEAGUEBOT BUILDS' tags (SPEC-leaguebot-builds.md, push 3), offline: hand-made builds and the recorded Ahri files, no
- * model and no network. Red first in the same call: ten planted bugs (in copies of the compiled files and of the prompt
+ * model and no network. Red first in the same call: eleven planted bugs (in copies of the compiled files and of the prompt
  * module) must each make a section fail, or the check itself fails.
  *   npx tsc app/lib/leaguebot/builds/tags.ts --rootDir app --outDir Temp/leaguebot-tags-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-tags.cjs
@@ -111,6 +111,8 @@ function sections(L) {
     const merged = t.mergeTags({ build: ['burst', 'poke'], champion: ['poke', 'roams', 'tanky'], numbers: ['n:popular'], dropped: ['roams'], key: '1:MID', overrides: { add: { '1:MID': ['easy-to-learn'] }, drop: { '1:MID': ['tanky'] } } });
     assert.deepEqual(merged, ['easy-to-learn', 'burst', 'poke', 'n:popular']);
     assert.deepEqual(t.mergeTags({ build: ['a'], champion: ['a'], numbers: [], dropped: [], key: 'x', overrides: null }), ['a']);
+    // Of contradicting tags the first met stands: the build's difficulty over the champion's.
+    assert.deepEqual(t.mergeTags({ build: ['medium-difficulty', 'fragile'], champion: ['low-difficulty', 'tanky', 'burst'], numbers: [], dropped: [], key: '1:MID', overrides: null }), ['medium-difficulty', 'fragile', 'burst']);
     // Keyed by the champion alone: every one of its builds, and nobody else's.
     const wide = { add: { 86: ['easy-to-learn'] }, drop: { 86: ['flashy'] } };
     assert.deepEqual(t.mergeTags({ build: ['flashy', 'tanky'], champion: ['flashy'], numbers: [], dropped: [], key: '86:TOP', overrides: wide }), ['easy-to-learn', 'tanky']);
@@ -273,8 +275,9 @@ function sections(L) {
   // Red first: each planted bug must make its section fail.
   console.log('--- planted bugs (each must be caught) ---');
   const plants = [
-    ['C', { ...L, t: planted('builds/tags.js', '!drop.has(tag) && ', '') }],
+    ['C', { ...L, t: planted('builds/tags.js', 'if (drop.has(tag) || out.includes(tag))', 'if (out.includes(tag))') }],
     ['C', { ...L, t: planted('builds/tags.js', "const champion = o.key.split(':')[0];", 'const champion = o.key;') }],
+    ['C', { ...L, t: planted('builds/tags.js', 'if (group && out.some((t) => group.includes(t)))', 'if (false)') }],
     ['D', { ...L, t: planted('builds/tags.js', "?.some((x) => x.from === 'riot')", '?.length') }],
     ['E', { ...L, t: planted('builds/tags.js', ' || !own(index.words, id)', ' || !index.words[id]') }],
     ['F', { ...L, p: await plantedPrompt('if (!known.has(t)) out.push(`${where}: made-up tag', 'if (false) out.push(`${where}: made-up tag') }],

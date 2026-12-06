@@ -56,9 +56,22 @@ export function mergeTags(o: { build: string[]; champion: string[]; numbers: str
   const of = (list: Record<string, string[]> | undefined, key: string) => (list && own(list, key) && Array.isArray(list[key]) ? list[key] : []);
   const drop = new Set([...o.dropped, ...of(o.overrides?.drop, champion), ...of(o.overrides?.drop, o.key)]);
   const out: string[] = [];
-  for (const tag of [...of(o.overrides?.add, champion), ...of(o.overrides?.add, o.key), ...o.build, ...o.numbers, ...o.champion]) if (!drop.has(tag) && !out.includes(tag)) out.push(tag);
+  for (const tag of [...of(o.overrides?.add, champion), ...of(o.overrides?.add, o.key), ...o.build, ...o.numbers, ...o.champion]) {
+    if (drop.has(tag) || out.includes(tag)) continue;
+    // Of tags that contradict each other, the first met stands (Luke's, then the build's, then the champion's).
+    const group = EXCLUSIVE.find((g) => g.includes(tag));
+    if (group && out.some((t) => group.includes(t))) continue;
+    out.push(tag);
+  }
   return out;
 }
+
+/** Tags that can't all be true of one build: the full run (2026-12-06) gave 70 builds two difficulties and 18 both TANKY and FRAGILE. */
+const EXCLUSIVE: readonly (readonly string[])[] = [
+  ['low-difficulty', 'medium-difficulty', 'high-difficulty'],
+  ['low-skill-ceiling', 'high-skill-ceiling'],
+  ['tanky', 'fragile'],
+];
 
 export type IndexedBuild = { key: string; championId: number; lane: Lane; build: FoundBuild; low: FoundBuild | null; share: number };
 
