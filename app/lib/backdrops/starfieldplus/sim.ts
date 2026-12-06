@@ -1417,8 +1417,11 @@ function panOpen(state: StarState, values: Values, dx: number, dy: number): void
   }
 }
 
-/** The sun or planet drawn under a spot out in the open, as [system, planet] (planet -1: the sun); null: nothing near. */
-function bodyUnder(state: StarState, x: number, y: number): readonly [number, number] | null {
+/**
+ * The sun or planet drawn under a spot out in the open, as [system, planet] (planet -1: the sun); null: nothing near.
+ * Read-only (exported for CYCLICAL OMEGA's hover label, SPEC-starfield-3 R5): it reads the last picture and writes nothing.
+ */
+export function bodyUnder(state: StarState, x: number, y: number): readonly [number, number] | null {
   if (drawnBy !== state) {
     // Another sky was drawn last (never on the page, which has one): its suns only, as they were last drawn.
     const k = sunUnder(state, { systems: state.systems.length }, x, y, 5);

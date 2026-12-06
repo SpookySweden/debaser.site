@@ -984,6 +984,12 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     const k0 = s.visit.system;
     assert.ok(ST.farStarsDrawn().length >= 20, `out in the PULL-BACK the other systems are far stars to click (${ST.farStarsDrawn().length})`);
     const [k1, x1, y1] = lone(k0);
+    // R5 (CYCLICAL, SPEC-starfield-3): `bodyUnder` is exported read-only, the hover's answer: what a click there would go
+    // to, and asking changes nothing (the visit, the camera and the picture's record stay as they were).
+    const kept = JSON.stringify([s.visit, s.gaze, s.tilt, ST.farStarsDrawn()]);
+    assert.deepEqual(ST.bodyUnder(s, x1 + 0.4, y1 + 0.3), [k1, -1], 'bodyUnder names the far star under the pointer as its sun');
+    assert.equal(ST.bodyUnder(s, ...emptySpot(s)), null, 'and nothing over the empty sky');
+    assert.equal(JSON.stringify([s.visit, s.gaze, s.tilt, ST.farStarsDrawn()]), kept, 'and asking changes nothing');
     click(s, [x1 + 0.4, y1 + 0.3]);
     assert.ok(s.visit !== null && s.visit.system === k1 && s.visit.planet === -1 && s.visit.zoom === 1, `a click on a far star flies to that system and follows its sun (${k0} -> ${k1})`);
     run(s, 60 * 5);
