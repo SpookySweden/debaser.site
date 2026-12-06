@@ -164,6 +164,14 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): pushes 0+1 live 8d8446b0 (read 2026-12-06). `/cardbot` and a CARDBOT
+  dock key (pixel-block mark, slot `mark-dock-cardbot`): a HEARTHSTONE tab with DECKS (paste a deck code: every card with
+  cost, count, rarity and Blizzard's thin strip from HearthstoneJSON, the sideboard, the whole card in a reserved side box
+  on hover or focus; COPY CODE, PLAY NEXT kept in this browser; signed in, SAVE / RENAME / PUT AWAY), LIVE, HISTORY and
+  STATS saying what comes; Blizzard's notice under the window (art.md's sixth exception). Tables `card_decks` and
+  `card_matches` live (migration 20261206113618, owner only, Luke's OK; live check `Temp/cardbot-rls-live.cjs`, outside
+  the suite). Deckstrings vendored (`app/lib/cardbot/vendor/deckstrings/`). Checks `Temp/check-cardbot-{deck,setup}.cjs`.
+  The phone shows its desktop-only card until `/m/cardbot`. Next: push 2, LIVE (CONNECT LOGS FOLDER, the log reader).
 - PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
   [ PIXEL ] makes a pixel project (16-256 squares, any size to 512, DRAW FOR A SLOT at the exact size `npm run art` checks); PENCIL B,
   ERASER E, BUCKET G, PICK I, LINE L, BOX U, OVAL Shift+U, sizes 1-16, pixel perfect, whole-step zoom, pixel grid from 4x, tile grid,
@@ -924,6 +932,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
   stealing, CRLF mid-text) are on `main` since 9c31d21f.
 
 ## Waiting on Luke
+- CARDBOT's log setup (2026-12-06): with Hearthstone closed, double-click `C:\DEBASER-SETUP\RUN-ME-hearthstone-logs.cmd`
+  (one administrator OK) on the computer you play on. It turns on the game's match log and puts it in
+  `C:\Users\lukek\Hearthstone-Logs`, the folder to pick in CONNECT LOGS FOLDER when LIVE arrives (push 2).
 - Minecraft (Bedrock Horizons, step B), 2026-12-05. playit is claimed and both tunnels exist; the rest waits on Luke:
   1. Done 2026-12-06: token in, Geyser registered, and Bedrock joined through playit (.Sweden1971, 12:45). The far
      view showed black and too close; the mod session (R1205-13) is fixing it.
