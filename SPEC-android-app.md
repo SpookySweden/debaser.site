@@ -475,6 +475,12 @@ Q14 (any time after step 7). When SERVER is off, what should the app show?
   ANSWERED (Luke, 2026-12-05, to the coordinator's box "PHONE APP: when SERVER is off ... Show a DEBASER 'site is asleep'
   page ... (changes your Q14 answer)?"): "Yes, with the pings (Recommended)". So the second option: a DEBASER asleep page,
   card R1205-27, built together with the pings' service worker, which caches only that page.
+  As built (R1205-27, 2026-12-06): every phone page in a browser registers `public/sw.js` (never inside the DEBASER
+  Android app, which shows its native asleep screen). On a page load the site can't answer, one function,
+  `keptPageFor(why)`, picks the page, with two separate branches: no connection (the fetch throws) and SERVER down (the
+  tunnel's 502-504/520-527/530, and Cloudflare's own asleep page's 503). Both show `/asleep` today. That function is the
+  one place DOWNLOADS' OFFLINE page (SPEC-listen-offline.md push 4, Luke's B1) adds its branch, never a second handler:
+  no connection may then go to OFFLINE, and SERVER off stays `/asleep`. Details: docs/phone.md, "DEBASER_OS IS ASLEEP".
 
 ## Not verified in this draft
 - Whether `app/m/layout.tsx`'s `viewport` overrides the root layout's 1280 (S3); how page code sees its address under a

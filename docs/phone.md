@@ -567,6 +567,13 @@ router) and tests what it draws, including that every key carries its words for 
   first (with navigation preload, so no slower) and hands back what the site sent; on no answer at all, or on the
   tunnel's "server down" answers (502-504, 520-527, 530), it shows `/asleep`. Data requests, scripts, pictures, sockets,
   form sends, other sites and `/asleep` itself never pass through it, and no other page is ever cached. No database.
+- **Desktop pages too**: the worker is registered for the whole site (scope `/`), so once a phone page has registered it,
+  desktop page loads in that same browser pass through it as well. That is harmless: it hands back the site's answer
+  untouched and acts only when the site is down (then a desktop page also gets `/asleep`).
+- **The one shared point**: which kept page a failed page load gets is chosen in one function in `public/sw.js`,
+  `keptPageFor(why)`, with two separate branches: `'no-connection'` (the fetch throws) and `'server-down'` (a DOWN code).
+  DOWNLOADS' OFFLINE page (SPEC-listen-offline.md push 4, Luke's B1, 2026-12-06) adds its branch there, never a second
+  fetch handler: no connection may go to OFFLINE; SERVER off stays `/asleep`.
 - Proof: `check-asleep-sw` (the worker run in a sandbox: each answer, the store, what it never touches; red with the
   worker from before, and without the down codes), `drive-phone-asleep` (a real browser offline on mock: no worker in the
   faked app, the asleep page saying the phone is offline, TRY AGAIN, back again by itself, the SERVER-off wording). Not provable here: SERVER really off behind the real tunnel (Luke).

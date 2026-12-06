@@ -205,6 +205,7 @@ const upFor = (pages) => (request) => (new URL(request.url).pathname === '/aslee
     ok(route.includes("'THIS PHONE IS OFFLINE'") && route.includes("navigator.onLine===false") && route.includes("addEventListener('online'"), '11 the phone offline says so (not SERVER off) and asks the moment it is back (the drive proves it in a browser)');
     ok(route.includes('themeBootScript()') && route.includes('FALLBACK_THEME.tokens[token]'), '11 the reader\'s theme, else the visitor default');
     ok(route.includes("const STORE = 'debaser-asleep-v1'") && route.includes("const LAST = '/asleep/last'"), '11 it reads "last answered" where the worker writes it');
+    ok((source.match(/addEventListener\('fetch'/g) || []).length === 1 && source.includes("keptPageFor('no-connection')") && source.includes("keptPageFor('server-down')"), '11 one fetch handler; one chooser with the no-connection and SERVER-down cases apart (SPEC-listen-offline push 4 adds its branch there)');
     ok(source.includes("const STORE = 'debaser-asleep-v1'") && source.includes("const LAST = '/asleep/last'"), '11 ...the same names in the worker');
   }
   // 12. Who registers it: every phone page, never the Android app.

@@ -51,6 +51,20 @@ async function asleepPage() {
   return (await store.match(ASLEEP)) || null;
 }
 
+/**
+ * Which kept page a page load gets when the site can't give it one. The one place that chooses: a later page adds a
+ * branch here, never a second fetch handler. Next to use it: SPEC-listen-offline.md push 4 (DOWNLOADS' OFFLINE page,
+ * Luke's B1, 2026-12-06), which may send the no-connection case to OFFLINE; SERVER off stays /asleep.
+ *   why 'no-connection': no answer at all (this phone offline, or the site gone without a word): today /asleep.
+ *   why 'server-down': the tunnel's down answer (DOWN): /asleep.
+ * Returns null when nothing is kept, so the caller hands back what it would have without the worker.
+ */
+async function keptPageFor(why) {
+  if (why === 'no-connection') return asleepPage().catch(() => null);
+  if (why === 'server-down') return asleepPage().catch(() => null);
+  return null;
+}
+
 async function noteAnswered() {
   const store = await caches.open(STORE);
   await store.put(LAST, new Response(String(Date.now()), { headers: { 'content-type': 'text/plain' } }));
@@ -69,9 +83,9 @@ self.addEventListener('fetch', (event) => {
         answer = (await event.preloadResponse) || (await fetch(request));
       } catch {
         // No answer at all: the site is off, or this phone is offline.
-        return (await asleepPage().catch(() => null)) || Response.error();
+        return (await keptPageFor('no-connection')) || Response.error();
       }
-      if (DOWN.has(answer.status)) return (await asleepPage().catch(() => null)) || answer;
+      if (DOWN.has(answer.status)) return (await keptPageFor('server-down')) || answer;
       event.waitUntil(noteAnswered().catch(() => undefined));
       return answer;
     })(),
