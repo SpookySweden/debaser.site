@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { rankWord } from '../lib/leaguebot/champion-minutes';
 import type { Build } from '../lib/leaguebot/build';
 import { itemSetOf, plannerOf } from '../lib/leaguebot/builds/found-build';
+import type { BuildTag } from '../lib/leaguebot/builds/tags';
 import { THIN_GAMES, type BuildsAnswer, type FoundBuild, type PatchBuild } from '../lib/leaguebot/builds/ugg-overview';
 import { compact, full } from '../lib/leaguebot/display/compact';
 import { FAMILY_EDGE, FAMILY_WORD, itemFamily } from '../lib/leaguebot/display/families';
@@ -32,6 +33,7 @@ type Found = Extract<BuildsAnswer, { kind: 'found' }>;
 const SHELF = itemSetsKey(LEAGUEBOT_DATA_SOURCE);
 const LANE_WORD: Record<string, string> = { TOP: 'TOP', JUNGLE: 'JUNGLE', MID: 'MID', BOTTOM: 'BOTTOM', SUPPORT: 'SUPPORT' };
 const SITUATIONAL_SHOWN = 3;
+const TAGS_SHOWN = 8;
 
 function shardName(id: number): string {
   for (const row of SHARD_ROWS) for (const shard of row) if (shard.id === id) return shard.name.toUpperCase();
@@ -66,7 +68,39 @@ export function thinNote(answer: Found, shown: PatchBuild): string | null {
   return `${now.riot} HAS ${full(games)} ${games === 1 ? 'GAME' : 'GAMES'}: FEWER THAN ${full(THIN_GAMES)}, SO READ IT LOOSELY.`;
 }
 
-export default function LeagueBuildCard({ answer, data, base, onUse }: { answer: Found; data: StaticData; base: () => Build; onUse: (build: Build, what: string) => string }) {
+/**
+ * TAGS (push 3): what this champion in this lane is like, at Emerald and up this patch: the model's words from the
+ * reviewed tag list and the ones the numbers decide. The first few show; one key shows the rest. Pressing a tag lists
+ * every build that carries it (`onTag`); left out, the tags are words only.
+ */
+function BuildTags({ tags, onTag }: { tags: BuildTag[]; onTag?: (tag: BuildTag) => void }) {
+  const [all, setAll] = useState(false);
+  if (tags.length === 0) return null;
+  const shown = all ? tags : tags.slice(0, TAGS_SHOWN);
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Tags" data-fb-tags={tags.length}>
+      <span className="text-label text-ink-quiet">TAGS</span>
+      {shown.map((tag) =>
+        onTag ? (
+          <button key={tag.id} type="button" className={PLATE} onClick={() => onTag(tag)} data-fb-tag={tag.id} {...explain(`Lists every build tagged ${tag.word}.`, tag.means)}>
+            {tag.word}
+          </button>
+        ) : (
+          <span key={tag.id} className="border-thin border-line px-1 text-label text-ink" title={tag.means} data-fb-tag={tag.id}>
+            {tag.word}
+          </span>
+        ),
+      )}
+      {tags.length > TAGS_SHOWN ? (
+        <button type="button" className={PLATE} aria-expanded={all} onClick={() => setAll(!all)} data-fb-tags-more {...explain(all ? 'Shows only the first tags.' : 'Shows every tag this build has.')}>
+          {all ? '[ FEWER ]' : `[ +${tags.length - TAGS_SHOWN} MORE ]`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export default function LeagueBuildCard({ answer, data, base, onUse, onTag }: { answer: Found; data: StaticData; base: () => Build; onUse: (build: Build, what: string) => string; onTag?: (tag: BuildTag) => void }) {
   const [open, setOpen] = useState<'current' | 'previous'>(answer.open);
   const [said, setSaid] = useState('');
   const shown = open === 'previous' && answer.previous?.build ? answer.previous : answer.current;
@@ -129,6 +163,8 @@ export default function LeagueBuildCard({ answer, data, base, onUse }: { answer:
           ) : null}
         </div>
       ) : null}
+
+      <BuildTags tags={answer.tags ?? []} onTag={onTag} />
 
       <WhatChanged answer={answer} data={data} build={build} />
 

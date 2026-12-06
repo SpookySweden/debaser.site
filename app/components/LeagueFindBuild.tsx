@@ -8,12 +8,14 @@
  * reaches U.GG. Only champions are offered, never a person.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isRankId, RANKS } from '../lib/leaguebot/champion-minutes';
 import { cleanBuild, type Build } from '../lib/leaguebot/build';
 import { BUILD_DRAFT_KEY, BUILD_START_LEVEL } from '../lib/leaguebot/build-store';
+import type { BuildTag, TagAnswer } from '../lib/leaguebot/builds/tags';
 import type { BuildsAnswer } from '../lib/leaguebot/builds/ugg-overview';
-import { lookUpBuild } from '../lib/leaguebot/client';
+import { lookUpBuild, lookUpTag } from '../lib/leaguebot/client';
+import { compact, full } from '../lib/leaguebot/display/compact';
 import { FAULT } from '../lib/leaguebot/look';
 import { browserStorage } from '../lib/leaguebot/review-store';
 import { championName, type StaticData } from '../lib/leaguebot/static-data';
@@ -23,6 +25,7 @@ import { explain } from '../lib/ui/explain';
 import LeagueBuildCard from './LeagueBuildCard';
 import { PatchNotesFold } from './LeagueChangeNotes';
 import LeagueIcon from './LeagueIcon';
+import { percent } from './LeagueItemCard';
 import { useUsualRank } from './LeagueUsual';
 
 const MEMORY = 'debaser.leaguebot.find-build.v1';
@@ -67,6 +70,69 @@ function keepForBuild(build: Build): string {
   }
 }
 
+type Tagged = { kind: 'reading'; tag: BuildTag } | { kind: 'none'; tag: BuildTag } | { kind: 'failed'; tag: BuildTag; why: string } | { kind: 'list'; tag: BuildTag; answer: Extract<TagAnswer, { kind: 'tag' }> };
+
+/**
+ * BUILDS TAGGED ... (push 3): the builds that carry the pressed tag, most played first, at Emerald and up this patch. Each
+ * row opens that champion's build in that lane on the card above, at the rank picked there.
+ */
+function TagList({ state, data, place, onOpen, onClose }: { state: Tagged; data: StaticData; place: string; onOpen: (championId: number, lane: Lane) => void; onClose: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = `lb-fb-${place}-tagged`;
+  useEffect(() => {
+    if (state.kind !== 'reading') heading.current?.focus();
+  }, [state.kind, state.tag.id]);
+  const list = state.kind === 'list' ? state.answer : null;
+  return (
+    <section aria-labelledby={titleId} className="space-y-1 border-l-thick border-line bg-paper px-2 py-2" data-fb-tagged={state.tag.id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={titleId} ref={heading} tabIndex={-1} className="text-heading text-ink">
+          BUILDS TAGGED {state.tag.word}
+          {list ? ` (${list.total})` : ''}
+        </h3>
+        <button type="button" className={PLATE} onClick={onClose} data-fb-tagged-close {...explain('Closes this list of builds.')}>
+          [ CLOSE ]
+        </button>
+      </div>
+      <p className="text-label text-ink-quiet">{state.tag.means}</p>
+      <div role="status">
+        {state.kind === 'reading' ? <p className="text-label text-ink">READING THE LIST...</p> : null}
+        {state.kind === 'none' ? <p className="text-label text-ink">NO BUILD CARRIES THIS TAG THIS PATCH.</p> : null}
+      </div>
+      {state.kind === 'failed' ? (
+        <p className={FAULT} role="alert">
+          ! {state.why}
+        </p>
+      ) : null}
+      {list ? (
+        <>
+          <ul className="grid gap-1 sm:grid-cols-2" data-fb-tagged-list>
+            {list.builds.map((b) => {
+              const name = championName(data, b.championId);
+              return (
+                <li key={`${b.championId}:${b.lane}`}>
+                  <button type="button" className={`${PLATE} flex w-full items-center gap-2 text-left`} onClick={() => onOpen(b.championId, b.lane)} data-fb-tagged-row={`${b.championId}:${b.lane}`} {...explain(`Shows ${name}'s ${b.lane.toLowerCase()} build on the card above.`)}>
+                    <LeagueIcon src={data.champions.get(b.championId)?.icon} name={name} size="sm" decorative />
+                    <span className="min-w-0 flex-1">
+                      {name.toUpperCase()} · {b.lane}
+                    </span>
+                    <span className="tabular-nums" title={`${full(b.games)} games at Emerald and up`}>
+                      {percent(b.wins, b.games)} WIN · {compact(b.games)} GAMES
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-label text-ink-quiet">
+            {list.total > list.builds.length ? `THE ${list.builds.length} MOST PLAYED OF ${list.total}. ` : ''}GAMES AND WIN RATES AT EMERALD AND UP THIS PATCH.
+          </p>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 type State = { kind: 'idle' } | { kind: 'reading'; asked: string } | { kind: 'failed'; why: string; asked: string } | { kind: 'answer'; answer: BuildsAnswer; asked: string };
 
 /**
@@ -86,6 +152,8 @@ export default function LeagueFindBuild({ data, place, planner }: { data: Static
   const [rank, setRank] = useUsualRank();
   const [state, setState] = useState<State>({ kind: 'idle' });
   const ticket = useRef(0);
+  const [tagged, setTagged] = useState<Tagged | null>(null);
+  const tagTicket = useRef(0);
   const id = (part: string) => `lb-fb-${place}-${part}`;
 
   const everyone = useMemo(() => [...data.champions].map(([key, facts]) => ({ id: key, name: facts.name, icon: facts.icon })).sort((a, b) => a.name.localeCompare(b.name)), [data]);
@@ -127,6 +195,26 @@ export default function LeagueFindBuild({ data, place, planner }: { data: Static
   const pickRank = (next: typeof rank) => {
     setRank(next);
     ask(champion, lane, next);
+  };
+  const showTag = (tag: BuildTag) => {
+    const mine = (tagTicket.current += 1);
+    setTagged({ kind: 'reading', tag });
+    lookUpTag(tag.id).then(
+      (found) => {
+        if (mine === tagTicket.current) setTagged(found.kind === 'tag' ? { kind: 'list', tag, answer: found } : { kind: 'none', tag });
+      },
+      (error: unknown) => {
+        if (mine === tagTicket.current) setTagged({ kind: 'failed', tag, why: error instanceof Error ? error.message : "The list didn't load." });
+      },
+    );
+  };
+  const openTagged = (who: number, where: Lane) => {
+    setChampion(who);
+    setLane(where);
+    setQuery('');
+    remember({ champion: who, lane: where });
+    ask(who, where, rank);
+    document.getElementById(id('title'))?.scrollIntoView({ block: 'start' });
   };
 
   const use = (build: Build, what: string): string => {
@@ -212,7 +300,8 @@ export default function LeagueFindBuild({ data, place, planner }: { data: Static
             ! {current.why}
           </p>
         ) : null}
-        {answer?.kind === 'found' ? <LeagueBuildCard key={askedKey} answer={answer} data={data} base={base} onUse={use} /> : null}
+        {answer?.kind === 'found' ? <LeagueBuildCard key={askedKey} answer={answer} data={data} base={base} onUse={use} onTag={showTag} /> : null}
+        {tagged ? <TagList state={tagged} data={data} place={place} onOpen={openTagged} onClose={() => setTagged(null)} /> : null}
         <PatchNotesFold
           data={data}
           place={place}

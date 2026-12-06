@@ -7,8 +7,9 @@
  * any tag for a build, and every patch keeps it. Champion-wide numbers: nobody is named.
  */
 
-import type { Lane, RankId } from '../types';
-import { ENOUGH_GAMES, laneRanks, NUMBER_TAGS, numberTags } from './number-tags';
+import type { RankId } from '../champion-minutes';
+import type { Lane } from '../types';
+import { corePrice, ENOUGH_GAMES, laneRanks, NUMBER_TAGS, numberTags, priceRanks } from './number-tags';
 import type { PatchNotes } from './patch-notes';
 import { buildOf, type BuildSlice, type BuildsAnswer, type FoundBuild } from './ugg-overview';
 import { ANY_TAG_ID, type TagWord, type Vocabulary } from './vocabulary';
@@ -30,8 +31,8 @@ export type Overrides = { add?: Record<string, string[]>; drop?: Record<string, 
 
 export const INDEX_RANK: RankId = 'emerald_plus';
 export const LOW_RANK: RankId = 'gold';
-/** A lane with fewer games than this at Emerald and up isn't a build in the index. */
-export const INDEX_FLOOR = 200;
+/** A lane with fewer games than this at Emerald and up isn't a build in the index (on 26.23 a quarter of lanes with any games had under a thousand). */
+export const INDEX_FLOOR = ENOUGH_GAMES;
 /** The most builds one tag search lists. */
 export const TAG_LIST_MAX = 40;
 const LANES: readonly Lane[] = ['TOP', 'JUNGLE', 'MID', 'BOTTOM', 'SUPPORT'];
@@ -49,6 +50,32 @@ export function mergeTags(o: { build: string[]; champion: string[]; numbers: str
   const out: string[] = [];
   for (const tag of [...(o.overrides?.add?.[o.key] ?? []), ...o.build, ...o.numbers, ...o.champion]) if (!drop.has(tag) && !out.includes(tag)) out.push(tag);
   return out;
+}
+
+export type IndexedBuild = { key: string; championId: number; lane: Lane; build: FoundBuild; low: FoundBuild | null; share: number };
+
+/**
+ * The builds the index holds: each champion's lanes with at least INDEX_FLOOR games at Emerald and up, this patch's build
+ * (last patch's when this one is thin and last had more), its Gold twin and the lane's share of the champion's games.
+ * The script's batch asks about exactly these.
+ */
+export function indexBuilds(slices: BuildSlice[], previous: Map<number, BuildSlice>): IndexedBuild[] {
+  const found: IndexedBuild[] = [];
+  for (const slice of slices) {
+    const before = previous.get(slice.championId) ?? null;
+    const pick = (lane: Lane, rank: RankId) => {
+      const now = buildOf(slice, lane, rank);
+      const last = buildOf(before, lane, rank);
+      return now && now.games >= ENOUGH_GAMES ? now : last && last.games > (now?.games ?? 0) ? last : now;
+    };
+    const lanes = LANES.map((lane) => ({ lane, build: pick(lane, INDEX_RANK) }));
+    const total = lanes.reduce((sum, l) => sum + (l.build?.games ?? 0), 0);
+    for (const { lane, build } of lanes) {
+      if (!build || build.games < INDEX_FLOOR) continue;
+      found.push({ key: buildKey(slice.championId, lane), championId: slice.championId, lane, build, low: pick(lane, LOW_RANK), share: total > 0 ? build.games / total : 0 });
+    }
+  }
+  return found;
 }
 
 /**
@@ -70,27 +97,14 @@ export function buildIndex(o: {
 }): TagIndex {
   const known = new Map((o.vocabulary?.tags ?? []).map((t) => [t.id, { word: t.word, family: t.family, means: t.means }]));
   const fromModel = (tags: string[] | undefined) => (tags ?? []).filter((t) => known.has(t));
-  const found: { key: string; championId: number; lane: Lane; build: FoundBuild; low: FoundBuild | null; share: number }[] = [];
-  for (const slice of o.slices) {
-    const before = o.previous.get(slice.championId) ?? null;
-    const pick = (lane: Lane, rank: RankId) => {
-      const now = buildOf(slice, lane, rank);
-      const last = buildOf(before, lane, rank);
-      return now && now.games >= ENOUGH_GAMES ? now : last && last.games > (now?.games ?? 0) ? last : now;
-    };
-    const lanes = LANES.map((lane) => ({ lane, build: pick(lane, INDEX_RANK) }));
-    const total = lanes.reduce((sum, l) => sum + (l.build?.games ?? 0), 0);
-    for (const { lane, build } of lanes) {
-      if (!build || build.games < INDEX_FLOOR) continue;
-      found.push({ key: buildKey(slice.championId, lane), championId: slice.championId, lane, build, low: pick(lane, LOW_RANK), share: total > 0 ? build.games / total : 0 });
-    }
-  }
+  const found = indexBuilds(o.slices, o.previous);
   const ranks = laneRanks(found.map((f) => ({ key: f.key, lane: f.lane, games: f.build.games })));
+  const prices = priceRanks(found.map((f) => ({ key: f.key, price: corePrice(f.build.core.items, o.gold) })));
   const words: Record<string, TagWord> = {};
   const builds: IndexBuild[] = [];
   for (const f of found) {
     const champ = o.model?.champions?.[String(f.championId)];
-    const numbers = numberTags({ build: f.build, low: f.low, laneShare: f.share, laneRank: ranks.get(f.key) ?? null, changes: o.notes?.champions[String(f.championId)] ?? null, gold: o.gold });
+    const numbers = numberTags({ build: f.build, low: f.low, laneShare: f.share, laneRank: ranks.get(f.key) ?? null, changes: o.notes?.champions[String(f.championId)] ?? null, coreRank: prices.get(f.key) ?? null });
     const tags = mergeTags({
       build: fromModel(o.model?.builds?.[f.key]?.tags),
       champion: fromModel(champ?.tags),

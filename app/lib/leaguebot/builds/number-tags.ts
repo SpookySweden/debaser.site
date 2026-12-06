@@ -33,8 +33,9 @@ export const POPULAR_FROM = 0.8;
 export const NICHE_UNDER = 0.2;
 export const MAIN_LANE_FROM = 0.6;
 export const OFF_LANE_UNDER = 0.15;
-export const CHEAP_CORE_UPTO = 8000;
-export const COSTLY_CORE_FROM = 9800;
+/** A core's place among this patch's cores by price (0 cheapest, 1 dearest): the cheapest and dearest sixth or so are named. */
+export const CHEAP_CORE_UNDER = 0.15;
+export const COSTLY_CORE_FROM = 0.85;
 
 export type NumberFacts = {
   /** The build at Emerald and up. */
@@ -47,8 +48,8 @@ export type NumberFacts = {
   laneRank: number | null;
   /** Riot's and the files' changes to the champion this patch, or null. */
   changes: Change[] | null;
-  /** An item's price in gold from Data Dragon, or null when unknown. */
-  gold: (id: number) => number | null;
+  /** Where the core's price stands among this patch's cores, 0 (cheapest) to 1 (dearest); null when a price is unknown. */
+  coreRank: number | null;
 };
 
 const rate = (b: FoundBuild) => (b.wins / b.games) * 100;
@@ -73,16 +74,30 @@ export function numberTags(f: NumberFacts): string[] {
     const nerfs = f.changes.filter((c) => c.way === 'nerf').length;
     tags.push(buffs > nerfs ? 'n:buffed' : nerfs > buffs ? 'n:nerfed' : 'n:changed');
   }
-  const prices = build.core.items.map(f.gold);
-  if (prices.length > 0 && prices.every((p): p is number => p !== null)) {
-    const total = prices.reduce((sum, p) => sum + p, 0);
-    if (total <= CHEAP_CORE_UPTO) tags.push('n:cheap-core');
-    else if (total >= COSTLY_CORE_FROM) tags.push('n:costly-core');
+  if (f.coreRank !== null) {
+    if (f.coreRank < CHEAP_CORE_UNDER) tags.push('n:cheap-core');
+    else if (f.coreRank >= COSTLY_CORE_FROM) tags.push('n:costly-core');
   }
   const first = build.skills.max[0];
   if (first === 'Q' || first === 'W' || first === 'E') tags.push(`n:max-${first.toLowerCase()}`);
   if (build.runes.perks[0]) tags.push(`k:${build.runes.perks[0]}`);
   return tags;
+}
+
+/** A core's price from Data Dragon's, or null when any of its items has no price. */
+export function corePrice(items: number[], gold: (id: number) => number | null): number | null {
+  const prices = items.map(gold);
+  return prices.length > 0 && prices.every((p): p is number => p !== null) ? prices.reduce((sum, p) => sum + p, 0) : null;
+}
+
+/** Each core's place among all priced cores (0 cheapest, 1 dearest; equal prices share a place); under five, none. */
+export function priceRanks(prices: { key: string; price: number | null }[]): Map<string, number> {
+  const priced = prices.filter((p): p is { key: string; price: number } => p.price !== null);
+  const out = new Map<string, number>();
+  if (priced.length < 5) return out;
+  const sorted = priced.map((p) => p.price).sort((a, b) => a - b);
+  for (const p of priced) out.set(p.key, sorted.indexOf(p.price) / (sorted.length - 1));
+  return out;
 }
 
 /** Each build's place among its lane's builds by games (0 least played, 1 most); builds under ENOUGH_GAMES aren't ranked. */

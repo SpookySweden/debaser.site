@@ -79,7 +79,7 @@ export function WhatChanged({ answer, data, build }: { answer: Found; data: Stat
         onClick={() => setOpen(!open)}
         className={FOLD_KEY}
         data-what-changed-key
-        {...explain(open ? 'Folds the changes away.' : `Shows what patch ${riot} changed for ${champ} and this build, and how the build itself moved since last patch.`, "From Riot's patch notes, Riot's game files and U.GG's builds; no AI wrote it.")}
+        {...explain(open ? 'Folds the changes away.' : `Shows what patch ${riot} changed for ${champ} and this build, and how the build itself moved since last patch.`, answer.said ? "From Riot's patch notes, Riot's game files and U.GG's builds. Only the IN SHORT sentence is worded by an AI model." : "From Riot's patch notes, Riot's game files and U.GG's builds; no AI wrote it.")}
       >
         {open ? '[-]' : '[+]'} WHAT CHANGED IN {riot}
         {touched(card) ? null : <span className="text-ink-quiet"> · NOTHING FOR {champ.toUpperCase()} OR ITS BUILD</span>}
@@ -94,6 +94,11 @@ export function WhatChanged({ answer, data, build }: { answer: Found; data: Stat
             <section className="space-y-1" data-change-group="riot">
               <h4 className={GROUP}>RIOT CHANGED</h4>
               {card.page === 'missing' ? <p className="text-label text-ink">RIOT&apos;S NOTES FOR {riot} COULDN&apos;T BE READ: ONLY THE CHANGES FOUND IN THE FILES ARE BELOW.</p> : null}
+              {answer.said && card.champion.length > 0 ? (
+                <p className="text-label text-ink" data-change-said>
+                  IN SHORT: {answer.said} <span className="text-ink-quiet">(WORDED BY AN AI MODEL FROM THE LINES BELOW; THE LINES ARE RIOT&apos;S.)</span>
+                </p>
+              ) : null}
               {fromRiot(card.champion).length > 0 ? <Thing name={champ} changes={fromRiot(card.champion)} /> : <p className="text-label text-ink" data-change-unchanged>{champ.toUpperCase()}: UNCHANGED THIS PATCH</p>}
               {riotItems.map((i) => (
                 <Thing key={`i${i.id}`} name={itemName(data, i.id)} changes={fromRiot(i.changes)} />

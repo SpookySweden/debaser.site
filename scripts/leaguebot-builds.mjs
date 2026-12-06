@@ -9,6 +9,16 @@
  *        --force          read last patch's files again even when they are already kept
  *   node --no-warnings scripts/leaguebot-builds.mjs notes              this patch's notes (push 2; fetch also runs it at its end)
  *
+ * Push 3, the tags (scripts/leaguebot-builds/tagging.mjs and prompt.mjs; Claude Haiku 5.5, business key, caps $5 a run
+ * and $15 a month; every step that spends has --dry, which prints the price and sends nothing):
+ *   ... vocab [--dry]          one call: the tag list's draft into vocabulary-draft.json, for a builder to read
+ *   ... vocab --keep           the reviewed draft becomes vocabulary.json
+ *   ... submit [--dry] [--champions 103,86] [--pass P1,P2,P4,P5,P6]   a batch for this patch (then --pass P7, then P8)
+ *   ... submit --retry         the answers the checks refused, asked once more
+ *   ... collect                gathers ended batches into <patch>\tags.json
+ *   ... index                  <patch>\index.json, the one file the site reads: the model's tags plus the number tags
+ *   ... daily                  fetch, collect (if a batch waits), index: what SERVER's daily task runs; sends nothing
+ *
  * `notes` writes `<out>\<patch>\notes.json` for the patch latest.json points at: Riot's notes page for that patch
  * (www.leagueoflegends.com; its Summoner's Rift change lines, never its prose) and Data Dragon's champions, items and runes
  * for that version and the one before, compared (`buildNotes` in patch-notes.ts, the file the route and the check use).
@@ -24,12 +34,26 @@
  */
 
 import { mkdirSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// The site's TypeScript imports its neighbours without ".ts" (Next's way); Node needs the ending, so it is tried here.
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (/^\.\.?\//.test(specifier) && !path.extname(specifier) && context.parentURL?.endsWith('.ts')) return next(`${specifier}.ts`, context);
+      throw error;
+    }
+  },
+});
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const o = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/builds/ugg-overview.ts')).href);
-const n = await import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/builds/patch-notes.ts')).href);
+const lib = (file) => import(pathToFileURL(path.join(ROOT, 'app/lib/leaguebot/builds', file)).href);
+const o = await lib('ugg-overview.ts');
+const n = await lib('patch-notes.ts');
 
 const HOSTS = new Set(['static.bigbrain.gg', 'stats2.u.gg', 'ddragon.leagueoflegends.com', 'www.leagueoflegends.com']);
 const VERSIONS = 'https://static.bigbrain.gg/assets/lol/riot_patch_update/prod/ugg/ugg-api-versions.json';
@@ -208,12 +232,46 @@ async function notes() {
   console.log(`notes ${current} (Riot ${riot}): Riot's page ${out.page}; champions ${Object.keys(out.champions).length} (${lines(out.champions)} lines, ${files(out.champions)} from the files), items ${Object.keys(out.items).length} (${lines(out.items)}, ${files(out.items)}), runes ${Object.keys(out.runes).length} (${lines(out.runes)}, ${files(out.runes)}), not placed ${out.unplaced.length}`);
 }
 
+/** Push 3's steps (scripts/leaguebot-builds/tagging.mjs) get what they need from here. */
+async function tagging() {
+  const [t, v, steps] = await Promise.all([lib('tags.ts'), lib('vocabulary.ts'), import('./leaguebot-builds/tagging.mjs')]);
+  return { steps, ctx: { out: OUT, envFile: value('--env') || 'G:\\DEBASER-HOST\\site.env', flag, value, getJson, writeAtomic, o, t, v } };
+}
+
+/**
+ * What SERVER's daily task runs (push 3b): fetch (which reads the notes), then gathers any batch that has ended (only
+ * when one is waiting; nothing is ever sent from here), then rebuilds the index. A failed fetch leaves the last good
+ * files and still rebuilds the index from them; the exit code says it failed.
+ */
+async function daily() {
+  const { steps, ctx } = await tagging();
+  let failed = false;
+  try {
+    await fetchAll();
+  } catch (error) {
+    failed = true;
+    console.log(`fetch: ${error instanceof Error ? error.message : error} (the last good files stand)`);
+  }
+  try {
+    await steps.collect(ctx, { quiet: true });
+  } catch (error) {
+    failed = true;
+    console.log(`collect: ${error instanceof Error ? error.message : error}`);
+  }
+  await steps.index(ctx);
+  if (failed || process.exitCode) process.exitCode = 1;
+}
+
 try {
   if (step === 'check') await check();
   else if (step === 'fetch') await fetchAll();
   else if (step === 'notes') await notes();
+  else if (['vocab', 'submit', 'collect', 'index'].includes(step)) {
+    const { steps, ctx } = await tagging();
+    await steps[step](ctx);
+  } else if (step === 'daily') await daily();
   else {
-    console.log('usage: node --no-warnings scripts/leaguebot-builds.mjs check | fetch [--only <champion number>] [--out <folder>] [--force] | notes [--out <folder>]');
+    console.log('usage: node --no-warnings scripts/leaguebot-builds.mjs check | fetch [--only <n>] [--force] | notes | vocab [--dry] [--keep] | submit [--dry] [--champions a,b] [--pass P1,P2] [--retry] | collect | index | daily   (all take --out <folder>; vocab, submit and collect take --env <file>)');
     process.exitCode = 2;
   }
 } catch (error) {
