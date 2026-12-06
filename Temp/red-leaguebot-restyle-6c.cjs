@@ -1,7 +1,8 @@
 /*
  * Red first for Temp/check-leaguebot-restyle-6c.cjs without touching the working files: compile the components as the
  * last commit has them (the old look) into the check's own output folder, run the check there, and expect it to fail.
- *   node Temp/red-leaguebot-restyle-6c.cjs [ref]   (ref defaults to HEAD)
+ *   node Temp/red-leaguebot-restyle-6c.cjs [ref]   (ref defaults to the "6c, proof first" commit, found by its message:
+ *   it added the check and touched no component, so it still has the old look; HEAD has the new look since 6c landed)
  * Only the Team table's export is added to the old LeagueLive.tsx, so the check can reach it.
  * Afterwards run the check normally (npm run checks -- --only check-leaguebot-restyle-6c) to compile the new look again.
  */
@@ -10,7 +11,14 @@ const path = require('node:path');
 const { execSync, spawnSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..');
-const ref = process.argv[2] || 'HEAD';
+const ref =
+  process.argv[2] ||
+  execSync('git log --format=%H -1 --fixed-strings --grep="LEAGUEBOT RESTYLE 6c, proof first"', { cwd: root, encoding: 'utf8' }).trim();
+if (!ref) {
+  console.error('red-leaguebot-restyle-6c: no "6c, proof first" commit found; give the old-look commit as the argument');
+  process.exit(2);
+}
+console.log(`old look from ${ref}`);
 const copy = path.join(__dirname, 'red6c');
 const out = path.join(__dirname, 'leaguebot-restyle-6c-out');
 fs.rmSync(copy, { recursive: true, force: true });
