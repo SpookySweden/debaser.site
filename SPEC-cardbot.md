@@ -106,10 +106,13 @@ Your framework, database and sign-in: nothing to tell us. Next.js, the site's ow
    fine" claims come from forum users. CARDBOT only reads a file the game writes for itself, never touches the game,
    its memory or its network, and does nothing a player can't: the same footing as HDT, used for years. Luke plays
    at his own judgement.
-3. **Chrome is proved, Edge untried.** Every browser fact here was read in Chromium's code and Chrome's notes; Edge
-   shares the code but can change features, and no Microsoft source was found for its folder blocklist, lasting
-   grants or `FileSystemObserver`. CARDBOT is built and proved in Chrome; Edge is listed as "untried" in LIVE's help
-   text until Luke tries it.
+3. **Edge is proved, Chrome untried** (flipped 2026-12-06 in push 2, coordinator-1206 agreeing: SERVER, where Luke
+   plays, has no Chrome, so every drive there ran in Edge). Every browser fact here was read in Chromium's code and
+   Chrome's notes; Edge shares the code but can change features, and no Microsoft source was found for its folder
+   blocklist, lasting grants or `FileSystemObserver`. Push 2's drives proved LIVE in headless Edge with a test folder;
+   LIVE's help text says "Checked in Edge with a test folder; a real logs folder is untried until your first connect."
+   Edge may also put a background tab to sleep (its sleeping tabs), which would stop the reader: the installed CARDBOT
+   window or Edge's never-sleep list avoids it (a quiet line on LIVE in push 3). Unproven.
 4. **The game's log habits are undocumented.** The new folder per launch, the 10 MB cut and the share mode come from
    SERVER's own folders, HDT's code (now readable only through grep.app's cache) and community posts. A game update
    can change any of them; the follower is written to survive a cut file, a new folder and a failed read, and the

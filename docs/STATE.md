@@ -173,14 +173,23 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
-- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): pushes 0+1 live 8d8446b0 (read 2026-12-06). `/cardbot` and a CARDBOT
+- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): push 2 live 617b11b2 (2026-12-06): LIVE on /cardbot, the log
+  reader (CONNECT LOGS FOLDER / RECONNECT, the folder kept per account in this browser, a worker following Power.log by byte
+  offset, the connection line in every state incl. NO NEW LOGS SINCE, the setup steps by hand; "N MATCHES FINISHED", the
+  match itself is push 3). In the installed app the CARDBOT key and the icon's CARDBOT shortcut open its own window (D1),
+  skipped by installed-fullscreen. Proof: `Temp/check-cardbot-follower.cjs`, `scripts/drive-cardbot-live.cjs` (states),
+  `scripts/drive-cardbot-a1.cjs --half covered|minimised` (A1: raw DevTools, because a Playwright page always reports
+  visible). SERVER has no Chrome: proved in Edge (headless, a test folder), Chrome untried (SPEC risk 3 flipped). Waits on
+  Luke: A2 + his log's counts after his first game on SERVER, the D1 window, one connect. Guests-out rule on both tables
+  live 7715ecd7 (migration 20261206161404, Luke's "Yes, apply it"; check-guests green). Pushes 0+1 live 8d8446b0 (read 2026-12-06). `/cardbot` and a CARDBOT
   dock key (pixel-block mark, slot `mark-dock-cardbot`): a HEARTHSTONE tab with DECKS (paste a deck code: every card with
   cost, count, rarity and Blizzard's thin strip from HearthstoneJSON, the sideboard, the whole card in a reserved side box
   on hover or focus; COPY CODE, PLAY NEXT kept in this browser; signed in, SAVE / RENAME / PUT AWAY), LIVE, HISTORY and
   STATS saying what comes; Blizzard's notice under the window (art.md's sixth exception). Tables `card_decks` and
   `card_matches` live (migration 20261206113618, owner only, Luke's OK; live check `Temp/cardbot-rls-live.cjs`, outside
   the suite). Deckstrings vendored (`app/lib/cardbot/vendor/deckstrings/`). Checks `Temp/check-cardbot-{deck,setup}.cjs`.
-  The phone shows its desktop-only card until `/m/cardbot`. Next: push 2, LIVE (CONNECT LOGS FOLDER, the log reader).
+  The phone shows its desktop-only card until `/m/cardbot`. Next: push 3, the match itself (and a quiet line on LIVE:
+  use the installed CARDBOT window or Edge's never-sleep list, as Edge may put a background tab to sleep).
 - PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
   [ PIXEL ] makes a pixel project (16-256 squares, any size to 512, DRAW FOR A SLOT at the exact size `npm run art` checks); PENCIL B,
   ERASER E, BUCKET G, PICK I, LINE L, BOX U, OVAL Shift+U, sizes 1-16, pixel perfect, whole-step zoom, pixel grid from 4x, tile grid,
