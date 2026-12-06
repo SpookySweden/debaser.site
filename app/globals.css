@@ -155,6 +155,26 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   image-rendering: pixelated;
 }
 
+/* CYCLICAL OMEGA's corner readout (app/components/backdrops/CyclicalReadout.tsx, SPEC-starfield-2.md "The phase readout"):
+   bottom-left, above the music bar where the AQUARIUM's tiny tank sits, behind every window and never taking a click. Type
+   only. In the bar's ink, not the field's: the sky is near black in every theme, and the default theme's field ink is black
+   too (the bar's is white in all of them); a black edge keeps it readable over a bright dot. */
+.cyclical-readout {
+  position: fixed;
+  left: calc(var(--spacing) * 3);
+  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 3);
+  pointer-events: none;
+  user-select: none;
+  white-space: pre;
+  color: var(--color-ink-bar);
+  text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
+}
+
+.cyclical-readout-strip {
+  display: grid;
+  grid-template-columns: 10ch auto;
+}
+
 /* The chosen background on a stage: filling a box it is put in (the surround of a fullscreen picture, Backdrops.tsx
    `StageBackdrop`) instead of fixed behind the page. The box is positioned, and everything else in it is drawn over this. */
 .backdrop-stage,

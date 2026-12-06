@@ -259,6 +259,41 @@ sesison run on the gaming pc").
   median 2.56 ms, 95% 3.24 ms (FRICTION the dearest: 3.02 / 3.93). Both within the budget, median 4, 95% 6. Before the goo was spread over frames: the PC 2.33 / 4.91, SERVER
   3.43 / 6.67.
 
+### Push 3: the turn, and the corner readout (2026-12-06, CYCLICAL-OMEGA)
+- **Files:** `cyclical/cycle.ts` (the zoom to a sixteenth, the dissolve's start), `cyclical/sim.ts` (the universe drawn
+  small, the next cycle made at POINT B, the softer goo tones), `cyclical/readout.ts` (the readout's words, so the check
+  reads what the page shows), `cyclical/def.ts` (READOUT, ON by default), `app/components/backdrops/CyclicalReadout.tsx`
+  and its block in `globals.css`. The check's sections 9 and 10; the drive's step 6. The list entry, the thread and the
+  readout's mount are STARFIELDPLUS-4's files and land in its commit after this one.
+- **POINT B** was already still (push 2). From 0.92 the universe shrinks, eased, to a **sixteenth** of the screen, tiled
+  (it is periodic), so the old cycle becomes dust in a wallpaper of itself; a sixty-fourth was tried first and left an
+  8-by-4 wallpaper of near-nothing. The goo is counted on the full-size grid, which never moves, and each screen square
+  reads the patch of it it covers: counted on a grid of the shrunken size, a fifth of the screen flickered at once three
+  times a second. Matter is thinned to the square of the size (the same dots each frame, from a full shuffle: a plain
+  multiply left diagonal streaks). Every hole shows at every copy, shrinking to a dot of faint light; the six biggest bend
+  what is behind them only while there is anything outside the holes to bend (at POINT B nothing is: his "The holes take
+  it too"), which took the zoom's frames from up to 27 ms to under 1.
+- **"That is this and this is that":** the next cycle is made at POINT B (so the turn costs nothing) and, from 0.985,
+  shows through the zoom's dust square by square in a fixed scatter, until the zoom's last frame is the next cycle's
+  first: 1 to 3 squares apart in the measurements. Then it spreads back out to full size by 0.08, its goo counted as it
+  moves (each step moves only the dots it moved, as the full-size picture does): that took the spread's frames from 6.5
+  to 9 ms down to 3.1 to 3.8, with the same pictures.
+- **Frame to frame** (30 a second, 456 x 256): the zoom changes at most 1.3% of the squares in a frame, the dissolve 1.7%,
+  the spread 6.8% (median 4.3%); the check holds every frame of it under a tenth.
+- **The goo's tones** (Luke, 2026-12-06, shown a before/after pair, to "Which dark-matter web for CYCLICAL OMEGA: A keep as
+  now (top), B the dimmer web (bottom), C something between?": "lets go for the dimmer web. i like the brightness feeling
+  more special"): the brightest tone held a fifth of the goo's
+  squares from DARK MATTER to EVENT HORIZON, a flat light-grey wash on the plum theme with the web lost in it. Now the
+  tones are 10, 18, 26 and 36% of the way to MOON INK (were 12 to 42) and a square needs 3.5 times the even spread for the
+  top one (was 2.5): it holds about a tenth. A darker step (8 to 30%) lost the web under the stars in FRICTION.
+- **The readout:** bottom-left, above the music bar where the AQUARIUM's tiny tank sits, behind every window, in the
+  small type: `CYCLICAL OMEGA · CYCLE 24 · FRICTION`, then `TIME 19:48` (the time into the cycle, hours past the hour),
+  then ENTROPY, POTENTIAL and FRICTION as bars of ten text cells (`■` and `·`, the room visualiser's own). From POINT B to
+  the turn the clock reads `TIME —` and the strips stand still with the sky (ENTROPY empty). The cycle and phase come
+  from the real clock on the page; the strips from the sky's meters. In the bar's ink (white in every theme), not the
+  field's: the default theme's field ink is black and the sky is near black in every theme; a black edge keeps it
+  readable over a bright dot. No emblem.
+
 ## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)
 | Question | Answer |
 |---|---|

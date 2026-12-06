@@ -29,7 +29,7 @@ setTimeout(() => {
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
   process.execPath,
-  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
+  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/cyclical/readout.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
   { cwd: ROOT, stdio: 'inherit' },
 );
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
@@ -55,7 +55,8 @@ const pixels = new Uint32Array(w * h);
 const base = C.CYCLE_EPOCH + 24 * 60 * 60_000;
 const all = [];
 console.log(`CYCLICAL OMEGA frame, ${w} x ${h} cells at ${detail.toUpperCase()}, on ${require('node:os').cpus()[0].model.trim()}`);
-for (const f of [0.01, 0.05, 0.15, 0.33, 0.5, 0.7, 0.84, 0.88]) {
+// Push 3 adds the zoom (0.95), the next cycle showing through it (0.99), and the spread back out (0.01 and 0.05 are in it).
+for (const f of [0.01, 0.05, 0.15, 0.33, 0.5, 0.7, 0.84, 0.88, 0.95, 0.99]) {
   const start = base + f * 60 * 60_000;
   S.CYCLICAL_CLOCK.now = () => start;
   const state = S.cyclicalEngine.init(env, values);

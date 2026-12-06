@@ -14,9 +14,13 @@
  *      held to at least a quarter and at most a little over all of them);
  *   3. what it costs the page: frames a second (held at 30 or more) and the main thread's busy share, against TILE;
  *   4. reduced motion: the still frame is drawn (on the page);
- *   5. 390 wide: no sideways scroll.
- * Until push 3 CYCLICAL OMEGA is in no list: the drive needs its hookup (the registry, the list row, the component and the
- * thread), which ships at push 3. Without it the drive says so and stops.
+ *   5. 390 wide: no sideways scroll;
+ *   6. (push 3) a whole cycle on a fast clock, the drive's own (`Date.now` 40 times quicker on the page and the sky's thread,
+ *      about a minute and a half): the corner readout names every phase in order in his words, the cycle counts on by one
+ *      at the turn, the clock reads `TIME —` from POINT B to the turn, the strips hold still at POINT B with ENTROPY empty,
+ *      and the frames hold 30 a second through the zoom.
+ * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
+ * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
  *
  * The frame's cost alone is timed by `scripts/cyclical-frame.cjs` (not a drive: a speed reading the PC may take).
  *
@@ -41,7 +45,7 @@ setTimeout(() => {
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
   process.execPath,
-  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
+  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/cyclical/readout.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
   { cwd: ROOT, stdio: 'inherit' },
 );
 const R = require(path.join(OUT, 'cyclical', 'rails.js'));
@@ -231,6 +235,96 @@ async function browserDrive(base) {
       assert.ok(still.count > 0, `reduced motion: the still frame is drawn (${still.count} squares lit)`);
       pass(`reduced motion: the still frame is drawn (${still.count} squares lit)`);
       assert.deepEqual(errors, [], 'no page errors (reduced motion)');
+      await context.close();
+    }
+    {
+      // 6. A whole cycle on a fast clock (push 3): `Date.now` runs FAST times quicker on the page and on the sky's thread (the
+      // drive's own, nothing on the site; the frames are paced by `performance.now`, which keeps its speed), from late in
+      // EVENT HORIZON through POINT B, the zoom and the turn, round to EVENT HORIZON again. The corner readout is read
+      // every quarter second: every phase passes in order in his words, the cycle counts on by one at the turn, the clock
+      // reads `TIME —` from POINT B to the turn and runs otherwise, the strips hold still at POINT B with ENTROPY empty,
+      // and the frames hold 30 a second through the zoom.
+      const FAST = 40;
+      const length = 60 * 60_000;
+      const { n: nowN } = C.cycleAt(Date.now(), 60);
+      const from = C.CYCLE_EPOCH + (nowN + 1 + 0.8) * length;
+      // The clock runs true until the drive sets it going (`globalThis.__fastClock`), once the page and its thread are up.
+      const speed = () => {
+        const real = Date.now.bind(Date);
+        Date.now = () => {
+          const c = globalThis.__fastClock;
+          const t = real();
+          return c === undefined ? t : c.from + (t - c.realStart) * c.fast;
+        };
+      };
+      const go = (c) => {
+        globalThis.__fastClock = c;
+      };
+      const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await context.addInitScript(() => {
+        try {
+          localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+        } catch {
+          // No storage: the run fails on what it expects next.
+        }
+      });
+      await context.addInitScript(speed);
+      await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      const workers = [];
+      page.on('worker', (worker) => {
+        workers.push({ worker, ready: worker.evaluate(speed).then(() => true, () => false) });
+      });
+      await page.goto(`${base}/forum`, { waitUntil: 'load', timeout: 180000 });
+      await page.waitForSelector('[data-cyclical-readout]', { timeout: 60000 });
+      const ready = await Promise.all(workers.map((w) => w.ready));
+      assert.ok(ready.some(Boolean), 'the sky\'s thread took the fast clock');
+      const clock = { from, realStart: Date.now() + 1000, fast: FAST };
+      await page.evaluate(go, clock);
+      for (let i = 0; i < workers.length; i += 1) if (ready[i]) await workers[i].worker.evaluate(go, clock).catch(() => {});
+      await sleep(1000);
+      const seen = [];
+      let zoomCost = null;
+      const end = Date.now() + (length / FAST) * 1.04;
+      while (Date.now() < end) {
+        const text = await page.evaluate(() => document.querySelector('[data-cyclical-readout]')?.innerText ?? null);
+        if (text !== null) {
+          const [title, time, ...strips] = text.split('\n');
+          const found = /^CYCLICAL OMEGA · CYCLE (\d+) · (.+)$/.exec(title);
+          assert.ok(found, `the readout's title line reads as the SPEC's (${title})`);
+          seen.push({ n: Number(found[1]), word: found[2], time, strips: strips.join('|') });
+          // With --shots: the whole screen once in FRICTION and once well into POINT B, readout and all.
+          const shot = { FRICTION: 'cyclical-readout-friction', 'POINT B': 'cyclical-readout-pointb' }[found[2]];
+          if (keepShots && shot !== undefined && seen.filter((s) => s.word === found[2]).length === 6) await page.screenshot({ path: path.join(SHOTS, `${shot}.png`) });
+          if (zoomCost === null && found[2] === 'THAT IS THIS AND THIS IS THAT') zoomCost = await cost(page, 2);
+        }
+        await sleep(250);
+      }
+      const words = C.PHASES.map((p) => p.word);
+      const order = seen.map((s) => s.word).filter((w, i, all) => i === 0 || all[i - 1] !== w);
+      console.log(`      fast clock (${FAST}x): ${seen.length} readings; phases in turn: ${order.join(' > ')}`);
+      for (const word of words) assert.ok(order.includes(word), `the readout named ${word} as it passed`);
+      for (let i = 1; i < order.length; i += 1) {
+        const a = words.indexOf(order[i - 1]);
+        const b = words.indexOf(order[i]);
+        assert.ok(b === (a + 1) % words.length, `the phases come in order (${order[i - 1]} then ${order[i]})`);
+      }
+      const cycles = [...new Set(seen.map((s) => s.n))];
+      assert.ok(cycles.length === 2 && cycles[1] === cycles[0] + 1, `the cycle counts on by one at the turn (${cycles.join(' then ')})`);
+      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT'];
+      for (const s of seen) assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
+      // The strips come from the sky's meters (twice a second); a reading or two into POINT B may still carry the last of EVENT HORIZON.
+      const atB = seen.filter((s) => s.word === 'POINT B').slice(3);
+      assert.ok(atB.length >= 3, `POINT B read long enough to judge its strips (${atB.length} readings)`);
+      assert.ok(atB.every((s) => s.strips === atB[0].strips), `at POINT B the strips hold still (${atB[0].strips})`);
+      assert.ok(/ENTROPY[\s|]+·{10}/.test(atB[0].strips), `at POINT B ENTROPY is empty (${atB[0].strips})`);
+      pass(`a whole cycle at ${FAST}x: every phase in his words, in order; CYCLE ${cycles[0]} to ${cycles[1]}; TIME — from POINT B to the turn; the strips still at POINT B`);
+      console.log(`      the zoom: ${zoomCost.fps.toFixed(1)} frames a second; main thread busy ${zoomCost.busy.toFixed(0)} ms a second`);
+      assert.ok(zoomCost.fps >= 30, `at least 30 frames a second through the zoom (${zoomCost.fps.toFixed(1)})`);
+      pass(`${zoomCost.fps.toFixed(1)} frames a second through the zoom`);
+      assert.deepEqual(errors, [], 'no page errors (fast clock)');
       await context.close();
     }
     {

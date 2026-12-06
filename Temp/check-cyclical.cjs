@@ -22,7 +22,7 @@
  *      goo moved a quarter a step stays the moment's own; the six moments pinned; a frame under 6 ms of processor time.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -421,7 +421,8 @@ const K = require(path.join(OUT, 'knobs.js'));
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
   // Pinned: the six moments as drawn now (a change in the look turns these red on purpose: look at the pictures, then pin anew).
-  const PINNED = { open: '4b4c86fa', pbh: '814814eb', dark: 'acc95ace', friction: '3e7d32f8', horizon: '18258596', pointb: '9095be8d' };
+  // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
+  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '74e41dcc', horizon: 'fb97af06', pointb: 'f7ebe199' };
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE
@@ -453,6 +454,98 @@ const K = require(path.join(OUT, 'knobs.js'));
     wall.sort((a, b) => a - b);
     console.log(`  frame at HIGH, 456 x 256, mid FRICTION: processor mean ${mean.toFixed(2)} ms; clock median ${wall[30].toFixed(2)}, 95% ${wall[56].toFixed(2)}`);
     assert.ok(mean < 6, `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
+  }
+
+  // 9. The zoom into the next cycle (push 3): from POINT B's stillness the universe shrinks to a sixteenth, tiled (it is
+  // periodic), the next cycle shows through it square by square, and the new cycle spreads back out. Watched a frame at a
+  // time (30 a second) at points all through it: no frame changes more than a tenth of the screen (the spread's re-binning
+  // once flickered a fifth at once), and the zoom's last frame is the next cycle's first but for a few squares.
+  {
+    const run = (f, frames, onFrame) => {
+      const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
+      const start = base + f * minutes * 60_000;
+      S.CYCLICAL_CLOCK.now = () => start;
+      const state = S.cyclicalEngine.init(env, values);
+      const bufs = [new Uint32Array(cells), new Uint32Array(cells)];
+      for (let k = 1; k <= frames; k += 1) {
+        S.CYCLICAL_CLOCK.now = () => start + k * 33.4;
+        S.cyclicalEngine.step(state, values, env);
+        S.cyclicalEngine.render(state, values, bufs[k & 1], PALETTE, env);
+        onFrame(k, bufs[k & 1], bufs[(k + 1) & 1], state);
+      }
+      return state;
+    };
+    assert.ok(C.scaleAt(0.9) === 1 && C.scaleAt(0.95) < 0.5 && Math.abs(C.scaleAt(0.9999) - 1 / 16) < 0.01 && C.scaleAt(0.04) < 1 && C.scaleAt(0.09) === 1, 'the zoom: full size at POINT B, a sixteenth at the turn, full size again by DARK MATTER');
+    let worst = 0;
+    let where = 0;
+    for (const f of [0.921, 0.94, 0.96, 0.98, 0.986, 0.99, 0.995, 0.9995, 1.0005, 1.01, 1.03, 1.05, 1.07, 1.079]) {
+      run(f, 45, (k, now, before) => {
+        if (k <= 15) return;
+        const d = differ(now, before);
+        if (d > worst) [worst, where] = [d, f];
+      });
+    }
+    if (process.env.CYCLICAL_SHOW) console.log(`  zoom: most changed in a frame ${worst} of ${cells} (at ${where})`);
+    assert.ok(worst < cells * 0.1, `through the zoom and the spread no frame changes a tenth of the screen (most ${worst} of ${cells}, at ${where})`);
+    assert.ok(worst > 0, 'and the zoom moves (the check sees frames change)');
+    // It is a zoom, not POINT B held to the end: the sky at 0.95 is POINT B's shrunk, not POINT B's.
+    assert.ok(differ(picture(0.95).pixels, shots.pointb.pixels) > cells * 0.01, 'by 0.95 the sky is no longer POINT B\'s picture');
+    // The turn: the last frames of cycle n, then the first of n+1, drawn by the same running engine.
+    const end = base + 25 * minutes * 60_000;
+    const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
+    S.CYCLICAL_CLOCK.now = () => end - 400;
+    const state = S.cyclicalEngine.init(env, values);
+    const last = new Uint32Array(cells);
+    for (let k = 0; k <= 6; k += 1) {
+      S.CYCLICAL_CLOCK.now = () => end - 1 - (6 - k) * 33.4;
+      S.cyclicalEngine.step(state, values, env);
+      S.cyclicalEngine.render(state, values, last, PALETTE, env);
+    }
+    const n0 = state.n;
+    const first = new Uint32Array(cells);
+    S.CYCLICAL_CLOCK.now = () => end + 1;
+    S.cyclicalEngine.step(state, values, env);
+    S.cyclicalEngine.render(state, values, first, PALETTE, env);
+    const seam = differ(last, first);
+    if (process.env.CYCLICAL_SHOW) console.log(`  the turn: ${seam} squares differ, cycle ${n0} to ${state.n}`);
+    assert.equal(state.n, n0 + 1, 'the turn: the engine goes on into the next cycle');
+    assert.ok(seam < cells * 0.002, `the zoom's last frame is the next cycle's first but for ${seam} squares (under 0.2%)`);
+    // The new cycle's first moment drawn fresh equals the one the zoom ran into (one universe, however it is reached).
+    const fresh = new Uint32Array(cells);
+    S.CYCLICAL_CLOCK.now = () => end + 1;
+    const freshState = S.cyclicalEngine.init(env, values);
+    S.cyclicalEngine.render(freshState, values, fresh, PALETTE, env);
+    assert.ok(differ(fresh, first) < cells * 0.002, `and the next cycle reached through the zoom is the one drawn straight (${differ(fresh, first)} squares apart)`);
+  }
+
+  // 10. The corner readout's words (push 3; SPEC "The phase readout"): `CYCLICAL OMEGA · CYCLE n · <phase>` in his words for
+  // every phase, the time into the cycle, `TIME —` from POINT B to the turn, and the three strips as text-cell bars.
+  {
+    const O = require(path.join(OUT, 'cyclical/readout.js'));
+    assert.equal(values.readout, 'on', 'READOUT comes on');
+    const knob = D.CYCLICAL_DEF.knobs.find((k) => k.key === 'readout');
+    assert.deepEqual(knob.options.map((o) => o.value), ['on', 'off'], 'READOUT is ON or OFF');
+    const meters = [{ id: 'entropy', value: 37 }, { id: 'potential', value: 100 }, { id: 'friction', value: 4 }, { id: 'cycle', value: 24 }];
+    const WORDS = { open: 'OPEN MOMENT', pbh: 'PRIMORDIAL BLACK HOLES', dark: 'DARK MATTER', friction: 'FRICTION', horizon: 'EVENT HORIZON', pointb: 'POINT B', rescale: 'THAT IS THIS AND THIS IS THAT' };
+    const MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88, rescale: 0.95 };
+    for (const [id, f] of Object.entries(MOMENTS)) {
+      const lines = O.readoutAt(base + f * minutes * 60_000, minutes, meters);
+      assert.equal(lines.title, `CYCLICAL OMEGA · CYCLE 24 · ${WORDS[id]}`, `${id}: the title line names the cycle and the phase in his words`);
+      const still = f >= C.STILL_FROM;
+      assert.equal(lines.clock === 'TIME —', still, `${id}: the clock ${still ? 'stops' : 'runs'} (${lines.clock})`);
+    }
+    assert.equal(O.readoutAt(base + (19 * 60 + 48) * 1000, minutes, null).clock, 'TIME 19:48', 'the clock is the time into the cycle');
+    assert.equal(O.readoutAt(base + (99 * 60 + 5) * 1000, 120, null).clock, 'TIME 1:39:05', 'past the hour it counts hours (CYCLE goes to three)');
+    assert.equal(O.readoutAt(base + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 24 · OPEN MOMENT', 'the cycle counts from the clock');
+    assert.equal(O.readoutAt(base + 60 * 60_000 + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 25 · OPEN MOMENT', 'and one more after the turn');
+    const lines = O.readoutAt(base + 0.33 * minutes * 60_000, minutes, meters);
+    assert.deepEqual(lines.strips.map((s) => s.label), ['ENTROPY', 'POTENTIAL', 'FRICTION'], 'the three strips, in the SPEC\'s order');
+    assert.deepEqual(lines.strips.map((s) => s.bar), ['■■■■······', '■■■■■■■■■■', '··········'], 'each a bar of ten text cells, its value of 100 lit');
+    assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '··········' && s.value === null), 'before the sky says its numbers, the strips are empty');
+    // The engine's own meters feed them: at POINT B ENTROPY is 0 and the strips hold still (the sky holds still).
+    const held = [0.86, 0.88, 0.91].map((f) => S.cyclicalMeters(picture(f).state));
+    assert.ok(held.every((m) => JSON.stringify(m) === JSON.stringify(held[0])), 'at POINT B the meters, and so the strips, stop');
+    assert.equal(held[0].find((m) => m.id === 'entropy').value, 0, 'at POINT B ENTROPY reads 0');
   }
   S.CYCLICAL_CLOCK.now = () => Date.now();
 }

@@ -40,11 +40,19 @@ export const RESCALE_FROM = 0.92;
 export const SPREAD_TO = 0.08;
 
 /**
- * How far the zoom goes, as a natural log: at the turn of the cycle the universe is shown 1/64 of its size, tiled (it is
+ * How far the zoom goes, as a natural log: at the turn of the cycle the universe is shown 1/16 of its size, tiled (it is
  * periodic), so the screen stays full and the black holes are the size of dust. The new cycle starts at the same size and
- * spreads back out, so the join has no cut (B7: "Dispersal is rescaling, not splitting").
+ * spreads back out, so the join has no cut (B7: "Dispersal is rescaling, not splitting"). Push 3 drew it: at 1/64 the
+ * whole universe was 8 by 4 squares, and the screen a wallpaper of one small tile; at 1/16 (32 by 16) the holes are
+ * already smaller than a square and the repeat is too big to read as a pattern.
  */
-export const ZOOM_LN = Math.log(64);
+export const ZOOM_LN = Math.log(16);
+
+/**
+ * Where the next cycle starts to show through the zoom's dust, square by square, until at the turn it is all there: the
+ * zoom's last frame is the next cycle's first (B4, "That is this and this is that").
+ */
+export const DISSOLVE_FROM = 0.985;
 
 /** Which cycle it is and how far through (0 to 1), at this real time. `offset` (in cycles) puts a sibling at its own point. */
 export function cycleAt(nowMs: number, minutes: number, offset = 0): { n: number; f: number } {

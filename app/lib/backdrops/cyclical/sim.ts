@@ -1,7 +1,7 @@
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendSky, BIGGEST_DISC } from '../starfieldplus/lensing';
-import { CYCLE_MINUTES, cycleAt } from './cycle';
+import { CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, scaleAt, STILL_FROM } from './cycle';
 import { advance, H, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -57,10 +57,14 @@ const GLOW = 0.7;
  * show. One over 0.6.
  */
 const BURN_FULL = 1 / 0.6;
-/** The goo's four tones: how far from the ground toward moon-ink. Faint: the goo never glows. */
-const GOO_TONES = [0.12, 0.22, 0.32, 0.42];
-/** How many goo dots in a cell, against the even spread, make its fullest tone. */
-const GOO_FULL = 2.5;
+/**
+ * The goo's four tones: how far from the ground toward moon-ink. Faint: the goo never glows. (Push 3: the top tone was 0.42
+ * and held a fifth of the goo's squares from DARK MATTER to EVENT HORIZON, a flat light-grey wash on the plum theme with the
+ * web lost in it; now dimmer, and a tenth.)
+ */
+const GOO_TONES = [0.1, 0.18, 0.26, 0.36];
+/** How many goo dots in a cell, against the even spread, make its fullest tone (push 2: 2.5). */
+const GOO_FULL = 3.5;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const HOLE = pixel(0, 0, 0);
@@ -94,7 +98,62 @@ export type CyclicalState = {
   ground: number;
   matterLut: Uint32Array;
   gooLut: Uint32Array;
+  /**
+   * The next cycle at its first moment, made once POINT B begins (the screen is still, so the moment it takes is not seen):
+   * the zoom's last frames show it through the dust, and at the turn it becomes this cycle without being made again.
+   */
+  next: { n: number; cycle: Cycle & HolePlaces; rails: RailState } | null;
+  /** For the universe drawn smaller than full size (the zoom, and the new cycle spreading out): see `drawSmall`. */
+  small: Small;
+  /** The same for the next cycle, while it shows through the zoom's last frames; and its picture, before it is let through. */
+  smallNext: Small;
+  other: Uint32Array;
 };
+
+/**
+ * The buffers for the universe drawn small (`drawSmall`). The goo is counted on the full-size grid of the whole universe (`count`,
+ * `tw` by `th` squares, fixed for a screen), summed along its rows (`pre`); each screen column's span of it (`cols`: four edges)
+ * gives a sum per grid row and screen column (`hor`), summed down the columns (`down`); each screen row's span (`rows`) reads
+ * those. The count is made once for a cycle's moment (`rails` and `tw` say what it is for) and then kept: each step moves only
+ * the dots it moved from square to square (`cell`: each dot's square, -1 when a hole has it), as the full-size count does,
+ * and only the rows that changed (`dirty`) are summed again.
+ */
+type Small = {
+  count: Int32Array;
+  pre: Int32Array;
+  hor: Int32Array;
+  down: Int32Array;
+  cols: Int32Array;
+  rows: Int32Array;
+  wraps: Int32Array;
+  widths: Int32Array;
+  scale: Float32Array;
+  rails: RailState | null;
+  tw: number;
+  th: number;
+  /** How many goo dots are outside the holes, as counted. */
+  outside: number;
+  cell: Int32Array;
+  dirty: Uint8Array;
+};
+
+const newSmall = (): Small => ({
+  count: new Int32Array(0),
+  pre: new Int32Array(0),
+  hor: new Int32Array(0),
+  down: new Int32Array(0),
+  cols: new Int32Array(0),
+  rows: new Int32Array(0),
+  wraps: new Int32Array(0),
+  widths: new Int32Array(0),
+  scale: new Float32Array(0),
+  rails: null,
+  tw: 0,
+  th: 0,
+  outside: 0,
+  cell: new Int32Array(0),
+  dirty: new Uint8Array(0),
+});
 
 const num = (values: Values, key: string, fallback: number): number => (typeof values[key] === 'number' ? (values[key] as number) : fallback);
 
@@ -112,9 +171,11 @@ function build(state: CyclicalState | null, values: Values): CyclicalState {
   const minutes = minutesOf(values);
   const detail = detailOf(values);
   const { n, f } = cycleAt(CYCLICAL_CLOCK.now(), minutes);
-  const cycle = makeCycle(0, n, { detail });
-  const rails = stateAt(cycle, f, newState(cycle));
-  return {
+  // At the turn the next cycle is already made (at POINT B): it goes on from its first moment, so the turn costs nothing.
+  const ready = state !== null && state.next !== null && state.next.n === n && state.detail === detail && state.minutes === minutes ? state.next : null;
+  const cycle = ready?.cycle ?? makeCycle(0, n, { detail });
+  const rails = ready !== null ? advance(cycle, ready.rails, f) : stateAt(cycle, f, newState(cycle));
+  const built: CyclicalState = {
     n,
     minutes,
     detail,
@@ -133,7 +194,19 @@ function build(state: CyclicalState | null, values: Values): CyclicalState {
     ground: 0,
     matterLut: state?.matterLut ?? new Uint32Array(POTENTIAL_STEPS * BRIGHT_STEPS),
     gooLut: state?.gooLut ?? new Uint32Array(GOO_TONES.length),
+    next: null,
+    small: state?.small ?? newSmall(),
+    smallNext: state?.smallNext ?? newSmall(),
+    other: state?.other ?? new Uint32Array(0),
   };
+  if (f >= STILL_FROM) makeNext(built);
+  return built;
+}
+
+/** The next cycle at its first moment (see `CyclicalState.next`). */
+function makeNext(state: CyclicalState): void {
+  const cycle = makeCycle(0, state.n + 1, { detail: state.detail });
+  state.next = { n: state.n + 1, cycle, rails: stateAt(cycle, 0, newState(cycle)) };
 }
 
 export function stepCyclical(state: CyclicalState, values: Values, env: EngineEnv): void {
@@ -146,6 +219,15 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
   }
   advance(state.cycle, state.rails, f, { part: state.tick % GOO_PARTS, parts: GOO_PARTS });
   state.tick += 1;
+  if (f >= STILL_FROM && state.next === null) makeNext(state);
+  // Drawn small, the goo is counted on the universe's full-size grid (`drawSmall`): kept here as it moves, like the full-size
+  // count, which starts again after. At full size the small count is let go, so the next zoom counts afresh.
+  if (scaleAt(f) < 1) {
+    state.countW = -1;
+    if (state.rails.movedParts > 0) sliceSmall(state.small, state.rails, env.w, env.h, state.rails.movedPart, state.rails.movedParts);
+    return;
+  }
+  state.small.rails = null;
   if (countGoo(state, env.w, env.h)) return;
   if (state.rails.movedParts > 0) countSlice(state, env.w, env.h, state.rails.movedPart, state.rails.movedParts);
 }
@@ -259,12 +341,298 @@ function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: numb
   }
 }
 
+/**
+ * A whole number's place in a fixed shuffle, 0 to 1: which matter dots stay when the universe is drawn small. A full mix: a
+ * plain multiply kept every so-many dots of the lattice, and the kept ones stood in diagonal streaks.
+ */
+function rank(i: number): number {
+  let k = Math.imul(i ^ (i >>> 16), 0x7feb352d);
+  k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
+  return ((k ^ (k >>> 16)) >>> 0) / 4294967296;
+}
+/** A square's turn in the dissolve into the next cycle, 0 to 1 (a fixed scatter, so no pattern shows). */
+function turnOf(x: number, y: number): number {
+  let k = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1);
+  k = Math.imul(k ^ (k >>> 15), 0x85ebca6b);
+  return ((k ^ (k >>> 13)) >>> 0) / 4294967296;
+}
+
+/** `v` folded into 0 to `span`. */
+const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
+
+/**
+ * Every `parts`-th goo dot from `part` moved: those that changed square on the small count's grid move their count, and
+ * mark their rows. Nothing while the count isn't for these rails and this screen (`drawSmall` then counts afresh).
+ */
+function sliceSmall(small: Small, rails: RailState, w: number, h: number, part: number, parts: number): void {
+  const { s } = viewOf(w, h);
+  const tw = Math.max(1, Math.ceil(W * s - 1e-9));
+  const th = Math.max(1, Math.ceil(H * s - 1e-9));
+  const n = rails.gooIn.length;
+  if (small.rails !== rails || small.tw !== tw || small.th !== th || small.cell.length !== n) return;
+  const count = small.count;
+  const cell = small.cell;
+  const dirty = small.dirty;
+  const kx = tw / W;
+  const ky = th / H;
+  for (let i = part; i < n; i += parts) {
+    let now = -1;
+    if (rails.gooIn[i] !== 1) {
+      const x = Math.min(tw - 1, rails.gooX[i] * kx) | 0;
+      const y = Math.min(th - 1, rails.gooY[i] * ky) | 0;
+      now = y * tw + x;
+    }
+    const was = cell[i];
+    if (now === was) continue;
+    if (was >= 0) {
+      count[was] -= 1;
+      dirty[(was / tw) | 0] = 1;
+      small.outside -= 1;
+    }
+    if (now >= 0) {
+      count[now] += 1;
+      dirty[(now / tw) | 0] = 1;
+      small.outside += 1;
+    }
+    cell[i] = now;
+  }
+}
+
+/**
+ * The universe drawn at `sigma` of its size (under 1), tiled across the screen (it is periodic), centred as at full size:
+ * the zoom into the next cycle, and the new cycle spreading back out. The same goo, matter and holes as at full size:
+ * - the goo counted on the universe's full-size grid, which never changes, and each screen square reading the patch of it
+ *   that it covers, weighted as the full-size picture smooths it (1-2-1 each way at full size); so its tones are the
+ *   full-size ones however small the universe is, and as the scale changes the patches slide smoothly over a grid that
+ *   holds still. (Counted on a grid of the shrunken universe's own size, every whole square of change sorted the goo
+ *   afresh, and a fifth of the screen flickered at once three times a second);
+ * - the matter thinned to `sigma` squared (a fixed share, the same dots each frame), so the screen holds as many lit
+ *   squares as at full size and not a solid sheet of them;
+ * - every hole at every copy of it on the screen: its disc and its light shrink with it, until each is a dot of faint
+ *   light, the size of dust. The six biggest bend what is behind them, every copy, while their rings are a square or more
+ *   and there is anything outside the holes to bend (at Luke's POINT B there is none: "The holes take it too").
+ */
+function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces, rails: RailState, sigma: number, out: Uint32Array, w: number, h: number): void {
+  const { s } = viewOf(w, h);
+  const ss = s * sigma;
+  const tw = Math.max(1, Math.ceil(W * s - 1e-9));
+  const th = Math.max(1, Math.ceil(H * s - 1e-9));
+  const goo = cycle.goo;
+  const tones = GOO_TONES.length;
+
+  // The goo on the full-size grid (counted afresh only for a new moment or screen; the steps keep it), and summed along the
+  // rows that changed.
+  if (!(small.rails === rails && small.tw === tw && small.th === th && small.cell.length === goo.n)) {
+    if (small.count.length !== tw * th) {
+      small.count = new Int32Array(tw * th);
+      small.pre = new Int32Array((tw + 1) * th);
+    }
+    if (small.cell.length !== goo.n) small.cell = new Int32Array(goo.n);
+    if (small.dirty.length !== th) small.dirty = new Uint8Array(th);
+    small.count.fill(0);
+    small.cell.fill(-1);
+    small.dirty.fill(1);
+    small.outside = 0;
+    small.rails = rails;
+    small.tw = tw;
+    small.th = th;
+    sliceSmall(small, rails, w, h, 0, 1);
+  }
+  const dirty = small.dirty;
+  for (let y = 0; y < th; y += 1) {
+    if (dirty[y] === 0) continue;
+    dirty[y] = 0;
+    const count = small.count;
+    const pre = small.pre;
+    const from = y * tw;
+    const to = y * (tw + 1);
+    pre[to] = 0;
+    for (let x = 0; x < tw; x += 1) pre[to + x + 1] = pre[to + x] + count[from + x];
+  }
+
+  if (small.outside === 0) out.fill(0);
+  else {
+    // Each screen column's span of the grid: the squares it covers, [e0, e1), and one more each side for the smoothing.
+    if (small.cols.length !== 4 * w) small.cols = new Int32Array(4 * w);
+    if (small.rows.length !== 4 * h) small.rows = new Int32Array(4 * h);
+    const per = 1 / sigma;
+    const span = (k: number, size: number, cells: number, whole: number, edges: Int32Array): void => {
+      const a = (((k - size / 2) / ss + whole / 2) * cells) / whole;
+      const e0 = Math.floor(a + 1e-9);
+      const e1 = Math.max(e0 + 1, Math.floor(a + per + 1e-9));
+      edges[4 * k] = e0 - 1;
+      edges[4 * k + 1] = e0;
+      edges[4 * k + 2] = e1;
+      edges[4 * k + 3] = e1 + 1;
+    };
+    for (let x = 0; x < w; x += 1) span(x, w, tw, W, small.cols);
+    for (let y = 0; y < h; y += 1) span(y, h, th, H, small.rows);
+    // Along: each grid row's weighted sum over each screen column's span (an edge past the grid comes round: it is periodic).
+    if (small.hor.length !== th * w) {
+      small.hor = new Int32Array(th * w);
+      small.down = new Int32Array((th + 1) * w);
+    }
+    const pre = small.pre;
+    const hor = small.hor;
+    const cols = small.cols;
+    // An edge past the grid: how many whole rows round (`wraps`, counted once a column, with the four edges' signs) and where
+    // in the row it lands (the edge itself, folded back into the grid).
+    if (small.wraps.length !== w) {
+      small.wraps = new Int32Array(w);
+      small.widths = new Int32Array(w);
+    }
+    const wraps = small.wraps;
+    const widths = small.widths;
+    for (let x = 0; x < w; x += 1) {
+      const c = 4 * x;
+      widths[x] = cols[c + 2] - cols[c + 1];
+      let q = 0;
+      for (let j = 0; j < 4; j += 1) {
+        const e = cols[c + j];
+        const turns = Math.floor(e / tw);
+        q += j === 0 || j === 1 ? -turns : turns;
+        cols[c + j] = e - turns * tw;
+      }
+      wraps[x] = q;
+    }
+    for (let y = 0; y < th; y += 1) {
+      const at = y * (tw + 1);
+      const total = pre[at + tw];
+      const row = y * w;
+      for (let x = 0; x < w; x += 1) {
+        const c = 4 * x;
+        hor[row + x] = wraps[x] * total + pre[at + cols[c + 3]] - pre[at + cols[c]] + pre[at + cols[c + 2]] - pre[at + cols[c + 1]];
+      }
+    }
+    // Down: those summed down each screen column, then each screen row's weighted span of them.
+    const down = small.down;
+    for (let x = 0; x < w; x += 1) down[x] = 0;
+    for (let y = 0; y < th; y += 1) {
+      const row = y * w;
+      for (let x = 0; x < w; x += 1) down[row + w + x] = down[row + x] + hor[row + x];
+    }
+    // The weights: (2 cx + 2) across times (2 cy + 2) down (at full size, one square each way, the full size's 16), against
+    // the even spread, to the tones: worked out once a column (`scale`) and once a row.
+    const even = goo.n / (tw * th);
+    const scale = small.scale.length === w ? small.scale : (small.scale = new Float32Array(w));
+    for (let x = 0; x < w; x += 1) scale[x] = tones / ((2 * widths[x] + 2) * even * GOO_FULL);
+    const last = th * w;
+    const rows = small.rows;
+    const lut = state.gooLut;
+    for (let y = 0; y < h; y += 1) {
+      const r = 4 * y;
+      const b = (y & 3) << 2;
+      const q0 = Math.floor(rows[r] / th);
+      const q1 = Math.floor(rows[r + 1] / th);
+      const q2 = Math.floor(rows[r + 2] / th);
+      const q3 = Math.floor(rows[r + 3] / th);
+      const o0 = (rows[r] - q0 * th) * w;
+      const o1 = (rows[r + 1] - q1 * th) * w;
+      const o2 = (rows[r + 2] - q2 * th) * w;
+      const o3 = (rows[r + 3] - q3 * th) * w;
+      const q = q3 - q0 + q2 - q1;
+      const across = 1 / (2 * (rows[r + 2] - rows[r + 1]) + 2);
+      const row = y * w;
+      for (let x = 0; x < w; x += 1) {
+        const sum = q * down[last + x] + down[o3 + x] - down[o0 + x] + down[o2 + x] - down[o1 + x];
+        const level = sum <= 0 ? 0 : (sum * scale[x] * across + BAYER[b + (x & 3)]) | 0;
+        out[row + x] = level <= 0 ? 0 : lut[(level > tones ? tones : level) - 1];
+      }
+    }
+  }
+
+  // The matter, thinned, at every copy.
+  const pw = W * ss;
+  const ph = H * ss;
+  const keep = sigma * sigma;
+  const lut = state.matterLut;
+  let matterOut = false;
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1) continue;
+    matterOut = true;
+    if (rank(i) >= keep) continue;
+    const colour = lut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + Math.round(Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)) * (BRIGHT_STEPS - 1))];
+    const x0 = fold((rails.matterX[i] - W / 2) * ss + w / 2, pw);
+    const y0 = fold((rails.matterY[i] - H / 2) * ss + h / 2, ph);
+    for (let y = y0; y < h; y += ph) {
+      const row = (y | 0) * w;
+      for (let x = x0; x < w; x += pw) out[row + (x | 0)] = colour;
+    }
+  }
+
+  // The holes, at every copy: the six biggest bend first, then every disc and its light.
+  const born: number[] = [];
+  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
+  born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
+  if (small.outside > 0 || matterOut) {
+    for (let j = 0; j < Math.min(MOST_LENSES, born.length); j += 1) {
+      const k = born[j];
+      const ring = discOf(rails.holeMass[k], ss) * RING;
+      if (!(ring >= 1)) continue;
+      const x0 = fold((rails.holeX[k] - W / 2) * ss + w / 2, pw);
+      const y0 = fold((rails.holeY[k] - H / 2) * ss + h / 2, ph);
+      for (let cy = y0 - ph * Math.ceil(ring / ph); cy < h + ring; cy += ph) {
+        for (let cx = x0 - pw * Math.ceil(ring / pw); cx < w + ring; cx += pw) bendSky(out, w, h, cx, cy, ring);
+      }
+    }
+  }
+  for (const k of born) {
+    const r = discOf(rails.holeMass[k], ss);
+    const glow = Math.max(1, GLOW_LEAST * sigma, r * GLOW_SPAN);
+    const reach = r + glow;
+    const r2 = r * r;
+    const reach2 = reach * reach;
+    const x0 = fold((rails.holeX[k] - W / 2) * ss + w / 2, pw);
+    const y0 = fold((rails.holeY[k] - H / 2) * ss + h / 2, ph);
+    for (let cy = y0 - ph * Math.ceil(reach / ph); cy < h + reach; cy += ph) {
+      const ya = Math.max(0, Math.floor(cy - reach));
+      const yb = Math.min(h - 1, Math.ceil(cy + reach));
+      if (ya > yb) continue;
+      for (let cx = x0 - pw * Math.ceil(reach / pw); cx < w + reach; cx += pw) {
+        const xa = Math.max(0, Math.floor(cx - reach));
+        const xb = Math.min(w - 1, Math.ceil(cx + reach));
+        for (let y = ya; y <= yb; y += 1) {
+          const dy = y + 0.5 - cy;
+          const row = y * w;
+          for (let x = xa; x <= xb; x += 1) {
+            const dx = x + 0.5 - cx;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= r2) out[row + x] = HOLE;
+            else if (d2 < reach2 && out[row + x] === 0) {
+              const fade = 1 - (Math.sqrt(d2) - r) / glow;
+              const level = Math.min(tones, Math.floor(fade * fade * tones + BAYER[((y & 3) << 2) + (x & 3)] - 0.25));
+              if (level > 0) out[row + x] = state.gooLut[level - 1];
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { w, h } = env;
   colours(state, palette, env.ground ?? 0);
   const { s, ox, oy } = viewOf(w, h);
   const rails = state.rails;
   const cycle = state.cycle;
+
+  // Smaller than full size: the zoom into the next cycle (and, through its last frames, the next cycle showing through the
+  // dust square by square), or the new cycle spreading back out.
+  const sigma = scaleAt(rails.f);
+  if (sigma < 1) {
+    drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h);
+    const next = state.next;
+    if (rails.f >= DISSOLVE_FROM && next !== null) {
+      if (state.other.length !== w * h) state.other = new Uint32Array(w * h);
+      const other = state.other;
+      drawSmall(state, state.smallNext, next.cycle, next.rails, sigma, other, w, h);
+      const u = (rails.f - DISSOLVE_FROM) / (1 - DISSOLVE_FROM);
+      for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (turnOf(x, y) < u) pixels[y * w + x] = other[y * w + x];
+    }
+    state.gooStale = true;
+    return;
+  }
 
   countGoo(state, w, h);
   if (state.gooStale) {
