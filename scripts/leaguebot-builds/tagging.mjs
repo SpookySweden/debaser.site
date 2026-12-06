@@ -140,6 +140,18 @@ function chosenChampions(ctx, facts) {
 
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 
+/** One list request (P4 items, P5 runes, P6 tags) for exactly these ids. */
+function listRequest(facts, vocabulary, pass, ids, id) {
+  if (pass === 'P6') {
+    const list = ids.map((t) => vocabulary.tags.find((v) => v.id === t)).filter(Boolean);
+    return { id, pass, spec: { ids: list.map((t) => t.id) }, text: `TAGS\n${list.map((t) => `${t.id} | ${t.word} | ${t.means}`).join('\n')}` };
+  }
+  const list = ids
+    .filter((x) => (pass === 'P4' ? facts.items[x] : facts.runeById.has(x)))
+    .map((x) => (pass === 'P4' ? { id: x, name: facts.items[x].name, description: facts.items[x].description } : { id: x, name: facts.runeById.get(x).name, description: facts.runeById.get(x).shortDesc }));
+  return { id, pass, spec: { ids: list.map((t) => t.id) }, text: p.listText(pass === 'P4' ? 'ITEMS' : 'RUNES', list) };
+}
+
 /** The requests of the asked passes: `{ id, pass, spec, text }`; spec says what was asked (kept in _batches.json). */
 function requestsOf(ctx, facts, vocabulary, passes, only, tags) {
   const { latest } = facts;
@@ -166,13 +178,12 @@ function requestsOf(ctx, facts, vocabulary, passes, only, tags) {
         if (pass === 'P4') for (const id of [...b.build.start.items, ...b.build.core.items, ...b.build.later.flat().map((c) => c.item)]) if (facts.items[id]) ids.add(id);
         if (pass === 'P5') for (const id of b.build.runes.perks) if (facts.runeById.has(id)) ids.add(id);
       }
-      const things = [...ids].sort((a, b) => a - b).map((id) => (pass === 'P4' ? { id, name: facts.items[id].name, description: facts.items[id].description } : { id, name: facts.runeById.get(id).name, description: facts.runeById.get(id).shortDesc }));
-      chunks(things, ITEMS_A_REQUEST).forEach((list, i) => out.push({ id: `${pass}-${i}`, pass, spec: { ids: list.map((t) => t.id) }, text: p.listText(pass === 'P4' ? 'ITEMS' : 'RUNES', list) }));
+      chunks([...ids].sort((a, b) => a - b), ITEMS_A_REQUEST).forEach((list, i) => out.push(listRequest(facts, vocabulary, pass, list, `${pass}-${i}`)));
     }
     if (pass === 'P6') {
       const also = readJson(path.join(ctx.out, 'also.json'), {});
       const left = vocabulary.tags.filter((t) => !(also.version === vocabulary.version && also.tags?.[t.id]));
-      chunks(left, TAGS_A_REQUEST).forEach((list, i) => out.push({ id: `P6-${i}`, pass, spec: { ids: list.map((t) => t.id) }, text: `TAGS\n${list.map((t) => `${t.id} | ${t.word} | ${t.means}`).join('\n')}` }));
+      chunks(left.map((t) => t.id), TAGS_A_REQUEST).forEach((list, i) => out.push(listRequest(facts, vocabulary, pass, list, `P6-${i}`)));
     }
     if (pass === 'P7') {
       need('P7', 'P1');
@@ -224,12 +235,18 @@ export async function submit(ctx) {
   let retry = false;
   if (ctx.flag('--retry')) {
     retry = true;
+    // A list request is rebuilt from the ids it asked about (its number in a fresh split can point elsewhere: the
+    // pilot's P6-3 vanished that way); a champion or build request from the champion it named.
     const wanted = state.retry.filter((r) => r.patch === facts.latest.current);
-    const only = new Set(wanted.map((r) => r.spec.champion).filter(Boolean));
-    const passes = [...new Set(wanted.map((r) => r.pass))];
-    const all = requestsOf(ctx, facts, vocabulary, passes, only.size ? only : null, tags);
-    const ids = new Set(wanted.map((r) => r.id));
-    requests = all.filter((r) => ids.has(r.id));
+    const listed = wanted.filter((r) => Array.isArray(r.spec.ids));
+    const named = wanted.filter((r) => !Array.isArray(r.spec.ids));
+    const only = new Set(named.map((r) => r.spec.champion).filter(Boolean));
+    const ids = new Set(named.map((r) => r.id));
+    requests = [
+      ...(named.length ? requestsOf(ctx, facts, vocabulary, [...new Set(named.map((r) => r.pass))], only, tags).filter((r) => ids.has(r.id)) : []),
+      ...listed.map((r) => listRequest(facts, vocabulary, r.pass, r.spec.ids, r.id)),
+    ];
+    if (requests.length !== wanted.length) console.log(`  ${wanted.length - requests.length} of the ${wanted.length} waiting can't be asked again (no longer in this patch's builds)`);
   } else {
     const passes = (ctx.value('--pass') ?? 'P1,P2,P4,P5,P6').split(',').map((s) => s.trim().toUpperCase());
     for (const pass of passes) if (!p.PASSES[pass]) throw new Error(`no pass ${pass}`);
