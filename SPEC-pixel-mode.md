@@ -72,6 +72,17 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
 | 5b SHARE LINK | On a drawing: `[ SHARE LINK ]` makes a link that plays that drawing (as it was when shared; `[ UPDATE LINK ]` to show newer work) to whoever has it; `[ TURN OFF LINK ]` kills it at once; `[ ALLOW DOWNLOAD ]` off by default | migration (share tables, function, anon file rule), `app/animate/share/[token]/page.tsx` (player only), robots | check: a wrong or turned-off token shows `THIS LINK IS OFF` and reads no file (fails before the rule); a file of a shared drawing that is not in the shared version can't be read signed out; the page answers `X-Robots-Tag: noindex`; the 61st open in a minute is refused |
 | 5c Never wiped (hosting) | Nothing new on the page except, if SERVER's I: drive gets nearly full, `THE SERVER IS NEARLY FULL: YOUR WORK IS SAFE IN THIS BROWSER, SAVE A FILE TOO` and server copies pause | `G:\DEBASER-HOST\backup.cjs` (a second copy off I:), a SERVER task writing the free space every 5 minutes, the storage rule reading it | check: with the free-space row set below 50 GB a save is refused with that message (fails before the rule); after one night the second copy holds the day's new drawing files |
 
+## As built
+
+- **Push 1, live aedbfbe9 (read 2026-12-06).** As in the table, with: the pixel tools in a pixel project are PENCIL B, ERASER E, BUCKET G,
+  PICK I (and Alt), LINE L (Shift snaps to 45), BOX U, OVAL Shift+U, HAND; in a pixel project ANIMATE's own L (layer list), U (breakdown
+  mark) and B (range start) give way to them and stay in the MENU (drawing projects keep them). A new pixel project is 12 frames at 12 fps.
+  A square size key fills WIDE and TALL and stays lit until a side is typed. Selection tools wait for push 2 (not offered in pixel projects
+  yet); EXPORT still fills the background until push 4. One save format for every project: pixel is only the optional `Project.pixel` field,
+  so push 5 keeps any project on the server with no format change. Proof: `Temp/check-animate-pixel.cjs` (8 planted bugs red, green after;
+  78 slot sizes equal `npm run art`; save and load byte-identical), `scripts/drive-animate.cjs --only pixel` (red on a planted half-pixel
+  offset, green after). Not provable here: drawing with Luke's Kamvas pen.
+
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was
   (soft strokes don't turn hard). Off: back to ANIMATE's brushes; pixel work stays hard pixels.

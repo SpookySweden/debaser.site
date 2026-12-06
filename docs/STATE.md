@@ -164,6 +164,11 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
+- PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
+  [ PIXEL ] makes a pixel project (16-256 squares, any size to 512, DRAW FOR A SLOT at the exact size `npm run art` checks); PENCIL B,
+  ERASER E, BUCKET G, PICK I, LINE L, BOX U, OVAL Shift+U, sizes 1-16, pixel perfect, whole-step zoom, pixel grid from 4x, tile grid,
+  checkerboard. Check `Temp/check-animate-pixel.cjs`, drive `scripts/drive-animate.cjs --only pixel`. Next: push 2 (selection +
+  palettes), 3, 4; push 5 (server copies, SHARE LINK) has Luke's OK in principle, its migration goes to the coordinator first.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
