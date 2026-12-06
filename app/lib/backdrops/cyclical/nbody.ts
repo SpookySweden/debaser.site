@@ -47,7 +47,11 @@ export type BodyInit = {
   tag?: number;
 };
 
-/** How a frame is stepped: the fixed step (seconds of sim time), the most steps a frame, and an optional processor budget. */
+/**
+ * How a frame is stepped: the fixed step (seconds of sim time), the most steps a frame, and a processor budget in ms (0:
+ * none). The budget makes how many steps a frame runs depend on the machine (always at least one): where a run must
+ * repeat exactly (a test, a replay), set it to 0.
+ */
 export type Limits = { h: number; most: number; budgetMs: number };
 
 /** Two bodies became one: `id` survived (its new mass, place and speed), `eaten` is gone; `speed` is how fast they met. */
@@ -117,7 +121,13 @@ export type World = {
 const F64 = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'ax', 'ay', 'az', 'm', 'r', 'tag'] as const;
 type F64Key = (typeof F64)[number];
 
-export const DEFAULT_LIMITS: Limits = { h: 1 / 120, most: 8, budgetMs: 0 };
+/**
+ * One step a frame at x1 and 60 fps; at most 8 a frame; and no more steps than fit in 5 ms of processor time (the next
+ * one is only started if the last one's cost still fits). Measured, 1,000 bodies, all pairs, one step: SERVER (i5-8500)
+ * 4.2-4.4 ms, LAPTOP (Ryzen 5 3500U) 4.2 ms (Temp/gravity/bench-nbody.cjs). The pair loop's cost is its square root and
+ * division, not memory (packed and one-sided loops measured the same, Temp/gravity/bench-pairs.cjs).
+ */
+export const DEFAULT_LIMITS: Limits = { h: 1 / 60, most: 8, budgetMs: 5 };
 
 export function newWorld(options: { g?: number; soft?: number; cap?: number; holeReach?: number; limits?: Partial<Limits>; forces?: Forces } = {}): World {
   const cap = Math.max(4, options.cap ?? 64);
@@ -334,14 +344,18 @@ export function advance(w: World, frameSeconds: number, speed: number, limits: L
   const asked = Math.floor(total / limits.h);
   let steps = Math.min(asked, limits.most);
   let capped = asked > limits.most;
-  const until = limits.budgetMs > 0 ? now() + limits.budgetMs : Infinity;
+  const began = limits.budgetMs > 0 ? now() : 0;
   let done = 0;
   while (done < steps) {
     substep(w, limits.h);
     done += 1;
-    if (done < steps && now() > until) {
-      steps = done;
-      capped = true;
+    // The budget: the next step starts only if one more of what the steps so far cost still fits.
+    if (limits.budgetMs > 0 && done < steps) {
+      const spent = now() - began;
+      if (spent + spent / done > limits.budgetMs) {
+        steps = done;
+        capped = true;
+      }
     }
   }
   if (capped) {

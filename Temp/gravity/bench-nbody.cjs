@@ -3,7 +3,7 @@
  * SERVER on the CPU path with 1,000 live bodies"). Physics only (no drawing): the share of the frame `nbody.ts` takes.
  *   node Temp/gravity/bench-nbody.cjs [bodies=1000]
  * Run through heavy-step with --alone (a timing step). It compiles nbody.ts itself, then steps a sun and a disc of
- * bodies on near-round orbits (merges on) frame by frame at 60 fps and x1 (two fixed steps of 1/120 s a frame), and
+ * bodies on near-round orbits (merges on) frame by frame at 60 fps and x1 (one fixed step of 1/60 s a frame), and at x10 under the default 5 ms budget, and
  * prints the median and 95th percentile frame, labelled with the machine. Its own limit: it stops itself after 120 s.
  */
 const { spawnSync } = require('node:child_process');
@@ -61,9 +61,9 @@ const measure = (label, frames, step) => {
 
 const machine = `${os.hostname()} (${os.cpus()[0].model.trim()}, ${os.cpus().length} threads, node ${process.version})`;
 console.log(`bench-nbody: ${COUNT} live bodies, CPU all pairs, physics only; machine ${machine}`);
-const x1 = measure('frame at x1 (2 steps of 1/120 s)', 600, (w) => N.advance(w, 1 / 60, 1));
-const one = measure('one step (1/120 s)', 600, (w) => N.substep(w, 1 / 120));
-const most = measure('frame at x10, capped (8 steps)', 200, (w) => N.advance(w, 1 / 60, 10));
+const x1 = measure('frame at x1 (1 step of 1/60 s)', 600, (w) => N.advance(w, 1 / 60, 1, { h: 1 / 60, most: 8, budgetMs: 0 }));
+const one = measure('one step (1/60 s)', 600, (w) => N.substep(w, 1 / 60));
+const most = measure('frame at x10, the 5 ms budget', 300, (w) => N.advance(w, 1 / 60, 10));
 const fits = Math.floor(8 / one.median);
 const ok = x1.median <= 8 && x1.p95 <= 12;
 console.log(`SANDBOX budget (median 8, 95% 12 ms) at x1: ${ok ? 'WITHIN' : 'OVER'} on ${os.hostname()}; about ${fits} steps fit in 8 ms (Limits.most, budgetMs)`);
