@@ -49,6 +49,7 @@ import ProfileLetters from './ProfileLetters';
 import ProfilePlaylists from './ProfilePlaylists';
 import ProfileName from './ProfileName';
 import ProfileRoom from './ProfileRoom';
+import ProfileShowcase from './ProfileShowcase';
 import TodayMood from './TodayMood';
 import ProfileStatusBar from './ProfileStatusBar';
 import ProfileTrackPanel from './ProfileTrackPanel';
@@ -428,7 +429,7 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
   };
 
   // The blocks that carry their own content (SPEC-profile-pages.md, push 5a): up to four TEXT BOXES, each with its
-  // own words, and a PICTURE FRAME holding one of the owner's filed pictures. Drawn from the block itself, so the
+  // own words, a PICTURE FRAME holding one of the owner's filed pictures, and (push 5b) a SHOWCASE. Drawn from the block itself, so the
   // layout editor shows what is being typed or chosen before it is saved. A box with no words, or a frame with no
   // picture (or one whose picture is gone), draws nothing and is not shown to visitors.
   const own = (block: ProfileLayoutBlock): ProfileBlockContent | undefined => {
@@ -449,6 +450,11 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
             </div>
           ),
       };
+    }
+    if (block.kind === 'showcase') {
+      // Up to four public things, anybody's (push 5b; Luke: "Anything public"), looked up as a guest on every view: gone
+      // ones are left out for visitors and marked GONE for the owner ("Hidden, owner sees GONE (Recommended)").
+      return { title: 'SHOWCASE', node: <ProfileShowcase picks={block.picks ?? []} owner={owner} /> };
     }
     if (block.kind === 'frame') {
       // One of the owner's own uploads (Luke's Q2, A pending), drawn whole. The block's window is the frame: code

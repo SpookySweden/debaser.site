@@ -56,8 +56,8 @@ const refused = (layout, why, pattern) => {
 const defaults = checkLayout(DEFAULT_PROFILE_LAYOUT);
 assert.equal(defaults.ok, true, `the default layout is valid${defaults.ok ? '' : `: ${defaults.problems.join('; ')}`}`);
 // Every block of the page before push 5a; the TEXT BOX and the PICTURE FRAME start off it (the owner adds them).
-assert.equal(DEFAULT_PROFILE_LAYOUT.length, Object.keys(PROFILE_BLOCKS).length - 2, 'every block of today\'s page is on it');
-assert.ok(!DEFAULT_PROFILE_LAYOUT.some((b) => b.kind === 'textbox' || b.kind === 'frame'), 'and no TEXT BOX or PICTURE FRAME');
+assert.equal(DEFAULT_PROFILE_LAYOUT.length, Object.keys(PROFILE_BLOCKS).length - 3, 'every block of today\'s page is on it');
+assert.ok(!DEFAULT_PROFILE_LAYOUT.some((b) => b.kind === 'textbox' || b.kind === 'frame' || b.kind === 'showcase'), 'and no TEXT BOX, PICTURE FRAME or SHOWCASE');
 assert.ok(layoutRows(DEFAULT_PROFILE_LAYOUT) <= PROFILE_GRID.maxRows, 'and it fits the grid');
 const cells = DEFAULT_PROFILE_LAYOUT.reduce((sum, b) => sum + b.w * b.h, 0);
 const area = PROFILE_GRID.columns * layoutRows(DEFAULT_PROFILE_LAYOUT);
@@ -177,6 +177,8 @@ const worst = [
   ...clone(DEFAULT_PROFILE_LAYOUT),
   ...[1, 2, 3, 4].map((n) => box(n, { title: '語'.repeat(40), words: wide })),
   frame('frame', 'p'.repeat(100), { x: 0, y: 41 }),
+  // Push 5b: a SHOWCASE of four of the longest song ids (300 characters each).
+  { id: 'showcase', kind: 'showcase', x: 4, y: 41, w: 8, h: 7, picks: [1, 2, 3, 4].map((n) => ({ kind: 'song', id: `${n}${'s'.repeat(290)}/a.mp3` })) },
 ];
 const worstChecked = checkLayout(worst);
 assert.equal(worstChecked.ok, true, `the fullest layout the rules allow is valid${worstChecked.ok ? '' : `: ${worstChecked.problems.join('; ')}`}`);

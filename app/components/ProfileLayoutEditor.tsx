@@ -17,6 +17,7 @@ import {
   TEXT_BOX_WORDS_MAX,
   withBoxWords,
   withFramePicture,
+  withShowcasePicks,
   type LayoutNudge,
   type ProfileLayout,
   type ProfileLayoutBlock,
@@ -27,6 +28,7 @@ import { FIELD, PLATE, PLATE_LARGE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { ProfileBlockInner, blockFrame, contentOf, type ProfileBlockMap, type ProfileBlockOwnContent } from './ProfileBlocks';
 import ChooseFileKey from './ChooseFileKey';
+import ShowcaseEditorPanel from './ShowcaseEditorPanel';
 import UnsavedPrompt from './UnsavedPrompt';
 
 type ProfileLayoutEditorProps = {
@@ -204,7 +206,7 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
         <div className="title-line text-accent-ink">
           <span>EDIT LAYOUT</span>
           <span className="flex flex-wrap items-center gap-1">
-            <button type="button" className={PLATE_LARGE} disabled={busy} onClick={() => void save()} {...explain('Saves this arrangement: visitors see it at once.', 'Where the blocks sit, and the words and pictures of text boxes and picture frames.')}>
+            <button type="button" className={PLATE_LARGE} disabled={busy} onClick={() => void save()} {...explain('Saves this arrangement: visitors see it at once.', 'Where the blocks sit, the words and pictures of text boxes and picture frames, and the SHOWCASE\'s picks.')}>
               {busy ? '[ SAVING… ]' : '[ SAVE LAYOUT ]'}
             </button>
             <button type="button" className={PLATE} disabled={busy} onClick={() => (dirty ? setAsking(true) : onClose())} {...explain('Leaves the layout editor and goes back to the page.', dirty ? 'Asks first: you have moves that are not saved.' : 'Nothing has changed.')}>
@@ -244,7 +246,7 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
                   // The new block is chosen; one that carries its own content opens for filling in.
                   const fresh = next?.find((block) => !draft.some((old) => old.id === block.id));
                   setChosen(fresh?.id ?? null);
-                  setEditing(fresh !== undefined && (fresh.kind === 'textbox' || fresh.kind === 'frame') ? fresh.id : null);
+                  setEditing(fresh !== undefined && (fresh.kind === 'textbox' || fresh.kind === 'frame' || fresh.kind === 'showcase') ? fresh.id : null);
                   setAdded(fresh?.id ?? null);
                   setAdding(false);
                 }}
@@ -341,6 +343,13 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
               [ DONE ]
             </button>
           </div>
+        ) : editingBlock?.kind === 'showcase' ? (
+          // A SHOWCASE's four slots and its picker (push 5b). Drops over the grid like the other panels.
+          <ShowcaseEditorPanel
+            picks={editingBlock.picks ?? []}
+            onChange={(picks) => setDraft((current) => withShowcasePicks(current, editingBlock.id, picks))}
+            onDone={() => setEditing(null)}
+          />
         ) : null}
 
         <div className="flex flex-wrap items-center gap-1 px-3 py-1 text-label text-ink" data-move-keys>
@@ -395,7 +404,7 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
               const content = contentOf(block, blocks, own) ?? { node: null };
               const frame = blockFrame(block.kind, content);
               const required = PROFILE_BLOCKS[block.kind].required === true;
-              const fillable = block.kind === 'textbox' || block.kind === 'frame';
+              const fillable = block.kind === 'textbox' || block.kind === 'frame' || block.kind === 'showcase';
               const name = nameOf(block);
               return (
                 <div key={block.id} {...frame} aria-label={name} className={`${frame.className} profile-edit-item`} data-chosen={chosen === block.id ? 'true' : undefined} data-edit-block={block.id}>
@@ -414,7 +423,10 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
                           setEditing((open) => (open === block.id ? null : block.id));
                         }}
                         data-fill-key
-                        {...explain(block.kind === 'textbox' ? 'Opens this box\'s title and words.' : 'Opens the list of your pictures for this frame.', 'Nothing is saved until SAVE LAYOUT.')}
+                        {...explain(
+                          block.kind === 'textbox' ? 'Opens this box\'s title and words.' : block.kind === 'showcase' ? 'Opens the SHOWCASE\'s four slots.' : 'Opens the list of your pictures for this frame.',
+                          'Nothing is saved until SAVE LAYOUT.',
+                        )}
                       >
                         [ EDIT ]
                       </button>
@@ -430,7 +442,7 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
                         }}
                         {...explain(
                           `Takes ${name} off the page.`,
-                          fillable ? 'Its words or picture go with it once you SAVE LAYOUT.' : 'Its content is kept: + BLOCK puts it back.',
+                          fillable ? 'Its words, picture or picks go with it once you SAVE LAYOUT.' : 'Its content is kept: + BLOCK puts it back.',
                         )}
                       >
                         [ x ]

@@ -7,9 +7,11 @@
  * each may be, the default arrangement, what a valid layout is and the order a layout is read in. It draws
  * nothing: `app/components/ProfileBlocks.tsx` draws a layout, and (push 2) `ProfileLayoutEditor.tsx` edits one.
  *
- * Pure and dependency-free, so the check (`Temp/check-profile-blocks.cjs`), the page, the editor and the
+ * Pure (its one import, ./showcase.ts, is pure too), so the check (`Temp/check-profile-blocks.cjs`), the page, the editor and the
  * repositories all read the same rules.
  */
+
+import { readPicks, type ShowcasePick } from './showcase';
 
 /** The grid every layout is placed on. */
 export const PROFILE_GRID = {
@@ -47,7 +49,10 @@ export type ProfileBlockKind =
   // Push 5a (Luke, 2026-12-05: "TEXT BOX (Recommended), SHOWCASE (Recommended), PICTURE FRAME"): blocks that carry their
   // own content in the layout, so a page may hold more than one of a kind.
   | 'textbox'
-  | 'frame';
+  | 'frame'
+  // Push 5b (Luke, 2026-12-06: "Anything public"; "Hidden, owner sees GONE (Recommended)"): up to four pointers to
+  // public things on the site (./showcase.ts).
+  | 'showcase';
 
 /** What the rules know about one kind. Sizes are in grid cells: `w` columns, `h` rows. */
 export type ProfileBlockSpec = {
@@ -94,6 +99,8 @@ export const PROFILE_BLOCKS: Record<ProfileBlockKind, ProfileBlockSpec> = {
   textbox: { label: 'TEXT BOX', min: { w: 3, h: 3 }, max: { w: 12, h: 12 }, most: 4, start: { w: 4, h: 4 } },
   // One more of the owner's own filed pictures, with no comments.
   frame: { label: 'PICTURE FRAME', min: { w: 2, h: 3 }, max: { w: 8, h: 14 }, start: { w: 3, h: 6 } },
+  // Four picks side by side at full width, or in two rows when narrower; one SHOWCASE per page.
+  showcase: { label: 'SHOWCASE', min: { w: 4, h: 4 }, max: { w: 12, h: 14 }, start: { w: 8, h: 7 } },
 };
 
 export const PROFILE_BLOCK_KINDS = Object.keys(PROFILE_BLOCKS) as ProfileBlockKind[];
@@ -117,6 +124,8 @@ export type ProfileLayoutBlock = {
   text?: TextBoxWords;
   /** A PICTURE FRAME's picture: the id of one of the owner's filed pictures (P1, P2...). Unset: none chosen yet. */
   pictureId?: string;
+  /** A SHOWCASE's picks: at most four `{ kind, id }` pointers, nothing copied (./showcase.ts). */
+  picks?: ShowcasePick[];
 };
 
 export type ProfileLayout = ProfileLayoutBlock[];
@@ -189,11 +198,12 @@ export type LayoutCheck = { ok: true; layout: ProfileLayout } | { ok: false; pro
 /**
  * Whether something is a layout the page may draw, and if not, every reason why. Accepts anything (a stored
  * value can be any shape) and returns a clean copy that holds only the known fields: a TEXT BOX's words (plain text,
- * capped) and a PICTURE FRAME's picture id, and nothing else a request added.
+ * capped), a PICTURE FRAME's picture id and a SHOWCASE's picks (kind and id), and nothing else a request added.
  *
  * Refused: not a list; more than 24 blocks; an unknown kind; a duplicated id; a kind placed more often than its
  * `most` (four TEXT BOXes, one of every other kind); a block outside the 12 columns or below row 60; a size outside its
- * kind's smallest and largest; words of the wrong shape or past their caps; a picture id that is not one; two blocks
+ * kind's smallest and largest; words of the wrong shape or past their caps; a picture id that is not one; picks of the
+ * wrong shape, more than four, of an unknown kind, with an id that is not one or the same twice; two blocks
  * overlapping; and a layout without exactly one NAME CARD.
  */
 export function checkLayout(value: unknown): LayoutCheck {
@@ -249,6 +259,11 @@ export function checkLayout(value: unknown): LayoutCheck {
       if (typeof entry.pictureId === 'string' && PICTURE_ID.test(entry.pictureId)) block.pictureId = entry.pictureId;
       else problems.push(`${spec.label} has a picture that is not one`);
     }
+    if (kind === 'showcase') {
+      const picks = readPicks(entry.picks);
+      if (typeof picks === 'string') problems.push(`${spec.label} ${picks}`);
+      else block.picks = picks;
+    }
     layout.push(block);
   });
 
@@ -278,7 +293,18 @@ export function checkLayout(value: unknown): LayoutCheck {
 export function sameLayout(a: ProfileLayout, b: ProfileLayout): boolean {
   const key = (layout: ProfileLayout) =>
     JSON.stringify(
-      readingOrder(layout).map(({ id, kind, x, y, w, h, text, pictureId }) => [id, kind, x, y, w, h, text?.title ?? null, text?.words ?? null, pictureId ?? null]),
+      readingOrder(layout).map(({ id, kind, x, y, w, h, text, pictureId, picks }) => [
+        id,
+        kind,
+        x,
+        y,
+        w,
+        h,
+        text?.title ?? null,
+        text?.words ?? null,
+        pictureId ?? null,
+        (picks ?? []).map((pick) => `${pick.kind}:${pick.id}`),
+      ]),
     );
   return key(a) === key(b);
 }
@@ -312,7 +338,7 @@ export function placeBlock(layout: ProfileLayout, kind: ProfileBlockKind): Profi
   for (const { w, h } of sizes) {
     for (let y = 0; y + h <= PROFILE_GRID.maxRows; y += 1) {
       for (let x = 0; x + w <= PROFILE_GRID.columns; x += 1) {
-        const candidate: ProfileLayoutBlock = { id, kind, x, y, w, h, ...(kind === 'textbox' ? { text: { title: '', words: '' } } : {}) };
+        const candidate: ProfileLayoutBlock = { id, kind, x, y, w, h, ...(kind === 'textbox' ? { text: { title: '', words: '' } } : {}), ...(kind === 'showcase' ? { picks: [] } : {}) };
         if (!layout.some((block) => overlaps(block, candidate))) return [...layout, candidate];
       }
     }
@@ -361,6 +387,16 @@ export function withFramePicture(layout: ProfileLayout, id: string, pictureId: s
     void _old;
     return pictureId === null ? rest : { ...rest, pictureId };
   });
+}
+
+/**
+ * The layout with one SHOWCASE's picks changed. Only kind and id are kept, at most four, no pick twice: a pick carrying
+ * anything more (a title, an address) is stripped. Picks the rules refuse leave the block as it was.
+ */
+export function withShowcasePicks(layout: ProfileLayout, id: string, picks: ShowcasePick[]): ProfileLayout {
+  const clean = readPicks(picks.map((pick) => ({ kind: pick.kind, id: pick.id })));
+  if (typeof clean === 'string') return layout;
+  return layout.map((block) => (block.id === id && block.kind === 'showcase' ? { ...block, picks: clean } : block));
 }
 
 /** What a report about a TEXT BOX carries: its title and its words, at most `TEXT_BOX_REPORT_MAX` characters. */

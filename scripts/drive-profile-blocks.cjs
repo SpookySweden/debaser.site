@@ -50,6 +50,13 @@
  *      sees the same with no FILE key and no editor, each
  *      box with a report key whose form starts with the box's title and words; at 390 on /m/profile they stack with nothing
  *      scrolling sideways. Run alone with `--only textbox`.
+ *   k. SHOWCASE (push 5b), at 1366: + BLOCK offers it and it opens its four slots; the SHOWCASE PICKER lists someone
+ *      else's post, file and song (Luke, 2026-12-06: "Anything public") and leaves out a hidden account's; one of each
+ *      kind is picked (a book from the MEDIA page's book search when it answers here); picking and saving write nothing
+ *      but the owner's own profile (no notice to the maker); the stored picks are kind and id only; the owner's page
+ *      draws a card per pick. A moderator then hides the post (the mock moderation store): the owner sees its slot GONE,
+ *      a visitor sees the others close up with no GONE and no trace of it. Pictures: showcase-*.png. Run alone with
+ *      `--only showcase`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
@@ -629,6 +636,207 @@ async function ownBlocksDrive(browser) {
   await phone.context.close();
   // The mock upload wrote the picture into the project's uploads folder: taken away again, so the drive leaves nothing.
   if (framed !== undefined && framed.src.startsWith('/assets/profiles/uploads/')) rmSync(join(__dirname, '..', framed.src), { force: true });
+}
+
+/** k. A third person, someone else un-hidden, and things to pick: someone else's post, file and song, and a hidden account's. */
+const VISITOR = { id: 'showcase-visitor', name: 'A VISITOR' };
+const HIDDEN = { id: 'showcase-hidden', name: 'A HIDDEN ACCOUNT' };
+function seedShowcase({ other, visitor, hidden }) {
+  if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
+  const at = new Date(Date.now() - 3600000).toISOString();
+  const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
+  if (auth !== null && !auth.users.some((u) => u.id === visitor.id)) {
+    const user = (person, isHidden) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at, salt: '', secretHash: '', hidden: isHidden });
+    // The drive's two people are hidden like the test accounts; the SHOWCASE needs someone else whose things are public.
+    auth.users = auth.users.map((u) => (u.id === other.id ? { ...u, hidden: false } : u));
+    auth.users.push(user(visitor, false), user(hidden, true));
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+  }
+  if (window.localStorage.getItem('debaser.forum.ugc.v2') === null) {
+    const board = { kind: 'board', id: 'board-general', label: 'GENERAL BOARD', href: '/forum' };
+    const thread = (id, title, person) => ({ id, title, body: `${title}: words on the board.`, author: { id: person.id, displayName: person.name }, createdAt: at, anchor: board, tags: [], comments: [], origin: 'user' });
+    window.localStorage.setItem(
+      'debaser.forum.ugc.v2',
+      JSON.stringify({ version: 2, threads: [thread('thread-showcase-other', 'SOMEONE ELSES POST', other), thread('thread-showcase-hidden', 'A HIDDEN ACCOUNTS POST', hidden)], pins: [] }),
+    );
+  }
+  if (window.localStorage.getItem('debaser.media.items.v1') === null) {
+    const item = (id, title, person, src) => ({ id, kind: 'image', bucket: '', path: '', src, sha256: id.padEnd(64, '0'), bytes: 1000, mime: 'image/png', width: 192, height: 192, length: '', title, credit: person.name, tags: [], source: 'upload', uploadedBy: person.id, uploadedByLabel: person.name, createdAt: at });
+    window.localStorage.setItem('debaser.media.items.v1', JSON.stringify([item('media-showcase-other', 'SOMEONE ELSES PICTURE', other, '/app-icon-192.png'), item('media-showcase-hidden', 'A HIDDEN ACCOUNTS PICTURE', hidden, '/app-icon-512.png')]));
+  }
+  if (window.localStorage.getItem('debaser.audio.mock.v1') === null) {
+    window.localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [{ id: 'showcase-song', title: 'A SONG ANYONE CAN HEAR', credit: other.name, kind: 'upload', src: '/drive-audio/showcase.mp3', length: '0:06', tags: [] }] }));
+  }
+}
+
+/** What the SHOWCASE block shows on a page, read at once. */
+function readShowcase(page) {
+  return page.evaluate(() => {
+    const block = [...document.querySelectorAll('[data-profile-blocks] [data-profile-block="showcase"]')].find((el) => el.getClientRects().length > 0);
+    if (block === undefined) return { shown: false, slots: [], text: '', sideways: document.documentElement.scrollWidth > window.innerWidth };
+    return {
+      shown: true,
+      slots: [...block.querySelectorAll('[data-showcase-slot]')].map((el) => ({ kind: el.getAttribute('data-showcase-slot'), gone: el.getAttribute('data-showcase-gone') === 'true', text: el.innerText.trim().slice(0, 120) })),
+      text: block.innerText,
+      sideways: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+}
+
+/** Every stored key, for a before-and-after. */
+const allStorage = (page) => page.evaluate(() => JSON.stringify(Object.keys(window.localStorage).sort().map((key) => [key, window.localStorage.getItem(key)])));
+
+/** k. SHOWCASE (push 5b). */
+async function showcaseDrive(browser) {
+  const { context, page } = await open(browser, { width: 1366, height: 768 });
+  await context.addInitScript(seedShowcase, { other: OTHER, visitor: VISITOR, hidden: HIDDEN });
+  const key = (words) => page.getByRole('button', { name: words, exact: true });
+  const editor = page.locator('[data-showcase-editor]');
+  const picker = page.locator('[data-showcase-picker]');
+
+  await profile(page, OWNER);
+  // The init script fills the stores before the page's own code reads them; a second load makes sure every store saw them.
+  await profile(page, OWNER);
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 180000 });
+  await key('[ + BLOCK ]').click();
+  await step('k: + BLOCK offers a SHOWCASE', async () => assert.match(await page.locator('[data-block-list]').innerText(), /SHOWCASE/));
+  await key('[ SHOWCASE ]').click();
+  await step('k: a new SHOWCASE opens its four slots', async () => {
+    assert.equal(await editor.isVisible(), true);
+    assert.equal(await editor.locator('[data-showcase-empty-slot]').count(), 4);
+  });
+
+  const beforePicks = await allStorage(page);
+  const choose = async (tab, choice) => {
+    await editor.locator('[data-showcase-pick-key]').click();
+    await picker.waitFor({ timeout: 30000 });
+    await picker.locator(`[data-picker-tab="${tab}"]`).click();
+    const row = picker.locator(`[data-picker-choice="${choice}"]`);
+    await row.waitFor({ timeout: 30000 });
+    await row.getByRole('button').click();
+    await editor.locator(`[data-showcase-held="${choice}"]`).waitFor({ timeout: 30000 });
+  };
+
+  // The picker: someone else's things are offered; the hidden account's are not.
+  await editor.locator('[data-showcase-pick-key]').click();
+  await picker.waitFor({ timeout: 30000 });
+  await picker.locator('[data-picker-tab="post"]').click();
+  await picker.locator('[data-picker-choice="post:thread-showcase-other"]').waitFor({ timeout: 30000 });
+  const posts = await picker.locator('[data-picker-choice]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-picker-choice')));
+  await picker.locator('[data-picker-tab="file"]').click();
+  await picker.locator('[data-picker-choice="file:media-showcase-other"]').waitFor({ timeout: 30000 });
+  const files = await picker.locator('[data-picker-choice]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-picker-choice')));
+  await page.screenshot({ path: join(SHOTS, 'showcase-picker-1366.png') });
+  await step('k: the picker offers someone else\'s post and file, and leaves out a hidden account\'s', () => {
+    assert.ok(posts.includes('post:thread-showcase-other'), JSON.stringify(posts));
+    assert.ok(!posts.includes('post:thread-showcase-hidden'), JSON.stringify(posts));
+    assert.ok(files.includes('file:media-showcase-other'), JSON.stringify(files));
+    assert.ok(!files.includes('file:media-showcase-hidden'), JSON.stringify(files));
+  });
+  await page.keyboard.press('Escape');
+  if (await picker.count()) await picker.locator('xpath=ancestor::*[@data-surface="window"][1]').getByRole('button', { name: /close/i }).first().click().catch(() => undefined);
+  await picker.waitFor({ state: 'detached', timeout: 10000 }).catch(() => undefined);
+
+  await choose('post', 'post:thread-showcase-other');
+  await choose('file', 'file:media-showcase-other');
+  await choose('song', 'song:showcase-song');
+  // A book from the MEDIA page's book search, when it answers on this computer.
+  let book = null;
+  await editor.locator('[data-showcase-pick-key]').click();
+  await picker.waitFor({ timeout: 30000 });
+  await picker.locator('[data-picker-tab="book"]').click();
+  await picker.locator('[data-picker-search]').fill('frankenstein');
+  await picker.locator('[data-picker-search]').press('Enter');
+  const firstBook = picker.locator('[data-picker-choice^="book:"]').first();
+  if (await firstBook.waitFor({ timeout: 45000 }).then(() => true, () => false)) {
+    book = await firstBook.getAttribute('data-picker-choice');
+    await firstBook.getByRole('button').click();
+    await editor.locator(`[data-showcase-held="${book}"]`).waitFor({ timeout: 30000 });
+  } else {
+    console.log('       NOTE the book search did not answer here: the SHOWCASE goes on with three picks');
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'detached', timeout: 10000 }).catch(() => undefined);
+  }
+  const picked = ['post:thread-showcase-other', 'file:media-showcase-other', 'song:showcase-song', ...(book === null ? [] : [book])];
+  await step(`k: ${picked.length} picks sit in the slots, in order`, async () => {
+    const held = await editor.locator('[data-showcase-held]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-showcase-held')));
+    assert.deepEqual(held, picked);
+    assert.equal(await editor.locator('[data-showcase-held-gone]').count(), 0);
+  });
+  await page.screenshot({ path: join(SHOTS, 'showcase-editor-1366.png') });
+  const afterPicks = await allStorage(page);
+  await step('k: picking writes nothing at all', () => assert.deepEqual(storageDiff(beforePicks, afterPicks), []));
+  await key('[ DONE ]').click();
+
+  const beforeSave = await allStorage(page);
+  await key('[ SAVE LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
+  await page.waitForSelector('[data-profile-blocks] [data-showcase-slot]', { timeout: 30000 }).catch(() => undefined);
+  await sleep(1500);
+  const afterSave = await allStorage(page);
+  const changed = storageDiff(beforeSave, afterSave).map((line) => line.split(':')[0]);
+  await step('k: saving writes the owner\'s own profile and nothing else (no notice to the maker)', () => assert.deepEqual(changed, ['debaser.profile.mock.v1'], JSON.stringify(storageDiff(beforeSave, afterSave))));
+  const stored = await page.evaluate((ownerId) => JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].layout, OWNER.id);
+  await step('k: the stored picks are kind and id, nothing else', () => {
+    const block = stored.find((b) => b.kind === 'showcase');
+    assert.deepEqual(block.picks.map((p) => `${p.kind}:${p.id}`), picked);
+    for (const p of block.picks) assert.deepEqual(Object.keys(p).sort(), ['id', 'kind']);
+    const otherProfile = JSON.parse(afterSave.length ? new Map(JSON.parse(afterSave)).get('debaser.profile.mock.v1') : '{}').profiles[OTHER.id];
+    assert.deepEqual(otherProfile, JSON.parse(new Map(JSON.parse(beforeSave)).get('debaser.profile.mock.v1')).profiles[OTHER.id], 'the maker\'s own profile is untouched');
+  });
+
+  const owned = await readShowcase(page);
+  await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SHOTS, 'showcase-owner-1366.png') });
+  await step('k: the owner\'s page draws a card per pick, none GONE', () => {
+    assert.equal(owned.shown, true);
+    assert.deepEqual(owned.slots.map((slot) => slot.kind), picked.map((p) => p.split(':')[0]), JSON.stringify(owned.slots));
+    assert.ok(owned.slots.every((slot) => !slot.gone), JSON.stringify(owned.slots));
+    assert.match(owned.text, /SOMEONE ELSES POST/);
+    assert.match(owned.text, /SOMEONE ELSES PICTURE/);
+    assert.match(owned.text, /A SONG ANYONE CAN HEAR/);
+  });
+
+  // A moderator hides the post (what the mock moderation store keeps when one does).
+  await page.evaluate((otherId) => {
+    const key = 'debaser.moderation.mock.v1';
+    const state = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+    state.hidden = { ...(state.hidden ?? {}), 'thread:thread-showcase-other': { reason: 'HIDDEN IN THE DRIVE', authorId: otherId } };
+    window.localStorage.setItem(key, JSON.stringify(state));
+  }, OTHER.id);
+  await profile(page, OWNER);
+  await page.waitForSelector('[data-profile-blocks] [data-showcase-slot]', { timeout: 30000 }).catch(() => undefined);
+  await sleep(1000);
+  const ownerGone = await readShowcase(page);
+  await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SHOTS, 'showcase-owner-gone-1366.png') });
+  await step('k: once hidden, the owner sees the post\'s slot GONE and the rest as they were', () => {
+    assert.deepEqual(ownerGone.slots.map((slot) => [slot.kind, slot.gone]), picked.map((p) => [p.split(':')[0], p.startsWith('post:')]), JSON.stringify(ownerGone.slots));
+    assert.match(ownerGone.slots[0].text, /GONE/);
+    assert.doesNotMatch(ownerGone.text, /SOMEONE ELSES POST/);
+  });
+
+  // A visitor (neither the owner nor the post's maker): the others close up, nothing says GONE.
+  await page.evaluate((visitorId) => {
+    const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
+    auth.sessionUserId = visitorId;
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+  }, VISITOR.id);
+  await profile(page, OWNER);
+  await page.waitForSelector('[data-profile-blocks] [data-showcase-slot]', { timeout: 30000 }).catch(() => undefined);
+  await sleep(1000);
+  const visitor = await readShowcase(page);
+  await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded().catch(() => undefined);
+  await page.screenshot({ path: join(SHOTS, 'showcase-visitor-closed-1366.png') });
+  await step('k: a visitor sees the others close up, with no GONE and no trace of the hidden post', async () => {
+    assert.equal(visitor.shown, true);
+    assert.deepEqual(visitor.slots.map((slot) => slot.kind), picked.filter((p) => !p.startsWith('post:')).map((p) => p.split(':')[0]), JSON.stringify(visitor.slots));
+    assert.ok(visitor.slots.every((slot) => !slot.gone));
+    assert.doesNotMatch(visitor.text, /GONE|SOMEONE ELSES POST/);
+    assert.equal(await page.locator('[data-showcase-editor], [data-profile-editor]').count(), 0);
+  });
+  await context.close();
 }
 
 function themeIds() {
@@ -1435,6 +1643,7 @@ function waitForServer() {
     // f first: the layout editor (push 2); then g: whose look (push 3). `--only editor` / `--only look` runs one alone.
     if (ONLY === null || ONLY === 'editor') await editorDrive(browser);
     if (ONLY === null || ONLY === 'textbox') await ownBlocksDrive(browser);
+    if (ONLY === null || ONLY === 'showcase') await showcaseDrive(browser);
     if (ONLY === null || ONLY === 'look') await lookDrive(browser);
     if (ONLY === null || ONLY === 'boot') await bootDrive(browser);
     if (ONLY === null || ONLY === 'autoplay' || ONLY === 'phone') await autoplayDrive();
