@@ -45,6 +45,7 @@ import ProfileLetters from './ProfileLetters';
 import ProfilePlaylists from './ProfilePlaylists';
 import ProfileName from './ProfileName';
 import ProfileRoom from './ProfileRoom';
+import TodayMood from './TodayMood';
 import ProfileStatusBar from './ProfileStatusBar';
 import ProfileTrackPanel from './ProfileTrackPanel';
 import ProfileTagList from './ProfileTagList';
@@ -228,6 +229,7 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
               </span>
             )}
           </div>
+          <TodayMood person={userId} />
 
           {/* THEIR LOOK | MY LOOK: only where the profile has a look of its own. One setting for every profile,
               kept by the account (or a guest's browser); PREFERENCES has the same switch. */}

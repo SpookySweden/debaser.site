@@ -9,7 +9,8 @@
  *   3. the next day is different for most people, and on one day people differ from each other;
  *   4. every answer is a motion the strip has; a motion it lacks plays its older stand-in (MOTION_FALLBACK);
  *   5. over many person-days every greeting turns up and none takes over;
- *   6. the mood words are the kind list only, and each goes with its greeting.
+ *   6. the mood words are the kind list only, and each goes with its greeting;
+ *   7. (push 3) the companion greets on the first page of each Stockholm day, once per person per browser.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -104,6 +105,28 @@ part('6. the mood words are the kind list, each going with its greeting', () => 
     const daily = dailyFor(person, day('2026-12-05T12:00:00Z'));
     assert.ok(GOES_WITH[daily.greeting].includes(daily.mood), `${daily.greeting} with ${daily.mood}`);
   }
+});
+
+part('7. the companion greets on the first page of each Stockholm day, once', () => {
+  const { greetsNow, takeTodaysGreeting, GREETED_KEY } = require(find('daily.js'));
+  assert.equal(typeof greetsNow, 'function', 'greetsNow is missing');
+  assert.equal(greetsNow(null, day('2026-12-05T12:00:00Z')), true, 'never greeted: yes');
+  assert.equal(greetsNow('2026-12-05', day('2026-12-05T22:59:00Z')), false, 'same Stockholm day: no');
+  assert.equal(greetsNow('2026-12-05', day('2026-12-05T23:01:00Z')), true, 'after Stockholm midnight: yes');
+  // The store: first page yes, the next page that day no, another person yes, the next day yes again.
+  const box = new Map();
+  const store = { getItem: (k) => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)) };
+  const noon = day('2026-12-05T11:00:00Z');
+  assert.equal(takeTodaysGreeting('p1', noon, store), true, 'first page');
+  assert.equal(takeTodaysGreeting('p1', day('2026-12-05T20:00:00Z'), store), false, 'second page that day');
+  assert.equal(takeTodaysGreeting('p2', noon, store), true, 'another person in the same browser');
+  assert.equal(takeTodaysGreeting('p1', day('2026-12-06T08:00:00Z'), store), true, 'the next day');
+  assert.ok(box.has(GREETED_KEY));
+  // A store that refuses or holds rubbish never throws; one that refuses to write greets nobody (no greeting on every page).
+  const refusing = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
+  assert.equal(takeTodaysGreeting('p1', noon, refusing), false, 'refusing store');
+  const rubbish = { getItem: () => '{not json', setItem: () => undefined };
+  assert.equal(takeTodaysGreeting('p1', noon, rubbish), true, 'rubbish store reads as never greeted');
 });
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

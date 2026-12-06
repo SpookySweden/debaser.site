@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { dailyFor } from '../lib/character/daily';
 import type { ShownCharacter } from '../lib/character/profile-character-repository';
 import { useShownCharacter } from '../lib/character/use-shown-character';
 import {
@@ -476,6 +477,8 @@ export default function ProfileRoom({
             who="owner"
             label={`${name}'S CHARACTER`}
             hello={visit.out && visit.inRoom}
+            // Their greeting of the day as the room opens (`../lib/character/daily.ts`), the one their portrait plays.
+            opening={dailyFor(userId, new Date(), (id) => shown.sheet.motions[id] !== undefined).motion}
             person={userId}
             speech={speechOf(userId)}
             onPress={() => pressed(userId)}

@@ -60,5 +60,36 @@ export function dailyFor(person: string, at: Date, has: (motion: MotionId) => bo
   return { day, greeting: greeting.name, motion, mood };
 }
 
+/** Where a browser keeps, per person, the Stockholm day their companion last greeted (push 3: the first page of the day). */
+export const GREETED_KEY = 'debaser.character.greeted.v1';
+
+/** Whether a companion that last greeted on `lastDay` greets now: on the first page of every Stockholm day. */
+export function greetsNow(lastDay: string | null, at: Date): boolean {
+  return lastDay !== stockholmDay(at);
+}
+
+/**
+ * Takes `person`'s greeting for today from this browser's store: true once per Stockholm day (and remembered), false after.
+ * A store holding rubbish reads as never greeted; one that refuses to remember greets nobody, so no greeting plays on
+ * every page.
+ */
+export function takeTodaysGreeting(person: string, at: Date, store: Pick<Storage, 'getItem' | 'setItem'>): boolean {
+  let seen: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(store.getItem(GREETED_KEY) ?? '{}');
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) seen = parsed as Record<string, unknown>;
+  } catch {
+    // Unreadable: as if never greeted.
+  }
+  const last = seen[person];
+  if (!greetsNow(typeof last === 'string' ? last : null, at)) return false;
+  try {
+    store.setItem(GREETED_KEY, JSON.stringify({ ...seen, [person]: stockholmDay(at) }));
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 /** Every mood word there is, for the check (all kind). */
 export const MOOD_WORDS: readonly string[] = [...new Set(GREETINGS.flatMap((greeting) => [...greeting.moods]))];

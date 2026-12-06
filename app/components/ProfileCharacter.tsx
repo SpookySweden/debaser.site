@@ -126,6 +126,8 @@ export type RoomLook = { stripUrl: string; sheet: CharacterSheet } | null;
 const GRAB_SLOP = 5;
 /** How long after a companion arrives the room's own character waves back. */
 const HELLO_BACK_MS = 900;
+/** How long after a room opens its owner plays the day's greeting. */
+const OPENING_MS = 600;
 
 /** A figure's box in the room: a cell of its strip cut at the feet, or the placeholder's. */
 export function roomFigureSize(look: RoomLook): { w: number; h: number } {
@@ -161,6 +163,7 @@ export function RoomWalker({
   label,
   onSpot,
   hello = false,
+  opening,
   person,
   speech,
   onPress,
@@ -183,6 +186,11 @@ export function RoomWalker({
   onSpot?: (figure: HTMLElement) => void;
   /** Somebody to say hello to has just arrived (a companion climbing into the room): it waves back, a moment later. */
   hello?: boolean;
+  /**
+   * A motion it plays once as the room opens, then walks as before: the owner's greeting of the day
+   * (SPEC-character-everywhere.md, `../lib/character/daily.ts`). Nothing under reduced motion.
+   */
+  opening?: MotionId;
   /** Whose character it is: written on the figure (`data-character-of`), and it catches what is handed to that person. */
   person?: string;
   /** What it is saying: drawn over its head, handed its box in the room, once it is standing still. */
@@ -228,6 +236,12 @@ export function RoomWalker({
     const timer = setTimeout(() => setState((current) => greet(current)), HELLO_BACK_MS);
     return () => clearTimeout(timer);
   }, [hello, reduced]);
+  // The day's greeting as the room opens, once (a moment after, so the page has drawn it standing first).
+  useEffect(() => {
+    if (opening === undefined || reduced) return;
+    const timer = setTimeout(() => setState((current) => ({ ...greet(current), motion: opening })), OPENING_MS);
+    return () => clearTimeout(timer);
+  }, [opening, reduced]);
   const figure = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
 

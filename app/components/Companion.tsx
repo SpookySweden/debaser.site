@@ -21,6 +21,7 @@ import {
   pairKeyOf,
   togetherSince,
 } from '../lib/character/friends';
+import { dailyFor, takeTodaysGreeting } from '../lib/character/daily';
 import { DANCES, type MotionId } from '../lib/character/motion';
 import { useShownCharacter } from '../lib/character/use-shown-character';
 import { fallStep, spanFor, startBrain, think, throwOf, type BrainScene, type BrainState, type Fall, type Span } from '../lib/companion/brain';
@@ -703,6 +704,8 @@ function OwnCompanion({ label, userId, roomKeys, friendShare, friendId, musicPla
     /** The one-off it is playing through (a hop, a stretch, a cheer), and any waiting their turn after it. */
     let act: Act | null = null;
     const queue: MotionId[] = [];
+    /** Today's greeting not yet looked at on this page (SPEC-character-everywhere.md, push 3). */
+    let greetPending = true;
     let dance = pickDance();
     let danceUntil = 0;
     /** The track its dance was picked for; undefined before its first dance. */
@@ -1372,6 +1375,25 @@ function OwnCompanion({ label, userId, roomKeys, friendShare, friendId, musicPla
         dance = pickDance(dance);
         dancedTrack = trackNow;
         danceUntil = now + DANCE_MS[0] + Math.random() * (DANCE_MS[1] - DANCE_MS[0]);
+      }
+
+      // Today's greeting (`daily.ts`, the one its portrait plays), once on the reader's first page of the Stockholm day,
+      // as soon as it wears its character and has nothing else to play. Never under reduced motion (it is not used up then).
+      const wearingNow = wearing.current.look;
+      const owner = company.current.userId;
+      if (greetPending && !still && wearingNow !== null && owner !== null && act === null && queue.length === 0) {
+        greetPending = false;
+        let greets = false;
+        try {
+          greets = takeTodaysGreeting(owner, new Date(), window.localStorage);
+        } catch {
+          // No store at all: no greeting.
+        }
+        if (greets) {
+          const greeting = dailyFor(owner, new Date(), (id) => wearingNow.sheet.motions[id] !== undefined).motion;
+          queue.push(greeting);
+          place?.setAttribute('data-companion-greeting', greeting);
+        }
       }
 
       if (act === null && queue.length > 0) act = { motion: queue.shift() ?? 'hop', tick: 0 };

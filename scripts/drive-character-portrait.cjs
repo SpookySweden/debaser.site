@@ -20,6 +20,9 @@
  *   g. MAKE YOURS (B) opens the customiser on its [ CHAR ] tab;
  *   h. USERS (/users, B signed in): A's row carries A's portrait, B's own row MAKE YOURS;
  *   i. phone width (390): /forum has no sideways scroll;
+ *   j. (push 3, the page's clock fixed) A's companion plays today's greeting (the portrait's own) on the first /forum of the
+ *      day, not on the next page that day, and again the next day; A's profile ROOM owner opens with it; A's NAME CARD
+ *      reads TODAY: <a kind mood word>; B (no character) has no TODAY line;
  *   no live host was asked for anything.
  * Pictures at 1366 wide in --out (default Temp/browse/character-portrait).
  */
@@ -102,7 +105,7 @@ function seed({ a, b, session }) {
 }
 
 let liveHits = 0;
-async function open(browser, session, { path = '/forum', width = 1366, height = 900, reduced = false } = {}) {
+async function open(browser, session, { path = '/forum', width = 1366, height = 900, reduced = false, clock = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   await context.route(/supabase\.(co|in)\/|debaser-site\.vercel\.app|api\.debaser\.site|debaser\.site\//, (route) => {
     liveHits += 1;
@@ -111,6 +114,8 @@ async function open(browser, session, { path = '/forum', width = 1366, height = 
   await context.addInitScript(seed, { a: A, b: B, session: session.id });
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  page error: ${String(error).slice(0, 200)}`));
+  // A fixed day for the page's own clock (Date only: its timers still run, so things still move).
+  if (clock !== null) await page.clock.setFixedTime(clock);
   await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
   await page.mouse.move(5, 5);
   return { context, page };
@@ -275,6 +280,50 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
       await sleep(4000);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, 'i. 390 wide: no sideways scroll on /forum', `overflow=${wide}`);
+      await context.close();
+    }
+
+    // ---- j: push 3, the day's greeting beyond the portrait (the page's clock fixed). ----------------------------------
+    {
+      const DAY1 = new Date(Date.UTC(2026, 11, 10, 11));
+      const DAY2 = new Date(Date.UTC(2026, 11, 11, 11));
+      const { context, page } = await open(browser, A, { clock: DAY1 });
+      await boardReady(page);
+      const greetingAt = () => page.locator('[data-companion-greeting]').first().getAttribute('data-companion-greeting', { timeout: 15000 }).catch(() => null);
+      const first = await greetingAt();
+      if (first !== null) await page.screenshot({ path: join(OUT, 'j-companion-greeting-1366.png') });
+      const portraitGreeting = await page.locator(`article[id$="cp-post-a"] [data-portrait-of="${A.id}"] > span`).first().getAttribute('data-greeting');
+      check(GREETS.includes(first) && first === portraitGreeting, 'j. the companion plays today\'s greeting on the first page of the day, the portrait\'s own', JSON.stringify({ first, portraitGreeting }));
+      await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+      await boardReady(page);
+      await sleep(6000);
+      const again = await page.locator('[data-companion-greeting]').count();
+      check(again === 0, 'j. the next page that day: no greeting', `greetings=${again}`);
+      await page.clock.setFixedTime(DAY2);
+      await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+      await boardReady(page);
+      const next = await greetingAt();
+      check(GREETS.includes(next), 'j. the next Stockholm day: it greets again', String(next));
+
+      // A's profile: the room's owner opens with the day's greeting; the NAME CARD reads TODAY: <mood>.
+      await page.goto(`${BASE}/profile/${A.id}`, { waitUntil: 'domcontentloaded' });
+      const owner = page.locator('[data-profile-character="owner"]').first();
+      await owner.waitFor({ timeout: 120000 }).catch(() => {});
+      let opened = null;
+      for (let i = 0; i < 60 && opened === null; i += 1) {
+        const motion = await owner.getAttribute('data-motion').catch(() => null);
+        if (GREETS.includes(motion)) opened = motion;
+        else await sleep(100);
+      }
+      check(opened === next, 'j. A\'s room: the owner opens with the day\'s greeting', JSON.stringify({ opened, today: next }));
+      const mood = await page.locator('[data-today-mood]').first().getAttribute('data-today-mood', { timeout: 30000 }).catch(() => null);
+      const KIND = ['CHEERFUL', 'FRIENDLY', 'BOUNCY', 'RESTLESS', 'CURIOUS', 'DREAMY', 'PLAYFUL', 'BREEZY', 'THOUGHTFUL', 'COSY', 'SLEEPY'];
+      check(KIND.includes(mood), 'j. A\'s NAME CARD reads TODAY: <a kind mood word>', String(mood));
+      await page.screenshot({ path: join(OUT, 'j-profile-today-1366.png') });
+      await page.goto(`${BASE}/profile/${B.id}`, { waitUntil: 'domcontentloaded' });
+      await page.getByText('TEST ACCOUNT B').first().waitFor({ timeout: 120000 }).catch(() => {});
+      await sleep(3000);
+      check((await page.locator('[data-today-mood]').count()) === 0, 'j. B shows no character: no TODAY line');
       await context.close();
     }
 
