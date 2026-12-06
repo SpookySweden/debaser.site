@@ -220,8 +220,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   copies, which becomes the next cycle; the corner readout (CYCLE, phase in his words, TIME stopping at POINT B, ENTROPY /
   POTENTIAL / FRICTION as text bars; READOUT on/off); the dimmer web (Luke: "lets go for the dimmer web"). Push 3b, the
   hookup (CYCLICAL OMEGA in the backgrounds list, on its thread, the readout mounted), landed by CYCLICAL on the
-  coordinator's word (STARFIELDPLUS-4 silent 15 min). `Temp/check-cyclical-readout.cjs` renders the readout. Whole-cycle
-  frame on a busy SERVER 4.77 ms median (budget 4): an ALONE reading on the PC is owed. Next: pushes 4 and 5.
+  coordinator's word (STARFIELDPLUS-4 silent 15 min). `Temp/check-cyclical-readout.cjs` renders the readout. Push 4
+  "parallel" (2026-12-06): PARALLEL OFF/2/3/4 splits the desktop into sibling universes behind a dotted divider, SPREAD
+  (evenly apart) or IN STEP; the B9 flicker brightens the light round every hole in every pane on the same frame, every
+  40-120 s, never from POINT B to the turn; PBH SPREAD NARROW/MIDDLE/WIDE; a readout line per pane. Whole cycle ALONE on
+  the laptop (the slowest machine): OFF 2.77 / 3.94 ms, PARALLEL 4 2.36 / 3.26 (budget 4 / 6). Holes have mass only from
+  about 0.22 of the cycle, so the flicker shows FRICTION to EVENT HORIZON. Open for Luke: the readout behind the windows
+  or above them. Next: push 5 (pointer, AUTO detail, the window).
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
