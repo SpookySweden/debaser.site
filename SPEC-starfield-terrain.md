@@ -1,7 +1,7 @@
 # SPEC: STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages
 Written by the TERRAIN SCOUT (read-only, Opus 5.5), 2026-12-06; settled and committed by coordinator-1206 the same day.
-Questions 1-3 at the end are open with Luke: the builder starts on the recommended answers and changes course if he picks
-otherwise (his answer is written in here, dated, word for word). Question 4 is settled: our own free method.
+Questions 2-3 at the end are open with Luke: the builder starts on the recommended answers and changes course if he picks
+otherwise (his answer is written in here, dated, word for word). Question 1 is answered (time, below). Question 4 is settled: our own free method.
 Background: `I:\DEBASER\sessions\scouts\R1206-09.md` (how the descent works now and the ground's bugs, B1-B14),
 `I:\DEBASER\sessions\reuse-cards\R1206-09.md` (the REUSE CARD), `SPEC-starfield-descent.md` (pushes 1-7a, live),
 `I:\DEBASER\sessions\scouts\SPEC-starfield-3.md` (CYCLICAL OMEGA, D10 and "What may be imported").
@@ -214,12 +214,15 @@ coordinator, push on the coordinator's word, deploy-status, npm run read, docs/S
 - Nothing here needs the GPU; CYCLICAL's card path (D4) may later bake tiles there, behind the same API.
 
 ## Questions for Luke (ready for the box; at most four, recommendation first)
-1. **How fast does a day pass when you are down at the ground?** (Today a day is about 79 seconds; down low the land
-   would slide by.)
-   - **About 10 minutes a day near the ground (Recommended):** the sun moves slowly across the sky, sunsets last about a
-     minute, and the land stays still under you; from orbit it turns as it does now.
-   - **The same as from orbit (about 79 s):** sunrise to sunset in under a minute, the light always sweeping.
-   - **Frozen while you are low:** the moment you arrived stays, until you climb back up.
+1. **Time: ANSWERED.** Luke, 2026-12-06 ~17:45Z, typed to the coordinator: "time should be similar to universe sandbox 2,
+   if you think its appropriate then adjsut it when zoomed, but make this clear in a scale on the screen that is subtle
+   still". So:
+   - time runs at a stated rate, the way a sandbox shows it;
+   - the rate eases slower as the camera nears the ground (about 10 minutes a day at the bottom is the starting curve);
+   - a small, dim time-scale readout in the theme's ink always says the current rate (for example "1 S = 1 DAY") and
+     changes as it eases;
+   - the rate and its readout are one piece shared with CYCLICAL OMEGA's time controls (SPEC-starfield-3 D10);
+   - "Universe Sandbox 2" names the feel only.
 2. **What colours should the land be?**
    - **Natural colours, tinted by each world (Recommended):** green forests, sand deserts, white ice, blue-teal seas,
      each shifted toward its world's own colour and the theme, so a red world has rust deserts and dark crimson forests.
