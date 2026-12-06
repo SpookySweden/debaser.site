@@ -109,6 +109,10 @@ const failure = (status, message = 'x', headers = {}) => Object.assign(new Error
     await provider.ask({ system: 'S', prompt: 'P', maxMs: 30_000, kind: 'code' });
     await provider.ask({ system: 'S', prompt: 'P', maxMs: 30_000, kind: 'review' });
     ok('drafts and reviews go to Sonnet', client.log.create[1].params.model === 'claude-sonnet-5-5' && client.log.create[2].params.model === 'claude-sonnet-5-5');
+    // 2026-12-06: a review's high-effort thinking spent all 16,000 and the answer was cut after one line. Room past that, and
+    // a timeout always given (without one the SDK refuses a non-streaming request this large).
+    const room = client.log.create[2];
+    ok('a review has room past 16,000 for its thinking and its answer, with a time limit given', room.params.max_tokens >= 32_000 && room.params.output_config.effort === 'high' && room.options.timeout === 30_000, JSON.stringify(room.params.max_tokens));
     // The key is read at the moment of a call and never put in any request but the SDK's own header.
     ok('the key is not in what was sent as words', !JSON.stringify(client.log.create).includes(KEY));
 

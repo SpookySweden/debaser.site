@@ -263,7 +263,13 @@ const WRITING = new Set(['code', 'review', 'gemini', 'plan']);
 export const claudeModelFor = (kind) => (WRITING.has(kind) ? CLAUDE_MODELS.write : CLAUDE_MODELS.read);
 /** How hard it thinks: a read stays cheap, a review gets the model's full care. Thinking tokens bill as output. */
 const effortFor = (kind) => (kind === 'review' || kind === 'gemini' || kind === 'plan' ? 'high' : kind === 'code' ? 'medium' : 'low');
-const maxTokensFor = (kind) => (WRITING.has(kind) ? 16_000 : 8_000);
+/**
+ * The answer room, thinking included. At high effort on a long diff the thinking alone passed 16,000 (2026-12-06: an 80,000-token
+ * review spent its 16,000 thinking and was cut off after one line, $0.32 for nothing), so the high-effort kinds get 32,000.
+ * Over the SDK's non-streaming limit, which it only enforces when no timeout is given: the provider always gives one.
+ */
+const maxTokensFor = (kind) => (effortFor(kind) === 'high' ? CLAUDE_HIGH_ROOM : WRITING.has(kind) ? 16_000 : 8_000);
+export const CLAUDE_HIGH_ROOM = 32_000;
 
 /** The model, answer room and thinking effort for a kind of job: shared by the one-by-one provider and the batches. */
 export const claudeParamsFor = (kind, models = CLAUDE_MODELS) => ({ model: WRITING.has(kind) ? models.write : models.read, max_tokens: maxTokensFor(kind), output_config: { effort: effortFor(kind) } });

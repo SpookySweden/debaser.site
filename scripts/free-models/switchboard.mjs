@@ -70,6 +70,11 @@ export const CLAUDE_FIRST = ['code', 'review'];
 export const REVIEW_DAY = 10;
 /** A reasoning model on a long diff is slow: it gets this long in all, shared between the models tried. */
 const REVIEW_MS = 240_000;
+/**
+ * Claude's review thinks at high effort into 32,000 tokens of room (CLAUDE_HIGH_ROOM) at about 125 a second: a long diff
+ * needs more than REVIEW_MS to reach its answer (2026-12-06: 16,000 took 128 s), so Claude's own try gets this long.
+ */
+const CLAUDE_REVIEW_MS = 420_000;
 const REVIEW_MOST_CHARS = 200_000;
 /** A longer read than this goes to Gemini first (SPEC: long multi-file reads), when it may leave the house. */
 export const LONG_TOKENS = 10_000;
@@ -453,7 +458,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
      * Throws `Refused` when the guard will not have it given to any model.
      */
-    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000, race = false, plan = false } = {}) {
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = (kind === 'review' && claude ? CLAUDE_REVIEW_MS - REVIEW_MS : 0) + (secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000), race = false, plan = false } = {}) {
       // `review` asks Claude first; `gemini` (the named second opinion) stays Gemini's.
       const own = OPINION_CHAINS[kind] ?? (kind === 'prereview' ? PREREVIEW_CHAIN : undefined);
       const chain = own ?? (kind === 'review' ? reviewChain : secondLook(kind) ? reviewChain.filter((name) => name !== 'claude') : CHAINS[kind]);
@@ -527,7 +532,7 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
         const at = Date.now();
         const entry = { kind, caller, provider: name, privacy: seen.privacy, chars: prompt.length };
         try {
-          const budget = Math.min(maxMs ?? (name === 'agy' ? (secondLook(kind) ? AGY_MS : AGY_READ_MS) : secondLook(kind) ? REVIEW_MS : own ? OPINION_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
+          const budget = Math.min(maxMs ?? (name === 'agy' ? (secondLook(kind) ? AGY_MS : AGY_READ_MS) : secondLook(kind) ? (name === 'claude' ? CLAUDE_REVIEW_MS : REVIEW_MS) : own ? OPINION_MS : name === 'local' ? 150_000 : name === 'gemini' && estTokens > BIG_TOKENS ? BIG_GEMINI_MS : 60_000), left);
           const answer = await provider.ask({ system, prompt, maxMs: budget, estTokens, signal, kind });
           const seconds = Math.round((Date.now() - at) / 100) / 10;
           if (!claim()) throw new Skip('called off: the other answered first');
