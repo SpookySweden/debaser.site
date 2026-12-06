@@ -55,7 +55,12 @@ export type Seen = {
   from: 'HAND' | 'DECK' | null;
   /** Revealed by a joust (else by a reveal or the start of the game). */
   joust: boolean;
+  /** Its place among every entry of the match, both sides (push 4: the saved card list keeps the log's order). */
+  seq: number;
 };
+
+/** One of your own cards (push 4, saved with the match): drawn (the opening hand counts, turn 0) or played from your hand. */
+export type Mine = { entity: number; card: string | null; how: 'drawn' | 'played'; turn: number; created: boolean; seq: number };
 
 export type YourDeck = {
   /** Your cards in ZONE DECK now: the count every chance is worked over. */
@@ -78,7 +83,14 @@ export type MatchView = {
   /** Your own turn number (each player counts their own turns). */
   turn: number;
   yourTurn: boolean | null;
-  you: { found: boolean; player: number | null; first: boolean | null; hero: string | null; cls: string | null; hand: number; deck: YourDeck };
+  /** The log's own names for the mode and format (`GT_RANKED`, `FT_STANDARD`), as saved with the match; null in old logs. */
+  gameType: string | null;
+  formatType: string | null;
+  /** The log's clock (this computer's time, no date) at the match's first line and its newest line. */
+  clock: { start: string | null; end: string | null };
+  /** You conceded (the result is then LOST). */
+  conceded: boolean;
+  you: { found: boolean; player: number | null; first: boolean | null; hero: string | null; cls: string | null; hand: number; deck: YourDeck; mine: Mine[] };
   opponent: {
     hero: string | null;
     cls: string | null;
@@ -114,6 +126,18 @@ export class MatchTracker {
   private startHero = new Map<number, number>();
   /** The first name each starting card was seen under: a card that turns into another later still counts as the list's card. */
   private firstId = new Map<number, string>();
+  /** Push 4: every entry's place in the match, both players' draws and plays (yours picked out in the view), the log's clock. */
+  private seq = 0;
+  private moves: { entity: number; controller: number; how: 'drawn' | 'played'; turn: number; seq: number }[] = [];
+  private playedFrames = new Set<Frame>();
+  private conceders = new Set<number>();
+  private clockStart: string | null = null;
+  private clockEnd: string | null = null;
+  /**
+   * The mulligan is over: the game's STEP first reached MAIN_READY (6 in logs that write numbers). The game sets TURN to 1
+   * before the opening hand is dealt, so until then your draws are the opening hand (turn 0) and a card sent back wasn't drawn.
+   */
+  private mainBegun = false;
 
   constructor() {
     this.game = new GameState({
@@ -128,7 +152,25 @@ export class MatchTracker {
   /** One raw log line; anything but a GameState line is ignored. */
   line(raw: string): void {
     const parsed = parsePowerLine(raw);
-    if (parsed) this.game.feed(parsed);
+    if (!parsed) return;
+    // The clock each line starts with ("D 09:31:02.1234567 GameState..."): the match's first and newest.
+    const clock = /^D (\d{1,2}:\d{2}:\d{2}(?:\.\d+)?) /.exec(raw)?.[1];
+    if (clock) {
+      this.clockStart ??= clock;
+      this.clockEnd = clock;
+    }
+    this.game.feed(parsed);
+  }
+
+  private isCard(e: Entity): boolean {
+    const type = this.game.cardType(e);
+    return type === null || !SKIP_TYPES.has(type);
+  }
+
+  private move(e: Entity, how: 'drawn' | 'played', turn: number = this.mainBegun ? this.playerTurn() : 0): void {
+    const controller = this.game.controller(e);
+    if (controller === null || !this.isCard(e)) return;
+    this.moves.push({ entity: e.id, controller, how, turn, seq: this.seq++ });
   }
 
   private playerTurn(): number {
@@ -171,6 +213,7 @@ export class MatchTracker {
       from: null,
       joust: false,
       ...extra,
+      seq: this.seq++,
     };
     list.push(entry);
     return entry;
@@ -194,6 +237,9 @@ export class MatchTracker {
       if (type !== null && SKIP_TYPES.has(type)) continue;
       if (!this.startDeck.has(c)) this.startDeck.set(c, new Set());
       this.startDeck.get(c)!.add(e.id);
+      // The opening hand counts as drawn, on turn 0: here when the log made it straight into the hand (old logs), else its
+      // move from the deck already counted it.
+      if (zone === 'HAND' && !this.moves.some((m) => m.entity === e.id)) this.move(e, 'drawn', 0);
       // Old logs: your opening cards are made with their names already.
       if (this.friendly === null && e.cardId !== null && type !== 'HERO') this.friendly = c;
     }
@@ -248,6 +294,8 @@ export class MatchTracker {
 
   private changed(e: Entity, tag: string, value: string, before: string | undefined): void {
     this.noteFirst(e);
+    // (A log with no STEP lines still leaves the opening by the second turn.)
+    if (e.id === this.game.gameEntityId && ((tag === 'STEP' && (value === 'MAIN_READY' || value === '6')) || (tag === 'TURN' && Number(value) >= 2))) this.mainBegun = true;
     if (tag === 'CONTROLLER') {
       if (this.friendly !== null && before !== undefined && Number(before) === this.friendly && Number(value) !== this.friendly) {
         const type = this.game.cardType(e);
@@ -264,14 +312,31 @@ export class MatchTracker {
       if (entry) entry.how = 'quest';
       return;
     }
+    if (tag === 'PLAYSTATE') {
+      if (named(value, PLAY_STATES) === 'CONCEDED') this.conceders.add(e.id);
+      return;
+    }
     if (tag !== 'ZONE') return;
     const from = before === undefined ? null : named(before, ZONES);
     const to = this.game.zone(e);
+    // Both players' draws and plays (the view keeps yours). A card sent back in the mulligan wasn't drawn after all.
+    const playing = this.playFrame(e);
+    if (from === 'DECK' && to === 'HAND') this.move(e, 'drawn');
+    else if (from === 'HAND' && to === 'DECK' && !this.mainBegun) {
+      for (let at = this.moves.length - 1; at >= 0; at -= 1) {
+        if (this.moves[at].entity !== e.id || this.moves[at].how !== 'drawn') continue;
+        this.moves.splice(at, 1);
+        break;
+      }
+    } else if (playing && from === 'HAND' && !this.playedFrames.has(playing)) {
+      this.playedFrames.add(playing);
+      this.move(e, 'played');
+    }
     if (!this.isOpponents(e)) return;
 
     const made = this.madeBy(e);
     const questish = QUESTISH.some((t) => this.game.number(e, t) === 1);
-    const frame = this.playFrame(e);
+    const frame = playing;
     if (frame && from === 'HAND' && !frame.recorded) {
       frame.recorded = true;
       const how: How = to === 'SECRET' ? (questish ? 'quest' : 'secret') : 'played';
@@ -401,6 +466,10 @@ export class MatchTracker {
       mode: mode?.mode ?? null,
       format: formatNumber ? FORMATS[Number(formatNumber) as keyof typeof FORMATS] : null,
       tracked: mode?.tracked ?? true,
+      gameType: g.gameType ? `GT_${g.gameType.replace(/^GT_/, '')}` : null,
+      formatType: g.formatType ? `FT_${g.formatType.replace(/^FT_/, '')}` : null,
+      clock: { start: this.clockStart, end: this.clockEnd },
+      conceded: youEntity !== undefined && this.conceders.has(youEntity.id),
       turn: this.playerTurn(),
       // Unknown until the log marks whose turn it is.
       yourTurn: youEntity && g.number(youEntity, 'CURRENT_PLAYER') !== null ? g.number(youEntity, 'CURRENT_PLAYER') === 1 : null,
@@ -411,6 +480,12 @@ export class MatchTracker {
         ...this.hero(you),
         hand: you === null ? 0 : this.count(you, 'HAND'),
         deck,
+        mine: this.moves
+          .filter((m) => m.controller === you)
+          .map((m) => {
+            const e = g.entities.get(m.entity);
+            return { entity: m.entity, card: e?.cardId ?? null, how: m.how, turn: m.turn, created: e ? !e.opening : false, seq: m.seq };
+          }),
       },
       opponent: {
         ...this.hero(opp),
@@ -426,7 +501,7 @@ export class MatchTracker {
   }
 
   private blankSeen(e: Entity): Seen {
-    return { entity: e.id, card: e.cardId, how: 'played', turn: this.playerTurn(), created: !e.opening, byEntity: null, by: null, byDbf: null, wasKnown: true, triggered: null, cls: null, from: null, joust: false };
+    return { entity: e.id, card: e.cardId, how: 'played', turn: this.playerTurn(), created: !e.opening, byEntity: null, by: null, byDbf: null, wasKnown: true, triggered: null, cls: null, from: null, joust: false, seq: -1 };
   }
 }
 

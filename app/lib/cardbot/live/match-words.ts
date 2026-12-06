@@ -2,6 +2,8 @@
  * LIVE's words for a match (SPEC-cardbot.md, push 3): the match line, and each opponent card's line, `T5 PLAYED
  * Fireball (created by Cinderstorm Mage)`. Pure, so the checks read the same words the window shows.
  */
+import type { CardLogEntry, MatchResult, SavedMatch } from '../deck-shape';
+import { classWord } from '../hearthstone/enums';
 import type { MatchView, Seen } from '../hearthstone/events';
 
 /** A card's name from its id, or from a card number; the id itself when the card data doesn't know it. */
@@ -71,4 +73,73 @@ export function matchLine(match: MatchView): string {
   }
   if (match.you.first !== null) parts.push(match.you.first ? 'YOU WENT FIRST' : 'YOU HAD THE COIN');
   return parts.join(' · ');
+}
+
+// ---- HISTORY (push 4) ----
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** `6 DEC 2026 21:04`, in this computer's time. */
+export function whenWords(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'UNKNOWN DATE';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** `12:05` (minutes and seconds); an hour or more, `1:02:05`. */
+export function lengthWords(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+}
+
+export const RESULT_WORDS: Record<MatchResult, string> = { win: 'WIN', loss: 'LOSS', draw: 'DRAW', conceded: 'CONCEDED' };
+
+/** One HISTORY row's cells, in the columns' order. */
+export function historyCells(m: SavedMatch): { when: string; deck: string; classes: string; order: string; result: string; turns: string; length: string } {
+  return {
+    when: whenWords(m.startedAt),
+    deck: m.deckName ? m.deckName.toUpperCase() : 'NO SAVED DECK',
+    classes: `${classWord(m.myClass)} VS ${classWord(m.opponentClass)}`,
+    order: m.playOrder === 'first' ? 'WENT FIRST' : m.playOrder === 'coin' ? 'HAD THE COIN' : 'UNKNOWN',
+    result: RESULT_WORDS[m.result],
+    turns: String(m.turns),
+    length: lengthWords(m.lengthSeconds),
+  };
+}
+
+/** A kept card-list entry in words: `T3 YOU PLAYED Fireball`, `T5 THEY PLAYED Frostbolt (created by ...)`. */
+export function logWords(e: CardLogEntry, name: Pick<NameOf, 'id'>): string {
+  const t = e.turn <= 0 ? 'START' : `T${e.turn}`;
+  const card = e.card ? name.id(e.card) : null;
+  const made = e.created ? (e.by ? ` (created by ${name.id(e.by)})` : ' (created)') : '';
+  if (e.side === 'you') return `${t} YOU ${e.how === 'drawn' ? 'DREW' : 'PLAYED'} ${card ?? 'a card'}${made}`;
+  switch (e.how) {
+    case 'played':
+      return `${t} THEY PLAYED ${card ?? 'a card'}${made}`;
+    case 'secret':
+      return `${t} THEY PUT UP A SECRET: ${card ?? 'never shown'}${e.triggered !== null ? ` (triggered T${e.triggered})` : ''}${made}`;
+    case 'quest':
+      return `${t} THEY STARTED A QUEST: ${card ?? 'never shown'}${made}`;
+    case 'revealed':
+      return `${t} REVEALED IN THEIR DECK: ${card ?? 'a card'}${made}`;
+    case 'discarded':
+      return `${t} THEY DISCARDED ${card ?? 'a card'}${made}`;
+    case 'burned':
+      return `${t} THEY BURNED ${card ?? 'a card'}${made}`;
+    case 'milled':
+      return `${t} MILLED / DESTROYED FROM THEIR DECK: ${card ?? 'a card'}${made}`;
+    case 'pulled':
+      return `${t} PULLED FROM THEIR DECK OR HAND: ${card ?? 'a card'}${made}`;
+    case 'took':
+      return `${t} THEY TOOK your ${card ?? 'card'}`;
+    case 'copied':
+      return `${t} THEY COPIED your ${card ?? 'card'}`;
+    case 'summoned':
+      return `${t} THEY SUMMONED ${card ?? 'a minion'}${made}`;
+    default:
+      return `${t} ${e.how.toUpperCase()} ${card ?? 'a card'}`;
+  }
 }

@@ -4,11 +4,14 @@
  * CARDBOT (SPEC-cardbot.md, Luke 2026-12-06: "new tool called "cardbot""): one window, a row of game sections across the
  * top (HEARTHSTONE only for now; the row is there so a later game slots in, 7a), and inside HEARTHSTONE the four views
  * DECKS, LIVE, HISTORY and STATS. Push 1 built DECKS; push 2 LIVE's connection to the game's logs (the reader runs while
- * this window is open, whichever view is showing); HISTORY and STATS say in words when they come.
+ * this window is open, whichever view is showing); push 3 the match itself; push 4 HISTORY (each finished match kept by
+ * itself); STATS says in words when it comes.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { cardbotRepository } from '../lib/cardbot/cardbot-repository';
+import { useKeeper } from '../lib/cardbot/live/use-keeper';
 import { canFloat, openFloat } from '../lib/cardbot/live/float';
 import { folderKey } from '../lib/cardbot/live/folder';
 import { connectionWords } from '../lib/cardbot/live/connection';
@@ -17,6 +20,7 @@ import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
 import CardBotDecks from './CardBotDecks';
+import CardBotHistory from './CardBotHistory';
 import CardBotLive from './CardBotLive';
 import CardBotMatch from './CardBotMatch';
 
@@ -32,13 +36,12 @@ const VIEWS: { view: View; label: string }[] = [
 const VIEW_WORDS: Record<View, Explanation> = {
   decks: { what: 'Shows a Hearthstone deck from its deck code, and your saved decks.', why: 'Paste a code to see every card, name it, save it, copy it back, and pick the deck you play next. Left and right arrows move between the tabs.' },
   live: { what: 'Follows the match you are playing.', why: 'The cards left in your deck with the odds of drawing each, and every card your opponent plays or reveals. It reads the game\'s own log on this computer.' },
-  history: { what: 'Will list the matches you have played.', why: 'Newest first: the deck, both classes, who went first, the result; one opens to its plays turn by turn.' },
+  history: { what: 'Lists the matches you have played with CARDBOT open.', why: 'Newest first: the deck, both classes, who went first, the result; one opens to its cards turn by turn. Private to you.' },
   stats: { what: 'Will count your wins.', why: 'Each deck\'s win rate, against each class, going first against the coin, and the cards that win most.' },
 };
 
 /** Which push brings each view still to come (SPEC-cardbot.md, the build order). */
-const COMING: Record<Exclude<View, 'decks' | 'live'>, string> = {
-  history: 'HISTORY COMES WITH LIVE: EVERY FINISHED MATCH IS SAVED TO YOUR ACCOUNT, PRIVATE TO YOU.',
+const COMING: Record<Exclude<View, 'decks' | 'live' | 'history'>, string> = {
   stats: 'STATS COMES AFTER HISTORY, ONCE THERE ARE MATCHES TO COUNT. EVERY FIGURE SHOWS HOW MANY GAMES IT IS FROM.',
 };
 
@@ -61,6 +64,9 @@ export default function CardBot() {
   const [view, setView] = useState<View>('decks');
   const { user, status } = useAuth();
   const live = useLiveReader(status === 'loading' ? null : folderKey(user?.id ?? null));
+  const repo = useMemo(() => cardbotRepository(), []);
+  // Each finished match kept by itself (push 4), while this window is open, whichever view shows.
+  const kept = useKeeper(live.finished, status === 'signed-in' && user ? user.id : null, status !== 'loading', repo);
   const [floatWin, setFloatWin] = useState<Window | null>(null);
   const [floatable, setFloatable] = useState(false);
 
@@ -139,7 +145,9 @@ export default function CardBot() {
         {view === 'decks' ? (
           <CardBotDecks />
         ) : view === 'live' ? (
-          <CardBotLive live={live} float={{ can: floatable, open: floatWin !== null, press: () => void pressFloat() }} />
+          <CardBotLive live={live} kept={kept.words} float={{ can: floatable, open: floatWin !== null, press: () => void pressFloat() }} />
+        ) : view === 'history' ? (
+          <CardBotHistory newlyKept={kept.newlyKept} />
         ) : (
           <p className="px-2 text-label text-ink" data-cardbot-coming={view}>
             {COMING[view]}

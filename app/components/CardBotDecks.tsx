@@ -216,7 +216,7 @@ export default function CardBotDecks() {
       setRenaming(null);
       setFault(null);
       setNotice(`RENAMED TO ${got.value.name.toUpperCase()}.`);
-      if (playing && playing.code === got.value.code) pick({ code: got.value.code, name: got.value.name });
+      if (playing && playing.code === got.value.code) pick({ code: got.value.code, name: got.value.name, id: got.value.id });
       void loadSaved();
     } else setFault(got.why);
   }
@@ -385,7 +385,7 @@ export default function CardBotDecks() {
                       type="button"
                       className={isPlaying(d.code) ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
                       aria-pressed={isPlaying(d.code)}
-                      onClick={() => pick(isPlaying(d.code) ? null : { code: d.code, name: d.name })}
+                      onClick={() => pick(isPlaying(d.code) ? null : { code: d.code, name: d.name, id: d.id })}
                       {...explain(`Picks ${d.name} as the deck you play next.`, 'LIVE counts the cards left in your deck from it. Press again to unpick.')}
                     >
                       [ PLAY NEXT ]

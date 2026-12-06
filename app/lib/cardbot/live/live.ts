@@ -9,7 +9,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { MatchView } from '../hearthstone/events';
 import type { LiveStatus } from './connection';
 import { foldersCanBePicked, forgetFolder, keepFolder, keptFolder, mayRead, pickFolder, type LogsFolder } from './folder';
-import type { FromReader, ToReader } from './reader';
+import { heldFinished } from './keeper';
+import type { FinishedMatch, FromReader, ToReader } from './reader';
 import { startReaderWorker } from './workers';
 
 export type LiveView = {
@@ -19,9 +20,14 @@ export type LiveView = {
   refused: number;
   /** The newest match in the log (push 3). */
   match: MatchView | null;
+  /**
+   * Push 4: the matches this reader has seen finish, oldest first (the newest FINISHED_HELD), for the page to keep. A match
+   * named again (a new reader reads the whole log) replaces its earlier entry; the repository keeps each one once.
+   */
+  finished: FinishedMatch[];
 };
 
-const FIRST: LiveView = { status: { kind: 'looking' }, lines: 0, refused: 0, match: null };
+const FIRST: LiveView = { status: { kind: 'looking' }, lines: 0, refused: 0, match: null, finished: [] };
 let view = FIRST;
 const listeners = new Set<() => void>();
 const set = (next: Partial<LiveView>): void => {
@@ -50,9 +56,16 @@ function follow(picked: LogsFolder): void {
     set({ status: { kind: 'no-reader', picked: picked.name } });
     return;
   }
+  // `finished` is kept across readers on purpose: a match the page hasn't kept yet isn't dropped by a reconnect.
   set({ status: { kind: 'starting', picked: picked.name }, lines: 0, refused: 0, match: null });
   worker.onmessage = (event: MessageEvent<FromReader>) =>
-    set({ status: event.data.status, lines: event.data.lines, refused: event.data.refused, match: event.data.match });
+    set({
+      status: event.data.status,
+      lines: event.data.lines,
+      refused: event.data.refused,
+      match: event.data.match,
+      finished: heldFinished(view.finished, event.data.finished ?? []),
+    });
   worker.onerror = () => set({ status: { kind: 'no-reader', picked: picked.name } });
   worker.postMessage({ type: 'follow', folder: picked, picked: picked.name } as unknown as ToReader);
 }

@@ -3,13 +3,15 @@
  * and the odds (push 3).
  */
 export const PLAYING = 'debaser.cardbot.playing.v1';
-export type Playing = { code: string; name: string };
+/** `id`: the saved deck's (push 4: a finished match names the deck it was played with); absent for a pasted, unsaved code. */
+export type Playing = { code: string; name: string; id?: string };
 
 export function readPlaying(): Playing | null {
   try {
     const raw = window.localStorage.getItem(PLAYING);
     const parsed = raw ? (JSON.parse(raw) as Playing) : null;
-    return parsed && typeof parsed.code === 'string' && typeof parsed.name === 'string' ? parsed : null;
+    if (!parsed || typeof parsed.code !== 'string' || typeof parsed.name !== 'string') return null;
+    return typeof parsed.id === 'string' ? { code: parsed.code, name: parsed.name, id: parsed.id } : { code: parsed.code, name: parsed.name };
   } catch {
     return null;
   }

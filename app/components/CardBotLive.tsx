@@ -9,6 +9,7 @@
 
 import CardBotMatch from './CardBotMatch';
 import { connectionWords } from '../lib/cardbot/live/connection';
+import type { KeepWord } from '../lib/cardbot/live/keeper';
 import { connectLogsFolder, forgetLogsFolder, reconnectLogsFolder, type LiveView } from '../lib/cardbot/live/live';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -60,9 +61,12 @@ function SetupSteps() {
   );
 }
 
-export default function CardBotLive({ live, float }: { live: LiveView; float: FloatKey }) {
+export default function CardBotLive({ live, float, kept = {} }: { live: LiveView; float: FloatKey; kept?: Record<string, KeepWord> }) {
   const connection = connectionWords(live.status, new Date());
   const status = live.status;
+  // Push 4: under a finished match, whether it was kept in HISTORY (or why not).
+  const keptWord =
+    status.kind === 'connected' && live.match?.over && live.match.clock.start !== null ? (kept[`${status.folder}/${live.match.clock.start}`] ?? null) : null;
   const picked = 'picked' in status ? status.picked : null;
   const press = connection.key === 'RECONNECT' ? reconnectLogsFolder : connectLogsFolder;
 
@@ -103,6 +107,12 @@ export default function CardBotLive({ live, float }: { live: LiveView; float: Fl
           )}
         </div>
       )}
+
+      {keptWord ? (
+        <p className="text-label text-ink" data-cardbot-kept={keptWord.state}>
+          {keptWord.line}
+        </p>
+      ) : null}
 
       {status.kind === 'connected' && live.match ? <CardBotMatch match={live.match} /> : null}
 

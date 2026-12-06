@@ -6,10 +6,68 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { cleanDeckName, DECKS_MAX, type CardbotRepository, type Saved, type SavedDeck } from './deck-shape';
+import {
+  cleanDeckName,
+  DECKS_MAX,
+  MATCHES_LISTED,
+  type CardbotRepository,
+  type CardLogEntry,
+  type MatchResult,
+  type Saved,
+  type SavedDeck,
+  type SavedMatch,
+} from './deck-shape';
 
 /** On since the migration that makes `card_decks` went live (2026-12-06). */
 export const SUPABASE_SAVING_ON = true;
+
+/**
+ * Finished matches into `card_matches` (push 4). OFF until Luke's OK to use the table for real (the push 4 plan, part d):
+ * off, the live site keeps no match and HISTORY says so in words. Turning it on is this one line.
+ */
+export const SUPABASE_MATCHES_ON = false;
+
+const MATCH_COLUMNS = 'id, match_key, started_at, length_seconds, my_class, opponent_class, play_order, result, game_type, format_type, turns, deck_id, card_decks(name)';
+
+type MatchRow = {
+  id: string;
+  match_key: string;
+  started_at: string;
+  length_seconds: number;
+  my_class: string | null;
+  opponent_class: string | null;
+  play_order: 'first' | 'coin' | null;
+  result: MatchResult;
+  game_type: string | null;
+  format_type: string | null;
+  turns: number;
+  deck_id: string | null;
+  card_decks: { name: string } | { name: string }[] | null;
+  card_log?: CardLogEntry[];
+};
+
+const toMatch = (r: MatchRow): SavedMatch => {
+  const deck = Array.isArray(r.card_decks) ? r.card_decks[0] : r.card_decks;
+  return {
+    id: r.id,
+    matchKey: r.match_key,
+    startedAt: r.started_at,
+    lengthSeconds: r.length_seconds,
+    myClass: r.my_class,
+    opponentClass: r.opponent_class,
+    playOrder: r.play_order,
+    result: r.result,
+    gameType: r.game_type,
+    formatType: r.format_type,
+    turns: r.turns,
+    deckId: r.deck_id,
+    deckName: deck?.name ?? null,
+  };
+};
+
+/** The database's answer when a row with the same unique key is already there. */
+const ALREADY_THERE = '23505';
+const MATCHES_OFF: Saved<never> = { ok: false, why: 'MATCH HISTORY IS SWITCHED ON SOON.' };
 
 const COLUMNS = 'id, game, name, code, hero_class, format, created_at, updated_at';
 
@@ -30,7 +88,11 @@ const OFF: Saved<never> = { ok: false, why: 'SAVING DECKS COMES WITH MATCH HISTO
 const FAILED: Saved<never> = { ok: false, why: "THE DECK COULDN'T BE SAVED. TRY AGAIN IN A MINUTE." };
 const NO_DATABASE: Saved<never> = { ok: false, why: "THE SITE CAN'T REACH ITS DATABASE RIGHT NOW. TRY AGAIN IN A MINUTE." };
 
-export function createSupabaseCardbotRepository(client: SupabaseClient | null = null, savingOn: boolean = SUPABASE_SAVING_ON): CardbotRepository {
+export function createSupabaseCardbotRepository(
+  client: SupabaseClient | null = null,
+  savingOn: boolean = SUPABASE_SAVING_ON,
+  matchesOn: boolean = SUPABASE_MATCHES_ON,
+): CardbotRepository {
   const db = () => client ?? getSupabaseBrowserClient();
   return {
     savingOn,
@@ -82,6 +144,56 @@ export function createSupabaseCardbotRepository(client: SupabaseClient | null = 
       if (!c) return NO_DATABASE;
       const { error } = await c.from('card_decks').update({ put_away_at: new Date().toISOString() }).eq('id', id);
       return error ? FAILED : { ok: true, value: true };
+    },
+    matchesOn,
+    async saveMatch(_userId, match) {
+      if (!matchesOn) return MATCHES_OFF;
+      const c = db();
+      if (!c) return NO_DATABASE;
+      // A guest (let into a room without an account) keeps nothing: the table's rule stops a guest reading, not adding.
+      const { data: session } = await c.auth.getSession();
+      if (session.session?.user.is_anonymous) return { ok: false, why: 'SIGN IN WITH AN ACCOUNT TO KEEP YOUR MATCHES.' };
+      // No owner sent: the database fills it in from who is signed in.
+      const { error } = await c.from('card_matches').insert({
+        game: 'hearthstone',
+        match_key: match.matchKey,
+        deck_id: match.deckId,
+        started_at: match.startedAt,
+        length_seconds: match.lengthSeconds,
+        my_class: match.myClass,
+        opponent_class: match.opponentClass,
+        play_order: match.playOrder,
+        result: match.result,
+        game_type: match.gameType,
+        format_type: match.formatType,
+        turns: match.turns,
+        card_log: match.cardLog,
+      });
+      if (!error) return { ok: true, value: 'saved' };
+      if (error.code === ALREADY_THERE) return { ok: true, value: 'already' };
+      return { ok: false, why: "THE MATCH COULDN'T BE SAVED. IT WILL BE TRIED AGAIN THE NEXT TIME CARDBOT READS THIS LOG." };
+    },
+    async listMatches() {
+      if (!matchesOn) return { ok: true, value: [] };
+      const c = db();
+      if (!c) return NO_DATABASE;
+      const { data, error } = await c
+        .from('card_matches')
+        .select(MATCH_COLUMNS)
+        .eq('game', 'hearthstone')
+        .order('started_at', { ascending: false })
+        .limit(MATCHES_LISTED);
+      if (error || !data) return { ok: false, why: "YOUR MATCHES DIDN'T LOAD. TRY AGAIN IN A MINUTE." };
+      return { ok: true, value: (data as unknown as MatchRow[]).map(toMatch) };
+    },
+    async openMatch(_userId, id) {
+      if (!matchesOn) return MATCHES_OFF;
+      const c = db();
+      if (!c) return NO_DATABASE;
+      const { data, error } = await c.from('card_matches').select(`${MATCH_COLUMNS}, card_log`).eq('id', id).single();
+      if (error || !data) return { ok: false, why: "THAT MATCH DIDN'T LOAD. TRY AGAIN IN A MINUTE." };
+      const row = data as unknown as MatchRow;
+      return { ok: true, value: { ...toMatch(row), cardLog: Array.isArray(row.card_log) ? row.card_log : [] } };
     },
   };
 }

@@ -26,7 +26,15 @@ export type FromReader = {
   largestKept: number;
   /** The newest match in the log (the one being played, or the last one finished); null before the first. */
   match: MatchView | null;
+  /**
+   * Push 4: the matches that finished since the last message, each once per reader, with the log folder it was read from
+   * (HISTORY's key). A new reader (CARDBOT opened again, a reconnect) reads the whole log and names them all again: the
+   * repository keeps each one once.
+   */
+  finished: FinishedMatch[];
 };
+
+export type FinishedMatch = { folder: string; view: MatchView };
 
 export type Clock = {
   now(): number;
@@ -70,21 +78,59 @@ export function startReader(
   let tracker: MatchTracker | null = null;
   let lines = 0;
   let refused = 0;
+  // Push 4: each match's log folder (null until the first tick names it), the ones already named finished, and the ones a
+  // new match closed in this tick (settled, waiting for the tick's message).
+  // Only the match being read and the ones closed in this tick are held: a finished match's whole game isn't kept for the visit.
+  let lastFolder: string | null = null;
+  const folderOf = new Map<MatchTracker, string | null>();
+  let toldCurrent = false;
+  const closed: MatchTracker[] = [];
   const follower = new LogFollower(
     folder,
     (line) => {
       lines += 1;
-      if (edges.seen(line) === 'start') tracker = new MatchTracker();
+      if (edges.seen(line) === 'start') {
+        if (tracker !== null) {
+          // The next match began: the last one's lines are all written (told again only if it wasn't told already).
+          (tracker as MatchTracker).finish();
+          if (toldCurrent) folderOf.delete(tracker);
+          else closed.push(tracker);
+        }
+        tracker = new MatchTracker();
+        toldCurrent = false;
+        folderOf.set(tracker, lastFolder);
+      }
       tracker?.line(line);
     },
     {
       onRestart: () => {
         edges.restart();
+        if (tracker !== null && !toldCurrent) closed.push(tracker);
+        else if (tracker !== null) folderOf.delete(tracker);
         tracker = null;
       },
       wait,
     },
   );
+
+  /** The matches over since the last message, each told once. */
+  const newlyFinished = (current: string | null): FinishedMatch[] => {
+    const out: FinishedMatch[] = [];
+    const tell = (t: MatchTracker): boolean => {
+      const view = t.view();
+      const from = folderOf.get(t) ?? current;
+      if (!view.over || from === null) return false;
+      out.push({ folder: from, view });
+      return true;
+    };
+    // A closed match is told now or never (one that never ended, the game quit mid-match, is no finished match).
+    for (const t of closed.splice(0)) {
+      tell(t);
+      folderOf.delete(t);
+    }
+    if (tracker !== null && !toldCurrent) toldCurrent = tell(tracker as MatchTracker);
+    return out;
+  };
   const started = clock.now();
   let grewAt = started;
   let first = true;
@@ -132,7 +178,14 @@ export function startReader(
           break;
       }
       const match = status.kind === 'connected' && tracker !== null ? (tracker as MatchTracker).view() : null;
-      say({ type: 'status', status, lines, refused, largestKept: follower.largestKept, match });
+      const current = done.state.kind === 'reading' || done.state.kind === 'no-log' ? done.state.folder : null;
+      const finished = newlyFinished(current);
+      if (current !== null) {
+        // Matches still unnamed (begun before the first tick named the folder) take this folder.
+        for (const [t, f] of folderOf) if (f === null) folderOf.set(t, current);
+        lastFolder = current;
+      }
+      say({ type: 'status', status, lines, refused, largestKept: follower.largestKept, match, finished });
       // Denied: nothing more can be read until a press on the page; the page starts a new reader after it.
       if (status.kind === 'ask') {
         stop();

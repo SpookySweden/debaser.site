@@ -18,7 +18,8 @@
  *   copy; the whole card is the 256x388 render; CARDBOT's window carries Blizzard's notice word for word
  * - LIVE (push 2) renders each state of its connection line with the one key it needs: CONNECT LOGS FOLDER and the
  *   setup steps by hand with no folder, RECONNECT when the browser wants a press, the line and the matches count when
- *   connected, NO NEW LOGS SINCE for an old newest folder; every key has its words; HISTORY and STATS still say when
+ *   connected, NO NEW LOGS SINCE for an old newest folder; every key has its words; STATS still says when (HISTORY:
+ *   Temp/check-cardbot-history.cjs, push 4)
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
