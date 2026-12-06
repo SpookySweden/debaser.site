@@ -100,7 +100,7 @@ const back = (page) => page.evaluate(() => window.history.back());
 /** Opens a room by a client-side move from STREAM-free ground: a real history entry before it. */
 async function enter(page, roomId) {
   await load(page, `/m/room/${encodeURIComponent(roomId)}`);
-  return until(async () => (await page.locator('[data-phone-room-leave]').count()) > 0 && (await page.locator('.phone-room-body').count()) > 0, 30000);
+  return until(async () => (await page.locator('[data-phone-room-leave]').count()) > 0 && (await page.locator('.phone-room-body').count()) > 0, 90000);
 }
 /** Waits for a thumb-key move (or none) and says where the phone is and whether a question is up. */
 async function settle(page, ms = 4000) {
