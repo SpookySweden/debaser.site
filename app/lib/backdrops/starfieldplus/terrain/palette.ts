@@ -9,7 +9,7 @@
  * blue-teal seas, each shifted toward the world's own colour and the theme. One switch, `LAND_COLOURS`: 'natural' (his
  * answer), 'world' (every biome a shade of the planet's colour) or 'wild' (each world its own invented hues).
  */
-import { mix, shade, wheel, type Palette } from '../../engine';
+import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
 import { BIOME, BIOMES } from './biome';
 import type { World } from './planet';
@@ -17,10 +17,26 @@ import type { World } from './planet';
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
 
-/** How far each biome's natural hue moves toward its world's colour ('natural'). */
-const WORLD_TINT = 0.24;
+/**
+ * How far each biome's natural hue moves toward its world's colour ('natural'). (T3b, coordinator-1206: "the tint as a
+ * lean, not a wash": T2's 0.24 and 0.12 paled every biome toward one colour.)
+ */
+const WORLD_TINT = 0.15;
 /** The seas less (water keeps its blue under any world). */
-const WATER_TINT = 0.12;
+const WATER_TINT = 0.08;
+/** How much further from grey each natural hue is pushed before the tint (T3b: the dyes' mixes are muted; greens, ochres, seas stronger). */
+const VIVID_LAND = 1.4;
+const VIVID_WATER = 1.2;
+
+/** `c` pushed away from its own grey by `k` (1 leaves it), each channel kept in 0..255. */
+const vivid = (c: number, k: number): number => {
+  const r = c & 255;
+  const g = (c >>> 8) & 255;
+  const b = (c >>> 16) & 255;
+  const l = (r + g + b) / 3;
+  const at = (v: number) => Math.max(0, Math.min(255, Math.round(l + (v - l) * k)));
+  return pixel(at(r), at(g), at(b));
+};
 /** Tones per biome: deep shadow, shadow, middle, lit, highlight. */
 export const TONES = 5;
 
@@ -58,8 +74,9 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.METAL]: ['moon-ink', 'nigrosine', 0.45, 'royal-blue', 0.08],
   [BIOME.MIRROR]: ['moon-ink', 'light-blue', 0.15],
   [BIOME.RUST]: ['deep-red', 'sepia-ink', 0.4, 'light-red', 0.18],
-  [BIOME.REGOLITH]: ['nigrosine', 'moon-ink', 0.42],
-  [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.18],
+  // (T3b, coordinator-1206: "dark maria against bright highlands") Highlands pale and a little warm; maria near black.
+  [BIOME.REGOLITH]: ['moon-ink', 'sepia-paper', 0.3, 'nigrosine', 0.12],
+  [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.1, 'sepia-ink', 0.12],
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
 };
@@ -101,7 +118,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
     const [first, second, part, third, part3] = NATURAL[b];
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
-    if (LAND_COLOURS.mode === 'natural') base = mix(base, inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    if (LAND_COLOURS.mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
     else if (LAND_COLOURS.mode === 'world') {
       // Every biome a shade of the world's colour, by how light its natural hue is.
       const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
@@ -125,8 +142,10 @@ export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
     out[k + 2] = base;
     // Water lightens and takes the sun's colour less than land: a deep sea's lit side stays a sea, not a beach.
     const water = b <= BIOME.SEA_ICE;
-    out[k + 3] = atLeast(mix(lighter(base, water ? 0.1 : 0.14, white), inks.sun, water ? 0.1 : 0.14), out[k + 2], white);
-    out[k + 4] = atLeast(mix(lighter(base, water ? 0.22 : 0.32, white), inks.sun, water ? 0.18 : 0.28), out[k + 3], white);
+    // (T3b: the lit end lightens less, so a high sun no longer washes the land toward white, and takes a little more of
+    // the sun so pale ice still leans to a pale blue sun; T2: 0.14/0.32 white, 0.14/0.28 sun.)
+    out[k + 3] = atLeast(mix(lighter(base, water ? 0.08 : 0.08, white), inks.sun, water ? 0.1 : 0.16), out[k + 2], white);
+    out[k + 4] = atLeast(mix(lighter(base, water ? 0.18 : 0.2, white), inks.sun, water ? 0.16 : 0.2), out[k + 3], white);
   }
   return out;
 }

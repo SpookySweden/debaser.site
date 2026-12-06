@@ -42,7 +42,7 @@
  * Alone: `node Temp/check-starfield-terrain.cjs [out] [--mutants]`. `--mutants` is the red-first proof in one call: each
  * planted fault (a seed ignored, the biome table flipped, no lapse rate, no rain shadow, no octave fade, no craters, the
  * slope's chain rule broken; for T2 a cube face turned, a stale tile reused past its edges, a tile drawn before it is baked,
- * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width) is patched into a copy of the compiled code and must turn its claim red.
+ * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria) is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -70,6 +70,9 @@ const GLOBE_SHARE = 0.95;
 const GLOBE_INLAND = 2;
 /** TERMINATOR: the air's warmth (its dusk band, its warm haze) within this of the line into night, in mu (the cosine of the sun from overhead): measured 0.019 (2026-12-06); T2's band reached 0.07. */
 const TERM_WARM = 0.04;
+/** CONTRAST: an airless world's highlands against its maria (middle tones' lightness), and the living biomes' least mean channel spread. Measured 2026-12-06: 3.08 and 84.4 (T2: 1.41 and 52.1; the tint back at 0.24 alone: 73.6; no vivid push: 64.8). */
+const CONTRAST_MARIA = 2.5;
+const CONTRAST_VIVID = 78;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -414,6 +417,25 @@ function claims(L) {
       }
     }
     claim('PALETTE', lists[0].some((c, n) => c !== lists[1][n]), 'two worlds with different colours have the same palette');
+
+    // CONTRAST (T3b, coordinator-1206: "dark maria against bright highlands ... stronger greens, ochres, rock and snow ...
+    // the tint as a lean, not a wash"): under both inks (a mint world is the one that washed out), an airless world's
+    // highlands are many times lighter than its maria, and the living biomes' middle tones keep their colour (how far
+    // their channels spread) after the world's tint.
+    const chroma = (c) => Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) - Math.min(c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+    const LIVING = [T.BIOME.GRASS, T.BIOME.FOREST, T.BIOME.JUNGLE, T.BIOME.SAVANNA, T.BIOME.HOT_DESERT, T.BIOME.SAND, T.BIOME.SEA, T.BIOME.SHELF];
+    let maria = Infinity;
+    let vividLeast = Infinity;
+    for (const [n, colours] of lists.entries()) {
+      const mid = (b) => colours[b * T.TONES + 2];
+      maria = Math.min(maria, lum(mid(T.BIOME.REGOLITH)) / Math.max(1, lum(mid(T.BIOME.MARE))));
+      const spread = LIVING.reduce((s, b) => s + chroma(mid(b)), 0) / LIVING.length;
+      vividLeast = Math.min(vividLeast, spread);
+      if (process.env.TERM_DEBUG && n < 2) console.log('CONTRAST', n, maria.toFixed(2), spread.toFixed(1));
+    }
+    contrastSeen.push({ maria, vividLeast });
+    claim('CONTRAST', maria >= CONTRAST_MARIA, `highlands only ${maria.toFixed(2)} times as light as maria (wanted ${CONTRAST_MARIA})`);
+    claim('CONTRAST', vividLeast >= CONTRAST_VIVID, `the living biomes' middle tones spread only ${vividLeast.toFixed(1)} (wanted ${CONTRAST_VIVID})`);
   }
 
   /* ---------------------------------------------------------------- T2 THE GLOBE (what terrainDraw draws) */
@@ -718,6 +740,8 @@ let budgetMs = NaN;
 const globeSeen = [];
 /** TERMINATOR's measure, for the final line (the first run's). */
 const terminatorSeen = [];
+/** CONTRAST's measures (the first run's). */
+const contrastSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -757,6 +781,16 @@ const MUTATIONS = [
   { name: "T2's wide warm band (DUSK_HALF 0.07)", file: 'globe.js', from: /const DUSK_HALF = 0\.02;/, to: 'const DUSK_HALF = 0.07;', red: ['TERMINATOR'] },
   { name: "T2's long night dither (to mu -0.16)", file: 'globe.js', from: /const NIGHT_TO = -0\.045;/, to: 'const NIGHT_TO = -0.16;', red: ['TERMINATOR'] },
   { name: "T2's early warm haze (warm once 12% of the blue is gone)", file: 'atmosphere.js', from: /through \/ 0\.004/, to: 'through / 0.12', red: ['TERMINATOR'] },
+  // T3b: biome contrast under the tint (T2's values back).
+  { name: "T2's world tint (0.24, a wash)", file: 'palette.js', from: /const WORLD_TINT = 0\.15;/, to: 'const WORLD_TINT = 0.24;', red: ['CONTRAST'] },
+  { name: "T2's muted hues (no vivid push)", file: 'palette.js', from: /const VIVID_LAND = 1\.4;/, to: 'const VIVID_LAND = 1;', red: ['CONTRAST'] },
+  {
+    name: "T2's grey highlands (REGOLITH and MARE both nigrosine and moon-ink)",
+    file: 'palette.js',
+    from: /\['moon-ink', 'sepia-paper', 0\.3, 'nigrosine', 0\.12\]/,
+    to: "['nigrosine', 'moon-ink', 0.42]",
+    red: ['CONTRAST'],
+  },
 ];
 
 function copyDir(from, to) {
@@ -767,7 +801,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}))`);
 
 if (MUTANTS) {
   let survived = 0;

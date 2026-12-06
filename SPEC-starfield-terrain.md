@@ -266,3 +266,11 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   air's warmth lies within 0.04 of the line (measured 0.019), night is whole past -0.06, nothing above 0.04 is night; T2's
   band, night dither and warm haze each turn it red. The fast paths still match the per-cell path (4-150 cells of 2-4
   million differ, the block-averaged haze colour, as in T2).
+- **T3b: BIOME CONTRAST UNDER THE TINT** (2026-12-06, coordinator-1206 after H1's look note: "the tint as a lean, not a
+  wash"). `palette.ts`: each natural hue is pushed further from its own grey before the tint (land 1.4, water 1.2), the
+  world's colour leans in by 15% on land and 8% on water (T2: 24% and 12%), the lit end lightens less (land 0.08 and 0.2
+  toward white, was 0.14 and 0.32; its first step takes 0.16 of the sun, so pale ice still leans to a pale blue sun), and airless worlds get pale, slightly warm highlands (REGOLITH: moon-ink with
+  sepia-paper) on near-black maria (MARE: nigrosine). CONTRAST claim, under a mint and an orchid world: highlands at least
+  2.5 times as light as maria (measured 3.08; T2 1.41), the living biomes' middle tones spread at least 78 (measured 84.4;
+  T2 52.1); T2's tint, muted hues and grey highlands each turn it red. Known: at ORBIT LOW an airless world's highlands
+  read near white, with little shading.
