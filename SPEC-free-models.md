@@ -190,6 +190,13 @@ see fit for any purpose." What the official free routes really are (read on thei
   waits for the next UTC day; a paid-only refusal is passed over. Outside-ok only, same guard as the other hosts. Behind Groq and
   ahead of Ollama Cloud for explain, summarise, question and code; the idle filler never uses it (its small day is for sessions).
   The distill answers the `deepseek` second opinion only (not routine reads: it reasons at length and spends the day).
+- **The live site shares the account (2026-12-06, LEAGUEBOT push 5, 994bcf7e; keys placed in `G:\DEBASER-HOST\site.env` by
+  the coordinator, 15:08Z).** LEAGUEBOT's ASK box uses the same Cloudflare account for questions its quick matcher can't
+  place: at most 65 calls a day, about 2,000 Neurons (~29 a call), capped at 70,000 tokens, counted per UTC day in the site's
+  own `free-day.json`. The sessions' 8,000 plus the site's ~2,000 together reach the free 10,000. If the sessions ever see
+  Cloudflare's "free allocation used" before their own 8,000, the site took more than its share: lower the sessions' ceiling
+  (`CLOUDFLARE_DAY` in `hosted.mjs`), never the site's. The site also uses Groq: at most 200 calls and 180,000 tokens a day on
+  `openai/gpt-oss-20b`, a separate per-model allowance from the sessions' 120b. Site-wide, at most 120 calls an hour.
 - **`npm run ask -- gpt <question.md> [commit|range]`** (gpt-oss-120b: Cloudflare, then Groq's copy of the same model) **and
   `ask -- deepseek <question.md> [commit|range]`** (the distill: Cloudflare alone): the `gemini` second opinion made
   provider-neutral (`secondOpinion`, same gate, SERVER only, one at a time, a draft in `I:DEBASERsessionsgpt` or
