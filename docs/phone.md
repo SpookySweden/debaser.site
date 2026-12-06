@@ -124,8 +124,8 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   inside `[data-no-edge-swipe]`, or while a sheet or pop-up is open (`[aria-modal="true"]`: back closes that first). A
   drag more down than across is a scroll. Under reduced motion nothing slides; past the line it just goes back. Android's
   own edge gesture (gesture navigation) takes the outermost strip before the page sees it, and it goes back too, so a
-  thumb at the very edge does the same thing either way. Held by `scripts/drive-phone-swipe.cjs` (real touches, 7
-  cases; `node Temp/run-mock-drive.cjs scripts/drive-phone-swipe.cjs`).
+  thumb at the very edge does the same thing either way. Held by `scripts/drive-phone-swipe.cjs` (real touches, 8
+  cases, the last a second finger mid-swipe, which must settle the screen back; `node Temp/run-mock-drive.cjs scripts/drive-phone-swipe.cjs`).
 
 ## Keeping up with the desktop
 A change in `app/lib` reaches both at once. A change to desktop drawing does not, so before each phone step (and once a

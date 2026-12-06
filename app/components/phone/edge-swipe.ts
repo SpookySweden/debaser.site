@@ -69,6 +69,8 @@ export function useEdgeSwipeBack(screen: RefObject<HTMLElement | null>, back: ()
     };
 
     const onStart = (event: TouchEvent) => {
+      // A second finger mid-swipe ends it: settle back first, or nothing later would (the screen stayed shifted).
+      if (engaged) reset(true);
       start = null;
       engaged = false;
       dx = 0;

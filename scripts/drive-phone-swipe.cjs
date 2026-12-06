@@ -101,7 +101,7 @@ const waitPath = (page, wanted, ms = 6000) => page.waitForURL((url) => url.pathn
   const session = await phone();
   const { page } = session;
   try {
-    if (runs(1) || runs(2) || runs(3) || runs(4)) await onScreenAfterHome(session, '/m/settings');
+    if (runs(1) || runs(2) || runs(3) || runs(4) || runs(8)) await onScreenAfterHome(session, '/m/settings');
 
     if (runs(1)) {
       const during = await swipe(session, [4, 400], [320, 410], { mid: () => screenState(page) });
@@ -131,6 +131,23 @@ const waitPath = (page, wanted, ms = 6000) => page.waitForURL((url) => url.pathn
       const during = await swipe(session, [4, 250], [40, 600], { mid: () => screenState(page) });
       await sleep(800);
       ok('4 a drag from the edge that goes more down than across: a scroll, nothing else', path(page) === '/m/settings' && during !== null && during.mark === null && during.transform === '', `${path(page)} during ${JSON.stringify(during)}`);
+    }
+
+    if (runs(8)) {
+      // From the review: a second finger mid-swipe once left the screen shifted for good.
+      if (path(page) !== '/m/settings') await onScreenAfterHome(session, '/m/settings');
+      const { cdp } = session;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 4, y: 400 }] });
+      for (let x = 14; x <= 94; x += 10) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 401 }] });
+        await sleep(25);
+      }
+      const during = await screenState(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 94, y: 401 }, { x: 250, y: 300 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(800);
+      const after = await screenState(page);
+      ok('8 a second finger mid-swipe: the screen settles back and stays', path(page) === '/m/settings' && during !== null && during.mark === 'moving' && after !== null && after.transform === '' && after.mark === null && !after.swiping, `${path(page)} during ${JSON.stringify(during)} after ${JSON.stringify(after)}`);
     }
 
     if (runs(5) || runs(6)) await onScreenAfterHome(session, '/m/forum');
