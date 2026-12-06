@@ -24,12 +24,12 @@ import { useChampionMinutes, useUsualRank } from './LeagueUsual';
 
 type State = { kind: 'closed' } | { kind: 'reading' } | { kind: 'answer'; answer: DamageSplitAnswer } | { kind: 'failed' };
 
-/* Follow-up R1206-01 (Luke 2026-12-06, "a for leaguebot damage split"): the bar's parts are one plain neutral fill, told apart by a
+/* Follow-up R1206-01 (Luke 2026-12-06, "a for leaguebot damage split"): the bar's parts are one plain neutral fill (a faint tint of the plain ink: grey in both looks), told apart by a
    line between them and the word written in each; the family colour stays only on the numbers beside the bar (rule 2). */
 const KINDS = [
-  { key: 'physical', word: 'PHYSICAL', part: 'bg-pointed text-ink' },
-  { key: 'magic', word: 'MAGIC', part: 'bg-pointed text-ink' },
-  { key: 'true', word: 'TRUE', part: 'bg-pointed text-ink' },
+  { key: 'physical', word: 'PHYSICAL', part: 'bg-ink/15 text-ink' },
+  { key: 'magic', word: 'MAGIC', part: 'bg-ink/15 text-ink' },
+  { key: 'true', word: 'TRUE', part: 'bg-ink/15 text-ink' },
 ] as const;
 
 const thousands = (value: number | null) => (value === null ? '-' : Math.round(value).toLocaleString('en-GB'));

@@ -608,8 +608,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (`+3,800 ▲ SINCE 10`), its items held are item cards (`IN 4 OF 5 GAMES`), its stats and BUILD's panel in their family
   colours; BUILD's six places and FIND AN ITEM's results wear the item's family edge; SIDE BY SIDE, WORTH and SPIKES
   with hairlines and coloured amounts; LIVE's two teams wear family edges with a line saying what they mean, `55% WIN ·
-  20 GAMES`, CORE as item cards; the champion panel's head says LEANS TO, THEIR BUILD and USUAL as item cards. Open,
-  asked of Luke: DAMAGE SPLIT's bar colours, and a quiet MAGIC / ATTACK word beside each edge (colour-blind readers).
+  20 GAMES`, CORE as item cards; the champion panel's head says LEANS TO, THEIR BUILD and USUAL as item cards. Follow-up
+  R1206-01 (Luke: "a for leaguebot damage split", "a for leaguebot magic / attack"): DAMAGE SPLIT's bar is one plain
+  neutral fill with the colour only on the numbers beside it, and each champion in CHAMPIONS and LIVE's teams has a quiet
+  MAGIC or ATTACK word after its name (live 2026-12-06).
   Proof: `Temp/check-leaguebot-restyle*.cjs` (each seen red first), `scripts/drive-leaguebot-restyle.cjs --serve
   --shots` 65/0.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a

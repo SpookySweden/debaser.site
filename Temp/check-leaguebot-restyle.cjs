@@ -132,7 +132,7 @@ check(/text-queue-played-ink[^>]*>[^<]*4,000<\/span> PHYSICAL/.test(side) && /te
 const barAt = side.indexOf('<div class="flex h-5');
 const bar = side.slice(barAt, side.indexOf('<p', barAt));
 const barParts = [...bar.matchAll(/<span class="([^"]*)" style="width:[^"]*">/g)].map((m) => m[1]);
-check(barParts.length === 3 && barParts.every((c) => /\bbg-pointed\b/.test(c) && /\btext-ink\b/.test(c)), `DAMAGE SPLIT bar: every part is the plain neutral fill with the plain ink (${barParts.length} parts)`);
+check(barParts.length === 3 && barParts.every((c) => /\bbg-ink\/15\b/.test(c) && /\btext-ink\b/.test(c)), `DAMAGE SPLIT bar: every part is the plain neutral fill with the plain ink (${barParts.length} parts)`);
 check(!/bg-(sun|ena|queue-|accent-ink)/.test(bar) && !/text-queue-|text-accent-ink/.test(bar), 'DAMAGE SPLIT bar: no family or old colour in the bar');
 check(/PHYSICAL \d+%/.test(text(bar)) && /MAGIC \d+%/.test(text(bar)), 'DAMAGE SPLIT bar: the words and percents stay written in the parts');
 

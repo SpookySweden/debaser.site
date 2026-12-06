@@ -88,3 +88,17 @@ The data never changes in these pushes: only how each tab's numbers, stat lines 
   `Temp/red-leaguebot-restyle-6c.cjs`, which compiles the commit's components into the check's folder without touching the
   working files), the mock drive's step 7 (all ten edges measured against their inks, the legend, the panel head, every
   card row), LIVE at 390, verify, checks:changed, contrast.
+
+## As built, follow-up R1206-01 (Luke's two answers, 2026-12-06)
+- **Luke's words:** "a for leaguebot damage split" (neutral fills, the colour only on the numbers) and "a for leaguebot
+  magic / attack" (a quiet word beside each champion).
+- **DAMAGE SPLIT** (`LeagueDamageSplit.tsx`): the bar's three parts are one plain neutral fill (`bg-ink/15`: a faint tint of the plain
+  ink, grey in both looks; not `bg-pointed`, the site's bright highlight), told apart by a thin line between them and the word and percent written in each; PHYSICAL's and MAGIC's numbers
+  under the bar keep their family inks (rule 2). The old PHYSICAL orange and MAGIC blue-brown fills are gone.
+- **MAGIC / ATTACK word** (`LeagueStats.tsx` CHAMPIONS rows, `LeagueLive.tsx` both teams): after the champion's name, the
+  family's word at label size in the quiet ink (`SMALL_PRINT`), `aria-hidden` because the screen reader already has
+  "LEANS TO ...". Only MAGIC and ATTACK exist as families here; DEFENCE and UTILITY would need Riot's champion tags (the
+  data lane's). Nothing else on any tab changed.
+- **Proof:** the two render checks (`Temp/check-leaguebot-restyle.cjs`, `-6c.cjs`) gained the bar's fills and the word
+  per row; seen red on the old components (5 failed), green after (3/3); the mock drive measures the bar's fills equal
+  and not a family ink, and each word inside its cell, in STATS and LIVE's ten champions.
