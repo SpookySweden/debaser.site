@@ -341,7 +341,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   filed into the PICTURE history as FILED FOR A PICTURE FRAME without becoming the main picture or moving its square;
   the existing storage and version rules, no new policy. Proof on mock: drive-profile-blocks `--only textbox` 20/20,
   check-profile-editor 10 groups with red-profile-frame-file 4/4, check-profile-blocks red 8/8. Not driven live (no
-  live write: nothing to see without a box). Next: 5b (SHOWCASE and its picker). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+  live write: nothing to see without a box).
+  Push 5b (59bad8a8, pushed 2026-12-06; Luke: "Anything public", "Hidden, owner sees GONE (Recommended)"): one SHOWCASE a
+  page (starts full width, 12 x 9: four cards side by side, each whole) holds up to four things public on the site,
+  anybody's: a FILES file, a book, a song or a board post, each drawn as the site's own card and opening where it lives.
+  Picked in the editor's SHOWCASE PICKER; the layout keeps only `{ kind, id }`. Every view asks
+  `/api/profile/showcase`, which reads as a signed-out guest (public key only; 30 a minute; at most four). A thing deleted,
+  made private, hidden, or whose maker is banned or a hidden account is left out for visitors (the rest close up; an empty
+  SHOWCASE is not drawn) and shows GONE to the owner, the same shape whatever the reason. No DB change, no notice, no new
+  access. Proof on mock: drive-profile-blocks `--only showcase` 12/12 (no card cut off, red first on 8 x 9),
+  check-profile-showcase with 13/13 plants red (rate limit, four-pick cap, one GONE shape). Not driven live (no live write).
+  Phone: ANDROID stacks it in PhoneProfile (their push). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - MEDIA WINDOW (R1205-10, `SPEC-media-window.md`, six stages). Stage 1 is live (2026-12-05, a3eed334): the dock's MEDIA
   key opens a 760x620 MEDIA window in place of the small one: one search box (its searches write no address), OPEN IN OS,
   a grid of big 16:9 pictures 2/3/4 across by width, UP NEXT and DOWNLOAD on the picture at 60% on a paper plate, one menu
