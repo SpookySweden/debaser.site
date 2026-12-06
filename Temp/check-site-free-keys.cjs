@@ -25,7 +25,9 @@ function world(options = {}) {
   const mergeText = options.merge ?? realMerge
     .replace(/paste: '[^']*site-keys-paste[.]txt'/, () => `paste: ${JSON.stringify(f('site-keys-paste.txt'))}`)
     .replace(/file: '[^']*site[.]env'/, () => `file: ${JSON.stringify(f('site.env'))}`)
-    .replace("'TWITCH_CLIENT_SECRET']", options.stock ? "'TWITCH_CLIENT_SECRET']" : "'TWITCH_CLIENT_SECRET', 'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN']");
+    .replace("'TWITCH_CLIENT_SECRET']", options.stock ? "'TWITCH_CLIENT_SECRET']" : "'TWITCH_CLIENT_SECRET', 'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN']")
+    // Push 5 put the names in the real script: "stock" (the script before push 5) takes them out again.
+    .replace(/,\s*\/\/[^\n]*\n\s*'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN'\]/, (m) => (options.stock ? ']' : m));
   fs.writeFileSync(f('merge.cjs'), mergeText);
   fs.writeFileSync(f('site.env'), options.siteEnv ?? 'TMDB_READ_TOKEN=tmdb-standin\nYOUTUBE_API_KEY=\nANTHROPIC_API_KEY=anthropic-standin\n');
   fs.writeFileSync(f('site-keys-paste.txt'), 'TMDB_READ_TOKEN=\nGROQ_API_KEY=\n');
@@ -42,7 +44,7 @@ function world(options = {}) {
 }
 const noValue = (text) => Object.values(VALUES).every((v) => !String(text).includes(v));
 
-// 1. Not ready: the merge script does not know the names yet (today's state): nothing at all is changed.
+// 1. Not ready: the merge script does not know the names yet (the state before push 5): nothing at all is changed.
 {
   const w = world({ stock: true });
   const before = w.read('site.env');
