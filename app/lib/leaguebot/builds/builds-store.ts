@@ -54,3 +54,8 @@ export async function readIndex(ugg: string, dir = buildsDir()): Promise<TagInde
   const got = await readJson(dir, ugg, 'index.json');
   return isTagIndex(got) && got.ugg === ugg ? got : null;
 }
+
+/** The "also" phrases for each tag (`also.json` beside the patches, written by the vocabulary pass), or null. */
+export async function readAlso(dir = buildsDir()): Promise<unknown> {
+  return readJson(dir, 'also.json');
+}

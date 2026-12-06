@@ -16,6 +16,7 @@ import { browserStorage, MOCK_REVIEWS_KEY, reviewKey, REVIEWS_KEY, reviewThrough
 import type { PairAdvice } from './advice-notes';
 import type { FirstFifteen } from './first-fifteen';
 import type { ChampionMinutesAnswer, RankId } from './champion-minutes';
+import type { AskAnswer } from './builds/ask';
 import type { PatchNotesAnswer } from './builds/patch-notes';
 import type { TagAnswer } from './builds/tags';
 import type { BuildsAnswer } from './builds/ugg-overview';
@@ -272,6 +273,24 @@ export function lookUpTag(id: string): Promise<TagAnswer> {
     () => tagsSeen.delete(id),
   );
   return asking;
+}
+
+/**
+ * ASK FOR A BUILD (SPEC-leaguebot-builds.md, push 4): a plain-word question read on the server by the quick matcher into
+ * tags, lanes and champions, answered with this patch's builds that fit. Counted against the visitor's hourly and daily
+ * limit; never kept, so asking again reads again.
+ */
+export function askForBuild(question: string): Promise<AskAnswer> {
+  return LEAGUEBOT_DATA_SOURCE === 'mock'
+    ? import('./fixtures/mock-answers').then(({ mockAsk }) => mockAsk(question))
+    : getAnswer<AskAnswer>('/api/leaguebot/ask', { q: question });
+}
+
+/** What a visitor kept of a reading after taking tags off, searched again. Never counted against the limit. */
+export function askPicked(picked: { tags: string[]; lanes: string[]; champions: number[] }): Promise<AskAnswer> {
+  return LEAGUEBOT_DATA_SOURCE === 'mock'
+    ? import('./fixtures/mock-answers').then(({ mockAskPicked }) => mockAskPicked(picked))
+    : getAnswer<AskAnswer>('/api/leaguebot/ask', { tags: picked.tags.join(','), lanes: picked.lanes.join(','), champions: picked.champions.join(',') });
 }
 
 let patchNotesSeen: Promise<PatchNotesAnswer> | null = null;

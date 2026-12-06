@@ -12,9 +12,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { isRankId, RANKS } from '../lib/leaguebot/champion-minutes';
 import { cleanBuild, type Build } from '../lib/leaguebot/build';
 import { BUILD_DRAFT_KEY, BUILD_START_LEVEL } from '../lib/leaguebot/build-store';
+import { limitWords, type AskAnswer } from '../lib/leaguebot/builds/ask';
+import { QUESTION_MAX } from '../lib/leaguebot/builds/match';
 import type { BuildTag, TagAnswer } from '../lib/leaguebot/builds/tags';
 import type { BuildsAnswer } from '../lib/leaguebot/builds/ugg-overview';
-import { lookUpBuild, lookUpTag } from '../lib/leaguebot/client';
+import { askForBuild, askPicked, lookUpBuild, lookUpTag } from '../lib/leaguebot/client';
 import { compact, full } from '../lib/leaguebot/display/compact';
 import { FAULT } from '../lib/leaguebot/look';
 import { browserStorage } from '../lib/leaguebot/review-store';
@@ -135,6 +137,194 @@ function TagList({ state, data, place, onOpen, onClose }: { state: Tagged; data:
   );
 }
 
+type Asked =
+  | { kind: 'idle' }
+  | { kind: 'reading'; question: string }
+  | { kind: 'failed'; why: string }
+  | { kind: 'answer'; answer: AskAnswer; question: string };
+
+/** The grey examples in the box, one a visit, in turn (SPEC: "tanky ap top", "adc that beats assassins"). */
+const EXAMPLES = ['tanky ap top', 'adc that beats assassins', 'easy jungler for a new player', 'mid with lots of poke', 'support that peels', 'cosy farming top laner'];
+const EXAMPLE_KEY = 'debaser.leaguebot.ask-example.v1';
+
+/** The visitor's own clock, 24-hour: "14:05". */
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+const laneWord = (lane: Lane) => (lane === 'BOTTOM' ? 'BOTTOM LANE' : lane === 'SUPPORT' ? 'SUPPORT' : `${lane} LANE`);
+
+/**
+ * ASK FOR A BUILD (push 4): a plain-word question, read on the server by the quick matcher (no AI), answered with the
+ * builds of this patch that fit. READ AS shows how it was read; each piece can be taken off and the list follows at once,
+ * without counting as another question. A row opens that build on the card below.
+ */
+function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOpen: (championId: number, lane: Lane) => void }) {
+  const [question, setQuestion] = useState('');
+  const [example, setExample] = useState(EXAMPLES[0]);
+  const [asked, setAsked] = useState<Asked>({ kind: 'idle' });
+  const ticket = useRef(0);
+  const readAs = useRef<HTMLParagraphElement>(null);
+  const id = (part: string) => `lb-fb-${place}-${part}`;
+
+  useEffect(() => {
+    // One example a visit, in turn; a blocked storage keeps the first.
+    try {
+      const turn = (Number(window.localStorage.getItem(EXAMPLE_KEY)) || 0) % EXAMPLES.length;
+      setExample(EXAMPLES[turn]);
+      window.localStorage.setItem(EXAMPLE_KEY, String(turn + 1));
+    } catch {
+      // nothing kept: the first example stays
+    }
+  }, []);
+
+  const run = (asking: Promise<AskAnswer>, words: string, focusReadAs: boolean) => {
+    const mine = (ticket.current += 1);
+    setAsked({ kind: 'reading', question: words });
+    asking.then(
+      (answer) => {
+        if (mine !== ticket.current) return;
+        setAsked({ kind: 'answer', answer, question: words });
+        if (focusReadAs) window.setTimeout(() => readAs.current?.focus(), 0);
+      },
+      (error: unknown) => {
+        if (mine === ticket.current) setAsked({ kind: 'failed', why: error instanceof Error ? error.message : "The question didn't go through." });
+      },
+    );
+  };
+  const submit = () => {
+    const words = question.trim();
+    if (words !== '') run(askForBuild(words), words, false);
+  };
+  const answer = asked.kind === 'answer' ? asked.answer : null;
+  const got = answer?.kind === 'asked' ? answer : null;
+  const takeOff = (what: { tag?: string; lane?: Lane; champion?: number }) => {
+    if (!got || asked.kind !== 'answer') return;
+    const tags = got.read.tags.map((t) => t.id).filter((t) => t !== what.tag);
+    const lanes = got.read.lanes.filter((l) => l !== what.lane);
+    const champions = got.read.champions.filter((c) => c !== what.champion);
+    if (tags.length + lanes.length + champions.length === 0) {
+      setAsked({ kind: 'idle' });
+      document.getElementById(id('question'))?.focus();
+      return;
+    }
+    run(askPicked({ tags, lanes, champions }), asked.question, true);
+  };
+  const nothing = got !== null && got.read.tags.length + got.read.lanes.length + got.read.champions.length === 0;
+
+  return (
+    <div className="space-y-1" data-fb-ask-box>
+      <form
+        role="search"
+        aria-label="Ask for a build"
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <label htmlFor={id('question')} className="flex min-w-0 flex-1 flex-col text-label text-ink sm:max-w-md">
+          ASK FOR A BUILD
+          <input
+            id={id('question')}
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder={example}
+            autoComplete="off"
+            maxLength={QUESTION_MAX}
+            className={`${FIELD_TIGHT} mt-1 w-full`}
+            data-fb-question
+            {...explain('Type what you want in plain words, then Enter: the builds that fit appear below.', 'Read on this site by a word matcher, not an AI. Tags, lanes and champions’ names it knows.')}
+          />
+        </label>
+        <button type="submit" className={PLATE} disabled={question.trim() === ''} data-fb-ask-go {...explain('Asks for the builds that fit what you typed.')}>
+          [ ASK ]
+        </button>
+      </form>
+      <div role="status" data-fb-ask-status>
+        {asked.kind === 'reading' ? <p className="text-label text-ink">READING THE QUESTION...</p> : null}
+        {answer?.kind === 'limit' ? (
+          <p className="text-label text-ink" data-fb-ask-limit={answer.per}>
+            {limitWords(answer, clock)}
+          </p>
+        ) : null}
+        {answer?.kind === 'not-read' ? <p className="text-label text-ink">NO BUILDS HAVE BEEN READ FOR THIS PATCH YET: SERVER READS THEM ONCE A PATCH. TRY AGAIN LATER.</p> : null}
+        {nothing ? (
+          <p className="text-label text-ink" data-fb-ask-nothing>
+            NOTHING IN &quot;{asked.kind === 'answer' ? asked.question.toUpperCase() : ''}&quot; MATCHED A TAG, A LANE OR A CHAMPION. TRY WORDS LIKE TANKY, POKE, EASY, JUNGLE, OR A CHAMPION&apos;S NAME.
+          </p>
+        ) : null}
+      </div>
+      {asked.kind === 'failed' ? (
+        <p className={FAULT} role="alert">
+          ! {asked.why}
+        </p>
+      ) : null}
+      {got && !nothing ? (
+        <section aria-labelledby={id('read-as')} className="space-y-1 border-l-thick border-line bg-paper px-2 py-2" data-fb-ask-answer={got.by}>
+          <div className="flex flex-wrap items-center gap-1" data-fb-read-as>
+            <p id={id('read-as')} ref={readAs} tabIndex={-1} className="text-label text-ink-quiet">
+              READ AS
+            </p>
+            {got.read.tags.map((t) => (
+              <button key={t.id} type="button" className={PLATE} onClick={() => takeOff({ tag: t.id })} data-fb-read-tag={t.id} {...explain(`Takes ${t.word} off; the list follows.`, t.means)}>
+                {t.word} ×
+              </button>
+            ))}
+            {got.read.lanes.map((l) => (
+              <button key={l} type="button" className={PLATE} onClick={() => takeOff({ lane: l })} data-fb-read-lane={l} {...explain(`Takes ${laneWord(l)} off; the list follows.`)}>
+                {laneWord(l)} ×
+              </button>
+            ))}
+            {got.read.champions.map((c) => (
+              <button key={c} type="button" className={PLATE} onClick={() => takeOff({ champion: c })} data-fb-read-champion={c} {...explain(`Takes ${championName(data, c)} off; the list follows.`)}>
+                {championName(data, c).toUpperCase()} ×
+              </button>
+            ))}
+          </div>
+          {got.read.unplaced.length > 0 ? (
+            <p className="text-label text-ink-quiet" data-fb-unplaced>
+              NOT PLACED: {got.read.unplaced.join(', ').toUpperCase()}
+            </p>
+          ) : null}
+          {got.read.clashed.length > 0 ? (
+            <p className="text-label text-ink-quiet" data-fb-clashed>
+              LEFT OUT, AS IT CONTRADICTS A TAG BEFORE IT: {got.read.clashed.join(', ').toUpperCase()}
+            </p>
+          ) : null}
+          {got.builds.length === 0 ? (
+            <p className="text-label text-ink" data-fb-ask-empty>
+              NO BUILD THIS PATCH FITS ALL OF THAT: TAKE SOMETHING OFF.
+            </p>
+          ) : (
+            <ul className="grid gap-1 sm:grid-cols-2" data-fb-ask-list>
+              {got.builds.map((b) => {
+                const name = championName(data, b.championId);
+                const fits = b.fits.map((f) => got.read.tags.find((t) => t.id === f)?.word ?? f);
+                return (
+                  <li key={`${b.championId}:${b.lane}`}>
+                    <button type="button" className={`${PLATE} flex w-full flex-wrap items-center gap-2 text-left`} onClick={() => onOpen(b.championId, b.lane)} data-fb-ask-row={`${b.championId}:${b.lane}`} {...explain(`Shows ${name}'s ${b.lane.toLowerCase()} build on the card below.`)}>
+                      <LeagueIcon src={data.champions.get(b.championId)?.icon} name={name} size="sm" decorative />
+                      <span className="min-w-0 flex-1">
+                        {name.toUpperCase()} · {b.lane}
+                        {fits.length > 0 ? <span className="block text-ink-quiet">FITS {fits.join(' · ')}</span> : null}
+                      </span>
+                      <span className="tabular-nums" title={`${full(b.games)} games at Emerald and up`}>
+                        {percent(b.wins, b.games)} WIN · {compact(b.games)} GAMES
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-label text-ink-quiet" data-fb-answered-by>
+            ANSWERED BY: {got.by === 'matcher' ? 'THE QUICK MATCHER' : 'YOUR PICKS'}.{got.total > got.builds.length ? ` THE ${got.builds.length} BEST OF ${got.total}.` : ''} GAMES AND WIN RATES AT EMERALD AND UP THIS PATCH.
+          </p>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
 type State = { kind: 'idle' } | { kind: 'reading'; asked: string } | { kind: 'failed'; why: string; asked: string } | { kind: 'answer'; answer: BuildsAnswer; asked: string };
 
 /**
@@ -234,7 +424,8 @@ export default function LeagueFindBuild({ data, place, planner }: { data: Static
         FIND A BUILD
       </h2>
       <div className="space-y-2 px-2">
-        <p className="text-label text-ink">Every champion&apos;s most played build this patch. Pick a champion, a lane and a rank.</p>
+        <p className="text-label text-ink">Every champion&apos;s most played build this patch. Ask in plain words, or pick a champion, a lane and a rank.</p>
+        <AskBox data={data} place={place} onOpen={openTagged} />
         <div className="flex flex-wrap items-end gap-2">
           <label htmlFor={id('find')} className="flex min-w-0 flex-1 flex-col text-label text-ink sm:max-w-xs">
             CHAMPION

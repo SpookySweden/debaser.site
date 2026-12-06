@@ -67,7 +67,7 @@ export function mergeTags(o: { build: string[]; champion: string[]; numbers: str
 }
 
 /** Tags that can't all be true of one build: the full run (2026-12-06) gave 70 builds two difficulties and 18 both TANKY and FRAGILE. */
-const EXCLUSIVE: readonly (readonly string[])[] = [
+export const EXCLUSIVE: readonly (readonly string[])[] = [
   ['low-difficulty', 'medium-difficulty', 'high-difficulty'],
   ['low-skill-ceiling', 'high-skill-ceiling'],
   ['tanky', 'fragile'],
