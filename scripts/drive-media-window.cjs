@@ -1442,11 +1442,6 @@ const step = async (n, name, run) => {
     const mediaInFront = async (p) => {
       const privacy = p.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
       if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
-      // The loading screen (LoadingGate.tsx) is never raised in a test browser, but its hidden box stays in every page marked
-      // aria-modal, and DockWindow lets no Esc close a window while any such box exists, seen or not (since R1201-14,
-      // 2026-12-05; reported to the coordinator). Lifted here so Esc works as the site means it to (R1130-46) and both Escs
-      // below are real tests: the first must be kept by the view, the second must reach the window.
-      await p.evaluate(() => document.getElementById('debaser-gate')?.removeAttribute('aria-modal')).catch(() => undefined);
       await sleep(300);
     };
     const titleChecks = async (p, id, label, shot) => {
@@ -1468,7 +1463,7 @@ const step = async (n, name, run) => {
     await shutFirstLook(p);
     gridFrame = await frameBase(p);
     // Esc on the plain grid, before any TITLE or STREAM ART: what "the next Esc does what it does today" compares with.
-    // mediaInFront lifts the hidden loading screen's modal mark first: left in the page, it stops every Esc (a bug reported apart).
+    // The page as it is: since 49d69068 DockWindow counts only a dialogue that is showing, so the hidden loading screen no longer stops Esc.
     await mediaInFront(p);
     await p.focus(`${WIN} [data-media-card-title-key]`).catch(() => undefined);
     await p.keyboard.press('Escape');
@@ -1628,6 +1623,16 @@ const step = async (n, name, run) => {
     await p.$eval(`${WIN} [data-media-window-live-room="room-s5-film"] [data-picture-card-press]`, (node) => node.click()).catch(() => undefined);
     const filmRoom = await roomShows(p, 'STAGEFIVE FILM NIGHT');
     check(filmRoom.shows, "a video room's JOIN opens it", JSON.stringify(filmRoom));
+
+    // The MEDIA page under a search with live rooms: its live rooms, site files and catalogue finds are siblings, each keyed
+    // by the search with its own prefix, so React logs no "same key" warning (coordinator-1206, 2026-12-06).
+    const keysBefore = consoleErrors.filter((line) => /same key/.test(line)).length;
+    const page = await newPage(ctx);
+    await page.goto(`${BASE}/media?q=stagefive`, { waitUntil: 'domcontentloaded' });
+    const pageRooms = await waitFor(() => page.$eval('[data-live-rooms]', (node) => Number(node.getAttribute('data-live-rooms'))).catch(() => 0), (n) => n > 0, 240);
+    await sleep(2000);
+    const sameKeys = consoleErrors.filter((line) => /same key/.test(line)).slice(keysBefore);
+    check(pageRooms > 0 && sameKeys.length === 0, 'the MEDIA page, a search with live rooms: no "same key" warning', `rooms ${pageRooms} :: ${sameKeys.slice(0, 2).join(' | ')}`);
     await ctx.close();
   });
 

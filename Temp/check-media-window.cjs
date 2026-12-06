@@ -190,7 +190,9 @@ assert.match(card, /useSeriesCount\(item\)/, "the SERIES mark is the page's own 
 assert.match(card, /data-series-mark/, 'the SERIES mark is drawn on the card');
 assert.match(win, /<WebCatalogueFinds[\s\S]*listClass=/, "the window passes its grid to the catalogue's finds");
 // (a): the page passes no listClass, so its list is as before (the render check draws both).
-assert.match(page, /<WebCatalogueFinds key=\{searchAddress\(\{ \.\.\.shown\.filters, text: shown\.query \}\)\} finds=\{finds\} resultIds=\{resultIds\} renderRow=/, 'the MEDIA page passes no listClass');
+assert.match(page, /<WebCatalogueFinds key=\{`finds:\$\{searchAddress\(\{ \.\.\.shown\.filters, text: shown\.query \}\)\}`\} finds=\{finds\} resultIds=\{resultIds\} renderRow=/, 'the MEDIA page passes no listClass');
+// Its siblings keyed apart (coordinator-1206): the same key twice and React warns; drive step 17 asserts the warning is gone.
+assert.match(page, /<WebLiveRooms key=\{`live:\$\{searchAddress\(/, "the MEDIA page's live rooms keyed live:");
 assert.doesNotMatch((page.match(/<WebCatalogueFinds[^\n]*/) ?? [''])[0], /listClass/, 'the MEDIA page passes WebCatalogueFinds no listClass');
 assert.match(finds, /className=\{listClass \?\? viewListClass\(view\)\}/, "no listClass: the view's own list, as before");
 

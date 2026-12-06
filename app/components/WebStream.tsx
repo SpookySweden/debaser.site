@@ -959,7 +959,8 @@ export default function WebStream() {
       {/* DEBASER.SITE first: the site's own files the search finds. Keyed by the search, so ALL n FILES starts shut. */}
       {/* This site's live rooms, first of all (SPEC-live-streams.md: "prioritises user rooms"): under a search, or the LIVE key. */}
       {(shown.kind === 'search' || (shown.kind === 'stream' && (shown.filters.live === true || mixOn))) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0 ? (
-        <WebLiveRooms key={searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })} query={shown.kind === 'search' ? shown.query : ''} />
+        // Each sibling keyed by the search with its own prefix: the same key twice and React warns (R1205-10 stage 5).
+        <WebLiveRooms key={`live:${searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })}`} query={shown.kind === 'search' ? shown.query : ''} />
       ) : null}
       {shown.kind === 'search' && shown.filters.live !== true ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
       {/* FROM YOUR BROWSING and the newest kept pages are cards among the feed now (R1201-19, `folded` above). */}
@@ -1064,7 +1065,7 @@ export default function WebStream() {
         </div>
       ) : null}
 
-      {shown.kind === 'search' ? <WebCatalogueFinds key={searchAddress({ ...shown.filters, text: shown.query })} finds={finds} resultIds={resultIds} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : null}
+      {shown.kind === 'search' ? <WebCatalogueFinds key={`finds:${searchAddress({ ...shown.filters, text: shown.query })}`} finds={finds} resultIds={resultIds} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : null}
 
       {/* Related topics (related.ts), each its own section below the results, loaded once the reader scrolls to it. */}
       {shown.kind === 'search' && related !== null
