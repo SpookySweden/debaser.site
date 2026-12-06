@@ -55,6 +55,29 @@ Settled by coordinator-1206 under those words:
   (the route, the server cache and the client fetch-or-compute helper, given the pure functions by CYCLICAL), after its
   three physics pushes. Weak-hardware numbers on the LAPTOP ride every push from 2 on.
 
+2026-12-06 ~16:55Z: "okay make sure most updates that can be easily are applied to starfield and every single one is worked
+into the new omega"
+- **D10 BOTH WAYS** (replaces D5's "STARFIELDPLUS unchanged" and "STARFIELDPLUS itself gets no editor"; STARFIELDPLUS keeps
+  its list entry, gate, defaults and saved knobs, and new things arrive as additions):
+  (a) **EVERY STARFIELDPLUS update works in OMEGA, everywhere in it**, not only in the home galaxy: any system in any galaxy
+      you dive into gets the same planets, moons, close-ups, DESCENT (into the air, weather, the sky, and the ground of
+      DESCENT push 7), MAN-MADE, rings, gas-giant cloud tops, and the same controls and keys. By import of `starfieldplus/`
+      modules on per-state instances (R1/R3 shape), never a fork. Standing rule: every STARFIELD push line has an "OMEGA:"
+      line (works by import / needs CYCLICAL hookup X / not applicable, why), and CYCLICAL's next push wires any hookup.
+      CYCLICAL keeps an "OMEGA parity" list at the end of this SPEC: each STARFIELDPLUS feature, and whether it works in
+      OMEGA yet.
+  (b) **The OMEGA updates that are easy go into STARFIELDPLUS too.** Easy means: built as a module with no cyclical-only
+      dependency, wired by the STARFIELD lane in one small push, within STARFIELDPLUS's frame budget, its pins dot for
+      dot with the feature off, and STARFIELDPLUS at rest looks as before unless the feature is used. Expected easy: the
+      D6 click-to-edit card on STARFIELDPLUS's bodies; D9 (a) LOD hysteresis, (b) the frame governor, (c) the keep-loaded
+      cache, (d) the SERVER pre-bake for its expensive seeded pieces; the hover label (R5); time pause/speed/rewind (from
+      `sandbox.ts`, with R7); live-gravity pokes (GRAVITY's `nbody.ts` through R4) behind a SANDBOX key. Not ported (no
+      sense outside OMEGA): the cosmic cycle and its phases, the cosmos web, the dive between galaxies.
+  (c) **How it is built:** CYCLICAL and GRAVITY write each portable piece with no cyclical-only import and name it in their
+      push line ("PORTABLE: X"). The STARFIELD lane takes ports between its own pushes, after the R-requests, one small
+      push each, red-first, with an "OMEGA:" line. A piece both use may live in a new `app/lib/backdrops/shared/`; whoever
+      builds it first owns it and the other only imports; the coordinator names the owner in the push word.
+
 ## The decisions (coordinator-1206, 2026-12-06, under Luke's words)
 - **D1 WHERE:** the background stays calm behind the windows, as CYCLICAL OMEGA is today. A full-screen **SANDBOX** mode
   works every control: the windows are tucked away, ESC returns them. It reuses STARFIELDPLUS's FULLSCREEN and HIDE WINDOW
