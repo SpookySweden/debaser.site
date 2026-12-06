@@ -187,9 +187,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   checkerboard. Push 2 live 859a4ff4 (read 2026-12-06): SELECT M, LASSO Q, WAND W, whole-pixel moves, arrow nudges, FLIP Shift+H/V,
   TURN Shift+R/L, COPY/CUT/PASTE (a paste floats)/DELETE, second colour with X; COLOURS panel with MY PALETTES (this browser), 11 Lospec
   starters, Lospec name/link and coolors link, FROM A PICTURE, FROM THIS DRAWING, .gpl/.hex/.pal/.txt files. Checks
-  `Temp/check-animate-pixel.cjs`, `Temp/check-animate-palettes.cjs`, drive `scripts/drive-animate.cjs --only pixel,pixel2`. Next: push 3
-  (symmetry, tiles, shading, dither), 4; push 5 (server copies, SHARE LINK) has Luke's OK in principle, its migration goes to the
-  coordinator first.
+  `Temp/check-animate-pixel.cjs`, `Temp/check-animate-palettes.cjs`, drive `scripts/drive-animate.cjs --only pixel,pixel2`. Push 3 live
+  b3255c90 (read 2026-12-06): SYMMETRY X/Y/BOTH (Shift+S) with a movable dotted axis, TILED 3x3 view (Shift+X) with wrap-around strokes,
+  SHADE (Shift+E), DITHER (checker, 25/50/75%, Bayer with MIX) for pencil, shapes and bucket; drawing stays inside a selection. Drive
+  `--only pixel3`. Next: push 4 (export, the pixel switch); push 5 (server copies, SHARE LINK) has Luke's OK in principle, its migration
+  goes to the coordinator first.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for

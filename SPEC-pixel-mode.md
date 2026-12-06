@@ -94,6 +94,16 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   .gpl/.hex/.pal/.txt/.json; a new pixel project opens with the palette last used. Every change is ordinary pixel marks: no format change.
   Proof: `Temp/check-animate-pixel.cjs` (floating paste red on a planted bug), `Temp/check-animate-palettes.cjs` (round trips byte-exact,
   12 colours exactly, a photo's N colours all occur), `scripts/drive-animate.cjs --only pixel,pixel2` (35 ok, red first on 2 planted bugs).
+- **Push 3, live b3255c90 (read 2026-12-06).** As in the table, with: SYMMETRY OFF/X/Y/BOTH (Shift+S cycles; a dotted magenta line marks
+  each axis), MIRROR ACROSS / MIRROR DOWN steppers move the axis in half pixels, CENTRE puts it back; TILED ON/OFF (Shift+X) shows the
+  drawing 3x3 with the real sheet outlined, a stroke over an edge wraps; SHADE (Shift+E; D stays NEW DRAWING) steps each pixel one swatch
+  along the project palette per stroke (Shift held: darker); SOLID / DITHER CHECKER / 25% / 50% / 75% / BAYER (MIX 1-16) for PENCIL, LINE,
+  BOX, OVAL and BUCKET, between MAIN and SECOND. New for every pixel tool: with a selection, drawing (and its mirror twins) stays inside
+  it, as in Aseprite. Undo no longer reverts the symmetry/tiled settings. The new keys clashed with nothing. TILED on 256x256 measured:
+  pen move mean 3.9 ms (1.8 off), 10 of 240 moves over a frame, so no cached tile picture was needed. Still one save format (optional
+  `Project.pixel` fields). Proof: `Temp/check-animate-pixel.cjs` push 3 block (twin, moved axis, BOTH, selection clip, wrap, shade one
+  swatch, dither 50% exact checkerboard; each red on a planted bug), `scripts/drive-animate.cjs --only pixel2,pixel3` (red first on undo
+  losing the axis and on the pop-up growing off the bottom). Not provable here: drawing with Luke's Kamvas pen.
 
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was
