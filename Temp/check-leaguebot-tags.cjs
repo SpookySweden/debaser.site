@@ -1,6 +1,6 @@
 /*
  * LEAGUEBOT BUILDS' tags (SPEC-leaguebot-builds.md, push 3), offline: hand-made builds and the recorded Ahri files, no
- * model and no network. Red first in the same call: seven planted bugs (in copies of the compiled files and of the prompt
+ * model and no network. Red first in the same call: eight planted bugs (in copies of the compiled files and of the prompt
  * module) must each make a section fail, or the check itself fails.
  *   npx tsc app/lib/leaguebot/builds/tags.ts --rootDir app --outDir Temp/leaguebot-tags-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-tags.cjs
@@ -209,6 +209,11 @@ function sections(L) {
     assert.deepEqual(tidyP4.answer.items[0].tags, ['burst']);
     assert.deepEqual(p.tidyAnswer('P6', { tags: [{ id: 'burst', also: ['one shot', '1v9'] }] }, known).answer.tags[0].also, ['one shot']);
     assert.deepEqual(p.tidyAnswer('P7', { niche: [{ tag: 'burst', why: 'a' }, { tag: 'invented', why: 'b' }, { tag: 'burst', why: 'c' }] }, known).answer.niche, [{ tag: 'burst', why: 'a' }]);
+    // A deep cut with an unsound reason (too long, a digit, none) goes with its reason; the answer is then kept.
+    const deep = p.tidyAnswer('P7', { niche: [{ tag: 'burst', why: 'x'.repeat(101) }, { tag: 'poke', why: 'Hits from 2 screens.' }, { tag: 'roams', why: '' }, { tag: 'tanky', why: 'Soaks damage well.' }] }, known);
+    assert.deepEqual(deep.answer.niche, [{ tag: 'tanky', why: 'Soaks damage well.' }]);
+    assert.equal(deep.dropped, 3);
+    assert.deepEqual(p.answerProblems('P7', deep.answer, known), [], 'the tidied deep cuts pass the checks');
     const shown = p.tidyAnswer('P1', { tags: ['burst', 'poke', 'roams', 'tanky'], changed: 'Her orb does 5 more damage.', questions: [] }, known).answer;
     assert.ok(p.answerProblems('P1', shown, known).some((x) => /number/.test(x)), 'IN SHORT (on the card) with a digit is still refused');
     const line = p.tidyAnswer('P2', { tags: ['burst', 'poke'], forWhat: 'x'.repeat(130) }, known);
@@ -269,6 +274,7 @@ function sections(L) {
     ['F', { ...L, p: await plantedPrompt('if (!known.has(t)) out.push(`${where}: made-up tag', 'if (false) out.push(`${where}: made-up tag') }],
     ['F', { ...L, p: await plantedPrompt('if (known.has(t) && !out.includes(t)) out.push(t);', 'if (!out.includes(t)) out.push(t);') }],
     ['F', { ...L, p: await plantedPrompt('most === undefined ? out : out.slice(0, most)', 'out') }],
+    ['F', { ...L, p: await plantedPrompt('known.has(n.tag) && sound(n.why) && ', 'known.has(n.tag) && ') }],
   ];
   for (const [want, lib] of plants) {
     const got = sections({ ...lib, quiet: true });

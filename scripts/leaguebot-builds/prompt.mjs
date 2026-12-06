@@ -183,6 +183,7 @@ export function p8Text(champion, given) {
 /** The most tags a pass keeps per list (P1 champion, P2 build, P4/P5 per item or rune, P7 niche). */
 const MOST_TAGS = { P1: 14, P2: 10, P4: 6, P5: 6, P7: 6 };
 const FOR_WHAT_MOST = 120;
+const NICHE_WHY_MOST = 100;
 
 /**
  * Tidies one answer before it is checked, so one stray word doesn't cost the whole answer (the pilot, 2026-12-06: 11 of
@@ -220,8 +221,11 @@ export function tidyAnswer(pass, answer, known) {
       each.also = words;
     }
   } else if (pass === 'P7' && Array.isArray(a.niche)) {
+    // A deep cut's reason is never shown (P8 reads it), but a deep cut without a sound reason isn't trusted: the full run
+    // (2026-12-06) refused 68 of 173 for reasons over the length, so that one tag goes with its reason, not the answer.
     const seen = new Set();
-    const kept = a.niche.filter((n) => n && known.has(n.tag) && !seen.has(n.tag) && seen.add(n.tag)).slice(0, MOST_TAGS.P7);
+    const sound = (why) => typeof why === 'string' && why.trim() !== '' && why.length <= NICHE_WHY_MOST && !NO_DIGITS.test(why);
+    const kept = a.niche.filter((n) => n && known.has(n.tag) && sound(n.why) && !seen.has(n.tag) && seen.add(n.tag)).slice(0, MOST_TAGS.P7);
     dropped += a.niche.length - kept.length;
     a.niche = kept;
   } else if (pass === 'P8') a.drop = tidy(a.drop);
@@ -273,7 +277,7 @@ export function answerProblems(pass, answer, known, asked = null) {
   } else if (pass === 'P7') {
     if (!Array.isArray(answer.niche) || answer.niche.length > 6) return ['niche: wanted up to six'];
     tagsOk(answer.niche.map((n) => n.tag), 'niche', 0, 6);
-    for (const n of answer.niche) sentence(n.why, `niche ${n.tag}`, 100);
+    for (const n of answer.niche) sentence(n.why, `niche ${n.tag}`, NICHE_WHY_MOST);
   } else if (pass === 'P8') {
     if (!Array.isArray(answer.drop)) return ['no drop list'];
     for (const t of answer.drop) if (!known.has(t)) out.push(`drop: made-up tag ${JSON.stringify(t)}`);
