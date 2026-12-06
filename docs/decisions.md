@@ -64,6 +64,16 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
 - 2026-11-03 · media · Standing OK to run `npm run web:fetch` for fresh data to check work → core.md.
 - 2026-11-02 · phones · Phones get the desktop zoomed out (1280px viewport) until a real phone design → frontend.md.
 
+- **Speed can be measured anywhere; cloud lanes; spend usage and the API credit faster** (Luke, 2026-12-06 ~22:30-23:00Z, typed to
+  coordinator-1206: "so there is no way to use cloud sessions in a way that aleviates a lot of hardware pressure? persist in
+  finding ways, i dont mind using my usage faster"; "speed measurements dont need to adhere strictly to my hardware , we can use
+  many cloud sessions and also the business api tokens quickly now to increase production"; earlier "yeah we should be using the
+  pc and laptop to their aboslute fullest extent really"). Frame and speed budgets may be measured on any machine (gaming PC,
+  laptop, SERVER, a cloud machine), labelled, before and after on the same machine; "SERVER alone" no longer blocks a push.
+  Independent pure-code work (mock data, no database, no keys) runs as cloud lanes on their own branches, landed on the
+  coordinator's word. The API credit goes to drafts first and a Claude-credit review on every push. Usage-limit warnings still
+  go to Luke (he chose "B: Keep everything" at 88% weekly, 2026-12-06 ~22:20Z).
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.
