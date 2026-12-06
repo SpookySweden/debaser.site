@@ -533,7 +533,10 @@ card is finished** (its lane edits the same tab files; two writers never touch t
 - **The batch** (`submit`, `collect`; `scripts/leaguebot-builds/prompt.mjs` and `tagging.mjs`): P1 champion (6-14
   tags, IN SHORT sentence, example questions), P2 build, P4 items and P5 runes ten a request, P6 other words players use
   (for ASK), then P7 deep cuts and P8 the second look once P1/P2 are in. The tag list is the first cached system block,
-  the pass's instructions the second (1h). Each answer is checked in code: a tag not on the list, a digit in a sentence,
+  the pass's instructions the second (1h). Each answer is first tidied (a tag not on the list dropped, repeats removed, a
+  list cut to the pass's most, the truest first as the prompt asks; P6's words with a digit dropped; sentences never
+  touched: the pilot's first round refused 11 of 23 answers, nearly all a list a few tags too long or one stray tag), then
+  checked in code: a tag not on the list, a digit in a sentence,
   an item or rune not asked about or missing, a count out of range: refused, asked once more (`submit --retry`), then
   dropped and listed in `tags.json`. `--dry` prints a cautious price (no cache counted, outputs at 1.5 times the usual);
   the caps ($5 a run, $15 a month) are counted in `_batches.json` and a run over either is refused. The key is read the
@@ -546,13 +549,24 @@ card is finished** (its lane edits the same tab files; two writers never touch t
   tag means); pressing one lists BUILDS TAGGED <WORD> (N) under the card: most played first, each row the champion's
   icon, lane, win rate and games, opening that build on the card; `[ CLOSE ]`. IN SHORT heads RIOT CHANGED in WHAT
   CHANGED, saying it was worded by an AI model from Riot's lines (the only model-written words on the card).
-- **Pilot** (Annie, changed this patch; Garen and Thresh, not): PILOT_RESULT
+- **Pilot** (Annie, changed this patch; Garen and Thresh, not; 2026-12-06), every pass, each priced `--dry` first:
+  round 1 (P1, P2, P4, P5, P6; 23 requests) dry at most $0.0105, real $0.0056: 12 kept, 11 refused (a list too long or
+  one stray tag; this led to the tidy step); the retry of the 11 dry $0.0045, real $0.0013: 10 kept, Garen's top build
+  refused twice for a too-long ASK line (which led to dropping only that line), asked again on its own (dry $0.0010, real
+  $0.0002, kept); P7 dry $0.0010, real $0.0008, 3 kept; P8 dry $0.0008, real $0.0008, 3 kept. **Pilot $0.0087; with the
+  tag list $0.0121 in all.** Index after: 549 builds, 56 tags in use (25 from the model), 8 pilot builds carrying model
+  tags (Thresh support; Garen top, mid, jungle; Annie mid, support, top, bottom), one IN SHORT (Annie). What it showed:
+  (1) the cautious dry price ran about two to eight times the real one; (2) P8, the second look, dropped all 9 of P7's
+  deep cuts (one of P7's own reasons said the tag didn't apply) and 16-23 tags a champion, so P7 earns little and is a
+  candidate to skip in the full run (3b's figure will say both ways); (3) a few doubtful tags survive (Garen: FLASHY,
+  CC IMMUNE): `overrides.json` is the fix, and the full run's spot checks should read a sample before it goes live.
 - **U.GG's matchups, looked at (read only):** besides `overview`, U.GG lists `counters` and `matchups` files per champion
   on the same host. `counters` holds, per rank and lane, the overall wins and games and the ten best and ten worst
   opponents with wins and games (Ahri mid, Emerald+: 165,489 of 322,581; one opponent 3,639 of 6,532). A good source for a
   later STRONG INTO / WEAK INTO line; not built.
 - **Proof:** `Temp/check-leaguebot-tags.cjs` (8 parts), red first in the same call: a planted bug in the drops, the IN
-  SHORT rule, the search's word check and the made-up-tag refusal is each caught. `scripts/drive-leaguebot-builds.cjs`
+  SHORT rule, the search's word check, the made-up-tag refusal and the tidy step's two halves (stray tags, the cut) is
+  each caught. `scripts/drive-leaguebot-builds.cjs`
   step 2b drives TAGS, the list and IN SHORT by keyboard on the mock.
 
 ## Proof per push (house loop each time)
