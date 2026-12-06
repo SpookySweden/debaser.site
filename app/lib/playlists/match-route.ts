@@ -92,7 +92,8 @@ export async function matchSongs(request: Request, deps: MatchDeps = {}): Promis
   const cache = deps.cache ?? (shared.cache ??= makeAnswerCache());
 
   // CHECK SONGS (R1205-22): which of these YouTube videos are still there. Ids only; at most MAX_ALIVE.
-  if (body !== null && 'alive' in body) {
+  // (`in` throws on a bare number or word, so only an object is asked.)
+  if (typeof body === 'object' && body !== null && 'alive' in body) {
     const ids = body.alive;
     if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_ALIVE || !ids.every(isVideoId)) return answer({ error: BAD_ASK }, 400);
     const alive = await inTurns(ids, ALIVE_AT_ONCE, (id) => videoAlive(id, deps.aliveFetch));

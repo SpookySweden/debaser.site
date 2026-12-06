@@ -121,6 +121,14 @@ async function main() {
     same((await routeLib.matchSongs(ask({ alive: Array.from({ length: 51 }, () => HERE) }), deps())).status, 400, '51 ids: refused');
     same((await routeLib.matchSongs(ask({ alive: [HERE, 'https://evil.example/x'] }), deps())).status, 400, 'a malformed id: refused');
     same((await routeLib.matchSongs(ask({ alive: [] }), deps())).status, 400, 'no ids: refused');
+    // A body that is not an object (a bare number, word or true) is a bad ask, not a crash (the review's point 1).
+    for (const odd of [5, 'alive', true]) {
+      let status = 'threw';
+      try {
+        status = (await routeLib.matchSongs(ask(odd), deps())).status;
+      } catch {}
+      same(status, 400, `a body of ${JSON.stringify(odd)}: refused, not a crash`);
+    }
     const fifty = await routeLib.matchSongs(ask({ alive: Array.from({ length: 50 }, () => HERE) }), deps());
     same((await fifty.json()).alive.length, 50, '50 ids: answered');
     let calls = 0;
