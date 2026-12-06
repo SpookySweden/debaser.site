@@ -146,7 +146,7 @@ let warmFile = null;
       supabaseTried += 1;
       return route.abort();
     });
-    await context.route(/^https:\/\//, (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/gif', body: GIF }) : route.continue()));
+    await context.route(/^https:\/\//, (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/gif', body: GIF }) : route.fallback()));
     await context.route(/\/api\/web\/live(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[]}' }));
     await context.addInitScript(watch);
     return context;
