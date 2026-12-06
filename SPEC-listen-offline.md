@@ -224,3 +224,19 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
 - Not proved here: the room's queue path (`takeNext`: SONG ONLY to the bar, offline passing over in the room), because on
   mock a playlist's PLAY reaches your room empty; it is typechecked and reviewed only. With no connection, a page can't
   fetch site code it never loaded (your room's player, for one): push 4's OFFLINE page is for that.
+- Signing out or switching account lets the keep go (coordinator-1206): `keep-play.ts` revokes every address that isn't
+  the shown account's, and whatever still holds one stops: the floating player closes, the bar stops (`onKeepLetGo`), so
+  another account in the same browser never plays this one's keep. A sign-out in another tab leaves this tab's account as
+  it is (AuthProvider's own rule), so it lets nothing go until this tab's account changes. Drive step k: [ SIGN OUT ] in
+  the ACCOUNT window while a kept recording and a kept video play; both stop and their addresses no longer read (red with
+  the keep left following when nobody is signed in, and with the bar ignoring the let-go).
+- A kept video swapped into the floating player is still "a video plays" for the MEDIA window's no-preview rule
+  (media-window's `videoPlaying`, read through the floating player's entry and clock): it is that player's own `<video>`,
+  and pausing it pauses the clock (`check-listen-offline` 61, red with a clock that ignores pause; drive step j pauses and
+  plays it there).
+- R1206-18: on a MEDIA window card KEEP OFFLINE ran down over the picture's middle (where a press plays) and onto its
+  bottom row. It is now in the card's DETAILS (MORE > DETAILS, `WebKeepKey`); MEDIA page rows keep theirs in the row. On
+  the picture DOWNLOAD drops its brackets, like UP NEXT beside it, and no key breaks its words, so both keep to one line
+  down to the narrowest card (about 176 px, the window at 580). `scripts/drive-card-keys.cjs`: the window 760 to 520, no
+  key over a picture's middle or its bottom row (red on push 1's look); at 390 the keys are tap-sized (the phone rule,
+  44 px) and reach about half way, clear of the bottom row, nothing sideways. media-window's drive step 17: 62 passed.
