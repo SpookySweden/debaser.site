@@ -14,6 +14,7 @@ import AnimateMenu from './AnimateMenu';
 import AnimateOnionPanel from './AnimateOnionPanel';
 import AnimatePalettePanel from './AnimatePalettePanel';
 import AnimateSettings from './AnimateSettings';
+import AnimateServerPanel from './AnimateServerPanel';
 import AnimateSoundPanel from './AnimateSoundPanel';
 import AnimateTagPanel from './AnimateTagPanel';
 import { explain, NOTE } from '../../lib/ui/explain';
@@ -224,5 +225,6 @@ export default function AnimatePanels() {
   if (panel === 'tags') return <AnimateTagPanel />;
   if (panel === 'sound') return <AnimateSoundPanel />;
   if (panel === 'pixelmode') return <PixelModePanel />;
+  if (panel === 'server') return <AnimateServerPanel />;
   return null;
 }

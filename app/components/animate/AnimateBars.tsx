@@ -6,6 +6,7 @@ import { getEngine } from '../../lib/animate/engine';
 import { togglePlaying } from '../../lib/animate/playback';
 import { importPicture } from '../../lib/animate/picture';
 import { FILE_EXTENSION } from '../../lib/animate/project-file';
+import { serverWords } from '../../lib/animate/server-keeper';
 import { makeSmart } from '../../lib/animate/smart';
 import { updateSettings, useStudio, type ToolId } from '../../lib/animate/store';
 import { snapBack } from '../../lib/animate/trace';
@@ -37,6 +38,8 @@ export function StatusWords() {
   const colour = useStudio((state) => state.colour);
   const brushes = useStudio((state) => state.brushes);
   const saveState = useStudio((state) => state.saveState);
+  const serverState = useStudio((state) => state.serverState);
+  const serverKeptAt = useStudio((state) => state.serverKeptAt);
   const smartOn = useStudio((state) => state.smartOn);
   const pixelSize = useStudio((state) => state.settings.pixelTools.size);
   const colour2 = useStudio((state) => state.colour2);
@@ -52,6 +55,10 @@ export function StatusWords() {
       {!smartOn && <span className="bg-bubble-pale px-1 text-ink-bar">SMART OFF</span>}
       <span role="status" className={saveState === 'failed' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-save={saveState}>
         {saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : ''}
+      </span>
+      {(saveState === 'saved' || saveState === 'failed') && serverWords(serverState, serverKeptAt) !== '' && <span aria-hidden="true">·</span>}
+      <span className={serverState === 'full' || serverState === 'failed' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-server-status={serverState}>
+        {serverWords(serverState, serverKeptAt)}
       </span>
     </span>
   );

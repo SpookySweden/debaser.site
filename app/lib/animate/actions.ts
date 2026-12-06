@@ -3,6 +3,7 @@
  * new action is on all three by being written here.
  */
 import { togglePagePanel } from '../ui/side-panel-page';
+import { serverKeeper } from './server-keeper';
 import { MAX_BRUSH_SIZE } from './brushes';
 import { getEngine } from './engine';
 import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from './pixel';
@@ -192,7 +193,9 @@ function drawingActions(): Action[] {
     { id: 'ui.bigger', label: 'INTERFACE BIGGER', group: 'VIEW', key: "ctrl+'", run: () => stepUiScale(1) },
     { id: 'ui.smaller', label: 'INTERFACE SMALLER', group: 'VIEW', key: 'ctrl+;', run: () => stepUiScale(-1) },
     { id: 'file.projects', label: 'PROJECTS', group: 'FILE', key: '', run: () => togglePanel('projects') },
-    { id: 'file.save', label: 'SAVE TO A FILE', group: 'FILE', key: 'ctrl+s', run: () => void getEngine().saveToFile() },
+    // Ctrl+S also keeps a server version that never falls out (push 5), when this account keeps work on the server.
+    { id: 'file.save', label: 'SAVE TO A FILE', group: 'FILE', key: 'ctrl+s', run: () => void getEngine().saveToFile().then(() => serverKeeper.keep(true)) },
+    { id: 'file.server', label: 'ON THE SERVER', group: 'FILE', key: '', run: () => togglePanel('server') },
     { id: 'file.open', label: 'OPEN A FILE', group: 'FILE', key: 'ctrl+o', run: () => document.getElementById('animate-open-file')?.click() },
     { id: 'time.menu', label: 'THE TIMELINE MENU', group: 'TIMELINE', key: 'shift+f', run: toggleFramesMenu },
     { id: 'help.keys', label: 'MENU', group: 'HELP', key: '?', run: toggleMenu },

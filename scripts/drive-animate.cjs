@@ -2291,6 +2291,113 @@ function unzipStored(buf) {
 // PIXEL MODE, push 4 (SPEC-pixel-mode.md): EXPORT in whole steps with hard edges, a GIF in the drawing's exact colours, the SPRITE SHEET
 // and its JSON, EXPORT FOR SLOT under the slot's own name and size, and the PIXEL MODE switch on drawing projects (small: at once; big: the
 // copy or KEEP THIS SIZE), undo leaving the switch alone.
+/** The mock server copy in this browser: how many files and versions it holds (push 5). */
+const mockServer = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const open = indexedDB.open('debaser-animate-server-mock', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('kv');
+        open.onsuccess = () => {
+          const keys = open.result.transaction('kv').objectStore('kv').getAllKeys();
+          keys.onsuccess = () => {
+            const all = keys.result.map(String);
+            resolve({ files: all.filter((k) => k.startsWith('f/') && k.includes('/files/')).length, manifests: all.filter((k) => k.includes('/versions/')).length, versions: all.filter((k) => k.startsWith('v/')).length });
+          };
+        };
+      }),
+  );
+
+const serverStatus = (page) => page.evaluate(() => {
+  const el = document.querySelector('[data-animate-server-status]');
+  return { state: el?.getAttribute('data-animate-server-status') ?? null, words: el?.textContent?.trim() ?? '' };
+});
+
+phases.server5 = async (page, shot) => {
+  console.log('Phase server5: kept on the server (push 5, the mock door)');
+  const signedOut = await serverStatus(page);
+  check('signed out, the status line says how to keep work on the server', signedOut.state === 'signedOut' && signedOut.words === 'SIGN IN TO KEEP IT ON THE SERVER', JSON.stringify(signedOut));
+
+  // A mock account, as the other drives sign in (the mock accounts get the mock door: a server copy in this browser).
+  await page.evaluate(() => {
+    const user = { id: 'drive-me', email: 'drive-me@debaser.site', displayName: 'DRIVER', createdAt: new Date(Date.now() - 60000).toISOString(), salt: '', secretHash: '', hidden: true };
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+    // The privacy first look already seen, as the other drives' mock accounts have it, so its window doesn't cover the studio.
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true } } }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  await page.waitForFunction(() => ['waiting', 'kept'].includes(document.querySelector('[data-animate-server-status]')?.getAttribute('data-animate-server-status') ?? ''), null, { timeout: 30000 });
+  check('signed in, server keeping starts', true);
+
+  await page.evaluate(() => window.__animate.newProject('ON THE SERVER', 320, 240, 12));
+  await page.waitForFunction(() => window.__animate.project.name === 'ON THE SERVER', null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  const localId = await state(page, () => window.__animate.project.id);
+  const notYet = await serverStatus(page);
+  check('a new project is not on the server yet', notYet.words === 'NOT ON THE SERVER YET', JSON.stringify(notYet));
+  await penStroke(page, line(40, 40, 260, 180));
+  const t0 = Date.now();
+  await page.waitForFunction(() => document.querySelector('[data-animate-server-status]')?.getAttribute('data-animate-server-status') === 'kept', null, { timeout: 30000 });
+  const firstKept = await serverStatus(page);
+  check('once the pen rests, a server version is made by itself', /^KEPT ON THE SERVER (\d{4}-\d\d-\d\d )?\d\d:\d\d/.test(firstKept.words), `${firstKept.words} after ${Date.now() - t0} ms`);
+  const afterFirst = await mockServer(page);
+  check('the first version sent its parts and one manifest', afterFirst.files >= 3 && afterFirst.manifests === 1 && afterFirst.versions === 1, JSON.stringify(afterFirst));
+  await shot('server-status');
+
+  // Under a minute later, another stroke: no new version by itself.
+  await penStroke(page, line(40, 200, 260, 200));
+  await page.waitForTimeout(4000);
+  check('under a minute after the last, no version by itself', (await mockServer(page)).versions === 1);
+
+  await menuItem(page, 'file.server');
+  const panel = page.getByRole('dialog', { name: 'ON THE SERVER' });
+  await panel.waitFor();
+  check('MENU > ON THE SERVER lists this project\'s version', (await panel.locator('[data-animate-server-version]').count()) === 1);
+  await panel.locator('[data-animate-server-keep]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-animate-server-version]').length === 2, null, { timeout: 20000 });
+  const afterKeep = await mockServer(page);
+  check('KEEP THIS VERSION makes a KEPT version at once', (await panel.locator('[data-animate-server-version="kept"]').count()) === 1, JSON.stringify(afterKeep));
+  check('it sent only the changed parts (the drawing, its plane, the head)', afterKeep.files - afterFirst.files >= 1 && afterKeep.files - afterFirst.files <= 3, `${afterFirst.files} then ${afterKeep.files} files`);
+  await shot('server-panel');
+
+  // An older version opens as a copy; the project stays.
+  await panel.locator('[data-animate-server-version="plain"]').getByRole('button', { name: '[ OPEN A COPY ]' }).click();
+  await page.waitForFunction((id) => window.__animate.project.id !== id && window.__animate.project.name === 'ON THE SERVER', localId, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  const copyOps = await frameOps(page);
+  check('the first version opens as a copy with its one stroke', copyOps === 1, `${copyOps} marks`);
+  const listed = await page.evaluate(async () => (await window.__animate.listProjects()).map((p) => p.id));
+  check('the project itself is kept', listed.includes(localId));
+
+  // As in a browser that hasn't got it: the project gone from this browser, YOUR OTHER PROJECTS > OPEN brings it back as the same project.
+  await page.evaluate((id) => window.__animate.deleteProject(id), localId);
+  await page.waitForTimeout(300);
+  await menuItem(page, 'file.server');
+  await panel.waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-animate-server-projects]') !== null, null, { timeout: 10000 });
+  await panel.locator('[data-animate-server-projects] li').filter({ hasText: 'ON THE SERVER' }).getByRole('button', { name: '[ OPEN ]' }).first().click();
+  await page.waitForFunction((id) => window.__animate.project.id === id, localId, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  check('opened where the browser hasn\'t got it, it carries on as the same project with both strokes', (await frameOps(page)) === 2, `${await frameOps(page)} marks`);
+  await page.waitForFunction(() => document.querySelector('[data-animate-server-status]')?.getAttribute('data-animate-server-status') === 'kept', null, { timeout: 20000 });
+  check('and the status line knows its newest server version', /^KEPT ON THE SERVER/.test((await serverStatus(page)).words));
+
+  // Phone width: one look, nothing scrolls sideways with the panel open.
+  await menuItem(page, 'file.server');
+  await panel.waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  check('at 390 wide the panel causes no sideways scroll', wide <= 390, `scrollWidth ${wide}`);
+  await shot('server-phone');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.keyboard.press('Escape');
+
+  // Signed out again, for the phases after this one.
+  await page.evaluate(() => window.localStorage.removeItem('debaser.auth.mock.v1'));
+};
+
 phases.pixel4 = async (page, shot) => {
   console.log('Phase pixel4: PIXEL MODE export and the switch');
   await freshProject(page);

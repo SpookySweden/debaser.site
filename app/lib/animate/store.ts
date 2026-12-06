@@ -118,7 +118,9 @@ export function saveSettings(settings: Settings): void {
 }
 
 export type SaveState = 'saved' | 'saving' | 'failed' | 'waiting';
-export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode';
+/** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. */
+export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'full' | 'failed';
+export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode' | 'server';
 
 export type StudioState = {
   project: Project;
@@ -141,6 +143,9 @@ export type StudioState = {
   canUndo: boolean;
   canRedo: boolean;
   saveState: SaveState;
+  serverState: ServerState;
+  /** When the newest server version was made (ms), or null. */
+  serverKeptAt: number | null;
   /** True when something has changed since the last project file was saved. */
   fileDirty: boolean;
   /** The one line of feedback under the stage. Faults stay until the next thing happens. */
@@ -181,6 +186,8 @@ export const useStudio = create<StudioState>(() => ({
   canUndo: false,
   canRedo: false,
   saveState: 'saved',
+  serverState: 'off',
+  serverKeptAt: null,
   fileDirty: false,
   notice: null,
   panel: 'none',

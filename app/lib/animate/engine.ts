@@ -1240,10 +1240,11 @@ export class AnimateEngine {
   }
 
   /** A project file opened: it becomes a new project in this browser, so nothing here is overwritten. */
-  async openFile(file: Blob): Promise<void> {
+  /** `asId` (push 5): a server copy opened in a browser that hasn't got it keeps its own id, so its saves go on in the same server project. */
+  async openFile(file: Blob, asId?: string): Promise<void> {
     if (!(await this.readyToLeave())) return;
     this.notify('OPENING...');
-    const project = await readProjectFile(file, newProjectId());
+    const project = await readProjectFile(file, asId ?? newProjectId());
     if (project === null) {
       this.notify('THAT IS NOT AN ANIMATE PROJECT FILE', true);
       return;

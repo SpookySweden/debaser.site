@@ -46,6 +46,7 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'ui.smaller': ["Makes the studio's keys and panels a size smaller.", 'For more room for the sheet.'],
   'settings.panel': ['Opens the settings: pen, smarts, drawings, size, saving and keys.', 'For setting the studio up your way.'],
   'file.projects': ['Opens your projects: start, open or delete one.', 'Projects are kept in this browser.'],
+  'file.server': ["Shows this project's versions on the server, keeps one for good, and opens your other server projects.", 'Signed in, ANIMATE keeps your work on the server as you go; the browser copy stays too.'],
   'file.save': ['Saves this project to a file where you choose.', 'A star by its name means the file is behind your latest work.'],
   'file.open': ['Opens a project file from your computer.', 'For work saved to a file before.'],
   'picture.import': ['Brings a picture from your computer onto the sheet.', 'For tracing over, or using as part of a drawing.'],

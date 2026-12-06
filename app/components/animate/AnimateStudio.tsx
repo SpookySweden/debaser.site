@@ -2,6 +2,9 @@
 
 import { useEffect } from 'react';
 import { attachKeys } from '../../lib/animate/actions';
+import { animateServerFor } from '../../lib/animate/animate-source';
+import { serverKeeper } from '../../lib/animate/server-keeper';
+import { useAuth } from '../AuthProvider';
 import { getEngine } from '../../lib/animate/engine';
 import { loadStoredSettings, useStudio } from '../../lib/animate/store';
 import '../../lib/animate/layers';
@@ -29,6 +32,15 @@ export default function AnimateStudio() {
   const uiScale = useStudio((state) => state.settings.uiScale);
   const showLayers = useStudio((state) => state.settings.showLayers);
   const hintSeen = useStudio((state) => state.settings.hintSeen);
+  const { user, status, usingMockAuth } = useAuth();
+  const userId = user?.id ?? null;
+
+  // Push 5: signed in, the project is kept on the server as well as here (the mock accounts: a server copy in this browser).
+  useEffect(() => {
+    if (status === 'loading') return;
+    serverKeeper.start(userId === null ? null : animateServerFor(userId, usingMockAuth), userId !== null);
+    return () => serverKeeper.stop();
+  }, [userId, status, usingMockAuth]);
 
   useEffect(() => {
     loadStoredSettings();
