@@ -270,8 +270,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (check-cyclical's frame sequence, red under `Temp/cyclical/mutate-scanlines.cjs`).
   SPEC-starfield-3 (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"; pictures to the
   coordinator until it calls it very good) folds in SPEC-2's push 5. Its push 1 (2026-12-06): a `[ SANDBOX ]` key in the
-  settings window puts the windows away under a strip of TIME (pause, x1 to x1M, the seven phases to drag, `[ NOW ]` gliding
-  back, WATCH THE CYCLE) and TOOLS (LOOK, FRICTION, HOLE); ESC LOOK then out; the wheel zooms the cosmos where the pointer
+  settings window puts the windows and the dock away under a strip of TIME (pause, x1 to x1M, the seven phases to drag, `[ NOW ]` gliding
+  back, WATCH THE CYCLE; long phase names wrap whole) and TOOLS (LOOK, FRICTION, HOLE); ESC LOOK then out; the wheel zooms the cosmos where the pointer
   is, to 16, with smudges from 3x; POINTER FRICTION / BLACK HOLE / IGNORE on the calm sky, pokes fading back in three
   minutes; the hover label after half a second still (`Engine.probe`, a worker question); AUTO steps DETAIL down, never
   back; a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).

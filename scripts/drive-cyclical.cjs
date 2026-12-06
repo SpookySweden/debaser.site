@@ -24,8 +24,8 @@
  *   8. (push 4b) the corner label: two lines (three from SPEC-starfield-3 push 1, the time scale), on top of the board window, clicks through to it, clear of the music bar, the
  *      dock row and FULLSCREEN, under the dock row (layer 99, mounted after it), gone with READOUT OFF; and at 390 wide not
  *      shown. `--plant under`, `--plant clickable` or `--plant over` shows step 8 red.
- *   9. (SPEC-starfield-3 push 1) SANDBOX from the settings window: the windows away, the strip, the corner label and the dock
- *      row kept, the strip's keys, WATCH THE CYCLE stopped by a touch, the hover label after a rest and gone on a move, ESC
+ *   9. (SPEC-starfield-3 push 1) SANDBOX from the settings window: the windows and the dock row away, the strip with every
+ *      phase's words whole (no cell clipped), the corner label kept, the strip's keys, WATCH THE CYCLE stopped by a touch, the hover label after a rest and gone on a move, ESC
  *      (LOOK first, then out), the dock's OS button; and AUTO's ladder stepping DETAIL down six times slower. Run right after
  *      step 1; `--sandbox-only` stops there, `--plant esc` shows it red.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
@@ -240,7 +240,7 @@ async function browserDrive(base) {
     }
     {
       // 9. SANDBOX (SPEC-starfield-3 push 1): the settings window's [ SANDBOX ] key puts the windows away and the strip along
-      // the bottom (the corner label and the dock's row stay); the strip's keys; WATCH THE CYCLE stopped by a touch; the hover
+      // the bottom (the corner label stays, the dock's row goes; every phase's words whole); the strip's keys; WATCH THE CYCLE stopped by a touch; the hover
       // label after half a second still, gone on a move; ESC puts the tool back to LOOK first, then leaves, the windows back;
       // the dock's OS button (the windows back) leaves too. `--plant esc` makes ESC leave at once, to show this step red.
       const { context, page, errors } = await open(browser);
@@ -270,8 +270,10 @@ async function browserDrive(base) {
             strip: shown('[data-sandbox-strip]'),
             frame: shown('[data-site-window="frame"]'),
             label: shown('[data-cyclical-readout]'),
-            // The dock's row may be tucked at 768 tall (its own state): kept means not hidden by SANDBOX.
-            dock: document.querySelector('[data-dock-key="os"]') !== null && getComputedStyle(document.querySelector('[data-dock-key="os"]')).visibility === 'visible',
+            // The dock's row, tucked or not: shown means any of its keys still visible (SANDBOX puts it away with the windows).
+            dock: [...document.querySelectorAll('[data-dock], [data-dock] *')].some((el) => getComputedStyle(el).visibility === 'visible'),
+            // The seven phases' words, whole: no cell's text wider or taller than its cell (Luke's words, never cut).
+            clipped: [...document.querySelectorAll('[data-sandbox-phase]')].filter((cell) => cell.scrollWidth > cell.clientWidth || cell.scrollHeight > cell.clientHeight).map((cell) => cell.textContent),
             dockWhy: (() => {
               const row = document.querySelector('[data-dock]');
               const key = document.querySelector('[data-dock-key="os"]');
@@ -297,7 +299,8 @@ async function browserDrive(base) {
       await enter();
       let now = await seen();
       assert.ok(now.on && now.strip && !now.frame && !now.settings, `[ SANDBOX ]: the windows put away, the strip shown (${JSON.stringify(now)})`);
-      assert.ok(now.label && now.dock, `the corner label and the dock's row stay (${JSON.stringify(now)})`);
+      assert.deepEqual(now.clipped, [], `every phase's words read whole in its cell (${JSON.stringify(now.clipped)})`);
+      assert.ok(now.label && !now.dock, `the corner label stays, the dock's row goes with the windows (${JSON.stringify(now)})`);
       assert.equal(now.speed, 'x1', 'from the moment shown, on your own clock at x1');
       await page.locator('[data-sandbox-key="pause"]').click();
       await sleep(300);
@@ -366,14 +369,14 @@ async function browserDrive(base) {
       now = await seen();
       assert.ok(!now.on && !now.strip && now.frame, `the second ESC leaves: the strip gone, the windows back (${JSON.stringify(now)})`);
       await enter();
-      // The dock's OS button (the row may be tucked at 768 tall: pressed as the page would press it).
+      // The dock's OS button (put away in SANDBOX, but whatever brings the windows back still leaves: pressed by the page).
       await page.evaluate(() => document.querySelector('[data-dock-key="os"]').click());
       await sleep(600);
       now = await seen();
       assert.ok(!now.on && !now.strip && now.frame, `the dock's OS button brings the windows back and leaves SANDBOX (${JSON.stringify(now)})`);
       assert.deepEqual(errors, [], 'no page errors (SANDBOX)');
       await context.close();
-      pass(`SANDBOX: the windows away, the strip, the label and the dock row kept; [ || ], x1K, WATCH THE CYCLE stopped by a touch; the hover label (${rested.trim()}) after a rest, gone on a move; ESC: LOOK, then out; the dock's OS button out`);
+      pass(`SANDBOX: the windows and the dock away, the strip with every phase whole, the label kept; [ || ], x1K, WATCH THE CYCLE stopped by a touch; the hover label (${rested.trim()}) after a rest, gone on a move; ESC: LOOK, then out; the dock's OS button out`);
       // AUTO's ladder on a slow machine: DETAIL steps down from HIGH.
       // A 4K screen at the finest grid with four panes (about 18 times home's squares), and Chrome six times slower: frames well
       // over AUTO's bound. Chrome's slowing may not reach the sky's own thread, so the size alone must do it (at 2560 x 1440

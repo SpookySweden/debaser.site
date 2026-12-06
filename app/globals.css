@@ -202,18 +202,19 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 }
 
 /* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE
-   WINDOW's mark on as well; the background, its readout, its label and strip, the dock (its OS button leaves SANDBOX) and the
-   cursor stay. Hidden, not removed: the floating video keeps playing where it is. */
-html[data-sandbox] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not([data-dock]):not(.z-cursor):not(script):not(style) {
+   WINDOW's mark on as well; the background, its readout, its label and strip and the cursor stay. The dock goes too (the
+   coordinator, R1206-08: its row peeked out under the strip; ESC and [ LEAVE ] leave). Hidden, not removed: the floating video
+   keeps playing where it is. */
+html[data-sandbox] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style) {
   visibility: hidden;
 }
 
-html[data-sandbox] [data-sandbox-keep],
-html[data-sandbox] [data-dock] {
+html[data-sandbox] [data-sandbox-keep] {
   visibility: visible;
 }
 
-html[data-sandbox] [data-dock-window] {
+html[data-sandbox] [data-dock],
+html[data-sandbox] [data-dock] * {
   visibility: hidden;
 }
 
@@ -223,11 +224,11 @@ html[data-sandbox] .cyclical-readout-label {
   bottom: auto;
 }
 
-/* The strip along the bottom, over the dock's row: TIME and TOOLS on one line (wrapping when narrow), the seven phases under. */
+/* The strip along the bottom, where the dock's row was: TIME and TOOLS on one line (wrapping when narrow), the seven phases under. */
 .sandbox-strip {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 3);
+  bottom: calc(var(--spacing) * 3);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -251,23 +252,27 @@ html[data-sandbox] .cyclical-readout-label {
 }
 
 /* The cycle strip: drag along it to scrub. Its cells are the phases' words; the one you are in is filled, with a line under it
-   as far into the phase as you are. */
+   as far into the phase as you are. The cells keep equal widths (the scrub reads the strip as one even line) and a long phase
+   name wraps to a second line, whole: they are Luke's words, never cut (the coordinator, R1206-08). */
 .sandbox-cycle {
   display: flex;
+  align-items: stretch;
   cursor: ew-resize;
   touch-action: none;
 }
 
 .sandbox-phase {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   padding: var(--spacing);
   border-left: var(--border-width-line) dotted var(--color-ink-bar);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .sandbox-phase:first-child {

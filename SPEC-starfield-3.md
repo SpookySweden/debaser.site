@@ -443,12 +443,13 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
 ## As built
 ### Push 1: SANDBOX and TIME on the cosmos, the hover label, POINTER (2026-12-06, CYCLICAL; SPEC-2's push 5 folded in)
 - **What Luke sees.** CYCLICAL OMEGA's settings window has a `[ SANDBOX ]` key on LOOK. It puts every window away (HIDE
-  WINDOW's mark, plus `html[data-sandbox]` for the rest); the dock's row, the corner label (moved to the top-left) and a strip
-  along the bottom stay. The strip: TIME `[ || ]`, x1 to x1M, `[ NOW ]` (a 2 s eased glide back to the shared moment),
+  WINDOW's mark, plus `html[data-sandbox]` for the rest), the dock's row with them (the coordinator's read of the first
+  pictures: its row peeked out under the strip); the corner label (moved to the top-left) and a strip along the bottom stay. The strip: TIME `[ || ]`, x1 to x1M, `[ NOW ]` (a 2 s eased glide back to the shared moment),
   `[ WATCH THE CYCLE ]` (the whole cycle in about a minute from the OPEN MOMENT, on through the turn, then x1; any press,
   wheel or key stops it where it is), TOOLS (LOOK, FRICTION, HOLE), `[ LEAVE ]`, and the seven phases in his words to drag
-  along (the phase you are in filled, a mark for how far through). ESC puts the tool back to LOOK first, then leaves; the
-  dock's OS button leaves too. Leaving glides back to the shared moment. Not offered under 640 wide or with motion off.
+  along (the phase you are in filled, a mark for how far through; a long name wraps to a second line, whole, never cut, and
+  the drive fails on any cell whose words overflow it). ESC puts the tool back to LOOK first, then leaves; whatever brings
+  the windows back (the dock's OS button, put away here) leaves too. Leaving glides back to the shared moment. Not offered under 640 wide or with motion off.
 - **The camera** (the one universe on the screen; PARALLEL's panes keep the home view): the wheel over the bare desk zooms
   where the pointer is, 1.25 a notch, up to 16; `+`/`-` at the middle, the arrows pan a tenth (wrapping), ESC home. From 3x
   each matter dot is a small dithered smudge (the KNOT rung). Home is the picture it always was (the six pinned pictures
