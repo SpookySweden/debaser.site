@@ -20,7 +20,13 @@
  *  12. a late source lands while the pointer rests on a card: nothing shown moves (the SPEC's stage 1);
  *  13. stage 2: a press plays the video in your room and the window becomes its WATCHING page (title, PLAYING IN YOUR ROOM,
  *      DETAILS in place, COMMENTS at the source, UP NEXT from your room's queue, RELATED cards that never move, no preview);
- *      BACK and Esc return to the grid with its search, scroll and focus kept.
+ *      BACK and Esc return to the grid with its search, scroll and focus kept;
+ *  14. stage 3: one FILTERS key beside SEARCH folds open WHERE FROM, WHAT KIND (with [ ● LIVE ]), SORT and LANGUAGE, moving
+ *      nothing above it, every row whole; VIDEO writes type:video and every card is a video; NEWEST FIRST orders by date; the key counts what is on;
+ *      in:you offers YOUTUBE and Enter takes it; a misspelling offers DID YOU MEAN; the site's own file comes first; a pasted
+ *      address shows that one card, which opens WATCHING; 390 wide with FILTERS open scrolls nothing sideways.
+ *  15. the MEDIA page after stage 3 lifted its suggestion list and DID YOU MEAN out into shared pieces: in:you offers
+ *      YOUTUBE, the box names the lit row, Esc shuts the list and keeps the words, Enter takes it and searches; DID YOU MEAN puts its words in the box.
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -33,6 +39,10 @@ const { chromium } = require('playwright-core');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+// For heavy-step's lane: www.youtube.com here is data (a link typed into the box, a PLAYER_HOSTS pattern answered by the
+// drive's own blank page), never a page the drive opens, so the drive may run away from SERVER.
+const LANE_HOSTS_ARE_DATA = ['www.youtube.com'];
+void LANE_HOSTS_ARE_DATA;
 
 const args = process.argv.slice(2);
 // The mock server's port, said as a number so heavy-step's lane can send this drive to the gaming PC.
@@ -729,7 +739,7 @@ const step = async (n, name, run) => {
     await sleep(3000);
     const placedLater = await places();
     const moved = Object.keys(placedFirst).filter((key) => placedLater[key] !== placedFirst[key]);
-    check(moved.length === 0, 'RELATED and MORE FROM cards keep their places as more arrive', `${moved.length} of ${Object.keys(placedFirst).length} moved; ${Object.keys(placedLater).length} now`);
+    check(moved.length === 0, 'RELATED and MORE FROM cards keep their places as more arrive', `${moved.length} of ${Object.keys(placedFirst).length} moved; ${Object.keys(placedLater).length} now${moved.length > 0 ? `; first ${moved[0]} ${placedFirst[moved[0]]} -> ${placedLater[moved[0]]} (top*10000+left)` : ''}`);
     if (related.length > 0) {
       const box = await cardNow(p, related[0]);
       await p.mouse.move(box.x, box.y);
@@ -778,6 +788,231 @@ const step = async (n, name, run) => {
     await sleep(400);
     check((await p.$(`${WIN} [data-media-watching]`)) === null && (await windowNow(p)) !== null, 'Esc: back to the grid, the window open');
     await watch.close();
+  });
+
+  await step(14, 'stage 3: FILTERS, suggestions, DID YOU MEAN, the site\'s own files first, a pasted address', async () => {
+    const ctx = await newContext(browser);
+    // One of the site's own files, in the mock catalogue (drive-device-wake's way), for a search to find first.
+    await ctx.addInitScript(() => {
+      const items = JSON.parse(localStorage.getItem('debaser.media.items.v1') ?? '[]').filter((held) => held.id !== 'mw-site-1');
+      items.push({ id: 'mw-site-1', kind: 'video', bucket: '', path: '', src: 'https://drive-media.example.org/marmalade.webm', sha256: 'mw-site-1', bytes: 1, mime: 'video/webm', length: '3:00', title: 'MARMALADE FILM', credit: 'THE DRIVE', tags: [], source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: new Date().toISOString() });
+      localStorage.setItem('debaser.media.items.v1', JSON.stringify(items));
+    });
+    // DID YOU MEAN, answered here: "marmalaid" is a misspelling of "marmalade"; every other search has no suggestion.
+    await ctx.route('**/api/web/related**', (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ suggestion: /marmalaid/i.test(q) ? 'marmalade' : null, topics: [] }) });
+    });
+    const p = await newPage(ctx);
+    const shown = await openFromDock(p);
+    if (shown === null || shown.cards === 0) return ctx.close();
+    const box = `${WIN} [data-media-window-search] input`;
+    const boxValue = () => p.$eval(box, (node) => node.value);
+    const filtersKey = `${WIN} [data-media-window-filters-key]`;
+
+    // FILTERS beside SEARCH, shut; one press folds the rows open under the box, and nothing above them moves.
+    const keyThere = (await p.$(filtersKey)) !== null;
+    check(keyThere, 'a FILTERS key beside SEARCH');
+    if (!keyThere) return ctx.close();
+    const before = await p.evaluate((WIN) => ({ box: document.querySelector(`${WIN} [data-media-window-search]`).getBoundingClientRect().top, expanded: document.querySelector(`${WIN} [data-media-window-filters-key]`).getAttribute('aria-expanded') }), WIN);
+    check(before.expanded === 'false', 'FILTERS starts shut', String(before.expanded));
+    await p.click(filtersKey);
+    await sleep(300);
+    const open = await p.evaluate((WIN) => {
+      const fold = document.querySelector(`${WIN} [data-media-window-filters]`);
+      return {
+        box: document.querySelector(`${WIN} [data-media-window-search]`).getBoundingClientRect().top,
+        expanded: document.querySelector(`${WIN} [data-media-window-filters-key]`).getAttribute('aria-expanded'),
+        rows: fold === null || fold.hidden ? [] : [...fold.querySelectorAll('[data-filter-row]')].map((row) => row.getAttribute('data-filter-row')),
+        live: fold?.querySelector('[data-filter-row="WHAT KIND"] [data-media-window-live]') ? 'in WHAT KIND' : 'missing',
+      };
+    }, WIN);
+    check(open.expanded === 'true' && ['WHERE FROM', 'WHAT KIND', 'SORT', 'LANGUAGE'].every((row) => open.rows.includes(row)) && open.live === 'in WHAT KIND', 'one press: WHERE FROM, WHAT KIND with [ ● LIVE ], SORT and LANGUAGE', `${open.rows.join(', ')}; LIVE ${open.live}`);
+    check(Math.abs(open.box - before.box) <= 1, 'opening it moves nothing above it (the search box)', `${before.box} -> ${open.box}`);
+    // Every row shows whole, none sliced at the fold's foot (coordinator-1206, 2026-12-06), and the cards keep a strip.
+    const whole = await p.evaluate((WIN) => {
+      const fold = document.querySelector(`${WIN} [data-media-window-filters]`);
+      const scroll = document.querySelector(`${WIN} [data-media-window-scroll]`);
+      if (fold === null || scroll === null) return null;
+      const foot = fold.getBoundingClientRect().bottom;
+      const cut = [...fold.querySelectorAll('[data-filter-row]')].filter((row) => row.getBoundingClientRect().bottom > foot + 1).map((row) => row.getAttribute('data-filter-row'));
+      return { cut, cards: Math.round(scroll.getBoundingClientRect().height) };
+    }, WIN);
+    check(whole !== null && whole.cut.length === 0 && whole.cards >= 120, 'every row shows whole, and the cards keep a strip below', JSON.stringify(whole));
+    // The keyboard reaches the fold's keys: Tab from FILTERS lands in it.
+    await p.focus(filtersKey);
+    await p.keyboard.press('Tab');
+    const tabbed = await p.evaluate((WIN) => document.activeElement?.closest(`${WIN} [data-media-window-filters]`) !== null, WIN);
+    check(tabbed, 'Tab from FILTERS reaches its keys');
+
+    // WHAT KIND: VIDEO writes type:video and searches; every card is a video; the key counts one filter on.
+    await pointerAway(p);
+    await p.fill(box, 'fake title over a real');
+    await p.press(box, 'Enter');
+    await sleep(1500);
+    await p.click(`${WIN} [data-media-window-type="video"]`);
+    let kinds = [];
+    for (let i = 0; i < 60; i += 1) {
+      await sleep(250);
+      kinds = await p.$$eval(`${WIN} [data-media-card]`, (cards) => cards.map((card) => card.getAttribute('data-media-card-kind')));
+      if (kinds.length > 0 && kinds.every((kind) => kind === 'video')) break;
+    }
+    check(/type:video/.test(await boxValue()), 'VIDEO writes type:video into the box', await boxValue());
+    check(kinds.length > 0 && kinds.every((kind) => kind === 'video'), 'and every card is a video', kinds.slice(0, 12).join(' '));
+    const keyWord = (await p.$eval(filtersKey, (node) => node.textContent ?? '').catch(() => '')).replace(/\s+/g, ' ');
+    check(/FILTERS · 1/.test(keyWord), 'the key says one filter is on', keyWord);
+
+    // SORT: NEWEST FIRST writes sort:newest and orders the cards by date, newest first.
+    await p.click(`${WIN} [data-media-window-sort="NEWEST FIRST"]`);
+    let dates = [];
+    for (let i = 0; i < 60; i += 1) {
+      await sleep(250);
+      dates = await p.$$eval(`${WIN} [data-media-card]`, (cards) => cards.map((card) => Date.parse(card.getAttribute('data-media-card-date') ?? '')).filter((at) => Number.isFinite(at)));
+      if (dates.length > 2 && dates.every((at, index) => index === 0 || dates[index - 1] >= at)) break;
+    }
+    check(/sort:newest/.test(await boxValue()), 'NEWEST FIRST writes sort:newest', await boxValue());
+    check(dates.length > 2 && dates.every((at, index) => index === 0 || dates[index - 1] >= at), 'and the cards run newest first', dates.slice(0, 6).map((at) => new Date(at).toISOString().slice(0, 10)).join(' '));
+    const twoOn = (await p.$eval(filtersKey, (node) => node.textContent ?? '').catch(() => '')).replace(/\s+/g, ' ');
+    check(/FILTERS · 2/.test(twoOn), 'two on: FILTERS · 2', twoOn);
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-5-filters.png') });
+
+    // Suggestions as you type a filter's value: in:you offers YOUTUBE; Enter takes it and searches.
+    await p.fill(box, '');
+    await p.type(box, 'cats in:you');
+    await sleep(300);
+    const offered = await p.$$eval(`${WIN} [role="listbox"] [role="option"]`, (options) => options.map((option) => (option.textContent ?? '').toUpperCase()));
+    check(offered.some((option) => option.includes('YOUTUBE')), 'in:you offers YOUTUBE', offered.join(' | '));
+    // Esc shuts the list and keeps the words (coordinator-1206, 2026-12-06: the browser no longer empties the box).
+    await p.press(box, 'Escape');
+    await sleep(200);
+    const afterEsc = { open: (await p.$$(`${WIN} [role="listbox"] [role="option"]`)).length, words: await boxValue() };
+    check(afterEsc.open === 0 && afterEsc.words === 'cats in:you', 'Esc shuts the list and keeps the words', JSON.stringify(afterEsc));
+    await p.fill(box, '');
+    await p.type(box, 'cats in:you');
+    await sleep(300);
+    await p.press(box, 'Enter');
+    await sleep(800);
+    check(/in:youtube/.test(await boxValue()), 'Enter takes it: in:youtube in the box', await boxValue());
+    let heading = '';
+    for (let i = 0; i < 40 && !/CATS/.test(heading); i += 1) {
+      await sleep(250);
+      heading = await p.$eval(`${WIN} [data-media-window-heading]`, (node) => node.textContent ?? '').catch(() => '');
+    }
+    check(/CATS/.test(heading), 'and the search runs', heading);
+
+    // DID YOU MEAN: a misspelling offers the better words; a press searches for them.
+    await p.fill(box, 'marmalaid');
+    await p.press(box, 'Enter');
+    let meant = null;
+    for (let i = 0; i < 40 && meant === null; i += 1) {
+      await sleep(250);
+      meant = await p.$(`${WIN} [data-did-you-mean]`);
+    }
+    check(meant !== null, 'a misspelling: DID YOU MEAN under the heading');
+    if (meant !== null) {
+      await p.click(`${WIN} [data-did-you-mean] button`);
+      await sleep(800);
+      check((await boxValue()).trim().toLowerCase() === 'marmalade', 'its press puts the words in the box and searches', await boxValue());
+    } else await p.fill(box, 'marmalade').then(() => p.press(box, 'Enter'));
+
+    // The site's own files first: MARMALADE FILM, above the cards.
+    let files = null;
+    for (let i = 0; i < 40 && files === null; i += 1) {
+      await sleep(250);
+      files = await p.evaluate((WIN) => {
+        const section = document.querySelector(`${WIN} [data-site-files]`);
+        const grid = document.querySelector(`${WIN} [data-media-grid]`);
+        if (section === null) return null;
+        return { text: section.textContent ?? '', above: grid === null || section.getBoundingClientRect().top < grid.getBoundingClientRect().top };
+      }, WIN);
+    }
+    check(files !== null && /MARMALADE FILM/i.test(files.text) && /DEBASER\.SITE/i.test(files.text) && files.above, 'a search finds the site\'s own file first, marked DEBASER.SITE', JSON.stringify(files)?.slice(0, 200));
+
+    // A pasted YouTube address: that one item, and its press opens WATCHING like any card.
+    await p.fill(box, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await p.press(box, 'Enter');
+    let link = null;
+    for (let i = 0; i < 60; i += 1) {
+      await sleep(250);
+      link = await p.evaluate((WIN) => ({ heading: document.querySelector(`${WIN} [data-media-window-heading]`)?.textContent ?? '', cards: document.querySelectorAll(`${WIN} [data-media-card]`).length }), WIN);
+      if (/FROM THE LINK/.test(link.heading) && link.cards === 1) break;
+    }
+    check(link !== null && /FROM THE LINK/.test(link.heading) && link.cards === 1, 'a pasted address shows that one card', JSON.stringify(link));
+    if (link?.cards === 1) {
+      await p.click(`${WIN} [data-media-card] [data-media-card-press]`);
+      let watching = false;
+      for (let i = 0; i < 20 && !watching; i += 1) {
+        await sleep(250);
+        watching = (await p.$(`${WIN} [data-media-watching]`)) !== null;
+      }
+      check(watching, 'its press opens WATCHING');
+    }
+
+    // 390 wide with FILTERS open: nothing scrolls sideways.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await sleep(800);
+    const wide = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }));
+    check(wide.scroll <= wide.view, '390 wide, FILTERS open: no sideways scroll', `${wide.scroll} in ${wide.view}`);
+    await ctx.close();
+  });
+
+  await step(15, 'the MEDIA page: its suggestion list and DID YOU MEAN, now the shared pieces', async () => {
+    const ctx = await newContext(browser);
+    await ctx.route('**/api/web/related**', (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ suggestion: /marmalaid/i.test(q) ? 'marmalade' : null, topics: [] }) });
+    });
+    const p = await newPage(ctx);
+    await p.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
+    const box = '#web-search';
+    await p.waitForSelector(box, { timeout: 60000 });
+    const list = () => p.$$eval('#web-search-suggestions [role="option"]', (options) => options.map((option) => ({ text: (option.textContent ?? '').toUpperCase(), on: option.getAttribute('aria-selected') })));
+    // The box is in the server's markup before the page has hydrated, and keys typed then do nothing: wait as
+    // drive-media-search does, and type again (up to three more times) until the list answers.
+    await sleep(3000);
+    let offered = [];
+    for (let tries = 0; tries < 4 && offered.length === 0; tries += 1) {
+      if (tries > 0) await sleep(2000);
+      await p.fill(box, '');
+      await p.click(box);
+      await p.type(box, 'cats in:you');
+      await sleep(300);
+      offered = await list();
+    }
+    check(offered.some((option) => option.text.includes('YOUTUBE')) && offered[0]?.on === 'true', 'in:you offers YOUTUBE, the first lit', JSON.stringify(offered));
+    const combo = await p.$eval(box, (node) => ({ role: node.getAttribute('role'), expanded: node.getAttribute('aria-expanded'), active: node.getAttribute('aria-activedescendant') }));
+    check(combo.role === 'combobox' && combo.expanded === 'true' && combo.active === 'web-search-suggestions-0', 'the box names the list and its lit row', JSON.stringify(combo));
+    await p.press(box, 'Escape');
+    await sleep(200);
+    // Esc shuts the list and keeps the words (coordinator-1206, 2026-12-06): the browser no longer empties the box then.
+    const pageEsc = { open: (await list()).length, words: await p.$eval(box, (node) => node.value) };
+    check(pageEsc.open === 0 && pageEsc.words === 'cats in:you', 'Esc shuts the list and keeps the words', JSON.stringify(pageEsc));
+    await p.fill(box, '');
+    await p.type(box, 'cats in:you');
+    await sleep(300);
+    await p.press(box, 'Enter');
+    await sleep(800);
+    check(/in:youtube/.test(await p.$eval(box, (node) => node.value)), 'Enter takes it: in:youtube in the box', await p.$eval(box, (node) => node.value));
+    let address = '';
+    for (let i = 0; i < 40 && !/q=/.test(address); i += 1) {
+      await sleep(250);
+      address = p.url();
+    }
+    check(/cats/.test(decodeURIComponent(address)) && /in:youtube|youtube/.test(decodeURIComponent(address)), 'and the search runs (the page writes it into its address)', address);
+    await p.fill(box, 'marmalaid');
+    await p.press(box, 'Enter');
+    let meant = null;
+    for (let i = 0; i < 40 && meant === null; i += 1) {
+      await sleep(250);
+      meant = await p.$('[data-did-you-mean] button');
+    }
+    check(meant !== null, 'a misspelling: DID YOU MEAN');
+    if (meant !== null) {
+      await meant.click();
+      await sleep(800);
+      check((await p.$eval(box, (node) => node.value)).trim().toLowerCase() === 'marmalade', 'its press puts the words in the box', await p.$eval(box, (node) => node.value));
+    }
+    await ctx.close();
   });
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));

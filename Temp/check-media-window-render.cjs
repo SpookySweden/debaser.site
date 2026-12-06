@@ -155,5 +155,26 @@ test('the lines: reading, nothing found, a failed read with TRY AGAIN', () => {
   assert.match(html, /data-media-window-more="retry"[^>]*>TRY AGAIN</);
 });
 
+// Stage 3: FILTERS beside SEARCH, shut until pressed; the fold drawn (hidden) under the row with the page's five rows.
+test('FILTERS: one key, shut, naming its fold; the fold\'s five rows drawn hidden', () => {
+  const html = draw(740);
+  assert.match(html, /<button[^>]*aria-expanded="false"[^>]*aria-controls="media-window-filters"[^>]*data-media-window-filters-key[^>]*>FILTERS</, 'the key, shut');
+  assert.match(html, /<div id="media-window-filters" hidden=""[^>]*data-media-window-filters/, 'the fold, hidden');
+  for (const row of ['WHERE FROM', 'WHAT KIND', 'SORT', 'LANGUAGE']) assert.match(html, new RegExp(`data-filter-row="${row}"`), row);
+  assert.match(html, /data-filter-row="WHAT KIND"(?:(?!data-filter-row=).)*data-media-window-live/s, 'LIVE is a key in the WHAT KIND row');
+  assert.match(html, /role="combobox"[^>]*aria-expanded="false"[^>]*aria-controls="media-window-suggestions"/, 'the box is a combobox, its list shut');
+});
+
+test('FILTERS counts what the box has on; the heading says the search in plain words', () => {
+  feed.draft = 'cats type:video sort:newest';
+  feed.browsing = false;
+  feed.shown = { kind: 'search', query: 'cats', filters: { source: 'all', type: 'video', sort: 'newest' } };
+  const html = draw(740);
+  assert.match(html, /data-media-window-filters-key[^>]*>FILTERS · 2</, 'two on');
+  assert.match(html, /data-media-window-type="video"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-media-window-type="video"/, 'VIDEO lit');
+  assert.match(html, /data-media-window-heading[^>]*>RESULTS FOR &quot;CATS&quot;</, 'the heading names the words, quoted as on the page');
+  assert.doesNotMatch(html, /data-did-you-mean/, 'no DID YOU MEAN before the platforms answer');
+});
+
 console.log(failures === 0 ? 'check-media-window-render: all passed' : `check-media-window-render: ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

@@ -134,4 +134,23 @@ assert.match(watching, /useBesideRoom\(\)/, 'WATCHING sets the two side by side'
 assert.match(beside, /OPEN_MOST_MS/, 'a room slow to open is still waited for (its 3 s for fitting count from when it opened)');
 assert.match(win, /focusCard\(left\.card, true\)/, 'only BACK keeps the scroll it put back; Esc from the box brings the card into view');
 
+// 9. Stage 3, FILTERS (SPEC-media-window.md stage 3): one key that says how many filters are on, the fold beneath it.
+const none = { source: 'all', type: 'all' };
+assert.equal(W.filtersOn(none), 0, 'nothing picked: none on');
+assert.equal(W.filtersKeyWord(0), 'FILTERS', 'none on: the key says FILTERS alone');
+assert.equal(W.filtersOn({ source: 'all', type: 'video' }), 1, 'a kind picked: one on');
+assert.equal(W.filtersOn({ source: 'youtube', type: 'video', sort: 'newest' }), 3, 'where from, kind and order: three on');
+assert.equal(W.filtersOn({ ...none, lang: 'fr', live: true, vibe: true, authors: ['someone'] }), 4, 'language, live, mood and a creator each count once');
+assert.equal(W.filtersOn({ ...none, authors: ['a', 'b'] }), 1, 'two creators are one filter');
+assert.equal(W.filtersOn({ ...none, live: false, authors: [] }), 0, 'live off and no creators: none on');
+assert.equal(W.filtersKeyWord(2), 'FILTERS · 2', 'two on: the key says so');
+const filtersFold = read('app/components/MediaWindowFilters.tsx');
+for (const row of ['WHERE FROM', 'WHAT KIND', 'SORT', 'LANGUAGE']) assert.ok(filtersFold.includes(`label="${row}"`), `the fold has ${row}`);
+assert.ok(filtersFold.includes('data-media-window-live'), 'the fold has the LIVE key');
+assert.match(win, /data-media-window-filters-key/, 'the window draws the FILTERS key');
+assert.match(win, /aria-controls=\{MEDIA_WINDOW_FILTERS_ID\}/, 'the key names the fold it opens');
+assert.match(win, /<DidYouMean/, 'the window offers DID YOU MEAN');
+assert.match(win, /<WebSiteFiles/, 'the window lists the site\'s own files it finds');
+assert.match(win, /useFilterSuggestions\(/, 'the search box offers filter values as they are typed');
+
 console.log('media window: all checks passed');

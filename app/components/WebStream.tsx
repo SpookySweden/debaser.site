@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FIELD_TIGHT, PLATE, PLATE_LINK, PLATE_MAIN } from '../lib/ui/controls';
 import { TwitchSignInNote } from './TwitchSignInNote';
 import { pictureLink } from '../lib/watch/pictures';
@@ -42,7 +42,6 @@ import { recordOpened, SAVE_OPENED } from '../lib/web/save-opened';
 import { authorWords } from '../lib/web/search';
 import { splitYear } from '../lib/web/search-intent';
 import {
-  activeFilter,
   authorsOf,
   formatWebSearch,
   hasFilters,
@@ -55,7 +54,6 @@ import {
   sortOf,
   SOURCE_OPTIONS,
   sourceGroups,
-  suggestFilterValues,
   TYPE_OPTIONS,
   withAuthor,
   withFilter,
@@ -107,6 +105,9 @@ import WebPickedList from './WebPickedList';
 import AudioSubsFlags from './AudioSubsFlags';
 import WebMediaRow, { isKinoRow, isMediaRow, KinoRow } from './WebMediaRow';
 import WebCatalogueFinds, { CatalogueLine, useCatalogueFinds } from './WebCatalogueFinds';
+import DidYouMean from './DidYouMean';
+import FilterSuggestions from './FilterSuggestions';
+import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import KeptPagesLane from './KeptPagesLane';
 import { useBrowsed } from './use-browsed';
 import type { BrowsedCard } from '../lib/seeing/browsed';
@@ -364,10 +365,6 @@ export default function WebStream() {
     const list = params.get('list');
     return list === 'recommended' || list === 'discover' ? list : null;
   });
-  /** The suggestion list under the box while a filter's value is typed (`in:you|`), and its highlighted row. */
-  const [caret, setCaret] = useState(0);
-  const [suggesting, setSuggesting] = useState(false);
-  const [highlight, setHighlight] = useState(0);
   /** "Did you mean" and related topics for the search shown (related.ts), once they arrive. */
   const [related, setRelated] = useState<Related | null>(() => back?.related ?? null);
   /** Every source has answered the search's first page once: only then may a related section load. */
@@ -491,9 +488,20 @@ export default function WebStream() {
     };
   }, []);
 
+  // The suggestion list under the box while a filter's value is typed (`in:you|`; for `from:`, the creators on the page),
+  // shared with the MEDIA window (use-filter-suggestions.ts, FilterSuggestions.tsx; R1205-10 stage 3). Tab or a click fills
+  // the value in; Enter fills it in and searches, so one Enter always searches.
+  const suggest = useFilterSuggestions({
+    draft,
+    setDraft,
+    creators: () => list.shown.flatMap((item) => (item.creator ? [item.creator] : [])),
+    onSearch: restart,
+    focus: () => document.getElementById('web-search')?.focus(),
+  });
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSuggesting(false);
+    suggest.close();
     restart(draft);
   };
 
@@ -513,36 +521,9 @@ export default function WebStream() {
   const searchCreator = (name: string) => {
     const next = withAuthor(draft, name);
     setDraft(next);
-    setSuggesting(false);
+    suggest.close();
     restart(next);
     document.getElementById('web-search')?.focus();
-  };
-
-  // The filter value the caret is in, and what the list offers for it (for `from:`, the creators on the page).
-  const active = suggesting ? activeFilter(draft, caret) : null;
-  const creators = active?.key === 'from' ? list.shown.flatMap((item) => (item.creator ? [item.creator] : [])) : [];
-  const suggestions = active === null ? [] : suggestFilterValues(active.key, active.partial, creators);
-  // Tab or a click fills the value in; Enter fills it in and searches, so one Enter always searches.
-  const choose = (word: string, search = false) => {
-    if (active === null) return;
-    const next = `${draft.slice(0, active.start)}${word}${draft.slice(active.end)}`;
-    setDraft(next.endsWith(' ') ? next : `${next} `);
-    setSuggesting(false);
-    if (search) restart(next);
-    document.getElementById('web-search')?.focus();
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (suggestions.length === 0) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      setHighlight((current) => (current + step + suggestions.length) % suggestions.length);
-    } else if (event.key === 'Enter' || event.key === 'Tab') {
-      event.preventDefault();
-      choose(suggestions[Math.min(highlight, suggestions.length - 1)].word, event.key === 'Enter');
-    } else if (event.key === 'Escape') {
-      setSuggesting(false);
-    }
   };
 
   useEffect(() => {
@@ -763,47 +744,19 @@ export default function WebStream() {
           <input
             id="web-search"
             type="search"
-            role="combobox"
-            aria-expanded={suggestions.length > 0}
-            aria-controls={SUGGESTIONS_ID}
-            aria-autocomplete="list"
-            aria-activedescendant={suggestions.length > 0 ? `${SUGGESTIONS_ID}-${Math.min(highlight, suggestions.length - 1)}` : undefined}
+            {...comboboxProps(SUGGESTIONS_ID, suggest.suggestions, suggest.highlight)}
             value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              setCaret(event.target.selectionStart ?? event.target.value.length);
-              setSuggesting(true);
-              setHighlight(0);
-            }}
-            onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
-            onKeyDown={onKeyDown}
-            onBlur={() => setSuggesting(false)}
+            onChange={(event) => suggest.typed(event.target.value, event.target.selectionStart ?? event.target.value.length)}
+            onSelect={(event) => suggest.setCaret(event.currentTarget.selectionStart ?? 0)}
+            onKeyDown={(event) => void suggest.onKeyDown(event)}
+            onBlur={suggest.close}
             maxLength={MAX_LINK_LENGTH}
             placeholder="Words, a link, in:youtube, type:audio, from:name..."
             enterKeyHint="search"
             className={`${FIELD_TIGHT} w-full`}
           />
           {/* Drawn over the page, not in it, so typing a filter never pushes the rows down. */}
-          {suggestions.length > 0 ? (
-            <ul id={SUGGESTIONS_ID} role="listbox" aria-label="Filter values" className="absolute top-full right-0 left-0 z-menu mt-1 frame bg-paper p-1">
-              {suggestions.map((option, index) => (
-                <li
-                  key={option.word}
-                  id={`${SUGGESTIONS_ID}-${index}`}
-                  role="option"
-                  aria-selected={index === highlight}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseMove={() => setHighlight(index)}
-                  onClick={() => choose(option.word)}
-                  {...explain(`Puts ${active?.key ?? ''}:${option.word} into the search box.`, 'A suggestion for the filter word you are typing. Arrow keys move through them and Enter picks one.')}
-                  className={`flex cursor-pointer items-center justify-between gap-2 px-1 py-0.5 text-label max-sm:min-h-tap ${index === highlight ? 'bg-ink text-paper' : 'text-ink'}`}
-                >
-                  <span>{`${active?.key ?? ''}:${option.word}`}</span>
-                  <span className={index === highlight ? '' : 'text-ink-quiet'}>{option.label}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <FilterSuggestions id={SUGGESTIONS_ID} filterKey={suggest.active?.key} suggestions={suggest.suggestions} highlight={suggest.highlight} onHighlight={suggest.setHighlight} onChoose={(word) => suggest.choose(word)} />
         </div>
         <button type="submit" className={PLATE} {...explain('Searches for what is in the box, with its filter words.', 'Words find titles and creators; filter words like in:archive or type:video narrow it. Enter in the box does the same.')}>
           [ SEARCH ]
@@ -1027,15 +980,7 @@ export default function WebStream() {
             : `${authorsOf(shown.filters).length > 0 ? '' : 'RESULTS FOR '}${searchWordsShown(shown.query, shown.filters)}`}
         </p>
       ) : null}
-      {shown.kind === 'search' && related?.suggestion ? (
-        <p className="flex flex-wrap items-center gap-1 text-label font-bold text-ink">
-          <span>DID YOU MEAN</span>
-          <button type="button" onClick={() => takeSuggestion(related.suggestion as string)} className={PLATE} {...explain('Searches for this spelling instead of what you typed.', 'A suggestion from the platforms when your words find little or look misspelt.')} aria-label={`Search for "${related.suggestion}" instead`}>
-            {`[ ${related.suggestion.toUpperCase()} ]`}
-          </button>
-          <span>?</span>
-        </p>
-      ) : null}
+      {shown.kind === 'search' && related?.suggestion ? <DidYouMean suggestion={related.suggestion} onTake={takeSuggestion} /> : null}
       {yearWord !== null ? (
         <p className="text-label text-ink-quiet wrap-anywhere">{`${yearWord} IS ALSO READ AS THE YEAR IT WAS MADE (KINO, INTERNET ARCHIVE).`}</p>
       ) : null}

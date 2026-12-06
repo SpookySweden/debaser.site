@@ -163,9 +163,12 @@ ok(/aria-pressed=\{art\}/.test(page), '... the STREAM ART key too');
 ok(/aria-label=\{`Source: \$\{option\.label\}`\}/.test(page) && /aria-label=\{`Type: \$\{option\.label\}`\}/.test(page), 'each key has a name');
 ok(/className=\{(?:!art && )?boxFilters\.source === option\.value \? FILTER_KEY_ON : FILTER_KEY\}/.test(page) && /export const FILTER_KEY = PLATE_LARGE;/.test(readFileSync(join(ROOT, 'app/components/WebFilterFold.tsx'), 'utf8')), "keys are the site's largest plate (44px tap height on a phone)");
 ok(/onClick=\{\(\) => pickFilter\('in', option\.value\)\}/.test(page) && /const next = withFilter\(draft, key, value\);/.test(page), 'a key writes its filter into the box');
-ok(/className="absolute top-full right-0 left-0 z-menu/.test(page), 'the suggestion list is drawn over the page, so typing never moves the rows');
-ok(/max-sm:min-h-tap/.test(page.slice(page.indexOf('role="option"'))), 'a suggestion row is 44px tall on a phone');
-ok(/choose\(suggestions\[[^\]]*\]\.word, event\.key === 'Enter'\)/.test(page) && /if \(search\) restart\(next\);/.test(page), 'Enter on a suggestion fills it in and searches (one Enter always searches)');
+// The list is the shared FilterSuggestions since MEDIA WINDOW stage 3 (R1205-10), which the page draws.
+ok(/<FilterSuggestions /.test(page) && /className="absolute top-full right-0 left-0 z-menu/.test(readFileSync(join(ROOT, 'app/components/FilterSuggestions.tsx'), 'utf8')), 'the suggestion list is drawn over the page, so typing never moves the rows');
+const listPiece = readFileSync(join(ROOT, 'app/components/FilterSuggestions.tsx'), 'utf8');
+const listHook = readFileSync(join(ROOT, 'app/lib/web/use-filter-suggestions.ts'), 'utf8');
+ok(/max-sm:min-h-tap/.test(listPiece.slice(listPiece.indexOf('role="option"'))), 'a suggestion row is 44px tall on a phone');
+ok(/choose\(suggestions\[[^\]]*\]\.word, event\.key === 'Enter'\)/.test(listHook) && /if \(search\) onSearch\(next\);/.test(listHook) && /onSearch: restart,/.test(page), 'Enter on a suggestion fills it in and searches (one Enter always searches)');
 // The type is followed by VIBE and a related keyword since 2026-11-02, so `type,` as well as `type)`.
 ok(/authorsOf\(what\.filters\)\[0\] \?\? null, what\.filters\.type[,)]/.test(page), 'each live source is told the type, so it can search for that kind itself');
 const client = readFileSync(join(ROOT, 'app/lib/web/everywhere-client.ts'), 'utf8');

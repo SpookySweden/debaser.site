@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
+import { useCatalogue } from '../lib/media/catalogue';
 import { useMediaFeed, type FeedWhy } from '../lib/phone/media/use-media-feed';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -10,6 +11,8 @@ import { setSiteHidden } from '../lib/ui/site-hidden';
 import { growAllowed, previewAllowed } from '../lib/web/hover-preview';
 import {
   closeMediaWindow,
+  filtersKeyWord,
+  filtersOn,
   gridColumns,
   leaveForPage,
   leftForPage,
@@ -23,15 +26,25 @@ import {
   openMediaWindow,
   subscribeToMediaWindow,
 } from '../lib/web/media-window';
+import { loadRelated } from '../lib/web/everywhere-client';
+import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
+import { requestFor, searchWordsShown, type Shown } from '../lib/web/media-request';
 import { shortsVersion, subscribeShorts } from '../lib/web/shorts-client';
+import { siteFileMatches } from '../lib/web/site-server';
+import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import { hiddenShortNow } from '../lib/web/use-hidden-short';
 import { useReaderSettings } from '../lib/web/use-reader-settings';
-import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
 import { moreResultsLabel } from '../lib/web/live-merge';
+import { authorsOf, formatWebSearch, parseWebSearch, searchAddress, withFilter, type FilterKey } from '../lib/web/web-filters';
+import type { SortChoice } from '../lib/web/web-sort';
+import DidYouMean from './DidYouMean';
 import DockWindow from './DockWindow';
+import FilterSuggestions from './FilterSuggestions';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
 import MediaWatching, { type Watched } from './MediaWatching';
+import MediaWindowFilters, { MEDIA_WINDOW_FILTERS_ID } from './MediaWindowFilters';
+import WebSiteFiles from './WebSiteFiles';
 
 /** The window starts on MEDIA's own feed whatever the page's address says: it is read from nothing. */
 const NO_PARAMS = { get: () => null };
@@ -39,6 +52,8 @@ const NO_PARAMS = { get: () => null };
 const NO_ADDRESS = () => null;
 /** How near the foot of the grid (in pixels of scroll) more cards are read by themselves. */
 const FOOT_NEAR = 240;
+/** The list of filter values under the window's box (the page's is `web-search-suggestions`, so the two never share an id). */
+const SUGGESTIONS_ID = 'media-window-suggestions';
 
 /**
  * THE MEDIA window (R1205-10 stage 1, SPEC-media-window.md; Luke, 2026-12-05: "can we create a new medium sized media tab
@@ -162,16 +177,64 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     setWatched(null);
   };
 
-  const onSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const typed = feed.draft.trim();
-    setRan(typed);
-    feed.restart(typed);
-    // A search from WATCHING is a new grid, from its top.
+  /** A new search from anywhere in the window (the box, a filter key, a suggestion, DID YOU MEAN): a new grid, from its top, even from WATCHING. */
+  const fresh = (box: string) => {
+    setRan(box.trim());
     setWatched(null);
     leftGrid.current = null;
     scroller.current?.scrollTo(0, 0);
   };
+  const runSearch = (box: string) => {
+    const typed = box.trim();
+    fresh(typed);
+    feed.restart(typed);
+  };
+  const onSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    runSearch(feed.draft);
+  };
+  /** A box a key made (a filter, DID YOU MEAN): written in and searched, unless it is what already shows (the page's `applyBox`). */
+  const searchBox = (next: string) => {
+    // A key already on (the same search showing) runs nothing, so it leaves the grid, its scroll and WATCHING as they are.
+    if (JSON.stringify(requestFor(next)) !== JSON.stringify(feed.shown)) fresh(next);
+    feed.applyBox(next);
+  };
+
+  // FILTERS (stage 3): one key beside SEARCH that says how many are on, folding open the page's filter rows under the box.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const boxSearch = parseWebSearch(feed.draft);
+  const onPick = (key: FilterKey, value: string) => searchBox(withFilter(feed.draft, key, value));
+  const onSort = (choice: SortChoice) => onPick('sort', choice.sort === 'date' ? (choice.dir === 'asc' ? 'oldest' : 'newest') : choice.sort);
+
+  // Filter values offered as they are typed (`in:you` offers YOUTUBE; `from:` the creators on screen): the page's own list.
+  const suggest = useFilterSuggestions({
+    draft: feed.draft,
+    setDraft: feed.setDraft,
+    creators: () => rows.flatMap(({ item }) => (item.creator ? [item.creator] : [])),
+    onSearch: runSearch,
+    focus: () => field.current?.focus(),
+  });
+
+  // DID YOU MEAN: the platforms' better spelling for the search shown (`/api/web/related`); a late answer for an older search is dropped.
+  const shown = feed.shown;
+  const relatedAsk = shown.kind === 'search' && shown.query !== '' && !shown.picked ? `${shown.filters.source === 'kino' ? 'kino' : 'all'}:${shown.query}` : null;
+  const [related, setRelated] = useState<{ ask: string; suggestion: string | null } | null>(null);
+  useEffect(() => {
+    if (relatedAsk === null) return;
+    let current = true;
+    const at = relatedAsk.indexOf(':');
+    void loadRelated(relatedAsk.slice(at + 1), relatedAsk.slice(0, at) === 'kino').then((answer) => {
+      if (current) setRelated({ ask: relatedAsk, suggestion: answer.suggestion });
+    });
+    return () => {
+      current = false;
+    };
+  }, [relatedAsk]);
+  const suggestion = related !== null && related.ask === relatedAsk ? related.suggestion : null;
+
+  // DEBASER.SITE first: the site's own files a search finds, from the catalogue the whole site shares (the page's way).
+  const catalogue = useCatalogue();
+  const siteFiles = useMemo(() => siteFilesFor(shown, catalogue.entries), [shown, catalogue.entries]);
 
   /** `keepScroll`: BACK, which has put the scroll back itself; otherwise the card is brought into view as it is focused. */
   const focusCard = (id: string | null, keepScroll = false) => {
@@ -203,6 +266,8 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   /** ESC in the search box: back to the cards (the window stays; the box says it keeps ESC, `data-keeps-escape`). */
   const onFieldKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    // While the list of filter values shows, its keys are its own (ESC shuts the list first; a second ESC goes to the cards).
+    if (suggest.onKeyDown(event)) return;
     if (event.key !== 'Escape') return;
     event.preventDefault();
     focusCard(lastCard.current);
@@ -222,6 +287,8 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   const osHref = ran.length > 0 ? searchAddress(parseWebSearch(ran)) : '/media';
   const searching = feed.shown.kind !== 'stream' && !feed.browsing;
+  // The heading says what was searched as the page does: the words and the filters in plain words (`searchWordsShown`).
+  const heading = shown.kind === 'link' ? 'FROM THE LINK' : shown.kind === 'search' ? `${authorsOf(shown.filters).length > 0 ? '' : 'RESULTS FOR '}${searchWordsShown(shown.query, shown.filters)}` : '';
   const line = feed.empty
     ? feed.failed
       ? (feed.refusal ?? (feed.shown.kind === 'stream' ? 'COULD NOT READ THE STREAM.' : 'COULD NOT SEARCH.'))
@@ -231,24 +298,34 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           : 'SEARCHING...'
         : feed.shown.kind === 'link'
           ? 'NOTHING TO PLAY AT THAT LINK.'
-          : 'NOTHING FOUND. TRY OTHER WORDS.'
+          : siteFiles.length > 0
+            ? 'NOTHING ELSE FOUND. TRY OTHER WORDS.'
+            : 'NOTHING FOUND. TRY OTHER WORDS.'
     : null;
 
   return (
     <div ref={root} className="flex h-full min-h-0 flex-col gap-2" onKeyDown={onWindowKey} data-media-window>
       <div className="flex flex-wrap items-center gap-1">
         <form onSubmit={onSearch} className="flex min-w-0 flex-1 gap-1" role="search" data-media-window-search data-keeps-escape>
-          <input
-            ref={field}
-            type="search"
-            value={feed.draft}
-            onChange={(event) => feed.setDraft(event.target.value)}
-            onKeyDown={onFieldKey}
-            placeholder="SEARCH MEDIA, OR PASTE A LINK"
-            aria-label="Search MEDIA, or paste a link, in this window"
-            className={`${FIELD_TIGHT} min-w-0 flex-1`}
-          />
-          <button type="submit" className={PLATE_MAIN} {...explain('Searches every MEDIA source, here in the window.', 'Key: / to the box from anywhere in the window, ESC back to the cards.')}>
+          <div className="relative min-w-0 flex-1">
+            <input
+              ref={field}
+              type="search"
+              {...comboboxProps(SUGGESTIONS_ID, suggest.suggestions, suggest.highlight)}
+              value={feed.draft}
+              onChange={(event) => suggest.typed(event.target.value, event.target.selectionStart ?? event.target.value.length)}
+              onSelect={(event) => suggest.setCaret(event.currentTarget.selectionStart ?? 0)}
+              onKeyDown={onFieldKey}
+              onBlur={suggest.close}
+              maxLength={MAX_LINK_LENGTH}
+              placeholder="SEARCH MEDIA, OR PASTE A LINK"
+              aria-label="Search MEDIA, or paste a link, in this window"
+              enterKeyHint="search"
+              className={`${FIELD_TIGHT} w-full`}
+            />
+            <FilterSuggestions id={SUGGESTIONS_ID} filterKey={suggest.active?.key} suggestions={suggest.suggestions} highlight={suggest.highlight} onHighlight={suggest.setHighlight} onChoose={(word) => suggest.choose(word)} />
+          </div>
+          <button type="submit" className={PLATE_MAIN} {...explain('Searches every MEDIA source, here in the window.', 'Key: / to the box from anywhere in the window, ESC back to the cards. Filter words like in:youtube or type:video narrow it.')}>
             SEARCH
           </button>
         </form>
@@ -267,7 +344,19 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         >
           OPEN IN OS
         </Link>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((was) => !was)}
+          aria-expanded={filtersOpen}
+          aria-controls={MEDIA_WINDOW_FILTERS_ID}
+          className={filtersOpen ? PLATE_MAIN : PLATE}
+          data-media-window-filters-key
+          {...explain('Opens the filters: where from, what kind, the order, the language, live only.', 'Each key writes its filter word into the box and searches. The number says how many are on.')}
+        >
+          {filtersKeyWord(filtersOn(boxSearch))}
+        </button>
       </div>
+      <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} />
 
       {watched !== null ? <MediaWatching key={watched.item.id} watched={watched} columns={columns} extraHosts={feed.extraHosts} canGrow={canGrow} onBack={backToGrid} onWatch={watch} /> : null}
       <div
@@ -278,14 +367,21 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         onPointerMove={() => {
           if (searching && !feed.list.frozen) feed.hold();
         }}
-        className="dock-gap-foot min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
+        className="dock-gap-foot min-h-32 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
         data-media-window-scroll
       >
-        {searching && !feed.empty ? (
+        {/* What was searched, even when nothing was found (the line under it says so). */}
+        {searching ? (
           <div className="flex items-center justify-between gap-2 pb-1">
-            <p className="min-w-0 truncate text-label text-ink" data-media-window-heading>
-              {feed.shown.kind === 'link' ? 'FROM THE LINK' : `RESULTS FOR ${ran.toUpperCase()}`}
+            <p className="min-w-0 flex-1 truncate text-label text-ink" data-media-window-heading>
+              {heading}
             </p>
+            {/* DID YOU MEAN in the heading's row, whose height MORE RESULTS already keeps: arriving late, it moves no card. */}
+            {shown.kind === 'search' && suggestion !== null ? (
+              <div className="shrink-0">
+                <DidYouMean suggestion={suggestion} onTake={(words) => searchBox(formatWebSearch({ ...parseWebSearch(feed.draft), text: words }))} />
+              </div>
+            ) : null}
             {/* Its box is kept while nothing waits, so the grid never moves down when it shows. */}
             <button
               type="button"
@@ -301,6 +397,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
             </button>
           </div>
         ) : null}
+        {shown.kind === 'search' ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
         {line !== null ? (
           <p role="status" className="px-1 py-2 text-label text-ink" data-media-window-line>
             {line}
@@ -350,3 +447,9 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   );
 }
 
+
+/** The site's own files a search finds, as the page lists them: a search in English, not LIVE ONLY (WebStream.tsx `siteFiles`). */
+function siteFilesFor(shown: Shown, entries: Parameters<typeof siteFileMatches>[0]) {
+  if (shown.kind !== 'search' || (shown.filters.lang ?? 'en') !== 'en' || shown.filters.live === true) return [];
+  return siteFileMatches(entries, { query: shown.query, filters: shown.filters });
+}

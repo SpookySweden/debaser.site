@@ -247,7 +247,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   title, DETAILS, ALSO ON, COMMENTS AT <source>, UP NEXT IN YOUR ROOM from your room's queue, RELATED and MORE FROM as big
   cards, no preview while a video plays); once the room has opened, the two are set side by side and MEDIA comes forward;
   BACK or Esc returns to the grid's scroll and the pressed card. Proof: drive step 13 27/0 (red 8 FAILs on the old window),
-  steps 6/7/13 41/0 after review fixes, verify:clean, WATCHING's words in the live script files. Stage 3 (filters) is planned.
+  steps 6/7/13 41/0 after review fixes, verify:clean, WATCHING's words in the live script files.
+  Stage 3 (filters) is live (2026-12-06): one FILTERS key in the search row (FILTERS · 2 says how many are on) folds open
+  the page's rows under it, every row whole: WHERE FROM, WHAT KIND (with [ ● LIVE ]), SORT, LANGUAGE; each key writes its
+  filter word into the box and searches (a key already on changes nothing). Typing a filter's value offers its values (in:you offers YOUTUBE), DID
+  YOU MEAN sits in the heading's row (so a late one moves no card), the site's own files come first (DEBASER.SITE), and the
+  heading says the search as the page does, even when nothing is found. The page's own list and DID YOU MEAN are now the
+  same shared pieces (useFilterSuggestions, FilterSuggestions, DidYouMean); the page behaves as before, except that
+  Esc in the box (page and window) now shuts the list and keeps the words (coordinator-1206). WATCHING's scroll
+  carries the dock's strip class too (not measured). Proof: drive-media-window steps 14+15 33/0 (red first: no FILTERS key; rows cut; Esc emptied the box),
+  checks:changed 77/77, verify:clean.
   MORE RESULTS says its number only once nothing more can come (R1205-24, live 6af1d361, 2026-12-06; Luke: "Yes, small
   fix (Recommended)"): on the MEDIA page, the phone and the MEDIA window, else just MORE RESULTS.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
@@ -753,7 +762,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the page, each scroll column ends in an empty strip as tall as the dock (`--dock-gap` from DockWindow, `.dock-gap-foot`),
   so the last lines scroll up clear of it; the dock stays where it is; at a window's own size, with the dock tucked away or
   the bar folded, no strip. Proof: drive-dock step 16 (`--gap-only`) red 19 failed, then 22/0; drive-dock whole 151/0
-  (local mock). Not checked: WATCHING inside a filled MEDIA window (its scroll has no strip yet; stage 3 adds it).
+  (local mock). WATCHING's scroll carries the same class since MEDIA WINDOW stage 3 (not measured: drive-dock step 16 measures the grid).
   GUEST ACCOUNT is live (R1205-17, 2026-12-06; Luke: "a for visitor account words", no drawing slots): a visitor's ACCOUNT
   window fills with what an account gives, five parts (YOUR MUSIC, POST, MESSAGES, YOUR ROOM, A PROFILE) under one lead
   line and the [ LOG IN ] key (still to /account; no form in the window), three across when big, two when wider, one when

@@ -265,7 +265,7 @@ export default function MediaGridCard({
   const titleId = mediaCardTitleId(item.id);
 
   return (
-    <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey}>
+    <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
         <div className="relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
           {thumb !== null ? (

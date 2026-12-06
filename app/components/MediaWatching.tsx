@@ -99,7 +99,7 @@ export default function MediaWatching({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKey} data-media-watching={item.id} data-keeps-escape>
-      <div ref={area} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4" data-media-watching-scroll>
+      <div ref={area} className="dock-gap-foot min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4" data-media-watching-scroll>
         <div className="flex flex-wrap items-center gap-2 border border-ink-plate bg-paper px-1 py-1" data-media-watching-room>
           <button ref={back} type="button" onClick={onBack} className={PLATE} data-media-watching-back {...explain('Back to the grid, where you were.', 'Key: Esc. The video keeps playing in your room.')}>
             ← BACK

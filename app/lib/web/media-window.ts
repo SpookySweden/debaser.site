@@ -1,6 +1,7 @@
 import { createWindowSlot } from '../ui/window-slot';
 import { youtubeIdOf } from '../watch/links';
 import type { WatchLink } from '../watch/types';
+import type { WebSearch } from './web-filters';
 
 /**
  * THE MEDIA window (R1205-10, SPEC-media-window.md; Luke, 2026-12-05: "opening the small media tab, is currently a bit useless
@@ -113,6 +114,28 @@ export function relatedQuery(title: string): string {
     .split(/\s+/)
     .filter((word) => /[\p{L}\p{N}]/u.test(word));
   return words.slice(0, RELATED_WORDS).join(' ');
+}
+
+/**
+ * How many filters a search has on, for the window's FILTERS key (R1205-10 stage 3: `FILTERS · 2`): WHERE FROM, WHAT KIND,
+ * SORT, LANGUAGE and LIVE ONLY, the fold's own rows, and MOOD and CREATOR when typed into the box (all creators count as one).
+ */
+export function filtersOn(search: Pick<WebSearch, 'source' | 'type' | 'sort' | 'lang' | 'live' | 'vibe' | 'authors'>): number {
+  const on = [
+    search.source !== 'all',
+    search.type !== 'all',
+    search.sort !== undefined,
+    search.lang !== undefined,
+    search.live === true,
+    search.vibe === true,
+    (search.authors?.length ?? 0) > 0,
+  ];
+  return on.filter(Boolean).length;
+}
+
+/** The FILTERS key's words: `FILTERS` with none on, `FILTERS · 2` with two. */
+export function filtersKeyWord(count: number): string {
+  return count > 0 ? `FILTERS · ${count}` : 'FILTERS';
 }
 
 /** A queue row's picture for WATCHING's UP NEXT: a YouTube video's own (YouTube publishes one for every video); otherwise none, and its kind's mark shows. */
