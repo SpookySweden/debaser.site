@@ -31,8 +31,33 @@ async function crcAndSize(entry: ZipEntry, signal?: AbortSignal): Promise<{ crc:
   return { crc, size };
 }
 
+/**
+ * Why a name can't go into a zip, or null (R1130-69 push 2, the security read's finding 6): a name that climbs out of
+ * the folder it is unzipped into (`..`, a leading `/`, a drive's `:`, a `\`), or carries control characters, could put a
+ * file anywhere a careless unzip tool lets it. Folders are written with `/`.
+ */
+export function zipNameProblem(name: string): string | null {
+  if (name.length === 0 || name.length > 400) return 'empty or too long';
+  if (/[\u0000-\u001f\u007f]/.test(name)) return 'control characters';
+  if (name.includes('\\') || name.includes(':')) return 'a \\ or :';
+  if (name.startsWith('/')) return 'a leading /';
+  if (name.split('/').some((part) => part === '..' || part === '.' || part === '')) return 'an empty, . or .. folder';
+  return null;
+}
+
+/** Throws on a name `zipNameProblem` refuses, or one already in this zip (case aside: Windows can't hold both). */
+export function checkZipName(name: string, seen: Set<string>): void {
+  const problem = zipNameProblem(name);
+  if (problem !== null) throw new Error(`zip: a name with ${problem}`);
+  const folded = name.toLowerCase();
+  if (seen.has(folded)) throw new Error('zip: the same name twice');
+  seen.add(folded);
+}
+
 /** Writes the zip; resolves to its size in bytes. Throws when stopped (`signal`) or when it would pass the 4 GB limit. */
 export async function writeZip(out: string, entries: readonly ZipEntry[], signal?: AbortSignal): Promise<number> {
+  const seen = new Set<string>();
+  for (const entry of entries) checkZipName(entry.name, seen);
   const file = await open(/* turbopackIgnore: true */ out, 'w');
   const central: Buffer[] = [];
   let at = 0;

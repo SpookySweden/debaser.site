@@ -53,11 +53,48 @@ export function createMockExportReader(tables: Tables): ExportReader {
   };
 }
 
+/**
+ * The mock's storage (push 2): a made-up host, so a local run never fetches anything real. Its files are a few lines of
+ * text naming their own path, so a check can tell whose file came into a zip by its bytes.
+ */
+export const MOCK_STORAGE = 'https://mock-storage.invalid';
+const MOCK_PUBLIC = `${MOCK_STORAGE}/storage/v1/object/public/`;
+
+export function mockFileBytes(path: string): string {
+  return `MOCK FILE ${path}\n`.repeat(8);
+}
+
+export async function mockStorageFetch(url: string, signal: AbortSignal): Promise<Response> {
+  signal.throwIfAborted();
+  if (!url.startsWith(MOCK_PUBLIC)) return new Response('not here', { status: 404 });
+  const path = decodeURIComponent(url.slice(MOCK_PUBLIC.length));
+  return new Response(mockFileBytes(path), { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+}
+
+const folder = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'local';
+
 /** The mock account's things, with one other person's beside them. Dates are fixed so the file reads the same each time. */
 export function mockExportTables(me: string): Tables {
   const other = MOCK_EXPORT_OTHER;
   const at = (day: number) => `2026-12-0${day}T12:00:00.000Z`;
+  const stored = (bucket: string, path: string) => `${MOCK_PUBLIC}${bucket}/${path}`;
   return {
+    // Files (push 2): yours, theirs, one of yours that points into their folder (left out), one not in storage (left out).
+    profile_avatar_versions: [
+      { id: 'mock-picture-mine', user_id: me, version: 1, src: stored('avatars', `${folder(me)}/avatar-v1-20261201120000.png`), alt: 'YOUR PICTURE', note: null, created_at: at(1) },
+      { id: 'mock-picture-theirs', user_id: other, version: 1, src: stored('avatars', `${folder(other)}/avatar-v1-20261201120000.png`), alt: 'THEIR PICTURE', note: null, created_at: at(1) },
+    ],
+    music_tracks: [
+      { id: 'mock-song', uploaded_by: me, title: 'YOUR SONG', credit: 'YOU', kind: 'track', src: stored('mp3', `${folder(me)}/your-song-20261202120000.mp3`), tags: [], created_at: at(2) },
+      { id: 'mock-song-theirs', uploaded_by: other, title: 'THEIR SONG', credit: 'SOMEONE ELSE', kind: 'track', src: stored('mp3', `${folder(other)}/their-song-20261202120000.mp3`), tags: [], created_at: at(2) },
+    ],
+    media_items: [
+      { id: 'mock-upload-mine', uploaded_by: me, kind: 'image', bucket: 'images', path: `${folder(me)}/image-your-drawing-20261203120000.png`, src: stored('images', `${folder(me)}/image-your-drawing-20261203120000.png`), title: 'YOUR DRAWING', created_at: at(3) },
+      { id: 'mock-upload-in-their-folder', uploaded_by: me, kind: 'image', bucket: 'images', path: `${folder(other)}/image-their-drawing-20261203120000.png`, src: stored('images', `${folder(other)}/image-their-drawing-20261203120000.png`), title: 'A DRAWING ALREADY ON THE SITE', created_at: at(3) },
+      { id: 'mock-upload-not-stored', uploaded_by: me, kind: 'image', bucket: '', path: '/assets/profiles/a.png', src: '/assets/profiles/a.png', title: 'A SITE FILE', created_at: at(3) },
+      { id: 'mock-upload-theirs', uploaded_by: other, kind: 'image', bucket: 'images', path: `${folder(other)}/image-theirs-20261203120000.png`, src: stored('images', `${folder(other)}/image-theirs-20261203120000.png`), title: 'THEIR DRAWING', created_at: at(3) },
+    ],
+    profile_characters: [{ person: me, character_id: 'mock-character', mood: 'calm', strip: `${folder(me)}/mock-strip.png`, sheet: {}, baked_at: at(2) }],
     profiles: [
       { id: me, display_name: 'YOU', bio: 'A PAGE THAT\'S YOURS.', status: 'ON THE BOARD', profile_layout: null, profile_look: null, song_autoplay: true, created_at: at(1), updated_at: at(2) },
       { id: other, display_name: 'SOMEONE ELSE', bio: 'NOT IN YOUR FILE.', created_at: at(1), updated_at: at(1) },
