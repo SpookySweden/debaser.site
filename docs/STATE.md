@@ -540,7 +540,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   desktop. A DESKTOP key on every phone screen's top line, LAYOUT (AUTOMATIC / PHONE VIEW / DESKTOP VIEW) in the
   phone's SETTINGS, [ PHONE VIEW ] in the desktop's title bar; a sign-in that does not finish shows a screen with ways
   on, never a dead end. The LAYOUT row in the desktop PREFERENCES (R1201-18 commit 3, live 0807315b, 2026-12-02): one
-  line under BACKGROUND, [ AUTO ] [ PHONE ] [ DESKTOP ], kept in this browser only. The layout
+  line under BACKGROUND, [ AUTO ] [ PHONE ] [ DESKTOP ], kept in this browser only. A shared link that opens a desktop window
+  (R1201-18's last piece, live f71e3787, read 2026-12-06: a phone asking for `/forum?search=moon&utm_source=x` is served
+  `/m/search?q=moon`) takes a phone to that window's own screen: a letter, REPORTS, YOUR DESK, the ARCADE and its
+  invitations and challenges, a room, MY MUSIC, the QUEUES, SEARCH; only the window's own words go with it. A private
+  room's link, a room not on yet and VANITY keep the desktop page; link previews (WhatsApp, Discord, Slack, Telegram,
+  Facebook) always get the desktop page (`app/lib/phone/window-words.ts`). The layout
   presses forwarded to https://localhost:3000 on the live site until 4764bc7b (live and read 2026-12-01; the cookie was
   written, the press landed on an error page). Tiles for places not built yet (DESKTOP tag) open the desktop
   page in one tap. Step 4a (2026-12-01): MEDIA on the
