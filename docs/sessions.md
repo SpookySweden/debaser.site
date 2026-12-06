@@ -373,7 +373,16 @@ and skipped the turn unseen (the files as they were: `heavy-step.before-waitmax.
 build runs no new step takes SERVER's turn or second lane (60 min of it at most); its tree is raised to above normal every
 minute (Luke, 2026-12-06, in the box: site rebuild priority "Above normal"; `site-build-priority.off` beside heavy-step
 turns that off); and it is not ended at its time limit while it is making progress (a warning instead; ended only after 10
-idle minutes). A step the lane cannot move says why in its first lines
+idle minutes). OMEGA FIRST (heavy-step hs23L 14f52e1c + remote-lane rl14a 0fcfee0d, 2026-12-06 ~23:40Z, coordinator-1206;
+Luke on CYCLICAL OMEGA: "i want you to do absolutely everything in your power to have it done asap"): a step whose group
+is listed in `first-groups.json` beside heavy-step (CYCLICAL, STARFIELD, TERRAIN) goes ahead of every other group's queued
+step for SERVER's turn and second lane (behind the site's rebuild; nothing running is cut in on), other groups' asks to the
+workers yield while it waits for a busy worker (10 min of its wait at most), `--who` marks it "(OMEGA first)", and an
+emptied or removed `first-groups.json` turns it off; with it, a split checks:changed sends the checks that only read the
+build to the worker's half, which builds first, instead of SERVER building for them (files as they were:
+`heavy-step.before-hs23L.cjs`, `remote-lane.before-rl14a.cjs`). `scripts/host/claude-api-lane.cjs` starts a headless
+builder billed to Luke's API credit, not his weekly limit (Luke, 2026-12-06: "a yes set it up"; usage and its guards in the
+file's header). A step the lane cannot move says why in its first lines
 ("remote lane: running on SERVER (...)"); a step that started before a lane change keeps the old rules, so ask again.
 `node <notes>\pc-slots.cjs` (beside heavy-step.cjs) shows every worker's slots, memory, League and the clean clone,
 read only. When a speed-measuring (`--alone`) step is refused because jobs run, the worker starts no new job until it
