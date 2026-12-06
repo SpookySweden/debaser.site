@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { getEngine } from '../../lib/animate/engine';
-import { MAX_PIXEL_SIDE, PIXEL_SIZES, slotChoices, slotFileName } from '../../lib/animate/pixel';
+import { chooseSquare, MAX_PIXEL_SIDE, PIXEL_SIZES, slotChoices, slotFileName, typeSide, type NewPixelForm } from '../../lib/animate/pixel';
 import { artNotDrawn, artOnDisk } from '../../lib/ui/art/on-disk';
 import { ART_SLOTS, naturalSize } from '../../lib/ui/art/slots';
 import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
@@ -39,7 +39,7 @@ function SideField({ label, value, onChange }: { label: string; value: number; o
  * canvas: the drawing is the person's, and placing the file in the site stays a session's job.
  */
 export default function AnimateNewPixel({ onMade }: { onMade: () => void }) {
-  const [size, setSize] = useState({ width: 64, height: 64 });
+  const [size, setSize] = useState<NewPixelForm>({ width: 64, height: 64, square: null });
   const [slotsOpen, setSlotsOpen] = useState(false);
   const slots = useMemo(() => (slotsOpen ? slotChoices(ART_SLOTS, naturalSize, onDisk) : []), [slotsOpen]);
   const make = (name: string, width: number, height: number, slot: { id: string; file: string } | null = null) => void getEngine().newPixelProject(name, width, height, slot).then(onMade);
@@ -48,7 +48,17 @@ export default function AnimateNewPixel({ onMade }: { onMade: () => void }) {
     <div className="mb-2 flex flex-col gap-2" data-animate-new-pixel>
       <div className="flex flex-wrap items-center gap-1">
         {PIXEL_SIZES.map((n) => (
-          <button key={n} type="button" className={PLATE_MEDIUM} data-animate-pixel-size={n} onClick={() => make(`PIXEL ${n}`, n, n)} {...explain(`Starts a new pixel project ${n} by ${n} pixels.`, 'The one you are in is saved in this browser first.')}>
+          <button
+            key={n}
+            type="button"
+            className={size.square === n ? PLATE_PRESSED : PLATE_MEDIUM}
+            aria-pressed={size.square === n}
+            data-animate-pixel-size={n}
+            onClick={() => {
+              setSize(chooseSquare(n));
+              make(`PIXEL ${n}`, n, n);
+            }}
+{...explain(`Starts a new pixel project ${n} by ${n} pixels.`, 'The one you are in is saved in this browser first.')}>
             [ {n} ]
           </button>
         ))}
@@ -60,8 +70,8 @@ export default function AnimateNewPixel({ onMade }: { onMade: () => void }) {
           make(`PIXEL ${size.width} X ${size.height}`, size.width, size.height);
         }}
       >
-        <SideField label="WIDE" value={size.width} onChange={(width) => setSize({ ...size, width })} />
-        <SideField label="TALL" value={size.height} onChange={(height) => setSize({ ...size, height })} />
+        <SideField label="WIDE" value={size.width} onChange={(width) => setSize(typeSide(size, 'width', width))} />
+        <SideField label="TALL" value={size.height} onChange={(height) => setSize(typeSide(size, 'height', height))} />
         <button type="submit" className={PLATE_MEDIUM} {...explain('Starts a new pixel project at the width and height typed beside it, up to 512 a side.', 'The one you are in is saved in this browser first.')}>
           [ NEW PIXEL ]
         </button>

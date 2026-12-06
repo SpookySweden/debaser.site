@@ -1770,6 +1770,12 @@ phases.pixel = async (page, shot) => {
   await page.locator('[data-animate-pixel-size="32"]').click();
   await page.waitForFunction(() => window.__animate.project.pixel !== undefined, null, { timeout: 10000 });
   await shot('pixel-new');
+  const form = await page.evaluate(() => ({
+    wide: document.querySelector('[data-animate-new-pixel] input[aria-label="WIDE in pixels"]').value,
+    tall: document.querySelector('[data-animate-new-pixel] input[aria-label="TALL in pixels"]').value,
+    lit: document.querySelector('[data-animate-pixel-size="32"]').getAttribute('aria-pressed'),
+  }));
+  check('[ 32 ] fills WIDE and TALL with 32 and stays lit', form.wide === '32' && form.tall === '32' && form.lit === 'true', JSON.stringify(form));
   await page.getByRole('button', { name: '[ DRAW FOR A SLOT ]' }).click();
   check('DRAW FOR A SLOT lists the slots with their sizes', (await page.locator('[data-animate-slot]').count()) > 10);
   await shot('pixel-slots');

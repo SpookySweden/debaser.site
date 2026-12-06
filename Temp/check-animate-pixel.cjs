@@ -191,6 +191,13 @@ function lCorners(cells) {
   for (let i = 1; i < ranks.length; i += 1) assert.ok(ranks[i - 1] <= ranks[i], 'waiting slots come first');
   assert.equal(X.slotFileName('assets/icons/pen.png'), 'pen.png');
 
+  // ── NEW > PIXEL's form: a square key fills WIDE and TALL and is lit; typing a side unlights it (coordinator-1206) ──
+  const squared = X.chooseSquare(32);
+  assert.deepEqual(squared, { width: 32, height: 32, square: 32 }, 'pressing [ 32 ] makes WIDE and TALL 32 and lights it');
+  const typed = X.typeSide(squared, 'width', 40);
+  assert.deepEqual(typed, { width: 40, height: 32, square: null }, 'typing WIDE keeps TALL and unlights the square key');
+  assert.equal(X.typeSide(squared, 'height', 9999).height, X.MAX_PIXEL_SIDE, 'a typed side stays at most 512');
+
   console.log(`PASS check-animate-pixel: lines, pixel perfect, brushes, solid pixels, shapes, bucket, whole-step zoom, save/load bytes, ${compared} slot sizes against npm run art`);
 })().catch((error) => {
   console.error(`FAIL check-animate-pixel: ${error.message}`);

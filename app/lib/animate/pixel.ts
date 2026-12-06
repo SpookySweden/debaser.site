@@ -398,6 +398,20 @@ export function slotChoices<T extends SlotLike>(
   return rows.sort((a, b) => rank(a) - rank(b));
 }
 
+/** NEW > PIXEL's size: WIDE and TALL, and which square key is lit (null once a side is typed). */
+export type NewPixelForm = { width: number; height: number; square: number | null };
+
+/** A square key pressed: both sides take its size and it stays lit. */
+export function chooseSquare(n: number): NewPixelForm {
+  return { width: n, height: n, square: n };
+}
+
+/** A side typed: kept to 1..512 whole pixels, and no square key is lit any more. */
+export function typeSide(form: NewPixelForm, side: 'width' | 'height', value: number): NewPixelForm {
+  const clamped = Math.max(1, Math.min(MAX_PIXEL_SIDE, Math.round(value) || 1));
+  return { ...form, [side]: clamped, square: null };
+}
+
 /** The file name a slot's drawing is saved under: the last part of its path. */
 export function slotFileName(file: string): string {
   return file.split('/').pop() ?? file;
