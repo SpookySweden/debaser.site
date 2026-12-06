@@ -277,7 +277,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         onPointerMove={() => {
           if (searching && !feed.list.frozen) feed.hold();
         }}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
+        className="dock-gap-foot min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
         data-media-window-scroll
       >
         {searching && !feed.empty ? (

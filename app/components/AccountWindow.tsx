@@ -184,7 +184,7 @@ function SignedIn({ user, tier }: { user: AccountUser; tier: AccountTier }) {
   const big = tier === 'big';
 
   const card = (
-    <div className={`min-h-0 overflow-y-auto ${wider ? 'w-72 shrink-0' : 'flex-1'}`} data-account-window-column="you">
+    <div className={`dock-gap-foot min-h-0 overflow-y-auto ${wider ? 'w-72 shrink-0' : 'flex-1'}`} data-account-window-column="you">
       <Card user={user} />
       <Part title="NOTIFICATIONS" mark="notifications">
         <NotificationMenu chrome={false} onClose={stay} />
@@ -215,12 +215,12 @@ function SignedIn({ user, tier }: { user: AccountUser; tier: AccountTier }) {
       <div className={`flex min-h-0 flex-1 ${wider ? 'gap-3' : ''}`}>
         {card}
         {wider ? (
-          <div className={`min-h-0 overflow-y-auto ${big ? 'w-80 shrink-0' : 'min-w-0 flex-1'}`} data-account-window-column="settings">
+          <div className={`dock-gap-foot min-h-0 overflow-y-auto ${big ? 'w-80 shrink-0' : 'min-w-0 flex-1'}`} data-account-window-column="settings">
             <Settings />
           </div>
         ) : null}
         {big ? (
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-account-window-column="page">
+          <div className="dock-gap-foot min-h-0 min-w-0 flex-1 overflow-y-auto" data-account-window-column="page">
             <AccountPage user={user} onCustomise={() => setCustomising(true)} />
           </div>
         ) : null}

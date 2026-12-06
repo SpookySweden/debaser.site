@@ -2814,6 +2814,16 @@ img {
   }
 }
 
+/* THE DOCK GAP (R1205-16; Luke, 2026-12-05: "Dock-high gap at foot (Recommended)": "The window's scroll gets an empty strip the
+   height of the dock at the bottom, so you can scroll the last lines up clear of it. The dock stays where you put it."). A filled
+   window sets `--dock-gap` (DockWindow.tsx); each scroll column of FORUM, MEDIA and ACCOUNT ends in an empty strip that tall,
+   after its own padding, so nothing it already has moves. 0 at a window's own size. */
+.dock-gap-foot::after {
+  content: '';
+  display: block;
+  height: var(--dock-gap, 0px);
+}
+
 @keyframes dock-rise {
   0% {
     transform: none;

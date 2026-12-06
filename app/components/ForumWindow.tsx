@@ -250,7 +250,7 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
           </nav>
         ) : null}
 
-        <div className={`min-h-0 overflow-y-auto ${tier === 'small' ? 'flex-1' : 'w-64 shrink-0'}`} data-forum-window-list>
+        <div className={`dock-gap-foot min-h-0 overflow-y-auto ${tier === 'small' ? 'flex-1' : 'w-64 shrink-0'}`} data-forum-window-list>
           {replies.length > 0 ? (
             <Part title="REPLIES TO YOU" fresh={replies.length}>
               {replies.map((item) => (
@@ -275,7 +275,7 @@ export function ForumWindowBody({ width: before = 0 }: { width?: number }) {
         </div>
 
         {tier === 'small' ? null : (
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-forum-window-preview>
+          <div className="dock-gap-foot min-h-0 min-w-0 flex-1 overflow-y-auto" data-forum-window-preview>
             {missing ? (
               <p className="px-1 text-label" data-forum-window-missing>
                 THIS POST IS NOT READ IN HERE YET. OPEN IN OS READS IT ON THE BOARD.

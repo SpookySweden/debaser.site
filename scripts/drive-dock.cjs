@@ -38,6 +38,8 @@
  *  15. THE PLAYER OPENS EMPTY (R1205-09; Luke, 2026-12-05: "when opening the site we need a different song to be loaded rather
  *      than "i play computer"", his answer "Nothing at all"): a first visit's bar reads NOTHING PLAYING, no song on it; PLAY
  *      on the empty bar starts one; a reload (a returning visitor) is empty again. `--player-only`.
+ *  16. THE DOCK GAP (R1205-16; Luke, 2026-12-05: "Dock-high gap at foot"): FORUM, MEDIA and ACCOUNT filled, each scroll column
+ *      at its foot ends above the dock's top, an empty strip the dock's height under it; at its own size no strip. `--gap-only`.
  *
  *   node scripts/drive-dock.cjs            (starts its own mock dev server on 3361)
  *   node scripts/drive-dock.cjs --base http://localhost:3317 [--shots <folder>]
@@ -1264,6 +1266,144 @@ async function waitForBar(page, test, what, tries = 60) {
 }
 
 /**
+ * Each scroll column of a window, scrolled to its foot: where its last line ends against the dock's top, what is drawn just
+ * above that line where the dock stands, and the empty strip under it (R1205-16).
+ */
+const columnsAtFoot = (page, id) =>
+  page.evaluate((which) => {
+    const frame = document.querySelector(`[data-dock-window="${which}"]`);
+    const dock = document.querySelector('[data-dock]');
+    if (frame === null || dock === null) return null;
+    const plate = (dock.querySelector('.dock-plate') ?? dock).getBoundingClientRect();
+    const root = getComputedStyle(document.documentElement);
+    const scrollers = [...frame.querySelectorAll('*')].filter((element) => {
+      const style = getComputedStyle(element);
+      return (style.overflowY === 'auto' || style.overflowY === 'scroll') && element.clientHeight > 40 && !element.closest('[role="dialog"]');
+    });
+    // The innermost: the window's own body holds the columns and doesn't scroll itself.
+    const columns = scrollers.filter((element) => !scrollers.some((other) => other !== element && element.contains(other)));
+    return {
+      dockTop: Math.round(plate.top),
+      dockLeft: Math.round(plate.left),
+      dockRight: Math.round(plate.right),
+      gapWanted: Math.max(0, (parseFloat(root.getPropertyValue('--stream-box')) || 0) - (parseFloat(root.getPropertyValue('--music-top')) || 0)),
+      columns: columns.map((column) => {
+        column.scrollTop = column.scrollHeight;
+        const box = column.getBoundingClientRect();
+        let last = -Infinity;
+        for (const inner of column.querySelectorAll('*')) {
+          const rect = inner.getBoundingClientRect();
+          if (rect.height > 0 && rect.width > 0 && getComputedStyle(inner).visibility !== 'hidden') last = Math.max(last, rect.bottom);
+        }
+        const x = Math.max(box.left + 4, Math.min(box.right - 4, (plate.left + plate.right) / 2));
+        const over = x > plate.left && x < plate.right;
+        const hit = over && Number.isFinite(last) ? document.elementFromPoint(x, last - 3) : null;
+        return {
+          name: [...column.attributes].map((a) => a.name).find((n) => n.startsWith('data-') && n !== 'data-surface') ?? column.className.slice(0, 40),
+          scrolls: column.scrollHeight > column.clientHeight + 1,
+          scrollHeight: column.scrollHeight,
+          left: Math.round(box.left),
+          right: Math.round(box.right),
+          last: Math.round(last),
+          over,
+          hitWindow: hit === null ? null : frame.contains(hit) && dock.contains(hit) === false,
+          strip: Math.round(parseFloat(getComputedStyle(column, '::after').height) || 0),
+        };
+      }),
+    };
+  }, id);
+
+/**
+ * 16. THE DOCK GAP (R1205-16; Luke, 2026-12-05: "Dock-high gap at foot (Recommended)": "The window's scroll gets an empty strip
+ * the height of the dock at the bottom, so you can scroll the last lines up clear of it. The dock stays where you put it.").
+ * FORUM, MEDIA and ACCOUNT filled, one at a time, each scroll column at its foot: the last line ends above the dock's top and
+ * the window, not the dock, is what shows there; the strip is the dock's height above the bar; back at its own size there is
+ * no strip (its scroll as long as before it was filled). A picture of the filled ACCOUNT window's foot. `--gap-only`.
+ */
+async function dockGap(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await context.addInitScript(seed);
+  await context.addInitScript(() => {
+    if (sessionStorage.getItem('dock-gap-seeded') !== null) return;
+    sessionStorage.setItem('dock-gap-seeded', '1');
+    const at = new Date().toISOString();
+    localStorage.setItem(
+      'debaser.auth.mock.v1',
+      JSON.stringify({ users: [{ id: 'drive-dock-a', email: 'drive-dock-a@debaser.site', displayName: 'DRIVE DOCK', createdAt: at, salt: '', secretHash: '', hidden: false }], bannedIds: [], sessionUserId: 'drive-dock-a' }),
+    );
+    // Enough posts for the list to scroll, and a long one to read beside it.
+    const now = Date.now();
+    const post = (id, title, minutes, body) => ({
+      id, title, body, author: { id: 'drive-other', displayName: 'MARMALADE' },
+      createdAt: new Date(now - minutes * 60000).toISOString(),
+      anchor: { kind: 'board', id: 'board-general', label: 'GENERAL BOARD' }, tags: [], comments: [], origin: 'user',
+    });
+    const long = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the long post, said plainly.`).join('\n\n');
+    const threads = [post('gap-long', 'The long post', 1, long)];
+    for (let i = 0; i < 40; i += 1) threads.push(post(`gap-${i}`, `Post number ${i + 1}`, 10 + i, `Words of post ${i + 1}.`));
+    localStorage.setItem('debaser.forum.ugc.v2', JSON.stringify({ version: 2, pins: [], threads }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error.message).slice(0, 160)));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await waitFor(page, (n) => n.words.length >= 7, 'the dock is up, signed in');
+  const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  for (let i = 0; i < 20 && (await privacy.count()) === 0; i += 1) await sleep(250);
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+
+  const windows = [
+    { word: 'FORUM', id: 'forum' },
+    { word: 'MEDIA', id: 'media-medium' },
+    { word: 'ACCOUNT', id: 'account-window' },
+  ];
+  for (const { word, id } of windows) {
+    const there = () => page.locator(`[data-dock-window="${id}"]`).count();
+    for (let attempt = 0; attempt < 6 && (await there()) === 0; attempt += 1) {
+      await page.click(tile(word));
+      for (let i = 0; i < 12 && (await there()) === 0; i += 1) await sleep(250);
+    }
+    if ((await there()) === 0) {
+      check(false, `${word} opens its window`);
+      continue;
+    }
+    await sleep(2500);
+    const own = await columnsAtFoot(page, id);
+    await page.click(`[data-dock-window="${id}"] [data-window-maximise]`);
+    await sleep(2500);
+    // The forum's long post, chosen, so the reader beside the list scrolls too.
+    if (id === 'forum') {
+      await page.click('[data-dock-window="forum"] [data-forum-window-post="gap-long"]').catch(() => undefined);
+      await sleep(1500);
+    }
+    const filled = await columnsAtFoot(page, id);
+    if (filled === null) {
+      check(false, `${word} filled: measured`, 'no window or no dock');
+      continue;
+    }
+    const scrolling = filled.columns.filter((column) => column.scrolls);
+    check(scrolling.length > 0 && scrolling.some((column) => column.over), `${word} filled: a column scrolls where the dock stands (the check means something)`, JSON.stringify(filled.columns));
+    for (const column of filled.columns) {
+      check(column.last <= filled.dockTop, `${word} filled, ${column.name} at its foot: the last line ends above the dock's top`, `last ${column.last}, dock top ${filled.dockTop}`);
+      if (column.over && column.scrolls) check(column.hitWindow === true, `${word} filled, ${column.name}: the window shows just above that line, not the dock`, String(column.hitWindow));
+      check(Math.abs(column.strip - filled.gapWanted) <= 1, `${word} filled, ${column.name}: the strip is the dock's height above the bar`, `${column.strip} for ${filled.gapWanted}`);
+    }
+    if (id === 'account-window') await page.screenshot({ path: join(SHOTS, 'dock-gap-account-foot.png'), clip: { x: 0, y: 900 - 320, width: 1366, height: 320 } });
+    await page.click(`[data-dock-window="${id}"] [data-window-maximise]`);
+    await sleep(2000);
+    const back = await columnsAtFoot(page, id);
+    if (own !== null && back !== null) {
+      const same = own.columns.length === back.columns.length && own.columns.every((column, i) => column.scrollHeight === back.columns[i].scrollHeight);
+      check(same && back.columns.every((column) => column.strip === 0), `${word} at its own size again: no strip, its scroll as long as before it was filled`, `${own.columns.map((c) => c.scrollHeight)} -> ${back.columns.map((c) => `${c.scrollHeight}/${c.strip}`)}`);
+    }
+    await page.click(tile(word));
+    for (let i = 0; i < 12 && (await there()) > 0; i += 1) await sleep(250);
+  }
+  check(errors.length === 0, 'no page errors', errors.join(' | '));
+  await context.close();
+}
+
+/**
  * 15. The player opens empty (R1205-09): nothing is put on the bar for a first visit or a returning one, until a press.
  * `--player-only` runs just this.
  */
@@ -1326,12 +1466,15 @@ async function phone(browser) {
   const server = OWN_SERVER ? await startServer() : null;
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   try {
-    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only', '--account-only', '--player-only'].some((flag) => args.includes(flag));
+    const only = ['--keys-only', '--short-only', '--keys-alone', '--popouts-only', '--forum-only', '--media-only', '--account-only', '--player-only', '--gap-only'].some((flag) => args.includes(flag));
     if (!only) {
       console.log('load');
       await steadyLoad(browser);
     }
-    if (args.includes('--player-only')) {
+    if (args.includes('--gap-only')) {
+      console.log('dock gap');
+      await dockGap(browser);
+    } else if (args.includes('--player-only')) {
       console.log('player opens empty');
       await playerOpensEmpty(browser);
     } else if (args.includes('--account-only')) {
@@ -1377,6 +1520,8 @@ async function phone(browser) {
       await accountWindow(browser);
       console.log('player opens empty');
       await playerOpensEmpty(browser);
+      console.log('dock gap');
+      await dockGap(browser);
       console.log('pictures');
       await pictures(browser);
       console.log('phone');

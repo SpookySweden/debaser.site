@@ -310,6 +310,10 @@ export default function DockWindow({
         width: live.rect.w,
         height: aboveBottomBar ? `min(${live.rect.h - drop}px, ${foot} - ${highest}px))` : live.rect.h - drop,
         zIndex: 90 + Math.min(live.z, 8),
+        // Filled, its scroll columns keep an empty strip at their foot as tall as the dock stands above the bar, so their last
+        // lines scroll up clear of it (`.dock-gap-foot`, globals.css; Luke, 2026-12-05: "Dock-high gap at foot"). 0 at its
+        // own size, with the dock tucked away (no `--stream-box`) or with the bar folded (the dock then sets `--music-top`).
+        '--dock-gap': filled ? 'max(0px, calc(var(--stream-box, 0px) - var(--music-top, 0px)))' : '0px',
       }
     : {
         // Not while folded: a transform would make the window, not the screen, what a floating picture is placed in.
