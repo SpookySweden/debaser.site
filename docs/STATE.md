@@ -158,7 +158,7 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
-- CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): pushes 1+2 live (41c37928, 2026-12-06). On
+- CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
   everyone), pressing opens their profile; your own name with none shown gets a dotted MAKE YOURS (only you) opening
