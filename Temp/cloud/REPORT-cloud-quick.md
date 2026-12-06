@@ -1,13 +1,14 @@
 # CLOUD QUICK: report (pilot lane, built in a cloud machine)
 
-STATE: blocked (the work is ready; only the push is blocked)
+STATE: ready
 
-Both cards are built and proved in this cloud machine and committed on `claude/cloud-quick-pilot`, but **GitHub refuses
-every push from here** (HTTP 403: "Claude doesn't have GitHub access to SpookySweden/debaser.site for your organization";
-fetch and ls-remote work). The commits exist only in this cloud session until access is fixed. Fix: connect GitHub for the
-organization at https://claude.ai/connect-github and make sure the Claude GitHub App is installed on the repository with write
-access; then this session (or a new one on it) pushes the branch as is. Messaging coordinator-1206 from here also failed (no
-session by that name that can take a message from this one).
+Both cards are built and proved in this cloud machine and pushed on `claude/cloud-quick-pilot` (not on main: for the
+coordinator to land). Push history, for the pilot's record: the first pushes (about 22:45Z) were refused with HTTP 403
+("Claude doesn't have GitHub access to SpookySweden/debaser.site for your organization") while fetch worked; after this
+session's worker was restarted (about 23:15Z) the same push went through, with nothing changed on my side. If a later cloud lane
+gets that 403, the fix is GitHub access for the org (https://claude.ai/connect-github, Claude GitHub App with write access)
+or a worker restart. Messaging coordinator-1206 from here failed (no session by that name that can take a message from this
+one), so this file is the report.
 
 Branch: `claude/cloud-quick-pilot` (from `main` at 93b80f1). Tip: see the last line of this file.
 
@@ -149,4 +150,4 @@ cross-faded the look in.
   STATE at the top).
 - Not run (cloud rules): heavy-step, deploy-status, npm run read, db, web:fetch, live site.
 
-Tip: 2876b78 is the last code/check commit (verify:clean passed on it); this REPORT's own commit sits on top of it. Not on GitHub: push refused (see STATE).
+Tip: 2876b78 is the last code/check commit (verify:clean passed on it); the REPORT commits sit on top. The pushed tip is the commit that carries this line: `git log -1 origin/claude/cloud-quick-pilot`.
