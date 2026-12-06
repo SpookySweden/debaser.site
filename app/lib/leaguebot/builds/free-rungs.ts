@@ -101,6 +101,8 @@ export function readModelText(text: string): { tags: unknown; lanes: unknown } |
   }
 }
 
+/** The most a model may write, its thinking included: an answer is about 70 to 200 tokens, a long think up to about 700. */
+export const ANSWER_TOKENS = 1000;
 export type RungAnswer = { text: string; tokens: number };
 export type Rung = { name: RungName; ms: number; ready: boolean; ask(system: string, user: string): Promise<RungAnswer> };
 
@@ -127,7 +129,8 @@ export function groqRung(key: string | undefined, fetchImpl?: FetchLike): Rung {
           timeoutMs: HARD_MS,
           maxBytes: 64 * 1024,
           headers: { Authorization: `Bearer ${key}` },
-          postJson: { model: 'openai/gpt-oss-20b', messages: turns(system, user), max_completion_tokens: 400, reasoning_effort: 'low', temperature: 0 },
+          // 1,000, not 400: even on low reasoning a hard question sometimes thought past 400 and no answer came (5 of 8, 12-06).
+          postJson: { model: 'openai/gpt-oss-20b', messages: turns(system, user), max_completion_tokens: ANSWER_TOKENS, reasoning_effort: 'low', temperature: 0 },
         }),
       ),
   };
@@ -149,7 +152,7 @@ export function cloudflareRung(account: string | undefined, token: string | unde
           maxBytes: 64 * 1024,
           headers: { Authorization: `Bearer ${token}` },
           // Low reasoning, as on Groq: without it the model's reasoning used all 400 tokens and no answer came (measured 12-06).
-          postJson: { model: '@cf/openai/gpt-oss-20b', messages: turns(system, user), max_tokens: 400, reasoning_effort: 'low' },
+          postJson: { model: '@cf/openai/gpt-oss-20b', messages: turns(system, user), max_tokens: ANSWER_TOKENS, reasoning_effort: 'low' },
         }),
       ),
   };

@@ -255,6 +255,8 @@ async function sectionE(L) {
   assert.deepEqual(Object.keys(sent[1].body).sort(), ['max_tokens', 'messages', 'model', 'reasoning_effort']);
   // Measured 12-06: without low reasoning Cloudflare's model spent all 400 tokens thinking and never answered.
   assert.equal(sent[1].body.reasoning_effort, 'low', "Cloudflare's reasoning kept low, or no answer comes back");
+  // Measured 12-06: at 400 Groq cut off before answering in 5 of 8 hard questions; at 1,000 in none (the longest used 691).
+  assert.ok(sent[0].body.max_completion_tokens >= 1000 && sent[1].body.max_tokens >= 1000, 'room for a long think before the answer: 1,000 tokens on both');
   assert.equal(f.cloudflareRung('not-an-account', 't').ready, false);
   assert.equal(f.groqRung(undefined).ready, false, 'no key: the rung is skipped');
 
@@ -414,7 +416,8 @@ async function main() {
     ["the saved answers serve another question's answer", 'E', { ...real, f: planted('free-rungs.js', 'const found = map.get(key);', 'const found = map.get(key) ?? map.values().next().value;') }],
     ['a made-up tag let through from a model', 'E', { ...real, a: planted('ask.js', ' || !own(index.words, t) || tags.includes(t)', ' || tags.includes(t)') }],
     ['a field naming the visitor sent with the question', 'E', { ...real, f: planted('free-rungs.js', 'temperature: 0 }', "temperature: 0, user: 'visitor-1' }") }],
-    ["Cloudflare's low reasoning dropped (its answers never arrive)", 'E', { ...real, f: planted('free-rungs.js', "max_tokens: 400, reasoning_effort: 'low' }", 'max_tokens: 400 }') }],
+    ["Cloudflare's low reasoning dropped (its answers never arrive)", 'E', { ...real, f: planted('free-rungs.js', "max_tokens: exports.ANSWER_TOKENS, reasoning_effort: 'low' }", 'max_tokens: exports.ANSWER_TOKENS }') }],
+    ['the answer cap back at 400 (a long think leaves no answer)', 'E', { ...real, f: planted('free-rungs.js', 'exports.ANSWER_TOKENS = 1000;', 'exports.ANSWER_TOKENS = 400;') }],
   ];
   for (const [what, want, lib] of plants) {
     try {
