@@ -166,9 +166,10 @@ function keepsEscape(target: EventTarget | null): boolean {
 function escapeFrontWindow(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented) return;
   // A dialogue or the tour is over everything and takes the key itself (heard on the way down, so it is still there to see),
-  // and so does an open panel or card that folds on ESC wherever the keyboard is.
+  // and so does an open panel or card that folds on ESC wherever the keyboard is. Only one that is showing (`edge-swipe.ts`'s
+  // own test): the loading screen (`./LoadingGate.tsx`) is a dialogue in every page, hidden by its stylesheet once entered.
   const first = '[role="dialog"][aria-modal="true"], [data-tour-card], [data-escape-first], [data-seeing-lens-list], [data-seeing-keyrow][data-open]';
-  if (keepsEscape(event.target) || document.querySelector(first) !== null) return;
+  if (keepsEscape(event.target) || [...document.querySelectorAll(first)].some((each) => each.getClientRects().length > 0 && getComputedStyle(each).visibility !== 'hidden')) return;
   let front: { z: number; room: boolean; close: () => void } | null = null;
   for (const [id, entry] of onScreen) {
     const z = liveWindow(id)?.z ?? -1;

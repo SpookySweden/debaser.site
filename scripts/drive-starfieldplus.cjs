@@ -892,8 +892,17 @@ async function main() {
       await sleep(500);
     };
     await page.keyboard.press('Escape');
-    await sleep(800);
-    assert.equal(await page.locator(WINDOW).count(), 0, 'ESC with the settings window in front shuts it');
+    // Up to 5 s for it to go (R1204-26: a fixed 800 ms failed once while a build and the checks loaded the machine); it must
+    // still go, and the next rule still asks that the view kept following.
+    for (let n = 0; n < 25 && (await page.locator(WINDOW).count()) > 0; n += 1) await sleep(200);
+    // If it stayed, say what held the key (DockWindow's escapeFrontWindow lets these take ESC first).
+    const heldBy = (await page.locator(WINDOW).count()) === 0 ? '' : await page.evaluate(() => {
+      const first = '[role="dialog"][aria-modal="true"], [data-tour-card], [data-escape-first], [data-seeing-lens-list], [data-seeing-keyrow][data-open]';
+      const over = [...document.querySelectorAll(first)].map((el) => `${el.tagName.toLowerCase()}${[...el.attributes].map((a) => `[${a.name}${a.value ? `=${a.value.slice(0, 30)}` : ''}]`).join('')}`.slice(0, 160));
+      const active = document.activeElement;
+      return `; over everything: ${over.length ? over.join(' | ') : 'none'}; the keyboard at ${active === null ? 'nothing' : `${active.tagName.toLowerCase()}${active.id ? `#${active.id}` : ''}`}`;
+    });
+    assert.equal(await page.locator(WINDOW).count(), 0, `ESC with the settings window in front shuts it${heldBy}`);
     await reopen();
     const stillFollowing = await meterText();
     // Still on what FOLLOW went to (the planet it named, or the sun after the last).
@@ -1449,6 +1458,29 @@ async function main() {
       pass(`THE SKY: at ${planet}, in the air with MAN-MADE on, ${low.fps.toFixed(1)} frames a second, ${moved} cells moved in 2 s; no page errors`);
       await context.close();
     }
+
+    // A dialogue that is showing still takes ESC first (the coordinator, 2026-12-06, with the fix that stopped the loading
+    // screen's hidden dialogue from taking it): the tour's card is open over the board, the settings window behind it; ESC
+    // ends the tour and leaves the window.
+    console.log('A SHOWING DIALOGUE KEEPS ESC');
+    ({ context, page, errors } = await open(browser, { width: 1440, height: 900 }));
+    await page.evaluate(() => {
+      localStorage.setItem('debaser.tour.drive', '1');
+      localStorage.removeItem('debaser.tour.v2');
+    });
+    await page.reload({ waitUntil: 'load', timeout: 180000 });
+    await page.locator('[data-tour-card]').waitFor({ timeout: 60000 });
+    await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+    await sleep(500);
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press('Escape');
+    for (let n = 0; n < 25 && (await page.locator('[data-tour-card]').count()) > 0; n += 1) await sleep(200);
+    assert.equal(await page.locator('[data-tour-card]').count(), 0, 'ESC ends the tour (its card, a dialogue, is over everything)');
+    await sleep(800);
+    assert.equal(await page.locator(WINDOW).count(), 1, 'and the same ESC leaves the settings window behind the tour open');
+    pass('A SHOWING DIALOGUE KEEPS ESC: the tour ended, the window behind it still open');
+    await context.close();
 
     console.log('REDUCED MOTION, 1366 AND 390');
     ({ context, page, errors } = await open(browser, { motion: 'reduce' }));
