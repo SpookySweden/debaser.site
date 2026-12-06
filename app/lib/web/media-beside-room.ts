@@ -10,8 +10,10 @@ const ROOM = 'room';
 const LOOK_MS = 100;
 /** The room's box unchanged for this many looks is settled: its fit is over. */
 const SETTLED_LOOKS = 3;
-/** Past this the room is taken as it is (still fitting, or slow to open). */
+/** Past this after the room opened it is taken as it is (still fitting). */
 const MOST_MS = 3000;
+/** A room this slow to open (a slow connection reading its window) is waited for no longer: MEDIA just comes to the front. */
+const OPEN_MOST_MS = 15000;
 
 function sameRect(a: WindowRect, b: WindowRect): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
@@ -26,6 +28,7 @@ function sameRect(a: WindowRect, b: WindowRect): boolean {
 export function useBesideRoom(): void {
   useEffect(() => {
     const started = performance.now();
+    let opened: number | null = null;
     let last: WindowRect | null = null;
     let steady = 0;
     const timer = window.setInterval(() => {
@@ -33,11 +36,16 @@ export function useBesideRoom(): void {
       const media = liveWindow(MEDIA_WINDOW_ID);
       if (media === undefined || !media.open) return;
       const room = liveWindow(ROOM);
-      const late = performance.now() - started > MOST_MS;
+      const now = performance.now();
       if (room === undefined || !room.open) {
-        if (late) window.clearInterval(timer);
+        if (now - started > OPEN_MOST_MS) {
+          window.clearInterval(timer);
+          bringToFront(MEDIA_WINDOW_ID);
+        }
         return;
       }
+      opened ??= now;
+      const late = now - opened > MOST_MS;
       steady = last !== null && sameRect(last, room.rect) ? steady + 1 : 0;
       last = room.rect;
       if (steady < SETTLED_LOOKS && !late) return;

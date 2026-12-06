@@ -131,5 +131,7 @@ const beside = read('app/lib/web/media-beside-room.ts');
 assert.match(beside, /bringToFront\(MEDIA_WINDOW_ID\)/, 'MEDIA comes to the front once the room has opened');
 assert.match(beside, /restore === null/, 'a maximised window is left as it is');
 assert.match(watching, /useBesideRoom\(\)/, 'WATCHING sets the two side by side');
+assert.match(beside, /OPEN_MOST_MS/, 'a room slow to open is still waited for (its 3 s for fitting count from when it opened)');
+assert.match(win, /focusCard\(left\.card, true\)/, 'only BACK keeps the scroll it put back; Esc from the box brings the card into view');
 
 console.log('media window: all checks passed');

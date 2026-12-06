@@ -172,10 +172,11 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     scroller.current?.scrollTo(0, 0);
   };
 
-  const focusCard = (id: string | null) => {
+  /** `keepScroll`: BACK, which has put the scroll back itself; otherwise the card is brought into view as it is focused. */
+  const focusCard = (id: string | null, keepScroll = false) => {
     const keys = [...(grid.current?.querySelectorAll<HTMLElement>('[data-media-card-title-key]') ?? [])];
     const wanted = id === null ? undefined : keys.find((key) => key.closest('[data-media-card]')?.getAttribute('data-media-card') === id);
-    (wanted ?? keys[0])?.focus({ preventScroll: true });
+    (wanted ?? keys[0])?.focus({ preventScroll: keepScroll });
   };
 
   // BACK: the grid at the scroll it had, the keyboard on the card that was pressed.
@@ -186,7 +187,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     leftGrid.current = null;
     if (left === null) return;
     scroller.current?.scrollTo(0, left.scroll);
-    focusCard(left.card);
+    focusCard(left.card, true);
   }, [watched]);
 
   /** `/` anywhere in the window but a field: to the search box (YouTube's key). */
