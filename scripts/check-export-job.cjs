@@ -14,7 +14,9 @@
  * E. disk (add 4 and add 3): under 10 GB free refused, and a full 3.5 GB zip that would take it under 10 GB refused, with
  *    the fixed words; free space falling mid-build stops it with the same words; the folder cap counts export files
  *    (and the downloads' tmp folder beside them)
- * F. the start-up sweep removes a 31-minute export file with no job started, leaves a fresh one and anything not its own
+ * F. the start-up sweep removes a 31-minute export file with no job started, leaves a fresh one and anything not its own;
+ *    register() (instrumentation.ts, which the site waits for) returns at once, no promise, the sweep after it; a boot
+ *    module or sweep that throws is one log line, never an unhandled failure; nothing at all on the edge runtime
  * G. the token: a sentinel token appears in no log, poll body, job JSON or zip, and the desk holds none once built
  * H. deadlines: the transfer deadline frees the place and deletes the file (no day counted); a build nobody asks about
  *    for 90 s is stopped and its files go; the build deadline stops a slow build
@@ -350,7 +352,7 @@ async function runToZip(d, token) {
     assert.ok(job.driveFreeBytes(os.tmpdir()) > 0, 'the real free-space reading (statfs) answers');
   });
 
-  await step('F. the start-up sweep removes a 31-minute export file, leaves a fresh one and files not its own', async () => {
+  await step('F. the start-up sweep removes a 31-minute export file, leaves a fresh one and files not its own; register() returns at once and never throws', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'export-boot-'));
     const old = path.join(dir, `${'o'.repeat(32)}.zip`);
     const fresh = path.join(dir, `${'f'.repeat(32)}.part`);
@@ -381,8 +383,74 @@ async function runToZip(d, token) {
     const where = boot.exportFolder({ DEBASER_TOOLS: 'D:\\TOOLS' });
     assert.equal(where.dir, path.join('D:\\TOOLS', 'export'));
     assert.equal(where.tmp, path.join('D:\\TOOLS', 'tmp'));
-    const instrumentation = fs.readFileSync(path.join(ROOT, 'instrumentation.ts'), 'utf8');
-    assert.ok(/NEXT_RUNTIME !== 'nodejs'/.test(instrumentation) && /sweepExportsAtStart\(\)/.test(instrumentation), 'instrumentation.ts runs it on the Node server');
+    // The real sweep with its folder missing, or a file where the folder should be: no throw.
+    const toolsBefore = process.env.DEBASER_TOOLS;
+    const notAFolder = path.join(dir, 'tools-is-a-file');
+    fs.writeFileSync(notAFolder, 'x');
+    for (const tools of [path.join(dir, 'no-such-tools'), notAFolder]) {
+      process.env.DEBASER_TOOLS = tools;
+      assert.doesNotThrow(() => boot.sweepExportsAtStart(), `the start-up sweep with ${path.basename(tools)}`);
+    }
+    // register(): the site waits for it before it answers anyone (coordinator-1206), so it returns at once, never a promise,
+    // and a boot module that throws, or a sweep that throws, is one log line and never an unhandled failure.
+    const ts = require('typescript');
+    const source = fs.readFileSync(process.env.EXPORT_INSTRUMENTATION || path.join(ROOT, 'instrumentation.ts'), 'utf8');
+    const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+    const runtimeBefore = process.env.NEXT_RUNTIME;
+    const errorBefore = console.error;
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    async function startUp(runtime, bootModule) {
+      const asked = { boot: 0, swept: 0 };
+      const said = [];
+      const mod = { exports: {} };
+      const fakeRequire = (name) => {
+        if (name !== './app/lib/export/export-boot') return require(name);
+        asked.boot += 1;
+        return bootModule(asked);
+      };
+      new Function('exports', 'require', 'module', js)(mod.exports, fakeRequire, mod);
+      process.env.NEXT_RUNTIME = runtime;
+      console.error = (line) => said.push(String(line));
+      let returned;
+      const started = Date.now();
+      try {
+        returned = mod.exports.register();
+      } finally {
+        console.error = errorBefore;
+      }
+      const took = Date.now() - started;
+      const sweptAtReturn = asked.swept;
+      console.error = (line) => said.push(String(line));
+      await pause(50);
+      console.error = errorBefore;
+      return { returned, took, sweptAtReturn, asked, said };
+    }
+    try {
+      const fine = await startUp('nodejs', (asked) => ({ sweepExportsAtStart: () => { asked.swept += 1; } }));
+      assert.equal(fine.returned, undefined, 'register() returns nothing for the site to wait on (no promise)');
+      assert.ok(fine.took < 50, `register() returned at once (${fine.took} ms)`);
+      assert.equal(fine.sweptAtReturn, 0, 'the sweep runs after register() has returned');
+      assert.equal(fine.asked.swept, 1, 'and then it does run');
+      const edge = await startUp('edge', (asked) => ({ sweepExportsAtStart: () => { asked.swept += 1; } }));
+      assert.equal(edge.asked.boot + edge.asked.swept, 0, 'on the edge runtime nothing is loaded or swept');
+      const badBoot = await startUp('nodejs', () => { throw new Error('the boot module would not load'); });
+      assert.equal(badBoot.returned, undefined);
+      assert.equal(badBoot.said.length, 1, 'a boot module that throws: one log line');
+      const badSweep = await startUp('nodejs', () => ({ sweepExportsAtStart: () => { throw new Error('the sweep broke'); } }));
+      assert.equal(badSweep.said.length, 1, 'a sweep that throws: one log line');
+      const realBoot = await startUp('nodejs', () => boot);
+      assert.equal(realBoot.returned, undefined, 'the real boot module, its folder unreadable: register() still returns at once');
+      assert.equal(unhandled.length, 0, 'never an unhandled failure');
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      console.error = errorBefore;
+      if (runtimeBefore === undefined) delete process.env.NEXT_RUNTIME;
+      else process.env.NEXT_RUNTIME = runtimeBefore;
+      if (toolsBefore === undefined) delete process.env.DEBASER_TOOLS;
+      else process.env.DEBASER_TOOLS = toolsBefore;
+    }
   });
 
   await step('G. a sentinel token is in no log, poll body, job JSON or zip; the desk holds none once built', async () => {

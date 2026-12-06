@@ -24,6 +24,9 @@ const plants = [
   ['G: the token kept on the job', 'lib/export/export-job.js', [['jobs.set(id, job);', 'jobs.set(id, Object.assign(job, { token }));']]],
   ['H: the transfer deadline doing nothing', 'lib/export/export-job.js', [["end(false);\n                stream?.error(new Error('transfer deadline'));", '']]],
   ['H: no orphan stop', 'lib/export/export-job.js', [['if (now() - job.seenAt > orphanMs && ', 'if (false && ']]],
+  ['F: register() awaiting the sweep (the site waits)', 'ROOT:instrumentation.ts', [['export function register(): void {', 'export async function register(): Promise<void> {'], ['void import(', 'await import(']]],
+  ['F: register() without its catch', 'ROOT:instrumentation.ts', [[".catch(() => console.error('[export] start-up sweep skipped: it could not run'));", ';']]],
+  ['F: register() without its Node-only gate', 'ROOT:instrumentation.ts', [["if (process.env.NEXT_RUNTIME !== 'nodejs') return;", '']]],
   ['I: the claim cookie on every path', 'lib/export/export-route.js', [['Path=/api/account/export', 'Path=/']]],
   ['I: the zip answer without its no-store headers', 'lib/export/export-route.js', [["'Set-Cookie': claimCookie(ticket, '', 0),\n            ...NEVER_KEPT,", "'Set-Cookie': claimCookie(ticket, '', 0),"]]],
   ['I: a start body without its length read whole', 'lib/export/export-route.js', [['if (size > max) {', 'if (false) {']]],
@@ -33,8 +36,10 @@ let red = 0;
 for (const [what, tail, swaps] of plants) {
   fs.rmSync(RED, { recursive: true, force: true });
   fs.cpSync(SRC, RED, { recursive: true });
-  const target = path.join(RED, tail);
-  let text = fs.readFileSync(target, 'utf8');
+  // `ROOT:` plants a copy of a source file at the repo's root (instrumentation.ts), handed to the check by its env name.
+  const fromRoot = tail.startsWith('ROOT:');
+  const target = fromRoot ? path.join(RED, path.basename(tail.slice(5))) : path.join(RED, tail);
+  let text = fs.readFileSync(fromRoot ? path.join(WT, tail.slice(5)) : target, 'utf8');
   let missing = null;
   for (const [from, to] of swaps) {
     // Compiled output keeps its own line breaks and indents: match across them.
@@ -51,7 +56,7 @@ for (const [what, tail, swaps] of plants) {
     continue;
   }
   fs.writeFileSync(target, text);
-  const run = spawnSync(process.execPath, [path.join(WT, 'scripts/check-export-job.cjs')], { env: { ...process.env, EXPORT_JOB_OUT: RED }, encoding: 'utf8', timeout: 300_000 });
+  const run = spawnSync(process.execPath, [path.join(WT, 'scripts/check-export-job.cjs')], { env: { ...process.env, EXPORT_JOB_OUT: RED, ...(fromRoot ? { EXPORT_INSTRUMENTATION: target } : {}) }, encoding: 'utf8', timeout: 300_000 });
   const failed = run.status !== 0;
   if (failed) red += 1;
   const why = ((run.stdout || '').match(/FAIL [^\n]*/) || [''])[0].slice(0, 150);
