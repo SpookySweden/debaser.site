@@ -12,7 +12,20 @@ import { snapBack } from '../../lib/animate/trace';
 import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
-const TOOL_WORD: Record<ToolId, string> = { ...BRUSH_LABELS, lasso: 'LASSO', rect: 'BOX', pick: 'PICK', hand: 'HAND', shift: 'TRACE' };
+const TOOL_WORD: Record<ToolId, string> = {
+  ...BRUSH_LABELS,
+  lasso: 'LASSO',
+  rect: 'BOX',
+  pick: 'PICK',
+  hand: 'HAND',
+  shift: 'TRACE',
+  pxpencil: 'PENCIL',
+  pxeraser: 'ERASER',
+  bucket: 'BUCKET',
+  pxline: 'LINE',
+  pxbox: 'BOX',
+  pxoval: 'OVAL',
+};
 
 /** The current tool, colour and size, and the quiet word about saving: read, not pressed. */
 export function StatusWords() {
@@ -21,12 +34,14 @@ export function StatusWords() {
   const brushes = useStudio((state) => state.brushes);
   const saveState = useStudio((state) => state.saveState);
   const smartOn = useStudio((state) => state.smartOn);
+  const pixelSize = useStudio((state) => state.settings.pixelTools.size);
   const brush = getEngine().brushForTool(tool);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-key text-ink" data-animate-status>
       <span>{TOOL_WORD[tool]}</span>
       <span aria-label={`Colour ${colour}`} className="inline-block h-4 w-4 border-line border-ink" style={{ backgroundColor: colour }} />
       {brush !== null && <span>{Math.round(brushes[brush].size)}</span>}
+      {(tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline') && <span>{pixelSize}</span>}
       {!smartOn && <span className="bg-bubble-pale px-1 text-ink-bar">SMART OFF</span>}
       <span role="status" className={saveState === 'failed' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-save={saveState}>
         {saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : ''}

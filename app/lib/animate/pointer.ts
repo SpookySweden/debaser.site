@@ -99,7 +99,8 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
       return;
     }
 
-    const handlers = eraserEnd ? undefined : toolHandlers.get(tool);
+    // On a pixel sheet the eraser end takes out whole pixels, like the pixel eraser.
+    const handlers = eraserEnd ? (engine.isPixel ? toolHandlers.get('pxeraser') : undefined) : toolHandlers.get(tool);
     if (handlers !== undefined) {
       if (handlers.penDown(sample.x, sample.y, event)) {
         mode = 'tool';

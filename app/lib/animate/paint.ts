@@ -3,7 +3,7 @@
  * what lands.
  */
 import { BRUSH_SHAPES, boundsOf, outlineOf, pathFromOutline, type Rect } from './brushes';
-import type { Stroke } from './types';
+import type { PixelOp, Stroke } from './types';
 
 export type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
@@ -103,6 +103,29 @@ export function paintStroke(ctx: OffscreenCanvasRenderingContext2D, stroke: Stro
   ctx.globalCompositeOperation = BRUSH_SHAPES[stroke.brush].erases ? 'destination-out' : 'source-over';
   ctx.drawImage(scratch, 0, 0, bounds.w, bounds.h, bounds.x, bounds.y, bounds.w, bounds.h);
   ctx.restore();
+}
+
+/**
+ * A PIXEL MODE mark: each row run a whole-pixel rectangle, fully solid in its colour, or cleared. Integer rectangles with no transform
+ * land on exact pixels with nothing blended (the rule `paintRunsOnBytes` in pixel.ts writes on bytes, which the check holds).
+ */
+export function paintPixelRuns(ctx: Ctx, runs: number[], colour: string, erase: boolean): void {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.fillStyle = colour;
+  for (let i = 0; i + 2 < runs.length; i += 3) {
+    const w = runs[i + 2] - runs[i + 1] + 1;
+    if (erase) ctx.clearRect(runs[i + 1], runs[i], w, 1);
+    else ctx.fillRect(runs[i + 1], runs[i], w, 1);
+  }
+  ctx.restore();
+}
+
+export function paintPixelOp(ctx: Ctx, op: PixelOp): void {
+  paintPixelRuns(ctx, op.runs, op.colour, op.erase === true);
 }
 
 /** A region's picture laid down (a fill), or taken away (`clear`). */

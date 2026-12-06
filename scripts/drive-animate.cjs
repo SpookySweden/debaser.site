@@ -11,12 +11,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
 
 const arg = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
   return at >= 0 ? process.argv[at + 1] : fallback;
 };
-const URL_ = arg('url', 'http://localhost:3001/animate');
+// Temp/run-mock-drive.cjs hands a mock dev server's address as --base.
+const URL_ = arg('url', arg('base') ? `${arg('base')}/animate` : 'http://localhost:3001/animate');
 const OUT = arg('out', 'Temp/browse/animate');
 const ONLY = arg('only', '');
 const HEADED = process.argv.includes('--headed');
@@ -1727,11 +1729,112 @@ phases.phase6 = async (page, shot) => {
   await page.waitForTimeout(300);
 };
 
+/** The active layer's drawing on this frame, as RGBA bytes of its line plane (null with no drawing there). */
+const planeBytes = (page) =>
+  page.evaluate(async () => {
+    const engine = window.__animate;
+    const node = engine.activeLayer;
+    const cel = node === null ? null : engine.celForDrawing(node);
+    if (cel === null) return null;
+    const canvas = await engine.planes.open(`${cel.drawingId}.line`);
+    return Array.from(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data);
+  });
+
+/** How many pixels are clear, solid, or in between; and the colours of the solid ones. */
+function alphaCount(bytes) {
+  const out = { clear: 0, solid: 0, between: 0, colours: new Set() };
+  for (let i = 0; i < bytes.length; i += 4) {
+    const a = bytes[i + 3];
+    if (a === 0) out.clear += 1;
+    else if (a === 255) {
+      out.solid += 1;
+      out.colours.add(`#${[bytes[i], bytes[i + 1], bytes[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+    } else out.between += 1;
+  }
+  return out;
+}
+
+const toolWord = (page) => page.locator('[data-animate-status] > span').first().textContent();
+const colourNow = (page) => page.locator('[data-animate-status] [aria-label^="Colour "]').getAttribute('aria-label');
+
+// PIXEL MODE, push 1 (SPEC-pixel-mode.md): NEW > PIXEL 32, hard pixels from the pencil, the bucket, the eyedropper, undo, a reload; and a
+// drawing project opened afterwards still smooths its brush (coordinator-1206's point 3).
+phases.pixel = async (page, shot) => {
+  console.log('Phase pixel: PIXEL MODE');
+  await freshProject(page);
+  const drawingId = await state(page, () => window.__animate.project.id);
+
+  await menuItem(page, 'file.projects');
+  await page.locator('[data-animate-kind="pixel"]').click();
+  await page.locator('[data-animate-pixel-size="32"]').click();
+  await page.waitForFunction(() => window.__animate.project.pixel !== undefined, null, { timeout: 10000 });
+  await shot('pixel-new');
+  await page.getByRole('dialog', { name: 'PROJECTS' }).getByRole('button', { name: '[ CLOSE ]' }).click();
+  const made = await state(page, () => ({ w: window.__animate.project.width, h: window.__animate.project.height, fps: window.__animate.project.fps, pixel: window.__animate.isPixel }));
+  check('NEW > PIXEL > 32 makes a 32 x 32 pixel project at 12 fps', made.w === 32 && made.h === 32 && made.fps === 12 && made.pixel, JSON.stringify(made));
+  check('a pixel project starts with the PENCIL', (await toolWord(page)) === 'PENCIL', await toolWord(page));
+
+  // The pencil: a diagonal at one pixel; every pixel it leaves is wholly there or wholly not, in exactly the colour.
+  await penStroke(page, Array.from({ length: 28 }, (_, i) => [2.5 + i, 2.5 + i * 0.66, 0.5]));
+  await page.waitForTimeout(150);
+  const pencil = await planeBytes(page);
+  const afterPencil = pencil === null ? null : alphaCount(pencil);
+  check(
+    'the pencil lays hard pixels: alpha only 0 or 255, one colour',
+    afterPencil !== null && afterPencil.between === 0 && afterPencil.solid >= 28 && afterPencil.colours.size === 1 && afterPencil.colours.has('#000000'),
+    afterPencil === null ? 'no drawing' : `solid ${afterPencil.solid}, between ${afterPencil.between}, ${[...afterPencil.colours].join(' ')}`,
+  );
+  await shot('pixel-pencil');
+
+  // The bucket, TOUCHING: the line does not close anything, so every clear pixel takes the colour.
+  await pickColour(page, 'ROSE');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('g');
+  check('G picks the BUCKET', (await toolWord(page)) === 'BUCKET', await toolWord(page));
+  await penStroke(page, [[30.5, 1.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const filled = alphaCount(await planeBytes(page));
+  check(
+    'the bucket fills every clear pixel it touches, hard',
+    afterPencil !== null && filled.between === 0 && filled.clear === 0 && filled.solid === 32 * 32 && filled.colours.has('#e6004c'),
+    `clear ${filled.clear}, between ${filled.between}, ${[...filled.colours].join(' ')}`,
+  );
+  await shot('pixel-bucket');
+
+  // The eyedropper (I) takes the line's colour back.
+  await page.keyboard.press('i');
+  await penStroke(page, [[2.5, 2.5, 0.5]]);
+  check('I picks a pixel\'s colour', (await colourNow(page)) === 'Colour #000000', await colourNow(page));
+
+  // Undo takes the fill back off, to the pencil's pixels exactly.
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(200);
+  const undone = await planeBytes(page);
+  check('undo takes the fill back to the pencil\'s exact pixels', JSON.stringify(undone) === JSON.stringify(pencil));
+
+  // A reload opens the same pixels.
+  await waitSaved(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  await page.waitForTimeout(800);
+  const reloaded = await planeBytes(page);
+  check('after a reload it is still a pixel project with the same pixels', (await state(page, () => window.__animate.isPixel)) && JSON.stringify(reloaded) === JSON.stringify(pencil));
+
+  // A drawing project opened afterwards: its brush still smooths (some pixels in between).
+  await page.evaluate((id) => window.__animate.switchProject(id), drawingId);
+  await page.waitForTimeout(300);
+  check('a drawing project goes back to its brushes', (await state(page, () => window.__animate.isPixel)) === false && (await toolWord(page)) !== 'PENCIL', await toolWord(page));
+  await penStroke(page, line(200, 200, 500, 320));
+  await page.waitForTimeout(150);
+  const smooth = alphaCount(await planeBytes(page));
+  check('a drawing project\'s brush still smooths its edges', smooth.between > 0, `between ${smooth.between}`);
+};
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'animate-drive-'));
   const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chrome',
+    executablePath: findChrome(), // the first browser found (Edge when Chrome is missing), as scripts/browser.cjs does
     headless: !HEADED,
     viewport: { width: 1440, height: 900 },
     acceptDownloads: true,

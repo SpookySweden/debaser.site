@@ -7,6 +7,7 @@ import { loadStoredSettings, useStudio } from '../../lib/animate/store';
 import '../../lib/animate/layers';
 import { installSelection } from '../../lib/animate/selection';
 import { installPictures } from '../../lib/animate/picture';
+import { installPixelTools } from '../../lib/animate/pixel-tools';
 import { stopPlaying } from '../../lib/animate/playback';
 import { installSmarts } from '../../lib/animate/smart';
 import { installSound } from '../../lib/animate/sound';
@@ -36,6 +37,7 @@ export default function AnimateStudio() {
     installTrace();
     installSound();
     installPictures();
+    installPixelTools();
     void engine.start();
     const detachKeys = attachKeys();
 

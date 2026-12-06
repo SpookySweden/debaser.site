@@ -1,12 +1,13 @@
 'use client';
 
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { toggleFull, toggleMenu } from '../../lib/animate/actions';
+import { pixelSizeBy, toggleFull, toggleMenu } from '../../lib/animate/actions';
+import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from '../../lib/animate/pixel';
 import { inkOn } from '../../lib/animate/colours';
 import { getEngine } from '../../lib/animate/engine';
 import { newRow } from '../../lib/animate/layers';
 import { toggleSmarts } from '../../lib/animate/smart';
-import { updateSettings, useStudio } from '../../lib/animate/store';
+import { updateSettings, useStudio, type PixelToolSettings } from '../../lib/animate/store';
 import { setOnion } from '../../lib/animate/timeline';
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../../lib/animate/brushes';
 import { Stepper, TileGrid, useTileColumns, type TileItem } from './AnimateTiles';
@@ -95,6 +96,73 @@ function BrushSteps() {
   );
 }
 
+const TILE_GRIDS = [0, 8, 16, 32];
+
+/**
+ * PIXEL MODE's settings for the tool in hand: the brush's size and shape, PIXEL PERFECT, FILLED or OUTLINE, the bucket's reach and
+ * tolerance, and the tile grid. Pressing one changes it and leaves the pop-up open, so the change can be seen.
+ */
+function PixelSteps() {
+  const tool = useStudio((state) => state.tool);
+  const t = useStudio((state) => state.settings.pixelTools);
+  const tileGrid = useStudio((state) => state.project.pixel?.tileGrid ?? 0);
+  const columns = useTileColumns(4);
+  const set = (change: Partial<PixelToolSettings>) => {
+    updateSettings({ pixelTools: { ...t, ...change } });
+    getEngine().paintUi();
+  };
+  const brushed = tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline';
+  const items: TileItem[] = [];
+  if (brushed) {
+    items.push({ label: t.shape === 'square' ? 'SQUARE' : 'ROUND', run: () => set({ shape: t.shape === 'square' ? 'round' : 'square' }), words: { what: `The brush is ${t.shape}; press for ${t.shape === 'square' ? 'round' : 'square'}.`, why: 'A round brush drops the corners of a bigger dab.' } });
+  }
+  if (tool === 'pxpencil' || tool === 'pxeraser') {
+    items.push({ label: 'PIXEL PERFECT', on: t.perfect, run: () => set({ perfect: !t.perfect }), words: { what: t.perfect ? 'Turns pixel perfect off.' : 'Turns pixel perfect on: a 1-pixel line never doubles up where it turns.', why: 'For clean 1-pixel outlines; it only acts at size 1.' } });
+  }
+  if (tool === 'pxbox' || tool === 'pxoval') {
+    items.push({ label: t.filled ? 'FILLED' : 'OUTLINE', run: () => set({ filled: !t.filled }), words: { what: t.filled ? 'Shapes are filled; press for outlines.' : 'Shapes are outlines; press for filled.', why: 'Hold Shift while dragging for a square or a circle.' } });
+  }
+  if (tool === 'bucket') {
+    items.push({ label: t.every ? 'EVERY' : 'TOUCHING', run: () => set({ every: !t.every }), words: { what: t.every ? 'Fills every pixel of that colour on the layer; press for only those touching.' : 'Fills the pixels of that colour touching the one pressed; press for every one.', why: 'EVERY recolours a colour all over in one press.' } });
+  }
+  const nextGrid = TILE_GRIDS[(TILE_GRIDS.indexOf(tileGrid) + 1) % TILE_GRIDS.length];
+  items.push({
+    label: tileGrid === 0 ? 'TILE GRID OFF' : `TILE GRID ${tileGrid}`,
+    on: tileGrid > 0,
+    run: () => getEngine().tweak((p) => (p.pixel === undefined ? p : { ...p, pixel: { ...p.pixel, tileGrid: nextGrid } })),
+    words: { what: nextGrid === 0 ? 'Hides the tile grid.' : `Shows a grid every ${nextGrid} pixels.`, why: 'For drawing tiles and lining up to a slot\'s parts.' },
+  });
+  return (
+    <div className="flex flex-col gap-1 border-t-line border-ink pt-2" data-animate-pixel-steps>
+      {brushed && (
+        <Stepper
+          label="SIZE"
+          value={String(t.size)}
+          canLess={t.size > MIN_PIXEL_BRUSH}
+          canMore={t.size < MAX_PIXEL_BRUSH}
+          less={() => pixelSizeBy(-1)}
+          more={() => pixelSizeBy(1)}
+          lessWords={{ what: 'Makes the pixel brush one pixel smaller.', why: 'The pop-up stays open, so you can press it again.' }}
+          moreWords={{ what: 'Makes the pixel brush one pixel bigger, up to 16.', why: 'The pop-up stays open, so you can press it again.' }}
+        />
+      )}
+      {tool === 'bucket' && (
+        <Stepper
+          label="TOLERANCE"
+          value={String(t.tolerance)}
+          canLess={t.tolerance > 0}
+          canMore={t.tolerance < 255}
+          less={() => set({ tolerance: Math.max(0, t.tolerance - 8) })}
+          more={() => set({ tolerance: Math.min(255, t.tolerance + 8) })}
+          lessWords={{ what: 'The bucket takes only colours closer to the one pressed.', why: 'At 0 only that exact colour is filled.' }}
+          moreWords={{ what: 'The bucket also takes colours a little further from the one pressed.', why: 'For filling over slightly different shades.' }}
+        />
+      )}
+      <TileGrid items={items} columns={columns} onPress={(item) => item.run()} />
+    </div>
+  );
+}
+
 /** The tool pop-up: at the pen, a block of big words, one press to pick, and it closes itself. Pressing anywhere else just closes it. */
 export default function AnimatePopup() {
   const popup = useStudio((state) => state.popup);
@@ -107,6 +175,7 @@ export default function AnimatePopup() {
   const canUndo = useStudio((state) => state.canUndo);
   const canRedo = useStudio((state) => state.canRedo);
   const showLayers = useStudio((state) => state.settings.showLayers);
+  const isPixel = useStudio((state) => state.project.pixel !== undefined);
   const columns = useTileColumns(4);
   const box = useRef<HTMLDivElement>(null);
 
@@ -129,7 +198,17 @@ export default function AnimatePopup() {
   if (popup === null) return null;
   const engine = getEngine();
   const pick = (id: typeof tool, label: string, does: string, why: string): TileItem => ({ label, on: tool === id, run: () => engine.setTool(id), words: { what: does, why: why } });
-  const tools: TileItem[] = [
+  const pixelTools: TileItem[] = [
+    pick('pxpencil', 'PENCIL', 'Takes up the pixel pencil: whole pixels, hard-edged, in the colour in hand.', 'Size 1 to 16, square or round; PIXEL PERFECT keeps 1-pixel lines clean.'),
+    pick('pxeraser', 'ERASER', 'Takes up the pixel eraser: whole pixels back to clear.', 'The same sizes and shapes as the pencil.'),
+    pick('bucket', 'BUCKET', 'Takes up the pixel bucket: one press fills pixels of the colour you press.', 'TOUCHING fills the joined ones, EVERY fills them all.'),
+    pick('pick', 'PICK', 'Takes up the eyedropper: press a pixel to take its colour.', 'Holding Alt does the same with any tool.'),
+    pick('pxline', 'LINE', 'Takes up the line: drag from one end to the other.', 'Hold Shift to keep it flat, upright or at 45 degrees.'),
+    pick('pxbox', 'BOX', 'Takes up the box: drag from corner to corner.', 'Hold Shift for a square; FILLED or OUTLINE below.'),
+    pick('pxoval', 'OVAL', 'Takes up the oval: drag across the box it fits in.', 'Hold Shift for a circle; FILLED or OUTLINE below.'),
+    pick('hand', 'HAND', 'Takes up the hand, for dragging the sheet around the window.', 'The drawing is not moved on the sheet.'),
+  ];
+  const tools: TileItem[] = isPixel ? pixelTools : [
     pick('ink', 'INK', 'Takes up the ink brush, a smooth line that thins and thickens with the pen.', 'For clean lines.'),
     pick('pencil', 'PENCIL', 'Takes up the pencil, a grainy line.', 'For rough drawing and sketching.'),
     pick('flat', 'FLAT', 'Takes up the flat colour brush, which paints a wide, even stroke.', 'On a figure layer it paints on the colour plane, apart from the lines.'),
@@ -148,7 +227,7 @@ export default function AnimatePopup() {
     { label: 'REDO', disabled: !canRedo, run: () => engine.redo(), words: { what: 'Puts back the change you last took back.', why: 'Greyed out until something has been undone.' } },
     { label: 'NEW LAYER', run: () => newRow('layer'), words: { what: 'Adds a new empty layer and picks it.', why: 'For drawing something apart from what is already there.' } },
     { label: 'ONION', on: onionOn, run: () => setOnion(!onionOn), words: { what: onionOn ? 'Turns onion skin off.' : 'Turns onion skin on: the drawings either side show faintly.', why: 'For lining a drawing up with its neighbours.' } },
-    { label: 'SMART', on: smartOn, run: toggleSmarts, words: { what: smartOn ? 'Turns the smarts off, so strokes land exactly as drawn.' : 'Turns the smarts back on for the layers whose tags have them.', why: 'Smarts are what keep colour inside and under the lines.' } },
+    ...(isPixel ? [] : [{ label: 'SMART', on: smartOn, run: toggleSmarts, words: { what: smartOn ? 'Turns the smarts off, so strokes land exactly as drawn.' : 'Turns the smarts back on for the layers whose tags have them.', why: 'Smarts are what keep colour inside and under the lines.' } }]),
     { label: 'LAYERS', on: showLayers, run: () => updateSettings({ showLayers: !showLayers }), words: { what: showLayers ? 'Hides the layer list.' : 'Shows the layer list.', why: 'For more room to draw, or for working with layers.' } },
     // In full screen this is the way back for a pen with no keyboard to hand.
     { label: full ? 'LEAVE FULL' : 'FULL SCREEN', run: toggleFull, words: { what: full ? 'Leaves full screen and brings the keys back.' : 'Goes full screen: just the sheet and the timeline.', why: 'This pop-up still opens there, so a pen can get back.' } },
@@ -179,6 +258,7 @@ export default function AnimatePopup() {
             <Colours />
             <BrushSteps />
           </div>
+          {isPixel && <PixelSteps />}
         </div>
       </div>
     </div>

@@ -380,9 +380,9 @@ export type SlotChoice = { id: string; label: string; file: string; width: numbe
  * `naturalSize`). Per-file slots (`{n}`, `{code}`) are left out: one canvas can't name many files. `waiting` is true for a placeholder
  * or a watched file the build didn't find, false for one it found, null when the build doesn't watch it. Waiting ones come first.
  */
-export function slotChoices(
-  slots: readonly SlotLike[],
-  naturalSize: (slot: SlotLike) => readonly [number, number],
+export function slotChoices<T extends SlotLike>(
+  slots: readonly T[],
+  naturalSize: (slot: T) => readonly [number, number],
   onDisk: (path: string) => boolean | null,
 ): SlotChoice[] {
   const rows: SlotChoice[] = [];

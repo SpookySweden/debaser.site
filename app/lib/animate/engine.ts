@@ -7,15 +7,16 @@
  * true place in the stack (a colour stroke shows under the lines while it's being drawn).
  */
 import { BRUSH_SHAPES, MAX_BRUSH_SIZE, MIN_BRUSH_SIZE, Stabiliser, applyCurve, tiltPressure, type Rect } from './brushes';
-import { SAFE_AREA } from './colours';
+import { PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } from './colours';
 import { composite } from './composite';
 import { copyRect, History, restoreRect, type HistoryStep, type PlanePatch } from './history';
-import { fillStroke, paintStroke, strokeBounds, type PaintMask } from './paint';
+import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } from './paint';
+import { dabCells, fitZoom, GRID_FROM_ZOOM, stepZoom } from './pixel';
 import { planeFile, planeKey, PlaneStore } from './planes';
-import { addDrawing, addOp, celAt, createProject, findNode, firstLayer, neighbourFrame } from './project';
+import { addDrawing, addOp, celAt, createPixelProject, createProject, findNode, firstLayer, neighbourFrame } from './project';
 import { assetIdsOf, buildProjectFile, FILE_EXTENSION, readProjectFile, safeFileName, saveBlobAs } from './project-file';
 import { askToKeepStorage, deleteProjectData, getMeta, listProjects, listFiles, loadProjectData, readFile, saveProjectData, setMeta, writeFile, deleteFile, type ProjectListing } from './storage';
-import { saveSettings, useStudio, type ToolId } from './store';
+import { isPixelTool, saveSettings, useStudio, type ToolId } from './store';
 import { isFigure, liveBehaviours, smartsForStroke, tagBehaviours } from './tags';
 import type { BrushId, Cel, LayerNode, PlaneName, PlaneOp, Project, Stroke, StrokePoint } from './types';
 
@@ -155,6 +156,8 @@ export class AnimateEngine {
         if (bounds !== null) paintStroke(ctx, op, bounds, this.maskForOp(op));
       } else if (op.kind === 'clear') {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+      } else if (op.kind === 'pixel') {
+        paintPixelOp(ctx, op);
       } else {
         this.opPainters[op.kind]?.(ctx, op);
       }
@@ -219,7 +222,13 @@ export class AnimateEngine {
     // The old store is simply let go: a save still running on it finishes on it.
     this.planes = this.storeFor(project);
     const layer = firstLayer(project);
+    // A pixel project takes up the pixel pencil; an ordinary one puts the pixel tools down for ink.
+    const { tool } = useStudio.getState();
+    const pixel = project.pixel !== undefined;
+    const keepsTool = tool === 'pick' || tool === 'hand' || isPixelTool(tool) === pixel;
+    this.checkerTile = null;
     useStudio.setState({
+      tool: keepsTool ? tool : pixel ? 'pxpencil' : 'ink',
       project,
       frame: keepFrame ? this.frame : 0,
       layerId: layer?.id ?? '',
@@ -288,10 +297,15 @@ export class AnimateEngine {
     return { w: box?.width ?? 1, h: box?.height ?? 1 };
   }
 
+  /** A PIXEL project (SPEC-pixel-mode.md): whole-step zoom, no smoothing, a checkerboard and a grid. */
+  get isPixel(): boolean {
+    return this.project.pixel !== undefined;
+  }
+
   fitView(): void {
     const { w, h } = this.stageSize();
     const { width, height } = this.project;
-    const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min((w - 8) / width, (h - 8) / height)));
+    const zoom = this.isPixel ? fitZoom(w, h, width, height) : Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min((w - 8) / width, (h - 8) / height)));
     this.view = { zoom, rot: 0, flip: false, x: 0, y: 0 };
     this.viewMoved = false;
     this.centreSheet();
@@ -324,8 +338,31 @@ export class AnimateEngine {
   }
 
   private afterViewChange(): void {
+    // A pixel sheet sits on whole device pixels, so every drawing pixel is the same whole number of screen pixels wide.
+    if (this.isPixel && this.view.rot === 0) {
+      this.view.x = Math.round(this.view.x * this.dpr) / this.dpr;
+      this.view.y = Math.round(this.view.y * this.dpr) / this.dpr;
+    }
     useStudio.setState({ zoomPercent: Math.round(this.view.zoom * 100) });
     this.invalidate();
+  }
+
+  /** A pinch's small steps add up here until they reach the next whole zoom step. */
+  private pixelZoomWanted = 0;
+
+  /** The zoom a pixel sheet moves to: a wheel notch or a key is one whole step; a pinch steps when it has gathered enough. */
+  private pixelZoom(factor: number): number {
+    const zoom = this.view.zoom;
+    if (Math.abs(factor - 1) >= 0.1) {
+      this.pixelZoomWanted = 0;
+      return stepZoom(zoom, factor > 1 ? 1 : -1);
+    }
+    this.pixelZoomWanted = (this.pixelZoomWanted > 0 ? this.pixelZoomWanted : zoom) * factor;
+    const up = stepZoom(zoom, 1);
+    const down = stepZoom(zoom, -1);
+    if (this.pixelZoomWanted >= up && up !== zoom) return up;
+    if (this.pixelZoomWanted <= down && down !== zoom) return down;
+    return zoom;
   }
 
   private viewMoved = false;
@@ -343,7 +380,7 @@ export class AnimateEngine {
     const sx = px ?? w / 2;
     const sy = py ?? h / 2;
     const held = this.toSheet(sx, sy);
-    this.view.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.view.zoom * factor));
+    this.view.zoom = this.isPixel ? this.pixelZoom(factor) : Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.view.zoom * factor));
     const moved = this.viewMatrix(false).transformPoint(new DOMPoint(held.x, held.y));
     this.view.x += sx - moved.x;
     this.view.y += sy - moved.y;
@@ -395,7 +432,7 @@ export class AnimateEngine {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const m = this.viewMatrix();
     ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-    ctx.imageSmoothingEnabled = this.view.zoom < 2;
+    ctx.imageSmoothingEnabled = !this.isPixel && this.view.zoom < 2;
     ctx.beginPath();
     ctx.rect(0, 0, this.project.width, this.project.height);
     ctx.clip();
@@ -433,13 +470,112 @@ export class AnimateEngine {
     if (ctx === null) return;
     ctx.save();
     this.prepare(ctx, stage.below);
-    ctx.fillStyle = this.project.background;
-    ctx.fillRect(0, 0, this.project.width, this.project.height);
+    if (this.isPixel) this.paintChecker(ctx);
+    else {
+      ctx.fillStyle = this.project.background;
+      ctx.fillRect(0, 0, this.project.width, this.project.height);
+    }
     if (this.playbackPicture !== null) {
       ctx.drawImage(this.playbackPicture, 0, 0, this.project.width, this.project.height);
     } else {
       composite(ctx, this.compositeOptions(this.live === null ? 'all' : 'below'));
     }
+    ctx.restore();
+  }
+
+  private checkerTile: { cell: number; pattern: CanvasPattern } | null = null;
+
+  /**
+   * A pixel sheet's see-through checkerboard: a repeating two-grey tile (a pattern, allowed by the art rule). Its squares are a whole
+   * number of drawing pixels, about 8 screen pixels across, so they never fall between pixels.
+   */
+  private paintChecker(ctx: CanvasRenderingContext2D): void {
+    const cell = Math.max(1, 2 ** Math.round(Math.log2(Math.max(1, 8 / this.view.zoom))));
+    if (this.checkerTile?.cell !== cell) {
+      const tile = document.createElement('canvas');
+      tile.width = cell * 2;
+      tile.height = cell * 2;
+      const t = tile.getContext('2d');
+      if (t === null) return;
+      t.fillStyle = PIXEL_CHECKER[0];
+      t.fillRect(0, 0, cell * 2, cell * 2);
+      t.fillStyle = PIXEL_CHECKER[1];
+      t.fillRect(cell, 0, cell, cell);
+      t.fillRect(0, cell, cell, cell);
+      const pattern = ctx.createPattern(tile, 'repeat');
+      if (pattern === null) return;
+      this.checkerTile = { cell, pattern };
+    }
+    ctx.fillStyle = this.checkerTile.pattern;
+    ctx.fillRect(0, 0, this.project.width, this.project.height);
+  }
+
+  /** The pixel grid (one line a drawing pixel, from 4x) and the tile grid (every `tileGrid` pixels), thin lines on whole pixels. */
+  private paintPixelGrid(ctx: CanvasRenderingContext2D): void {
+    const { width, height, pixel } = this.project;
+    if (pixel === undefined) return;
+    const thin = 1 / this.view.zoom;
+    const lines = (step: number, colour: string) => {
+      ctx.beginPath();
+      for (let x = step; x < width; x += step) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = step; y < height; y += step) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.lineWidth = thin;
+      ctx.strokeStyle = colour;
+      ctx.stroke();
+    };
+    ctx.save();
+    if (this.view.zoom >= GRID_FROM_ZOOM) lines(1, PIXEL_GRID);
+    if (pixel.tileGrid > 0) lines(pixel.tileGrid, PIXEL_TILE_GRID);
+    ctx.restore();
+  }
+
+  /** The pixel cursor: a box round the cells the tool would lay at the pen, white then black so it shows on any colour. */
+  private paintPixelBox(ctx: CanvasRenderingContext2D, tool: ToolId): void {
+    if (this.hover === null) return;
+    const { pixelTools } = useStudio.getState().settings;
+    const cx = Math.floor(this.hover.x);
+    const cy = Math.floor(this.hover.y);
+    const brushed = tool === 'pxpencil' || tool === 'pxeraser';
+    const cells = brushed ? dabCells(cx, cy, pixelTools.size, pixelTools.shape) : [[cx, cy] as [number, number]];
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const [x, y] of cells) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x + 1);
+      y1 = Math.max(y1, y + 1);
+    }
+    const thick = (useStudio.getState().settings.cursorScale * 1.5) / this.view.zoom;
+    ctx.lineWidth = thick;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeRect(x0 - thick, y0 - thick, x1 - x0 + thick * 2, y1 - y0 + thick * 2);
+    ctx.strokeStyle = '#000000';
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  }
+
+  /** A pixel tool's mark while the pen is down, drawn on `live` in sheet pixels; null wipes it. */
+  drawLiveRuns(runs: number[] | null, colour: string): void {
+    const stage = this.stage;
+    if (stage === null) return;
+    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    if (ctx === null) return;
+    if (runs === null) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, stage.live.width, stage.live.height);
+      return;
+    }
+    ctx.save();
+    this.prepare(ctx, stage.live);
+    ctx.fillStyle = colour;
+    for (let i = 0; i + 2 < runs.length; i += 3) ctx.fillRect(runs[i + 1], runs[i], runs[i + 2] - runs[i + 1] + 1, 1);
     ctx.restore();
   }
 
@@ -480,6 +616,7 @@ export class AnimateEngine {
     const m = this.viewMatrix();
     ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
     if (this.project.safeArea) this.paintSafeArea(ctx);
+    if (this.isPixel) this.paintPixelGrid(ctx);
     for (const painter of this.uiPainters) {
       ctx.save();
       painter(ctx);
@@ -504,6 +641,10 @@ export class AnimateEngine {
     const brush = this.brushForTool(state.tool);
     const m = this.viewMatrix();
     ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+    if (isPixelTool(state.tool) || (this.isPixel && state.tool === 'pick')) {
+      this.paintPixelBox(ctx, state.tool);
+      return;
+    }
     const thick = (state.settings.cursorScale * 1.5) / this.view.zoom;
     const radius = brush !== null && !BRUSH_SHAPES[brush].press ? Math.max(2 / this.view.zoom, state.brushes[brush].size / 2) : 6 / this.view.zoom;
     ctx.beginPath();
@@ -518,7 +659,7 @@ export class AnimateEngine {
   }
 
   brushForTool(tool: ToolId): BrushId | null {
-    return tool === 'lasso' || tool === 'rect' || tool === 'pick' || tool === 'hand' || tool === 'shift' ? null : tool;
+    return tool === 'lasso' || tool === 'rect' || tool === 'pick' || tool === 'hand' || tool === 'shift' || isPixelTool(tool) ? null : tool;
   }
 
   /** Told where the pen is on the stage, so the badge can sit beside it. */
@@ -812,10 +953,14 @@ export class AnimateEngine {
     const ctx = sample.getContext('2d', { willReadFrequently: true });
     if (ctx === null) return null;
     ctx.translate(-Math.floor(x), -Math.floor(y));
-    ctx.fillStyle = project.background;
-    ctx.fillRect(0, 0, project.width, project.height);
+    // A pixel sheet is see-through: a clear pixel has no colour to give.
+    if (!this.isPixel) {
+      ctx.fillStyle = project.background;
+      ctx.fillRect(0, 0, project.width, project.height);
+    }
     composite(ctx, { ...this.compositeOptions('all'), showOnion: false, lightTable: false });
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    if (this.isPixel && a === 0) return null;
     return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   }
 
@@ -1044,6 +1189,15 @@ export class AnimateEngine {
     this.swapProject(project);
     await this.saveWhole(project);
     this.notify('NEW PROJECT');
+  }
+
+  /** A new PIXEL project, at most 512 a side unless it was asked for by an art slot (SPEC-pixel-mode.md). */
+  async newPixelProject(name: string, width: number, height: number, slot: { id: string; file: string } | null = null): Promise<void> {
+    if (!(await this.readyToLeave())) return;
+    const project = createPixelProject(newProjectId(), name, Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), slot);
+    this.swapProject(project);
+    await this.saveWhole(project);
+    this.notify(`NEW PIXEL PROJECT ${project.width} x ${project.height}`);
   }
 
   async switchProject(id: string): Promise<void> {

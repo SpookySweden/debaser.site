@@ -6,8 +6,9 @@ import { DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../../lib/animate/pr
 import { formatStamp } from '../../lib/forum/format';
 import type { ProjectListing } from '../../lib/animate/storage';
 import { useStudio } from '../../lib/animate/store';
-import { PLATE_MEDIUM, TITLE_BAR } from '../../lib/ui/controls';
+import { PLATE_MEDIUM, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import AnimateExportPanel from './AnimateExportPanel';
+import AnimateNewPixel from './AnimateNewPixel';
 import AnimateMenu from './AnimateMenu';
 import AnimateOnionPanel from './AnimateOnionPanel';
 import AnimatePalettePanel from './AnimatePalettePanel';
@@ -58,6 +59,7 @@ function ProjectsPanel() {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [versions, setVersions] = useState<{ name: string; time: number }[]>([]);
   const [size, setSize] = useState({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, fps: DEFAULT_FPS });
+  const [kind, setKind] = useState<'drawing' | 'pixel'>('drawing');
 
   useEffect(() => {
     let live = true;
@@ -81,8 +83,18 @@ function ProjectsPanel() {
 
   return (
     <AnimatePanelFrame title="PROJECTS">
+      <div className="mb-2 flex flex-wrap items-center gap-1" role="group" aria-label="New project kind">
+        <span>NEW:</span>
+        <button type="button" className={kind === 'drawing' ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={kind === 'drawing'} onClick={() => setKind('drawing')} {...explain('A new drawing project: ANIMATE\'s brushes, at any size.', 'For drawn animation.')}>
+          [ DRAWING ]
+        </button>
+        <button type="button" className={kind === 'pixel' ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={kind === 'pixel'} data-animate-kind="pixel" onClick={() => setKind('pixel')} {...explain('A new pixel project: whole pixels, hard edges, a grid, up to 512 a side.', 'For pixel art, and for drawing for the site\'s slots.')}>
+          [ PIXEL ]
+        </button>
+      </div>
+      {kind === 'pixel' && <AnimateNewPixel onMade={reload} />}
       <form
-        className="mb-2 flex flex-wrap items-end gap-2"
+        className={`mb-2 flex-wrap items-end gap-2 ${kind === 'drawing' ? 'flex' : 'hidden'}`}
         onSubmit={(event) => {
           event.preventDefault();
           void getEngine().newProject(undefined, size.width, size.height, size.fps).then(reload);

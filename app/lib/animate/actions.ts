@@ -5,6 +5,7 @@
 import { togglePagePanel } from '../ui/side-panel-page';
 import { MAX_BRUSH_SIZE } from './brushes';
 import { getEngine } from './engine';
+import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from './pixel';
 import { keys } from './pointer';
 import { UI_SCALES, updateSettings, useStudio, type Panel, type ToolId } from './store';
 
@@ -70,8 +71,19 @@ function togglePanel(panel: Panel): void {
   useStudio.setState({ panel: state.panel === panel ? 'none' : panel });
 }
 
+/** PIXEL MODE: the pixel brush a whole pixel bigger or smaller (1 to 16). */
+export function pixelSizeBy(step: 1 | -1): void {
+  const { pixelTools } = useStudio.getState().settings;
+  updateSettings({ pixelTools: { ...pixelTools, size: Math.max(MIN_PIXEL_BRUSH, Math.min(MAX_PIXEL_BRUSH, pixelTools.size + step)) } });
+  getEngine().paintUi();
+}
+
 function brushSizeBy(factor: number): void {
   const state = useStudio.getState();
+  if (getEngine().isPixel) {
+    pixelSizeBy(factor > 1 ? 1 : -1);
+    return;
+  }
   const brush = getEngine().brushForTool(state.tool);
   if (brush === null) return;
   const size = state.brushes[brush].size;
@@ -88,7 +100,33 @@ export function addActions(list: Action[]): void {
   }
 }
 
+/**
+ * PIXEL MODE's tools on Aseprite's keys (SPEC-pixel-mode.md, "Settled"). Their own ids, so a remap in a pixel project doesn't move a key in
+ * a drawing project. HAND (H) and COLOUR PICKER (K) stay as they are; I is the eyedropper here, as in Aseprite.
+ */
+const PIXEL_ACTIONS: Action[] = [
+  tool('px.pencil', 'PIXEL PENCIL', 'b', 'pxpencil'),
+  tool('px.eraser', 'PIXEL ERASER', 'e', 'pxeraser'),
+  tool('px.bucket', 'PIXEL BUCKET', 'g', 'bucket'),
+  tool('px.pick', 'EYEDROPPER', 'i', 'pick'),
+  tool('px.line', 'LINE', 'l', 'pxline'),
+  tool('px.box', 'BOX', 'u', 'pxbox'),
+  tool('px.oval', 'OVAL', 'shift+u', 'pxoval'),
+];
+
+/** In a pixel project these give way: ANIMATE's brushes, smarts, selection and trace (whose keys Aseprite's tools take). */
+const KEPT_IN_PIXEL = new Set(['tool.hand', 'tool.pick']);
+const givesWayInPixel = (action: Action) => (action.id.startsWith('tool.') && !KEPT_IN_PIXEL.has(action.id)) || action.id.startsWith('smart.');
+
 export function allActions(): Action[] {
+  const all = drawingActions();
+  if (useStudio.getState().project.pixel === undefined) return all;
+  // The few others on a key Aseprite's tools use (L layer list, U key mark, B range start) stay in the menu, without the key.
+  const taken = new Set(PIXEL_ACTIONS.map((action) => action.key));
+  return [...PIXEL_ACTIONS, ...all.filter((action) => !givesWayInPixel(action)).map((action) => (taken.has(action.key) ? { ...action, key: '' } : action))];
+}
+
+function drawingActions(): Action[] {
   return [
     tool('pencil', 'PENCIL', 'p', 'pencil'),
     tool('ink', 'INK', 'i', 'ink'),

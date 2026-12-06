@@ -6,9 +6,34 @@ import { create } from 'zustand';
 import { DEFAULT_BRUSHES, LINEAR_CURVE, type BrushSettings, type PressureCurve } from './brushes';
 import { DEFAULT_INK } from './colours';
 import { createProject } from './project';
+import type { BrushShape } from './pixel';
 import type { BrushId, PlaneName, Project } from './types';
 
-export type ToolId = BrushId | 'lasso' | 'rect' | 'pick' | 'hand' | 'shift';
+/** PIXEL MODE's own tools (SPEC-pixel-mode.md): only in a pixel project. PICK and HAND are shared with drawing projects. */
+export type PixelToolId = 'pxpencil' | 'pxeraser' | 'bucket' | 'pxline' | 'pxbox' | 'pxoval';
+export const PIXEL_TOOLS: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'bucket', 'pxline', 'pxbox', 'pxoval'];
+
+export type ToolId = BrushId | PixelToolId | 'lasso' | 'rect' | 'pick' | 'hand' | 'shift';
+
+export function isPixelTool(tool: ToolId): tool is PixelToolId {
+  return (PIXEL_TOOLS as readonly string[]).includes(tool);
+}
+
+/** How the pixel tools are set: kept with the settings, so they are the same next visit. */
+export type PixelToolSettings = {
+  size: number;
+  shape: BrushShape;
+  /** PIXEL PERFECT: a 1-pixel line never doubles up at a turn. */
+  perfect: boolean;
+  /** BOX and OVAL: FILLED, or OUTLINE when off. */
+  filled: boolean;
+  /** BUCKET: EVERY pixel of that colour, or only those TOUCHING when off. */
+  every: boolean;
+  /** BUCKET: how far a colour may differ and still count as the same, 0 to 255. */
+  tolerance: number;
+};
+
+export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0 };
 
 export type Settings = {
   uiScale: number;
@@ -37,6 +62,8 @@ export type Settings = {
   timelineRows: number;
   /** The first-time hint has done its job. */
   hintSeen: boolean;
+  /** PIXEL MODE's tools. */
+  pixelTools: PixelToolSettings;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -59,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   frameWidth: 24,
   timelineRows: 1,
   hintSeen: false,
+  pixelTools: DEFAULT_PIXEL_TOOLS,
 };
 
 const SETTINGS_KEY = 'debaser.animate.settings';
@@ -67,7 +95,10 @@ export const UI_SCALES = [1, 1.25, 1.5, 2, 2.5, 3];
 function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (raw !== null) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (raw !== null) {
+      const stored = JSON.parse(raw) as Partial<Settings>;
+      return { ...DEFAULT_SETTINGS, ...stored, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
+    }
   } catch {
     // A blocked store: the defaults do.
   }
