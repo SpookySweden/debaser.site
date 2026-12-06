@@ -117,6 +117,15 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
 - **Styles** (`app/m/phone.css`): token names only, every key at least a thumb high (`--spacing-tap`, 44 px), fields at
   16 px or more (or the phone zooms in), the sheet's slide only without reduced motion, `env(safe-area-inset-*)` for
   notches and the gesture bar. Nothing in it reaches the desktop: every rule is under a `phone-` class.
+- **Back by a thumb from the left edge** (R1205-28 push 2; `app/components/phone/edge-swipe.ts`, used by `PhoneScreen`,
+  so every screen with a ◀ has it): a touch that starts within 24 px of the left edge and moves right drags the screen
+  with it. Let go past a third of the width, or flick it, and it does what ◀ does (back, or HOME with nothing behind);
+  short of that it settles back. Never started on something that scrolls sideways (the chip rows), in a text field,
+  inside `[data-no-edge-swipe]`, or while a sheet or pop-up is open (`[aria-modal="true"]`: back closes that first). A
+  drag more down than across is a scroll. Under reduced motion nothing slides; past the line it just goes back. Android's
+  own edge gesture (gesture navigation) takes the outermost strip before the page sees it, and it goes back too, so a
+  thumb at the very edge does the same thing either way. Held by `scripts/drive-phone-swipe.cjs` (real touches, 7
+  cases; `node Temp/run-mock-drive.cjs scripts/drive-phone-swipe.cjs`).
 
 ## Keeping up with the desktop
 A change in `app/lib` reaches both at once. A change to desktop drawing does not, so before each phone step (and once a

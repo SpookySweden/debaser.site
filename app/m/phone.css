@@ -369,6 +369,19 @@
   padding: calc(var(--spacing) * 3);
 }
 
+/* The edge swipe back (R1205-28 push 2, edge-swipe.ts): the screen follows the thumb, then settles or slides away. The
+   hook sets no transform at all under reduced motion; these only time the move. */
+.phone-screen.phone-swiping {
+  transition: none;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .phone-screen.phone-swipe-settle {
+    transition: transform 160ms ease-out;
+  }
+}
+
 .phone-title-line {
   display: flex;
   align-items: center;
