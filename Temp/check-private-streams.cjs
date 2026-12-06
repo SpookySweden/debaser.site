@@ -17,6 +17,12 @@ const { loadEnv, testAccountClient } = require('../scripts/browser.cjs');
 const OUT = path.join(__dirname, 'private-streams-out');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const REFUSED = '42501';
+/** The database refused (42501). A gateway blip (an error page, no database code) fails as NOT JUDGED, never as a pass (R1206-07). */
+const refused = (result, what) => {
+  const { error, status } = result;
+  if (error && !error.code) assert.fail(`${what}: NOT JUDGED, the gateway answered ${status} with no database code (${String(error.message ?? '').slice(0, 120)}); run it again`);
+  assert.equal(error?.code, REFUSED, what);
+};
 
 /* --- the mock store ------------------------------------------------------------------------------- */
 
@@ -143,11 +149,11 @@ async function live() {
       assert.equal(await canJoinWire(client, `watch:${room}`), false, `${name} cannot hear who is there`);
     }
     assert.equal(await canJoinWire(c.client, `canvas:${room}`), false, 'C cannot see strokes');
-    assert.equal((await visitor.rpc('watch_join', { room, password })).error?.code, REFUSED, 'a visitor cannot try the password');
+    refused((await visitor.rpc('watch_join', { room, password })), 'a visitor cannot try the password');
     for (const table of ['watch_room_passwords', 'watch_join_attempts']) {
-      assert.equal((await a.client.from(table).select('room_id').eq('room_id', room)).error?.code, REFUSED, `${table} can't be read, by the host either`);
+      refused((await a.client.from(table).select('room_id').eq('room_id', room)), `${table} can't be read, by the host either`);
     }
-    assert.equal((await c.client.from('watch_members').insert({ room_id: room, user_id: c.id, label: 'C' })).error?.code, REFUSED, 'nobody writes themselves in');
+    refused((await c.client.from('watch_members').insert({ room_id: room, user_id: c.id, label: 'C' })), 'nobody writes themselves in');
     assert.ok((await say(c, 'let me in')).error !== null, 'C cannot talk in it');
 
     // The door.
@@ -178,13 +184,13 @@ async function live() {
     // The setting moves only through the function.
     await a.client.from('watch_rooms').update({ privacy: 'open' }).eq('id', room);
     assert.equal((await a.client.from('watch_rooms').select('privacy').eq('id', room).single()).data.privacy, 'password', 'writing to the room directly changes nothing');
-    assert.equal((await b.client.rpc('watch_room_set_privacy', { room, new_privacy: 'open' })).error?.code, REFUSED, 'only the host can change it');
-    assert.equal((await b.client.rpc('watch_remove_member', { room, person: a.id })).error?.code, REFUSED, 'B has no crown to remove anyone with');
+    refused((await b.client.rpc('watch_room_set_privacy', { room, new_privacy: 'open' })), 'only the host can change it');
+    refused((await b.client.rpc('watch_remove_member', { room, person: a.id })), 'B has no crown to remove anyone with');
     const forged = await c.client.from('watch_messages').insert({ room_id: room, author_id: c.id, author_label: 'C', body: 'x', media_seconds: 0, privacy_at_write: 'open' });
-    assert.equal(forged.error?.code, REFUSED, 'nor can a message claim to be open');
+    refused(forged, 'nor can a message claim to be open');
 
     // Removed.
-    assert.equal((await a.client.rpc('watch_remove_member', { room, person: a.id })).error?.code, REFUSED, 'the host cannot be removed');
+    refused((await a.client.rpc('watch_remove_member', { room, person: a.id })), 'the host cannot be removed');
     assert.equal((await a.client.rpc('watch_remove_member', { room, person: b.id })).error, null, 'A removes B');
     assert.equal(await rowsOf(b.client, 'watch_rooms', 'id'), 0, 'B reads nothing any more');
     assert.equal(await rowsOf(b.client, 'watch_messages'), 0);
@@ -223,13 +229,13 @@ async function live() {
 
     // Nobody outside replies, or is told.
     const reply = (who) => who.client.from('forum_comments').insert({ thread_id: thread, body: 'reply-secret', author_id: who.id, author_label: who.displayName });
-    assert.equal((await reply(c)).error?.code, REFUSED, 'C cannot reply under it');
-    assert.equal((await reply(b)).error?.code, REFUSED, 'nor can B, removed');
+    refused((await reply(c)), 'C cannot reply under it');
+    refused((await reply(b)), 'nor can B, removed');
     assert.equal((await reply(a)).error, null, 'the host can');
     assert.equal((await c.client.from('forum_comments').select('id').eq('thread_id', thread)).data.length, 0, 'C cannot read the reply');
     assert.equal((await visitor.from('forum_comments').select('id').eq('thread_id', thread)).data.length, 0, 'nor can a visitor');
     const told = await a.client.from('forum_notifications').insert({ user_id: c.id, actor_id: a.id, actor_name: a.displayName, kind: 'reply', thread_id: thread, thread_title: 'host-title-secret', body: 'reply-secret' });
-    assert.equal(told.error?.code, REFUSED, 'and nobody outside can be sent a notification about it');
+    refused(told, 'and nobody outside can be sent a notification about it');
 
     // A record can't be claimed by somebody else, or moved by its author.
     const fake = randomUUID();
@@ -289,6 +295,8 @@ async function live() {
 }
 
 (async () => {
+  assert.throws(() => refused({ error: { message: '<html>502 Bad Gateway</html>' }, status: 502 }, 'a blip'), /gateway answered 502/, 'a gateway blip fails and says so');
+  refused({ error: { code: REFUSED, message: 'permission denied' }, status: 401 }, 'a real refusal');
   await mock();
   drawn();
   await live();
