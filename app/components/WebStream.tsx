@@ -1464,7 +1464,7 @@ export function WebRow({
             {item.title}
             <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}
 ${item.description}` : item.title)} className="ml-1.5" />
-            <KeptMark ask={{ thingId: item.id, url: item.url ?? null }} className="ml-1.5 text-label" />
+            <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 text-label" />
           </p>
           {!full ? null : item.creator && authorWords(item.creator) !== null ? (
             <p className={slot.creator}>
