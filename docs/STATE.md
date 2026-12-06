@@ -471,7 +471,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   opens from them. Alone on the gaming PC at 300 ms a trip: repeat visits ~2.5 s (was ~8 s), first press after FORUM ~2 s
   (was ~7.5 s); a fresh open of /media itself is unchanged (~9 s). Trade-off: a newly saved site joins the feed one visit
   later. Drives `scripts/drive-media-fast.cjs` (timings), `drive-media-warm.cjs` (after FORUM; red with `--mutant noready`),
-  `drive-kept-history.cjs`.
+  `drive-kept-history.cjs`. Steps A-C (2026-12-06): the whole saved stream is ONE read instead of page after page
+  (`app/lib/web/pool-read.ts`, `listPool` in both repositories; past 1000 rows, a cut answer or a refusal it reads the pages
+  as before; live, signed out: 7 pages 10.0 s, one read 0.6 s, the same 344 rows); a first visit waits 1 s for outside
+  lives, not 3 (Luke, 2026-12-05: "1 second (Recommended)"); the warm-up also fetches the pictures of the first screen MEDIA
+  last drew (`media.first`, `app/lib/web/first-pictures.ts`; Luke: "Yes (Recommended)"). Gaming PC, time to the first row:
+  a fresh visitor 9.0 s -> 2.3 s, a fresh member 8.1 s -> 2.3 s, a repeat visit 2.6 s -> 1.9 s. Check
+  `scripts/check-media-pool.cjs`; drive-media-warm W3 (red with `--mutant nopictures`).
 - LEAGUEBOT 20 (R1201-20, `SPEC-leaguebot-20.md`): twenty features in small pushes. Pushes 0, 1 and 2 are live
   (2026-12-01 19:29Z, 6451b7f1). Push 0: every stat word carries Riot's own small icon, loaded from Community Dragon
   (a stat Riot has no icon for keeps its word alone; a failed icon leaves its space empty). Push 1: REVIEW has THE
