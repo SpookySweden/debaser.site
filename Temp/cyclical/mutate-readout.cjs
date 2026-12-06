@@ -9,10 +9,14 @@ const FILE = path.join(__dirname, '..', 'cyclical-readout', 'components', 'backd
 const MUTATIONS = [
   { name: 'READOUT OFF ignored', from: "values.readout !== 'off'", to: 'true' },
   { name: 'shown on any background', from: "id === 'cyclical' ? (0, store_1.backdropValues)('cyclical') : null", to: "(0, store_1.backdropValues)('cyclical')", also: ["const shown = id === 'cyclical' && ", 'const shown = '] },
-  { name: 'the clock line shows the title', from: 'children: lines.clock', to: 'children: lines.title' },
+  { name: 'the clock line shows the title', from: 'children: lines.status', to: 'children: lines.title' },
   // Push 4: PARALLEL's pane lines.
   { name: 'PARALLEL ignored: no pane lines', from: 'const panes = asked === 2 || asked === 3 || asked === 4 ? asked : 1;', to: 'const panes = 1;' },
   { name: 'every pane line at the first pane corner', from: "'--pane': (j + 1) / panes", to: "'--pane': 0" },
+  // Push 4b: the label above the windows, the pane lines in the sky, both hidden under 640 wide.
+  { name: 'the label left under the windows', from: 'cyclical-readout cyclical-readout-label z-sky-label', to: 'cyclical-readout cyclical-readout-label z-backdrop' },
+  { name: 'the pane lines lifted over the windows too', from: 'cyclical-readout cyclical-readout-pane z-backdrop', to: 'cyclical-readout cyclical-readout-pane z-sky-label' },
+  { name: 'the label shown at phone width', from: 'bg-hardware text-label max-sm:hidden', to: 'bg-hardware text-label' },
 ];
 const original = fs.readFileSync(FILE, 'utf8');
 let bad = 0;

@@ -333,6 +333,28 @@ sesison run on the gaming pc").
   (`Temp/cyclical/mutate4.cjs`: 9/9 on the PC, the reduced-motion plant added after and shown red alone), and two
   in the readout (`mutate-readout.cjs`, 5/5 with push 3's).
 
+### Push 4b: the readout becomes a corner label (2026-12-06, CYCLICAL-OMEGA; Luke: "3b")
+- **Files:** `cyclical/readout.ts` (a `status` line, five-cell strips with one-letter names), `CyclicalReadout.tsx`,
+  its block in `globals.css`, one line in `app/theme/tokens.css` (`--z-index-sky-label: 99`, coordinator-1206's OK).
+  Both checks, `mutate-readout.cjs`, the drive's step 8. None of the five hookup files.
+- **What he sees:** one small box in the bottom-left corner, on the player's dark screen field (`frame bg-hardware`), in
+  the site's small type, two lines: `CYCLICAL OMEGA · CYCLE 39 · FRICTION` and `TIME 21:19 · E ■■■·· P ■■■■· F ■■■■·`.
+  It sits ABOVE the windows (the windows reach 98) and lets every click through to what is under it. The floating video,
+  the panel menu and the dock row share its layer (99) and come after it in the page, so they stay on top of it. With
+  PARALLEL on, the label names the main timeline (the first pane), and panes 2 to 4 keep their own faint lines in the sky,
+  behind the windows, at their own corners (coordinator-1206: only the one label comes above). READOUT OFF hides it all.
+  Under 640 wide it is hidden.
+- **Proof:** the readout check holds the label's exact markup, its two lines word for word, its layer from the tokens and
+  `pointer-events: none` from the stylesheet. `mutate-readout.cjs`: 8/8 red, three of them new (the label under the
+  windows, the pane lines lifted over them, the label at phone width). The drive at 1366 x 768: on top of the board
+  window (elementFromPoint with the label taking pointer events for that one read only); a real click at its centre
+  reaches the window's own handler; clear of the music bar, the dock row and FULLSCREEN; under the dock row; gone with
+  READOUT OFF; at 390 no label and no sideways scroll. Three planted faults each turn it red (`--plant under`,
+  `clickable`, `over`).
+- **Found on the way:** under 800 px tall the dock row is tucked into a 10 px lip and cut away until pointed at
+  (Luke's "Tuck away (A)"), so a test of "the dock stays on top" must unfold it first, as pointing does; tucked, none of
+  its keys are there to be on top.
+
 ## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)
 | Question | Answer |
 |---|---|

@@ -6,27 +6,29 @@ import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt, phaseAt } from './cycl
  * Type only: no emblem, mark or glyph (a `cyclical-omega-mark` slot waits for his drawing if he ever wants one).
  */
 
-/** How many cells a strip has. */
-export const STRIP_CELLS = 10;
+/** How many cells a strip has (5 since push 4b, the corner label: Luke's "3b", a small corner label above the windows). */
+export const STRIP_CELLS = 5;
 
 /** The strips, in the SPEC's order: the background's own meters by id (0 to 100, from the sky's thread). */
 export const STRIPS = [
-  { id: 'entropy', label: 'ENTROPY' },
-  { id: 'potential', label: 'POTENTIAL' },
-  { id: 'friction', label: 'FRICTION' },
+  { id: 'entropy', label: 'ENTROPY', short: 'E' },
+  { id: 'potential', label: 'POTENTIAL', short: 'P' },
+  { id: 'friction', label: 'FRICTION', short: 'F' },
 ] as const;
 
 export type ReadoutLines = {
-  /** `CYCLICAL OMEGA · CYCLE 7 · FRICTION`. */
+  /** `CYCLICAL OMEGA · CYCLE 7 · FRICTION`: the main timeline's (the first pane's, with PARALLEL on). */
   title: string;
   /** `TIME 34:12` into the cycle; `TIME —` while the universe holds still (POINT B, and the zoom after it). */
   clock: string;
-  /** Each strip as a label and a text-cell bar, `■■■■······`; empty cells until the sky's thread has said its numbers. */
-  strips: { id: string; label: string; bar: string; value: number | null }[];
+  /** Each strip as a label and a text-cell bar, `■■■··`; empty cells until the sky's thread has said its numbers. */
+  strips: { id: string; label: string; short: string; bar: string; value: number | null }[];
+  /** The label's second line (push 4b): the clock and the three strips by their first letters, `TIME 34:12 · E ■■··· P ■■■·· F ■····`. */
+  status: string;
   /**
-   * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · FRICTION`, first pane first; the title is then just
-   * `CYCLICAL OMEGA`, shown once (SPEC: "each pane has its own one-line readout ... and the title shows once"). The clock
-   * and the strips stay the first pane's: the main timeline's. Empty when PARALLEL is off.
+   * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · FRICTION`, first pane first. The first pane is the main
+   * timeline, which the label's title already names, so the page draws panes 2 to 4 only, in the sky at their corners.
+   * Empty when PARALLEL is off.
    */
   panes: string[];
 };
@@ -63,15 +65,18 @@ export function readoutAt(
   const phase = phaseAt(f);
   const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
   const still = f >= STILL_FROM;
+  // From whole milliseconds, not `f` (19:48 times a fraction came out 19:47.999 and read 19:47).
+  const clock = still ? 'TIME —' : `TIME ${clockOf(nowMs - CYCLE_EPOCH - n * length)}`;
+  const strips = STRIPS.map(({ id, label, short }) => {
+    const meter = meters?.find((m) => m.id === id);
+    const value = meter === undefined ? null : meter.value;
+    return { id, label, short, bar: strip(value), value };
+  });
   return {
-    title: panes > 1 ? 'CYCLICAL OMEGA' : `CYCLICAL OMEGA · CYCLE ${n} · ${phase.word}`,
-    // From whole milliseconds, not `f` (19:48 times a fraction came out 19:47.999 and read 19:47).
-    clock: still ? 'TIME —' : `TIME ${clockOf(nowMs - CYCLE_EPOCH - n * length)}`,
-    strips: STRIPS.map(({ id, label }) => {
-      const meter = meters?.find((m) => m.id === id);
-      const value = meter === undefined ? null : meter.value;
-      return { id, label, bar: strip(value), value };
-    }),
+    title: `CYCLICAL OMEGA · CYCLE ${n} · ${phase.word}`,
+    clock,
+    strips,
+    status: `${clock} · ${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {

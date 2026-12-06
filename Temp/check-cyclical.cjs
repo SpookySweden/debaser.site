@@ -540,8 +540,10 @@ const K = require(path.join(OUT, 'knobs.js'));
     assert.equal(O.readoutAt(base + 60 * 60_000 + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 25 · OPEN MOMENT', 'and one more after the turn');
     const lines = O.readoutAt(base + 0.33 * minutes * 60_000, minutes, meters);
     assert.deepEqual(lines.strips.map((s) => s.label), ['ENTROPY', 'POTENTIAL', 'FRICTION'], 'the three strips, in the SPEC\'s order');
-    assert.deepEqual(lines.strips.map((s) => s.bar), ['■■■■······', '■■■■■■■■■■', '··········'], 'each a bar of ten text cells, its value of 100 lit');
-    assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '··········' && s.value === null), 'before the sky says its numbers, the strips are empty');
+    // Push 4b (the corner label): five text cells, by their first letters, on the label's second line after the clock.
+    assert.deepEqual(lines.strips.map((s) => s.bar), ['■■···', '■■■■■', '·····'], 'each a bar of five text cells, its value of 100 lit');
+    assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the label's second line: the clock, then E, P and F (${lines.status})`);
+    assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '·····' && s.value === null), 'before the sky says its numbers, the strips are empty');
     // The engine's own meters feed them: at POINT B ENTROPY is 0 and the strips hold still (the sky holds still).
     const held = [0.86, 0.88, 0.91].map((f) => S.cyclicalMeters(picture(f).state));
     assert.ok(held.every((m) => JSON.stringify(m) === JSON.stringify(held[0])), 'at POINT B the meters, and so the strips, stop');
@@ -594,7 +596,7 @@ const K = require(path.join(OUT, 'knobs.js'));
         assert.ok(panes.reduce((sum, pane) => sum + pane.lenses, 0) <= S.MOST_LENSES, `PARALLEL ${k}: at most ${S.MOST_LENSES} lenses between them`);
         // The readout places each pane where the sky does.
         const lines = O.readoutAt(now, minutes, null, k, spread === 'step');
-        assert.equal(lines.title, 'CYCLICAL OMEGA', `PARALLEL ${k}: the title shows once, alone`);
+        assert.equal(lines.title, `CYCLICAL OMEGA · ${lines.panes[0]}`, `PARALLEL ${k}: the label's title names the main timeline, the first pane (push 4b)`);
         assert.deepEqual(lines.panes, panes.map((pane) => `CYCLE ${pane.n} · ${C.phaseAt(pane.rails.f).word}`), `PARALLEL ${k} ${spread}: each pane's readout line names its own cycle and phase`);
       }
     }

@@ -170,14 +170,16 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
 }
 
-/* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the first pane's last strip. */
-.cyclical-readout-pane {
-  left: calc(var(--pane) * 100% + var(--spacing) * 3);
+/* Push 4b (Luke: "3b", a small corner label above the windows): the main readout on the player's own screen field
+   (`frame bg-hardware`, the bar's ink), over the docked windows, two lines. The black edge is the sky's and goes. */
+.cyclical-readout-label {
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  text-shadow: none;
 }
 
-.cyclical-readout-strip {
-  display: grid;
-  grid-template-columns: 10ch auto;
+/* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
+.cyclical-readout-pane {
+  left: calc(var(--pane) * 100% + var(--spacing) * 3);
 }
 
 /* The chosen background on a stage: filling a box it is put in (the surround of a fullscreen picture, Backdrops.tsx

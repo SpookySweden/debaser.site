@@ -20,6 +20,10 @@
  *      at the turn, the clock reads `TIME —` from POINT B to the turn, the strips hold still at POINT B with ENTROPY empty,
  *      and the frames hold 30 a second through the zoom. The readout it reads is app/components/backdrops/CyclicalReadout.tsx
  *      (rendered alone, with no browser, by Temp/check-cyclical-readout.cjs).
+ *   7. (push 4) PARALLEL 4: the four panes' picture, the frames, and a line at each pane after the first;
+ *   8. (push 4b) the corner label: two lines, on top of the board window, clicks through to it, clear of the music bar, the
+ *      dock row and FULLSCREEN, under the dock row (layer 99, mounted after it), gone with READOUT OFF; and at 390 wide not
+ *      shown. `--plant under`, `--plant clickable` or `--plant over` shows step 8 red.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
  *
@@ -246,17 +250,125 @@ async function browserDrive(base) {
         panes: [...document.querySelectorAll('[data-cyclical-pane]')].map((el) => ({ text: el.innerText, left: el.getBoundingClientRect().left })),
       }));
       console.log(`      readout: ${readout.title} / ${readout.panes.map((p) => `${p.text} at ${Math.round(p.left)}px`).join(' / ')}`);
-      assert.equal(readout.title, 'CYCLICAL OMEGA', 'PARALLEL 4: the title once, alone');
-      assert.equal(readout.panes.length, 4, 'PARALLEL 4: a line for each pane');
+      // Push 4b: the corner label names the main timeline (the first pane); panes 2 to 4 have their lines in the sky.
+      assert.match(readout.title ?? '', /^CYCLICAL OMEGA · CYCLE \d+ · .+$/, 'PARALLEL 4: the label names the main timeline');
+      assert.equal(readout.panes.length, 3, 'PARALLEL 4: a line for each pane after the first');
       assert.ok(readout.panes.every((p) => /^CYCLE \d+ · .+$/.test(p.text)), 'PARALLEL 4: each line names its cycle and phase');
-      readout.panes.slice(1).forEach((p, j) => assert.ok(Math.abs(p.left - ((j + 1) * 1366) / 4 - 12) < 6, `PARALLEL 4: pane ${j + 1}'s line at its own corner (${Math.round(p.left)}px)`));
+      readout.panes.forEach((p, j) => assert.ok(Math.abs(p.left - ((j + 1) * 1366) / 4 - 12) < 6, `PARALLEL 4: pane ${j + 1}'s line at its own corner (${Math.round(p.left)}px)`));
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-parallel4-page.png') });
       const four = await cost(page);
       console.log(`      PARALLEL 4: ${four.fps.toFixed(1)} frames a second; main thread busy ${four.busy.toFixed(0)} ms a second`);
       assert.ok(four.fps >= 30, `PARALLEL 4: at least 30 frames a second (${four.fps.toFixed(1)})`);
       assert.deepEqual(errors, [], 'no page errors (PARALLEL 4)');
-      pass(`PARALLEL 4: four panes drawn (${seen.count} squares lit), the readout's title once and a line at each pane, ${four.fps.toFixed(1)} frames a second`);
+      pass(`PARALLEL 4: four panes drawn (${seen.count} squares lit), the label naming the main timeline and a line at each other pane, ${four.fps.toFixed(1)} frames a second`);
       await context.close();
+    }
+    {
+      // 8. The corner label (push 4b; Luke: "3b", a small label above the windows). Over the board window and on top of it,
+      // clicks through to the window under it, clear of the music bar, the dock row and FULLSCREEN, under the layer-99 things
+      // mounted after it (the dock row here; the floating video is the same layer, mounted after it too), gone with READOUT
+      // OFF. elementFromPoint skips a pointer-events:none element, so the label takes pointer events for each of those reads
+      // only, and gives them back (coordinator-1206).
+      // --plant under|clickable|over plants a fault in the page first, to show this step red (the label under the windows,
+      // taking clicks, or lifted over the dock row).
+      const planted = process.argv.indexOf('--plant');
+      const plant = planted >= 0 ? (process.argv[planted + 1] ?? '') : '';
+      const { context, page, errors } = await open(browser);
+      if (plant === 'under') await page.addStyleTag({ content: '[data-cyclical-readout] { z-index: -1 !important; }' });
+      if (plant === 'clickable') await page.addStyleTag({ content: '[data-cyclical-readout] { pointer-events: auto !important; }' });
+      if (plant === 'over') await page.addStyleTag({ content: '[data-cyclical-readout] { z-index: 100 !important; }' });
+      const place = await page.evaluate(() => {
+        const label = document.querySelector('[data-cyclical-readout]');
+        const box = (el) => {
+          if (el === null) return null;
+          const r = el.getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        };
+        const r = box(label);
+        const at = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        const was = label.style.pointerEvents;
+        label.style.pointerEvents = 'auto';
+        const top = document.elementFromPoint(at.x, at.y);
+        label.style.pointerEvents = was;
+        const hidden = label.style.visibility;
+        label.style.visibility = 'hidden';
+        const under = document.elementFromPoint(at.x, at.y);
+        label.style.visibility = hidden;
+        return {
+          label: r,
+          at,
+          onTop: label.contains(top),
+          underWindow: under?.closest('[data-site-window="frame"]') !== null && under?.closest('[data-site-window="frame"]') !== undefined,
+          clicksThrough: getComputedStyle(label).pointerEvents === 'none',
+          lines: label.innerText.split('\n'),
+          music: box(document.querySelector('[data-tour="music"]')),
+          dock: box(document.querySelector('.dock')),
+          fullscreen: box(document.querySelector('[data-site-fullscreen-key]')),
+        };
+      });
+      const overlap = (a, b) => b !== null && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const px = (b) => `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
+      console.log(`      label: ${place.lines.join(' / ')}; at ${px(place.label)} (${Math.round(place.label.right - place.label.left)} x ${Math.round(place.label.bottom - place.label.top)} px)`);
+      assert.equal(place.lines.length, 2, 'the label is two lines');
+      assert.match(place.lines[1], /^TIME (—|\d+:\d\d) · E [■·]{5} P [■·]{5} F [■·]{5}$/, `its second line: the clock and the five-cell strips (${place.lines[1]})`);
+      assert.ok(place.label.left >= 0 && place.label.left < 40 && place.label.bottom <= 768, `in the bottom-left corner, on screen (${px(place.label)})`);
+      assert.ok(place.underWindow, 'the board window is under it');
+      assert.ok(place.onTop, 'it is on top of the board window (elementFromPoint at its centre, with pointer events for that read)');
+      for (const [name, b] of [['the music bar', place.music], ['the dock row', place.dock], ['FULLSCREEN', place.fullscreen]]) {
+        assert.ok(!overlap(place.label, b), `clear of ${name} (${b === null ? 'none' : px(b)})`);
+      }
+      // A real click at its centre reaches the window under it: the window's own listener hears it, with its target in the window.
+      await page.evaluate(() => {
+        window.__heard = null;
+        document.querySelector('[data-site-window="frame"]').addEventListener('click', (event) => {
+          window.__heard = event.target instanceof Element && event.target.closest('[data-cyclical-readout]') === null ? 'window' : 'label';
+        });
+      });
+      await page.mouse.click(place.at.x, place.at.y);
+      const heard = await page.evaluate(() => window.__heard);
+      assert.equal(heard, 'window', `a click at the label's centre reaches the window under it (${heard})`);
+      assert.ok(place.clicksThrough, 'it lets clicks through (pointer-events: none)');
+      // Under what is mounted after it on the same layer (99): moved over the dock row, the dock row is on top. Under 800 px
+      // tall (this drive's 768) the dock is tucked into a thin lip until pointed at (globals.css, "THE DOCK, short screens"),
+      // so it is unfolded first, as pointing at it does; else its keys are cut away and nothing of it is there to be on top.
+      const underDock = await page.evaluate(() => {
+        const label = document.querySelector('[data-cyclical-readout]');
+        const dock = document.querySelector('.dock');
+        if (dock === null) return 'no dock row';
+        const savedDock = dock.getAttribute('style');
+        dock.style.setProperty('--dock-fold', '0');
+        dock.style.animation = 'none';
+        // A real key of the row, at its centre (the row's own gaps let the pointer through).
+        const key = dock.querySelector('button, a');
+        const d = key?.getBoundingClientRect();
+        const at = d === undefined ? null : { x: (d.left + d.right) / 2, y: (d.top + d.bottom) / 2 };
+        const bare = at === null ? null : document.elementFromPoint(at.x, at.y);
+        let top = null;
+        if (at !== null && dock.contains(bare)) {
+          const saved = label.getAttribute('style');
+          label.style.left = `${d.left - 8}px`;
+          label.style.bottom = `${window.innerHeight - d.bottom - 8}px`;
+          label.style.pointerEvents = 'auto';
+          top = document.elementFromPoint(at.x, at.y);
+          if (saved === null) label.removeAttribute('style');
+          else label.setAttribute('style', saved);
+        }
+        if (savedDock === null) dock.removeAttribute('style');
+        else dock.setAttribute('style', savedDock);
+        if (at === null) return 'no key in the dock row';
+        if (!dock.contains(bare)) return `the unfolded key is not on top even alone (${bare?.tagName})`;
+        return dock.contains(top) ? 'dock' : label.contains(top) ? 'label' : String(top?.tagName);
+      });
+      assert.equal(underDock, 'dock', `moved over the dock row (layer 99, mounted after it), the dock row stays on top (${underDock})`);
+      if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-label-page.png') });
+      assert.deepEqual(errors, [], 'no page errors (the label)');
+      await context.close();
+      // READOUT OFF: no label at all.
+      const off = await open(browser, { knobs: { readout: 'off' } });
+      const none = await off.page.evaluate(() => document.querySelector('[data-cyclical-readout]') === null && document.querySelector('[data-cyclical-pane]') === null);
+      assert.ok(none, 'READOUT OFF: no label and no pane lines');
+      await off.context.close();
+      pass(`the corner label: two lines at ${px(place.label)}, on top of the board window, clicks through to it, clear of the music bar, the dock row and FULLSCREEN, under the dock row's layer; READOUT OFF hides it`);
     }
     {
       const { context, page } = await open(browser, { backdrop: 'tile' });
@@ -327,10 +439,12 @@ async function browserDrive(base) {
       while (Date.now() < end) {
         const text = await page.evaluate(() => document.querySelector('[data-cyclical-readout]')?.innerText ?? null);
         if (text !== null) {
-          const [title, time, ...strips] = text.split('\n');
+          // Push 4b: two lines, the title, then `TIME 22:54 · E ■■■·· P ■■··· F ■■■■·`.
+          const [title, status = ''] = text.split('\n');
+          const [time, strips = ''] = status.split(' · ');
           const found = /^CYCLICAL OMEGA · CYCLE (\d+) · (.+)$/.exec(title);
           assert.ok(found, `the readout's title line reads as the SPEC's (${title})`);
-          seen.push({ n: Number(found[1]), word: found[2], time, strips: strips.join('|') });
+          seen.push({ n: Number(found[1]), word: found[2], time, strips });
           // With --shots: the whole screen once in FRICTION and once well into POINT B, readout and all.
           const shot = { FRICTION: 'cyclical-readout-friction', 'POINT B': 'cyclical-readout-pointb' }[found[2]];
           if (keepShots && shot !== undefined && seen.filter((s) => s.word === found[2]).length === 6) await page.screenshot({ path: path.join(SHOTS, `${shot}.png`) });
@@ -355,7 +469,7 @@ async function browserDrive(base) {
       const atB = seen.filter((s) => s.word === 'POINT B').slice(3);
       assert.ok(atB.length >= 3, `POINT B read long enough to judge its strips (${atB.length} readings)`);
       assert.ok(atB.every((s) => s.strips === atB[0].strips), `at POINT B the strips hold still (${atB[0].strips})`);
-      assert.ok(/ENTROPY[\s|]+·{10}/.test(atB[0].strips), `at POINT B ENTROPY is empty (${atB[0].strips})`);
+      assert.ok(/^E ·{5} /.test(atB[0].strips), `at POINT B ENTROPY is empty (${atB[0].strips})`);
       pass(`a whole cycle at ${FAST}x: every phase in his words, in order; CYCLE ${cycles[0]} to ${cycles[1]}; TIME — from POINT B to the turn; the strips still at POINT B`);
       console.log(`      the zoom: ${zoomCost.fps.toFixed(1)} frames a second; main thread busy ${zoomCost.busy.toFixed(0)} ms a second`);
       assert.ok(zoomCost.fps >= 30, `at least 30 frames a second through the zoom (${zoomCost.fps.toFixed(1)})`);
@@ -366,10 +480,15 @@ async function browserDrive(base) {
     {
       // 5. 390 wide: no sideways scroll.
       const { context, page, errors } = await open(browser, { width: 390, height: 844 });
-      const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }));
+      const wide = await page.evaluate(() => {
+        const label = document.querySelector('[data-cyclical-readout]');
+        return { scroll: document.documentElement.scrollWidth, view: window.innerWidth, label: label === null ? 'none' : getComputedStyle(label).display };
+      });
       await page.screenshot({ path: path.join(SHOTS, 'cyclical-390.png') });
       assert.ok(wide.scroll <= wide.view, `390 wide: no sideways scroll (${wide.scroll} against ${wide.view})`);
-      pass(`390 wide: no sideways scroll (the picture is Temp/browse/cyclical/cyclical-390.png)`);
+      // Push 4b: under 640 wide the corner label is not shown (the phone's layout comes in its own pass).
+      assert.ok(wide.label === 'none', `390 wide: the corner label is not shown (display ${wide.label})`);
+      pass(`390 wide: no sideways scroll, no corner label (the picture is Temp/browse/cyclical/cyclical-390.png)`);
       assert.deepEqual(errors, [], 'no page errors (390 wide)');
       await context.close();
     }

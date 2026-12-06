@@ -304,6 +304,9 @@
   /* The side panel's SETTINGS list, open: over a docked window that overlaps the panel (ARCADE), as a menu should be
      (R1130-21; Luke, 2026-11-30: "Fix it now"). A docked window brought to the front reaches 98 at most. */
   --z-index-panel-menu: 99;
+  /* CYCLICAL OMEGA's corner label (push 4b; Luke: "3b", above the windows): over the docked windows, which reach 98. The
+     same number as the panel menu and the floating video, and mounted earlier in the page, so those stay over it. */
+  --z-index-sky-label: 99;
   /* The floating video: over the docked windows and the banner, under a dialogue. */
   --z-index-float: 99;
   --z-index-popout: 100;

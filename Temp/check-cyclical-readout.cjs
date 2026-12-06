@@ -72,15 +72,20 @@ world.meters = [{ id: 'entropy', value: 37, history: [] }, { id: 'potential', va
 const html = shown(NOW);
 const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · FRICTION$/, `the moment is FRICTION (${lines.title})`);
-assert.ok(html.startsWith('<div class="cyclical-readout z-backdrop text-label" aria-hidden="true" data-cyclical-readout="">'), `the box: its class, its layer, its type, hidden from screen readers (${html.slice(0, 120)})`);
-assert.ok(html.includes(`<div>${esc(lines.title)}</div>`), 'the title line');
-assert.ok(html.includes(`<div data-cyclical-clock="">${esc(lines.clock)}</div>`), `the clock (${lines.clock})`);
-for (const s of lines.strips) {
-  assert.ok(html.includes(`<div class="cyclical-readout-strip"><span>${s.label}</span><span>${s.bar}</span></div>`), `the ${s.label} strip (${s.bar})`);
-}
-assert.equal((html.match(/cyclical-readout-strip/g) ?? []).length, 3, 'three strips');
-assert.ok(html.includes('■■■■······') && html.includes('■■■■■■■■■■') && html.includes('··········'), 'the bars light their values');
+// Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
+// screen field, hidden under 640 wide.
+const LABEL = '<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="">';
+assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide and from screen readers (${html.slice(0, 160)})`);
+assert.equal(html, `${LABEL}<div>${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div></div>`, 'exactly two lines: the title, then the clock and the strips');
+assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
+// The layer and the click-through, from the stylesheet and the tokens (the drive proves them in a browser).
+const fs = require('node:fs');
+const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'globals.css'), 'utf8');
+const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
+assert.match(/\.cyclical-readout \{[^}]*\}/.exec(css)?.[0] ?? '', /pointer-events: none;/, 'the readout lets every click through');
+const layer = (name) => Number(new RegExp(`--z-index-${name}: (\\d+);`).exec(tokens)?.[1]);
+assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'the label shares the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over it');
 
 // The CYCLE knob sets the clock's length; with none, the SPEC's default.
 world.values = { readout: 'on', minutes: 120 };
@@ -91,14 +96,15 @@ assert.ok(shown(NOW).includes(esc(O.readoutAt(NOW, C.CYCLE_MINUTES.default, worl
 // Before the sky has sent its numbers: empty bars.
 world.meters = [];
 const early = shown(NOW);
-assert.equal((early.match(/<span>··········<\/span>/g) ?? []).length, 3, 'no meters yet: three empty bars');
+assert.ok(early.includes('E ····· P ····· F ·····'), 'no meters yet: three empty bars');
 
 // At POINT B the clock stops.
 world.values = { readout: 'on', minutes: 60 };
 const atB = C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.88 * 60 * 60_000);
-assert.ok(shown(atB).includes('<div data-cyclical-clock="">TIME —</div>'), 'at POINT B: TIME —');
+assert.ok(shown(atB).includes('<div data-cyclical-clock="">TIME — · E '), 'at POINT B: TIME —');
 
-// Push 4: with PARALLEL on, the title shows once and each pane has its own line at its own corner.
+// Push 4: with PARALLEL on, the label names the main timeline (the first pane) and panes 2 to 4 each have their own line at
+// their own corner, in the sky (`z-backdrop`, behind the windows: coordinator-1206, push 4b: only the one label comes above).
 assert.ok(!shown(NOW).includes('data-cyclical-pane'), 'PARALLEL OFF: no pane lines');
 for (const k of [2, 3, 4]) {
   for (const spread of ['spread', 'step']) {
@@ -106,13 +112,14 @@ for (const k of [2, 3, 4]) {
     const many = shown(NOW);
     const words = O.readoutAt(NOW, 60, null, k, spread === 'step');
     assert.equal(words.panes.length, k, `PARALLEL ${k}: ${k} pane lines`);
-    assert.ok(many.includes('<div>CYCLICAL OMEGA</div>') && (many.match(/CYCLICAL OMEGA/g) ?? []).length === 1, `PARALLEL ${k}: the title once, alone`);
-    assert.ok(many.includes(`<div data-cyclical-pane="0">${esc(words.panes[0])}</div>`), `PARALLEL ${k}: the first pane's line under the title (${words.panes[0]})`);
+    assert.ok(many.startsWith(`${LABEL}<div>${esc(words.title)}</div>`) && (many.match(/CYCLICAL OMEGA/g) ?? []).length === 1, `PARALLEL ${k}: the label once, naming the main timeline (${words.title})`);
+    assert.ok(words.title.endsWith(` · ${words.panes[0]}`), `PARALLEL ${k}: the label's title is the first pane's moment (${words.panes[0]})`);
+    assert.ok(!many.includes('data-cyclical-pane="0"'), `PARALLEL ${k}: no separate line for the first pane (the label names it)`);
     for (let i = 1; i < k; i += 1) {
-      const box = `<div class="cyclical-readout cyclical-readout-pane z-backdrop text-label" aria-hidden="true" data-cyclical-pane="${i}" style="--pane:${i / k}">${esc(words.panes[i])}</div>`;
-      assert.ok(many.includes(box), `PARALLEL ${k} ${spread}: pane ${i}'s line at its own corner, ${i}/${k} of the way across (${words.panes[i]})`);
+      const box = `<div class="cyclical-readout cyclical-readout-pane z-backdrop text-label max-sm:hidden" aria-hidden="true" data-cyclical-pane="${i}" style="--pane:${i / k}">${esc(words.panes[i])}</div>`;
+      assert.ok(many.includes(box), `PARALLEL ${k} ${spread}: pane ${i}'s line at its own corner, ${i}/${k} of the way across, in the sky (${words.panes[i]})`);
     }
-    assert.equal((many.match(/cyclical-readout-strip/g) ?? []).length, 3, `PARALLEL ${k}: the three strips once`);
+    assert.equal((many.match(/data-cyclical-clock/g) ?? []).length, 1, `PARALLEL ${k}: the clock and strips once`);
   }
 }
 world.values = { readout: 'on', minutes: 60, parallel: '4', spread: 'spread' };
@@ -121,4 +128,4 @@ const spreadLines = O.readoutAt(at15, 60, null, 4, false).panes;
 assert.ok(shown(at15).includes(esc(spreadLines[3])), 'the component shows the fourth');
 assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, `SPREAD: the four panes at four phases (${spreadLines.join(' / ')})`);
 
-console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; title, clock and three strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; PARALLEL: the title once and a line at each pane\'s corner)');
+console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');
