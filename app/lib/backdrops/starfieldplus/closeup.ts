@@ -165,7 +165,12 @@ export function sunClose(pixels: Uint32Array, w: number, h: number, cx: number, 
   const stepMost = grown >= 0.25 ? 2 : 1;
   const rimFrom = grown >= 0.25 ? r - Math.max(1, r * 0.05) : r + 1;
 
-  const outer = glow > 0 ? Math.min(w, r * (1.5 + glow * 1.1) + glow * 6) : r;
+  // The halo's reach is held to the screen's width (its cost), never under the disc: the box drawn is the reach round the
+  // middle, and a sun bigger than the screen was cut by it in a straight vertical line (B11, Luke's shot of 2026-12-06).
+  const outer = glow > 0 ? Math.max(r, Math.min(w, r * (1.5 + glow * 1.1) + glow * 6)) : r;
+  // Big on the screen the map's cells (SUN_H rows down the sphere) are many dots each and their stairs show as hard straight
+  // edges: from a cell 2 dots tall to 4 the read is shifted by up to a cell, in the dither, so a shape's edge breaks up.
+  const jitter = Math.min(1, Math.max(0, (r * Math.PI) / SUN_H / 2 - 1));
   // A flat collar of stepped rings close round the disc; beyond it the haze, dithered as it fades into the dark.
   const stepped = Math.min(outer, r * 1.25);
   const x0 = Math.max(0, Math.floor(cx - outer));
@@ -194,8 +199,10 @@ export function sunClose(pixels: Uint32Array, w: number, h: number, cx: number, 
         }
         const mu = Math.sqrt(Math.max(0, 1 - d2 / rr));
         const lon = Math.asin(Math.max(-1, Math.min(1, ddx / r / across)));
-        const u = (((Math.floor(((lon + Math.PI / 2) / Math.PI) * (SUN_W / 2) + shift + turn) % SUN_W) + SUN_W) % SUN_W) | 0;
-        const cell = sunMap[row + u];
+        const nudge = jitter > 0 ? (BAYER[(x & 3) + ((y & 3) << 2)] - 0.5) * jitter : 0;
+        const u = (((Math.floor(((lon + Math.PI / 2) / Math.PI) * (SUN_W / 2) + shift + turn + nudge) % SUN_W) + SUN_W) % SUN_W) | 0;
+        const at = jitter > 0 ? Math.min(SUN_H - 1, Math.max(0, Math.floor(((lat + Math.PI / 2) / Math.PI) * SUN_H + (BAYER[((x + 2) & 3) + (((y + 1) & 3) << 2)] - 0.5) * jitter))) * SUN_W : row;
+        const cell = sunMap[at + u];
         // The heat deepening toward the edge in two hard steps; the shape's own step on top; a seam or spot darker still.
         // (each step two shades deep, so the edge reads darker than the middle whatever cells lie on it)
         const limb = mu > 0.62 ? 0 : mu > 0.3 ? 2 : 3;

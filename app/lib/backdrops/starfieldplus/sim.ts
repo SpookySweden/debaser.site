@@ -606,7 +606,11 @@ const poseOf = (camera: Camera): Pose => ({ x: camera.x, y: camera.y, z: camera.
 const ease = (k: number): number => k * k * (3 - 2 * k);
 /** An angle part of the way to another, the short way round. */
 const turnToward = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-const clampPitch = (pitch: number): number => Math.max(-1.35, Math.min(1.35, pitch));
+/** How far a visit's orbit tips up or down (its pitch, either way). */
+const PITCH_MOST_ORBIT = 1.35;
+const clampPitch = (pitch: number): number => Math.max(-PITCH_MOST_ORBIT, Math.min(PITCH_MOST_ORBIT, pitch));
+/** THE 7a SWEEP, B3: close up, the most the view's own pitch is asked for (under the ±1.5 clamp, clear of its Euler swing). */
+export const PITCH_MOST_CLOSE = 1.4;
 
 /** How long the flight back to the drift's loop takes after WIDE, in seconds. */
 const BACK_SECONDS = 2.2;
@@ -1104,6 +1108,14 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   // bare patch (its middle far below the screen, `limb` cells down from that edge: the true size of a ball seen this close).
   const near = radius > 0 ? Math.min(1, Math.max(0, (SKY_FROM - distance / radius) / (SKY_FROM - SKYLINE))) : 0;
   const limb = near > 0 ? camera.focal / Math.sqrt(Math.max(1e-4, (distance / radius) ** 2 - 1)) : 0;
+  // THE 7a SWEEP, B3: close up the view tips up past the line to the planet's middle by `tip` (to put that middle `limb` cells
+  // under the bare patch, the horizon on the screen). With the orbit dragged round under the planet that asked for more than
+  // the pitch's ±1.5: it stopped short, the horizon left the top and the screen was all ground, looking down, the Euler turn
+  // swinging near the clamp. So the orbit's pitch is held where the view needs no more than PITCH_MOST_CLOSE.
+  if (near > 0) {
+    const tip = Math.atan((bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) / camera.focal);
+    visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
+  }
   // Where the orbit puts the camera: out from the target, against the way it looks.
   const cos = Math.cos(visit.pitch);
   const fx = Math.sin(visit.yaw) * cos;
@@ -1797,7 +1809,8 @@ function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, ra
     if (layerWhere.depth < NEAR_PLANE) continue;
     const ox = Math.floor(layerWhere.sx), oy = Math.floor(layerWhere.sy);
     if (ox < 0 || ox >= w || oy < 0 || oy >= h) continue;
-    if (layerWhere.depth < depth) {
+    // (B9: a near dot the followed planet's sphere hides goes with the far half, under it.)
+    if (layerWhere.depth < depth && !hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) {
       glintAt.push(oy * w + ox);
       glintCol.push(col);
       glintDepth.push(layerWhere.depth);
@@ -1845,6 +1858,32 @@ function beforeALens(sx: number, sy: number, depth: number): boolean {
 }
 const at: Vec = { x: 0, y: 0, z: 0 };
 const moonAt: Vec = { x: 0, y: 0, z: 0 };
+
+/**
+ * THE 7a SWEEP, B9: the planet followed as a ball in the world (middle and radius; radius 0: none), so what its sphere hides
+ * is put down behind it. Bodies and lights were put in order by their MIDDLE's depth, and close up the planet's middle is a
+ * radius away under the ground: a moon off to the side, a satellite's glint or an orbit dot nearer than that middle was drawn
+ * over the ground even from behind the horizon.
+ */
+const hider = { x: 0, y: 0, z: 0, r: 0, depth: 0 };
+const hiderWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Whether the followed planet's sphere lies between the camera and the point (x, y, z). */
+function hiddenByFollowed(camera: Camera, x: number, y: number, z: number): boolean {
+  if (hider.r <= 0) return false;
+  const dx = x - camera.x, dy = y - camera.y, dz = z - camera.z;
+  const length = Math.hypot(dx, dy, dz);
+  if (length <= 0) return false;
+  const cx = hider.x - camera.x, cy = hider.y - camera.y, cz = hider.z - camera.z;
+  const along = (cx * dx + cy * dy + cz * dz) / length;
+  if (along <= 0) return false;
+  const off2 = cx * cx + cy * cy + cz * cz - along * along;
+  const r2 = hider.r * hider.r;
+  if (off2 >= r2) return false;
+  // Where the line first meets the sphere: before the point, so the point is behind it.
+  return along - Math.sqrt(r2 - off2) < length;
+}
+/** A body's depth for the drawing order: one the followed planet hides (its middle behind the sphere) goes down before it. */
+const depthBehind = (camera: Camera, x: number, y: number, z: number, depth: number): number => (hiddenByFollowed(camera, x, y, z) ? Math.max(depth, hider.depth * 1.000001 + 1e-9) : depth);
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest
@@ -2066,6 +2105,20 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   farPick.n = 0;
   state.sunR = 0;
   const sb = state.sb;
+  // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
+  hider.r = 0;
+  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && state.visit.system < count && sb.how[state.visit.system] !== GONE) {
+    const vs = state.systems[state.visit.system];
+    placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
+    hider.x = vs.x + sb.off[state.visit.system * 3] + at.x;
+    hider.y = vs.y + sb.off[state.visit.system * 3 + 1] + at.y;
+    hider.z = vs.z + sb.off[state.visit.system * 3 + 2] + at.z;
+    hider.r = vs.planets[state.visit.planet].radius * size;
+    hider.depth = projectNear(camera, hider.x, hider.y, hider.z, w, h, hiderWhere).depth;
+    // Only within LIMB_FROM radii, where it is drawn at the true size of its ball. Farther out it is drawn bigger than its
+    // moons' rails (the SIZE knob swells the planets, not the orbits), so a ball that size would hide them all: the old order.
+    if (Math.hypot(hider.x - camera.x, hider.y - camera.y, hider.z - camera.z) >= hider.r * LIMB_FROM) hider.r = 0;
+  }
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
     const how = sb.how[k];
@@ -2234,7 +2287,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.kind[drawn] = 1;
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
-      s.depth[drawn] = where.depth;
+      // B9: so does another planet whose middle is behind it.
+      s.depth[drawn] = followed ? where.depth : depthBehind(camera, px, py, pz, where.depth);
       s.rad[drawn] = rad;
       s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
       s.night[drawn] = mix(black, col, 0.22 * fade);
@@ -2281,6 +2335,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
             project(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale, w, h, layerWhere);
             const gx = Math.floor(layerWhere.sx), gy = Math.floor(layerWhere.sy);
             if (layerWhere.depth < NEAR_PLANE || gx < 0 || gx >= w || gy < 0 || gy >= h) continue;
+            // B9: behind the followed planet's sphere, not seen.
+            if (hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) continue;
             glintAt.push(gy * w + gx);
             glintCol.push(mix(black, white, GLINT_LIGHT[rail.layer] * shown * fade));
             glintDepth.push(layerWhere.depth);
@@ -2300,7 +2356,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.kind[drawn] = 2;
         s.sx[drawn] = where.sx;
         s.sy[drawn] = where.sy;
-        s.depth[drawn] = where.depth;
+        // B9: a moon whose middle is behind the followed planet's sphere goes down before it (the planet covers what it hides).
+        s.depth[drawn] = depthBehind(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, where.depth);
         s.rad[drawn] = (moon.radius * size * focal) / where.depth;
         s.colour[drawn] = mix(black, mcol, 0.85 * fade);
         s.night[drawn] = mix(black, mcol, 0.18 * fade);
@@ -2471,8 +2528,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
-          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white);
+          // THE 7a SWEEP, B5: the ground first, so it still finds bandedDisc's night cells (texture first, they were recoloured
+          // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
+          // takes only the night cells the ground has not reached.
           if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: state.clock * 0.08, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;

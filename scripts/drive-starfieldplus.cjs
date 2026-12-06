@@ -37,6 +37,9 @@
  *   4h. THE SKY (STARFIELD DESCENT push 6): down in a planet's air with MAN-MADE on, the sky goes on at speed with its
  *       lights (lightning, meteors, glints, contrails, missile trails), things move with the sky held still, no page errors
  *       (where each light goes and why is Temp/check-starfieldplus-descent.cjs's) (--skip sky);
+ *   4i. THE 7a SWEEP, B3 (2026-12-06): at 1366x768 and 1920x1080, down at the bottom of a planet's air, a drag up the bare
+ *       desk tips the orbit under the planet past pitch +0.6, and the horizon stays on the screen while it is held and after
+ *       (--skip sweep);
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -51,7 +54,7 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
 const NOTHREAD = args.includes('--nothread');
 /**
- * `--skip music,galaxy,warp,pan,powers,layers,air,weather,sky`: parts left out, to save time. R1204-08 (2026-12-05; RUSH's
+ * `--skip music,galaxy,warp,pan,powers,layers,air,weather,sky,sweep`: parts left out, to save time. R1204-08 (2026-12-05; RUSH's
  * counts against the drift are told, not held, see RUSH): a green run with none. The counts that drifted were read on a
  * sky still turning (LOOK AROUND), twinkling or drifting, the warp's press could land on a far star (a flight since R1201-14),
  * the wheel still expected to leave the sun (NEVER LOST keeps it), SUN could be pressed beside a sun (it merges into it), and
@@ -296,6 +299,26 @@ const keepPair = async (page, a, b, one = false, act = null) => {
   }
   return Math.round((second.metadata.timestamp - first.metadata.timestamp) * 1000);
 };
+/**
+ * THE 7a SWEEP, B3, in the cells kept as `name`: how alike the top tenth of the screen and its bottom tenth are in colour (the overlap of their colour shares, 0 to 1): near 1
+ * when the view looks straight down and the screen is all ground, near 0 when the top is sky over a horizon. (Colours
+ * merely missing from the ground were the first try: a pale or sepia air shares tones with the ground, and a slanted horizon
+ * puts sky in the bottom third.)
+ */
+const topLikeBottom = (page, name) =>
+  page.evaluate((as) => {
+    const { w, h, cells } = window.__kept[as];
+    const tenth = Math.max(1, Math.floor(h / 10));
+    const share = (from) => {
+      const counts = new Map();
+      for (let i = from * w; i < (from + tenth) * w; i += 1) counts.set(cells[i], (counts.get(cells[i]) ?? 0) + 1);
+      return counts;
+    };
+    const [top, bottom] = [share(0), share(h - tenth)];
+    let alike = 0;
+    for (const [colour, count] of top) alike += Math.min(count, bottom.get(colour) ?? 0);
+    return alike / (tenth * w);
+  }, name);
 const differ = (page, a, b) =>
   page.evaluate(([first, second]) => {
     const [one, two] = [window.__kept[first], window.__kept[second]];
@@ -1457,6 +1480,87 @@ async function main() {
       assert.deepEqual(errors, [], 'no page errors');
       pass(`THE SKY: at ${planet}, in the air with MAN-MADE on, ${low.fps.toFixed(1)} frames a second, ${moved} cells moved in 2 s; no page errors`);
       await context.close();
+    }
+
+    if (SKIP.includes('sweep')) console.log('THE 7a SWEEP skipped (--skip sweep)');
+    else {
+      console.log('THE 7a SWEEP (B3: the horizon kept on the screen)');
+      // The coordinator's drive step 1 (2026-12-06): down at the bottom, the orbit dragged round under the planet (a drag up
+      // the bare desk tips it up; a third of the screen's height asks for some +1.2, from about -0.3) used to pin the view at
+      // its ±1.5 clamp, looking down, the screen all ground (Luke's shot). Now the view's own pitch is held at 1.4 and the
+      // horizon stays on: the top tenth of the screen is unlike its bottom tenth (`topLikeBottom`: on the sim's own frames
+      // 0.00 held and after with the fix, 0.85 to 0.97 without it; 0.00 on this drive's own 1920x1080 frames).
+      // Steps 3 and 5 are not driven: the night side through the ground's ripple (B5) is Temp/check-starfieldplus-descent.cjs's,
+      // cell for cell. A browser can't hold the sky still or keep the night side in view (the orbit turns by itself), and
+      // lightning, boats and the turn light up cells as well: on the sim's frames the most lit up between two frames was 12%
+      // without the fix and 6% with it, too close to tell apart. The dark-stroke and vertical-edge census (B10, B11) is not
+      // driven either: B10 was not seen gate by gate in the sim, and B11 (a sun bigger than the screen cut by a straight line)
+      // is held cell for cell by the descent check, which a browser can't put a sun that big in front of on demand.
+      for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+        ({ context, page, errors } = await open(browser, { width, height, scene: { drift: 0, spin: 0, twinkle: 0, moments: 0, afterglow: 0, manmade: true, _d: 2 } }));
+        const sheet = async () => {
+          await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+          await page.locator(WINDOW).waitFor({ timeout: 30000 });
+        };
+        const shut = async () => {
+          await page.keyboard.press('Escape');
+          await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+          await sleep(300);
+        };
+        const sky = async (key) => {
+          await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+          await page.keyboard.press(key);
+        };
+        await sheet();
+        await page.locator(`${WINDOW} [data-backdrop-knob="nearest"]`).click();
+        await sleep(5000);
+        await page.locator(`${WINDOW} [data-backdrop-knob="follow"]`).click();
+        await sleep(4000);
+        const at = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+        await shut();
+        const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
+        assert.ok(planet !== null, `a planet followed (${at.slice(0, 70)})`);
+        for (let n = 0; n < 24; n += 1) {
+          await sky('=');
+          await sleep(150);
+        }
+        await sleep(6000);
+        // A column of bare desk (beside the site's window) to drag up, from three fifths of the way down.
+        const [fromY, toY] = [Math.round(height * 0.62), Math.round(height * 0.29)];
+        const deskX = await page.evaluate(([ys]) => {
+          for (let x = 30; x < window.innerWidth - 30; x += 20) {
+            const bare = ys.every((y) => {
+              const under = document.elementFromPoint(x, y);
+              return under !== null && under.closest('[data-site-window="desk"]') !== null && under.closest('[data-site-window="frame"]') === null;
+            });
+            if (bare) return x;
+          }
+          return null;
+        }, [[fromY, toY]]);
+        assert.ok(deskX !== null, `${width}x${height}: a column of bare desk to drag up`);
+        await keep(page, 'h0');
+        await shot(page, `sweep-before-${width}`);
+        const before = await topLikeBottom(page, 'h0');
+        const cellCount = await page.evaluate(() => window.__kept.h0.cells.length);
+        await page.mouse.move(deskX, fromY);
+        await page.mouse.down();
+        await sleep(200);
+        await page.mouse.move(deskX, toY, { steps: 8 });
+        await sleep(1200);
+        await keep(page, 'h1');
+        const held = await topLikeBottom(page, 'h1');
+        await shot(page, `sweep-held-${width}`);
+        await page.mouse.up();
+        await sleep(2500);
+        await keep(page, 'h2');
+        const after = await topLikeBottom(page, 'h2');
+        const turned = await differ(page, 'h0', 'h1');
+        assert.ok(turned > cellCount * 0.2, `${width}x${height}: the drag turned the view (${turned} of ${cellCount} cells changed)`);
+        assert.ok(held < 0.5 && after < 0.5, `${width}x${height}: dragged under the planet, the horizon stays on the screen: the top tenth ${(held * 100).toFixed(0)}% like the bottom tenth while held, ${(after * 100).toFixed(0)}% after (${(before * 100).toFixed(0)}% before the drag)`);
+        assert.deepEqual(errors, [], 'no page errors');
+        pass(`THE 7a SWEEP at ${width}x${height}: at ${planet}, dragged up ${fromY - toY} px at the bottom, the top tenth like the bottom tenth ${(before * 100).toFixed(0)}% before, ${(held * 100).toFixed(0)}% held, ${(after * 100).toFixed(0)}% after`);
+        await context.close();
+      }
     }
 
     // A dialogue that is showing still takes ESC first (the coordinator, 2026-12-06, with the fix that stopped the loading

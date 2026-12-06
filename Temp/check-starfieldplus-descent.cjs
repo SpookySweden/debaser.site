@@ -1173,7 +1173,8 @@ let groundLine = '';
   ok(G.GROUND.on === true, 'the ground and the night texture are on for everyone (only the checks turn them off)');
   const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'ground.ts'), 'utf8');
   ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the ground: only the planet\'s map and seed and the sky\'s clock');
-  ok(/bandedDisc\([^;]*\);\s*if \(GROUND\.on\) \{[^}]*nightTexture\([^}]*groundView\([^]*?\}\s*(?:\/\/[^\n]*\s*)*const weather[^;]*;\s*if \(weather !== null\) cloudDisc\(/.test(sim), 'drawn right after the planet\'s disc, behind its own gate, before the clouds (the weather lies over the ground)');
+  // (THE 7a SWEEP, B5: the ground first, then the night texture on what it left; held on the screen at the end.)
+  ok(/bandedDisc\([^;]*\);\s*if \(GROUND\.on\) \{[^}]*groundView\([^;]*;\s*if \(mine && groundPart < 1\) nightTexture\([^;]*;\s*\}\s*(?:\/\/[^\n]*\s*)*const weather[^;]*;\s*if \(weather !== null\) cloudDisc\(/.test(sim), 'drawn right after the planet\'s disc, behind its own gate, the ground and then the night texture on what it left, before the clouds (the weather lies over the ground)');
   ok(/groundView\([^;]*manmade: values\.manmade === true/.test(sim) && (sim.match(/groundView\(/g) || []).length === 1, 'drawn once, its lights only with MAN-MADE on');
 
   const [black, white] = [E.pixel(0, 0, 0), E.pixel(255, 255, 255)];
@@ -1426,6 +1427,233 @@ let groundLine = '';
   const up = watch(() => draw(s, still, true));
   ok(up.parts.length === 0, 'ESC back up to SKYLINE: the ground gone again');
   groundLine += `; on screen ${notches} notches down, ${shown} cells`;
+}
+
+// ================================================================== THE 7a SWEEP (the TERRAIN scout's B3, B5 and B9)
+// Luke, 2026-12-06 ~17:02Z, of the live ground: "its live but super buggy ... make it so camera movement is much claener too
+// when close to a planet". The STARFIELD lane's small fixes ahead of TERRAIN's rewrite (scouts/R1206-09.md), on the screen.
+{
+  const visit = follow((_, k, i, planet) => planet.radius > 0.24 && planet.radius <= 0.36);
+  ok(visit !== null, 'sweep: a rocky planet followed');
+  const { s, p: vp } = visit;
+  const notches = (action, most) => {
+    let n = 0;
+    for (; n < most; n += 1) {
+      const was = s.visit.zoom;
+      engine.action(s, action, made, env);
+      if (Math.abs(s.visit.zoom - was) <= was * 0.001) break;
+      for (let m = 0; m < 60; m += 1) engine.step(s, made, env);
+    }
+    return n;
+  };
+  A.AIR.on = false;
+  try {
+    for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', made, env);
+  } finally {
+    A.AIR.on = true;
+  }
+  for (let n = 0; n < 300; n += 1) engine.step(s, made, env);
+  notches('zoom-in', 40);
+  for (let n = 0; n < 300; n += 1) engine.step(s, made, env);
+  // Where the planet's disc is drawn (its middle and radius in cells), read off the last drawing.
+  const disc = () => [s.pickX[vp], s.pickY[vp], s.pickR[vp]];
+
+  // B3: the orbit dragged round under the planet (its pitch up to +1.0, as a drag sets it): the view's own pitch stays at or
+  // under PITCH_MOST_CLOSE, and the horizon stays on the screen (a column where the ground's top edge is below the first row).
+  // Before: the view pinned at the ±1.5 clamp and the screen was all ground, looking down (Luke's shot 2).
+  const tops = [];
+  for (const pitch of [-0.32, 0.2, 0.6, 1.0]) {
+    s.visit.pitch = pitch;
+    for (let n = 0; n < 30; n += 1) engine.step(s, made, env);
+    draw(s, made, true);
+    const [cx, cy, r] = disc();
+    let top = -Infinity;
+    for (let x = 0; x < SW; x += 1) top = Math.max(top, cy - Math.sqrt(Math.max(0, r * r - (x + 0.5 - cx) ** 2)));
+    tops.push([pitch, s.camera.pitch, top]);
+  }
+  const listed = tops.map(([pitch, view, top]) => `${pitch}: ${view.toFixed(2)} rad, row ${top.toFixed(0)}`).join('; ');
+  ok(tops.every(([, view]) => view <= ST.PITCH_MOST_CLOSE + 1e-9), `B3: the orbit dragged under the planet, the view's pitch stays at or under ${ST.PITCH_MOST_CLOSE} (${listed})`);
+  ok(tops.every(([, , top]) => top > 2), 'and the horizon stays on the screen at every pitch');
+  s.visit.pitch = -0.32;
+  for (let n = 0; n < 60; n += 1) engine.step(s, made, env);
+
+  // B9: a world with moons followed from SKYLINE down to the bottom, a frame drawn after each step as on the page. Close up the
+  // planet is a ball as big as the screen, and what its sphere hides stays hidden: the orbit layers (MAN-MADE's satellites and
+  // their rings, the moons' rails) and the moons change no cell of its face; out in its sky they still show. Before: bodies
+  // went in order by their MIDDLE's depth, and a moon behind the horizon but nearer than the planet's middle (a radius under
+  // the ground) was drawn over the ground (on world 77/4, some 90,000 cells over three notches).
+  let onFace = 0;
+  let inSky = 0;
+  let b9Heights = 0;
+  {
+    const moonWorld = follow((_, k, i, planet) => planet.moons.length > 0 && planet.radius > 0.55);
+    ok(moonWorld !== null, 'B9: a big world with moons followed');
+    const { s: ms, p: mp } = moonWorld;
+    const noMoons = valuesOf({ manmade: true, moons: false });
+    const shown = () => {
+      engine.step(ms, made, env);
+      draw(ms, made, true);
+    };
+    A.AIR.on = false;
+    try {
+      for (let n = 0; n < 80; n += 1) engine.action(ms, 'zoom-in', made, env);
+    } finally {
+      A.AIR.on = true;
+    }
+    for (let n = 0; n < 300; n += 1) engine.step(ms, made, env);
+    for (let notch = 0; notch <= 8; notch += 1) {
+      b9Heights += 1;
+      for (let turn = 0; turn < 4; turn += 1) {
+        ms.visit.yaw += 1.57;
+        for (let n = 0; n < 12; n += 1) shown();
+        const all = draw(ms, made, true);
+        const [cx, cy, r] = [ms.pickX[mp], ms.pickY[mp], ms.pickR[mp]];
+        for (const off of [draw(ms, made, false), draw(ms, noMoons, true)]) {
+          for (const i of changed(all, off)) {
+            if (Math.hypot((i % SW) + 0.5 - cx, Math.floor(i / SW) + 0.5 - cy) < r - 1.5) onFace += 1;
+            else inSky += 1;
+          }
+        }
+      }
+      const was = ms.visit.zoom;
+      engine.action(ms, 'zoom-in', made, env);
+      if (Math.abs(ms.visit.zoom - was) <= was * 0.001) break;
+      // (Stepped to the next height undrawn; each turn then draws its frames before the pictures are compared.)
+      for (let m = 0; m < 60; m += 1) engine.step(ms, made, env);
+    }
+  }
+  ok(inSky > 0, `B9: from SKYLINE to the bottom (${b9Heights} heights, 4 turns each) the layers and moons still show in the planet's sky (${inSky} cells)`);
+  ok(onFace === 0, `and change no cell of its face, whatever is behind the horizon (${onFace} cells)`);
+
+  // B5: on the night side, up across the ground's rung and down again: through every frame of the ripple no cell the planet's
+  // disc drew as night comes out as lit day ground. Before: the night texture recoloured those cells first, so the ground no
+  // longer found them night and drew them lit (a flash of day each crossing).
+  const keptDisc = C.bandedDisc;
+  const keptView = G.groundView;
+  const black = E.pixel(0, 0, 0);
+  const white = E.pixel(255, 255, 255);
+  let raw = null;
+  let parts = [];
+  let counting = false;
+  let flashes = 0;
+  let nightKept = 0;
+  const tones = (c) => [E.mix(black, c, 0.42), E.mix(black, c, 0.55), E.mix(black, c, 0.66), E.mix(black, c, 0.84), c, E.mix(c, white, 0.28), E.mix(c, white, 0.55)];
+  C.bandedDisc = (...args) => {
+    keptDisc(...args);
+    // The followed planet's disc (the biggest drawn): what it drew, before anything goes over it.
+    if (raw === null || args[5] > raw.r) raw = { r: args[5], cells: args[0].slice(), night: args[10] };
+  };
+  // Read right as the ground is laid (the clouds, the air and the sky go over it later): the cells bandedDisc drew as night,
+  // in the ground's lit day tones (with its ripple's seam) or in its night ones.
+  G.groundView = (...args) => {
+    parts.push(args[6]);
+    keptView(...args);
+    if (!counting || raw === null || !(args[6] > 0 && args[6] < 1)) return;
+    const [px, , , , , , , look] = args;
+    const day = new Set(tones(look.colour).flatMap((t) => [t, E.mix(t, white, 0.35)]));
+    const dim = new Set([E.mix(raw.night, look.colour, G.NIGHT_KEEP), E.mix(raw.night, E.mix(black, look.colour, 0.55), G.NIGHT_KEEP)]);
+    for (let i = 0; i < px.length; i += 1) {
+      if (raw.cells[i] !== raw.night) continue;
+      if (day.has(px[i])) flashes += 1;
+      else if (dim.has(px[i])) nightKept += 1;
+    }
+  };
+  // A frame drawn after each step, as on the page (the ground's rung and its ripple are kept as each picture is drawn).
+  // The orbit turns by itself (a slow turn round the planet): held where it shows the night, as a held mouse holds it.
+  let held = null;
+  const frame = () => {
+    if (held !== null) s.visit.yaw = held;
+    engine.step(s, made, env);
+    raw = null;
+    parts = [];
+    draw(s, made, true);
+  };
+  try {
+    // At the bottom, the night side: the turn that shows most of the disc's night.
+    let best = { count: -1, yaw: s.visit.yaw };
+    for (let turn = 0; turn < 8; turn += 1) {
+      held = s.visit.yaw + Math.PI / 4;
+      for (let n = 0; n < 6; n += 1) frame();
+      const count = raw === null ? 0 : raw.cells.reduce((sum, c) => sum + (c === raw.night ? 1 : 0), 0);
+      if (count > best.count) best = { count, yaw: held };
+    }
+    held = best.yaw;
+    // Up a notch at a time until the ground is gone (above its rung), then back down the same way and on to the bottom.
+    let up = 0;
+    for (; up < 40; up += 1) {
+      engine.action(s, 'zoom-out', made, env);
+      for (let m = 0; m < 60; m += 1) frame();
+      if (parts.length === 0) break;
+    }
+    up += 1;
+    for (let n = 0; n < 30; n += 1) frame();
+    let rippled = 0;
+    counting = true;
+    for (let notch = 0; notch < up + 2; notch += 1) {
+      engine.action(s, 'zoom-in', made, env);
+      for (let m = 0; m < 90; m += 1) {
+        frame();
+        if (parts.some((part) => part > 0 && part < 1)) rippled += 1;
+      }
+      // (Once it has rippled in and lies whole, the crossing is over.)
+      if (rippled > 0 && parts.length === 1 && parts[0] === 1) break;
+    }
+    counting = false;
+    held = null;
+    ok(up > 0 && rippled >= 3, `B5: up ${up} notches on the night side (${best.count} night cells) and down again, the ground rippled in over ${rippled} frames`);
+    ok(nightKept > 0, `and inside its ripple the night side came out as night ground (${nightKept} cells)`);
+    ok(flashes === 0, `with no cell the disc drew as night drawn as lit day ground (${flashes} cells)`);
+    groundLine += `; sweep: B3 ${listed}; B9 ${inSky} cells in the sky, ${onFace} on the face; B5 ${rippled} ripple frames, ${nightKept} night, ${flashes} day`;
+  } finally {
+    C.bandedDisc = keptDisc;
+    G.groundView = keptView;
+  }
+}
+
+// B11 (Luke's shot of 2026-12-06, low over a blue world): a sun bigger than the screen, its middle off to the left and below,
+// was cut by a straight vertical line (the halo's reach, held to the screen's width, was also the box the disc is drawn in),
+// and its shapes were hard rectangles (the map's cells read one for one, each many dots across). Now every cell of the disc on
+// the screen is drawn, and no straight vertical edge runs down inside it: a long run of rows where, at the same column, the
+// four cells left and the four right share no colour.
+{
+  const [BW, BH] = [480, 270];
+  const [black, white] = [E.pixel(0, 0, 0), E.pixel(255, 255, 255)];
+  const [pink, core] = [E.pixel(230, 90, 170), E.pixel(255, 220, 240)];
+  let holes = 0;
+  for (const glow of [1, 3]) {
+    const cells = new Uint32Array(BW * BH);
+    const [cx, cy, r] = [-150, 420, 600];
+    C.sunClose(cells, BW, BH, cx, cy, r, glow, pink, core, 0, 3);
+    for (let y = 0; y < BH; y += 1) for (let x = 0; x < BW; x += 1) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < r - 1 && cells[y * BW + x] === 0) holes += 1;
+  }
+  ok(holes === 0, `B11: a sun bigger than the screen (radius 600 on 480x270, its middle off the screen) is drawn whole, GLOW 1 and 3 (${holes} cells of its disc left empty)`);
+  let straight = 0;
+  let longest = 0;
+  const RUN = 6;
+  for (const [cx, cy, r, spin] of [[-150, 420, 600, 0.4], [-150, 420, 600, 2.1], [240, 1700, 1500, 0], [-300, 600, 800, 0.4]]) {
+    const cells = new Uint32Array(BW * BH);
+    C.sunClose(cells, BW, BH, cx, cy, r, 0, pink, core, spin, 3);
+    for (let x = 4; x < BW - 5; x += 1) {
+      let run = 0;
+      for (let y = 0; y <= BH; y += 1) {
+        let hard = false;
+        if (y < BH && Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < r - 6) {
+          const left = new Set();
+          for (let k = 0; k < 4; k += 1) left.add(cells[y * BW + x - k]);
+          hard = true;
+          for (let k = 1; k <= 4; k += 1) if (left.has(cells[y * BW + x + k])) { hard = false; break; }
+        }
+        if (hard) run += 1;
+        else {
+          if (run >= RUN) straight += 1;
+          longest = Math.max(longest, run);
+          run = 0;
+        }
+      }
+    }
+  }
+  ok(straight === 0, `B11: no straight vertical edge of ${RUN} rows or more inside a big sun's disc (radius 600, 800 and 1500, four turns: ${straight} found, the longest ${longest} rows)`);
+  groundLine += `; B11 ${holes} holes, ${straight} straight edges (longest ${longest} rows)`;
 }
 
 console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine})`);
