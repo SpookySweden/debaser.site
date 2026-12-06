@@ -129,10 +129,13 @@ None.
   `drive-playlist-import.cjs` step n, runnable alone with `--only n` (MATCH and VERSIONS on screen; TRY plays the tape
   in your room and leaves the queue; folding VERSIONS stops nothing; TRY on a YouTube version that won't load falls back
   through the pick (marked WON'T PLAY, with FIND ANOTHER) and take 3 to the tape, with the note, the playlist unchanged;
-  USE THIS saved; no sideways scroll at 390; red with the fallback switched off in `WatchRoom.tsx`). The drive reaches
+  USE THIS saved; the same song in the MEDIA window's YOURS > PLAYLISTS, QueuePlaylists' `only` view, with MATCH,
+  VERSIONS, TRY and a working USE THIS; no sideways scroll at 390; red with the fallback switched off in
+  `WatchRoom.tsx`). The drive reaches
   the fallback through TRY: on a cold mock profile the shelf's PLAY fills the queue but the room reads it empty (as
   drive-profile-playlists notes), so PLAY's remembering of the versions is proved by the check, not on screen.
-  `drive-roomui.cjs` steps 2 and 4 still green.
+  `drive-roomui.cjs` step 2 green; step 4 green but for its two dock-key lines (`/ROOM\s*PRIVATE/`), which are red on
+  main as well: the dock's key now shows only the room's word. With those two loosened, all of step 4 passes.
 
 ## Reuse
 Already here: the matcher's scores and reasons (`match.ts`), the IMPORT window's version rows (`PlaylistImportSection.tsx`
