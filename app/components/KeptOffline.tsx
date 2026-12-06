@@ -74,7 +74,7 @@ export default function KeptOfflinePart({ userId }: { userId: string }) {
           <div key={group.listId ?? 'single'} className="flex flex-col" data-kept-group={group.listId ?? 'single'}>
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-label font-bold text-ink">{group.listId === null ? 'KEPT ON THEIR OWN' : (status.listNames[group.listId] ?? 'A PLAYLIST').toUpperCase()}</h4>
-              <span className="text-label text-ink">{`${group.things.length === 1 ? '1 THING' : `${group.things.length} THINGS`} · ${sizeWords(keptBytes(group.things))}`}</span>
+              <span className="text-label text-ink">{`${group.things.length} ${group.things.every((one) => one.form === 'audio') ? 'SONG' : 'THING'}${group.things.length === 1 ? '' : 'S'} · ${sizeWords(keptBytes(group.things))}`}</span>
               {group.listId === null ? null : (
                 <ConfirmKey
                   label="[ × ]"
