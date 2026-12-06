@@ -104,6 +104,20 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   `Project.pixel` fields). Proof: `Temp/check-animate-pixel.cjs` push 3 block (twin, moved axis, BOTH, selection clip, wrap, shade one
   swatch, dither 50% exact checkerboard; each red on a planted bug), `scripts/drive-animate.cjs --only pixel2,pixel3` (red first on undo
   losing the axis and on the pop-up growing off the bottom). Not provable here: drawing with Luke's Kamvas pen.
+- **Push 4, live 1f54434a (served in 241cd3b5, read 2026-12-06 ~18:55Z).** As in the table, with: EXPORT in a pixel project offers SIZE
+  1X 2X 4X 8X 16X only (every pixel an exact square block, smoothing off) and SEE-THROUGH (PNG, GIF, SHEET) ticked by default; [ PNG ] is
+  the frame on screen; the GIF keeps the drawing's exact colours up to 256 (one see-through entry; over 256 gifenc reduces them, with
+  alpha when see-through, so clear stays clear); [ SPRITE SHEET ] saves one zip with a PNG of every different frame and a JSON in the
+  "hash" shape Aseprite's sheet export writes (frame rects, durations in ms, meta size/image/scale), made with ANIMATE's own zip writer
+  (the playlists one is server-only); [ EXPORT FOR SLOT ] downloads the frame at exactly the slot's size under its file name, nothing
+  written to `assets/`. MENU > PIXEL MODE ON / OFF (no key) on any drawing: up to 512 a side at once, 513-2048 asks MAKE A PIXEL COPY
+  1/2 | 1/4 | 1/8 (a new project, each pixel the old pixel at the middle of its block, solid or clear; the original kept, its sound stays)
+  or KEEP THIS SIZE, over 2048 only the copy. Switching never changes drawn pixels; undo no longer flips the switch; off and on again
+  brings back the slot, symmetry and tiled settings. KEEP THIS SIZE at 2048 with TILED on, one pencil stroke measured on SERVER: pen move
+  mean 5.0 ms, 95% under 12.6 ms, 6 of 240 over a frame. Still one save format. Proof: `Temp/check-animate-pixel.cjs` push 4 block (40
+  near-pair colours exact, where the old quantize shifted them; sheet JSON; switch rule; hard copy; see-through over 256), `scripts/
+  drive-animate.cjs --only pixel4` (28 checks: 4X blocks, GIF pixels, sheet rects, 1X round trip after a reload byte for byte, the
+  slot list's name and size, the switch both ways, the copy, 2048 timing), each red on a planted bug first.
 
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was

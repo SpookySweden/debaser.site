@@ -199,8 +199,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `Temp/check-animate-pixel.cjs`, `Temp/check-animate-palettes.cjs`, drive `scripts/drive-animate.cjs --only pixel,pixel2`. Push 3 live
   b3255c90 (read 2026-12-06): SYMMETRY X/Y/BOTH (Shift+S) with a movable dotted axis, TILED 3x3 view (Shift+X) with wrap-around strokes,
   SHADE (Shift+E), DITHER (checker, 25/50/75%, Bayer with MIX) for pencil, shapes and bucket; drawing stays inside a selection. Drive
-  `--only pixel3`. Next: push 4 (export, the pixel switch); push 5 (server copies, SHARE LINK) has Luke's OK in principle, its migration
-  goes to the coordinator first.
+  `--only pixel3`. Push 4 live 1f54434a (served in 241cd3b5, read 2026-12-06 ~18:55Z): EXPORT in a pixel project at 1X-16X with hard
+  edges, see-through by default, [ PNG ], a GIF in the drawing's exact colours, [ SPRITE SHEET ] (PNG + Aseprite-shape JSON in a zip),
+  [ EXPORT FOR SLOT ] (download under the slot's file name and size); MENU > PIXEL MODE ON / OFF on drawings (to 512 at once; 513-2048
+  asks MAKE A PIXEL COPY 1/2 1/4 1/8 or KEEP THIS SIZE; over 2048 only the copy). Drive `--only pixel4`. Next: push 5 (server copies,
+  SHARE LINK) has Luke's OK in principle; its migration plan goes to Luke through the coordinator first.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
