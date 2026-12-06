@@ -1,0 +1,19 @@
+{
+  "id": "hsreplay-test-data",
+  "name": "HearthSim hsreplay test data",
+  "kind": "feed",
+  "url": "https://github.com/HearthSim/hsreplay-test-data",
+  "repo": "https://github.com/HearthSim/hsreplay-test-data",
+  "what": "Real Power.log files from HearthSim, for testing a log reader.",
+  "licence": "CC0-1.0",
+  "licenceClass": "permissive",
+  "maintenance": "HearthSim",
+  "stackFit": "fixtures for Node checks",
+  "integrate": "a few logs as fixtures for LIVE's checks (push 2)",
+  "status": "candidate",
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "SPEC-cardbot.md sources table.",
+  "checked": "2026-12-06"
+}

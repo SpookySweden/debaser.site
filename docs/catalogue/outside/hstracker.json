@@ -1,0 +1,19 @@
+{
+  "id": "hstracker",
+  "name": "HSTracker",
+  "kind": "project",
+  "url": "https://hsdecktracker.net/",
+  "repo": "https://github.com/HearthSim/HSTracker",
+  "what": "The macOS deck tracker.",
+  "licence": "unknown",
+  "licenceClass": "ask",
+  "maintenance": "HearthSim",
+  "stackFit": "a Swift desktop app",
+  "integrate": "nothing taken",
+  "status": "rejected",
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "Rejected as code, as HDT.",
+  "checked": "2026-12-06"
+}

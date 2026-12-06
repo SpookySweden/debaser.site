@@ -1,0 +1,19 @@
+{
+  "id": "hearthstonejson-client",
+  "name": "hearthstonejson-client",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/hearthstonejson-client",
+  "repo": "https://github.com/HearthSim/hearthstonejson-client",
+  "what": "A small client that fetches and caches HearthstoneJSON's cards.",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "dormant",
+  "stackFit": "browser",
+  "integrate": "not used",
+  "status": "rejected",
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "Rejected: about twenty lines of fetch-and-keep with IndexedDB (idb-keyval, already a dependency) do the same with a weekly ETag check.",
+  "checked": "2026-12-06"
+}

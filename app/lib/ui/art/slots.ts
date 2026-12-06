@@ -738,6 +738,17 @@ export const ART_SLOTS = [
     brief: 'The dock\'s LEAGUEBOT button (an extra).',
   },
   {
+    id: 'mark-dock-cardbot',
+    label: 'DOCK: CARDBOT',
+    kind: 'mark',
+    path: 'assets/marks/dock-cardbot.png',
+    shown: [[24, 24]],
+    k: 2,
+    fit: 'contain',
+    fallback: 'two fanned cards built from pixel blocks (`DOCK_MARKS.cardbot`)',
+    brief: 'The dock\'s CARDBOT button (an extra): card games, first Hearthstone.',
+  },
+  {
     id: 'mark-dock-search',
     label: 'DOCK: SEARCH',
     kind: 'mark',

@@ -386,7 +386,9 @@ test('step 12, said honestly: the desktop-only card promises nothing; an address
   // (a computer's place, no promise) must be true of it too.
   const { DESTINATIONS } = require('./phone-render/lib/phone/destinations.js');
   const unbuilt = DESTINATIONS.filter((place) => !place.built).map((place) => place.key).sort();
-  assert.deepEqual(unbuilt, ['animate', 'beatbox', 'browser'], `unbuilt: ${unbuilt.join(', ')}`);
+  // CARDBOT (SPEC-cardbot.md, "The phone gets /m/cardbot later"; 2026-12-06): until then its tile shows this card, which
+  // holds for it (LIVE tracking needs Chrome or Edge on the computer the game runs on). It leaves this list with /m/cardbot.
+  assert.deepEqual(unbuilt, ['animate', 'beatbox', 'browser', 'cardbot'], `unbuilt: ${unbuilt.join(', ')}`);
 });
 
 test('PHONE VIEW: hidden unless the screen is touch, words only, goes to the switch and on to HOME', () => {

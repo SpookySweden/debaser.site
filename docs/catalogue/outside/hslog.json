@@ -1,0 +1,19 @@
+{
+  "id": "hslog",
+  "name": "python-hslog",
+  "kind": "library",
+  "url": "https://github.com/HearthSim/python-hslog",
+  "repo": "https://github.com/HearthSim/python-hslog",
+  "what": "HearthSim's Power.log parser (Python): the reference for how the log's lines become entities, tags and zones.",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "HearthSim, maintained for HSReplay.net",
+  "stackFit": "Python: read as the reference, not run here",
+  "integrate": "LIVE's TypeScript reader (push 2) follows its rules; nothing copied",
+  "status": "candidate",
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "SPEC-cardbot.md sources table.",
+  "checked": "2026-12-06"
+}

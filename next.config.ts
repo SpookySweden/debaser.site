@@ -20,13 +20,13 @@ const ART_WATCHED = [
   ...["tv", "canvas", "visualiser", "pen", "eraser", "undo", "save", "send", "up-wide", "globe", "speaker", "speaker-muted", "crown", "crown-filled", "add-queue"].map((name) => `/assets/icons/${name}.png`),
   // THE MARKS (R1202-12, step 2): the window keys' and the dock's drawings, built from pixel blocks until each lands (MARK_FILES in app/lib/ui/art/pixel-marks.ts, written out so no app code loads here; Temp/check-dock.cjs fails when they differ).
   ...["close", "fold", "fill", "restore", "detach"].map((name) => `/assets/marks/key-${name}.png`),
-  ...["player", "media", "forum", "account", "modules", "comms", "users", "arcade", "files", "leaguebot", "search", "music", "queue", "history", "desk"].map((name) => `/assets/marks/dock-${name}.png`),
+  ...["player", "media", "forum", "account", "modules", "comms", "users", "arcade", "files", "leaguebot", "cardbot", "search", "music", "queue", "history", "desk"].map((name) => `/assets/marks/dock-${name}.png`),
   ...["portal", "profile", "companion-book"].map((name) => `/assets/sprites/${name}.gif`),
   ...["record-light", "channel-1", "channel-2", "channel-3", "channel-4", "empty-bar"].map((name) => `/assets/beatbox/${name}.png`),
   // The phone's PhoneArtSlot pictures: the DESKTOP ONLY card, NOW PLAYING, one tile per HOME place (DESTINATIONS' keys, written out so no app code loads here; Temp/check-phone-art.cjs fails when they differ).
   "/assets/phone/desktop-only.png",
   "/assets/phone/now-playing.png",
-  ...["home", "forum", "web", "comic", "read", "tagstation", "recommendations", "docs", "beatbox", "cytube", "animate", "leaguebot", "browser", "mymusic", "queue", "comms", "search", "desk", "files", "users", "arcade", "account", "settings"].map((key) => `/assets/phone/tile-${key}.png`),
+  ...["home", "forum", "web", "comic", "read", "tagstation", "recommendations", "docs", "beatbox", "cytube", "animate", "leaguebot", "cardbot", "browser", "mymusic", "queue", "comms", "search", "desk", "files", "users", "arcade", "account", "settings"].map((key) => `/assets/phone/tile-${key}.png`),
 ];
 
 const nextConfig: NextConfig = {

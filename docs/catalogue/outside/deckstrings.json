@@ -1,0 +1,26 @@
+{
+  "id": "deckstrings",
+  "name": "deckstrings",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/deckstrings",
+  "repo": "https://github.com/HearthSim/npm-deckstrings",
+  "what": "Hearthstone deck codes in and out (the base64 varint format), sideboards included.",
+  "licence": "ISC",
+  "licenceClass": "permissive",
+  "maintenance": "3.1.2, last published 2024-04-02 (dormant); HearthSim",
+  "stackFit": "plain TypeScript, browser and Node",
+  "dependencies": [
+    "varint"
+  ],
+  "integrate": "vendored: its four source files from the v3.1.2 tag in app/lib/cardbot/vendor/deckstrings/, LICENSE kept, README-DEBASER.md says what changed",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/cardbot/vendor/deckstrings/index.ts",
+    "app/lib/cardbot/hearthstone/deck.ts"
+  ],
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "Its one dependency, varint, is replaced by own LEB128 code in the vendored copy. Its own test codes are checked both ways in Temp/check-cardbot-deck.cjs. SPEC-cardbot.md (R1206-03).",
+  "checked": "2026-12-06"
+}

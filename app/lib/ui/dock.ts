@@ -23,6 +23,7 @@ export type DockKey =
   | 'arcade'
   | 'files'
   | 'leaguebot'
+  | 'cardbot'
   | 'search'
   | 'music'
   | 'queue'
@@ -57,6 +58,7 @@ export const DOCK: readonly DockDef[] = [
   { key: 'arcade', label: 'ARCADE', core: false, glyph: '◄►', what: 'Opens the ARCADE window: the games.' },
   { key: 'files', label: 'FILES', core: false, glyph: '▥', what: 'Opens FILES, the catalogue of every file the site holds.' },
   { key: 'leaguebot', label: 'LEAGUEBOT', core: false, glyph: '⚔︎', what: 'Opens LEAGUEBOT: League of Legends stats, scouting and advice.' },
+  { key: 'cardbot', label: 'CARDBOT', core: false, glyph: '♠︎', what: 'Opens CARDBOT: your Hearthstone decks, and later a live match tracker.' },
   { key: 'search', label: 'SEARCH', core: false, glyph: '⌕', what: 'Opens the one SEARCH box over the whole site.' },
   { key: 'music', label: 'MUSIC', core: false, glyph: '♫', what: 'Opens MY MUSIC: what you liked and the lists you made.' },
   { key: 'queue', label: 'QUEUE', core: false, glyph: '≡', what: 'Opens the QUEUE window: what plays next.' },

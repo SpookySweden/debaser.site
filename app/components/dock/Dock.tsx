@@ -67,6 +67,7 @@ const PAGES: Partial<Record<DockKey, string>> = {
   users: '/users',
   files: '/files',
   leaguebot: '/leaguebot',
+  cardbot: '/cardbot',
 };
 
 /** A button's pixel-block mark (THE MARKS, SPEC-dock.md step 2), the stand-in of its art slot. */
@@ -171,6 +172,7 @@ export default function Dock() {
     users: () => goTo('/users'),
     files: () => goTo('/files'),
     leaguebot: () => goTo('/leaguebot'),
+    cardbot: () => goTo('/cardbot'),
     arcade: () => pressShelf(arcadeWindowState().open, arcadeAddressSpentByClose, toggleArcade),
     music: () => pressShelf(musicWindowState().open, musicAddressSpentByClose, () => toggleMusic(musicScreenForHref(SIDE_MUSIC.href))),
     queue: () => pressShelf(queueWindowState().open, queuesAddressSpentByClose, () => toggleQueues()),

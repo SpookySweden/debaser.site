@@ -1,0 +1,23 @@
+{
+  "id": "hearthstonejson-api",
+  "name": "HearthstoneJSON card data",
+  "kind": "service",
+  "url": "https://hearthstonejson.com/",
+  "repo": "https://github.com/HearthSim/hearthstonejson",
+  "what": "Every Hearthstone card as JSON (id, dbfId, name, cost, class, rarity, set, text), about 10 MB, and card pictures (tiles 256x59, renders 256x388) on art.hearthstonejson.com.",
+  "licence": "n/a",
+  "licenceClass": "n/a",
+  "maintenance": "cards.json Last-Modified 2026-12-01 as read 2026-12-06; HearthSim",
+  "stackFit": "fetched by the browser, kept in IndexedDB a week; pictures as plain img tags only (no cross-origin header)",
+  "integrate": "app/lib/cardbot/hearthstone/cards.ts (data), card-facts.ts (picture addresses); pictures under art.md's sixth exception",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/cardbot/hearthstone/cards.ts",
+    "app/components/CardBotDecks.tsx"
+  ],
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "The card names, text and pictures are Blizzard's; Blizzard's notice is under the window.",
+  "checked": "2026-12-06"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "hearthstone-deck-tracker",
+  "name": "Hearthstone Deck Tracker (HDT)",
+  "kind": "project",
+  "url": "https://hsreplay.net/downloads/",
+  "repo": "https://github.com/HearthSim/Hearthstone-Deck-Tracker",
+  "what": "The Windows desktop deck tracker: reads the game's memory and logs, overlays the game.",
+  "licence": "unknown",
+  "licenceClass": "ask",
+  "maintenance": "HearthSim",
+  "stackFit": "a .NET desktop app: nothing a website can run",
+  "integrate": "nothing taken: its README says what a tracker shows (Luke's line: \"similar to hearthstone deck tracker\")",
+  "status": "rejected",
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "Rejected as code: the SPEC read (2026-12-06) is no licence and code not public, and it reads the game's memory, which CARDBOT won't. Used only as the picture of what a tracker shows.",
+  "checked": "2026-12-06"
+}

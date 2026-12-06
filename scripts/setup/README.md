@@ -7,6 +7,7 @@ Sources of the files that live in `C:\DEBASER-SETUP` (copied there after the coo
   `G:\debaser.site\.env.local` (backup first, other bytes untouched), a free look at whether Cloudflare accepts it, then
   `cloudflare-done.txt` (time only).
 - Check: `node Temp/check-luke-list-setup.cjs` (a stand-in Cloudflare, fake token, synthetic env files; never a real secret).
+- `RUN-ME-hearthstone-logs.cmd` (CARDBOT, SPEC-cardbot.md push 0): one self-contained file (a cmd head running the PowerShell body inside it). Close Hearthstone, double-click, say yes to the admin box. It turns on the game's Power log in `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` (every other section kept, a `.before-cardbot` backup once), lifts the log size cap in the game folder's `client.config`, and moves the game's `Logs` folder to `%USERPROFILE%\Hearthstone-Logs` behind a junction, so the browser can be given that folder. A second run changes nothing. Check: `node Temp/check-cardbot-setup.cjs` (in a sandbox under %TEMP%, never the real files).
 
 ## Adding or changing an item (any lane): `luke-list-items.json`, in the order Luke should meet them (most blocking first)
 

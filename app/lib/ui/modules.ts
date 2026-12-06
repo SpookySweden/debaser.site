@@ -9,7 +9,7 @@ import { parseDockChoices, type DockChoices } from './dock';
  * turns on hover. Pure, so a check can hold it. An unticked module's address still works; only its key goes.
  */
 
-export type ModuleKey = 'home' | 'forum' | 'web' | 'comic' | 'read' | 'tagstation' | 'recommendations' | 'docs' | 'beatbox' | 'cytube' | 'animate' | 'leaguebot' | 'browser' | 'modules';
+export type ModuleKey = 'home' | 'forum' | 'web' | 'comic' | 'read' | 'tagstation' | 'recommendations' | 'docs' | 'beatbox' | 'cytube' | 'animate' | 'leaguebot' | 'cardbot' | 'browser' | 'modules';
 
 export type ModuleDef = {
   key: ModuleKey;
@@ -57,6 +57,9 @@ export const MODULES: readonly ModuleDef[] = [
   // League of Legends stats, scouting and advice (SPEC-leaguebot.md, Luke 2026-11-17: a top-bar key and a shelf key, 10A+B): off until
   // ticked, WIP until all three tabs are built.
   { key: 'leaguebot', label: 'LEAGUEBOT', href: '/leaguebot', group: 'site', startsOn: false, wip: true },
+  // CARDBOT, card games; first section HEARTHSTONE (SPEC-cardbot.md, Luke 2026-12-06, 5a: a top-bar key and a dock key, like
+  // LEAGUEBOT): off until ticked, WIP until push 6.
+  { key: 'cardbot', label: 'CARDBOT', href: '/cardbot', group: 'site', startsOn: false, wip: true },
   // BROWSER, the DEBASER SEEING MACHINE (SPEC-seeing-machine.md, Luke 2026-11-23): off until ticked, WIP until its phases are built.
   { key: 'browser', label: 'BROWSER', href: '/browser', group: 'site', startsOn: false, wip: true },
   // MODULOS is the tab holding the rest of the modules, Luke's name for it (2026-11-06). The bar's own MODULES: title went on 2026-11-14.
@@ -111,6 +114,11 @@ export const MODULE_EXPLAIN: Record<ModuleKey, Explanation> = {
   leaguebot: {
     what: 'Goes to LEAGUEBOT, League of Legends stats, scouting and advice.',
     why: 'Look up a player\'s matches and champions, size up a game in progress, and get tips from your own play.',
+    note: STILL_BEING_MADE,
+  },
+  cardbot: {
+    what: 'Goes to CARDBOT, card games: first HEARTHSTONE, your decks and a live match tracker.',
+    why: 'Paste a deck code to see and keep the deck. Later: the cards left in your deck during a match, every card your opponent shows, and your stats.',
     note: STILL_BEING_MADE,
   },
   browser: {

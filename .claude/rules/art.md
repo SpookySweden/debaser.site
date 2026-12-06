@@ -9,6 +9,7 @@ paths:
   - "app/lib/backdrops/**"
   - "app/lib/aquarium/**"
   - "app/lib/leaguebot/**"
+  - "app/lib/cardbot/**"
 ---
 <!-- Moved word for word from .claude/rules/core.md on 2026-11-27 (Luke's context system). It loads when a file in this area is opened. -->
 # Asset Rules
@@ -23,6 +24,7 @@ These are firm, unlike most of the design notes.
   `scripts/make-text-icon.cjs`: letters on a plain field, no drawn shapes, no picture, no AI image. Nothing else is made that way.
   The field is the Daffodil square, his choice (2026-11-27, over the word with no field: "Yellow square (Recommended)").
   And (Luke, 2026-11-28, to "Should debaser.site become installable as an app (an icon on the desktop or home screen that opens the site in its own window)? In Chrome on desktop and Android an installed app may start a room's sound without a press.": "Yes, yellow text icon (Recommended)"): the installable app's icon (`public/app-icon-*.png`) is the same yellow DEBASER text icon made by `scripts/make-text-icon.cjs`; the option he chose said it is swappable for his own drawing later.
+  A sixth (2026-12-06, SPEC-cardbot.md, answer 4a: "1c 2a 3a 4a 5a 6abcd 7a 8a 9a for cardbot"): CARDBOT shows Blizzard's own Hearthstone card pictures (the full card and the thin card strip), loaded straight from HearthstoneJSON's art server (`art.hearthstonejson.com`) and never copied into `assets/`, with Blizzard's notice under the window. Nothing else of Blizzard's: no class portraits, hero art, board art or logos. They are plain `<img>` tags only, never drawn into a canvas or fetched by script; a card whose picture doesn't load shows its line in words, and nothing is drawn in its place. Class names stay words.
 - Code never draws a character, icon or illustration (no CSS or SVG art). Repeating tile patterns, dithers and dotted lines are fine.
 - A simulated background isn't artwork (Luke, 2026-11-16, for the backgrounds in `SPEC-backgrounds.md`): what a physics simulation produces behind the site (grains of sand, ink in water, stars, bouncing lines, fields of colour) may be drawn by code ("allow yourself liberty for the sake of quality and style"). It still never depicts a character, an icon or a scene: anything that does is my drawing or a named exception.
 - The player bar's TV (Luke, 2026-11-28: "use voxels same as with the backrounds", and to "Do you mean code may build the little TV itself out of plain voxel blocks, as a new exception to your art rule (the way code is allowed to draw the backgrounds)?": "Yes, code builds it"): code may build this one TV from plain blocks (case, screen, aerials, feet and a knob at most) in the house inks from the tokens. Only the player bar's TV; nothing else is made that way; never a character, never an icon.

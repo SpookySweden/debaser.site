@@ -1,0 +1,19 @@
+{
+  "id": "python-hearthstone",
+  "name": "python-hearthstone",
+  "kind": "library",
+  "url": "https://github.com/HearthSim/python-hearthstone",
+  "repo": "https://github.com/HearthSim/python-hearthstone",
+  "what": "Hearthstone's enums (GameTag, Zone, CardType, FormatType, GameType) as HearthSim keeps them.",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "HearthSim, updated each patch",
+  "stackFit": "Python: the numbers are read into app/lib/cardbot/hearthstone/enums.ts",
+  "integrate": "enum numbers only, by hand",
+  "status": "candidate",
+  "areas": [
+    "cardbot"
+  ],
+  "notes": "SPEC-cardbot.md sources table.",
+  "checked": "2026-12-06"
+}

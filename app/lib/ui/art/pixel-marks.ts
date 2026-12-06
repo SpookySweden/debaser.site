@@ -46,6 +46,7 @@ export type DockMarkId =
   | 'arcade'
   | 'files'
   | 'leaguebot'
+  | 'cardbot'
   | 'search'
   | 'music'
   | 'queue'
@@ -77,6 +78,8 @@ export const DOCK_MARKS: Readonly<Record<DockMarkId, MarkGrid>> = {
   files: ['####.......', '#..#######.', '#.........#', '###########', '#.........#', '#.........#', '#.........#', '###########'],
   // Two crossed swords.
   leaguebot: ['#.......#', '.#.....#.', '..#...#..', '...#.#...', '....#....', '...#.#...', '.###.###.', '.#.....#.', '#.......#'],
+  // Two playing cards fanned, outlines only (CARDBOT, SPEC-cardbot.md; inside the 2026-12-02 dock-marks exception).
+  cardbot: ['..######.', '..#....#.', '######.#.', '#....#.#.', '#....#.#.', '#....#.#.', '#....###.', '#....#...', '######...'],
   // A magnifying glass.
   search: ['.####....', '#....#...', '#....#...', '#....#...', '#....#...', '.####....', '.....##..', '......##.', '.......##'],
   // A record: rings round its middle.

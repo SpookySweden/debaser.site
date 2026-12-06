@@ -65,7 +65,7 @@ The main session plans, decides and talks to me. The agents in `.claude/agents/`
 - Hooks (`.claude/settings.json`): the end-of-turn typecheck (`guard.cjs`: only errors in files it touched, only when the turn touched code: my "Skip + reuse (Recommended)"; `docs/sessions.md`, builders' loop 10), the agent cap, the context hooks (`context.cjs`, 2026-11-27: `docs/sessions.md`, "Restart"). The secrets rules above are on trust, not enforced (my choice, 2026-11-04): don't suggest reviving that hook. The rest runs without a click (bypass mode); database writes and Vercel/Supabase connector changes wait for my typed OK in chat.
 
 ## Asset Rules (firm; the exceptions and limits, with my words: `.claude/rules/art.md`)
-No AI-generated artwork of any kind: all artwork is hand-drawn by me. Code never draws a character, icon or illustration (no CSS or SVG art); repeating tile patterns, dithers and dotted lines are fine. When something needs artwork, point at a placeholder file through a slot (`SpriteSlot`, `app/lib/ui/art/`) and stop.
+No AI-generated artwork of any kind: all artwork is hand-drawn by me. Code never draws a character, icon or illustration (no CSS or SVG art); repeating tile patterns, dithers and dotted lines are fine. When something needs artwork, point at a placeholder file through a slot (`SpriteSlot`, `app/lib/ui/art/`) and stop. CARDBOT's Hearthstone card pictures, loaded straight from HearthstoneJSON, are a named exception (art.md, the sixth, 2026-12-06).
 
 ## Hard-won lessons
 <!-- One line each, with the reason. Keep only things Claude would otherwise get wrong. -->
