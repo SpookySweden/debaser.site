@@ -22,6 +22,7 @@ import { NOTE, explain } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
 import ConfirmKey from './ConfirmKey';
 import DockWindow from './DockWindow';
+import KeptOfflinePart from './KeptOffline';
 
 /**
  * DOWNLOADS (SPEC-downloads-playlists.md part 4, card R1201-44; Luke, 2026-12-01: "also for downloads give a downloads tab
@@ -85,6 +86,7 @@ export default function DownloadsWindow() {
   return (
     <DockWindow title="DOWNLOADS" onClose={close} id="downloads" defaultSize={DOWNLOADS_WINDOW.size} minSize={DOWNLOADS_WINDOW.min} status="IN THIS BROWSER">
       <DownloadsList userId={user.id} />
+      <KeptOfflinePart userId={user.id} />
     </DockWindow>
   );
 }

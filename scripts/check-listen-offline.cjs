@@ -103,6 +103,7 @@ same(keep.madeRoomWords(['a', 'b', 'c', 'd', 'e'].map((id) => thing(A, id))), '5
 same(keep.madeRoomWords([]), '', 'none: no words');
 same([keep.sizeWords(640 * 1024), keep.sizeWords(40 * MB), keep.sizeWords(1.2 * GB), keep.sizeWords(2 * GB)], ['640 KB', '40 MB', '1.2 GB', '2 GB'], 'sizes for people');
 same(keep.roomWords(1.2 * GB), '1.2 GB OF 2 GB', 'the room said as Luke reads it');
+same(keep.roomWords(0), '0 KB OF 2 GB', 'nothing kept: 0, not rounded up');
 
 // Size before keeping, from the length.
 same(keep.estimateWords(40 * 60, 'audio'), 'ABOUT 40 MB', 'a 40-minute sound: about 40 MB');

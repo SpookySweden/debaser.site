@@ -6,7 +6,9 @@ import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { CHOICE_WORDS, downloadPlan, type DownloadChoice } from '../lib/web/download-plan';
 import type { WebItem } from '../lib/web/types';
+import type { KeepForm } from '../lib/offline/keep-index';
 import { useAuth } from './AuthProvider';
+import { KeepThingKey } from './KeepOfflineKey';
 
 /**
  * `[ DOWNLOAD ]` in the opened area under a MEDIA row or card (SPEC-downloads-playlists.md part 2, card R1201-41; Luke,
@@ -22,10 +24,13 @@ import { useAuth } from './AuthProvider';
  *
  * YouTube, Vimeo and Twitch (push 3) offer VIDEO, AUDIO and MP3, made on the server first: while it works the key shows
  * the job's own words (`FETCHING FROM YOUTUBE 41%`, `MAKING THE MP3`), then the browser's own download starts by itself.
+ *
+ * Beside it, KEEP OFFLINE (SPEC-listen-offline.md push 1): the same file kept in this browser instead, a video as SONG
+ * ONLY or VIDEO, with the size each will take (from its length).
  */
 type Said = { state: 'asking' } | { state: 'working'; words: string } | { state: 'sent'; name: string } | { state: 'refused'; words: string } | null;
 
-export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform' | 'kind' | 'externalId' | 'title' | 'live'> }) {
+export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform' | 'kind' | 'externalId' | 'title' | 'live'> & Partial<Pick<WebItem, 'url' | 'durationSeconds'>> }) {
   const { user, status } = useAuth();
   const [said, setSaid] = useState<Said>(null);
   const [choosing, setChoosing] = useState(false);
@@ -58,6 +63,9 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
 
   const asking = said?.state === 'asking' || said?.state === 'working';
   const made = plan.kind === 'job';
+  // What KEEP OFFLINE can keep it as: a sound or a video the plan already fetches (not a picture, a book or a file).
+  const keepForms: KeepForm[] = plan.kind === 'file' || plan.kind === 'job' ? (['audio', 'video'] as const).filter((form) => plan.choices.includes(form)) : [];
+  const userId = user.id;
   const how = made ? 'the server makes the file first, then your browser saves it' : "the platform's own file, through the site";
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-download>
@@ -84,6 +92,22 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
         <span role="status" className="whitespace-normal text-label text-ink" data-download-said={said.state}>
           {said.state === 'sent' ? 'SENT TO YOUR BROWSER ✓' : said.words}
         </span>
+      ) : null}
+      {keepForms.length > 0 && !item.live ? (
+        <KeepThingKey
+          userId={userId}
+          title={item.title}
+          forms={keepForms}
+          seconds={item.durationSeconds ?? null}
+          askFor={(form) => ({
+            thingId: `${item.platform}:${item.externalId}`,
+            title: item.title,
+            form,
+            url: item.url ?? `${item.platform}:${item.externalId}`,
+            seconds: item.durationSeconds ?? null,
+            source: { kind: 'download', again: { platform: item.platform, externalId: item.externalId, kind: item.kind, title: item.title, choice: form } },
+          })}
+        />
       ) : null}
     </span>
   );

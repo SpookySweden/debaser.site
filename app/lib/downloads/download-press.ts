@@ -96,7 +96,7 @@ async function askPlaylist(playlist: PlaylistAgain, title: string, userId: strin
   }
 }
 
-async function ask(again: DownloadAgain, userId: string): Promise<PressResult> {
+async function ask(again: DownloadAgain, userId: string, deliver: (ticket: string, name: string) => void = handOver): Promise<PressResult> {
   if (again.playlist) return askPlaylist(again.playlist, again.title, userId);
   try {
     const response = await fetch('/api/web/download', {
@@ -117,7 +117,7 @@ async function ask(again: DownloadAgain, userId: string): Promise<PressResult> {
       return { state: 'refused', words: typeof answer?.error === 'string' ? answer.error : COULD_NOT };
     }
     const name = typeof answer.name === 'string' ? answer.name : '';
-    handOver(answer.ticket, name);
+    deliver(answer.ticket, name);
     return { state: 'sent', name };
   } catch {
     return { state: 'refused', words: COULD_NOT };
@@ -127,7 +127,7 @@ async function ask(again: DownloadAgain, userId: string): Promise<PressResult> {
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Asks how far a job is until it ends: the browser handed the file, or the words why not. */
-async function follow(job: string, userId: string, onStep: JobProgress): Promise<PressOutcome> {
+async function follow(job: string, userId: string, onStep: JobProgress, deliver: (ticket: string, name: string) => void = handOver): Promise<PressOutcome> {
   const until = Date.now() + WATCH_AT_MOST_MS;
   let misses = 0;
   while (Date.now() < until) {
@@ -143,7 +143,7 @@ async function follow(job: string, userId: string, onStep: JobProgress): Promise
       if (answer?.state === 'handed') return { state: 'sent', name: typeof answer.name === 'string' ? answer.name : '' };
       if (answer?.state === 'ready' && typeof answer.ticket === 'string') {
         const name = typeof answer.name === 'string' ? answer.name : '';
-        handOver(answer.ticket, name);
+        deliver(answer.ticket, name);
         return { state: 'sent', name };
       }
       if (answer?.state === 'working' && typeof answer.words === 'string') onStep(answer.words, typeof answer.percent === 'number' ? answer.percent : null);
@@ -211,6 +211,28 @@ export function watchJob(line: Pick<DownloadLine, 'id' | 'job'> & { stopOnLeave?
   })();
   watching.set(job, done);
   return done;
+}
+
+export type TicketOutcome = { state: 'ticket'; ticket: string; name: string } | { state: 'refused'; words: string };
+
+export const HANDED_ELSEWHERE = 'IT WAS FETCHED IN ANOTHER TAB: KEEP IT AGAIN HERE.';
+
+/**
+ * KEEP OFFLINE (SPEC-listen-offline.md push 1): the same ask and the same job as DOWNLOAD, but the ticket comes back to
+ * the page instead of the browser saving the file, so the keep can stream it (same site, the claim cookie goes with it)
+ * into its own store. Not put in the DOWNLOADS list: the keep shows in its own part of that window.
+ */
+export async function askForTicket(again: DownloadAgain, userId: string, onStep: JobProgress = () => undefined): Promise<TicketOutcome> {
+  if (again.playlist) return { state: 'refused', words: COULD_NOT };
+  const got: { ticket?: string; name?: string } = {};
+  const take = (ticket: string, name: string) => {
+    got.ticket = ticket;
+    got.name = name;
+  };
+  const result = await ask(again, userId, take);
+  const outcome: PressOutcome = result.state === 'working' ? await follow(result.job, userId, onStep, take) : result;
+  if (got.ticket !== undefined) return { state: 'ticket', ticket: got.ticket, name: got.name ?? '' };
+  return { state: 'refused', words: outcome.state === 'refused' ? outcome.words : HANDED_ELSEWHERE };
 }
 
 /** Asks for the file and logs the press; `replaces` is the DOWNLOADS line a FETCH AGAIN came from. */

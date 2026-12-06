@@ -103,6 +103,7 @@ export function madeRoomWords(letGo: readonly KeptThing[]): string {
 
 /** A size for people: "640 KB", "40 MB", "1.2 GB". */
 export function sizeWords(bytes: number): string {
+  if (!(bytes > 0)) return '0 KB';
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace(/\.0$/, '')} GB`;
   if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;

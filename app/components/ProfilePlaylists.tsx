@@ -10,6 +10,7 @@ import { PLATE, PLATE_MAIN, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
 import { useMusicLibrary } from './MusicLibraryProvider';
+import { KeepPlaylistKey } from './KeepOfflineKey';
 import PlaylistDownload from './PlaylistDownload';
 import QueuePlaylists from './QueuePlaylists';
 
@@ -99,11 +100,17 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
         {isPublic ? '[ PUBLIC ]' : '[ PRIVATE ]'}
       </button>
       {user === null ? null : <PlaylistDownload list={list} userId={user.id} />}
+      {user === null ? null : <KeepPlaylistKey list={list} userId={user.id} />}
       </>
     );
   };
   // A visitor signed in may download a public playlist too (downloads are for signed-in members: decision 1).
-  const visitorKeys = user === null ? undefined : (list: Playlist) => <PlaylistDownload list={list} userId={user.id} />;
+  const visitorKeys = user === null ? undefined : (list: Playlist) => (
+    <>
+      <PlaylistDownload list={list} userId={user.id} />
+      <KeepPlaylistKey list={list} userId={user.id} />
+    </>
+  );
 
   return (
     <section aria-labelledby="profile-playlists" className="mt-4" data-profile-playlists={owner ? 'owner' : 'visitor'}>

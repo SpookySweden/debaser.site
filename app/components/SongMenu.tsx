@@ -10,6 +10,8 @@ import { PLATE, PLATE_LARGE, PLATE_LINK, PLATE_PRESSED } from '../lib/ui/control
 import { songOwner } from '../lib/audio/song-notes';
 import AboveAnchor from './AboveAnchor';
 import { useAuth } from './AuthProvider';
+import { KeepThingKey } from './KeepOfflineKey';
+import { keepAskOfLink } from '../lib/offline/keep-fetch';
 import AddToLetterKey from './AddToLetterKey';
 import AddToPlaylistKey, { BLANK_LINE, songAsPlaylistThing } from './AddToPlaylistKey';
 import type { LetterThing } from '../lib/letters/types';
@@ -110,6 +112,12 @@ type SongMenuPanelProps = {
  * recording, a podcast episode, an audiobook chapter) goes in as its MEDIA row, so its card opens it there; a site song as
  * its file in the catalogue.
  */
+/** "3:22" or "1:02:03" as seconds, or null. */
+function lengthSeconds(length: string): number | null {
+  if (!/^\d{1,3}(:\d{2}){1,2}$/.test(length)) return null;
+  return length.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+}
+
 function songThing(song: AudioTrack): LetterThing {
   const web = parseWebTrackId(song.id);
   const title = song.title.slice(0, 200);
@@ -232,6 +240,18 @@ export function SongMenuPanel({ track, onClose, placement = 'below', anchor, sid
         <button type="button" role="menuitem" onClick={() => void copyLink()} className={ROW} {...explain('Copies a link to this song.', 'Paste it in a message or a post; it opens the song on the site.')}>
           [ COPY LINK ]
         </button>
+        {/* KEEP OFFLINE (SPEC-listen-offline.md push 1): this song kept in this browser, for an account only. */}
+        {user !== null ? (
+          <div role="none" className={`${LINE} flex flex-wrap items-center gap-x-1`} data-song-keep>
+            <KeepThingKey
+              userId={user.id}
+              title={song.title}
+              forms={['audio']}
+              seconds={lengthSeconds(song.length)}
+              askFor={() => keepAskOfLink(song.id, song.credit ? `${song.credit} - ${song.title}` : song.title, { url: song.src, kind: 'audio', title: song.title }, 'audio', lengthSeconds(song.length))}
+            />
+          </div>
+        ) : null}
         {top.length === 0 ? null : (
           <Link href={`/files?cat=${encodeURIComponent(folderCategoryId(top))}`} role="menuitem" className={`${ROW} truncate`} title={song.folderPath ?? top} {...explain(`Goes to the ${top} folder in FILES.`, 'Where this song is kept, with the songs beside it.')}>
             [ GO TO {top} ]
