@@ -5,7 +5,9 @@
  * HIGH: median at most 4 ms, 95% within 6 ms, measured ALONE on SERVER (the house reference) and on the gaming PC,
  * labelled with the processor it ran on. Not a drive: no browser, no site; Node only.
  *
- *   node scripts/cyclical-frame.cjs [--detail high|medium|low] [--size 456x256]
+ *   node scripts/cyclical-frame.cjs [--detail high|medium|low] [--size 456x256] [--parallel off|2|3|4] [--spread spread|step]
+ *
+ * Push 4: --parallel times the panes side by side (SPEC: "Frame cost at PARALLEL 4 within the budget of PARALLEL OFF").
  *
  * It compiles the cyclical files into Temp/cyclical-out first (the same compile as Temp/check-cyclical.cjs).
  */
@@ -50,11 +52,12 @@ const hex = (value) => E.pixelFromHex(value);
 // Stand-in dyes: the cost doesn't depend on which colours they are.
 const palette = { 'light-blue': hex('#8ecae6'), white: hex('#ffffff'), daffodil: hex('#ffe135'), tangerine: hex('#f28500'), salmon: hex('#fa8072'), 'deep-red': hex('#8b0000'), ash: hex('#9a9a9a'), 'moon-ink': hex('#c8d0e0') };
 const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
-const values = { minutes: 60, detail, cell: 3 };
+const parallel = arg('--parallel', 'off');
+const values = { minutes: 60, detail, cell: 3, parallel, spread: arg('--spread', 'spread') };
 const pixels = new Uint32Array(w * h);
 const base = C.CYCLE_EPOCH + 24 * 60 * 60_000;
 const all = [];
-console.log(`CYCLICAL OMEGA frame, ${w} x ${h} cells at ${detail.toUpperCase()}, on ${require('node:os').cpus()[0].model.trim()}`);
+console.log(`CYCLICAL OMEGA frame, ${w} x ${h} cells at ${detail.toUpperCase()}, PARALLEL ${parallel.toUpperCase()}, on ${require('node:os').cpus()[0].model.trim()}`);
 // Push 3 adds the zoom (0.95), the next cycle showing through it (0.99), and the spread back out (0.01 and 0.05 are in it).
 for (const f of [0.01, 0.05, 0.15, 0.33, 0.5, 0.7, 0.84, 0.88, 0.95, 0.99]) {
   const start = base + f * 60 * 60_000;

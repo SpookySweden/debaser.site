@@ -294,6 +294,40 @@ sesison run on the gaming pc").
   field's: the default theme's field ink is black and the sky is near black in every theme; a black edge keeps it
   readable over a bright dot. No emblem.
 
+### Push 4: parallel, the shared realm and PBH SPREAD (2026-12-06, CYCLICAL-OMEGA)
+- **Files:** `cyclical/def.ts` (three knobs on the CYCLE tab), `cyclical/sim.ts` (the panes, the realm's pulse),
+  `cyclical/rails.ts` (a pane's share of the dots), `cyclical/readout.ts` and `CyclicalReadout.tsx` (a line per pane),
+  its block in `globals.css`. The check's section 11, the readout check's PARALLEL part, the drive's step 7,
+  `scripts/cyclical-frame.cjs --parallel`. None of the five hookup files.
+- **PARALLEL** OFF, 2, 3 or 4. Pane 0 is the main timeline; panes 1 to 3 are its siblings, universes 1 to 3 of the same
+  seed, each with its own inherited constants. A one-cell dotted divider (every other cell, in the moon ink mixed with
+  the ground) sits before each pane after the first. A tall pane (all of them at 3 and 4, at 1366 x 768) draws its
+  universe turned a quarter, so it shows about nine tenths of it at the same grain instead of a thin slice.
+- **SPREAD** (default) puts pane i a share i/k of a cycle ahead of the main one, so at 4 there is one in the web, one
+  burning, one swallowing, one still; **IN STEP** puts them all at the same moment to compare four sibling webs. Its tip:
+  "EVENLY APART, SO NONE IS FIRST: NOT CONCURRENT BUT PARALLEL".
+- **The budget** is shared: each pane gets 1/k of the dots (the lattice's rows scaled by the square root of the share), so
+  the screen never holds more dots than OFF; the lens rings are shared too (6 in all). Measured alone on the laptop (Ryzen
+  5 3500U, the slowest of the three machines), 456 x 256 at HIGH, the whole cycle: OFF median 2.77 ms, 95% 3.94;
+  PARALLEL 4 median 2.36 ms, 95% 3.26 (budget 4 and 6). Each pane makes its next cycle at its own POINT B: OFF's turn
+  costs 146 ms once a cycle, a pane's at 4 costs 38 ms (most 59) four times a cycle, one pane at a time, during that
+  pane's stillness (`Temp/cyclical/turn-cost.cjs`).
+- **The realm (B9):** from the real clock, the same for everyone, one pulse every 40 to 120 seconds, a third of a second
+  long, rising and falling. On that frame the light round every hole in every pane brightens toward light blue (three
+  quarters of the way at its middle, next to the disc, fading outward). Light only. A pane from POINT B to the turn does
+  not pulse. PARALLEL's tip: "ONE REALM: NOW AND THEN EVERY BLACK HOLE, IN EVERY PANE, BRIGHTENS AT ONCE. A POSSIBILITY
+  IN THE THEORY, NOT A CLAIM". Holes take mass from the rails only from about 0.22 of the cycle (push 1), so a pane in
+  OPEN, PRIMORDIAL BLACK HOLES or DARK MATTER has no holes to pulse, and the flicker shows from FRICTION to EVENT HORIZON.
+- **PBH SPREAD** NARROW, MIDDLE (default, the universe as it was) or WIDE: the rails' spread of primordial black hole
+  masses, 0, 0.5 and 1. The check holds, for cycles 4, 17, 24 and 30, that WIDE leaves more big holes (mass 20 or more)
+  at POINT B than NARROW, and an earlier web.
+- **The readout** with PARALLEL on: the title `CYCLICAL OMEGA` once, then `CYCLE 7 · FRICTION` at the bottom-left of
+  each pane; the clock and the strips stay the main timeline's.
+- **Shown red:** nine planted bugs in the engine (SPREAD ignored, every pane the main timeline, no shared budget, the
+  pulse at POINT B, each pane pulsing on its own frame, PBH SPREAD not passed on, the readout's panes at the main moment,
+  a tall pane drawn upright, no divider) each turn the check red (`Temp/cyclical/mutate4.cjs`, 9/9 on the PC), and two
+  in the readout (`mutate-readout.cjs`, 5/5 with push 3's).
+
 ## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)
 | Question | Answer |
 |---|---|

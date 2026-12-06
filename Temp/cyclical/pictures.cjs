@@ -2,7 +2,8 @@
 // squares of 3 pixels), in the site's own dyes (app/lib/ui/themes.ts) on the default theme's ground with THEME on (theme.ts:
 // themeGround, black 84% of the way to Brilliant Pink), as the page draws it. Reads the compile in Temp/cyclical-out (run
 // the check, or `node scripts/cyclical-frame.cjs`, first). Light: Node only, a few seconds.
-//   node Temp/cyclical/pictures.cjs <out folder> <name>=<point> ...   (a point past 1 is the next cycle: 1.02 is its 0.02)
+//   node Temp/cyclical/pictures.cjs <out folder> <name>=<point>[:<knob>=<value>,...] ...   (a point past 1 is the next cycle: 1.02 is its 0.02)
+//   Push 4: knobs after a colon, like p4=0.33:parallel=4,spread=step.
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -29,7 +30,7 @@ const w = 456;
 const h = 256;
 const CELL = 3;
 const env = { w, h, pointer: null, solids: [], random: Math.random, ground };
-const values = { minutes: 60, detail: 'high', cell: 3 };
+const VALUES = { minutes: 60, detail: 'high', cell: 3 };
 const base = C.CYCLE_EPOCH + 24 * 60 * 60_000;
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -74,10 +75,26 @@ const png = (pixels, file) => {
 };
 
 for (const ask of asks) {
-  const [name, point] = ask.split('=');
+  const [head, knobs = ''] = ask.split(':');
+  const [name, point] = head.split('=');
   const f = Number(point);
+  const asked = Object.fromEntries(knobs.split(',').filter(Boolean).map((kv) => kv.split('=')));
+  // pulse=1 (not a knob): the run is moved so its last frame is a realm flicker's peak, and a second picture, <name>-off,
+  // is the same moment drawn once more with the clock just before that flicker (no step between: only the flicker differs).
+  const pulse = asked.pulse === '1';
+  delete asked.pulse;
+  const values = { ...VALUES, ...asked };
   // Run in from a little before (as the page would have), so the goo's slices and bands are those of a running sky.
-  const start = base + (f * 60 - 0.2) * 60_000;
+  let start = base + (f * 60 - 0.2) * 60_000;
+  let peak = 0;
+  if (pulse) {
+    const end = start + 360 * 33.4;
+    // realmStart counts from the epoch of cycles.
+    const slot = Math.round((end - C.CYCLE_EPOCH) / S.REALM.slot);
+    peak = C.CYCLE_EPOCH + S.realmStart(slot) + S.REALM.lasts / 2;
+    if (!(S.realmPulse(peak) > 0.99)) throw new Error(`pictures: no flicker at ${peak}`);
+    start += peak - end;
+  }
   S.CYCLICAL_CLOCK.now = () => start;
   const state = S.cyclicalEngine.init(env, values);
   const pixels = new Uint32Array(w * h);
@@ -88,6 +105,15 @@ for (const ask of asks) {
   }
   const file = path.join(folder, `${name}.png`);
   png(pixels, file);
+  if (pulse) {
+    const lit = pixels.slice();
+    S.CYCLICAL_CLOCK.now = () => peak - S.REALM.lasts;
+    S.cyclicalEngine.render(state, values, pixels, palette, env);
+    png(pixels, path.join(folder, `${name}-off.png`));
+    const changed = pixels.reduce((n, p, i) => n + (p !== lit[i] ? 1 : 0), 0);
+    const fAt = ((peak - base) / 60_000 / 60) % 1;
+    console.log(`${name}: flicker peak at ${fAt.toFixed(3)} of the cycle (asked ${point}); ${changed} squares differ from ${name}-off`);
+  }
   const lit = pixels.reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
   console.log(`${name} ${point}: ${C.phaseAt(f % 1).word}, scale ${C.scaleAt(f % 1).toFixed(3)}, ${lit} of ${w * h} squares lit -> ${file}`);
 }

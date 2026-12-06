@@ -547,7 +547,149 @@ const K = require(path.join(OUT, 'knobs.js'));
     assert.ok(held.every((m) => JSON.stringify(m) === JSON.stringify(held[0])), 'at POINT B the meters, and so the strips, stop');
     assert.equal(held[0].find((m) => m.id === 'entropy').value, 0, 'at POINT B ENTROPY reads 0');
   }
+
+  // 11. Push 4 (SPEC "The parallel switch", "Black holes share one realm"): PARALLEL's panes are the sibling universes, at
+  // evenly spread points or in step, sharing one budget; the realm's pulse lands on the same frame in every pane and never in
+  // one at POINT B; a wide PBH SPREAD makes more big holes and an earlier web than a narrow one.
+  {
+    const O = require(path.join(OUT, 'cyclical/readout.js'));
+    const knob = (key) => D.CYCLICAL_DEF.knobs.find((k) => k.key === key);
+    assert.deepEqual(knob('parallel').options.map((o) => o.value), ['off', '2', '3', '4'], 'PARALLEL is OFF, 2, 3 or 4');
+    assert.deepEqual(knob('spread').options.map((o) => o.label), ['SPREAD', 'IN STEP'], 'SPREAD is SPREAD or IN STEP');
+    assert.deepEqual(knob('pbh').options.map((o) => o.label), ['NARROW', 'MIDDLE', 'WIDE'], 'PBH SPREAD is narrow to wide');
+    assert.ok(values.parallel === 'off' && values.spread === 'spread' && values.pbh === 'middle', 'PARALLEL comes OFF, SPREAD spread, PBH SPREAD in the middle');
+    assert.ok(/ONE REALM/.test(knob('parallel').tip) && /A POSSIBILITY/.test(knob('parallel').tip), 'the hover tip marks the shared realm as a possibility in his theory');
+    assert.ok(knob('parallel').tab === 'cycle' && knob('spread').tab === 'cycle' && knob('pbh').tab === 'cycle', 'all three on the CYCLE tab');
+
+    const low = { ...values, detail: 'low' };
+    const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
+    const at = (v, now) => {
+      S.CYCLICAL_CLOCK.now = () => now;
+      return S.cyclicalEngine.init(env, v);
+    };
+    const now = base + 0.33 * minutes * 60_000;
+    const off = at(low, now);
+    assert.ok(off.panes.length === 0 && off.u === 0 && off.share === 1 && off.lenses === S.MOST_LENSES, 'OFF: one pane, the main timeline, every dot and lens');
+    for (const k of [2, 3, 4]) {
+      for (const spread of ['spread', 'step']) {
+        const v = { ...low, parallel: String(k), spread };
+        const state = at(v, now);
+        const panes = [state, ...state.panes];
+        assert.equal(panes.length, k, `PARALLEL ${k}: ${k} panes`);
+        panes.forEach((pane, i) => {
+          const where = C.cycleAt(now, minutes, spread === 'step' ? 0 : i / k);
+          assert.ok(pane.u === i && pane.cycle.u === i, `PARALLEL ${k} ${spread}: pane ${i} is sibling universe ${i} (pane 0 the main timeline)`);
+          assert.ok(pane.n === where.n && Math.abs(pane.rails.f - where.f) < 1e-9, `PARALLEL ${k} ${spread}: pane ${i} at cycle ${where.n}, ${where.f.toFixed(3)} (${spread === 'step' ? 'all at one moment' : `${i}/${k} of a cycle on`})`);
+          const own = R.makeCycle(i, where.n, { detail: 'low', share: 1 / k, spread: 0.5 });
+          assert.ok(own.goo.n === pane.cycle.goo.n && own.goo.qx.every((q, j) => q === pane.cycle.goo.qx[j]) && JSON.stringify(own.holes) === JSON.stringify(pane.cycle.holes), `PARALLEL ${k}: pane ${i} is exactly sibling ${i}'s cycle, made from its seed`);
+          // Pane i of a later cycle in step with the main timeline shares the parent's carried holes (rails, section 5).
+          if (i > 0 && spread === 'step') {
+            const old = (one) => one.holes.filter((hole) => hole.inherited).map((hole) => hole.id).sort((a, b) => a - b);
+            assert.deepEqual(old(pane.cycle), old(state.cycle), `PARALLEL ${k}: sibling ${i} carries its parent's black holes`);
+          }
+        });
+        assert.ok(state.panes.every((pane) => !same(pane.cycle.goo.px, state.cycle.goo.px)), `PARALLEL ${k}: the siblings differ from the main timeline`);
+        const dots = panes.reduce((sum, pane) => sum + pane.cycle.goo.n + pane.cycle.matter.n, 0);
+        assert.ok(dots <= (off.cycle.goo.n + off.cycle.matter.n) * 1.01, `PARALLEL ${k}: the panes share one budget of dots (${dots} against ${off.cycle.goo.n + off.cycle.matter.n})`);
+        assert.ok(panes.reduce((sum, pane) => sum + pane.lenses, 0) <= S.MOST_LENSES, `PARALLEL ${k}: at most ${S.MOST_LENSES} lenses between them`);
+        // The readout places each pane where the sky does.
+        const lines = O.readoutAt(now, minutes, null, k, spread === 'step');
+        assert.equal(lines.title, 'CYCLICAL OMEGA', `PARALLEL ${k}: the title shows once, alone`);
+        assert.deepEqual(lines.panes, panes.map((pane) => `CYCLE ${pane.n} · ${C.phaseAt(pane.rails.f).word}`), `PARALLEL ${k} ${spread}: each pane's readout line names its own cycle and phase`);
+      }
+    }
+    assert.deepEqual(O.readoutAt(now, minutes, null).panes, [], 'OFF: no pane lines');
+
+    // The panes on the screen: each drawn whole in its place (a tall pane turned a quarter), a dotted divider between them.
+    {
+      const v = { ...low, parallel: '4', spread: 'step' };
+      const state = at(v, now);
+      const pixels = new Uint32Array(w * h);
+      S.cyclicalEngine.render(state, v, pixels, PALETTE, env);
+      const panes = [state, ...state.panes];
+      let ink = null;
+      panes.forEach((pane, i) => {
+        const box = S.paneBox(w, h, 4, i);
+        assert.ok(box.turned && box.bw === h && box.bh === box.pw, `PARALLEL 4: pane ${i} (${box.pw} by ${h}) draws its universe turned a quarter`);
+        let off2 = 0;
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < box.pw; x += 1) {
+            if (i > 0 && x === 0 && y % 2 === 0) continue;
+            if (pixels[y * w + box.x0 + x] !== pane.buf[x * box.bw + y]) off2 += 1;
+          }
+        }
+        assert.equal(off2, 0, `PARALLEL 4: pane ${i}'s picture fills its place, turned`);
+        if (i > 0) {
+          const dots = Array.from({ length: h >> 1 }, (_, j) => pixels[2 * j * w + box.x0]);
+          ink ??= dots[0];
+          assert.ok(dots.every((p) => p === ink) && ink !== 0, `PARALLEL 4: a dotted divider before pane ${i}, every other cell, one ink`);
+        }
+      });
+      assert.ok(!S.paneBox(456, 256, 1, 0).turned, 'OFF is drawn upright');
+    }
+
+    // The realm: one pulse every 40 to 120 seconds on the real clock, a third of a second long, rising and falling.
+    {
+      const first = Math.floor((base - C.CYCLE_EPOCH) / S.REALM.slot);
+      const starts = Array.from({ length: 300 }, (_, j) => S.realmStart(first + j));
+      const gaps = starts.slice(1).map((t, j) => t - starts[j]);
+      assert.ok(gaps.every((g) => g > 40_000 && g < 120_000), `the realm pulses every 40 to 120 seconds (${Math.min(...gaps) / 1000} to ${Math.max(...gaps) / 1000})`);
+      const t = C.CYCLE_EPOCH + starts[0];
+      assert.ok(S.realmPulse(t - 1) === 0 && S.realmPulse(t + S.REALM.lasts) === 0 && S.realmPulse(t + S.REALM.lasts / 2) > 0.99, 'a pulse lasts a third of a second, at its brightest in the middle');
+      const between = Array.from({ length: 2000 }, (_, j) => S.realmPulse(t + S.REALM.lasts + 37 * j)).filter((p) => p > 0).length;
+      assert.equal(between, 0, 'and between pulses nothing');
+    }
+    // On the same frame in every pane, and never in one at POINT B: drawn just before a pulse and at its middle, with nothing
+    // moved between (no step), so the only change is the pulse. The main timeline at about 0.61: its panes at about 0.61, 0.86
+    // (POINT B), 0.11 (DARK MATTER, no hole has mass yet) and 0.36.
+    {
+      const target = base + 0.62 * minutes * 60_000;
+      const pulseAt = C.CYCLE_EPOCH + S.realmStart(Math.floor((target - C.CYCLE_EPOCH) / S.REALM.slot));
+      for (const parallel of ['4', 'off']) {
+        const v = { ...low, parallel };
+        const state = at(v, pulseAt - 10);
+        const before = new Uint32Array(w * h);
+        S.cyclicalEngine.render(state, v, before, PALETTE, env);
+        S.CYCLICAL_CLOCK.now = () => pulseAt + S.REALM.lasts / 2;
+        const during = new Uint32Array(w * h);
+        S.cyclicalEngine.render(state, v, during, PALETTE, env);
+        S.CYCLICAL_CLOCK.now = () => pulseAt + S.REALM.lasts + 50;
+        const after = new Uint32Array(w * h);
+        S.cyclicalEngine.render(state, v, after, PALETTE, env);
+        const panes = [state, ...state.panes];
+        let lit = 0;
+        panes.forEach((pane, i) => {
+          const box = S.paneBox(w, h, panes.length, i);
+          let changed = 0;
+          for (let y = 0; y < h; y += 1) for (let x = box.x0; x < box.x0 + box.pw; x += 1) if (before[y * w + x] !== during[y * w + x]) changed += 1;
+          const still = pane.rails.f >= C.STILL_FROM;
+          // The rails give a hole its mass from about a quarter of the way in: before that a pane has none to light.
+          const holes = Array.from(pane.rails.holeMass).some((m) => m > 0);
+          if (still) assert.equal(changed, 0, `PARALLEL ${parallel}: the pane at POINT B (${pane.rails.f.toFixed(3)}) does not pulse`);
+          else if (!holes) assert.equal(changed, 0, `PARALLEL ${parallel}: pane ${i} has no black hole yet (${pane.rails.f.toFixed(3)}): nothing to light`);
+          else {
+            assert.ok(changed > 0, `PARALLEL ${parallel}: pane ${i} (${C.phaseAt(pane.rails.f).word}) pulses on the frame the others do (${changed} squares)`);
+            lit += 1;
+          }
+        });
+        assert.equal(lit, parallel === '4' ? 2 : 1, `PARALLEL ${parallel}: every pane with black holes, but the one at POINT B, pulsed`);
+        assert.ok(before.every((p, j) => p === after[j]), `PARALLEL ${parallel}: after the pulse the sky is as it was (light only, nothing left behind)`);
+      }
+    }
+
+    // PBH SPREAD through the knob: wide makes more big black holes (20 or more at POINT B) and an earlier web than narrow.
+    for (const n of [4, 17, 24, 30]) {
+      const now2 = C.CYCLE_EPOCH + n * minutes * 60_000 + 0.2 * minutes * 60_000;
+      const narrow = at({ ...low, pbh: 'narrow' }, now2).cycle;
+      const wide = at({ ...low, pbh: 'wide' }, now2).cycle;
+      assert.ok(narrow.spread === 0 && wide.spread === 1 && at(low, now2).cycle.spread === 0.5, 'PBH SPREAD NARROW, MIDDLE and WIDE are the rails\' 0, 0.5 and 1');
+      const big = (one) => Array.from(R.stateAt(one, C.STILL_FROM).holeMass).filter((m) => m >= 20).length;
+      assert.ok(big(wide) > big(narrow), `a wide PBH SPREAD makes more big black holes (cycle ${n}: ${big(wide)} against ${big(narrow)})`);
+      const early = (one) => one.goo.d1.filter((d) => d <= C.growthAt(0.15)).length / one.goo.n;
+      assert.ok(early(wide) > early(narrow), `and an earlier web (cycle ${n}: ${(early(wide) * 100).toFixed(0)}% against ${(early(narrow) * 100).toFixed(0)}% collapsed by 0.15)`);
+    }
+  }
   S.CYCLICAL_CLOCK.now = () => Date.now();
 }
 
-console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, pinned, the frame)');
+console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, pinned, the frame; the readout; push 4: the PARALLEL panes are the siblings, spread or in step, on one budget, turned and divided; the realm pulses together, never at POINT B; PBH SPREAD)');

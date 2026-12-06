@@ -113,9 +113,9 @@ async function browserDrive(base) {
   };
 
   /** The same moment drawn here, at the screen's grid: how many squares show something. */
-  const drawnHere = (w, h) => {
+  const drawnHere = (w, h, knobs = {}) => {
     const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
-    const values = { minutes, detail: 'auto', cell: 3 };
+    const values = { minutes, detail: 'auto', cell: 3, ...knobs };
     const hex = (value) => E.pixelFromHex(value);
     const palette = { 'light-blue': hex('#8ecae6'), white: hex('#ffffff'), daffodil: hex('#ffe135'), tangerine: hex('#f28500'), salmon: hex('#fa8072'), 'deep-red': hex('#8b0000'), ash: hex('#9a9a9a'), 'moon-ink': hex('#c8d0e0') };
     const state = S.cyclicalEngine.init(env, values);
@@ -152,15 +152,20 @@ async function browserDrive(base) {
     return { fps: 1000 / mean, busy: ((after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp)) * 1000 };
   };
 
-  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion } = {}) => {
+  // `knobs`: CYCLICAL OMEGA's settings as this browser keeps them (the store's own copy, `debaser.site.backdrop.cyclical.v1`).
+  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion, knobs } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
-    await context.addInitScript((id) => {
-      try {
-        localStorage.setItem('debaser.site.backdrop.v3', id);
-      } catch {
-        // No storage: the run fails on what it expects next.
-      }
-    }, backdrop);
+    await context.addInitScript(
+      ([id, held]) => {
+        try {
+          localStorage.setItem('debaser.site.backdrop.v3', id);
+          if (held !== null) localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify(held));
+        } catch {
+          // No storage: the run fails on what it expects next.
+        }
+      },
+      [backdrop, knobs ?? null],
+    );
     // Nothing may reach the live database from here.
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
@@ -221,6 +226,36 @@ async function browserDrive(base) {
       assert.ok(sky.fps >= 30, `at least 30 frames a second (${sky.fps.toFixed(1)})`);
       pass(`${sky.fps.toFixed(1)} frames a second`);
       assert.deepEqual(errors, [], 'no page errors');
+      await context.close();
+    }
+    {
+      // 7. PARALLEL 4 (push 4): four sibling universes side by side, spread through the cycle, on one budget: the screen shows
+      // the engine's own picture of them, the frames hold, and the readout gives the title once and a line at each pane.
+      const knobs = { parallel: '4' };
+      const { context, page, errors } = await open(browser, { knobs });
+      const grid = await page.evaluate(() => {
+        const cell = Number(document.querySelector('.backdrop-canvas').dataset.cell);
+        return { cell, w: Math.ceil(window.innerWidth / cell), h: Math.ceil(window.innerHeight / cell) };
+      });
+      const seen = await whole(page, 'cyclical-parallel4');
+      const here = drawnHere(grid.w, grid.h, knobs);
+      console.log(`      PARALLEL 4: ${seen.count} squares lit on the screen of ${seen.cells}; ${here} drawn here`);
+      assert.ok(seen.count >= here * 0.25 && seen.count <= here * 1.1 + 50, `PARALLEL 4: the screen shows the four panes' picture (${seen.count} lit against ${here} drawn here)`);
+      const readout = await page.evaluate(() => ({
+        title: document.querySelector('[data-cyclical-readout]')?.innerText.split('\n')[0] ?? null,
+        panes: [...document.querySelectorAll('[data-cyclical-pane]')].map((el) => ({ text: el.innerText, left: el.getBoundingClientRect().left })),
+      }));
+      console.log(`      readout: ${readout.title} / ${readout.panes.map((p) => `${p.text} at ${Math.round(p.left)}px`).join(' / ')}`);
+      assert.equal(readout.title, 'CYCLICAL OMEGA', 'PARALLEL 4: the title once, alone');
+      assert.equal(readout.panes.length, 4, 'PARALLEL 4: a line for each pane');
+      assert.ok(readout.panes.every((p) => /^CYCLE \d+ · .+$/.test(p.text)), 'PARALLEL 4: each line names its cycle and phase');
+      readout.panes.slice(1).forEach((p, j) => assert.ok(Math.abs(p.left - ((j + 1) * 1366) / 4 - 12) < 6, `PARALLEL 4: pane ${j + 1}'s line at its own corner (${Math.round(p.left)}px)`));
+      if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-parallel4-page.png') });
+      const four = await cost(page);
+      console.log(`      PARALLEL 4: ${four.fps.toFixed(1)} frames a second; main thread busy ${four.busy.toFixed(0)} ms a second`);
+      assert.ok(four.fps >= 30, `PARALLEL 4: at least 30 frames a second (${four.fps.toFixed(1)})`);
+      assert.deepEqual(errors, [], 'no page errors (PARALLEL 4)');
+      pass(`PARALLEL 4: four panes drawn (${seen.count} squares lit), the readout's title once and a line at each pane, ${four.fps.toFixed(1)} frames a second`);
       await context.close();
     }
     {

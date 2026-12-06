@@ -521,7 +521,23 @@ function holeAt(push: { px: Float64Array; py: Float64Array }, amp: number, hole:
 }
 
 /** Options for making a cycle. */
-export type CycleOptions = { detail?: Detail; spread?: number; gooAtPointB?: GooAtPointB };
+/** `share`: the part of the detail's dots this universe gets (PARALLEL's panes share one budget: 1/2, 1/3 or 1/4 each). */
+export type CycleOptions = { detail?: Detail; spread?: number; gooAtPointB?: GooAtPointB; share?: number };
+
+/**
+ * A detail's lattices with `share` of their dots: the rows scaled by its square root (rounded down, so the panes together never
+ * have more dots than one), the columns twice the rows, so goo and matter stay 85 / 15 (to within a per cent).
+ */
+export function latticeOf(detail: Detail, share = 1): { goo: [number, number]; matter: [number, number] } {
+  const base = LATTICES[detail];
+  if (!(share < 1)) return base;
+  const k = Math.sqrt(Math.max(0.05, share));
+  const scaled = (rows: number): [number, number] => {
+    const r = Math.max(8, Math.floor(rows * k + 1e-9));
+    return [2 * r, r];
+  };
+  return { goo: scaled(base.goo[1]), matter: scaled(base.matter[1]) };
+}
 
 /** Where every hole is through the cycle: its push (unscaled) and amp, so the picture can place it at any growth. */
 export type HolePlaces = { hx: Float32Array; hy: Float32Array };
@@ -539,7 +555,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const ripples = makeRipples(u, n, spread, holes);
   const push = makePush(ripples);
   const amp = AMP.base * constants.gravity;
-  const lattice = LATTICES[detail];
+  const lattice = latticeOf(detail, options.share ?? 1);
   const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp);
   const matter = makeSpecies(lattice.matter[0], lattice.matter[1], hash(CYCLICAL_SEED, 9, u, n), push, amp);
 

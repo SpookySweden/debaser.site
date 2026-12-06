@@ -1,8 +1,8 @@
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendSky, BIGGEST_DISC } from '../starfieldplus/lensing';
-import { CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, scaleAt, STILL_FROM } from './cycle';
-import { advance, H, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, scaleAt, STILL_FROM } from './cycle';
+import { advance, CYCLICAL_SEED, H, hash, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 
 /**
  * CYCLICAL OMEGA's picture (SPEC-starfield-2.md, push 2): the rails (`./rails.ts`) moved on by the real clock and drawn. The
@@ -16,6 +16,72 @@ import { advance, H, makeCycle, newState, stateAt, W, type Cycle, type Detail, t
 
 /** The clock the picture reads (the checks pin it; the page and its thread read the real one). */
 export const CYCLICAL_CLOCK = { now: (): number => Date.now() };
+
+/**
+ * One realm (SPEC "Black holes share one realm", B9, his "Yes, always"): now and then every black hole in every pane brightens
+ * on the same frame. On the real clock from the seed, so every pane and every visitor sees the same moment: time is cut into
+ * `slot`s, and each slot has one pulse at a seeded point between `from` and `from + span` into it, so one pulse follows the
+ * last by 40 to 120 seconds. Each lasts `lasts` ms (about a third of a second), rising and falling.
+ */
+export const REALM = { slot: 80_000, from: 20_000, span: 40_000, lasts: 333 };
+
+/** When the realm's pulse in slot `slot` starts (whole ms since the epoch of cycles, so it begins and ends on exact times). */
+export function realmStart(slot: number): number {
+  return slot * REALM.slot + REALM.from + Math.floor((hash(CYCLICAL_SEED, 21, slot) / 2 ** 32) * REALM.span);
+}
+
+/** How bright the realm's pulse is at this real time, 0 (none, nearly always) to 1 (its middle). */
+export function realmPulse(nowMs: number): number {
+  const t = nowMs - CYCLE_EPOCH;
+  const into = t - realmStart(Math.floor(t / REALM.slot));
+  return into >= 0 && into < REALM.lasts ? Math.sin((Math.PI * into) / REALM.lasts) : 0;
+}
+
+/** How much a pulse lightens the ring round a hole, at its middle, next to the disc. */
+const PULSE = 0.75;
+/** The dye the ring lightens toward: the freshest matter's (light only, nothing drawn). */
+const PULSE_DYE = 'light-blue';
+
+/**
+ * PARALLEL (SPEC "The parallel switch"): the panes side by side. Pane 0 is the main timeline (so OFF and the first pane always
+ * agree); pane i > 0 is its sibling universe i, from a related seed (`makeCycle(i, ...)`). With SPREAD they sit i/k of a cycle
+ * apart (B8, "not concurrent but parallel"); IN STEP all at the same moment. They share one budget of dots (1/k each) and of
+ * lenses (`MOST_LENSES` between them).
+ */
+export function parallelOf(values: Values): number {
+  const asked = Number(values.parallel);
+  return asked === 2 || asked === 3 || asked === 4 ? asked : 1;
+}
+
+/** PBH SPREAD as the rails take it: 0 narrow, 0.5 as it comes, 1 wide. */
+export function pbhOf(values: Values): number {
+  return values.pbh === 'narrow' ? 0 : values.pbh === 'wide' ? 1 : 0.5;
+}
+
+/** Pane `i` of `k`: its universe, how far ahead of the main timeline it is (in cycles), and its share of the budget. */
+export function paneOf(values: Values, i: number): { u: number; offset: number; share: number; spread: number; lenses: number } {
+  const k = parallelOf(values);
+  return {
+    u: i,
+    offset: values.spread === 'step' ? 0 : i / k,
+    share: 1 / k,
+    spread: pbhOf(values),
+    lenses: Math.max(1, Math.floor(MOST_LENSES / k)),
+  };
+}
+
+/**
+ * Where pane `i` of `k` sits on a grid `w` by `h`: its first column and width, and whether its universe is drawn turned a
+ * quarter. The universe is twice as wide as it is tall; a tall pane drawn upright would show only a strip of it (a fifth, at
+ * PARALLEL 4) and its share of the dots would look grainy, so a pane draws it whichever way round shows more of it (a cosmic
+ * web has no up). Drawn into a buffer `bw` by `bh` (upright: the pane; turned: the pane on its side), then copied across.
+ */
+export function paneBox(w: number, h: number, k: number, i: number): { x0: number; pw: number; turned: boolean; bw: number; bh: number } {
+  const x0 = Math.floor((i * w) / k);
+  const pw = Math.floor(((i + 1) * w) / k) - x0;
+  const turned = k > 1 && Math.max(h / W, pw / H) < Math.max(pw / W, h / H);
+  return { x0, pw, turned, bw: turned ? h : pw, bh: turned ? pw : h };
+}
 
 /**
  * The goo is moved a sixteenth at a time (see `advance`), each dot about twice a second: it creeps a few hundredths of a cell
@@ -108,6 +174,19 @@ export type CyclicalState = {
   /** The same for the next cycle, while it shows through the zoom's last frames; and its picture, before it is let through. */
   smallNext: Small;
   other: Uint32Array;
+  /** Which universe this pane shows, how far ahead of the main timeline (cycles), its share of the dots, PBH SPREAD, its lenses. */
+  u: number;
+  offset: number;
+  share: number;
+  spread: number;
+  lenses: number;
+  /**
+   * PARALLEL's other panes, each a whole state of its own (empty when OFF: this state is the one pane), the knobs they were made
+   * for (`layout`), and this pane's own picture before it is copied into its place (`buf`).
+   */
+  panes: CyclicalState[];
+  layout: string;
+  buf: Uint32Array;
 };
 
 /**
@@ -167,13 +246,33 @@ function minutesOf(values: Values): number {
   return Math.min(CYCLE_MINUTES.most, Math.max(CYCLE_MINUTES.least, num(values, 'minutes', CYCLE_MINUTES.default)));
 }
 
+/** The knobs the panes are made for: a change to any of them makes them all again. */
+function layoutOf(values: Values): string {
+  return `${parallelOf(values)} ${values.spread === 'step' ? 'step' : 'spread'} ${pbhOf(values)}`;
+}
+
+/** Every pane at this moment: the first is this state, the others its `panes` (their buffers kept where they were). */
 function build(state: CyclicalState | null, values: Values): CyclicalState {
+  const first = buildPane(state, values, 0);
+  const old = state?.panes ?? [];
+  first.panes = Array.from({ length: parallelOf(values) - 1 }, (_, j) => buildPane(old[j] ?? null, values, j + 1));
+  first.layout = layoutOf(values);
+  return first;
+}
+
+/** Pane `i` at this moment (see `paneOf`). */
+function buildPane(state: CyclicalState | null, values: Values, i: number): CyclicalState {
   const minutes = minutesOf(values);
   const detail = detailOf(values);
-  const { n, f } = cycleAt(CYCLICAL_CLOCK.now(), minutes);
+  const pane = paneOf(values, i);
+  const { n, f } = cycleAt(CYCLICAL_CLOCK.now(), minutes, pane.offset);
   // At the turn the next cycle is already made (at POINT B): it goes on from its first moment, so the turn costs nothing.
-  const ready = state !== null && state.next !== null && state.next.n === n && state.detail === detail && state.minutes === minutes ? state.next : null;
-  const cycle = ready?.cycle ?? makeCycle(0, n, { detail });
+  const ready =
+    state !== null && state.next !== null && state.next.n === n && state.detail === detail && state.minutes === minutes &&
+    state.u === pane.u && state.share === pane.share && state.spread === pane.spread
+      ? state.next
+      : null;
+  const cycle = ready?.cycle ?? makeCycle(pane.u, n, { detail, share: pane.share, spread: pane.spread });
   const rails = ready !== null ? advance(cycle, ready.rails, f) : stateAt(cycle, f, newState(cycle));
   const built: CyclicalState = {
     n,
@@ -198,6 +297,10 @@ function build(state: CyclicalState | null, values: Values): CyclicalState {
     small: state?.small ?? newSmall(),
     smallNext: state?.smallNext ?? newSmall(),
     other: state?.other ?? new Uint32Array(0),
+    ...pane,
+    panes: state?.panes ?? [],
+    layout: state?.layout ?? '',
+    buf: state?.buf ?? new Uint32Array(0),
   };
   if (f >= STILL_FROM) makeNext(built);
   return built;
@@ -205,16 +308,33 @@ function build(state: CyclicalState | null, values: Values): CyclicalState {
 
 /** The next cycle at its first moment (see `CyclicalState.next`). */
 function makeNext(state: CyclicalState): void {
-  const cycle = makeCycle(0, state.n + 1, { detail: state.detail });
+  const cycle = makeCycle(state.u, state.n + 1, { detail: state.detail, share: state.share, spread: state.spread });
   state.next = { n: state.n + 1, cycle, rails: stateAt(cycle, 0, newState(cycle)) };
 }
 
 export function stepCyclical(state: CyclicalState, values: Values, env: EngineEnv): void {
+  if (layoutOf(values) !== state.layout) {
+    Object.assign(state, build(state, values));
+    return;
+  }
+  const k = state.panes.length + 1;
+  if (k === 1) {
+    stepPane(state, values, env, 0);
+    return;
+  }
+  for (let i = 0; i < k; i += 1) {
+    const box = paneBox(env.w, env.h, k, i);
+    stepPane(i === 0 ? state : state.panes[i - 1], values, { ...env, w: box.bw, h: box.bh }, i);
+  }
+}
+
+/** One pane moved on to now, on its grid (`env`: the pane's own buffer, `bw` by `bh`). */
+function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: number): void {
   const minutes = minutesOf(values);
   const detail = detailOf(values);
-  const { n, f } = cycleAt(CYCLICAL_CLOCK.now(), minutes);
+  const { n, f } = cycleAt(CYCLICAL_CLOCK.now(), minutes, state.offset);
   if (n !== state.n || detail !== state.detail || minutes !== state.minutes) {
-    Object.assign(state, build(state, values));
+    Object.assign(state, buildPane(state, values, i));
     return;
   }
   advance(state.cycle, state.rails, f, { part: state.tick % GOO_PARTS, parts: GOO_PARTS });
@@ -565,7 +685,7 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
   for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
   born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
   if (small.outside > 0 || matterOut) {
-    for (let j = 0; j < Math.min(MOST_LENSES, born.length); j += 1) {
+    for (let j = 0; j < Math.min(state.lenses, born.length); j += 1) {
       const k = born[j];
       const ring = discOf(rails.holeMass[k], ss) * RING;
       if (!(ring >= 1)) continue;
@@ -611,6 +731,42 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
 }
 
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  // The realm's pulse is read once for the frame, so it lands on the same frame in every pane.
+  const pulse = realmPulse(CYCLICAL_CLOCK.now());
+  const k = state.panes.length + 1;
+  if (k === 1) {
+    renderPane(state, pixels, palette, env, pulse);
+    return;
+  }
+  const { w, h } = env;
+  for (let i = 0; i < k; i += 1) {
+    const pane = i === 0 ? state : state.panes[i - 1];
+    const { x0, pw, turned, bw, bh } = paneBox(w, h, k, i);
+    if (pane.buf.length !== bw * bh) pane.buf = new Uint32Array(bw * bh);
+    const buf = pane.buf;
+    renderPane(pane, buf, palette, { ...env, w: bw, h: bh }, pulse);
+    if (turned) {
+      // On its side: the pane's column x is the buffer's row x.
+      for (let y = 0; y < h; y += 1) {
+        const row = y * w + x0;
+        for (let x = 0; x < pw; x += 1) pixels[row + x] = buf[x * bw + y];
+      }
+    } else for (let y = 0; y < h; y += 1) pixels.set(buf.subarray(y * bw, y * bw + pw), y * w + x0);
+  }
+  // The panes' dividers: a dotted line in the theme's ink, every other cell down the first column of each pane after the first
+  // (a tile line, not a drawing).
+  const ink = mix(state.ground === 0 ? pixel(0, 0, 0) : state.ground, dye(palette, 'moon-ink'), DIVIDER);
+  for (let i = 1; i < k; i += 1) {
+    const x = paneBox(w, h, k, i).x0;
+    for (let y = 0; y < h; y += 2) pixels[y * w + x] = ink;
+  }
+}
+
+/** How far from the ground toward moon-ink the panes' dotted dividers are. */
+const DIVIDER = 0.6;
+
+/** One pane drawn into `pixels`, `env.w` by `env.h`; `pulse`: the realm's pulse this frame (0 to 1). */
+function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number): void {
   const { w, h } = env;
   colours(state, palette, env.ground ?? 0);
   const { s, ox, oy } = viewOf(w, h);
@@ -663,12 +819,16 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   const born: number[] = [];
   for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
   born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
-  for (let j = 0; j < Math.min(MOST_LENSES, born.length); j += 1) {
+  for (let j = 0; j < Math.min(state.lenses, born.length); j += 1) {
     const k = born[j];
     const r = discOf(rails.holeMass[k], s);
     bendSky(pixels, w, h, rails.holeX[k] * s - ox, rails.holeY[k] * s - oy, r * RING);
   }
   const tones = GOO_TONES.length;
+  // Never from POINT B on: the universe holds truly still there (B3, B7).
+  const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
+  const bright = dye(palette, PULSE_DYE);
+  const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   for (const k of born) {
     const r = discOf(rails.holeMass[k], s);
     const cx = rails.holeX[k] * s - ox;
@@ -689,10 +849,14 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
         const dx = x + 0.5 - cx;
         const d2 = dx * dx + dy * dy;
         if (d2 <= r2) pixels[y * w + x] = HOLE;
-        else if (d2 < out2 && pixels[y * w + x] === 0) {
+        else if (d2 < out2) {
           const fade = 1 - (Math.sqrt(d2) - r) / span;
-          const level = Math.min(tones, Math.floor(fade * fade * tones + BAYER[((y & 3) << 2) + (x & 3)] - 0.25));
-          if (level > 0) pixels[y * w + x] = state.gooLut[level - 1];
+          if (pixels[y * w + x] === 0) {
+            const level = Math.min(tones, Math.floor(fade * fade * tones + BAYER[((y & 3) << 2) + (x & 3)] - 0.25));
+            if (level > 0) pixels[y * w + x] = state.gooLut[level - 1];
+          }
+          // The realm's pulse: the ring of dots round the hole lightens, most next to the disc (light only).
+          if (lit > 0) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], bright, lit * fade);
         }
       }
     }

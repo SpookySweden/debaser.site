@@ -170,6 +170,11 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
 }
 
+/* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the first pane's last strip. */
+.cyclical-readout-pane {
+  left: calc(var(--pane) * 100% + var(--spacing) * 3);
+}
+
 .cyclical-readout-strip {
   display: grid;
   grid-template-columns: 10ch auto;

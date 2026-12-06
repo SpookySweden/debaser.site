@@ -98,4 +98,27 @@ world.values = { readout: 'on', minutes: 60 };
 const atB = C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.88 * 60 * 60_000);
 assert.ok(shown(atB).includes('<div data-cyclical-clock="">TIME —</div>'), 'at POINT B: TIME —');
 
-console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; title, clock and three strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only)');
+// Push 4: with PARALLEL on, the title shows once and each pane has its own line at its own corner.
+assert.ok(!shown(NOW).includes('data-cyclical-pane'), 'PARALLEL OFF: no pane lines');
+for (const k of [2, 3, 4]) {
+  for (const spread of ['spread', 'step']) {
+    world.values = { readout: 'on', minutes: 60, parallel: String(k), spread };
+    const many = shown(NOW);
+    const words = O.readoutAt(NOW, 60, null, k, spread === 'step');
+    assert.equal(words.panes.length, k, `PARALLEL ${k}: ${k} pane lines`);
+    assert.ok(many.includes('<div>CYCLICAL OMEGA</div>') && (many.match(/CYCLICAL OMEGA/g) ?? []).length === 1, `PARALLEL ${k}: the title once, alone`);
+    assert.ok(many.includes(`<div data-cyclical-pane="0">${esc(words.panes[0])}</div>`), `PARALLEL ${k}: the first pane's line under the title (${words.panes[0]})`);
+    for (let i = 1; i < k; i += 1) {
+      const box = `<div class="cyclical-readout cyclical-readout-pane z-backdrop text-label" aria-hidden="true" data-cyclical-pane="${i}" style="--pane:${i / k}">${esc(words.panes[i])}</div>`;
+      assert.ok(many.includes(box), `PARALLEL ${k} ${spread}: pane ${i}'s line at its own corner, ${i}/${k} of the way across (${words.panes[i]})`);
+    }
+    assert.equal((many.match(/cyclical-readout-strip/g) ?? []).length, 3, `PARALLEL ${k}: the three strips once`);
+  }
+}
+world.values = { readout: 'on', minutes: 60, parallel: '4', spread: 'spread' };
+const at15 = C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.15 * 60 * 60_000);
+const spreadLines = O.readoutAt(at15, 60, null, 4, false).panes;
+assert.ok(shown(at15).includes(esc(spreadLines[3])), 'the component shows the fourth');
+assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, `SPREAD: the four panes at four phases (${spreadLines.join(' / ')})`);
+
+console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; title, clock and three strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; PARALLEL: the title once and a line at each pane\'s corner)');
