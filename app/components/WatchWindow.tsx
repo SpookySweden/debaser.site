@@ -41,7 +41,7 @@ import { noteComeBack, ownRoomState, subscribeToOwnRoom } from '../lib/watch/own
 import { noteRoomStart } from '../lib/watch/room-start';
 import { fitRoom, roomFitShape, subscribeToRoomFit } from '../lib/watch/room-fit';
 import { noRoomDevicesOffer, roomDevicesOffer, subscribeToRoomDevices } from '../lib/watch/room-devices-key';
-import { setRoomChatFolded, setRoomTitleTarget, useRoomChatFolded } from '../lib/watch/room-title-keys';
+import { setRoomChatFolded, setRoomCogTarget, setRoomTitleTarget, useRoomChatFolded } from '../lib/watch/room-title-keys';
 import { ROOM_TITLE_KEY } from '../lib/watch/room-frame';
 import { askToSaveCanvas } from '../lib/watch/use-room-canvas';
 import { explain, NOTE } from '../lib/ui/explain';
@@ -549,6 +549,8 @@ function RoomWindow({
             <span ref={setRoomTitleTarget} className="contents" data-room-title-keys />
             <RoomDevicesKey />
             {drawn ? <RoomChatKey /> : null}
+            {/* The room's cog while the chat is folded, after CHAT so CHAT stays where it was pressed. */}
+            <span ref={setRoomCogTarget} className="contents" data-room-cog-place />
           </>
         }
         titleKeys={<RoomFitKey />}
@@ -636,7 +638,7 @@ function RoomChatKey() {
       aria-controls="room-chat-column"
       aria-label={folded ? 'Show the chat' : 'Hide the chat'}
       className={ROOM_TITLE_KEY}
-      {...explain(folded ? 'Brings the room\'s chat back beside the picture.' : 'Folds the room\'s chat away, so the picture takes the window\'s width.', 'Only on this browser. QUEUE is still on the music bar; the room\'s cog comes back with the chat.')}
+      {...explain(folded ? 'Brings the room\'s chat back beside the picture.' : 'Folds the room\'s chat away, so the picture takes the window\'s width.', 'Only on this browser. QUEUE is still on the music bar; while it is folded, the room\'s cog sits beside this key.')}
       data-room-chat-key={folded ? 'folded' : 'open'}
     >
       [ CHAT ]

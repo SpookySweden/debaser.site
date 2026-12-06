@@ -34,7 +34,7 @@ import { useOwnDevices, type OwnPlaces } from '../lib/watch/use-own-devices';
 import { OWN_PLACE_ASK_MS, OWN_PLACE_KEEPS_MS } from '../lib/watch/own-devices';
 import { YouTubePlayable } from '../lib/watch/youtube-player';
 import { offerRoomDevices } from '../lib/watch/room-devices-key';
-import { useRoomChatFolded, useRoomTitleTarget, useRoomTitleWide } from '../lib/watch/room-title-keys';
+import { useRoomChatFolded, useRoomCogTarget, useRoomTitleTarget, useRoomTitleWide } from '../lib/watch/room-title-keys';
 import RoomDevicesWindow from './RoomDevicesWindow';
 import { ownRoomState, peekComeBack, subscribeToOwnRoom, takeComeBack } from '../lib/watch/own-room-client';
 import type { AudioTrack } from '../lib/audio/tracks';
@@ -56,6 +56,7 @@ import {
   ROOM_PICTURE_KEYS,
   ROOM_COG,
   ROOM_COLUMNS,
+  ROOM_TITLE_KEY,
   ROOM_FULL_MARK,
   ROOM_LEAVE_FULL_MARK,
   ROOM_PICTURE_BOX,
@@ -1891,7 +1892,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const titleWide = useRoomTitleWide();
   const keysOnTitle = titleTarget !== null && titleWide && !staged && !pictureFloats;
   /** `[ CHAT ]` on the title line (R1206-04): the chat column folded away, the picture taking the window's width. */
-  const chatFolded = useRoomChatFolded();
+  // Only where the key is (the room window's title line): the phone's room draws this room too, with no [ CHAT ] to bring it back.
+  const chatFolded = useRoomChatFolded() && titleTarget !== null;
+  const cogTarget = useRoomCogTarget();
   /**
    * The shape of the room's own `<video>`, as its file says once it has loaded; kept against the file's address, not the play:
    * the same file named again keeps its element, which says its size only once (list 4).
@@ -2729,9 +2732,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
   // Top to bottom (Luke, 2026-11-02): the QUEUE line, which opens the queue as its own window; the strip of
   // who is watching with what is on and what is next, newswire-style, the width of the chat; then the chat.
+  /** The room's cog: the host's, a crowned person's, and a signed-out visitor's own room's (its END ROOM, and LOG IN for going live). */
+  const hasCog = (user !== null && mayEditRoom(room, read.crowns, user.id, live)) || (visitorRoom && mainRoomHost);
   const side = (
     // Folded by [ CHAT ] it is only hidden, never taken out: what is typed stays, and the windows it opens (QUEUE, the cog,
-    // DEVICES) are drawn over the page, so the music bar's keys still open them.
+    // DEVICES) are drawn over the page. QUEUE is on the music bar, and the cog moves to the title line while it is folded.
     <div id="room-chat-column" className={chatFolded ? 'hidden' : sideFrame.className} style={chatFolded ? undefined : (sideFrame.style as CSSProperties | undefined)} data-room-chat-column={chatFolded ? 'folded' : 'open'}>
       {/* The edge between the picture and this column: dragged, the chat is wider or narrower (Luke, 2026-11-16). */}
       <RoomSideGrip />
@@ -2741,7 +2746,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           [ QUEUE ]
         </button>
         {/* A signed-out visitor's own room has a cog too: its END ROOM, and LOG IN for going live. */}
-        {(user !== null && mayEditRoom(room, read.crowns, user.id, live)) || (visitorRoom && mainRoomHost) ? (
+        {hasCog ? (
           <button type="button" className={`${TITLE_BAR_BUTTON} max-sm:min-h-tap`} aria-haspopup="dialog" aria-label="Room settings" title="Room settings" {...explain('Opens the room settings: its name, topic, who can join, who can add, and more.', 'Only the host and people they crowned have this key.')} onClick={() => setSettingsOpen(true)} data-room-settings-key>
             [ {ROOM_COG} ]
           </button>
@@ -2838,6 +2843,15 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               {visitorRoom ? null : <SeenTogether roomId={roomId} />}
             </>,
             titleTarget,
+          )
+        : null}
+      {/* The chat folded away takes the cog with it: on the title line meanwhile, so the room's settings and END ROOM stay a press away. */}
+      {chatFolded && hasCog && cogTarget !== null
+        ? createPortal(
+            <button type="button" className={ROOM_TITLE_KEY} onPointerDown={(event) => event.stopPropagation()} aria-haspopup="dialog" aria-label="Room settings" title="Room settings" {...explain('Opens the room settings: its name, topic, who can join, who can add, and more.', 'Here while the chat is folded away. Only the host and people they crowned have this key.')} onClick={() => setSettingsOpen(true)} data-room-settings-key="title">
+              [ {ROOM_COG} ]
+            </button>,
+            cogTarget,
           )
         : null}
       {ended ? (

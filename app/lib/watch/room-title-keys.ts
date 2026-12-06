@@ -38,6 +38,32 @@ export function useRoomTitleTarget(): HTMLElement | null {
   );
 }
 
+/**
+ * The room's cog on the title line while the chat is folded (it lives in the chat column): a place AFTER `[ CHAT ]`, so folding
+ * never moves CHAT from under the pointer and a second press there unfolds rather than opening the cog.
+ */
+let cogTarget: HTMLElement | null = null;
+const cogListeners = new Set<() => void>();
+
+export function setRoomCogTarget(element: HTMLElement | null): void {
+  if (cogTarget === element) return;
+  cogTarget = element;
+  for (const listener of cogListeners) listener();
+}
+
+function subscribeToCogTarget(listener: () => void): () => void {
+  cogListeners.add(listener);
+  return () => cogListeners.delete(listener);
+}
+
+export function useRoomCogTarget(): HTMLElement | null {
+  return useSyncExternalStore(
+    subscribeToCogTarget,
+    () => cogTarget,
+    () => null,
+  );
+}
+
 /* --- [ CHAT ]: the chat column folded away, or not ------------------------------------------------ */
 
 const CHAT_KEY = 'debaser.site.room-chat-folded.v1';

@@ -766,6 +766,7 @@ async function queueLink(page, url) {
       // [ CHAT ]: folds the chat column away, the picture takes the width; kept after a reload; pressed again it is back.
       const pictureWidth = async () => (await rectOf(page, `${ROOM} [data-room-picture]`))?.width ?? 0;
       const openWidth = await pictureWidth();
+      const chatAt = (await rectOf(page, `${ROOM} [data-room-chat-key]`)).left;
       await page.locator(`${ROOM} [data-room-chat-key]`).click();
       await page.waitForSelector(`${ROOM} [data-room-chat-column="folded"]`, { state: 'attached', timeout: 5000 });
       await sleep(400);
@@ -774,6 +775,14 @@ async function queueLink(page, url) {
       assert.equal(folded.chat, false, 'folded: the chat box is out of sight');
       assert.ok(folded.picture > openWidth + 100, `and the picture is wider for it (${Math.round(openWidth)} -> ${Math.round(folded.picture)})`);
       assert.equal(folded.key, 'false', 'the key says the chat is folded');
+      const chatAfter = (await rectOf(page, `${ROOM} [data-room-chat-key]`)).left;
+      assert.ok(Math.abs(chatAfter - chatAt) < 1, `[ CHAT ] stayed under the pointer, so a second press unfolds (${Math.round(chatAt)} -> ${Math.round(chatAfter)})`);
+      // The cog lived in the chat column: folded, it is on the title line, and it opens the room's settings.
+      const titleCog = page.locator(`${ROOM} .title-line [data-room-settings-key="title"]`);
+      assert.equal(await titleCog.isVisible(), true, 'folded: the room\'s cog is on the title line');
+      await titleCog.click();
+      await page.waitForSelector('[data-room-settings]', { timeout: 5000 });
+      await closeCog(page);
       await open(page, '/files?kind=video');
       if ((await page.locator(ROOM).getAttribute('data-minimized')) === 'true') await page.locator('[data-room-shelf-key] button').click();
       await page.waitForSelector(`${ROOM} [data-room-chat-key]`, { timeout: 30000 });
