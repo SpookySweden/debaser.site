@@ -30,7 +30,9 @@ working sessions' status notes.
   built):**
   - What runs: Paper 26.3, Geyser + Floodgate (Bedrock joins too), GriefPrevention, and CoreProtect built from source.
   - Where: `I:\DEBASER\minecraft`, on a portable Java 25 runtime.
-  - Limits: memory capped at 6 GB, below-normal priority, pauses 60 s after the last player leaves.
+  - Limits: memory capped at 6 GB, below-normal processor priority, pauses 60 s after the last player leaves. The
+    task runs at priority 5 (memory priority 4, the site's is 5): at 7 Windows paged the world out and the server froze
+    during a far-terrain rebuild (2026-12-06).
   - Tasks: `DebaserMinecraft` starts it at sign-in; `DebaserMinecraftBackup` runs at 04:30 into
     `I:\DEBASER\backups\minecraft`, 30 kept. Sessions start it only with `Start-ScheduledTask DebaserMinecraft`, never
     `start-hidden.vbs` directly: started from a session, the server and playit died with the Claude app (2026-12-06).
