@@ -3,7 +3,7 @@
  * considering that it has multiple versions and choices of the same song, for which we are aware there is a scale on
  * which are the closest match to what they want, this information needs to be neatly and cleanly presented and
  * accessable in a way that still has the best version of the playlist play by default uninterupted"). Data only.
- *   npx tsc app/lib/playlists/import-draft.ts app/lib/audio/mock-music-repository.ts app/lib/audio/supabase-music-repository.ts --outDir Temp/out-playlist-versions --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
+ *   npx tsc app/lib/playlists/import-draft.ts app/lib/playlists/versions-view.ts app/lib/playlists/play-versions.ts app/lib/audio/mock-music-repository.ts app/lib/audio/supabase-music-repository.ts --outDir Temp/out-playlist-versions --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule
  *
  * - SAVE keeps, per imported song, the picked version's score and reasons (`fit`) and up to 4 other versions (`alts`),
  *   best first; a person's own pick (not the best) keeps its own fit and the best among the alts; a gone video, the
@@ -243,6 +243,71 @@ const planted = {
   same(supaOwn.alts[1].title.length, 120, 'supabase: titles cut');
   const supaPublic = (await supabase.listPublicPlaylists('s-owner')).items[0].items[0];
   same(supaPublic.fit, { score: 95, reasons: ['OFFICIAL AUDIO'] }, "supabase: another person's public list is read through the guard");
+
+  // ---- Push 2: SEE THEM (what the row shows), USE THIS, and the FALLBACK
+  {
+    const view = require(path.join(OUT, 'lib', 'playlists', 'versions-view.js'));
+    const plays = require(path.join(OUT, 'lib', 'playlists', 'play-versions.js'));
+    const six = [yt(1, 97, ['OFFICIAL AUDIO', 'SAME LENGTH', 'SAME ARTIST']), yt(2, 91), yt(3, 88, ['12S LONGER']), archive, yt(4, 55, ['COVER']), yt(5, 40)];
+    const [item] = draftLib.playlistItems(draftWith(six), NOW);
+    const before = JSON.stringify(item);
+
+    const row = view.versionsRow(item);
+    same([row.match, row.found, row.versions.map((a) => a.id)], [97, 5, [v(2), v(3), archive.id, v(4)]], 'the row: MATCH is the fit of what plays, the versions best first, 5 found in all');
+    same(view.matchWhy(row), 'OFFICIAL AUDIO, SAME LENGTH, SAME ARTIST: THE CLOSEST OF THE 5 VERSIONS FOUND', "MATCH's explain: its reasons and how many were found");
+    same(view.versionWords(row.versions[2]), '61% · INTERNET ARCHIVE · Harbour · LIVE', 'a version line: score, source, channel, reasons (no length when not known)');
+    same(view.versionWords(row.versions[0]), '91% · YOUTUBE · Channel 2 · 3:22 · SAME ARTIST', 'and its length when known');
+    same(view.versionsRow({ trackId: 'site:song-1', addedAt: NOW }), null, 'a song added by hand: no MATCH, no VERSIONS');
+    same(view.versionsRow({ trackId: `youtube:${v(9)}`, addedAt: NOW, link: { url: 'https://www.youtube.com/watch?v=x', kind: 'youtube', title: 'x' }, from: { title: 'Old', artist: 'A' } }), null, 'an import saved before scores were kept: no MATCH either');
+    same(view.versionsRow(draftLib.playlistItems(draftWith([yt(7, 80)]), NOW)[0]).found, 1, 'one version found: MATCH, and no others');
+    same(view.versionKeys({ owner: true, canPlay: true }), ['try', 'use'], 'the owner: TRY and USE THIS');
+    same(view.versionKeys({ owner: false, canPlay: true }), ['try'], 'a visitor signed in: TRY only, never USE THIS');
+    same(view.versionKeys({ owner: false, canPlay: false }), [], 'signed out: neither');
+    same(view.fallbackNote('Pier Song'), "PIER SONG: THE PICKED VERSION WON'T PLAY, PLAYING THE NEXT BEST", "the bar's note, with the song's real title");
+
+    // USE THIS
+    const used = draftLib.pickVersion(item, v(2));
+    same([used.trackId, used.link.url, used.link.kind], [`youtube:${v(2)}`, `https://www.youtube.com/watch?v=${v(2)}`, 'youtube'], 'USE THIS: the version becomes what the playlist plays');
+    same(used.fit, { score: 91, reasons: ['SAME ARTIST'] }, 'with its own score and reasons');
+    same(used.alts.map((a) => a.id), [v(1), v(3), archive.id, v(4)], 'the old pick joins the versions in its place by score, still 4 at most');
+    same([used.alts[0].score, used.alts[0].reasons], [97, ['OFFICIAL AUDIO', 'SAME LENGTH', 'SAME ARTIST']], 'the old pick keeps its own score and reasons');
+    same(used.from, item.from, 'the original stays beside it');
+    same(JSON.stringify(draftLib.readItemVersions(used)), JSON.stringify(used), 'what USE THIS saves passes the read guard whole');
+    const back = draftLib.pickVersion(used, v(1));
+    same([back.trackId, back.fit, back.alts.map((a) => a.id)], [item.trackId, item.fit, item.alts.map((a) => a.id)], 'and back again: as it was');
+    const toFile = draftLib.pickVersion(item, archive.id);
+    same([toFile.trackId, toFile.link.kind, toFile.link.url], [archive.trackId, 'audio', archive.url], 'USE THIS on an Archive version: kept as its track and song link, as SAVE keeps a file');
+    ok(toFile.alts.some((a) => a.id === v(1)) && !toFile.alts.some((a) => a.id === archive.id), 'the old video joins the versions, the file leaves them');
+    same(draftLib.pickVersion({ ...item, fit: undefined }, v(2)), null, 'no USE THIS on a song with no fit');
+    same(draftLib.pickVersion(item, v(9)), null, 'nor for a version it does not have');
+    same(JSON.stringify(item), before, 'USE THIS hands back a new item; the old one is untouched');
+
+    // The FALLBACK
+    plays.forgetVersions();
+    const handList = [{ trackId: `youtube:${v(9)}`, addedAt: NOW, link: { url: `https://www.youtube.com/watch?v=${v(9)}`, kind: 'youtube', title: 'By Hand' } }];
+    plays.rememberVersions([item, ...handList]);
+    same(plays.nextVersion(handList[0].link), null, 'a song with no kept versions: nothing in its place (the room moves on as before)');
+    ok(!plays.wontPlay(item.trackId), 'nothing marked before anything fails');
+    const first = plays.nextVersion(item.link);
+    same([first.link.url, first.note], [`https://www.youtube.com/watch?v=${v(2)}`, "PIER SONG: THE PICKED VERSION WON'T PLAY, PLAYING THE NEXT BEST"], 'the pick won\'t play: the next best plays in its place, with the note');
+    ok(plays.wontPlay(item.trackId), "the owner's row is marked WON'T PLAY");
+    same(plays.nextVersion(item.link).link.url, first.link.url, 'told twice of one failure (two windows): the same version, no second try spent');
+    same(plays.nextVersion({ url: `https://youtu.be/${v(2)}`, kind: 'youtube' }).link.url, `https://www.youtube.com/watch?v=${v(3)}`, 'that one fails too (its address written another way): the next best, never back to the pick');
+    plays.rememberVersions([item]);
+    same(plays.nextVersion({ url: `https://www.youtube.com/watch?v=${v(3)}`, kind: 'youtube' }).link.url, archive.url, 'played again in the same visit: still never a version that failed');
+    same(plays.nextVersion({ url: archive.url, kind: 'audio' }).link.url, `https://www.youtube.com/watch?v=${v(4)}`, 'a file version that fails: on to the next');
+    same(plays.nextVersion({ url: `https://www.youtube.com/watch?v=${v(4)}`, kind: 'youtube' }), null, `none left after ${plays.FALLBACK_TRIES} tries: the room moves on as it always did`);
+    same(JSON.stringify(item), before, 'a fallback saves nothing: the playlist item is as it was');
+    plays.forgetVersions();
+    ok(!plays.wontPlay(item.trackId), 'a new visit forgets it all');
+    // The limit itself: a song handed more versions than the guard keeps still gets FALLBACK_TRIES tries, no more.
+    const many = { ...item, alts: [5, 6, 7, 8, 2, 3].map((n, at) => ({ id: v(n), title: `Pier Song (${n})`, channel: '', seconds: 200, source: 'youtube', score: 90 - at, reasons: [] })) };
+    plays.rememberVersions([many]);
+    let failing = many.link;
+    for (let tried = 0; tried < plays.FALLBACK_TRIES; tried += 1) failing = plays.nextVersion(failing).link;
+    same(plays.nextVersion(failing), null, `${plays.FALLBACK_TRIES} tries at most for a song, even with versions left`);
+    plays.forgetVersions();
+  }
 
   // ---- Size
   const big = draftLib.playlistItems(

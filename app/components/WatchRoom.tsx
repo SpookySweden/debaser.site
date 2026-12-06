@@ -118,6 +118,7 @@ import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
 import { noteRoomRanOut, roomRanOutAt } from '../lib/watch/use-up-next-auto';
 import { useUpNext } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
+import { nextVersion } from '../lib/playlists/play-versions';
 import { previousPlay, registerRoomReplay } from '../lib/watch/room-transport';
 import { steadyInterval } from '../lib/watch/steady-timer';
 import { askForSound, everPressed, noticePress, soundAllowed, soundJustCame, soundRefused, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
@@ -219,6 +220,8 @@ const HANDOVER_NOTICE_MS = 15000;
 const DEVICES_NOTICE_MS = 6000;
 /** How long a host's player waits on a link that will not play before the room moves on. */
 const DEAD_LINK_SKIP_MS = 5000;
+/** How long the bar says a playlist song's next best version is playing in place of its pick (R1206-06). */
+const FALLBACK_NOTE_MS = 8000;
 /** How many of the room's own chat lines it keeps (how often UP NEXT comes: lib/watch/room-notes.ts). */
 const UP_NEXT_KEPT = 20;
 /** A face beside each chat line, in pixels. */
@@ -1618,6 +1621,28 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
    */
   const [streamPlayedEntry, setStreamPlayedEntry] = useState<string | null>(null);
   const signInGate = twitchChannel !== null && gatedChannel === twitchChannel && streamPlayedEntry !== entryId;
+  /**
+   * BEST PLAYS (R1206-06 push 2, `play-versions.ts`): a playlist song whose picked version won't play here has the next best
+   * version it kept put on in its place at once, with a line in the bar; with none left it is dead as before (and skipped).
+   * Your own room only, from the device that plays it. Nothing is saved: the playlist keeps its pick.
+   */
+  const [nextBest, setNextBest] = useState<{ link: WatchLink; note: string } | null>(null);
+  const offerNextBest = (failed: WatchLink | null): boolean => {
+    if (failed === null || !music || !amHost) return false;
+    const next = nextVersion(failed);
+    if (next !== null) setNextBest(next);
+    return next !== null;
+  };
+  const putOnNextBest = useEffectEvent((next: { link: WatchLink; note: string }) => {
+    playHere({ link: next.link }, null);
+    setNotice(next.note);
+    window.setTimeout(() => setNotice((now) => (now === next.note ? null : now)), FALLBACK_NOTE_MS);
+  });
+  useEffect(() => {
+    if (nextBest === null) return;
+    const timer = window.setTimeout(() => putOnNextBest(nextBest), 0);
+    return () => window.clearTimeout(timer);
+  }, [nextBest]);
   const skipDead = useEffectEvent(() => {
     if (upcoming(read.queue).length === 0) return;
     setNotice(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
@@ -2480,6 +2505,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               setStreamPlayedEntry(entryId);
             }}
             onError={(why, code) => {
+              if (offerNextBest(link)) return;
               setOfflineEntry(why === 'offline' ? entryId : null);
               setYoutubeError(code === null ? null : { entry: entryId, code });
               setDeadEntry(entryId);
@@ -2522,7 +2548,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
                 if (live && room.isPlaying) void element.play().catch((error: Error) => (error.name === 'NotSupportedError' ? undefined : refusedPlay(error)));
                 return;
               }
-              if (link !== null) setDeadEntry(entryId);
+              if (link !== null && !offerNextBest(link)) setDeadEntry(entryId);
             }}
             className={`object-contain ${videoFit}`}
             // Its bars trimmed: the element is the shape of what is left and shows only that part of its picture.

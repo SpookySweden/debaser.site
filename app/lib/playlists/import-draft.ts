@@ -1,6 +1,7 @@
 import { MAX_PLAYLIST_NAME, type ItemAlt, type ItemFit, type Playlist, type PlaylistItem } from '../audio/library';
 import { youtubeIdOf, youtubeWatchUrl } from '../watch/links';
 import { songLink } from '../watch/songs';
+import type { WatchLink } from '../watch/types';
 import { parseWebTrackId, webAudioFilePath } from '../web/web-audio';
 import type { ImportRead } from './import-parse';
 import { MAX_IMPORT_SONGS } from './import-parse';
@@ -445,6 +446,47 @@ export function readItemVersions(item: PlaylistItem): PlaylistItem {
     if (goodAlts.length === MAX_ALTS) break;
   }
   return { ...rest, ...(goodFit ? { fit: goodFit } : {}), ...(goodAlts.length > 0 ? { alts: goodAlts } : {}) };
+}
+
+/**
+ * What a kept version plays as (R1206-06 push 2: TRY and the FALLBACK): a video as its YouTube link, a file as the song
+ * link SAVE gives a file pick. Null for a file version with no address.
+ */
+export function versionLink(alt: ItemAlt): WatchLink | null {
+  if (alt.source === 'archive' || alt.source === 'debaser') return alt.url ? songLink({ src: alt.url, title: alt.title }) : null;
+  return VIDEO_ID.test(alt.id) ? { url: youtubeWatchUrl(alt.id), kind: 'youtube', title: alt.title.slice(0, 200) } : null;
+}
+
+/**
+ * USE THIS (R1206-06 push 2, the owner only): the kept version `altId` becomes the item's pick, as SAVE would have kept
+ * it, and the pick it replaces joins the other versions by its score (still `MAX_ALTS` at most). Null when the item
+ * has no fit (a pick whose score was never kept can't be placed among the versions) or no such version.
+ */
+export function pickVersion(item: PlaylistItem, altId: string): PlaylistItem | null {
+  const read = readItemVersions(item);
+  const alt = read.alts?.find((one) => one.id === altId);
+  if (read.fit === undefined || alt === undefined) return null;
+  const link = versionLink(alt);
+  if (link === null) return null;
+  const video = read.trackId.startsWith('youtube:') ? read.trackId.slice('youtube:'.length) : null;
+  const old: ScoredMatch | null = video !== null
+    ? { id: video, title: read.link?.title ?? '', channel: '', source: 'youtube', score: read.fit.score, official: false, reasons: read.fit.reasons }
+    : (() => {
+        const file = fileMatch(read.trackId, read.link?.url, read.link?.title ?? '');
+        return file === null ? null : { ...file, score: read.fit.score, reasons: read.fit.reasons };
+      })();
+  const file = alt.source === 'archive' || alt.source === 'debaser';
+  const others = read.alts?.filter((one) => one.id !== altId) ?? [];
+  const alts = [...others, ...(old !== null && old.title !== '' ? [altOf(old)] : [])].sort((a, b) => b.score - a.score).slice(0, MAX_ALTS);
+  const rest: PlaylistItem = { ...read };
+  delete rest.alts;
+  return readItemVersions({
+    ...rest,
+    trackId: file ? (alt.trackId as string) : `youtube:${alt.id}`,
+    link,
+    fit: { score: alt.score, reasons: alt.reasons },
+    ...(alts.length > 0 ? { alts } : {}),
+  });
 }
 
 /** A playlist's stored items as the repositories hand them over: each through `readItemVersions`. */

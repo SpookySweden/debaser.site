@@ -2,7 +2,12 @@
 
 import Link from 'next/link';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { Playlist, PlaylistItem } from '../lib/audio/library';
+import type { ItemAlt, Playlist, PlaylistItem } from '../lib/audio/library';
+import { pickVersion, versionLink } from '../lib/playlists/import-draft';
+import { openImport } from '../lib/playlists/import-window';
+import { rememberVersions, subscribeToVersions, versionsState, wontPlay } from '../lib/playlists/play-versions';
+import { matchWhy, versionKeys, versionWords, versionsRow } from '../lib/playlists/versions-view';
+import { playInMainRoom } from '../lib/watch/main-room-play';
 import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useCatalogue } from '../lib/media/catalogue';
 import { PLATE, PLATE_LINK, PLATE_PRESSED } from '../lib/ui/controls';
@@ -38,6 +43,12 @@ import { NOTE, explain } from '../lib/ui/explain';
  *
  * `only` (a playlist id; the MEDIA window's YOURS > PLAYLISTS, R1205-10 stage 4) draws that one playlist of yours, already open,
  * with its own PLAY, + QUEUE and `[ × ]`.
+ *
+ * An imported song (R1206-06 push 2, SPEC-playlist-versions.md) shows `MATCH 95%` and `[ VERSIONS (4) ]`, which folds
+ * open under its row the other versions SAVE kept, best first, each with `[ ▶ TRY ]` (plays it now in your room; the
+ * queue is left as it is) and, for the owner, `[ USE THIS ]` (it becomes the one the playlist plays). PLAY and QUEUE
+ * remember the versions for this visit, so a pick that won't play is replaced by the next best (`play-versions.ts`);
+ * the owner then sees WON'T PLAY with `[ FIND ANOTHER ]` on that song. Reading or folding the versions plays nothing.
  */
 export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playlist[]; rowKeys?: (list: Playlist) => ReactNode; only?: string } = {}) {
   const { user } = useAuth();
@@ -50,6 +61,10 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
   const [armed, setArmed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ list: string; words: string } | null>(null);
+  /** The song whose VERSIONS are open (`list id` + `track id`): one at a time. */
+  const [versionsOpen, setVersionsOpen] = useState<string | null>(null);
+  // A pick that wouldn't play this visit marks its row (the owner's WON'T PLAY).
+  useSyncExternalStore(subscribeToVersions, versionsState, versionsState);
 
   const shelf = player.queue;
   const byId = useMemo(() => new Map(shelf.map((track) => [track.id, track])), [shelf]);
@@ -88,6 +103,8 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
     setSaid(null);
     const say = (words: string) => setSaid({ list: list.id, words });
     try {
+      // Its imported songs' other versions, for the fallback: this visit only, nothing saved.
+      rememberVersions(list.items);
       const things = listThings(list.items, trackById);
       if (things.length === 0) {
         say('NOTHING IN THAT PLAYLIST PLAYS HERE.');
@@ -131,6 +148,33 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
       await library.togglePlaylistTrack(list.id, item.trackId);
     } catch (failure) {
       setSaid({ list: list.id, words: failure instanceof Error ? failure.message : 'IT COULD NOT BE TAKEN OUT.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** TRY: that version now, in your room, in the place of what plays; what waits in the queue is left as it is. */
+  function tryVersion(list: Playlist, alt: ItemAlt) {
+    const link = versionLink(alt);
+    if (link === null) return setSaid({ list: list.id, words: 'THAT VERSION HAS NO ADDRESS TO PLAY.' });
+    rememberVersions(list.items);
+    if (playInMainRoom({ link }, alt.title) === 'none') setSaid({ list: list.id, words: NO_ROOM_YET });
+  }
+
+  /** USE THIS (the owner): the version becomes the one the playlist plays, saved at once; the old one joins the versions. */
+  async function chooseVersion(list: Playlist, item: PlaylistItem, alt: ItemAlt) {
+    const chosen = pickVersion(item, alt.id);
+    if (chosen === null) return;
+    if (list.items.some((other) => other !== item && other.trackId === chosen.trackId)) {
+      return setSaid({ list: list.id, words: 'THAT VERSION IS ALREADY IN THIS PLAYLIST AS ANOTHER SONG.' });
+    }
+    setBusy(true);
+    try {
+      await library.savePlaylist(list.name, list.items.map((other) => (other === item ? chosen : other)));
+      setVersionsOpen(`${list.id}\n${chosen.trackId}`);
+      setSaid({ list: list.id, words: `${(item.from?.title ?? alt.title).toUpperCase()} NOW PLAYS THE ${alt.score}% VERSION.` });
+    } catch (failure) {
+      setSaid({ list: list.id, words: failure instanceof Error ? failure.message : 'IT COULD NOT BE SAVED.' });
     } finally {
       setBusy(false);
     }
@@ -206,11 +250,46 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                   <p className="text-ink-quiet">EMPTY.</p>
                 ) : (
                   <ol className="mt-1 flex flex-col gap-0.5" aria-label={`In ${list.name}`}>
-                    {list.items.map((item) => (
-                      <li key={item.trackId} className="flex items-center gap-2" data-playlist-item>
+                    {list.items.map((item) => {
+                      const row = versionsRow(item);
+                      const foldKey = `${list.id}\n${item.trackId}`;
+                      const folded = versionsOpen !== foldKey;
+                      const keys = versionKeys({ owner: !theirs, canPlay });
+                      const songTitle = item.from?.title ?? titleOf(item);
+                      return (
+                      <li key={item.trackId} className="flex flex-col" data-playlist-item>
+                        <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate" title={titleOf(item)}>
                           {titleOf(item)}
                         </span>
+                        {row === null ? null : (
+                          <span className="shrink-0 font-bold" title={matchWhy(row)} data-playlist-match={row.match} {...explain(`MATCH ${row.match}%: ${matchWhy(row)}.`, 'How closely the version that plays matches the song on the playlist it came from.')}>
+                            MATCH {row.match}%
+                          </span>
+                        )}
+                        {row === null || row.versions.length === 0 ? null : (
+                          <button
+                            type="button"
+                            className={folded ? PLATE : PLATE_PRESSED}
+                            aria-expanded={!folded}
+                            aria-label={`${folded ? 'Show' : 'Hide'} the other versions of ${songTitle}`}
+                            onClick={() => setVersionsOpen(folded ? foldKey : null)}
+                            data-playlist-versions={row.versions.length}
+                            {...explain(folded ? 'Shows the other versions found for this song, best first, under it.' : 'Folds the other versions away.', 'Opening them plays nothing: the playlist keeps playing its own pick.')}
+                          >
+                            [ VERSIONS ({row.versions.length}) ]
+                          </button>
+                        )}
+                        {!theirs && wontPlay(item.trackId) ? (
+                          <>
+                            <span className="shrink-0 font-bold" data-playlist-wont-play>
+                              WON&apos;T PLAY
+                            </span>
+                            <button type="button" className={PLATE} onClick={() => openImport(list.id, [item.trackId])} data-playlist-find-another {...explain('Opens this playlist in the IMPORT window with this song marked, to pick another version for it.', 'Its picked version would not play this visit, so the next best played in its place. Nothing changed in the playlist.')}>
+                              [ FIND ANOTHER ]
+                            </button>
+                          </>
+                        ) : null}
                         {theirs ? null : (
                         <ConfirmKey
                           label="[ × ]"
@@ -225,8 +304,31 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                           why="Only the playlist changes; anything already queued stays. Leaving the key keeps it in the list."
                         />
                         )}
+                        </div>
+                        {row === null || folded ? null : (
+                          <ol className="mb-1 ml-4 flex flex-col gap-0.5 border-l border-dotted border-ink pl-2" aria-label={`Other versions of ${songTitle}`} data-playlist-version-list>
+                            {row.versions.map((alt) => (
+                              <li key={alt.id} className="flex flex-wrap items-center gap-2" data-playlist-version={alt.id}>
+                                <span className="min-w-0 flex-1 truncate" title={`${alt.title} · ${versionWords(alt)}`}>
+                                  <span className="font-bold">{alt.title}</span> · {versionWords(alt)}
+                                </span>
+                                {keys.includes('try') ? (
+                                  <button type="button" className={PLATE} disabled={busy} onClick={() => tryVersion(list, alt)} aria-label={`Try ${alt.title}`} data-playlist-try {...explain('Plays this version now, in your room, in the place of what is playing.', 'Your queue is left as it is: the playlist carries on after it.')}>
+                                    [ ▶ TRY ]
+                                  </button>
+                                ) : null}
+                                {keys.includes('use') ? (
+                                  <button type="button" className={PLATE} disabled={busy} onClick={() => void chooseVersion(list, item, alt)} aria-label={`Use ${alt.title} in ${list.name}`} data-playlist-use {...explain('This version becomes the one the playlist plays, saved at once.', 'The one it replaces joins the other versions, so you can go back.')}>
+                                    [ USE THIS ]
+                                  </button>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
                       </li>
-                    ))}
+                      );
+                    })}
                   </ol>
                 )
               ) : null}
