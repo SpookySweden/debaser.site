@@ -711,9 +711,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `Temp/check-leaguebot-ask.cjs`, drive step 1b. Push 5 (THE FREE RUNGS, live 994bcf7e, 2026-12-06): a question the
   matcher isn't sure of goes, as words only, to the saved answers (`asks.json`, 20,000 at most), then Groq
   (`openai/gpt-oss-20b`, 200 calls a day), then Cloudflare (`@cf/openai/gpt-oss-20b`, 65 a day), 120 calls an hour
-  site-wide (`free-rungs.ts`, `free-day.json`); ANSWERED BY names who answered. A QUICK GUESS until Luke's keys are
-  placed in site.env (the coordinator runs `site-free-keys.cjs`; the names are in `merge-pasted-keys.cjs` since
-  575214de) and the site rebuilds. WAITING ON LUKE: double-click
+  site-wide (`free-rungs.ts`, `free-day.json`); ANSWERED BY names who answered. The keys are PLACED
+  (coordinator, 2026-12-06 15:08:12Z, `site-free-keys.cjs` after Luke's Cloudflare double-click; backup
+  `site.env.before-free-keys-20261206T150812Z`) and loaded by the rebuild live at 15:10:50Z (daf3660). Both models hit
+  the 400-token answer cap while reasoning, so live answers were A QUICK GUESS until push 5b (reasoning low on
+  Cloudflare, cap 1,000 on both; LEAGUEBOT, pushing). WAITING ON LUKE: double-click
   `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
   `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
