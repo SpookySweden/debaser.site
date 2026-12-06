@@ -5,10 +5,14 @@
  *   W1. A visitor opens /forum in a fresh browser, every mock read slowed to 4 s: the warm-up's first look at what MEDIA
  *       keeps (an IndexedDB read of a `:media.` key) comes after FORUM's board has landed (SYNCING... gone), never before.
  *   W2. It leaves the whole stream kept in this browser (`guest:media.pool`), so MEDIA opens from it.
+ *   W3. (R1130-64 C) MEDIA, once open, keeps its first screen's pictures (`guest:media.first`); a fresh /forum load in that
+ *       browser then asks for every one of them before MEDIA is pressed. Outside pictures are answered by the drive
+ *       itself (a 1-pixel GIF), so nothing leaves the machine.
  * Red first: `--mutant noready` makes the warm-up skip the wait for FORUM (app/components/MediaWarm.tsx changed in this
- * copy for the run, put back after); W1 must then fail, and the run passes only if it does.
+ * copy for the run, put back after); W1 must then fail. `--mutant nopictures` makes it read the kept pictures without
+ * fetching them (app/lib/web/media-warm.ts); W3 must then fail. The run passes only if the mutant's check does.
  *
- *   node scripts/drive-media-warm.cjs [--mutant noready]     (its own mock server on 3353, stopped after)
+ *   node scripts/drive-media-warm.cjs [--mutant noready|nopictures]     (its own mock server on 3353, stopped after)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,7 +28,12 @@ const BASE = `http://localhost:${PORT}`;
 // limit for one read (use-feed-signals.ts LIMIT_MS), or every page would count as missed and nothing would be kept.
 const DELAY_MS = args.includes('--delay') ? String(Number(args[args.indexOf('--delay') + 1])) : '2500';
 const MUTANT = args.includes('--mutant') ? args[args.indexOf('--mutant') + 1] : null;
-const WARM_FILE = path.join(__dirname, '..', 'app', 'components', 'MediaWarm.tsx');
+const MUTANTS = {
+  noready: { file: path.join(__dirname, '..', 'app', 'components', 'MediaWarm.tsx'), from: 'if (!ready || fromKept || onMedia) return;', to: 'if (onMedia) return;' },
+  nopictures: { file: path.join(__dirname, '..', 'app', 'lib', 'web', 'media-warm.ts'), from: 'fetchPictures(await keptFirstPictures(account));', to: 'await keptFirstPictures(account);' },
+};
+/** A 1-pixel GIF: every outside picture is answered with it. */
+const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
 let passed = 0;
 const pass = (what) => {
@@ -115,13 +124,16 @@ async function waitForServer() {
 
 let server = null;
 let warmSource = null;
+let warmFile = null;
 (async () => {
   if (MUTANT !== null) {
-    if (MUTANT !== 'noready') throw new Error(`no mutant called ${MUTANT}`);
-    warmSource = fs.readFileSync(WARM_FILE, 'utf8');
-    const cut = warmSource.replace('if (!ready || fromKept || onMedia) return;', 'if (onMedia) return;');
+    const mutant = MUTANTS[MUTANT];
+    if (mutant === undefined) throw new Error(`no mutant called ${MUTANT}`);
+    warmFile = mutant.file;
+    warmSource = fs.readFileSync(warmFile, 'utf8');
+    const cut = warmSource.replace(mutant.from, mutant.to);
     if (cut === warmSource) throw new Error('mutant anchor not found');
-    fs.writeFileSync(WARM_FILE, cut);
+    fs.writeFileSync(warmFile, cut);
   }
   server = startServer();
   if (!(await waitForServer())) throw new Error(`the mock server on ${PORT} never answered`);
@@ -134,6 +146,7 @@ let warmSource = null;
       supabaseTried += 1;
       return route.abort();
     });
+    await context.route(/^https:\/\//, (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/gif', body: GIF }) : route.continue()));
     await context.route(/\/api\/web\/live(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[]}' }));
     await context.addInitScript(watch);
     return context;
@@ -159,7 +172,7 @@ let warmSource = null;
     await page.waitForFunction(() => window.__forumAt !== null && window.__warmAt !== null, null, { timeout: 90_000 });
     const { forumAt, warmAt } = await page.evaluate(() => ({ forumAt: window.__forumAt, warmAt: window.__warmAt }));
     const inOrder = warmAt > forumAt;
-    if (MUTANT !== null) {
+    if (MUTANT === 'noready') {
       assert.ok(!inOrder, `RED expected under --mutant ${MUTANT}, but the warm-up still started after FORUM's read (${Math.round(warmAt)} > ${Math.round(forumAt)} ms)`);
       console.log(`  ok  (red as expected) under --mutant ${MUTANT} the warm-up started at ${Math.round(warmAt)} ms, before FORUM's board landed at ${Math.round(forumAt)} ms`);
     } else {
@@ -172,6 +185,32 @@ let warmSource = null;
       }
       assert.ok(pool !== null && pool.data && Array.isArray(pool.data.rows) && pool.data.rows.length > 0 && pool.data.whole === true, `the whole stream was kept (guest:media.pool, whole); kept: ${pool === null ? 'nothing' : JSON.stringify({ rows: pool.data?.rows?.length, whole: pool.data?.whole, version: pool.version })}`);
       pass(`W2 the whole stream is kept in this browser before MEDIA is pressed (${pool.data.rows.length} rows)`);
+
+      // W3: MEDIA draws its first screen and keeps its pictures; the next /forum asks for them before MEDIA is pressed.
+      await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+      let first = null;
+      for (let i = 0; i < 90 && first === null; i += 1) {
+        await page.waitForTimeout(1000);
+        first = await keptValue(page, 'guest:media.first');
+      }
+      assert.ok(first !== null && Array.isArray(first.data) && first.data.length > 0, "MEDIA kept its first screen's pictures (guest:media.first)");
+      const wanted = new Set(first.data.map((each) => new URL(each).href));
+      const asked = new Set();
+      const again = await context.newPage();
+      again.on('pageerror', (error) => problems.push(String(error)));
+      again.on('request', (request) => {
+        if (wanted.has(request.url())) asked.add(request.url());
+      });
+      await again.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+      for (let i = 0; i < 60 && asked.size < wanted.size; i += 1) await again.waitForTimeout(1000);
+      const onForum = new URL(again.url()).pathname === '/forum';
+      if (MUTANT === 'nopictures') {
+        assert.ok(asked.size === 0, `RED expected under --mutant nopictures, but /forum still asked for ${asked.size} of the ${wanted.size} pictures`);
+        console.log(`  ok  (red as expected) under --mutant nopictures /forum asked for none of MEDIA's ${wanted.size} kept pictures`);
+      } else {
+        assert.ok(onForum && asked.size === wanted.size, `/forum asked for ${asked.size} of MEDIA's ${wanted.size} kept pictures before MEDIA was pressed`);
+        pass(`W3 MEDIA kept its first screen's ${wanted.size} pictures, and the next /forum asked for every one before MEDIA was pressed`);
+      }
 
     }
     await context.close();
@@ -188,5 +227,5 @@ let warmSource = null;
   })
   .finally(() => {
     stopServer(server);
-    if (warmSource !== null) fs.writeFileSync(WARM_FILE, warmSource);
+    if (warmSource !== null) fs.writeFileSync(warmFile, warmSource);
   });

@@ -12,6 +12,7 @@ import { buildProfile, strongestSpelled, type Profile } from './feed-profile';
 import { BLOCK_SIZE, rankFeed, type Person, type SharedRow } from './feed-rank';
 import { useFeedSignals, useStreamPool, type FeedPeopleSignals, type FiledThing } from './use-feed-signals';
 import { noteFirstBlock, readResting } from './passed-over';
+import { keepFirstPictures } from './first-pictures';
 import { hiddenShortNow } from './use-hidden-short';
 import { shortsVersion, subscribeShorts } from './shorts-client';
 import { BROWSED_IN_ALL, feedKeys, foldFeed, linkKey, notInFeed, type FoldLane } from './feed-fold';
@@ -263,6 +264,8 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     if (feedRows === null || notedFirstBlock.current || feedRows.length < BLOCK_SIZE) return;
     notedFirstBlock.current = true;
     noteFirstBlock(feedRows.slice(0, BLOCK_SIZE).map(({ item }) => item.id), Date.now());
+    // ...and its pictures, which the warm-up fetches before the next MEDIA (R1130-64 C, first-pictures.ts).
+    void keepFirstPictures(feedRows.slice(0, BLOCK_SIZE).map(({ item }) => item));
   }, [feedRows]);
   /** LOAD MORE in the default feed: the next screens, already ranked; the first new row takes focus. */
   const moreFeed = () => {

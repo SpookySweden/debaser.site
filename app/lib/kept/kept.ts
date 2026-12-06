@@ -2,7 +2,8 @@
  * KEPT: what this browser keeps of a screen so it can open at once next time (R1130-65; SPEC-up-next.md for R1130-64).
  *
  * One small store for the whole site, per account: FORUM keeps the board it last read here, and MEDIA's history and
- * first screen (R1130-64) go under the same module, so they all follow the same three rules:
+ * first screen (R1130-64; `media.first`, its pictures' addresses, app/lib/web/first-pictures.ts) go under the same
+ * module, so they all follow the same three rules:
  *   - per account: a value is kept under `<account>:<name>`, where the account is the user id or `guest`; another
  *     account's copy, or a copy of another version, reads as nothing;
  *   - only the account signed in at that moment may write: `writeKept` asks the session itself (not a tab's idea of

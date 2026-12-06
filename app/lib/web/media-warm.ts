@@ -2,6 +2,7 @@
 
 import { keptSessionAccount, readKept } from '../kept/kept';
 import { readHistoryKnown } from '../recommender/history';
+import { fetchPictures, keptFirstPictures } from './first-pictures';
 import { KEPT_FRESH_MS, SIGNALS_KEPT, keptPool, poolWantsRead, readAndKeepPoolBehind, readAndKeepSignals } from './use-feed-signals';
 
 /**
@@ -9,7 +10,7 @@ import { KEPT_FRESH_MS, SIGNALS_KEPT, keptPool, poolWantsRead, readAndKeepPoolBe
  * quick results before someone clicks media"). Once a page load, after FORUM's own read has landed and the browser is idle
  * (app/components/MediaWarm.tsx), MEDIA's first-screen reads are made and kept in this browser (app/lib/kept/kept.ts): the
  * whole saved stream, the member's history and their shared signals. MEDIA then opens from them (use-feed-signals.ts,
- * use-history.ts). A copy kept within the last minutes is not read again. The lives are not read here: they need the taste
+ * use-history.ts). The pictures of the first screen MEDIA last drew are fetched too (R1130-64 C, first-pictures.ts). A copy kept within the last minutes is not read again. The lives are not read here: they need the taste
  * MEDIA builds, and are kept two minutes by MEDIA itself (use-live-lane.ts).
  */
 
@@ -44,7 +45,11 @@ export async function warmMedia(): Promise<void> {
       if (history === null || keptSessionAccount() !== account) return;
       await readAndKeepSignals(member, [...new Set(history.filter((row) => row.kind === 'room').map((row) => row.ref))]);
     };
-    await Promise.all([pool(), signals()]);
+    // The first screen's pictures as MEDIA last drew them (R1130-64 C, first-pictures.ts): a small read, then the browser's own fetches.
+    const pictures = async () => {
+      fetchPictures(await keptFirstPictures(account));
+    };
+    await Promise.all([pool(), signals(), pictures()]);
   } catch {
     // A warm-up that fails changes nothing: MEDIA reads as it always did.
   }
