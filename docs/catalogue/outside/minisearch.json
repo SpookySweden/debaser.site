@@ -9,7 +9,7 @@
   "areas": [
     "leaguebot"
   ],
-  "notes": "R1205-08 scout: the local matcher for plain-word build questions (7.2.0, 6.3M a week, last publish 2025-09-16).",
-  "checked": "2026-12-05",
+  "notes": "R1205-08 scout: the local matcher for plain-word build questions (7.2.0, 6.9M a week, last publish 2025-09-16). Push 4 card (docs/catalogue/cards/R1205-08-ask.md, 2026-12-06): second choice; a plain phrase matcher over tag-station's editDistance/wordKey goes first (several tags per question, unplaced words, no dependency); minisearch slots in behind matchQuestion only if the test questions show the plain one placing under 80%.",
+  "checked": "2026-12-06",
   "licenceClass": "permissive"
 }
