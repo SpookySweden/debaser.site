@@ -35,6 +35,9 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3362').replace(/\/$/, '');
 const OUT = opt('--out', join('Temp', 'browse', 'character-portrait'));
+// `--only j` (letters of the parts to run, a for a+b+f+g, c for c+d): re-run only what failed.
+const ONLY = opt('--only', null);
+const part = (letter) => ONLY === null || ONLY.includes(letter);
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -154,7 +157,7 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
   const browser = await chromium.launch({ executablePath: findChrome(), headless: !args.includes('--headed') });
   try {
     // ---- a, b: B signed in. ---------------------------------------------------------------------------------------------
-    {
+    if (part('a')) {
       const { context, page } = await open(browser, B);
       await boardReady(page);
       const all = await portraits(page);
@@ -220,7 +223,7 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
     }
 
     // ---- c, d: A signed in. ---------------------------------------------------------------------------------------------
-    {
+    if (part('c')) {
       const { context, page } = await open(browser, A);
       await boardReady(page);
       const all = await portraits(page);
@@ -250,7 +253,7 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
     }
 
     // ---- e: reduced motion. ---------------------------------------------------------------------------------------------
-    {
+    if (part('e')) {
       const { context, page } = await open(browser, A, { reduced: true });
       await boardReady(page);
       await page.locator(`article[id$="cp-post-a"] [data-portrait-of="${A.id}"] > span`).first().hover();
@@ -260,7 +263,7 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
     }
 
     // ---- h: USERS. ------------------------------------------------------------------------------------------------------
-    {
+    if (part('h')) {
       const { context, page } = await open(browser, B, { path: '/users' });
       await page.getByText('TEST ACCOUNT A').first().waitFor({ timeout: 180000 });
       await sleep(2000);
@@ -274,7 +277,7 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
     }
 
     // ---- i: phone width. ------------------------------------------------------------------------------------------------
-    {
+    if (part('i')) {
       const { context, page } = await open(browser, B, { width: 390, height: 844 });
       await page.waitForLoadState('load');
       await sleep(4000);
@@ -284,7 +287,7 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
     }
 
     // ---- j: push 3, the day's greeting beyond the portrait (the page's clock fixed). ----------------------------------
-    {
+    if (part('j')) {
       const DAY1 = new Date(Date.UTC(2026, 11, 10, 11));
       const DAY2 = new Date(Date.UTC(2026, 11, 11, 11));
       const { context, page } = await open(browser, A, { clock: DAY1 });
@@ -305,26 +308,33 @@ const postLine = (list, postId) => list.filter((p) => p.row.endsWith(postId) && 
       const next = await greetingAt();
       check(GREETS.includes(next), 'j. the next Stockholm day: it greets again', String(next));
 
-      // A's profile: the room's owner opens with the day's greeting; the NAME CARD reads TODAY: <mood>.
-      await page.goto(`${BASE}/profile/${A.id}`, { waitUntil: 'domcontentloaded' });
-      const owner = page.locator('[data-profile-character="owner"]').first();
+      await context.close();
+
+      // A's profile, seen by B (on your own profile with your companion out, the companion is the one in the room, so
+      // the owner's figure is a visitor's sight): the owner opens with the day's greeting; the NAME CARD reads TODAY.
+      const seen = await open(browser, B, { path: `/profile/${A.id}`, clock: DAY2 });
+      const owner = seen.page.locator('[data-profile-character="owner"]').first();
       await owner.waitFor({ timeout: 120000 }).catch(() => {});
       let opened = null;
       for (let i = 0; i < 60 && opened === null; i += 1) {
-        const motion = await owner.getAttribute('data-motion').catch(() => null);
+        const motion = await owner.getAttribute('data-motion', { timeout: 1000 }).catch(() => null);
         if (GREETS.includes(motion)) opened = motion;
         else await sleep(100);
       }
-      check(opened === next, 'j. A\'s room: the owner opens with the day\'s greeting', JSON.stringify({ opened, today: next }));
-      const mood = await page.locator('[data-today-mood]').first().getAttribute('data-today-mood', { timeout: 30000 }).catch(() => null);
+      check(GREETS.includes(opened) && opened === next, 'j. A\'s room: the owner opens with the day\'s greeting', JSON.stringify({ opened, today: next }));
+      const mood = await seen.page.locator('[data-today-mood]').first().getAttribute('data-today-mood', { timeout: 30000 }).catch(() => null);
       const KIND = ['CHEERFUL', 'FRIENDLY', 'BOUNCY', 'RESTLESS', 'CURIOUS', 'DREAMY', 'PLAYFUL', 'BREEZY', 'THOUGHTFUL', 'COSY', 'SLEEPY'];
       check(KIND.includes(mood), 'j. A\'s NAME CARD reads TODAY: <a kind mood word>', String(mood));
-      await page.screenshot({ path: join(OUT, 'j-profile-today-1366.png') });
-      await page.goto(`${BASE}/profile/${B.id}`, { waitUntil: 'domcontentloaded' });
-      await page.getByText('TEST ACCOUNT B').first().waitFor({ timeout: 120000 }).catch(() => {});
+      await seen.page.screenshot({ path: join(OUT, 'j-profile-today-1366.png') });
+      // The room sits under the NAME CARD: its own picture, the owner's figure scrolled into view.
+      await owner.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+      console.log(`  (the owner's figure stands at ${JSON.stringify(await owner.boundingBox({ timeout: 2000 }).catch(() => null))})`);
+      await seen.page.screenshot({ path: join(OUT, 'j-profile-room-1366.png') });
+      await seen.page.goto(`${BASE}/profile/${B.id}`, { waitUntil: 'domcontentloaded' });
+      await seen.page.getByText('TEST ACCOUNT B').first().waitFor({ timeout: 120000 }).catch(() => {});
       await sleep(3000);
-      check((await page.locator('[data-today-mood]').count()) === 0, 'j. B shows no character: no TODAY line');
-      await context.close();
+      check((await seen.page.locator('[data-today-mood]').count()) === 0, 'j. B shows no character: no TODAY line');
+      await seen.context.close();
     }
 
     check(liveHits === 0, 'no live host was asked for anything', `hits=${liveHits}`);
