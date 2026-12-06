@@ -57,6 +57,12 @@
  *      draws a card per pick. A moderator then hides the post (the mock moderation store): the owner sees its slot GONE,
  *      a visitor sees the others close up with no GONE and no trace of it. Pictures: showcase-*.png. Run alone with
  *      `--only showcase`.
+ *   l. R1206-19, at 1366: leaving the layout editor by an in-site link with an unsaved move asks first (UNSAVED CHANGES,
+ *      LEAVING LOSES THEM) and the page stays; KEEP EDITING keeps the move; DISCARD follows the link, nothing stored; SAVE
+ *      stores it, then follows; with nothing moved a link just goes. Run alone with `--only leave`.
+ *   m. R1206-21, at 1366: a reader who blocked the owner, on a fresh load of the owner's profile with a look, never has the
+ *      owner's theme, background, first-paint mark or cross-fade, and the owner's simulation never starts; UNBLOCK brings the
+ *      look in. Run alone with `--only blockedlook`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
@@ -411,6 +417,155 @@ async function editorDrive(browser) {
   await step('f: START AGAIN then SAVE LAYOUT puts the default back, stored as nothing', () => {
     assert.deepEqual(back, before);
     assert.equal(stored, null);
+  });
+  await context.close();
+}
+
+/**
+ * l. R1206-19, at 1366: leaving the layout editor by a link inside the site with unsaved moves asks first, in the site's own
+ * UNSAVED CHANGES window saying LEAVING, and the page does not move; KEEP EDITING keeps the editor and the move; DISCARD
+ * follows the link and nothing is stored; SAVE stores the move and then follows the link. With nothing moved, a link just
+ * goes. Run alone with `--only leave`.
+ */
+async function leaveDrive(browser) {
+  const { context, page } = await open(browser, { width: 1366, height: 768 });
+  const key = (words) => page.getByRole('button', { name: words, exact: true });
+  const ownPath = `/profile/${OWNER.id}`;
+  const link = () => page.locator('a[href="/forum"]').first();
+  const stored = () => page.evaluate((ownerId) => JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].layout ?? null, OWNER.id);
+  const editMove = async () => {
+    await key('[ EDIT LAYOUT ]').click();
+    await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 180000 });
+    await page.getByRole('button', { name: '⠿ BIO' }).click();
+    await key('[ ▾ ]').click();
+    await sleep(300);
+  };
+  const bioY = () => readCells(page, '[data-profile-editor] .react-grid-layout').then((cells) => cells.bio.y);
+
+  await profile(page, OWNER);
+  const savedBefore = await stored();
+  await editMove();
+  const movedY = await bioY();
+  await link().click();
+  const asked = await page.getByText('UNSAVED CHANGES', { exact: false }).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  const words = await page.locator('p.font-bold', { hasText: 'LOSES THEM' }).first().innerText().catch(() => '');
+  await sleep(800);
+  await page.screenshot({ path: join(SHOTS, 'leave-asks-1366.png') });
+  await step('l: an in-site link with an unsaved move asks first, in the site\'s own window, saying LEAVING', () => {
+    assert.equal(asked, true);
+    assert.match(words, /LEAVING LOSES THEM/);
+  });
+  await step('l: and the page has not moved: still the profile, the editor still open', async () => {
+    assert.equal(new URL(page.url()).pathname, ownPath);
+    assert.equal(await page.locator('[data-profile-editor]').count(), 1);
+  });
+  await key('[ KEEP EDITING ]').click();
+  await sleep(500);
+  await step('l: KEEP EDITING goes back to the editor with the move still there', async () => {
+    assert.equal(new URL(page.url()).pathname, ownPath);
+    assert.equal(await bioY(), movedY);
+  });
+
+  await link().click();
+  await page.getByText('UNSAVED CHANGES', { exact: false }).first().waitFor({ timeout: 15000 });
+  await key('[ DISCARD ]').click();
+  await page.waitForURL('**/forum', { timeout: 60000 }).catch(() => undefined);
+  await step('l: DISCARD follows the link, and nothing was stored', async () => {
+    assert.equal(new URL(page.url()).pathname, '/forum');
+    assert.deepEqual(await stored(), savedBefore);
+  });
+
+  await profile(page, OWNER);
+  await editMove();
+  const savedY = await bioY();
+  await link().click();
+  await page.getByText('UNSAVED CHANGES', { exact: false }).first().waitFor({ timeout: 15000 });
+  await key('[ SAVE ]').click();
+  await page.waitForURL('**/forum', { timeout: 60000 }).catch(() => undefined);
+  await step('l: SAVE stores the move, then follows the link', async () => {
+    assert.equal(new URL(page.url()).pathname, '/forum');
+    const layout = await stored();
+    assert.notEqual(layout, null, 'nothing was stored');
+    assert.equal(layout.find((block) => block.kind === 'bio')?.y, savedY);
+  });
+
+  // Nothing moved: the link just goes. (And the saved layout is put back to the default for the drive's other parts.)
+  await profile(page, OWNER);
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 60000 });
+  await key('[ START AGAIN ]').click();
+  await key('[ SAVE LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 60000 });
+  await link().click();
+  await page.waitForURL('**/forum', { timeout: 60000 }).catch(() => undefined);
+  await step('l: with nothing moved, a link just goes, unasked', async () => {
+    assert.equal(new URL(page.url()).pathname, '/forum');
+    assert.equal(await page.getByText('UNSAVED CHANGES', { exact: false }).count(), 0);
+  });
+  await context.close();
+}
+
+/**
+ * m. R1206-21, at 1366: a reader who blocked the owner never sees the owner's look, not even for a frame. The reader (the
+ * drive's signed-in owner account) blocked SOMEONE ELSE in the mock moderation store and has been on the site in this
+ * browser before (the board), so the browser remembers the block. A fresh load of SOMEONE ELSE's profile, handed their look
+ * through the mock-only `?look=` seam: their theme and background never reach <html>, the first-paint mark never appears,
+ * no cross-fade runs, their background simulation never starts, and the page shows YOU BLOCKED THIS PERSON. Then UNBLOCK:
+ * the look comes in. Run alone with `--only blockedlook`.
+ */
+async function blockedLookDrive(browser) {
+  const own = { backdrop: 'sand' };
+  const { context, page } = await open(browser, { width: 1366, height: 768 }, own.backdrop);
+  await profile(page, OWNER);
+  Object.assign(own, await wearing(page));
+  const THEIRS = { v: 1, theme: themeIds().find((id) => id !== own.theme), constitution: own.material === 'riso' ? 'bevel' : 'riso', backdrop: 'fluid' };
+  await context.addInitScript(storeLook, { otherId: OTHER.id, look: THEIRS });
+  // The block, as the BLOCK key stores it in the mock store; then a visit to the board, as a reader who blocked somebody has made.
+  await context.addInitScript(({ me, them }) => {
+    const key = 'debaser.moderation.mock.v1';
+    const state = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+    state.blocks = { ...(state.blocks ?? {}), [me]: [them] };
+    window.localStorage.setItem(key, JSON.stringify(state));
+  }, { me: OWNER.id, them: OTHER.id });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector("[data-site-window='frame']", { timeout: 180000 });
+  await sleep(2500);
+  const memory = await page.evaluate(() => window.localStorage.getItem('debaser.moderation.blocked-memory.v1'));
+  console.log(`       own look: ${JSON.stringify(own)}; SOMEONE ELSE's: ${JSON.stringify(THEIRS)}; memory: ${memory}`);
+  await step('m: a visit to the site leaves this browser remembering whom its reader blocked', () =>
+    assert.deepEqual(JSON.parse(memory ?? 'null'), { me: OWNER.id, ids: [OTHER.id] }));
+
+  // The fresh load, watched from before the first paint.
+  const fresh = await context.newPage();
+  fresh.on('pageerror', (error) => pageErrors.push(error.message));
+  await fresh.addInitScript(watchFirstPaint);
+  await fresh.goto(`${BASE}/profile/${OTHER.id}?look=${encodeURIComponent(JSON.stringify(THEIRS))}`, { waitUntil: 'domcontentloaded' });
+  await fresh.waitForSelector('[data-blocked-card]', { timeout: 180000 }).catch(() => undefined);
+  await fresh.waitForSelector('[data-backdrop-scene]:not(.backdrop-stage)', { state: 'attached', timeout: 60000 }).catch(() => undefined);
+  await sleep(3000);
+  const seen = await fresh.evaluate(() => window.__firstPaint);
+  console.log(`       first paint at ${Math.round(seen.fcp ?? -1)} ms; themes ${JSON.stringify(seen.themes.map(([at, id]) => [Math.round(at), id]))}; backdrops ${JSON.stringify(seen.backdrops.map(([at, id]) => [Math.round(at), id]))}; marks ${JSON.stringify(seen.marks)}; scenes ${JSON.stringify(seen.scenes)}; fades ${seen.fades}; now ${JSON.stringify(await wearing(fresh))}`);
+  await fresh.screenshot({ path: join(SHOTS, 'blocked-look-1366.png') });
+  await step('m: the page shows YOU BLOCKED THIS PERSON', async () => assert.match(await fresh.locator('[data-blocked-card]').innerText(), /YOU BLOCKED THIS PERSON/));
+  await step('m: the owner\'s theme never reaches <html>, not even before the first paint', () =>
+    assert.deepEqual(seen.themes.filter(([, id]) => id === THEIRS.theme), []));
+  await step('m: nor their background, the first-paint mark, or a cross-fade', () => {
+    assert.deepEqual(seen.backdrops.filter(([, id]) => id === THEIRS.backdrop), []);
+    assert.deepEqual(seen.marks, []);
+    assert.equal(seen.fades, 0);
+  });
+  await step('m: their background simulation never starts; the reader\'s own look is on screen', async () => {
+    assert.ok(!seen.scenes.includes(THEIRS.backdrop), `scenes: ${JSON.stringify(seen.scenes)}`);
+    assert.deepEqual(await wearing(fresh), { theme: own.theme, material: own.material, backdrop: own.backdrop });
+  });
+
+  await fresh.getByRole('button', { name: '[ UNBLOCK ]', exact: true }).click();
+  await fresh.waitForFunction((theme) => document.documentElement.dataset.theme === theme, THEIRS.theme, { timeout: 30000 }).catch(() => undefined);
+  await step('m: UNBLOCK brings the profile back in its owner\'s look, and the memory forgets the block', async () => {
+    assert.equal((await wearing(fresh)).theme, THEIRS.theme);
+    assert.deepEqual(JSON.parse(await fresh.evaluate(() => window.localStorage.getItem('debaser.moderation.blocked-memory.v1'))), { me: OWNER.id, ids: [] });
   });
   await context.close();
 }
@@ -1703,6 +1858,8 @@ function waitForServer() {
     if (ONLY === null || ONLY === 'showcase') await showcaseDrive(browser);
     if (ONLY === null || ONLY === 'look') await lookDrive(browser);
     if (ONLY === null || ONLY === 'boot') await bootDrive(browser);
+    if (ONLY === null || ONLY === 'leave') await leaveDrive(browser);
+    if (ONLY === null || ONLY === 'blockedlook') await blockedLookDrive(browser);
     if (ONLY === null || ONLY === 'autoplay' || ONLY === 'phone') await autoplayDrive();
     if (ONLY === null) {
     for (const viewport of [

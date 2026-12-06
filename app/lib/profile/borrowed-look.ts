@@ -98,13 +98,20 @@ let pendingOff: ReturnType<typeof setTimeout> | null = null;
  * A look the page's first-paint script already put on `<html>` (3b, `./look-boot.ts`, marked `LOOK_BOOT_MARK`) goes into
  * the slots without a cross-fade: it is already on screen. A layout effect, so that happens before the hosts' own effects
  * write `<html>` again (`ThemeHost`) and before the backgrounds start the viewer's own simulation.
+ *
+ * `waiting` (R1206-21): the page does not know yet whether the reader blocked the owner (their block list is still being
+ * read). A look not already on screen waits; one the first-paint script put on stays, since that script already asked
+ * this browser's memory of the reader's blocks.
  */
-export function useWearProfileLook(rawLook: unknown): ProfileLookParts | null {
+export function useWearProfileLook(rawLook: unknown, waiting = false): ProfileLookParts | null {
   const choice = useLookChoice();
   const key = JSON.stringify(parseLook(rawLook));
   useLayoutEffect(() => {
     const root = document.documentElement;
     const booted = root.hasAttribute(LOOK_BOOT_MARK);
+    // Waiting: a look not on screen yet stays off. One already worn (the first-paint one, taken in by a run before this:
+    // React's dev re-run, or the list still on its way) stays on; going on here keeps its take-off from firing.
+    if (waiting && !booted && wornKey !== key) return undefined;
     root.removeAttribute(LOOK_BOOT_MARK);
     // The choice as stored now: while the page hydrates, `choice` is still the server's default (it only re-runs this).
     const parts = choice === 'theirs' && lookChoiceFrom(storedChoice()) === 'theirs' ? (JSON.parse(key) as ProfileLookParts | null) : null;
@@ -125,6 +132,6 @@ export function useWearProfileLook(rawLook: unknown): ProfileLookParts | null {
         wearLook(null);
       }, 0);
     };
-  }, [choice, key]);
+  }, [choice, key, waiting]);
   return parseLook(rawLook);
 }

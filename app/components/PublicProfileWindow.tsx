@@ -177,13 +177,16 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
   // Whose look (SPEC-profile-pages.md, part 2): with THEIR LOOK the whole screen wears the owner's look while this page is
   // open, worn and never saved (../lib/profile/borrowed-look.ts). Somebody the reader blocked lends no look.
   const blockedHere = !owner && moderation.isBlocked(userId);
+  // Until the reader's block list is known, no look goes on that isn't on already (R1206-21): a blocked profile lends
+  // none, not even for a frame. The first-paint script already asked this browser's memory of the reader's blocks.
+  const blocksPending = !owner && !moderation.blocksKnown;
   // Until the profile is read, the look the page's server read (push 3b), which its first-paint script already put on.
-  const look = useWearProfileLook(blockedHere ? null : read ? (profile.look ?? null) : firstLook);
+  const look = useWearProfileLook(blockedHere ? null : read ? (profile.look ?? null) : firstLook, blocksPending);
   const lookChoice = useLookChoice();
 
   // The profile's own song plays by itself when its owner and the viewer both allow it (SPEC-profile-pages.md part 3): its
-  // current song, once the profile has really been read, never on a blocked one.
-  const autoplay = useProfileAutoplay(read && !blockedHere ? profile : null, currentProfileElement(profile, 'track'), owner);
+  // current song, once the profile has really been read, never on a blocked one (nor before the block list is known).
+  const autoplay = useProfileAutoplay(read && !blockedHere && !blocksPending ? profile : null, currentProfileElement(profile, 'track'), owner);
 
   // Somebody the reader blocked (SPEC-moderation.md, 4B): a plain card in place of the profile, with the way back.
   if (blockedHere) return <BlockedProfileCard userId={userId} />;

@@ -35,6 +35,7 @@ const { LOOK_BOOT_MARK, LOOK_CHOICE_KEY } = require(path.join(OUT, 'profile', 'l
 const { THEMES, THEME_TOKEN_NAMES } = require(path.join(OUT, 'ui', 'themes.js'));
 const { CONTRAST_QUERY, PLAIN_CONSTITUTION } = require(path.join(OUT, 'ui', 'constitution-slot.js'));
 const { applyTheme } = require(path.join(OUT, 'ui', 'theme-slot.js'));
+const { BLOCKED_MEMORY_KEY } = require(path.join(OUT, 'moderation', 'blocked-memory.js'));
 
 /** A stand-in `<html>`: attributes, inline style properties, `colorScheme`, and `dataset` the way `applyTheme` uses it. */
 function standInRoot(start = {}) {
@@ -58,12 +59,13 @@ function standInRoot(start = {}) {
 }
 
 /** Runs a first-paint script in a stand-in page; returns what it did to `<html>` and to storage. */
-function runBoot(script, { stored = null, storageThrows = false, forced = false, mix = true, mediaThrows = false, start = { 'data-theme': 'viewers', 'data-tile': 'crackle' } } = {}) {
+function runBoot(script, { stored = null, blockedMemory = null, storageThrows = false, forced = false, mix = true, mediaThrows = false, start = { 'data-theme': 'viewers', 'data-tile': 'crackle' } } = {}) {
   const root = standInRoot(start);
   const writes = [];
   const localStorage = {
     getItem: (key) => {
       if (storageThrows) throw new Error('storage blocked');
+      if (key === BLOCKED_MEMORY_KEY) return blockedMemory;
       return key === LOOK_CHOICE_KEY ? stored : null;
     },
     setItem: (key, value) => writes.push([key, value]),
@@ -141,6 +143,25 @@ step('a look with only some parts known writes only those', () => {
   assert.equal(root.attrs.get('data-backdrop'), 'sand');
 });
 
+step('R1206-21: a reader this browser remembers blocking the owner gets nothing put on, not even for a frame', () => {
+  const memory = (ids) => JSON.stringify({ me: 'reader', ids });
+  const blocked = runBoot(profileLookBootScript(look(withTile.id, 'riso', 'fluid'), 'blocks-other'), { blockedMemory: memory(['someone', 'blocks-other']) });
+  assert.equal(blocked.root.attrs.get('data-theme'), 'viewers', 'the viewer\'s own theme stays');
+  assert.equal(blocked.root.attrs.has('data-backdrop'), false);
+  assert.equal(blocked.root.attrs.has(LOOK_BOOT_MARK), false);
+  assert.equal(blocked.root.props.size, 0);
+  assert.deepEqual(blocked.writes, []);
+  // Somebody else blocked, no memory, a broken memory, storage blocked: the owner's look goes on as before.
+  for (const options of [{ blockedMemory: memory(['someone']) }, {}, { blockedMemory: '{not json' }, { blockedMemory: '{"ids":"blocks-other"}' }, { storageThrows: true }]) {
+    const { root } = runBoot(profileLookBootScript(look(withTile.id, 'riso', 'fluid'), 'blocks-other'), options);
+    assert.equal(root.attrs.get('data-theme'), withTile.id, JSON.stringify(options));
+    assert.equal(root.attrs.get(LOOK_BOOT_MARK), '1', JSON.stringify(options));
+  }
+  // An id that is not plainly an id never reaches the script: no first paint at all.
+  for (const id of ['</script><script>alert(1)</script>', '', 'a"b', 'x'.repeat(65)]) assert.equal(profileLookBootScript(look(withTile.id), id), null, id);
+  assert.match(code('app/profile/[userId]/page.tsx'), /profileLookBootScript\(look, id\)/, 'the page hands the script the owner\'s id');
+});
+
 step('nothing to put on: no script at all', () => {
   for (const raw of [null, undefined, 'look', 3, [], {}, { v: 2, theme: withTile.id }, { v: 1 }, { v: 1, theme: 'nope', constitution: 'nope', backdrop: 'nope' }, { v: 1, theme: '</script><script>alert(1)</script>' }]) {
     assert.equal(profileLookBootScript(raw), null, JSON.stringify(raw));
@@ -180,7 +201,7 @@ step('the page puts the script first, before the window, and hands the window th
 });
 
 step('the window wears the server\'s look until it has read the profile itself; the hook takes a first-paint look in quietly', () => {
-  assert.match(code('app/components/PublicProfileWindow.tsx'), /useWearProfileLook\(blockedHere \? null : read \? \(profile\.look \?\? null\) : firstLook\)/);
+  assert.match(code('app/components/PublicProfileWindow.tsx'), /useWearProfileLook\(blockedHere \? null : read \? \(profile\.look \?\? null\) : firstLook, blocksPending\)/);
   const hook = code('app/lib/profile/borrowed-look.ts');
   assert.match(hook, /useLayoutEffect\(\(\) => \{/, 'a layout effect: before ThemeHost and the backgrounds read the slots');
   assert.match(hook, /if \(booted\) put\(parts\);\s*else wearLook\(parts\);/, 'a look already on screen goes in without a cross-fade');

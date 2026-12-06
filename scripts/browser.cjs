@@ -47,6 +47,8 @@ const CHROME_CANDIDATES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  // The cloud sessions' Linux machines (the cloud lane, 2026-12-06): the Chromium their image comes with.
+  '/opt/pw-browsers/chromium',
 ];
 
 /**

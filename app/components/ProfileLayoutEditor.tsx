@@ -109,6 +109,10 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
     return () => window.cancelAnimationFrame(frame);
   }, [added]);
   const [asking, setAsking] = useState(false);
+  // The in-site link the reader pressed with unsaved moves (R1206-19): the prompt says LEAVING and follows it once answered.
+  const [leavingBy, setLeavingBy] = useState<HTMLAnchorElement | null>(null);
+  // Set once the reader chose to leave (DISCARD or SAVE from the prompt): neither guard asks again on the way out.
+  const gone = useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
@@ -129,10 +133,45 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
   // Leaving the site, reloading or closing the tab with unsaved moves: the browser asks (the customiser's rule).
   useEffect(() => {
     if (!dirty) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    const ask = (event: BeforeUnloadEvent) => {
+      if (!gone.current) event.preventDefault();
+    };
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
   }, [dirty]);
+
+  // Leaving by a link inside the site with unsaved moves (R1206-19): the site's own UNSAVED CHANGES window asks first, as
+  // CANCEL does, saying LEAVING. The click is held in the capture phase, before the link's own handler moves the page (the
+  // phone's leave guard does the same, ../lib/phone/leave-guard.ts). Links that open elsewhere (a new tab, a download, a
+  // key held), links to other sites (the browser's own question above covers those) and links to this same page are left alone.
+  useEffect(() => {
+    if (!dirty) return;
+    const hold = (event: MouseEvent) => {
+      if (gone.current || event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement)) return;
+      if ((link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeavingBy(link);
+      setAsking(true);
+    };
+    document.addEventListener('click', hold, true);
+    return () => document.removeEventListener('click', hold, true);
+  }, [dirty]);
+
+  // DISCARD or a finished SAVE from the LEAVING prompt: the editor closes and the held link does what it always does.
+  const leaveBy = (link: HTMLAnchorElement) => {
+    gone.current = true;
+    setAsking(false);
+    setLeavingBy(null);
+    onClose();
+    link.click();
+  };
 
   const change = useCallback((next: ProfileLayout | null, refused: string) => {
     if (next === null) {
@@ -143,13 +182,15 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
     setDraft(next);
   }, []);
 
-  const save = async () => {
+  /** Saves the draft and closes the editor; false when it was refused (the words are in the bar). */
+  const save = async (): Promise<boolean> => {
     const checked = checkLayout(draft);
     if (!checked.ok) {
       // Asked from the unsaved prompt too: it closes, so the words in the bar are seen.
       setAsking(false);
+      setLeavingBy(null);
       setProblem(`THAT LAYOUT CANNOT BE SAVED: ${checked.problems[0].toUpperCase()}.`);
-      return;
+      return false;
     }
     setBusy(true);
     setProblem(null);
@@ -157,9 +198,12 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
       // The default arrangement is stored as nothing, so a page put back with START AGAIN follows the default.
       await onSave(sameLayout(checked.layout, DEFAULT_PROFILE_LAYOUT) ? null : checked.layout);
       onClose();
+      return true;
     } catch (failure) {
       setAsking(false);
+      setLeavingBy(null);
       setProblem(failure instanceof Error ? failure.message : 'THE LAYOUT WAS NOT SAVED.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -460,13 +504,23 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
       {asking ? (
         <UnsavedPrompt
           changes={unsaved}
-          intent="close"
-          onStay={() => setAsking(false)}
+          intent={leavingBy === null ? 'close' : 'leave'}
+          onStay={() => {
+            setAsking(false);
+            setLeavingBy(null);
+          }}
           onDiscard={() => {
+            if (leavingBy !== null) {
+              leaveBy(leavingBy);
+              return;
+            }
             setAsking(false);
             onClose();
           }}
-          onSave={save}
+          onSave={async () => {
+            const link = leavingBy;
+            if ((await save()) && link !== null) leaveBy(link);
+          }}
         />
       ) : null}
     </div>

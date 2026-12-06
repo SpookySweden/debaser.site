@@ -34,7 +34,8 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
   // The owner's look, read here so the page opens in it (SPEC-profile-pages.md, push 3b). `?look=` is a test seam for the
   // mock data source only, IGNORED on supabase (the live site): see ../../lib/profile/look-server.ts.
   const look = await serverProfileLook(id, (await searchParams).look);
-  const boot = profileLookBootScript(look);
+  // With the owner's id: a reader this browser remembers blocking them gets nothing put on (R1206-21).
+  const boot = profileLookBootScript(look, id);
 
   return (
     <>

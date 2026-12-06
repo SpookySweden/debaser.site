@@ -13,6 +13,7 @@ import {
 } from '../lib/moderation/types';
 import { useAuth } from './AuthProvider';
 import { roleKnown } from '../lib/moderation/role-known';
+import { rememberBlocks } from '../lib/moderation/blocked-memory';
 
 /**
  * Who the reader is to moderation (SPEC-moderation.md): a moderator or not, banned or not, and whom they have blocked.
@@ -29,6 +30,11 @@ type ModerationContextValue = {
   roleKnown: boolean;
   standing: Standing;
   blocked: ReadonlySet<string>;
+  /**
+   * Whether `blocked` is this reader's own list yet: false while the sign-in is still being read and while a signed-in
+   * reader's list is on its way (R1206-21: a profile waits for it before lending its look). Always true for nobody signed in.
+   */
+  blocksKnown: boolean;
   version: number;
   /**
    * The moderator tools on the page (the ADMIN and MOD rows, HIDE, the pin panel) are drawn only while this is on (Luke, 2026-11-20:
@@ -53,6 +59,7 @@ const NOBODY: ModerationContextValue = {
   roleKnown: true,
   standing: GOOD_STANDING,
   blocked: new Set(),
+  blocksKnown: true,
   version: 0,
   toolsOn: false,
   setToolsShown: () => undefined,
@@ -90,7 +97,7 @@ function writeToolsShown(person: string, shown: boolean): void {
 const ModerationContext = createContext<ModerationContextValue>(NOBODY);
 
 export function ModerationProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const me = user?.id ?? null;
   // What was read, and for whom: a different reader (or nobody) reads as no role, good standing, nobody blocked, until their own
   // answer lands.
@@ -104,6 +111,18 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
       setRead((was) => (was === null || was.me !== me ? was : { ...was, blocked: change(was.blocked) })),
     [me],
   );
+  const blocksKnown = me === null ? status !== 'loading' : current !== null;
+
+  // This browser's memory of the reader's blocks, for the profile page's first paint (../lib/moderation/blocked-memory.ts):
+  // kept each time the list is read or changes, forgotten once the sign-in has been read and nobody is signed in.
+  useEffect(() => {
+    if (me === null) {
+      if (status !== 'loading') rememberBlocks(null, []);
+      return;
+    }
+    if (current !== null) rememberBlocks(me, current.blocked);
+  }, [me, status, current]);
+
   const [marks, setMarks] = useState<Record<string, HiddenMark>>({});
   const [version, setVersion] = useState(0);
   const [asked, setAsked] = useState(0);
@@ -187,6 +206,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
       setToolsShown,
       standing,
       blocked,
+      blocksKnown,
       version,
       isBlocked,
       block,
@@ -200,7 +220,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
         return role.moderator || (me !== null && authorId === me);
       },
     };
-  }, [role, read, standing, blocked, version, block, unblock, refresh, marks, me, toolsOn, setToolsShown]);
+  }, [role, read, standing, blocked, blocksKnown, version, block, unblock, refresh, marks, me, toolsOn, setToolsShown]);
 
   return <ModerationContext.Provider value={value}>{children}</ModerationContext.Provider>;
 }
