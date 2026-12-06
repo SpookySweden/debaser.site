@@ -139,7 +139,7 @@ function TagList({ state, data, place, onOpen, onClose }: { state: Tagged; data:
 
 type Asked =
   | { kind: 'idle' }
-  | { kind: 'reading'; question: string }
+  | { kind: 'reading'; question: string; keep: AskAnswer | null }
   | { kind: 'failed'; why: string }
   | { kind: 'answer'; answer: AskAnswer; question: string };
 
@@ -163,6 +163,7 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
   const [asked, setAsked] = useState<Asked>({ kind: 'idle' });
   const ticket = useRef(0);
   const readAs = useRef<HTMLParagraphElement>(null);
+  const focusReadAs = useRef(false);
   const id = (part: string) => `lb-fb-${place}-${part}`;
 
   useEffect(() => {
@@ -176,14 +177,23 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
     }
   }, []);
 
-  const run = (asking: Promise<AskAnswer>, words: string, focusReadAs: boolean) => {
+  useEffect(() => {
+    // After a take-off, once the new answer is drawn, the keyboard goes back to READ AS (the key pressed is gone).
+    if (asked.kind === 'answer' && focusReadAs.current) {
+      focusReadAs.current = false;
+      readAs.current?.focus();
+    }
+  }, [asked]);
+
+  /** `keep`: the answer left on screen while a take-off is read, so nothing below jumps. */
+  const run = (asking: Promise<AskAnswer>, words: string, keep: AskAnswer | null) => {
     const mine = (ticket.current += 1);
-    setAsked({ kind: 'reading', question: words });
+    focusReadAs.current = keep !== null;
+    setAsked({ kind: 'reading', question: words, keep });
     asking.then(
       (answer) => {
         if (mine !== ticket.current) return;
         setAsked({ kind: 'answer', answer, question: words });
-        if (focusReadAs) window.setTimeout(() => readAs.current?.focus(), 0);
       },
       (error: unknown) => {
         if (mine === ticket.current) setAsked({ kind: 'failed', why: error instanceof Error ? error.message : "The question didn't go through." });
@@ -192,12 +202,12 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
   };
   const submit = () => {
     const words = question.trim();
-    if (words !== '') run(askForBuild(words), words, false);
+    if (words !== '') run(askForBuild(words), words, null);
   };
-  const answer = asked.kind === 'answer' ? asked.answer : null;
+  const answer = asked.kind === 'answer' ? asked.answer : asked.kind === 'reading' ? asked.keep : null;
   const got = answer?.kind === 'asked' ? answer : null;
   const takeOff = (what: { tag?: string; lane?: Lane; champion?: number }) => {
-    if (!got || asked.kind !== 'answer') return;
+    if (!got || asked.kind !== 'answer') return; // one take-off at a time
     const tags = got.read.tags.map((t) => t.id).filter((t) => t !== what.tag);
     const lanes = got.read.lanes.filter((l) => l !== what.lane);
     const champions = got.read.champions.filter((c) => c !== what.champion);
@@ -206,7 +216,7 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
       document.getElementById(id('question'))?.focus();
       return;
     }
-    run(askPicked({ tags, lanes, champions }), asked.question, true);
+    run(askPicked({ tags, lanes, champions }), asked.question, got);
   };
   const nothing = got !== null && got.read.tags.length + got.read.lanes.length + got.read.champions.length === 0;
 
@@ -240,7 +250,7 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
         </button>
       </form>
       <div role="status" data-fb-ask-status>
-        {asked.kind === 'reading' ? <p className="text-label text-ink">READING THE QUESTION...</p> : null}
+        {asked.kind === 'reading' && !asked.keep ? <p className="text-label text-ink">READING THE QUESTION...</p> : null}
         {answer?.kind === 'limit' ? (
           <p className="text-label text-ink" data-fb-ask-limit={answer.per}>
             {limitWords(answer, clock)}
@@ -249,7 +259,7 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
         {answer?.kind === 'not-read' ? <p className="text-label text-ink">NO BUILDS HAVE BEEN READ FOR THIS PATCH YET: SERVER READS THEM ONCE A PATCH. TRY AGAIN LATER.</p> : null}
         {nothing ? (
           <p className="text-label text-ink" data-fb-ask-nothing>
-            NOTHING IN &quot;{asked.kind === 'answer' ? asked.question.toUpperCase() : ''}&quot; MATCHED A TAG, A LANE OR A CHAMPION. TRY WORDS LIKE TANKY, POKE, EASY, JUNGLE, OR A CHAMPION&apos;S NAME.
+            NOTHING IN &quot;{asked.kind === 'idle' || asked.kind === 'failed' ? '' : asked.question.toUpperCase()}&quot; MATCHED A TAG, A LANE OR A CHAMPION. TRY WORDS LIKE TANKY, POKE, EASY, JUNGLE, OR A CHAMPION&apos;S NAME.
           </p>
         ) : null}
       </div>
@@ -259,7 +269,7 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
         </p>
       ) : null}
       {got && !nothing ? (
-        <section aria-labelledby={id('read-as')} className="space-y-1 border-l-thick border-line bg-paper px-2 py-2" data-fb-ask-answer={got.by}>
+        <section aria-labelledby={id('read-as')} className="space-y-1 border-l-thick border-line bg-paper px-2 py-2" aria-busy={asked.kind === 'reading'} data-fb-ask-answer={got.by}>
           <div className="flex flex-wrap items-center gap-1" data-fb-read-as>
             <p id={id('read-as')} ref={readAs} tabIndex={-1} className="text-label text-ink-quiet">
               READ AS

@@ -44,8 +44,12 @@ export const STOP_WORDS: ReadonlySet<string> = new Set([
   'nice', 'build', 'builds', 'champ', 'champs', 'champion', 'champions', 'pick', 'picks', 'play', 'plays', 'playing',
   'player', 'players', 'want', 'wanna', 'need', 'like', 'really', 'very', 'please', 'someone', 'something', 'lol',
   'league', 'get', 'just', 'more', 'most', 'there', 'ones', 'thats', 'well', 'also', 'lane', 'role',
-  'lots', 'lot', 'patch', 'damage', 'type', 'face',
+  'lots', 'lot', 'patch', 'damage', 'type', 'face', 'items', 'item', 'runes', 'rune', 'setup', 'guide', 'tips', 'way',
+  'combo', 'solo',
 ]);
+
+/** Words that only strengthen a following AGAINST word ("hard counter"): no difficulty of their own there. */
+const STRENGTHEN = new Set(['hard', 'soft', 'direct']);
 
 /** Words before a tag that turn it into its counter: "beats tanks", "good against burst", "vs poke". */
 const AGAINST = new Set(['vs', 'versus', 'against', 'beats', 'beat', 'counter', 'counters', 'punishes', 'into']);
@@ -130,6 +134,27 @@ export const HOUSE: Readonly<Record<string, string>> = {
   frustrating: 'frustrating-to-face',
   annoying: 'frustrating-to-face',
   vision: 'vision-control',
+  meta: 'n:popular',
+  'meta build': 'n:popular',
+  'low elo': 'n:strong-low-ranks',
+  'low rank': 'n:strong-low-ranks',
+  'low ranks': 'n:strong-low-ranks',
+  bronze: 'n:strong-low-ranks',
+  silver: 'n:strong-low-ranks',
+  iron: 'n:strong-low-ranks',
+  'high elo': 'n:high-rank-pick',
+  'lane pressure': 'lane-dominance',
+  pressure: 'lane-dominance',
+  'lane clear': 'wave-clear',
+  'jungle clear': 'camp-clear',
+  'skill cap': 'high-skill-ceiling',
+  'high skill cap': 'high-skill-ceiling',
+  hp: 'tanky',
+  'anti heal': 'heal-reduction',
+  antiheal: 'heal-reduction',
+  grievous: 'heal-reduction',
+  'grievous wounds': 'heal-reduction',
+  roam: 'roams',
 };
 
 /** Names players call a champion that Data Dragon's name doesn't spell (by champion number); left out when the number isn't there. */
@@ -145,6 +170,26 @@ export const CHAMPION_ALIASES: Readonly<Record<string, number>> = {
   morg: 25,
   cass: 69,
   kog: 96,
+  morde: 82,
+  kass: 38,
+  kat: 55,
+  yi: 11,
+  lee: 64,
+  asol: 136,
+  blitz: 53,
+  vlad: 8,
+  naut: 111,
+  cait: 51,
+  trist: 18,
+  noc: 56,
+  xin: 5,
+  ww: 19,
+  heca: 120,
+  fiddle: 9,
+  malph: 54,
+  liss: 127,
+  sej: 113,
+  tk: 223,
 };
 
 /** The lane words, before the tags in the lexicon so "jungler" is the lane, not a tag. */
@@ -248,7 +293,14 @@ export function matchQuestion(text: string, lexicon: Lexicon): Reading {
   const lanes: Lane[] = [];
   const champions: number[] = [];
   const clashed: string[] = [];
-  const stop = (i: number) => STOP_WORDS.has(keys[i]) || keys[i] === '';
+  // A stop word, an empty word, a year ("2024"), or "hard" in "hard counter".
+  const stop = (i: number) => STOP_WORDS.has(keys[i]) || keys[i] === '' || /^\d{4}$/.test(words[i]) || (STRENGTHEN.has(keys[i]) && i + 1 < keys.length && AGAINST.has(keys[i + 1]));
+  /** Whether the nearest word before `i` that isn't a stop word is an AGAINST word ("counter to akali"). */
+  const afterAgainst = (i: number) => {
+    let j = i - 1;
+    while (j >= 0 && stop(j)) j -= 1;
+    return j >= 0 && AGAINST.has(keys[j]);
+  };
 
   const take = (target: Target, from: number, to: number, counter: boolean) => {
     for (let k = from; k < to; k += 1) placed[k] = true;
@@ -275,7 +327,19 @@ export function matchQuestion(text: string, lexicon: Lexicon): Reading {
   for (const allowTypos of [false, true]) {
     let i = 0;
     while (i < words.length) {
-      if (placed[i] || stop(i)) {
+      if (placed[i]) {
+        i += 1;
+        continue;
+      }
+      if (stop(i)) {
+        // A phrase spelt exactly may start with one ("solo queue", "one shot", "lane clear"); nothing else does.
+        for (let n = Math.min(SPAN_MAX, words.length - i); n >= 2; n -= 1) {
+          const same = placed.slice(i, i + n).some(Boolean) ? undefined : lexicon.exact.get(keys.slice(i, i + n).join(''));
+          if (same) {
+            take(same, i, i + n, false);
+            break;
+          }
+        }
         i += 1;
         continue;
       }
@@ -304,7 +368,7 @@ export function matchQuestion(text: string, lexicon: Lexicon): Reading {
         }
         const found = best(lexicon, key, n === 1);
         // "vs zed" asks for a matchup, which ASK doesn't answer yet: the champion is left unplaced, never taken as wanted.
-        if (found && found.target.kind === 'champion' && i > 0 && AGAINST.has(keys[i - 1])) continue;
+        if (found && found.target.kind === 'champion' && afterAgainst(i)) continue;
         if (found && (found.score >= 2 || allowTypos)) {
           take(found.target, i, i + n, false);
           moved = true;

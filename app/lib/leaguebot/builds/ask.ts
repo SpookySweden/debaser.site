@@ -30,7 +30,10 @@ export type AskAnswer =
 
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 
-/** The builds that fit a reading: in the lanes and champions named (when any), carrying the most of its tags, then most played. */
+/**
+ * The builds that fit a reading: in the lanes and champions named (when any), carrying the most of its tags, then most
+ * played. With no champion named a build must carry at least one tag; with one named, all of theirs are listed.
+ */
 export function rankBuilds(index: TagIndex, read: Pick<Reading, 'tags' | 'lanes' | 'champions'>): { builds: AskBuild[]; total: number } {
   if (read.tags.length + read.lanes.length + read.champions.length === 0) return { builds: [], total: 0 };
   const scored: AskBuild[] = [];
@@ -38,7 +41,8 @@ export function rankBuilds(index: TagIndex, read: Pick<Reading, 'tags' | 'lanes'
     if (read.lanes.length > 0 && !read.lanes.includes(b.lane)) continue;
     if (read.champions.length > 0 && !read.champions.includes(b.championId)) continue;
     const fits = read.tags.filter((t) => b.tags.includes(t));
-    if (read.tags.length > 0 && fits.length === 0) continue;
+    // A champion named is asked for by name: their builds stay listed even without the tags ("sustain items for vayne").
+    if (read.tags.length > 0 && fits.length === 0 && read.champions.length === 0) continue;
     scored.push({ championId: b.championId, lane: b.lane, games: b.games, wins: b.wins, fits });
   }
   scored.sort((a, b) => b.fits.length - a.fits.length || b.games - a.games);

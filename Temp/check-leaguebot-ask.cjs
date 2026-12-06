@@ -61,10 +61,17 @@ const READINGS = [
   ["kai'sa adc", [], ['BOTTOM'], ["Kai'Sa"], [], [], true],
   ['best champ', [], [], [], [], [], false],
   ['the and of', [], [], [], [], [], false],
+  ['hard counter to akali mid lane', [], ['MID'], [], ['akali'], [], false],
+  ['can i solo gank with trundle', ['gank-ready'], [], ['Trundle'], [], [], true],
+  ['what runes for zed solo queue', ['solo-queue-friendly'], [], ['Zed'], [], [], true],
+  ['best yasuo build 2024', [], [], ['Yasuo'], [], [], true],
+  ['how to AP feed morde', ['magic-damage'], [], ['Mordekaiser'], ['feed'], [], false],
 ];
 
 /** The tuning set (B): read while the HOUSE words were chosen, 2026-12-06. */
 const TUNING = fs.readFileSync(path.join(__dirname, 'leaguebot-ask-questions.txt'), 'utf8').split(/\r?\n/).filter(Boolean);
+/** Another writer's (a free model's, read by the builder), SPEC proof 4: first read 18/60 sure, then tuned on (2026-12-06). */
+const OTHER = fs.readFileSync(path.join(__dirname, 'leaguebot-ask-questions-other.txt'), 'utf8').split(/\r?\n/).filter(Boolean);
 /** Written before they were first run and never tuned on (2026-12-06). */
 const HELD_OUT = [
   'squishy mage with lots of burst', 'easy tank for top', 'jungle champ that ganks a lot early', 'safe adc that scales',
@@ -105,6 +112,7 @@ function sectionB(L, print) {
   if (print) {
     const lex = lexiconOf(L.m);
     const held = HELD_OUT.map((q) => [q, L.m.matchQuestion(q, lex)]);
+    console.log(`  another writer: ${share(L, OTHER)}/${OTHER.length} sure (first read 18/60; the top-3 judgement is in the SPEC)`);
     console.log(`  held out: ${held.filter(([, r]) => r.sure).length}/${HELD_OUT.length} sure`);
     for (const [q, r] of held) if (!r.sure) console.log(`    not sure: "${q}" (${[...r.unplaced.map((w) => `NOT ${w}`), ...r.clashed.map((w) => `CLASH ${w}`)].join(', ') || 'nothing read'})`);
   }
@@ -137,6 +145,8 @@ function sectionC(L) {
   assert.equal(poke.builds[0].championId, 119, 'most played first');
   assert.deepEqual(L.a.rankBuilds(INDEX, { tags: [], lanes: [], champions: [] }), { builds: [], total: 0 });
   assert.deepEqual(L.a.rankBuilds(INDEX, { tags: [], lanes: [], champions: [3] }).builds.map((b) => b.championId), [3]);
+  // A champion named keeps their builds without the tags, after any that carry them.
+  assert.deepEqual(L.a.rankBuilds(INDEX, { tags: ['burst'], lanes: [], champions: [3, 4] }).builds.map((b) => b.championId), [4, 3]);
   // Nothing read is nothing found, and not sure.
   const lex = L.a.lexiconFor(INDEX, null, {});
   const none = L.a.answerQuestion('zzzz qqqq', INDEX, lex);
@@ -212,7 +222,7 @@ function main() {
     ['the stop-word list emptied', 'A', plantedMatch('exports.STOP_WORDS = new Set([', 'exports.STOP_WORDS = new Set([]); void new Set([')],
     ['contradicting tags both kept (TANKY and FRAGILE)', 'A', plantedMatch('if (group && tags.some((t) => group.includes(t))) {', 'if (false) {')],
     ['a typo beyond the edit limit placed anyway', 'A', plantedMatch('(0, words_1.editDistance)(key, e.key, limit) <= limit', '(0, words_1.editDistance)(key, e.key, limit + 2) <= limit + 2')],
-    ['a champion after "vs" taken as wanted', 'A', plantedMatch("if (found && found.target.kind === 'champion' && i > 0 && AGAINST.has(keys[i - 1]))", 'if (false)')],
+    ['a champion after "vs" taken as wanted', 'A', plantedMatch("if (found && found.target.kind === 'champion' && afterAgainst(i))", 'if (false)')],
     ['the per-visitor limit off', 'D', { m: real.m, a: planted('ask.js', 'if (hour.length >= exports.ASKS_PER_HOUR)', 'if (false)') }],
     ['a made-up tag searched after a take-off', 'C', { m: real.m, a: planted('ask.js', 'vocabulary_1.ANY_TAG_ID.test(t) && own(index.words, t)', 'vocabulary_1.ANY_TAG_ID.test(t)') }],
   ];

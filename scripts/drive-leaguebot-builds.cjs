@@ -19,6 +19,10 @@
  *      (each a key), items, runes, what no name matched and the files' changes; a champion's key opens its build with
  *      its own WHAT CHANGED, and the section's title comes back into view; at 390 wide nothing scrolls sideways;
  *   5. after a look-up FIND A BUILD heads BUILD; the champion and lane are remembered; USE IN THE PLANNER fills it;
+ *  1b. ASK FOR A BUILD (push 4, run after 5 on a fresh first screen): the box above the champion search with a grey
+ *      example; a plain question READ AS tags and a lane, the builds that carry most of them first; a tag taken off by
+ *      keyboard (never counted) and the list follows; at 390 wide nothing scrolls sideways; a row opens its build; a
+ *      question it can't read says so in words; the twenty-first question in an hour answers in words with when it lifts;
  *   6. no sideways scroll at 1366, and no errors in the console.
  *
  *   node scripts/drive-leaguebot-builds.cjs --serve [--port 3397] [--shots]   (starts and stops its own mock dev server)
@@ -315,6 +319,80 @@ async function drive() {
     await page.keyboard.press('Enter');
     const inBuild = await fbSaid();
     check(/^ANNIE'S JUNGLE BUILD FROM PATCH 26\.22 \(\d ITEMS?\) IS IN BUILD PLANNER BELOW\.$/.test(inBuild) && (await oneLine('[data-build-said]')) === inBuild, `Enter fills the planner below, and BUILD says the same: "${inBuild}"`);
+
+    console.log('1b. ASK FOR A BUILD (push 4), on the first screen, by keyboard');
+    await page.evaluate(() => localStorage.removeItem('debaser.leaguebot.v1'));
+    await page.goto(`${BASE}/leaguebot`, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-find-build="first"] [data-fb-ask-box]').waitFor({ timeout: 120000 });
+    const askAbove = await page.evaluate(() => {
+      const box = document.querySelector('[data-find-build="first"] [data-fb-ask-box]');
+      const find = document.querySelector('#lb-fb-first-find');
+      return Boolean(box && find && box.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    const askField = page.locator('#lb-fb-first-question');
+    const example = await askField.getAttribute('placeholder');
+    check(askAbove && /^(tanky ap top|adc that beats assassins|easy jungler for a new player|mid with lots of poke|support that peels|cosy farming top laner)$/.test(example ?? ''), `ASK FOR A BUILD stands above the champion search, its grey example "${example}"`);
+    if (SHOTS) {
+      await page.locator('[data-find-build="first"]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'ask-box-1366.png') });
+    }
+    const askNow = () => page.evaluate(() => Date.now());
+    const askWait = async () => {
+      await page.waitForTimeout(60);
+      await page.waitForFunction(() => !/READING THE QUESTION/.test(document.querySelector('[data-find-build="first"] [data-fb-ask-status]')?.textContent ?? '') && !document.querySelector('[data-find-build="first"] [data-fb-ask-answer][aria-busy="true"]'), null, { timeout: 30000 });
+    };
+    const ask = async (words) => {
+      await askField.fill(words);
+      await askField.focus();
+      await page.keyboard.press('Enter');
+      await askWait();
+    };
+    const firstAsk = await askNow();
+    await ask('assassin mid that roams');
+    const readAs = () => linesOf('[data-find-build="first"] [data-fb-read-as] button');
+    const askRows = () => page.locator('[data-find-build="first"] [data-fb-ask-row]').evaluateAll((all) => all.map((r) => r.getAttribute('data-fb-ask-row')));
+    check((await readAs()).join(' | ') === 'BURST × | ROAMS × | MID LANE ×' && (await page.locator('[data-find-build="first"] [data-fb-unplaced]').count()) === 0, `"assassin mid that roams" is READ AS ${(await readAs()).join(' | ')}, nothing left unplaced`);
+    check((await askRows()).join(' ') === '103:MID 84:MID 7:MID 134:MID 1:MID' && (await oneLine('[data-find-build="first"] [data-fb-ask-row]')).startsWith('AHRI · MID FITS BURST · ROAMS'), `the builds carrying both tags first, then most played: ${(await askRows()).join(' ')}`);
+    check((await oneLine('[data-find-build="first"] [data-fb-answered-by]')).startsWith('ANSWERED BY: THE QUICK MATCHER.'), 'it says who answered: THE QUICK MATCHER');
+    check((await tabTo('[data-fb-read-tag="roams"]', 6)) > 0, 'Tab reaches [ ROAMS × ]');
+    const listTop = await topOf('[data-find-build="first"] [data-fb-ask-list]');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(40);
+    check((await page.locator('[data-find-build="first"] [data-fb-ask-list]').count()) === 1 && (await topOf('[data-find-build="first"] [data-fb-ask-list]')) === listTop, 'while the take-off is read, the list stays where it is (nothing jumps)');
+    await askWait();
+    check((await readAs()).join(' | ') === 'BURST × | MID LANE ×' && (await focused('#lb-fb-first-read-as')) && (await oneLine('[data-find-build="first"] [data-fb-answered-by]')).startsWith('ANSWERED BY: YOUR PICKS.'), 'Enter takes ROAMS off: READ AS BURST | MID LANE, the keyboard back on READ AS, answered by YOUR PICKS');
+    check((await askRows()).join(' ') === '103:MID 84:MID 134:MID 7:MID 1:MID', `the list follows, most played first: ${(await askRows()).join(' ')}`);
+    if (SHOTS) {
+      await page.locator('[data-find-build="first"] [data-fb-ask-answer]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'ask-read-as-taken-off-1366.png') });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    check((await across()) <= 390, `at 390 wide, with an answer listed, nothing scrolls sideways (page ${await across()} wide)`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'ask-390.png'), fullPage: true });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.locator('[data-find-build="first"] [data-fb-ask-row="84:MID"]').click();
+    await page.locator('[data-find-build="first"] [data-fb-card="84"]').waitFor({ timeout: 30000 });
+    check(true, 'a row opens that build on the card below (AKALI)');
+    await ask('wobble florp');
+    const nothing = await oneLine('[data-find-build="first"] [data-fb-ask-nothing]').catch(() => '');
+    check(nothing.startsWith('NOTHING IN "WOBBLE FLORP" MATCHED A TAG, A LANE OR A CHAMPION.') && (await page.locator('[data-find-build="first"] [data-fb-ask-list]').count()) === 0, `a question it can't read says so in words: "${nothing}"`);
+    if (SHOTS) {
+      await page.locator('[data-find-build="first"] [data-fb-ask-box]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'ask-no-match-1366.png') });
+    }
+    // Two asked so far (taking ROAMS off is never counted): eighteen more reach twenty, the twenty-first meets the limit.
+    for (let n = 0; n < 18; n += 1) await ask('tanky top');
+    check((await page.locator('[data-find-build="first"] [data-fb-ask-limit]').count()) === 0 && (await askRows()).join(' ') === '86:TOP', 'twenty questions in the hour all answered');
+    await ask('tanky top');
+    const limitLine = await oneLine('[data-find-build="first"] [data-fb-ask-limit="hour"]').catch(() => '');
+    const lifts = await page.evaluate((at) => [0, 60_000].map((late) => new Date(at + 3_600_000 + late).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })), firstAsk);
+    check(lifts.some((time) => limitLine === `20 ASKS AN HOUR: AGAIN AT ${time}. PICKING A CHAMPION OR PRESSING A TAG STILL WORKS.`), `the twenty-first answers in words, with when it lifts on the visitor's clock: "${limitLine}"`);
+    if (SHOTS) {
+      await page.locator('[data-find-build="first"] [data-fb-ask-box]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'ask-limit-1366.png') });
+    }
+    check((await across()) <= 1366, 'no sideways scroll at 1366 with ASK open');
 
     console.log('6. width and console');
     check((await across()) <= 1366, 'no sideways scroll at 1366 on BUILD');
