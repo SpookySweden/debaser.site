@@ -19,6 +19,12 @@
  * It waits 10 minutes after it starts (Docker is still coming up after sign-in), 5 after each attempt (doubling to 30 minutes while attempts keep failing), and
  * every step goes to logs\keep-running.log as "docker ...". A file named docker.paused in G:\DEBASER-HOST stops the
  * watch (for when Docker is quit on purpose); delete it to resume.
+ *
+ * And it watches the site itself, which can hang while its program stays alive (port taken, nothing answering), where
+ * the restart above never fires. Once a minute it asks 127.0.0.1:<the site's port>/api/version; 3 misses in a row end
+ * the site's own process tree and the restart above starts it again. Misses don't count for 10 minutes after each start,
+ * while logs\site.switching (a planned switch) is there, or while a file named site.paused is in G:\DEBASER-HOST. After
+ * an attempt it waits 5 minutes, doubling to 30 while attempts keep failing. Its lines go to keep-running.log as "site ...".
  */
 const { spawn } = require('node:child_process');
 const { appendFileSync, existsSync, readFileSync, renameSync, rmSync, statSync } = require('node:fs');
@@ -44,12 +50,16 @@ function services() {
   return JSON.parse(readFileSync(LIST, 'utf8'));
 }
 
+// The program each service runs now and when it started (the site watch reads the site's).
+const RUNNING = {};
+
 function run(name, delay = 5000) {
   const svc = services().find((s) => s.name === name);
   if (!svc) return log('keep-running', `${stamp()} ${name}: no longer listed, not restarted\n`);
   const started = Date.now();
   log('keep-running', `${stamp()} starting ${name}\n`);
   const child = spawn(svc.command, svc.args || [], { cwd: svc.cwd || HOST, env: { ...process.env, ...(svc.env || {}) }, windowsHide: true });
+  RUNNING[name] = { child, started };
   child.stdout.on('data', (d) => log(name, d.toString()));
   child.stderr.on('data', (d) => log(name, d.toString()));
   child.on('error', (e) => log('keep-running', `${stamp()} ${name}: could not start: ${e.message}\n`));
@@ -192,15 +202,128 @@ function watchDocker() {
   setTimeout(tick, DOCKER.everyMs);
 }
 
-module.exports = { decideDocker, engineAnswers, DOCKER };
+// ---- Site watch -------------------------------------------------------------------------------------------------
+// The site's program can hang and stay alive (its port taken, nothing answering): the restart above only sees an exit.
+// Once a minute it asks the site itself, on 127.0.0.1 (never through the tunnel, so a Cloudflare outage is not the site
+// down), for /api/version. Three misses in a row end the site's own process tree, and the restart above starts it again.
+const SITE = {
+  name: 'site',
+  path: '/api/version',
+  everyMs: 60 * 1000,
+  timeoutMs: 10 * 1000,
+  // After each (re)start misses don't count for 10 min. 3 would be enough for `next start` ("Ready in" under 6 s), but
+  // on 2026-12-06 the 10:38:46Z switch refused connections to 10:40 and then took them without answering to 10:47:46
+  // (tunnel.log), and came good by itself; a shorter quiet would have ended it mid-recovery.
+  startupMs: 10 * 60 * 1000,
+  graceMs: 5 * 60 * 1000,
+  maxQuietMs: 30 * 60 * 1000,
+  missesBeforeActing: 3,
+  switching: join(LOGS, 'site.switching'), // self-update.cjs's planned-switch note
+  paused: join(HOST, 'site.paused'),
+};
+
+/**
+ * The site watch's whole decision, with no clock or network of its own so a check can drive it.
+ * state: { misses, attempts, quietUntil }; answered: did /api/version answer this minute; now: ms;
+ * startedAt: when the site's program last started; switching / paused: the planned-switch note, site.paused.
+ */
+function decideSite(state, answered, now, { startedAt = 0, switching = false, paused = false } = {}) {
+  if (switching || paused) return { state: { ...state, misses: 0 }, act: null };
+  if (answered) return { state: { misses: 0, attempts: 0, quietUntil: state.quietUntil }, act: null };
+  if (now < startedAt + SITE.startupMs) return { state, act: null };
+  if (now < state.quietUntil) return { state, act: null };
+  const misses = state.misses + 1;
+  if (misses < SITE.missesBeforeActing) return { state: { ...state, misses }, act: null };
+  const attempts = state.attempts + 1;
+  const quiet = Math.min(SITE.graceMs * 2 ** (attempts - 1), SITE.maxQuietMs);
+  return { state: { misses: 0, attempts, quietUntil: now + quiet }, act: 'restart' };
+}
+
+// Does the site on 127.0.0.1:<port> answer /api/version with its commit? A 502, a page without a commit, a refused
+// connection or no answer inside the timeout are all "no".
+async function siteAnswers(port, timeoutMs = SITE.timeoutMs) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}${SITE.path}`, { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' });
+    if (!r.ok) return false;
+    const body = await r.json();
+    return !!body && typeof body === 'object' && 'commit' in body;
+  } catch {
+    return false;
+  }
+}
+
+// The site's port, from its `-p N` in services.json (3000 when it can't be read).
+function sitePort() {
+  try {
+    const args = (services().find((s) => s.name === SITE.name) || {}).args || [];
+    const i = args.indexOf('-p');
+    const p = i >= 0 ? Number(args[i + 1]) : NaN;
+    return Number.isInteger(p) && p > 0 ? p : 3000;
+  } catch {
+    return 3000;
+  }
+}
+
+function watchSite() {
+  let state = { misses: 0, attempts: 0, quietUntil: 0 };
+  let wasDown = false;
+  let quietSaid = '';
+  const tick = async () => {
+    try {
+      const switching = existsSync(SITE.switching);
+      const paused = existsSync(SITE.paused);
+      const why = paused ? 'site.paused is there' : switching ? 'a planned switch is under way' : '';
+      if (why && why !== quietSaid) log('keep-running', `${stamp()} site: watch quiet (${why})\n`);
+      if (!why && quietSaid) log('keep-running', `${stamp()} site: watch resumed\n`);
+      quietSaid = why;
+      if (why) { state = decideSite(state, false, Date.now(), { switching, paused }).state; return; }
+      const run = RUNNING[SITE.name];
+      const port = sitePort();
+      const answered = await siteAnswers(port);
+      if (answered && wasDown) log('keep-running', `${stamp()} site: answers again\n`);
+      if (!answered && !wasDown) log('keep-running', `${stamp()} site: 127.0.0.1:${port}${SITE.path} does not answer\n`);
+      wasDown = !answered;
+      const next = decideSite(state, answered, Date.now(), { startedAt: run ? run.started : 0 });
+      state = next.state;
+      if (next.act === 'restart') {
+        if (run && run.child && run.child.pid && run.child.exitCode === null) {
+          log('keep-running', `${stamp()} site: no answer for ${SITE.missesBeforeActing} checks in a row; ending its process tree (pid ${run.child.pid}) so it starts again, attempt ${state.attempts}\n`);
+          const r = await exec('taskkill', ['/PID', String(run.child.pid), '/T', '/F'], { timeoutMs: 30 * 1000 });
+          log('keep-running', `${stamp()} site: taskkill exited ${r.code}\n`);
+        } else {
+          log('keep-running', `${stamp()} site: no answer for ${SITE.missesBeforeActing} checks in a row, and no running program of mine to end (attempt ${state.attempts})\n`);
+        }
+      }
+    } catch (e) {
+      log('keep-running', `${stamp()} site: watch error: ${e.message}\n`);
+    } finally {
+      setTimeout(tick, SITE.everyMs);
+    }
+  };
+  setTimeout(tick, SITE.everyMs);
+}
+
+// (2026-12-06) The DebaserHost task starts this at task priority 7, Windows "below normal", and every child inherits it:
+// the site, tunnel and engine then got the CPU last during heavy builds. Raising this process to Normal first means
+// everything it starts runs at Normal, as a hand start does. Never lower: a failure leaves the priority as it was.
+function raisePriority() {
+  try {
+    const os = require('node:os');
+    if (os.getPriority() > os.constants.priority.PRIORITY_NORMAL) os.setPriority(os.constants.priority.PRIORITY_NORMAL);
+  } catch { /* keep running at whatever priority it was given */ }
+}
+
+module.exports = { decideDocker, engineAnswers, DOCKER, decideSite, siteAnswers, sitePort, SITE, raisePriority };
 
 // Only when run as the program (start-hidden.vbs), never when a check loads decideDocker.
 if (require.main === module) {
+  raisePriority(); // first, so every service below starts at Normal
   const guard = createServer();
   guard.once('error', () => process.exit(0)); // already running
   guard.listen(GUARD_PORT, '127.0.0.1', () => {
     log('keep-running', `${stamp()} keep-running started\n`);
     for (const s of services()) run(s.name);
     watchDocker();
+    watchSite();
   });
 }
