@@ -801,7 +801,9 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
           return;
         }
         passedOver.current += 1;
-        if (passedOver.current <= MOST_PASSED_OVER) window.setTimeout(() => audio.dispatchEvent(new Event('ended')), 0);
+        // Only if it is still this song: a press in between is not passed over in its place.
+        const passed = track.src;
+        if (passedOver.current <= MOST_PASSED_OVER) window.setTimeout(() => loadedSrc.current === passed && audio.dispatchEvent(new Event('ended')), 0);
         else window.setTimeout(() => setPlaying(false), 0);
         return;
       }
