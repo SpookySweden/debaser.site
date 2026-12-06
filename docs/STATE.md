@@ -203,8 +203,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   your room's window); more cards load by themselves, LOAD MORE kept; once the pointer is over the grid, late answers wait
   behind MORE RESULTS so nothing shown moves. Luke kept 8% and 60% on a plate (decisions.md). Proof: drive-media-window
   60/0 on mock (red 2/20 on the old window; step 12 red 9 of 10 moved, then 0), verify:clean, `npm run read` of the dock
-  words. Not checked: a real account's DOWNLOAD and UP NEXT live. PLAYING NOW and playlists stay on the MEDIA page until
-  stages 2 (watching) and 4 (yours); stage 2 is planned, waiting on Luke's answer on where a video plays.
+  words. Not checked: a real account's DOWNLOAD and UP NEXT live. Playlists stay on the MEDIA page until stage 4 (yours).
+  Stage 2 is live (2026-12-06, d926cb95 + 39d700e9; Luke: "Your room + WATCHING (Recommended)"): a pressed video plays in
+  your room's window as before and the MEDIA window becomes its WATCHING page (BACK, PLAYING IN YOUR ROOM, SHOW YOUR ROOM,
+  title, DETAILS, ALSO ON, COMMENTS AT <source>, UP NEXT IN YOUR ROOM from your room's queue, RELATED and MORE FROM as big
+  cards, no preview while a video plays); once the room has opened, the two are set side by side and MEDIA comes forward;
+  BACK or Esc returns to the grid's scroll and the pressed card. Proof: drive step 13 27/0 (red 8 FAILs on the old window),
+  steps 6/7/13 41/0 after review fixes, verify:clean, WATCHING's words in the live script files. Stage 3 (filters) is planned.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
