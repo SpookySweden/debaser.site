@@ -337,6 +337,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   and [ LOG IN ] (coordinator-1206's defaults, in the SPEC's "Settled by default"). Proof: drive step 16 red first (no
   key; then 8 signed-out asserts on the old build), steps 13+16 62/0, checks:changed 53/53, verify:clean, YOURS's words
   in the live script files. Not checked: a playlist's YouTube cover in the test browser (blank there), a real account live.
+  Stage 5 (LIVE AND MORE) is live (2026-12-06, 7f2ea087 + b9dcdba6, served from 241cd3b5): a search (or LIVE ONLY) shows
+  this site's live rooms first, picture cards marked ● LIVE with [ ALL n ROOMS ] after the first row (joining a music room
+  plays it in the bar, a video room opens it); a show or film opens its TITLE view in the window (the page's own row whole:
+  every way to watch, seasons, episodes; fits at 520 wide); the tagged catalogue's finds follow the results as the grid's
+  cards (WebCatalogueFinds gained an optional `listClass`; the page passes none); SERIES :: n EPISODES on a series' picture
+  (none on a single video), SHOW / FILM and the year under a title; [ STREAM ART ] ends FILTERS (after ALSO: in the last
+  row) and shows the room drawings shelf in the grid's place. In TITLE and STREAM ART the first Esc goes back to the grid at
+  the same scroll spot, the next shuts the window. The MEDIA page no longer warns "same key" (its live rooms and finds keyed
+  apart). Proof: drive step 17 red first (20 FAILs), 46/0 on the real code after the Esc fix 49d69068 (rooms and a drawing
+  seeded on mock), the same-key assert caught red with the old keys, full drive once, verify:clean, the words in the live
+  script files. Not checked: a real account's live rooms live.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
