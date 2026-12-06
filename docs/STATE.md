@@ -271,7 +271,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   first), check-profile-autoplay 21 steps + 9 plants; live read as TEST ACCOUNT A passed (on, served to a signed-out
   visitor, reset, reads off again). Not driven: the phone's compact profile panel, headset/OS media keys, a window
   re-opened on the same profile. Rides along unseen: the player's in-memory list keeps an autoplayed song (no window draws it).
-  Next: 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+  Push 5a (159981e6, live 2026-12-06; Luke: "1a 2b"): TEXT BOX (up to four; the owner writes it in the editor's panel,
+  inside the layout's 12 KB) with a [ ! ] that files the usual account report with at most 440 of its characters copied
+  in (the existing file_report, no DB change). PICTURE FRAME holds one of the owner's filed pictures, picked in the
+  editor, and has its own [ FILE A PICTURE ] (owner only): the PICTURE tab's upload, bucket, limits and catalogue rule,
+  filed into the PICTURE history as FILED FOR A PICTURE FRAME without becoming the main picture or moving its square;
+  the existing storage and version rules, no new policy. Proof on mock: drive-profile-blocks `--only textbox` 20/20,
+  check-profile-editor 10 groups with red-profile-frame-file 4/4, check-profile-blocks red 8/8. Not driven live (no
+  live write: nothing to see without a box). Next: 5b (SHOWCASE and its picker). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - MEDIA WINDOW (R1205-10, `SPEC-media-window.md`, six stages). Stage 1 is live (2026-12-05, a3eed334): the dock's MEDIA
   key opens a 760x620 MEDIA window in place of the small one: one search box (its searches write no address), OPEN IN OS,
   a grid of big 16:9 pictures 2/3/4 across by width, UP NEXT and DOWNLOAD on the picture at 60% on a paper plate, one menu
