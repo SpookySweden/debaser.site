@@ -26,7 +26,8 @@ working sessions' status notes.
   - Where: `I:\DEBASER\minecraft`, on a portable Java 25 runtime.
   - Limits: memory capped at 6 GB, below-normal priority, pauses 60 s after the last player leaves.
   - Tasks: `DebaserMinecraft` starts it at sign-in; `DebaserMinecraftBackup` runs at 04:30 into
-    `I:\DEBASER\backups\minecraft`, 30 kept.
+    `I:\DEBASER\backups\minecraft`, 30 kept. Sessions start it only with `Start-ScheduledTask DebaserMinecraft`, never
+    `start-hidden.vbs` directly: started from a session, the server and playit died with the Claude app (2026-12-06).
   - Access: open to everyone, no whitelist (Luke, 2026-12-05). Public addresses through playit.gg (no install; its
     runner starts with the server): Java `dismissed-bam.tun.ply.gg`, Bedrock `dismissed-reimburse.tun.ply.gg` port
     19132. Bedrock works once Luke's token step is done (Waiting on Luke).
