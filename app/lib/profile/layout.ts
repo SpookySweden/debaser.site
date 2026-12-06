@@ -100,7 +100,7 @@ export const PROFILE_BLOCKS: Record<ProfileBlockKind, ProfileBlockSpec> = {
   // One more of the owner's own filed pictures, with no comments.
   frame: { label: 'PICTURE FRAME', min: { w: 2, h: 3 }, max: { w: 8, h: 14 }, start: { w: 3, h: 6 } },
   // Four picks side by side at full width, or in two rows when narrower; one SHOWCASE per page.
-  showcase: { label: 'SHOWCASE', min: { w: 4, h: 4 }, max: { w: 12, h: 14 }, start: { w: 8, h: 7 } },
+  showcase: { label: 'SHOWCASE', min: { w: 4, h: 4 }, max: { w: 12, h: 14 }, start: { w: 8, h: 9 } },
 };
 
 export const PROFILE_BLOCK_KINDS = Object.keys(PROFILE_BLOCKS) as ProfileBlockKind[];

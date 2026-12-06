@@ -782,10 +782,22 @@ async function showcaseDrive(browser) {
     const block = stored.find((b) => b.kind === 'showcase');
     assert.deepEqual(block.picks.map((p) => `${p.kind}:${p.id}`), picked);
     for (const p of block.picks) assert.deepEqual(Object.keys(p).sort(), ['id', 'kind']);
-    const otherProfile = JSON.parse(afterSave.length ? new Map(JSON.parse(afterSave)).get('debaser.profile.mock.v1') : '{}').profiles[OTHER.id];
-    assert.deepEqual(otherProfile, JSON.parse(new Map(JSON.parse(beforeSave)).get('debaser.profile.mock.v1')).profiles[OTHER.id], 'the maker\'s own profile is untouched');
+    const was = JSON.parse(new Map(JSON.parse(beforeSave)).get('debaser.profile.mock.v1')).profiles[OTHER.id] ?? {};
+    const now = JSON.parse(new Map(JSON.parse(afterSave)).get('debaser.profile.mock.v1')).profiles[OTHER.id] ?? {};
+    // The mock store writes every profile back whole and fills a record's missing fields with their empty defaults (the
+    // drive seeds thin records). Allowed: a field that was missing, now empty; old visibility switches kept as they were.
+    const EMPTY = new Set(['""', 'null', 'false', '{"versions":[],"currentVersionId":null}', '{"on":true,"x":50,"y":50}']);
+    const moved = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((field) => {
+      if (JSON.stringify(was[field]) === JSON.stringify(now[field])) return false;
+      if (was[field] === undefined && EMPTY.has(JSON.stringify(now[field]))) return false;
+      if (field === 'visibility') return Object.keys(was.visibility ?? {}).some((sw) => was.visibility[sw] !== now.visibility?.[sw]);
+      return true;
+    });
+    assert.deepEqual(moved, [], `the maker's own profile is untouched (${moved.map((field) => `${field}: ${JSON.stringify(was[field])?.slice(0, 60)} -> ${JSON.stringify(now[field])?.slice(0, 60)}`).join('; ')})`);
   });
 
+  const fileLoaded = () => page.waitForFunction(() => { const img = document.querySelector('[data-profile-blocks] [data-showcase-slot="file"] img'); return img !== null && img.complete && img.naturalWidth > 0; }, null, { timeout: 20000 }).then(() => true, () => false);
+  const ownedPicture = await fileLoaded();
   const owned = await readShowcase(page);
   await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(SHOTS, 'showcase-owner-1366.png') });
@@ -797,6 +809,7 @@ async function showcaseDrive(browser) {
     assert.match(owned.text, /SOMEONE ELSES PICTURE/);
     assert.match(owned.text, /A SONG ANYONE CAN HEAR/);
   });
+  await step('k: the FILES card\'s picture loads', () => assert.equal(ownedPicture, true));
 
   // A moderator hides the post (what the mock moderation store keeps when one does).
   await page.evaluate((otherId) => {
@@ -808,6 +821,7 @@ async function showcaseDrive(browser) {
   await profile(page, OWNER);
   await page.waitForSelector('[data-profile-blocks] [data-showcase-slot]', { timeout: 30000 }).catch(() => undefined);
   await sleep(1000);
+  await fileLoaded();
   const ownerGone = await readShowcase(page);
   await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(SHOTS, 'showcase-owner-gone-1366.png') });
@@ -826,6 +840,7 @@ async function showcaseDrive(browser) {
   await profile(page, OWNER);
   await page.waitForSelector('[data-profile-blocks] [data-showcase-slot]', { timeout: 30000 }).catch(() => undefined);
   await sleep(1000);
+  await fileLoaded();
   const visitor = await readShowcase(page);
   await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded().catch(() => undefined);
   await page.screenshot({ path: join(SHOTS, 'showcase-visitor-closed-1366.png') });

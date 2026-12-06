@@ -122,9 +122,9 @@ const byId = (layout, id) => layout.find((block) => block.id === id);
 (async () => {
   // 1. The editor's moves.
   const withoutBio = clone(DEFAULT).filter((block) => block.kind !== 'bio');
-  // Push 5a: a TEXT BOX (up to four) and a PICTURE FRAME are not on the default page, so the list always offers them.
-  assert.deepEqual(L.kindsNotPlaced(withoutBio), ['bio', 'textbox', 'frame'], 'the + BLOCK list offers exactly what is missing');
-  assert.deepEqual(L.kindsNotPlaced(DEFAULT), ['textbox', 'frame'], 'and only the new blocks when every block of the default page is placed');
+  // Push 5a: a TEXT BOX (up to four) and a PICTURE FRAME are not on the default page, so the list always offers them (push 5b: a SHOWCASE too).
+  assert.deepEqual(L.kindsNotPlaced(withoutBio), ['bio', 'textbox', 'frame', 'showcase'], 'the + BLOCK list offers exactly what is missing');
+  assert.deepEqual(L.kindsNotPlaced(DEFAULT), ['textbox', 'frame', 'showcase'], 'and only the new blocks when every block of the default page is placed');
   const placed = L.placeBlock(withoutBio, 'bio');
   assert.ok(placed !== null, 'a missing block is placed');
   assert.equal(checkLayout(placed).ok, true, 'and the result passes the rules (no overlap, in the grid)');
