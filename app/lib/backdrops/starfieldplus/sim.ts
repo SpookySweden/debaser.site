@@ -12,6 +12,7 @@ import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, desc
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { skyLights, SKY } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
+import { makeTerrainState, terrainDraw, terrainWorld, TERRAIN, type TerrainState } from './terrain';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -198,6 +199,11 @@ export type StarState = {
   /** The far stages' RIPPLE: each system's size on screen as its stage shows it (catching up from the middle out), and when. */
   stageShown: Float32Array;
   stageAt: number;
+  /**
+   * TERRAIN (R1206-09, hook H1; SPEC-starfield-terrain.md): the terrain's own per-view state (its tile cache, air table and
+   * worlds made), built once and read only while `TERRAIN.on`.
+   */
+  terrain: TerrainState;
 };
 
 /** How much near dust there can be (DUST at 100), all round: about one speck in thirteen is in view. */
@@ -307,6 +313,7 @@ export function newStars(w: number, h: number): StarState {
     eye: newEye(),
     stageShown: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     stageAt: Number.NaN,
+    terrain: makeTerrainState(),
   };
   placeCamera(state);
   loadAtlas(state);
@@ -2523,7 +2530,32 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
     const drawPlanet = (close: boolean) => {
       if (ring >= 0) drawRing(pixels, state, n, ring, size, true, close);
-      if (close) {
+      // TERRAIN (R1206-09, hook H1): with its gate on, the planet followed, rocky with no bands, is drawn by the terrain (its
+      // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
+      // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
+      const world = close && TERRAIN.on && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
+      if (world !== null) {
+        const system = state.systems[s.system[n]];
+        const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
+        terrainDraw(state.terrain, world, pixels, w, h, {
+          cx: s.sx[n],
+          cy: s.sy[n],
+          r,
+          away,
+          lx: s.lx[n],
+          ly: s.ly[n],
+          lz: s.lz[n],
+          spin: state.clock * 0.08,
+          tilt: s.tilt[n],
+          colour: s.colour[n],
+          sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1),
+          airHeight: s.air[n],
+          palette,
+          clock: state.clock,
+          manmade: values.manmade === true,
+          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
+        });
+      } else if (close) {
         bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
