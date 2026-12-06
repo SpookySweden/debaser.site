@@ -277,7 +277,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   your room's window); more cards load by themselves, LOAD MORE kept; once the pointer is over the grid, late answers wait
   behind MORE RESULTS so nothing shown moves. Luke kept 8% and 60% on a plate (decisions.md). Proof: drive-media-window
   60/0 on mock (red 2/20 on the old window; step 12 red 9 of 10 moved, then 0), verify:clean, `npm run read` of the dock
-  words. Not checked: a real account's DOWNLOAD and UP NEXT live. Playlists stay on the MEDIA page until stage 4 (yours).
+  words. Not checked: a real account's DOWNLOAD and UP NEXT live. Playlists are in YOURS since stage 4 (below).
   Stage 2 is live (2026-12-06, d926cb95 + 39d700e9; Luke: "Your room + WATCHING (Recommended)"): a pressed video plays in
   your room's window as before and the MEDIA window becomes its WATCHING page (BACK, PLAYING IN YOUR ROOM, SHOW YOUR ROOM,
   title, DETAILS, ALSO ON, COMMENTS AT <source>, UP NEXT IN YOUR ROOM from your room's queue, RELATED and MORE FROM as big
@@ -295,6 +295,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   checks:changed 77/77, verify:clean.
   MORE RESULTS says its number only once nothing more can come (R1205-24, live 6af1d361, 2026-12-06; Luke: "Yes, small
   fix (Recommended)"): on the MEDIA page, the phone and the MEDIA window, else just MORE RESULTS.
+  Stage 4 (YOURS) is live (2026-12-06, 1acd1896 + 8ad70c4f): a YOURS key after FILTERS opens five keys, UP NEXT (lit
+  first), PLAYLISTS, KEPT, HISTORY, YOUR YOUTUBE, as cards in the grid's place (the feed waits underneath); Esc or the key
+  again shuts it; FILTERS and YOURS take turns. UP NEXT is your room's queue (WATCHING's card); PLAYLISTS is a card per
+  playlist, a press opens its songs through QUEUE's own list (QueuePlaylists gained `only`, three lines, drawing as before
+  without it); KEPT is your own kept pages (a press opens BROWSER); HISTORY replays from where you left it (a video sets
+  the room and MEDIA side by side); YOUR YOUTUBE is the page's own. Signed out or a room guest: UP NEXT and HISTORY still
+  show (both kept in the browser); PLAYLISTS, KEPT and YOUR YOUTUBE say "<LIST> NEEDS AN ACCOUNT" with the ACCOUNT words
+  and [ LOG IN ] (coordinator-1206's defaults, in the SPEC's "Settled by default"). Proof: drive step 16 red first (no
+  key; then 8 signed-out asserts on the old build), steps 13+16 62/0, checks:changed 53/53, verify:clean, YOURS's words
+  in the live script files. Not checked: a playlist's YouTube cover in the test browser (blank there), a real account live.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
