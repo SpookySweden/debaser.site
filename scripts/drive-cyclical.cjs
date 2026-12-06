@@ -18,7 +18,8 @@
  *   6. (push 3) a whole cycle on a fast clock, the drive's own (`Date.now` 40 times quicker on the page and the sky's thread,
  *      about a minute and a half): the corner readout names every phase in order in his words, the cycle counts on by one
  *      at the turn, the clock reads `TIME —` from POINT B to the turn, the strips hold still at POINT B with ENTROPY empty,
- *      and the frames hold 30 a second through the zoom.
+ *      and the frames hold 30 a second through the zoom. The readout it reads is app/components/backdrops/CyclicalReadout.tsx
+ *      (rendered alone, with no browser, by Temp/check-cyclical-readout.cjs).
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
  *
