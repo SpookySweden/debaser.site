@@ -187,7 +187,13 @@ OMEGA-STRUCTURE; a splitter and several builders follow it. Paused: ANDROID, AND
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
-- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): push 3 live 930835de (2026-12-06): LIVE during a match: the match
+- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): PAUSED after push 4 (Luke, 2026-12-06 ~23:35Z: "OMEGA only"; resumes
+  after the weekly reset 2026-12-11 01:00Z on the coordinator's word). Push 4 live 9cb5bd17 (2026-12-06): HISTORY, each
+  finished match kept by itself to the account (when, length, both classes, first or coin, result, the picked deck only when
+  its cards fit, the cards by turn), LIVE says "KEPT IN HISTORY ..." under it, [ OPEN ] shows a match by turn; the opening
+  hand is turn 0. Mock only for now: `SUPABASE_MATCHES_ON` stays false until the coordinator's switch-on word (Luke's "A: OK
+  all of it" covers it; the RLS live check re-ran green, 0 left). Proof: `Temp/check-cardbot-history.cjs` (red first),
+  `scripts/drive-cardbot-history.cjs` (pictures). Next: switch-on push, then push 5 STATS. Push 3 live 930835de: LIVE during a match: the match
   line (mode, format, turn, whose turn, first or coin), your deck's cards left with each one's chance of being the next draw
   (from the zone moves; the deck picked by PLAY NEXT), the opponent's hand and deck counts and every card of theirs played or
   revealed and how (SPEC kinds 1-7, tokens folded into one "summoned" line), [ FLOAT ] (Document Picture-in-Picture,
