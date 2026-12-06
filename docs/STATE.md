@@ -371,7 +371,15 @@ the old notes folders (`docs/sessions.md`, "Notes").
   every assertion as strict as before (the warp read at full speed off the browser's frame stream; drags read once drawn; a
   drag and a rest weighed over the same exact 400 ms; a warp press that flew to a far star caught by the window's meter; the
   brightest patch taken for a sun; NOVA from a CLEAR). Later STARFIELD pushes get the full drive.
-  Next: DESCENT push 7a THE GROUND (R1202-08 folded in), then 7b; R1204-26 (the drive's --shots ORBITS flake). R1201-14
+  DESCENT push 7a is live (6719f9ab, read on debaser.site 2026-12-06, "THE GROUND", with R1202-08): at the bottom of the
+  descent onto a rocky or metal world with air, its own map seen low across (`starfieldplus/ground.ts`, GROUND gate): seas,
+  coasts with a dotted surf line, hills shaded by the sun, haze toward the horizon, rippling in from the middle out. Its night
+  side is dim; with MAN-MADE on, single-dot city lights on low land (thicker along coasts, a scatter far off) and boat lights
+  with dotted wakes near coasts. Close up, a planet's night side keeps its patches or bands very dim (R1202-08); the open sky
+  is unchanged cell for cell. Alone on SERVER, ground on/off on the same sky: +2.2 to +3.6 ms (budget 4). Drive 33 passed.
+  `check-starfieldplus`'s speed rules are judged on a worker (red on SERVER, as before; green alone on the LAPTOP).
+  Next: DESCENT push 7b (gas giants' cloud tops, anomaly patterns, rings); R1204-26 (the drive's --shots ORBITS flake; one
+  MUSIC "paused, the sky rests" miss on 2026-12-06 to look at too). R1201-14
   steps 3-6 go to a second STARFIELDPLUS-4 lane (coordinator, 2026-12-05; engine hooks are requests to STARFIELD).
   Step 3 THE DEFAULT has been live since R1201-34. Step 4 THE LOADING SCREEN is live (2026-12-06, Luke: "Yes, as pictured"):
   the first page of a visit on STARFIELDPLUS opens on the sky alone, DEBASER, [ ENTER ] and OR PRESS ANY KEY low on a black
