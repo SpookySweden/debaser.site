@@ -74,6 +74,16 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   coordinator's word. The API credit goes to drafts first and a Claude-credit review on every push. Usage-limit warnings still
   go to Luke (he chose "B: Keep everything" at 88% weekly, 2026-12-06 ~22:20Z).
 
+- **STARFIELDPLUS frozen; STARFIELDPLUS-2 is CYCLICAL OMEGA** (Luke, 2026-12-06 ~23:15Z and ~23:20Z, typed to coordinator-1206:
+  "the current version of starfieldplus with the current textures may need to also be preserved before the terrain
+  implementation ... just a quick ask here really to preserve the current starfieldplus, and have new additions apply to a new
+  one while we continue with the main work"; then "actually regarding the last request, the new version of starfieldplus 2
+  will actually just be the new cyclical omega combination, i dont wanna see anything now until its ready, and i want you to do
+  absolutely everything in your power to have it done asap"). STARFIELDPLUS stays as served at 0d826857 (git tag
+  `starfieldplus-1`), pinned dot for dot; SPEC-starfield-3 D10(b) (porting OMEGA pieces into STARFIELDPLUS) is cancelled. New
+  additions (terrain, sky sound, the rest) reach OMEGA only, through per-state switches STARFIELDPLUS leaves off. Luke sees
+  OMEGA when it is ready (SPEC-starfield-3 pushes 1-7), no previews before.
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.
