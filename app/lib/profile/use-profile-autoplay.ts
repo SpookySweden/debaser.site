@@ -70,6 +70,9 @@ function soundWord(): SoundWord {
 
 // ---- the window's side ---------------------------------------------------------------------------------------------
 
+/** How many profile windows show each song now: a window that closes leaves the song alone while another still shows it. */
+const showing = new Map<string, number>();
+
 export type ProfileAutoplay = {
   /** Something the viewer chose is on: the SONG key glows and reads PLAY THEIR SONG. */
   glow: boolean;
@@ -108,8 +111,19 @@ export function useProfileAutoplay(profile: PublicProfile | null, song: ProfileE
   });
 
   useEffect(() => {
+    if (songSrc === null) return;
+    showing.set(songSrc, (showing.get(songSrc) ?? 0) + 1);
+    return () => {
+      const left = (showing.get(songSrc) ?? 1) - 1;
+      if (left > 0) showing.set(songSrc, left);
+      else showing.delete(songSrc);
+    };
+  }, [songSrc]);
+
+  useEffect(() => {
     if (step === 'stop') {
-      player.stopAutoplayed();
+      // A window still reading its profile has nothing to say yet: the window it replaced stops its own song on leaving.
+      if (profile !== null) player.stopAutoplayed();
       return;
     }
     if ((step !== 'play' && step !== 'glow') || profile === null || song === undefined) return;
@@ -130,12 +144,16 @@ export function useProfileAutoplay(profile: PublicProfile | null, song: ProfileE
 
   // Leaving the profile: a song still untouched since it started by itself stops; a touched one plays on. A moment later,
   // not at once: when the next page is a profile whose song takes over, its window starts that song in the same commit (the
-  // mark moves on), and `stopAutoplayed(src)` then leaves it alone; stopping first would lose what the bar held before.
+  // mark moves on), and `stopAutoplayed(src)` then leaves it alone; stopping first would lose what the bar held before. A
+  // window opened again on the same profile shows the same song by then (`showing`): it plays on.
   useEffect(
     () => () => {
       const now = latest.current;
       const src = now.autoplayedSrc;
-      if (stepOnLeave(src) === 'stop' && src !== null) window.setTimeout(() => now.stopAutoplayed(src), 0);
+      if (stepOnLeave(src) !== 'stop' || src === null) return;
+      window.setTimeout(() => {
+        if ((showing.get(src) ?? 0) === 0) now.stopAutoplayed(src);
+      }, 0);
     },
     [],
   );

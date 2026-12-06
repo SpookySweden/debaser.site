@@ -353,18 +353,6 @@ export function ownRepeatFor(track: AudioTrack): boolean | null {
   return track.shelf === 'web' ? false : clipRepeats(track);
 }
 
-/** The same functions, each telling `touch` first (a profile song that started by itself becomes the viewer's). */
-function touchedBy<T extends Record<string, (...args: never[]) => void>>(keys: T, touch: () => void): T {
-  const out = {} as Record<string, (...args: never[]) => void>;
-  for (const [name, key] of Object.entries(keys)) {
-    out[name] = (...args: never[]) => {
-      touch();
-      key(...args);
-    };
-  }
-  return out as T;
-}
-
 export default function MusicPlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** The src the element is already carrying, so it is only reloaded when it changes. */
@@ -1065,9 +1053,11 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
     navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
 
-    // A headset's buttons are the reader's hands as much as the bar's are, so they end a follow too.
+    // A headset's buttons are the reader's hands as much as the bar's are, so they end a follow too, and make a profile song
+    // that started by itself theirs (`touchAutoplayed`).
     const mine = (action: () => void) => () => {
       stopFollowing('');
+      touchAutoplayed();
       action();
     };
 
@@ -1085,7 +1075,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       'previoustrack',
       mine(() => setIndex((current) => previousIndex(current, queue.length))),
     );
-  }, [playUpNext, playing, queue.length, track]);
+  }, [playUpNext, playing, queue.length, track, touchAutoplayed]);
 
 
   const bindRoom = useCallback((binding: RoomBinding | null) => {
@@ -1516,6 +1506,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   useEffect(
     () =>
       onShellKey((key) => {
+        // The phone app's keys are the viewer's hands too: a profile song that started by itself is theirs now.
+        touchAutoplayed();
         if (key.do === 'play' || key.do === 'pause') {
           stopFollowing('');
           hostingRoom();
@@ -1524,7 +1516,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
         else if (key.do === 'previous') previous();
         else if (key.do === 'seek' && key.seconds !== undefined) seek(key.seconds);
       }),
-    [hostingRoom, next, previous, seek],
+    [hostingRoom, next, previous, seek, touchAutoplayed],
   );
 
   /**
@@ -1550,7 +1542,51 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     () => ({
       // Every key of the bar, its volume, a jump and any song pressed is the viewer touching it: a profile song that started by
       // itself is theirs from then on (SPEC-profile-pages.md part 3, `touchAutoplayed`). A room's or a follow's own moves are not.
-      ...touchedBy({ toggle, stop, next, previous, play, playList, playAt, setVolume, setLoop, playAnyway, skipBarred }, touchAutoplayed),
+      // Written out one by one: a helper handed these functions during render is refused by react-hooks/refs.
+      toggle: (...args: Parameters<typeof toggle>) => {
+        touchAutoplayed();
+        toggle(...args);
+      },
+      stop: (...args: Parameters<typeof stop>) => {
+        touchAutoplayed();
+        stop(...args);
+      },
+      next: (...args: Parameters<typeof next>) => {
+        touchAutoplayed();
+        next(...args);
+      },
+      previous: (...args: Parameters<typeof previous>) => {
+        touchAutoplayed();
+        previous(...args);
+      },
+      play: (...args: Parameters<typeof play>) => {
+        touchAutoplayed();
+        play(...args);
+      },
+      playList: (...args: Parameters<typeof playList>) => {
+        touchAutoplayed();
+        playList(...args);
+      },
+      playAt: (...args: Parameters<typeof playAt>) => {
+        touchAutoplayed();
+        playAt(...args);
+      },
+      setVolume: (...args: Parameters<typeof setVolume>) => {
+        touchAutoplayed();
+        setVolume(...args);
+      },
+      setLoop: (...args: Parameters<typeof setLoop>) => {
+        touchAutoplayed();
+        setLoop(...args);
+      },
+      playAnyway: (...args: Parameters<typeof playAnyway>) => {
+        touchAutoplayed();
+        playAnyway(...args);
+      },
+      skipBarred: (...args: Parameters<typeof skipBarred>) => {
+        touchAutoplayed();
+        skipBarred(...args);
+      },
       seek: (seconds: number, options?: { follow?: boolean }) => {
         if (options?.follow !== true) touchAutoplayed();
         seek(seconds, options);
@@ -1596,8 +1632,6 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       barrAsk: held ? (track ?? null) : null,
       soundStartHeld,
       barrMuted:playing && gate === 'mute',
-      playAnyway,
-      skipBarred,
       bindRoom,
       room: roomBinding,
       cue,
