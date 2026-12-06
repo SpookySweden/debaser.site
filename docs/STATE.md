@@ -554,6 +554,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (www.leagueoflegends.com, structured lines only, with a link to Riot's page, never its prose) by
   `scripts/leaguebot-builds.mjs` into `I:\DEBASER\leaguebot-builds\<patch>\notes.json`; `Temp/check-leaguebot-notes.cjs`,
   `scripts/drive-leaguebot-builds.cjs`. Next: push 3 (dense tags, the daily task).
+- LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): push 6a
+  is live (2026-12-06, a7fe2852; Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the stat display. A big
+  number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`), the same on TIME's and LIVE's top numbers;
+  LATELY's CHANGE says `+0.22 ▲ BETTER`; each champion in CHAMPIONS has a thin edge in its family's colour (Riot's rating,
+  LEANS TO MAGIC / ATTACK) with a line under the table saying so; an opened game's YOUR BUILD is in phases with item
+  cards (minute, cost, stats in their colours); DAMAGE SPLIT's numbers in their family colours; damage compact with the
+  full number on pointing. Next: 6b (TIME, BUILD) and 6c (LIVE and its champion panel), built and proved, one push.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
