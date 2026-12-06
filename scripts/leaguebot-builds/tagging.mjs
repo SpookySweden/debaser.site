@@ -140,6 +140,12 @@ function chosenChampions(ctx, facts) {
 
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 
+/** Riot's own lines for a champion, or null: IN SHORT words only these (the card heads Riot's lines with it). */
+const riotLines = (changes) => {
+  const riot = (changes ?? []).filter((c) => c.from === 'riot');
+  return riot.length ? riot : null;
+};
+
 /** One list request (P4 items, P5 runes, P6 tags) for exactly these ids. */
 function listRequest(facts, vocabulary, pass, ids, id) {
   if (pass === 'P6') {
@@ -170,7 +176,7 @@ function requestsOf(ctx, facts, vocabulary, passes, only, tags) {
     if (!tags) throw new Error(`${pass} needs ${what} collected first (no tags.json for ${latest.current})`);
   };
   for (const pass of passes) {
-    if (pass === 'P1') for (const id of champs) out.push({ id: `P1-${id}`, pass, spec: { champion: id }, text: p.p1Text(facts.champByKey.get(id), notes?.champions?.[String(id)] ?? null) });
+    if (pass === 'P1') for (const id of champs) out.push({ id: `P1-${id}`, pass, spec: { champion: id }, text: p.p1Text(facts.champByKey.get(id), riotLines(notes?.champions?.[String(id)])) });
     if (pass === 'P2') for (const b of builds) if (facts.champByKey.has(b.championId)) out.push({ id: `P2-${b.championId}-${b.lane}`, pass, spec: { champion: b.championId, lane: b.lane }, text: p.p2Text(facts.champByKey.get(b.championId), b.lane, b.build, names) });
     if (pass === 'P4' || pass === 'P5') {
       const ids = new Set();

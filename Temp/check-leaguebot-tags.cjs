@@ -130,6 +130,9 @@ function sections(L) {
     for (let i = 1; i < idx.builds.length; i += 1) assert.ok(idx.builds[i - 1].games >= idx.builds[i].games, 'most played first');
     assert.equal(idx.said['103'], 'Her orb hits harder.');
     assert.ok(!('7' in idx.said), 'no IN SHORT for a champion Riot did not change');
+    const filesOnly = { champions: { 103: [{ from: 'files', part: 'BASE STATS', stat: 'BASE ARMOR', before: '21', after: '22', way: 'buff' }] }, items: {}, runes: {} };
+    const idxFiles = t.buildIndex({ ugg: '16_23', built: 'now', slices: [ahriNow], previous: new Map(), notes: filesOnly, model, vocabulary, overrides: null, gold: () => null, runeName: () => null });
+    assert.ok(!('103' in idxFiles.said), "no IN SHORT when only the files changed her: the card heads Riot's lines with it");
     const k = mid.tags.find((x) => x.startsWith('k:'));
     if (k === 'k:8112') assert.equal(idx.words['k:8112'].word, 'ELECTROCUTE');
     for (const b of idx.builds) for (const tag of b.tags) assert.ok(idx.words[tag], `${tag} has words`);
@@ -161,6 +164,8 @@ function sections(L) {
     assert.equal(t.withTags({ ...found, championId: 999 }, index).tags.length, 0, 'a build not in the index: no tags');
     assert.deepEqual(t.tagSearch(index, 'nobody-has-this'), { kind: 'none' });
     assert.deepEqual(t.tagSearch(index, '../etc'), { kind: 'none' });
+    assert.deepEqual(t.tagSearch(index, 'constructor'), { kind: 'none' }, "a word on every object's chain is not a tag");
+    assert.deepEqual(t.tagSearch(index, 'tostring'), { kind: 'none' });
     assert.deepEqual(t.tagSearch(null, 'burst'), { kind: 'none' });
     const hit = t.tagSearch(index, 'burst');
     assert.equal(hit.kind, 'tag');
@@ -253,8 +258,8 @@ function sections(L) {
   console.log('--- planted bugs (each must be caught) ---');
   const plants = [
     ['C', { ...L, t: planted('builds/tags.js', '!drop.has(tag) && ', '') }],
-    ['D', { ...L, t: planted('builds/tags.js', " && o.notes?.champions[id]?.length", '') }],
-    ['E', { ...L, t: planted('builds/tags.js', ' || !index.words[id]', '') }],
+    ['D', { ...L, t: planted('builds/tags.js', "?.some((x) => x.from === 'riot')", '?.length') }],
+    ['E', { ...L, t: planted('builds/tags.js', ' || !own(index.words, id)', ' || !index.words[id]') }],
     ['F', { ...L, p: await plantedPrompt('if (!known.has(t)) out.push(`${where}: made-up tag', 'if (false) out.push(`${where}: made-up tag') }],
     ['F', { ...L, p: await plantedPrompt('if (known.has(t) && !out.includes(t)) out.push(t);', 'if (!out.includes(t)) out.push(t);') }],
     ['F', { ...L, p: await plantedPrompt('most === undefined ? out : out.slice(0, most)', 'out') }],

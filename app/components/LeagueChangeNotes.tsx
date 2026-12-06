@@ -94,7 +94,7 @@ export function WhatChanged({ answer, data, build }: { answer: Found; data: Stat
             <section className="space-y-1" data-change-group="riot">
               <h4 className={GROUP}>RIOT CHANGED</h4>
               {card.page === 'missing' ? <p className="text-label text-ink">RIOT&apos;S NOTES FOR {riot} COULDN&apos;T BE READ: ONLY THE CHANGES FOUND IN THE FILES ARE BELOW.</p> : null}
-              {answer.said && card.champion.length > 0 ? (
+              {answer.said && fromRiot(card.champion).length > 0 ? (
                 <p className="text-label text-ink" data-change-said>
                   IN SHORT: {answer.said} <span className="text-ink-quiet">(WORDED BY AN AI MODEL FROM THE LINES BELOW; THE LINES ARE RIOT&apos;S.)</span>
                 </p>

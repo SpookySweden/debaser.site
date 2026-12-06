@@ -37,6 +37,9 @@ export const INDEX_FLOOR = ENOUGH_GAMES;
 export const TAG_LIST_MAX = 40;
 const LANES: readonly Lane[] = ['TOP', 'JUNGLE', 'MID', 'BOTTOM', 'SUPPORT'];
 
+/** The object's own key, never one on every object's chain ("constructor" and the like). */
+const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
+
 export const buildKey = (championId: number, lane: Lane) => `${championId}:${lane}`;
 
 export function isTagIndex(value: unknown): value is TagIndex {
@@ -114,13 +117,14 @@ export function buildIndex(o: {
       overrides: o.overrides,
     });
     for (const tag of tags) {
-      const word = known.get(tag) ?? NUMBER_TAGS[tag] ?? (tag.startsWith('k:') ? keystoneWord(Number(tag.slice(2)), o.runeName) : null);
+      const word = known.get(tag) ?? (own(NUMBER_TAGS, tag) ? NUMBER_TAGS[tag] : null) ?? (tag.startsWith('k:') ? keystoneWord(Number(tag.slice(2)), o.runeName) : null);
       if (word) words[tag] = word;
     }
-    builds.push({ championId: f.championId, lane: f.lane, games: f.build.games, wins: f.build.wins, tags: tags.filter((t) => t in words) });
+    builds.push({ championId: f.championId, lane: f.lane, games: f.build.games, wins: f.build.wins, tags: tags.filter((t) => own(words, t)) });
   }
   const said: Record<string, string> = {};
-  for (const [id, c] of Object.entries(o.model?.champions ?? {})) if (typeof c.changed === 'string' && c.changed.trim() !== '' && o.notes?.champions[id]?.length) said[id] = c.changed.trim();
+  // Only for a champion on Riot's own page: the card heads Riot's lines with it and says so.
+  for (const [id, c] of Object.entries(o.model?.champions ?? {})) if (typeof c.changed === 'string' && c.changed.trim() !== '' && o.notes?.champions[id]?.some((x) => x.from === 'riot')) said[id] = c.changed.trim();
   builds.sort((a, b) => b.games - a.games);
   return { ugg: o.ugg, built: o.built, words, builds, said };
 }
@@ -134,7 +138,7 @@ function keystoneWord(id: number, runeName: (id: number) => string | null): TagW
 export function withTags(answer: BuildsAnswer, index: TagIndex | null): BuildsAnswer {
   if (answer.kind !== 'found' || !index) return answer;
   const entry = index.builds.find((b) => b.championId === answer.championId && b.lane === answer.lane);
-  const tags = (entry?.tags ?? []).flatMap((id) => (index.words[id] ? [{ id, ...index.words[id] }] : []));
+  const tags = (entry?.tags ?? []).flatMap((id) => (own(index.words, id) ? [{ id, ...index.words[id] }] : []));
   return { ...answer, tags, said: index.said[String(answer.championId)] ?? null };
 }
 
@@ -142,7 +146,8 @@ export type TagAnswer = { kind: 'tag'; tag: BuildTag; builds: Omit<IndexBuild, '
 
 /** The builds that carry one tag, most played first, at most TAG_LIST_MAX; none when the tag isn't in this patch's index. */
 export function tagSearch(index: TagIndex | null, id: string): TagAnswer {
-  if (!index || !ANY_TAG_ID.test(id) || !index.words[id]) return { kind: 'none' };
+  // Own words only: "constructor" and the like are on every object's chain, never tags.
+  if (!index || !ANY_TAG_ID.test(id) || !own(index.words, id)) return { kind: 'none' };
   const all = index.builds.filter((b) => b.tags.includes(id));
   return { kind: 'tag', tag: { id, ...index.words[id] }, total: all.length, builds: all.slice(0, TAG_LIST_MAX).map(({ championId, lane, games, wins }) => ({ championId, lane, games, wins })) };
 }
