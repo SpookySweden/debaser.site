@@ -123,6 +123,7 @@ cross-faded the look in.
 ## The whole-site checks
 
 - `npm run verify` (lint, tokens, typecheck, build): **green**, 3 m 15 s here. 14 lint warnings, none in files this lane touched.
+- `npm run verify:clean` on 2876b78 in a clean copy: **CLEAN VERIFY PASSED** in 210 s (install 16 s, verify 192 s).
 - `npm run checks:changed`: 101/117 ran green (11 m 21 s; it also said FULL RUN DUE, as on any new machine: not run, per the
   save-usage rule). The 16 that didn't: **15 need the live database or TEST ACCOUNT passwords** (`.env.test` / `.env.local`,
   which a cloud lane must not have): check-books, check-history-live, check-leaguebot-live, check-letters, check-lore-starters,
@@ -148,4 +149,4 @@ cross-faded the look in.
   STATE at the top).
 - Not run (cloud rules): heavy-step, deploy-status, npm run read, db, web:fetch, live site.
 
-Tip: TIP_SHA
+Tip: 2876b78 is the last code/check commit (verify:clean passed on it); this REPORT's own commit sits on top of it. Not on GitHub: push refused (see STATE).
