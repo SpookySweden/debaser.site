@@ -21,7 +21,7 @@ import { autoplayEndNote, createListenCounter, keptSrc, remembersPlay, stopsAtEn
 import { isInShell, onShellChange, onShellKey, tellPlaying } from '../lib/shell/bridge';
 import { emptyKeepStatus, keepStatus, showKeepOf, subscribeKeep } from '../lib/offline/keep-fetch';
 import { offlineWords } from '../lib/offline/keep-index';
-import { isKeptNow, keptAddress, onlineNow, playedFromKeep, startKeepPlay, subscribeOnline, thingOfAddress } from '../lib/offline/keep-play';
+import { isKeptNow, keptAddress, onKeepLetGo, onlineNow, playedFromKeep, startKeepPlay, subscribeOnline, thingOfAddress, wasLetGo } from '../lib/offline/keep-play';
 
 /**
  * The site's one audio element, and the queue it plays.
@@ -640,6 +640,20 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     startKeepPlay();
     showKeepOf(listenerId);
   }, [listenerId]);
+  // A kept copy let go (signed out, another account, or its thing went): the bar stops it, so the next account never hears
+  // this one's keep. The song stays on the bar, loaded afresh from its own address when PLAY is pressed.
+  useEffect(
+    () =>
+      onKeepLetGo(() => {
+        const audio = audioRef.current;
+        if (audio === null || !wasLetGo(audio.currentSrc || audio.getAttribute('src'))) return;
+        audio.pause();
+        audio.removeAttribute('src');
+        loadedSrc.current = null;
+        setPlaying(false);
+      }),
+    [],
+  );
   // Counted over what the bar is playing and what it shows coming next (a playlist pressed, a room's up-next), as UP NEXT reads.
   const offlineNow = useMemo(() => {
     if (online || keep.account === null) return null;

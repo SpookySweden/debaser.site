@@ -30,7 +30,9 @@
  *   i. with no connection: PLAY on the row not kept passes it over as it loads, and nothing plays; PLAY on the kept row
  *      plays it from the keep, and the bar says "OFFLINE: PLAYING WHAT IS KEPT (1 OF 1)";
  *   j. with no connection, PLAY on the kept YouTube row plays the kept video in the floating player's own <video>, not your
- *      room (which takes a row's video online, and can't be reached offline), no frame.
+ *      room (which takes a row's video online, and can't be reached offline), no frame; pausing it there pauses it (the
+ *      MEDIA window's no-preview rule reads that player).
+ *   k. [ SIGN OUT ] in the ACCOUNT window stops the bar and the floating player, and the keep's blob addresses no longer read.
  *   f. [ FREE SPACE ] asks first, then empties the folder (read back: no file left) and the window says nothing is kept.
  * Pictures at 1366 in the shots folder.
  */
@@ -379,10 +381,41 @@ async function playsEverywhere(page, context) {
   const film = await playingFromKeep(page, 'video', 'j. the kept video, offline');
   assert.ok(Math.abs(film.length - secondsOf(VIDEO_BYTES)) < 0.5, `the kept video's file (${film.length} s)`);
   assert.equal(await page.locator('iframe[src*="youtube"]').count(), 0, 'no YouTube frame');
+  // media-window's no-preview rule reads the floating player (an entry on, its clock not paused): the kept copy is that
+  // player's own <video>, and pausing it says paused (the clock itself: check-listen-offline).
+  const screen = () => page.evaluate(() => { const one = document.querySelector('[data-floating-player] video'); return one === null ? null : { src: one.currentSrc, paused: one.paused }; });
+  const onScreen = await screen();
+  assert.ok(onScreen !== null && onScreen.src === film.src && !onScreen.paused, `the kept video is the floating player's own <video>, playing (${JSON.stringify(onScreen)})`);
+  await page.evaluate(() => document.querySelector('[data-floating-player] video').pause());
+  await page.waitForFunction(() => document.querySelector('[data-floating-player] video')?.paused === true, null, { timeout: 5000 });
+  await page.evaluate(() => document.querySelector('[data-floating-player] video').play());
+  await page.waitForFunction(() => document.querySelector('[data-floating-player] video')?.paused === false, null, { timeout: 5000 });
   await page.screenshot({ path: join(SHOTS, 'offline-kept-video-1366.png') });
-  pass('j. offline: PLAY on the kept YouTube row plays the kept video in the floating player\'s own <video>, not your room, no YouTube frame');
+  pass('j. offline: PLAY on the kept YouTube row plays the kept video in the floating player\'s own <video> (paused and played again there), not your room, no YouTube frame');
   await context.setOffline(false);
   await sleep(1500);
+
+  // k. Signing out lets the keep's addresses go: the bar and the floating player stop, and the addresses no longer read.
+  await kept.scrollIntoViewIfNeeded();
+  await playRow(kept);
+  const mine = await playingFromKeep(page, 'audio', 'k. the kept recording, before signing out');
+  const addresses = [mine.src, film.src];
+  // [ SIGN OUT ] in the ACCOUNT window (a sign-out in another tab leaves this tab's account as it is: AuthProvider.tsx).
+  await page.click('[data-dock-key][aria-label^="ACCOUNT"]');
+  await page.locator('[data-account-window-sign-out]').waitFor({ timeout: 30000 });
+  await page.click('[data-account-window-sign-out]');
+  await page.waitForFunction(() => JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1') ?? '{}').sessionUserId === null, null, { timeout: 15000 });
+  await sleep(2500);
+  const after = await players(page);
+  assert.ok(after.every((one) => one.paused || !one.src.startsWith('blob:')), `signed out: nothing plays from the keep (${JSON.stringify(after)})`);
+  assert.equal(await page.locator('[data-floating-player] video[src^="blob:"]').count(), 0, 'the floating player holds no kept video');
+  const read = await page.evaluate((list) => Promise.all(list.map((one) => fetch(one).then(() => 'read', () => 'gone'))), addresses);
+  assert.deepEqual(read, ['gone', 'gone'], `the recording's and the video's addresses are let go (${JSON.stringify(read)})`);
+  await page.evaluate((owner) => {
+    const key = 'debaser.auth.mock.v1';
+    window.localStorage.setItem(key, JSON.stringify({ ...JSON.parse(window.localStorage.getItem(key)), sessionUserId: owner }));
+  }, OWNER.id);
+  pass('k. signing out lets the keep go: the bar and the floating player stop, the recording\'s and the video\'s blob addresses no longer read');
 }
 
 async function run(browser) {

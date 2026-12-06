@@ -2,6 +2,7 @@
  * LISTEN OFFLINE push 1, KEEP OFFLINE (SPEC-listen-offline.md, card R1205-23; Luke, 2026-12-06: "1a, but it can also be
  * kept on their pc in their file system if they want to prevent wiping"; "A1: share the 2 GB"). The keep's index, pure.
  *   npx tsc app/lib/offline/keep-index.ts --outDir Temp/out-listen-offline --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ *   npx tsc app/lib/ui/floating-player.ts app/lib/web/hover-preview.ts --outDir Temp/out-listen-offline --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
  *
  * - the index is per account: another account's entries, junk, repeats, a size over the room, a file name that could
  *   leave its folder, are all dropped; the key carries the account
@@ -11,6 +12,8 @@
  * - the browser's answer to keeping the space: its refusal is said, its promise is not
  * - a kept playlist follows its playlist: songs added are kept (asked first over 50), taken out are let go, unless
  *   another playlist still holds them
+ * - push 2: a kept video swapped into the floating player is still "a video plays" for the MEDIA window's no-preview rule
+ *   (media-window's `videoPlaying`, read through the floating player's entry and clock), and pausing its <video> pauses it
  */
 const path = require('node:path');
 
@@ -156,5 +159,30 @@ same(keep.nextKept(6, 1, (i) => keptAt.has(i)), 4, 'with no connection the queue
 same(keep.nextKept(6, 4, (i) => keptAt.has(i)), 1, 'the last kept one leads back round to the first');
 same(keep.nextKept(6, 2, () => false), -1, 'nothing kept: nowhere to go');
 same([keep.offlineWords(12, 30), keep.offlineWords(0, 5)], ['OFFLINE: PLAYING WHAT IS KEPT (12 OF 30)', 'OFFLINE: NOTHING IN THIS QUEUE IS KEPT'], "the bar's line with no connection");
+
+// Push 2, coordinator-1206's caution (a): the kept video swapped in (keep-play.ts `withKeptVideo`'s shape: our own file, a
+// video) must still count as "a video plays" for media-window's no-preview rule, and its <video> pausing must pause the clock.
+const floating = require(path.join(OUT, 'lib', 'ui', 'floating-player.js'));
+const preview = require(path.join(OUT, 'lib', 'web', 'hover-preview.js'));
+/** As use-video-playing.ts reads it: the floating entry's shape and its clock (no room shown). */
+const aVideoPlays = () => {
+  const shape = floating.floatingState().entry?.shape ?? null;
+  return preview.videoPlaying({ screen: shape === null ? null : shape === 'video' ? 'video' : 'other', screenPaused: floating.floatingClock()?.paused ?? null, room: null });
+};
+floating.setFloatingSwap((next) => ({ ...next, player: { kind: 'file', src: 'blob:http://localhost/kept-video' }, shape: 'video' }));
+floating.playFloating({ id: 'web:youtube:vid1', title: 'A Kept Video', shape: 'video', player: { kind: 'frame', src: 'https://www.youtube.com/embed/vid1', allow: '', timeFrom: 'youtube' } });
+const swapped = floating.floatingState().entry;
+same([swapped?.player.kind, swapped?.shape], ['file', 'video'], 'the kept copy is on, as our own file, a video');
+ok(aVideoPlays(), 'before its <video> says anything: a video plays (no preview)');
+floating.noteClock(swapped.play, { seconds: 2, duration: 30, paused: false });
+ok(aVideoPlays(), 'its <video> playing: a video plays');
+floating.noteClock(swapped.play, { seconds: 3, paused: true });
+same(floating.floatingClock()?.paused, true, 'its <video> paused: the clock is paused');
+ok(!aVideoPlays(), 'and no video plays (previews may come back)');
+floating.noteClock(swapped.play, { seconds: 3, paused: false });
+ok(aVideoPlays(), 'playing again: a video plays again');
+floating.closeFloating();
+ok(!aVideoPlays(), 'closed: nothing plays');
+floating.setFloatingSwap(null);
 
 console.log(`check-listen-offline: ${passed} passed`);

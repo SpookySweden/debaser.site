@@ -6,7 +6,7 @@
  * gets its blob address as soon as the keep is read (a file from the browser's folder is read from disk as it plays, so
  * the addresses cost no memory to speak of); an address is let go when its thing goes or another account shows.
  */
-import { setFloatingSwap, type FloatingAsk } from '../ui/floating-player';
+import { closeFloating, floatingState, setFloatingSwap, type FloatingAsk } from '../ui/floating-player';
 import { youtubeId } from '../watch/links';
 import { parseWebAudioSrc } from '../web/web-audio';
 import { keptFor, type KeepForm, type PlayAsk } from './keep-index';
@@ -17,11 +17,35 @@ type Ready = { account: string; file: string; address: string };
 const ready = new Map<string, Ready>();
 const reading = new Set<string>();
 let started = false;
+/** Addresses let go this page: a player still holding one is stopped (another account must never hear this one's keep). */
+const gone = new Set<string>();
+const goneListeners = new Set<() => void>();
 
 function letGo(key: string): void {
   const one = ready.get(key);
-  if (one !== undefined) URL.revokeObjectURL(one.address);
+  if (one !== undefined) {
+    URL.revokeObjectURL(one.address);
+    gone.add(one.address);
+  }
   ready.delete(key);
+}
+
+/** True for a kept copy's address that has been let go (its thing went, or the account signed out or changed). */
+export function wasLetGo(address: string | null | undefined): boolean {
+  return address !== null && address !== undefined && gone.has(address);
+}
+
+/** Told after addresses are let go, so a player holding one stops (the music bar). */
+export function onKeepLetGo(listener: () => void): () => void {
+  goneListeners.add(listener);
+  return () => goneListeners.delete(listener);
+}
+
+/** Stops what plays a let-go address: the floating player here, the bar through `onKeepLetGo`. */
+function stopLetGo(): void {
+  const entry = floatingState().entry;
+  if (entry !== null && entry.player.kind === 'file' && gone.has(entry.player.src)) closeFloating();
+  for (const listener of goneListeners) listener();
 }
 
 /** Keeps the table in step with the keep shown now. */
@@ -29,7 +53,9 @@ function follow(): void {
   const status = keepStatus();
   const account = status.account;
   const wanted = new Map(status.kept.map((one) => [one.key, one.file]));
+  const before = gone.size;
   for (const [key, one] of [...ready.entries()]) if (one.account !== account || wanted.get(key) !== one.file) letGo(key);
+  if (gone.size !== before) stopLetGo();
   if (account === null) return;
   for (const [key, file] of wanted) {
     if (ready.has(key) || reading.has(key)) continue;
