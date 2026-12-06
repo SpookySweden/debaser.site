@@ -285,6 +285,16 @@ test('keeper: signed out, switched off, kept, already; a deck no longer yours is
   assert.equal(named.line, 'KEPT IN HISTORY WITH BIG PRIEST.');
   assert.equal((await repo2.listMatches('user-a')).value[0].deckName, 'Big Priest');
   assert.equal(await keepFinished({ folder: FOLDER, view: { ...V176, tracked: false } }, { repo, userId: 'user-a', index: null, playing: null }), null);
+
+  // The card facts didn't load (the review's case): nothing kept yet, so the next read keeps it whole, classes and deck.
+  const store3 = memory();
+  const repo3 = createMockCardbotRepository(store3);
+  const waiting = await keepFinished(f, { repo: repo3, userId: 'user-a', index: null, playing });
+  assert.equal(waiting.state, 'refused');
+  assert.match(waiting.line, /CARD FACTS DIDN'T LOAD.*KEPT THE NEXT TIME/);
+  assert.equal((await repo3.listMatches('user-a')).value.length, 0, 'nothing written without the card facts');
+  assert.equal((await keepFinished(f, { repo: repo3, userId: 'user-a', index: INDEX, playing: null })).state, 'saved');
+  assert.equal((await repo3.listMatches('user-a')).value.length, 1, 'kept on the read that has the card facts');
 });
 
 test(`held: one entry per match (named again, replaced), the newest ${FINISHED_HELD}`, () => {
@@ -292,9 +302,14 @@ test(`held: one entry per match (named again, replaced), the newest ${FINISHED_H
   let held = heldFinished([], [at('10:00:00.0'), at('10:10:00.0')]);
   held = heldFinished(held, [at('10:00:00.0')]);
   assert.deepEqual(held.map(finishedKey), [`${FOLDER}/10:10:00.0`, `${FOLDER}/10:00:00.0`]);
-  for (let i = 0; i < 30; i += 1) held = heldFinished(held, [at(`11:${String(i).padStart(2, '0')}:00.0`)]);
+  // A long session read at once (the review's case): every match of a 150-match launch is held until it is kept.
+  assert.ok(FINISHED_HELD >= 150, `held ${FINISHED_HELD}`);
+  const clockOf = (i) => `${String(10 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00.0`;
+  const session = heldFinished([], Array.from({ length: 150 }, (_, i) => at(clockOf(i))));
+  assert.equal(session.length, 150, 'none cut');
+  for (let i = 0; i < FINISHED_HELD + 10; i += 1) held = heldFinished(held, [at(`x${i}`)]);
   assert.equal(held.length, FINISHED_HELD);
-  assert.equal(finishedKey(held[held.length - 1]), `${FOLDER}/11:29:00.0`);
+  assert.equal(finishedKey(held[held.length - 1]), `${FOLDER}/x${FINISHED_HELD + 9}`);
 });
 
 /* ---------------------------------------------------------------- the reader names each finished match once */
@@ -331,6 +346,37 @@ test('reader: each finished match named once, with its folder; the next one name
   await settle(4);
   reader.stop();
   assert.deepEqual(said[3].finished.map((f) => [f.folder, f.view.clock.start]), [[FOLDER, '16:03:14.6646150']]);
+});
+
+test('reader: a game restarted into a new launch folder names its match with the new folder, even inside one tick', async () => {
+  // Found by the push 4 review: the folder was the last tick's, so a whole match read in the tick that found the new
+  // launch was keyed (and dated) by the old one.
+  const fileOf = (text) => {
+    const bytes = Buffer.from(`${text}\r\n`, 'latin1');
+    return { kind: 'file', name: 'Power.log', getFile: async () => ({ size: bytes.length, lastModified: 1, slice: (a, b) => ({ arrayBuffer: async () => bytes.subarray(a, b) }) }) };
+  };
+  const launchOf = (name, file) => ({ kind: 'directory', name, async *values() { yield file; }, getFileHandle: async () => file });
+  const LATER = 'Hearthstone_2026_12_06_16_00_00';
+  const launches = [launchOf(FOLDER, fileOf(LOG_176014))];
+  const folder = {
+    kind: 'directory', name: 'Hearthstone-Logs',
+    async *values() { yield* launches; },
+    getDirectoryHandle: async (name) => launches.find((l) => l.name === name),
+  };
+  const said = [];
+  const clock = { now: () => 0, later: () => 1, cancel: () => undefined };
+  const reader = startReader(folder, 'Hearthstone-Logs', (m) => said.push(m), clock, () => null, async () => undefined);
+  const settle = async (n) => {
+    for (let i = 0; i < 200 && said.length < n; i += 1) await new Promise((r) => setImmediate(r));
+    assert.ok(said.length >= n, `the reader said ${said.length} of ${n}`);
+  };
+  await settle(1);
+  assert.deepEqual(said[0].finished.map((f) => f.folder), [FOLDER]);
+  launches.push(launchOf(LATER, fileOf(LOG_176014.replace(/^D 15:/gm, 'D 16:'))));
+  reader.wake();
+  await settle(2);
+  reader.stop();
+  assert.deepEqual(said[1].finished.map((f) => [f.folder, f.view.clock.start]), [[LATER, '16:03:14.6646150']]);
 });
 
 /* ---------------------------------------------------------------- HISTORY renders */

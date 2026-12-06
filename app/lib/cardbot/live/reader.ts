@@ -105,6 +105,8 @@ export function startReader(
     {
       onRestart: () => {
         edges.restart();
+        // A new launch may be a new folder: matches begun after this take the folder this tick ends on, not the last one.
+        lastFolder = null;
         if (tracker !== null && !toldCurrent) closed.push(tracker);
         else if (tracker !== null) folderOf.delete(tracker);
         tracker = null;

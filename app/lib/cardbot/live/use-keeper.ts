@@ -31,7 +31,7 @@ export function useKeeper(finished: readonly FinishedMatch[], userId: string | n
   }, [finished.length, index]);
 
   useEffect(() => {
-    // Wait for the sign-in and the card facts (null when they couldn't load: kept without them).
+    // Wait for the sign-in and the card facts (null when they couldn't load: the keeper then keeps nothing yet, and says so).
     if (!ready || index === undefined) return;
     for (const f of finished) {
       const key = finishedKey(f);

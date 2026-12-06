@@ -27,8 +27,12 @@ export function finishedKey(f: FinishedMatch): string | null {
   return f.view.clock.start === null ? null : `${f.folder}/${f.view.clock.start}`;
 }
 
-/** How many finished matches the page holds for keeping (the newest). */
-export const FINISHED_HELD = 20;
+/**
+ * How many finished matches the page holds for keeping (the newest). A reader opened after a long session names every
+ * match in the log at once, before the sign-in and the card facts are ready: above any one launch's count, so none is cut
+ * before it is kept (a held match is its view, a few KB).
+ */
+export const FINISHED_HELD = 200;
 
 /** The held list with the new ones added: one entry per key (a match named again replaces its earlier one), the newest FINISHED_HELD. */
 export function heldFinished(held: readonly FinishedMatch[], added: readonly FinishedMatch[]): FinishedMatch[] {
@@ -60,6 +64,9 @@ export async function keepFinished(f: FinishedMatch, w: KeepWith): Promise<KeepW
   const key = record.matchKey;
   if (w.userId === null) return { key, state: 'refused', line: 'SIGN IN TO KEEP YOUR MATCHES IN HISTORY. THIS ONE ISN\'T KEPT.' };
   if (!w.repo.matchesOn) return { key, state: 'refused', line: 'MATCH HISTORY IS SWITCHED ON SOON. THIS ONE ISN\'T KEPT.' };
+  // Without the card facts the row would be kept for good with no classes and no deck (the key stops a better one later):
+  // wait, and the next read of this log keeps it whole.
+  if (w.index === null) return { key, state: 'refused', line: "THE CARD FACTS DIDN'T LOAD, SO THIS MATCH ISN'T KEPT YET. IT'S KEPT THE NEXT TIME CARDBOT READS THIS LOG." };
   let deckId = deckFor(record, w.playing, w.index);
   let got = await w.repo.saveMatch(w.userId, { ...record, deckId });
   // The deck may have gone from this account (picked under another account in this browser): keep the match without it.
