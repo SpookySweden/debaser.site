@@ -687,8 +687,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   it, at any size: a password field, the Google link, the danger zone, the lost account (`ACCOUNT_PAGE_ONLY`); they stay on
   /account (OPEN IN OS). `?accountwin=1` opens it. Proof: drive-dock 127/0 in a clean copy (local mock). Not checked: a
   real account's notifications and privacy in the window, Google sign-in.
-  Next: step 7 polish with Luke (noted: a guest's filled window is mostly empty; the dock covers the foot of filled
-  windows).
+  THE DOCK GAP is live (R1205-16, 2026-12-06; Luke: "Dock-high gap at foot (Recommended)"): FORUM, MEDIA or ACCOUNT filling
+  the page, each scroll column ends in an empty strip as tall as the dock (`--dock-gap` from DockWindow, `.dock-gap-foot`),
+  so the last lines scroll up clear of it; the dock stays where it is; at a window's own size, with the dock tucked away or
+  the bar folded, no strip. Proof: drive-dock step 16 (`--gap-only`) red 19 failed, then 22/0; drive-dock whole 151/0
+  (local mock). Not checked: WATCHING inside a filled MEDIA window (its scroll has no strip yet; stage 3 adds it).
+  Next: step 7 polish with Luke (noted: a guest's filled window is mostly empty).
 - BROWSER HOOKED IN (R1130-35, `SPEC-browser-hooked-in.md`): 5 stages. Stage 1 is live (8c919a9c, 2026-11-30): the MEDIA key
   first after the address box with the top find's picture (`[ MEDIA (n) ]` / `[ NO MEDIA ]`), and its tray with pictures: a place
   line (+ QUEUE or PLAY IN ROOM, remembered, INSTEAD swaps it), the top find big, six rows, MORE, a picture press doing what the
