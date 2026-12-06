@@ -40,6 +40,8 @@
  *      song at once; the owner's PRIVACY switch saves; PREFERENCES carries the viewer's switch; a guest's browser keeps its
  *      own switch; a browser that holds sound until a press shows PRESS ANYWHERE TO HEAR and the first press starts it.
  *      Pictures in --pictures <dir> (default Temp/browse/profile-autoplay). Run alone with `--only autoplay`.
+ *      At 390 wide on the phone's /m/profile/<id> (ANDROID, 2026-12-06): owner and visitor on, the song plays; the visitor's
+ *      switch off, it doesn't. Run that part alone with `--only phone`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
@@ -877,11 +879,12 @@ async function autoplayDrive() {
   // other kind, which holds sound until a press, is the last part.
   const browser = await chromium.launch({ executablePath: findChrome(), headless: !flag('--headed'), args: ['--use-angle=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   try {
-    await soundOpenParts(browser);
+    if (ONLY !== 'phone') await soundOpenParts(browser);
+    await phonePart(browser);
   } finally {
     await browser.close();
   }
-  await soundHeldPart();
+  if (ONLY !== 'phone') await soundHeldPart();
 }
 
 async function soundOpenParts(browser) {
@@ -1106,6 +1109,33 @@ async function soundOpenParts(browser) {
   await guest.context.close();
 }
 
+/** The phone's profile screen, /m/profile/<id> at 390 wide (ANDROID, 2026-12-06): the same two switches decide there. */
+async function phonePart(browser) {
+  const phone = await open(browser, { width: 390, height: 844 });
+  await serveSongs(phone.context);
+  await phone.context.addInitScript(watchPlayer);
+  await phone.context.addInitScript(seedSongs, { owner: OWNER, other: OTHER, third: THIRD, allow: { owner: false, other: true, third: true } });
+  const visit = async () => {
+    await phone.page.goto(`${BASE}/m/profile/${OTHER.id}`, { waitUntil: 'domcontentloaded' });
+    await phone.page.waitForFunction((name) => document.body.innerText.includes(name), OTHER.name, { timeout: 180000 });
+    await phone.page.waitForSelector('[data-profile-block="song"]', { timeout: 180000 });
+  };
+  await visit();
+  await step('i phone: at 390 wide on /m/profile, the owner on and the visitor on, the song plays', async () => {
+    assert.equal(await playing(phone.page, 'a.wav', 20000), true, JSON.stringify(await playerState(phone.page)));
+  });
+  await phone.page.evaluate(() => window.localStorage.setItem('debaser.profile.autoplay.v1', 'off'));
+  await visit();
+  await step('i phone: the visitor\'s switch off, the same profile plays nothing', async () => {
+    await sleep(5000);
+    const now = await playerState(phone.page);
+    assert.equal(now.choice, 'off', JSON.stringify(now));
+    assert.deepEqual(now.plays, [], JSON.stringify(now));
+    assert.equal(now.paused, true, JSON.stringify(now));
+  });
+  await phone.context.close();
+}
+
 async function soundHeldPart() {
   const PICS = opt('--pictures', join('Temp', 'browse', 'profile-autoplay'));
   // 11. A browser that holds sound until a press: PRESS ANYWHERE TO HEAR, and the first press starts the song.
@@ -1176,7 +1206,7 @@ function waitForServer() {
     if (ONLY === null || ONLY === 'editor') await editorDrive(browser);
     if (ONLY === null || ONLY === 'look') await lookDrive(browser);
     if (ONLY === null || ONLY === 'boot') await bootDrive(browser);
-    if (ONLY === null || ONLY === 'autoplay') await autoplayDrive();
+    if (ONLY === null || ONLY === 'autoplay' || ONLY === 'phone') await autoplayDrive();
     if (ONLY === null) {
     for (const viewport of [
       { width: 1366, height: 768 },
