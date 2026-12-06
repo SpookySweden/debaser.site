@@ -99,7 +99,9 @@ New blocks in the first round, Luke's pick (none draws anything; each shows thin
   bio (400), reported and hidden like any comment. The owner may place several (up to four; reporting as built in 5a:
   "Settled by default" under Decisions).
 - **SHOWCASE**: up to 4 things from the site picked by the owner (a file from FILES, a book, a song, a post), shown as
-  their existing cards. Pictures in it are files people uploaded, never code-drawn.
+  their existing cards. Pictures in it are files people uploaded, never code-drawn. Anything public may be picked,
+  other people's things included (Luke, 2026-12-06: "Anything public"); a pick that is gone, hidden or no longer public
+  isn't shown to visitors and reads GONE for the owner (Luke: "Hidden, owner sees GONE (Recommended)"). Decisions, push 5b.
 - **PICTURE FRAME**: one more of the owner's own uploaded pictures, framed, with no comments. It has its own
   [ FILE A PICTURE ] (Luke, 2026-12-06, Q2 B), which files a picture without making it the main one.
 Not picked (2026-12-05): **FEATURED POST** (one of their forum posts, opened in place). Not built; a later idea.
@@ -224,7 +226,8 @@ small part of the same migration and is said so in the OK request.
      database change: the words and the picture's id live inside `profile_layout`, under the page's 12 KB cap (the
      fullest layout the rules allow is about 6.4 KB). A visitor's [ ! ] on a box files the usual account report through
      the existing path, its form starting with the box's title and words (at most 440 characters).
-   - **5b**: SHOWCASE and its picker; plan lines after 5a is live.
+   - **5b**: SHOWCASE and its picker; plan lines after 5a is live. Luke's answers (2026-12-06): "Anything public" and
+     "Hidden, owner sees GONE (Recommended)", with the coordinator's rules (Decisions, push 5b).
 
 Each push: verify, checks:changed, capture + audit, push on the coordinator's word, deploy-status, read, STATE.md line.
 
@@ -284,6 +287,20 @@ Asked as written by coordinator-1205 and relayed word for word (2026-12-05):
   site is used where it is), and it appears in the PICTURE history with the note FILED FOR A PICTURE FRAME. Only the
   owner, into their own folder: the existing storage rules and the "avatar versions insert own" policy decide, with no
   new policy and no database change. The picture is filed the moment it is chosen; the frame holds it from SAVE LAYOUT.
+
+### Push 5b's two questions (Luke, 2026-12-06 ~18:50Z, in the question box, relayed word for word by coordinator-1206)
+- **Q1, what can go in a SHOWCASE: "Anything public".** Anything public on the site, other people's things included
+  (not the recommended answer, which was the owner's own things only).
+- **Q2, a picked thing later deleted or hidden: "Hidden, owner sees GONE (Recommended)".** Visitors just don't see that
+  slot; the owner sees a GONE marker in the editor, so they know to replace it.
+- The coordinator's rules that come with Q1 (2026-12-06), each proved red first:
+  - Only things public at the moment of viewing ever show. A thing its maker later makes private or hides behaves
+    exactly like a deleted one: hidden from visitors, GONE for the owner. A pick never copies the other person's
+    content; it points at it (kind and id only).
+  - Picking someone else's thing sends them no notice and gives them no new access.
+  - Hidden accounts (TEST ACCOUNT A-D, `profiles.is_hidden`) and their things can't be picked or shown.
+  - Any database change (a new column or table for picks) goes to the coordinator first (migration path, plain English,
+    `db:push:dry`), and Luke OKs it before `db:push`. The plan needs none: the picks live in `profile_layout`.
 
 Still waiting on Luke: his OK for the push-2 migration (the three profile columns in "The database part"), asked
 separately by the coordinator before push 2 starts. Push 1 needs no OK beyond the coordinator's push word.
