@@ -439,3 +439,77 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
       the year-long Cache-Control, answers the second ask from memory, and refuses bad keys with 400.
   - **Not built:** the real seed kinds (waiting for CYCLICAL's functions). Not tested: the host's own processor reading
     (the tests hand the cache theirs) and a side file removed after a failed write.
+
+## As built
+### Push 1: SANDBOX and TIME on the cosmos, the hover label, POINTER (2026-12-06, CYCLICAL; SPEC-2's push 5 folded in)
+- **What Luke sees.** CYCLICAL OMEGA's settings window has a `[ SANDBOX ]` key on LOOK. It puts every window away (HIDE
+  WINDOW's mark, plus `html[data-sandbox]` for the rest); the dock's row, the corner label (moved to the top-left) and a strip
+  along the bottom stay. The strip: TIME `[ || ]`, x1 to x1M, `[ NOW ]` (a 2 s eased glide back to the shared moment),
+  `[ WATCH THE CYCLE ]` (the whole cycle in about a minute from the OPEN MOMENT, on through the turn, then x1; any press,
+  wheel or key stops it where it is), TOOLS (LOOK, FRICTION, HOLE), `[ LEAVE ]`, and the seven phases in his words to drag
+  along (the phase you are in filled, a mark for how far through). ESC puts the tool back to LOOK first, then leaves; the
+  dock's OS button leaves too. Leaving glides back to the shared moment. Not offered under 640 wide or with motion off.
+- **The camera** (the one universe on the screen; PARALLEL's panes keep the home view): the wheel over the bare desk zooms
+  where the pointer is, 1.25 a notch, up to 16; `+`/`-` at the middle, the arrows pan a tenth (wrapping), ESC home. From 3x
+  each matter dot is a small dithered smudge (the KNOT rung). Home is the picture it always was (the six pinned pictures
+  unchanged).
+- **POINTER** (FRICTION, BLACK HOLE, IGNORE; FRICTION first): on the calm background a press or stroke on the bare desk stirs
+  the matter under it to burn, or drops a small hole that grows like the others; each poke fades back into the timeline over
+  three minutes, on the real clock, this browser's own. In SANDBOX the tool decides instead.
+- **The hover label:** half a second still on the bare desk asks the sky's thread once (`Engine.probe`, the worker's
+  `probe`/`probed`; one question out at a time, a late answer for a place left behind dropped): `KNOT 41 · FRICTION · 12
+  SUNS BURNING`, `BLACK HOLE · 3.1 MILLION SUNS · SWALLOWING`, `BLACK HOLE · YOURS · ... · GROWING`, the phase alone while the
+  universe is drawn small. A move, a wheel zoom or a camera key clears it. Other engines have no `probe`: unchanged.
+- **AUTO** (DETAIL's default): a median frame over 8 ms in the first five seconds steps HIGH to MEDIUM, a minute later to LOW,
+  never back; at least 5 frames decide (a 300 ms machine steps too); SANDBOX's own time and the glide back are not counted;
+  a DETAIL chosen by hand is never stepped. The 4-pixel grid rung is the page's GRID, not AUTO's.
+- **Changed from the plan:** the proof is its own check, `Temp/check-cyclical-sandbox.cjs` (not a section of
+  check-cyclical); there is no title-line `[ SANDBOX ]` key (a settings action, as 1206 folded); rewind `[ < ]`, MOVE, STAR,
+  PLANET, WELL, the inspector card and follow cam come with the later pushes; SANDBOX shows the main timeline alone.
+- **Proof:** `Temp/check-cyclical-sandbox.cjs` (clock, the sky's copy, camera, POINTER, label words and rest, the ladder,
+  knobs, the goo's frame sequence), red under 25 plants (`Temp/cyclical/mutate-sandbox.cjs`); `check-cyclical-readout` red
+  under its 13 (the time scale's 5 among them); the drive's
+  step 9 (`--plant esc` red). Files shared with STARFIELD (told 2026-12-06): `engine.ts` (`probe?`), `backdrop.worker.ts`
+  (probe/probed), `CanvasBackdrop.tsx` (the rest, the label cleared on a camera move, CYCLICAL widened into the universe
+  gates).
+- **Frame (456 x 256 at HIGH, physics and picture, alone):** gaming PC (Ryzen 5 3600) home median 2.26 / 95% 3.09 ms, KNOT
+  zoom 16 2.72 / 3.81 (inside 4/6). SERVER (i5-8500) was busy with other sessions throughout (clock time about 7x processor
+  time), so its absolute numbers say little; measured in the same run, 4b and push 1 taking turns: 4b home median 5.87,
+  push 1 home 5.85, push 1 KNOT 6.43 ms. Push 1 costs nothing at home; KNOT adds about 0.6 ms. The saved row with every knob
+  of every background moved: 2,545 characters (ROW_ROOM 3,400; the table's 4,096).
+- **Under the later decisions (D7-D10):** nothing below the cosmos exists yet, so nothing freezes inside a system (D7).
+  AUTO steps down only: D9 (b)'s climb back after a quiet spell comes with push 2's LAPTOP numbers. Portable now: the hover
+  label path (`engine.ts` `probe?`, `probe.ts`, the worker's question); `sandbox.ts` still imports `cycle.ts` (the cycle's
+  epoch and length) and the strip its phases, to be split for STARFIELDPLUS when it takes the time controls.
+- **The time scale** (Luke, 2026-12-06: "time should be similar to universe sandbox 2 ... make this clear in a scale on the
+  screen that is subtle still"): a third, dimmed line in the corner label says how fast the universe runs, in words:
+  `1 S = 28 MILLION YEARS` at x1 with a 60-minute CYCLE, `1 S = 28 TRILLION YEARS` at x1M, `TIME STOPPED` when paused. It
+  follows the speed keys and CYCLE length, and it is shown only while READOUT is on (my call: the label is READOUT's). The
+  cycle is taken as 100 billion years (`CYCLE_YEARS` in `sandbox.ts`, a choice: the philosophy notes give no length).
+  PORTABLE: time readout, `app/lib/backdrops/shared/time-scale.ts` (`YEAR_S`, `TimeEase`, `NO_EASE`, `easedRate(base,
+  ease)`, `scaleWords(perSecond)`). It imports nothing; the ease is passed in (a number or a function of height in radii),
+  so TERRAIN's `terrain/time.ts` and STARFIELDPLUS's `simRate` (R7) can join it later without touching it. OMEGA's cosmos
+  passes `NO_EASE` until push 2 has a zoom below the cosmos to ease by.
+- **Luke's scan lines** (2026-12-06: "cyclical has these kind of scan lines when viewing that i didnt notice before, from top
+  to bottom, as the pixels update"): since push 2 (82e0a8a7) the goo was redrawn one band of rows a frame (16 bands)
+  straight onto the shown picture, so for 16 frames the screen showed a seam of new rows over old. Now the bands are drawn
+  into a hidden back picture from counts frozen at the round's start, and the finished picture is swapped in whole.
+  Shipped alone first (R1206-17, 06c1e7d1), with check-cyclical's own frame sequence and `Temp/cyclical/mutate-scanlines.cjs`.
+  Here too: `check-cyclical-sandbox` section 8 reads the shown layer over 64 frames (it changes at most once a round, and each
+  change covers more than one band); red under the plant "the goo's bands drawn straight to the screen".
+
+## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
+Push 1 has only the cosmos: no system to dive into yet, so no STARFIELDPLUS feature is wired in OMEGA. The dive (push 2,
+D8) brings them by import of `starfieldplus/` modules on per-state instances.
+| STARFIELDPLUS feature | In OMEGA | When |
+|---|---|---|
+| Planets and their orbits | not yet | push 2 (the dive into a system) |
+| Moons | not yet | push 2 |
+| Close-ups (LOD loading; the 7a sweep's pitch clamp, horizon hider and whole big sun, 96e274f0) | not yet | push 2 (D8: the zoom loads this way), by import of `sim.ts` and `closeup.ts`'s `sunClose`, never copied |
+| Rings, gas-giant cloud tops | not yet | push 2 |
+| DESCENT (air, weather, sky, ground) | not yet | push 2 onwards, one hookup per DESCENT push |
+| MAN-MADE | not yet | push 2 onwards |
+| Controls and keys (wheel, arrows, ESC, settings) | the cosmos has its own wheel, arrows, `+`/`-`, ESC | in a system: push 2 |
+| Hover label (`bodyUnder`, R5) | the cosmos has its own (`probe`) | bodies: push 2, through `bodyUnder` |
+| Sim time and speed (`simRate`, `simTime`, R7) | the cosmos has SANDBOX's clock | in a system: push 2, `simRate` fed by `easedRate` |
+| Thrown bodies (SANDBOX_MOST_STEP) | not yet | push 3 (MOVE) |

@@ -4,7 +4,9 @@ import { CYCLE_MINUTES } from './cycle';
 /**
  * CYCLICAL OMEGA's knobs (SPEC-starfield-2.md, "Settings"). Push 2 has the ones the picture needs: the cycle's length (his
  * "About an hour"), the detail and the grid. Push 3 adds READOUT, the corner readout's switch (it is type on the page, not a
- * picture: CyclicalReadout.tsx). Push 4 adds PARALLEL, SPREAD and PBH SPREAD; POINTER and AUTO's ladder come at push 5.
+ * picture: CyclicalReadout.tsx). Push 4 adds PARALLEL, SPREAD and PBH SPREAD. SPEC-starfield-3's push 1 adds POINTER (what a
+ * press on the calm background does) and the [ SANDBOX ] key (the time and the tools are yours: SandboxStrip.tsx); AUTO's
+ * ladder lives in DETAIL's AUTO (sim.ts).
  */
 
 const DEFAULTS: Values = {
@@ -15,6 +17,7 @@ const DEFAULTS: Values = {
   parallel: 'off',
   spread: 'spread',
   pbh: 'middle',
+  pointer: 'friction',
 };
 
 export const CYCLICAL_DEF: BackdropDef = {
@@ -96,10 +99,29 @@ export const CYCLICAL_DEF: BackdropDef = {
         { value: 'off', label: 'OFF', tip: 'THE SKY ALONE' },
       ],
     },
+    {
+      kind: 'choice',
+      key: 'pointer',
+      tab: 'look',
+      label: 'POINTER',
+      tip: 'WHAT A PRESS OR A DRAG ON THE BARE BACKGROUND DOES. YOURS ALONE, AND IT FADES BACK INTO THE SHARED TIMELINE IN A FEW MINUTES',
+      options: [
+        { value: 'friction', label: 'FRICTION', tip: 'DRAG TO MAKE THE MATTER UNDER THE POINTER BURN' },
+        { value: 'hole', label: 'BLACK HOLE', tip: 'A PRESS DROPS A SMALL BLACK HOLE THAT GROWS LIKE THE OTHERS' },
+        { value: 'ignore', label: 'IGNORE', tip: 'THE UNIVERSE IGNORES THE POINTER' },
+      ],
+    },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG A SQUARE OF THE SKY IS ON THE SCREEN', min: 2, max: 6, step: 1, unit: 'px' },
   ],
   widgets: [],
-  actions: [],
+  actions: [
+    {
+      id: 'sandbox',
+      tab: 'look',
+      label: 'SANDBOX',
+      tip: 'THE TIME IS YOURS: PAUSE, SPEED UP TO A MILLION TIMES, DRAG ALONG THE CYCLE, WATCH A WHOLE CYCLE IN A MINUTE. THE WINDOWS STEP ASIDE; ESC OR [ LEAVE ] BRINGS THEM BACK AND GLIDES THE UNIVERSE BACK TO THE SHARED MOMENT',
+    },
+  ],
   defaults: DEFAULTS,
   looks: [{ id: 'cycle', label: 'CYCLE', tip: 'ONE UNIVERSE, AN HOUR A CYCLE, AS IT COMES', values: DEFAULTS }],
 };

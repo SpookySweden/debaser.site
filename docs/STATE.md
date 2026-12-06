@@ -264,12 +264,19 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the laptop (the slowest machine): OFF 2.77 / 3.94 ms, PARALLEL 4 2.36 / 3.26 (budget 4 / 6). Holes have mass only from
   about 0.22 of the cycle, so the flicker shows FRICTION to EVENT HORIZON. Push 4b (Luke: "3b"): the readout is a small
   two-line label in the bottom-left corner ABOVE the windows (its own layer 99; the floating video, panel menu and dock row
-  stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky. Luke's scan lines
-  (R1206-17, 2026-12-06): since push 2 the goo was redrawn a band of rows a frame straight onto the screen, so a seam of new
-  rows over old crept down it; now the bands are drawn behind and swapped in whole (check-cyclical's frame sequence, red
-  under `Temp/cyclical/mutate-scanlines.cjs`). Next: SPEC-starfield-3
-  (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"), which folds in SPEC-2's push 5:
-  push 1 SANDBOX and TIME on the cosmos, the hover label, the POINTER.
+  stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky; live (e80a95c).
+  Luke's scan lines (R1206-17, 2026-12-06, live 06c1e7d1): since push 2 the goo was redrawn a band of rows a frame straight
+  onto the screen, so a seam of new rows over old crept down it; now the bands are drawn behind and swapped in whole
+  (check-cyclical's frame sequence, red under `Temp/cyclical/mutate-scanlines.cjs`).
+  SPEC-starfield-3 (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"; pictures to the
+  coordinator until it calls it very good) folds in SPEC-2's push 5. Its push 1 (2026-12-06): a `[ SANDBOX ]` key in the
+  settings window puts the windows away under a strip of TIME (pause, x1 to x1M, the seven phases to drag, `[ NOW ]` gliding
+  back, WATCH THE CYCLE) and TOOLS (LOOK, FRICTION, HOLE); ESC LOOK then out; the wheel zooms the cosmos where the pointer
+  is, to 16, with smudges from 3x; POINTER FRICTION / BLACK HOLE / IGNORE on the calm sky, pokes fading back in three
+  minutes; the hover label after half a second still (`Engine.probe`, a worker question); AUTO steps DETAIL down, never
+  back; a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).
+  `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list. Next:
+  push 2, the dive into galaxies with every STARFIELDPLUS control (STARFIELD's R5 `bodyUnder` and R7 `simRate` are live).
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

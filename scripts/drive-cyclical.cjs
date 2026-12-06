@@ -21,9 +21,13 @@
  *      and the frames hold 30 a second through the zoom. The readout it reads is app/components/backdrops/CyclicalReadout.tsx
  *      (rendered alone, with no browser, by Temp/check-cyclical-readout.cjs).
  *   7. (push 4) PARALLEL 4: the four panes' picture, the frames, and a line at each pane after the first;
- *   8. (push 4b) the corner label: two lines, on top of the board window, clicks through to it, clear of the music bar, the
+ *   8. (push 4b) the corner label: two lines (three from SPEC-starfield-3 push 1, the time scale), on top of the board window, clicks through to it, clear of the music bar, the
  *      dock row and FULLSCREEN, under the dock row (layer 99, mounted after it), gone with READOUT OFF; and at 390 wide not
  *      shown. `--plant under`, `--plant clickable` or `--plant over` shows step 8 red.
+ *   9. (SPEC-starfield-3 push 1) SANDBOX from the settings window: the windows away, the strip, the corner label and the dock
+ *      row kept, the strip's keys, WATCH THE CYCLE stopped by a touch, the hover label after a rest and gone on a move, ESC
+ *      (LOOK first, then out), the dock's OS button; and AUTO's ladder stepping DETAIL down six times slower. Run right after
+ *      step 1; `--sandbox-only` stops there, `--plant esc` shows it red.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
  *
@@ -157,7 +161,8 @@ async function browserDrive(base) {
   };
 
   // `knobs`: CYCLICAL OMEGA's settings as this browser keeps them (the store's own copy, `debaser.site.backdrop.cyclical.v1`).
-  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion, knobs } = {}) => {
+  // `throttle`: Chrome runs the page (and the sky's thread) that many times slower from the first frame (AUTO's ladder, step 9).
+  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion, knobs, throttle } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
     await context.addInitScript(
       ([id, held]) => {
@@ -173,6 +178,7 @@ async function browserDrive(base) {
     // Nothing may reach the live database from here.
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
+    if (throttle !== undefined) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto(`${base}/forum`, { waitUntil: 'load', timeout: 180000 });
@@ -231,6 +237,167 @@ async function browserDrive(base) {
       pass(`${sky.fps.toFixed(1)} frames a second`);
       assert.deepEqual(errors, [], 'no page errors');
       await context.close();
+    }
+    {
+      // 9. SANDBOX (SPEC-starfield-3 push 1): the settings window's [ SANDBOX ] key puts the windows away and the strip along
+      // the bottom (the corner label and the dock's row stay); the strip's keys; WATCH THE CYCLE stopped by a touch; the hover
+      // label after half a second still, gone on a move; ESC puts the tool back to LOOK first, then leaves, the windows back;
+      // the dock's OS button (the windows back) leaves too. `--plant esc` makes ESC leave at once, to show this step red.
+      const { context, page, errors } = await open(browser);
+      if (process.argv.includes('--plant') && arg('--plant', '') === 'esc') {
+        await page.evaluate(() =>
+          window.addEventListener(
+            'keydown',
+            (event) => {
+              if (event.key === 'Escape') document.querySelector('[data-sandbox-key="leave"]')?.click();
+            },
+            { capture: true },
+          ),
+        );
+      }
+      const SETTINGS = '[data-dock-window="aquarium"]';
+      const seen = () =>
+        page.evaluate((settings) => {
+          const shown = (selector) => {
+            const el = document.querySelector(selector);
+            if (el === null) return false;
+            const style = getComputedStyle(el);
+            const box = el.getBoundingClientRect();
+            return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+          };
+          return {
+            on: document.documentElement.hasAttribute('data-sandbox'),
+            strip: shown('[data-sandbox-strip]'),
+            frame: shown('[data-site-window="frame"]'),
+            label: shown('[data-cyclical-readout]'),
+            // The dock's row may be tucked at 768 tall (its own state): kept means not hidden by SANDBOX.
+            dock: document.querySelector('[data-dock-key="os"]') !== null && getComputedStyle(document.querySelector('[data-dock-key="os"]')).visibility === 'visible',
+            dockWhy: (() => {
+              const row = document.querySelector('[data-dock]');
+              const key = document.querySelector('[data-dock-key="os"]');
+              const chain = [];
+              for (let el = key; el !== null && chain.length < 8; el = el.parentElement) chain.push(`${el.tagName}.${String(el.className).split(' ')[0]}:${getComputedStyle(el).visibility}`);
+              return { row: row === null ? null : getComputedStyle(row).visibility, keys: [...document.querySelectorAll('[data-dock-key]')].map((k) => k.getAttribute('data-dock-key')).join(','), chain: chain.join(' < ') };
+            })(),
+            settings: shown(settings),
+            tool: document.querySelector('[data-sandbox-tool][aria-pressed="true"]')?.getAttribute('data-sandbox-tool') ?? null,
+            speed: document.querySelector('[data-sandbox-speed]')?.textContent ?? null,
+            paused: document.querySelector('[data-sandbox-key="pause"]')?.getAttribute('aria-pressed') ?? null,
+            hover: document.querySelector('[data-cyclical-label]')?.textContent ?? null,
+          };
+        }, SETTINGS);
+      const enter = async () => {
+        if ((await page.locator(SETTINGS).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+        await page.locator(`${SETTINGS} [data-backdrop-knob="sandbox"]`).click();
+        await page.waitForSelector('[data-sandbox-strip]', { timeout: 10000 });
+        await sleep(400);
+      };
+      const before = await seen();
+      assert.ok(!before.on && before.frame, `before: the board window shown, no SANDBOX (${JSON.stringify(before)})`);
+      await enter();
+      let now = await seen();
+      assert.ok(now.on && now.strip && !now.frame && !now.settings, `[ SANDBOX ]: the windows put away, the strip shown (${JSON.stringify(now)})`);
+      assert.ok(now.label && now.dock, `the corner label and the dock's row stay (${JSON.stringify(now)})`);
+      assert.equal(now.speed, 'x1', 'from the moment shown, on your own clock at x1');
+      await page.locator('[data-sandbox-key="pause"]').click();
+      await sleep(300);
+      assert.equal((await seen()).paused, 'true', '[ || ] pauses');
+      await page.locator('[data-sandbox-key="pause"]').click();
+      await page.locator('[data-sandbox-key="x1K"]').click();
+      await sleep(300);
+      now = await seen();
+      assert.ok(now.paused === 'false' && now.speed === 'x1K', `[ > ] runs on, x1K sets the speed (${JSON.stringify(now)})`);
+      await page.locator('[data-sandbox-key="watch"]').click();
+      await sleep(400);
+      now = await seen();
+      assert.ok(now.speed !== null && now.speed.startsWith('WATCHING'), `WATCH THE CYCLE goes round (${now.speed})`);
+      // A touch on the bare sky stops it where it is.
+      await page.mouse.move(683, 300);
+      await page.mouse.down();
+      await page.mouse.up();
+      await sleep(400);
+      now = await seen();
+      assert.ok(now.paused === 'true' && !now.speed.startsWith('WATCHING'), `a touch stops WATCH THE CYCLE where it is (${JSON.stringify(now)})`);
+      // The hover label: half a second still asks the sky; a move clears it.
+      await page.mouse.move(640, 280);
+      await sleep(1500);
+      const rested = (await seen()).hover;
+      assert.ok(rested !== null && rested.trim().length > 0, `half a second still, the hover label says what is there (${rested})`);
+      // The wheel moves the camera under the resting pointer: the label goes, and comes back after another rest.
+      await page.mouse.wheel(0, -120);
+      await sleep(200);
+      assert.equal((await seen()).hover, null, 'a wheel zoom under the resting pointer clears the hover label');
+      await sleep(1500);
+      assert.ok((await seen()).hover !== null, 'and after another rest it says what is there now');
+      await page.mouse.move(700, 330);
+      await sleep(200);
+      const moved = (await seen()).hover;
+      assert.equal(moved, null, `a move clears the hover label (${moved})`);
+      if (keepShots) {
+        // The pictures for the coordinator, scrubbed to the middle of EVENT HORIZON (the OPEN MOMENT is an even field): SANDBOX,
+        // then zoomed to KNOT with the label beside the pointer.
+        await page.locator('[data-sandbox-phase="horizon"]').click();
+        await page.mouse.move(700, 330);
+        await sleep(1500);
+        await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox.png') });
+        for (let n = 0; n < 14; n += 1) {
+          await page.mouse.wheel(0, -120);
+          await sleep(60);
+        }
+        await page.mouse.move(646, 286);
+        await sleep(2000);
+        await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox-knot.png') });
+      }
+      await page.locator('[data-sandbox-tool="hole"]').click();
+      await sleep(300);
+      assert.equal((await seen()).tool, 'hole', 'BLACK HOLE chosen');
+      if (keepShots) {
+        await page.mouse.click(560, 300);
+        await page.mouse.move(900, 200);
+        await sleep(2500);
+        await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox-hole.png') });
+      }
+      await page.keyboard.press('Escape');
+      await sleep(400);
+      now = await seen();
+      assert.ok(now.on && now.tool === 'look', `the first ESC puts the tool back to LOOK and stays in SANDBOX (${JSON.stringify(now)})`);
+      await page.keyboard.press('Escape');
+      await sleep(600);
+      now = await seen();
+      assert.ok(!now.on && !now.strip && now.frame, `the second ESC leaves: the strip gone, the windows back (${JSON.stringify(now)})`);
+      await enter();
+      // The dock's OS button (the row may be tucked at 768 tall: pressed as the page would press it).
+      await page.evaluate(() => document.querySelector('[data-dock-key="os"]').click());
+      await sleep(600);
+      now = await seen();
+      assert.ok(!now.on && !now.strip && now.frame, `the dock's OS button brings the windows back and leaves SANDBOX (${JSON.stringify(now)})`);
+      assert.deepEqual(errors, [], 'no page errors (SANDBOX)');
+      await context.close();
+      pass(`SANDBOX: the windows away, the strip, the label and the dock row kept; [ || ], x1K, WATCH THE CYCLE stopped by a touch; the hover label (${rested.trim()}) after a rest, gone on a move; ESC: LOOK, then out; the dock's OS button out`);
+      // AUTO's ladder on a slow machine: DETAIL steps down from HIGH.
+      // A 4K screen at the finest grid with four panes (about 18 times home's squares), and Chrome six times slower: frames well
+      // over AUTO's bound. Chrome's slowing may not reach the sky's own thread, so the size alone must do it (at 2560 x 1440
+      // a fast machine sat on the bound and the step passed one run in three).
+      const slow = await open(browser, { width: 3840, height: 2160, throttle: 6, knobs: { cell: 2, parallel: '4' } });
+      await slow.page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+      await slow.page.locator(SETTINGS).waitFor({ timeout: 30000 });
+      // Slowed six times, the sky's first picture can come late on a busy machine: wait up to 30 s for the window to close.
+      const readDetail = () =>
+        slow.page.evaluate((settings) => {
+          for (const meter of document.querySelectorAll(`${settings} [data-backdrop-meters] > span`)) {
+            if (meter.firstElementChild?.textContent === 'DETAIL') return Number(meter.lastElementChild?.textContent);
+          }
+          return null;
+        }, SETTINGS);
+      let detail = null;
+      for (const end = Date.now() + 30000; Date.now() < end; await sleep(1000)) {
+        detail = await readDetail();
+        if (detail !== null && detail < 3) break;
+      }
+      assert.ok(detail !== null && detail < 3, `six times slower, AUTO steps DETAIL down from HIGH (the meter reads ${detail}: 3 HIGH, 2 MEDIUM, 1 LOW)`);
+      await slow.context.close();
+      pass(`AUTO's ladder: six times slower, DETAIL stepped down to ${detail === 2 ? 'MEDIUM' : 'LOW'}`);
+      if (process.argv.includes('--sandbox-only')) return;
     }
     {
       // 7. PARALLEL 4 (push 4): four sibling universes side by side, spread through the cycle, on one budget: the screen shows
@@ -309,7 +476,8 @@ async function browserDrive(base) {
       const overlap = (a, b) => b !== null && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const px = (b) => `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
       console.log(`      label: ${place.lines.join(' / ')}; at ${px(place.label)} (${Math.round(place.label.right - place.label.left)} x ${Math.round(place.label.bottom - place.label.top)} px)`);
-      assert.equal(place.lines.length, 2, 'the label is two lines');
+      assert.equal(place.lines.length, 3, 'the label is three lines (SPEC-starfield-3 push 1: the time scale under the clock)');
+      assert.match(place.lines[2], /^(1 S = [\d.]+ [A-Z ]+|TIME STOPPED)$/, `its third line: the time scale in words (${place.lines[2]})`);
       assert.match(place.lines[1], /^TIME (—|\d+:\d\d) · E [■·]{5} P [■·]{5} F [■·]{5}$/, `its second line: the clock and the five-cell strips (${place.lines[1]})`);
       assert.ok(place.label.left >= 0 && place.label.left < 40 && place.label.bottom <= 768, `in the bottom-left corner, on screen (${px(place.label)})`);
       assert.ok(place.underWindow, 'the board window is under it');
@@ -368,7 +536,7 @@ async function browserDrive(base) {
       const none = await off.page.evaluate(() => document.querySelector('[data-cyclical-readout]') === null && document.querySelector('[data-cyclical-pane]') === null);
       assert.ok(none, 'READOUT OFF: no label and no pane lines');
       await off.context.close();
-      pass(`the corner label: two lines at ${px(place.label)}, on top of the board window, clicks through to it, clear of the music bar, the dock row and FULLSCREEN, under the dock row's layer; READOUT OFF hides it`);
+      pass(`the corner label: three lines at ${px(place.label)}, on top of the board window, clicks through to it, clear of the music bar, the dock row and FULLSCREEN, under the dock row's layer; READOUT OFF hides it`);
     }
     {
       const { context, page } = await open(browser, { backdrop: 'tile' });

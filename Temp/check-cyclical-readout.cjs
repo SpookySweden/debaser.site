@@ -74,9 +74,12 @@ const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · FRICTION$/, `the moment is FRICTION (${lines.title})`);
 // Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
 // screen field, hidden under 640 wide.
-const LABEL = '<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="">';
+const LABEL = '<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">';
 assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide and from screen readers (${html.slice(0, 160)})`);
-assert.equal(html, `${LABEL}<div>${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div></div>`, 'exactly two lines: the title, then the clock and the strips');
+// SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
+// CYCLE one real second is 100e9 / 3600 = 27.8 million years.
+const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
+assert.equal(html, `${LABEL}<div>${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
 assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
 // The layer and the click-through, from the stylesheet and the tokens (the drive proves them in a browser).
@@ -90,6 +93,41 @@ assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-men
 // The CYCLE knob sets the clock's length; with none, the SPEC's default.
 world.values = { readout: 'on', minutes: 120 };
 assert.ok(shown(NOW).includes(esc(O.readoutAt(NOW, 120, world.meters).title)), 'a 120-minute CYCLE names its own phase');
+assert.ok(shown(NOW).includes(SCALE('1 S = 14 MILLION YEARS')), 'and its time scale is half as fast (100e9 / 7200 = 13.9 million years a second)');
+
+// The time scale's words (`app/lib/backdrops/shared/time-scale.ts`, PORTABLE) and the cosmos's rate (`sandbox.ts`).
+{
+  const T = require(path.join(OUT, 'lib/backdrops/shared/time-scale.js'));
+  const S = require(path.join(OUT, 'lib/backdrops/cyclical/sandbox.js'));
+  const DAY = 86_400;
+  const YEAR = 365.25 * DAY;
+  const words = [
+    [DAY, '1 S = 1 DAY'],
+    [3 * DAY, '1 S = 3 DAYS'],
+    [1, '1 S = 1 S'],
+    [0.5, '1 S = 0.5 S'],
+    [90, '1 S = 1.5 MIN'],
+    [7_200, '1 S = 2 HOURS'],
+    [2.5 * YEAR, '1 S = 2.5 YEARS'],
+    [640e3 * YEAR, '1 S = 640 THOUSAND YEARS'],
+    [27.78e6 * YEAR, '1 S = 28 MILLION YEARS'],
+    [1.2e9 * YEAR, '1 S = 1.2 BILLION YEARS'],
+    [27.78e12 * YEAR, '1 S = 28 TRILLION YEARS'],
+    [0, 'TIME STOPPED'],
+    [-60, 'BACKWARDS · 1 S = 1 MIN'],
+  ];
+  for (const [rate, want] of words) assert.equal(T.scaleWords(rate), want, `the scale's words at ${rate} s a second`);
+  assert.equal(T.easedRate(100, 0.25), 25, 'the ease slows the rate');
+  assert.equal(T.easedRate(100, 3), 100, 'an ease over 1 never speeds it up');
+  assert.equal(T.easedRate(100, Number.NaN), 100, 'a broken ease leaves the base rate');
+  assert.equal(T.NO_EASE(0.01), 1, 'NO_EASE: the base rate even at the ground');
+  const real = C.CYCLE_EPOCH + 1_000_000;
+  const at = (clock) => T.scaleWords(S.cosmosRate(clock, real, 60));
+  assert.equal(at(S.SHARED), '1 S = 28 MILLION YEARS', 'the shared clock: x1');
+  assert.equal(at(S.setSpeed(S.SHARED, real, 1_000_000)), '1 S = 28 TRILLION YEARS', 'x1M: a million times that');
+  assert.equal(at(S.togglePause(S.SHARED, real)), 'TIME STOPPED', 'paused: TIME STOPPED');
+  assert.match(/\.time-scale \{[^}]*\}/.exec(css)?.[0] ?? '', /opacity: 0\.6;/, 'the scale is dimmed (the bar ink at 0.6 on the black field)');
+}
 world.values = { readout: 'on' };
 assert.ok(shown(NOW).includes(esc(O.readoutAt(NOW, C.CYCLE_MINUTES.default, world.meters).title)), `no CYCLE value: the default ${C.CYCLE_MINUTES.default} minutes`);
 
@@ -128,4 +166,4 @@ const spreadLines = O.readoutAt(at15, 60, null, 4, false).panes;
 assert.ok(shown(at15).includes(esc(spreadLines[3])), 'the component shows the fourth');
 assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, `SPREAD: the four panes at four phases (${spreadLines.join(' / ')})`);
 
-console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');
+console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; push 1: the time scale under the label, dim, its words, the CYCLE length, x1M and paused; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');

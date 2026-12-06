@@ -307,6 +307,9 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const D = require(path.join(OUT, 'cyclical/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
+// AUTO's ladder (SPEC-starfield-3 push 1) times real frames and could step DETAIL down on a busy machine mid-run: off where
+// pictures are pinned (Temp/check-cyclical-sandbox.cjs holds the ladder itself, on a made-up clock).
+S.AUTO.on = false;
 {
   const P = (hex) => E.pixelFromHex(hex);
   const PALETTE = {

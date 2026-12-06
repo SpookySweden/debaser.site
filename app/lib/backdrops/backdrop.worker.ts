@@ -37,13 +37,19 @@ export type ToBackdropThread =
     }
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot }
-  | { type: 'press'; x: number; y: number; move?: boolean };
+  | { type: 'press'; x: number; y: number; move?: boolean }
+  /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
+  | { type: 'probe'; x: number; y: number; id: number };
 
 /**
  * What comes back: a step drawn (with the meters when they were asked for), that the thread could not go on, or a PHOTO's
  * picture for the page to save (the app's own save lives on the page: `savePicture`).
  */
-export type FromBackdropThread = { type: 'drawn'; meters: Reading[] | null } | { type: 'failed'; message: string } | { type: 'picture'; blob: Blob };
+export type FromBackdropThread =
+  | { type: 'drawn'; meters: Reading[] | null }
+  | { type: 'failed'; message: string }
+  | { type: 'picture'; blob: Blob }
+  | { type: 'probed'; id: number; text: string | null };
 
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
@@ -134,6 +140,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         shot = null;
       }
     } else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env, message.move === true);
+    else if (message.type === 'probe') say({ type: 'probed', id: message.id, text: engine.probe?.(state, message.x, message.y, values, env) ?? null });
   } catch (failure) {
     say({ type: 'failed', message: failure instanceof Error ? failure.message : String(failure) });
   }

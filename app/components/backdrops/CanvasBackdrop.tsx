@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
+import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
@@ -179,6 +180,16 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let sent: { values: Values | null; palette: Palette | null; ground: number; solids: readonly Box[] | null } = { values: null, palette: null, ground: 0, solids: null };
     let working = false;
     let metersOwed: number | null = null;
+    // The hover label (`Engine.probe`, CYCLICAL OMEGA): the hand's rest (`makeRest`: a late answer for a place left behind is
+    // dropped), and the one question out at a time.
+    const rest = makeRest();
+    let probeOut = false;
+    const answered = (id: number, text: string | null) => {
+      probeOut = false;
+      const at = rest.at;
+      if (!rest.fresh(id)) return;
+      setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
+    };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
     if (thread !== null) {
       thread.onmessage = (event: MessageEvent<FromBackdropThread>) => {
@@ -190,6 +201,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         // PHOTO's picture, made on the thread: saved from here, where the app's own save is. Not a step's reply.
         if (reply.type === 'picture') {
           savePicture(reply.blob);
+          return;
+        }
+        // The hover label's answer (CYCLICAL OMEGA): kept only if the pointer has not moved since it was asked. Not a step's reply.
+        if (reply.type === 'probed') {
+          answered(reply.id, reply.text);
           return;
         }
         working = false;
@@ -275,10 +291,19 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     const stopActions = onBackdropAction(engine.id, act);
     // STARFIELDPLUS's FIND: the wheel over the bare desk zooms onto what the pointer is over (R1130-41), and with nothing
-    // focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`).
-    const universe = engine.id === 'starfieldplus';
+    // focused the arrow keys turn the view, + and - zoom, ESC leaves (`../../lib/backdrops/starfieldplus/sim.ts`). CYCLICAL
+    // OMEGA's camera on the cosmos takes the same (SPEC-starfield-3 push 1, `../../lib/backdrops/cyclical/sim.ts`).
+    const universe = engine.id === 'starfieldplus' || engine.id === 'cyclical';
+    // The camera moved under a resting pointer: the hover label named what was there, so it goes, and the rest starts again.
+    const unlabel = () => {
+      if (engine.probe === undefined) return;
+      rest.see(null, 0);
+      setProbe(null);
+    };
     const wheelOver = (event: WheelEvent) => {
-      if (onBare(event.target) && event.deltaY !== 0) act(event.deltaY < 0 ? 'wheel-in' : 'wheel-out');
+      if (!onBare(event.target) || event.deltaY === 0) return;
+      act(event.deltaY < 0 ? 'wheel-in' : 'wheel-out');
+      unlabel();
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide' };
     const keyDown = (event: KeyboardEvent) => {
@@ -290,6 +315,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (action === undefined) return;
       if (action !== 'wide') event.preventDefault();
       act(action);
+      unlabel();
     };
 
     if (still) {
@@ -354,6 +380,24 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let looked = 0;
     /** Where the real pointer was last, GHOST aside. */
     let hand: PointerNow | null = null;
+    /**
+     * The hover label: any move clears it and drops the question out; once the hand has rested half a second on the bare
+     * background (not held), the background is asked once what is under it.
+     */
+    const probeAt = (at: PointerNow | null, time: number) => {
+      const now = rest.see(at === null || held ? null : at, time);
+      if (now === 'clear') setProbe(null);
+      if (now !== 'ask' || at === null) return;
+      if (probeOut) {
+        rest.later();
+        return;
+      }
+      if (!onBare(document.elementFromPoint(at.x, at.y))) return;
+      if (thread !== null) {
+        probeOut = true;
+        tell({ type: 'probe', x: at.x / cell, y: at.y / cell, id: rest.asking });
+      } else if (state !== null) answered(rest.asking, engine.probe?.(state, at.x / cell, at.y / cell, sized(), env) ?? null);
+    };
 
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick);
@@ -412,6 +456,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env.pointer = spot === null ? null : { x: spot.x / cell, y: spot.y / cell, down: held || (spot.ghost && !stars) };
       const trail = takePointerTrail();
       env.trail = spot === null || spot.ghost ? undefined : trail.map((point) => ({ x: point.x / cell, y: point.y / cell }));
+      if (engine.probe !== undefined) probeAt(now?.ghost === false ? now : null, time);
       if (thread !== null) {
         // The same step, worked out and drawn on the thread: only what changed goes over.
         stepped += steps;
@@ -476,6 +521,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('keydown', releaseAnywhere, { capture: true });
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
+      if (engine.probe !== undefined) setProbe(null);
     };
   }, [engine, still, stage, onPage, restart]);
 

@@ -64,6 +64,11 @@ export type Engine<State> = {
   press?: (state: State, x: number, y: number, values: Values, env: EngineEnv, move?: boolean) => void;
   /** A few numbers about the world, for the window's live strips. */
   meters?: (state: State, values: Values, env: EngineEnv) => Reading[];
+  /**
+   * The hover label's words for what is under a cell, or null for nothing to name (CYCLICAL OMEGA, SPEC-starfield-3 push 1).
+   * Asked only after the pointer has rested, never while it moves.
+   */
+  probe?: (state: State, x: number, y: number, values: Values, env: EngineEnv) => string | null;
   /** How many steps to run before the one still frame that is shown when motion is off. */
   stillSteps: number;
 };

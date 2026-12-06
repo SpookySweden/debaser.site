@@ -177,9 +177,114 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: none;
 }
 
+/* SPEC-starfield-3 push 1, the time scale (Luke: "a scale on the screen that is subtle still"): a third line under the label,
+   the bar's ink dimmed on the black field (still well over 4.5:1). */
+.time-scale {
+  opacity: 0.6;
+}
+
 /* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
 .cyclical-readout-pane {
   left: calc(var(--pane) * 100% + var(--spacing) * 3);
+}
+
+/* The hover label (CyclicalLabel.tsx, SPEC-starfield-3 push 1): one line of type beside the resting pointer, in the readout's
+   ink with its black edge; never takes a click. */
+.cyclical-label {
+  position: fixed;
+  left: calc(var(--at-x) + var(--spacing) * 4);
+  top: calc(var(--at-y) + var(--spacing) * 4);
+  pointer-events: none;
+  user-select: none;
+  white-space: pre;
+  color: var(--color-ink-bar);
+  text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
+}
+
+/* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE
+   WINDOW's mark on as well; the background, its readout, its label and strip, the dock (its OS button leaves SANDBOX) and the
+   cursor stay. Hidden, not removed: the floating video keeps playing where it is. */
+html[data-sandbox] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not([data-dock]):not(.z-cursor):not(script):not(style) {
+  visibility: hidden;
+}
+
+html[data-sandbox] [data-sandbox-keep],
+html[data-sandbox] [data-dock] {
+  visibility: visible;
+}
+
+html[data-sandbox] [data-dock-window] {
+  visibility: hidden;
+}
+
+/* In SANDBOX the readout goes to the top-left corner (the bar along the top is put away), out of the strip's way. */
+html[data-sandbox] .cyclical-readout-label {
+  top: calc(var(--spacing) * 3);
+  bottom: auto;
+}
+
+/* The strip along the bottom, over the dock's row: TIME and TOOLS on one line (wrapping when narrow), the seven phases under. */
+.sandbox-strip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 3);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+  width: max-content;
+  max-width: calc(100vw - var(--spacing) * 6);
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  color: var(--color-ink-bar);
+  user-select: none;
+}
+
+.sandbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing) calc(var(--spacing) * 2);
+}
+
+.sandbox-gap {
+  flex: 1 1 0;
+}
+
+/* The cycle strip: drag along it to scrub. Its cells are the phases' words; the one you are in is filled, with a line under it
+   as far into the phase as you are. */
+.sandbox-cycle {
+  display: flex;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.sandbox-phase {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--spacing);
+  border-left: var(--border-width-line) dotted var(--color-ink-bar);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sandbox-phase:first-child {
+  border-left: none;
+}
+
+.sandbox-phase-here {
+  background: var(--color-ink-bar);
+  color: var(--color-hardware);
+}
+
+.sandbox-mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: var(--border-width-line);
+  background: var(--color-hardware);
 }
 
 /* The chosen background on a stage: filling a box it is put in (the surround of a fullscreen picture, Backdrops.tsx
