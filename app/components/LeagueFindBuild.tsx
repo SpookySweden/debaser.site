@@ -167,9 +167,11 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
   const id = (part: string) => `lb-fb-${place}-${part}`;
 
   useEffect(() => {
-    // One example a visit, in turn; a blocked storage keeps the first.
+    // One example a visit, in turn; a blocked storage keeps the first. Read after the first paint (storage is the
+    // browser's), so the server's page and the browser's first draw agree.
     try {
       const turn = (Number(window.localStorage.getItem(EXAMPLE_KEY)) || 0) % EXAMPLES.length;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setExample(EXAMPLES[turn]);
       window.localStorage.setItem(EXAMPLE_KEY, String(turn + 1));
     } catch {
