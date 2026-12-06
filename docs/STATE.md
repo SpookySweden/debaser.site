@@ -554,6 +554,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   with dotted wakes near coasts. Close up, a planet's night side keeps its patches or bands very dim (R1202-08); the open sky
   is unchanged cell for cell. Alone on SERVER, ground on/off on the same sky: +2.2 to +3.6 ms (budget 4). Drive 33 passed.
   `check-starfieldplus`'s speed rules are judged on a worker (red on SERVER, as before; green alone on the LAPTOP).
+  The 7a sweep (2026-12-06, from Luke's shots of the ground): low over the ground the horizon stays on screen (B3); the
+  ground's ripple shows under the night side (B5); moons behind the followed world's horizon are hidden by it (B9); a sun
+  bigger than the screen is drawn whole, with no straight vertical cut and no staircase edges (B11, `closeup.ts`). Held by
+  `check-starfieldplus-descent` (each fix's mutant red) and the drive's sweep step. B10 (three dark pink dashes in the air)
+  is not reproduced and stays open (lead: AFTERGLOW over bare cells). The same smoothing for big neighbour planets: not now.
   Next: DESCENT push 7b (gas giants' cloud tops, anomaly patterns, rings); R1204-26 (the drive's --shots ORBITS flake; one
   MUSIC "paused, the sky rests" miss on 2026-12-06 to look at too). R1201-14
   steps 3-6 go to a second STARFIELDPLUS-4 lane (coordinator, 2026-12-05; engine hooks are requests to STARFIELD).
