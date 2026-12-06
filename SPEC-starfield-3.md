@@ -1,0 +1,264 @@
+# SPEC: CYCLICAL OMEGA, ONE UNIVERSE (STARFIELD-3, R1206-08) (drafted by the STARFIELD-3 scout, committed by coordinator-1206 2026-12-06)
+
+No interview, by Luke's word. Background material: the scout page `I:\DEBASER\sessions\scouts\R1206-08.md` (the full
+inventory of both backgrounds, costs, collisions), the REUSE CARD `I:\DEBASER\sessions\reuse-cards\R1206-08.md`, the
+STARFIELD lane's import notes (2026-12-06, quoted under "What may be imported"), `SPEC-starfield-2.md` (CYCLICAL OMEGA
+pushes 1-4 as built), `SPEC-backgrounds.md` (STARFIELDPLUS), `SPEC-starfield-descent.md`.
+
+## Luke's words
+2026-12-06 ~15:04Z: "okay i love the ideas implemented, but cyclical omega is supposed to be a new itteration of
+starfieldplus, i want it to retain the planets and stars and the controls we have there too, if need be put a lot of work
+into combining the ideas and the interactability, scale it up to be like universe sandbox 2"
+2026-12-06 ~15:08Z: "stop asking for permission regarding cyclical omega, i want it made at full speed autonymously and i
+want to take a look when its very good"
+So: no questions to Luke on this SPEC. The coordinator settles every choice under those words (D1-D5); the builder settles
+the smaller ones and writes them here. "Universe Sandbox 2" is the genre only: nothing of that game's look, interface,
+names, sounds or assets; every tool is named in the site's own words, and nothing calls this a recreation.
+
+## The decisions (coordinator-1206, 2026-12-06, under Luke's words)
+- **D1 WHERE:** the background stays calm behind the windows, as CYCLICAL OMEGA is today. A full-screen **SANDBOX** mode
+  works every control: the windows are tucked away, ESC returns them. It reuses STARFIELDPLUS's FULLSCREEN and HIDE WINDOW
+  where it can.
+- **D2 COMBINE:** ONE universe. Zoomed out it is the cosmic web running Luke's cycle. Zooming into a knot reaches a galaxy,
+  then its stars, then planets, then close-up and DESCENT, with every STARFIELDPLUS control kept. The cycle's phase decides
+  what is found there: FRICTION young, bright stars; EVENT HORIZON dying stars and growing holes; POINT B still.
+- **D3 POWERS:** all of them, in value-for-cost order: time speed, pause and rewind (so the hour-long cycle can be watched);
+  place stars, planets and black holes with real gravity; collisions and merging; select a body to see and edit its
+  numbers; follow cam; WATCH THE CYCLE; the hover label. Original design only.
+- **D4 SCALE:** a graphics-card path (three.js GPU compute, already installed), with today's dot look as the automatic
+  fallback on weak machines.
+- **D5 NAMES:** STARFIELDPLUS stays in the backgrounds list unchanged. CYCLICAL OMEGA (id `cyclical`) becomes the combined one.
+  (coordinator-1206 briefly told the lanes the opposite, growing STARFIELDPLUS in place under its id; this SPEC's D5 is
+  final: the site's default background, its gate, looks and saved knobs stay untouched, and CYCLICAL OMEGA carries
+  STARFIELDPLUS whole as its home galaxy, by import.)
+
+## Settled by the scout under D1-D5 (the builder may revise; each says why)
+- **Time in SANDBOX is yours; the calm background never leaves the shared clock.** SPEC-starfield-2 fixed "real clock, same
+  for all" (Luke, 2026-12-05) and "your pokes are yours and fade back". So: in SANDBOX you can pause, speed, scrub and
+  rewind; on leaving, the universe glides back to the shared moment (about 2 s, eased, no cut), and what you changed fades
+  back as pokes do. The calm background is always the shared moment.
+- **Home always alive, the rest by its stage.** D2 says the phase decides what is found. Read literally for the whole
+  universe, there would be no living suns before FRICTION and none at POINT B, which breaks "retain the planets". The rails
+  already give every matter dot its own ignite, burn and swallow times, so each knot (and each dot in it) is at its own
+  stage of the cycle: diving into a burning dot finds a young bright galaxy, an ash dot a galaxy of dying suns and grown
+  holes, a dot already swallowed finds the hole. Whatever the shared phase, some dots are burning (FRICTION to EVENT
+  HORIZON) and the hover label says which. Before FRICTION and at POINT B there are none: then a dive finds what the phase
+  says (dark-matter threads with no stars yet; or everything still at POINT B), which is Luke's theory, shown, not fixed.
+  The **home galaxy** (STARFIELDPLUS's 320 systems, seed 1998) is the knot the view starts in and comes back to, and it
+  is **ALWAYS ALIVE** (coordinator-1206, 2026-12-06 ~15:20Z, under Luke's "i want it to retain the planets and stars"):
+  the phase layer leaves it neutral in every phase, POINT B included, so its planets and suns never go out. The scout's
+  first draft let home follow the cycle; that stays as the one switch in the phase layer, off.
+- **Numbers in real units** on the inspector (MASS 1.2 SUNS, RADIUS 0.9 EARTHS, ORBIT 2.4 YEARS, 5,800 K), from what
+  `bodies.ts` already holds; the site's type.
+- **Only what you touch comes alive** under live gravity, as STARFIELDPLUS does today (an untouched universe runs none of
+  it and costs nothing); a LIVE key in SANDBOX turns a whole system or galaxy live on purpose.
+- **Crashes keep mass:** slow ones merge (mass and momentum kept), fast ones throw debris that keeps gravity and can fall
+  into rings or gather into moons (GPU path; on the fallback, sparks as today).
+- **The system editor is folded in:** DESCENT's "Its own SPEC later" editor is this inspector's EDIT. The STARFIELD lane is
+  told; STARFIELDPLUS itself gets no editor (D5: unchanged).
+
+## What Luke will see
+**The calm background (behind the windows, as now).** CYCLICAL OMEGA's cosmic web on the shared clock, the corner readout,
+PARALLEL panes, the realm's pulse: as pushes 1-4 built it. New: the **hover label**: with the pointer resting on the bare
+desk over a knot, a hole or (zoomed in) a body for half a second, a small line of the site's type beside it names what it
+is: `KNOT 41 · FRICTION · 12 SUNS BURNING`, `BLACK HOLE · 3.1 MILLION SUNS · SWALLOWING`, `TEMBA IV · GAS GIANT · 14 MOONS`.
+Type only, no box art, gone when the pointer moves. A press on the calm background does what CYCLICAL's POINTER says (push 5
+of SPEC-2: FRICTION / BLACK HOLE / IGNORE, folded in here).
+
+**[ SANDBOX ]** (a key in the settings window and on the window's title line; the dock's OS button also brings the windows
+back). Every window is tucked away (HIDE WINDOW's mark, the gate's "only the backgrounds" layer); the universe has the whole
+screen and every pointer press, wheel and key. Along the bottom, one strip of bracket keys and words in the site's type
+(no icons):
+- **TIME:** `[ || ]` pause, `[ < ]` rewind (held: runs back through the last two minutes of what you did, merges undone),
+  the speed ladder `x1 x10 x100 x1K x10K x100K x1M` (the rails make any speed free), and the **cycle strip**: the seven
+  phases in Luke's words as text cells, with your moment marked; drag along it to scrub the cycle ("what if": any moment
+  is a formula of seed, cycle and time). `[ NOW ]` glides back to the shared moment.
+- **WATCH THE CYCLE:** one key that runs the whole cycle in about a minute from the OPEN MOMENT, the camera pulling back to
+  see the web form, burn, be swallowed, go still and zoom into the next; any touch stops it where it is.
+- **TOOLS** (what a press does): LOOK (drag pans, wheel zooms, click follows: the default), MOVE, STAR, PLANET, HOLE, WELL,
+  NOVA (STARFIELDPLUS's PRESS, the same words), and at the cosmic scale FRICTION and HOLE (CYCLICAL's pointer). With STAR,
+  PLANET or HOLE, a press-and-drag aims: the body's predicted path is drawn ahead as a dotted line, and letting go throws
+  it. `[ LIVE ]` makes the system or galaxy in view fully live.
+- **INSPECT:** click any body (or SHIFT-click while another tool is on): a card at the screen's edge with its name, kind and
+  numbers in real units, `[ FOLLOW ]`, `[ EDIT ]`. EDIT turns the numbers into small `[ - ]` / `[ + ]` keys and sliders
+  (mass, radius, speed, orbit); an edited body leaves its rails and moves under live gravity; `[ RESET ]` puts it back.
+- ESC: clears a chosen body first, then a tool back to LOOK, then leaves SANDBOX (one ESC does one thing, the house rule).
+
+**One universe, zooming (both modes; the calm background zooms only by the wheel over the bare desk, as STARFIELDPLUS does):**
+1. **COSMOS:** the web, the whole periodic universe, Luke's cycle. Drag pans (the web is periodic, so it wraps), the wheel
+   zooms in where the pointer is.
+2. **KNOT:** zoomed into a knot, its matter dots spread apart and each becomes a small dithered smudge of light (a galaxy
+   seen from afar), coloured by its potential, lit by its burn, as now; holes lensed.
+3. **GALAXY:** rolling in on one dot, it cross-fades into STARFIELDPLUS's PULL-BACK picture (the whole cloud as a disc of
+   coloured stars, the far stages), at that dot's stage of life. From here it is STARFIELDPLUS: roll in to a system, FIND,
+   FOLLOW, close-up suns, SKYLINE, DESCENT into the air and down to the ground, MAN-MADE, every knob.
+4. Rolling out at the far end of the PULL-BACK (where STARFIELDPLUS holds today) keeps going: the galaxy shrinks back into
+   its dot in the knot, then the web. ESC from a galaxy's open sky climbs one rung.
+What the phase shows inside a galaxy: OPEN MOMENT to DARK MATTER: no suns, faint threads of dark matter only; FRICTION: most
+suns young, hot, bright (blue-white), few holes; EVENT HORIZON: suns redden and dim, a growing share are dead white dwarfs
+(STARFIELDPLUS's own DWARF), more and bigger black holes swallowing whole systems; POINT B: everything still, only holes;
+the turn: the zoom carries you out to the next cycle.
+
+**The settings window** carries every STARFIELDPLUS knob (its six tabs, imported from `STARFIELD_PLUS_DEF`, the same words
+and tips) plus CYCLICAL's CYCLE tab (CYCLE, PARALLEL, SPREAD, PBH SPREAD) and LOOK's DETAIL, READOUT, and a SANDBOX tab
+(SCALE: AUTO / CARD / DOTS, the GPU choice; SCENES). One GRID for both.
+
+## How it works (for the builder)
+- **One engine, `cyclical`, wrapping two.** The combined engine (CYCLICAL's files) holds a cosmos state (today's cyclical
+  state) and, when a galaxy is entered, ONE STARFIELDPLUS `StarState` made with that galaxy's seed. It routes step, render,
+  press, wheel, keys and actions to the rung in view; during a hand-over it draws both once each at a cross-fade, never
+  longer than the hand-over (about 1.2 s). Only one galaxy state exists at a time (so STARFIELDPLUS's module-level scratch,
+  `drawnBy` and flight smoothing, which assume one sky a thread, stay safe: STARFIELD lane's item 2).
+- **A galaxy's seed** from (cycle seed, cycle number, dot index); its stage from that dot's rails fate at the moment.
+  `makeUniverse(seed)` already takes a seed; the home galaxy is seed 1998 (STARFIELDPLUS's `UNIVERSE_SEED`).
+- **The phase layer:** the stage becomes values laid over the reader's own (as the store's EASED layer does): BLACK HOLES
+  up through EVENT HORIZON, SYSTEMS of living suns down, GLOW down, plus the per-state `age` hook (request R3) for sun heat
+  and dwarfs. POINT B = the galaxy is not stepped (truly still), as the cosmos already is.
+- **Time:** sim time (rails, gravity, cycle) is split from flight time (camera), so x1M never flings the camera (request
+  R7). Rails jump straight to any time. Live bodies: a leapfrog integrator (kick-drift-kick, softened), substeps capped per
+  frame; past the cap the speed shown drops to what is really simulated (the strip says so) rather than breaking orbits.
+  **Rewind:** a snapshot ring of the live bodies, one a second for two minutes (merges and crashes undone exactly within
+  that window; the `[ < ]` tip says so). The cosmos rewinds for free (rails).
+- **Live gravity:** CYCLICAL's own pure `cyclical/nbody.ts` (all-pairs on the CPU to ~1k bodies; an octree, Barnes-Hut,
+  beyond), called through a stepper hook in `powers.ts` (request R4), so STARFIELDPLUS's own drawing of free bodies,
+  collisions and sparks keeps working and STARFIELDPLUS itself is unchanged (hook unset).
+- **The graphics-card path (D4):** three's `GPUComputationRenderer` (installed, MIT) on a hidden WebGL2 OffscreenCanvas
+  inside the worker, after three.js's protoplanet example (all-pairs gravity and merging in a fragment shader; source
+  named in a comment). It never draws the picture: (a) live bodies' positions are read back one frame late and drawn as
+  today's cells; (b) for the cosmos's millions-of-dots look, the card splats dots into a density grid at the cell size and
+  that grid is read back and dithered by the existing CPU picture, exactly as the goo is drawn now. So the dot look is the
+  same on both paths. **AUTO** chooses: card if WebGL2 + `EXT_color_buffer_float` in the worker and its measured frame
+  beats the CPU's; otherwise today's CPU path at today's counts. Over budget, AUTO steps down (fewer bodies, then the CPU
+  path) and never climbs back in the same visit (CYCLICAL's ladder, STARFIELDPLUS's PRESENTABLE). WebGPU: not now.
+- **Coordinates:** nested frames (cosmos > galaxy > system > planet), Float64 on the CPU; anything on the card in a local
+  frame (float32).
+- **Saving:** knobs through the store as every background's (only moved knobs; the row must stay inside `ROW_ROOM` 3400
+  bytes with every knob of the combined window moved: measured in the last push). Scenes (a sandbox setup) in IndexedDB
+  under CYCLICAL's own database name (never STARFIELDPLUS's `debaser-starfieldplus` atlas: item 4). The combined universe
+  keeps its own ATLAS of visited systems, keyed by galaxy seed and system, in that same own store. No database change.
+
+## What may be imported, and the requests to the STARFIELD lane
+The STARFIELD lane (local_24c2f2e4) owns `app/lib/backdrops/starfieldplus/*` and `scripts/drive-starfieldplus.cjs`;
+anything inside is imported, not changed, unless it agrees. Its notes, 2026-12-06:
+- **Safe to import as they are:** `bodies.ts`, `universe.ts` (`makeUniverse`, seeded), `def.ts` (`STARFIELD_PLUS_DEF`),
+  `layers.ts`, `stages.ts` and `zoomfx.ts` functions, `ground.ts` drawing, `air.ts` `airSky`, `climate.ts` functions (one at
+  a time), `lensing.ts` (already imported).
+- **Never toggle the module gates** (`AIR.on`, `GROUND.on`, `WEATHER.on`, `LAYERS.on`, `SKY.on`, `STAGES.on`, `CLOSE`,
+  `LENS`, `SPRING`): they are shared by every importer in a thread. A per-state version is a request.
+- **Never push into `universe` / `holesOut`** (THE universe, indexed by the atlas); build other galaxies with their own maker.
+- **Not STARFIELD's and not to edit:** `closeup.ts`, `photo.ts` (shared with ANDROID), `knobs.ts`, `sheet.ts`.
+- sim.ts, ground.ts and climate.ts change most often (DESCENT 7b, `arrive`, R1205-19/18/20): import, never copy.
+**Requests (each small, each gated so STARFIELDPLUS's pins stay dot for dot; the lane takes them between its pushes):**
+- **R1 a universe per state:** `newStars` takes the systems (and holes) to use, default THE universe; the atlas is passed
+  in (or off) per state. Needed by push 2.
+- **R3 an `age` per state** (0 young ... 1 spent, undefined = as now): sun heat toward red, a share of suns DWARF, holes
+  larger. Needed by push 3 (until then the values layer alone).
+- **R4 a stepper hook in `powers.ts`** (`sb.stepper`, unset = today's step) and a per-state free-body cap (MOST_FREE 160 is
+  module-wide). Needed by push 4.
+- **R7 sim time split from flight time** (today `values.time` scales the orbits AND the drift, `stepStars` line ~499), and
+  time 0 / very large time safe. Needed by push 1's galaxy half and push 4.
+- **R5 hover data:** the body under a cell without a click (`bodyUnder` exists; exported read-only). Push 1.
+- (R2, per-state flight smoothing and scratch, only if two galaxy states ever share a frame: this design avoids it.)
+If a request can't land in time, the push ships without that part and says so; nothing in `starfieldplus/` is forked.
+
+## Budget (labelled by machine, measured ALONE through heavy-step)
+- **The calm background, cosmos view:** CYCLICAL's own: median 4 ms, 95% 6 ms at 1366x768 (456x256 cells) on SERVER, CPU path.
+- **The calm background, inside a galaxy:** STARFIELDPLUS's DESCENT ceilings on SERVER at 1366x768: OPEN 9.30, RUSH 10.45,
+  SYSTEM 7.05, SKYLINE 9.39 ms (today 5.30 / 6.45 / 3.05 / 5.39); the wrapper adds at most 0.5 ms.
+- **A hand-over** (cosmos <-> galaxy, about 1.2 s): no frame over 12 ms on SERVER.
+- **SANDBOX:** it is the thing in front: median 8 ms, 95% 12 ms on SERVER on the CPU path with 1,000 live bodies; the card
+  path judged on the gaming PC (RTX 3060) and the LAPTOP (Ryzen 5 3500U, iGPU), never on SERVER (software graphics).
+  Body counts promised only after the LAPTOP measurement (estimates: CPU all-pairs ~1-2k, octree ~10k, card several
+  thousand on an iGPU, far more on the 3060).
+- Page main thread unchanged (everything on the background thread). Memory under 80 MB in SANDBOX.
+- Fallback ladder as above; a hidden tab draws nothing; reduced motion: one still frame, the hover label and the inspector
+  still work, SANDBOX's time keys do nothing.
+
+## The pushes, in order (each live on its own; Luke looks when the coordinator calls it very good)
+Every push: red first (planted bugs, each caught), `verify`, `checks:changed`, capture + audit for visible ones, drives on
+the gaming PC through heavy-step (mock data), frame budget ALONE and labelled, push line to the coordinator, push on the
+coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
+
+1. **SANDBOX and TIME on the cosmos, the hover label (M).** The [ SANDBOX ] key, windows tucked away, the bottom strip,
+   ESC's order, the dock bringing windows back; pause, speed ladder, cycle strip scrub, `[ NOW ]` gliding back, WATCH THE
+   CYCLE; the cosmos camera (pan with wrap, wheel zoom to KNOT with the smudge rung); the hover label on knots and holes;
+   CYCLICAL's POINTER (SPEC-2 push 5) on the calm background.
+   **Proof:** `Temp/check-cyclical.cjs` new section: a scrubbed moment equals the rails' moment; pause is still frame for
+   frame; leaving SANDBOX lands on the shared moment within 2 s and no frame-to-frame change over a set bound; WATCH THE
+   CYCLE passes all seven phases in order in about a minute; the label's words for each phase and for a hole. A drive:
+   SANDBOX in and out (windows hidden, back, ESC order, the dock), the strip's keys, the label appearing after the rest and
+   going on a move. Cosmos frame within 4/6 ms on SERVER at KNOT zoom. Red first: scrub off the rails, ESC leaving at once,
+   the label shown while moving, the glide cutting.
+2. **The dive: galaxies with every STARFIELDPLUS control (L).** The combined engine wrapping one `StarState` (R1); seeds per
+   dot; KNOT -> GALAXY cross-fade into the PULL-BACK picture and back out from its far end; every STARFIELDPLUS knob in the
+   window (imported def, one GRID); press, wheel, keys and actions routed by rung; the hover label on suns and planets (R5);
+   its own atlas store.
+   **Proof:** the home galaxy (seed 1998, phase layer neutral) draws STARFIELDPLUS's pinned pictures dot for dot through
+   the wrapper (`check-starfieldplus` prints reused, not copied); a dive and a climb-out land on the same dot; two dots give
+   two different galaxies, the same dot the same galaxy on every machine; hand-over frames under 12 ms and their biggest
+   change under a set bound; STARFIELDPLUS's own background unchanged (its checks green, its atlas untouched). Drive: dive,
+   FIND, FOLLOW, SKYLINE, DESCENT to the ground, climb all the way out to the web. Red first: wrong seed, gates toggled
+   globally (caught by STARFIELDPLUS's own pins), atlas written to STARFIELDPLUS's store, a hand-over that cuts.
+3. **The phase decides what is there (M).** The values layer plus R3 (`age`): FRICTION young bright suns, EVENT HORIZON
+   dying suns, dwarfs and growing holes swallowing systems, POINT B still, before FRICTION threads only; the realm's pulse
+   in a galaxy's holes too; the readout names the scale (`COSMOS`, `GALAXY`, `SYSTEM`, `PLANET`) after the phase.
+   **Proof:** counts by phase (share of hot suns falls, dwarfs rise, hole mass never falls, none before FRICTION); POINT B
+   frames identical inside a galaxy over ten seconds; a dot's galaxy matches its own rails stage, not the shared phase.
+   Red first: phase ignored, holes shrinking, POINT B stepping.
+4. **Real gravity, aiming, rewind, collisions (M).** `cyclical/nbody.ts` (leapfrog, softening, all-pairs to the CPU cap)
+   through R4; STAR / PLANET / HOLE / WELL / NOVA / MOVE in SANDBOX with the dotted predicted path; `[ LIVE ]`; the
+   snapshot rewind; merges keeping mass and momentum; follow anything (added bodies and holes too); time speed through R7.
+   **Proof:** momentum kept to a set tolerance over 10,000 steps, energy drift bounded; the predicted path matches the
+   flight within a set error for 10 s; rewind returns to a snapshot exactly, a merge undone; x1M never moves the camera;
+   SANDBOX frame 8/12 ms with 1,000 live bodies on SERVER. Red first: Euler instead of leapfrog (energy), rewind skipping a
+   merge, the path drawn from the wrong start, camera scaled by sim time.
+5. **INSPECT and EDIT (M).** The card in real units from `bodies.ts` (period, temperature, speed worked out); EDIT's keys and
+   sliders; an edited body set loose; `[ RESET ]`; the label and card on added bodies.
+   **Proof:** the card's numbers match `bodies.ts` and the rails for ten bodies across the five odd systems; an edit changes
+   the orbit as gravity says (a heavier sun, a faster year); RESET restores the rails exactly. Drive: click, card, edit,
+   follow, reset. Red first: units wrong, edit not setting loose, reset leaving drift.
+6. **Scale (L).** The octree (CPU, beyond ~1k); the card path in the worker (`GPUComputationRenderer`, protoplanet
+   pattern); AUTO choosing and stepping down; galaxy collisions (`[ THROW A GALAXY ]`: a second galaxy's stars into this
+   one); debris that keeps gravity and forms rings and moons; the cosmos's denser dot look by the card's density grid.
+   **Proof:** CPU and card give the same positions within float tolerance for 1,000 steps at 512 bodies; AUTO falls back
+   with WebGL2 forced off and under a 4x slowed processor, and stays down; frame numbers on the gaming PC and LAPTOP,
+   labelled; the picture identical in look (same dither, same inks) on both paths at the same moment within a set count of
+   cells. Red first: no fallback, AUTO climbing back, readback a frame wrong.
+7. **SCENES, the window and the finish (S-M).** Save and load a setup in this browser; the settings window whole at 1366x768
+   (`drive-settings-sheet`) with every tab; the account copy inside `ROW_ROOM` with every knob moved; reduced motion; 390
+   wide one look; a speed pass. **Proof:** the checks for each; `docs/STATE.md`.
+
+## File ownership
+- **CYCLICAL lane (local_5fb73819) builds it:** `app/lib/backdrops/cyclical/*` (the combined engine; new `nbody.ts`,
+  `octree.ts`, `gpu-gravity.ts`, `sandbox.ts` for the time and tools, `phase-layer.ts`), `CyclicalReadout.tsx`, new
+  `app/components/backdrops/SandboxStrip.tsx` and `InspectCard.tsx`, their globals.css block, `Temp/check-cyclical*.cjs`,
+  `scripts/drive-cyclical.cjs`.
+- **STARFIELD lane:** `starfieldplus/*` and its drive; requests R1, R3, R4, R5, R7 through it.
+- **Shared hookup files, one push at a time and named in the push line:** `CanvasBackdrop.tsx` (SANDBOX taking every input,
+  the hover rest), `engine.ts` (an optional `hover` and `wheel` route if needed), `backdrop.worker.ts` (the hidden WebGL2
+  canvas), `BackdropSettingsWindow.tsx` and `sheet.ts` (the [ SANDBOX ] key, a longer window), `site-hidden.ts` / the gate's
+  layer (tucking windows away), `store.ts` (nothing expected), `registry.ts` (nothing: `cyclical` is already there).
+- **Untouched:** STARFIELDPLUS's list entry, defaults, gate, idle tour, PRESENTABLE, profile looks (D5).
+
+## Risks
+- **Speed:** STARFIELDPLUS's calm sky already runs 5.3-6.5 ms on SERVER; the wrapper must add next to nothing and never
+  draw both engines whole outside a hand-over. SANDBOX gets its own budget; the card path can't be proved on SERVER.
+- **Scope:** three L pushes and four M/S. Each push is useful on its own; push 6 is the one to cut first if time runs out.
+- **The STARFIELD lane's queue:** R1/R3/R4/R5/R7 land between its pushes (DESCENT 7b, `arrive`, weather TIME, sky sound,
+  storms). A late request delays its push's part, never forks sim.ts.
+- **Shared module state:** gates and scratch are per thread; one galaxy state at a time; never toggle a gate; checks that
+  flip gates must run the combined engine in its own process.
+- **The real clock:** SANDBOX time is yours and glides back; the calm background never leaves the shared moment.
+- **Rewind honesty:** exact only inside the snapshot window (two minutes); the tip says so.
+- **Precision across scales:** nested frames; Float64 on the CPU; local frames on the card.
+- **Art:** particles, fields, dithers, dotted paths and light only; the strip and card are type and bracket keys, no icons;
+  no silhouettes of anything (DESCENT's "lights and trails only" holds); any emblem is a slot for Luke. Genre only: no names,
+  layout or look from Universe Sandbox 2.
+- **Saving:** scenes never in the 4096-byte shared row; an account copy of scenes would be a database change (Luke's OK).
+- **Reduced motion / phone:** a still frame with the label and card working; desktop first, 390 wide only not broken.
+
+## Later, not in this SPEC
+- WebGPU compute (bigger counts) once it is on every browser the site serves.
+- Sharing a scene with another person (needs a table: database change).
+- Sound for the sandbox (`app/lib/audio/**` is another lane's).
+- The simulator game feeding planets (R1204-03, Luke: later).
