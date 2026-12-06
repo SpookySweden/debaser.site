@@ -148,7 +148,8 @@ export function cloudflareRung(account: string | undefined, token: string | unde
           timeoutMs: HARD_MS,
           maxBytes: 64 * 1024,
           headers: { Authorization: `Bearer ${token}` },
-          postJson: { model: '@cf/openai/gpt-oss-20b', messages: turns(system, user), max_tokens: 400 },
+          // Low reasoning, as on Groq: without it the model's reasoning used all 400 tokens and no answer came (measured 12-06).
+          postJson: { model: '@cf/openai/gpt-oss-20b', messages: turns(system, user), max_tokens: 400, reasoning_effort: 'low' },
         }),
       ),
   };

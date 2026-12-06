@@ -248,10 +248,13 @@ async function sectionE(L) {
   assert.deepEqual(g, { text: '{"tags":["poke"]}', tokens: 321 });
   assert.equal(new URL(sent[0].url).host, 'api.groq.com');
   assert.deepEqual(Object.keys(sent[0].body).sort(), ['max_completion_tokens', 'messages', 'model', 'reasoning_effort', 'temperature']);
+  assert.equal(sent[0].body.reasoning_effort, 'low', "Groq's reasoning kept low, or it uses the answer's tokens");
   assert.deepEqual(sent[0].body.messages, [{ role: 'system', content: frame.system }, { role: 'user', content: frame.user }]);
   await f.cloudflareRung('0123456789abcdef0123456789abcdef', 't', fakeFetch).ask(frame.system, frame.user);
   assert.equal(new URL(sent[1].url).host, 'api.cloudflare.com');
-  assert.deepEqual(Object.keys(sent[1].body).sort(), ['max_tokens', 'messages', 'model']);
+  assert.deepEqual(Object.keys(sent[1].body).sort(), ['max_tokens', 'messages', 'model', 'reasoning_effort']);
+  // Measured 12-06: without low reasoning Cloudflare's model spent all 400 tokens thinking and never answered.
+  assert.equal(sent[1].body.reasoning_effort, 'low', "Cloudflare's reasoning kept low, or no answer comes back");
   assert.equal(f.cloudflareRung('not-an-account', 't').ready, false);
   assert.equal(f.groqRung(undefined).ready, false, 'no key: the rung is skipped');
 
@@ -411,6 +414,7 @@ async function main() {
     ["the saved answers serve another question's answer", 'E', { ...real, f: planted('free-rungs.js', 'const found = map.get(key);', 'const found = map.get(key) ?? map.values().next().value;') }],
     ['a made-up tag let through from a model', 'E', { ...real, a: planted('ask.js', ' || !own(index.words, t) || tags.includes(t)', ' || tags.includes(t)') }],
     ['a field naming the visitor sent with the question', 'E', { ...real, f: planted('free-rungs.js', 'temperature: 0 }', "temperature: 0, user: 'visitor-1' }") }],
+    ["Cloudflare's low reasoning dropped (its answers never arrive)", 'E', { ...real, f: planted('free-rungs.js', "max_tokens: 400, reasoning_effort: 'low' }", 'max_tokens: 400 }') }],
   ];
   for (const [what, want, lib] of plants) {
     try {
