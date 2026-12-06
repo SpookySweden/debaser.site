@@ -379,6 +379,6 @@ export function matchQuestion(text: string, lexicon: Lexicon): Reading {
   }
 
   const unplaced = words.filter((w, i) => !placed[i] && !stop(i) && !AGAINST.has(keys[i]));
-  const any = tags.length + lanes.length + champions.length > 0;
-  return { tags, lanes, champions, unplaced, clashed, sure: any && unplaced.length === 0 && clashed.length === 0 };
+  const placedSome = tags.length + lanes.length + champions.length > 0;
+  return { tags, lanes, champions, unplaced, clashed, sure: placedSome && unplaced.length === 0 && clashed.length === 0 };
 }
